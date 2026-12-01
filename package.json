@@ -6,7 +6,7 @@
     "esbuild": "^0.28.2",
     "eslint": "^10.13.0",
     "gettext-parser": "^10.0.0",
-    "globals": "^17.13.0",
+    "globals": "^17.14.0",
     "puppeteer-core": "^25.16.0",
     "sass-embedded": "^1.107.1"
   },
