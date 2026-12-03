@@ -89,8 +89,8 @@ the database, or remove the tables of an install that did not finish.
 Pick **Classifieds** (visitors post their own ads) or **Shop** (you sell your own
 products, with a cart and checkout). You can change this later in the admin.
 
-Shop downloads the Aisle theme and the shop plugins you tick, so it needs internet
-and package installs turned on. When it cannot be used, the Shop card is greyed out and
+Shop uses the Aisle theme from the release zip and downloads the shop plugins you
+tick, so it needs internet and package installs turned on. When it cannot be used, the Shop card is greyed out and
 the site installs as classifieds.
 
 Tick **Add example content** to start with example listings (or products) and custom
