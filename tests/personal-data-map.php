@@ -34,7 +34,7 @@ $GLOBALS['failCount']  = 0;
 $GLOBALS['failLabels'] = array();
 
 // PersonalData::map() is a pure literal, so it can be read without booting the app.
-$src = file_get_contents(__DIR__ . '/../oc-includes/osclass/classes/privacy/PersonalData.php');
+$src = file_get_contents(__DIR__ . '/../oc-includes/classes/user/privacy/PersonalData.php');
 preg_match_all("/'(t_[a-z_]+)' => array\(/", $src, $m);
 $mapped = array_values(array_unique($m[1]));
 
@@ -46,7 +46,7 @@ preg_match_all('#CREATE TABLE /\*TABLE_PREFIX\*/(\w+)\s*\((.*?)\n\)\s*ENGINE#s',
 // "retained, and why", a false negative costs a hole nobody sees.
 $personal = array();
 foreach ($tables as $t) {
-    if (preg_match('/fk_i_user_id|s_email|s_access_ip|\bs_ip\b/i', $t[2])) {
+    if (preg_match('/fk_i_(user|buyer|seller|sender|reporter)_id|s_email|s_access_ip|\bs_ip\b/i', $t[2])) {
         $personal[] = $t[1];
     }
 }
@@ -55,6 +55,9 @@ harness_section('every table tied to a person is accounted for');
 foreach ($personal as $table) {
     pin($table . ' appears in the map', true, in_array($table, $mapped, true));
 }
+
+// Order lines name no account; they belong to one through their order.
+pin('t_billing_order_line appears in the map', true, in_array('t_billing_order_line', $mapped, true));
 
 harness_section('the map does not describe tables that no longer exist');
 $schemaTables = array_column($tables, 1);
@@ -84,5 +87,8 @@ foreach ($mapped as $table) {
     $ok = (bool)preg_match("/'" . $table . "' => array\(.*?'why'      => '/s", $src);
     pin($table . ' has a why', true, $ok);
 }
+
+harness_section('the key-value entry names the push subscriptions');
+pin('t_key_value why mentions push_subscriptions', 1, preg_match("/'t_key_value' => array\(.*?push_subscriptions.*?'t_item_report_log'/s", $src));
 
 exit(harness_result());

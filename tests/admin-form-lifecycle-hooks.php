@@ -41,15 +41,16 @@ if (!defined('OC_ADMIN')) {
     define('OC_ADMIN', true);
 }
 
+require_once dirname(__DIR__) . '/oc-includes/vendor/autoload.php';
 require_once __DIR__ . '/lib/harness.php';
 require_once ABS_PATH . 'oc-includes/osclass/helpers/hSanitize.php';
-require_once ABS_PATH . 'oc-includes/osclass/classes/utility/Sanitize.php';
-require_once ABS_PATH . 'oc-includes/osclass/classes/base/Registry.php';
-require_once ABS_PATH . 'oc-includes/osclass/classes/settings/SettingsPageRegistry.php';
-require_once ABS_PATH . 'oc-includes/osclass/classes/admin/form/store/Store.php';
-require_once ABS_PATH . 'oc-includes/osclass/classes/admin/form/store/PreferenceStore.php';
-require_once ABS_PATH . 'oc-includes/osclass/classes/admin/form/store/TableStore.php';
-require_once ABS_PATH . 'oc-includes/osclass/classes/admin/form/store/StoreFactory.php';
+require_once ABS_PATH . 'oc-includes/classes/core/utility/Sanitize.php';
+require_once ABS_PATH . 'oc-includes/classes/core/base/Registry.php';
+require_once ABS_PATH . 'oc-includes/classes/core/settings/SettingsPageRegistry.php';
+require_once ABS_PATH . 'oc-includes/classes/admin/form/store/Store.php';
+require_once ABS_PATH . 'oc-includes/classes/admin/form/store/PreferenceStore.php';
+require_once ABS_PATH . 'oc-includes/classes/admin/form/store/TableStore.php';
+require_once ABS_PATH . 'oc-includes/classes/admin/form/store/StoreFactory.php';
 
 use mindstellar\settings\SettingsPageRegistry;
 
@@ -117,9 +118,7 @@ function osc_set_preference($key, $value = '', $section = 'osclass', $type = 'ST
     return (int)((string)$was !== (string)$value);
 }
 
-function osc_add_hook($hook, $fn, $priority = 5)
-{
-}
+require_once __DIR__ . '/lib/admin-ui-stubs.php';
 
 /** Every call is logged in order, so ordering and counts are both pinnable. */
 function osc_run_hook($hook, ...$args)
@@ -159,11 +158,6 @@ function osc_current_admin_theme_path($path)
 {
 }
 
-function osc_admin_base_url($index = false)
-{
-    return 'https://example.test/oc-admin/index.php';
-}
-
 function osc_add_admin_submenu_page($menu, $title, $url, $id, $capability = 'administrator')
 {
 }
@@ -181,9 +175,9 @@ function osc_validate_url($value, $required = false, $headers = false)
 require_once __DIR__ . '/lib/stubs.php';
 
 require_once ABS_PATH . 'oc-includes/osclass/helpers/hSettings.php';
-require_once ABS_PATH . 'oc-includes/osclass/classes/admin/ui/Field.php';
-require_once ABS_PATH . 'oc-includes/osclass/classes/admin/ui/Form.php';
-require_once ABS_PATH . 'oc-includes/osclass/classes/admin/ui/SettingsForm.php';
+require_once ABS_PATH . 'oc-includes/classes/admin/ui/Field.php';
+require_once ABS_PATH . 'oc-includes/classes/admin/ui/Form.php';
+require_once ABS_PATH . 'oc-includes/classes/admin/ui/SettingsForm.php';
 require_once ABS_PATH . 'oc-includes/osclass/helpers/hAdminUi.php';
 
 /** Draw a declared page through the view core owns, and hand back the markup. */

@@ -62,7 +62,6 @@ $builderMode = Params::getParam('builder') == '1';
 // A field definition is shared: editing it changes every form that placed it.
 $formCount = (int)__get('form_count');
 ?>
-<!-- custom field frame -->
 <div id="edit-custom-field-frame" class="card custom-field-frame">
     <div class="form-horizontal">
         <form id="nedit_field_form" action="<?php echo osc_admin_base_url(true); ?>" method="post">
@@ -75,7 +74,6 @@ $formCount = (int)__get('form_count');
                 <div class="card-body">
                     <?php if ($formCount > 1) { ?>
                         <p class="cf-editor-note" role="note">
-                            <i class="bi bi-info-circle" aria-hidden="true"></i>
                             <?php printf(
                                 _n(
                                     'This field is used in %d form. Changes here apply to that form.',
@@ -88,15 +86,15 @@ $formCount = (int)__get('form_count');
                     <?php } ?>
                     <?php FieldForm::multiLangTitle($field); ?>
                     <div class="cf-editor-body">
-                        <?php osc_admin_form_row_open(__('Options'), array('id' => 'div_field_options')); ?>
+                        <?php osc_admin_form_row_open(__('Options'), array('id' => 'div_field_options', 'for' => 's_options')); ?>
                                 <?php FieldForm::options_input_text($field); ?>
                                 <p class="help-inline"><?php _e('Separate options with commas'); ?></p>
                         <?php osc_admin_form_row_close(); ?>
-                        <?php osc_admin_form_row_open(__('Type')); ?>
+                        <?php osc_admin_form_row_open(__('Type'), array('for' => 'field_type')); ?>
                             <?php FieldForm::type_select($field); ?>
                         <?php osc_admin_form_row_close(); ?>
                         <?php if (!$builderMode) { ?>
-                        <?php osc_admin_form_row_open(__('Group')); ?>
+                        <?php osc_admin_form_row_open(__('Group'), array('for' => 'field_group')); ?>
                             <?php
                                 $groupOptions = array('0' => __('Ungrouped'));
                                 foreach ($allGroups as $g) {
@@ -136,6 +134,7 @@ $formCount = (int)__get('form_count');
                             <?php foreach ($cfgRows as $cfgKey => $cfgRow) { ?>
                                 <?php osc_admin_form_row_open($cfgRow['label'], array(
                                     'class' => 'cf-config-row',
+                                    'for'   => 'field-cfg_' . $cfgKey,
                                     'data'  => array('cfg-key' => $cfgKey),
                                 )); ?>
                                     <?php osc_admin_field(array(
@@ -154,7 +153,7 @@ $formCount = (int)__get('form_count');
 // a sibling field. Emitted as JSON in cfg_rules on submit.
 ?>
                         <div id="cf_rules_block" class="cf-rules-block">
-                            <?php osc_admin_form_row_open(__('Conditional logic')); ?>
+                            <?php osc_admin_form_row_open(__('Conditional logic'), array('for' => 'cf_rule_action')); ?>
                                 <?php osc_admin_select(array(
                                         'row'      => false,
                                         'id'       => 'cf_rule_action',
@@ -179,12 +178,14 @@ $formCount = (int)__get('form_count');
                                     osc_admin_select(array(
                                         'row'      => false,
                                         'id'       => 'cf_rule_field',
+                                        'attrs'    => array('aria-label' => __('Field to check')),
                                         'selected' => $ruleCond['field'] ?? '',
                                         'options'  => $ruleFieldOptions,
                                     ));
                                     osc_admin_select(array(
                                         'row'      => false,
                                         'id'       => 'cf_rule_op',
+                                        'attrs'    => array('aria-label' => __('Condition')),
                                         'selected' => $ruleCond['op'] ?? '',
                                         'options'  => array(
                                             'eq'     => __('is'),
@@ -197,6 +198,7 @@ $formCount = (int)__get('form_count');
                                     osc_admin_text(array(
                                         'row'         => false,
                                         'id'          => 'cf_rule_value',
+                                        'attrs'    => array('aria-label' => __('Value')),
                                         'value'       => $ruleCond['value'] ?? '',
                                         'placeholder' => __('Value'),
                                         'width'       => 'num',
@@ -210,7 +212,7 @@ $formCount = (int)__get('form_count');
                         // shows this block for DROPDOWN/RADIO only.
 ?>
                         <div id="cf_cascade_block" class="cf-rules-block" style="display:none;">
-                            <?php osc_admin_form_row_open(__('Cascading options')); ?>
+                            <?php osc_admin_form_row_open(__('Cascading options'), array('for' => 'cfg_cascade_parent')); ?>
                                 <?php
                                     $cascadeOptions = array('' => __('Not cascading'));
                                     foreach ($allFields as $sibling) {
@@ -228,7 +230,7 @@ $formCount = (int)__get('form_count');
                                     )); ?>
                                     <p class="help-inline"><?php _e('Filter this field\'s options by the value of a parent field.'); ?></p>
                             <?php osc_admin_form_row_close(); ?>
-                            <?php osc_admin_form_row_open(__('Option map'), array('id' => 'cf_cascade_map_row', 'style' => 'display:none;')); ?>
+                            <?php osc_admin_form_row_open(__('Option map'), array('for' => 'cfg_cascade_map', 'id' => 'cf_cascade_map_row', 'style' => 'display:none;')); ?>
                                     <?php osc_admin_textarea(array(
                                         'row'         => false,
                                         'id'          => 'cfg_cascade_map',
@@ -255,7 +257,7 @@ $formCount = (int)__get('form_count');
                             <span class="icon-more"></span><?php _e('Advanced options'); ?>
                         </div>
                         <div id="more-options_iframe" class="input-line">
-                            <?php osc_admin_form_row_open(__('Identifier name')); ?>
+                            <?php osc_admin_form_row_open(__('Identifier name'), array('for' => 'field-field_slug')); ?>
                                     <?php osc_admin_text(array(
                                         'row'   => false,
                                         'name'  => 'field_slug',
@@ -266,6 +268,10 @@ $formCount = (int)__get('form_count');
                             <?php osc_admin_form_row_open(''); ?>
                                 <label><?php FieldForm::searchable_checkbox($field); ?><?php
 _e('Tick to allow searches by this field'); ?></label>
+                            <?php osc_admin_form_row_close(); ?>
+                            <?php osc_admin_form_row_open(''); ?>
+                                <label><?php FieldForm::hidden_checkbox($field); ?><?php
+_e('Tick to hide this field from visitors. The poster and admins still see it.'); ?></label>
                             <?php osc_admin_form_row_close(); ?>
                             <?php osc_admin_form_row_open('', array('id' => 'field_newtab', 'style' => 'display: none;')); ?>
                                     <label><?php FieldForm::newtab_checkbox($field); ?><?php
@@ -285,7 +291,6 @@ _e('Tick to open links in new tab'); ?></label>
         </form>
     </div>
 </div>
-<!-- /custom field frame -->
 <script type="text/javascript">
     (function () {
         // Injected editor: the shared tab widget is wired on DOMContentLoaded, which has
@@ -304,6 +309,24 @@ _e('Tick to open links in new tab'); ?></label>
         var fieldNewtab = document.getElementById('field_newtab');
         var defaultLocale = '<?php echo osc_esc_js(osc_current_admin_locale()); ?>';
         var form = document.getElementById('nedit_field_form');
+
+        // A hidden field cannot be searchable: visitors could filter by it. Ticking one turns the other off.
+        var searchBox = form ? form.querySelector('#field_searchable') : null;
+        var hideBox = form ? form.querySelector('#b_hidden') : null;
+        function syncHidden() {
+            if (searchBox && hideBox) {
+                if (hideBox.checked) {
+                    searchBox.checked = false;
+                }
+                searchBox.disabled = hideBox.checked;
+                hideBox.disabled = searchBox.checked;
+            }
+        }
+        if (searchBox && hideBox) {
+            searchBox.addEventListener('change', syncHidden);
+            hideBox.addEventListener('change', syncHidden);
+            syncHidden();
+        }
 
         // Which config keys each type supports (from the field-type registry).
         var typeConfig = <?php echo json_encode($fieldTypeConfig); ?>;
@@ -416,7 +439,7 @@ _e('Tick to open links in new tab'); ?></label>
                     // means the save endpoint errored (e.g. a PHP warning corrupted it);
                     // surface that instead of executing whatever came back.
                     try { ret = JSON.parse(data); } catch (err) {
-                        setJsMessage('error', '<?php echo osc_esc_js(__('Ajax error, try again.')); ?>');
+                        setJsMessage('error', '<?php echo osc_esc_js(__('The request failed. Check your connection and try again.')); ?>');
                         return;
                     }
                     if (ret && ret.ok) {
@@ -438,10 +461,10 @@ _e('Tick to open links in new tab'); ?></label>
                         // Close the drawer once the definition is saved.
                         if (window.cfCloseDrawer) { window.cfCloseDrawer(); }
                     } else {
-                        setJsMessage('error', (ret && ret.error) || '<?php echo osc_esc_js(__('Ajax error, try again.')); ?>');
+                        setJsMessage('error', (ret && ret.error) || '<?php echo osc_esc_js(__('The request failed. Check your connection and try again.')); ?>');
                     }
                 }).catch(function () {
-                    setJsMessage('error', '<?php echo osc_esc_js(__('Ajax error, try again.')); ?>');
+                    setJsMessage('error', '<?php echo osc_esc_js(__('The request failed. Check your connection and try again.')); ?>');
                 });
             });
         }

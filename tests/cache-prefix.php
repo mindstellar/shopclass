@@ -73,11 +73,7 @@ final class RecordingClient implements RedisClient
 /** Run every RedisCache call that touches a key, through $client. */
 $exercise = static function (RecordingClient $client): RedisCache {
     $cache  = new RedisCache($client);
-    $waiter = new ReflectionProperty($cache, 'waiter');
-    if (PHP_VERSION_ID < 80100) {
-        $waiter->setAccessible(true);
-    }
-    $waiter->setValue($cache, $client);
+    (new ReflectionProperty($cache, 'waiter'))->setValue($cache, $client);
     $cache->set('row', 1);
     $cache->add('lock', 1);
     $cache->get('miss');
@@ -150,9 +146,6 @@ pin('the site part starts with it', 'cw42:' . $root, $cache->site_root);
 harness_section('every driver uses it');
 
 $key = new ReflectionMethod(Cache::class, '_key');
-if (PHP_VERSION_ID < 80100) {
-    $key->setAccessible(true);
-}
 $drivers = array('apcu' => \mindstellar\cache\ApcuCache::class);
 if (class_exists('Memcached')) {
     $GLOBALS['_cache_config'][0]['default_weight'] = 1;
@@ -196,7 +189,7 @@ unlink($dir . '/config.php');
 rmdir($dir);
 
 $shared  = 'require ABS_PATH . "oc-includes/osclass/config-loader.php"; $c = new mindstellar\cache\RedisCache(new class implements mindstellar\cache\RedisClient { public function command(string ...$a): mixed { return null; } });'
-    . ' $k = new ReflectionProperty($c, "shared_prefix"); if (PHP_VERSION_ID < 80100) { $k->setAccessible(true); } echo $k->getValue($c);';
+    . ' echo (new ReflectionProperty($c, "shared_prefix"))->getValue($c);';
 $db      = array('DB_NAME' => 'shop', 'DB_HOST' => 'db', 'DB_USER' => 'u', 'OSC_CACHE_PREFIX' => 'env:');
 $web     = $probe('', $shared, $db + array('WEB_PATH' => 'https://shop.example/'), false);
 $cli     = $probe('', $shared, $db + array('WEB_PATH' => 'https://shop.example/', 'OSC_CLI_URL' => 'http://localhost/'), false);

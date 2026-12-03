@@ -1,10 +1,32 @@
-// Flat at rest. A panel is still on the page when you stop interacting with it, so it
-// has no shadow — depth comes from the border and the surface tone beneath it.
-.widget-box {
-  @extend .card;
+// The one panel look shared by .osc-panel, .widget-box and .card (the market cards keep
+// their own). Heads use the section heading size.
+%osc-panel-look {
+  background-color: var(--osc-bench);
+  border: 1px solid var(--osc-rule);
+  border-radius: 4px;
+  color: var(--osc-ink);
 }
 
-.widget-box-title select {
+%osc-panel-head-title {
+  color: var(--osc-ink-emphasis);
+  font-size: 1.0625rem;
+  font-weight: 600;
+  line-height: 1.4;
+  margin: 0;
+}
+
+.card:not([class*="market-"] .card) {
+  @extend %osc-panel-look;
+}
+
+// Flat at rest. A panel is still on the page when you stop interacting with it, so it
+// has no shadow — depth comes from the border and the surface tone beneath it.
+.widget-box{
+  @extend .card;
+  @extend %osc-panel-look;
+}
+
+.widget-box-title select{
   @extend .form-select;
   font-size: 0.875rem;
   margin-bottom: -.3rem;
@@ -15,7 +37,7 @@
   width: 50%;
 }
 
-.widget-box-title {
+.widget-box-title{
   @extend .card-header;
   color: var(--osc-ink);
   font-size: 1.125rem;
@@ -26,23 +48,22 @@
 .widget-box-title h2,
 .widget-box-title h3,
 .widget-box-title h4,
-.widget-box-title h5 {
-  font-size: 1.125rem;
+.widget-box-title h5{
+  @extend %osc-panel-head-title;
   font-weight: normal;
-  margin: 0;
 }
 
-.widget-box-title .select-box {
+.widget-box-title .select-box{
   inset-inline-end: 0;
   top: 0;
   widows: 50%;
 }
 
-.widget-box-title .select-box-trigger {
+.widget-box-title .select-box-trigger{
   background-color: var(--osc-bench);
 }
 
-.widget-box-content {
+.widget-box-content{
   @extend .card-body;
   background-color: var(--osc-bench);
   // Standard panel padding: 1rem / 16px (DESIGN spacing.base).
@@ -56,14 +77,14 @@
   float: inline-end;
 }
 
-.widget-box h4 {
+.widget-box h4{
   border-bottom: 1px dotted var(--osc-ink-emphasis);
   color: var(--osc-ink-emphasis);
   font-size: 1rem;
   margin: 20px 0 10px;
 }
 
-.widget-box h4.first-title {
+.widget-box h4.first-title{
   margin: 0 0 10px;
 }
 
@@ -78,7 +99,7 @@
   font-size: .875rem;
 }
 
-.widget-box .form-row {
+.widget-box .form-row{
   margin-bottom: 15px;
 }
 
@@ -127,22 +148,137 @@ div.widget-box-content-no-wrapp li a {
 .widgets-builder-grid {
   align-items: start;
   display: grid;
-  gap: 1.25rem;
+  gap: 1.5rem;
   grid-template-columns: minmax(0, 1fr) 22rem;
 
   @media (max-width: 900px) {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
   }
+}
+
+// Hints, section notes and type badges stay at 12px or more, as on the Menus screen.
+.widgets-builder {
+  .osc-section-intro,
+  .form-card-cats,
+  .chip-type {
+    font-size: .875rem;
+  }
+
+  .osc-section-intro {
+    max-width: 75ch;
+  }
+
+  .form-card {
+    padding: .75rem .75rem .875rem;
+  }
+
+  .form-card-head {
+    align-items: flex-start;
+    margin-bottom: .625rem;
+  }
+
+  .form-card-heading {
+    padding-top: .1875rem;
+  }
+
+  .form-card-actions {
+    gap: .75rem;
+    min-height: 1.75rem;
+  }
+}
+
+.widget-count {
+  color: var(--osc-ink-muted);
+  font-size: .875rem;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
 }
 
 .widget-list {
   display: flex;
   flex-direction: column;
-  gap: .4rem;
+  gap: .375rem;
   list-style: none;
   margin: 0;
   min-height: 2.5rem;
   padding: 0;
+}
+
+.widget-row {
+  .chip-grip {
+    align-self: stretch;
+    margin-block: -.4rem;
+    margin-inline-start: -.55rem;
+    padding-inline: .55rem .25rem;
+  }
+
+  .chip-grip:hover {
+    color: var(--osc-ink);
+  }
+
+  // Hidden on the site: struck through and greyed, and its eye button shows the slashed eye.
+  &.is-hidden {
+    .chip-name {
+      color: var(--osc-ink-muted);
+      text-decoration: line-through;
+    }
+
+    .chip-type {
+      text-decoration: line-through;
+    }
+  }
+}
+
+// An empty section: the drop hint sits inside the list's own drop area, as one row-high
+// slot, and steps aside as soon as a widget is dragged over it.
+.widget-list + .js-widget-empty {
+  align-items: center;
+  display: flex;
+  gap: .5rem;
+  justify-content: flex-start;
+  margin-top: -2.5rem;
+  min-height: 2.5rem;
+  padding: .4rem .75rem;
+  pointer-events: none;
+  text-align: start;
+}
+
+.widget-list:has(> li) + .js-widget-empty {
+  display: none !important;
+}
+
+// Drag states. The slot a widget will land in shows as a dashed teal outline; the
+// description of a type dragged in from the palette is dropped so the slot is row-high.
+.widgets-builder {
+  .chip-ghost {
+    background-color: var(--osc-bronze-tint);
+    border: 1px dashed var(--osc-bronze);
+    opacity: 1;
+
+    > * {
+      visibility: hidden;
+    }
+
+    .palette-type-desc,
+    .cf-add-menu {
+      display: none;
+    }
+  }
+
+  .is-drag-chosen {
+    cursor: grabbing;
+  }
+
+  .widget-list .widget-type {
+    .palette-type-desc,
+    .cf-add-menu {
+      display: none;
+    }
+  }
+}
+
+.widget-reorder-error {
+  margin: .5rem 0 0;
 }
 
 // A section the active theme no longer declares. Its widgets still exist and can
@@ -158,6 +294,10 @@ div.widget-box-content-no-wrapp li a {
 }
 
 .widget-section.is-collapsed {
+  .form-card-head {
+    margin-bottom: 0;
+  }
+
   .widget-list,
   .form-empty,
   .widget-reorder-error {
@@ -169,21 +309,23 @@ div.widget-box-content-no-wrapp li a {
   }
 }
 
-// ---- Palette of available types --------------------------------------------
-.palette-group + .palette-group {
-  margin-top: 1.25rem;
+[dir="rtl"] .widget-section.is-collapsed .form-card-toggle .bi {
+  transform: rotate(90deg);
 }
 
+// ---- Palette of available types --------------------------------------------
 .palette-group-title {
   color: var(--osc-ink-muted);
-  font-size: .75rem;
+  font-size: $font-size-label;
   font-weight: 600;
   letter-spacing: .04em;
-  margin: 0 0 .4rem;
+  margin: 0 0 .5rem;
   text-transform: uppercase;
 }
 
 .widget-type {
+  position: relative;
+
   .chip-name {
     white-space: normal;
   }
@@ -192,12 +334,94 @@ div.widget-box-content-no-wrapp li a {
   .chip-grip {
     cursor: grab;
   }
+
+  .cf-add-menu {
+    inset-inline: .5rem;
+    margin-top: 0;
+    position: absolute;
+    top: 100%;
+    z-index: 5;
+  }
 }
 
 .palette-type-desc {
   color: var(--osc-ink-muted);
   font-size: $font-size-label;
   line-height: 1.4;
-  margin: 0;
-  padding: 0 .55rem .5rem 2rem;
+  margin: -.125rem 0 0;
+  padding-block: 0 .55rem;
+  padding-inline: 2rem .75rem;
+}
+
+// Phones: the row keeps its name readable — Delete drops to its icon (it keeps its
+// accessible name), and the controls grow to a thumb-sized target.
+@media (max-width: 575.98px) {
+  .widget-row .chip-btn-text span {
+    @include visually-hidden;
+  }
+
+  .widget-row .chip-btn.chip-btn-text {
+    padding-inline: 0;
+    width: 2.25rem;
+  }
+}
+
+@media (pointer: coarse) {
+  .widgets-builder {
+    .chip-btn,
+    .form-card-toggle {
+      height: 2.25rem;
+      min-width: 2.25rem;
+    }
+  }
+}
+
+// osc_admin_panel_open(): a quiet block that groups fields beside a form. Not a dashboard
+// widget, so no title bar: a plain heading on the white bench, a hairline border, flat.
+.osc-panel {
+  @extend %osc-panel-look;
+  min-width: 0;
+}
+
+.osc-panel-head {
+  align-items: center;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem 0.75rem;
+  padding: 0.875rem 1rem 0;
+
+  h1, h2, h3, h4, h5 {
+    @extend %osc-panel-head-title;
+    text-wrap: balance;
+  }
+}
+
+// The head is a flex row, so its buttons sit at its end; the absolute placement shared with
+// widget boxes would anchor them to the next positioned ancestor instead.
+.osc-panel-head > .osc-panel-actions {
+  margin-inline-start: auto;
+  position: static;
+  transform: none;
+}
+
+.osc-panel-body {
+  padding: 0.75rem 1rem 1rem;
+  position: relative;
+
+  > :last-child {
+    margin-bottom: 0;
+  }
+}
+
+.osc-panel-head + .osc-panel-body {
+  padding-top: 0.75rem;
+}
+
+// Stacked panels keep air between them. A grid or flex parent with its own gap sets this back to 0.
+.osc-panel + .osc-panel {
+  margin-block-start: 1rem;
+}
+
+.osc-editor-side > .osc-panel + .osc-panel {
+  margin-block-start: 0;
 }

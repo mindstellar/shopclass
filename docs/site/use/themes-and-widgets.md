@@ -30,7 +30,7 @@ palette and their own hero copy, which is a settings change, not a theme change.
 
 Each theme is a card carrying its version, its author, a short description and a
 state badge (*Live*, *Installed*), with the buttons that apply to it:
-**Activate**, **Preview**, **Delete**.
+**Activate**, **Preview**, **Delete**. A theme with an update shows an **Update to version X** button.
 
 **Plugins → Manage plugins** works the same way, with **Installed**, **Browse**
 and **Updates** tabs and the same card layout.
@@ -48,6 +48,16 @@ php oc-cli.php market:install storefront --type=theme
 
 `theme:activate` is the way back when a theme breaks the site badly enough that
 you cannot reach the admin panel.
+
+## Plugins a theme needs
+
+A theme can ask for plugins, such as a payment plugin for a shop theme. When you activate it and
+one is missing, **Plugins for this theme** lists them with what each does. **Install and activate
+all** installs them one at a time, and the theme goes live once every required plugin is on.
+Recommended plugins can be skipped.
+
+If you later turn off or remove a required plugin, **Appearance** shows a notice with a **Fix it**
+link back to the same screen. Nothing installs until you click.
 
 ## Before you switch
 
@@ -70,7 +80,7 @@ templates declare which sections exist: a sidebar, a footer column, a strip
 above the listing grid.
 
 **Appearance → Manage widgets** shows every section with what is in it. **Add widget**
-picks a type, then **Add to which section?** places it. Drag to reorder within a
+picks a type, then **Add to which section?** places it. The list names each section by its label; a section the theme no longer declares reads **Unused: slug**. Drag to reorder within a
 section; the order is the order visitors see.
 
 ### Built-in widget types
@@ -79,9 +89,15 @@ section; the order is the order visitors see.
 |---|---|
 | **Rich text** | A block of formatted text. Blank lines become paragraphs. |
 | **Image** | An image from your media library, optionally linking somewhere. |
+| **Menu** | One of your [menus](#menus) as a list of links, with an optional heading. |
 | **Custom Code (HTML / JavaScript)** | Raw markup and script. |
 
 Plugins register further types, which appear in the same picker.
+
+Each typed widget has an eye button. It hides the widget from the site without
+deleting it, and a second click shows it again. A hidden widget keeps its place
+and settings, and its name is struck through in the list. Moderators can hide
+any widget except a Custom Code one.
 
 Only full admins can add a Custom Code widget; moderators cannot.
 
@@ -91,6 +107,64 @@ only code you understand, from a source you trust. A "free analytics snippet"
 from a forum post is the classic way a classifieds site starts serving malware
 to its own users.
 :::
+
+## Menus
+
+**Appearance → Menus** sets the links your theme shows in its header and footer.
+Admins only; moderators cannot edit menus.
+
+- **Main menu and Footer menu.** Until you save them, they show your theme's default
+  menu. A theme without one lists your top categories in the main menu and the pages
+  you show as links in the footer. The editor starts from that list. Once saved,
+  visitors see your list instead.
+- **Add items.** Add a category, a page, a built-in page (Home, Browse, Contact,
+  Publish a listing, Log in, Register) or a link. A built-in page drops out while
+  its feature is switched off. A link needs a label and an
+  address starting with `http://`, `https://` or `/`. Category and page items use
+  their own name unless you give them a label.
+- **Arrange.** Drag the handle. A dashed slot shows where the item will land and
+  says **Inside** another item or **Top level**. Drag up or down to pick the place
+  and left or right to change the level: right puts it under the item above, left
+  moves it out. An item moves with the items under it. **Esc** cancels, and on a
+  phone you press and hold the handle first. With a keyboard, focus the handle:
+  up and down move the item, right puts it under the item above, left moves it
+  out (the arrows swap in right-to-left languages). Each move is announced. Items nest
+  up to three levels, and a menu holds at most 200 items. A category you switch off,
+  or a page you delete, drops out of the menu with the items under it.
+- **Labels in each language.** With more than one language, the pencil opens a
+  label field for each.
+- **Save menu** stores the whole menu. **Use the automatic menu** throws your list
+  away and goes back to the automatic one.
+- **Other menus.** **New menu** makes another one, up to 20, with a name and an id
+  such as `top-bar`. The id starts with a letter and has at most 32 lowercase letters,
+  digits, `-` or `_`; it cannot be changed, and an id already in use is refused. Show
+  the menu with a **Menu** widget, or ask your theme's developer to use its id.
+  **Delete menu** removes it.
+
+How much of a menu shows depends on the theme. If your theme names where it shows a menu, the editor says so and warns when items are nested deeper than the theme shows. If it names none, the editor says to add a **Menu** widget to a section to show one.
+
+## Customise your theme
+
+If your theme supports it, **Appearance → Customise** edits the home page with a
+live preview beside the controls. A theme that does not support it has no
+Customise entry; use **Manage widgets** instead.
+
+- **Sections.** The home page is a list of sections. Reorder them, hide one with
+  the eye, remove it, or add another from the types the theme allows. Click a
+  section to edit its text and images.
+- **Look.** The theme's brand colour, fonts, logo and light or dark default are
+  set in the same screen. Colour and font changes show at once; the rest reload
+  the preview.
+- **Draft and publish.** Every change is saved as your private draft, kept for
+  seven days. Visitors see nothing until you press **Publish**. **Discard**
+  throws the draft away and returns to the published page. If the sections
+  change elsewhere after your draft began, for example on the Widgets screen,
+  Publish asks before it replaces those changes.
+- **Hidden sections.** A hidden section stays in the list, struck through, and
+  can be shown again. It is the same hide switch as on **Manage widgets**.
+- **The preview is for you only.** It works only for a signed-in administrator,
+  is never cached and is hidden from search engines. Moderators cannot
+  customise; they keep **Manage widgets**.
 
 ## Page builder
 

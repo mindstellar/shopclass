@@ -16,11 +16,6 @@
 osc_enqueue_script('tiny_mce');
 osc_enqueue_script('admin-editor');
 
-osc_admin_page(array(
-    'section' => __('Settings'),
-    'title'   => __('Edit email template'),
-));
-
 $email      = __get('email');
 $aEmailVars   = EmailVariables::getInstance()->getVariables($email);
 $aCommonVars  = EmailVariables::getInstance()->getCommonVariables();
@@ -33,7 +28,7 @@ $emailName      = (string)($email['s_internal_name'] ?? '');
 $emailLocales  = array();
 $emailSubjects = array();
 $emailBodies   = array();
-foreach (osc_get_admin_locales() as $emailLocale) {
+foreach (\mindstellar\admin\ui\Field::siteLocales() as $emailLocale) {
     $code                 = $emailLocale['pk_c_code'];
     $emailLocales[$code]  = $emailLocale['s_name'];
     $emailSubjects[$code] = $emailSubmitted[$code]['s_title'] ?? $email['locale'][$code]['s_title'] ?? '';
@@ -42,13 +37,17 @@ foreach (osc_get_admin_locales() as $emailLocale) {
 
 $emailBackUrl = osc_admin_base_url(true) . '?page=emails';
 
-osc_current_admin_theme_path('parts/header.php'); ?>
-<div id="adminEmailForm">
-    <?php
-    osc_admin_page_head(__('Edit email template'), array(
+osc_admin_page(array(
+    'section' => __('Settings'),
+    'title'   => __('Edit email template'),
+    'heading' => __('Edit email template'),
+    'buttons' => array(
         array('label' => __('Back to email templates'), 'url' => $emailBackUrl, 'variant' => 'dim'),
-    ));
-
+    ),
+));
+osc_current_admin_theme_path('parts/header.php'); ?>
+<?php osc_admin_body_open(array('id' => 'adminEmailForm')); ?>
+    <?php
     osc_admin_editor_open(array(
         'id'           => 'email-form',
         'class'        => 'email-editor',
@@ -148,8 +147,8 @@ osc_current_admin_theme_path('parts/header.php'); ?>
     osc_admin_editor_close(array(
         array('label' => __('Save changes'), 'type' => 'submit', 'variant' => 'primary'),
         array('label' => __('Back to email templates'), 'url' => $emailBackUrl, 'variant' => 'dim'),
-    )); ?>
-</div>
+    ));
+    osc_admin_body_close(); ?>
 <script>
     (function () {
         'use strict';
@@ -232,7 +231,7 @@ osc_current_admin_theme_path('parts/header.php'); ?>
             }).then(function (r) { return r.json(); }).then(function (data) {
                 say(data.html || data.msg || '', data.status === '1');
             }).catch(function () {
-                say(<?php echo json_encode(__('An error occurred while sending email')); ?>, false);
+                say(<?php echo json_encode(__('The email could not be sent. Check the mail settings.')); ?>, false);
             }).finally(function () {
                 sendBtn.disabled = false;
             });

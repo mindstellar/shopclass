@@ -125,12 +125,13 @@ osc_add_hook('admin_footer', static function () use ($live, $confirm) { ?>
 
 osc_admin_page(array(
     'section' => __('Tools'),
+    'heading' => __('Backup and restore'),
     'title'   => __('Backup and restore'),
     'help'    => __('Save a copy of your database and your files, and put one back. Backups you save on the server are kept in a folder closed to the web.'),
 ));
 
-osc_current_admin_theme_path('parts/header.php'); ?>
-    <?php osc_admin_page_head(__('Backup and restore')); ?>
+osc_current_admin_theme_path('parts/header.php');
+osc_admin_body_open(); ?>
 
     <?php
     $issues = array();
@@ -138,7 +139,7 @@ osc_current_admin_theme_path('parts/header.php'); ?>
         $issues[] = array(
             'tone'   => 'danger',
             'text'   => __('Your backups folder is open to the web. Anyone who guesses a file name could download a backup.'),
-            'action' => array('label' => __('How to close it'), 'url' => 'https://mindstellar.com/docs/deploy/security/#the-backups-folder'),
+            'action' => array('label' => __('How to close it'), 'url' => \mindstellar\utility\ProjectLinks::SECURITY_BACKUPS),
         );
     }
     if ($address !== '') {
@@ -155,7 +156,7 @@ osc_current_admin_theme_path('parts/header.php'); ?>
         $issues[] = array(
             'tone'   => 'danger',
             'text'   => __('Anyone can read your backups in this bucket. Make the bucket private.'),
-            'action' => array('label' => __('How to close it'), 'url' => 'https://mindstellar.com/docs/deploy/security/#backups-in-a-bucket'),
+            'action' => array('label' => __('How to close it'), 'url' => \mindstellar\utility\ProjectLinks::SECURITY_BACKUPS_BUCKET),
         );
     }
     if ($plain) {
@@ -171,9 +172,7 @@ osc_current_admin_theme_path('parts/header.php'); ?>
     <?php if ($live) {
         $words   = BackupService::progress($state);
         $restore = $state['kind'] === 'restore'; ?>
-        <div class="callout-<?php echo $restore ? 'warning' : 'info'; ?> callout-block backup-callout" id="backup-run"
-             data-status-url="<?php echo osc_esc_html($poll); ?>"
-             data-done-url="<?php echo osc_esc_html(osc_admin_base_url(true) . '?page=tools&action=backup'); ?>">
+        <?php ob_start(); ?>
             <div class="backup-callout-body backup-callout-stack">
                 <p class="backup-callout-title"><?php echo osc_esc_html($words['title']); ?></p>
                 <?php if ($restore) { ?>
@@ -192,14 +191,22 @@ osc_current_admin_theme_path('parts/header.php'); ?>
                 )); ?>
                 <p class="backup-callout-note"><?php _e('This keeps going while the page is open. With cron set up it also carries on if you close it.'); ?></p>
             </div>
-        </div>
+        <?php osc_admin_callout($restore ? 'warning' : 'info', (string) ob_get_clean(), array(
+            'html'  => true,
+            'id'    => 'backup-run',
+            'class' => 'backup-callout',
+            'attrs' => array(
+                'data-status-url' => $poll,
+                'data-done-url'   => osc_admin_base_url(true) . '?page=tools&action=backup',
+            ),
+        )); ?>
         <?php if (!$restore) {
             osc_admin_form_open(array('page' => 'tools', 'action' => 'backup_cancel', 'id' => 'backup-cancel-form', 'horizontal' => false));
             osc_admin_form_close(null, array('horizontal' => false));
         } ?>
     <?php } elseif ($status === 'failed') {
         $failure = BackupService::failure($state); ?>
-        <div class="callout-danger callout-block backup-callout" role="alert">
+        <?php ob_start(); ?>
             <div class="backup-callout-body">
                 <div class="backup-callout-text">
                     <p class="backup-callout-title"><?php echo osc_esc_html(array_shift($failure['lines'])); ?></p>
@@ -219,9 +226,9 @@ osc_current_admin_theme_path('parts/header.php'); ?>
                     } ?>
                 </div>
             </div>
-        </div>
+        <?php osc_admin_callout('danger', (string) ob_get_clean(), array('html' => true, 'class' => 'backup-callout', 'role' => 'alert')); ?>
     <?php } elseif ($status === 'done' && ($state['where'] ?? '') === 'download') { ?>
-        <div class="callout-success callout-block backup-callout">
+        <?php ob_start(); ?>
             <div class="backup-callout-body">
                 <div class="backup-callout-text">
                     <p class="backup-callout-title"><?php printf(
@@ -239,10 +246,10 @@ osc_current_admin_theme_path('parts/header.php'); ?>
                     <?php $postButton('backup_download', __('Download now'), array('name' => $state['name']), 'primary'); ?>
                 </div>
             </div>
-        </div>
+        <?php osc_admin_callout('success', (string) ob_get_clean(), array('html' => true, 'class' => 'backup-callout')); ?>
     <?php } elseif ($notice !== null) {
         $lines = array_values(array_filter($notice['lines'])); ?>
-        <div class="callout-<?php echo $notice['tone'] === 'success' ? 'success' : 'info'; ?> callout-block backup-callout" role="status">
+        <?php ob_start(); ?>
             <div class="backup-callout-body">
                 <div class="backup-callout-text">
                     <p class="backup-callout-title"><?php echo osc_esc_html(array_shift($lines)); ?></p>
@@ -254,10 +261,10 @@ osc_current_admin_theme_path('parts/header.php'); ?>
                     <?php $postButton('backup_dismiss', __('Dismiss')); ?>
                 </div>
             </div>
-        </div>
+        <?php osc_admin_callout($notice['tone'] === 'success' ? 'success' : 'info', (string) ob_get_clean(), array('html' => true, 'class' => 'backup-callout', 'role' => 'status')); ?>
     <?php } ?>
 
-    <?php osc_admin_form_section(__('Make a backup'), array(
+    <?php osc_admin_section(__('Make a backup'), array(
         'intro' => __('Save a copy of your site. Do it before an update, and now and then anyway.'),
     )); ?>
     <?php osc_admin_form_open(array('page' => 'tools', 'action' => 'backup_start', 'id' => 'backup-form')); ?>
@@ -299,9 +306,7 @@ osc_current_admin_theme_path('parts/header.php'); ?>
         ?>
         <?php if ($offload) { ?>
             <?php osc_admin_form_row_open(''); ?>
-                <div class="callout-info callout-block" id="backup-bucket-note">
-                    <?php _e('Photos live in your S3 bucket and are not copied. They stay there. Turn on versioning in the bucket to keep old copies.'); ?>
-                </div>
+                <?php osc_admin_callout('info', __('Photos live in your S3 bucket and are not copied. They stay there. Turn on versioning in the bucket to keep old copies.'), array('id' => 'backup-bucket-note')); ?>
             <?php osc_admin_form_row_close(); ?>
         <?php } ?>
         <?php if ($locked) { ?>
@@ -317,9 +322,9 @@ osc_current_admin_theme_path('parts/header.php'); ?>
             'attrs'   => $locked ? array('disabled' => 'disabled') : array(),
         ),
     )); ?>
+    <?php osc_admin_section_close(); ?>
 
-    <?php osc_admin_form_section(__('Saved backups'), array(
-        'spaced'     => true,
+    <?php osc_admin_section(__('Saved backups'), array(
         'intro_html' => $list === array() ? '' : osc_esc_html($bucket !== null
             ? sprintf(__('Newest first. Kept: the last %1$d on the server and the last %1$d in the bucket.'), $keep)
             : sprintf(__('Newest first. Kept: the last %d on the server.'), $keep))
@@ -331,56 +336,52 @@ osc_current_admin_theme_path('parts/header.php'); ?>
             : __('The bucket could not be read, so backups saved there are not listed. Check the connection in Settings > Storage.')); ?></p>
     <?php } ?>
     <?php if ($list === array()) { ?>
-        <p class="text-muted mb-0" id="backup-list-empty"><?php _e('No saved backups yet. Downloads are not kept.'); ?></p>
+        <?php osc_admin_empty(array('id' => 'backup-list-empty', 'title' => __('No saved backups yet. Downloads are not kept.'))); ?>
     <?php } else { ?>
-        <div class="table-responsive">
-            <table class="table" id="backup-list">
-                <thead>
-                <tr>
-                    <th><?php _e('Date'); ?></th>
-                    <th><?php _e('What'); ?></th>
-                    <th><?php _e('Where'); ?></th>
-                    <th><?php _e('Size'); ?></th>
-                    <th><span class="visually-hidden"><?php _e('Actions'); ?></span></th>
-                    <th><span class="visually-hidden"><?php _e('Delete'); ?></span></th>
-                </tr>
-                </thead>
-                <tbody>
-                <?php foreach ($list as $i => $row) {
-                    $words = $describe($row); ?>
-                    <tr>
-                        <td class="backup-when"><?php echo osc_esc_html($words['when']); ?></td>
-                        <td class="backup-meta-cell backup-meta-first"><?php echo osc_esc_html($words['what']); ?>
-                            <?php if ($row['kind'] === 'safety') { ?>
-                                <span class="backup-sub"><?php _e('made before a restore'); ?></span>
-                            <?php } ?>
-                        </td>
-                        <td class="backup-meta-cell"><?php echo ($row['where'] ?? '') === 'bucket' ? osc_esc_html(__('Bucket')) : osc_esc_html(__('Server')); ?></td>
-                        <td class="backup-meta-cell"><?php echo osc_esc_html($words['size']); ?></td>
-                        <td>
-                            <div class="backup-actions">
-                                <?php
-                                $postButton('backup_download', __('Download'), $names($row));
-                                if ($locked && !$noWeb) {
-                                    osc_admin_action_button(array('label' => __('Restore…'), 'attrs' => array('disabled' => 'disabled')));
-                                } elseif (!$noWeb) {
-                                    osc_admin_action_button(array(
-                                        'label' => __('Restore…'),
-                                        'url'   => osc_admin_base_url(true) . '?page=tools&action=backup&confirm=' . rawurlencode($row['name'])
-                                            . (($row['where'] ?? '') === 'bucket' ? '&from=bucket' : ''),
-                                    ));
-                                } ?>
-                            </div>
-                        </td>
-                        <td class="backup-delete">
-                            <button type="button" class="btn btn-sm btn-link backup-delete-btn"
-                                    data-osc-dialog-open="#backup-delete-<?php echo (int) $i; ?>"<?php echo $demo ? ' disabled' : ''; ?>><?php _e('Delete'); ?></button>
-                        </td>
-                    </tr>
-                <?php } ?>
-                </tbody>
-            </table>
-        </div>
+        <?php
+        $tableRows = array();
+        foreach ($list as $i => $row) {
+            $words = $describe($row);
+            $tableRows[] = array(
+                'when' => array('html' => osc_esc_html($words['when']), 'class' => 'backup-when'),
+                'what' => array('class' => 'backup-meta-cell backup-meta-first', 'render' => static function () use ($words, $row): void {
+                    echo osc_esc_html($words['what']);
+                    if ($row['kind'] === 'safety') { ?>
+                        <span class="backup-sub"><?php _e('made before a restore'); ?></span>
+                    <?php }
+                }),
+                'where' => array('html' => osc_esc_html(($row['where'] ?? '') === 'bucket' ? __('Bucket') : __('Server')), 'class' => 'backup-meta-cell'),
+                'size'  => array('html' => osc_esc_html($words['size']), 'class' => 'backup-meta-cell'),
+                'actions' => array('render' => static function () use ($row, $postButton, $names, $locked, $noWeb): void { ?>
+                    <div class="backup-actions">
+                        <?php
+                        $postButton('backup_download', __('Download'), $names($row));
+                        if ($locked && !$noWeb) {
+                            osc_admin_action_button(array('label' => __('Restore…'), 'attrs' => array('disabled' => 'disabled')));
+                        } elseif (!$noWeb) {
+                            osc_admin_action_button(array(
+                                'label' => __('Restore…'),
+                                'url'   => osc_admin_base_url(true) . '?page=tools&action=backup&confirm=' . rawurlencode($row['name'])
+                                    . (($row['where'] ?? '') === 'bucket' ? '&from=bucket' : ''),
+                            ));
+                        } ?>
+                    </div>
+                <?php }),
+                'delete' => array('class' => 'backup-delete', 'render' => static function () use ($i, $demo): void { ?>
+                    <button type="button" class="btn btn-sm btn-link backup-delete-btn"
+                            data-osc-dialog-open="#backup-delete-<?php echo (int) $i; ?>"<?php echo $demo ? ' disabled' : ''; ?>><?php _e('Delete'); ?></button>
+                <?php }),
+            );
+        }
+        osc_admin_table(array(
+            'when'    => array('label' => __('Date'), 'col_name' => false),
+            'what'    => array('label' => __('What'), 'col_name' => false),
+            'where'   => array('label' => __('Where'), 'col_name' => false),
+            'size'    => array('label' => __('Size'), 'col_name' => false),
+            'actions' => array('label' => __('Actions'), 'hide_label' => true, 'col_name' => false),
+            'delete'  => array('label' => __('Delete'), 'hide_label' => true, 'col_name' => false),
+        ), $tableRows, array('id' => 'backup-list'));
+        ?>
         <?php foreach ($list as $i => $row) {
             $words = $describe($row);
             osc_admin_confirm_dialog(array(
@@ -392,17 +393,15 @@ osc_current_admin_theme_path('parts/header.php'); ?>
             ));
         } ?>
     <?php } ?>
+    <?php osc_admin_section_close(); ?>
 
-    <div id="restore">
-        <?php osc_admin_form_section(__('Restore from a file'), array('spaced' => true)); ?>
+    <?php osc_admin_section(__('Restore from a file'), array('id' => 'restore')); ?>
         <?php if ($noWeb) { ?>
             <p class="text-muted mb-0" id="backup-restore-off"><?php echo osc_esc_html($offLine); ?></p>
         <?php } else { ?>
         <?php osc_admin_form_open(array('page' => 'tools', 'action' => 'backup_upload', 'id' => 'backup-upload-form', 'upload' => true)); ?>
             <?php osc_admin_form_row_open(''); ?>
-                <div class="callout-danger callout-block">
-                    <?php _e("Restoring replaces what is on the site now. It cannot be undone. A safety copy of today's database is saved first."); ?>
-                </div>
+                <?php osc_admin_callout('danger', __("Restoring replaces what is on the site now. It cannot be undone. A safety copy of today's database is saved first.")); ?>
             <?php osc_admin_form_row_close(); ?>
             <?php osc_admin_field(array(
                 'type'     => 'file',
@@ -425,7 +424,8 @@ osc_current_admin_theme_path('parts/header.php'); ?>
             ),
         )); ?>
         <?php } ?>
-    </div>
+    <?php osc_admin_section_close(); ?>
+<?php osc_admin_body_close(); ?>
 
     <?php if ($confirm !== null) {
         $manifest = $confirm['manifest'];
@@ -480,7 +480,7 @@ osc_current_admin_theme_path('parts/header.php'); ?>
         $passwordField = (string) ob_get_clean();
         $body .= '<div class="backup-reauth">';
         if ($reauth !== '') {
-            $body .= '<div class="callout-danger callout-block" role="alert">' . osc_esc_html($reauth) . '</div>';
+            $body .= \mindstellar\admin\ui\Form::callout('danger', $reauth, array('role' => 'alert'));
         }
         $body .= '<div class="backup-reauth-field"><label class="form-label" for="backup-reauth-password">' . osc_esc_html(__('Your password')) . '</label>' . $passwordField . '</div>';
         if ($twoStep) {

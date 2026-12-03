@@ -1,7 +1,7 @@
 INSERT INTO /*TABLE_PREFIX*/t_currency (pk_c_code, s_name, s_description, b_enabled) VALUES
-    ('GBP', 'United Kingdom pound', 'Pound £', true),
-    ('USD', 'United States dollar', 'Dollar US$', true),
-    ('EUR', 'European Union euro', 'Euro €', true);
+    ('GBP', 'United Kingdom pound', '£', true),
+    ('USD', 'United States dollar', '$', true),
+    ('EUR', 'European Union euro', '€', true);
 
 INSERT INTO /*TABLE_PREFIX*/t_preference VALUES
     ('osclass', 'version','/*OSCLASS_VERSION*/', 'STRING')
@@ -23,12 +23,13 @@ INSERT INTO /*TABLE_PREFIX*/t_preference VALUES
     ,('osclass', 'avatar_dimensions', '200x200', 'STRING')
     ,('osclass', 'dateFormat', 'F j, Y', 'STRING')
     ,('osclass', 'timeFormat', 'g:i a', 'STRING')
-    ,('osclass', 'timezone', 'Europe/Madrid', 'STRING')
+    ,('osclass', 'timezone', 'UTC', 'STRING')
     ,('osclass', 'weekStart', '0', 'STRING')
     ,('osclass', 'csrf_name', 'CSRF', 'STRING')
     ,('osclass', 'moderate_comments', '0', 'INTEGER')
     ,('osclass', 'moderate_items', '-1', 'INTEGER')
     ,('osclass', 'reg_user_post', '0', 'BOOLEAN')
+    ,('osclass', 'item_contact_name_required', '0', 'BOOLEAN')
     ,('osclass', 'num_rss_items', '50', 'INTEGER')
     ,('osclass', 'active_plugins', '', 'STRING')
     ,('osclass', 'installed_plugins', '', 'STRING')
@@ -50,6 +51,8 @@ INSERT INTO /*TABLE_PREFIX*/t_preference VALUES
     ,('osclass', 'enabled_user_registration', '1', 'BOOLEAN')
     ,('osclass', 'enabled_users','1', 'BOOLEAN')
     ,('osclass', 'enabled_comments', '1', 'BOOLEAN')
+    ,('osclass', 'enabled_messaging', '0', 'BOOLEAN')
+    ,('osclass', 'enabled_push', '0', 'BOOLEAN')
     ,('osclass', 'use_imagick', '0', 'BOOLEAN')
     ,('osclass', 'force_aspect_image', '1', 'BOOLEAN')
     ,('osclass', 'warn_expiration', '0', 'INTEGER')
@@ -99,6 +102,8 @@ INSERT INTO /*TABLE_PREFIX*/t_preference VALUES
     ,('osclass', 'rewrite_user_profile', 'user/profile', 'STRING')
     ,('osclass', 'rewrite_user_items', 'user/items', 'STRING')
     ,('osclass', 'rewrite_user_alerts', 'user/alerts', 'STRING')
+    ,('osclass', 'rewrite_messages', 'user/messages', 'STRING')
+    ,('osclass', 'rewrite_messages_thread', 'user/messages', 'STRING')
     ,('osclass', 'rewrite_billing_wallet', 'user/credits', 'STRING')
     ,('osclass', 'rewrite_billing_buy', 'user/credits/buy', 'STRING')
     ,('osclass', 'rewrite_billing_orders', 'user/orders', 'STRING')
@@ -140,6 +145,10 @@ INSERT INTO /*TABLE_PREFIX*/t_preference VALUES
     ,('osclass', 'watermark_text_color', '', 'STRING')
     ,('osclass', 'watermark_place', 'centre', 'STRING')
     ,('osclass', 'watermark_opacity', '100', 'INTEGER')
+    ,('osclass', 'site_mode', 'classifieds', 'STRING')
+    ,('osclass', 'search_count_cap', '1000', 'INTEGER')
+    ,('osclass', 'facet_ready', '1', 'BOOLEAN')
+    ,('osclass', 'facet_built_at', CAST(UTC_TIMESTAMP() AS CHAR), 'STRING')
     ,('osclass', 'watermark_image', '', 'STRING')
     ,('osclass', 'last_version_check', '', 'STRING')
     ,('osclass', 'auto_update', 'disabled', 'STRING')

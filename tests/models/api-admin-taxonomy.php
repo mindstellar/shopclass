@@ -26,6 +26,7 @@ $admin = api_admin_boot('osc_models_api_admin_taxonomy');
 
 $p        = DB_TABLE_PREFIX;
 $locale   = seed_locale($admin);
+seed_locale($admin, 'de_DE', 'Deutsch');
 seed_currency($admin);
 seed_currency($admin, 'EUR', 'Euro');
 $country  = seed_country($admin, 'US', 'United States');
@@ -101,6 +102,27 @@ pin('switching it on again', ['1', '1'], [
     $admin->query("SELECT b_enabled FROM {$p}t_category WHERE pk_i_id = $cars")->fetch_row()[0],
     $admin->query("SELECT b_enabled FROM {$p}t_item WHERE pk_i_id = $car")->fetch_row()[0],
 ]);
+$r     = $call('POST', 'admin/categories', ['parent_id' => $cars, 'translations' => ['en_US' => ['name' => 'Sedans']]], $boss);
+$sedan = (int) ($r->body()['data']['id'] ?? 0);
+pin('no declared depth: a third level is allowed', 201, $r->status());
+$call('PATCH', 'admin/categories/' . $cars, ['enabled' => false], $boss);
+pin('switching a level-2 category off takes its level-3 child with it', ['0', '0'], [
+    $admin->query("SELECT b_enabled FROM {$p}t_category WHERE pk_i_id = $sedan")->fetch_row()[0],
+    $admin->query("SELECT b_enabled FROM {$p}t_item WHERE pk_i_id = $car")->fetch_row()[0],
+]);
+$call('PATCH', 'admin/categories/' . $cars, ['enabled' => true], $boss);
+$ends = static fn (): string => (string) $admin->query("SELECT dt_expiration FROM {$p}t_item WHERE pk_i_id = $car")->fetch_row()[0];
+$call('PATCH', 'admin/categories/' . $cars, ['expiration_days' => 30], $boss);
+pin('PATCH expiration_days 30 gives the listings new end dates', true, $ends() !== '9999-12-31 23:59:59');
+$call('PATCH', 'admin/categories/' . $cars, ['expiration_days' => 0], $boss);
+pin('PATCH expiration_days 0 clears the listings\' end dates', '9999-12-31 23:59:59', $ends());
+$apiPath = ['page' => 'api'];
+osc_set_preference('category_depth', '2');
+osc_reset_preferences();
+pin('a third level over the stored limit is 422 on /parent_id', [422, '/parent_id'], $pointer($call('POST', 'admin/categories', ['parent_id' => $cars, 'translations' => ['en_US' => ['name' => 'Coupes']]], $boss, [], $apiPath)));
+pin('a second level is still allowed', 201, $call('POST', 'admin/categories', ['parent_id' => $vehicles, 'translations' => ['en_US' => ['name' => 'Bikes']]], $boss, [], $apiPath)->status());
+osc_delete_preference('category_depth');
+osc_reset_preferences();
 pin('DELETE: 204', 204, $call('DELETE', 'admin/categories/' . $vans, null, $boss)->status());
 pin('a deleted category is gone and answers 404 again', [0, 404], [
     (int) $admin->query("SELECT COUNT(*) FROM {$p}t_category WHERE pk_i_id = $vans")->fetch_row()[0], $call('DELETE', 'admin/categories/' . $vans, null, $boss)->status(),
@@ -113,6 +135,17 @@ pin('matches the schema', [], api_admin_schema_errors('CurrencyDocument', $r));
 pin('Location names it, and a GET there reads it', ['http://localhost/api/v1/admin/currencies/GBP', 200, 'GBP', 404], [
     $r->header('Location'), $call('GET', 'admin/currencies/GBP', null, $boss)->status(), $call('GET', 'admin/currencies/GBP', null, $boss)->body()['data']['code'] ?? null, $call('GET', 'admin/currencies/ZZZ', null, $boss)->status(),
 ]);
+$r = $call('POST', 'admin/currencies', ['code' => 'JPY', 'name' => 'Yen', 'symbol' => '¥'], $boss);
+pin('a new JPY gets 0 decimals from ISO', [201, 0], [$r->status(), $r->body()['data']['decimals'] ?? null]);
+pin('and USD in the public list shows 2, JPY 0', [2, 0], (static function () use ($call, $boss): array {
+    $by = array_column($call('GET', 'currencies', null, $boss)->body()['data'] ?? [], 'decimals', 'code');
+    return [$by['USD'] ?? null, $by['JPY'] ?? null];
+})());
+$r = $call('PATCH', 'admin/currencies/JPY', ['decimals' => 3], $boss);
+pin('PATCH decimals 3 saves', [200, 3, 3], [$r->status(), $r->body()['data']['decimals'] ?? null, $call('GET', 'admin/currencies/JPY', null, $boss)->body()['data']['decimals'] ?? null]);
+$r = $call('PATCH', 'admin/currencies/JPY', ['decimals' => 7], $boss);
+pin('decimals 7 is 422 at /decimals', [422, true], [$r->status(), str_contains((string) json_encode($r->body()), '/decimals')]);
+$call('DELETE', 'admin/currencies/JPY', null, $boss);
 pin('the same code again is 409', '409 conflict', api_admin_code($call('POST', 'admin/currencies', ['code' => 'GBP', 'name' => 'Pound two'], $boss)));
 $racer = new class () extends \Currency {
     public function insert($values)
@@ -202,6 +235,31 @@ pin('DELETE a region takes its cities: 204', [204, 0], [
     $call('DELETE', 'admin/regions/' . $beta, null, $boss)->status(), (int) $admin->query("SELECT COUNT(*) FROM {$p}t_city WHERE pk_i_id = $bcity")->fetch_row()[0],
 ]);
 pin('an unknown location is 404', 404, $call('DELETE', 'admin/cities/99999', null, $boss)->status());
+
+harness_section('location names per language');
+$names = static fn (Response $r): array => (array) ($r->body()['data']['names'] ?? ['missing']);
+$r     = $call('POST', 'admin/regions', ['country' => 'US', 'name' => 'Bavaria'], $boss);
+$bav   = (int) ($r->body()['data']['id'] ?? 0);
+pin('POST returns names: {}', [201, []], [$r->status(), $names($r)]);
+pin('names is a JSON object even when empty', '{}', json_encode($r->body()['data']['names'] ?? null));
+$r = $call('PATCH', 'admin/regions/' . $bav, ['names' => ['de_DE' => 'Bayern']], $boss);
+pin('PATCH names: saved, name unchanged', [200, ['de_DE' => 'Bayern'], 'Bavaria'], [$r->status(), $names($r), $r->body()['data']['name'] ?? null]);
+pin('matches the schema with names', [], api_admin_schema_errors('RegionDocument', $r));
+pin('GET reads names back', ['de_DE' => 'Bayern'], $names($call('GET', 'admin/regions/' . $bav, null, $boss)));
+pin('PATCH a slug alone keeps names', ['de_DE' => 'Bayern'], $names($call('PATCH', 'admin/regions/' . $bav, ['slug' => 'bavaria-x'], $boss)));
+pin('a blank name deletes it', [], $names($call('PATCH', 'admin/regions/' . $bav, ['names' => ['de_DE' => '']], $boss)));
+pin('a language the site lacks is 422', [422, '/names/xx_XX'], $pointer($call('PATCH', 'admin/regions/' . $bav, ['names' => ['xx_XX' => 'x']], $boss)));
+pin('tags are cleaned out', ['de_DE' => 'Bayern'], $names($call('PATCH', 'admin/regions/' . $bav, ['names' => ['de_DE' => '<b>Bayern</b>']], $boss)));
+pin('a name over 100 characters is 422', 422, $call('PATCH', 'admin/regions/' . $bav, ['names' => ['de_DE' => str_repeat('a', 101)]], $boss)->status());
+$r   = $call('POST', 'admin/cities', ['region_id' => $bav, 'name' => 'Munich'], $boss);
+$mun = (int) ($r->body()['data']['id'] ?? 0);
+pin('a new city has names: {}', [], $names($r));
+$r = $call('PATCH', 'admin/cities/' . $mun, ['names' => ['de_DE' => 'München']], $boss);
+pin('PATCH a city\'s names', [200, ['de_DE' => 'München'], 'Munich'], [$r->status(), $names($r), $r->body()['data']['name'] ?? null]);
+pin('city matches the schema', [], api_admin_schema_errors('CityDocument', $r));
+pin('a city slug patch keeps names', ['de_DE' => 'München'], $names($call('PATCH', 'admin/cities/' . $mun, ['slug' => 'muc'], $boss)));
+pin('a city language the site lacks is 422', [422, '/names/xx_XX'], $pointer($call('PATCH', 'admin/cities/' . $mun, ['names' => ['xx_XX' => 'x']], $boss)));
+pin('the public region list still carries no names', false, array_key_exists('names', $call('GET', 'countries/US/regions', null, $boss)->body()['data'][0] ?? []));
 
 harness_section('names and texts are cleaned as the admin screens clean them');
 $text = static fn (string $sql): ?string => $admin->query($sql)->fetch_row()[0] ?? null;

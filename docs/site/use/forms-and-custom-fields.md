@@ -73,14 +73,17 @@ Editing a field opens its settings beside the form:
 
 ![A field's editor: locale tabs for its name, a type picker, a required checkbox, placeholder, help text, default value, a conditional-logic selector and an advanced options section.](../images/forms/forms-field-editor.png)
 
-- **Name** has a tab per active language. The default language is
-  required; see [languages](/docs/use/languages/).
+- **Name** has a tab per active language. The site default language
+  is required; see [languages](/docs/use/languages/).
 - **This field is required** makes it mandatory on the publish form.
 - **Placeholder**, **Help text** and **Default value** turn a bare input
   into one a seller can answer without guessing.
 - **Advanced options** holds the rest, including *Tick to allow searches by
   this field* (see [making fields searchable](#making-fields-searchable)),
-  and, for a URL field, *Tick to open links in new tab*. A URL field takes only
+  *Tick to hide this field from visitors* (for a private answer such as a
+  terms checkbox: the poster and admins still see it, the listing page and
+  the public API do not; a hidden field cannot also be searchable), and,
+  for a URL field, *Tick to open links in new tab*. A URL field takes only
   `http` and `https` addresses.
 
 ## Reused fields change everywhere
@@ -141,8 +144,13 @@ There is no deadline to do this, but doing it means one place to look.
 
 A form can also sit on a **page**, to collect enquiries rather than
 describe a listing: a contact form, an application, a request form.
+Tick **Available as a block** in the form's settings, then place it on a page
+in the page builder.
 
-**Forms → Submissions** shows what has come in.
+**Forms → Submissions** shows what has come in. Its form filter lists only block
+forms, plus any other form that still has submissions, marked *(not used as a
+block)*. The **Submissions** menu entry appears once a form is a block or a
+submission exists.
 
 ![The Submissions screen, listing responses to a form with their status and the date received.](../images/forms/forms-submissions.png)
 

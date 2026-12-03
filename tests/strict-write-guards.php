@@ -45,6 +45,7 @@ require_once __DIR__ . '/lib/scratchdb.php';
 require_once __DIR__ . '/lib/harness.php';
 
 $admin = scratchdb_session('osc_strict_write_guards');
+scratchdb_pin_site_mode($admin, 'classifieds');
 
 /*
  * Stand-ins the action classes reach through, all guarded. They are the same ones
@@ -661,7 +662,7 @@ $lastTitle = static function () use ($admin, $prefix): string {
 $before = $itemCount();
 pin(
     'a 150-character title is refused by name',
-    "Title too long (en_US).\n",
+    "Title too long (English).\n",
     $publish(array('title' => array('en_US' => $longTitle)))
 );
 pin('and no listing was written', $before, $itemCount());
@@ -733,7 +734,7 @@ $editItemAs = static function (array $overrides, bool $isAdmin = false) use ($it
 $rowBefore = $itemRow();
 pin(
     'an over-long title is refused on edit too',
-    "Title too long (en_US).\n",
+    "Title too long (English).\n",
     $editItemAs(array('title' => array('en_US' => $longTitle)))
 );
 pin('and the listing is untouched', $rowBefore, $itemRow());

@@ -14,7 +14,8 @@
  */
 
 osc_admin_page(array(
-    'section' => __('Listings'),
+    'section' => osc_mode_text(__('Listings'), __('Products')),
+    'heading' => __('Comments'),
     'title'   => __('Comments'),
     'help'    => __('Manage the comments that users publish on the listings on your site.'
                     . ' You can also edit, delete, activate or block comments.'),
@@ -36,8 +37,7 @@ $columns = $aData['aColumns'];
 $rows    = $aData['aRows'];
 
 osc_current_admin_theme_path('parts/header.php'); ?>
-<?php osc_admin_page_head(__('Comments')); ?>
-<div class="relative">
+<?php osc_admin_body_open(array('class' => 'relative')); ?>
     <?php // "Hidden comments" was a lone button floating beside the table. It is a filter,
           // so it belongs in the filter bar with the search, not off on its own.?>
     <?php osc_admin_list_filter(array(
@@ -73,48 +73,19 @@ osc_current_admin_theme_path('parts/header.php'); ?>
           data-dialog-open="false">
         <input type="hidden" name="page" value="comments"/>
         <input type="hidden" name="action" value="bulk_actions"/>
-        <div class="table-contains-actions">
-            <table class="table" cellpadding="0" cellspacing="0">
-                <thead>
-                <tr>
-                    <?php foreach ($columns as $k => $v) {
-                        if ($direction === 'desc') {
-                            echo '<th class="col-' . $k . ' ' . ($sort == $k ? ('sorting_desc') : '') . '">' . $v . '</th>';
-                        } else {
-                            echo '<th class="col-' . $k . ' ' . ($sort == $k ? ('sorting_asc') : '') . '">' . $v . '</th>';
-                        }
-                    } ?>
-                </tr>
-                </thead>
-                <tbody>
-                <?php if (count($rows) > 0) { ?>
-                    <?php foreach ($rows as $key => $row) { ?>
-                        <tr class="<?php echo implode(
-                            ' ',
-                            osc_apply_filter('datatable_comment_class', array(), $aRawRows[$key], $row)
-                        ); ?>">
-                            <?php foreach ($row as $k => $v) { ?>
-                                <?php // Status becomes a badge. Wrapped here in the theme, not in the DataTable, so the
-                                          // `comments_processing_row` filter still hands plugins the plain word.?>
-                                <td class="col-<?php echo $k; ?>" data-col-name="<?php echo osc_admin_col_name($columns, $k); ?>"><?php
-                                        echo $k === 'status' ? '<span class="osc-status">' . $v . '</span>' : $v;
-                                ?></td>
-                            <?php } ?>
-                        </tr>
-                    <?php } ?>
-                <?php } else {
-                    osc_admin_table_empty(count($columns), array(
-                        'icon'  => 'bi-chat-left-text',
-                        'title' => __('No comments to moderate'),
-                        'text'  => __('Comments visitors leave on listings appear here for approval.'),
-                    ));
-                } ?>
-                </tbody>
-            </table>
-            <div id="table-row-actions"></div><!-- used for table actions -->
-        </div>
+        <?php
+        osc_admin_data_table($aData, array(
+            'sort'      => $sort,
+            'direction' => $direction,
+            'row_class' => static fn ($key, $row) => osc_apply_filter('datatable_comment_class', array(), $aRawRows[$key], $row),
+            'empty'     => array(
+                'title' => __('No comments to moderate'),
+                'text'  => __('Comments visitors leave on listings appear here for approval.'),
+            ),
+        ));
+        ?>
     </form>
-</div>
+<?php osc_admin_body_close(); ?>
 <?php
 osc_admin_pagination($aData);
 ?>

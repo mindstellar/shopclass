@@ -232,6 +232,10 @@ function meta_title()
                 case ('delete'):
                     $text = __('Delete your account');
                     break;
+                case ('addresses'):
+                case ('addresses_post'):
+                    $text = __('Addresses');
+                    break;
             }
             break;
         case ('billing'):
@@ -321,7 +325,9 @@ function osc_search_meta_description()
 
     $total = (int)osc_search_total_items();
     if ($total > 0) {
-        $text .= ' - ' . sprintf(_n('%d listing', '%d listings', $total), $total);
+        $text .= ' - ' . (osc_search_total_capped()
+            ? sprintf(_n('%s listing', '%s listings', $total), osc_search_total_text())
+            : sprintf(_n('%d listing', '%d listings', $total), $total));
     }
     $text .= '.';
 
@@ -567,6 +573,16 @@ function _osc_admin_toolbar_init()
 
 // and we hook our function via
 osc_add_hook('init_admin', '_osc_admin_toolbar_init');
+
+osc_add_hook('theme_activate', array(\mindstellar\category\CategoryDepth::class, 'activated'));
+if (defined('OC_ADMIN') && OC_ADMIN) {
+    osc_add_hook('after_init_web_theme', array(\mindstellar\category\CategoryDepth::class, 'sync'));
+}
+
+osc_add_hook('theme_activate', array(\mindstellar\menu\MenuService::class, 'placesCleared'));
+if (defined('OC_ADMIN') && OC_ADMIN) {
+    osc_add_hook('after_init_web_theme', array(\mindstellar\menu\MenuService::class, 'syncPlaces'));
+}
 
 /**
  * Draws admin toolbar
@@ -990,6 +1006,7 @@ if (osc_tinymce_frontend()) {
  * queue background jobs instead, which keep going until nothing matches.
  *
  * @return int
+ * @deprecated since 7.1.0, removed in 8.0; use Cleanup::getInstance()->purge($rule, Cleanup::days($rule), Cleanup::batchLimit())
  */
 function osc_run_cleanup()
 {
@@ -1006,8 +1023,42 @@ function osc_run_cleanup()
 }
 osc_add_hook('cron_daily', array(\mindstellar\job\CleanupJobs::class, 'queue'));
 osc_add_hook('cron_daily', array(\mindstellar\upgrade\AutoSecurityUpdate::class, 'run'));
+osc_add_hook('cron_daily', array(\mindstellar\listing\ListingHoldJobs::class, 'queueSweep'));
 // Catches city and region centres edited in the admin or the API, which no import queues.
 osc_add_hook('cron_weekly', array(\mindstellar\listing\ListingPointJobs::class, 'queue'));
+
+// Back-in-stock and price-drop alerts are mailed by a job queued on these changes.
+osc_add_hook('variant_stock_changed', array(\mindstellar\listing\ProductAlerts::class, 'stockChanged'));
+osc_add_hook('variant_price_changed', array(\mindstellar\listing\ProductAlerts::class, 'priceChanged'));
+// The wishlist lives in t_key_value, which has no user column: export and erase it here.
+osc_add_filter('personal_data_export', array(\mindstellar\listing\WishlistService::class, 'export'));
+osc_add_hook('delete_user', array(\mindstellar\listing\WishlistService::class, 'erase'));
+// The saved cart lives in t_key_value too.
+osc_add_filter('personal_data_export', array(\mindstellar\billing\CartStore::class, 'export'));
+osc_add_hook('delete_user', array(\mindstellar\billing\CartStore::class, 'erase'));
+// And the address book's saved addresses.
+osc_add_filter('personal_data_export', array(\mindstellar\user\AddressBook::class, 'export'));
+osc_add_hook('delete_user', array(\mindstellar\user\AddressBook::class, 'erase'));
+// So are the browsers asked to wake for new messages.
+osc_add_filter('personal_data_export', array(\mindstellar\push\PushSubscriptions::class, 'export'));
+osc_add_hook('delete_user', array(\mindstellar\push\PushSubscriptions::class, 'erase'));
+// Threads name two accounts, so they are added to the export here; the account foreign keys erase them.
+function osc_messaging_personal_data($out, $userId = 0)
+{
+    if (!is_array($out)) {
+        return $out;
+    }
+    $rows = \mindstellar\container\Container::root()->get(\mindstellar\messaging\ConversationStore::class)->export((int) $userId);
+    $out['data']['messaging'] = array(
+        'retention' => \mindstellar\privacy\PersonalData::ERASE_CASCADE,
+        'why'       => 'Message threads you took part in, and the text of your own messages. The other person\'s text is theirs.',
+        'rows'      => $rows,
+    );
+    unset($out['not_included']['t_conversation'], $out['not_included']['t_message']);
+
+    return $out;
+}
+osc_add_filter('personal_data_export', 'osc_messaging_personal_data');
 
 /**
  * End time-limited premium upgrades whose date has passed, returning how many were ended.
@@ -1027,6 +1078,7 @@ function osc_expire_premium_items()
     return \mindstellar\billing\Premium::expire();
 }
 osc_add_hook('cron_hourly', 'osc_expire_premium_items');
+osc_add_hook('cron_hourly', array(\mindstellar\search\FacetIndex::class, 'heal'));
 
 /**
  * Print the maintenance-mode banner while maintenance mode is on.

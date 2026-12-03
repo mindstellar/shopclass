@@ -139,6 +139,8 @@ the one exception: it locks out everything except a signed-in admin.
 
 **Tools → Cleanup** removes dead content in bulk:
 
+In shop mode these read "products" instead of "listings".
+
 | Group | What it removes |
 |---|---|
 | **Reported listings** | Flagged by visitors as spam |
@@ -148,6 +150,11 @@ the one exception: it locks out everything except a signed-in admin.
 | **Unactivated listings** | Never activated from the confirmation e-mail |
 | **Unactivated users** | Never activated from the confirmation e-mail |
 | **Avatars of deleted users** | Profile pictures left behind by deleted accounts |
+
+**Expired**, **Blocked** and **Unactivated listings** also match listings waiting for
+payment, once they are older than the group's **Older than**. Core deletes an unpaid
+listing after **Cancel unpaid orders after (days)** (7 by default), so a threshold longer
+than that never reaches one.
 
 Tick which groups to clean, and set **Older than** (in days) for each one. For
 Reported listings the age counts from the listing's last change, so an owner who
@@ -175,8 +182,7 @@ default), and how many days of daily view history to keep.
 originating IP, searchable by *details, action or IP*.
 
 This is what answers "who disabled that category" and "when did this setting
-change" on a site with more than one admin. It can be filtered, and cleared
-entirely.
+change" on a site with more than one admin. Rows use plain action names, and an action's extra steps are folded into one row. Filter by date, or use **Clear log** in the table toolbar to empty it.
 
 Two settings on that page control it:
 
@@ -308,8 +314,18 @@ The **Database** tab of **Tools → System info** holds the database checks:
   nullability difference or an index with the wrong columns needs a person to
   look at it.
 
+- **Listing filter index**: whether the index behind the field and option
+  filters is ready, when it was built, and how long a queued build has waited.
+  **Rebuild filter index** rebuilds it in the background, a batch of listings at
+  a time. Until it is ready, searches give complete results but run slower. Use
+  it if a plugin wrote custom field or option values with raw SQL. It says
+  **Already building** if a build is queued or running, and is refused while an
+  update waits. A build that failed for good shows its error. The rest of a big
+  build runs from cron or the worker, so the tab warns when automatic cron is off
+  and no cron job or worker is set up.
+
 From a shell: `php oc-cli.php db:doctor` reports, `php oc-cli.php db:repair`
-repairs.
+repairs, `php oc-cli.php search:reindex` rebuilds the filter index.
 
 ## A maintenance routine
 

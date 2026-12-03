@@ -23,7 +23,7 @@
  * .status-* badge classes (table.scss / definitions.scss) so a compatibility
  * verdict looks and reads like every other status in the admin.
  *
- * @param string $status Compatibility::OK / UNTESTED / INCOMPATIBLE / UNDECLARED
+ * @param string $status Compatibility::OK / INCOMPATIBLE / UNDECLARED
  *
  * @return string
  */
@@ -32,8 +32,6 @@ function osc_market_compat_class($status)
     switch ($status) {
         case 'ok':
             return 'active';
-        case 'untested':
-            return 'untested';
         case 'incompatible':
             return 'blocked';
         default:
@@ -138,11 +136,46 @@ function osc_market_render_thumb($art, $slug, $name)
 }
 
 /**
+ * The "Shop only" / "Classifieds only" label for a package made for one site type.
+ * Nothing for a package that works on both, or that does not say.
+ *
+ * @param string $only 'shop', 'classifieds' or ''
+ *
+ * @return string
+ */
+function osc_market_mode_label($only)
+{
+    if ($only === 'shop') {
+        return __('Shop only');
+    }
+
+    return $only === 'classifieds' ? __('Classifieds only') : '';
+}
+
+/**
+ * Plain note for a package made for the other site type, or '' when it fits this site.
+ *
+ * @param string $only 'shop', 'classifieds' or ''
+ *
+ * @return string
+ */
+function osc_market_mode_note($only)
+{
+    if ($only === '' || $only === osc_site_mode()) {
+        return '';
+    }
+
+    return $only === 'shop'
+        ? __('Made for shops. This site is a classifieds site.')
+        : __('Made for classifieds sites. This site is a shop.');
+}
+
+/**
  * The compatibility badge -- tint, shape and word (The Three Signal Rule) -- reusing
  * the admin's existing .osc-status component instead of a market-specific one. The word
  * is the package's published supported range ("Works with 6.0 – 6.1", "6.0 and newer"),
  * never a verdict against this install; the tint still comes from the locally-evaluated
- * status so an incompatible or untested package still reads differently at a glance.
+ * status so an incompatible package still reads differently at a glance.
  *
  * @param array<string,mixed> $compat {status, blocked, reason, badge}
  *
@@ -151,40 +184,13 @@ function osc_market_render_thumb($art, $slug, $name)
 function osc_market_render_compat_badge($compat)
 {
     $class = osc_market_compat_class($compat['status'] ?? 'undeclared');
-    $title = ($compat['status'] ?? '') === 'untested'
-        ? __('Not tested with your Shopclass version yet. Installing and updating still work as normal.')
-        : (string) ($compat['reason'] ?? '');
+    $title = (string) ($compat['reason'] ?? '');
     ?>
     <div class="market-card-status status-<?php echo osc_esc_html($class); ?>">
         <span class="osc-status"<?php echo $title !== '' ? ' title="' . osc_esc_html($title) . '"' : ''; ?>>
             <?php echo osc_esc_html($compat['badge'] ?? ''); ?>
         </span>
     </div>
-    <?php
-}
-
-/**
- * A muted, informational note for a package that hasn't been tested with the running core
- * yet -- distinct from osc_market_render_action()'s blocked-reason paragraph, which only
- * ever appears when the button is actually disabled. Untested never disables anything
- * (Compatibility::evaluate() returns blocked:false for it), so this must never read as a
- * warning -- just a fact the owner might want before installing.
- *
- * @param array<string,mixed> $compat Row's `compat`
- *
- * @return void
- */
-function osc_market_render_untested_note($compat)
-{
-    if (($compat['status'] ?? '') !== 'untested') {
-        return;
-    }
-    // Hidden here on purpose: the badge already says "Works with 6.1 - 6.2" and carries this
-    // as its tooltip. The detail sheet reads the sentence from this element.
-    ?>
-    <p class="market-card-note" hidden>
-        <?php echo osc_esc_html(__("Not tested with your Shopclass version yet. Installing and updating still work as normal.")); ?>
-    </p>
     <?php
 }
 
@@ -294,6 +300,30 @@ function osc_market_render_action($row, $meta, $mode, $label)
 }
 
 /**
+ * The pending-update line under an installed plugin or theme: an "Update to version X"
+ * button wired like the Updates tab's, or the reason the update is blocked.
+ *
+ * @param array<string,mixed> $row  Update row from the Updates tab data
+ * @param array<string,mixed> $meta $aMarketMeta
+ *
+ * @return void
+ */
+function osc_market_render_update_note($row, $meta)
+{
+    $reason = osc_market_blocked_reason($meta, $row['compat']);
+    ?>
+    <div class="osc-pkg-note osc-pkg-note--update" data-market-update-note
+         data-market-slug="<?php echo osc_esc_html($row['slug']); ?>">
+        <?php if ($reason !== '') : ?>
+            <?php echo osc_esc_html(sprintf(__("Can't update to version %1\$s: %2\$s"), $row['new_version'], $reason)); ?>
+        <?php else : ?>
+            <?php osc_market_render_action($row, $meta, 'update', sprintf(__('Update to version %s'), $row['new_version'])); ?>
+        <?php endif; ?>
+    </div>
+    <?php
+}
+
+/**
  * The .callout banner for catalog state: never fetched, fetch failed, not writable,
  * or in-app installs disabled. Several can be true at once; each gets its own line.
  *
@@ -308,39 +338,29 @@ function osc_market_render_meta_notices($meta, $type)
 
     if (!empty($meta['disabled'])) {
         ?>
-        <div class="callout-warning callout-block">
-            <?php echo osc_esc_html(\mindstellar\security\Demo::active()
-                ? __('This is a demo site, so nothing can be installed or updated here.')
-                : __('In-app updates are disabled on this deployment. Install and update by deploying a new image or file set; this screen is read-only.')); ?>
-        </div>
+        <?php osc_admin_callout('warning', \mindstellar\security\Demo::active()
+            ? __('This is a demo site, so nothing can be installed or updated here.')
+            : __('In-app updates are disabled on this deployment. Install and update by deploying a new image or file set; this screen is read-only.')); ?>
         <?php
     }
 
     if (empty($meta['writable'])) {
         ?>
-        <div class="callout-warning callout-block">
-            <?php echo osc_esc_html(sprintf(__("The %s folder isn't writable, so nothing can be installed from here. Make it writable and reload this page."), $noun)); ?>
-        </div>
+        <?php osc_admin_callout('warning', sprintf(__("The %s folder isn't writable, so nothing can be installed from here. Make it writable and reload this page."), $noun)); ?>
         <?php
     }
 
     if (!empty($meta['error'])) {
         ?>
-        <div class="callout-danger callout-block">
-            <?php
-            if (!empty($meta['catalog_available'])) {
-                echo osc_esc_html(sprintf(__('Could not refresh the catalog: %s. Showing the last successful results.'), $meta['error']));
-            } else {
-                echo osc_esc_html(sprintf(__('Could not reach the catalog: %s.'), $meta['error']));
-            }
-            ?>
-        </div>
+        <?php
+        osc_admin_callout('danger', !empty($meta['catalog_available'])
+            ? sprintf(__('Could not refresh the catalog: %s. Showing the last successful results.'), $meta['error'])
+            : sprintf(__('Could not reach the catalog: %s.'), $meta['error']));
+        ?>
         <?php
     } elseif (empty($meta['catalog_available'])) {
         ?>
-        <div class="callout-info callout-block">
-            <?php echo osc_esc_html(sprintf(__("You haven't checked for %s yet. Check now to browse what's available."), $noun)); ?>
-        </div>
+        <?php osc_admin_callout('info', sprintf(__("You haven't checked for %s yet. Check now to browse what's available."), $noun)); ?>
         <?php
     }
 }
@@ -371,6 +391,12 @@ function osc_market_render_browse($rows, $meta, $type)
         <?php
     }
     ?>
+    <?php
+    $hasForeign = false;
+    foreach ($rows as $modeRow) {
+        $hasForeign = $hasForeign || osc_market_mode_note((string) ($modeRow['mode_only'] ?? '')) !== '';
+    }
+    ?>
     <div class="market-toolbar">
         <label class="market-search-label">
             <span class="visually-hidden"><?php _e('Search'); ?></span>
@@ -396,6 +422,12 @@ function osc_market_render_browse($rows, $meta, $type)
                 <option value="author-asc"><?php _e('Author (A–Z)'); ?></option>
             </select>
         </label>
+        <?php if ($hasForeign) : ?>
+            <label class="form-check form-switch market-show-all-label">
+                <input type="checkbox" class="form-check-input market-show-all" role="switch">
+                <span class="form-check-label"><?php _e('Show all site types'); ?></span>
+            </label>
+        <?php endif; ?>
         <span class="market-downloads-hint" tabindex="0"
               title="<?php echo osc_esc_html(__("Downloads are GitHub's cumulative count of release-asset downloads — includes CI, mirrors, bots and repeat downloads. Not an install count.")); ?>">
             <i class="bi bi-info-circle" aria-hidden="true"></i>
@@ -409,7 +441,6 @@ function osc_market_render_browse($rows, $meta, $type)
     <?php if (empty($rows)) : ?>
         <?php if (!empty($meta['catalog_available'])) : ?>
             <?php osc_admin_empty(array(
-                'icon'  => $type === 'theme' ? 'bi-palette' : 'bi-plug',
                 'title' => $type === 'theme'
                     ? __('Every published theme is already installed')
                     : __('Every published plugin is already installed'),
@@ -419,7 +450,6 @@ function osc_market_render_browse($rows, $meta, $type)
             )); ?>
         <?php else : ?>
             <?php osc_admin_empty(array(
-                'icon'  => 'bi-cloud-arrow-down',
                 'title' => __('Nothing to browse yet'),
                 'text'  => $type === 'theme'
                     ? __('Check now to fetch the list of themes you can install.')
@@ -429,9 +459,11 @@ function osc_market_render_browse($rows, $meta, $type)
     <?php else : ?>
         <div class="market-grid row row-cols-1 row-cols-lg-2 row-cols-xxl-3">
             <?php foreach ($rows as $row) :
-                $art = osc_market_browse_art($type, $row['slug'], $row['icon']); ?>
+                $art      = osc_market_browse_art($type, $row['slug'], $row['icon']);
+                $modeOnly = (string) ($row['mode_only'] ?? '');
+                $modeNote = osc_market_mode_note($modeOnly); ?>
                 <div class="col market-grid-item">
-                    <div class="market-card card" data-market-item="<?php echo osc_esc_html(json_encode($row)); ?>">
+                    <div class="market-card card"<?php echo $modeNote !== '' ? ' data-market-other-mode' : ''; ?> data-market-item="<?php echo osc_esc_html(json_encode($row)); ?>">
                         <button type="button" class="market-card-thumb-btn" data-market-open-detail
                                 aria-label="<?php echo osc_esc_html(sprintf(__('View details for %s'), $row['name'])); ?>">
                             <?php osc_market_render_thumb($art, $row['slug'], $row['name']); ?>
@@ -444,6 +476,9 @@ function osc_market_render_browse($rows, $meta, $type)
                                     </button>
                                 </h3>
                                 <?php osc_market_render_compat_badge($row['compat']); ?>
+                                <?php if ($modeOnly !== '') : ?>
+                                    <span class="osc-status market-mode-label"><?php echo osc_esc_html(osc_market_mode_label($modeOnly)); ?></span>
+                                <?php endif; ?>
                             </div>
                             <p class="market-card-author">
                                 <?php echo osc_esc_html(sprintf(__('by %s'), $row['author'])); ?>
@@ -455,8 +490,9 @@ function osc_market_render_browse($rows, $meta, $type)
                                     </span>
                                 <?php endif; ?>
                             </p>
-                            <p class="market-card-desc" dir="auto"><?php echo osc_esc_html($row['short_description']); ?></p>
-                            <?php osc_market_render_untested_note($row['compat']); ?>
+                            <p class="market-card-desc" dir="auto"><?php echo osc_esc_html($row['short_description']); ?><?php if ($modeNote !== '') : ?>
+                                <span class="market-card-mode-note"><?php echo osc_esc_html($modeNote); ?></span>
+                            <?php endif; ?></p>
                             <div class="market-card-actions">
                                 <?php osc_market_render_action($row, $meta, 'install', __('Install')); ?>
                                 <button type="button" class="btn btn-sm btn-secondary market-card-details"
@@ -509,32 +545,32 @@ function osc_market_render_updates($rows, $meta, $type)
     </div>
     <?php if (empty($rows)) : ?>
         <?php osc_admin_empty(array(
-            'icon'  => 'bi-check-circle',
             'title' => $type === 'theme'
                 ? __('Every installed theme is up to date')
                 : __('Every installed plugin is up to date'),
             'text'  => __('Shopclass checks once a day. Check now if you are expecting something.'),
         )); ?>
     <?php else : ?>
-        <ul class="market-updates-list">
-            <?php foreach ($rows as $row) :
-                $art = osc_market_installed_art($type, $row['slug']); ?>
-                <li class="market-update-item" data-market-item="<?php echo osc_esc_html(json_encode($row)); ?>"
-                    data-market-slug="<?php echo osc_esc_html($row['slug']); ?>">
-                    <button type="button" class="market-card-thumb-btn market-update-thumb-btn" data-market-open-detail
-                            aria-label="<?php echo osc_esc_html(sprintf(__('View details for %s'), $row['name'])); ?>">
-                        <?php osc_market_render_thumb($art, $row['slug'], $row['name']); ?>
-                    </button>
-                    <div class="market-update-body">
-                        <div class="market-update-head">
-                            <h3 class="market-update-title">
-                                <button type="button" class="market-card-title-btn" data-market-open-detail>
-                                    <?php echo osc_esc_html($row['name']); ?>
-                                </button>
-                            </h3>
-                            <?php osc_market_render_compat_badge($row['compat']); ?>
-                        </div>
-                        <p class="market-update-versions">
+        <div class="market-updates-list osc-table-stack">
+            <table class="table" cellpadding="0" cellspacing="0">
+                <thead>
+                <tr>
+                    <th class="col-name"><?php _e('Name'); ?></th>
+                    <th class="col-version"><?php _e('Version'); ?></th>
+                    <th class="col-compat"><?php _e('Compatibility'); ?></th>
+                    <th class="col-actions text-end"><?php _e('Actions'); ?></th>
+                </tr>
+                </thead>
+                <tbody>
+                <?php foreach ($rows as $row) : ?>
+                    <tr class="market-update-item" data-market-item="<?php echo osc_esc_html(json_encode($row)); ?>"
+                        data-market-slug="<?php echo osc_esc_html($row['slug']); ?>">
+                        <td class="col-name" data-col-name="<?php echo osc_esc_html(__('Name')); ?>">
+                            <button type="button" class="market-card-title-btn market-update-title" data-market-open-detail>
+                                <?php echo osc_esc_html($row['name']); ?>
+                            </button>
+                        </td>
+                        <td class="col-version" data-col-name="<?php echo osc_esc_html(__('Version')); ?>">
                             <?php echo osc_esc_html(sprintf(
                                 __('%1$s → %2$s'),
                                 $row['installed_version'],
@@ -544,25 +580,30 @@ function osc_market_render_updates($rows, $meta, $type)
                             <?php if ($size !== '') : ?>
                                 <span class="market-update-size"><?php echo osc_esc_html($size); ?></span>
                             <?php endif; ?>
-                        </p>
-                        <?php osc_market_render_untested_note($row['compat']); ?>
-                    </div>
-                    <div class="market-update-actions">
-                        <?php osc_market_render_action($row, $meta, 'update', sprintf(__('Update to %s'), $row['new_version'])); ?>
-                        <button type="button" class="btn btn-sm btn-secondary market-card-details"
-                                data-market-open-detail>
-                            <?php _e('Details'); ?>
-                        </button>
-                    </div>
-                </li>
-            <?php endforeach; ?>
-        </ul>
+                        </td>
+                        <td class="col-compat" data-col-name="<?php echo osc_esc_html(__('Compatibility')); ?>">
+                            <?php osc_market_render_compat_badge($row['compat']); ?>
+                        </td>
+                        <td class="col-actions text-end">
+                            <div class="market-update-actions">
+                                <?php osc_market_render_action($row, $meta, 'update', sprintf(__('Update to %s'), $row['new_version'])); ?>
+                                <button type="button" class="btn btn-sm btn-secondary market-card-details"
+                                        data-market-open-detail>
+                                    <?php _e('Details'); ?>
+                                </button>
+                            </div>
+                        </td>
+                    </tr>
+                <?php endforeach; ?>
+                </tbody>
+            </table>
+        </div>
     <?php endif; ?>
     <?php
 }
 
 /**
- * The detail dialog skeleton -- a native <dialog>, populated client-side by market.js.
+ * The detail dialog skeleton -- a native dialog element, populated client-side by market.js.
  * One per page; the Browse and Updates grids share it. Opening it does two things:
  * market.js first clones the identity fields it already has from the clicked card's
  * data-market-item JSON (name, author, short description, compat, tags) so the dialog
@@ -579,7 +620,8 @@ function osc_market_render_updates($rows, $meta, $type)
 function osc_market_render_detail_dialog($type)
 {
     ?>
-    <dialog id="marketDetailDialog" class="osc-dialog osc-dialog-wide market-detail-dialog">
+    <dialog id="marketDetailDialog"
+            class="osc-dialog osc-dialog-wide market-detail-dialog<?php echo $type === 'theme' ? '' : ' market-detail-dialog--plugin'; ?>">
         <div class="osc-dialog-body market-detail-body">
             <button type="button" class="btn-close market-detail-close" data-osc-dialog-close
                     aria-label="<?php echo osc_esc_html(__('Close')); ?>"></button>
@@ -589,7 +631,7 @@ function osc_market_render_detail_dialog($type)
                 <p class="osc-dialog-title market-detail-title"></p>
                 <p class="market-detail-author"></p>
                 <p class="market-detail-desc"></p>
-                <p class="market-detail-note"></p>
+                <p class="market-detail-mode"></p>
                 <p class="market-detail-reason"></p>
                 <dl class="market-detail-meta">
                     <div class="market-detail-version-row">
@@ -639,7 +681,6 @@ function osc_market_render_detail_dialog($type)
                         <th scope="col"><?php _e('Version'); ?></th>
                         <th scope="col"><?php _e('Requires'); ?></th>
                         <th scope="col"><?php _e('Requires PHP'); ?></th>
-                        <th scope="col"><?php _e('Tested up to'); ?></th>
                         <th scope="col"><?php _e('Size'); ?></th>
                         <th scope="col"><?php _e('Downloads'); ?></th>
                         <th scope="col"><?php _e('Compatibility'); ?></th>
@@ -672,19 +713,20 @@ function osc_market_i18n($type)
         'installing'       => __('Installing…'),
         'updating'         => __('Updating…'),
         'installed'        => __('Installed'),
-        'ajaxError'        => __('Something went wrong. Please try again.'),
+        'ajaxError'        => __('Something went wrong. Try again.'),
         'updateAllRunning' => __('Updating…'),
         'updateAllDone'    => $type === 'theme' ? __('Themes updated.') : __('Plugins updated.'),
         'checking'         => __('Checking…'),
         'byAuthor'         => __('by %s'),
         'requiresCore'     => __('Shopclass %s or newer'),
         'requiresPhp'      => __('PHP %s or newer'),
-        'testedTo'         => __('tested to %s'),
         'linkHomepage'     => __('Homepage'),
         'linkRepo'         => __('Repository'),
         'linkIssues'       => __('Issue tracker'),
         'linkDocs'         => __('Documentation'),
         'detailError'      => $type === 'theme' ? __("Couldn't load details for this theme.") : __("Couldn't load details for this plugin."),
         'downloadsCount'   => __('%s downloads'),
+        'shopOnly'         => __('Shop only'),
+        'classifiedsOnly'  => __('Classifieds only'),
     );
 }

@@ -36,7 +36,7 @@ if (Params::getParam('action') === 'edit_widget') {
 
 // Widget types available from this screen: registered types filtered by the
 // current admin's capability, plus (if editing) the widget's own type even
-// when a capability change would otherwise hide it from the picker, so an
+// when a capability change or its section would otherwise hide it from the picker, so an
 // existing typed widget always remains editable.
 $allWidgetTypes = osc_widget_types();
 $isModerator    = osc_is_moderator();
@@ -44,6 +44,9 @@ $isModerator    = osc_is_moderator();
 $widgetTypes = array();
 foreach ($allWidgetTypes as $typeId => $typeSpec) {
     if ($isModerator && isset($typeSpec['capability']) && $typeSpec['capability'] === 'super_admin') {
+        continue;
+    }
+    if (!\mindstellar\widgets\WidgetRegistry::getInstance()->fits($typeId, (string) Params::getParam('location'))) {
         continue;
     }
     $widgetTypes[$typeId] = $typeSpec;
@@ -61,30 +64,10 @@ $currentWidgetConfig = array();
 if ($currentTypeId !== '' && !empty($widget['s_config'])) {
     $decodedWidgetConfig = json_decode($widget['s_config'], true);
     if (is_array($decodedWidgetConfig)) {
-        $currentWidgetConfig = $decodedWidgetConfig;
+        $currentWidgetConfig = isset($widgetTypes[$currentTypeId])
+            ? \mindstellar\widgets\WidgetConfig::forEditor($widgetTypes[$currentTypeId], $decodedWidgetConfig)
+            : $decodedWidgetConfig;
     }
-}
-
-/**
- * The value a config field should show: the widget's saved config when this
- * is the widget's current type, otherwise the field's declared default.
- *
- * @param array  $field
- * @param string $typeId
- * @param string $currentTypeId
- * @param array  $currentWidgetConfig
- *
- * @return mixed
- */
-function widgetConfigFieldValue($field, $typeId, $currentTypeId, $currentWidgetConfig)
-{
-    $name    = isset($field['name']) && is_string($field['name']) ? $field['name'] : '';
-    $default = $field['default'] ?? '';
-    if ($typeId === $currentTypeId && array_key_exists($name, $currentWidgetConfig)) {
-        return $currentWidgetConfig[$name];
-    }
-
-    return $default;
 }
 
 // Type id => description, used by the client-side toggle to show a help line
@@ -109,6 +92,7 @@ foreach ($widgetTypes as $typeId => $typeSpec) {
 if (!$inline) {
     osc_admin_page(array(
         'section' => $title,
+        'heading' => $title,
         'title'   => __('Appearance'),
     ));
 }
@@ -137,8 +121,7 @@ if (!$inline) {
     osc_add_hook('admin_header', 'customHead', 10);
     osc_current_admin_theme_path('parts/header.php');
 } ?>
-<div id="widgets-page">
-    <div class="widgets">
+<?php osc_admin_body_open(array('id' => 'widgets-page', 'class' => 'widgets')); ?>
         <div id="item-form">
             <ul id="error_list"></ul>
             <form name="widget_form" action="<?php echo osc_admin_base_url(true); ?>" method="post">
@@ -149,47 +132,36 @@ if (!$inline) {
                     <input type="hidden" name="id" value="<?php echo Params::getParam('id', true); ?>"/>
                 <?php } ?>
                 <input type="hidden" name="location" value="<?php echo Params::getParam('location', true); ?>"/>
-                <?php // When managing a static page's blocks, carry the page id so the?>
-                <?php // save returns to that page editor instead of the appearance screen.?>
-                <?php if ((int)Params::getParam('page_builder_id') > 0) { ?>
-                    <input type="hidden" name="page_builder_id"
-                           value="<?php echo (int)Params::getParam('page_builder_id'); ?>"/>
-                <?php } ?>
-                <fieldset>
-                    <div class="mb-3">
-                        <label class="form-sublabel" for="widget_description"><?php _e('Description (for internal purposes only)'); ?></label>
-                        <?php osc_admin_text(array(
-                            'row'   => false,
-                            'id'    => 'widget_description',
-                            'name'  => 'description',
-                            'value' => $edit ? $widget['s_description'] : '',
-                        )); ?>
-                    </div>
-                    <div class="mb-3">
-                        <label class="form-sublabel" for="widget_type_select"><?php _e('Widget type'); ?></label>
-                        <?php
-                        $widgetTypeOptions = array('' => __('Custom HTML (legacy)'));
-                        foreach ($widgetTypes as $typeId => $typeSpec) {
-                            $widgetTypeOptions[$typeId] = $typeSpec['label'];
-                        }
-                        osc_admin_select(array(
-                            'row'      => false,
-                            'id'       => 'widget_type_select',
-                            'name'     => 's_type',
-                            'selected' => $currentTypeId,
-                            'options'  => $widgetTypeOptions,
-                            'width'    => 'text',
-                        )); ?>
-                        <p class="help-box" id="widget_type_description"></p>
-                    </div>
+                <fieldset class="osc-body">
+                    <?php osc_admin_text(array(
+                        'layout' => 'stacked',
+                        'id'     => 'widget_description',
+                        'name'   => 'description',
+                        'label'  => __('Description (for internal purposes only)'),
+                        'value'  => $edit ? $widget['s_description'] : '',
+                    ));
+                    $widgetTypeOptions = array('' => __('Custom HTML (legacy)'));
+                    foreach ($widgetTypes as $typeId => $typeSpec) {
+                        $widgetTypeOptions[$typeId] = $typeSpec['label'];
+                    }
+                    osc_admin_select(array(
+                        'layout'   => 'stacked',
+                        'id'       => 'widget_type_select',
+                        'name'     => 's_type',
+                        'label'    => __('Widget type'),
+                        'selected' => $currentTypeId,
+                        'options'  => $widgetTypeOptions,
+                        'width'    => 'text',
+                    )); ?>
+                    <p class="help-box" id="widget_type_description"></p>
                     <div class="alert alert-danger" role="alert" id="widget_type_danger" hidden></div>
-                    <div class="mb-3" id="widget-legacy-content"
+                    <div id="widget-legacy-content"
                         <?php echo ($currentTypeId !== '') ? 'hidden' : ''; ?>>
-                        <label class="form-sublabel" for="body"><?php _e('HTML Code for the Widget'); ?></label>
                         <?php osc_admin_textarea(array(
-                            'row'       => false,
+                            'layout'    => 'stacked',
                             'id'        => 'body',
                             'name'      => 'content',
+                            'label'     => __('HTML Code for the Widget'),
                             'value'     => $edit ? $widget['s_content'] : '',
                             'rows'      => 8,
                             'width'     => 'full',
@@ -197,27 +169,7 @@ if (!$inline) {
                         )); ?>
                     </div>
                     <div id="widget-type-fields">
-                        <?php foreach ($widgetTypes as $typeId => $typeSpec) {
-                            $fields = isset($typeSpec['fields']) && is_array($typeSpec['fields'])
-                                ? $typeSpec['fields'] : array();
-                            if (empty($fields)) {
-                                continue;
-                            }
-                            $isActive = ($typeId === $currentTypeId);
-                            ?>
-                            <div class="widget-type-fieldset" data-type-id="<?php echo osc_esc_html($typeId); ?>"
-                                <?php echo $isActive ? '' : 'hidden'; ?>>
-                                <?php foreach ($fields as $field) {
-                                    $fieldValue = widgetConfigFieldValue(
-                                        $field,
-                                        $typeId,
-                                        $currentTypeId,
-                                        $currentWidgetConfig
-                                    );
-                                    osc_widget_config_field($typeId, $field, $fieldValue, !$isActive);
-                                } ?>
-                            </div>
-                        <?php } ?>
+                        <?php require __DIR__ . '/parts/widget-fields.php'; ?>
                     </div>
                     <?php osc_admin_form_actions(array(
                         array('label' => $button, 'type' => 'submit'),
@@ -225,8 +177,7 @@ if (!$inline) {
                 </fieldset>
             </form>
         </div>
-    </div>
-</div>
+<?php osc_admin_body_close(); ?>
 <script>
     // This view is also loaded inline into the widgets screen, i.e. injected after
     // DOMContentLoaded has already fired — a plain listener would never run and the

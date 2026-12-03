@@ -13,6 +13,7 @@
  */
 
 use mindstellar\database\Db;
+use mindstellar\model\KeyValue;
 
 /**
  * Page DAO
@@ -20,6 +21,9 @@ use mindstellar\database\Db;
 class Page extends DAO
 {
     use \mindstellar\base\SharedInstance;
+
+    /** t_key_value group holding the fingerprint of the last imported text of each e-mail, per locale. */
+    public const EMAIL_HASH_GROUP = 'email_template_hash';
 
     protected $cacheGroup = 'page';
 
@@ -725,37 +729,52 @@ class Page extends DAO
     }
 
     /**
-     * Public function to import email templates from json file
+     * Import e-mail templates from a mail.json file; false when the JSON is unusable.
      *
      * @param string $json
      *
-     * @return bool False when the JSON is unusable; true once every template was attempted
+     * @return bool
+     * @see importEmailTemplates() for the names written and kept
      */
     public function importEmailJsonTemplates($json)
     {
+        return $this->importEmailTemplates($json) !== null;
+    }
+
+    /**
+     * Import e-mail templates from a mail.json file, keeping any text the admin edited since the
+     * last import. Without a stored fingerprint only the English text core shipped is replaced.
+     *
+     * @param string $json
+     *
+     * @return array{written:array<int,string>,kept:array<int,string>}|null The internal names of the
+     *         e-mails written and of those kept; null when the JSON is unusable
+     * @throws \mindstellar\database\DbException on a query failure
+     */
+    public function importEmailTemplates($json): ?array
+    {
         $json = json_decode($json, true);
-        // check if the json is valid
-        if (!$json) {
-            return false;
-        }
-        // check if json has language code and templates array
-        if (!isset($json['language'], $json['template'])) {
-            return false;
+        if (!$json || !isset($json['language'], $json['template']) || !$json['template']) {
+            return null;
         }
 
         $language = $json['language'];
-        $templates = $json['template'];
-        // check if templates array is not empty
-        if (!$templates) {
-            return false;
-        }
-
-        // A template names its page; the id is only a fallback, and then only for an e-mail page,
-        // since the same id can be another page on another version. A page not found is skipped.
-        $rows   = Db::table($this->getTableName())->select('pk_i_id', 's_internal_name', 'b_indelible')->get();
-        $byName = array_column($rows, 'pk_i_id', 's_internal_name');
-        $byId   = array_column($rows, null, 'pk_i_id');
-        foreach ($templates as $template) {
+        // A template names its page; the id is only a fallback, since a page added by a migration
+        // can sit at another id on an upgraded site. A page this version no longer has is skipped.
+        $rows    = Db::table($this->getTableName())->select('pk_i_id', 's_internal_name', 'b_indelible')->get();
+        $byName  = array_column($rows, 'pk_i_id', 's_internal_name');
+        $byId    = array_column($rows, null, 'pk_i_id');
+        $current = array_column(
+            Db::table($this->getDescriptionTableName())
+                ->select('fk_i_pages_id', 's_title', 's_text')
+                ->where('fk_c_locale_code', $language)
+                ->get(),
+            null,
+            'fk_i_pages_id'
+        );
+        $written = array();
+        $kept    = array();
+        foreach ($json['template'] as $template) {
             if (!empty($template['s_internal_name'])) {
                 $id   = $byName[$template['s_internal_name']] ?? null;
                 $page = $id === null ? null : ($byId[$id] ?? null);
@@ -764,11 +783,80 @@ class Page extends DAO
                 $page = $byId[$template['fk_i_page_id'] ?? ''] ?? null;
                 $id   = $page !== null && self::isEmailPage($page) ? $page['pk_i_id'] : null;
             }
-            if ($id !== null) {
-                $this->updateDescription((int) $id, $language, $template['s_title'] ?? '', $template['s_description'] ?? '');
+            if ($id === null) {
+                continue;
+            }
+            $id       = (int) $id;
+            $name     = (string) $byId[$id]['s_internal_name'];
+            $title    = (string) ($template['s_title'] ?? '');
+            $text     = (string) ($template['s_description'] ?? '');
+            $newHash  = self::emailTextHash($title, $text);
+            $recorded = $this->recordedEmailHash($id, $language);
+            if (isset($current[$id])) {
+                $nowHash = self::emailTextHash((string) $current[$id]['s_title'], (string) $current[$id]['s_text']);
+                if ($nowHash !== $newHash) {
+                    if (!$this->isUntouched($name, $recorded, $nowHash)) {
+                        $kept[$name] = $name;
+                        continue;
+                    }
+                    if ($this->updateDescription($id, $language, $title, $text) === false) {
+                        continue;
+                    }
+                }
+            } elseif (!$this->insertDescription($id, $language, $title, $text)) {
+                continue;
+            }
+            $written[$name] = $name;
+            $current[$id]   = array('s_title' => $title, 's_text' => $text);
+            if ($recorded !== $newHash) {
+                $this->recordEmailHash($id, $language, $newHash);
             }
         }
-        return true;
+        $this->cacheChanged();
+
+        return array('written' => array_values($written), 'kept' => array_values($kept));
+    }
+
+    /**
+     * Whether the stored text is still the one core wrote: the recorded fingerprint, or, with none,
+     * the English text core shipped.
+     */
+    private function isUntouched(string $name, ?string $recorded, string $nowHash): bool
+    {
+        if ($recorded !== null) {
+            return $recorded === $nowHash;
+        }
+        $shipped = self::bundledEmailTemplates()[$name] ?? null;
+
+        return $shipped !== null && self::emailTextHash($shipped['s_title'], $shipped['s_text']) === $nowHash;
+    }
+
+    /**
+     * Store the fingerprint of an e-mail text core wrote, so a later import can tell it from an
+     * admin's edit. A query failure is thrown rather than hidden, so a lost fingerprint is never silent.
+     */
+    private function recordEmailHash(int $id, string $locale, string $hash): void
+    {
+        (new KeyValue())->set(self::EMAIL_HASH_GROUP, $id . ':' . $locale, json_encode($hash));
+    }
+
+    /**
+     * The fingerprint stored for a page's text in a locale, or null when there is none.
+     */
+    private function recordedEmailHash(int $id, string $locale): ?string
+    {
+        $row  = (new KeyValue())->get(self::EMAIL_HASH_GROUP, $id . ':' . $locale);
+        $hash = $row === null ? null : json_decode((string) $row['value'], true);
+
+        return is_string($hash) ? $hash : null;
+    }
+
+    /**
+     * Fingerprint of an e-mail's title and text. Migration 0082 builds the same hash inline.
+     */
+    public static function emailTextHash(string $title, string $text): string
+    {
+        return hash('sha256', $title . "\0" . $text);
     }
 
     /**
@@ -783,6 +871,32 @@ class Page extends DAO
         return (int) ($page['b_indelible'] ?? 0) === 1
             && (str_starts_with($name, 'email_') || str_starts_with($name, 'alert_email_'));
     }
+
+    /**
+     * The English e-mail templates shipped in installer/mail.json, by internal name, read once per request.
+     *
+     * @return array<string,array{s_title:string,s_text:string}>
+     */
+    public static function bundledEmailTemplates(): array
+    {
+        static $bundled = null;
+        if ($bundled === null) {
+            $bundled = array();
+            $file    = __DIR__ . '/../../installer/mail.json';
+            $json    = is_readable($file) ? json_decode((string) file_get_contents($file), true) : null;
+            foreach (is_array($json['template'] ?? null) ? $json['template'] : array() as $row) {
+                if (isset($row['s_internal_name'], $row['s_title'])) {
+                    $bundled[(string) $row['s_internal_name']] = array(
+                        's_title' => (string) $row['s_title'],
+                        's_text'  => (string) ($row['s_description'] ?? ''),
+                    );
+                }
+            }
+        }
+
+        return $bundled;
+    }
+
 }
 
 /* file end: ./oc-includes/osclass/model/Page.php */

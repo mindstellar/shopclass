@@ -12,10 +12,9 @@
 
 osc_admin_page(array(
     'section' => __('Settings'),
-    'title'   => __('Keyword blocklist'),
-    'help'    => __('Listings containing a blocked keyword are quarantined (flagged spam and hidden) as soon as they '
-                    . 'are posted or edited, and the matched keyword is recorded so you can see why. Enable the filter '
-                    . 'below before it does anything.'),
+    'heading' => __('Spam filter'),
+    'title'   => __('Spam filter'),
+    'help'    => __('Two checks on what visitors post: Akismet, and your own list of blocked keywords.'),
     'actions' => array(
         array(
             'icon'  => 'bi-plus-circle-fill',
@@ -54,6 +53,7 @@ $aRawRows  = __get('aRawRows');
 $sort      = Params::getParam('sort');
 $direction = Params::getParam('direction');
 $prefsForm = __get('moderation_form');
+$akismet   = __get('akismet_form');
 
 $columns = $aData['aColumns'];
 $rows    = $aData['aRows'];
@@ -67,15 +67,25 @@ $scopeOptions = array(
 
 ?>
 <?php osc_current_admin_theme_path('parts/header.php'); ?>
-    <?php osc_admin_page_head(__('Keyword blocklist')); ?>
 
-    <div id="keyword-block-settings">
-        <?php osc_admin_form_section(__('Moderation')); ?>
+<?php osc_admin_body_open(); ?>
+    <?php osc_admin_section(__('Akismet'), array(
+        'id'    => 'spam-filter-akismet',
+        'intro' => __('Akismet checks new comments and listings for spam. It needs a key from akismet.com.'),
+    )); ?>
+        <?php osc_admin_settings_form($akismet['id'], array('titles' => false) + $akismet); ?>
+    <?php osc_admin_section_close(); ?>
+
+    <?php osc_admin_section(__('Keyword blocklist'), array(
+        'id'    => 'keyword-block-settings',
+        'intro' => __('Listings containing a blocked keyword are quarantined (flagged spam and hidden) as soon as they '
+                         . 'are posted or edited, and the matched keyword is recorded so you can see why. Enable the filter '
+                         . 'below before it does anything.'),
+    )); ?>
         <?php osc_admin_settings_form($prefsForm['id'], $prefsForm); ?>
-    </div>
+    <?php osc_admin_section_close(); ?>
 
-    <div id="keyword-block-import" class="separate-top">
-        <?php osc_admin_form_section(__('Import keyword list')); ?>
+    <?php osc_admin_section(__('Import keyword list'), array('id' => 'keyword-block-import')); ?>
         <p><?php _e('Paste a comma-separated keyword list — useful for migrating an existing list from a theme or plugin. Wrap a keyword in asterisks (e.g. *viagra*) to import it as a substring match. Keywords already on file are skipped.'); ?></p>
         <?php osc_admin_form_open(array(
             'name'   => 'keyword_block_import_form',
@@ -99,9 +109,9 @@ $scopeOptions = array(
                 <?php osc_admin_form_close(array(
                     array('label' => __('Import'), 'type' => 'submit'),
                 )); ?>
-    </div>
+    <?php osc_admin_section_close(); ?>
 
-    <?php osc_admin_form_section(__('Blocked keywords'), array('spaced' => true)); ?>
+    <?php osc_admin_section(__('Blocked keywords')); ?>
     <div class="relative">
         <?php osc_admin_form_open(array(
             'id'         => 'datatablesForm',
@@ -110,41 +120,19 @@ $scopeOptions = array(
         )); ?>
 
             <?php osc_admin_bulk_actions(array('options' => __get('bulk_options'))); ?>
-            <div class="table-contains-actions">
-                <table class="table" cellpadding="0" cellspacing="0">
-                    <thead>
-                    <tr>
-                        <?php foreach ($columns as $k => $v) {
-                            if ($direction === 'desc') {
-                                echo '<th class="col-' . $k . ' ' . ($sort === $k ? ('sorting_desc') : '') . '">' . $v . '</th>';
-                            } else {
-                                echo '<th class="col-' . $k . ' ' . ($sort === $k ? ('sorting_asc') : '') . '">' . $v . '</th>';
-                            }
-                        } ?>
-                    </tr>
-                    </thead>
-                    <tbody>
-                    <?php if (count($rows) > 0) { ?>
-                        <?php foreach ($rows as $key => $row) { ?>
-                            <tr>
-                                <?php foreach ($row as $k => $v) { ?>
-                                    <td class="col-<?php echo $k; ?>" data-col-name="<?php echo osc_admin_col_name($columns, $k); ?>"><?php echo $v; ?></td>
-                                <?php } ?>
-                            </tr>
-                        <?php } ?>
-                    <?php } else {
-                        osc_admin_table_empty(count($columns), array(
-                            'icon'  => 'bi-chat-left-text',
-                            'title' => __('No blocked keywords yet'),
-                            'text'  => __('Add a keyword above, or import a list, to start quarantining matching listings.'),
-                        ));
-                    } ?>
-                    </tbody>
-                </table>
-                <div id="table-row-actions"></div> <!-- used for table actions -->
-            </div>
+            <?php
+            osc_admin_data_table($aData, array(
+                'sort'      => $sort,
+                'direction' => $direction,
+                'empty'     => array(
+                    'title' => __('No blocked keywords yet'),
+                    'text'  => __('Add a keyword above, or import a list, to start quarantining matching listings.'),
+                ),
+            ));
+            ?>
         <?php osc_admin_form_close(null, array('horizontal' => false)); ?>
     </div>
+    <?php osc_admin_section_close(); ?>
 <?php
 osc_admin_pagination($aData);
 ?>
@@ -158,4 +146,5 @@ osc_admin_pagination($aData);
         'confirm_id' => 'keyword-delete-submit',
     )); ?>
     <?php osc_admin_bulk_confirm_dialog(); ?>
+<?php osc_admin_body_close(); ?>
 <?php osc_current_admin_theme_path('parts/footer.php'); ?>

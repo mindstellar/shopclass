@@ -1,9 +1,41 @@
+%osc-head-link {
+  align-items: center;
+  border-radius: $border-radius;
+  color: var(--osc-ink-muted) !important;
+  display: inline-flex;
+  float: none !important;
+  font-size: 1.1rem;
+  height: 2rem;
+  justify-content: center;
+  line-height: 1;
+  min-width: 2rem;
+  padding-inline: .4rem;
+  text-decoration: none;
+
+  &:hover,
+  &:focus-visible {
+    background-color: var(--osc-chrome-hover);
+    color: var(--osc-bronze) !important;
+  }
+}
+
+%osc-head-add {
+  border: 1px solid var(--osc-rule-strong);
+  color: var(--osc-bronze) !important;
+  font-size: .875rem;
+  font-weight: 600;
+  gap: .35rem;
+  height: auto;
+  min-height: 2rem;
+  padding-inline: .6rem;
+
+  .bi {
+    font-size: 1rem;
+  }
+}
+
 
 #content-head {
-  // Inline inset + gutter reset come from the shared rule below; only the block
-  // padding is specific to the title row.
-  padding-block: var(--osc-page-inset-x);
-
   h1, h2, h3 {
     align-items: center;
     color: var(--osc-ink);
@@ -14,59 +46,132 @@
 
   // Sizes unchanged; only the Display/Headline tracking is aligned to DESIGN §3, so
   // the page title reads as one settled word rather than spaced-out letters.
-  h1 { font-size: 1.6rem; font-weight: 600; letter-spacing: -0.01em; line-height: 1.2; }
+  // min-height is the height of a header action, so a screen with one and a screen without
+  // have the same head and switching between them does not move the content.
+  h1 { font-size: 1.6rem; font-weight: 600; letter-spacing: -0.01em; line-height: 1.2; min-height: 2rem; }
   h2 { font-size: 1.25rem; font-weight: 600; letter-spacing: -0.005em; line-height: 1.3; }
   h3 { font-size: 1.125rem; font-weight: 600; line-height: 1.4; }
 
 
   h1 a, h2 a, h3 a {
-    align-items: center;
-    border-radius: $border-radius;
-    color: var(--osc-ink-muted) !important;
-    display: inline-flex;
-    float: none !important;
-    font-size: 1.1rem;
-    height: 2rem;
-    justify-content: center;
-    line-height: 1;
-    min-width: 2rem;
-    padding-inline: .4rem;
-    text-decoration: none;
+    @extend %osc-head-link;
 
     &:first-of-type {
       margin-inline-start: auto !important;
-    }
-
-    &:hover,
-    &:focus-visible {
-      background-color: var(--osc-chrome-hover);
-      color: var(--osc-bronze) !important;
     }
   }
 
   // The add action carries its label, so the page's main job is not a bare "+".
   h1 a.osc-head-add {
-    border: 1px solid var(--osc-rule-strong);
-    color: var(--osc-bronze) !important;
-    font-size: .875rem;
-    font-weight: 600;
-    gap: .35rem;
-    height: auto;
-    min-height: 2rem;
-    padding-inline: .6rem;
-
-    .bi {
-      font-size: 1rem;
-    }
+    @extend %osc-head-add;
   }
 }
 
+// A screen that declares its heading gets one title row here: the title, then its buttons
+// and icon actions. The title keeps the in-page title's size and colour.
+#content-head .page-head {
+  align-items: center;
+  margin-block-end: 0;
+
+  h1.osc-page-title {
+    color: var(--bs-heading-color);
+    font-size: 1.3125rem;
+  }
+}
+
+// The title row and the group tabs under it are spaced by the gap.
+#content-head > .col {
+  display: flex;
+  flex-direction: column;
+  gap: var(--osc-shell-gap);
+
+  > * {
+    margin-block: 0;
+  }
+
+  .nav-tabs {
+    margin-block-end: 0;
+  }
+}
+
+// The icon actions on the title row look as they do inside the section <h1>.
+.page-head-actions {
+  > a.osc-head-action {
+    @extend %osc-head-link;
+  }
+
+  > a.osc-head-add.osc-head-action {
+    @extend %osc-head-add;
+  }
+}
+
+// The shell rows (top bar, title row, messages, page, footer) are spaced by one gap.
+// The message row takes no gap while it shows no message.
 #content-render {
   background-color: var(--osc-bench-sunk);
+  display: flex;
+  flex-direction: column;
+  gap: var(--osc-shell-gap);
+}
+
+#message-wrapper:not(:has(.flashmessage:not(.hide))) {
+  display: none;
+}
+
+// Results stay on screen on a long page: below the sticky top bar, above the sticky Save bar.
+#message-wrapper {
+  inset-block-start: .5rem;
+  position: sticky;
+  z-index: 5;
+
+  @media (min-width: 1025px) {
+    inset-block-start: 3.75rem;
+  }
+}
+
+.flashmessage.is-stacked {
+  display: none;
+}
+
+.osc-flash-more {
+  align-self: flex-start;
+  background: var(--bs-body-bg);
+  border-radius: 4px;
+  color: var(--osc-bronze);
+  font-size: .8125rem;
+  min-block-size: 1.5rem;
+  padding: 0 .5rem;
+}
+
+#message-wrapper > .col {
+  display: flex;
+  flex-direction: column;
+  gap: .75rem;
+  max-block-size: 70vh;
+  overflow-y: auto;
+
+  > .flashmessage {
+    margin-block: 0;
+  }
+}
+
+// The help panel opens on its own line below the title row. Its space is inside the panel,
+// so the height animation starts and ends at 0 with no jump.
+#help-wrapper {
+  padding-block-start: var(--osc-shell-gap);
+
+  > .help-callout {
+    margin-block-end: 0;
+  }
 }
 
 // When the page prints its own title, the header's section name steps down to a small label,
 // so each screen has one large title. A page with no title of its own keeps the large name.
+// The top bar already names the section, so a label with no actions is not shown.
+#content-render:has(#content-page .osc-page-title) #content-head:not(:has(h1 a, .osc-tabnav-scroll, #help-box.show, .flashmessage, [class^="callout-"], [class*=" callout-"])) {
+  display: none;
+}
+
 #content-render:has(#content-page .osc-page-title) #content-head h1 {
   color: var(--osc-ink-muted);
   font-size: .8125rem;
@@ -90,8 +195,16 @@
 #content-page {
   min-height: calc(100vh - 9rem);
   position: relative;
+  // The blocks a screen prints are spaced by one gap, not by each block's own margin.
   > .col > .row-wrapper {
+    display: flex;
+    flex-direction: column;
+    gap: var(--osc-shell-gap);
     padding: 0;
+
+    > :not(dialog) {
+      margin-block: 0;
+    }
   }
 }
 
@@ -106,8 +219,17 @@
   margin: 0 0 20px;
 }
 
-h3.render-title {
+// One heading scale on every screen: the page title 1.3125rem, a section 1.125rem, a
+// sub-section .9375rem. The tag follows the outline (h1 → h2 → h3 under the header's title,
+// h2 → h3 → h4 on a screen that prints its own); the class carries the size.
+h3.render-title,
+.render-title.osc-section-title {
   font-size: 1.125rem;
+}
+
+h4.render-title,
+.render-title.osc-subsection-title {
+  font-size: .9375rem;
 }
 
 // A section heading that follows content needs air above it; the first heading inside a
@@ -122,7 +244,13 @@ h3.render-title {
 }
 
 * + h3.render-title,
-h3.render-title.separate-top {
+h3.render-title.separate-top,
+* + h4.render-title,
+h4.render-title.separate-top,
+* + .osc-section-title,
+.osc-section-title.separate-top,
+* + .osc-subsection-title,
+.osc-subsection-title.separate-top {
   margin-block-start: 20px;
 }
 

@@ -38,8 +38,31 @@
   display: flex;
   flex-wrap: wrap;
   gap: .5rem;
+  justify-content: flex-start;
   padding: 12px 16px;
   width: 100%;
+}
+
+// A save bar starts under the fields it saves and sticks to the bottom of the viewport on a long form.
+// In dialogs, drawers and boxes it stays in the flow and keeps its buttons at the end.
+.form-actions {
+  bottom: 0;
+  position: sticky;
+  // Above the rows it slides over, below the sidebar and any dialog.
+  z-index: 3;
+  box-shadow: 0 -1px 0 var(--osc-rule);
+
+  &.is-static,
+  dialog &,
+  .osc-drawer &,
+  .osc-panel &,
+  .card &,
+  .widget-box &,
+  .iframe-category & {
+    box-shadow: none;
+    justify-content: flex-end;
+    position: static;
+  }
 }
 
 // The action row of a declared settings page, which counts what has changed since load.
@@ -48,23 +71,27 @@
 // Sticky rather than fixed, so it stops at the form's own end instead of floating over a
 // page that has nothing left to save.
 .form-actions[data-osc-dirty-bar] {
-  bottom: 0;
-  position: sticky;
-  // Above the rows it slides over, below the sidebar and any dialog.
-  z-index: 3;
-
-  // The count sits before the buttons and pushes them to the row's end -- inline-end in
-  // both directions, so this does not need an RTL stylesheet.
+  // The count follows the buttons, in both directions.
   .form-actions-status {
     color: var(--osc-ink-muted);
     font-size: .875rem;
     margin: 0;
-    margin-inline-end: auto;
+    order: 1;
   }
 
   // Quiet until touched: on an untouched form the row is part of the page, not a prompt.
   &.is-dirty {
     box-shadow: 0 -1px 0 var(--osc-rule), 0 -6px 16px -12px rgb(0 0 0 / .4);
+
+    &.is-static,
+    dialog &,
+    .osc-drawer &,
+    .osc-panel &,
+    .card &,
+    .widget-box &,
+    .iframe-category & {
+      box-shadow: none;
+    }
 
     .form-actions-status {
       color: var(--osc-ink);
@@ -75,7 +102,7 @@
 
 // A sticky row that slides under a fixed element is worse than one that does not move.
 @media (prefers-reduced-motion: reduce) {
-  .form-actions[data-osc-dirty-bar] {
+  .form-actions {
     position: static;
   }
 }
@@ -144,6 +171,13 @@
     min-width: 0;
   }
 
+  // The save bar's buttons line up with the controls, not with the label column.
+  @media (min-width: 577px) {
+    .form-actions:not(.is-static) {
+      padding-inline-start: calc(var(--osc-form-label) + 20px);
+    }
+  }
+
   // A row with no label, such as a checkbox that carries its own, lines up with the
   // controls above it rather than running under the label column.
   // On a phone the label sits above the control, so no column needs clearing.
@@ -151,10 +185,6 @@
     .form-row:not(.form-row-stacked) > .form-controls:first-child {
       margin-inline-start: calc(var(--osc-form-label) + 20px);
     }
-  }
-
-  .form-actions {
-    padding-inline-start: calc(var(--osc-form-label) + 20px);
   }
 
   // A row that stacks its label above a full-width control instead of the two-column
@@ -243,6 +273,3 @@ input.input-large {
   width: 15rem;
 }
 
-input.input-actions {
-  height: 24px;
-}

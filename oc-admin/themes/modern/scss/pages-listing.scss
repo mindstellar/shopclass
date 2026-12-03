@@ -4,7 +4,7 @@
   float: inline-end;
 }
 
-#listing-toolbar, #admins-toolbar, #users-toolbar {
+#listing-toolbar, #admins-toolbar {
   & + #datatablesForm #bulk-actions {
     float: inline-start;
   }
@@ -75,6 +75,7 @@
 }
 
 .input-description-wide textarea {
+  max-width: 100%;
   width: 516px;
 }
 
@@ -196,6 +197,14 @@
   }
 }
 
+// Inside the Details section the section is the card; the hook adds no frame of its own.
+#sec-details #plugin-hook {
+  background: transparent;
+  border: 0;
+  box-shadow: none;
+  padding: 0;
+}
+
 #multiLangTabsContent {
   textarea {
     min-height: 30rem;
@@ -260,5 +269,429 @@
   .input-group > .form-select {
     flex: 0 0 auto;
     width: fit-content;
+  }
+}
+
+// The listing form's option editor: names with value chips, then a row per combination.
+.osc-variant-switch {
+  margin-block: .75rem;
+}
+
+.osc-variants {
+  display: grid;
+  gap: .75rem;
+  min-inline-size: 0;
+
+  > * {
+    min-inline-size: 0;
+  }
+
+  .table-responsive {
+    max-inline-size: 100%;
+    overflow-x: auto;
+  }
+
+  &[hidden] {
+    display: none;
+  }
+}
+
+.osc-variant-option {
+  align-items: start;
+  display: grid;
+  gap: .5rem;
+  grid-template-columns: minmax(8rem, 14rem) 1fr auto;
+
+  @media (max-width: 575.98px) {
+    grid-template-columns: 1fr;
+
+    // Each option is its own group, so Remove option never reads as part of the next name.
+    & + & {
+      border-block-start: 1px solid var(--osc-rule);
+      padding-block-start: .75rem;
+    }
+
+    [data-option-remove] {
+      justify-self: end;
+    }
+  }
+}
+
+.osc-variant-options {
+  display: grid;
+  gap: .5rem;
+
+  @media (max-width: 575.98px) {
+    gap: .75rem;
+  }
+}
+
+.osc-variant-chips {
+  align-items: center;
+  background-color: var(--osc-bench);
+  border: 1px solid var(--osc-rule-strong);
+  border-radius: $border-radius;
+  display: flex;
+  flex-wrap: wrap;
+  gap: .375rem;
+  min-height: calc(1.5em + .75rem + 2px);
+  padding: .25rem .5rem;
+
+  &:focus-within {
+    border-color: var(--osc-bronze);
+  }
+}
+
+.osc-variant-chip {
+  align-items: center;
+  background-color: var(--osc-bench-sunk);
+  border: 1px solid var(--osc-rule);
+  border-radius: $border-radius;
+  color: var(--osc-ink);
+  display: inline-flex;
+  gap: .25rem;
+  padding-block: .125rem;
+  padding-inline: .5rem .25rem;
+}
+
+.osc-variant-chip-x {
+  background: none;
+  border: 0;
+  color: var(--osc-ink-muted);
+  line-height: 1;
+  padding: 0 .25rem;
+
+  &:hover,
+  &:focus-visible {
+    color: var(--osc-danger);
+  }
+}
+
+.osc-variant-chip-input {
+  background: transparent;
+  border: 0;
+  color: var(--osc-ink);
+  flex: 1 1 10rem;
+  min-width: 6rem;
+  outline: 0;
+}
+
+.osc-variant-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: .5rem;
+}
+
+.osc-variant-frame {
+  position: relative;
+
+  // A fade at the trailing edge says the grid scrolls sideways; it goes once the end is in view.
+  &::after {
+    background: linear-gradient(to var(--osc-variant-fade-to, left), var(--osc-bench), transparent);
+    content: "";
+    inset-block: 0;
+    inset-inline-end: 0;
+    inline-size: 2.5rem;
+    opacity: 0;
+    pointer-events: none;
+    position: absolute;
+    transition: opacity .15s ease-out;
+
+    @media (prefers-reduced-motion: reduce) {
+      transition: none;
+    }
+  }
+
+  &.has-more::after {
+    opacity: 1;
+  }
+
+  [dir="rtl"] & {
+    --osc-variant-fade-to: right;
+  }
+}
+
+.osc-variant-table {
+  margin-bottom: 0;
+
+  th,
+  td {
+    padding-inline: .3125rem;
+    vertical-align: middle;
+    white-space: nowrap;
+  }
+
+  // Headers may wrap so a long label such as Shipping class never widens its column.
+  thead th {
+    line-height: 1.2;
+    vertical-align: bottom;
+    white-space: normal;
+  }
+
+  input.form-control-sm {
+    min-width: 4rem;
+  }
+
+  [data-field="sku"],
+  [data-field="shippingClass"] {
+    min-width: 5.5rem !important;
+  }
+
+  select.form-select-sm {
+    min-width: 5.5rem;
+  }
+
+  // Desktop shows Remove as an icon; its name stays for screen readers and phones.
+  .osc-variant-remove .btn {
+    line-height: 1;
+    padding: .375rem .5rem;
+  }
+
+  .osc-variant-remove-text {
+    block-size: 1px;
+    clip-path: inset(50%);
+    inline-size: 1px;
+    overflow: hidden;
+    position: absolute;
+    white-space: nowrap;
+  }
+
+  .osc-variant-summary {
+    display: none;
+  }
+
+  // The option columns stay put while the rest scrolls; the script sets each one's offset.
+  [data-option-head],
+  [data-option-cell] {
+    background-color: var(--osc-bench);
+    font-weight: 600;
+    inset-inline-start: var(--osc-pin, 0);
+    position: sticky;
+    z-index: 1;
+  }
+
+  .osc-variant-pin-edge {
+    border-inline-end: 1px solid var(--osc-rule);
+  }
+
+  .is-scrolled & .osc-variant-pin-edge {
+    border-inline-end-color: var(--osc-rule-strong);
+  }
+
+}
+
+// On a phone each row is a card: the option values as its title, then one labelled field
+// per line, and Remove at the end.
+@media (max-width: 575.98px) {
+  .osc-variant-frame::after {
+    content: none;
+  }
+
+  .osc-variant-scroll {
+    overflow: visible !important;
+  }
+
+  .osc-variant-table {
+    &,
+    tbody {
+      display: block;
+    }
+
+    thead {
+      display: none;
+    }
+
+    tr[data-row] {
+      border: 1px solid var(--osc-rule);
+      border-radius: $border-radius;
+      display: grid;
+      gap: .5rem .75rem;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      margin-block-end: .75rem;
+      padding: .75rem;
+    }
+
+    td {
+      border: 0;
+      display: block;
+      padding: 0;
+      white-space: normal;
+
+      &[data-col-name]::before {
+        color: var(--osc-ink-muted);
+        content: attr(data-col-name);
+        display: block;
+        font-size: .8125rem;
+        margin-block-end: .125rem;
+      }
+    }
+
+    [data-option-cell] {
+      font-weight: 600;
+      position: static;
+
+      &::before {
+        font-weight: 400;
+      }
+    }
+
+    input.form-control-sm,
+    select.form-select-sm,
+    [data-field] {
+      min-width: 0 !important;
+      width: 100%;
+    }
+
+    .osc-variant-remove {
+      align-self: end;
+      text-align: end;
+
+      .btn {
+        align-items: center;
+        display: inline-flex;
+        gap: .375rem;
+      }
+    }
+
+    .osc-variant-remove-text {
+      block-size: auto;
+      clip-path: none;
+      inline-size: auto;
+      position: static;
+    }
+
+    td.osc-variant-summary {
+      display: block;
+      grid-column: 1 / -1;
+    }
+
+    .osc-variant-summary-btn {
+      align-items: center;
+      background: none;
+      border: 0;
+      color: var(--osc-ink);
+      display: flex;
+      font-weight: 600;
+      gap: .5rem;
+      inline-size: 100%;
+      justify-content: space-between;
+      padding: 0;
+      text-align: start;
+
+      .bi {
+        color: var(--osc-ink-muted);
+        transition: transform .15s ease-out;
+
+        @media (prefers-reduced-motion: reduce) {
+          transition: none;
+        }
+      }
+    }
+
+    tr[data-row].is-open .osc-variant-summary-btn .bi {
+      transform: rotate(180deg);
+    }
+
+    // A folded card shows only its summary line.
+    tr[data-row]:not(.is-open) > td:not(.osc-variant-summary) {
+      display: none;
+    }
+
+    tr[data-row]:not(.is-open) {
+      margin-block-end: .5rem;
+      padding-block: .625rem;
+    }
+
+    .osc-variant-pin-edge {
+      border-inline-end: 0;
+    }
+
+    tr.osc-variant-error {
+      display: block;
+      margin-block: -.5rem .75rem;
+    }
+  }
+}
+
+.osc-variant-errors,
+.osc-variant-error ul {
+  color: var(--osc-danger);
+  margin: 0;
+  padding-inline-start: 1.25rem;
+}
+
+// The filters a list is narrowed by, each one removable on its own.
+.osc-filter-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: .375rem .5rem;
+  list-style: none;
+  margin: 0 0 .75rem;
+  padding: 0;
+}
+
+.osc-filter-chip {
+  align-items: center;
+  background-color: var(--osc-bronze-tint);
+  border: 1px solid var(--osc-bronze);
+  border-radius: $border-radius;
+  color: var(--osc-ink);
+  display: inline-flex;
+  font-size: .8125rem;
+  gap: .125rem;
+  max-inline-size: 100%;
+  padding-block: .125rem;
+  padding-inline: .5rem .125rem;
+
+  > span {
+    overflow-wrap: anywhere;
+  }
+
+  a {
+    align-items: center;
+    border-radius: $border-radius;
+    color: var(--osc-bronze);
+    display: inline-flex;
+    justify-content: center;
+    min-block-size: 1.5rem;
+    min-inline-size: 1.5rem;
+    text-decoration: none;
+
+    &:hover {
+      background-color: var(--osc-bench);
+      color: var(--osc-danger);
+    }
+
+    &:focus-visible {
+      outline: 2px solid var(--osc-bronze);
+      outline-offset: 1px;
+    }
+  }
+}
+
+.osc-filter-chip-label {
+  color: var(--osc-ink-muted);
+}
+
+.osc-filter-chips-clear {
+  align-items: center;
+  display: inline-flex;
+  font-size: .8125rem;
+  min-block-size: 1.75rem;
+}
+
+// Activity log: the steps one action wrote, folded under its row.
+.osc-log-more {
+  margin-block-start: .25rem;
+
+  > summary {
+    color: var(--osc-ink-muted, var(--bs-secondary-color));
+    cursor: pointer;
+    font-size: .8125rem;
+  }
+
+  > ul {
+    margin: .25rem 0 0;
+    padding-inline-start: 1rem;
   }
 }

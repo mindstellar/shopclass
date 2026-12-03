@@ -258,7 +258,7 @@ function osc_premium_price()
  */
 function osc_premium_formated_price()
 {
-    return osc_format_price(osc_premium_price(), osc_premium_currency_symbol());
+    return osc_format_price(osc_premium_price(), osc_premium_currency_symbol(), osc_premium_currency());
 }
 
 /**
@@ -636,7 +636,7 @@ function osc_count_premium_meta()
     if (!View::getInstance()->_exists('metafields')) {
         View::getInstance()->_exportVariableToView(
             'metafields',
-            Item::getInstance()->metaFields(osc_premium_id())
+            \mindstellar\fields\FieldQuery::forItem((int) osc_premium_id())
         );
     }
 
@@ -653,7 +653,7 @@ function osc_has_premium_meta()
     if (!View::getInstance()->_exists('metafields')) {
         View::getInstance()->_exportVariableToView(
             'metafields',
-            Item::getInstance()->metaFields(osc_premium_id())
+            \mindstellar\fields\FieldQuery::forItem((int) osc_premium_id())
         );
     }
 
@@ -670,7 +670,7 @@ function osc_get_premium_meta()
     if (!View::getInstance()->_exists('metafields')) {
         View::getInstance()->_exportVariableToView(
             'metafields',
-            Item::getInstance()->metaFields(osc_premium_id())
+            \mindstellar\fields\FieldQuery::forItem((int) osc_premium_id())
         );
     }
 

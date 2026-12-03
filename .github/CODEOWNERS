@@ -4,9 +4,10 @@
 *                                           @navjottomer
 
 # Auth, crypto, tokens, throttling.
-/oc-includes/osclass/classes/security/      @navjottomer
+/oc-includes/classes/core/security/      @navjottomer
 
 # SQL construction and the query layer.
+/oc-includes/classes/core/database/         @navjottomer
 /oc-includes/osclass/classes/database/      @navjottomer
 /oc-includes/osclass/model/                 @navjottomer
 

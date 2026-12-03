@@ -20,6 +20,165 @@
  */
 
 /**
+ * Whether signed-in users can message sellers on the site.
+ *
+ * @return bool
+ */
+function osc_messaging_enabled(): bool
+{
+    return osc_users_enabled() && osc_get_bool_preference('enabled_messaging');
+}
+
+/**
+ * The link to a message thread.
+ *
+ * @param int $conversationId
+ *
+ * @return string
+ */
+function osc_messaging_thread_url(int $conversationId): string
+{
+    return osc_core_url('messages_thread', array('id' => $conversationId));
+}
+
+/**
+ * The link to the signed-in user's inbox.
+ *
+ * @return string
+ */
+function osc_messaging_inbox_url(): string
+{
+    return osc_core_url('messages');
+}
+
+/**
+ * Unread messages across the signed-in user's threads; 0 for a guest or while messaging is off.
+ * Read once per request and user.
+ *
+ * @return int
+ */
+function osc_messaging_unread_count(): int
+{
+    static $counts = array();
+    $userId = (int) osc_logged_user_id();
+    if ($userId <= 0 || !osc_messaging_enabled()) {
+        return 0;
+    }
+
+    return $counts[$userId] ??= \mindstellar\container\Container::root()
+        ->get(\mindstellar\messaging\MessagingService::class)->unreadCount($userId);
+}
+
+/**
+ * The signed-in user's link to their messages, with the unread count, for a theme's header.
+ * '' while messaging is off, for a guest and for a shopper. The first link on a page loads
+ * messages.js, which keeps the count current on every page.
+ *
+ * Markup: a.oe-msg-link[data-osc-messages-link] > (icon) span.oe-msg-label +
+ * span.oe-badge.oe-unread[data-osc-unread], the badge hidden at 0.
+ *
+ * @param array{class?: string, icon?: string} $args class: extra classes on the link;
+ *                                                   icon: the theme's icon HTML, printed as given
+ *
+ * @return string
+ */
+function osc_messaging_link(array $args = array()): string
+{
+    if (!osc_messaging_enabled() || !osc_is_web_user_logged_in() || osc_is_shopper()) {
+        return '';
+    }
+    static $script = false;
+    $unread = osc_messaging_unread_count();
+    $label  = _m('Messages');
+    $some   = _m('Messages, %d unread');
+    $class  = trim('oe-msg-link ' . (string) ($args['class'] ?? ''));
+
+    $tail   = '';
+    if (!$script) {
+        $script = true;
+        $tail   = '<script src="' . osc_esc_html(osc_asset_url_versioned(osc_assets_url('osclass/messages.js'))) . '" defer></script>';
+    }
+
+    return '<a class="' . osc_esc_html($class) . '" href="' . osc_esc_html(osc_messaging_inbox_url()) . '"'
+        . ' aria-label="' . osc_esc_html($unread > 0 ? sprintf($some, $unread) : $label) . '"'
+        . ' data-osc-messages-link data-label="' . osc_esc_html($label) . '" data-label-unread="' . osc_esc_html($some) . '"'
+        . ' data-check-url="' . osc_esc_html(osc_base_url(true) . '?page=ajax&action=messages_check') . '"'
+        . ' data-live-url="' . osc_esc_html(osc_messaging_live_url()) . '"'
+        . (osc_get_osclass_location() === 'messages' ? ' aria-current="page"' : '') . '>'
+        . (string) ($args['icon'] ?? '')
+        . '<span class="oe-msg-label">' . osc_esc_html($label) . '</span>'
+        . '<span class="oe-badge oe-unread" data-osc-unread' . ($unread > 0 ? '' : ' hidden') . '>' . $unread . '</span>'
+        . '</a>' . $tail;
+}
+
+/**
+ * The URL a signed-in user's page subscribes to for live message notes, or '' when live delivery
+ * is off, messaging is off or nobody is signed in.
+ *
+ * @return string
+ */
+function osc_messaging_live_url(): string
+{
+    $userId = (int) osc_logged_user_id();
+    if ($userId <= 0 || !osc_messaging_enabled()) {
+        return '';
+    }
+
+    return \mindstellar\container\Container::root()
+        ->get(\mindstellar\live\LivePublisher::class)->subscribeUrl(\mindstellar\live\LiveChannel::forUser($userId)) ?? '';
+}
+
+/**
+ * Whether browser notifications for new messages are on: the switch, messaging, and a site
+ * address browsers accept for push (https://, or localhost while testing).
+ *
+ * @return bool
+ */
+function osc_push_enabled(): bool
+{
+    if (!osc_get_bool_preference('enabled_push') || !osc_messaging_enabled()) {
+        return false;
+    }
+    return \mindstellar\push\WebPushSender::secureSite((string) osc_base_url());
+}
+
+/**
+ * The site's push key (base64url) for the browser to subscribe with; '' while push is off.
+ *
+ * @return string
+ */
+function osc_push_public_key(): string
+{
+    if (!osc_push_enabled()) {
+        return '';
+    }
+    try {
+        return \mindstellar\container\Container::root()->get(\mindstellar\push\Vapid::class)->publicKey();
+    } catch (\Throwable $e) {
+        return '';
+    }
+}
+
+/*
+ * "Messages" on the account menu, with the unread count while there is one; a shopper's menu drops
+ * it (OSC_SHOPPER_HIDDEN_MENU). Plugins::addHook() because this file loads before hPlugins.php.
+ */
+Plugins::addHook('user_menu_filter', static function ($options) {
+    $options = is_array($options) ? $options : array();
+    if (!osc_messaging_enabled() || osc_logged_user_id() <= 0) {
+        return $options;
+    }
+    $unread    = osc_messaging_unread_count();
+    $options[] = array(
+        'name'  => $unread > 0 ? sprintf(_m('Messages (%d)'), $unread) : _m('Messages'),
+        'url'   => osc_messaging_inbox_url(),
+        'class' => 'opt_messages',
+    );
+
+    return $options;
+});
+
+/**
  * Gets a specific field from current user
  *
  * @param string $field
@@ -257,10 +416,14 @@ function osc_logged_user_phone()
  *
  * @param int|null $id Defaults to the current user
  *
- * @return string Empty string when no user id is known
+ * @return string Empty string when no user id is known, and always in shop mode, which has no
+ *                public profile. Themes must check for '' before printing a link.
  */
 function osc_user_public_profile_url($id = null)
 {
+    if (osc_is_shop_mode()) {
+        return '';
+    }
     if ($id == null) {
         $id = osc_user_id();
     }
@@ -284,11 +447,14 @@ function osc_user_public_profile_url($id = null)
  * @param int|string $page
  * @param int|string|bool $itemsPerPage
  *
- * @return string
+ * @return string Empty string in shop mode, which has no public profile.
  */
 function osc_user_list_items_pub_profile_url($page = '', $itemsPerPage = false)
 {
     $path = osc_user_public_profile_url();
+    if ($path === '') {
+        return '';
+    }
 
     // On a friendly-URL install the query string is stripped before routing, so a
     // ?iPage= page number never reaches the controller. Carry the page as a path
@@ -363,6 +529,39 @@ function osc_is_admin_user_logged_in()
     }
 
     return false;
+}
+
+/**
+ * Whether a signed-in admin is browsing the site, for display and preview only: it grants no
+ * admin power, and permission checks must use osc_is_admin_user_logged_in() instead.
+ *
+ * On a page request it is the admin session; on an API call from the site's own pages it is the
+ * signed admin-browsing cookie set at admin sign-in.
+ *
+ * @return bool
+ */
+function osc_admin_is_browsing(): bool
+{
+    if (function_exists('osc_is_api_request') && osc_is_api_request()) {
+        return \mindstellar\auth\AdminBrowsing::verified();
+    }
+
+    return (bool) osc_is_admin_user_logged_in();
+}
+
+/**
+ * True for a shopper: a signed-in user, with no admin session, on a site in shop mode.
+ *
+ * A shopper buys and never sells, so the account hides the seller pages: listings, public
+ * profile, credits and API access. Alerts show only the products the shopper follows. Admins see everything; classifieds mode is untouched.
+ *
+ * @return bool
+ */
+function osc_is_shopper(): bool
+{
+    return osc_is_shop_mode()
+        && osc_is_web_user_logged_in()
+        && !osc_is_admin_user_logged_in();
 }
 
 /**
@@ -741,7 +940,14 @@ function osc_has_alerts()
 {
     $result = View::getInstance()->_next('alerts');
     $alert  = osc_alert();
-    View::getInstance()->_exportVariableToView('items', isset($alert['items']) ? $alert['items'] : array());
+    $items  = isset($alert['items']) ? $alert['items'] : array();
+    // A product alert shows its own listing while that is live.
+    $product = is_array($alert) ? \mindstellar\search\AlertEnvelope::productOf((string) ($alert['s_search'] ?? '')) : null;
+    if ($items === array() && $product !== null) {
+        $item  = Item::getInstance()->findByPrimaryKey($product['listing']);
+        $items = is_array($item) && $item !== array() && \mindstellar\listing\ListingStatus::isLive($item) ? array($item) : array();
+    }
+    View::getInstance()->_exportVariableToView('items', $items);
 
     return $result;
 }
@@ -869,6 +1075,10 @@ function osc_alert_is_active()
 function osc_alert_criteria(?array $alert = null): array
 {
     $search = $alert !== null ? ($alert['s_search'] ?? '') : osc_alert_field('s_search');
+    $product = \mindstellar\search\AlertEnvelope::productOf((string) $search);
+    if ($product !== null) {
+        return _osc_product_alert_criteria($product);
+    }
     $raw    = osc_get_raw_search((array) json_decode((string) $search, true));
     if (isset($raw['held'])) {
         return array('held' => array(
@@ -909,6 +1119,39 @@ function osc_alert_criteria(?array $alert = null): array
 }
 
 /**
+ * The labelled parts of a product alert: the listing, the variant when one is named, and the
+ * price to go under for a price alert.
+ *
+ * @param array{below:?int,kind:string,listing:int,variant:?int} $product
+ *
+ * @return array<string,array{label:string,value:string}>
+ * @internal
+ */
+function _osc_product_alert_criteria(array $product): array
+{
+    $item  = Item::getInstance()->findByPrimaryKey($product['listing']);
+    $title = is_array($item) && isset($item['s_title']) && $item['s_title'] !== '' ? (string) $item['s_title'] : sprintf(_m('Listing #%d'), $product['listing']);
+    $parts = array('product' => array(
+        'label' => $product['kind'] === 'price' ? _m('Price drop') : _m('Back in stock'),
+        'value' => $title,
+    ));
+    if ($product['variant'] !== null) {
+        foreach (\mindstellar\listing\VariantStore::ofItem($product['listing']) as $row) {
+            $options = (int) $row['pk_i_id'] === $product['variant'] && is_string($row['s_options']) ? json_decode($row['s_options'], true) : null;
+            if (is_array($options) && $options !== array()) {
+                $parts['variant'] = array('label' => _m('Option'), 'value' => implode(' / ', array_map('strval', $options)));
+            }
+        }
+    }
+    if ($product['below'] !== null) {
+        $currency       = is_array($item) ? Currency::getInstance()->findByPrimaryKey($item['fk_c_currency_code'] ?? '') : false;
+        $parts['below'] = array('label' => _m('Below'), 'value' => osc_format_price($product['below'], is_array($currency) ? (string) $currency['s_description'] : '', is_array($currency) ? (string) $currency['pk_c_code'] : null));
+    }
+
+    return $parts;
+}
+
+/**
  * One line naming what the current alert searches for, e.g. "bike · Cycling · Leeds".
  *
  * @return string
@@ -918,6 +1161,9 @@ function osc_alert_summary(): string
     $parts = osc_alert_criteria();
     if (isset($parts['held'])) {
         return $parts['held']['value'];
+    }
+    if (isset($parts['product'])) {
+        return $parts['product']['label'] . ': ' . $parts['product']['value'];
     }
     unset($parts['picture'], $parts['premium']);
     $values = array_map(static fn ($p) => $p['value'], $parts);
@@ -1013,3 +1259,218 @@ function osc_reset_users()
 {
     return View::getInstance()->_reset('users');
 }
+
+/**
+ * Seller pages a shopper is sent to the dashboard from, by page: the actions hidden, or the only
+ * actions kept. A new seller page goes here and in OSC_SHOPPER_HIDDEN_MENU below.
+ */
+const OSC_SHOPPER_PAGES = array(
+    'user'    => array('hide' => array('items', 'api_access', 'api_access_post', 'pub_profile')),
+    'billing' => array('keep' => array('orders', 'receipt', 'document', 'cancel')),
+    'messages' => array('keep' => array()),
+);
+
+/**
+ * Whether a page is a seller page a shopper does not get.
+ *
+ * @param string $page   the request's page, such as 'user'
+ * @param string $action the request's action
+ *
+ * @return bool
+ */
+function osc_shopper_page_hidden(string $page, string $action): bool
+{
+    $rule = OSC_SHOPPER_PAGES[$page] ?? null;
+    if ($rule === null) {
+        return false;
+    }
+    if (isset($rule['keep'])) {
+        return !in_array($action, $rule['keep'], true);
+    }
+
+    return in_array($action, $rule['hide'], true);
+}
+
+/** Account menu entries a shopper does not get, by class. */
+const OSC_SHOPPER_HIDDEN_MENU = array(
+    'opt_items',
+    'opt_publicprofile',
+    'opt_billing_wallet',
+    'opt_billing_buy',
+    'opt_api_access',
+    'opt_messages',
+);
+
+/**
+ * The account menu in shop mode: no public profile entry for anyone. A shopper also loses the
+ * seller entries and gets "Your orders" when no one else added it.
+ *
+ * @param mixed $options the user_menu_filter list
+ *
+ * @return mixed
+ */
+function osc_shopper_user_menu($options)
+{
+    if (!is_array($options) || !osc_is_shop_mode()) {
+        return $options;
+    }
+
+    $shopper = osc_is_shopper();
+    $options = array_values(array_filter($options, static function ($entry) use ($shopper): bool {
+        $class = is_array($entry) ? (string) ($entry['class'] ?? '') : '';
+
+        return $class !== 'opt_publicprofile' && !($shopper && in_array($class, OSC_SHOPPER_HIDDEN_MENU, true));
+    }));
+    if (!$shopper) {
+        return $options;
+    }
+    if (osc_billing_enabled() && !in_array('opt_billing_orders', array_column($options, 'class'), true)) {
+        $options[] = array('name' => _m('Your orders'), 'url' => osc_billing_orders_url(), 'class' => 'opt_billing_orders');
+    }
+
+    return $options;
+}
+
+/**
+ * The account page with the user's saved delivery addresses.
+ *
+ * @return string
+ */
+function osc_user_addresses_url(): string
+{
+    return osc_core_url('user_addresses');
+}
+
+/**
+ * Whether the account area offers the address book: in shop mode only, since only goods
+ * orders are delivered.
+ */
+function osc_address_book_enabled(): bool
+{
+    return osc_is_shop_mode();
+}
+
+/**
+ * The address format of every country the site offers, by country code: `fields` (in order),
+ * `required`, `state` and `postcode` labels (translated; empty when the field is not asked),
+ * `pattern` (null for none) and an `example` postcode.
+ *
+ * @return array<string,array{fields:list<string>,required:list<string>,state:string,postcode:string,pattern:?string,example:string}>
+ *
+ * @since 7.1.0
+ */
+function osc_address_formats(): array
+{
+    $formats = array();
+    foreach ((array) osc_get_countries() as $country) {
+        $code = (string) ($country['pk_c_code'] ?? '');
+        if ($code !== '') {
+            $formats[$code] = \mindstellar\user\AddressFormat::for($code);
+        }
+    }
+
+    return $formats;
+}
+
+/**
+ * Prints the country address formats as JSON and the script that reshapes an address form to the
+ * chosen country and fills the State field from the shop's regions. Call it after the form; a second call prints nothing. The form carries
+ * `data-address-form`, its fields are found by `name` and their wrappers by
+ * `data-address-field="<name>"`.
+ *
+ * @since 7.1.0
+ */
+function osc_address_form_script(): void
+{
+    static $printed = false;
+    if ($printed) {
+        return;
+    }
+    $printed = true;
+    $json    = json_encode(osc_address_formats(), JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_INVALID_UTF8_SUBSTITUTE);
+    echo '<script type="application/json" id="osc-address-formats" data-required="' . osc_esc_html(_m('This field is needed.'))
+        . '" data-pattern="' . osc_esc_html(_m('Enter a valid %1$s, such as %2$s.'))
+        . '" data-choose="' . osc_esc_html(_m('Choose…'))
+        . '" data-regions-url="' . osc_esc_html(osc_base_url(true) . '?page=ajax&action=regions&countryId=') . '">' . $json . '</script>' . "\n";
+    echo '<script src="' . osc_esc_html(osc_asset_url_versioned(osc_assets_url('osclass/address-form.js'))) . '" defer></script>' . "\n";
+}
+
+/**
+ * One saved address on a line, in its country's order and without fields the country does not
+ * use: "1 Main St, Austin, Texas 73301, United States · 5550100".
+ *
+ * @param array<string,mixed> $address an address from the address book
+ */
+function osc_address_text(array $address): string
+{
+    static $names = null;
+    if ($names === null) {
+        $names = array_column((array) osc_get_countries(), 's_name', 'pk_c_code');
+    }
+    $country = (string) ($address['country'] ?? '');
+    $parts   = \mindstellar\user\AddressFormat::lines($address);
+    if ($country !== '') {
+        $parts[] = (string) ($names[$country] ?? $country);
+    }
+    $text  = implode(', ', $parts);
+    $phone = trim((string) ($address['phone'] ?? ''));
+
+    return $phone === '' ? $text : $text . ' · ' . $phone;
+}
+
+/**
+ * The checkout address picker for the signed-in buyer: each saved address as a radio card, the
+ * default chosen, and "Use a new address". The theme wraps its own address fields in an element
+ * with `data-address-form`; the picker fills them from the chosen address, hides them while a saved
+ * one is chosen and fires `osc:address` ({id, address}) on each change. Prints nothing for a
+ * buyer with no saved address.
+ *
+ * @param array<string,mixed> $opts `name`: the radio name, `address_id` by default
+ */
+function osc_address_picker(array $opts = array()): void
+{
+    $userId = (int) osc_logged_user_id();
+    if ($userId <= 0) {
+        return;
+    }
+    $pickerAddresses = (new \mindstellar\user\AddressBook())->all($userId);
+    if ($pickerAddresses === array()) {
+        return;
+    }
+    $pickerName = preg_replace('/[^a-z0-9_]/i', '', (string) ($opts['name'] ?? 'address_id')) ?: 'address_id';
+    require ABS_PATH . 'oc-includes/osclass/gui/parts/address-picker.php';
+}
+
+/**
+ * The "Save this address" box for a typed checkout address, ticked by default. Shown with the
+ * address fields; nothing once the address book is full.
+ *
+ * @param array<string,mixed> $opts `name`: the checkbox name, `save_address` by default
+ */
+function osc_address_save_field(array $opts = array()): void
+{
+    $userId = (int) osc_logged_user_id();
+    if ($userId <= 0 || count((new \mindstellar\user\AddressBook())->all($userId)) >= \mindstellar\user\AddressBook::MAX) {
+        return;
+    }
+    $name = preg_replace('/[^a-z0-9_]/i', '', (string) ($opts['name'] ?? 'save_address')) ?: 'save_address';
+    echo '<label class="osc-address-save" data-address-save><input type="checkbox" name="' . osc_esc_html($name) . '" value="1" checked> <span>'
+        . osc_esc_html(_m('Save this address to my address book')) . '</span></label>';
+}
+
+Plugins::addHook('user_menu_filter', static function ($options) {
+    $options = is_array($options) ? $options : array();
+    if (osc_logged_user_id() > 0 && osc_address_book_enabled() && !in_array('opt_addresses', array_column($options, 'class'), true)) {
+        $options[] = array('name' => _m('Addresses'), 'url' => osc_user_addresses_url(), 'class' => 'opt_addresses');
+    }
+
+    return $options;
+});
+
+// Priority 20, so core's billing and API entries are already in the list; entries added after it
+// are not filtered. Plugins::addHook() because this file loads before hPlugins.php.
+Plugins::addHook('user_menu_filter', 'osc_shopper_user_menu', 20);
+
+// The sign-in and register forms carry the page to return to.
+Plugins::addHook('user_login_form', 'osc_login_return_field');
+Plugins::addHook('user_register_form', 'osc_login_return_field');

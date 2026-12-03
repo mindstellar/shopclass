@@ -19,6 +19,7 @@ $info   = WebThemes::getInstance()->loadThemeInfo(osc_theme());
 
 osc_admin_page(array(
     'section' => __('Appearance'),
+    'heading' => __('Current theme'),
     'title'   => __('Appearance'),
     'help'    => __("Change your site's look and feel by activating a theme among those available. "
                     . '<strong>Be careful</strong>: if your theme has been customized, '
@@ -79,25 +80,27 @@ osc_current_admin_theme_path('parts/header.php'); ?>
          data-update-url="<?php echo osc_esc_html($marketUpdateUrl); ?>"
          data-refresh-url="<?php echo osc_esc_html($marketRefreshUrl); ?>"
          data-i18n='<?php echo osc_esc_html(json_encode(osc_market_i18n('theme'))); ?>'>
-        <div class="osc-tab">
-            <ul>
-                <li><a href="#market-tab-installed"><?php _e('Themes'); ?></a></li>
-                <li><a href="#market-tab-browse"><?php _e('Browse'); ?></a></li>
-                <li><a href="#market-tab-updates"><?php _e('Updates'); ?>
-                        <?php echo osc_admin_count(count($aMarketUpdates), 'market-updates-count'); ?>
-                    </a></li>
-            </ul>
-        </div>
+        <?php osc_admin_tab_nav(array(
+            array('label' => __('Themes'), 'url' => '#market-tab-installed'),
+            array('label' => __('Browse'), 'url' => '#market-tab-browse'),
+            array('label' => __('Updates'), 'url' => '#market-tab-updates', 'count' => count($aMarketUpdates), 'count_id' => 'market-updates-count'),
+        ), '', array('panels' => true)); ?>
 
         <div id="market-tab-installed">
-    <!-- themes list -->
-    <div class="appearance">
+    <?php osc_admin_body_open(array('class' => 'appearance')); ?>
         <?php
         $csrf_token      = osc_csrf_token_url();
         $aThemesToUpdate = osc_update_check_state('themes')['to_update'];
         $bThemesToUpdate = is_array($aThemesToUpdate);
+        $updatesBySlug   = array_column($aMarketUpdates, null, 'slug');
+        $updateNote      = static function ($theme) use ($updatesBySlug, $aMarketMeta) {
+            ob_start();
+            osc_market_render_update_note($updatesBySlug[$theme], $aMarketMeta);
+
+            return (string) ob_get_clean();
+        };
         $themeMeta       = static function ($info) {
-            $meta = array(sprintf(__('Version %s'), osc_esc_html($info['version'])));
+            $meta = array(sprintf(__('Version %s'), '<span data-installed-version>' . osc_esc_html($info['version']) . '</span>'));
             $meta[] = !empty($info['author_url'])
                 ? sprintf(__('by %s'), '<a target="_blank" rel="noopener" href="'
                     . osc_esc_html(osc_sanitize_url($info['author_url'])) . '">'
@@ -162,7 +165,21 @@ osc_current_admin_theme_path('parts/header.php'); ?>
             'short_description' => (string) ($i['description'] ?? ''),
         );
         ?>
-        <?php osc_admin_page_head(__('Current theme')); ?>
+        <?php
+        $themeNeeds     = \mindstellar\market\PluginDependencies::themeRequirements(osc_theme());
+        $missingPlugins = empty($themeNeeds['required']) ? array()
+            : \mindstellar\market\PluginDependencies::forSite()->missingRequired($themeNeeds);
+        if ($missingPlugins !== array()) : ?>
+            <?php osc_admin_callout('warning', sprintf(
+                _n(
+                    'Your theme needs a plugin that is missing or off: %s.',
+                    'Your theme needs plugins that are missing or off: %s.',
+                    count($missingPlugins)
+                ),
+                osc_esc_html(implode(', ', array_column($missingPlugins, 'name')))
+            ) . ' <a href="' . osc_esc_html(osc_admin_base_url(true) . '?page=appearance&action=dependencies&theme='
+                . urlencode(osc_theme())) . '">' . osc_esc_html(__('Fix it')) . '</a>', array('html' => true)); ?>
+        <?php endif; ?>
         <?php osc_package_list_open('osc-pkg-list--themes'); ?>
         <?php osc_package_row(array(
             'art'         => array('src' => osc_theme_screenshot_url(), 'has' => osc_theme_has_screenshot()),
@@ -175,6 +192,16 @@ osc_current_admin_theme_path('parts/header.php'); ?>
                 $themeMeta($info),
                 $activeParent !== null && !$parentMissing
                     ? array(sprintf(__('extends %s'), osc_esc_html($nameOf($activeParent))))
+                    : array(),
+                (static function () {
+                    // A database fault reads as "no draft" so the screen still loads.
+                    try {
+                        return \mindstellar\widgets\Customiser::forCurrentAdmin()?->draft()->read() !== null;
+                    } catch (\mindstellar\database\DbException $e) {
+                        return false;
+                    }
+                })()
+                    ? array('<strong>' . osc_esc_html(__('You have unpublished changes')) . '</strong>')
                     : array()
             ),
             'description' => $info['description'],
@@ -188,8 +215,15 @@ osc_current_admin_theme_path('parts/header.php'); ?>
                     ? $clashNote($clashesOf(osc_theme()), $activeParent)
                     : ''),
             'note_variant' => 'warning',
+            'modes'       => (array) ($info['modes'] ?? array()),
             'actions'     => array(
+                'primary' => osc_customiser_spec() !== null ? array(
+                    'label' => __('Customise'),
+                    'url'   => osc_admin_base_url(true) . '?page=appearance&action=customise',
+                ) : null,
                 'links' => array(
+                    '<a href="' . osc_esc_html(osc_admin_base_url(true) . '?page=appearance&action=widgets') . '">'
+                        . osc_esc_html(__('Widgets')) . '</a>',
                     '<a target="_blank" rel="noopener" href="' . osc_esc_html(osc_base_url(true)) . '">'
                         . osc_esc_html(__('View site')) . '</a>',
                 ),
@@ -198,7 +232,7 @@ osc_current_admin_theme_path('parts/header.php'); ?>
         )); ?>
         <?php osc_package_list_close(); ?>
 
-        <?php osc_admin_page_head(__('Other themes'), array(), array('class' => 'separate-top')); ?>
+        <?php osc_admin_section(__('Other themes')); ?>
         <?php
         $otherThemes = array_filter($themes, static function ($theme) {
             return $theme !== osc_theme();
@@ -235,11 +269,13 @@ osc_current_admin_theme_path('parts/header.php'); ?>
                         : ($isParent
                             ? osc_esc_html(__('The active theme extends this one. Deleting it would leave '
                                               . 'your site rendering on the default theme.'))
-                            : ($update
+                            : ($update && !isset($updatesBySlug[$theme])
                                 ? osc_esc_html(__('An update is ready for this theme. '
                                                   . 'Open the Updates tab to apply it.'))
                                 : '')),
                     'note_variant' => ($clashes !== array() || $isParent) ? 'warning' : 'update',
+                    'extra_html'   => $update && isset($updatesBySlug[$theme]) ? $updateNote($theme) : '',
+                    'modes'        => (array) ($tInfo['modes'] ?? array()),
                     'actions'     => array(
                         // A theme that clashes with its parent cannot run, so it offers no Activate.
                         'primary' => $clashes !== array() ? null : array(
@@ -262,7 +298,6 @@ osc_current_admin_theme_path('parts/header.php'); ?>
             <?php osc_package_list_close(); ?>
         <?php else : ?>
             <?php osc_admin_empty(array(
-                'icon'  => 'bi-palette',
                 'title' => __('No other themes installed'),
                 'text'  => __('Find one in Browse, or upload its zip file.'),
                 'action' => array(
@@ -272,8 +307,8 @@ osc_current_admin_theme_path('parts/header.php'); ?>
                 ),
             )); ?>
         <?php endif; ?>
-    </div>
-    <!-- /themes list -->
+        <?php osc_admin_section_close(); ?>
+    <?php osc_admin_body_close(); ?>
         </div>
 
         <div id="market-tab-browse" hidden>

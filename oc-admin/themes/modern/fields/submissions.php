@@ -77,6 +77,7 @@ if (!function_exists('submission_value_display')) {
 
 osc_admin_page(array(
     'section' => __('Forms'),
+    'heading' => __('Submissions'),
     'title'   => __('Submissions'),
 ));
 
@@ -84,9 +85,8 @@ $base = osc_admin_base_url(true) . '?page=cfields&action=submissions';
 
 osc_current_admin_theme_path('parts/header.php');
 ?>
-    <?php osc_admin_page_head(__('Submissions')); ?>
 
-    <div class="relative">
+    <?php osc_admin_body_open(array('class' => 'relative')); ?>
         <?php if (count($forms) > 0) {
             osc_admin_toolbar_open(); ?>
             <div class="osc-toolbar-group">
@@ -95,7 +95,7 @@ osc_current_admin_theme_path('parts/header.php');
                     <?php foreach ($forms as $f) {
                         $fid = (int)$f['pk_i_id']; ?>
                         <option value="<?php echo $fid; ?>"<?php echo $fid === $currentFormId ? ' selected' : ''; ?>><?php
-                            echo osc_esc_html($f['s_name'] . ' (' . (int)$f['submission_count'] . ')'); ?></option>
+                            echo osc_esc_html(((isset($f['not_block']) ? sprintf(__('%s (not used as a block)'), $f['s_name']) : $f['s_name'])) . ' (' . (int)$f['submission_count'] . ')'); ?></option>
                     <?php } ?>
                 </select>
                 <?php if ($currentFormId > 0) { ?>
@@ -122,113 +122,112 @@ osc_current_admin_theme_path('parts/header.php');
             osc_admin_toolbar_close();
         } ?>
 
-        <div class="table-contains-actions">
-            <table class="table" cellpadding="0" cellspacing="0">
-                <thead>
-                <tr>
-                    <th class="col-status"><?php _e('Status'); ?></th>
-                    <th class="col-received"><?php _e('Received'); ?></th>
-                    <th class="col-submission"><?php _e('Submission'); ?></th>
-                    <th class="col-source"><?php _e('Source'); ?></th>
-                    <th class="col-ip"><?php _e('IP'); ?></th>
-                </tr>
-                </thead>
-                <tbody>
-                <?php if ($currentFormId > 0 && count($submissions) > 0) {
-                    foreach ($submissions as $s) {
-                        $sid    = (int)$s['pk_i_id'];
-                        $status = (string)$s['s_status'];
-                        $ctx    = osc_form_context_display($s['s_context_type'], (int)$s['i_context_id']);
-                        // One-line preview, so a row keeps its height however many fields
-                        // the form grows to. The full set opens in the detail dialog.
-                        $preview = array();
-                        foreach ($s['values'] as $fieldId => $value) {
-                            $field = $fieldsById[(int)$fieldId] ?? null;
-                            $label = $field !== null ? $field['s_name'] : (__('Field') . ' #' . (int)$fieldId);
-                            // submission_value_display() already escapes; strip_tags only
-                            // removes the <br> it adds, so the text stays escaped.
-                            $plain = trim(preg_replace('/\s+/', ' ', strip_tags(submission_value_display($field, $value))));
-                            if ($plain !== '') {
-                                $preview[] = osc_esc_html($label) . ': ' . $plain;
+        <?php
+        $subRows = array();
+        if ($currentFormId > 0) {
+            foreach ($submissions as $s) {
+                $sid    = (int)$s['pk_i_id'];
+                $status = (string)$s['s_status'];
+                $ctx    = osc_form_context_display($s['s_context_type'], (int)$s['i_context_id']);
+                // One-line preview, so a row keeps its height however many fields
+                // the form grows to. The full set opens in the detail dialog.
+                $preview = array();
+                foreach ($s['values'] as $fieldId => $value) {
+                    $field = $fieldsById[(int)$fieldId] ?? null;
+                    $label = $field !== null ? $field['s_name'] : (__('Field') . ' #' . (int)$fieldId);
+                    // submission_value_display() already escapes; strip_tags only
+                    // removes the <br> it adds, so the text stays escaped.
+                    $plain = trim(preg_replace('/\s+/', ' ', \mindstellar\utility\Sanitize::stripTags(submission_value_display($field, $value))));
+                    if ($plain !== '') {
+                        $preview[] = osc_esc_html($label) . ': ' . $plain;
+                    }
+                }
+                $subRows[] = array(
+                    'class' => 'status-' . $status,
+                    'attrs' => array('data-sub-id' => $sid),
+                    'cells' => array(
+                        'status'     => array('status' => array($status, $statusLabels[$status] ?? $status)),
+                        'received'   => array('render' => static function () use ($s, $sid, $status, $statusLabels) { ?>
+                            <strong><?php echo osc_esc_html(osc_format_date($s['dt_created'])); ?></strong>
+                            <div class="actions">
+                                <ul>
+                                    <li><a href="#" onclick="view_submission(<?php echo $sid; ?>); return false;"><?php _e('View'); ?></a></li>
+                                    <?php foreach ($statusLabels as $key => $label) {
+                                        if ($key === $status) {
+                                            continue;
+                                        } ?>
+                                        <li><a href="#" onclick="set_submission_status(<?php echo $sid; ?>, '<?php echo $key; ?>'); return false;"><?php
+                                            echo osc_esc_html(sprintf(__('Mark %s'), mb_strtolower($label))); ?></a></li>
+                                    <?php } ?>
+                                    <li><a href="#" class="row-action-danger" onclick="delete_dialog(<?php echo $sid; ?>); return false;"><?php
+                                        _e('Delete'); ?></a></li>
+                                </ul>
+                            </div>
+                        <?php }),
+                        'submission' => array('render' => static function () use ($s, $sid, $preview, $fieldsById) { ?>
+                            <a href="#" class="submission-preview" onclick="view_submission(<?php echo $sid; ?>); return false;"><?php
+                                echo $preview === array()
+                                    ? osc_esc_html(__('(no values)'))
+                                    : implode(' · ', $preview); ?></a>
+                            <template class="submission-detail">
+                                <?php
+                                $detailRows = array();
+                                foreach ($s['values'] as $fieldId => $value) {
+                                    $field = $fieldsById[(int)$fieldId] ?? null;
+                                    $detailRows[] = array(
+                                        'label' => $field !== null ? $field['s_name'] : (__('Field') . ' #' . (int)$fieldId),
+                                        'value' => submission_value_display($field, $value),
+                                        'html'  => true,
+                                    );
+                                }
+                                osc_admin_definition($detailRows); ?>
+                            </template>
+                        <?php }),
+                        'source'     => array('render' => static function () use ($ctx) {
+                            if (!empty($ctx['url'])) {
+                                echo '<a href="' . osc_esc_html($ctx['url']) . '" target="_blank" rel="noopener">'
+                                    . osc_esc_html($ctx['label']) . '</a>';
+                            } else {
+                                echo osc_esc_html($ctx['label']);
                             }
-                        } ?>
-                        <tr class="status-<?php echo osc_esc_html($status); ?>" data-sub-id="<?php echo $sid; ?>">
-                            <td class="col-status" data-col-name="<?php echo osc_esc_html(__('Status')); ?>">
-                                <span class="osc-status"><?php echo osc_esc_html($statusLabels[$status] ?? $status); ?></span>
-                            </td>
-                            <td class="col-received" data-col-name="<?php echo osc_esc_html(__('Received')); ?>">
-                                <strong><?php echo osc_esc_html(osc_format_date($s['dt_created'])); ?></strong>
-                                <div class="actions">
-                                    <ul>
-                                        <li><a href="#" onclick="view_submission(<?php echo $sid; ?>); return false;"><?php _e('View'); ?></a></li>
-                                        <?php foreach ($statusLabels as $key => $label) {
-                                            if ($key === $status) {
-                                                continue;
-                                            } ?>
-                                            <li><a href="#" onclick="set_submission_status(<?php echo $sid; ?>, '<?php echo $key; ?>'); return false;"><?php
-                                                echo osc_esc_html(sprintf(__('Mark %s'), mb_strtolower($label))); ?></a></li>
-                                        <?php } ?>
-                                        <li><a href="#" class="row-action-danger" onclick="delete_dialog(<?php echo $sid; ?>); return false;"><?php
-                                            _e('Delete'); ?></a></li>
-                                    </ul>
-                                </div>
-                            </td>
-                            <td class="col-submission" data-col-name="<?php echo osc_esc_html(__('Submission')); ?>">
-                                <a href="#" class="submission-preview" onclick="view_submission(<?php echo $sid; ?>); return false;"><?php
-                                    echo $preview === array()
-                                        ? osc_esc_html(__('(no values)'))
-                                        : implode(' · ', $preview); ?></a>
-                                <template class="submission-detail">
-                                    <dl class="submission-values">
-                                        <?php foreach ($s['values'] as $fieldId => $value) {
-                                            $field = $fieldsById[(int)$fieldId] ?? null;
-                                            $label = $field !== null ? $field['s_name'] : (__('Field') . ' #' . (int)$fieldId); ?>
-                                            <dt><?php echo osc_esc_html($label); ?></dt>
-                                            <dd><?php echo submission_value_display($field, $value); ?></dd>
-                                        <?php } ?>
-                                    </dl>
-                                </template>
-                            </td>
-                            <td class="col-source" data-col-name="<?php echo osc_esc_html(__('Source')); ?>">
-                                <?php if (!empty($ctx['url'])) {
-                                    echo '<a href="' . osc_esc_html($ctx['url']) . '" target="_blank" rel="noopener">'
-                                        . osc_esc_html($ctx['label']) . '</a>';
-                                } else {
-                                    echo osc_esc_html($ctx['label']);
-                                } ?>
-                            </td>
-                            <td class="col-ip" data-col-name="<?php echo osc_esc_html(__('IP')); ?>">
-                                <?php echo osc_esc_html($s['s_ip'] ?? ''); ?>
-                            </td>
-                        </tr>
-                    <?php }
-                    } elseif (count($forms) === 0) {
-                        osc_admin_table_empty(5, array(
-                            'icon'  => 'bi-file-earmark-text',
-                            'title' => __('No forms yet'),
-                            'text'  => __('Create a form and place it on a page to start collecting submissions.'),
-                            'action' => array(
-                                'label'   => __('Create a form'),
-                                'url'     => osc_admin_base_url(true) . '?page=fields',
-                                'variant' => 'primary',
-                            ),
-                        ));
-                    } elseif ($currentFormId > 0) {
-                        osc_admin_table_empty(5, array(
-                            'icon'  => 'bi-inbox',
-                            'title' => __('No submissions in this view yet'),
-                        ));
-                    } else {
-                        osc_admin_table_empty(5, array(
-                            'icon'  => 'bi-file-earmark-text',
-                            'title' => __('Pick a form to see its submissions'),
-                        ));
-                    } ?>
-                </tbody>
-            </table>
-            <div id="table-row-actions"></div><!-- used for table actions -->
-        </div>
-    </div>
+                        }),
+                        'ip'         => (string)($s['s_ip'] ?? ''),
+                    ),
+                );
+            }
+        }
+        if (count($forms) === 0) {
+            $subEmpty = array(
+                'title'  => __('No forms yet'),
+                'text'   => __('Create a form and place it on a page to start collecting submissions.'),
+                'action' => array(
+                    'label'   => __('Create a form'),
+                    'url'     => osc_admin_base_url(true) . '?page=fields',
+                    'variant' => 'primary',
+                ),
+            );
+        } elseif ($currentFormId > 0) {
+            $subEmpty = array(
+                'title' => __('No submissions in this view yet'),
+            );
+        } else {
+            $subEmpty = array(
+                'title' => __('Pick a form to see its submissions'),
+            );
+        }
+        osc_admin_table(array(
+            'status'     => array('label' => __('Status'), 'class' => 'col-status'),
+            'received'   => array('label' => __('Received'), 'class' => 'col-received'),
+            'submission' => array('label' => __('Submission'), 'class' => 'col-submission'),
+            'source'     => array('label' => __('Source'), 'class' => 'col-source'),
+            'ip'         => array('label' => __('IP'), 'class' => 'col-ip'),
+        ), $subRows, array(
+            'wrap'  => 'actions',
+            'stack' => true,
+            'empty' => $subEmpty,
+        ));
+        ?>
+    <?php osc_admin_body_close(); ?>
     <?php osc_admin_pagination(array(
         'aRows'                => $submissions,
         'iDisplayLength'       => $perPage,
@@ -245,26 +244,25 @@ osc_current_admin_theme_path('parts/header.php');
             <button type="button" class="btn btn-dim btn-sm" data-osc-dialog-close><?php _e('Close'); ?></button>
         </div>
     </dialog>
-    <dialog id="deleteSubModal" class="osc-dialog osc-dialog-danger" data-sub-id="">
-        <div class="osc-dialog-body">
-            <p class="osc-dialog-title"><i class="bi bi-exclamation-triangle-fill"></i> <?php echo __('Delete submission'); ?></p>
-            <p class="osc-dialog-text"><?php _e('This permanently deletes the submission. Continue?'); ?></p>
-        </div>
-        <div class="osc-dialog-actions">
-            <button type="button" class="btn btn-dim btn-sm" data-osc-dialog-close><?php _e('Cancel'); ?></button>
-            <button id="deleteSubSubmit" type="button" class="btn btn-danger btn-sm"><?php echo __('Delete'); ?></button>
-        </div>
-    </dialog>
-    <dialog id="purgeSubModal" class="osc-dialog osc-dialog-danger" data-form-id="">
-        <div class="osc-dialog-body">
-            <p class="osc-dialog-title"><i class="bi bi-exclamation-triangle-fill"></i> <?php echo __('Delete all submissions'); ?></p>
-            <p class="osc-dialog-text"><?php _e('This permanently deletes every submission for this form. Continue?'); ?></p>
-        </div>
-        <div class="osc-dialog-actions">
-            <button type="button" class="btn btn-dim btn-sm" data-osc-dialog-close><?php _e('Cancel'); ?></button>
-            <button id="purgeSubSubmit" type="button" class="btn btn-danger btn-sm"><?php echo __('Delete all'); ?></button>
-        </div>
-    </dialog>
+    <?php
+    osc_admin_confirm_dialog(array(
+        'id'         => 'deleteSubModal',
+        'form'       => false,
+        'attrs'      => array('data-sub-id' => ''),
+        'title'      => __('Delete submission'),
+        'text'       => __('This permanently deletes the submission. Continue?'),
+        'confirm'    => __('Delete'),
+        'confirm_id' => 'deleteSubSubmit',
+    ));
+    osc_admin_confirm_dialog(array(
+        'id'         => 'purgeSubModal',
+        'form'       => false,
+        'attrs'      => array('data-form-id' => ''),
+        'title'      => __('Delete all submissions'),
+        'text'       => __('This permanently deletes every submission for this form. Continue?'),
+        'confirm'    => __('Delete all'),
+        'confirm_id' => 'purgeSubSubmit',
+    )); ?>
     <script>
         var BASE = '<?php echo osc_admin_base_url(true); ?>';
         var CSRF = '<?php echo osc_csrf_token_url(); ?>';
@@ -283,7 +281,7 @@ osc_current_admin_theme_path('parts/header.php');
             }).then(function (r) { return r.json(); }).then(function (o) {
                 if (o.error) { setJsMessage('error', o.error); return; }
                 location.reload();
-            }).catch(function () { setJsMessage('error', '<?php echo osc_esc_js(__('Ajax error, try again.')); ?>'); });
+            }).catch(function () { setJsMessage('error', '<?php echo osc_esc_js(__('The request failed. Check your connection and try again.')); ?>'); });
             return false;
         }
 
@@ -341,7 +339,7 @@ osc_current_admin_theme_path('parts/header.php');
                             var row = document.querySelector('tr[data-sub-id="' + id + '"]');
                             if (row) { row.remove(); }
                         }
-                    }).catch(function () { setJsMessage('error', '<?php echo osc_esc_js(__('Ajax error, try again.')); ?>'); });
+                    }).catch(function () { setJsMessage('error', '<?php echo osc_esc_js(__('The request failed. Check your connection and try again.')); ?>'); });
             };
 
             // purge all
@@ -365,7 +363,7 @@ osc_current_admin_theme_path('parts/header.php');
                 }).then(function (r) { return r.json(); }).then(function (o) {
                     if (o.error) { setJsMessage('error', o.error); }
                     if (o.ok) { location.reload(); }
-                }).catch(function () { setJsMessage('error', '<?php echo osc_esc_js(__('Ajax error, try again.')); ?>'); });
+                }).catch(function () { setJsMessage('error', '<?php echo osc_esc_js(__('The request failed. Check your connection and try again.')); ?>'); });
             };
         })();
     </script>

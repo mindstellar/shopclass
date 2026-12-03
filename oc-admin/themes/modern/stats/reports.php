@@ -37,12 +37,6 @@ function render_offset()
     return 'row-offset';
 }
 
-osc_admin_page(array(
-    'section' => __('Statistics'),
-    'title'   => __('Report Statistics'),
-    'help'    => __('See how many listings from your site have been reported as spam, expired, duplicate, etc.'),
-));
-
 /**
  * Emit the report-statistics charts and the Google Visualization loader they need.
  *
@@ -92,24 +86,27 @@ function customHead()
             chart.draw(data, oscChartOpts({
                 pointSize: 6,
                 legend: 'none'
-            }));
+            }, data, chart.getContainer()));
         }
     </script>
     <?php }
     }
 
 osc_add_hook('admin_header', 'customHead', 10);
-?>
-<?php osc_current_admin_theme_path('parts/header.php'); ?>
-<?php
+
 $stats_ranges = array(
     'month' => __('Last 10 months'),
     'week'  => __('Last 10 weeks'),
     'day'   => __('Last 10 days'),
 );
 $active_range = $type ?: 'day';
-osc_admin_page_head(__('Report Statistics'), array(), array(
-    'actions_html' => static function () use ($stats_ranges, $active_range) {
+
+osc_admin_page(array(
+    'section' => __('Statistics'),
+    'title'   => __('Report Statistics'),
+    'help'    => osc_mode_text(__('See how many listings from your site have been reported as spam, expired, duplicate, etc.'), __('See how many products from your shop have been reported as spam, expired, duplicate, etc.')),
+    'heading' => __('Report Statistics'),
+    'buttons_html' => static function () use ($stats_ranges, $active_range) {
         $links = array();
         foreach ($stats_ranges as $key => $label) {
             $links[] = array(
@@ -120,22 +117,16 @@ osc_admin_page_head(__('Report Statistics'), array(), array(
         }
         osc_admin_link_group($links);
     },
-)); ?>
-    <div class="row g-3" id="stats-page">
-        <div class="col-12">
-            <div class="widget-box">
-                <div class="widget-box-title">
-                    <h3><?php _e('Total number of reports'); ?></h3>
-                </div>
-                <div class="widget-box-content">
-                    <b class="stats-title"></b>
+));
+?>
+<?php osc_current_admin_theme_path('parts/header.php'); ?>
+    <?php osc_admin_body_open(array('id' => 'stats-page')); ?>
+        <?php osc_admin_panel_open(__('Total number of reports')); ?>
                     <div id="placeholder" class="graph-placeholder" style="height:150px">
                         <?php if (count($reports) == 0) {
                             _e('There are no statistics yet');
                         } ?>
                     </div>
-                </div>
-            </div>
-        </div>
-    </div>
+        <?php osc_admin_panel_close(); ?>
+    <?php osc_admin_body_close(); ?>
 <?php osc_current_admin_theme_path('parts/footer.php'); ?>

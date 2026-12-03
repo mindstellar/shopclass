@@ -14,7 +14,10 @@ Everything below lives in the admin panel at `https://example.com/oc-admin/`.
 
 **Settings → General.**
 
-Set the site title, contact e-mail and default language. **Default admin language** sets the language the admin panel and its login open in. In each language tab you can also give the site its own title and description. The title appears in
+Set the site title, contact e-mail and default language. **Default admin language** sets the language the admin panel and its login open in. In each language tab you can also give the site its own title and description. You can also change the default on **Settings › Languages**. **Site is a** says whether the site
+is a classifieds site or a shop (only admins add products); your theme and plugins say which
+of these they work for, and the screen warns when one does not. Setting up a shop? Read
+[running a shop](/docs/use/shop/) after these steps. The title appears in
 page titles, in e-mail and in the browser tab. Get it right before search
 engines see the site.
 
@@ -59,7 +62,7 @@ before you invite anyone.  See [mail server](/docs/configure/mail-server/).
 
 ## 6. Spam defences
 
-**Settings → Spam and bots.**
+**Settings → Security.**
 
 Turn on a CAPTCHA (Turnstile or reCAPTCHA) before the site is public. Bots
 find an open publish form within days of a site going live. See
@@ -75,7 +78,7 @@ everyone:
 - Whether new listings from users are held for admin approval
   (**Hold new listings for admin moderation**), and whether users must
   validate their own listings before they go live
-  (**Users have to validate their listings**), with a threshold after which a
+  (**Posters confirm new listings by e-mail**), with a threshold after which a
   regular user stops needing to.
 - Whether publishing needs an account.
 - How many photos a listing may carry.
@@ -114,6 +117,8 @@ php oc-cli.php doctor
 `doctor` checks the PHP version and extensions, the database, directory
 writability, whether cron has actually run recently, and the cache. It exits
 non-zero if anything fails.
+
+Keep an eye on the bell in the top bar too. It lists site problems as they appear. See [notices](/docs/use/notices/).
 
 Then post a listing yourself, from a logged-out browser, exactly as a visitor
 would. It is the fastest way to find the thing you forgot.

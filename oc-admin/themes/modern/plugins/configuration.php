@@ -19,6 +19,7 @@ $plugin_data = __get('plugin_data');
 
 osc_admin_page(array(
     'section' => static fn () => osc_apply_filter('custom_plugin_title', __('Plugins')),
+    'heading' => static fn () => (string) __get('plugin_data')['plugin_name'],
     'title'   => __('Plugins'),
 ));
 
@@ -47,14 +48,12 @@ function customHead()
 osc_add_hook('admin_header', 'customHead', 10);
 
 osc_current_admin_theme_path('parts/header.php'); ?>
-    <!-- plugin configuration -->
-    <div class="plugin-configuration form-horizontal">
+<?php osc_admin_body_open(array('class' => 'plugin-configuration form-horizontal')); ?>
         <form id="plugin-frm" action="<?php echo osc_admin_base_url(true); ?>?page=plugins" method="post">
             <input type="hidden" name="action" value="configure_post"/>
             <input type="hidden" name="plugin" value="<?php echo $plugin_data['filename']; ?>"/>
             <input type="hidden" name="plugin_short_name" value="<?php echo $plugin_data['short_name']; ?>"/>
             <fieldset>
-                <?php osc_admin_page_head($plugin_data['plugin_name']); ?>
                 <p class="text"><?php echo $plugin_data['description']; ?></p>
                 <?php osc_admin_tree_picker(array(
                     'id'         => 'plugin_tree',
@@ -63,10 +62,9 @@ osc_current_admin_theme_path('parts/header.php'); ?>
                     'selected'   => $selected,
                 )); ?>
                 <?php osc_admin_form_actions(array(
-                    array('label' => __('Update'), 'type' => 'submit', 'attrs' => array('id' => 'plugin-configuration-submit')),
+                    array('label' => __('Save changes'), 'type' => 'submit', 'attrs' => array('id' => 'plugin-configuration-submit')),
                 )); ?>
             </fieldset>
         </form>
-    </div>
-    <!-- /theme files -->
+<?php osc_admin_body_close(); ?>
 <?php osc_current_admin_theme_path('parts/footer.php'); ?>

@@ -64,12 +64,13 @@ function osc_add_flash_error_message($msg, $section = 'pubMessages')
  *
  * @param string $msg
  * @param string $section
+ * @param bool   $dismissible false for a notice about a state, shown without a dismiss button
  *
  * @return void
  */
-function osc_add_flash_info_message($msg, $section = 'pubMessages')
+function osc_add_flash_info_message($msg, $section = 'pubMessages', bool $dismissible = true)
 {
-    Session::getInstance()->_setMessage($section, $msg, 'info');
+    Session::getInstance()->_setMessage($section, $msg, 'info', $dismissible);
 }
 
 /**
@@ -90,11 +91,8 @@ function osc_add_flash_warning_message($msg, $section = 'pubMessages')
  *
  * The message element carries role=status (role=alert for an error), which is an
  * implicit live region: assistive technology is told the message appeared without
- * any script running. No dismiss control is rendered -- these messages are
- * one-shot, dropped from the session as they are printed, so they never come back
- * on the next page and a close button removed something already gone. The one
- * previously rendered was an <a> with no href: not focusable, not operable by
- * keyboard, and inert on every theme that ships no JavaScript.
+ * any script running. Each message has a dismiss control unless it was added as
+ * not dismissible; the osc-flash-dismiss script makes the control work on any theme.
  *
  * `flashmessage` and `flashmessage-<type>` are a published API -- core, bundled
  * plugins and unknown third-party themes all style those exact names -- so they
@@ -128,24 +126,20 @@ function osc_show_flash_message($section = 'pubMessages', $class = 'flashmessage
             $idAttr       = $firstMessage ? ' id="' . $id . '"' : '';
             $firstMessage = false;
 
-            // Bender and storefront both bind click and keyboard dismissal to
-            // `.flashmessage a.ico-close` and read data-oc-close-label off it, so
-            // the tag and the class names are a contract, not decoration.
-            //
-            // Deliberately no role or tabindex here. Core ships no front-end
-            // script, so on a theme that ships none either the control cannot be
-            // made to work -- and announcing it as a focusable button that does
-            // nothing is worse for a screen reader than leaving it as the inert
-            // decoration it is. The themes that bind behaviour to it set role,
-            // tabindex and aria-label themselves at the same time.
+            // Bender and storefront style and bind `.flashmessage a.ico-close`, so the
+            // tag and class names are a contract. Core's flash-dismiss script adds
+            // role, tabindex and the click/keyboard dismissal, so any theme works.
             $dismiss = '<a class="btn ico btn-mini ico-close"'
                 . ' data-oc-close-label="' . osc_esc_html(__('Dismiss')) . '">x</a>';
 
             if (isset($message['msg']) && $message['msg'] != '') {
                 echo '<div' . $idAttr . ' role="' . $role . '" class="' . strtolower($class) . ' '
                     . strtolower($class) . '-' . $type . '">';
-                echo $dismiss;
                 echo osc_apply_filter('flash_message_text', $message['msg']);
+                if (($message['dismissible'] ?? true) !== false) {
+                    echo $dismiss;
+                    osc_enqueue_script('osc-flash-dismiss');
+                }
                 echo '</div>';
             } elseif ($message != '') {
                 echo '<div' . $idAttr . ' role="' . $role . '" class="' . $class . '">';

@@ -19,6 +19,8 @@ if (!defined('ABS_PATH')) {
 /**
  * Class CAdminTools
  */
+use mindstellar\admin\AdminNoticeFeed;
+use mindstellar\admin\AdminNoticeStore;
 use mindstellar\admin\DatabaseTools;
 use mindstellar\admin\form\CleanupSettingsScreen;
 use mindstellar\admin\form\CoreSettings;
@@ -26,6 +28,7 @@ use mindstellar\admin\form\LogSettingsScreen;
 use mindstellar\admin\form\MaintenanceSettingsScreen;
 use mindstellar\admin\ListPaging;
 use mindstellar\admin\SystemChecks;
+use mindstellar\admin\SystemEnvironment;
 use mindstellar\backup\BackupBucket;
 use mindstellar\backup\BackupJobs;
 use mindstellar\backup\BackupService;
@@ -34,7 +37,6 @@ use mindstellar\backup\RestoreUpload;
 use mindstellar\logger\LogStore;
 use mindstellar\security\AdminReauth;
 use mindstellar\security\Demo;
-use mindstellar\upgrade\BuildInfo;
 use mindstellar\utility\AjaxResponse;
 use mindstellar\utility\Formatting;
 
@@ -45,7 +47,6 @@ class CAdminTools extends AdminSecBaseModel
     /** Each action and the method that answers it; any other action goes to systemInfo(). */
     private const ACTIONS = array(
         'import'             => 'importMoved',
-        'import_post'        => 'uploadBackup',
         'backup_upload'      => 'uploadBackup',
         'category'           => 'categoryMoved',
         'category_post'      => 'recountCategories',
@@ -57,12 +58,7 @@ class CAdminTools extends AdminSecBaseModel
         'jobs'               => 'movedToSystemInfo',
         'cache_clear'        => 'clearCache',
         'backup'             => 'backupScreen',
-        'backup_post'        => 'backupScreen',
         'backup_start'       => 'startBackup',
-        'backup-sql'         => 'startBackup',
-        'backup-sql_file'    => 'startBackup',
-        'backup-zip'         => 'startBackup',
-        'backup-zip_file'    => 'startBackup',
         'backup_cancel'      => 'cancelBackup',
         'backup_download'    => 'downloadBackup',
         'backup_delete'      => 'deleteBackup',
@@ -80,7 +76,6 @@ class CAdminTools extends AdminSecBaseModel
         'logs_settings_post' => 'logSettingsSave',
         'logs_clear'         => 'clearLogs',
         'database'           => 'databaseMoved',
-        'system_info'        => 'systemInfo',
         'system-info'        => 'systemInfo',
     );
 
@@ -132,7 +127,7 @@ class CAdminTools extends AdminSecBaseModel
      */
     private function uploadBackup(): void
     {
-        $this->backupUpload($this->action === 'import_post' ? 'sql' : 'backup_file');
+        $this->backupUpload('backup_file');
     }
 
     /**
@@ -418,13 +413,16 @@ class CAdminTools extends AdminSecBaseModel
         }
         $mode = Params::getParam('mode');
         $form = null;
+        if ($mode === 'on' || $mode === 'off') {
+            AdminNoticeFeed::forget();
+        }
         if ($mode === 'on') {
             osc_csrf_check();
             if (osc_maintenance_set(true)) {
                 osc_add_flash_ok_message(_m('Maintenance mode is ON'), 'admin');
             } else {
                 osc_add_flash_error_message(
-                    _m('There was an error creating the .maintenance file, please create it manually at the root folder'),
+                    sprintf(_m('The %s file could not be created. Create it yourself in the site root folder.'), '.maintenance'),
                     'admin'
                 );
             }
@@ -435,7 +433,7 @@ class CAdminTools extends AdminSecBaseModel
                 osc_add_flash_ok_message(_m('Maintenance mode is OFF'), 'admin');
             } else {
                 osc_add_flash_error_message(
-                    _m('There was an error removing the .maintenance file, please remove it manually from the root folder'),
+                    sprintf(_m('The %s file could not be deleted. Delete it yourself from the site root folder.'), '.maintenance'),
                     'admin'
                 );
             }
@@ -498,6 +496,7 @@ class CAdminTools extends AdminSecBaseModel
         } else {
             $done = \mindstellar\job\JobQueue::getInstance()->retryAll() > 0;
         }
+        AdminNoticeFeed::forget();
         if ($done) {
             osc_add_flash_ok_message(_m('Queued again. It runs on the next cron tick.'), 'admin');
         } else {
@@ -521,8 +520,9 @@ class CAdminTools extends AdminSecBaseModel
         } else {
             $done = \mindstellar\job\JobQueue::getInstance()->forgetAll() > 0;
         }
+        AdminNoticeFeed::forget();
         if ($done) {
-            osc_add_flash_ok_message(_m('Thrown away.'), 'admin');
+            osc_add_flash_ok_message(_mn('Failed job removed.', 'Failed jobs removed.', $id > 0 ? 1 : 2), 'admin');
         } else {
             osc_add_flash_warning_message(_m('Nothing to throw away.'), 'admin');
         }
@@ -797,7 +797,7 @@ class CAdminTools extends AdminSecBaseModel
     }
 
     /**
-     * Start a backup from the form, or from an old Tools URL that made one.
+     * Start a backup from the form.
      *
      * @return void
      */
@@ -807,17 +807,10 @@ class CAdminTools extends AdminSecBaseModel
             return;
         }
         osc_csrf_check();
-        $aliases = array(
-            'backup-sql'      => array('database', 'server'),
-            'backup-sql_file' => array('database', 'download'),
-            'backup-zip'      => array('files', 'server'),
-            'backup-zip_file' => array('files', 'download'),
-        );
-        list($what, $where) = $aliases[$this->action] ?? array(
+        $error = BackupService::startBackup(
             (string) Params::getParamEnum('what', BackupService::WHAT, ''),
-            (string) Params::getParamEnum('where', BackupService::WHERE, ''),
+            (string) Params::getParamEnum('where', BackupService::WHERE, '')
         );
-        $error = BackupService::startBackup($what, $where);
         if ($error !== '') {
             osc_add_flash_error_message(osc_esc_html($error), 'admin');
         }
@@ -1025,6 +1018,12 @@ class CAdminTools extends AdminSecBaseModel
             $this->_exportVariableToView('jobs_history', $this->jobLog(array(), 20));
         }
 
+        try {
+            (new AdminNoticeFeed())->remember(new AdminNoticeStore(), $env, time());
+        } catch (\Throwable $e) {
+            error_log('Admin notice checks not remembered: ' . $e->getMessage());
+        }
+
         $this->_exportVariableToView('sysinfo_tab', $tab);
         $this->_exportVariableToView('sysinfo_env', $env);
         $this->_exportVariableToView('sysinfo_report', SystemChecks::report($tab, $env));
@@ -1089,12 +1088,56 @@ class CAdminTools extends AdminSecBaseModel
             $env['db_size'] = DatabaseTools::size();
         }
 
+        if (Params::getParam('facet_rebuild') !== '') {
+            if ($this->refuseOnDemo($self)) {
+                return false;
+            }
+            osc_csrf_check();
+            $queued = DatabaseTools::facetRebuild($env['pending']);
+            if ($queued === 'queued') {
+                osc_add_flash_ok_message(_m('Rebuild queued.'), 'admin');
+            } elseif ($queued === 'building') {
+                osc_add_flash_info_message(_m('Already building.'), 'admin');
+            } elseif ($queued === 'update') {
+                osc_add_flash_error_message(_m('An update is waiting. Run it first, then rebuild the filter index.'), 'admin');
+            } else {
+                osc_add_flash_error_message(_m('The rebuild could not be queued.'), 'admin');
+            }
+            $this->redirectTo($self);
+
+            return false;
+        }
+
         return true;
     }
 
     /**
-     * What System info checks, read once. Every read is defensive: this is the page an
-     * owner opens when something is already wrong.
+     * What the Database tab shows about the listing filter index.
+     *
+     * @return array<string,mixed>
+     */
+    private static function facetEnvironment(): array
+    {
+        $ready = \mindstellar\search\FacetIndex::ready();
+        try {
+            $missing = $ready ? \mindstellar\search\FacetIndex::missingRows() : null;
+        } catch (\Throwable $e) {
+            $missing = null;
+        }
+
+        return array(
+            'facet_ready'     => $ready,
+            'facet_built_at'  => (string) osc_get_preference(\mindstellar\search\FacetIndex::PREF_BUILT, 'osclass'),
+            'facet_jobs'      => \mindstellar\search\FacetJobs::status(),
+            'facet_listings'  => DatabaseTools::listingCount(),
+            'facet_auto_cron' => osc_auto_cron(),
+            'facet_now'       => time(),
+            'facet_missing'   => $missing,
+        );
+    }
+
+    /**
+     * What System info checks, read once.
      *
      * @param bool $withDatabase also read the schema check, which the Server tab skips
      *
@@ -1102,176 +1145,12 @@ class CAdminTools extends AdminSecBaseModel
      */
     private function systemEnvironment(bool $withDatabase): array
     {
-        $server = DatabaseTools::serverInfo();
-        $cacheDriver = defined('OSC_CACHE') ? (string) OSC_CACHE : 'default';
-        $maintenance = '';
-        if (file_exists(ABS_PATH . '.maintenance')) {
-            $maintenance = osc_maintenance_lockout_enabled() ? 'locked' : 'banner';
-        }
-        $uploads = osc_uploads_path();
-        $free    = function_exists('disk_free_space') ? @disk_free_space($uploads) : false;
-        $queue   = \mindstellar\job\JobQueue::getInstance();
-        \mindstellar\job\JobWorker::registerHandlers();
-        $stats    = $queue->stats();
-        $signins  = \mindstellar\security\LoginThrottle::activity();
-        $drivers  = array();
-        foreach (SystemChecks::CACHE_DRIVERS as $name) {
-            $drivers[$name] = self::cacheSupported($name);
-        }
-        $cacheOn  = $cacheDriver === 'default' || self::cacheSupported($cacheDriver);
-        $prefs   = Preference::getInstance()->listAll();
-        $last    = json_decode((string) osc_get_preference('backup_last'), true);
-        $htaccess     = osc_base_path() . '.htaccess';
-        $htaccessAuth = osc_rewrite_enabled() && !osc_server_is_nginx() && is_file($htaccess)
-            ? \mindstellar\routing\ServerRules::passesAuthorization($htaccess)
-            : null;
-        try {
-            $reservedSlugs = \mindstellar\routing\ReservedSlugs::conflicts();
-        } catch (Throwable $e) {
-            $reservedSlugs = array();
-        }
-
-        $env = array(
-            'admin_url'        => osc_admin_base_url(true),
-            'now'              => time(),
-            'version'          => BuildInfo::label(OSCLASS_VERSION),
-            'db_version'       => (string) osc_version(),
-            'php'              => PHP_VERSION,
-            'os'               => PHP_OS . ' (' . php_uname('m') . ')',
-            'web_server'       => (string) Params::getServerParam('SERVER_SOFTWARE'),
-            'db_server'        => $server,
-            'prefix'           => DB_TABLE_PREFIX,
-            'site_url'         => osc_base_url(),
-            'content_path'     => osc_content_path(),
-            'uploads_path'     => $uploads,
-            'plugins_path'     => osc_plugins_path(),
-            'themes_path'      => osc_themes_path(),
-            'ini_file'         => (string) php_ini_loaded_file(),
-            'prefs_count'      => count($prefs),
-            'prefs_bytes'      => strlen(serialize($prefs)),
-            'memory'           => SystemChecks::iniBytes((string) ini_get('memory_limit')),
-            'upload'           => SystemChecks::iniBytes((string) ini_get('upload_max_filesize')),
-            'post'             => SystemChecks::iniBytes((string) ini_get('post_max_size')),
-            'max_files'        => (int) ini_get('max_file_uploads'),
-            'max_exec'         => (int) ini_get('max_execution_time'),
-            'max_input_vars'   => (string) ini_get('max_input_vars'),
-            'timezone'         => (string) ini_get('date.timezone'),
-            'photos'           => (int) osc_max_images_per_item(),
-            'extensions'       => get_loaded_extensions(),
-            'imagick'          => extension_loaded('imagick'),
-            'imagick_on'       => \ImageProcessing::usesImagick(),
-            'gd'               => extension_loaded('gd'),
-            'opcache'          => function_exists('opcache_get_status') && ini_get('opcache.enable'),
-            'allow_url_fopen'  => (bool) ini_get('allow_url_fopen'),
-            'uploads_writable' => @is_writable($uploads),
-            'php_user'         => \mindstellar\admin\SystemChecks::userName(function_exists('posix_geteuid') ? posix_geteuid() : null),
-            'file_owner'       => \mindstellar\admin\SystemChecks::userName(@fileowner(ABS_PATH . 'index.php') ?: null),
-            'self_update_off'  => osc_self_update_disabled(),
-            'read_only'        => array_keys(array_filter(array(
-                'core'      => ABS_PATH . 'oc-includes',
-                'downloads' => osc_content_path() . 'downloads',
-                'plugins'   => osc_plugins_path(),
-                'themes'    => osc_themes_path(),
-                'languages' => osc_translations_path(),
-            ), static fn ($dir) => is_dir($dir) && !@is_writable($dir))),
-            'free_disk'        => is_numeric($free) ? (int) $free : null,
-            'config_writable'  => @is_writable(ABS_PATH . 'config.php'),
-            'debug'            => defined('OSC_DEBUG') && OSC_DEBUG,
-            'maintenance'      => $maintenance,
-            'htaccess_auth'    => $htaccessAuth,
-            'reserved_slugs'   => $reservedSlugs,
-            'cache_driver'     => $cacheDriver,
-            'cache_supported'  => $cacheOn,
-            'cache_prefix_ok'  => \mindstellar\base\Cache::keyPrefix() !== null,
-            'cache_working'    => $cacheDriver !== 'default' && $cacheOn ? self::cacheAnswers() : null,
-            'cache_stats'      => $cacheOn ? osc_cache_stats() : null,
-            'cache_drivers'    => $drivers,
-            'jobs'             => array(
-                'pending'   => (int) $stats['pending'],
-                'running'   => (int) $stats['running'],
-                'error'     => (int) $stats['error'],
-                'oldest'    => $stats['oldest'],
-                'due'       => (int) $stats['due'],
-                'due_since' => $stats['due_since'],
-                'orphans'   => array_values(array_diff($queue->queuedTypes(), \mindstellar\job\JobRegistry::types())),
-            ) + $queue->health(),
-            'me'               => (int) osc_logged_admin_id(),
-            'admins'           => \mindstellar\security\AdminTwoFactor::admins(),
-            'throttle'         => array(
-                'enabled'     => (bool) osc_login_throttle_enabled(),
-                'window'      => (int) osc_login_throttle_window(),
-                'max_ip'      => (int) osc_login_throttle_max_ip(),
-                'max_account' => (int) osc_login_throttle_max_account(),
-                'captcha'     => (bool) osc_captcha_enabled(),
-                'blocked'     => count(array_filter($signins, static function ($row) {
-                    return !empty($row['blocked']);
-                })),
-            ),
-            'signins'          => $signins,
-            'web_restore_off'  => (bool) osc_web_restore_disabled(),
-            'package_installs_off' => (bool) osc_package_installs_disabled(),
-            'cron_last'        => osc_cron_last_run(),
-            // This request came through the same proxy every visitor does.
-            'proxy'            => osc_proxy_ip_mismatch(),
-            'admin_ip_allow'   => ($allow = \mindstellar\security\AdminIpAllowlist::fromConfig()) === null ? null : $allow->count(),
-            'backup_last'      => is_array($last) ? $last : null,
-            'backup_probe'     => BackupService::probe(),
-            'storage'          => array(
-                'active'     => (string) osc_get_preference('storage_active'),
-                'bucket'     => (string) osc_get_preference('storage_s3_bucket'),
-                'keep_local' => (string) osc_get_preference('storage_keep_local'),
-            ),
-            'pending'          => array(),
-            'findings'         => array(),
-            'findings_error'   => '',
-            'db_size'          => null,
-        );
+        $env = SystemEnvironment::read($withDatabase);
         if ($withDatabase) {
-            $env['pending'] = DatabaseTools::pending();
-            list($env['findings'], $env['findings_error']) = DatabaseTools::findings();
-            $env['db_size'] = DatabaseTools::size();
+            $env += self::facetEnvironment();
         }
 
         return $env;
-    }
-
-    /**
-     * Whether an object-cache driver has a class here and says this server can run it.
-     *
-     * @param string $driver
-     *
-     * @return bool
-     */
-    private static function cacheSupported(string $driver): bool
-    {
-        $class = \mindstellar\cache\CacheManager::driverClass($driver);
-
-        return $class !== null && $class::is_supported();
-    }
-
-    /**
-     * Whether the cache keeps a value: write a probe key, read it back, remove it. The
-     * write's own answer counts, because a driver may serve the read from its in-request copy.
-     *
-     * @return bool
-     */
-    private static function cacheAnswers(): bool
-    {
-        $cache = \mindstellar\cache\CacheManager::getInstance();
-        $key   = 'osc_sysinfo_probe';
-        $value = bin2hex(random_bytes(8));
-        try {
-            if ($cache->set($key, $value, 60) === false) {
-                return false;
-            }
-            $found = null;
-            $read  = $cache->get($key, $found);
-            $cache->delete($key);
-        } catch (Throwable $e) {
-            return false;
-        }
-
-        return $found !== false && $read === $value;
     }
 
     /**

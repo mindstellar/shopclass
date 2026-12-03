@@ -28,6 +28,8 @@ class Currency extends DAO
 
     private static $_currencies;
 
+    private static ?int $_generation = null;
+
     /**
      * Set data related to t_currency table
      */
@@ -36,7 +38,7 @@ class Currency extends DAO
         parent::__construct();
         $this->setTableName('t_currency');
         $this->setPrimaryKey('pk_c_code');
-        $this->setFields(array('pk_c_code', 's_name', 's_description', 'b_enabled'));
+        $this->setFields(array('pk_c_code', 's_name', 's_description', 'b_enabled', 'i_decimals'));
     }
 
     /**
@@ -56,21 +58,17 @@ class Currency extends DAO
      */
     public function findByPrimaryKey($value)
     {
+        // Kept per cache generation, so a currency changed earlier in the request is read again.
+        $generation = \mindstellar\cache\CacheGroup::generation('currency');
+        if (self::$_generation !== $generation) {
+            self::$_currencies = array();
+            self::$_generation = $generation;
+        }
         if (isset(self::$_currencies[$value])) {
             return self::$_currencies[$value];
         }
 
-        // The table holds a handful of rows, so it is cached whole.
-        $all = \mindstellar\cache\CacheGroup::remember('currency', 'all', function () {
-            try {
-                $rows = Db::table($this->getTableName())->select(...$this->getFields())->get();
-            } catch (\mindstellar\database\DbException $e) {
-                return null;
-            }
-
-            // Upper-cased keys: the old lookup went through a case-insensitive collation.
-            return array_change_key_case(array_column(Db::stringifyRows($rows), null, $this->getPrimaryKey()), CASE_UPPER);
-        }) ?? array();
+        $all = $this->all();
 
         // A miss is left out of the map, so a currency added later in the same request is found.
         $code = strtoupper((string)$value);
@@ -80,6 +78,35 @@ class Currency extends DAO
         self::$_currencies[$value] = $all[$code];
 
         return self::$_currencies[$value];
+    }
+
+    /**
+     * Every currency row, from the cached table.
+     *
+     * @return array<int,array<string,string|null>>
+     */
+    public function listAll()
+    {
+        return array_values($this->all());
+    }
+
+    /**
+     * The whole table by upper-cased code. It holds a handful of rows, so it is cached whole.
+     *
+     * @return array<string,array<string,string|null>>
+     */
+    private function all(): array
+    {
+        return \mindstellar\cache\CacheGroup::remember('currency', 'all', function () {
+            try {
+                $rows = Db::table($this->getTableName())->select(...$this->getFields())->get();
+            } catch (\mindstellar\database\DbException $e) {
+                return null;
+            }
+
+            // Upper-cased keys: the old lookup went through a case-insensitive collation.
+            return array_change_key_case(array_column(Db::stringifyRows($rows), null, $this->getPrimaryKey()), CASE_UPPER);
+        }) ?? array();
     }
 }
 

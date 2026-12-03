@@ -54,7 +54,9 @@ function osc_die($title, $message, $options = array())
     );
 
     if (!headers_sent()) {
-        http_response_code(isset($options['status']) ? (int)$options['status'] : 500);
+        // A status line, not http_response_code(): PHP 8.6 warns when that follows an earlier header('HTTP/...').
+        $status = isset($options['status']) ? (int)$options['status'] : 500;
+        header(($_SERVER['SERVER_PROTOCOL'] ?? 'HTTP/1.1') . ' ' . $status, true, $status);
     }
     while (ob_get_level() > 0) {
         @ob_end_clean();
@@ -91,7 +93,10 @@ function _osc_die_not_ready(string $title, string $message, bool $help = false)
         'primary' => true,
     ]];
     if ($help) {
-        $actions[] = ['label' => 'Need help?', 'href' => 'https://github.com/mindstellar/shopclass/discussions'];
+        if (!class_exists(\mindstellar\utility\ProjectLinks::class, false)) {
+            require_once ABS_PATH . 'oc-includes/classes/core/utility/ProjectLinks.php';
+        }
+        $actions[] = ['label' => 'Need help?', 'href' => \mindstellar\utility\ProjectLinks::FORUM];
     }
     osc_die($title, $message, ['tone' => 'info', 'status' => 503, 'actions' => $actions]);
 }

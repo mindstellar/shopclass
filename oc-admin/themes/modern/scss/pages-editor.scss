@@ -22,12 +22,10 @@
   #left-side {
     // The page template select drives which of these is shown; the mode class is
     // set on load (no flash) and flipped live by the template select. In builder
-    // mode the text editor is hidden and the widget canvas takes its place.
-    &.page-mode-builder .multilang-description {
-      display: none;
-    }
-
+    // mode the text is edited in the block editor, so only a line pointing there shows.
+    &.page-mode-builder .js-page-text-editor,
     &.page-mode-classic .js-page-widgets,
+    &.page-mode-classic .js-page-text-hint,
     &.page-mode-classic .js-page-widgets-hint {
       display: none;
     }
@@ -53,89 +51,72 @@
 
   .page-field-hint {
     color: var(--osc-ink-muted);
-    font-size: $font-size-label;
+    font-size: .9375rem;
     margin-block: .35rem 0;
   }
 
-  // Page-builder canvas: the list of blocks that compose a widgetized page.
-  .page-blocks-head {
-    align-items: center;
-    display: flex;
-    gap: .5rem;
-    justify-content: space-between;
+  // The Blocks card: a draft note, then the count and one chip per block.
+  .page-blocks-draft {
+    background: var(--osc-warning-tint);
+    border: 1px solid color-mix(in srgb, var(--osc-warning) 55%, transparent);
+    border-radius: 4px;
+    color: var(--osc-ink);
+    margin-block: 0 .75rem;
+    padding: .55rem .75rem;
+  }
 
-    .label {
+  .page-blocks-summary {
+    background: var(--osc-bench);
+    border: 1px solid var(--osc-rule);
+    border-radius: 4px;
+    padding: .75rem;
+  }
+
+  .page-blocks-line {
+    margin-block: 0 .6rem;
+    overflow-wrap: anywhere;
+
+    &.page-blocks-none {
+      color: var(--osc-ink-muted);
       margin-block-end: 0;
     }
   }
 
-  .page-blocks-list {
+  .page-blocks-chips {
+    display: flex;
+    flex-wrap: wrap;
+    gap: .35rem;
     list-style: none;
-    margin: .75rem 0 0;
+    margin: 0;
     padding: 0;
-  }
 
-  .page-block-row {
-    align-items: center;
-    background: var(--osc-bench);
-    border: 1px solid var(--osc-rule);
-    border-radius: 4px;
-    display: flex;
-    gap: .5rem;
-    margin-block-end: .5rem;
-    padding: .5rem .75rem;
-
-    &.page-block-dragging {
-      opacity: .5;
-    }
-  }
-
-  .page-block-handle {
-    align-items: center;
-    color: var(--osc-ink-muted);
-    cursor: grab;
-    display: inline-flex;
-    padding: .15rem;
-
-    &:focus-visible {
+    li {
+      align-items: center;
+      background: var(--osc-bench-warm);
+      border: 1px solid var(--osc-rule);
       border-radius: 4px;
-      outline: 2px solid var(--osc-bronze);
-      outline-offset: 1px;
-    }
-  }
-
-  .page-block-main {
-    display: flex;
-    flex: 1 1 auto;
-    flex-direction: column;
-    min-width: 0;
-
-    .page-block-desc {
       color: var(--osc-ink);
-      font-weight: 500;
-      overflow: hidden;
-      text-overflow: ellipsis;
-      white-space: nowrap;
-    }
-
-    .page-block-type {
-      color: var(--osc-ink-muted);
+      display: inline-flex;
       font-size: $font-size-label;
+      gap: .35rem;
+      max-inline-size: 100%;
+      padding: .15rem .5rem;
+
+      i { color: var(--osc-ink-muted); flex: none; }
+      span { min-inline-size: 0; overflow-wrap: anywhere; }
+      em { color: var(--osc-ink-muted); font-style: normal; }
     }
   }
 
-  .page-block-actions {
-    display: inline-flex;
-    flex: 0 0 auto;
-    gap: .75rem;
-
-    a { text-decoration: none; }
-    .page-block-delete { color: var(--osc-danger); }
-  }
-
-  .page-blocks-empty {
-    color: var(--osc-ink-muted);
-    margin-block: .75rem 0;
+  // Below the rail's breakpoint the Edit blocks button is being tapped.
+  @media (max-width: 991.98px) {
+    .page-blocks-card .osc-panel-actions .btn {
+      align-items: center;
+      display: inline-flex;
+      gap: .35rem;
+      justify-content: center;
+      min-block-size: 44px;
+    }
   }
 
   .page-footer-toggle {
@@ -156,19 +137,4 @@
     }
   }
 
-  // Below the rail's breakpoint the block row is being tapped, so its handle and its two
-  // links grow to the 24px floor.
-  @media (max-width: 991.98px) {
-    .page-block-handle {
-      justify-content: center;
-      min-block-size: 1.75rem;
-      min-inline-size: 1.75rem;
-    }
-
-    .page-block-actions > * {
-      align-items: center;
-      display: inline-flex;
-      min-block-size: 1.75rem;
-    }
-  }
 }

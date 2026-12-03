@@ -146,10 +146,14 @@ $cases = array(
     'uploads_below_photos' => array('server', array('max_files' => 5), 'warning', $base . '?page=items&action=settings'),
     'opcache_off'          => array('server', array('opcache' => false), 'warning', '#server-help'),
     'debug_on'             => array('server', array('debug' => true), 'warning', '#server-help'),
+    'secret_mail_blocked'  => array('server', array('secret_mail_blocked' => true), 'danger', SystemChecks::DOCS_ADDRESS),
     'disk_low'             => array('server', array('free_disk' => 100 * 1024 * 1024), 'warning', null),
     'maintenance_on'       => array('server', array('maintenance' => 'locked'), 'warning', $base . '?page=tools&action=maintenance'),
     'htaccess_no_authorization' => array('server', array('htaccess_auth' => false), 'warning', null),
     'api_slug_taken'       => array('server', array('reserved_slugs' => array('pages' => array('api'), 'categories' => array())), 'warning', null),
+    'live_publish_failed'  => array('server', array('live' => array('mode' => 'nchan', 'last' => array('ok' => false, 'at' => $now - 60, 'error' => 'x'))), 'warning', SystemChecks::DOCS_LIVE),
+    'push_send_failed'     => array('server', array('push' => array('switch' => true, 'https' => true, 'last' => array('ok' => false, 'at' => $now - 60, 'error' => 'HTTP 403'))), 'warning', SystemChecks::DOCS_PUSH),
+    'push_needs_https'     => array('server', array('push' => array('switch' => true, 'https' => false)), 'warning', SystemChecks::DOCS_PUSH),
     'backup_none'          => array('overview', array('backup_last' => null), 'warning', $base . '?page=tools&action=backup'),
     'cron_never'           => array('jobs', array('cron_last' => 0), 'warning', SystemChecks::DOCS_CRON),
     'cron_stale'           => array('jobs', array('cron_last' => $now - 3 * 86400), 'warning', SystemChecks::DOCS_CRON),
@@ -404,6 +408,114 @@ $owned = $issue('server', $env(array('read_only' => array('downloads'), 'php_use
 check('a read-only downloads folder blocks updates too', $owned !== null);
 check('...and names both users', $owned !== null && strpos($owned['text'], 'nobody') !== false && strpos($owned['text'], 'tony') !== false);
 pin('an image-managed install is not told to update in place', null, $issue('server', $env(array('read_only' => array('core'), 'self_update_off' => true)), 'core_read_only'));
+
+harness_section('Live messages');
+
+$liveRow = static function (array $live) use ($env): string {
+    return array_column(SystemChecks::report('server', $env(array('live' => $live)))['groups'][0]['rows'], 'value', 'label')['Live messages'];
+};
+pin('off', 'off', $liveRow(array('mode' => 'off', 'last' => null)));
+pin('no live key at all reads as off', 'off', array_column(SystemChecks::report('server', $env())['groups'][0]['rows'], 'value', 'label')['Live messages']);
+pin('nchan, never published', 'nchan — nothing published yet', $liveRow(array('mode' => 'nchan', 'last' => null)));
+pin('nchan, last ok', 'nchan — last publish ok, ' . osc_admin_duration(120) . ' ago', $liveRow(array('mode' => 'nchan', 'last' => array('ok' => true, 'at' => $now - 120, 'error' => ''))));
+pin('nchan, last failed', 'nchan — last publish failed ' . osc_admin_duration(120) . ' ago: connection refused', $liveRow(array('mode' => 'nchan', 'last' => array('ok' => false, 'at' => $now - 120, 'error' => 'connection refused'))));
+$fail = array('ok' => false, 'at' => $now - 120, 'error' => 'connection refused');
+check('nchan + ok: no issue', $issue('server', $env(array('live' => array('mode' => 'nchan', 'last' => array('ok' => true, 'at' => $now, 'error' => '')))), 'live_publish_failed') === null);
+check('nchan + never published: no issue', $issue('server', $env(array('live' => array('mode' => 'nchan', 'last' => null))), 'live_publish_failed') === null);
+check('off + a stale failure: no issue', $issue('server', $env(array('live' => array('mode' => 'off', 'last' => $fail))), 'live_publish_failed') === null);
+
+harness_section('Web push');
+
+$pushRow = static function (array $push) use ($env): string {
+    return array_column(SystemChecks::report('server', $env(array('push' => $push)))['groups'][0]['rows'], 'value', 'label')['Web push'];
+};
+$ago = osc_admin_duration(180);
+pin('off', 'off', $pushRow(array('switch' => false, 'subscriptions' => 5)));
+pin('no push key at all reads as off', 'off', array_column(SystemChecks::report('server', $env())['groups'][0]['rows'], 'value', 'label')['Web push']);
+pin('on, nobody subscribed', 'on — no browser subscribed yet', $pushRow(array('switch' => true, 'https' => true, 'subscriptions' => 0, 'last' => null)));
+pin('on, last ok', 'on — 12 browsers, last push ok ' . $ago . ' ago', $pushRow(array('switch' => true, 'https' => true, 'subscriptions' => 12, 'last' => array('ok' => true, 'at' => $now - 180, 'error' => ''))));
+pin('on, last failed', 'on — 12 browsers, last push failed ' . $ago . ' ago: HTTP 403', $pushRow(array('switch' => true, 'https' => true, 'subscriptions' => 12, 'last' => array('ok' => false, 'at' => $now - 180, 'error' => 'HTTP 403'))));
+$pushFail = array('ok' => false, 'at' => $now - 180, 'error' => 'HTTP 403');
+check('switch on + http: needs https', $issue('server', $env(array('push' => array('switch' => true, 'https' => false, 'subscriptions' => 0))), 'push_needs_https') !== null);
+check('switch on + https: no needs-https issue', $issue('server', $env(array('push' => array('switch' => true, 'https' => true, 'subscriptions' => 0))), 'push_needs_https') === null);
+check('off + http: no needs-https issue', $issue('server', $env(array('push' => array('switch' => false, 'https' => false))), 'push_needs_https') === null);
+check('on + last ok: no send-failed issue', $issue('server', $env(array('push' => array('switch' => true, 'https' => true, 'last' => array('ok' => true, 'at' => $now, 'error' => '')))), 'push_send_failed') === null);
+check('on + never pushed: no send-failed issue', $issue('server', $env(array('push' => array('switch' => true, 'https' => true, 'last' => null))), 'push_send_failed') === null);
+check('off + a stale failure: no issue at all', $issue('server', $env(array('push' => array('switch' => false, 'https' => false, 'last' => $pushFail))), 'push_send_failed') === null);
+
+harness_section('Notice bell input');
+
+$firing = $env(array(
+    'db_server'           => '5.5.1-MySQL',
+    'extensions'          => array('json'),
+    'imagick'             => false,
+    'gd'                  => false,
+    'uploads_writable'    => false,
+    'read_only'           => array('core', 'plugins'),
+    'php_user'            => 'www',
+    'file_owner'          => 'deploy',
+    'memory'              => 64 * 1024 * 1024,
+    'upload'              => 40 * 1024 * 1024,
+    'post'                => 8 * 1024 * 1024,
+    'photos'              => 30,
+    'max_files'           => 5,
+    'secret_mail_blocked' => true,
+    'opcache'             => false,
+    'debug'               => true,
+    'free_disk'           => 1024,
+    'htaccess_auth'       => false,
+    'reserved_slugs'      => array('pages' => array('api'), 'categories' => array()),
+    'live'                => array('mode' => 'nchan', 'last' => array('ok' => false)),
+    'push'                => array('switch' => true, 'https' => false, 'last' => array('ok' => false)),
+    'maintenance'         => 'locked',
+    'cron_last'           => $now - 3 * 86400,
+    'backup_last'         => null,
+    'backup_probe'        => true,
+    'proxy'               => array('header' => 'X-Forwarded-For', 'proxy' => '10.0.0.1'),
+    'config_writable'     => true,
+    'cache_driver'        => 'redis',
+    'cache_supported'     => false,
+    'jobs'                => array('pending' => 1, 'running' => 0, 'error' => 2, 'oldest' => null, 'due' => 0, 'due_since' => null, 'stuck' => 0, 'overdue' => null, 'orphans' => array('gone_type'), 'extra' => 'x'),
+    'throttle'            => array('enabled' => false, 'window' => 15, 'max_ip' => 20, 'max_account' => 10, 'captcha' => false, 'blocked' => 3),
+    'signins'             => array(array('ip' => '1.2.3.4', 'blocked' => true)),
+    'cache_stats'         => array('hits' => 1),
+    'admins'              => array(
+        array('id' => 1, 'name' => 'Owner', 'username' => 'owner', 'moderator' => false, 'two_factor' => false, 'email' => 'o@example.com'),
+        array('id' => 2, 'name' => 'Mod', 'username' => 'mod', 'moderator' => true, 'two_factor' => true),
+    ),
+));
+$fullIds = array_column(SystemChecks::noticeIssues($firing), 'id');
+$slimIds = array_column(SystemChecks::noticeIssues(array('now' => $now) + SystemChecks::noticeEnv($firing)), 'id');
+check('the fixture fires many checks', count($fullIds) >= 25);
+pin('the trimmed env gives the same ids as the full one', $fullIds, $slimIds);
+check('signin_blocked is not a notice', !in_array('signin_blocked', $fullIds, true));
+check('db_pending and the other scan lines are not notices', array_diff(array('db_pending', 'db_repairable', 'db_closer_look', 'db_unreadable'), $fullIds) === array('db_pending', 'db_repairable', 'db_closer_look', 'db_unreadable'));
+pin('a healthy env gives none', array(), SystemChecks::noticeIssues($env()));
+pin('a healthy trimmed env gives none', array(), SystemChecks::noticeIssues(array('now' => $now) + SystemChecks::noticeEnv($env())));
+pin('the lines come red first', 'danger', SystemChecks::noticeIssues($firing)[0]['tone']);
+$slim = SystemChecks::noticeEnv($firing);
+check('the trimmed env drops signins, cache stats and the other jobs keys', !isset($slim['signins'], $slim['cache_stats'], $slim['jobs']['extra'], $slim['throttle']['window']));
+pin('admins keep id, username and two_factor only', array('id', 'username', 'two_factor'), array_keys($slim['admins'][0]));
+pin('the blocked count stays', 3, $slim['throttle']['blocked']);
+$withDb = $env(array('pending' => array('x'), 'findings_error' => 'boom'));
+check('findings and pending do not reach the notice env', !isset(SystemChecks::noticeEnv($withDb)['pending'], SystemChecks::noticeEnv($withDb)['findings_error']));
+
+harness_section('First sentence');
+
+pin('two sentences', array('A one.', 'Then two.'), SystemChecks::splitSentence('A one. Then two.'));
+pin('one sentence stays whole', array('Only one.', ''), SystemChecks::splitSentence('Only one.'));
+pin('no full stop stays whole', array('No stop', ''), SystemChecks::splitSentence('No stop'));
+pin('a question mark splits', array('Why?', 'Because.'), SystemChecks::splitSentence('Why? Because.'));
+pin('config.php does not split', array('config.php can be written by the web server.', 'Make it read-only.'), SystemChecks::splitSentence('config.php can be written by the web server. Make it read-only.'));
+pin('a version number does not split', array('MySQL 5.5 is old.', ''), SystemChecks::splitSentence('MySQL 5.5 is old.'));
+pin('a full-width stop splits before a space', array('一。', '二。'), SystemChecks::splitSentence('一。 二。'));
+$bad = array();
+foreach (SystemChecks::noticeIssues($firing) as $row) {
+    if (SystemChecks::splitSentence($row['text'])[0] === '') {
+        $bad[] = $row['id'];
+    }
+}
+pin('every notice text has a first part', array(), $bad);
 
 exit(harness_result());
 

@@ -14,7 +14,27 @@
 
     // Merge chart-specific overrides onto a themed base. Series default to bronze +
     // bronze tint; axes, gridlines and legend take the muted/rule tokens.
-    window.oscChartOpts = function (overrides) {
+    // With the chart's data and box, date labels are spaced so the last date always gets one.
+    function dateStep(data, el) {
+        var n = data.getNumberOfRows();
+        if (n < 2 || data.getColumnType(0) !== 'string') {
+            return 0;
+        }
+        var longest = 0;
+        for (var i = 0; i < n; i++) {
+            longest = Math.max(longest, String(data.getValue(i, 0)).length);
+        }
+        var fits = Math.max(2, Math.floor((el.clientWidth - 76) / (longest * 6 + 16)));
+        for (var step = 1; step < n; step++) {
+            if ((n - 1) % step === 0 && (n - 1) / step + 1 <= fits) {
+                return step;
+            }
+        }
+
+        return n - 1;
+    }
+
+    window.oscChartOpts = function (overrides, data, el) {
         var muted = tok('--osc-ink-muted', '#67635d');
         var rule = tok('--osc-rule', '#e0dcd4');
         var base = {
@@ -24,20 +44,35 @@
             lineWidth: 2,
             legend: { textStyle: { color: muted } },
             titleTextStyle: { color: muted, bold: false },
-            chartArea: { left: 40, top: 16, width: '88%', height: '74%' },
+            // Room on the right so the last date label is not cut.
+            chartArea: { left: 40, right: 36, top: 16, bottom: 28 },
             hAxis: {
                 textStyle: { color: muted, fontSize: 10 },
                 gridlines: { color: rule },
                 baselineColor: rule,
-                slantedText: false
+                slantedText: false,
+                // One row of dates; the chart skips some rather than stacking a second row.
+                maxAlternation: 1
             },
             vAxis: {
+                // Counts never go below zero. With every value zero the chart would centre
+                // on 0 and draw -1, so the range always reaches at least 4.
                 minValue: 0,
+                maxValue: 4,
+                viewWindowMode: 'explicit',
+                viewWindow: { min: 0 },
+                minorGridlines: { count: 0 },
                 textStyle: { color: muted },
                 gridlines: { color: rule },
                 baselineColor: rule
             }
         };
+        if (data && el) {
+            var step = dateStep(data, el);
+            if (step > 0) {
+                base.hAxis.showTextEvery = step;
+            }
+        }
         if (overrides) {
             for (var k in overrides) {
                 if (Object.prototype.hasOwnProperty.call(overrides, k)) {

@@ -387,15 +387,20 @@ class Session
      * @param string $key   Bucket, e.g. 'admin' or 'pubMessages'
      * @param string $value
      * @param string $type  'error' | 'ok' | …
+     * @param bool   $dismissible false for a message that shows no dismiss button
      *
      * @return void
      */
-    public function _setMessage($key, $value, $type)
+    public function _setMessage($key, $value, $type, bool $dismissible = true)
     {
         // Flash messages live in a request-scoped store (see below), never $_SESSION, so
         // adding one does not start a session. They are carried across the following
         // redirect in a short-lived, HMAC-signed cookie by _flushFlashMessages().
-        $this->messages[$key][] = array('msg' => str_replace(PHP_EOL, '<br />', $value), 'type' => $type);
+        $message = array('msg' => str_replace(PHP_EOL, '<br />', $value), 'type' => $type);
+        if (!$dismissible) {
+            $message['dismissible'] = false;
+        }
+        $this->messages[$key][] = $message;
     }
 
     /**
@@ -505,7 +510,7 @@ class Session
         // Even the first message alone is too long: cut it, as plain text, until it fits.
         [$bucket, $message] = $queue[0];
         $html = is_array($message) ? (string)($message['msg'] ?? '') : '';
-        $text = html_entity_decode(strip_tags(str_replace('<br />', ' ', $html)), ENT_QUOTES, 'UTF-8');
+        $text = html_entity_decode(\mindstellar\utility\Sanitize::stripTags(str_replace('<br />', ' ', $html)), ENT_QUOTES, 'UTF-8');
         $low  = 0;
         $high = mb_strlen($text);
         $best = array();
@@ -553,7 +558,7 @@ class Session
     /** Plain $text cut to $width characters plus "…", escaped for HTML. */
     private static function cutText(string $text, int $width): string
     {
-        return htmlspecialchars(mb_substr($text, 0, $width), ENT_QUOTES, 'UTF-8') . '…';
+        return \mindstellar\utility\Escape::text(mb_substr($text, 0, $width), ENT_QUOTES, 'UTF-8') . '…';
     }
 
     /**

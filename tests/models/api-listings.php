@@ -40,6 +40,7 @@ if (defined('MODELS_RUNNER')) {
 require_once __DIR__ . '/../lib/scratchdb.php';
 
 $admin = scratchdb_session('osc_models_api_listings');
+scratchdb_pin_site_mode($admin, 'classifieds');
 
 foreach (array(
     'OSC_CACHE_TTL' => 60,
@@ -154,7 +155,7 @@ final class TestLinks implements Links
         return 'http://localhost/api/' . ($version ?? 'v1') . '/' . $path;
     }
 
-    public function price(?int $micros, string $symbol): string
+    public function price(?int $micros, string $symbol, ?string $code = null): string
     {
         return number_format((int) $micros / 1000000, 2) . ' ' . $symbol;
     }
@@ -200,6 +201,8 @@ $pending  = seed_item($admin, $cars, $seller, 'Pending car', 5.0, 0, 1, $locale,
 $disabled = seed_item($admin, $cars, $seller, 'Disabled car', 5.0, 1, 0, $locale, $country);
 $spam     = seed_item($admin, $cars, $seller, 'Spam car', 5.0, 1, 1, $locale, $country);
 $expired  = seed_item($admin, $cars, $seller, 'Expired car', 5.0, 1, 1, $locale, $country);
+$held     = seed_item($admin, $cars, $seller, 'Held car', 5.0, 1, 1, $locale, $country);
+$admin->query("UPDATE {$p}t_item SET b_enabled = 0, b_active = 0, dt_first_pub_date = NULL WHERE pk_i_id = $held");
 $admin->query("UPDATE {$p}t_item SET b_spam = 1 WHERE pk_i_id = $spam");
 $admin->query("UPDATE {$p}t_item SET dt_expiration = '2020-01-01 00:00:00' WHERE pk_i_id = $expired");
 $admin->query("UPDATE {$p}t_item SET s_contact_phone = '555-0100', b_show_email = 0 WHERE pk_i_id = {$live[0]}");
@@ -291,7 +294,8 @@ check('a user-keyed answer is never cached publicly', str_starts_with((string) $
 
 harness_section('site');
 $r = $get('', array(), $publicKey);
-pin('the site root', array(200, 'Test site', 'en_US', array('users' => true, 'registration' => false, 'comments' => true)), array($r->status(), $r->body()['data']['name'], $r->body()['data']['default_locale'], $r->body()['data']['features']));
+pin('the site root', array(200, 'Test site', 'en_US', array('users' => true, 'registration' => false, 'comments' => true, 'ratings' => false, 'shop' => false)), array($r->status(), $r->body()['data']['name'], $r->body()['data']['default_locale'], $r->body()['data']['features']));
+pin('the cart limits', array('max_lines' => 50, 'max_qty' => 20), $r->body()['data']['cart'] ?? null);
 check('the software version is not shown to callers', !(array_key_exists('version', $r->body()['data'])));
 pin('what the API allows here, as this test site sets it', array('registration' => false, 'personal_keys' => true, 'photo_urls' => false), $r->body()['data']['api'] ?? null);
 $api = static fn (ApiSettings $settings): ?array => $get('', array(), $publicKey, $makeKernel($settings))->body()['data']['api'] ?? null;
@@ -311,7 +315,7 @@ $lazy       = Definitions::lazy(Schema::names(), static function () use (&$lazyB
     return Schema::components();
 });
 $r    = $get('currencies', array(), $publicKey, $makeKernel(new ApiSettings(true, userKeys: true), new Validator($lazy)));
-pin('the currency list matches the stored currencies', array(array('code' => 'USD', 'name' => 'US Dollar', 'symbol' => 'US Dollar')), $r->body()['data']);
+pin('the currency list matches the stored currencies', array(array('code' => 'USD', 'name' => 'US Dollar', 'symbol' => 'US Dollar', 'decimals' => 2)), $r->body()['data']);
 check('a request whose route follows no $ref never builds the component schemas', $lazyBuilds === 0);
 Preference::getInstance()->set('pageTitle', 'Renamed site');
 pin('the site root follows a settings change at once', 'Renamed site', $get('', array(), $publicKey)->body()['data']['name']);
@@ -331,8 +335,9 @@ pin('fields of a category', array('colour'), array_column($get('custom-fields', 
 pin('fields of an unknown category is 422', 422, $get('custom-fields', array('category' => 'nosuch'), $publicKey)->status());
 pin('fields= trims a category', array('id', 'slug'), array_keys($get('categories/cars', array('fields' => 'slug'), $publicKey)->body()['data']));
 
+harness_reset_container();
 harness_section('locations');
-pin('the country list has code, name and slug', array(array('code' => 'US', 'name' => 'United States', 'slug' => 'us')), $get('countries', array(), $publicKey)->body()['data']);
+pin('the country list has code, name and slug', array(array('code' => 'US', 'name' => 'United States', 'slug' => 'us')), array_map(static fn (array $c): array => array_intersect_key($c, array_flip(array('code', 'name', 'slug'))), $get('countries', array(), $publicKey)->body()['data']));
 pin('a country\'s regions', array('Alpha'), array_column($get('countries/us/regions', array(), $publicKey)->body()['data'], 'name'));
 pin('an unknown country is 404', 404, $get('countries/zz/regions', array(), $publicKey)->status());
 pin('a region\'s cities', array('Aville'), array_column($get('regions/' . $region . '/cities', array(), $publicKey)->body()['data'], 'name'));
@@ -436,6 +441,10 @@ $near = array('lat' => '30.27', 'lng' => '-97.74');
 $off  = $get('listings', $near + array('radius' => '10'), $publicKey);
 pin('switched off, a distance search is refused and names the field', array(422, '/lat'), array($off->status(), $off->body()['errors'][0]['pointer'] ?? null));
 pin('so is a distance sort', 422, $get('listings', array('sort' => 'distance'), $publicKey)->status());
+$off = $get('listings', array('bbox' => '-98,30,-97,31'), $publicKey);
+pin('switched off, a map area is refused too', array(422, '/bbox', 'rejected'), array($off->status(), $off->body()['errors'][0]['pointer'] ?? null, $off->body()['errors'][0]['code'] ?? null));
+$off = $get('listings', array('bbox' => array('-98,30,-97,31')), $publicKey);
+pin('and so is a box sent as a list', array(422, '/bbox'), array($off->status(), $off->body()['errors'][0]['pointer'] ?? null));
 Preference::getInstance()->set('geo_search', '1');
 scratchdb_forget_cache();
 osc_reset_preferences();
@@ -451,9 +460,39 @@ pin('outside a distance search distance_km is null', array(null), array_unique(a
 $half = $get('listings', array('lat' => '30.27', 'radius' => '10'), $publicKey);
 pin('a point needs both lat and lng', array(422, '/lng'), array($half->status(), $half->body()['errors'][0]['pointer'] ?? null));
 pin('a radius past the route maximum is refused', 422, $get('listings', $near + array('radius' => '5000'), $publicKey)->status());
+$boxCount = static fn (array $query): mixed => $get('listings', $query + array('category' => 'cars', 'count' => 'true'), $publicKey)->body()['meta']['total'] ?? null;
+pin('every car inside a box round the city', 25, $boxCount(array('bbox' => '-98,30,-97.5,30.5')));
+pin('none inside a box beside it', 0, $boxCount(array('bbox' => '-97.5,30,-97,30.5')));
+pin('a box across the date line reaching the city', 25, $boxCount(array('bbox' => '100,30,-97.5,30.5')));
+pin('a box across the date line stopping short of it', 0, $boxCount(array('bbox' => '100,30,-100,30.5')));
+pin('a box and a radius both apply', 0, $boxCount(array('bbox' => '-97.5,30,-97,30.5') + $near + array('radius' => '10')));
+foreach (array('three numbers' => '-98,30,-97.5', 'south above north' => '-98,31,-97.5,30', 'latitude past 90' => '-98,30,-97.5,91', 'text' => 'a,b,c,d') as $label => $bbox) {
+    $bad = $get('listings', array('bbox' => $bbox), $publicKey);
+    pin('a bad box is 422 at bbox: ' . $label, array(422, '/bbox', 'format', 'query'), array($bad->status(), $bad->body()['errors'][0]['pointer'] ?? null, $bad->body()['errors'][0]['code'] ?? null, $bad->body()['errors'][0]['in'] ?? null));
+}
+pin('the 422 has the validation shape', array(), $schemaErrors('Problem', $get('listings', array('bbox' => '1,2,3'), $publicKey)));
+$boxParams = static fn ($bbox): array => \mindstellar\api\read\ListingSearch::params(
+    new Request('GET', 'v1/listings', array('bbox' => $bbox)),
+    \mindstellar\api\read\CategoryCatalog::fromSite(),
+    'en_US'
+);
+$boxProblem = static function ($bbox) use ($boxParams): ?array {
+    try {
+        $boxParams($bbox);
+    } catch (\mindstellar\api\ProblemException $e) {
+        $error = $e->response()->body()['errors'][0] ?? array();
+
+        return array($e->response()->status(), $error['pointer'] ?? null, $error['code'] ?? null);
+    }
+
+    return null;
+};
+pin('a box in a long form reaches the search in its short form', '-98,30,-97.5,30.5', $boxParams('-98.0,30,-97.5,30.50')['bbox'] ?? null);
+pin('a box sent as a list is a bad format, not ignored', array(422, '/bbox', 'format'), $boxProblem(array('-98,30,-97.5,30.5')));
 Preference::getInstance()->set('geo_search', '0');
 scratchdb_forget_cache();
 osc_reset_preferences();
+pin('switched off, a box sent as a list is refused too', array(422, '/bbox', 'rejected'), $boxProblem(array('-98,30,-97.5,30.5')));
 
 harness_section('search_conditions');
 $calls     = array();
@@ -518,7 +557,7 @@ pin('an expired listing answers as its page does: shown, as expired', array(arra
     (static fn ($r): array => array($r->status(), $r->body()['data']['status'] ?? null))($get('listings/' . $expired, array(), $publicKey)),
     $get('listings/' . $expired, array(), $otherKey)->status(),
 ));
-foreach (array('pending' => $pending, 'disabled' => $disabled, 'spam' => $spam) as $state => $id) {
+foreach (array('pending' => $pending, 'disabled' => $disabled, 'spam' => $spam, 'unpaid' => $held) as $state => $id) {
     pin("a $state listing is 404 to the public", 404, $get('listings/' . $id, array(), $publicKey)->status());
     pin("and to another user", 404, $get('listings/' . $id, array(), $otherKey)->status());
     pin("the owner sees it, as $state", array(200, $state), (static function () use ($get, $id, $sellerKey): array {
@@ -527,7 +566,15 @@ foreach (array('pending' => $pending, 'disabled' => $disabled, 'spam' => $spam) 
         return array($r->status(), $r->body()['data']['status'] ?? null);
     })());
     pin("an admin sees it", 200, $get('listings/' . $id, array(), $adminKey)->status());
+    pin("a narrow admin key does not", 404, $get('listings/' . $id, array(), $narrowKey)->status());
+    pin("its photos and comments are 404 to the public", array(404, 404), array($get('listings/' . $id . '/photos', array(), $publicKey)->status(), $get('listings/' . $id . '/comments', array(), $publicKey)->status()));
 }
+pin('search, ids=, the seller\'s page and a title search never list the held listing', array(false, false, false, false), array(
+    in_array($held, $ids($get('listings', array('limit' => '50'), $publicKey)), true),
+    in_array($held, $ids($get('listings', array('ids' => (string) $held), $publicKey)), true),
+    in_array($held, $ids($get('users/' . $seller . '/listings', array('limit' => '50'), $publicKey)), true),
+    in_array($held, $ids($get('listings', array('q' => 'Held car'), $publicKey)), true),
+));
 pin('the owner sees the contact e-mail', 'contact@example.test', $get('listings/' . $live[0], array(), $sellerKey)->body()['data']['contact']['email']);
 $admin->query("UPDATE {$p}t_item SET s_contact_phone = '555-0100', b_show_email = 1 WHERE pk_i_id = $expired");
 pin('an expired listing shows no contact e-mail or phone', array(null, null), array_values(array_intersect_key(
@@ -601,10 +648,16 @@ $sellerAccount = $keys->create(CredentialKind::KEY, 'seller account', array('acc
 $otherAccount  = $keys->create(CredentialKind::KEY, 'other account', array('account:read'), KeyOwner::user($other))->token();
 $r = $get('account/listings', array('status' => 'pending,disabled,spam,expired'), $sellerAccount);
 pin('every status the listings page shows, newest first', array(200, array($expired, $spam, $disabled, $pending)), array($r->status(), $ids($r)));
+pin('status=unpaid: the held one only; disabled and pending leave it out', array(array($held), false, false), array(
+    $ids($get('account/listings', array('status' => 'unpaid'), $sellerAccount)),
+    in_array($held, $ids($get('account/listings', array('status' => 'disabled'), $sellerAccount)), true),
+    in_array($held, $ids($get('account/listings', array('status' => 'pending'), $sellerAccount)), true),
+));
+pin('another user\'s unpaid list is empty', array(), $ids($get('account/listings', array('status' => 'unpaid'), $otherAccount)));
 pin('each with its status', array('expired', 'spam', 'disabled', 'pending'), array_column($r->body()['data'] ?? array(), 'status'));
 pin('matches the schema', array(), $schemaErrors('ListingPage', $r));
 $r = $get('account/listings', array('count' => 'true', 'limit' => '2'), $sellerAccount);
-pin('no status: all of them, counted, paged by id', array(array($expired, $spam), 29, true), array($ids($r), $r->body()['meta']['total'] ?? null, is_string($r->body()['links']['next'] ?? null)));
+pin('no status: all of them, counted, paged by id', array(array($held, $expired), 30, true), array($ids($r), $r->body()['meta']['total'] ?? null, is_string($r->body()['links']['next'] ?? null)));
 pin('status=active: the live ones only', array(25, $live[24]), (static fn (array $ids): array => array(count($ids), $ids[0] ?? null))($ids($get('account/listings', array('status' => 'active', 'limit' => '50'), $sellerAccount))));
 pin('another user sees only their own', array($bike), $ids($get('account/listings', array(), $otherAccount)));
 pin('a key without account:read is refused', 403, $get('account/listings', array(), $sellerKey)->status());
@@ -624,15 +677,15 @@ $five   = $count(array('category' => 'cars', 'limit' => 5));
 $twenty = $count(array('category' => 'cars', 'limit' => 20));
 echo "  a 20-listing page, warm: $twenty queries\n";
 pin('a 20-listing page costs the same queries as a 5-listing page', $five, $twenty);
-pin('a warm 20-listing page costs 6 queries: key, search, texts in the asked language, stats and locations, photos, sellers', 6, $twenty);
+pin('a warm 20-listing page costs 7 queries: key, search, texts in the asked language, stats and locations, photos, variants, sellers', 7, $twenty);
 $get('listings/' . $live[0], array(), $publicKey);
-pin('GET /listings/{id} with a public key: 6 queries (key, t_item, texts, stats and location, photos, seller)', 6, harness_query_count(static fn () => $get('listings/' . $live[0], array(), $publicKey)));
+pin('GET /listings/{id} with a public key: 7 queries (key, t_item, texts, stats and location, photos, variants, seller)', 7, harness_query_count(static fn () => $get('listings/' . $live[0], array(), $publicKey)));
 pin('a listing it may not see: 2 queries (key, t_item), its texts are not read', 2, harness_query_count(static fn () => $get('listings/' . $spam, array(), $publicKey)));
 pin('count=true adds the count query', $twenty + 1, $count(array('category' => 'cars', 'limit' => 20, 'count' => 'true')));
 pin('include=custom_fields adds one query, whatever the page size', array($twenty + 1, $twenty + 1), array(
     $count(array('category' => 'cars', 'limit' => 5, 'include' => 'custom_fields')), $count(array('category' => 'cars', 'limit' => 20, 'include' => 'custom_fields')),
 ));
-pin('fields=id,title skips photos and sellers', $twenty - 2, $count(array('category' => 'cars', 'limit' => 20, 'fields' => 'id,title')));
+pin('fields=id,title skips photos, variants and sellers', $twenty - 3, $count(array('category' => 'cars', 'limit' => 20, 'fields' => 'id,title')));
 $r = $get('listings', array('category' => 'cars', 'limit' => 20), $publicKey);
 parse_str((string) parse_url((string) $r->body()['links']['next'], PHP_URL_QUERY), $nextQuery);
 pin('a keyset page after the first skips the count, even when asked', $twenty, $count($nextQuery + array('count' => 'true')));
@@ -659,7 +712,7 @@ $cold = static function () use ($admin, $makeKernel, $publicKey): int {
 };
 $coldCount = $cold();
 echo "  a 20-listing page, cold: $coldCount queries\n";
-pin('a cold 20-listing page adds the category rows (one read for the catalog and search) and the currencies: 8 queries', 8, $coldCount);
+pin('a cold 20-listing page adds the category rows (one read for the catalog and search) and the currencies: 9 queries', 9, $coldCount);
 
 harness_section('text language');
 // A title only in French and a description only in English: both come from French, the language with the title.
@@ -696,6 +749,8 @@ $tTwo    = seed_item($admin, $trucks, $seller, 'Red sports pickup', 10.0, 1, 1, 
 $tOne    = seed_item($admin, $trucks, $seller, 'Blue truck', 10.0, 1, 1, $locale, $country);
 $tNone   = seed_item($admin, $trucks, $seller, 'Tractor', 10.0, 1, 1, $locale, $country);
 $tSpam   = seed_item($admin, $trucks, $seller, 'Red sports truck spam', 10.0, 1, 1, $locale, $country);
+$tHeld   = seed_item($admin, $trucks, $seller, 'Red sports truck held', 10.0, 1, 1, $locale, $country);
+$admin->query("UPDATE {$p}t_item SET b_enabled = 0, b_active = 0, dt_first_pub_date = NULL WHERE pk_i_id = $tHeld");
 $admin->query("UPDATE {$p}t_item SET b_spam = 1 WHERE pk_i_id = $tSpam");
 $admin->query("UPDATE {$p}t_item SET dt_pub_date = '2026-01-01 00:00:00' WHERE pk_i_id IN ($tTwo, $tOne)");
 $admin->query("UPDATE {$p}t_item SET dt_pub_date = '2026-02-01 00:00:00', b_premium = 1 WHERE pk_i_id = $tNone");
@@ -729,6 +784,7 @@ $r = $get('listings/' . $tSource . '/related', array(), $publicKey);
 pin('GET /listings/{id}/related answers the same list', array(200, array($tTwo, $tOne, $tNone)), array($r->status(), $ids($r)));
 pin('GET /listings/{id}/related takes a filter', array($tNone), $ids($get('listings/' . $tSource . '/related', array('premium_only' => 'true'), $publicKey)));
 pin('GET /listings/{id}/related is 404 for a hidden listing', 404, $get('listings/' . $tSpam . '/related', array(), $publicKey)->status());
+pin('and for a held one', 404, $get('listings/' . $tHeld . '/related', array(), $publicKey)->status());
 
 $view->_exportVariableToView('item', array('pk_i_id' => $tSource));
 $helperRows = osc_related_listings(null, 2);
@@ -753,7 +809,7 @@ $admin->query("UPDATE {$p}t_item SET b_spam = 1 WHERE pk_i_id = $spamBike");
 scratchdb_forget_cache();
 pin('a title that starts with the input comes before a newer one that only contains it', array($tOne, $bigBlue), $sugIds(SearchSuggestions::forQuery('blue', 5)));
 $truckIds = $sugIds(SearchSuggestions::forQuery('truck', 10));
-check('a keyword finds live listings and never a hidden one', in_array($tSource, $truckIds, true) && in_array($tOne, $truckIds, true) && !in_array($tSpam, $truckIds, true), describe($truckIds));
+check('a keyword finds live listings and never a hidden or held one', in_array($tSource, $truckIds, true) && in_array($tOne, $truckIds, true) && !in_array($tSpam, $truckIds, true) && !in_array($tHeld, $truckIds, true), describe($truckIds));
 pin('input with no word of three letters suggests nothing', array('listings' => array(), 'searches' => array()), SearchSuggestions::forQuery('bl ue', 5));
 pin('one character suggests nothing', array('listings' => array(), 'searches' => array()), SearchSuggestions::forQuery('t', 5));
 pin('core never suggests searches', array(), SearchSuggestions::forQuery('truck', 5)['searches']);

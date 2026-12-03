@@ -10,12 +10,15 @@
 
 /**
  * Pins what the installer writes into config.php: the site address the CLI install
- * was given, values that cannot break out of their PHP string, and the --web-url check.
+ * was given, values that cannot break out of their PHP string, the --web-url check, and the PHP
+ * and database version floors.
  * Usage:  php tests/install-config.php
  */
 
+require_once __DIR__ . '/../oc-includes/classes/admin/SystemChecks.php';
 require_once __DIR__ . '/../oc-includes/osclass/install-functions.php';
 require_once __DIR__ . '/lib/harness.php';
+
 
 $GLOBALS['okCount']    = 0;
 $GLOBALS['failCount']  = 0;
@@ -51,6 +54,15 @@ foreach (array('5.7.4', '5.6.51', '10.1.48-MariaDB', '5.5.5-10.1.48-MariaDB', 'g
     check('refuses ' . json_encode($v), !install_db_version_supported($v));
 }
 
+harness_section('install_php_version_supported');
+
+foreach (array('8.2.0', '8.2.35', '8.3.0', '8.5.1') as $v) {
+    check('accepts PHP ' . $v, install_php_version_supported($v));
+}
+foreach (array('8.0.30', '8.1.33', '8.2.0-dev', '7.4.33') as $v) {
+    check('refuses PHP ' . $v, !install_php_version_supported($v));
+}
+
 harness_section('install_urls under the CLI');
 
 $_SERVER['HTTP_HOST']   = '';
@@ -76,5 +88,25 @@ check('every value reads back unchanged, and nothing runs', json_decode((string)
     === array_merge($want, array('/', 'http://127.0.0.1:8101/')), (string) $read);
 array_map('unlink', glob($dir . '*'));
 rmdir($dir);
+
+harness_section('get_requirements');
+
+// get_requirements() needs a booted install, so this reads its source.
+$src = (string) file_get_contents(__DIR__ . '/../oc-includes/osclass/install-functions.php');
+check('the installer PHP row uses the floor check', (bool) preg_match(
+    "/'PHP version' => array\\(\\s*'requirement' => sprintf\\(__\\('PHP version >= %s'\\), SystemChecks::PHP_FLOOR\\),"
+    . "\\s*'fn'\\s*=> install_php_version_supported\\(PHP_VERSION\\),/",
+    $src
+));
+
+harness_section('seeding moved out of oc_install');
+
+$start = strpos($src, 'function oc_install()');
+$body  = substr($src, $start, strpos($src, "\nfunction ", $start + 1) - $start);
+check('oc_install no longer writes categories or listings', $start !== false && !str_contains($body, 'example_data') && !str_contains($body, 'install_seed'));
+$cli = (string) file_get_contents(__DIR__ . '/../oc-includes/classes/core/cli/Cli.php');
+check('the CLI takes --site-type and --sample-data', str_contains($cli, "'site-type'") && str_contains($cli, "'sample-data'"));
+check('the CLI seeds through install_seed_site', str_contains($cli, 'install_seed_site($siteType, $sampleData, $photos)'));
+check('the Your-site step seeds after the admin account', strpos($src, 'function install_account_unit') < strpos($src, 'function install_starter_unit') && strpos($src, 'install_admin_exists()') !== false);
 
 exit(harness_result());

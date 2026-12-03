@@ -47,21 +47,33 @@ function osc_listLocales()
  * templates the first time a locale is seen.
  *
  * @return bool False as soon as one locale row fails to insert, true otherwise
+ * @see osc_importNewLocales() for the e-mails that kept the admin's changes
  */
 function osc_checkLocales()
 {
+    return osc_importNewLocales() !== null;
+}
+
+/**
+ * Same as osc_checkLocales(), returning the internal names of the e-mails that kept the admin's changes.
+ *
+ * @return array<int,string>|null null as soon as one locale row fails to insert
+ */
+function osc_importNewLocales(): ?array
+{
+    $kept    = array();
     $locales = osc_listLocales();
 
     foreach ($locales as $locale) {
         // if it's a demo, we don't import any data
         if (\mindstellar\security\Demo::active()) {
-            return true;
+            return $kept;
         }
 
         $data = OSCLocale::getInstance()->findByPrimaryKey($locale['locale_code']);
         if (!is_array($data)) {
             if (!\mindstellar\language\LanguageService::make()->saveLocale($locale)) {
-                return false;
+                return null;
             }
 
             // inserting e-mail translations
@@ -69,7 +81,7 @@ function osc_checkLocales()
             if (file_exists($mailJsonPath)) {
                 $mailJson = file_get_contents($mailJsonPath);
                 if ($mailJson) {
-                    Page::getInstance()->importEmailJsonTemplates($mailJson);
+                    $kept = array_merge($kept, Page::getInstance()->importEmailTemplates($mailJson)['kept'] ?? array());
                 }
             }
         } else {
@@ -77,7 +89,7 @@ function osc_checkLocales()
         }
     }
 
-    return true;
+    return $kept;
 }
 
 /**

@@ -32,12 +32,41 @@ class AdminMenu
      * it is kept running (settings, tools). Sections added later — by plugins — append to
      * the last band, which is where a plugin's own screens belong anyway.
      */
+    /** The entry that closes each section that has settings of its own. */
+    private const SETTINGS_ENTRY = array(
+        'items'   => 'items_settings',
+        'users'   => 'users_settings',
+        'media'   => 'media_settings',
+        'billing' => 'billing_settings',
+    );
+
     private const BAND_STARTS = array('items', 'appearance', 'settings');
+
+    /** The Settings › Security tab each of its saves belongs to, for a refused save drawn from a POST. */
+    private const SECURITY_POSTS = array(
+        'login_throttle_post'      => '&action=spamNbots&tab=signin',
+        'recaptcha_post'           => '&action=spamNbots&tab=captcha',
+        'akismet_post'             => '&action=keyword_block',
+        'limits_post'              => '&action=spamNbots&tab=limits',
+        'alerts_post'              => '&action=spamNbots&tab=limits',
+    );
 
     private $aMenu;
 
     /** Submenu keys per section as core left them, before anyone else registered. */
     private $aCoreSubmenus = array();
+
+    /** @var array<string,array<string,int>> weight a plugin gave each entry it added, per section */
+    private $aWeight = array();
+
+    /** Submenu keys a plugin placed inside a group heading, per section. */
+    private $aPlaced = array();
+
+    /** @var array<string,array<string,string>> plugin folder that added each entry, per section */
+    private $aOwner = array();
+
+    /** @var array<string,string>|null active plugin folder => name, for entries that move into Plugins */
+    private $activeNames = null;
 
     /**
      * Start with an empty menu tree.
@@ -56,17 +85,17 @@ class AdminMenu
     {
         $this->add_menu(__('Dashboard'), osc_admin_base_url(), 'dash', 'moderator', 'bi bi-speedometer');
 
-        $this->add_menu(__('Listings'), osc_admin_base_url(true) . '?page=items', 'items', 'moderator', 'bi bi-list-ul');
+        $this->add_menu(osc_mode_text(__('Listings'), __('Products')), osc_admin_base_url(true) . '?page=items', 'items', 'moderator', 'bi bi-list-ul');
         $this->add_submenu(
             'items',
-            __('Manage listings'),
+            osc_mode_text(__('Manage listings'), __('Manage products')),
             osc_admin_base_url(true) . '?page=items',
             'items_manage',
             'moderator'
         );
         $this->add_submenu(
             'items',
-            __('Reported listings'),
+            osc_mode_text(__('Reported listings'), __('Reported products')),
             osc_admin_base_url(true) . '?page=items&action=items_reported',
             'items_reported',
             'moderator'
@@ -76,6 +105,13 @@ class AdminMenu
             __('Comments'),
             osc_admin_base_url(true) . '?page=comments',
             'items_comments',
+            'moderator'
+        );
+        $this->add_submenu(
+            'items',
+            __('Messages'),
+            osc_admin_base_url(true) . '?page=messages',
+            'items_messages',
             'moderator'
         );
         $this->add_submenu(
@@ -121,13 +157,6 @@ class AdminMenu
         );
         $this->add_submenu(
             'users',
-            __('Ban rules'),
-            osc_admin_base_url(true) . '?page=users&action=ban',
-            'users_ban',
-            'administrator'
-        );
-        $this->add_submenu(
-            'users',
             __('Alerts'),
             osc_admin_base_url(true) . '?page=users&action=alerts',
             'users_alerts',
@@ -139,6 +168,19 @@ class AdminMenu
             osc_admin_base_url(true) . '?page=admins',
             'users_administrators_manage',
             'administrator'
+        );
+        $this->add_submenu(
+            'users',
+            __('Ban rules'),
+            osc_admin_base_url(true) . '?page=users&action=ban',
+            'users_ban',
+            'administrator',
+            null,
+            null,
+            array(
+                osc_admin_base_url(true) . '?page=users&action=create_ban_rule',
+                osc_admin_base_url(true) . '?page=users&action=edit_ban_rule',
+            )
         );
         $this->add_submenu(
             'users',
@@ -183,19 +225,25 @@ class AdminMenu
             'items_cfields',
             'administrator'
         );
-        $this->add_submenu(
-            'forms',
-            __('Submissions'),
-            osc_admin_base_url(true) . '?page=cfields&action=submissions',
-            'items_form_submissions',
-            'administrator'
-        );
+        // Hidden until a form is a Page builder block or a submission exists; the page
+        // itself stays reachable by its URL.
+        if (\mindstellar\model\FormSubmission::menuVisible()) {
+            $this->add_submenu(
+                'forms',
+                __('Submissions'),
+                osc_admin_base_url(true) . '?page=cfields&action=submissions',
+                'items_form_submissions',
+                'administrator'
+            );
+        }
 
         // Billing appears only once an admin has switched it on. Most sites never sell
         // anything, and a permanent menu entry for a feature they will not use is the
         // clutter that makes an admin panel feel like someone else's product. While it is
         // off the switch lives under Settings instead (see below), so this is reversible.
         if (osc_billing_enabled()) {
+            // Orders waiting to ship show as a badge; Orders then opens on the To ship list.
+            $toShip = $this->ordersToShip();
             $this->add_menu(
                 __('Billing'),
                 osc_admin_base_url(true) . '?page=billing',
@@ -203,27 +251,35 @@ class AdminMenu
                 'administrator',
                 'bi bi-receipt'
             );
+            $this->aMenu['billing']['count'] = $toShip;
             $this->add_submenu(
                 'billing',
                 __('Orders'),
-                osc_admin_base_url(true) . '?page=billing',
+                osc_admin_base_url(true) . '?page=billing' . ($toShip > 0 ? '&toShip=1' : ''),
                 'billing_orders',
-                'administrator'
+                'administrator',
+                null,
+                null,
+                array(osc_admin_base_url(true) . '?page=billing')
             );
-            $this->add_submenu(
-                'billing',
-                __('Packages'),
-                osc_admin_base_url(true) . '?page=billing&action=packages',
-                'billing_packages',
-                'administrator'
-            );
-            $this->add_submenu(
-                'billing',
-                __('Credits'),
-                osc_admin_base_url(true) . '?page=billing&action=credits',
-                'billing_credits',
-                'administrator'
-            );
+            $this->aMenu['billing']['sub']['billing_orders']['count'] = $toShip;
+            if (osc_billing_credits_enabled()) {
+                $this->add_submenu(
+                    'billing',
+                    __('Packages'),
+                    osc_admin_base_url(true) . '?page=billing&action=packages',
+                    'billing_packages',
+                    'administrator'
+                );
+                $this->add_submenu(
+                    'billing',
+                    __('Credits'),
+                    osc_admin_base_url(true) . '?page=billing&action=credits',
+                    'billing_credits',
+                    'administrator'
+                );
+            }
+            // Plugin pages that belong to selling (Shipping, Tax, ...) land before this entry.
             $this->add_submenu(
                 'billing',
                 __('Settings'),
@@ -242,7 +298,7 @@ class AdminMenu
         );
         $this->add_submenu(
             'stats',
-            __('Listings'),
+            osc_mode_text(__('Listings'), __('Products')),
             osc_admin_base_url(true) . '?page=stats&action=items',
             'stats_items',
             'moderator'
@@ -290,6 +346,25 @@ class AdminMenu
             'appearance_widgets',
             'administrator'
         );
+        $this->add_submenu(
+            'appearance',
+            __('Menus'),
+            osc_admin_base_url(true) . '?page=appearance&action=menus',
+            'appearance_menus',
+            'administrator'
+        );
+        // Shown only for a theme that declares a customiser, which it does on init.
+        osc_add_hook('init_admin', static function () {
+            if (osc_customiser_spec() !== null) {
+                AdminMenu::getInstance()->add_submenu(
+                    'appearance',
+                    __('Customise'),
+                    osc_admin_base_url(true) . '?page=appearance&action=customise',
+                    'appearance_customise',
+                    'administrator'
+                );
+            }
+        });
 
         // "Manage plugins" points at the same page as the section row, which looks like
         // duplication until a plugin registers a screen of its own here — then it is the
@@ -305,116 +380,54 @@ class AdminMenu
             'administrator'
         );
 
-        // Thirteen entries is too many to scan as one list, so they are grouped by what
-        // the setting governs. Every group heading is a plain subhead, not a link.
-        $this->add_menu(__('Settings'), osc_admin_base_url(true) . '?page=settings', 'settings', 'administrator', 'bi bi-gear');
-        $this->add_submenu_divider('settings', __('Site'), 'settings_group_site', 'administrator');
-        $this->add_submenu(
-            'settings',
-            __('General'),
-            osc_admin_base_url(true) . '?page=settings',
-            'settings_general',
-            'administrator'
+        // Settings holds what no section owns, under one heading per area. A section's own
+        // settings (Listings, Users, Media, Billing) stay in that section. The headings are
+        // plain subheads; the sidebar lists them and each screen draws its group's tabs.
+        $b = osc_admin_base_url(true);
+        $this->add_menu(__('Settings'), $b . '?page=settings', 'settings', 'administrator', 'bi bi-gear');
+        $rows = array(
+            'general'  => array(__('General'), array(
+                array(__('General'), '?page=settings', 'settings_general'),
+                array(__('Permalinks'), '?page=settings&action=permalinks', 'settings_permalinks'),
+                array(__('Languages'), '?page=languages', 'settings_language'),
+                array(__('Sitemap'), '?page=settings&action=sitemap', 'settings_sitemap'),
+            )),
+            'content'  => array(__('Content'), array(
+                array(__('Comments'), '?page=settings&action=comments', 'settings_comments'),
+                array(__('Latest searches'), '?page=settings&action=latestsearches', 'settings_searches'),
+            )),
+            'email'    => array(__('Email'), array(
+                array(__('Email templates'), '?page=emails', 'settings_emails_manage'),
+                array(__('Mail server'), '?page=settings&action=mailserver', 'settings_mailserver'),
+            )),
+            'security' => array(__('Security'), array(
+                array(__('Sign-in'), '?page=settings&action=spamNbots', 'settings_spambots'),
+                array(__('Captcha'), '?page=settings&action=spamNbots&tab=captcha', 'settings_captcha'),
+                array(__('Spam filter'), '?page=settings&action=keyword_block', 'settings_keyword_block'),
+                array(__('Limits'), '?page=settings&action=spamNbots&tab=limits', 'settings_limits'),
+            )),
+            'system'   => array(__('System'), array(
+                array(__('Storage'), '?page=settings&action=storage', 'settings_storage'),
+                // Only while billing is off: it is the switch that turns it on. Once on, the
+                // Billing section carries its own Settings entry.
+                array(__('Billing'), '?page=settings&action=billing', 'settings_billing'),
+                array(__('API'), '?page=settings&action=api', 'settings_api'),
+                array(__('Advanced'), '?page=settings&action=advanced', 'settings_advanced'),
+            )),
         );
-        $this->add_submenu(
-            'settings',
-            __('Permalinks'),
-            osc_admin_base_url(true) . '?page=settings&action=permalinks',
-            'settings_permalinks',
-            'administrator'
-        );
-        $this->add_submenu(
-            'settings',
-            __('Languages'),
-            osc_admin_base_url(true) . '?page=languages',
-            'settings_language',
-            'administrator'
-        );
-        $this->add_submenu(
-            'settings',
-            __('Sitemap'),
-            osc_admin_base_url(true) . '?page=settings&action=sitemap',
-            'settings_sitemap',
-            'administrator'
-        );
-        $this->add_submenu_divider('settings', __('Content'), 'settings_group_content', 'administrator');
-        $this->add_submenu(
-            'settings',
-            __('Comments'),
-            osc_admin_base_url(true) . '?page=settings&action=comments',
-            'settings_comments',
-            'administrator'
-        );
-        $this->add_submenu(
-            'settings',
-            __('Spam and bots'),
-            osc_admin_base_url(true) . '?page=settings&action=spamNbots',
-            'settings_spambots',
-            'administrator'
-        );
-        $this->add_submenu(
-            'settings',
-            __('Keyword blocklist'),
-            osc_admin_base_url(true) . '?page=settings&action=keyword_block',
-            'settings_keyword_block',
-            'administrator'
-        );
-        $this->add_submenu(
-            'settings',
-            __('Latest searches'),
-            osc_admin_base_url(true) . '?page=settings&action=latestsearches',
-            'settings_searches',
-            'administrator'
-        );
-        $this->add_submenu_divider('settings', __('Email'), 'settings_group_email', 'administrator');
-        $this->add_submenu(
-            'settings',
-            __('Email templates'),
-            osc_admin_base_url(true) . '?page=emails',
-            'settings_emails_manage',
-            'administrator'
-        );
-        $this->add_submenu(
-            'settings',
-            __('Mail server'),
-            osc_admin_base_url(true) . '?page=settings&action=mailserver',
-            'settings_mailserver',
-            'administrator'
-        );
-        $this->add_submenu_divider('settings', __('System'), 'settings_group_system', 'administrator');
-        $this->add_submenu(
-            'settings',
-            __('Storage'),
-            osc_admin_base_url(true) . '?page=settings&action=storage',
-            'settings_storage',
-            'administrator'
-        );
-        // Only while billing is off — this is the switch that turns it on, so it has to be
-        // reachable. Once it is on, the Billing section carries its own Settings entry and
-        // listing the same page twice would leave two menu rows fighting to look current.
-        if (!osc_billing_enabled()) {
-            $this->add_submenu(
-                'settings',
-                __('Billing'),
-                osc_admin_base_url(true) . '?page=settings&action=billing',
-                'settings_billing',
-                'administrator'
-            );
+        foreach ($rows as $group => list($title, $entries)) {
+            $this->add_submenu_divider('settings', $title, 'settings_group_' . $group, 'administrator');
+            foreach ($entries as list($label, $path, $id)) {
+                if ($id === 'settings_billing' && osc_billing_enabled()) {
+                    continue;
+                }
+                $this->add_submenu('settings', $label, $b . $path, $id, 'administrator');
+            }
         }
-        $this->add_submenu(
-            'settings',
-            __('API'),
-            osc_admin_base_url(true) . '?page=settings&action=api',
-            'settings_api',
-            'administrator'
-        );
-        $this->add_submenu(
-            'settings',
-            __('Advanced'),
-            osc_admin_base_url(true) . '?page=settings&action=advanced',
-            'settings_advanced',
-            'administrator'
-        );
+        // While billing is off, pages placed in Billing land under this heading in Settings.
+        if (!osc_billing_enabled()) {
+            $this->add_submenu_divider('settings', __('Billing'), 'settings_group_billing', 'administrator');
+        }
 
         $this->add_menu(__('Tools'), osc_admin_base_url(true) . '?page=tools&action=system-info', 'tools', 'administrator', 'bi bi-tools');
         $this->add_submenu(
@@ -470,6 +483,32 @@ class AdminMenu
     }
 
     /**
+     * The count badge beside a menu title: nothing at zero. The admin theme's own
+     * osc_admin_count() is used when it is loaded, else the core one.
+     */
+    private static function countBadge(int $count): string
+    {
+        if ($count <= 0) {
+            return '';
+        }
+        if (!function_exists('osc_admin_count')) {
+            require_once ABS_PATH . 'oc-includes/osclass/helpers/hAdminUi.php';
+        }
+
+        return osc_admin_count($count);
+    }
+
+    /**
+     * Orders waiting to ship, for the badge. Zero for a moderator, who cannot open Billing.
+     *
+     * @return int
+     */
+    private function ordersToShip(): int
+    {
+        return osc_is_moderator() || !osc_is_shop_mode() ? 0 : \mindstellar\billing\OrderStore::toShipCount();
+    }
+
+    /**
      * Add menu entry
      *
      * @param string      $menu_title
@@ -503,12 +542,28 @@ class AdminMenu
      * @param string      $submenu_id
      * @param string|null $capability 'moderator' to keep it visible to moderators
      * @param string|null $icon_url
+     * @param string|null $group     a group heading in this section: its short name such as
+     *                               'content', or its full id 'settings_group_content'. The entry goes at the end of that
+     *                               group. Unknown or null: it is appended to the section.
+     * @param string[]    $match     further admin urls that mark this entry as the current one,
+     *                               such as the other tabs of a screen
+     * @param int         $weight    in Listings, Users, Media and Billing: where a plugin's list screen goes
+     *                               among the plugin entries, lowest first
      *
      * @return void
      */
-    public function add_submenu($menu_id, $submenu_title, $url, $submenu_id, $capability = null, $icon_url = null)
-    {
-        $array                                     = array(
+    public function add_submenu(
+        $menu_id,
+        $submenu_title,
+        $url,
+        $submenu_id,
+        $capability = null,
+        $icon_url = null,
+        $group = null,
+        $match = array(),
+        $weight = 0
+    ) {
+        $array = array(
             $submenu_title,
             $url,
             $submenu_id,
@@ -516,7 +571,106 @@ class AdminMenu
             $capability,
             $icon_url
         );
-        $this->aMenu[$menu_id]['sub'][$submenu_id] = $array;
+        if ($match) {
+            $array[6] = array_values((array)$match);
+        }
+
+        // Billing is only a menu while billing is on; a page placed there otherwise goes to Settings.
+        if ($menu_id === 'billing' && !isset($this->aMenu['billing'])) {
+            $menu_id  = 'settings';
+            $group    = 'settings_group_billing';
+            $array[3] = $menu_id;
+        }
+        // A public page never draws the admin menu, so it skips the owner bookkeeping and the notice.
+        $drawn = (defined('OC_ADMIN') && OC_ADMIN) || !\mindstellar\utility\Utils::isWebRequest();
+        if ($drawn && defined('OSC_DEBUG') && OSC_DEBUG && !self::isSection($this->aMenu[$menu_id] ?? null)) {
+            error_log(sprintf('Admin menu: entry "%s" was not shown, its parent menu "%s" does not exist.', $submenu_id, $menu_id));
+        }
+
+        if ($drawn) {
+            $this->setOwner($menu_id, $submenu_id, (string) $url);
+        }
+        $sub = $this->aMenu[$menu_id]['sub'] ?? array();
+        unset($sub[$submenu_id]);
+        $at = null;
+        if ($group !== null) {
+            // The short name ('content') and the full heading id ('settings_group_content') mean the same group.
+            $at = self::groupEnd($sub, 'divider_' . $group)
+                ?? self::groupEnd($sub, 'divider_' . $menu_id . '_group_' . $group);
+        }
+        if ($at === null) {
+            $sub[$submenu_id] = $array;
+        } else {
+            $sub = array_slice($sub, 0, $at, true) + array($submenu_id => $array) + array_slice($sub, $at, null, true);
+            $this->aPlaced[$menu_id][] = $submenu_id;
+        }
+        $this->aMenu[$menu_id]['sub'] = $sub;
+        $this->aWeight[$menu_id][$submenu_id] = (int)$weight;
+        $this->arrange($menu_id);
+    }
+
+    /**
+     * Order a section that closes with its own Settings entry: what core registered keeps its
+     * place, then plugin list screens by weight (lowest first, then the order they were
+     * added), then plugin settings pages, then the Settings entry. Load order alone decides
+     * nothing a plugin can set.
+     */
+    private function arrange(string $menuId): void
+    {
+        $last = self::SETTINGS_ENTRY[$menuId] ?? null;
+        $core = $this->aCoreSubmenus[$menuId] ?? null;
+        if ($last === null || $core === null) {
+            return;
+        }
+        $sub    = $this->aMenu[$menuId]['sub'];
+        $kept   = array();
+        $added  = array();
+        $seq    = 0;
+        foreach ($sub as $key => $entry) {
+            if ($key === $last) {
+                continue;
+            }
+            if (in_array($key, $core, true)) {
+                $kept[$key] = $entry;
+                continue;
+            }
+            $added[$key] = array(strpos($key, 'settings-page-') === 0 ? 1 : 0, $this->aWeight[$menuId][$key] ?? 0, $seq++);
+        }
+        uasort($added, static fn ($a, $b) => $a <=> $b);
+        $out = $kept;
+        foreach (array_keys($added) as $key) {
+            $out[$key] = $sub[$key];
+        }
+        if (isset($sub[$last])) {
+            $out[$last] = $sub[$last];
+        }
+        $this->aMenu[$menuId]['sub'] = $out;
+    }
+
+    /**
+     * Position just after the last entry of the group headed by $dividerKey, or null when
+     * there is no such heading.
+     *
+     * @param array<string,array<mixed>> $sub
+     * @param string                     $dividerKey
+     *
+     * @return int|null
+     */
+    private static function groupEnd(array $sub, string $dividerKey): ?int
+    {
+        $at = null;
+        $i  = 0;
+        foreach ($sub as $key => $entry) {
+            if ($at !== null && strpos($entry[1], 'divider_') === 0) {
+                return $at;
+            }
+            $i++;
+            if ($at !== null || $key === $dividerKey) {
+                $at = $i;
+            }
+        }
+
+        return $at;
     }
 
     /**
@@ -526,21 +680,8 @@ class AdminMenu
      */
     public function renderAdminMenu()
     {
-        // actual url
-        $actual_url  = urldecode(Params::getServerParam('QUERY_STRING', false, false));
-        $actual_page = Params::getParam('page');
-        // A refused save redraws its form from a POST, which has no query string.
-        if ($actual_url === '' && is_string($actual_page) && $actual_page !== '') {
-            $actual_url = 'page=' . $actual_page;
-        }
-
-        $adminMenu = self::getInstance();
-        $aMenu     = $adminMenu->get_array_menu();
-
-        $is_moderator = osc_is_moderator();
-        [$current_menu, $current_submenu] = self::current($aMenu, $actual_url, $actual_page, $is_moderator, array(osc_admin_base_url(true) . '?', osc_admin_base_url()));
-
-        $currentMenuId = $current_menu;
+        $aMenu = $this->get_array_menu();
+        [$current_menu, $current_submenu] = $this->currentIds();
 
         $sMenu = '<!-- menu -->' . PHP_EOL;
 
@@ -555,6 +696,407 @@ class AdminMenu
 
         $sMenu .= '</ul></div>' . PHP_EOL;
         echo $sMenu;
+    }
+
+    /**
+     * The section label above a plugin page's title: the sidebar section that holds the page,
+     * else "Plugins". The custom_plugin_title filter has the last word.
+     *
+     * @return string
+     */
+    public function pluginSectionLabel(): string
+    {
+        $section = $this->get_array_menu()[$this->currentIds()[0]] ?? null;
+
+        return osc_apply_filter('custom_plugin_title', self::isSection($section) ? $section[0] : __('Plugins'));
+    }
+
+    /**
+     * The section and entry ids that the request being served lights up, as [menu, submenu].
+     *
+     * @return array{0:string,1:string}
+     */
+    public function currentIds(): array
+    {
+        $ids  = $this->litIds();
+        $slug = $this->movedTo($ids[0], $ids[1]);
+
+        return $slug === null ? $ids : array('plugins', $ids[1]);
+    }
+
+    /**
+     * The plugin whose screen the request shows, for the breadcrumb: its name, and the title of
+     * its lit link ("Settings" for its settings page). Null on a screen that is not a plugin's.
+     *
+     * @return array{name:string,page:string}|null
+     */
+    public function pluginCrumb(): ?array
+    {
+        [$menuId, $key] = $this->litIds();
+        $slug           = $menuId === 'plugins' ? ($this->aOwner['plugins'][$key] ?? null) : $this->movedTo($menuId, $key);
+        if ($slug === null && $menuId === 'plugins' && Params::getParam('action') === 'renderplugin') {
+            $slug = Plugins::currentPluginSlug();
+        }
+        $this->activeNames ??= self::activePluginNames($this->aOwner);
+        $name                = $slug === null ? null : ($this->activeNames[$slug] ?? self::activePluginNames(array('' => array('' => $slug)))[$slug] ?? null);
+        if ($name === null) {
+            return null;
+        }
+        $entry = ($this->aOwner[$menuId][$key] ?? null) === $slug ? ($this->aMenu[$menuId]['sub'][$key] ?? null) : null;
+        $page  = $entry === null ? '' : (strpos($key, 'settings-page-') === 0 ? __('Settings') : (string) $entry[0]);
+
+        return array('name' => $name, 'page' => $page);
+    }
+
+    /**
+     * Whether the entry shows in its plugin's group under Plugins instead of in $menuId.
+     * Returns the plugin folder, or null when the entry stays where it is.
+     */
+    private function movedTo(string $menuId, string $key): ?string
+    {
+        $slug = $menuId === 'plugins' ? null : ($this->aOwner[$menuId][$key] ?? null);
+        if ($slug === null) {
+            return null;
+        }
+        $this->activeNames ??= self::activePluginNames($this->aOwner);
+
+        return isset($this->activeNames[$slug]) ? $slug : null;
+    }
+
+    /**
+     * The section and entry ids the request lights, before an entry is moved into Plugins.
+     *
+     * @return array{0:string,1:string}
+     */
+    private function litIds(): array
+    {
+        $actual_url  = urldecode(Params::getServerParam('QUERY_STRING', false, false));
+        $actual_page = Params::getParam('page');
+        // A refused save redraws its form from a POST, which has no query string.
+        if ($actual_url === '' && is_string($actual_page) && $actual_page !== '') {
+            $actual_url = 'page=' . $actual_page;
+            // A declared page's refused save is such a POST: light its own entry, not General.
+            if ($actual_page === 'settings' && Params::getParam('action') === 'custom_post' && Params::getParamString('id') !== '') {
+                $actual_url .= '&action=custom&id=' . Params::getParamString('id');
+            }
+            // A refused menu save redraws the menu editor: light Menus, not Manage themes.
+            if ($actual_page === 'appearance' && Params::getParam('action') === 'menu_save_post') {
+                $actual_url .= '&action=menus';
+            }
+            // A refused Security save redraws its own tab: light that tab, not General.
+            if ($actual_page === 'settings') {
+                $actual_url .= self::SECURITY_POSTS[(string) Params::getParam('action')] ?? '';
+            }
+        }
+
+        // A declared page with no menu entry sits in no Settings group; the prefix match would light General.
+        if (Params::getParam('page') === 'settings' && in_array(Params::getParam('action'), array('custom', 'custom_post'), true)) {
+            $declared = osc_settings_page(Params::getParamString('id'));
+            if ($declared !== null && $declared['menu'] === '') {
+                // A page reached only through tabs lights the screen its tabs belong to.
+                $lit = self::current($this->get_array_menu(), $actual_url, $actual_page, osc_is_moderator(), array(osc_admin_base_url(true) . '?', osc_admin_base_url()));
+                if (($lit[0] === 'plugins' && $lit[1] !== '') || $this->movedTo($lit[0], $lit[1]) !== null) {
+                    return $lit;
+                }
+                $tabs = is_callable($declared['tabs']) ? ($declared['tabs'])() : $declared['tabs'];
+
+                return self::forTabs($this->get_array_menu(), is_array($tabs) ? $tabs : array(), osc_is_moderator(), array(osc_admin_base_url(true) . '?', osc_admin_base_url()))
+                    ?? array('settings', '');
+            }
+        }
+
+        return self::current(
+            $this->get_array_menu(),
+            $actual_url,
+            $actual_page,
+            osc_is_moderator(),
+            array(osc_admin_base_url(true) . '?', osc_admin_base_url())
+        );
+    }
+
+    /**
+     * The entry whose link is exactly the first tab's link that is in the menu, or null when none is.
+     *
+     * @param array<string,mixed>            $aMenu
+     * @param array<int,array<string,mixed>> $tabs  tab links, each with a 'url'
+     * @param string[]                       $bases
+     *
+     * @return array{0:string,1:string}|null
+     */
+    public static function forTabs(array $aMenu, array $tabs, bool $is_moderator, array $bases): ?array
+    {
+        foreach ($tabs as $tab) {
+            $url = str_replace($bases, '', (string) ($tab['url'] ?? ''));
+            if ($url === '') {
+                continue;
+            }
+            foreach ($aMenu as $section) {
+                if (!self::isSection($section)) {
+                    continue;
+                }
+                foreach ($section['sub'] ?? array() as $sub) {
+                    $credential = $sub[4] ?? $sub[3];
+                    if ((!$is_moderator || $credential === 'moderator') && str_replace($bases, '', $sub[1]) === $url) {
+                        return array($section[2], $sub[2]);
+                    }
+                }
+            }
+        }
+
+        return null;
+    }
+
+    /**
+     * The Settings entries gathered by the heading they sit under, in menu order. Entries
+     * a plugin added with no group of its own are gathered under "Other". A group with
+     * nothing visible in it is left out.
+     *
+     * @param bool $isModerator hide entries a moderator may not see
+     *
+     * @return array<int,array{id:string,title:string,entries:array<int,array{title:string,url:string,id:string}>}>
+     */
+    public function settingsGroups(bool $isModerator = false): array
+    {
+        $core   = array_merge($this->aCoreSubmenus['settings'] ?? array(), $this->aPlaced['settings'] ?? array());
+        $groups = array();
+        $other  = array();
+        $cur    = null;
+        $curOwn = false;
+        foreach ($this->aMenu['settings']['sub'] ?? array() as $key => $entry) {
+            if (strpos($entry[1], 'divider_') === 0) {
+                $cur            = substr($entry[1], 8);
+                $curOwn         = !in_array($key, $core, true);
+                $groups[$cur]   = array('id' => $cur, 'title' => $entry[0], 'entries' => array());
+                continue;
+            }
+            if (($isModerator && ($entry[4] ?? $entry[3]) !== 'moderator') || $this->movedTo('settings', (string) $key) !== null) {
+                continue;
+            }
+            $row = array('title' => $entry[0], 'url' => $entry[1], 'id' => $entry[2]);
+            if ($cur !== null && (in_array($key, $core, true) || $curOwn)) {
+                $groups[$cur]['entries'][] = $row;
+            } else {
+                $other[] = $row;
+            }
+        }
+        $groups = array_values(array_filter($groups, static fn ($group) => $group['entries'] !== array()));
+        if ($other !== array()) {
+            $groups[] = array('id' => 'settings_group_other', 'title' => __('Other'), 'entries' => $other);
+        }
+
+        return $groups;
+    }
+
+    /**
+     * Every screen the settings search can send an admin to, by entry id: the Settings
+     * entries with their group, each section's own Settings entry, and the pages plugins add
+     * to Billing or to a section as a declared settings page.
+     *
+     * @return array<string,array{path:string[],url:string}> path is the menu titles to click
+     */
+    public function settingsLocations(bool $isModerator = false): array
+    {
+        $out = array();
+        foreach ($this->settingsGroups($isModerator) as $group) {
+            foreach ($group['entries'] as $entry) {
+                $out[$entry['id']] = array('path' => array($this->aMenu['settings'][0] ?? 'Settings', $group['title'], $entry['title']), 'url' => $entry['url']);
+            }
+        }
+        foreach ($this->aMenu['settings']['sub'] ?? array() as $key => $entry) {
+            $slug = $this->movedTo('settings', (string) $key);
+            if ($slug !== null && strpos($entry[1], 'divider_') !== 0 && (!$isModerator || ($entry[4] ?? $entry[3]) === 'moderator')) {
+                $out[$key] = array('path' => array($this->aMenu['plugins'][0] ?? 'Plugins', $this->activeNames[$slug], $entry[0]), 'url' => $entry[1]);
+            }
+        }
+        $own = array('items_settings', 'users_settings', 'media_settings', 'billing_settings');
+        foreach ($this->aMenu as $menuId => $menu) {
+            if ($menuId === 'settings' || !self::isSection($menu)) {
+                continue;
+            }
+            $core = $this->aCoreSubmenus[$menuId] ?? array();
+            foreach ($menu['sub'] ?? array() as $key => $entry) {
+                $isOwn   = in_array($key, $own, true);
+                $isAdded = $menuId === 'billing' && !in_array($key, $core, true);
+                if (!$isOwn && !$isAdded && strpos($key, 'settings-page-') !== 0) {
+                    continue;
+                }
+                if ($isModerator && ($entry[4] ?? $entry[3]) !== 'moderator') {
+                    continue;
+                }
+                $slug      = $this->movedTo($menuId, (string) $key);
+                $out[$key] = array('path' => $slug === null ? array($menu[0], $entry[0]) : array($this->aMenu['plugins'][0] ?? 'Plugins', $this->activeNames[$slug], $entry[0]), 'url' => $entry[1]);
+            }
+        }
+
+        return $out;
+    }
+
+    /**
+     * The tab links for the Settings group that holds the entry $currentId: label, url,
+     * active. Empty when the entry is in no group, or its group has one screen only.
+     *
+     * @return array<int,array{label:string,url:string,active:bool}>
+     */
+    public function settingsGroupTabs(string $currentId, bool $isModerator = false): array
+    {
+        foreach ($this->settingsGroups($isModerator) as $group) {
+            foreach ($group['entries'] as $entry) {
+                if ($entry['id'] !== $currentId) {
+                    continue;
+                }
+                if (count($group['entries']) < 2) {
+                    return array();
+                }
+
+                return array_map(static fn ($e) => array(
+                    'label'  => $e['title'],
+                    'url'    => $e['url'],
+                    'active' => $e['id'] === $currentId,
+                ), $group['entries']);
+            }
+        }
+
+        return array();
+    }
+
+    /**
+     * The sidebar list for Settings: one entry per group, linking to the group's first screen.
+     *
+     * @return string
+     */
+    private function renderGroupList($parentMenuId, $activeMenu, $activeSubmenu)
+    {
+        $str = '<ul class="sidebar-submenu collapse list-unstyled ' . ($activeMenu === $parentMenuId ? 'show' : '') . '" id="' . $parentMenuId
+               . '-submenu">';
+        foreach ($this->settingsGroups(osc_is_moderator()) as $group) {
+            $isCurrent = in_array($activeSubmenu, array_column($group['entries'], 'id'), true);
+            $str       .= '<li><a class="nav-link py-1 ' . ($isCurrent ? 'sub-active' : '')
+                          . '" id="' . $group['id'] . '" href="' . $group['entries'][0]['url'] . '"'
+                          . ($isCurrent ? ' aria-current="page"' : '') . '>'
+                          . $group['title']
+                          . '</a></li>' . PHP_EOL;
+        }
+
+        return $str . '</ul>';
+    }
+
+    /**
+     * Record the plugin that adds an entry: the plugin whose code is running, else the
+     * plugin a renderplugin link points into.
+     */
+    private function setOwner(string $menuId, string $submenuId, string $url): void
+    {
+        $slug = Plugins::currentPluginSlug() ?? self::pluginInUrl($url);
+        $this->activeNames = null;
+        if ($slug === null || $slug === '') {
+            unset($this->aOwner[$menuId][$submenuId]);
+
+            return;
+        }
+        $this->aOwner[$menuId][$submenuId] = $slug;
+    }
+
+    /**
+     * The plugin folder a renderplugin link names through its file, or its route's file.
+     */
+    private static function pluginInUrl(string $url): ?string
+    {
+        if (strpos($url, 'action=renderplugin') === false) {
+            return null;
+        }
+        parse_str((string) parse_url($url, PHP_URL_QUERY), $query);
+        $file = $query['file'] ?? null;
+        if (!is_string($file) && is_string($query['route'] ?? null) && class_exists('Rewrite', false)) {
+            $file = Rewrite::getInstance()->getRoutes()[$query['route']]['file'] ?? null;
+        }
+
+        return is_string($file) && $file !== '' ? Plugins::slug($file) : null;
+    }
+
+    /**
+     * One group per plugin with admin screens, sorted by name: every link the plugin added,
+     * whichever section it registered it in.
+     *
+     * @param array<string,string> $names active plugin folder => plugin name
+     *
+     * @return array<int,array{plugin:string,title:string,entries:array<int,array{title:string,url:string,id:string,capability:string}>}>
+     */
+    public function pluginGroups(array $names, bool $isModerator = false): array
+    {
+        $groups = array();
+        foreach ($this->aMenu as $menuId => $section) {
+            foreach ($section['sub'] ?? array() as $key => $entry) {
+                $slug = $this->aOwner[$menuId][$key] ?? null;
+                if ($slug === null || !isset($names[$slug]) || strpos($entry[1], 'divider_') === 0) {
+                    continue;
+                }
+                if ($isModerator && ($entry[4] ?? $entry[3]) !== 'moderator') {
+                    continue;
+                }
+                $title = strpos((string) $key, 'settings-page-') === 0 ? __('Settings') : $entry[0];
+
+                $groups[$slug]['entries'][] = array('title' => $title, 'url' => $entry[1], 'id' => $entry[2], 'capability' => (string) ($entry[4] ?? $entry[3]));
+            }
+        }
+        $out = array();
+        foreach ($groups as $slug => $group) {
+            $out[] = array('plugin' => (string) $slug, 'title' => $names[$slug], 'entries' => $group['entries']);
+        }
+        usort($out, static fn ($a, $b) => strnatcasecmp($a['title'], $b['title']));
+
+        return $out;
+    }
+
+    /**
+     * The sidebar list for Plugins: the links no plugin owns, then each plugin's group
+     * under a heading with its name. A plugin's own headings give way to that one.
+     *
+     * @param array<string,string> $names
+     */
+    private function renderPluginList(array $names, $activeMenu, $activeSubmenu): string
+    {
+        $isModerator = osc_is_moderator();
+        $sub         = array();
+        foreach ($this->aMenu['plugins']['sub'] ?? array() as $key => $entry) {
+            if (!isset($names[$this->aOwner['plugins'][$key] ?? ''])) {
+                $sub[$key] = $entry;
+            }
+        }
+        foreach ($this->pluginGroups($names, $isModerator) as $group) {
+            $sub['divider_plugin_' . $group['plugin']] = array(osc_esc_html($group['title']), 'divider_plugin_' . $group['plugin'], 'plugins');
+            foreach ($group['entries'] as $entry) {
+                $sub['plugin_entry_' . $entry['id']] = array($entry['title'], $entry['url'], $entry['id'], 'plugins', $entry['capability']);
+            }
+        }
+
+        return $this->renderSubMenu('plugins', $sub, $isModerator, $activeMenu, $activeSubmenu, true);
+    }
+
+    /**
+     * Names of the active plugins that added a menu entry, by folder.
+     *
+     * @param array<string,array<string,string>> $owners
+     *
+     * @return array<string,string>
+     */
+    private static function activePluginNames(array $owners): array
+    {
+        $owning = array();
+        foreach ($owners as $entries) {
+            $owning += array_flip($entries);
+        }
+        if ($owning === array()) {
+            return array();
+        }
+        $names = array();
+        foreach (Plugins::listEnabled() as $path) {
+            $slug = Plugins::slug($path);
+            if (isset($owning[$slug]) && is_file(osc_plugins_path() . $path)) {
+                $names[$slug] = Plugins::getInfo($path)['plugin_name'] ?? $slug;
+            }
+        }
+
+        return $names;
     }
 
     /**
@@ -585,8 +1127,17 @@ class AdminMenu
                     $credential_sub = $aSub[4] ?? $aSub[3];
 
                     if (!$is_moderator || ($credential_sub === 'moderator')) { // show
-                        $url_submenu = $aSub[1];
-                        $url_submenu = str_replace($bases, '', $url_submenu);
+                        $url_submenu = str_replace($bases, '', $aSub[1]);
+                        // A screen with tabs claims the urls of its other tabs; the longest one that matches counts.
+                        if (strpos($actual_url, $url_submenu) !== 0) {
+                            foreach ($aSub[6] ?? array() as $extra) {
+                                $extra = str_replace($bases, '', $extra);
+                                if ($extra !== '' && strpos($actual_url, $extra) === 0) {
+                                    $url_submenu = $extra;
+                                    break;
+                                }
+                            }
+                        }
 
                         if ($url_submenu && strpos($actual_url, $url_submenu) === 0) {
                             // Two entries can share a link, such as a plugin's shortcut to a core screen; the one in the page's own section wins.
@@ -673,6 +1224,7 @@ class AdminMenu
         if ($core === null) {
             return null;
         }
+        $core = array_merge($core, $this->aPlaced[$menuId] ?? array());
 
         $grouped = false;
         foreach ($visible as $entry) {
@@ -730,6 +1282,15 @@ class AdminMenu
 
         $is_moderator = osc_is_moderator();
         $str          = '';
+        // A moderator sees Plugins only for plugin links marked for moderators; its heading opens the first.
+        if ($is_moderator && $menuId === 'plugins' && $value[3] !== 'moderator') {
+            $groups = $this->pluginGroups($this->activeNames ??= self::activePluginNames($this->aOwner), true);
+            if ($groups === array()) {
+                return '';
+            }
+            $value[1] = $groups[0]['entries'][0]['url'];
+            $value[3] = 'moderator';
+        }
         //If user is moderator and menu access is not available don't print menu
         if (!$is_moderator || ($value[3] === 'moderator')) {
             if (!$value[4] || strpos($value[4], "http") === 0) {
@@ -748,7 +1309,7 @@ class AdminMenu
             // one tree tell a screen reader the user is in two places at once.
             $ariaSection = ($isCurrent && empty($value['sub'])) ? ' aria-current="page"' : '';
             $str .= '<a class="h6" href="' . $value[1] . '"' . $ariaSection . '>';
-            $str .= $menuTag . ' ' . $value[0] . '</a>';
+            $str .= $menuTag . ' ' . $value[0] . self::countBadge($value['count'] ?? 0) . '</a>';
 
             if (isset($value['sub']) && !empty($value['sub'])) {
                 $isOpen = ($activeMenu === $menuId);
@@ -757,7 +1318,7 @@ class AdminMenu
                            . ' aria-expanded="' . ($isOpen ? 'true' : 'false') . '"'
                            . ' aria-controls="' . $menuId . '-submenu"'
                            . ' aria-label="'
-                           . osc_esc_html(sprintf(__('Toggle the %s submenu'), strip_tags($value[0]))) . '">'
+                           . osc_esc_html(sprintf(__('Toggle the %s submenu'), \mindstellar\utility\Sanitize::stripTags($value[0]))) . '">'
                            . '<i class="bi bi-chevron-down" aria-hidden="true"></i></button>';
                 $str .= '</div>';
                 $str .= $this->renderSubMenu($menuId, $value['sub'], $is_moderator, $activeMenu, $activeSubmenu);
@@ -779,14 +1340,21 @@ class AdminMenu
      * @param bool                       $is_moderator
      * @param string                     $activeMenu
      * @param string                     $activeSubmenu
+     * @param bool                       $grouped      Plugins only: the entries are already grouped by plugin
      *
      * @return string
      */
-    private function renderSubMenu($parentMenuId, $subMenu, $is_moderator, $activeMenu, $activeSubmenu)
+    private function renderSubMenu($parentMenuId, $subMenu, $is_moderator, $activeMenu, $activeSubmenu, bool $grouped = false)
     {
+        if ($parentMenuId === 'settings') {
+            return $this->renderGroupList($parentMenuId, $activeMenu, $activeSubmenu);
+        }
+        if ($parentMenuId === 'plugins' && !$grouped) {
+            return $this->renderPluginList($this->activeNames ??= self::activePluginNames($this->aOwner), $activeMenu, $activeSubmenu);
+        }
         $str =
             '<ul class="sidebar-submenu collapse list-unstyled ' . ($activeMenu === $parentMenuId ? 'show' : '') . '" id="' . $parentMenuId
-            . '-submenu" data-osc-parent="#dashboard-menu">';
+            . '-submenu">';
         // Which items this admin may see. Index 4 is the capability on a submenu entry.
         //
         // A divider is skipped here on purpose. It is a label with no destination, so it can
@@ -798,6 +1366,9 @@ class AdminMenu
         $visible = array();
         foreach ($subMenu as $key => $arrSubMenu) {
             $isDivider = strpos($arrSubMenu[1], 'divider_') === 0;
+            if (!$isDivider && $this->movedTo((string) $parentMenuId, (string) $key) !== null) {
+                continue;
+            }
             if (!$isDivider) {
                 $capability = $arrSubMenu[4] ?? $arrSubMenu[3];
                 if ($is_moderator && $capability !== 'moderator') {
@@ -830,7 +1401,7 @@ class AdminMenu
                 $str       .= '<li><a class="nav-link py-1 ' . ($isCurrent ? 'sub-active' : '')
                               . '" id="' . $arrSubMenu[2] . '" href="' . $arrSubMenu[1] . '"'
                               . ($isCurrent ? ' aria-current="page"' : '') . '>'
-                              . $arrSubMenu[0]
+                              . $arrSubMenu[0] . self::countBadge($arrSubMenu['count'] ?? 0)
                               . '</a></li>' . PHP_EOL;
             }
         }
@@ -862,7 +1433,7 @@ class AdminMenu
      */
     public function remove_submenu($menu_id, $submenu_id)
     {
-        unset($this->aMenu[$menu_id]['sub'][$submenu_id]);
+        unset($this->aMenu[$menu_id]['sub'][$submenu_id], $this->aOwner[$menu_id][$submenu_id]);
     }
 
     // common functions
@@ -891,6 +1462,7 @@ class AdminMenu
             $capability
         );
         $this->aMenu[$menu_id]['sub']['divider_' . $submenu_id] = $array;
+        $this->setOwner($menu_id, 'divider_' . $submenu_id, '');
     }
 
     /**

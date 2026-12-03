@@ -198,7 +198,7 @@ class User extends FakeModel
 
 // The real View: it is standalone, and its cursor behaviour is exactly what the
 // place-list helpers lean on.
-require_once __DIR__ . '/../oc-includes/osclass/classes/base/SharedInstance.php';
+require_once __DIR__ . '/../oc-includes/classes/core/base/SharedInstance.php';
 require_once __DIR__ . '/../oc-includes/osclass/classes/View.php';
 
 /** Counts of what each list loader was asked for, so a second load would show up. */
@@ -258,7 +258,7 @@ class CityStats extends FakeStats
 require_once __DIR__ . '/lib/stubs.php';
 require_once __DIR__ . '/../oc-includes/vendor/autoload.php';
 require_once __DIR__ . '/../oc-includes/osclass/formatting.php';   // osc_sanitizeString
-require_once __DIR__ . '/../oc-includes/osclass/classes/utility/Utils.php';
+require_once __DIR__ . '/../oc-includes/classes/core/utility/Utils.php';
 require_once __DIR__ . '/lib/harness.php';
 
 if (!function_exists('osc_prune_array')) {
@@ -433,5 +433,10 @@ $GLOBALS['__finds'] = array();
 _aux_search_find($city, 13);
 _aux_search_find($city, 13);
 pin('on the command line nothing is remembered by default', array('City:13', 'City:13'), $GLOBALS['__finds']);
+
+harness_section('a map area stays in the search URL');
+
+pin('plain URL', 'http://example.com/index.php?page=search&sCategory=54&bbox=72.8,18.9,73.1,19.3', searchUrl(array('sCategory' => '54', 'bbox' => '72.8,18.9,73.1,19.3')));
+pin('friendly URL', 'http://example.com/search/category,54/bbox,72.8,18.9,73.1,19.3', searchUrl(array('sCategory' => '54', 'bbox' => '72.8,18.9,73.1,19.3'), array('rewrite' => true)));
 
 exit(harness_result());

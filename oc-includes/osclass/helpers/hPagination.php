@@ -34,6 +34,8 @@ function osc_search_pagination()
     } else {
         $params['first_url'] = osc_update_search_url(array('iPage' => null));
     }
+    // A capped count does not know the last page.
+    $params['show_last'] = !osc_search_total_capped();
     $pagination = new Pagination($params);
 
     return $pagination->doPagination();
@@ -131,6 +133,7 @@ function osc_pagination_items($extraParams = array(), $field = false)
  *          "{PAGE}" on the page variable. Example
  *          http://www.example.com/index.php?page=search&amp;sCategory=2&amp; (default
  *          osc_update_search_url(array('iPage' => null))
+ *          'show_last' => false drops the last link, for a list whose end is not known (default true)
  *
  * @param array<string,mixed>|null $params
  *
@@ -198,7 +201,7 @@ function osc_show_pagination_admin($aData)
                         <span class="list-first"><?php _e('Page'); ?></span>
                     </li>
                     <li class="pagination-input">
-                        <input id="gotoPage" type="text" name="iPage" value="<?php echo $pageActual; ?>"/>
+                        <input id="gotoPage" aria-label="<?php echo osc_esc_html(__('Page')); ?>" type="text" name="iPage" value="<?php echo $pageActual; ?>"/>
                         <button type="submit"><?php _e('Go!'); ?></button>
                     </li>
                 </ul>

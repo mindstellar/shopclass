@@ -13,7 +13,8 @@ if (!defined('ABS_PATH')) {
  */
 
 /**
- * Tone lookups and the print-once stylesheet emitter for core-rendered pages.
+ * Tone lookups, the print-once stylesheet emitter and the markup helpers (fields,
+ * panels, empty lines, button rows) for core-rendered pages.
  *
  * Lives beside page.php rather than in a helper because page.php also renders
  * the boot-failure screens. osc_die() runs from oc-load.php before the theme
@@ -220,5 +221,201 @@ if (!function_exists('osc_gui_print_dialog_script')) {
             . 'if(d&&d.hasAttribute("data-osc-dialog-ready")){e.preventDefault();d.showModal();}return;}'
             . 'var c=e.target.closest("[data-osc-dialog-close]");if(c&&c.closest("dialog")){c.closest("dialog").close();}});'
             . '})();</script>';
+    }
+}
+
+if (!function_exists('osc_gui_copy_value')) {
+    /**
+     * A value to copy by hand, such as a bank account or payment reference: monospace text
+     * plus a Copy button that shows only when the browser can copy.
+     *
+     * @param string $value plain text, escaped here
+     *
+     * @since 7.1.0
+     */
+    function osc_gui_copy_value(string $value): string
+    {
+        osc_gui_print_copy_script();
+
+        return '<span class="oe-copy"><code class="oe-copy-value">' . osc_esc_html($value) . '</code>'
+            . '<button type="button" class="oe-link-btn oe-copy-btn" data-osc-copy="' . osc_esc_html($value) . '"'
+            . ' data-osc-copied="' . osc_esc_html(_m('Copied')) . '" hidden>' . osc_esc_html(_m('Copy')) . '</button></span>';
+    }
+}
+
+if (!function_exists('osc_gui_payment_text')) {
+    /**
+     * Payment instructions as HTML: the text escaped, with each IBAN and each of $values
+     * shown through osc_gui_copy_value().
+     *
+     * @param string   $text   plain text
+     * @param string[] $values exact strings to make copyable, such as the order reference
+     *
+     * @since 7.1.0
+     */
+    function osc_gui_payment_text(string $text, array $values = array()): string
+    {
+        $parts = array_filter(array_map(static fn ($v) => preg_quote((string) $v, '/'), $values), static fn (string $v): bool => $v !== '');
+        $parts[] = '\b[A-Z]{2}\d{2}(?: ?[A-Z0-9]{1,4}){3,8}\b';
+        $html = '';
+        $pos  = 0;
+        if (preg_match_all('/' . implode('|', $parts) . '/', $text, $found, PREG_OFFSET_CAPTURE)) {
+            foreach ($found[0] as [$match, $at]) {
+                $bare = str_replace(' ', '', $match);
+                if (!in_array($match, $values, true) && (strlen($bare) < 15 || strlen($bare) > 34)) {
+                    continue;
+                }
+                $html .= osc_esc_html(substr($text, $pos, $at - $pos)) . osc_gui_copy_value($match);
+                $pos   = $at + strlen($match);
+                // A full stop or comma after a copied value would sit after its Copy button.
+                if (preg_match('/\G[.,;:](?=\s|$)/', $text, $m, 0, $pos)) {
+                    ++$pos;
+                }
+            }
+        }
+
+        return nl2br($html . osc_esc_html(substr($text, $pos)), false);
+    }
+}
+
+if (!function_exists('osc_gui_print_copy_script')) {
+    /**
+     * Show and wire every [data-osc-copy] button once the page has loaded.
+     */
+    function osc_gui_print_copy_script(): void
+    {
+        static $printed = false;
+        if ($printed) {
+            return;
+        }
+        $printed = true;
+
+        echo '<script>(function(){if(!navigator.clipboard){return;}'
+            . 'function show(){document.querySelectorAll("[data-osc-copy]").forEach(function(b){b.hidden=false;});}'
+            . 'if(document.readyState==="loading"){document.addEventListener("DOMContentLoaded",show);}else{show();}'
+            . 'document.addEventListener("click",function(e){var b=e.target.closest&&e.target.closest("[data-osc-copy]");if(!b){return;}'
+            . 'navigator.clipboard.writeText(b.getAttribute("data-osc-copy")).then(function(){'
+            . 'var t=b.textContent;b.textContent=b.getAttribute("data-osc-copied");setTimeout(function(){b.textContent=t;},1500);});});'
+            . '})();</script>';
+    }
+}
+
+if (!function_exists('osc_gui_field')) {
+    /**
+     * Print a form row: label, input, then an optional hint and error. The hint gets the id
+     * "{$for}-hint" and the error "{$for}-error", so the input can point at them with aria-describedby.
+     *
+     * @param string          $for   id of the input the label is for
+     * @param string          $label plain text, escaped here
+     * @param string|\Closure $input the input's HTML, printed as given, or a closure that prints it
+     * @param string          $hint  plain text, escaped here
+     * @param string          $error plain text, escaped here
+     * @param string          $class extra classes on the row
+     *
+     * @since 7.1.0
+     */
+    function osc_gui_field(string $for, string $label, string|\Closure $input, string $hint = '', string $error = '', string $class = ''): void
+    {
+        echo '<div class="oe-field' . ($class !== '' ? ' ' . osc_esc_html($class) : '') . '">' . "\n"
+            . '<label class="oe-label" for="' . osc_esc_html($for) . '">' . osc_esc_html($label) . '</label>' . "\n";
+        if ($input instanceof \Closure) {
+            $input();
+        } else {
+            echo $input;
+        }
+        echo "\n";
+        if ($hint !== '') {
+            echo '<span class="oe-hint" id="' . osc_esc_html($for) . '-hint">' . osc_esc_html($hint) . '</span>' . "\n";
+        }
+        if ($error !== '') {
+            echo '<span class="oe-hint oe-field-error" id="' . osc_esc_html($for) . '-error">' . osc_esc_html($error) . '</span>' . "\n";
+        }
+        echo '</div>';
+    }
+}
+
+if (!function_exists('osc_gui_panel_open')) {
+    /**
+     * Open a card, with its title when one is given. Close it with osc_gui_panel_close($tag).
+     *
+     * @param string $title plain text, escaped here
+     * @param string $class extra classes on the card
+     * @param string $id
+     * @param string $tag   section, div or li
+     *
+     * @since 7.1.0
+     */
+    function osc_gui_panel_open(string $title = '', string $class = '', string $id = '', string $tag = 'section'): void
+    {
+        $tag = in_array($tag, array('section', 'div', 'li'), true) ? $tag : 'section';
+        echo '<' . $tag . ($id !== '' ? ' id="' . osc_esc_html($id) . '"' : '')
+            . ' class="oe-panel' . ($class !== '' ? ' ' . osc_esc_html($class) : '') . '">';
+        if ($title !== '') {
+            echo "\n" . '<h2 class="oe-panel__title">' . osc_esc_html($title) . '</h2>';
+        }
+        echo "\n";
+    }
+}
+
+if (!function_exists('osc_gui_panel_close')) {
+    /**
+     * Close a card osc_gui_panel_open() opened.
+     *
+     * @param string $tag the tag it was opened with: section, div or li
+     *
+     * @since 7.1.0
+     */
+    function osc_gui_panel_close(string $tag = 'section'): void
+    {
+        echo '</' . (in_array($tag, array('section', 'div', 'li'), true) ? $tag : 'section') . '>';
+    }
+}
+
+if (!function_exists('osc_gui_empty')) {
+    /**
+     * Print the quiet line shown where a list has nothing in it.
+     *
+     * @param string $message plain text, escaped here
+     * @param string $class   extra classes
+     *
+     * @since 7.1.0
+     */
+    function osc_gui_empty(string $message, string $class = ''): void
+    {
+        echo '<p class="oe-empty' . ($class !== '' ? ' ' . osc_esc_html($class) : '') . '">' . osc_esc_html($message) . '</p>';
+    }
+}
+
+if (!function_exists('osc_gui_actions')) {
+    /**
+     * Print a row of buttons. Each entry: label, href (a link; without it a submit button),
+     * style (primary, secondary, danger or link; primary by default), class (extra classes)
+     * and attrs (name => value, escaped here).
+     *
+     * @param array<int, array<string, mixed>> $buttons
+     * @param string                           $class extra classes on the row
+     *
+     * @since 7.1.0
+     */
+    function osc_gui_actions(array $buttons, string $class = ''): void
+    {
+        $styles = array(
+            'primary'   => 'oe-btn oe-btn--primary',
+            'secondary' => 'oe-btn oe-secondary',
+            'danger'    => 'oe-btn oe-btn-danger',
+            'link'      => '',
+        );
+        echo '<div class="oe-actions' . ($class !== '' ? ' ' . osc_esc_html($class) : '') . '">' . "\n";
+        foreach ($buttons as $button) {
+            $classes = trim(($styles[$button['style'] ?? 'primary'] ?? $styles['primary']) . ' ' . (string) ($button['class'] ?? ''));
+            $attrs   = $classes !== '' ? ' class="' . osc_esc_html($classes) . '"' : '';
+            $attrs  .= isset($button['href']) ? ' href="' . osc_esc_html(osc_sanitize_url((string) $button['href'])) . '"' : ' type="submit"';
+            foreach ((array) ($button['attrs'] ?? array()) as $name => $value) {
+                $attrs .= ' ' . osc_esc_html((string) $name) . '="' . osc_esc_html((string) $value) . '"';
+            }
+            $tag = isset($button['href']) ? 'a' : 'button';
+            echo '<' . $tag . $attrs . '>' . osc_esc_html((string) $button['label']) . '</' . $tag . '>' . "\n";
+        }
+        echo '</div>';
     }
 }

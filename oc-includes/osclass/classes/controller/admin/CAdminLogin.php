@@ -369,6 +369,7 @@ class CAdminLogin extends AdminBaseModel
         Session::getInstance()->_set('adminName', $admin['s_name']);
         Session::getInstance()->_set('adminEmail', $admin['s_email']);
         Session::getInstance()->_set('adminStamp', \mindstellar\auth\AuthStamp::of($admin));
+        \mindstellar\auth\AdminBrowsing::issue($admin);
         Session::getInstance()->_set('adminLocale', $locale);
         osc_run_hook('login_admin', $admin);
     }
@@ -411,14 +412,6 @@ class CAdminLogin extends AdminBaseModel
     }
 
     /**
-     * The language the login form offers first: the admin default, when it is on for oc-admin.
-     */
-    public static function loginLocale(): string
-    {
-        return \mindstellar\language\LanguageService::adminLoginLocale();
-    }
-
-    /**
      * Clear the code-step cookie, when the browser has one; also called at logout.
      *
      * @return void
@@ -441,7 +434,7 @@ class CAdminLogin extends AdminBaseModel
     public function doView($file = 'gui/main.php')
     {
         $login_admin_title = osc_apply_filter('login_admin_title', 'Shopclass');
-        $login_admin_url   = osc_apply_filter('login_admin_url', 'https://github.com/mindstellar/shopclass/');
+        $login_admin_url   = osc_apply_filter('login_admin_url', \mindstellar\utility\ProjectLinks::REPOSITORY);
         $login_admin_image = osc_apply_filter('login_admin_image', osc_admin_base_url() . 'images/shopclass-logo.svg');
 
         View::getInstance()->_exportVariableToView('login_admin_title', $login_admin_title);

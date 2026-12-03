@@ -56,6 +56,7 @@ require_once ABS_PATH . 'oc-includes/osclass/helpers/hPlugins.php';
 require_once ABS_PATH . 'oc-includes/osclass/helpers/hPreference.php';
 require_once ABS_PATH . 'oc-includes/osclass/helpers/hLocale.php';
 require_once ABS_PATH . 'oc-includes/osclass/helpers/hCache.php';
+require_once ABS_PATH . 'oc-includes/osclass/helpers/hKv.php';
 
 $table = DB_TABLE_PREFIX . 't_widget';
 $locale = seed_locale($admin);
@@ -128,6 +129,60 @@ $cachedIds('cache.b');
 WidgetStore::deleteByLocation('cache.b');
 pin('deleteByLocation invalidates the widget cache', array(), $cachedIds('cache.b'));
 
+harness_section('WidgetStore: replaceLocation');
+
+$r1 = WidgetStore::add($row(array('s_location' => 'swap', 's_type' => 'core.html', 's_config' => '{}', 'i_order' => 0)));
+$cachedIds('swap');
+$section = static fn (?int $id, string $title): array => array('id' => $id, 'type' => 'core.html', 'config' => array('title' => $title), 'description' => $title);
+WidgetStore::replaceLocation('swap', array($section(null, 'new'), $section($r1, 'kept')));
+$swapIds = $cachedIds('swap');
+pin('replaceLocation invalidates the widget cache', 2, count($swapIds));
+pin('the kept id is read back in its new place', $r1, $swapIds[1] ?? null);
+WidgetStore::replaceLocation('swap', array($section($r1, 'first'), $section($r1, 'again')));
+$swapRows = $admin->query("SELECT pk_i_id, s_description FROM $table WHERE s_location = 'swap' ORDER BY i_order")->fetch_all(MYSQLI_ASSOC);
+pin('an id given twice updates once and inserts the second row', array('first', 'again'), array_column($swapRows, 's_description'));
+pin('the first use keeps the id', (string) $r1, $swapRows[0]['pk_i_id'] ?? null);
+check('the second use is a new row', ($swapRows[1]['pk_i_id'] ?? (string) $r1) !== (string) $r1);
+WidgetStore::deleteByLocation('swap');
+
+harness_section('WidgetStore: replaceLocation keeps a locked row');
+
+$k1 = WidgetStore::add($row(array('s_location' => 'keep', 's_description' => 'Raw', 's_content' => '<p>raw</p>', 'i_order' => 0)));
+$k2 = WidgetStore::add($row(array('s_location' => 'keep', 's_type' => 'core.html', 's_config' => '{"title":"T"}', 'i_order' => 1)));
+$elsewhere = WidgetStore::add($row(array('s_location' => 'other', 'i_order' => 0)));
+$cols      = static fn (int $id): array => array_intersect_key((array) WidgetStore::find($id), array_flip(array('s_description', 's_content', 's_type', 's_config', 's_location')));
+$before    = $cols($k1);
+pin('rowsAt reads a location keyed by id', array($k1, $k2), array_keys(WidgetStore::rowsAt('keep')));
+WidgetStore::replaceLocation('keep', array(
+    $section($k2, 'second'),
+    array('id' => $k1, 'keep' => true, 'type' => 'ignored', 'config' => array('x' => 1), 'description' => 'ignored'),
+    array('id' => $elsewhere, 'keep' => true),
+));
+pin('a keep row changes only its order', $before, $cols($k1));
+pin('...to its place in the list', '1', WidgetStore::find($k1)['i_order'] ?? null);
+pin('a keep row from another location is neither moved nor inserted', array(2, 'other'), array($count("s_location = 'keep'"), WidgetStore::find($elsewhere)['s_location'] ?? null));
+WidgetStore::deleteByLocation('keep');
+WidgetStore::deleteByLocation('other');
+
+harness_section('WidgetStore: toggleEnabled, keepEnabled');
+
+$t1 = WidgetStore::add($row(array('s_location' => 'toggle', 's_type' => 'core.html', 's_config' => '{"title":"T"}')));
+pin('a row with no switch is shown, so the first toggle hides it', false, WidgetStore::toggleEnabled($t1));
+pin('the hidden state is stored beside the config', array('title' => 'T', '_enabled' => false), json_decode(WidgetStore::find($t1)['s_config'], true));
+pin('a second toggle shows it again', true, WidgetStore::toggleEnabled($t1));
+pin('showing it leaves the config as it was before hiding', array('title' => 'T'), json_decode(WidgetStore::find($t1)['s_config'], true));
+WidgetStore::toggleEnabled($t1);
+pin('keepEnabled carries a hidden row\'s switch into a new config', array('title' => 'New', '_enabled' => false), WidgetStore::keepEnabled($t1, array('title' => 'New')));
+$t2 = WidgetStore::add($row(array('s_location' => 'toggle', 's_type' => 'core.html', 's_config' => '{"title":"U"}')));
+pin('keepEnabled adds no switch when the row has none', array('title' => 'New'), WidgetStore::keepEnabled($t2, array('title' => 'New')));
+pin('keepEnabled leaves the config alone for an unknown id', array('title' => 'New'), WidgetStore::keepEnabled(999999, array('title' => 'New')));
+$cachedIds('toggle');
+$hiddenNow = array_column(Widget::getInstance()->findByLocation('toggle'), 's_config', 'pk_i_id');
+WidgetStore::toggleEnabled($t1);
+$after = array_column(Widget::getInstance()->findByLocation('toggle'), 's_config', 'pk_i_id');
+check('toggleEnabled invalidates the widget cache', ($hiddenNow[$t1] ?? '') !== ($after[$t1] ?? ''));
+WidgetStore::deleteByLocation('toggle');
+
 harness_section('WidgetStore: delete');
 
 pin('delete removes one row', 1, WidgetStore::delete($w2));
@@ -146,6 +201,9 @@ $pages->insert(
 );
 $pageId = (int) $pages->findByInternalName('gone')['pk_i_id'];
 WidgetStore::add($row(array('s_location' => 'page.' . $pageId)));
+foreach (array('page.' . $pageId . ':1', 'page.' . $pageId . ':2', 'page.' . ($pageId + 1000) . ':1') as $draftKey) {
+    osc_kv_set('customiser', $draftKey, array('theme' => 'x'), 600);
+}
 $resources = new Resource();
 $resources->insertResource(Resource::OWNER_PAGE, $pageId, array('s_name' => 'img'));
 $keptResource = $resources->insertResource(Resource::OWNER_PAGE, $pageId + 1000, array('s_name' => 'other'));
@@ -164,6 +222,8 @@ pin('the hooks fire around it', array('before:' . $pageId, 'after:' . $pageId), 
 pin('the page row is gone', 0, (int) $admin->query('SELECT COUNT(*) c FROM ' . DB_TABLE_PREFIX . "t_pages WHERE pk_i_id = $pageId")->fetch_assoc()['c']);
 pin('its locale rows are gone', 0, (int) $admin->query('SELECT COUNT(*) c FROM ' . DB_TABLE_PREFIX . "t_pages_description WHERE fk_i_pages_id = $pageId")->fetch_assoc()['c']);
 pin('its widgets are gone', 0, $count("s_location = 'page.$pageId'"));
+pin('its block drafts are gone', array(null, null), array(osc_kv_get('customiser', 'page.' . $pageId . ':1'), osc_kv_get('customiser', 'page.' . $pageId . ':2')));
+check('another page keeps its draft', osc_kv_get('customiser', 'page.' . ($pageId + 1000) . ':1') !== null);
 pin('other widgets stay', 2, $count("s_location = 'sidebar'"));
 pin('its resources are gone', 0, $resourceCount("s_owner_type = 'page' AND i_owner_id = $pageId"));
 pin('another page keeps its resources', 1, $resourceCount("pk_i_id = $keptResource"));

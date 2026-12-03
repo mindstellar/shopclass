@@ -325,7 +325,8 @@ function osc_admin_configure_plugin_url($file = '')
  * browser title, the help behind the "?" and the icon actions beside the heading. Call it
  * when the plugin loads; the screen's file runs after the header is drawn.
  *
- * Keys: 'title' (browser title), 'help' (string or callable printing the help box),
+ * Keys: 'title' (browser title, and the page title in the header row), 'heading' (a header
+ * title other than 'title'), 'help' (string or callable printing the help box),
  * 'actions' (icon, url, title each; see osc_admin_page_header()).
  *
  * @param string              $route the admin route the screen is drawn on
@@ -509,4 +510,31 @@ function osc_plugin_url($file)
 function osc_plugin_folder($file)
 {
     return dirname(osc_plugin_relative_path($file)) . '/';
+}
+
+/**
+ * A plugin's own folder for files it writes, `oc-content/plugin-data/<slug>/`. It is made on
+ * first use and closed to the web, and it survives plugin updates.
+ *
+ * @param string $slug The plugin's folder name, e.g. `translator`
+ *
+ * @return string The path with a trailing slash, or '' for a bad slug or a folder that cannot be made
+ */
+function osc_plugin_data_path(string $slug): string
+{
+    if (preg_match('/^[a-z0-9][a-z0-9_-]{0,63}$/iD', $slug) !== 1) {
+        return '';
+    }
+    $root = CONTENT_PATH . 'plugin-data/';
+    $dir  = $root . $slug . '/';
+    if (!is_dir($dir)) {
+        @mkdir($dir, 0755, true);
+    }
+    if (!is_dir($dir) || !is_writable($dir)) {
+        return '';
+    }
+    // One .htaccess on plugin-data/ closes every plugin folder under it.
+    \mindstellar\utility\FileSystem::protectFolder($root);
+
+    return $dir;
 }

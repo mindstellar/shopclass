@@ -45,6 +45,7 @@ foreach ($fields as $f) {
 
 osc_admin_page(array(
     'section' => __('Forms'),
+    'heading' => __('Manage forms'),
     'title'   => __('Manage forms'),
     'help'    => __('Build reusable forms by dragging fields from the palette on the right into a form on the left. '
                     . 'A field can be placed in any number of forms. Each form is attached to categories and renders '
@@ -101,13 +102,17 @@ if (!function_exists('cfields_render_chip')) {
         if (!empty($looseCatNames)) {
             $count = count($looseCatNames);
             $tip   = sprintf(
-                __('Attached directly to %d categories, outside any form: %s. Drag it into a form to manage it here.'),
+                _n(
+                    'Attached directly to %d category, outside any form: %s. Drag it into a form to manage it here.',
+                    'Attached directly to %d categories, outside any form: %s. Drag it into a form to manage it here.',
+                    $count
+                ),
                 $count,
                 implode(', ', array_slice($looseCatNames, 0, 8)) . ($count > 8 ? '…' : '')
             );
             echo '<span class="chip-legacy" title="' . osc_esc_html($tip) . '">'
                 . '<i class="bi bi-exclamation-circle" aria-hidden="true"></i> '
-                . osc_esc_html(sprintf(__('%d cats · no form'), $count))
+                . osc_esc_html(sprintf(_n('%d category · not in a form', '%d categories · not in a form', $count), $count))
                 . '</span>';
         }
         echo '<span class="chip-type">' . osc_esc_html(cfields_type_label($type)) . '</span>';
@@ -272,6 +277,10 @@ function customHead()
         var CSRF = '<?php echo $csrf_token; ?>';
         var CF_CAT_NAMES = <?php echo json_encode((object)$catNames); ?>;
         var CF_TXT = {
+            newFieldTitle: '<?php echo osc_esc_js(__('New field')); ?>',
+            newFormTitle:  '<?php echo osc_esc_js(__('New form')); ?>',
+            nameNeeded:    '<?php echo osc_esc_js(__('Give it a name.')); ?>',
+            ajaxError:     '<?php echo osc_esc_js(__('The request failed. Check your connection and try again.')); ?>',
             saving:     '<?php echo osc_esc_js(__('Saving…')); ?>',
             saved:      '<?php echo osc_esc_js(__('Saved')); ?>',
             inForms:    '<?php echo osc_esc_js(__('In %d forms')); ?>',
@@ -472,7 +481,7 @@ function customHead()
                     if (ret.error) { setJsMessage('error', ret.error); setCardStatus(status, ''); }
                     else { setCardStatus(status, 'saved'); }
                 }).catch(function () {
-                    setJsMessage('error', '<?php echo osc_esc_js(__('Ajax error, please try again.')); ?>');
+                    setJsMessage('error', '<?php echo osc_esc_js(__('The request failed. Check your connection and try again.')); ?>');
                     setCardStatus(status, '');
                 });
                 refreshEmptyStates();
@@ -488,9 +497,9 @@ function customHead()
         }
 
         function initFormSortable(listEl) {
-            if (typeof Sortable === 'undefined' || !listEl || listEl._sortable) { return; }
-            listEl._sortable = new Sortable(listEl, {
-                group: 'fields', handle: '.chip-grip', animation: 150, ghostClass: 'chip-ghost',
+            if (!listEl || listEl._sortable) { return; }
+            listEl._sortable = osc.sortable(listEl, {
+                group: 'fields', handle: '.chip-grip', ghostClass: 'chip-ghost',
                 onAdd: function (evt) { saveForm(evt.to); },
                 onRemove: function (evt) { saveForm(evt.from); },
                 onUpdate: function (evt) { saveForm(evt.to); }
@@ -530,10 +539,10 @@ function customHead()
         document.addEventListener('DOMContentLoaded', function () {
             // palette is a clone source only
             var palette = document.getElementById('palette-list');
-            if (typeof Sortable !== 'undefined' && palette) {
-                new Sortable(palette, {
+            if (palette) {
+                osc.sortable(palette, {
                     group: { name: 'fields', pull: 'clone', put: false },
-                    sort: false, handle: '.chip-grip', animation: 150, ghostClass: 'chip-ghost'
+                    sort: false, handle: '.chip-grip', ghostClass: 'chip-ghost'
                 });
             }
             document.querySelectorAll('.form-fieldlist').forEach(initFormSortable);
@@ -636,66 +645,101 @@ function customHead()
                             setJsMessage('ok', ret.ok);
                             window.setTimeout(function () { window.location.reload(); }, 600);
                         } else {
-                            setJsMessage('error', (ret && ret.error) || '<?php echo osc_esc_js(__('Ajax error, please try again.')); ?>');
+                            setJsMessage('error', (ret && ret.error) || '<?php echo osc_esc_js(__('The request failed. Check your connection and try again.')); ?>');
                             migrateBtn.disabled = false;
                             migrateBtn.classList.remove('is-busy');
                         }
                     }).catch(function () {
-                        setJsMessage('error', '<?php echo osc_esc_js(__('Ajax error, please try again.')); ?>');
+                        setJsMessage('error', '<?php echo osc_esc_js(__('The request failed. Check your connection and try again.')); ?>');
                         migrateBtn.disabled = false;
                         migrateBtn.classList.remove('is-busy');
                     });
                 });
             }
 
-            // + New form
-            var addFormBtn = document.getElementById('add-form-button');
-            if (addFormBtn) {
-                addFormBtn.addEventListener('click', function (e) {
-                    e.preventDefault();
-                    fetch(BASE + '?page=ajax&action=add_group&' + CSRF, { credentials: 'same-origin' })
-                        .then(function (r) { return r.json(); }).then(function (ret) {
-                            if (ret && ret.error == 0) {
-                                var empty = document.getElementById('forms-empty');
-                                if (empty) { empty.remove(); }
-                                buildFormCard(ret.group_id, ret.group_name);
-                                show_group_iframe(ret.group_id);
-                            } else { setJsMessage('error', '<?php echo osc_esc_js(__('Form could not be created')); ?>'); }
-                        });
-                });
+            // + New form / + New field: ask for the name first, create on Add.
+            var addDlg = document.getElementById('addDialog');
+            var addForm = document.getElementById('addDialogForm');
+            var addName = document.getElementById('addDialogName');
+            var addType = document.getElementById('addDialogType');
+            var addErr = document.getElementById('addDialogError');
+            var addKind = '';
+
+            function openAdd(kind) {
+                addKind = kind;
+                addDlg.querySelector('.osc-dialog-title-text').textContent =
+                    kind === 'field' ? CF_TXT.newFieldTitle : CF_TXT.newFormTitle;
+                addType.closest('.add-dialog-type').hidden = kind !== 'field';
+                addName.value = '';
+                addErr.hidden = true;
+                addDlg.showModal();
+                addName.focus();
             }
 
-            // + New field (appends a palette chip and opens its editor)
+            function addFail(msg) {
+                addErr.textContent = msg || CF_TXT.ajaxError;
+                addErr.hidden = false;
+                addName.focus();
+            }
+
+            function addFieldChip(ret) {
+                var li = document.createElement('li');
+                li.className = 'field-chip';
+                li.setAttribute('data-field-id', ret.field_id);
+                li.setAttribute('data-type', ret.field_type || 'TEXT');
+                li.innerHTML = ''
+                    + '<div class="field-chip-row">'
+                    + '  <button type="button" class="chip-grip" tabindex="-1" title="<?php echo osc_esc_js(__('Drag to reorder, or focus and use the arrow keys')); ?>" aria-label="<?php echo osc_esc_js(__('Reorder field: use the arrow keys')); ?>"><i class="bi bi-grip-vertical" aria-hidden="true"></i></button>'
+                    + '  <span class="chip-name"></span>'
+                    + '  <span class="chip-type"></span>'
+                    + '  <span class="chip-actions">'
+                    + '    <button type="button" class="chip-btn chip-edit" onclick="edit_field(' + ret.field_id + '); return false;" title="<?php echo osc_esc_js(__('Edit field')); ?>"><i class="bi bi-pencil-fill"></i></button>'
+                    + '    <button type="button" class="chip-btn chip-remove" title="<?php echo osc_esc_js(__('Remove from form')); ?>"><i class="bi bi-x-lg"></i></button>'
+                    + '  </span>'
+                    + '</div>'
+                    + '<div class="field-chip-editor edit" hidden></div>';
+                li.querySelector('.chip-name').textContent = ret.field_name;
+                li.querySelector('.chip-type').textContent = ret.type_label || '';
+                var pEmpty = document.getElementById('palette-empty');
+                if (pEmpty) { pEmpty.remove(); }
+                document.getElementById('palette-list').appendChild(li);
+                edit_field(ret.field_id);
+            }
+
+            var addFormBtn = document.getElementById('add-form-button');
+            if (addFormBtn) {
+                addFormBtn.addEventListener('click', function (e) { e.preventDefault(); openAdd('form'); });
+            }
             var addFieldBtn = document.getElementById('add-field-button');
             if (addFieldBtn) {
-                addFieldBtn.addEventListener('click', function (e) {
+                addFieldBtn.addEventListener('click', function (e) { e.preventDefault(); openAdd('field'); });
+            }
+            if (addForm) {
+                addForm.addEventListener('submit', function (e) {
                     e.preventDefault();
-                    fetch(BASE + '?page=ajax&action=add_field&' + CSRF, { credentials: 'same-origin' })
-                        .then(function (r) { return r.text(); }).then(function (res) {
-                            var ret; try { ret = JSON.parse(res); } catch (err) { ret = null; }
-                            if (ret && ret.error == 0) {
-                                var li = document.createElement('li');
-                                li.className = 'field-chip';
-                                li.setAttribute('data-field-id', ret.field_id);
-                                li.setAttribute('data-type', 'TEXT');
-                                li.innerHTML = ''
-                                    + '<div class="field-chip-row">'
-                                    + '  <button type="button" class="chip-grip" tabindex="-1" title="<?php echo osc_esc_js(__('Drag to reorder, or focus and use the arrow keys')); ?>" aria-label="<?php echo osc_esc_js(__('Reorder field: use the arrow keys')); ?>"><i class="bi bi-grip-vertical" aria-hidden="true"></i></button>'
-                                    + '  <span class="chip-name"></span>'
-                                    + '  <span class="chip-type"><?php echo osc_esc_js(__('Text')); ?></span>'
-                                    + '  <span class="chip-actions">'
-                                    + '    <button type="button" class="chip-btn chip-edit" onclick="edit_field(' + ret.field_id + '); return false;" title="<?php echo osc_esc_js(__('Edit field')); ?>"><i class="bi bi-pencil-fill"></i></button>'
-                                    + '    <button type="button" class="chip-btn chip-remove" title="<?php echo osc_esc_js(__('Remove from form')); ?>"><i class="bi bi-x-lg"></i></button>'
-                                    + '  </span>'
-                                    + '</div>'
-                                    + '<div class="field-chip-editor edit" hidden></div>';
-                                li.querySelector('.chip-name').textContent = ret.field_name;
-                                var pEmpty = document.getElementById('palette-empty');
-                                if (pEmpty) { pEmpty.remove(); }
-                                palette.appendChild(li);
-                                edit_field(ret.field_id);
-                            } else { setJsMessage('error', '<?php echo osc_esc_js(__('Field could not be added')); ?>'); }
-                        });
+                    var name = addName.value.trim();
+                    if (name === '') { addFail(CF_TXT.nameNeeded); return; }
+                    var body = new URLSearchParams();
+                    body.set(addKind === 'field' ? 's_name' : 'group_name', name);
+                    if (addKind === 'field') { body.set('field_type', addType.value); }
+                    var submit = addForm.querySelector('[type="submit"]');
+                    submit.disabled = true;
+                    fetch(BASE + '?page=ajax&action=' + (addKind === 'field' ? 'add_field' : 'add_group') + '&' + CSRF, {
+                        method: 'POST', credentials: 'same-origin',
+                        headers: { 'X-Requested-With': 'XMLHttpRequest' }, body: body
+                    }).then(function (r) { return r.json(); }).then(function (ret) {
+                        submit.disabled = false;
+                        if (!ret || ret.error != 0) { addFail(ret && ret.msg); return; }
+                        addDlg.close();
+                        if (addKind === 'field') {
+                            addFieldChip(ret);
+                        } else {
+                            var empty = document.getElementById('forms-empty');
+                            if (empty) { empty.remove(); }
+                            buildFormCard(ret.group_id, ret.group_name);
+                            show_group_iframe(ret.group_id);
+                        }
+                    }).catch(function () { submit.disabled = false; addFail(); });
                 });
             }
         });
@@ -706,8 +750,8 @@ function customHead()
 osc_add_hook('admin_header', 'customHead', 10);
 
 osc_current_admin_theme_path('parts/header.php');
+osc_admin_body_open(array('id' => 'forms-page', 'class' => 'forms-page'));
 ?>
-    <?php osc_admin_page_head(__('Manage forms')); ?>
 
     <?php
     // A one-click bridge for installs upgraded from before the forms builder: their
@@ -721,7 +765,11 @@ if ($looseCount > 0) { ?>
             <i class="bi bi-clock-history" aria-hidden="true"></i>
             <div class="cf-legacy-text">
                 <strong><?php echo osc_esc_html(sprintf(
-                    __('%d fields from before Forms are attached straight to categories.'),
+                    _n(
+                        '%d field from before Forms is attached straight to categories.',
+                        '%d fields from before Forms are attached straight to categories.',
+                        $looseCount
+                    ),
                     $looseCount
                 )); ?></strong>
                 <span><?php _e('They still show on those listings, but you can only manage them once they are in a form. Move them in — grouped by the categories they share — without changing where any of them appears.'); ?></span>
@@ -735,20 +783,22 @@ if ($looseCount > 0) { ?>
     <div class="forms-builder">
         <div class="forms-builder-grid">
 
-            <!-- LEFT: forms -->
-            <div class="forms-col">
-                <div class="col-head">
-                    <h3 class="col-title"><?php _e('Forms'); ?></h3>
-                    <button type="button" class="btn btn-outline-primary btn-sm" id="add-form-button">
-                        <i class="bi bi-plus-lg" aria-hidden="true"></i> <?php _e('New form'); ?>
-                    </button>
-                </div>
-                <p class="col-hint"><?php _e('A form is a set of fields shown together on the listing form, for the categories you choose.'); ?></p>
+            <?php osc_admin_section(__('Forms'), array(
+                'class'   => 'forms-col',
+                'intro'   => __('A form is a set of fields shown together on the listing form, for the categories you choose.'),
+                'actions' => array(array(
+                    'label'   => __('New form'),
+                    'icon'    => 'bi-plus-lg',
+                    'variant' => 'outline-primary',
+                    'attrs'   => array('id' => 'add-form-button'),
+                )),
+            )); ?>
                 <div id="forms-list">
                     <?php if (count($forms) === 0) { ?>
-                        <div id="forms-empty" class="builder-empty">
-                            <?php _e('No forms yet. Create one, then drag fields into it from the palette.'); ?>
-                        </div>
+                        <?php osc_admin_empty(array(
+                            'id'    => 'forms-empty',
+                            'title' => __('No forms yet. Create one, then drag fields into it from the palette.'),
+                        )); ?>
                     <?php } ?>
                     <?php foreach ($forms as $form) {
                         $fid = (int)$form['pk_i_id']; ?>
@@ -786,54 +836,84 @@ if ($looseCount > 0) { ?>
                         </div>
                     <?php } ?>
                 </div>
-            </div>
+            <?php osc_admin_section_close(); ?>
 
-            <!-- RIGHT: field palette -->
-            <div class="palette-col">
-                <div class="col-head">
-                    <h3 class="col-title"><?php _e('Fields'); ?></h3>
-                    <button type="button" class="btn btn-outline-primary btn-sm" id="add-field-button">
-                        <i class="bi bi-plus-lg" aria-hidden="true"></i> <?php _e('New field'); ?>
-                    </button>
-                </div>
-                <p class="col-hint"><?php _e('Your reusable fields. Drag one into a form on the left, or use a form’s “Add field”. The same field can be placed in several forms.'); ?></p>
+            <?php osc_admin_section(__('Fields'), array(
+                'class'   => 'palette-col',
+                'intro'   => count($forms) === 0
+                    ? __('Your reusable fields. Create a form first, then drag a field into it. The same field can be placed in several forms.')
+                    : __('Your reusable fields. Drag one into a form on the left, or use a form’s “Add field”. The same field can be placed in several forms.'),
+                'actions' => array(array(
+                    'label'   => __('New field'),
+                    'icon'    => 'bi-plus-lg',
+                    'variant' => 'outline-primary',
+                    'attrs'   => array('id' => 'add-field-button'),
+                )),
+            )); ?>
                 <ul id="palette-list" class="palette-list">
                     <?php if (count($fields) === 0) { ?>
-                        <li id="palette-empty" class="builder-empty"><?php _e('No fields yet. Create one to get started.'); ?></li>
+                        <?php osc_admin_empty(array(
+                            'id'    => 'palette-empty',
+                            'tag'   => 'li',
+                            'title' => __('No fields yet. Create one to get started.'),
+                        )); ?>
                     <?php } ?>
                     <?php foreach ($fields as $field) {
                         $fid = (int)$field['pk_i_id'];
                         cfields_render_chip($field, in_array($fid, $placedIds, true), $looseCats[$fid] ?? array());
                     } ?>
                 </ul>
-            </div>
+            <?php osc_admin_section_close(); ?>
 
         </div>
     </div>
 
-    <!-- Announces keyboard reordering to assistive tech. -->
     <div id="cf-live" class="visually-hidden" role="status" aria-live="polite"></div>
+    <?php osc_admin_body_close(); ?>
 
-    <dialog id="deleteModal" class="osc-dialog osc-dialog-danger" data-field-id="">
-        <div class="osc-dialog-body">
-            <p class="osc-dialog-title"><i class="bi bi-exclamation-triangle-fill"></i> <?php echo __('Delete field'); ?></p>
-            <p class="osc-dialog-text"><?php _e('This deletes the field definition and removes it from every form. Continue?'); ?></p>
-        </div>
-        <div class="osc-dialog-actions">
-            <button type="button" class="btn btn-dim btn-sm" data-osc-dialog-close><?php _e('Cancel'); ?></button>
-            <button id="deleteSubmit" type="button" class="btn btn-danger btn-sm"><?php echo __('Delete'); ?></button>
-        </div>
+    <dialog id="addDialog" class="osc-dialog">
+        <form id="addDialogForm" novalidate>
+            <div class="osc-dialog-body">
+                <p class="osc-dialog-title"><span class="osc-dialog-title-text"></span></p>
+                <div class="mb-3">
+                    <label class="form-label" for="addDialogName"><?php _e('Name'); ?></label>
+                    <input type="text" class="form-control" id="addDialogName" maxlength="255" autocomplete="off">
+                </div>
+                <div class="mb-3 add-dialog-type">
+                    <label class="form-label" for="addDialogType"><?php _e('Type'); ?></label>
+                    <select class="form-select" id="addDialogType">
+                        <?php foreach (osc_field_types() as $typeId => $typeSpec) { ?>
+                            <option value="<?php echo osc_esc_html($typeId); ?>"<?php echo $typeId === 'TEXT' ? ' selected' : ''; ?>><?php echo osc_esc_html(__($typeSpec['label'])); ?></option>
+                        <?php } ?>
+                    </select>
+                </div>
+                <p class="text-danger mb-0" id="addDialogError" role="alert" hidden></p>
+            </div>
+            <div class="osc-dialog-actions">
+                <button type="button" class="btn btn-dim btn-sm" data-osc-dialog-close><?php _e('Cancel'); ?></button>
+                <button type="submit" class="btn btn-submit btn-sm"><?php _e('Add'); ?></button>
+            </div>
+        </form>
     </dialog>
-    <dialog id="deleteGroupModal" class="osc-dialog osc-dialog-danger" data-group-id="">
-        <div class="osc-dialog-body">
-            <p class="osc-dialog-title"><i class="bi bi-exclamation-triangle-fill"></i> <?php echo __('Delete form'); ?></p>
-            <p class="osc-dialog-text"><?php _e('Deleting the form keeps its fields (they return to the palette) but removes the form and its category assignment. Continue?'); ?></p>
-        </div>
-        <div class="osc-dialog-actions">
-            <button type="button" class="btn btn-dim btn-sm" data-osc-dialog-close><?php _e('Cancel'); ?></button>
-            <button id="deleteGroupSubmit" type="button" class="btn btn-danger btn-sm"><?php echo __('Delete'); ?></button>
-        </div>
-    </dialog>
+    <?php
+    osc_admin_confirm_dialog(array(
+        'id'         => 'deleteModal',
+        'form'       => false,
+        'attrs'      => array('data-field-id' => ''),
+        'title'      => __('Delete field'),
+        'text'       => __('This deletes the field definition and removes it from every form. Continue?'),
+        'confirm'    => __('Delete'),
+        'confirm_id' => 'deleteSubmit',
+    ));
+    osc_admin_confirm_dialog(array(
+        'id'         => 'deleteGroupModal',
+        'form'       => false,
+        'attrs'      => array('data-group-id' => ''),
+        'title'      => __('Delete form'),
+        'text'       => __('Deleting the form keeps its fields (they return to the palette) but removes the form and its category assignment. Continue?'),
+        'confirm'    => __('Delete'),
+        'confirm_id' => 'deleteGroupSubmit',
+    )); ?>
     <script>
         document.getElementById('deleteSubmit').onclick = function () {
             var modal = document.getElementById('deleteModal');
@@ -851,7 +931,7 @@ if ($looseCount > 0) { ?>
                         });
                         if (typeof refreshSharedBadges === 'function') { refreshSharedBadges(); }
                     }
-                }).catch(function () { setJsMessage('error', '<?php echo osc_esc_js(__('Ajax error, try again.')); ?>'); });
+                }).catch(function () { setJsMessage('error', '<?php echo osc_esc_js(__('The request failed. Check your connection and try again.')); ?>'); });
         };
         document.getElementById('deleteGroupSubmit').onclick = function () {
             var modal = document.getElementById('deleteGroupModal');
@@ -866,7 +946,7 @@ if ($looseCount > 0) { ?>
                         if (card) { card.remove(); }
                         if (typeof refreshSharedBadges === 'function') { refreshSharedBadges(); }
                     }
-                }).catch(function () { setJsMessage('error', '<?php echo osc_esc_js(__('Ajax error, try again.')); ?>'); });
+                }).catch(function () { setJsMessage('error', '<?php echo osc_esc_js(__('The request failed. Check your connection and try again.')); ?>'); });
         };
     </script>
 <?php osc_current_admin_theme_path('parts/footer.php'); ?>

@@ -74,7 +74,7 @@ function osc_force_jpeg()
 function osc_save_webp()
 {
     return osc_image_format() === 'webp'
-           && ImageProcessing::canWriteWebp(ImageProcessing::usesImagick());
+           && \mindstellar\image\Processor::site()->engine()->canWrite('webp');
 }
 
 /**
@@ -91,6 +91,7 @@ function osc_comments_per_page()
  * Gets auto update settings
  *
  * @return string
+ * @deprecated since 7.1.0, removed in 8.0
  */
 function osc_auto_update()
 {
@@ -121,6 +122,7 @@ function osc_timezone()
  * Gets csrf session name
  *
  * @return string
+ * @deprecated since 7.1.0, removed in 8.0
  */
 function osc_csrf_name()
 {
@@ -135,6 +137,19 @@ function osc_csrf_name()
 function osc_reg_user_post_comments()
 {
     return getBoolPreference('reg_user_post_comments');
+}
+
+/**
+ * Whether a comment may carry a star rating. Until an admin saves the choice, shops allow it
+ * and classifieds sites do not.
+ *
+ * @return bool
+ */
+function osc_comment_ratings_enabled(): bool
+{
+    $value = (string) getPreference('comment_ratings');
+
+    return $value === '' ? osc_is_shop_mode() : (bool) $value;
 }
 
 /**
@@ -269,6 +284,7 @@ function osc_rewrite_enabled()
  * Gets if mod rewrite is loaded or not (if apache runs on cgi mode, mod rewrite will not be detected)
  *
  * @return boolean
+ * @deprecated since 7.1.0, removed in 8.0
  */
 function osc_mod_rewrite_loaded()
 {
@@ -383,6 +399,84 @@ function osc_moderate_admin_edit()
 function osc_reg_user_post()
 {
     return getBoolPreference('reg_user_post');
+}
+
+/**
+ * Whether a guest must give a name to publish a new listing. When off, a blank name is saved as Anonymous.
+ *
+ * @return bool
+ */
+function osc_item_contact_name_required(): bool
+{
+    return getBoolPreference('item_contact_name_required');
+}
+
+/**
+ * How much of the location a listing must give: 'none', 'country', 'region' or 'city'.
+ * Each level includes the ones above it.
+ *
+ * @return string
+ */
+function osc_item_required_location(): string
+{
+    $level = (string) getPreference('item_required_location');
+
+    return in_array($level, array('country', 'region', 'city'), true) ? $level : 'none';
+}
+
+/**
+ * Whether a listing's place must be picked from the site's list, so a typed country, region
+ * or city that is not one of the site's places is refused. Off on a site that never saved it.
+ */
+function osc_item_place_from_list(): bool
+{
+    return getBoolPreference('item_place_from_list');
+}
+
+/**
+ * How the post and edit forms ask for the place: 'single' (one box that suggests places),
+ * 'fields' (a box per level) or 'dropdown' (a list per level). A site that never saved it reads 'single'.
+ */
+function osc_item_place_style(): string
+{
+    return \mindstellar\location\PlaceField::style((string) getPreference('item_place_style'));
+}
+
+/**
+ * Whether the Required location setting asks for this place.
+ *
+ * @param string $place 'country', 'region' or 'city'
+ *
+ * @return bool
+ */
+function osc_item_location_required(string $place): bool
+{
+    $order = \mindstellar\location\PlaceField::LEVELS;
+    $want  = array_search($place, $order, true);
+
+    return $want !== false && $want > 0 && array_search(osc_item_required_location(), $order, true) >= $want;
+}
+
+/**
+ * Whether a listing must have a price: prices are on and the Price setting is Required.
+ * A price of 0 counts as one.
+ *
+ * @return bool
+ */
+function osc_item_price_required(): bool
+{
+    return osc_price_enabled_at_items() && getBoolPreference('item_price_required');
+}
+
+/**
+ * How many photos a listing must have: the Photos setting's minimum, or 0 when photos are
+ * off or not required.
+ *
+ * @return int
+ */
+function osc_item_photos_min(): int
+{
+    return osc_images_enabled_at_items() ? max(0, (int) getPreference('item_photos_min')) : 0;
 }
 
 /**
@@ -711,13 +805,92 @@ function osc_version()
 }
 
 /**
- * Gets website's title
+ * Gets website's title, in the current language
  *
  * @return string
  */
 function osc_page_title()
 {
-    return getPreference('pageTitle');
+    return _osc_site_text('pageTitle');
+}
+
+/**
+ * The site title or description in one language: its own text, else the default language's,
+ * else the single value stored before these were per language.
+ *
+ * @internal
+ *
+ * @param string      $key    pageTitle or pageDesc
+ * @param string|null $locale locale code; the language of the screen being drawn when null
+ */
+function _osc_site_text(string $key, ?string $locale = null): string
+{
+    // A page prints the title and description several times, so each is kept until a preference changes.
+    static $known = array(), $revision = array(-1, -1);
+    $now = array(Preference::revision(), \mindstellar\cache\CacheGroup::generation('locale'));
+    if ($revision !== $now) {
+        $known    = array();
+        $revision = $now;
+    }
+    $locale ??= function_exists('osc_current_ui_locale') ? osc_current_ui_locale() : '';
+
+    return $known[$key . '|' . $locale] ??= osc_settings_text_value($key, 'osclass', $locale);
+}
+
+/**
+ * A text stored once per language, as $key followed by the locale code: the text for
+ * $locale, else the default language's, else the single value stored under $key, else ''.
+ *
+ * Themes use it for their own translated settings: field `title` is stored as `titlefr_FR`,
+ * and the plain `title` is the single value from before. In a Customise preview a drafted
+ * language wins over the stored one, looked up with $section as the settings page id.
+ *
+ * @param string      $key     preference name without the locale code
+ * @param string      $section preference section, e.g. the theme's name
+ * @param string|null $locale  locale code; the language of the screen being drawn when null
+ *
+ * @return string
+ */
+function osc_settings_text_value(string $key, string $section = 'osclass', ?string $locale = null): string
+{
+    $drafts = $section !== 'osclass' && function_exists('osc_customiser_draft_value');
+
+    return _osc_locale_text(static function (string $code) use ($key, $section, $drafts) {
+        if ($code === '') {
+            return getPreference($key, $section);
+        }
+        $value = $drafts ? osc_customiser_draft_value($section, $key, $code) : null;
+
+        return $value ?? getPreference($key . $code, $section);
+    }, $locale);
+}
+
+/**
+ * The one fallback for per-language text: $read($locale), else $read() for the default
+ * language, else $read('') for the single value stored before the text was per language.
+ *
+ * @internal Shared by osc_settings_text_value() and translated widget fields.
+ *
+ * @param callable(string):mixed $read   the stored text for a locale code, or the single value for ''
+ * @param string|null            $locale locale code; the language of the screen being drawn when null
+ */
+function _osc_locale_text(callable $read, ?string $locale = null): string
+{
+    if ($locale === null && function_exists('osc_current_ui_locale')) {
+        $locale = osc_current_ui_locale();
+    }
+    foreach (array_unique(array((string) $locale, osc_language())) as $code) {
+        if ($code === '') {
+            continue;
+        }
+        $value = $read($code);
+        if (is_scalar($value) && trim((string) $value) !== '') {
+            return (string) $value;
+        }
+    }
+    $single = $read('');
+
+    return is_scalar($single) ? (string) $single : '';
 }
 
 /**
@@ -727,7 +900,14 @@ function osc_page_title()
  */
 function osc_language()
 {
-    return getPreference('language');
+    // Asked many times a page, so the answer is kept until a preference changes or is reloaded.
+    static $known = array(array(-1, -1), '');
+    $now = array(Preference::revision(), \mindstellar\cache\CacheGroup::generation('locale'));
+    if ($known[0] !== $now) {
+        $known = array($now, _osc_enabled_locale((string) getPreference('language'), false));
+    }
+
+    return $known[1];
 }
 
 /**
@@ -737,7 +917,49 @@ function osc_language()
  */
 function osc_admin_language()
 {
-    return getPreference('admin_language');
+    return _osc_enabled_locale((string) getPreference('admin_language'), true);
+}
+
+/**
+ * The saved default, unless it is empty or its language folder is gone: then en_US when that is
+ * on, else the first language that is on. The folder check and any fallback run once per request;
+ * osc_reset_preferences() clears both.
+ *
+ * @internal
+ */
+function _osc_enabled_locale(string $code, bool $admin, bool $reset = false): string
+{
+    static $memo = array();
+    static $dirs = array();
+    static $generation = -1;
+    $now = \mindstellar\cache\CacheGroup::generation('locale');
+    if ($generation !== $now) {
+        $generation = $now;
+        $memo       = array();
+    }
+    if ($reset) {
+        $memo = array();
+        $dirs = array();
+
+        return $code;
+    }
+    if (!function_exists('osc_translations_path') || ($code !== '' && ($dirs[$code] ??= is_dir(osc_translations_path() . $code)))) {
+        return $code;
+    }
+    $key = ($admin ? '1|' : '0|') . $code;
+    if (isset($memo[$key])) {
+        return $memo[$key];
+    }
+    try {
+        $enabled = array_column(\OSCLocale::getInstance()->listAllEnabled($admin), 'pk_c_code');
+    } catch (\Throwable $e) {
+        return $code;
+    }
+    if ($enabled === array() || in_array($code, $enabled, true)) {
+        return $memo[$key] = $code;
+    }
+
+    return $memo[$key] = in_array('en_US', $enabled, true) ? 'en_US' : (string) $enabled[0];
 }
 
 /**
@@ -761,13 +983,13 @@ function osc_admin_theme()
 }
 
 /**
- * Gets website description
+ * Gets website description, in the current language
  *
  * @return string
  */
 function osc_page_description()
 {
-    return getPreference('pageDesc');
+    return _osc_site_text('pageDesc');
 }
 
 /**
@@ -854,6 +1076,7 @@ function osc_recaptcha_private_key()
  * Gets if third party sources are allowed to install new plugins and themes
  *
  * @return bool
+ * @deprecated since 7.1.0, removed in 8.0
  */
 function osc_market_external_sources()
 {
@@ -1021,6 +1244,18 @@ function osc_default_results_per_page_at_search()
 }
 
 /**
+ * The most matches a visitor or API search counts before it shows "1,000+" instead of the total.
+ * 0 counts every match; the most it can be is Search::COUNT_CAP_MAX.
+ *
+ * @return int
+ * @since 7.1.0
+ */
+function osc_search_count_cap(): int
+{
+    return max(0, min(\Search::COUNT_CAP_MAX, (int)getPreference('search_count_cap')));
+}
+
+/**
  * Gets max latest items
  *
  * @return int
@@ -1058,6 +1293,86 @@ function osc_geo_search_enabled()
 function osc_distance_unit()
 {
     return getPreference('distance_unit') === 'mi' ? 'mi' : 'km';
+}
+
+/**
+ * The unit product weights are shown and typed in: 'metric' (g, kg) or 'imperial' (oz, lb).
+ * Weights are always stored in grams.
+ *
+ * @return string
+ * @since 7.1.0
+ */
+function osc_weight_unit(): string
+{
+    return \mindstellar\listing\Weight::unit();
+}
+
+/**
+ * Grams in one of a weight unit: 'g', 'kg', 'oz' or 'lb'.
+ *
+ * @param string $unit
+ *
+ * @return float
+ * @since 7.1.0
+ */
+function osc_weight_grams_per(string $unit): float
+{
+    return \mindstellar\listing\Weight::gramsPer($unit);
+}
+
+/**
+ * A weight for display: "450 g" or "1.25 kg"; "8 oz" or "1.5 lb" on an imperial site.
+ *
+ * @param int $grams
+ *
+ * @return string
+ * @since 7.1.0
+ */
+function osc_weight_display(int $grams): string
+{
+    return \mindstellar\listing\Weight::display($grams);
+}
+
+/**
+ * A stored weight as a form field shows it, in the small unit: grams, or ounces on an imperial site.
+ *
+ * @param int $grams
+ *
+ * @return string
+ * @since 7.1.0
+ */
+function osc_weight_input(int $grams): string
+{
+    return \mindstellar\listing\Weight::input($grams);
+}
+
+/**
+ * A weight typed in the form's small unit as whole grams; ounces are rounded. Text that is not a
+ * number gives 0.
+ *
+ * @param mixed $value
+ *
+ * @return int
+ * @since 7.1.0
+ */
+function osc_weight_parse($value): int
+{
+    return \mindstellar\listing\Weight::parse($value);
+}
+
+/**
+ * The started kilos a weight in grams takes, or started pounds on an imperial site. A pound
+ * counts as 454 g, the whole grams 16 oz are stored as, so a product typed as 1 lb is one pound.
+ *
+ * @param int       $grams
+ * @param bool|null $imperial null follows the site's unit
+ *
+ * @return int
+ * @since 7.1.0
+ */
+function osc_weight_started(int $grams, ?bool $imperial = null): int
+{
+    return \mindstellar\listing\Weight::started($grams, $imperial);
 }
 
 /**
@@ -1239,12 +1554,17 @@ function osc_comment_spam_delay()
 }
 
 /**
- * Gets if parent categories are enabled or not
+ * Gets if parent categories are enabled or not. A shop always allows them; the stored
+ * value is kept for when the site goes back to classifieds.
  *
- * @return string '1' when a parent category may be selected
+ * @return string|bool '1' or true when a parent category may be selected
  */
 function osc_selectable_parent_categories()
 {
+    if (osc_is_shop_mode()) {
+        return true;
+    }
+
     return getPreference('selectable_parent_categories');
 }
 
@@ -1356,6 +1676,8 @@ function osc_delete_preference($key = '', $section = 'osclass')
  */
 function osc_reset_preferences()
 {
+    _osc_enabled_locale('', false, true);
+
     return Preference::getInstance()->toArray();
 }
 
@@ -1420,7 +1742,42 @@ function osc_watermark_place()
  */
 function osc_watermark_opacity(): int
 {
-    return ImageProcessing::watermarkOpacity(getPreference('watermark_opacity'));
+    return \mindstellar\image\Processor::opacity(getPreference('watermark_opacity'));
+}
+
+/**
+ * What the site is for: 'classifieds' (the default) or 'shop'.
+ *
+ * @return string
+ */
+function osc_site_mode(): string
+{
+    return \mindstellar\site\SiteMode::normalize((string) getPreference('site_mode'));
+}
+
+/**
+ * Whether the site is a shop: only admins add products, and shoppers buy them.
+ *
+ * @return bool
+ * @since 7.1.0
+ */
+function osc_is_shop_mode(): bool
+{
+    return osc_site_mode() === \mindstellar\site\SiteMode::SHOP;
+}
+
+/**
+ * Pick the wording for the site mode. Pass both strings through __() at the call site.
+ *
+ * @param string $classifieds Text for a classifieds site
+ * @param string $shop        Text for a shop
+ *
+ * @return string
+ * @since 7.1.0
+ */
+function osc_mode_text(string $classifieds, string $shop): string
+{
+    return osc_is_shop_mode() ? $shop : $classifieds;
 }
 
 /**
@@ -1447,6 +1804,7 @@ function osc_subdomain_host()
  * Return version of recaptcha
  *
  * @return string
+ * @deprecated since 7.1.0, removed in 8.0
  */
 function osc_recaptcha_version()
 {
@@ -1512,14 +1870,17 @@ function getBoolPreference($key)
 /**
  * Whether the billing section is switched on.
  *
- * Off unless an admin has turned it on, so an existing install that upgrades sees no new
- * menu, no new behaviour, and no new obligations. Everything billing does is gated on
- * this one answer.
+ * Always on for a shop, whatever is stored. A classifieds site is off until an admin
+ * turns it on. Everything billing does is gated on this one answer.
  *
  * @return bool
  */
 function osc_billing_enabled()
 {
+    if (osc_is_shop_mode()) {
+        return true;
+    }
+
     return (bool)(int)osc_get_preference(
         \mindstellar\billing\Billing::PREF_ENABLED,
         \mindstellar\billing\Billing::PREF_GROUP

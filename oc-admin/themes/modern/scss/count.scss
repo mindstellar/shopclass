@@ -59,4 +59,53 @@
   a {
     white-space: nowrap;
   }
+
+  // On a phone the tabs wrap, so none hides off the edge with nothing to show it is there.
+  @media (max-width: 575.98px) {
+    > .osc-tabnav {
+      flex-wrap: wrap;
+      min-inline-size: 0;
+    }
+  }
+}
+
+// Notices screen: status words with their shape, and the message cell.
+.osc-status {
+  &.status-notice-action::before {
+    content: "\f336"; // octagon with a mark
+  }
+
+  &.status-notice-headsup::before {
+    content: "\f33a"; // triangle with a mark
+  }
+
+  &.status-notice-hidden::before {
+    content: "\f340"; // eye with a slash
+  }
+
+  &.status-notice-action {
+    background-color: var(--osc-danger-tint);
+    color: var(--osc-danger-deep);
+  }
+
+  &.status-notice-headsup {
+    background-color: var(--osc-warning-tint);
+    color: var(--osc-warning-deep);
+  }
+}
+
+.osc-notice-msg {
+  display: grid;
+  gap: .15rem;
+
+  > span {
+    color: var(--osc-ink-muted);
+  }
+}
+
+.osc-notices-table .osc-notice-links {
+  align-items: center;
+  display: flex;
+  flex-wrap: wrap;
+  gap: .25rem 1rem;
 }

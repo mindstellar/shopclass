@@ -8,6 +8,8 @@
  * SPDX-License-Identifier: GPL-3.0-or-later
  */
 
+// Which admin helper for which job: see docs/site/developers/admin-screens.md.
+
 /**
  * Admin form field primitives.
  *
@@ -138,7 +140,8 @@ if (!function_exists('osc_admin_field_class')) {
 
 if (!function_exists('osc_admin_field_help')) {
     /**
-     * The hint under a field, in the same help-box the admin already uses.
+     * The hint under a field, in the same help-box the admin already uses. Set 'help_tone' to
+     * 'warning' for a caution.
      *
      * @param array $spec
      *
@@ -243,6 +246,7 @@ if (!function_exists('osc_admin_form_open')) {
      *   'upload' => bool    multipart/form-data, for a form carrying a file field.
      *   'horizontal' => bool  Wrap in fieldset + .form-horizontal (default true). False for
      *                       a stacked form in a dialog or a panel.
+     *   'stack'  => bool    Space the sections inside .form-horizontal with gap.
      *   'csrf'   => bool    False marks the form `nocsrf`, which is only ever right for a
      *                       form that changes nothing.
      *
@@ -306,9 +310,28 @@ if (!function_exists('osc_admin_settings_form')) {
     }
 }
 
+if (!function_exists('osc_admin_section_heading')) {
+    /**
+     * A heading inside an admin screen, on the one heading scale: the screen's title is an h2,
+     * a section an h3 and a sub-section of a section an h4. Use this rather than writing a
+     * heading tag, so every screen gets the same size and the levels stay in order.
+     *
+     * @param string      $text
+     * @param string      $level 'section' (h3) or 'subsection' (h4)
+     * @param string|null $id    the id to link to; null makes one from the text, '' leaves it off
+     *
+     * @return void
+     */
+    function osc_admin_section_heading($text, $level = 'section', $id = null)
+    {
+        \mindstellar\admin\ui\Form::heading((string)$text, (string)$level, $id);
+    }
+}
+
 if (!function_exists('osc_admin_form_section')) {
     /**
      * A titled group of fields within a screen, with an optional explanatory paragraph.
+     * Prints only the heading and intro; new code uses osc_admin_section(), which wraps its content.
      *
      * Sections were headings written by hand: 29 `<h3 class="render-title">` in the admin,
      * plus screens calling osc_admin_page_head() a second time for a section, which gives a
@@ -317,7 +340,7 @@ if (!function_exists('osc_admin_form_section')) {
      *
      * @param string $title
      * @param array  $opts 'intro' => paragraph under the heading, 'intro_html' for markup,
-     *                     'spaced' => true to separate it from the block above,
+     *                     'spaced' is accepted and ignored,
      *                     'level' => 2 to render the section as a page head instead.
      *
      * @return void
@@ -346,6 +369,78 @@ if (!function_exists('osc_admin_action_section')) {
     function osc_admin_action_section(array $opts = array())
     {
         \mindstellar\admin\ui\Form::actionSection($opts);
+    }
+}
+
+if (!function_exists('osc_admin_body_open')) {
+    /**
+     * Open a screen's body: blocks inside it are spaced by gap. End it with osc_admin_body_close().
+     *
+     * @param array $opts 'layout' => 'stack' (default), 'split' (a record and its rail, as on a
+     *                    billing order, see osc_admin_body_rail()) or 'grid' (tiles, as on the
+     *                    dashboard); 'id', 'class', 'attrs'
+     *
+     * @return void
+     */
+    function osc_admin_body_open(array $opts = array())
+    {
+        \mindstellar\admin\ui\Form::bodyOpen($opts);
+    }
+}
+
+if (!function_exists('osc_admin_body_rail')) {
+    /**
+     * In a split body: end the main column and start the rail. Prints nothing in any other body.
+     *
+     * @param array $opts 'id', 'class', 'attrs'
+     *
+     * @return void
+     */
+    function osc_admin_body_rail(array $opts = array())
+    {
+        \mindstellar\admin\ui\Form::bodyRail($opts);
+    }
+}
+
+if (!function_exists('osc_admin_body_close')) {
+    /**
+     * Close the body osc_admin_body_open() opened.
+     *
+     * @return void
+     */
+    function osc_admin_body_close()
+    {
+        \mindstellar\admin\ui\Form::bodyClose();
+    }
+}
+
+if (!function_exists('osc_admin_section')) {
+    /**
+     * Open a titled section of a screen; put its content next and end it with
+     * osc_admin_section_close(). Headings carry no icon.
+     *
+     * @param string $title Empty for a section with no heading
+     * @param array  $opts  'intro', 'intro_html', 'actions' (action specs, end of the head row,
+     *                      as on a builder column), 'id' (made from the title by default),
+     *                      'level' => 'section' (default) or 'subsection', 'class', 'attrs'
+     *
+     * @return void
+     */
+    function osc_admin_section(string $title, array $opts = array())
+    {
+        \mindstellar\admin\ui\Form::sectionOpen($title, $opts);
+    }
+}
+
+if (!function_exists('osc_admin_section_close')) {
+    /**
+     * Close the section osc_admin_section() opened.
+     *
+     * @return void
+     */
+    function osc_admin_section_close()
+    {
+        \mindstellar\admin\ui\Form::sectionClose();
     }
 }
 
@@ -590,7 +685,9 @@ if (!function_exists('osc_admin_location_picker')) {
      * Keys: 'value' and 'errors' keyed by countryId, region, regionId, city, cityId,
      *       cityArea, zip, address; 'names' to post any of them under another name;
      *       'countries'; 'detail' => 'disclosure' (default), 'inline' or 'none';
-     *       'label_*' for each label.
+     *       'label_*' for each label; 'required' => the places marked required
+     *       ('country', 'region', 'city'); 'place' => true draws one place field in
+     *       place of the country, region and city controls, with 'item' the listing row.
      *
      * @param array $opts
      *
@@ -638,7 +735,8 @@ if (!function_exists('osc_admin_photo_grid')) {
      * Keys: 'name' (default photos), 'id', 'label', 'resources' => rows carrying pk_i_id,
      *       fk_i_item_id, s_name, s_path and s_extension, 'staged' => file names in
      *       uploads/temp/, 'max' (0 for no ceiling), 'max_size' in bytes, 'extensions',
-     *       'upload_url', 'delete_url', 'temp_url', 'secret', 'cover'.
+     *       'upload_url', 'delete_url', 'temp_url', 'secret', 'cover', 'min' => the photos
+     *       a listing must have, which marks the label required and says so (0 for none).
      *
      * @param array $opts
      *
@@ -681,40 +779,102 @@ if (!function_exists('osc_admin_disclosure_close')) {
 }
 
 /*
- * Fallbacks for the theme components the primitives above build on. The active admin
- * theme defines these already and loads first, so on a stock install nothing below runs --
- * they exist so a plugin calling osc_admin_field() still renders on a theme that ships
- * neither -- and core's own declared-settings-page view calls them too, which would fatal
- * on such a theme. Markup is identical to themes/modern/parts/ui.php by design; the class
- * names are consumed directly by third-party plugins and cannot drift between the two copies.
+ * Page head and panel helpers. The admin theme no longer ships its own copies, so a
+ * theme that skips them still gets the same markup; plugins use these class names directly.
  */
+
+if (!function_exists('osc_admin_header_title')) {
+    /**
+     * The page title the admin header drew in its title row, or null when it drew none.
+     *
+     * @return string|null
+     */
+    function osc_admin_header_title()
+    {
+        return \mindstellar\admin\ui\PageState::headerTitle();
+    }
+}
 
 if (!function_exists('osc_admin_page_head')) {
     /**
-     * The heading a screen opens on.
+     * The page title, and the actions that belong to the page as a whole.
      *
-     * @param string $title
-     * @param array  $actions Action specs rendered to its right
-     * @param array  $opts    'class' => extra classes on the heading
+     * With no actions this emits exactly the `<h2 class="render-title">` every screen
+     * already uses, so adopting it changes no pixels.
+     *
+     * The tag each level draws:
+     *
+     *   level 1  the header's title row, from osc_admin_page()'s 'heading'   h1
+     *   level 2  no header title: the page title                            h2
+     *            header title, other text: a section                        h2
+     *            header title, same text: nothing, only the actions
+     *   level 3  no header title: a section                                 h3
+     *            header title: a section                                    h2
+     *
+     * @param string                         $title
+     * @param array<int,array<string,mixed>> $actions Action specs; see osc_admin_action_button()
+     * @param array<string,mixed>            $opts    'class' => extra classes on the heading; 'level' => 3 for a section inside a page,
+     *                                                1 for the header's title row; 'actions_html' => callable printing a control that
+     *                                                is not a button (a segmented toggle, a select), after $actions
      *
      * @return void
      */
     function osc_admin_page_head($title, array $actions = array(), array $opts = array())
     {
-        $class = 'render-title osc-page-title' . (!empty($opts['class']) ? ' ' . $opts['class'] : '');
+        // Level 2 is the page title; a section inside a page asks for 3 (see the heading scale in render-page.scss).
+        $level = (int)($opts['level'] ?? 2);
+        $level = in_array($level, array(1, 3), true) ? $level : 2;
+        $hasActions = $actions !== array() || !empty($opts['actions_html']);
+        // The header already drew this title: only its actions, if any, are still to draw.
+        $drawn = false;
+        $header = \mindstellar\admin\ui\PageState::headerTitle();
+        if ($level === 1) {
+            \mindstellar\admin\ui\PageState::setHeaderTitle((string)$title);
+        } elseif ($level === 2 && $header !== null) {
+            if ((string)$title === $header) {
+                if (!$hasActions) {
+                    return;
+                }
+                $drawn = true;
+            }
+            $level = 3;
+        }
+        if ($level <= 2 || $drawn) {
+            \mindstellar\admin\ui\PageState::markTitled();
+        }
+        $class = 'render-title' . ($level <= 2 ? ' osc-page-title' : ' osc-section-title') . (!empty($opts['class']) ? ' ' . $opts['class'] : '');
+        // A section under the header's h1 title is an h2, so the outline does not skip a level.
+        if ($level === 3 && $header !== null) {
+            $level = 2;
+        }
 
-        if ($actions === array()) {
-            echo '<h2 class="' . osc_esc_html($class) . '">' . osc_esc_html($title) . '</h2>';
+        if (!$hasActions) {
+            echo '<h' . $level . ' class="' . osc_esc_html($class) . '">' . osc_esc_html($title) . '</h' . $level . '>';
+            if (function_exists('osc_admin_settings_group_tabs')) {
+                osc_admin_settings_group_tabs();
+            }
 
             return;
+        } ?>
+        <div class="page-head">
+            <?php if (!$drawn) { ?>
+                <h<?php echo $level; ?> class="<?php echo osc_esc_html($class); ?>"><?php echo osc_esc_html($title); ?></h<?php echo $level; ?>>
+            <?php } ?>
+            <div class="page-head-actions">
+                <?php foreach ($actions as $action) {
+                    osc_admin_action_button($action);
+                }
+                // Composes with $actions rather than replacing it: a screen with both a
+                // button and a segmented control should not silently lose the button.
+                if (!empty($opts['actions_html'])) {
+                    ($opts['actions_html'])();
+                } ?>
+            </div>
+        </div>
+        <?php
+        if (function_exists('osc_admin_settings_group_tabs')) {
+            osc_admin_settings_group_tabs();
         }
-
-        echo '<div class="page-head"><h2 class="' . osc_esc_html($class) . '">'
-            . osc_esc_html($title) . '</h2><div class="page-head-actions">';
-        foreach ($actions as $action) {
-            osc_admin_action_button($action);
-        }
-        echo '</div></div>';
     }
 }
 
@@ -772,7 +932,8 @@ if (!function_exists('osc_admin_form_actions')) {
      * changes" -- the case that covers most settings screens.
      *
      * @param array $actions Action specs; the first defaults to variant 'primary'
-     * @param array $opts    'dirty' => true for the unsaved-changes status bar
+     * @param array $opts    'dirty' => true for the unsaved-changes status bar,
+     *                       'sticky' => false to keep the row in place on a long form
      *
      * @return void
      */
@@ -788,7 +949,7 @@ if (!function_exists('osc_admin_form_actions')) {
               . ' data-osc-dirty-many="' . osc_esc_html(__('%d unsaved changes')) . '"'
             : '';
 
-        echo '<div class="form-actions"' . $dirty . '>';
+        echo '<div class="form-actions' . (($opts['sticky'] ?? true) ? '' : ' is-static') . '"' . $dirty . '>';
         if ($dirty !== '') {
             echo '<p class="form-actions-status" role="status" aria-live="polite"></p>';
         }
@@ -806,28 +967,55 @@ if (!function_exists('osc_admin_panel_open')) {
      * A titled panel. Opens the box and its content area; osc_admin_panel_close() ends both.
      *
      * @param string $title Omit for a panel that needs no header
-     * @param array  $opts  'subtitle', 'actions' (action specs in the header), 'class'
+     * @param array  $opts  'subtitle', 'actions' (action specs in the header), 'class', 'id',
+     *                      'attrs', 'hint' (string, or a list of strings or array('text', 'state')),
+     *                      'hint_state' => 'error', 'collapsible' (a <details>), 'open',
+     *                      'stack' => true (the body becomes a gap column) and
+     *                      'count' => int (a badge after the title)
      *
      * @return void
      */
     function osc_admin_panel_open($title = '', array $opts = array())
     {
-        echo '<div class="widget-box'
-            . (!empty($opts['class']) ? ' ' . osc_esc_html($opts['class']) : '') . '">';
+        // A collapsible panel is a <details>, so the close has to know which tag it ends.
+        $tag = empty($opts['collapsible']) ? 'div' : 'details';
+        $GLOBALS['osc_admin_panel_stack'][] = $tag;
 
-        if ($title !== '') {
-            echo '<div class="widget-box-title"><h3>' . osc_esc_html($title) . '</h3>';
+        echo '<' . $tag . ' class="osc-panel'
+            . (!empty($opts['stack']) ? ' osc-panel-stack' : '')
+            . (!empty($opts['class']) ? ' ' . osc_esc_html($opts['class']) : '') . '"'
+            . (!empty($opts['id']) ? ' id="' . osc_esc_html($opts['id']) . '"' : '')
+            . osc_admin_field_attrs($opts['attrs'] ?? array())
+            . ($tag === 'details' && !empty($opts['open']) ? ' open' : '') . '>';
+
+        if ($title !== '' || $tag === 'details') {
+            $head = $tag === 'details' ? 'summary' : 'div';
+            echo '<' . $head . ' class="osc-panel-head"><h3>' . osc_esc_html($title)
+                . (isset($opts['count']) ? osc_admin_count((int)$opts['count']) : '') . '</h3>';
+            $hints = $opts['hint'] ?? array();
+            if (!is_array($hints)) {
+                $hints = array(array('text' => $hints, 'state' => $opts['hint_state'] ?? ''));
+            }
+            foreach ($hints as $hint) {
+                $hint = is_array($hint) ? $hint : array('text' => $hint);
+                if ((string)($hint['text'] ?? '') === '') {
+                    continue;
+                }
+                echo '<span class="osc-panel-hint'
+                    . (($hint['state'] ?? '') === 'error' ? ' is-error' : '') . '">'
+                    . osc_esc_html((string)$hint['text']) . '</span>';
+            }
             if (!empty($opts['actions'])) {
-                echo '<span class="widget-box-title-actions">';
+                echo '<span class="osc-panel-actions">';
                 foreach ($opts['actions'] as $action) {
                     osc_admin_action_button($action);
                 }
                 echo '</span>';
             }
-            echo '</div>';
+            echo '</' . $head . '>';
         }
 
-        echo '<div class="widget-box-content">';
+        echo '<div class="osc-panel-body">';
 
         if (!empty($opts['subtitle'])) {
             echo '<p class="panel-subtitle">' . osc_esc_html($opts['subtitle']) . '</p>';
@@ -843,7 +1031,10 @@ if (!function_exists('osc_admin_panel_close')) {
      */
     function osc_admin_panel_close()
     {
-        echo '</div></div>';
+        $tag = is_array($GLOBALS['osc_admin_panel_stack'] ?? null)
+            ? array_pop($GLOBALS['osc_admin_panel_stack'])
+            : null;
+        echo '</div></' . ($tag === 'details' ? 'details' : 'div') . '>';
     }
 }
 
@@ -913,13 +1104,75 @@ if (!function_exists('osc_admin_status')) {
      *
      * @param string $state Lower-case state key, e.g. 'paid'
      * @param string $word  The visible word, already translated
+     * @param string $title Optional tooltip
      *
      * @return void
      */
-    function osc_admin_status($state, $word)
+    function osc_admin_status($state, $word, string $title = '')
     {
-        echo '<span class="osc-status status-' . osc_esc_html($state) . '">'
-            . osc_esc_html($word) . '</span>';
+        echo \mindstellar\admin\ui\Form::statusBadge((string)$state, osc_esc_html($word), $title);
+    }
+}
+
+if (!function_exists('osc_admin_callout')) {
+    /**
+     * A warning or note box. $text is escaped unless 'html' is true.
+     *
+     * @param string              $tone danger, warning, info or success
+     * @param array<string,mixed> $opts 'html', 'id', 'class', 'role', 'attrs' (more attributes), 'tag' (div or span), 'block' (default true; false for an inline callout)
+     *
+     * @return void
+     */
+    function osc_admin_callout(string $tone, string $text, array $opts = array()): void
+    {
+        echo \mindstellar\admin\ui\Form::callout($tone, $text, $opts);
+    }
+}
+
+if (!function_exists('osc_admin_table')) {
+    /**
+     * A hand-built admin table: header, rows, optional empty row and wrapper; only 'label_html',
+     * 'html' and 'render' print unescaped.
+     *
+     * A cell is a scalar or null (escaped text), ['html' => markup], ['render' => callable that
+     * echoes] or ['status' => [$state, $word]]; any array form may add 'class',
+     * 'colspan' => n (the next n-1 columns are skipped for that row) and 'th' => true
+     * (a <th scope="row"> in place of the <td>).
+     *
+     * @param array $columns key => plain label, or an array: 'label', 'label_html', 'hide_label',
+     *                       'numeric' (col-numeric), 'class' (th and td), 'td_class', 'sorted'
+     *                       => 'asc'|'desc' (marks the th),
+     *                       'col_name' (data-col-name; default the label, false for none)
+     * @param array $rows    each row: key => cell, or ['cells' => [key => cell], 'class', 'attrs']
+     * @param array $opts    'class', 'id', 'attrs' (on the table); 'wrap' => 'responsive'|'actions'|false
+     *                       (default 'responsive'; 'actions' adds #table-row-actions); 'wrap_id';
+     *                       'stack' => true (cards on a phone); 'empty' => what no rows shows:
+     *                       'title', 'text', 'action' (a button spec); 'caption' (escaped, for
+     *                       screen readers)
+     */
+    function osc_admin_table(array $columns, array $rows, array $opts = array()): void
+    {
+        \mindstellar\admin\ui\Form::table($columns, $rows, $opts);
+    }
+}
+
+if (!function_exists('osc_admin_data_table')) {
+    /**
+     * A list screen's table from DataTable output, printed as DataTable built it, in a wrapper that
+     * holds the empty #table-row-actions.
+     *
+     * Rows without a bulkactions column turn into cards on a phone unless 'stack' says otherwise.
+     *
+     * @param array $aData DataTable::getData() shape: 'aColumns' and 'aRows'
+     * @param array $opts  'sort', 'direction' (mark the sorted column); 'class'; 'wrap_id'; 'stack';
+     *                     'row_class' => fn($key, $row): array|string;
+     *                     'row_attrs' => fn($key, $row): array of <tr> attributes;
+     *                     'cell' => fn($column, $value, $key): ?string (markup, null for the default);
+     *                     'empty' => what no rows shows: 'title', 'text', 'action' (a button spec)
+     */
+    function osc_admin_data_table(array $aData, array $opts = array()): void
+    {
+        \mindstellar\admin\ui\Form::dataTable($aData, $opts);
     }
 }
 
@@ -931,16 +1184,18 @@ if (!function_exists('osc_admin_count')) {
      *
      * @param int    $count
      * @param string $id    Optional id, for a script that updates the number
+     * @param string $title Optional tooltip
      *
      * @return string
      * @since 7.0.0
      */
-    function osc_admin_count(int $count, string $id = ''): string
+    function osc_admin_count(int $count, string $id = '', string $title = ''): string
     {
         $sep = function_exists('osc_locale_thousands_sep') ? (string)osc_locale_thousands_sep() : ',';
 
         return ' <span class="osc-count' . ($count === 0 ? ' is-zero' : '') . '"'
-            . ($id !== '' ? ' id="' . osc_esc_html($id) . '"' : '') . '>'
+            . ($id !== '' ? ' id="' . osc_esc_html($id) . '"' : '')
+            . ($title !== '' ? ' title="' . osc_esc_html($title) . '"' : '') . '>'
             . osc_esc_html(number_format($count, 0, '.', $sep)) . '</span>';
     }
 }
@@ -961,6 +1216,7 @@ if (!function_exists('osc_admin_definition')) {
             echo '<div class="osc-deflist-row"><dt>' . osc_esc_html($row['label'] ?? '') . '</dt>'
                 . '<dd' . (!empty($row['mono']) ? ' class="osc-mono"' : '') . '>'
                 . (!empty($row['html']) ? $row['value'] : osc_esc_html((string)($row['value'] ?? '')))
+                . (!empty($row['note']) ? '<p class="osc-deflist-note">' . osc_esc_html($row['note']) . '</p>' : '')
                 . '</dd></div>';
         }
         echo '</dl>';
@@ -1017,6 +1273,7 @@ if (!function_exists('osc_admin_checkbox')) {
             . (!empty($opts['id']) ? ' id="' . osc_esc_html($opts['id']) . '"' : '')
             . ' value="' . osc_esc_html($opts['value'] ?? '1') . '"'
             . (!empty($opts['checked']) ? ' checked="checked"' : '')
+            . (!empty($opts['disabled']) ? ' disabled' : '')
             . osc_admin_field_attrs($opts['attrs'] ?? array()) . ' /> '
             . (!empty($opts['label_html']) ? $opts['label_html'] : osc_esc_html($opts['label'] ?? ''))
             . '</label>';

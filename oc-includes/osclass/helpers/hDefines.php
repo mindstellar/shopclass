@@ -466,21 +466,53 @@ function osc_user_logout_url()
 /**
  * Create automatically the login url
  *
+ * @param string $return where to send the visitor after sign-in: a page on this site, as a URL
+ *                       or a path; anything else is dropped (see SignIn::returnUrl())
+ *
  * @return string
  */
-function osc_user_login_url()
+function osc_user_login_url($return = '')
 {
-    return osc_core_url('user_login');
+    return \mindstellar\auth\SignIn::linkWithReturn(osc_core_url('user_login'), (string) $return);
 }
 
 /**
  * Create automatically the url to register an account
  *
+ * @param string $return where to send the visitor once signed in, as for osc_user_login_url()
+ *
  * @return string
  */
-function osc_register_account_url()
+function osc_register_account_url($return = '')
 {
-    return osc_core_url('user_register');
+    return \mindstellar\auth\SignIn::linkWithReturn(osc_core_url('user_register'), (string) $return);
+}
+
+/**
+ * The request's `return` path when it is a valid one (see SignIn::returnUrl()), else ''.
+ *
+ * @return string
+ * @since 7.1.0
+ */
+function osc_login_return_path(): string
+{
+    $return = Params::getParamString('return', false, false, false);
+
+    return \mindstellar\auth\SignIn::returnUrl($return) !== '' ? $return : '';
+}
+
+/**
+ * Prints the hidden `return` field on the sign-in and register forms, when the request has one.
+ *
+ * @return void
+ * @since 7.1.0
+ */
+function osc_login_return_field(): void
+{
+    $return = osc_login_return_path();
+    if ($return !== '') {
+        echo '<input type="hidden" name="return" value="' . osc_esc_html($return) . '" />';
+    }
 }
 
 /**
@@ -1057,10 +1089,10 @@ function osc_route_admin_ajax_url($id, $args = array())
 function osc_get_countries()
 {
     if (View::getInstance()->_exists('countries')) {
-        return View::getInstance()->_get('countries');
+        return _osc_location_list(View::getInstance()->_get('countries'), 'country');
     }
 
-    return Country::getInstance()->listAll();
+    return _osc_location_list(Country::getInstance()->listAll(), 'country');
 }
 
 /**
@@ -1073,14 +1105,14 @@ function osc_get_countries()
 function osc_get_regions($country = '')
 {
     if (View::getInstance()->_exists('regions')) {
-        return View::getInstance()->_get('regions');
+        return _osc_location_list(View::getInstance()->_get('regions'), 'region');
     }
 
     if ($country == '') {
-        return Region::getInstance()->listAll();
+        return _osc_location_list(Region::getInstance()->listAll(), 'region');
     }
 
-    return Region::getInstance()->findByCountry($country);
+    return _osc_location_list(Region::getInstance()->findByCountry($country), 'region');
 }
 
 /**
@@ -1093,14 +1125,14 @@ function osc_get_regions($country = '')
 function osc_get_cities($region = '')
 {
     if (View::getInstance()->_exists('cities')) {
-        return View::getInstance()->_get('cities');
+        return _osc_location_list(View::getInstance()->_get('cities'), 'city');
     }
 
     if ($region == '') {
-        return City::getInstance()->listAll();
+        return _osc_location_list(City::getInstance()->listAll(), 'city');
     }
 
-    return City::getInstance()->findByRegion((int) $region);
+    return _osc_location_list(City::getInstance()->findByRegion((int) $region), 'city');
 }
 
 /**
@@ -1242,8 +1274,7 @@ function osc_is_item_contact_page()
  * Get if user is on login form
  *
  * @return boolean
- * @deprecated since 3.5.7
- * @see osc_is_login_page()
+ * @deprecated since 3.5.7; use osc_is_login_page()
  */
 function osc_is_login_form()
 {
@@ -1356,6 +1387,16 @@ function osc_is_list_items()
 function osc_is_list_alerts()
 {
     return osc_is_current_page('user', 'alerts');
+}
+
+/**
+ * Whether the visitor is on the messages inbox or a conversation.
+ *
+ * @return boolean
+ */
+function osc_is_messages_page()
+{
+    return osc_get_osclass_location() === 'messages';
 }
 
 /**

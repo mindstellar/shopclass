@@ -13,6 +13,8 @@
  */
 
 use mindstellar\database\Db;
+use mindstellar\database\DbException;
+use mindstellar\search\FacetIndex;
 
 /**
  * Model database for Field table
@@ -43,11 +45,7 @@ class Field extends DAO
         $this->setTableName('t_meta_fields');
         $this->setPrimaryKey('pk_i_id');
         $this->setFields(array('pk_i_id', 's_name', 'e_type', 'b_required', 'b_searchable', 's_slug', 's_options', 's_meta', 'i_position', 'fk_i_group_id'));
-        if (defined('OC_ADMIN') && OC_ADMIN) {
-            $this->currentLocaleCode = osc_current_admin_locale();
-        } else {
-            $this->currentLocaleCode = osc_current_user_locale();
-        }
+        $this->currentLocaleCode = \mindstellar\fields\FieldQuery::locale();
     }
 
     /**
@@ -88,22 +86,7 @@ class Field extends DAO
      */
     private function extendField($field)
     {
-        // if s_meta json column is not empty merge it with $field
-        if (!empty($field['s_meta'])) {
-            $aMeta = json_decode($field['s_meta'], true);
-            if (is_array($aMeta)) {
-                $field = array_merge($field, $aMeta);
-            }
-        }
-
-        // check if $field['locale] is set and if it's not empty
-        if (isset($field['locale'][$this->currentLocaleCode]['s_name']) && !empty($field['locale'][$this->currentLocaleCode]['s_name'])) {
-            $field['s_name'] = $field['locale'][$this->currentLocaleCode]['s_name'];
-        } elseif (isset($field['s_name'])) {
-            $field['locale'][$this->currentLocaleCode]['s_name'] = $field['s_name'];
-        }
-
-        return $field;
+        return \mindstellar\fields\FieldQuery::extend($field, $this->currentLocaleCode);
     }
 
     /**
@@ -138,6 +121,9 @@ class Field extends DAO
             $deleted = Db::transaction(function () use ($id, $dependents) {
                 foreach ($dependents as $table) {
                     Db::table(DB_TABLE_PREFIX . $table)->where('fk_i_field_id', $id)->delete();
+                    if ($table === 't_item_meta') {
+                        FacetIndex::dropField((int) $id);
+                    }
                 }
 
                 return Db::table($this->getTableName())->where('pk_i_id', $id)->delete();
@@ -174,7 +160,7 @@ class Field extends DAO
 
         $extendedFields = array();
         foreach (Db::stringifyRows($fields) as $field) {
-            $extendedFields[] = $this->extendField($field);
+            $extendedFields[]    = $this->extendField($field);
         }
 
         return $extendedFields;
@@ -359,78 +345,39 @@ class Field extends DAO
             return array();
         }
 
-        // resolve fields down the category inheritance path (leaf + ancestors), so
-        // a field assigned to a parent category renders on a child category's item.
-        // Loose fields (via t_meta_categories) and grouped fields (via a group
-        // assigned through t_meta_group_categories) are unioned; each row carries its
-        // section (cf_group_name / cf_group_position) so the form can render groups
-        // as sections while a flat theme loop still sees every field.
-        $path = $this->categoryPath($catId);
-        if (empty($path)) {
-            return array();
-        }
-        $p      = DB_TABLE_PREFIX;
-        $itemId = (int)$itemId;
-
-        // Path ids (each an (int) from categoryPath) fill the two IN lists via
-        // generated placeholders; the item id — already (int)-cast above — is the
-        // final bound value on the LEFT JOIN. Params are in textual order: the
-        // first arm's IN, the second arm's IN, then the join's item id. Every
-        // identifier is a literal or the DB_TABLE_PREFIX constant.
-        $placeholders = implode(', ', array_fill(0, count($path), '?'));
-
-        // Loose fields carry their global position; grouped fields carry their
-        // per-form position from the link table (cf_field_position), so ordering and
-        // sectioning survive a field living in several forms.
-        $sql = 'SELECT query.*, im.s_value as s_value, im.fk_i_item_id FROM ('
-            . 'SELECT mf.*, NULL AS cf_group_name, 0 AS cf_group_position, mf.i_position AS cf_field_position'
-            . ' FROM ' . $p . 't_meta_fields mf, ' . $p . 't_meta_categories mc'
-            . ' WHERE mc.fk_i_category_id IN (' . $placeholders . ') AND mf.pk_i_id = mc.fk_i_field_id'
-            . ' AND NOT EXISTS (SELECT 1 FROM ' . $p . 't_meta_group_fields gfx WHERE gfx.fk_i_field_id = mf.pk_i_id)'
-            . ' UNION '
-            . 'SELECT mf.*, g.s_name AS cf_group_name, g.i_position AS cf_group_position, gf.i_position AS cf_field_position'
-            . ' FROM ' . $p . 't_meta_fields mf'
-            . ' JOIN ' . $p . 't_meta_group_fields gf ON gf.fk_i_field_id = mf.pk_i_id'
-            . ' JOIN ' . $p . 't_meta_group g ON gf.fk_i_group_id = g.pk_i_id'
-            . ' JOIN ' . $p . 't_meta_group_categories gc ON gc.fk_i_group_id = g.pk_i_id'
-            . ' WHERE gc.fk_i_category_id IN (' . $placeholders . ')'
-            . ') as query'
-            . ' LEFT JOIN ' . $p . 't_item_meta im ON im.fk_i_field_id = query.pk_i_id AND im.fk_i_item_id = ?'
-            . ' ORDER BY query.cf_group_position ASC, query.cf_field_position ASC';
-
+        // The search order: one query decides it for both. A field with several stored rows
+        // (DATEINTERVAL from/to) shows its first value, as before.
         try {
-            $result = Db::select($sql, array_merge($path, $path, array($itemId)));
+            $fields = \mindstellar\fields\FieldQuery::forCategory((int) $catId);
+            $values = array();
+            if ($fields !== array() && (int) $itemId > 0) {
+                $rows = Db::select(
+                    'SELECT fk_i_field_id, s_value FROM ' . DB_TABLE_PREFIX . 't_item_meta WHERE fk_i_item_id = ?',
+                    array((int) $itemId)
+                );
+                foreach (Db::stringifyRows($rows) as $row) {
+                    $values[$row['fk_i_field_id']] ??= $row;
+                }
+            }
         } catch (\mindstellar\database\DbException $e) {
             return array();
         }
 
-        // Render-time dedup: a field reused across several forms/
-        // categories reaches the context multiple times; keep the FIRST occurrence
-        // (lowest group then field position) so the item form never emits two
-        // meta[id] inputs. This also collapses a field's multiple t_item_meta rows
-        // (e.g. DATEINTERVAL from/to), matching the old GROUP BY pk_i_id behaviour.
         $extendedFields = array();
-        $seen           = array();
-        foreach (Db::stringifyRows($result) as $field) {
-            $id = $field['pk_i_id'];
-            if (isset($seen[$id])) {
-                continue;
-            }
-            $seen[$id] = true;
-            $extendedFields[] = $this->extendField($field);
+        foreach ($fields as $field) {
+            $value               = $values[$field['pk_i_id']] ?? null;
+            $field['s_value']      = $value['s_value'] ?? null;
+            $field['fk_i_item_id'] = $value === null ? null : (string) (int) $itemId;
+            $extendedFields[]    = $this->extendField($field);
         }
 
         return $extendedFields;
     }
 
     /**
-     * The meta fields an item has a stored value for (its detail-page values).
+     * The meta fields an item has a stored value for, hidden ones included.
      *
-     * Resolves purely from the values in t_item_meta: any field the item filled in
-     * is returned, regardless of how it was assigned (loose, grouped, or inherited
-     * from a parent category). The old t_meta_categories join required the field to
-     * be assigned to the item's exact category, which hid the value of an inherited
-     * or grouped field — the value was stored but never shown.
+     * @deprecated 7.1.0 Use mindstellar\fields\FieldQuery::forItem().
      *
      * @param int $itemId
      *
@@ -438,34 +385,17 @@ class Field extends DAO
      */
     public function findByItem($itemId)
     {
+        \mindstellar\utility\Deprecate::deprecatedFunction(__METHOD__, '7.1.0', 'mindstellar\\fields\\FieldQuery::forItem()');
         if (!is_numeric($itemId)) {
             return array();
         }
-        // Column aliases and an aliased join the builder cannot express, so the
-        // query stays hand-written; every identifier is a literal or the
-        // DB_TABLE_PREFIX constant and the only value — the item id, (int)-cast —
-        // is bound.
-        $p   = DB_TABLE_PREFIX;
-        $sql = 'SELECT mf.pk_i_id as pk_i_id, im.s_value as s_value, mf.s_name as s_name,'
-            . ' mf.e_type as e_type, im.s_multi as s_multi, mf.s_slug as s_slug, mf.s_meta as s_meta'
-            . ' FROM ' . $p . 't_item_meta im'
-            . ' INNER JOIN ' . $p . 't_meta_fields mf ON mf.pk_i_id = im.fk_i_field_id'
-            . ' WHERE im.fk_i_item_id = ?'
-            . ' ORDER BY mf.i_position ASC';
-
         try {
-            $fields = Db::select($sql, array((int)$itemId));
+            $rows = Db::stringifyRows(\mindstellar\fields\FieldQuery::valuesOf(array((int) $itemId)));
         } catch (\mindstellar\database\DbException $e) {
             return array();
         }
 
-        // extend fields
-        $extendedFields = array();
-        foreach (Db::stringifyRows($fields) as $field) {
-            $extendedFields[] = $this->extendField($field);
-        }
-
-        return $extendedFields;
+        return array_map(fn (array $row): array => $this->extendField(array_diff_key($row, array('fk_i_item_id' => 0))), $rows);
     }
 
     /**
@@ -702,36 +632,40 @@ class Field extends DAO
     public function replace($itemId, $field, $value)
     {
         $table = sprintf('%st_item_meta', DB_TABLE_PREFIX);
-        if (is_array($value)) {
-            foreach ($value as $key => $v) {
-                // Each per-key write has always had its return discarded, so a
-                // failing one has never stopped the rest; the catch stays inside
-                // the loop and the method still falls through to null.
-                try {
-                    Db::execute(
-                        'REPLACE INTO ' . $table . ' (fk_i_item_id, fk_i_field_id, s_multi, s_value) VALUES (?, ?, ?, ?)',
-                        array($itemId, $field, $key, $v)
-                    );
-                } catch (\mindstellar\database\DbException $e) {
-                    // discarded, as before
+        try {
+            // Inside a listing save this joins that transaction; on its own it retries a deadlock once.
+            return Db::retryOnce(static fn () => Db::transaction(static function () use ($table, $itemId, $field, $value) {
+                if (is_array($value)) {
+                    // A failing key has never stopped the rest, and the method returns null.
+                    foreach ($value as $key => $v) {
+                        try {
+                            Db::execute(
+                                'REPLACE INTO ' . $table . ' (fk_i_item_id, fk_i_field_id, s_multi, s_value) VALUES (?, ?, ?, ?)',
+                                array($itemId, $field, $key, $v)
+                            );
+                        } catch (DbException $e) {
+                            Db::assertIntact();
+                        }
+                    }
+                } else {
+                    try {
+                        Db::execute(
+                            'REPLACE INTO ' . $table . ' (fk_i_item_id, fk_i_field_id, s_value) VALUES (?, ?, ?)',
+                            array($itemId, $field, $value)
+                        );
+                    } catch (DbException $e) {
+                        Db::assertIntact();
+
+                        return false;
+                    }
                 }
-            }
-        } else {
-            // The legacy write returned bool true on success (a REPLACE is a write
-            // query), not the affected-row count, so the boolean is preserved.
-            try {
-                Db::execute(
-                    'REPLACE INTO ' . $table . ' (fk_i_item_id, fk_i_field_id, s_value) VALUES (?, ?, ?)',
-                    array($itemId, $field, $value)
-                );
+                FacetIndex::rewriteField((int) $itemId, (int) $field, $value);
 
-                return true;
-            } catch (\mindstellar\database\DbException $e) {
-                return false;
-            }
+                return is_array($value) ? null : true;
+            }));
+        } catch (DbException $e) {
+            return is_array($value) ? null : false;
         }
-
-        return null;
     }
 
     /**

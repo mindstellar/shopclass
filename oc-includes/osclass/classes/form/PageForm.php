@@ -93,8 +93,10 @@ class PageForm extends Form
         }
         echo '<div class="mb-3" id="multiLangTabsContent">';
 
-        foreach (osc_get_admin_locales() as $locale) {
-            $hidden = ($locale['pk_c_code'] === osc_current_admin_locale()) ? '' : ' hidden';
+        $locales = \mindstellar\admin\ui\Field::siteLocales();
+        $open    = \mindstellar\admin\ui\Field::openLocaleOf($locales);
+        foreach ($locales as $locale) {
+            $hidden = ($locale['pk_c_code'] === $open) ? '' : ' hidden';
             echo '<div id="' . osc_esc_html($locale['pk_c_code']) . '" role="tabpanel"' . $hidden . '>';
             self::printPageTitleInput($locale, $page);
             self::printPageDescriptionInput($locale, $page);
@@ -110,15 +112,14 @@ class PageForm extends Form
      */
     public static function printMultiLangTab()
     {
-        $locales = osc_get_admin_locales();
+        $locales = \mindstellar\admin\ui\Field::siteLocales();
         if (count($locales) > 1) {
-            echo '<div id="language-tab" class="ui-osc-tabs osc-tab mt-3">';
-            echo '<ul>';
+            $open = \mindstellar\admin\ui\Field::openLocaleOf($locales);
+            $tabs = array();
             foreach ($locales as $locale) {
-                echo \mindstellar\admin\ui\Field::localeTab($locale['pk_c_code'], $locale['s_name'], $locale['pk_c_code']);
+                $tabs[] = \mindstellar\admin\ui\Field::localeTab($locale['pk_c_code'], $locale['s_name'], $locale['pk_c_code'], $open);
             }
-            echo '</ul>';
-            echo '</div>';
+            echo \mindstellar\admin\ui\Field::localeStrip($tabs, array('id' => 'language-tab', 'class' => 'ui-osc-tabs osc-tab mt-3'));
         }
     }
 

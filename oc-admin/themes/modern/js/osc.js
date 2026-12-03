@@ -117,17 +117,9 @@ function oscEscapeHTML(str) {
     }
     return "";
 }
-// display flash message
+// display flash message: goes through osc.notify, which keeps #jsMessage for the newest result.
 function setJsMessage(alertClass, alertMessage) {
-    var jsMessage = document.getElementById("jsMessage");
-    var pTag = jsMessage.querySelector("p");
-    pTag.setAttribute("class", alertClass);
-    pTag.textContent = alertMessage;
-    ['ok', 'error', 'warning', 'info'].forEach(function (state) {
-        jsMessage.classList.toggle('flashmessage-' + state, state === alertClass);
-    });
-    jsMessage.classList.remove('hide');
-    jsMessage.removeAttribute('style');
+    osc.notify(alertClass, alertMessage);
 }
 // Open the bulk-actions confirm dialog for the selected action (native <dialog>).
 function toggleBulkActionsModal() {

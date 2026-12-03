@@ -43,9 +43,20 @@ class ItemComment extends DAO
             'b_enabled',
             'b_active',
             'b_spam',
-            'fk_i_user_id'
+            'fk_i_user_id',
+            'i_rating'
         );
         $this->setFields($array_fields);
+    }
+
+    /**
+     * Lock a user's comments in primary key order.
+     *
+     * @throws \mindstellar\database\DbException
+     */
+    public static function lockByUser(int $userId): void
+    {
+        Db::select('SELECT pk_i_id FROM ' . DB_TABLE_PREFIX . 't_item_comment WHERE fk_i_user_id = ? ORDER BY pk_i_id FOR UPDATE', array($userId));
     }
 
     /**
@@ -128,7 +139,7 @@ class ItemComment extends DAO
      * @return int|string|false The count as a string, int 0 when there are none,
      *                          false on a null id or a query failure
      * @see        ItemComment::totalComments
-     * @deprecated since 2.3
+     * @deprecated since 2.3; use totalComments()
      */
     public function total_comments($id)
     {

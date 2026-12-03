@@ -22,6 +22,9 @@ Point them at it with `DRIFT_DB_HOST`, `DRIFT_DB_PORT`, `DRIFT_DB_USER` and
 `DRIFT_DB_PASS` (default `127.0.0.1:33061`, `root`/`root`). Each test creates its own
 database and drops it when it ends.
 
+`OSC_TEST_SITE_MODE=shop` runs the database tests with the site in shop mode, as CI does in a
+second run. A test whose checks hold in one mode only calls `scratchdb_pin_site_mode()`.
+
 ## Two kinds of test
 
 | Kind | Where | Database | Use it for |
@@ -100,6 +103,33 @@ The architecture page lists them. Use `harness_code_only()` so comments do not c
 code does, run it. When you must read source, check one line or one method, not the
 text between two `case` labels: a harmless move then breaks the test.
 
+## Admin and form screens
+
+Tests for the admin and public form screens added in the UI polish work:
+
+| Test | Checks |
+|---|---|
+| `admin-form-labels.php` | form rows tie labels to controls; select-all boxes and the photo uploader are named |
+| `admin-mode-wording.php` | "products" in shop mode; goods-only settings hidden in classifieds |
+| `admin-orders-to-ship.php` | the to-ship count and its cache |
+| `admin-package-form-keep.php`, `admin-user-create-refused.php`, `menu-items-errors.php` | a refused save keeps what was typed and names the field |
+| `admin-login-page.php`, `admin-cleanup-page.php`, `admin-version-page.php`, `admin-email-labels.php`, `admin-captcha-help.php` | single admin screens: phone fit, headings, labels, help text |
+| `billing-order-list.php`, `billing-shop-credits.php` | the shared order list; credits hidden in a shop |
+| `item-form-sections.php` | the product form's sections and their show/hide script |
+| `listing-admin-errors.php`, `models/listing-store-address.php` | listing save errors; the store address fallback |
+| `public-form-errors.php`, `gui-markup-helpers.php`, `flash-dismiss.php` | inline field errors, markup helpers, flash dismiss |
+| `models/public-form-flows.php` | public forms keep what was typed and always answer |
+| `admin-ui-single-copy.php` | page heads and panels come from the one copy in hAdminUi.php |
+
+## Browser tests
+
+The `*-ui.php` tests drive a real browser.
+
+- They need Chrome or Chromium (`CHROME` picks one), and `npm ci` for `puppeteer-core`.
+  `test_browser()` and `test_puppeteer()` in `lib/harness.php` find them.
+- Locally a missing browser skips the test. With `CI` set, it fails instead.
+- Timing tests are listed in `RUN_ALONE` in `run-unit.php`. They run last, one at a time.
+
 ## Pinned lists
 
 These tests compare the code with a list kept in `tests/fixtures/`. When you change a
@@ -123,7 +153,7 @@ Run these before you push. Each one fails CI when it is out of date.
 
 | Command | When |
 |---|---|
-| `composer cs:install` once, then `composer lint` | any PHP change (format, PHP 8.0 floor, PHPStan) |
+| `composer cs:install` once, then `composer lint` | any PHP change (format, PHP 8.2 floor, PHPStan) |
 | `composer lint:install` once | before the first `composer lint` |
 | `npm run i18n` | a new or changed translatable string |
 | `php tools/gen-hooks-doc.php` | a new or changed hook |

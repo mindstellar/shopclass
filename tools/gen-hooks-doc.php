@@ -22,7 +22,7 @@ const ROOT   = __DIR__ . '/../';
 const DOC    = ROOT . 'docs/site/developers/hooks.md';
 const BEGIN  = '<!-- generated:hooks -->';
 const END    = '<!-- /generated:hooks -->';
-const ROOTS  = array('oc-includes/osclass', 'oc-admin');
+const ROOTS  = array('oc-includes/osclass', 'oc-includes/classes', 'oc-admin');
 
 require __DIR__ . '/lib/docgen.php';
 
@@ -46,6 +46,78 @@ function hooks_call_args(string $src, int $open): string
     }
 
     return '';
+}
+
+/**
+ * Splits an argument list at its top-level commas.
+ *
+ * @return string[]
+ */
+function hooks_split_args(string $args): array
+{
+    $parts = array();
+    $depth = 0;
+    $quote = '';
+    $buf   = '';
+    $len   = strlen($args);
+    for ($i = 0; $i < $len; $i++) {
+        $c = $args[$i];
+        if ($quote !== '') {
+            $buf .= $c;
+            if ($c === '\\') {
+                $buf .= $args[++$i] ?? '';
+            } elseif ($c === $quote) {
+                $quote = '';
+            }
+            continue;
+        }
+        if ($c === '"' || $c === "'") {
+            $quote = $c;
+        } elseif ($c === '(' || $c === '[') {
+            $depth++;
+        } elseif ($c === ')' || $c === ']') {
+            $depth--;
+        } elseif ($c === ',' && $depth === 0) {
+            $parts[] = trim($buf);
+            $buf     = '';
+            continue;
+        }
+        $buf .= $c;
+    }
+    if (trim($buf) !== '') {
+        $parts[] = trim($buf);
+    }
+
+    return $parts;
+}
+
+/**
+ * A short readable name for one argument expression.
+ */
+function hooks_arg_name(string $expr): string
+{
+    $snake = static fn (string $s): string => strtolower(preg_replace('/(?<=[a-z0-9])([A-Z])/', '_$1', $s));
+    $expr  = trim($expr);
+    if (preg_match('/^\$(\w+)$/', $expr, $m)) {
+        return '$' . $m[1];
+    }
+    if (preg_match('/\[\s*[\'"](\w+)[\'"]\s*\]\s*$/', $expr, $m)) {
+        return $m[1];
+    }
+    if (preg_match('/->\s*(\w+)\s*\([^()]*\)\s*$/', $expr, $m)) {
+        return $snake(preg_replace('/^(get|is)(?=[A-Z])/', '', $m[1]));
+    }
+    if (preg_match('/^(?:\\\\?[\\w\\\\]+::)?(\\w+)\\s*\\(/', $expr, $m)) {
+        return $snake(preg_replace('/^osc_/', '', $m[1]));
+    }
+    if (preg_match('/^[\'"]/', $expr)) {
+        return 'text';
+    }
+    if (preg_match('/^-?\d/', $expr) || in_array(strtolower($expr), array('true', 'false', 'null'), true)) {
+        return strtolower($expr);
+    }
+
+    return 'value';
 }
 
 /**
@@ -87,6 +159,11 @@ function hooks_scan(): array
             if (isset($found[$name])) {
                 continue;
             }
+            // A call line marked "hooks-doc: skip" repeats a hook documented at its main call site.
+            $lineEnd = strpos($src, "\n", $m[0][$i][1]);
+            if (strpos(substr($src, $m[0][$i][1], ($lineEnd === false ? strlen($src) : $lineEnd) - $m[0][$i][1]), 'hooks-doc: skip') !== false) {
+                continue;
+            }
             $fn    = $m[1][$i][0];
             $start = $m[0][$i][1];
             $open  = strpos($src, '(', $start);
@@ -94,7 +171,7 @@ function hooks_scan(): array
 
             // Drop the hook name itself; what is left is what a callback receives.
             $args = preg_replace('/^\s*([\'"])' . preg_quote($name, '/') . '\1\s*,?\s*/', '', $args);
-            $args = trim(preg_replace('/\s+/', ' ', $args));
+            $args = implode(', ', array_map('hooks_arg_name', hooks_split_args(trim(preg_replace('/\s+/', ' ', $args)))));
 
             // File only, no line number: a line moves whenever anything above it is
             // edited, and the drift check would then fail on edits that touch no hook.
@@ -102,6 +179,19 @@ function hooks_scan(): array
                 'kind'  => (stripos($fn, 'filter') !== false) ? 'filter' : 'action',
                 'args'  => $args,
                 'where' => $path,
+            );
+        }
+    }
+
+    // Names a typed event owns are fired by dispatch(), so they are listed from the event class.
+    require_once ROOT . 'oc-includes/vendor/autoload.php';
+    foreach (\mindstellar\boot\CoreServices::events() as $event) {
+        $class = new ReflectionClass($event);
+        foreach ($event::legacyNames() as $name) {
+            $found[$name] = array(
+                'kind'  => 'event',
+                'args'  => $class->getShortName(),
+                'where' => str_replace(realpath(ROOT) . '/', '', (string) $class->getFileName()),
             );
         }
     }

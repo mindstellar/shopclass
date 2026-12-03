@@ -447,13 +447,13 @@ foreach (array($addId, $editId, $selfId) as $pageId) {
 pin(
     'the add form declares no confirmation box, and demands a password',
     array('form_js', 's_name', 's_username', 's_email', 'b_moderator', 's_password',
-        'password_separator', 'old_password', 'profile_hook'),
+        'old_password', 'profile_hook'),
     array_keys(SettingsPageRegistry::getInstance()->fields($addId))
 );
 pin(
     'the edit form adds one, and does not demand a password',
     array('form_js', 's_name', 's_username', 's_email', 'b_moderator', 's_password', 's_password2',
-        'password_separator', 'old_password', 'profile_hook'),
+        'old_password', 'profile_hook'),
     array_keys(SettingsPageRegistry::getInstance()->fields($editId))
 );
 // Not a layout decision: a field the page does not declare is a column the store cannot
@@ -461,7 +461,7 @@ pin(
 pin(
     'and your own account has no account type on it at all',
     array('form_js', 's_name', 's_username', 's_email', 's_password', 's_password2',
-        'password_separator', 'old_password', 'profile_hook'),
+        'old_password', 'profile_hook'),
     array_keys(SettingsPageRegistry::getInstance()->fields($selfId))
 );
 pin(
@@ -666,7 +666,7 @@ pin('nothing was inserted for a form of invalid fields', $count, rows($admin));
 // of problems should be able to walk down the form.
 pin('and all four problems are reported together', array(
     array('warning', 'Name cannot be left empty'),
-    array('warning', 'Username invalid'),
+    array('warning', 'Usernames can only have letters, numbers and underscores'),
     array('warning', 'E-mail is not a valid email address'),
     array('warning', 'New password cannot be left empty'),
 ), $driven['flashes']);
@@ -1136,10 +1136,10 @@ pin('the new-password box is drawn empty', '', control_value($html, 's_password'
 pin('the confirmation box too', '', control_value($html, 's_password2'));
 pin('and the current-password box', '', control_value($html, 'old_password'));
 check('the hash is nowhere in the page', strpos($html, (string)row($admin, $new)['s_password']) === false);
-check('and the button says what it does', strpos($html, '>Save</button>') !== false, $html);
+check('and the button says what it does', strpos($html, '>Save changes</button>') !== false, $html);
 check('the edit form offers a way out of it', strpos($html, 'javascript:history.go(-1)') !== false, $html);
 // The screen's own chrome, which the migration had to keep.
-check('the theme wrapper is still there', strpos($html, '<div class="settings-user">') !== false, $html);
+check('the theme wrapper is still there', strpos($html, '<div class="osc-body settings-user">') !== false, $html);
 check('so is the list the client-side validator writes into', strpos($html, '<ul id="error_list"></ul>') !== false, $html);
 check('and the client-side validator itself', strpos($html, 'oscValidateForm(') !== false, $html);
 check(
@@ -1182,7 +1182,7 @@ pin(
     '<form action="https://example.test/oc-admin/index.php" method="post" name="admin_form">'
     . '<input type="hidden" name="page" value="admins"/>'
     . '<input type="hidden" name="action" value="add_post"/>'
-    . '<fieldset><div class="form-horizontal">'
+    . '<fieldset><div class="form-horizontal osc-stack"><section class="osc-section"><div class="osc-section-body">'
     . '<script/>'
     . '<div class="form-row"><div class="form-label"><label for="field-s_name">Name <em>(required)</em></label></div>'
     . '<div class="form-controls"><input type="text" id="field-s_name" name="s_name" class="input-text field-text"'
@@ -1201,14 +1201,13 @@ pin(
     . '<div class="form-row"><div class="form-label"><label for="field-s_password">New password</label></div>'
     . '<div class="form-controls"><input type="password" id="field-s_password" name="s_password"'
     . ' class="input-text field-text" value="" autocomplete="off" spellcheck="false" required /></div></div>'
-    . '<hr/>'
     . '<div class="form-row"><div class="form-label"><label for="field-old_password">Your current password</label></div>'
     . '<div class="form-controls"><input type="password" id="field-old_password" name="old_password"'
     . ' class="input-text field-text" value="" autocomplete="off" spellcheck="false" />'
     . '<div class="help-box">For security, type <b>your current password</b></div></div></div>'
-    . '<!--plugin-row-->'
+    . '<!--plugin-row--></div></section>'
     . '<div class="form-actions" data-osc-dirty-bar data-osc-dirty-one="1 unsaved change" data-osc-dirty-many="%d unsaved changes"><p class="form-actions-status" role="status" aria-live="polite"></p>'
-    . '<button type="submit" class="btn btn-sm btn-submit">Add</button></div>'
+    . '<button type="submit" class="btn btn-sm btn-submit">Add admin</button></div>'
     . '</div></fieldset></form>',
     $form
 );
@@ -1320,7 +1319,7 @@ check(
 // The declaration is where the hashing lives now, and it is the core helper rather than a
 // second copy of password_hash().
 $form = (string)file_get_contents(
-    ABS_PATH . 'oc-includes/osclass/classes/admin/form/AdminAccountForm.php'
+    ABS_PATH . 'oc-includes/classes/admin/form/AdminAccountForm.php'
 );
 check('scan: the declaration hashes through osc_hash_password()', strpos($form, 'osc_hash_password(') !== false);
 check('scan: and verifies through osc_verify_password()', strpos($form, 'osc_verify_password(') !== false);

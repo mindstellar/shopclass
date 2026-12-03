@@ -37,7 +37,7 @@ jobs:
       fail-fast: false
       matrix:
         operating-system: [ubuntu-latest]
-        php-versions: [ '8.0', '8.1', '8.3', '8.4', '8.5' ]
+        php-versions: [ '8.2', '8.3', '8.4', '8.5', '8.6' ]
         experimental: [false]
         include:
           # Unreleased PHP, for information only. It reports what is coming --
@@ -48,7 +48,7 @@ jobs:
             php-versions: 'nightly'
             experimental: true
     runs-on: ${{ matrix.operating-system }}
-    continue-on-error: ${{ matrix.experimental }}
+    continue-on-error: ${{ matrix.experimental || matrix.php-versions == '8.6' }}
     steps:
       - name: Checkout
         uses: actions/checkout@v7
@@ -158,6 +158,119 @@ jobs:
       - name: Every test says what it checks
         run: php tests/run-unit.php --check
       # Every tests/*.php, four at a time. A new test needs no step here.
+      - name: Unit and contract tests
+        run: php tests/run-unit.php -j 4
+      - name: Model contracts
+        run: php tests/run-models.php
+      # Every tests/*.test.mjs drives one admin or installer script against a stub DOM.
+      - name: Script tests
+        run: for f in tests/*.test.mjs; do node "$f" || exit 1; done
+
+  # The same suites on the oldest supported servers and the newest MySQL. The main job above
+  # runs the newest MariaDB.
+  database-versions:
+    name: database (${{ matrix.db }}, PHP ${{ matrix.php }})
+    runs-on: ubuntu-latest
+    continue-on-error: ${{ matrix.experimental == true }}
+    strategy:
+      fail-fast: false
+      matrix:
+        db: ['mysql:5.7', 'mysql:8.4', 'mariadb:10.2']
+        php: ['8.3']
+        include:
+          # The next PHP release, whole suite. It reports without failing the build until it is final.
+          - db: 'mysql:8.4'
+            php: '8.6'
+            experimental: true
+    services:
+      db:
+        image: ${{ matrix.db }}
+        env:
+          MYSQL_ROOT_PASSWORD: root
+        ports:
+          - 3306:3306
+        options: >-
+          --health-cmd="mysqladmin ping -h 127.0.0.1 -uroot -proot"
+          --health-interval=10s
+          --health-timeout=5s
+          --health-retries=10
+          --tmpfs /var/lib/mysql
+    env:
+      DRIFT_DB_HOST: 127.0.0.1
+      DRIFT_DB_PORT: 3306
+      DRIFT_DB_USER: root
+      DRIFT_DB_PASS: root
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+      - name: Setup PHP
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: ${{ matrix.php }}
+          extensions: mysqli
+      - name: Install PHP dependencies
+        run: composer install --no-dev --no-interaction --prefer-dist
+      - name: Fast scratch database
+        run: php -r '$db = new mysqli("127.0.0.1", "root", "root", "", 3306); $db->query("SET GLOBAL innodb_flush_log_at_trx_commit = 0"); $db->query("SET GLOBAL sync_binlog = 0");'
+      - name: Setup Node
+        uses: actions/setup-node@v7
+        with:
+          node-version: '22'
+          cache: 'npm'
+      - name: Build admin assets
+        run: |
+          npm ci
+          npm run build
+      - name: Unit and contract tests
+        run: php tests/run-unit.php -j 4
+      - name: Model contracts
+        run: php tests/run-models.php
+
+  # The same suites with the site in shop mode, on one server and one PHP. The jobs above run
+  # the default, classifieds. A test that only holds in one mode pins it.
+  shop-mode:
+    name: shop mode (mariadb:11, PHP 8.3)
+    runs-on: ubuntu-latest
+    services:
+      db:
+        image: mariadb:11
+        env:
+          MARIADB_ROOT_PASSWORD: root
+        ports:
+          - 3306:3306
+        options: >-
+          --health-cmd="healthcheck.sh --connect --innodb_initialized"
+          --health-interval=10s
+          --health-timeout=5s
+          --health-retries=10
+          --tmpfs /var/lib/mysql
+    env:
+      OSC_TEST_SITE_MODE: shop
+      DRIFT_DB_HOST: 127.0.0.1
+      DRIFT_DB_PORT: 3306
+      DRIFT_DB_USER: root
+      DRIFT_DB_PASS: root
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+      - name: Setup PHP
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.3'
+          extensions: mysqli
+      - name: Install PHP dependencies
+        run: composer install --no-dev --no-interaction --prefer-dist
+      - name: Fast scratch database
+        run: php -r '$db = new mysqli("127.0.0.1", "root", "root", "", 3306); $db->query("SET GLOBAL innodb_flush_log_at_trx_commit = 0"); $db->query("SET GLOBAL sync_binlog = 0");'
+      - name: Setup Node
+        uses: actions/setup-node@v7
+        with:
+          node-version: '22'
+          cache: 'npm'
+      - name: Build admin assets
+        run: |
+          npm ci
+          npm run build
       - name: Unit and contract tests
         run: php tests/run-unit.php -j 4
       - name: Model contracts

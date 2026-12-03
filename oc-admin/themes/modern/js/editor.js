@@ -16,20 +16,78 @@
 (function () {
     'use strict';
 
+    // Insert the picked image, or give a selected one the new address.
+    function pickImage(editor) {
+        var node = editor.selection.getNode();
+        var current = node && node.nodeName === 'IMG' ? node : null;
+        window.oscMediaPicker.open(function (url, info) {
+            if (current && editor.getBody().contains(current)) {
+                editor.undoManager.transact(function () {
+                    editor.dom.setAttribs(current, { src: url, 'data-mce-src': url });
+                });
+                editor.nodeChanged();
+                return;
+            }
+            var img = editor.dom.create('img', { src: url, alt: (info && info.alt) || '' });
+            editor.insertContent(img.outerHTML);
+        });
+    }
+
     // Mount one editor per <textarea data-osc-richtext>. The configuration is the
     // server's, so no screen writes an editor setup of its own and none of them has to
     // find its editors by a name pattern.
-    function mountRichtext() {
-        var fields = document.querySelectorAll('textarea[data-osc-richtext]');
+    // A scope limits it to the fields inside; onEditor is called with each new editor.
+    // How a picture sits in the text: the server's map of class and style per side, from
+    // Sanitize::IMAGE_WRAP, set straight on the picture so its paragraph cannot interfere.
+    var WRAP_ICONS = { left: 'align-left', right: 'align-right', center: 'align-center', none: 'align-none' };
+    var WRAP = { none: { cls: '', styles: {} } };
+
+    function wrapOf(img) {
+        var found = 'none';
+        Object.keys(WRAP).forEach(function (mode) {
+            if (WRAP[mode].cls && img.classList.contains(WRAP[mode].cls)) {
+                found = mode;
+            }
+        });
+        return found;
+    }
+
+    function wrapImage(editor, mode) {
+        var img = editor.selection.getNode();
+        if (!img || img.nodeName !== 'IMG') {
+            return;
+        }
+        var dom = editor.dom;
+        editor.undoManager.transact(function () {
+            Object.keys(WRAP).forEach(function (side) {
+                if (WRAP[side].cls) {
+                    dom.removeClass(img, WRAP[side].cls);
+                    Object.keys(WRAP[side].styles).forEach(function (name) { dom.setStyle(img, name, ''); });
+                }
+            });
+            if (WRAP[mode].cls) {
+                dom.addClass(img, WRAP[mode].cls);
+                dom.setStyles(img, WRAP[mode].styles);
+            }
+        });
+        editor.selection.select(img);
+        editor.nodeChanged();
+    }
+
+    function mountRichtext(scope, onEditor) {
+        var fields = (scope || document).querySelectorAll('textarea[data-osc-richtext]');
         if (!fields.length || typeof tinymce === 'undefined') {
             return;
         }
 
         fields.forEach(function (field) {
+            if (field.id && tinymce.get(field.id)) {
+                return;
+            }
             var cfg;
             try {
                 cfg = JSON.parse(field.getAttribute('data-osc-richtext') || '{}');
-            } catch (e) {
+            } catch {
                 return;
             }
 
@@ -37,10 +95,16 @@
             // function, so the server sends the signed endpoint and the intent.
             var media = cfg.osc_media === true;
             var uploadUrl = cfg.osc_upload_url || '';
-            var libraryLabel = cfg.osc_library_label || '';
+            var imageLabel = cfg.osc_image_label || '';
+            var wrapLabels = cfg.osc_wrap_labels || {};
+            Object.keys(cfg.osc_wrap || {}).forEach(function (side) {
+                WRAP[side] = { cls: cfg.osc_wrap[side]['class'], styles: cfg.osc_wrap[side].styles };
+            });
             delete cfg.osc_media;
             delete cfg.osc_upload_url;
-            delete cfg.osc_library_label;
+            delete cfg.osc_image_label;
+            delete cfg.osc_wrap_labels;
+            delete cfg.osc_wrap;
 
             cfg.target = field;
             delete cfg.selector;
@@ -60,29 +124,67 @@
                 };
             }
 
-            // A toolbar button of its own, next to Image, so the library is one click away
-            // rather than behind the image dialog's browse icon.
-            if (media && window.oscMediaPicker && typeof cfg.toolbar === 'string' && / image( |$)/.test(cfg.toolbar)) {
-                cfg.toolbar = cfg.toolbar.replace(/ image( |$)/, ' image osclibrary$1');
+            // The one image button the server's toolbar names: it opens the media picker,
+            // and on a selected image it swaps the picture and keeps the rest.
+            if (media && window.oscMediaPicker) {
                 var setup = cfg.setup;
                 cfg.setup = function (editor) {
-                    editor.ui.registry.addButton('osclibrary', {
-                        icon: 'gallery',
-                        tooltip: libraryLabel,
-                        onAction: function () {
-                            window.oscMediaPicker.open(function (url) {
-                                var img = editor.dom.create('img', { src: url, alt: '' });
-                                editor.insertContent(img.outerHTML);
-                            });
-                        }
+                    editor.ui.registry.addButton('oscimage', {
+                        icon: 'image',
+                        tooltip: imageLabel,
+                        onAction: function () { pickImage(editor); }
+                    });
+                    Object.keys(WRAP).forEach(function (mode) {
+                        editor.ui.registry.addToggleButton('oscwrap' + mode, {
+                            icon: WRAP_ICONS[mode],
+                            tooltip: wrapLabels[mode] || mode,
+                            onAction: function () { wrapImage(editor, mode); },
+                            onSetup: function (api) {
+                                var sync = function () {
+                                    var img = editor.selection.getNode();
+                                    api.setActive(img.nodeName === 'IMG' && wrapOf(img) === mode);
+                                };
+                                editor.on('NodeChange', sync);
+                                return function () { editor.off('NodeChange', sync); };
+                            }
+                        });
+                    });
+                    editor.ui.registry.addContextToolbar('oscimage', {
+                        predicate: function (node) { return node.nodeName === 'IMG'; },
+                        items: 'oscwrapleft oscwrapright oscwrapcenter oscwrapnone | oscimage image',
+                        position: 'node',
+                        scope: 'node'
                     });
                     if (typeof setup === 'function') { setup(editor); }
+                };
+            }
+
+            if (onEditor) {
+                var base = cfg.setup;
+                cfg.setup = function (editor) {
+                    if (typeof base === 'function') { base(editor); }
+                    onEditor(editor, field);
                 };
             }
 
             tinymce.init(cfg);
         });
     }
+
+    function removeRichtext(scope) {
+        if (typeof tinymce === 'undefined') {
+            return;
+        }
+        (scope || document).querySelectorAll('textarea[data-osc-richtext]').forEach(function (field) {
+            var editor = field.id ? tinymce.get(field.id) : null;
+            if (editor) {
+                editor.save();
+                editor.remove();
+            }
+        });
+    }
+
+    window.oscRichtext = { mount: mountRichtext, remove: removeRichtext };
 
     // Every translated field in one form shows the same locale. Each is its own widget, and
     // a field drawn without a strip of its own has no other way to be switched — so a click
@@ -343,7 +445,7 @@
             var fields;
             try {
                 fields = JSON.parse(input.getAttribute('data-osc-user-fields') || '{}');
-            } catch (e) {
+            } catch {
                 fields = {};
             }
             var form = input.closest('form');
@@ -460,7 +562,7 @@
         var text = {};
         try {
             text = JSON.parse(root.getAttribute('data-strings') || '{}');
-        } catch (e) {
+        } catch {
             text = {};
         }
 
@@ -539,6 +641,8 @@
                     : say('count', { n: all.length });
             }
             add.hidden = max > 0 && all.length >= max;
+            // A list with no items fails the accessibility check, so an empty grid is a group.
+            grid.setAttribute('role', tiles().length ? 'list' : 'group');
         }
 
         function reject(name, message) {
@@ -631,10 +735,10 @@
             xhr.addEventListener('loadend', function () {
                 URL.revokeObjectURL(preview);
                 bar.remove();
-                var answer = null;
+                var answer;
                 try {
                     answer = JSON.parse(xhr.responseText);
-                } catch (e) {
+                } catch {
                     answer = null;
                 }
                 if (xhr.status !== 200 || !answer || answer.success !== true || !answer.uploadName) {
@@ -829,6 +933,77 @@
         });
     }
 
+    // ---------------------------------------------------------------------
+    // Sections of the product form: what "Sell online" and the category's
+    // delivery kind switch on and off, and closed sections opened for a link.
+    // ---------------------------------------------------------------------
+    function initItemSections() {
+        var form = document.getElementById('adminItemForm');
+        if (!form) {
+            return;
+        }
+        var sell = document.getElementById('product-sell');
+        var hook = document.getElementById('plugin-hook');
+        var details = document.getElementById('sec-details');
+
+        function setHidden(selector, value) {
+            form.querySelectorAll(selector).forEach(function (node) {
+                node.hidden = value;
+            });
+        }
+
+        function syncSell() {
+            if (!sell) {
+                return;
+            }
+            setHidden('[data-osc-needs-sell]', !sell.checked);
+            setHidden('[data-osc-not-selling]', sell.checked);
+        }
+
+        function syncFields() {
+            if (!hook) {
+                return;
+            }
+            if (details) {
+                // A category with no fields can still leave an empty wrapper behind.
+                details.hidden = hook.querySelector('input, select, textarea, [data-osc-no-shipping]') === null
+                    && hook.textContent.trim() === '';
+                details.setAttribute('data-osc-synced', '');
+            }
+            var digital = hook.querySelector('[data-osc-no-shipping]') !== null;
+            setHidden('[data-osc-physical-only]', digital);
+            setHidden('[data-osc-digital-only]', !digital);
+        }
+
+        function openFor(id) {
+            var target = id ? document.getElementById(id) : null;
+            var box = target ? target.closest('details:not([open])') : null;
+            while (box) {
+                box.open = true;
+                box = box.parentElement ? box.parentElement.closest('details:not([open])') : null;
+            }
+        }
+
+        if (sell) {
+            sell.addEventListener('change', syncSell);
+        }
+        document.addEventListener('osc:item-fields-loaded', syncFields);
+        document.addEventListener('click', function (e) {
+            var link = e.target.closest ? e.target.closest('#error_list a, .osc-toc a') : null;
+            var href = link ? link.getAttribute('href') : '';
+            if (href && href.charAt(0) === '#') {
+                openFor(href.slice(1));
+            }
+        });
+        window.addEventListener('hashchange', function () {
+            openFor(window.location.hash.slice(1));
+        });
+
+        syncSell();
+        syncFields();
+        openFor(window.location.hash.slice(1));
+    }
+
     document.addEventListener('click', function (e) {
         var link = e.target.closest ? e.target.closest('.field-translate .osc-tab a') : null;
         if (link) {
@@ -837,12 +1012,13 @@
     });
 
     document.addEventListener('DOMContentLoaded', function () {
-        mountRichtext();
+        mountRichtext(document);
         revealErrors();
         initCategoryPickers();
         initUserPickers();
         initPhotoGrids();
         initExpiry();
         initConfirms();
+        initItemSections();
     });
 })();

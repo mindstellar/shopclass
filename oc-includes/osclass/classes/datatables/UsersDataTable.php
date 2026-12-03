@@ -91,8 +91,8 @@ class UsersDataTable extends DataTable
     {
 
         $this->addColumn('status-border', '');
+        $this->addColumn('bulkactions', $this->bulkHeader());
         $this->addColumn('status', __('Status'));
-        $this->addColumn('bulkactions', '<input id="check_all" type="checkbox" />');
         $this->addColumn('email', __('E-mail'));
         $this->addColumn('username', __('Username'));
         $this->addColumn('name', __('Name'));
@@ -237,8 +237,11 @@ class UsersDataTable extends DataTable
                 $options[] =
                     '<a onclick="return delete_dialog(\'' . $aRow['pk_i_id'] . '\');" href="' . osc_admin_base_url(true)
                     . '?page=users&action=delete&amp;id[]=' . $aRow['pk_i_id'] . '">' . __('Delete') . '</a>';
-                $options[] = '<a href="' . osc_user_public_profile_url($aRow['pk_i_id']) . '" target="_blank">'
-                    . __('Public profile') . '</a>';
+                $profileUrl = (string) osc_user_public_profile_url($aRow['pk_i_id']);
+                if ($profileUrl !== '') {
+                    $options[] = '<a href="' . osc_esc_html($profileUrl) . '" target="_blank">'
+                        . __('Public profile') . '</a>';
+                }
 
                 $options[] = '<a href="' . osc_admin_base_url(true) . '?page=users&action=user_login&id='
                     . $aRow['pk_i_id'] . '&' . $csrf_token_url . '" target="_blank">' . __('Log in as user') . '</a>';
@@ -290,8 +293,8 @@ class UsersDataTable extends DataTable
 
                 $status               = $this->get_row_status($aRow);
                 $row['status-border'] = '';
+                $row['bulkactions']   = $this->bulkCheckbox($aRow['pk_i_id'], $aRow['s_email']);
                 $row['status']        = $status['text'];
-                $row['bulkactions']   = '<input type="checkbox" name="id[]" value="' . $aRow['pk_i_id'] . '" /></div>';
                 $row['email']         =
                     '<a href="' . osc_admin_base_url(true) . '?page=items&userId=' . $aRow['pk_i_id'] . '&user='
                     . rawurlencode($aRow['s_name']) . '">' . osc_esc_html($aRow['s_email']) . '</a>' . $actions;
@@ -327,25 +330,7 @@ class UsersDataTable extends DataTable
      */
     private function get_row_status($user)
     {
-
-        if ($user['b_enabled'] == 0) {
-            return array(
-                'class' => 'status-blocked',
-                'text'  => __('Blocked')
-            );
-        }
-
-        if ($user['b_active'] == 0) {
-            return array(
-                'class' => 'status-inactive',
-                'text'  => __('Inactive')
-            );
-        }
-
-        return array(
-            'class' => 'status-active',
-            'text'  => __('Active')
-        );
+        return $this->flagStatus($user);
     }
 
     /**

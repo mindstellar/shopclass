@@ -91,7 +91,14 @@ function osc_field($item, $field, $locale)
  */
 function osc_show_widgets($location)
 {
-    $widgets = Widget::getInstance()->findByLocation($location);
+    // A customiser preview shows the admin's drafted rows for a drafted location.
+    $widgets = function_exists('osc_customiser_preview_rows') ? osc_customiser_preview_rows((string) $location) : null;
+    if ($widgets === null) {
+        $widgets = Widget::getInstance()->findByLocation($location);
+    }
+    if (function_exists('_osc_customiser_mark_page_blocks')) {
+        $widgets = _osc_customiser_mark_page_blocks((string) $location, $widgets);
+    }
     foreach ($widgets as $w) {
         osc_render_widget($w);
     }
@@ -309,7 +316,7 @@ function osc_format_date($date, $dateformat = null)
     // Keyed by the language plus three translated words, so a translator switched mid-request
     // (an email in another language) still gets its own names.
     static $names = array();
-    $locale = (defined('OC_ADMIN') && OC_ADMIN ? osc_current_admin_locale() : osc_current_user_locale())
+    $locale = osc_current_ui_locale()
         . '|' . __('January') . '|' . __('Mon') . '|' . __('PM');
     if (!isset($names[$locale])) {
         $month       = array(
@@ -460,22 +467,7 @@ function osc_private_user_menu($options = null)
         $options[] = array('name' => __('Logout'), 'url' => osc_user_logout_url(), 'class' => 'opt_logout');
     }
 
-    $options = osc_apply_filter('user_menu_filter', $options);
-
-    // Keep log out last. The filter is how a plugin adds an account entry and appending is
-    // the natural way to do it, which landed every one of them BELOW the log-out row --
-    // and displaced log out into the middle of the list, since the render below gives the
-    // final entry its own slot after the user_menu hook. Moving it here rather than holding
-    // it out of the filter leaves it visible to a plugin that wants to relabel it. A theme
-    // passing its own options without an opt_logout entry (bender has none) is untouched.
-    foreach ($options as $var_k => $var_option) {
-        if (isset($var_option['class']) && $var_option['class'] === 'opt_logout') {
-            unset($options[$var_k]);
-            $options[] = $var_option;
-            break;
-        }
-    }
-    $options = array_values($options);
+    $options = osc_account_nav_items($options, false);
 
     // A filter is free to return nothing; the final-entry render below would then reach for
     // a key that does not exist.
@@ -508,6 +500,88 @@ function osc_private_user_menu($options = null)
 }
 
 /**
+ * The account nav entries after `user_menu_filter`, log out last, each with a `current` flag for
+ * the page being shown. Themes draw their own markup from this list.
+ *
+ * @param array<int,array<string,string>>|null $items the entries to filter, or null for core's list
+ * @param bool                                   $markCurrent false skips the `current` flags
+ *
+ * @return array<int,array<string,mixed>>
+ */
+function osc_account_nav_items(?array $items = null, bool $markCurrent = true): array
+{
+    $items ??= array(
+        array('name' => _m('Dashboard'), 'url' => osc_user_dashboard_url(), 'class' => 'opt_dashboard'),
+        array('name' => _m('Your listings'), 'url' => osc_user_list_items_url(), 'class' => 'opt_items'),
+        array('name' => _m('Alerts'), 'url' => osc_user_alerts_url(), 'class' => 'opt_alerts'),
+        array('name'  => _m('Public profile'),
+              'url'   => osc_user_public_profile_url(osc_logged_user_id()),
+              'class' => 'opt_publicprofile'),
+        array('name' => _m('Profile'), 'url' => osc_user_profile_url(), 'class' => 'opt_account'),
+        array('name' => _m('Sign-in details'), 'url' => osc_change_user_email_url(), 'class' => 'opt_signin'),
+        array('name' => _m('Log out'), 'url' => osc_user_logout_url(), 'class' => 'opt_logout'),
+    );
+    $items = osc_apply_filter('user_menu_filter', $items);
+    if (!is_array($items)) {
+        return array();
+    }
+
+    // Plugins append their entries, so log out is moved back to the end.
+    $logout = array();
+    $rest   = array();
+    foreach ($items as $item) {
+        if (!is_array($item)) {
+            continue;
+        }
+        if (($item['class'] ?? '') === 'opt_logout') {
+            $logout[] = $item;
+        } else {
+            $rest[] = $item;
+        }
+    }
+    $items = array_merge($rest, $logout);
+    if (!$markCurrent) {
+        return $items;
+    }
+    $classes = array_column($items, 'class');
+
+    $current = '';
+    if (osc_is_user_dashboard()) {
+        $current = 'opt_dashboard';
+    } elseif (osc_is_list_items() || osc_is_current_page('billing', 'publish')) {
+        // The pay step after posting belongs to the seller's listings.
+        $current = 'opt_items';
+    } elseif (osc_is_list_alerts()) {
+        $current = 'opt_alerts';
+    } elseif (osc_is_messages_page()) {
+        $current = 'opt_messages';
+    } elseif (osc_is_user_profile() || osc_is_current_page('user', 'delete')) {
+        $current = 'opt_account';
+    } elseif (osc_is_change_email_page() || osc_is_change_password_page() || osc_is_change_username_page()) {
+        $current = 'opt_signin';
+    } elseif (osc_is_current_page('user', 'addresses') || osc_is_current_page('user', 'addresses_post')) {
+        $current = 'opt_addresses';
+    } elseif (osc_is_current_page('user', 'api_access') || osc_is_current_page('user', 'api_access_post')) {
+        $current = 'opt_api_access';
+    } elseif (osc_is_current_page('billing', 'buy') || osc_is_current_page('billing', 'checkout')) {
+        $current = 'opt_billing_buy';
+    } elseif ((osc_is_current_page('billing', 'orders') || osc_is_current_page('billing', 'receipt'))
+              && in_array('opt_billing_orders', $classes, true)
+    ) {
+        $current = 'opt_billing_orders';
+    } elseif (osc_get_osclass_location() === 'billing') {
+        // The wallet has no action of its own: CWebBilling shows it for anything else.
+        $current = 'opt_billing_wallet';
+    }
+
+    foreach ($items as $k => $item) {
+        $items[$k]['current'] = $current !== '' && ($item['class'] ?? '') === $current;
+    }
+
+    return $items;
+}
+
+/**
  * Gets prepared text, with:
  * - higlight search pattern and search city
  * - maxim length of text
@@ -523,7 +597,7 @@ function osc_highlight($txt, $len = 300, $start_tag = '<strong>', $end_tag = '</
 {
     // A tag is a word boundary: stripping it outright glues the text either side
     // of it together ("</p><p>" turned "…platform. Instead" into "…platform.Instead").
-    $txt = strip_tags(preg_replace('/<[^>]*>/', ' ', $txt));
+    $txt = \mindstellar\utility\Sanitize::stripTags(preg_replace('/<[^>]*>/', ' ', $txt));
     $txt = str_replace(array("\n\r", "\r\n", "\n", "\r", "\t"), ' ', $txt);
     $txt = trim($txt);
     $txt = preg_replace('/\s+/', ' ', $txt);
@@ -1046,7 +1120,7 @@ function osc_google_maps_api_key()
  * Get Open Street Maps API key.
  *
  * @return string
- * @deprecated 7.0.0 core no longer looks addresses up with MapQuest; use a geocode provider plugin
+ * @deprecated 7.0.0 core no longer looks addresses up with MapQuest; use a geocode provider registered on the register_geocode_providers hook (mindstellar\location\GeocodeProviderRegistry)
  */
 function osc_openstreet_api_key()
 {
@@ -1061,7 +1135,7 @@ function osc_openstreet_api_key()
  * @param string $address
  *
  * @return string
- * @deprecated 7.0.0 core looks addresses up only through a geocode provider plugin
+ * @deprecated 7.0.0 core looks addresses up only through a provider registered on the register_geocode_providers hook (mindstellar\location\GeocodeProviderRegistry)
  */
 function osc_google_maps_geocode_url($address)
 {
@@ -1077,7 +1151,7 @@ function osc_google_maps_geocode_url($address)
  * @param string $address
  *
  * @return string
- * @deprecated 7.0.0 core no longer looks addresses up with MapQuest; use a geocode provider plugin
+ * @deprecated 7.0.0 core no longer looks addresses up with MapQuest; use a geocode provider registered on the register_geocode_providers hook (mindstellar\location\GeocodeProviderRegistry)
  */
 function osc_openstreet_geocode_url($address)
 {
@@ -1217,12 +1291,33 @@ function osc_tinymce_config($preset = 'basic', array $overrides = array())
     );
 
     if ($preset === 'full') {
+        // An editor wired to the media picker gets one image button that opens it; the
+        // image plugin stays for the alt text and size of a selected image.
+        $image = empty($overrides['osc_media']) ? 'image' : 'oscimage';
+        if ($image === 'oscimage') {
+            $config['image_uploadtab'] = false;
+        }
         $config['plugins'] = 'advlist anchor autolink charmap code fullscreen image'
                              . ' insertdatetime link lists media preview searchreplace'
                              . ' table visualblocks';
         $config['toolbar'] = 'undo redo | blocks | bold italic underline | bullist numlist'
-                             . ' | link image media table | alignleft aligncenter alignright'
+                             . ' | link ' . $image . ' media table | alignleft aligncenter alignright'
                              . ' | removeformat | visualblocks code fullscreen preview';
+        // The align buttons float a picture at up to half the width, with room around it, so text
+        // wraps beside it. The picture's rule comes first so a selected picture is aligned, not its
+        // paragraph; the editor's own wrap buttons read the same map from osc_wrap.
+        $text = 'p,h1,h2,h3,h4,h5,h6,td,th,div,ul,ol,li,table';
+        $wrap = \mindstellar\utility\Sanitize::IMAGE_WRAP;
+        $config['osc_wrap']   = $wrap;
+        $config['formats']    = array();
+        foreach ($wrap as $side => $how) {
+            $config['formats']['align' . $side] = array(
+                array('selector' => 'img', 'collapsed' => false, 'classes' => $how['class'], 'styles' => $how['styles']),
+                array('selector' => $text, 'styles' => array('textAlign' => $side)),
+            );
+        }
+        // Only the blocks Sanitize::richHtml() keeps, so a heading never vanishes on save.
+        $config['block_formats'] = 'Paragraph=p; Heading=h3; Subheading=h4; Quote=blockquote';
         // Paste handling — clean what comes in from Word / Google Docs.
         $config['smart_paste']                   = true;
         $config['paste_as_text']                 = false;
@@ -1303,20 +1398,80 @@ if (!function_exists('osc_server_rewrite_rules')) {
 /**
  * Keep a failed form's values for the next page, plus the reason as 'contact_error',
  * and show the reason as a flash message. Read them back with osc_gui_kept().
+ * $errors (pointer => message, e.g. '/title') mark each wrong field: see osc_form_error().
  *
  * @param array<string,string> $values field => value
  * @param string               $error
+ * @param array<string,string> $errors pointer => message
  *
  * @return void
  */
-function osc_keep_form(array $values, string $error): void
+function osc_keep_form(array $values, string $error, array $errors = array()): void
 {
     $session = Session::getInstance();
     foreach ($values as $key => $value) {
         $session->_setForm($key, (string) $value);
     }
     $session->_setForm('contact_error', $error);
+    if ($errors !== array()) {
+        $session->_setForm('form_errors', $errors);
+    }
     osc_add_flash_error_message($error);
+}
+
+/**
+ * The one line that tops a refused form: the message when one field is wrong, else a
+ * pointer to the marked fields plus any message no field prints under itself.
+ *
+ * @param array<string,string> $errors pointer => message
+ *
+ * @return string
+ */
+function osc_form_error_line(array $errors): string
+{
+    if (count($errors) === 1) {
+        return trim((string) reset($errors));
+    }
+    $line   = array();
+    $marked = false;
+    foreach ($errors as $pointer => $message) {
+        if (Form::marksPointer((string) $pointer)) {
+            $marked = true;
+        } else {
+            $line[] = trim((string) $message);
+        }
+    }
+    if ($marked) {
+        array_unshift($line, _m('Check the fields marked below.'));
+    }
+
+    return implode(' ', $line);
+}
+
+/**
+ * The message kept for one field of the form that was just refused, e.g. '/yourName'.
+ *
+ * @param string $pointer
+ *
+ * @return string '' when the field was fine
+ */
+function osc_form_error(string $pointer): string
+{
+    $errors = osc_form_errors();
+
+    return isset($errors[$pointer]) ? (string) $errors[$pointer] : '';
+}
+
+/**
+ * All the field messages kept for the form that was just refused, by pointer.
+ *
+ * @return array<string,string>
+ */
+function osc_form_errors(): array
+{
+    $errors = Session::getInstance()->_getForm('form_errors');
+
+    return is_array($errors) ? $errors : array();
 }
 
 /**

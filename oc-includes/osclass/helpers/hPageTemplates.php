@@ -91,11 +91,21 @@ osc_register_page_template('core.page_builder', array(
     'description' => 'Compose this page from widget blocks instead of the text editor.',
     'builder'     => true,
     'render'      => static function ($page) {
-        $themeFile = osc_themes_path() . osc_theme() . '/template-widgets.php';
-        if (file_exists($themeFile)) {
-            require $themeFile;
+        // Block layout only (grid, gaps, stacking), so blocks work on every theme; the theme styles the look.
+        osc_enqueue_style('osc-page-blocks');
+        if (function_exists('osc_customiser_preview_frame_assets')) {
+            osc_customiser_preview_frame_assets();
+        }
+        // The theme on screen (a preview counts); a child inherits its parent's canvas.
+        $themes  = WebThemes::getInstance();
+        $current = (string) ($themes->getCurrentTheme() ?: osc_theme());
+        foreach (array_filter(array($current, $themes->parentOf($current))) as $theme) {
+            $themeFile = osc_themes_path() . $theme . '/template-widgets.php';
+            if (file_exists($themeFile)) {
+                require $themeFile;
 
-            return;
+                return;
+            }
         }
 
         // No theme canvas: render the blocks through the theme's own page view,
@@ -104,11 +114,21 @@ osc_register_page_template('core.page_builder', array(
         // shopclass's carries site chrome only, with the document head living in
         // each view — so this pair emitted a page fragment with no <head>, and
         // therefore no title, description, canonical or robots meta.
-        osc_add_filter('static_page_text', static function () {
+        osc_add_filter('static_page_text', static function ($text = '') {
+            // A Page text block asks for the page's own text from inside this filter.
+            static $busy = false;
+            if ($busy) {
+                return $text;
+            }
+            $busy = true;
             ob_start();
-            echo '<div class="page-builder">';
-            osc_show_page_widgets();
-            echo '</div>';
+            try {
+                echo '<div class="page-builder">';
+                osc_show_page_widgets();
+                echo '</div>';
+            } finally {
+                $busy = false;
+            }
 
             return ob_get_clean();
         });

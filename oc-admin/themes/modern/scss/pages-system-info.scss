@@ -4,16 +4,7 @@
 .sysinfo {
   // One reading column; only the tab strip runs the full width.
   > :not(.osc-tabnav-scroll) {
-    max-inline-size: 56rem;
-  }
-
-  > .callout-block,
-  > .flashmessage {
-    margin-block-end: 1rem;
-  }
-
-  > .osc-verdict {
-    margin-block-end: 1.5rem;
+    max-inline-size: var(--osc-read-width);
   }
 
   .card-title {
@@ -22,14 +13,6 @@
     font-weight: 600;
     line-height: 1.4;
   }
-}
-
-.sysinfo-group + .sysinfo-group {
-  margin-block-start: 1.75rem;
-}
-
-.sysinfo-group > .render-title {
-  margin-block-end: .6rem;
 }
 
 .sysinfo-facts {
@@ -156,8 +139,6 @@
 }
 
 .sysinfo-aside {
-  margin-block-start: 1.75rem;
-
   code {
     overflow-wrap: anywhere;
   }
@@ -166,12 +147,7 @@
 // A quiet disclosure: the full extension list and the settings help.
 .sysinfo-details {
   border-block-start: 1px solid var(--osc-rule);
-  margin-block-start: 1.75rem;
   padding-block-start: 1rem;
-
-  & + & {
-    margin-block-start: 1rem;
-  }
 
   > summary {
     color: var(--osc-bronze);
@@ -414,9 +390,8 @@
 }
 
 // A titled group of help items (php.ini vs config.php).
-.sysinfo-help-group + .sysinfo-help-group {
+.sysinfo-help-group:not(:first-child) {
   border-block-start: 1px solid var(--osc-rule);
-  margin-block-start: 1.25rem;
   padding-block-start: 1.25rem;
 }
 

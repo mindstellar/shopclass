@@ -32,6 +32,7 @@ if (!defined('ABS_PATH')) {
     define('ABS_PATH', dirname(__DIR__) . DIRECTORY_SEPARATOR);
 }
 
+require_once dirname(__DIR__) . '/oc-includes/vendor/autoload.php';
 require_once __DIR__ . '/lib/harness.php';
 require_once ABS_PATH . 'oc-includes/osclass/helpers/hSanitize.php';
 
@@ -55,8 +56,8 @@ function osc_admin_base_url($index = false)
 // For osc_tinymce_config(), which a richtext field's configuration comes from.
 require_once ABS_PATH . 'oc-includes/osclass/helpers/hUtils.php';
 
-require_once ABS_PATH . 'oc-includes/osclass/classes/admin/ui/Field.php';
-require_once ABS_PATH . 'oc-includes/osclass/classes/admin/ui/Form.php';
+require_once ABS_PATH . 'oc-includes/classes/admin/ui/Field.php';
+require_once ABS_PATH . 'oc-includes/classes/admin/ui/Form.php';
 require_once ABS_PATH . 'oc-includes/osclass/helpers/hAdminUi.php';
 
 /** Capture what a helper prints. */
@@ -283,6 +284,12 @@ emits('a file field is a file picker', $html, '<input type="file"');
 // path disclosure for nothing.
 check('a file field carries no value', strpos($html, 'value=') === false, $html);
 
+$html = render(static function () {
+    osc_admin_field(array('type' => 'image', 'name' => 'logo', 'label' => 'Logo'));
+});
+emits('an image field is a Choose image button over a file input', $html, '<label class="btn btn-secondary btn-sm field-image-choose" for="field-logo">Choose image</label>');
+check('and the file input is hidden visually, not removed', strpos($html, 'visually-hidden field-image-input') !== false && strpos($html, 'type="file"') !== false, $html);
+
 harness_section('an option can be disabled or keep its own id');
 $html = render(static function () {
     osc_admin_radio_group(array(
@@ -310,6 +317,13 @@ $html = render(static function () {
 });
 emits('labels the row separately', $html, '<div class="form-label"><label for="field-enabled">Comments</label>');
 emits('the control label sits beside the box', $html, 'class="form-label-checkbox"');
+
+$disabledHtml = render(static function () {
+    osc_admin_field(array('type' => 'checkbox', 'name' => 'on', 'label' => 'On', 'disabled' => true));
+    osc_admin_field(array('type' => 'checkbox', 'name' => 'off', 'label' => 'Off'));
+});
+emits('a disabled checkbox is drawn disabled', $disabledHtml, 'name="on" id="field-on" value="1" disabled');
+check('and an ordinary one is not', substr_count($disabledHtml, 'disabled') === 1, $disabledHtml);
 emits('is checked', $html, 'checked="checked"');
 check('the label is printed once', substr_count($html, 'Enable the thing') === 1, $html);
 // A checkbox label sometimes has to carry a link; label_html is that slot, named so the
@@ -459,11 +473,11 @@ $section = render(static function () {
     osc_admin_form_section('Notifications', array('intro' => 'Who hears about what.'));
 });
 // A section is inside the page head, not a second one: h3, not h2.
-emits('a section is an h3', $section, '<h3 class="render-title">Notifications</h3>');
+emits('a section under an in-page title is an h3', $section, '<h3 id="s-notifications" class="render-title osc-section-title">Notifications</h3>');
 emits('with its intro under it', $section, '<p class="form-intro">Who hears about what.</p>');
-emits('and can be spaced from the block above', render(static function () {
+emits('spaced is accepted and ignored', render(static function () {
     osc_admin_form_section('Later', array('spaced' => true));
-}), '<h3 class="render-title separate-top">Later</h3>');
+}), '<h3 id="s-later" class="render-title osc-section-title">Later</h3>');
 
 harness_section('custom');
 $html = render(static function () {
@@ -572,8 +586,8 @@ emits('a field with no row label still labels the row with its own', $html, '<la
 harness_section('the length hint, and the mirror it depends on');
 // Field keeps its own copy of the purified-type list so a markup primitive need not load
 // the settings registry. The copy is only safe while it stays a copy.
-require_once ABS_PATH . 'oc-includes/osclass/classes/base/Registry.php';
-require_once ABS_PATH . 'oc-includes/osclass/classes/settings/SettingsPageRegistry.php';
+require_once ABS_PATH . 'oc-includes/classes/core/base/Registry.php';
+require_once ABS_PATH . 'oc-includes/classes/core/settings/SettingsPageRegistry.php';
 $mirror = new ReflectionClassConstant('mindstellar\\admin\\ui\\Field', 'PURIFIED_TYPES');
 pin(
     'Field\'s purified-type list still matches the registry it mirrors',
@@ -808,7 +822,7 @@ check('and the accepted one does not', strpos($html, 'field-en_US-s_title-error'
 emits(
     'the tab marks the locale whose panel holds it',
     $html,
-    '<li data-osc-tab-error title="Espanol: this page needs a title here."><a href="#field-s_title-es_ES">'
+    '<li role="presentation" data-osc-tab-error title="Espanol: this page needs a title here."><a href="#field-s_title-es_ES">'
 );
 pin('and only that one', 1, substr_count($html, 'data-osc-tab-error'));
 

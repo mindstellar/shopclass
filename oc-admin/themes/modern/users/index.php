@@ -15,6 +15,7 @@
 
 osc_admin_page(array(
     'section' => __('Users'),
+    'heading' => __('Manage users'),
     'title'   => __('Manage users'),
     'help'    => __('Add, edit or delete information associated to registered users. Keep in mind that deleting a user also '
                     . 'deletes all the listings the user published.'),
@@ -83,8 +84,7 @@ $rows        = $aData['aRows'];
 $withFilters = __get('withFilters');
 ?>
 <?php osc_current_admin_theme_path('parts/header.php'); ?>
-    <?php osc_admin_page_head(__('Manage users')); ?>
-    <div class="relative">
+    <?php osc_admin_body_open(array('class' => 'relative')); ?>
         <?php osc_admin_list_filter(array(
                 'page'     => 'users',
                 'id'       => 'shortcut-filters',
@@ -115,58 +115,28 @@ $withFilters = __get('withFilters');
             )); ?>
         <form id="datatablesForm" action="<?php echo osc_admin_base_url(true); ?>" method="post">
             <input type="hidden" name="page" value="users"/>
-            <div class="table-contains-actions">
-                <table class="table" cellpadding="0" cellspacing="0">
-                    <thead>
-                    <tr>
-                        <?php foreach ($columns as $k => $v) {
-                            if ($direction === 'desc') {
-                                echo '<th class="col-' . $k . ' ' . ($sort == $k ? ('sorting_desc') : '') . '">' . $v . '</th>';
-                            } else {
-                                echo '<th class="col-' . $k . ' ' . ($sort == $k ? ('sorting_asc') : '') . '">' . $v . '</th>';
-                            }
-                        } ?>
-                    </tr>
-                    </thead>
-                    <tbody>
-                    <?php if (count($rows) > 0) { ?>
-                        <?php foreach ($rows as $key => $row) { ?>
-                            <tr class="<?php echo implode(
-                                ' ',
-                                osc_apply_filter('datatable_user_class', array(), $aRawRows[$key], $row)
-                            ); ?>">
-                                <?php foreach ($row as $k => $v) { ?>
-                                    <?php // Status becomes a badge. Wrapped here in the theme, not in the DataTable, so the
-                                              // `users_processing_row` filter still hands plugins the plain word.?>
-                                    <td class="col-<?php echo $k; ?>" data-col-name="<?php echo osc_admin_col_name($columns, $k); ?>"><?php
-                                            echo $k === 'status' ? '<span class="osc-status">' . $v . '</span>' : $v;
-                                    ?></td>
-                                <?php } ?>
-                            </tr>
-                        <?php } ?>
-                    <?php } elseif ($withFilters) { ?>
-                        <?php osc_admin_table_empty(count($columns), array(
-                            'icon'  => 'bi-people',
-                            'title' => __('No results for this filter'),
-                        )); ?>
-                    <?php } else { ?>
-                        <?php osc_admin_table_empty(count($columns), array(
-                            'icon'   => 'bi-people',
-                            'title'  => __('No users yet'),
-                            'text'   => __('Registered users will appear here once they sign up or you add them.'),
-                            'action' => array(
-                                'label'   => __('Add'),
-                                'url'     => osc_admin_base_url(true) . '?page=users&action=create',
-                                'variant' => 'primary',
-                            ),
-                        )); ?>
-                    <?php } ?>
-                    </tbody>
-                </table>
-                <div id="table-row-actions"></div> <!-- used for table actions -->
-            </div>
+            <?php
+            osc_admin_data_table($aData, array(
+                'sort'      => $sort,
+                'direction' => $direction,
+                'row_class' => static fn ($key, $row) => osc_apply_filter('datatable_user_class', array(), $aRawRows[$key], $row),
+                'empty'     => $withFilters
+                    ? array(
+                        'title' => __('No results for this filter'),
+                    )
+                    : array(
+                        'title'  => __('No users yet'),
+                        'text'   => __('Registered users will appear here once they sign up or you add them.'),
+                        'action' => array(
+                            'label'   => __('Add'),
+                            'url'     => osc_admin_base_url(true) . '?page=users&action=create',
+                            'variant' => 'primary',
+                        ),
+                    ),
+            ));
+            ?>
         </form>
-    </div>
+    <?php osc_admin_body_close(); ?>
 <?php
 osc_admin_pagination($aData);
 ?>
@@ -182,22 +152,22 @@ osc_admin_pagination($aData);
                         <div class="row row-cols-lg-2">
                             <div class="col-lg-6">
                                 <div class="row-wrapper">
-                                    <?php osc_admin_form_row_open(__('Email')); ?>
+                                    <?php osc_admin_form_row_open(__('Email'), array('for' => 's_email')); ?>
                                             <input id="s_email" name="s_email" type="text"
                                                    placeholder="<?php echo osc_esc_html(__('Any e-mail')); ?>"
                                                    value="<?php echo osc_esc_html(Params::getParamString('s_email')); ?>"/>
                                     <?php osc_admin_form_row_close(); ?>
-                                    <?php osc_admin_form_row_open(__('Name')); ?>
+                                    <?php osc_admin_form_row_open(__('Name'), array('for' => 's_name')); ?>
                                             <input id="s_name" name="s_name" type="text"
                                                    placeholder="<?php echo osc_esc_html(__('Any name')); ?>"
                                                    value="<?php echo osc_esc_html(Params::getParamString('s_name')); ?>"/>
                                     <?php osc_admin_form_row_close(); ?>
-                                    <?php osc_admin_form_row_open(__('Username')); ?>
+                                    <?php osc_admin_form_row_open(__('Username'), array('for' => 's_username')); ?>
                                             <input id="s_username" name="s_username" type="text"
                                                    placeholder="<?php echo osc_esc_html(__('Any username')); ?>"
                                                    value="<?php echo osc_esc_html(Params::getParamString('s_username')); ?>"/>
                                     <?php osc_admin_form_row_close(); ?>
-                                    <?php osc_admin_form_row_open(__('Active')); ?>
+                                    <?php osc_admin_form_row_open(__('Active'), array('for' => 'b_active')); ?>
                                             <select id="b_active" name="b_active">
                                                 <option value="" <?php echo((Params::getParam('b_active') == '')
                                                     ? 'selected="selected"' : '') ?>><?php _e('Choose an option'); ?></option>
@@ -214,7 +184,7 @@ osc_admin_pagination($aData);
                                     <?php // Country picks from a closed list; region and city suggest
                                           // through the data-ac attributes ui-common.js reads, so this
                                           // screen no longer carries its own copy of that wiring.?>
-                                    <?php osc_admin_form_row_open(__('Country')); ?>
+                                    <?php osc_admin_form_row_open(__('Country'), array('for' => 'countryId')); ?>
                                             <select id="countryId" name="countryId" class="form-select"
                                                     data-osc-clears="#regionId,#region,#cityId,#city">
                                                 <option value=""><?php _e('Any country'); ?></option>
@@ -227,7 +197,7 @@ osc_admin_pagination($aData);
                                                 <?php } ?>
                                             </select>
                                     <?php osc_admin_form_row_close(); ?>
-                                    <?php osc_admin_form_row_open(__('Region')); ?>
+                                    <?php osc_admin_form_row_open(__('Region'), array('for' => 'region')); ?>
                                             <input id="region" name="region" type="text" class="form-control"
                                                    placeholder="<?php echo osc_esc_html(__('Any region')); ?>"
                                                    value="<?php echo osc_esc_html(Params::getParamString('region')); ?>"
@@ -240,7 +210,7 @@ osc_admin_pagination($aData);
                                             <input id="regionId" name="regionId" type="hidden"
                                                    value="<?php echo osc_esc_html(Params::getParamString('regionId')); ?>"/>
                                     <?php osc_admin_form_row_close(); ?>
-                                    <?php osc_admin_form_row_open(__('City')); ?>
+                                    <?php osc_admin_form_row_open(__('City'), array('for' => 'city')); ?>
                                             <input id="city" name="city" type="text" class="form-control"
                                                    placeholder="<?php echo osc_esc_html(__('Any city')); ?>"
                                                    value="<?php echo osc_esc_html(Params::getParamString('city')); ?>"
@@ -252,7 +222,7 @@ osc_admin_pagination($aData);
                                             <input id="cityId" name="cityId" type="hidden"
                                                    value="<?php echo osc_esc_html(Params::getParamString('cityId')); ?>"/>
                                     <?php osc_admin_form_row_close(); ?>
-                                    <?php osc_admin_form_row_open(__('Block')); ?>
+                                    <?php osc_admin_form_row_open(__('Block'), array('for' => 'b_enabled')); ?>
                                             <select id="b_enabled" name="b_enabled">
                                                 <option value="" <?php echo((Params::getParam('b_enabled') == '')
                                                     ? 'selected="selected"' : '') ?>><?php _e('Choose an option'); ?></option>

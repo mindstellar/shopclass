@@ -18,9 +18,23 @@ define('IS_AJAX', true);
  * Class CWebAjax
  */
 use mindstellar\auth\Actor;
+use mindstellar\container\Container;
+use mindstellar\exception\BlockedException;
+use mindstellar\exception\ConflictException;
+use mindstellar\exception\ForbiddenException;
+use mindstellar\exception\InvalidException;
+use mindstellar\exception\NotFoundException;
+use mindstellar\exception\RefusedException;
 use mindstellar\listing\ListingPolicy;
 use mindstellar\listing\PhotoService;
 use mindstellar\listing\UploadTmpStore;
+use mindstellar\live\LiveChannel;
+use mindstellar\live\LivePublisher;
+use mindstellar\location\LocationAutocompleteQuery;
+use mindstellar\messaging\MessageStore;
+use mindstellar\messaging\MessagingService;
+use mindstellar\push\PushSubscriptions;
+use mindstellar\storage\ResourceUploader;
 use mindstellar\utility\AjaxResponse;
 
 class CWebAjax extends BaseModel
@@ -43,6 +57,15 @@ class CWebAjax extends BaseModel
         'custom'                      => 'custom',
         'check_username_availability' => 'checkUsername',
         'ajax_upload'                 => 'ajaxUpload',
+        'messages_send'               => 'messagesSend',
+        'messages_check'              => 'messagesCheck',
+        'messages_since'              => 'messagesSince',
+        'messages_live_auth'          => 'messagesLiveAuth',
+        'messages_typing'             => 'messagesTyping',
+        'push_worker'                 => 'pushWorker',
+        'push_subscribe'              => 'pushSubscribe',
+        'push_unsubscribe'            => 'pushUnsubscribe',
+        'push_status'                 => 'pushStatus',
     );
 
     /**
@@ -82,8 +105,7 @@ class CWebAjax extends BaseModel
      */
     private function regions(): void
     {
-        $regions = Region::getInstance()->findByCountry(Params::getParam('countryId'));
-        AjaxResponse::shared($regions);
+        AjaxResponse::localized(_osc_location_list(Region::getInstance()->findByCountry(Params::getParam('countryId')), 'region'));
     }
 
     /**
@@ -91,8 +113,7 @@ class CWebAjax extends BaseModel
      */
     private function cities(): void
     {
-        $cities = City::getInstance()->findByRegion(Params::getParamInt('regionId'));
-        AjaxResponse::shared($cities);
+        AjaxResponse::localized(_osc_location_list(City::getInstance()->findByRegion(Params::getParamInt('regionId')), 'city'));
     }
 
     /**
@@ -100,11 +121,11 @@ class CWebAjax extends BaseModel
      */
     private function location(): void
     {
-        $cities = City::getInstance()->ajax(Params::getParamString('term'));
+        $cities = LocationAutocompleteQuery::inLocale(osc_current_ui_locale())->cities(Params::getParamString('term'));
         foreach ($cities as $k => $city) {
             $cities[$k]['label'] = $city['label'] . ' (' . $city['region'] . ')';
         }
-        AjaxResponse::shared($cities);
+        AjaxResponse::localized($cities);
     }
 
     /**
@@ -112,8 +133,7 @@ class CWebAjax extends BaseModel
      */
     private function locationCountries(): void
     {
-        $countries = Country::getInstance()->ajax(Params::getParamString('term'));
-        AjaxResponse::shared($countries);
+        AjaxResponse::localized(LocationAutocompleteQuery::inLocale(osc_current_ui_locale())->countries(Params::getParamString('term')));
     }
 
     /**
@@ -132,9 +152,8 @@ class CWebAjax extends BaseModel
      */
     private function locationRegions(): void
     {
-        $regions = Region::getInstance()
-            ->ajax(Params::getParamString('term'), Params::getParamString('country'));
-        AjaxResponse::shared($regions);
+        AjaxResponse::localized(LocationAutocompleteQuery::inLocale(osc_current_ui_locale())
+            ->regions(Params::getParamString('term'), Params::getParamString('country')));
     }
 
     /**
@@ -142,10 +161,8 @@ class CWebAjax extends BaseModel
      */
     private function locationCities(): void
     {
-        $cities =
-        // @phpstan-ignore argument.type (region may be an id or a name)
-            City::getInstance()->ajax(Params::getParamString('term'), Params::getParamString('region'));
-        AjaxResponse::shared($cities);
+        AjaxResponse::localized(LocationAutocompleteQuery::inLocale(osc_current_ui_locale())
+            ->cities(Params::getParamString('term'), Params::getParamString('region')));
     }
 
     /**
@@ -359,27 +376,11 @@ class CWebAjax extends BaseModel
             return;
         }
 
-        // auto rotate
-
-        $img = ImageProcessing::fromFile(osc_content_path() . 'uploads/temp/' . $filename);
-        $img->autoRotate();
-        try {
-            $img->saveToFile(
-                osc_content_path() . 'uploads/temp/auto_' . $filename,
-                $original['extension']
-            );
-        } catch (Exception $e) {
-            trigger_error($e->getMessage(), E_USER_NOTICE);
-            AjaxResponse::json(array('success' => false));
-            return;
-        }
-        try {
-            $img->saveToFile(
-                osc_content_path() . 'uploads/temp/' . $filename,
-                $original['extension']
-            );
-        } catch (Exception $e) {
-            trigger_error($e->getMessage(), E_USER_NOTICE);
+        // Turned upright and written once as the staged copy; the raw upload is not kept.
+        $temp   = osc_content_path() . 'uploads/temp/';
+        $staged = ResourceUploader::saveOriginal($temp . $filename, $temp . 'auto_' . $filename, $original['extension']);
+        @unlink($temp . $filename);
+        if (!$staged) {
             AjaxResponse::json(array('success' => false));
             return;
         }
@@ -396,7 +397,285 @@ class CWebAjax extends BaseModel
         if (!osc_is_web_user_logged_in() && !osc_is_admin_user_logged_in()) {
             \mindstellar\security\ActionThrottle::record('ajax_upload');
         }
-        echo htmlspecialchars(json_encode($result), ENT_NOQUOTES);
+        echo \mindstellar\utility\Escape::text(json_encode($result), ENT_NOQUOTES);
+    }
+
+    /**
+     * The signed-in visitor for a messages call; answers 401 or 403 and returns null otherwise.
+     */
+    private function messagingActor(): ?Actor
+    {
+        $actor = Actor::visitor();
+        if ($actor->userId() === null) {
+            AjaxResponse::json(array('error' => ForbiddenException::SIGN_IN, 'msg' => __('Sign in to use messages')), 401);
+
+            return null;
+        }
+        if (!osc_messaging_enabled()) {
+            AjaxResponse::json(array('error' => ForbiddenException::DISABLED, 'msg' => __('Messages are switched off on this site')), 403);
+
+            return null;
+        }
+
+        return $actor;
+    }
+
+    /**
+     * Send the reply a refused messages call gets: the exception's own status, and its reason as
+     * the error code.
+     */
+    private function messagingRefusal(RefusedException $e): void
+    {
+        $body = array('error' => 'refused', 'msg' => $e->getMessage());
+        if ($e instanceof ForbiddenException) {
+            $body['error'] = $e->reason() !== '' ? $e->reason() : 'forbidden';
+        } elseif ($e instanceof NotFoundException) {
+            $body['error'] = 'not_found';
+        } elseif ($e instanceof ConflictException) {
+            $body['error'] = $e->reason() !== '' ? $e->reason() : 'conflict';
+        } elseif ($e instanceof InvalidException) {
+            $body['error']  = ltrim($e->pointer(), '/') !== '' ? ltrim($e->pointer(), '/') : 'invalid';
+            $body['errors'] = $e->errors();
+        } elseif ($e instanceof BlockedException) {
+            $body['error']       = $e->isRateLimit() ? 'rate_limited' : 'login_blocked';
+            $body['retry_after'] = $e->retryAfter();
+            header('Retry-After: ' . $e->retryAfter());
+        }
+        AjaxResponse::json($body, $e->httpStatus());
+    }
+
+    /**
+     * Send a reply in a thread the visitor is in.
+     */
+    private function messagesSend(): void
+    {
+        if (Params::getServerParam('REQUEST_METHOD') !== 'POST') {
+            header('Allow: POST');
+            AjaxResponse::json(array('error' => 'method_not_allowed', 'msg' => __('Use POST')), 405);
+
+            return;
+        }
+        $actor = $this->messagingActor();
+        if ($actor === null) {
+            return;
+        }
+        osc_csrf_check();
+        try {
+            $sent = Container::root()->get(MessagingService::class)->reply(Params::getParamInt('id'), Params::getParamString('body', false, false, false), $actor);
+        } catch (RefusedException $e) {
+            $this->messagingRefusal($e);
+
+            return;
+        }
+        AjaxResponse::json(array('ok' => true, 'message' => $sent->message(), 'held' => $sent->held()));
+    }
+
+    /**
+     * The visitor's unread total and newest message time; 304 when the poll's tag is still current.
+     */
+    private function messagesCheck(): void
+    {
+        $actor = $this->messagingActor();
+        if ($actor === null) {
+            return;
+        }
+        // A push worker asks for the user who turned it on; another user signed in on that browser gets no count.
+        $for = Params::getParamInt('for');
+        if ($for > 0 && $for !== (int) $actor->userId()) {
+            AjaxResponse::json(array('error' => 'other_user'), 409);
+
+            return;
+        }
+        $activity = Container::root()->get(MessagingService::class)->activity((int) $actor->userId(), Params::getParamInt('id'));
+        $etag     = MessagingService::activityTag($activity);
+        header('Cache-Control: private, no-store');
+        header('ETag: ' . $etag);
+        if (osc_etag_matches((string) Params::getServerParam('HTTP_IF_NONE_MATCH', false, false), $etag)) {
+            http_response_code(304);
+
+            return;
+        }
+        AjaxResponse::json($activity);
+    }
+
+    /**
+     * The messages after the one the page already has. Only the site's own script marks the thread
+     * read: a link or image from another site cannot send X-Requested-With.
+     */
+    private function messagesSince(): void
+    {
+        $actor = $this->messagingActor();
+        if ($actor === null) {
+            return;
+        }
+        try {
+            $result = Container::root()->get(MessagingService::class)->since(Params::getParamInt('id'), Params::getParamInt('after'), $actor, 50, $this->isXhrRequest());
+        } catch (RefusedException $e) {
+            $this->messagingRefusal($e);
+
+            return;
+        }
+        $thread = $result['conversation'];
+        AjaxResponse::json(array(
+            'messages' => array_map(static fn (array $row): array => MessageStore::shape($row), $result['messages']),
+            'state'    => (string) $thread['s_state'],
+            'blocked'  => (int) $thread['b_buyer_blocked'] === 1 || (int) $thread['b_seller_blocked'] === 1,
+        ));
+    }
+
+    /**
+     * The visitor is typing in a thread: tell the other side. 204 whether a note went or not, so
+     * the reply says nothing about the thread; 404 for a thread the visitor is not in.
+     */
+    private function messagesTyping(): void
+    {
+        header('Cache-Control: no-store');
+        if (Params::getServerParam('REQUEST_METHOD') !== 'POST') {
+            header('Allow: POST');
+            AjaxResponse::json(array('error' => 'method_not_allowed', 'msg' => __('Use POST')), 405);
+
+            return;
+        }
+        $actor = $this->messagingActor();
+        if ($actor === null) {
+            return;
+        }
+        osc_csrf_check();
+        try {
+            Container::root()->get(MessagingService::class)->typing(Params::getParamInt('id'), $actor);
+        } catch (RefusedException $e) {
+            $this->messagingRefusal($e);
+
+            return;
+        }
+        http_response_code(204);
+    }
+
+    /**
+     * Whether the signed-in visitor may follow a live channel; nchan asks before it opens one.
+     * Only their own `user-<id>` channel, named in nchan's X-Channel-Id header, is allowed.
+     */
+    private function messagesLiveAuth(): void
+    {
+        header('Cache-Control: no-store');
+        if (Container::root()->get(LivePublisher::class)->mode() === 'off') {
+            http_response_code(404);
+
+            return;
+        }
+        $userId = Actor::visitor()->userId();
+        if ($userId === null) {
+            http_response_code(401);
+
+            return;
+        }
+        $channel = (string) Params::getServerParam('HTTP_X_CHANNEL_ID', false, false, false);
+        if (!osc_messaging_enabled() || LiveChannel::userId($channel) !== $userId) {
+            http_response_code(403);
+
+            return;
+        }
+        http_response_code(200);
+    }
+
+    /**
+     * The service worker script for browser notifications; 404 while they are off. It holds no
+     * user data, so a signed-out browser can still update it.
+     */
+    private function pushWorker(): void
+    {
+        if (!osc_push_enabled()) {
+            http_response_code(404);
+
+            return;
+        }
+        header('Content-Type: text/javascript; charset=utf-8');
+        header('Cache-Control: no-cache');
+        header('X-Content-Type-Options: nosniff');
+        readfile(ABS_PATH . 'oc-includes/assets/osclass/push-worker.js');
+    }
+
+    /**
+     * The signed-in visitor for a push call, or null after answering 401, 403 or 404 (push off);
+     * a POST call must be POST and carry a valid CSRF token.
+     */
+    private function pushActor(bool $post): ?Actor
+    {
+        $actor = $this->messagingActor();
+        if ($actor === null) {
+            return null;
+        }
+        if (!osc_push_enabled()) {
+            AjaxResponse::json(array('error' => 'not_found', 'msg' => __('Browser notifications are switched off on this site')), 404);
+
+            return null;
+        }
+        if ($post) {
+            if (Params::getServerParam('REQUEST_METHOD') !== 'POST') {
+                header('Allow: POST');
+                AjaxResponse::json(array('error' => 'method_not_allowed', 'msg' => __('Use POST')), 405);
+
+                return null;
+            }
+            osc_csrf_check();
+        }
+
+        return $actor;
+    }
+
+    /**
+     * Wake this browser for the visitor's new messages.
+     */
+    private function pushSubscribe(): void
+    {
+        $actor = $this->pushActor(true);
+        if ($actor === null) {
+            return;
+        }
+        try {
+            $id = Container::root()->get(PushSubscriptions::class)->add(
+                (int) $actor->userId(),
+                Params::getParamString('endpoint', false, false, false),
+                (string) Params::getServerParam('HTTP_USER_AGENT', false, false, false)
+            );
+        } catch (\InvalidArgumentException $e) {
+            AjaxResponse::json(array('error' => 'invalid', 'msg' => $e->getMessage()), 422);
+
+            return;
+        }
+        AjaxResponse::json(array('ok' => true, 'id' => $id));
+    }
+
+    /**
+     * Stop waking this browser.
+     */
+    private function pushUnsubscribe(): void
+    {
+        $actor = $this->pushActor(true);
+        if ($actor === null) {
+            return;
+        }
+        Container::root()->get(PushSubscriptions::class)->remove((int) $actor->userId(), Params::getParamString('endpoint', false, false, false));
+        AjaxResponse::json(array('ok' => true));
+    }
+
+    /**
+     * Whether the visitor's row for this browser is kept; finding it renews it for 90 days. Only
+     * the site's own script may ask, so another site cannot renew it.
+     */
+    private function pushStatus(): void
+    {
+        $actor = $this->pushActor(false);
+        if ($actor === null) {
+            return;
+        }
+        if (!$this->isXhrRequest()) {
+            AjaxResponse::json(array('error' => 'bad_request'), 400);
+
+            return;
+        }
+        $active = Container::root()->get(PushSubscriptions::class)->renew((int) $actor->userId(), Params::getParamString('endpoint', false, false, false));
+        AjaxResponse::json(array('active' => $active));
     }
 
     /**

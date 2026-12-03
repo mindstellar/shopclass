@@ -101,11 +101,11 @@ putenv('OSC_DISABLE_SELF_UPDATE=0');
 pin('even when the environment says otherwise', true, osc_self_update_disabled());
 putenv('OSC_DISABLE_SELF_UPDATE');
 
-$ajax      = (string) file_get_contents(ABS_PATH . 'oc-includes/osclass/classes/admin/ajax/UpdateAjax.php');
+$ajax      = (string) file_get_contents(ABS_PATH . 'oc-includes/classes/admin/ajax/UpdateAjax.php');
 $functions = (string) file_get_contents(ABS_PATH . 'oc-includes/osclass/functions.php');
 $footer    = (string) file_get_contents(ABS_PATH . 'oc-admin/themes/modern/functions.php');
 $upgrade   = (string) file_get_contents(ABS_PATH . 'oc-admin/themes/modern/tools/upgrade.php');
-$auto      = (string) file_get_contents(ABS_PATH . 'oc-includes/osclass/classes/upgrade/AutoSecurityUpdate.php');
+$auto      = (string) file_get_contents(ABS_PATH . 'oc-includes/classes/core/upgrade/AutoSecurityUpdate.php');
 
 check('the version check asks GitHub nothing on edge', (bool) preg_match(
     "/function checkVersion\\(\\): void\\s*\\{\\s*if \\(BuildInfo::isEdge\\(\\)\\) \\{\\s*AjaxResponse::json\\([^;]+;\\s*return;\\s*\\}/",
@@ -115,11 +115,26 @@ check('the toolbar offers no new version on edge', strpos($functions, '!empty($c
 check('the admin footer does not poll on edge', strpos($footer, '> (24 * 3600) && !\\mindstellar\\upgrade\\BuildInfo::isEdge()') !== false);
 check('the automatic security install stops when updates are off', strpos($auto, '|| osc_self_update_disabled()) {') !== false);
 check('the in-app upgrade refuses when updates are off', strpos($ajax, 'if (osc_self_update_disabled()) {') !== false
-    && substr_count($ajax, '$result = self::refusal();') === 2);
+    && substr_count($ajax, '$result = self::refusal();') === 1
+    && substr_count($ajax, 'AjaxResponse::json(self::replaceFiles(') === 1);
 $edgeAt = strpos($upgrade, 'if (BuildInfo::isEdge()) {');
 check('the update screen says how an edge build updates, ahead of the container message', $edgeAt !== false
     && strpos($upgrade, "__('This is an edge build. Update it by pulling the :edge image.')", $edgeAt) !== false
     && $edgeAt < strpos($upgrade, '} elseif ($selfUpdateOff) {'));
+
+harness_section('the update screen on a container image');
+
+pin('a newer release names the image tag to deploy',
+    'Shopclass 7.1.0 is available. You have 7.0.9. Deploy the image ghcr.io/mindstellar/shopclass:7.1.0.',
+    BuildInfo::imageUpdateText('7.0.9', '7.1.0'));
+pin('no newer release: up to date', 'Shopclass is up to date. You have version 7.1.0.', BuildInfo::imageUpdateText('7.1.0', ''));
+$intro = strpos($upgrade, 'if ($selfUpdateOff) {');
+check('with updates off the screen does not offer the auto-upgrade', $intro !== false
+    && $intro < strpos($upgrade, 'can be auto-upgraded')
+    && $intro < strpos($upgrade, '} else {', $intro)
+    && strpos($upgrade, 'can be auto-upgraded') > strpos($upgrade, '} else {', $intro));
+check('the container message uses the image wording', strpos($upgrade, 'BuildInfo::imageUpdateText(') !== false);
+check('and keeps the translated container sentence', strpos($upgrade, "__('This installation runs from a container image. Update by deploying a newer image tag; the database is migrated automatically when the container starts.')") !== false);
 
 array_map('unlink', glob($dir . '/*.php'));
 @rmdir($dir);

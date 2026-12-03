@@ -162,10 +162,10 @@ $mk = static function (array $o) use ($admin, $p, $locale, &$label): int {
          (fk_i_user_id, fk_i_category_id, dt_pub_date, dt_mod_date, f_price, i_price, fk_c_currency_code,
           s_contact_name, s_contact_email, s_ip, b_premium, b_enabled, b_active, b_spam, s_secret, dt_expiration)
          VALUES (?, ?, DATE_SUB(NOW(), INTERVAL ? HOUR), DATE_SUB(NOW(), INTERVAL ? MINUTE), ?, ?, 'USD', 'Seller', ?, '127.0.0.1', ?, ?, 1, ?, ?,
-                 IF(?, DATE_SUB(NOW(), INTERVAL 1 DAY), DATE_ADD(NOW(), INTERVAL 30 DAY)))",
-        'iiiidisiiisi',
+                 IF(?, DATE_SUB(NOW(), INTERVAL 1 DAY), DATE_ADD(NOW(), INTERVAL 720 + ? HOUR)))",
+        'iiiidisiiisii',
         array($o['user'], $o['cat'], $o['hours'], 20 - $o['hours'], $o['price'], (int)round($o['price'] * 1000000), $o['email'],
-              $o['premium'], $o['enabled'], $o['spam'], 'sec' . $o['key'], $o['expired'] ? 1 : 0)
+              $o['premium'], $o['enabled'], $o['spam'], 'sec' . $o['key'], $o['expired'] ? 1 : 0, $o['hours'])
     );
     seed_exec(
         $admin,
@@ -1031,7 +1031,7 @@ $by = static fn (string $type): string => "{$p}t_item.pk_i_id IN (SELECT fk_i_it
 foreach (array(
     'TEXTAREA'     => array("it's", $by('TEXTAREA') . "$m.s_value LIKE '%it\\'s%')"),
     'DROPDOWN'     => array('red', $by('DROPDOWN') . "$m.s_value = 'red')"),
-    'CHECKBOX'     => array('1', $by('CHECKBOX') . "$m.s_value = 1)"),
+    'CHECKBOX'     => array('1', $by('CHECKBOX') . "$m.s_value = '1')"),
     'DATE'         => array((string)$day, $by('DATE') . "$m.s_value >= $dayStart AND $m.s_value <= " . ($dayStart + 86399) . ')'),
     'DATEINTERVAL' => array(array('from' => (string)$day, 'to' => (string)($day + 5)), "{$p}t_item.pk_i_id IN (select a.fk_i_item_id from ("
         . "SELECT fk_i_item_id FROM $m WHERE $m.fk_i_field_id = {$fields['DATEINTERVAL']} AND $day >= $m.s_value AND s_multi = 'from') a where a.fk_i_item_id IN ("
@@ -1056,6 +1056,16 @@ $s = new Search();
 $s->addFieldFilter($fields['DROPDOWN'], array('type' => 'DROPDOWN', 'op' => 'eq', 'value' => 'a'), $p . "t_item.pk_i_id > 0");
 $s->addFieldFilter($fields['DROPDOWN'], array('type' => 'DROPDOWN', 'op' => 'eq', 'value' => 'b'), $p . "t_item.pk_i_id > 1");
 pin('a second filter on one field makes it raw SQL', true, $s->filters()->rawSql);
+
+harness_section('a listing with no price sorts last');
+$admin->query("UPDATE {$p}t_item SET i_price = NULL WHERE pk_i_id = $tv");
+foreach (array('ASC', 'DESC') as $direction) {
+    $s = new Search();
+    $s->order('i_price', $direction);
+    $ids = $run($s)['ids'];
+    pin('price ' . $direction . ' ends with the priceless listing', 'tv', end($ids));
+}
+$admin->query("UPDATE {$p}t_item SET i_price = 150000000 WHERE pk_i_id = $tv");
 
 harness_section('the legacy $dao is built only when read');
 $built = static fn (DAO $model): bool => array_key_exists('dao', get_object_vars($model));

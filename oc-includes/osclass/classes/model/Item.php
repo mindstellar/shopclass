@@ -12,7 +12,11 @@
  * SPDX-License-Identifier: GPL-3.0-or-later
  */
 
+use mindstellar\container\Container;
 use mindstellar\database\Db;
+use mindstellar\listing\ListingStats;
+use mindstellar\listing\ListingStatus;
+use mindstellar\location\LocationNames;
 
 /**
  * Model database for Item table
@@ -67,6 +71,45 @@ class Item extends DAO
     public static function newInstance()
     {
         return self::getInstance();
+    }
+
+    /**
+     * A row inserted without dt_first_pub_date gets its publish date there, so it never reads
+     * as a listing waiting for payment. Only ListingService writes that column as NULL.
+     *
+     * @param array<string,mixed> $values
+     *
+     * @return bool
+     */
+    public function insert($values)
+    {
+        return parent::insert(self::withFirstPubDate($values));
+    }
+
+    /**
+     * As insert(), returning the new id.
+     *
+     * @param array<string,mixed> $values
+     *
+     * @return int the new row's id, or 0 when the insert wrote no row
+     */
+    public function insertGetId($values)
+    {
+        return parent::insertGetId(self::withFirstPubDate($values));
+    }
+
+    /**
+     * @param array<string,mixed> $values
+     *
+     * @return array<string,mixed>
+     */
+    private static function withFirstPubDate(array $values): array
+    {
+        if (!array_key_exists('dt_first_pub_date', $values)) {
+            $values['dt_first_pub_date'] = $values['dt_pub_date'] ?? date('Y-m-d H:i:s');
+        }
+
+        return $values;
     }
 
     /**
@@ -135,7 +178,7 @@ class Item extends DAO
     {
         if (!empty($items)) {
             if (null === $prefLocale) {
-                $prefLocale = OC_ADMIN ? osc_current_admin_locale() : osc_current_user_locale();
+                $prefLocale = osc_current_ui_locale();
             }
             $items = $this->extendItemDescription($items, $prefLocale, $descriptions);
             $items = $this->extendCategoryName($items, $prefLocale);
@@ -157,6 +200,7 @@ class Item extends DAO
                 }
                 $items[$k] = $aItem;
             }
+            $items = Container::root()->get(LocationNames::class)->translateRows($items, (string) $prefLocale);
         }
 
         return $items;
@@ -726,6 +770,11 @@ class Item extends DAO
         switch ($itemType) {
             case 'blocked':
                 $this->addWhereByOptions(['DISABLED'], $conditions, $params);
+                $this->pushWhere($conditions, $params, 'NOT ' . ListingStatus::heldSql('i.'));
+
+                return;
+            case 'unpaid':
+                $this->pushWhere($conditions, $params, ListingStatus::heldSql('i.'));
 
                 return;
             case 'active':
@@ -745,6 +794,7 @@ class Item extends DAO
             case 'pending':
             case 'pending_validate':
                 $this->addWhereByOptions(['INACTIVE'], $conditions, $params);
+                $this->pushWhere($conditions, $params, 'NOT ' . ListingStatus::heldSql('i.'));
 
                 return;
             case 'premium':
@@ -971,7 +1021,7 @@ class Item extends DAO
      * Update dt_expiration field, using $expiration_time
      *
      * @param int        $id
-     * @param int|string $expiration_time could be interget (number of days) or directly a date
+     * @param int|string $expiration_time days after the publish date (0 = never ends), or a date
      * @param bool       $do_stats
      *
      * @return string|false new date expiration, false if error occurs
@@ -979,7 +1029,13 @@ class Item extends DAO
      */
     public function updateExpirationDate($id, $expiration_time, $do_stats = true)
     {
-        if (!$expiration_time) {
+        $days = is_int($expiration_time) || (is_string($expiration_time) && ctype_digit($expiration_time))
+            ? (int)$expiration_time
+            : null;
+        if ($days === null && (!is_string($expiration_time) || trim($expiration_time) === '')) {
+            return false;
+        }
+        if ($days !== null && $days < 0) {
             return false;
         }
 
@@ -996,15 +1052,15 @@ class Item extends DAO
         if ($item !== null) {
             $item        = Db::stringifyRow($item);
             $counted_old = osc_item_is_counted($item);
-            if (ctype_digit($expiration_time)) {
-                if ($expiration_time > 0) {
+            if ($days !== null) {
+                if ($days > 0) {
                     // A DATE_ADD(...) expression must reach the column UNquoted:
                     // the table name is a fixed identifier and the interval days
                     // are (int)-cast, so the expression is written inline. The
                     // pk_i_id filter is bound.
                     $sql    = 'UPDATE ' . $this->getTableName()
                         . ' SET dt_expiration = DATE_ADD(' . $this->getTableName() . '.dt_pub_date, INTERVAL '
-                        . (int)$expiration_time . ' DAY) WHERE pk_i_id = ?';
+                        . $days . ' DAY) WHERE pk_i_id = ?';
                     $params = array($id);
                 } else {
                     $sql    = 'UPDATE ' . $this->getTableName() . ' SET dt_expiration = ? WHERE pk_i_id = ?';
@@ -1054,21 +1110,9 @@ class Item extends DAO
                 $counted = osc_item_is_counted(array('dt_expiration' => $_item['dt_expiration']) + $item);
                 if ($counted !== $counted_old) {
                     if (!$counted) {
-                        if ($_item['fk_i_user_id'] != null) {
-                            User::getInstance()->decreaseNumItems($_item['fk_i_user_id']);
-                        }
-                        CategoryStats::getInstance()->decreaseNumItems($_item['fk_i_category_id']);
-                        CountryStats::getInstance()->decreaseNumItems($_item['fk_c_country_code']);
-                        RegionStats::getInstance()->decreaseNumItems($_item['fk_i_region_id']);
-                        CityStats::getInstance()->decreaseNumItems($_item['fk_i_city_id']);
+                        ListingStats::decrease($_item, false);
                     } else {
-                        if ($_item['fk_i_user_id'] != null) {
-                            User::getInstance()->increaseNumItems($_item['fk_i_user_id']);
-                        }
-                        CategoryStats::getInstance()->increaseNumItems($_item['fk_i_category_id']);
-                        CountryStats::getInstance()->increaseNumItems($_item['fk_c_country_code']);
-                        RegionStats::getInstance()->increaseNumItems($_item['fk_i_region_id']);
-                        CityStats::getInstance()->increaseNumItems($_item['fk_i_city_id']);
+                        ListingStats::increase($_item, false);
                     }
                 }
 
@@ -1172,7 +1216,7 @@ class Item extends DAO
     }
 
     /**
-     * Return meta fields for a given item
+     * The meta fields visitors may see for an item, keyed by field id.
      *
      * @param int $id Item id
      *
@@ -1180,27 +1224,7 @@ class Item extends DAO
      */
     public function metaFields($id)
     {
-        $metaFields = Field::getInstance()->findByItem($id);
-        if (empty($metaFields)) {
-            return [];
-        }
-        $aTemp = $metaFields;
-
-        $array = array();
-        // prepare data - date interval - from <-> to
-        foreach ($aTemp as $value) {
-            if ($value['e_type'] === 'DATEINTERVAL') {
-                $aValue = array();
-                if (isset($array[$value['pk_i_id']])) {
-                    $aValue = $array[$value['pk_i_id']]['s_value'];
-                }
-                $aValue[$value['s_multi']] = $value['s_value'];
-                $value['s_value']          = $aValue;
-            }
-            $array[$value['pk_i_id']] = $value;
-        }
-
-        return $array;
+        return \mindstellar\fields\FieldQuery::forItem((int) $id);
     }
 
     /**
@@ -1255,7 +1279,7 @@ class Item extends DAO
         // stranding it with none.
         $resources = ItemResource::getInstance()->getAllResourcesFromItem($id);
 
-        // t_item_moderation_log, t_item_report_log and the photos in t_resource carry no
+        // t_item_moderation_log, t_item_report_log, t_item_variant and the photos in t_resource carry no
         // foreign key to the item, so only this removes them. t_item_comment is RESTRICT
         // and must go first; the rest cascade, and stay listed for installs whose foreign
         // keys were never created.
@@ -1267,6 +1291,7 @@ class Item extends DAO
             't_item_meta',
             't_item_moderation_log',
             't_item_report_log',
+            't_item_variant',
         );
 
         try {
@@ -1275,6 +1300,7 @@ class Item extends DAO
                     Db::table(DB_TABLE_PREFIX . $depTable)->where('fk_i_item_id', $id)->delete();
                 }
                 Db::table(DB_TABLE_PREFIX . 't_resource')->where('s_owner_type', ItemResource::OWNER)->where('i_owner_id', $id)->delete();
+                \mindstellar\listing\ListingHoldJobs::cancel((int) $id);
 
                 // Not parent::deleteByPrimaryKey(): the inherited DAO reports a failed
                 // delete by returning false rather than raising, and a plain return
@@ -1296,13 +1322,7 @@ class Item extends DAO
         // meant a delete that failed still took the listing out of every total, and
         // the numbers stayed wrong until the next stats rebuild.
         if (osc_item_is_counted($item)) {
-            if ($item['fk_i_user_id'] != null) {
-                User::getInstance()->decreaseNumItems($item['fk_i_user_id']);
-            }
-            CategoryStats::getInstance()->decreaseNumItems($item['fk_i_category_id']);
-            CountryStats::getInstance()->decreaseNumItems($item['fk_c_country_code']);
-            RegionStats::getInstance()->decreaseNumItems($item['fk_i_region_id']);
-            CityStats::getInstance()->decreaseNumItems($item['fk_i_city_id']);
+            ListingStats::decrease($item, false);
         }
 
         Plugins::runHook('delete_item', $id);
@@ -1448,7 +1468,7 @@ class Item extends DAO
     public function extendCategoryName($items, $prefLocale = null)
     {
         if (null === $prefLocale) {
-            $prefLocale = OC_ADMIN ? osc_current_admin_locale() : osc_current_user_locale();
+            $prefLocale = osc_current_ui_locale();
         }
         $results = array();
         // get categoryIds from items
@@ -1548,7 +1568,7 @@ class Item extends DAO
     {
         if (!empty($items)) {
             if (null === $prefLocale) {
-                $prefLocale = OC_ADMIN ? osc_current_admin_locale() : osc_current_user_locale();
+                $prefLocale = osc_current_ui_locale();
             }
             try {
                 $descriptions ??= (new \mindstellar\listing\ListingQuery())->descriptions(array_column($items, 'pk_i_id'));

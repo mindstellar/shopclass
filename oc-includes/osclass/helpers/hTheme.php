@@ -32,6 +32,9 @@ function osc_admin_render_theme_url($file = '')
  * nobody registers reads as unsupported and core falls back to what it did
  * before.
  *
+ * Known features include 'category-depth' (int >= 1): how many levels of categories the theme
+ * shows. Without it the category tree has no limit.
+ *
  * @param string $feature Slug, [a-z0-9_-]+, max 60 chars.
  * @param mixed  $args    Feature arguments, or true for a bare flag.
  */
@@ -64,6 +67,22 @@ function osc_theme_supports(string $feature)
 function osc_remove_theme_support(string $feature): void
 {
     \mindstellar\theme\ThemeSupports::getInstance()->remove($feature);
+}
+
+/**
+ * Whether core prints its own styles for its fallback pages and the comments block.
+ *
+ * True unless the theme opted out with osc_add_theme_support('core-styles', false),
+ * so a theme that declares nothing keeps core's styles. Core's standalone page,
+ * shown when the theme has no chrome, keeps its styles either way.
+ *
+ * @return bool
+ */
+function osc_core_styles_enabled(): bool
+{
+    $supports = \mindstellar\theme\ThemeSupports::getInstance();
+
+    return !$supports->has('core-styles') || $supports->get('core-styles') !== false;
 }
 
 /**
@@ -114,11 +133,10 @@ function osc_theme_template_paths(): array
         $paths[] = $active;
     }
 
-    $info = $themes->loadThemeInfo($themes->getCurrentTheme());
-    if (is_array($info) && isset($info['template']) && $info['template'] !== ''
-        && \mindstellar\utility\Validate::packageName($info['template'])
-    ) {
-        $parent = osc_themes_path() . $info['template'] . '/';
+    // parentOf() reads only the header line and is shared with the theme loader for the request.
+    $template = $themes->parentOf((string) $themes->getCurrentTheme());
+    if ($template !== '') {
+        $parent = osc_themes_path() . $template . '/';
         if (is_dir($parent)) {
             $paths[] = $parent;
         }
@@ -442,11 +460,16 @@ function osc_gui_view(string $themeView, string $contentFile, array $opts = arra
         // The sheet belongs in <head>, and every bundled theme runs this hook
         // there. The call after osc_get_header() covers a theme that does not:
         // print-once makes whichever ran second a no-op.
-        osc_add_hook('header', static function () use ($tone) {
-            osc_gui_print_style($tone);
-        });
+        $styled = osc_core_styles_enabled();
+        if ($styled) {
+            osc_add_hook('header', static function () use ($tone) {
+                osc_gui_print_style($tone);
+            });
+        }
         osc_get_header();
-        osc_gui_print_style($tone);
+        if ($styled) {
+            osc_gui_print_style($tone);
+        }
         echo '<div class="oe-page"><div class="oe-doc">';
         if ($heading !== '') {
             echo '<h1 class="oe-h1">' . osc_esc_html($heading) . '</h1>';
@@ -493,6 +516,11 @@ function osc_gui_view(string $themeView, string $contentFile, array $opts = arra
 function osc_gui_custom_heading(): string
 {
     $title = trim((string) Rewrite::getInstance()->get_title());
+    if ($title === '' || $title === 'Custom') {
+        // Opened as ?page=custom&route=<id>, no friendly URL matched, so the title is the route's own.
+        $routes = Rewrite::getInstance()->getRoutes();
+        $title  = trim((string) ($routes[Params::getParamString('route')]['title'] ?? ''));
+    }
 
     return ($title === '' || $title === 'Custom') ? _m('Your account') : $title;
 }
@@ -523,6 +551,8 @@ function osc_gui_account_view(string $themeView): bool
         'user-dashboard.php'       => array('heading' => _m('Dashboard')),
         'user-items.php'           => array('heading' => _m('Your listings')),
         'user-alerts.php'          => array('heading' => _m('Alerts')),
+        'user-messages.php'        => array('heading' => _m('Messages')),
+        'user-conversation.php'    => array('heading' => _m('Conversation')),
         'user-profile.php'         => array('heading' => _m('Your profile')),
         // One page, three routes. Each is a single setting answering the same
         // question -- how do I sign in -- so they share a destination rather than
@@ -538,6 +568,7 @@ function osc_gui_account_view(string $themeView): bool
         'user-public-profile.php'  => array('heading' => (string) osc_user_name()),
         'user-custom.php'          => array('heading' => osc_gui_custom_heading()),
         'user-api_access.php'      => array('heading' => _m('API access')),
+        'user-addresses.php'       => array('heading' => _m('Addresses')),
         'user-delete_account.php'  => array(
             'heading' => _m('Delete your account'),
             'tone'    => 'danger',
@@ -550,8 +581,6 @@ function osc_gui_account_view(string $themeView): bool
         return false;
     }
 
-    // user-delete_account keeps its original partial path: it shipped in 6.3.0's
-    // first phase and a theme may already include it through that name.
     // A page may serve more than one route, so the map names its partial where the
     // two differ. user-delete_account keeps its original path: it shipped in
     // 6.3.0's first phase and a theme may already include it through that name.
@@ -653,6 +682,14 @@ function osc_body_class_list($class = ''): array
         if (function_exists($test) && $test()) {
             $classes[] = 'user';
             $classes[] = $name;
+        }
+    }
+
+    if (function_exists('osc_is_messages_page') && osc_is_messages_page()) {
+        $classes[] = 'user';
+        $classes[] = 'messages';
+        if (Params::getParamInt('id') > 0) {
+            $classes[] = 'messages-chat';
         }
     }
 
@@ -799,6 +836,14 @@ function osc_head(): void
         echo osc_api_session_meta();
     }
 
+    if (function_exists('osc_customiser_preview') && osc_customiser_preview()) {
+        // The origin the preview frame accepts customiser messages from.
+        $admin  = (string) parse_url(osc_admin_base_url(), PHP_URL_SCHEME) . '://' . (string) parse_url(osc_admin_base_url(), PHP_URL_HOST);
+        $port   = parse_url(osc_admin_base_url(), PHP_URL_PORT);
+        $admin .= $port !== null && $port !== false ? ':' . (int) $port : '';
+        echo '<meta name="osc-customiser" content="' . osc_esc_html($admin) . '">' . PHP_EOL;
+    }
+
     // Enqueued styles and scripts, robots meta, and everything plugins add.
     osc_run_hook('header');
 }
@@ -860,6 +905,29 @@ function osc_render_target(string $id): ?string
 }
 
 /**
+ * Absolute path of a theme's route or render file: the active theme first, then its parent.
+ * The theme's plugins/ folder is always searched; the theme root only when $root is true.
+ *
+ * @param string $file path relative to the theme folder
+ * @param bool   $root also accept a file in the theme root (routes registered in PHP only)
+ *
+ * @return string|null
+ */
+function osc_theme_route_file(string $file, bool $root = true): ?string
+{
+    foreach (array_filter(array(osc_theme(), WebThemes::getInstance()->parentOf(osc_theme()))) as $theme) {
+        $dir  = osc_themes_path() . $theme . '/';
+        $path = \mindstellar\security\PluginAjaxFile::resolve($file, $dir . 'plugins/')
+            ?? ($root ? \mindstellar\security\PluginAjaxFile::resolve($file, $dir) : null);
+        if ($path !== null) {
+            return $path;
+        }
+    }
+
+    return null;
+}
+
+/**
  * Render the specified file
  *
  * @param string $file must be a relative path, from PLUGINS_PATH, or a registered
@@ -884,8 +952,8 @@ function osc_render_file($file = '')
         return;
     }
 
-    // Only a .php file inside the theme's plugins folder or the plugins folder is included.
-    $path = \mindstellar\security\PluginAjaxFile::resolve($file, osc_themes_path() . osc_theme() . '/plugins/')
+    // Only a .php file inside the theme's (or its parent's) plugins folder or the plugins folder is included.
+    $path = osc_theme_route_file((string) $file, false)
         ?? \mindstellar\security\PluginAjaxFile::resolve($file, osc_plugins_path());
     if ($path !== null) {
         include $path;

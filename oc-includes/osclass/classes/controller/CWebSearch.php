@@ -12,6 +12,8 @@
  * SPDX-License-Identifier: GPL-3.0-or-later
  */
 
+use mindstellar\location\LocationNameStore;
+
 /**
  * Class CWebSearch
  */
@@ -96,7 +98,7 @@ class CWebSearch extends BaseModel
         }
         $this->recordLatestSearch($criteria);
 
-        $result = \mindstellar\search\SearchRunner::run($criteria, $this->mSearch, 'request');
+        $result = \mindstellar\search\SearchRunner::run($criteria, $this->mSearch, 'request', null, true, null, null, null, osc_search_count_cap());
         osc_run_hook('search', $this->mSearch);
 
         // A page past the last one, when there are results, is a 404 (page 1 still shows "no results").
@@ -140,7 +142,7 @@ class CWebSearch extends BaseModel
     private function redirectToCanonical(array $uriParams, bool $preview = false)
     {
         $searchUri = osc_search_url($uriParams);
-        if ($this->uri !== 'feed' && !$preview) {
+        if ($this->uri !== 'feed' && !$preview && !self::carriesLists($uriParams)) {
             $_base_url = WEB_PATH;
             if (str_replace('%20', '+', $searchUri) !== str_replace('%20', '+', $_base_url . $this->uri)
             ) {
@@ -223,43 +225,31 @@ class CWebSearch extends BaseModel
         $pageSize    = $criteria->pageSize();
         $iTotalItems = $result->total();
 
-        $p_sCountry  = implode(', ', $criteria->countries());
-        $countryName = $p_sCountry;
-        if (strlen($p_sCountry) == 2) {
-            $c = Country::getInstance()->findByCode($p_sCountry);
-            if ($c) {
-                $countryName = $c['s_name'];
-            }
-        }
+        $p_sCountry = implode(', ', $criteria->countries());
         $p_sRegion  = implode(', ', $criteria->regions());
-        $regionName = $p_sRegion;
-        if (is_numeric($p_sRegion)) {
-            $r = Region::getInstance()->findByPrimaryKey($p_sRegion);
-            if ($r) {
-                $regionName = $r['s_name'];
-            }
-        }
-        $p_sCity  = implode(', ', $criteria->cities());
-        $cityName = $p_sCity;
-        if (is_numeric($p_sCity)) {
-            $c = City::getInstance()->findByPrimaryKey($p_sCity);
-            if ($c) {
-                $cityName = $c['s_name'];
-            }
-        }
+        $p_sCity    = implode(', ', $criteria->cities());
+        $country    = strlen($p_sCountry) == 2 ? Country::getInstance()->findByCode($p_sCountry) : null;
+        $region     = is_numeric($p_sRegion) ? Region::getInstance()->findByPrimaryKey($p_sRegion) : null;
+        $city       = is_numeric($p_sCity) ? City::getInstance()->findByPrimaryKey($p_sCity) : null;
+        $countryName = $country ? osc_location_name(LocationNameStore::COUNTRY, $country['pk_c_code'], $country['s_name']) : $p_sCountry;
+        $regionName  = $region ? osc_location_name(LocationNameStore::REGION, $region['pk_i_id'], $region['s_name']) : $p_sRegion;
+        $cityName    = $city ? osc_location_name(LocationNameStore::CITY, $city['pk_i_id'], $city['s_name']) : $p_sCity;
 
         $this->_exportVariableToView('search_start', $page * $pageSize);
-        $this->_exportVariableToView('search_end', min(($page + 1) * $pageSize, $iTotalItems));
+        $this->_exportVariableToView('search_end', $result->endOffset($page, $pageSize));
         $this->_exportVariableToView('search_category', $criteria->categories());
         $this->_exportVariableToView('search_order_type', $criteria->orderType());
         $this->_exportVariableToView('search_order', $criteria->order());
         $near = $this->mSearch->nearPoint();
         $this->_exportVariableToView('search_radius', $near !== null ? $criteria->radius() : 0);
         $this->_exportVariableToView('search_near', $near !== null ? array($near['lat'], $near['lng']) : null);
+        $box = $this->mSearch->box();
+        $this->_exportVariableToView('search_bbox', $box !== null ? array_values($box) : null);
 
         $this->_exportVariableToView('search_pattern', $criteria->pattern());
         $this->_exportVariableToView('search_from_user', $criteria->users());
-        $this->_exportVariableToView('search_total_pages', ceil($iTotalItems / $pageSize));
+        // A float, as ceil() gave before.
+        $this->_exportVariableToView('search_total_pages', (float) $result->pageCount($page, $pageSize));
         $this->_exportVariableToView('search_page', $page);
         $this->_exportVariableToView('search_has_pic', $criteria->withPicture() ? 1 : 0);
         $this->_exportVariableToView('search_only_premium', $criteria->onlyPremium() ? 1 : 0);
@@ -269,6 +259,7 @@ class CWebSearch extends BaseModel
         $this->_exportVariableToView('search_price_min', $criteria->priceMin());
         $this->_exportVariableToView('search_price_max', $criteria->priceMax());
         $this->_exportVariableToView('search_total_items', $iTotalItems);
+        $this->_exportVariableToView('search_total_capped', $result->totalCapped());
         $this->_exportVariableToView('items', $result->items());
         $this->_exportVariableToView('search_show_as', $criteria->showAs());
 
@@ -554,6 +545,25 @@ class CWebSearch extends BaseModel
     }
 
     /**
+     * True when a param is a list the friendly URL cannot carry, such as a theme's
+     * opt[Size][]=M; redirecting would drop the choice.
+     *
+     * @param array<string,mixed> $params
+     *
+     * @return bool
+     */
+    public static function carriesLists(array $params)
+    {
+        foreach ($params as $key => $value) {
+            if (is_array($value) && $value !== array() && !in_array($key, array('sCategory', 'sUser', 'meta'), true)) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /**
      * The params that identify the result set a listing-index page is about,
      * from the ones the request happened to carry.
      *
@@ -579,8 +589,8 @@ class CWebSearch extends BaseModel
             'iPage', 'iPagesize', 'sOrder', 'iOrderType', 'sShowAs',
             // same set, narrowed
             'sPriceMin', 'sPriceMax', 'meta', 'bPic', 'bPremium',
-            // the same place, by distance
-            'sLat', 'sLng', 'iRadius',
+            // the same place, by distance or map area
+            'sLat', 'sLng', 'iRadius', 'bbox',
         );
         foreach ($drop as $key) {
             unset($params[$key]);

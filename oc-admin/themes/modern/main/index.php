@@ -19,6 +19,7 @@ $numUsers            = __get('numUsers');
 $numPendingComments  = (int) __get('numPendingComments');
 $numReportedItems    = (int) __get('numReportedItems');
 $aFeatured           = __get('aFeatured');
+$toShip              = __get('toShip');
 osc_add_filter('render-wrapper', 'render_offset');
 /**
  * Filter callback for `render-wrapper`: the CSS class the page wrapper renders with.
@@ -49,6 +50,7 @@ if (!function_exists('addBodyClass')) {
 
 osc_admin_page(array(
     'section' => __('Dashboard'),
+    'heading' => __('Dashboard'),
     'title'   => __('Dashboard'),
 ));
 
@@ -84,7 +86,7 @@ function chartJs()
             var bronze = oscCssVar('--osc-bronze', '#a9703f');
             var info   = oscCssVar('--osc-info', '#3a8fbf');
             return {
-                title: '<?php echo osc_esc_js(__('New listings/users')); ?>',
+                title: '<?php echo osc_esc_js(osc_mode_text(__('New listings/users'), __('New products/users'))); ?>',
                 titleTextStyle: { color: muted, fontSize: 14, bold: false },
                 // Transparent so the chart sits on the widget's surface in either
                 // theme instead of baking in a white fill.
@@ -116,7 +118,7 @@ function chartJs()
 
         function drawChartListing() {
             oscListingData = google.visualization.arrayToDataTable([
-                ['<?php echo osc_esc_js(__('Date')); ?>', '<?php echo osc_esc_js(__('Listings')); ?>', '<?php echo osc_esc_js(__('Users')); ?>'],
+                ['<?php echo osc_esc_js(__('Date')); ?>', '<?php echo osc_esc_js(osc_mode_text(__('Listings'), __('Products'))); ?>', '<?php echo osc_esc_js(__('Users')); ?>'],
                 <?php foreach ($items as $k => $v) {
                     echo "['" . osc_esc_js($k) . "', " . (int)$v . ', ' . (int)$users[$k] . '],';
                 } ?>
@@ -154,138 +156,113 @@ function chartJs()
 osc_add_hook('admin_footer', 'chartJs', 10);
 
 osc_current_admin_theme_path('parts/header.php'); ?>
-<div id="dashboard">
+<?php osc_admin_body_open(array('id' => 'dashboard')); ?>
     <div class="dash-stats">
         <a class="dash-stat" href="<?php echo osc_admin_base_url(true); ?>?page=items">
-            <span class="dash-stat-icon dash-stat-icon-bronze"><i class="bi bi-card-list" aria-hidden="true"></i></span>
             <span class="dash-stat-body">
                 <span class="dash-stat-value"><?php echo number_format((int) $numItems); ?></span>
-                <span class="dash-stat-label"><?php _e('Listings'); ?></span>
+                <span class="dash-stat-label"><?php echo osc_mode_text(__('Listings'), __('Products')); ?></span>
             </span>
         </a>
         <a class="dash-stat" href="<?php echo osc_admin_base_url(true); ?>?page=users">
-            <span class="dash-stat-icon dash-stat-icon-info"><i class="bi bi-people" aria-hidden="true"></i></span>
             <span class="dash-stat-body">
                 <span class="dash-stat-value"><?php echo number_format((int) $numUsers); ?></span>
                 <span class="dash-stat-label"><?php _e('Users'); ?></span>
             </span>
         </a>
         <a class="dash-stat<?php echo $numPendingComments > 0 ? ' dash-stat-flag' : ''; ?>" href="<?php echo osc_admin_base_url(true); ?>?page=comments">
-            <span class="dash-stat-icon <?php echo $numPendingComments > 0 ? 'dash-stat-icon-warning' : 'dash-stat-icon-muted'; ?>"><i class="bi bi-chat-left-dots" aria-hidden="true"></i></span>
             <span class="dash-stat-body">
                 <span class="dash-stat-value"><?php echo number_format($numPendingComments); ?></span>
                 <span class="dash-stat-label"><?php _e('Comments to moderate'); ?></span>
             </span>
         </a>
         <a class="dash-stat<?php echo $numReportedItems > 0 ? ' dash-stat-flag' : ''; ?>" href="<?php echo osc_admin_base_url(true); ?>?page=items&amp;action=items_reported&amp;sort=spam">
-            <span class="dash-stat-icon <?php echo $numReportedItems > 0 ? 'dash-stat-icon-danger' : 'dash-stat-icon-muted'; ?>"><i class="bi bi-flag" aria-hidden="true"></i></span>
             <span class="dash-stat-body">
                 <span class="dash-stat-value"><?php echo number_format($numReportedItems); ?></span>
-                <span class="dash-stat-label"><?php _e('Reported listings'); ?></span>
+                <span class="dash-stat-label"><?php echo osc_mode_text(__('Reported listings'), __('Reported products')); ?></span>
             </span>
         </a>
     </div>
-    <div class="row g-3">
-        <div class="col-lg-4 col-md-6">
-            <div class="widget-box h-100">
-                <div class="widget-box-title">
-                    <h3><?php _e('Listings by category'); ?></h3>
-                </div>
-                <div class="widget-box-content dash-category-scroll">
-                    <?php
-                    $countEvent = 1;
-if (!empty($numItemsPerCategory)) { ?>
-                        <table class="table" cellpadding="0" cellspacing="0">
-                            <tbody>
-                                <?php
-            $even = false;
-    foreach ($numItemsPerCategory as $c) { ?>
-                                    <tr<?php if ($even == true) {
-                                        $even = false;
-                                        echo ' class="even"';
-                                    } else {
-                                        $even = true;
-                                    }
-        if ($countEvent == 1) {
-            echo ' class="table-first-row"';
-        } ?>>
-                                        <td><a href="<?php echo osc_admin_base_url(true); ?>?page=items&amp;catId=<?php echo
-                                                                                     $c['pk_i_id']; ?>"><?php echo osc_esc_html($c['s_name']); ?></a>
-                                        </td>
-                                        <td><?php echo $c['i_num_items'] . '&nbsp;' . (($c['i_num_items'] == 1)
-                 ? __('Listing') : __('Listings')); ?></td>
-                                        </tr>
-                                        <?php foreach ($c['categories'] as $subc) { ?>
-                                            <tr<?php if ($even == true) {
-                                                $even = false;
-                                                echo ' class="even"';
-                                            } else {
-                                                $even = true;
-                                            } ?>>
-                                                <td class="children-cat"><a href="<?php echo osc_admin_base_url(true); ?>?page=items&amp;catId=<?php echo $subc['pk_i_id']; ?>"><?php echo osc_esc_html($subc['s_name']); ?></a>
-                                                </td>
-                                                <td><?php echo $subc['i_num_items'] . ' ' . (($subc['i_num_items'] == 1)
-                                                     ? __('Listing') : __('Listings')); ?></td>
-                                                </tr>
-                                            <?php
-                                            $countEvent++;
-                                        }
-        ?>
-                                        <?php
-        $countEvent++;
-    }
-    ?>
-                            </tbody>
-                        </table>
+    <?php if (is_array($toShip)) {
+        $toShipUrl  = osc_admin_base_url(true) . '?page=billing&amp;toShip=1';
+        $toShipOpts = array('id' => 'dash-to-ship', 'stack' => true);
+        if ($toShip['count'] > 0) {
+            $toShipOpts['count'] = (int) $toShip['count'];
+        }
+        osc_admin_panel_open(__('To ship'), $toShipOpts); ?>
+                    <?php if ($toShip['orders'] === array()) { ?>
+                        <?php osc_admin_empty(array('title' => __('Nothing to ship.'))); ?>
                     <?php } else { ?>
-                        <?php _e("There aren't any uploaded listing yet"); ?>
+                        <ul class="dash-system">
+                            <?php foreach ($toShip['orders'] as ['order' => $order, 'buyer' => $buyer]) { ?>
+                                <li class="dash-system-row dash-ship-row">
+                                    <a href="<?php echo osc_esc_html(osc_admin_billing_order_url($order->getId())); ?>"><?php echo osc_esc_html(\mindstellar\billing\Receipts::number($order)); ?></a>
+                                    <span class="dash-system-label"><?php echo osc_esc_html($buyer); ?></span>
+                                    <span class="dash-system-value"><?php echo osc_esc_html(osc_admin_money($order->getAmount(), $order->getCurrency())); ?></span>
+                                    <span class="dash-ship-age"><?php echo osc_esc_html(osc_admin_duration(time() - (int) strtotime($order->getDate()))); ?></span>
+                                </li>
+                            <?php } ?>
+                        </ul>
+                        <a href="<?php echo $toShipUrl; ?>" class="btn btn-sm btn-dim"><?php _e('See all'); ?></a>
                     <?php } ?>
-                </div>
-            </div>
-        </div>
-        <div class="col-lg-4 col-md-6">
-            <div class="widget-box">
-                <div class="widget-box-title">
-                    <h3><?php _e('Statistics'); ?></h3>
-                </div>
-                <div class="widget-box-content widget-box-content-stats">
+    <?php osc_admin_panel_close();
+    } ?>
+    <?php osc_admin_body_open(array('layout' => 'grid', 'class' => 'dash-cards')); ?>
+        <?php osc_admin_panel_open(osc_mode_text(__('Listings by category'), __('Products by category')), array('class' => 'dash-category-card')); ?>
+                    <?php
+if (!empty($numItemsPerCategory)) {
+    $categoryRow = static function (array $category, string $class = ''): array {
+        $url = osc_admin_base_url(true) . '?page=items&amp;catId=' . (int)$category['pk_i_id'];
+
+        return array(
+            'name'  => array('html' => '<a href="' . $url . '">' . osc_esc_html($category['s_name']) . '</a>', 'class' => $class),
+            'count' => $category['i_num_items'],
+        );
+    };
+    $categoryRows = array();
+    foreach ($numItemsPerCategory as $c) {
+        $categoryRows[] = $categoryRow($c);
+        foreach ($c['categories'] as $subc) {
+            $categoryRows[] = $categoryRow($subc, 'children-cat');
+        }
+    }
+    osc_admin_table(array(
+        'name'  => __('Category'),
+        'count' => array('label' => osc_mode_text(__('Listings'), __('Products')), 'numeric' => true),
+    ), $categoryRows, array('wrap' => false));
+    ?>
+                    <?php } else { ?>
+                        <?php echo osc_mode_text(__("There aren't any uploaded listing yet"), __('There are no products yet')); ?>
+                    <?php } ?>
+        <?php osc_admin_panel_close(); ?>
+        <?php osc_admin_panel_open(__('Statistics'), array('class' => 'dash-stats-card')); ?>
                     <div id="widget-box-stats-listings" class="widget-box-stats">
                         <div id="placeholder-listing" class="graph-placeholder" height="120"></div>
-                        <a href="<?php echo osc_admin_base_url(true); ?>?page=stats&amp;action=items" class="btn btn-sm btn-dim"><?php _e('Listing statistics'); ?></a>
+                        <a href="<?php echo osc_admin_base_url(true); ?>?page=stats&amp;action=items" class="btn btn-sm btn-dim"><?php echo osc_mode_text(__('Listing statistics'), __('Product statistics')); ?></a>
                         <a href="<?php echo osc_admin_base_url(true); ?>?page=stats&amp;action=users" class="btn btn-sm btn-dim"><?php _e('User statistics'); ?></a>
                     </div>
-                </div>
-            </div>
-        </div>
-        <div class="col-lg-4 col-md-12">
-            <div class="widget-box h-100">
-                <div class="widget-box-title">
-                    <h3><?php _e('System status'); ?></h3>
-                </div>
-                <div class="widget-box-content">
+        <?php osc_admin_panel_close(); ?>
+        <?php osc_admin_panel_open(__('System status'), array('class' => 'dash-system-card')); ?>
                     <?php
                     $freeDisk = function_exists('disk_free_space') ? @disk_free_space(osc_uploads_path()) : false;
 $rows = array(
-    array('bi-box-seam', __('Shopclass version'), OSCLASS_VERSION),
-    array('bi-filetype-php', __('PHP version'), PHP_VERSION),
-    array('bi-hdd', __('Free disk space'), is_numeric($freeDisk) && $freeDisk > 0 ? \mindstellar\utility\Formatting::bytes((int) $freeDisk) : '—'),
-    array('bi-cloud-arrow-up', __('Max upload size'), ini_get('upload_max_filesize') ?: '—'),
-    array('bi-database', __('Memory limit'), ini_get('memory_limit') ?: '—'),
+    array(__('Shopclass version'), OSCLASS_VERSION),
+    array(__('PHP version'), PHP_VERSION),
+    array(__('Free disk space'), is_numeric($freeDisk) && $freeDisk > 0 ? \mindstellar\utility\Formatting::bytes((int) $freeDisk) : '—'),
+    array(__('Max upload size'), ini_get('upload_max_filesize') ?: '—'),
+    array(__('Memory limit'), ini_get('memory_limit') ?: '—'),
 );
 ?>
                     <ul class="dash-system">
                         <?php foreach ($rows as $r) { ?>
                             <li class="dash-system-row">
-                                <i class="bi <?php echo $r[0]; ?>" aria-hidden="true"></i>
-                                <span class="dash-system-label"><?php echo osc_esc_html($r[1]); ?></span>
-                                <span class="dash-system-value"><?php echo osc_esc_html($r[2]); ?></span>
+                                <span class="dash-system-label"><?php echo osc_esc_html($r[0]); ?></span>
+                                <span class="dash-system-value" dir="ltr"><?php echo osc_esc_html($r[1]); ?></span>
                             </li>
                         <?php } ?>
                     </ul>
-                </div>
-            </div>
-        </div>
-    </div>
-</div>
+        <?php osc_admin_panel_close(); ?>
+    <?php osc_admin_body_close(); ?>
+<?php osc_admin_body_close(); ?>
 
 <?php osc_current_admin_theme_path('parts/footer.php'); ?>

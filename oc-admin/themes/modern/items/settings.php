@@ -16,9 +16,13 @@
 $form = __get('item_form');
 
 osc_admin_page(array(
-    'section' => __('Listings'),
-    'title'   => __('Listing Settings'),
-    'help'    => __('Modify the general settings for your listings. Decide if users have to register in order to publish something, the number of pictures allowed for each listing, etc.'),
+    'section' => osc_mode_text(__('Listings'), __('Products')),
+    'heading' => static fn () => (string) (osc_settings_page($form['id'])['groups'][0]['title'] ?? ''),
+    'title'   => osc_mode_text(__('Listing Settings'), __('Product Settings')),
+    'help'    => osc_mode_text(
+        __('Modify the general settings for your listings. Decide if users have to register in order to publish something, the number of pictures allowed for each listing, etc.'),
+        __('General settings for your products: moderation, notifications, text lengths and the number of photos per product.')
+    ),
 ));
 
 //customize Head
@@ -60,9 +64,7 @@ function customHead()
 osc_add_hook('admin_header', 'customHead', 10);
 
 osc_current_admin_theme_path('parts/header.php'); ?>
-<div id="general-setting">
-    <div id="item-settings">
-        <?php osc_admin_settings_form($form['id'], $form); ?>
-    </div>
-</div>
+<?php osc_admin_body_open(array('id' => 'item-settings')); ?>
+    <?php osc_admin_settings_form($form['id'], $form); ?>
+<?php osc_admin_body_close(); ?>
 <?php osc_current_admin_theme_path('parts/footer.php'); ?>

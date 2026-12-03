@@ -24,8 +24,10 @@ error_reporting(E_ALL & ~E_DEPRECATED);
 define('ABS_PATH', dirname(__DIR__) . '/');
 
 require_once __DIR__ . '/lib/harness.php';
-require_once ABS_PATH . 'oc-includes/osclass/classes/location/CountryCode.php';
-require_once ABS_PATH . 'oc-includes/osclass/classes/location/LocationAdminView.php';
+require_once ABS_PATH . 'oc-includes/classes/location/CountryCode.php';
+require_once ABS_PATH . 'oc-includes/classes/location/LocationAdminView.php';
+require_once ABS_PATH . 'oc-includes/classes/admin/ui/Field.php';
+require_once ABS_PATH . 'oc-includes/classes/admin/ui/Form.php';
 
 use mindstellar\location\LocationAdminView;
 
@@ -210,13 +212,40 @@ function _n($one, $many, $n)
 {
     return (int) $n === 1 ? $one : $many;
 }
+function osc_mode_text(string $classifieds, string $shop): string
+{
+    return $classifieds;
+}
 function osc_run_hook($name, ...$args)
 {
     $GLOBALS['hooks'][] = array($name, $args);
+    if (!empty($GLOBALS['hookMarker'])) {
+        echo '<i data-hook="' . $name . '"></i>';
+    }
 }
 function osc_apply_filter($name, $content, ...$args)
 {
     return isset($GLOBALS['filters'][$name]) ? $GLOBALS['filters'][$name]($content, ...$args) : $content;
+}
+function osc_admin_section(string $title, array $o = array())
+{
+    echo '<section class="' . osc_esc_html($o['class'] ?? '') . '"><h3>' . osc_esc_html($title) . '</h3><div>';
+}
+function osc_admin_section_close()
+{
+    echo '</div></section>';
+}
+function osc_admin_toolbar_open(array $o = array())
+{
+    echo '<div class="' . osc_esc_html($o['class'] ?? '') . '">';
+}
+function osc_admin_toolbar_close()
+{
+    echo '</div>';
+}
+function osc_admin_table(array $columns, array $rows, array $opts = array()): void
+{
+    \mindstellar\admin\ui\Form::table($columns, $rows, $opts);
 }
 function osc_admin_form_open(array $o)
 {
@@ -330,6 +359,49 @@ $record = array('level' => 'region', 'id' => 7, 'name' => 'Omega', 'slug' => 'om
 $x = $render('form', array('locations' => $list(), 'locationForm' => array('kind' => 'edit', 'level' => 'region', 'error' => null, 'record' => $record)));
 pin('edit fires admin_locations_drawer_fields with level and record', array(array('admin_locations_drawer_fields', array('region', $record))), $GLOBALS['hooks']);
 pin('counts left for the script are marked pending', 1, $x->query('//*[@data-loc-counts-pending]')->length);
+
+// ---- Names section -----------------------------------------------------------------
+$locales = array(
+    array('pk_c_code' => 'ar_SA', 's_name' => 'العربية', 's_direction' => 'rtl'),
+    array('pk_c_code' => 'de_DE', 's_name' => 'Deutsch', 's_direction' => 'ltr'),
+    array('pk_c_code' => 'en_US', 's_name' => 'English', 's_direction' => 'ltr'),
+);
+$fields = LocationAdminView::nameFields($locales, array('de_DE' => 'Bayern', 'xx_XX' => 'gone'), 'en_US');
+pin('names: the site default comes first, then the list order', array('en_US', 'ar_SA', 'de_DE'), array_column($fields, 'code'));
+pin('names: only the default is marked', array(true, false, false), array_column($fields, 'default'));
+pin('names: rtl from s_direction', array(false, true, false), array_column($fields, 'rtl'));
+pin('names: stored values fill their field, the rest are blank', array('', '', 'Bayern'), array_column($fields, 'value'));
+pin('names: label is the language name', 'Deutsch', $fields[2]['label']);
+pin('names: one language shows no section', array(), LocationAdminView::nameFields(array($locales[1]), array('de_DE' => 'Bayern'), 'de_DE'));
+
+$renderRaw = static function (array $form) use ($list): string {
+    $GLOBALS['viewVars'] = array('locations' => $list(), 'locationForm' => $form);
+    $GLOBALS['hooks']    = array();
+    ob_start();
+    include ABS_PATH . 'oc-admin/themes/modern/settings/locations/form.php';
+
+    return (string) ob_get_clean();
+};
+$editForm = array('kind' => 'edit', 'level' => 'region', 'error' => null, 'record' => $record);
+pin('names: an empty section renders the drawer as before', $renderRaw($editForm), $renderRaw($editForm + array('names' => array())));
+$x = $render('form', array('locations' => $list(), 'locationForm' => $editForm + array('names' => array())));
+pin('names: no section without fields', 0, $x->query('//*[contains(@class,"loc-names")]')->length);
+
+$fields[2]['value']    = 'A <b>"x"</b>';
+$GLOBALS['hookMarker'] = true;
+$x                     = $render('form', array('locations' => $list(), 'locationForm' => $editForm + array('names' => $fields)));
+$GLOBALS['hookMarker'] = false;
+pin('names: one input per language', array('names[en_US]', 'names[ar_SA]', 'names[de_DE]'), array_map(static fn ($n) => $n->getAttribute('name'), iterator_to_array($x->query('//section[contains(@class,"loc-names")]//input'))));
+pin('names: the stored value is literal text', 'A <b>"x"</b>', $x->query('//input[@name="names[de_DE]"]')->item(0)?->getAttribute('value'));
+pin('names: no markup leaks from a value', 0, $x->query('//section[contains(@class,"loc-names")]//b')->length);
+pin('names: dir=rtl only on the rtl language', array('names[ar_SA]'), array_map(static fn ($n) => $n->getAttribute('name'), iterator_to_array($x->query('//input[@dir="rtl"]'))));
+pin('names: max 100 characters', '100', $x->query('//input[@name="names[en_US]"]')->item(0)?->getAttribute('maxlength'));
+pin('names: label points at its input', 'loc-n-de_DE', $x->query('//label[@for="loc-n-de_DE"]/following-sibling::input')->item(0)?->getAttribute('id'));
+pin('names: the default is tagged', 1, $x->query('//label[@for="loc-n-en_US"]/span[@class="loc-names-default"]')->length);
+pin('names: the section sits under the slug', 1, $x->query('//section[contains(@class,"loc-names")]/preceding-sibling::div[.//input[@id="loc-f-slug"]]')->length);
+pin('names: the hook still fires once with level and record', array(array('admin_locations_drawer_fields', array('region', $record))), $GLOBALS['hooks']);
+pin('names: the hook fires after the section', 1, $x->query('//section[contains(@class,"loc-names")]/following-sibling::i[@data-hook="admin_locations_drawer_fields"]')->length);
+
 $render('form', array('locations' => $list(), 'locationForm' => array('kind' => 'add', 'level' => 'region', 'error' => null)));
 pin('add fires admin_locations_drawer_fields with no record', array(array('admin_locations_drawer_fields', array('region', null))), $GLOBALS['hooks']);
 
@@ -411,6 +483,8 @@ pin('add country: the first submit button adds, so Enter never imports', array('
 check('add country: the import offer skips validation, so no name is needed', $submits->item(1)?->hasAttribute('formnovalidate') === true);
 $x = $render('form', array('locations' => $list(), 'locationForm' => array('kind' => 'add', 'level' => 'region', 'error' => null)));
 pin('add region: no import offer', 0, $x->query('//*[@data-loc-offer]')->length);
+$x = $render('form', array('locations' => $list(), 'locationForm' => array('kind' => 'add', 'level' => 'region', 'error' => null, 'names' => array_map(static fn (array $f): array => array('value' => '') + $f, $fields))));
+pin('add region: one blank name input per language', array('names[en_US]' => '', 'names[ar_SA]' => '', 'names[de_DE]' => ''), array_column(array_map(static fn ($n) => array($n->getAttribute('name'), $n->getAttribute('value')), iterator_to_array($x->query('//section[contains(@class,"loc-names")]//input'))), 1, 0));
 
 // ---- Controller contracts (source scan: the controllers need a live admin session) --
 $tools  = (string) file_get_contents(ABS_PATH . 'oc-includes/osclass/classes/controller/admin/CAdminTools.php');

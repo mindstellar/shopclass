@@ -3,14 +3,17 @@
 // this line below the Bootstrap import silently restores stock Bootstrap blue.
 @import "brand";
 @import "bootstrap/bootstrap";
+@import "rtl";
 @import "definitions.scss";
 @import "functions.scss";
 @import "split.scss";
 @import "layout.scss";
 @import "columns.scss";
 @import "render-page.scss";
+@import "structure";
 @import "ui-elements.scss";
 @import "ui-patterns.scss";
+@import "tree-drag";
 @import "dialog.scss";
 @import "autocomplete.scss";
 @import "widget-box.scss";
@@ -40,11 +43,15 @@
 @import "pages-system-info.scss";
 @import "pages-backup.scss";
 @import "tabs.scss";
+@import "find.scss";
 @import "count.scss";
+@import "notices.scss";
 @import "pages-plugins.scss";
 @import "packages.scss";
 @import "pages-market.scss";
 @import "pages-billing.scss";
+@import "customise";
+@import "menus";
 @import "responsive.scss";
 // Last: the dark-theme token overrides must win the cascade over Bootstrap's own
 // [data-bs-theme="dark"] block. See the header of _theme-dark.scss.

@@ -11,7 +11,7 @@ SET NAMES 'utf8mb4';
 -- it must go through the model that performs them. There, RESTRICT is the safety
 -- net: it turns a forgotten cascade into a loud failure instead of orphaned files.
 --
--- t_billing_ledger and t_billing_order deliberately carry no foreign key at all, for
+-- t_billing_ledger, t_billing_order, t_billing_order_line and t_billing_document deliberately carry no foreign key at all, for
 -- the reason given in the note above each of them. t_resource has none either: its owner
 -- can be a listing, a user, a page or a plugin's record, so the owner's model removes it.
 
@@ -53,6 +53,7 @@ CREATE TABLE /*TABLE_PREFIX*/t_currency (
     s_name VARCHAR(40) NOT NULL,
     s_description VARCHAR(80) NULL,
     b_enabled TINYINT(1) NOT NULL DEFAULT 1,
+    i_decimals TINYINT UNSIGNED NOT NULL DEFAULT 2,
 
         PRIMARY KEY (pk_c_code),
         UNIQUE KEY uk_currency_name (s_name)
@@ -116,6 +117,17 @@ CREATE TABLE /*TABLE_PREFIX*/t_city_area (
         INDEX fk_i_city_id (fk_i_city_id),
         INDEX idx_s_name (s_name),
         FOREIGN KEY (fk_i_city_id) REFERENCES /*TABLE_PREFIX*/t_city (pk_i_id)
+) ENGINE=InnoDB DEFAULT CHARACTER SET 'utf8mb4' COLLATE 'utf8mb4_general_ci';
+
+CREATE TABLE /*TABLE_PREFIX*/t_location_name (
+    e_place_type ENUM('country','region','city') NOT NULL,
+    s_place_id VARCHAR(12) NOT NULL,
+    fk_c_locale_code CHAR(5) NOT NULL,
+    s_name VARCHAR(100) NOT NULL,
+
+        PRIMARY KEY (e_place_type, s_place_id, fk_c_locale_code),
+        INDEX idx_type_name (e_place_type, s_name),
+        FOREIGN KEY (fk_c_locale_code) REFERENCES /*TABLE_PREFIX*/t_locale (pk_c_code) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARACTER SET 'utf8mb4' COLLATE 'utf8mb4_general_ci';
 
 CREATE TABLE /*TABLE_PREFIX*/t_widget (
@@ -333,6 +345,7 @@ CREATE TABLE /*TABLE_PREFIX*/t_item_stats (
     i_num_expired INT UNSIGNED NOT NULL DEFAULT 0,
     i_num_premium_views INT UNSIGNED NOT NULL DEFAULT 0,
     dt_date DATE NULL,
+    i_num_saved INT UNSIGNED NOT NULL DEFAULT 0,
 
         PRIMARY KEY (fk_i_item_id),
         INDEX i_num_spam (i_num_spam),
@@ -390,6 +403,48 @@ CREATE TABLE /*TABLE_PREFIX*/t_resource (
         INDEX idx_storage (s_storage)
 ) ENGINE=InnoDB DEFAULT CHARACTER SET 'utf8mb4' COLLATE 'utf8mb4_general_ci';
 
+CREATE TABLE /*TABLE_PREFIX*/t_item_variant (
+    pk_i_id INT UNSIGNED NOT NULL AUTO_INCREMENT,
+    fk_i_item_id INT UNSIGNED NOT NULL,
+    s_sku VARCHAR(64) NULL,
+    s_options TEXT NULL,
+    i_price BIGINT(20) NULL,
+    i_compare_price BIGINT(20) NULL,
+    i_stock INT NULL,
+    i_weight INT UNSIGNED NULL,
+    s_shipping_class VARCHAR(40) NULL,
+    fk_i_resource_id INT UNSIGNED NULL,
+    i_position SMALLINT NOT NULL DEFAULT 0,
+
+        PRIMARY KEY (pk_i_id),
+        INDEX idx_item (fk_i_item_id),
+        INDEX idx_sku (s_sku),
+        INDEX idx_compare_price (i_compare_price),
+        FOREIGN KEY (fk_i_item_id) REFERENCES /*TABLE_PREFIX*/t_item (pk_i_id) ON DELETE CASCADE,
+        FOREIGN KEY (fk_i_resource_id) REFERENCES /*TABLE_PREFIX*/t_resource (pk_i_id) ON DELETE SET NULL
+) ENGINE=InnoDB DEFAULT CHARACTER SET 'utf8mb4' COLLATE 'utf8mb4_general_ci';
+
+CREATE TABLE /*TABLE_PREFIX*/t_facet_term (
+    pk_i_id INT UNSIGNED NOT NULL AUTO_INCREMENT,
+    s_key VARCHAR(48) NOT NULL,
+    s_value VARCHAR(191) NOT NULL,
+
+        PRIMARY KEY (pk_i_id),
+        UNIQUE KEY idx_term (s_key, s_value)
+) ENGINE=InnoDB DEFAULT CHARACTER SET 'utf8mb4' COLLATE 'utf8mb4_general_ci';
+
+CREATE TABLE /*TABLE_PREFIX*/t_item_facet (
+    fk_i_term_id INT UNSIGNED NOT NULL,
+    d_number DOUBLE NOT NULL DEFAULT 0,
+    fk_i_item_id INT UNSIGNED NOT NULL,
+    fk_i_variant_id INT UNSIGNED NOT NULL DEFAULT 0,
+
+        PRIMARY KEY (fk_i_term_id, d_number, fk_i_item_id, fk_i_variant_id),
+        INDEX idx_item (fk_i_item_id, fk_i_term_id),
+        FOREIGN KEY (fk_i_term_id) REFERENCES /*TABLE_PREFIX*/t_facet_term (pk_i_id) ON DELETE CASCADE,
+        FOREIGN KEY (fk_i_item_id) REFERENCES /*TABLE_PREFIX*/t_item (pk_i_id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARACTER SET 'utf8mb4' COLLATE 'utf8mb4_general_ci';
+
 CREATE TABLE /*TABLE_PREFIX*/t_item_comment (
     pk_i_id INT UNSIGNED NOT NULL AUTO_INCREMENT,
     fk_i_item_id INT UNSIGNED NOT NULL,
@@ -402,6 +457,7 @@ CREATE TABLE /*TABLE_PREFIX*/t_item_comment (
     b_active TINYINT(1) NOT NULL DEFAULT 0,
     b_spam TINYINT(1) NOT NULL DEFAULT 0,
     fk_i_user_id INT UNSIGNED NULL,
+    i_rating TINYINT UNSIGNED NULL,
 
         PRIMARY KEY (pk_i_id),
         INDEX fk_i_item_id (fk_i_item_id),
@@ -452,11 +508,13 @@ CREATE TABLE /*TABLE_PREFIX*/t_alerts (
     e_type enum('INSTANT','HOURLY','DAILY','WEEKLY','CUSTOM') NOT NULL,
     dt_date DATETIME NULL,
     dt_unsub_date DATETIME NULL DEFAULT NULL,
+    fk_i_item_id INT UNSIGNED NULL,
 
     PRIMARY KEY (pk_i_id),
     INDEX idx_type (e_type, b_active, dt_unsub_date),
     INDEX idx_user (fk_i_user_id),
     INDEX idx_email (s_email),
+    INDEX idx_item (fk_i_item_id),
     FOREIGN KEY (fk_i_user_id) REFERENCES /*TABLE_PREFIX*/t_user (pk_i_id) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARACTER SET 'utf8mb4' COLLATE 'utf8mb4_general_ci';
 
@@ -619,6 +677,44 @@ CREATE TABLE /*TABLE_PREFIX*/t_item_report_log (
         PRIMARY KEY (fk_i_item_id, s_reporter)
 ) ENGINE=InnoDB DEFAULT CHARACTER SET 'utf8mb4' COLLATE 'utf8mb4_general_ci';
 
+CREATE TABLE /*TABLE_PREFIX*/t_conversation (
+    pk_i_id INT UNSIGNED NOT NULL AUTO_INCREMENT,
+    fk_i_item_id INT UNSIGNED NOT NULL,
+    fk_i_buyer_id INT UNSIGNED NOT NULL,
+    fk_i_seller_id INT UNSIGNED NOT NULL,
+    s_state VARCHAR(10) CHARACTER SET ascii COLLATE ascii_bin NOT NULL DEFAULT 'open',
+    i_buyer_unread SMALLINT UNSIGNED NOT NULL DEFAULT 0,
+    i_seller_unread SMALLINT UNSIGNED NOT NULL DEFAULT 0,
+    b_buyer_blocked TINYINT(1) NOT NULL DEFAULT 0,
+    b_seller_blocked TINYINT(1) NOT NULL DEFAULT 0,
+    fk_i_reporter_id INT UNSIGNED NULL,
+    s_report_reason VARCHAR(20) NULL,
+    dt_created DATETIME NOT NULL,
+    dt_last_message DATETIME NOT NULL,
+
+        PRIMARY KEY (pk_i_id),
+        UNIQUE KEY idx_item_buyer (fk_i_item_id, fk_i_buyer_id, fk_i_seller_id),
+        INDEX idx_buyer (fk_i_buyer_id, dt_last_message),
+        INDEX idx_seller (fk_i_seller_id, dt_last_message),
+        INDEX idx_state (s_state),
+        FOREIGN KEY (fk_i_buyer_id) REFERENCES /*TABLE_PREFIX*/t_user (pk_i_id) ON DELETE CASCADE,
+        FOREIGN KEY (fk_i_seller_id) REFERENCES /*TABLE_PREFIX*/t_user (pk_i_id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARACTER SET 'utf8mb4' COLLATE 'utf8mb4_general_ci';
+
+CREATE TABLE /*TABLE_PREFIX*/t_message (
+    pk_i_id INT UNSIGNED NOT NULL AUTO_INCREMENT,
+    fk_i_conversation_id INT UNSIGNED NOT NULL,
+    fk_i_sender_id INT UNSIGNED NOT NULL,
+    s_body TEXT NOT NULL,
+    s_state VARCHAR(10) CHARACTER SET ascii COLLATE ascii_bin NOT NULL DEFAULT 'sent',
+    dt_created DATETIME NOT NULL,
+
+        PRIMARY KEY (pk_i_id),
+        INDEX idx_conversation (fk_i_conversation_id, pk_i_id),
+        INDEX idx_state (s_state),
+        FOREIGN KEY (fk_i_conversation_id) REFERENCES /*TABLE_PREFIX*/t_conversation (pk_i_id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARACTER SET 'utf8mb4' COLLATE 'utf8mb4_general_ci';
+
 CREATE TABLE /*TABLE_PREFIX*/t_item_moderation_log (
     pk_i_id INT UNSIGNED NOT NULL AUTO_INCREMENT,
     fk_i_item_id INT UNSIGNED NOT NULL,
@@ -764,6 +860,47 @@ CREATE TABLE /*TABLE_PREFIX*/t_billing_order (
         INDEX idx_user_status (fk_i_user_id, s_status),
         INDEX idx_date (dt_date),
         INDEX idx_status_date (s_status, dt_date)
+) ENGINE=InnoDB DEFAULT CHARACTER SET 'utf8mb4' COLLATE 'utf8mb4_general_ci';
+
+-- What a goods order holds: item lines, then its shipping, tax, discount and fee lines.
+-- Amounts in micros, like the order. No foreign keys: a sale outlives the listing and the
+-- account, as t_billing_order does.
+CREATE TABLE /*TABLE_PREFIX*/t_billing_order_line (
+    pk_i_id INT UNSIGNED NOT NULL AUTO_INCREMENT,
+    fk_i_order_id INT UNSIGNED NOT NULL,
+    s_kind VARCHAR(16) NOT NULL DEFAULT 'item',
+    fk_i_item_id INT UNSIGNED NULL,
+    fk_i_variant_id INT UNSIGNED NULL,
+    s_title VARCHAR(200) NOT NULL,
+    s_options TEXT NULL,
+    s_sku VARCHAR(64) NULL,
+    i_qty INT UNSIGNED NOT NULL DEFAULT 1,
+    i_unit BIGINT NOT NULL DEFAULT 0,
+    i_amount BIGINT NOT NULL DEFAULT 0,
+    s_meta TEXT NULL,
+
+        PRIMARY KEY (pk_i_id),
+        INDEX idx_order (fk_i_order_id),
+        INDEX idx_item (fk_i_item_id)
+) ENGINE=InnoDB DEFAULT CHARACTER SET 'utf8mb4' COLLATE 'utf8mb4_general_ci';
+
+-- Numbered invoices and credit notes. s_data freezes what the document says, so it never
+-- changes after issue: rows are only inserted. No foreign key, like the orders: the legal
+-- record outlives the order and the account.
+CREATE TABLE /*TABLE_PREFIX*/t_billing_document (
+    pk_i_id INT UNSIGNED NOT NULL AUTO_INCREMENT,
+    s_type VARCHAR(16) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+    s_number VARCHAR(40) NOT NULL,
+    dt_date DATETIME NOT NULL,
+    fk_i_order_id INT UNSIGNED NOT NULL,
+    i_total BIGINT NOT NULL,
+    s_currency CHAR(3) NOT NULL,
+    s_data MEDIUMTEXT NOT NULL,
+
+        PRIMARY KEY (pk_i_id),
+        UNIQUE KEY uq_type_number (s_type, s_number),
+        INDEX idx_date (dt_date),
+        INDEX idx_order (fk_i_order_id)
 ) ENGINE=InnoDB DEFAULT CHARACTER SET 'utf8mb4' COLLATE 'utf8mb4_general_ci';
 
 -- What a user is entitled to: a quantity, a duration, or both, per feature. Cascades

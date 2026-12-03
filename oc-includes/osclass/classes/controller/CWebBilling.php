@@ -10,22 +10,29 @@
  */
 
 use mindstellar\admin\ListPaging;
+use mindstellar\auth\Actor;
 use mindstellar\billing\Billing;
+use mindstellar\billing\DocumentPage;
+use mindstellar\billing\DocumentStore;
 use mindstellar\billing\Feature;
 use mindstellar\billing\FeatureRegistry;
 use mindstellar\billing\ItemUpgradeStore;
+use mindstellar\billing\ListingCheckout;
+use mindstellar\billing\Order;
 use mindstellar\billing\OrderStore;
 use mindstellar\billing\PackageStore;
 use mindstellar\billing\PaymentGatewayRegistry;
 use mindstellar\billing\Receipts;
 use mindstellar\billing\Wallet;
+use mindstellar\exception\ForbiddenException;
+use mindstellar\exception\InvalidException;
 
 /**
  * The buyer-facing side of billing: wallet, checkout, orders, and featuring a listing.
  *
  * Every action needs a logged-in user (see CWebBillingNonSecure for the one route that
- * cannot) and every action refuses when billing is switched off, so nothing here has to
- * repeat that check itself.
+ * cannot) and every action but the pay step refuses when billing is switched off, so
+ * nothing here has to repeat that check itself.
  *
  * Class CWebBilling
  */
@@ -58,6 +65,7 @@ class CWebBilling extends WebSecBaseModel
         'user-billing-wallet.php' => 'wallet-content.php',
         'user-billing-buy.php'    => 'buy-content.php',
         'user-billing-orders.php' => 'orders-content.php',
+        'user-billing-publish.php' => 'publish-content.php',
     );
 
     /**
@@ -68,17 +76,19 @@ class CWebBilling extends WebSecBaseModel
         'user-billing-wallet.php' => 'billing/wallet',
         'user-billing-buy.php'    => 'billing/buy',
         'user-billing-orders.php' => 'billing/orders',
+        'user-billing-publish.php' => 'billing/publish',
     );
 
     /**
      * Boots the secured base controller, bounces the visitor home when billing is off,
-     * and fires the `init_billing` hook.
+     * and fires the `init_billing` hook. The pay step stays open, so a listing held before
+     * billing was switched off can still be published, for free.
      */
     public function __construct()
     {
         parent::__construct();
 
-        if (!osc_billing_enabled()) {
+        if (!osc_billing_enabled() && $this->action !== 'publish') {
             osc_add_flash_error_message(_m('Billing is not available on this site'));
             $this->redirectTo(osc_base_url());
         }
@@ -94,6 +104,14 @@ class CWebBilling extends WebSecBaseModel
      */
     public function doModel()
     {
+        // A shop has no credits or pay step; only the order pages stay.
+        if (osc_is_shop_mode() && !in_array($this->action, array('orders', 'receipt', 'document', 'cancel'), true)) {
+            $this->do404();
+
+            return;
+        }
+        $this->redirectShopperHome();
+
         switch ($this->action) {
             case ('buy'):
                 $this->buyView();
@@ -107,11 +125,24 @@ class CWebBilling extends WebSecBaseModel
             case ('receipt'):
                 $this->receiptView();
                 break;
+            case ('document'):
+                $this->documentView();
+                break;
+            case ('cancel'):
+                $this->cancelPost();
+                break;
             case ('upgrade'):
                 $this->upgradePost();
                 break;
             case ('account_upgrade'):
                 $this->accountUpgradePost();
+                break;
+            case ('publish'):
+                if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
+                    $this->publishPost();
+                } else {
+                    $this->publishView();
+                }
                 break;
             default:
                 $this->walletView();
@@ -147,7 +178,7 @@ class CWebBilling extends WebSecBaseModel
     private function buyView()
     {
         $this->_exportVariableToView('packages', PackageStore::enabled());
-        $this->_exportVariableToView('gateways', PaymentGatewayRegistry::getInstance()->available());
+        $this->_exportVariableToView('gateways', osc_billing_gateways());
         $this->doView('user-billing-buy.php');
     }
 
@@ -170,6 +201,24 @@ class CWebBilling extends WebSecBaseModel
     }
 
     /**
+     * The printable invoice or credit note of one of the user's own orders. Anyone else's, or
+     * an unknown number, is a 404.
+     *
+     * @return void
+     */
+    private function documentView()
+    {
+        $document = DocumentStore::find(Params::getParamInt('id'));
+        if ($document === null || !DocumentPage::canView($document, (int) osc_logged_user_id(), false)) {
+            $this->do404();
+
+            return;
+        }
+
+        DocumentPage::render($document, osc_billing_orders_url(), _m('Back to your orders'));
+    }
+
+    /**
      * The printable receipt for one of the user's own paid or refunded orders. Anyone
      * else's order, or an order with no receipt, is a 404.
      *
@@ -185,6 +234,28 @@ class CWebBilling extends WebSecBaseModel
         }
 
         Receipts::render($order, osc_billing_orders_url(), _m('Back to your orders'));
+    }
+
+    /**
+     * Cancel one of the user's own orders still waiting for a payment made outside the site. A
+     * listing it paid for stays held.
+     *
+     * @return void
+     */
+    private function cancelPost()
+    {
+        osc_csrf_check();
+
+        $order = OrderStore::find(Params::getParamInt('id'));
+        if ($order === null || $order->getUserId() !== (int) osc_logged_user_id()) {
+            osc_add_flash_error_message(_m('That order no longer exists'));
+        } elseif ($order->buyerMayCancel() && OrderStore::cancel($order->getId(), Order::STATUS_PENDING)) {
+            osc_add_flash_ok_message(sprintf(_m('Order %s is cancelled'), Receipts::number($order)));
+        } else {
+            osc_add_flash_warning_message(_m('Only an unpaid bank transfer or cash on delivery order can be cancelled'));
+        }
+
+        $this->redirectTo(osc_billing_orders_url());
     }
 
     /**
@@ -241,7 +312,7 @@ class CWebBilling extends WebSecBaseModel
         $this->_exportVariableToView('checkoutHtml', $intent->getPayload());
         $this->_exportVariableToView('order', $order);
         $this->_exportVariableToView('packages', PackageStore::enabled());
-        $this->_exportVariableToView('gateways', PaymentGatewayRegistry::getInstance()->available());
+        $this->_exportVariableToView('gateways', osc_billing_gateways());
         $this->doView('user-billing-buy.php');
     }
 
@@ -361,6 +432,130 @@ class CWebBilling extends WebSecBaseModel
         }
 
         $this->redirectTo(osc_billing_wallet_url());
+    }
+
+    /**
+     * The pay step of a held listing: its price, the seller's balance and how to pay.
+     *
+     * @param array<string,mixed> $extra more view variables, e.g. a gateway's in-page instructions
+     *
+     * @return void
+     */
+    private function publishView(array $extra = array())
+    {
+        $userId = (int) osc_logged_user_id();
+        $itemId = Params::getParamInt('itemId');
+        try {
+            $state = ListingCheckout::state($itemId, $userId);
+        } catch (ForbiddenException $e) {
+            osc_add_flash_error_message(_m('That listing does not belong to you'));
+            $this->redirectTo(osc_user_list_items_url());
+
+            return;
+        }
+
+        $this->_exportVariableToView('item', array(
+            'id'    => $itemId,
+            'title' => ListingCheckout::title($itemId),
+            'url'   => $state['quote']['live'] ? osc_item_url_from_item(Item::getInstance()->findByPrimaryKey($itemId)) : '',
+        ));
+        $this->_exportVariableToView('state', $state);
+        $this->_exportVariableToView('packages', ListingCheckout::packagesFor($state['quote']['shortfall']));
+        $this->_exportVariableToView('gateways', ListingCheckout::gateways());
+        foreach ($extra as $key => $value) {
+            $this->_exportVariableToView($key, $value);
+        }
+        $this->doView('user-billing-publish.php');
+    }
+
+    /**
+     * Pay for a held listing: with credits already in the wallet (`do=credits`), or by
+     * starting an order for a package (`do=order`). Amounts come from the package and the
+     * quote, never from the request.
+     *
+     * @return void
+     */
+    private function publishPost()
+    {
+        osc_csrf_check();
+
+        $userId = (int) osc_logged_user_id();
+        $itemId = Params::getParamInt('itemId');
+        $back   = osc_billing_publish_url($itemId);
+
+        try {
+            switch (Params::getParamString('do')) {
+                case 'credits':
+                    $this->publishWithCredits($itemId, $userId);
+                    break;
+                case 'order':
+                    $started = ListingCheckout::startOrder(
+                        $itemId,
+                        $userId,
+                        Params::getParamInt('packageId'),
+                        Params::getParamString('gateway')
+                    );
+                    if ($started['next']->isRedirect()) {
+                        $this->redirectTo($started['next']->getPayload());
+                    }
+                    // A gateway that can show its instructions again gets them on the pay step, so a reload places no second order.
+                    if (PaymentGatewayRegistry::getInstance()->instructions($started['order']) !== null) {
+                        $this->redirectTo($back);
+                    }
+                    $this->publishView(array('checkoutHtml' => $started['next']->getPayload(), 'order' => $started['order']));
+
+                    return;
+            }
+        } catch (ForbiddenException $e) {
+            osc_add_flash_error_message(_m('That listing does not belong to you'));
+            $this->redirectTo(osc_user_list_items_url());
+        } catch (InvalidException $e) {
+            osc_add_flash_error_message($e->getMessage());
+        }
+
+        $this->redirectTo($back);
+    }
+
+    /**
+     * Spend the seller's credits on the listing and send them where it now is: the listing
+     * when it is live, My listings when it waits for validation or the admin.
+     *
+     * @throws ForbiddenException when the listing is not the user's
+     */
+    private function publishWithCredits(int $itemId, int $userId): void
+    {
+        try {
+            $result = ListingCheckout::publish($itemId, Actor::user($userId));
+        } catch (ForbiddenException $e) {
+            throw $e;
+        } catch (Throwable $e) {
+            error_log(sprintf('Billing: listing #%d could not be published with credits: %s', $itemId, $e->getMessage()));
+            osc_add_flash_error_message(_m('This listing could not be published. Try again later.'));
+
+            return;
+        }
+        if ($result['reason'] === 'insufficient_credits') {
+            osc_add_flash_error_message(_m('You do not have enough credits to publish this listing.'));
+
+            return;
+        }
+        if ($result['reason'] === 'refused') {
+            osc_add_flash_error_message(_m('This site does not allow this listing to be published. Contact the site owner.'));
+
+            return;
+        }
+
+        $live = $result['landing'] === ListingCheckout::LANDING_LIVE;
+        if ($result['reason'] === 'not_held') {
+            osc_add_flash_info_message(_m('This listing is already published'));
+        } elseif ($result['landing'] === ListingCheckout::LANDING_VALIDATION) {
+            osc_add_flash_ok_message(_m('Check your inbox to validate your listing'));
+        } elseif ($result['landing'] === ListingCheckout::LANDING_MODERATION) {
+            osc_add_flash_ok_message(_m('Your listing will be published after an admin approves it.'));
+        } else {
+            osc_add_flash_ok_message(_m('Your listing has been published'));
+        }
+        $this->redirectTo($live ? osc_item_url_from_item(Item::getInstance()->findByPrimaryKey($itemId)) : osc_user_list_items_url());
     }
 
     /**
@@ -584,6 +779,7 @@ class CWebBilling extends WebSecBaseModel
             'user-billing-wallet.php' => _m('Credits'),
             'user-billing-buy.php'    => _m('Buy credits'),
             'user-billing-orders.php' => _m('Your orders'),
+            'user-billing-publish.php' => _m('Publish your listing'),
         );
         $heading  = $headings[$file] ?? '';
 

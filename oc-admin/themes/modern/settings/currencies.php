@@ -13,8 +13,11 @@
  * SPDX-License-Identifier: GPL-3.0-or-later
  */
 
+use mindstellar\currency\CurrencyCode;
+
 osc_admin_page(array(
-    'section' => __('Listings'),
+    'section' => osc_mode_text(__('Listings'), __('Products')),
+    'heading' => __('Currencies'),
     'title'   => __('Currencies'),
     'help'    => __("Add new currencies or edit existing currencies so users can publish listings in their country's currency."),
     'actions' => array(
@@ -31,7 +34,7 @@ $aCurrencies = __get('aCurrencies');
 $aData = array();
 foreach ($aCurrencies as $currency) {
     $row   = array();
-    $row[] = '<input type="checkbox" name="code[]" value="' . osc_esc_html($currency['pk_c_code']) . '" />';
+    $row[] = \mindstellar\admin\ui\Form::bulkCell('code[]', $currency['pk_c_code'], $currency['pk_c_code']);
 
     $options   = array();
     $options[] = '<a href="' . osc_admin_base_url(true) . '?page=settings&amp;action=currencies&amp;type=edit&amp;code='
@@ -45,14 +48,12 @@ foreach ($aCurrencies as $currency) {
     $row[]   = $currency['pk_c_code'] . $actions;
     $row[]   = $currency['s_name'];
     $row[]   = $currency['s_description'];
+    $row[]   = (string) ($currency['i_decimals'] ?? CurrencyCode::decimals((string) $currency['pk_c_code']));
     $aData[] = $row;
 }
 
 osc_current_admin_theme_path('parts/header.php'); ?>
-    <?php osc_admin_page_head(__('Currencies')); ?>
-    <div class="relative">
-        <div id="currencies-toolbar" class="table-toolbar">
-        </div>
+    <?php osc_admin_body_open(array('class' => 'relative')); ?>
         <?php osc_admin_form_open(array(
             'id'         => 'datatablesForm',
             'page'   => 'settings',
@@ -71,37 +72,24 @@ osc_current_admin_theme_path('parts/header.php'); ?>
                     </option>
                 </select>
             <?php })); ?>
-            <table class="table" cellpadding="0" cellspacing="0">
-                <thead>
-                <tr>
-                    <th class="col-bulkactions"><input id="check_all" type="checkbox"/></th>
-                    <th><?php _e('Code'); ?></th>
-                    <th><?php _e('Name'); ?></th>
-                    <th><?php _e('Currency symbol'); ?></th>
-                </tr>
-                </thead>
-                <tbody>
-                <?php foreach ($aData as $array) { ?>
-                    <tr>
-                        <?php foreach ($array as $key => $value) { ?>
-                            <td <?php if ($key == 0) {
-                                echo 'class="col-bulkactions"';
-                            } elseif ($key === 1) {
-                                echo 'data-col-name="'. osc_esc_html(__('Code')) .'"';
-                            } elseif ($key === 2) {
-                                echo 'data-col-name="'. osc_esc_html(__('Name')) .'"';
-                            } else {
-                                echo 'data-col-name="'. osc_esc_html(__('Currency symbol')) .'"';
-                            } ?>>
-                            <?php echo $value; ?>
-                            </td>
-                        <?php } ?>
-                    </tr>
-                <?php } ?>
-                </tbody>
-            </table>
+            <?php
+            $keys = array('bulkactions', 'code', 'name', 'symbol', 'decimals');
+            osc_admin_table(array(
+                'bulkactions' => array(
+                    'label_html' => \mindstellar\admin\ui\Form::bulkHeader(),
+                    'class'      => 'col-bulkactions',
+                    'col_name'   => false,
+                ),
+                'code'        => __('Code'),
+                'name'        => __('Name'),
+                'symbol'      => array('label' => _x('Symbol', 'currency symbol'), 'col_name' => __('Currency symbol')),
+                'decimals'    => __('Decimals'),
+            ), array_map(static function ($row) use ($keys) {
+                return array_map(static fn ($html) => array('html' => $html), array_combine($keys, $row));
+            }, $aData), array('wrap' => 'actions'));
+            ?>
         <?php osc_admin_form_close(null, array('horizontal' => false)); ?>
-    </div>
+    <?php osc_admin_body_close(); ?>
     <?php osc_admin_confirm_dialog(array(
         'id'         => 'deleteModal',
         'method'     => 'post',

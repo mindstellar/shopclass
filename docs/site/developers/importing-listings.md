@@ -35,6 +35,11 @@ $result = $actions->add();
 $itemId = Params::getParamInt('itemId');
 ```
 
+With **Only places from the list** on, a typed place must match one of the site's
+places, or the row is refused on `/city` with "Munich is not one of the site’s places."
+Send `countryId` with the region and city names as the site stores them, and they are
+matched to their ids. Or send `cityId` (with `regionId` and `countryId` if you have them).
+
 `add()` returns `1` (saved, waiting for validation), `2` (saved and live) or an error
 message. On success the new id is in `Params::getParamInt('itemId')`.
 
@@ -56,6 +61,9 @@ comes from outside.
 `new ItemActions(true)` is admin mode: no posting wait, no e-mails, no listing limit and no
 moderation. `->asImport()` keeps the first two off and turns the other two back on, so an
 import cannot skip the owner's listing limit or the site's approval queue.
+
+Admin mode with no admin signed in works only in the admin area, cron, jobs and the CLI. Run it
+from anywhere else inside `Actor::runAsSystem(fn () => ...)`.
 
 ## Update a listing
 

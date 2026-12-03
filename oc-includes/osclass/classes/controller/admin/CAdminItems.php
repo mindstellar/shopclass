@@ -24,13 +24,17 @@ use mindstellar\admin\form\CoreSettings;
 use mindstellar\admin\form\ItemSettingsScreen;
 use mindstellar\admin\ListPaging;
 use mindstellar\auth\Actor;
+use mindstellar\billing\ListingCheckout;
 use mindstellar\exception\ConflictException;
+use mindstellar\exception\InvalidException;
 use mindstellar\exception\RefusedException;
+use mindstellar\install\SampleData;
 use mindstellar\listing\ListingCounters;
 use mindstellar\listing\ListingInput;
 use mindstellar\listing\ListingService;
 use mindstellar\listing\ListingStatus;
 use mindstellar\listing\PhotoService;
+use mindstellar\listing\SavedListing;
 use mindstellar\moderation\ListingModeration;
 
 class CAdminItems extends AdminSecBaseModel
@@ -45,6 +49,7 @@ class CAdminItems extends AdminSecBaseModel
         'bulk_actions'   => 'bulkActions',
         'delete'         => 'deleteListings',
         'status'         => 'setStatus',
+        'publish_free'   => 'publishFree',
         'status_premium' => 'setFlag',
         'status_spam'    => 'setFlag',
         'clear_reports'  => 'clearReports',
@@ -57,6 +62,7 @@ class CAdminItems extends AdminSecBaseModel
         'settings'       => 'settings',
         'settings_post'  => 'settingsPost',
         'items_reported' => 'reported',
+        'remove_sample'  => 'removeSample',
     );
 
     /**
@@ -195,6 +201,21 @@ class CAdminItems extends AdminSecBaseModel
     }
 
     /**
+     * Remove the sample data the installer added. Admins only.
+     */
+    private function removeSample(): void
+    {
+        osc_csrf_check();
+        if (osc_is_moderator()) {
+            osc_add_flash_error_message(_m("You don't have enough permissions"), 'admin');
+            $this->redirectTo(osc_admin_base_url(true) . '?page=items');
+        }
+        (new SampleData())->remove(Actor::fromSession(true));
+        osc_add_flash_ok_message(_m('The sample data has been removed'), 'admin');
+        $this->redirectTo(osc_admin_base_url(true) . '?page=items');
+    }
+
+    /**
      * Delete the selected listings.
      */
     private function deleteListings(): void
@@ -246,6 +267,30 @@ class CAdminItems extends AdminSecBaseModel
     }
 
     /**
+     * Put a listing that waits for payment live without charging the seller.
+     *
+     * @return false|null false when there was nothing usable to act on
+     */
+    private function publishFree(): ?bool
+    {
+        osc_csrf_check();
+        $id = Params::getParamInt('id');
+        if ($id <= 0) {
+            return false;
+        }
+
+        if (ListingCheckout::publishFree($id, Actor::admin((int) osc_logged_admin_id()))) {
+            osc_add_flash_ok_message(_m('The listing is published; the seller was not charged'), 'admin');
+        } else {
+            osc_add_flash_error_message(_m('The listing is not waiting for payment'), 'admin');
+        }
+        $back = (string) Params::getServerParam('HTTP_REFERER', false, false);
+        $this->redirectTo($back !== '' ? $back : osc_admin_base_url(true) . '?page=items');
+
+        return null;
+    }
+
+    /**
      * Mark one listing as premium or spam, or unmark it.
      *
      * @return false|null false when there was nothing usable to act on
@@ -259,7 +304,7 @@ class CAdminItems extends AdminSecBaseModel
             return false;
         }
         $action = ($value === '1' ? '' : 'un') . ($this->action === 'status_spam' ? 'spam' : 'premium');
-        $this->moderate($action, $id, _m('Changes have been applied'), _m('An error has occurred'));
+        $this->moderate($action, $id, _m('Changes have been applied'), _m('That change could not be applied.'));
         $this->redirectTo(Params::getServerParam('HTTP_REFERER', false, false));
 
         return null;
@@ -379,13 +424,11 @@ class CAdminItems extends AdminSecBaseModel
         $meta     = Params::getParam('meta');
         ListingInput::keep($formData, $meta);
 
-        $success = $this->saveListing($formData, false);
+        $saved = $this->saveListing($formData, false);
 
-        // edit() answers with the number of rows it changed, or with the message it
-        // refused on. A save that changed nothing affected no rows and is still a
-        // save, so only a message is a refusal.
-        if (!is_string($success) && $success !== false) {
-            osc_add_flash_ok_message(_m('Changes saved correctly'), 'admin');
+        // A save that changed nothing affected no rows and is still a save.
+        if ($saved instanceof SavedListing && $saved->rows() !== false) {
+            osc_add_flash_ok_message(_m('Changes saved'), 'admin');
             $url = osc_admin_base_url(true) . '?page=items';
             // if Referer is saved that means referer is ManageListings or ReportListings
             if (Session::getInstance()->_get('osc_admin_referer') != '') {
@@ -399,8 +442,7 @@ class CAdminItems extends AdminSecBaseModel
             // Drawn again with what was typed still in it, rather than thrown away
             // with a redirect. ListingInput::read() has already put the submission in the
             // session form, which is where the view reads the content fields from.
-            osc_add_flash_error_message($success, 'admin');
-            $this->drawItemForm(false, $this->itemErrors($success, $formData));
+            $this->drawItemForm(false, $this->refusal($saved, $formData));
 
             return;
         }
@@ -419,9 +461,9 @@ class CAdminItems extends AdminSecBaseModel
             Params::getParamString('name')
         );
         if (!$deleted) {
-            osc_add_flash_error_message(_m('An error has occurred'), 'admin');
+            osc_add_flash_error_message(_m('That photo could not be removed.'), 'admin');
         } else {
-            osc_add_flash_ok_message(_m('Resource deleted'), 'admin');
+            osc_add_flash_ok_message(_m('Photo deleted'), 'admin');
         }
         $this->redirectTo(osc_admin_base_url(true) . '?page=items');
     }
@@ -437,6 +479,7 @@ class CAdminItems extends AdminSecBaseModel
             Session::getInstance()->_dropKeepForm();
         }
 
+        $this->_exportVariableToView('itemProduct', ListingInput::productForm(0));
         $this->_exportVariableToView('new_item', true);
         osc_run_hook('post_item');
         $this->doView('items/frm.php');
@@ -452,9 +495,9 @@ class CAdminItems extends AdminSecBaseModel
         $meta     = Params::getParam('meta');
         ListingInput::keep($formData, $meta);
 
-        $success = $this->saveListing($formData, true);
+        $saved = $this->saveListing($formData, true);
 
-        if ($success == 1 || $success == 2) {
+        if ($saved instanceof SavedListing) {
             $url = osc_admin_base_url(true) . '?page=items';
             // if Referer is saved that means referer is ManageListings or ReportListings
             if (Session::getInstance()->_get('osc_admin_referer') != '') {
@@ -463,12 +506,11 @@ class CAdminItems extends AdminSecBaseModel
             }
             Session::getInstance()->_clearVariables();
             ListingInput::dropKept($meta);
-            osc_add_flash_ok_message(_m('A new listing has been added'), 'admin');
+            osc_add_flash_ok_message(osc_is_shop_mode() ? _m('A new product has been added') : _m('A new listing has been added'), 'admin');
 
             $this->redirectTo($url);
         } else {
-            osc_add_flash_error_message($success, 'admin');
-            $this->drawItemForm(true, $this->itemErrors($success, $formData));
+            $this->drawItemForm(true, $this->refusal($saved, $formData));
 
             return;
         }
@@ -566,7 +608,13 @@ class CAdminItems extends AdminSecBaseModel
         $this->_exportVariableToView('aData', $aData);
         $this->_exportVariableToView('countries', Country::getInstance()->listAll());
         $this->_exportVariableToView('withFilters', $itemsDataTable->withFilters());
+        $this->_exportVariableToView('filterChips', ItemsDataTable::filterChips($params));
+        $this->_exportVariableToView('statusUrls', array('' => ItemsDataTable::statusUrl($params, ''), 'unpaid' => ItemsDataTable::statusUrl($params, 'unpaid')));
         $this->_exportVariableToView('aRawRows', $itemsDataTable->rawRows());
+        $sample        = new SampleData();
+        $samplePresent = !osc_is_moderator() && $sample->present();
+        $this->_exportVariableToView('samplePresent', $samplePresent);
+        $this->_exportVariableToView('sampleCount', $samplePresent ? count($sample->installed()) : 0);
 
         $bulk_options = BulkAction::options(
             array(
@@ -602,7 +650,12 @@ class CAdminItems extends AdminSecBaseModel
     {
         $actions    = array();
         $csrf_token = osc_csrf_token_url();
-        if ($item['b_active']) {
+        $held       = ListingStatus::isHeld($item);
+        if ($held) {
+            $actions[] = '<a class="btn btn-outline-secondary" href="' . osc_admin_base_url(true)
+                . '?page=items&amp;action=publish_free&amp;id=' . $item['pk_i_id'] . '&amp;' . $csrf_token
+                . '">' . __('Publish without payment') . '</a>';
+        } elseif ($item['b_active']) {
             $actions[] = '<a class="btn btn-outline-danger" href="' . osc_admin_base_url(true)
                 . '?page=items&amp;action=status&amp;id=' . $item['pk_i_id'] . '&amp;' . $csrf_token
                 . '&amp;value=INACTIVE">' . __('Deactivate') . '</a>';
@@ -611,14 +664,17 @@ class CAdminItems extends AdminSecBaseModel
                 . '?page=items&amp;action=status&amp;id=' . $item['pk_i_id'] . '&amp;' . $csrf_token
                 . '&amp;value=ACTIVE">' . __('Activate') . '</a>';
         }
-        if ($item['b_enabled']) {
-            $actions[] = '<a class="btn btn-outline-danger" href="' . osc_admin_base_url(true)
-                . '?page=items&amp;action=status&amp;id=' . $item['pk_i_id'] . '&amp;' . $csrf_token
-                . '&amp;value=DISABLE">' . __('Block') . '</a>';
-        } else {
-            $actions[] = '<a class="btn btn-outline-secondary" href="' . osc_admin_base_url(true)
-                . '?page=items&amp;action=status&amp;id=' . $item['pk_i_id'] . '&amp;' . $csrf_token
-                . '&amp;value=ENABLE">' . __('Unblock') . '</a>';
+        // A held listing is hidden by design; Block and Unblock do not apply.
+        if (!$held) {
+            if ($item['b_enabled']) {
+                $actions[] = '<a class="btn btn-outline-danger" href="' . osc_admin_base_url(true)
+                    . '?page=items&amp;action=status&amp;id=' . $item['pk_i_id'] . '&amp;' . $csrf_token
+                    . '&amp;value=DISABLE">' . __('Block') . '</a>';
+            } else {
+                $actions[] = '<a class="btn btn-outline-secondary" href="' . osc_admin_base_url(true)
+                    . '?page=items&amp;action=status&amp;id=' . $item['pk_i_id'] . '&amp;' . $csrf_token
+                    . '&amp;value=ENABLE">' . __('Unblock') . '</a>';
+            }
         }
         if ($item['b_premium']) {
             $actions[] = '<a class="btn btn-outline-secondary" href="' . osc_admin_base_url(true)
@@ -658,11 +714,14 @@ class CAdminItems extends AdminSecBaseModel
     {
         $this->_exportVariableToView('actions', $this->itemStateActions($item));
         $this->_exportVariableToView('itemStatus', $this->itemStatePills($item));
+        $this->_exportVariableToView('itemProduct', ListingInput::productForm((int) ($item['pk_i_id'] ?? 0), (string) ($item['fk_c_currency_code'] ?? '') ?: null));
         $this->_exportVariableToView('itemActions', $this->itemStateMoves($item));
 
         $expired = ListingStatus::isExpired($item);
         $this->_exportVariableToView('itemFacts', array(
-            'published' => empty($item['dt_pub_date']) ? '' : osc_format_date($item['dt_pub_date']),
+            // A held listing was never published, whatever dt_pub_date says.
+            'published' => ListingStatus::isHeld($item) ? __('Waiting for payment')
+                : (empty($item['dt_pub_date']) ? '' : osc_format_date($item['dt_pub_date'])),
             // A listing that never expires carries the year-9999 sentinel, which is a date
             // nobody means to read.
             'expires'   => empty($item['dt_expiration']) || strpos((string)$item['dt_expiration'], '9999') === 0
@@ -694,7 +753,9 @@ class CAdminItems extends AdminSecBaseModel
      */
     private function itemStatePills(array $item)
     {
-        if (!empty($item['b_spam'])) {
+        if (ListingStatus::isHeld($item)) {
+            $pills = array(array('unpaid', __('Waiting for payment')));
+        } elseif (!empty($item['b_spam'])) {
             $pills = array(array('spam', __('Spam')));
         } elseif (empty($item['b_enabled'])) {
             $pills = array(array('blocked', __('Blocked')));
@@ -731,6 +792,15 @@ class CAdminItems extends AdminSecBaseModel
                 . '&value=' . $value;
         };
 
+        if (ListingStatus::isHeld($item)) {
+            return array(
+                'routine' => array(array('label' => __('Publish without payment'), 'url' => $url('publish_free', ''))),
+                'danger'  => empty($item['b_spam'])
+                    ? array(array('label' => __('Mark as spam'), 'url' => $url('status_spam', '1')))
+                    : array(array('label' => __('Unmark as spam'), 'url' => $url('status_spam', '0'))),
+            );
+        }
+
         $routine = array(
             !empty($item['b_active'])
                 ? array('label' => __('Deactivate'), 'url' => $url('status', 'INACTIVE'))
@@ -745,17 +815,20 @@ class CAdminItems extends AdminSecBaseModel
         $danger = array(
             !empty($item['b_enabled'])
                 ? array(
-                    'label' => __('Block listing'),
+                    'label' => osc_mode_text(__('Block listing'), __('Block product')),
                     'url'   => $url('status', 'DISABLE'),
                     'attrs' => array(
-                        'data-osc-confirm'        => __('The listing is hidden from the site and from'
+                        'data-osc-confirm'        => osc_mode_text(
+                            __('The listing is hidden from the site and from'
                             . " the seller's account until it is unblocked."),
-                        'data-osc-confirm-title'  => __('Block this listing?'),
-                        'data-osc-confirm-label'  => __('Block listing'),
+                            __('The product is hidden from the shop until it is unblocked.')
+                        ),
+                        'data-osc-confirm-title'  => osc_mode_text(__('Block this listing?'), __('Block this product?')),
+                        'data-osc-confirm-label'  => osc_mode_text(__('Block listing'), __('Block product')),
                         'data-osc-confirm-cancel' => __('Cancel'),
                     ),
                 )
-                : array('label' => __('Unblock listing'), 'url' => $url('status', 'ENABLE')),
+                : array('label' => osc_mode_text(__('Unblock listing'), __('Unblock product')), 'url' => $url('status', 'ENABLE')),
             empty($item['b_spam'])
                 ? array(
                     'label' => __('Mark as spam'),
@@ -799,6 +872,7 @@ class CAdminItems extends AdminSecBaseModel
         $this->_exportVariableToView('editorErrors', $errors);
 
         if ($isNew) {
+            $this->_exportVariableToView('itemProduct', ListingInput::productForm(0));
             $this->_exportVariableToView('new_item', true);
             osc_run_hook('post_item');
             $this->doView('items/frm.php');
@@ -815,50 +889,75 @@ class CAdminItems extends AdminSecBaseModel
     }
 
     /**
-     * Save the listing form as the admin: a new listing answers 1 when it waits for validation
-     * and 2 otherwise, an edit the rows it changed; a refusal answers with its message.
+     * Save the listing form as the admin: what was saved, or why it was refused.
      *
      * @param array<string,mixed> $data
-     *
-     * @return int|string
      */
-    private function saveListing(array $data, bool $isAdd)
+    private function saveListing(array $data, bool $isAdd): SavedListing|RefusedException
     {
-        return ListingService::legacyResult((new ListingService())->saveForm(ListingInput::withMeta($data), Actor::fromSession(true), $isAdd), $isAdd);
+        try {
+            return (new ListingService())->save(ListingInput::withMeta($data), Actor::fromSession(true), $isAdd);
+        } catch (RefusedException $e) {
+            return $e;
+        }
     }
 
     /**
-     * What a refused save has to say, split into the summary's lines plus the fields the
-     * screen can name. The listing service reports one message with a line per problem, so the
-     * lines are what the summary lists; an empty title is named per locale, because the
-     * field promises one and the tab strip is where it has to be pointed out.
+     * The summary lines for a refused save; with none to show, flash the refusal instead.
      *
-     * @param string              $message The message the save refused with
-     * @param array<string,mixed> $data    The submission, as ListingInput::read() left it
+     * @param SavedListing|RefusedException $result what saveListing() gave
+     * @param array<string,mixed>           $data   The submission
      *
      * @return array<array-key,mixed>
      */
-    private function itemErrors($message, array $data)
+    private function refusal(SavedListing|RefusedException $result, array $data): array
     {
-        $titles    = array();
-        $superseded = array();
+        $errors = $result instanceof InvalidException ? $this->itemErrors($result->errors(), $data) : array();
+        if ($errors === array()) {
+            $message = $result instanceof RefusedException ? $result->getMessage() : '';
+            osc_add_flash_error_message($message !== '' ? $message : _m('The listing could not be saved.'), 'admin');
+        }
+
+        return $errors;
+    }
+
+    /**
+     * A refused save's errors as the form shows them: one summary line per error, with the
+     * field it names beside it in editorErrorFields. With no title in any language, the
+     * empty titles are named per locale under 'title' instead, as the tab strip points them out.
+     *
+     * @param array<int,array{pointer:string,code:string,message:string}> $refused
+     * @param array<string,mixed>                                          $data The submission, as ListingInput::read() left it
+     *
+     * @return array<array-key,mixed>
+     */
+    private function itemErrors(array $refused, array $data): array
+    {
+        $titles = array();
         foreach (osc_get_locales() as $locale) {
             $code = $locale['pk_c_code'];
-            if (trim(strip_tags((string)($data['title'][$code] ?? ''))) === '') {
-                $titles[$code]  = sprintf(_m('%s: this listing needs a title'), $locale['s_name']);
-                // The same refusal in the validator's own words. Both would be listed, so
-                // the summary counted one empty title twice and said so.
-                $superseded[] = trim(sprintf(_m('Title too short (%s).'), $code));
+            if (trim(\mindstellar\utility\Sanitize::stripTags((string)($data['title'][$code] ?? ''))) !== '') {
+                $titles = array();
+                break;
             }
+            $titles[$code] = sprintf(_m('%s: this listing needs a title'), $locale['s_name']);
+        }
+        if ($titles !== array()) {
+            $titles['summary'] = _m('Add a title in at least one language.');
         }
 
         $errors = array();
-        foreach (explode(PHP_EOL, (string)$message) as $line) {
-            $line = trim($line);
-            if ($line !== '' && !in_array($line, $superseded, true)) {
-                $errors[] = $line;
+        $fields = array();
+        foreach ($refused as $entry) {
+            $message = trim($entry['message']);
+            // The per-locale title lines say the same in the form's own words.
+            $missingTitle = $titles !== array() && str_starts_with($entry['pointer'], '/title') && in_array($entry['code'], array('required', 'too_short'), true);
+            if ($message !== '' && !$missingTitle) {
+                $errors[] = $message;
+                $fields[] = $entry['pointer'];
             }
         }
+        $this->_exportVariableToView('editorErrorFields', $fields);
 
         if ($titles !== array()) {
             $errors['title'] = $titles;
@@ -879,9 +978,9 @@ class CAdminItems extends AdminSecBaseModel
             ListingModeration::make()->apply($action, $id, (int) osc_logged_admin_id(), '');
             osc_add_flash_ok_message($done, 'admin');
         } catch (ConflictException $e) {
-            osc_add_flash_error_message($conflict, 'admin');
+            osc_add_flash_error_message($e->getMessage() !== '' ? $e->getMessage() : $conflict, 'admin');
         } catch (RefusedException | RuntimeException $e) {
-            osc_add_flash_error_message(_m('An error has occurred'), 'admin');
+            osc_add_flash_error_message(_m('That change could not be applied.'), 'admin');
         }
     }
 

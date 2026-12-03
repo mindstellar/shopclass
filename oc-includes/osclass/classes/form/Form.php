@@ -54,7 +54,168 @@ class Form extends FormInputs
         $options['defaultValue']      = $id;
         $options['selectPlaceholder'] = $default_item;
         $options['selectOptions'] = $newItems;
-        echo (new self())->select($name, $id, $attributes, $options);
+        echo self::withError($name, $attributes, static fn (array $a): string => (new self())->select($name, $id, $a, $options));
+    }
+
+    /**
+     * Posted names whose refusal pointer is another name. A new field that prints its error
+     * goes here when the names differ, else in MARKED_NAMES.
+     */
+    private const POINTER_NAMES = [
+        'catId'        => 'category_id',
+        'countryId'    => 'country',
+        'countryName'  => 'country',
+        'regionId'     => 'region',
+        'regionName'   => 'region',
+        'cityId'       => 'city',
+        'cityName'     => 'city',
+        'cityArea'     => 'city_area',
+        'contactName'  => 'contact_name',
+        'contactEmail' => 'contact_email',
+        'contactPhone' => 'contact_phone',
+    ];
+
+    /** Posted names that are their own pointer and whose error a core form prints. */
+    private const MARKED_NAMES = [
+        'title', 'description', 'price', 'currency', 'address', 'zip', 'yourName', 'yourEmail',
+        'phoneNumber', 'message', 'friendName', 'friendEmail',
+    ];
+
+    /** Posted names kept per language, whose pointer names the language: title[en_US] is /title/en_US. */
+    private const LOCALE_NAMES = ['title', 'description'];
+
+    /**
+     * The pointer a field's name stands for in a refusal, e.g. catId is /category_id and
+     * title[en_US] is /title/en_US.
+     *
+     * @internal
+     *
+     * @param string $name
+     *
+     * @return string
+     */
+    public static function errorPointer($name)
+    {
+        $base = (string) preg_replace('|\[.*$|', '', (string) $name);
+        if (in_array($base, self::LOCALE_NAMES, true) && preg_match('|^[^\[]+\[([^\[\]/]+)\]$|', (string) $name, $m) === 1) {
+            return '/' . $base . '/' . $m[1];
+        }
+
+        return '/' . (self::POINTER_NAMES[$base] ?? $base);
+    }
+
+    /**
+     * Whether the core public forms print a field's message under its control. Anything else
+     * (photos, options, custom fields) has to be told in the top line.
+     *
+     * @internal
+     *
+     * @param string $pointer
+     *
+     * @return bool
+     */
+    public static function marksPointer($pointer)
+    {
+        $base = (string) preg_replace('#^(' . implode('|', self::LOCALE_NAMES) . ')/[^/]+$#', '$1', substr((string) $pointer, 1));
+
+        return str_starts_with((string) $pointer, '/')
+            && (in_array($base, self::POINTER_NAMES, true) || in_array($base, self::MARKED_NAMES, true));
+    }
+
+    /**
+     * Add aria-invalid and aria-describedby to a control whose field the last submit refused.
+     *
+     * @param string              $name
+     * @param array<string,mixed> $attributes
+     *
+     * @return array<string,mixed>
+     */
+    public static function markInvalid($name, array $attributes)
+    {
+        return self::markInvalidWith($name, osc_form_error(self::errorPointer($name)), $attributes);
+    }
+
+    /**
+     * Like markInvalid(), for a page that holds the message itself.
+     *
+     * @param string              $name
+     * @param string              $message '' when the field was fine
+     * @param array<string,mixed> $attributes
+     *
+     * @return array<string,mixed>
+     */
+    public static function markInvalidWith($name, $message, array $attributes)
+    {
+        if ((string) $message === '') {
+            return $attributes;
+        }
+        $attributes['aria-invalid']     = 'true';
+        $attributes['aria-describedby'] = self::errorId($name, $attributes);
+
+        return $attributes;
+    }
+
+    /**
+     * The message line for a refused field, '' when the field was fine.
+     *
+     * @param string              $name
+     * @param array<string,mixed> $attributes the control's, as markInvalid() returned them
+     *
+     * @return string
+     */
+    public static function errorLine($name, array $attributes = [])
+    {
+        return self::errorLineWith($name, osc_form_error(self::errorPointer($name)), $attributes);
+    }
+
+    /**
+     * Like errorLine(), for a page that holds the message itself.
+     *
+     * @param string              $name
+     * @param string              $message
+     * @param array<string,mixed> $attributes
+     *
+     * @return string
+     */
+    public static function errorLineWith($name, $message, array $attributes = [])
+    {
+        $message = (string) $message;
+        if ($message === '') {
+            return '';
+        }
+
+        return '<p class="oe-field-error" id="' . osc_esc_html(self::errorId($name, $attributes)) . '">'
+            . osc_esc_html($message) . '</p>';
+    }
+
+    /**
+     * A control with its refusal wired in: markInvalid() on its attributes, the control
+     * $draw builds from them, then its errorLine().
+     *
+     * @param string                                $name
+     * @param array<string,mixed>                   $attributes
+     * @param callable(array<string,mixed>): string $draw
+     *
+     * @return string
+     */
+    protected static function withError($name, array $attributes, callable $draw)
+    {
+        $attributes = self::markInvalid($name, $attributes);
+
+        return $draw($attributes) . self::errorLine($name, $attributes);
+    }
+
+    /**
+     * @param string              $name
+     * @param array<string,mixed> $attributes
+     *
+     * @return string
+     */
+    private static function errorId($name, array $attributes)
+    {
+        $id = (string) ($attributes['id'] ?? preg_replace('|([^_a-zA-Z0-9-]+)|', '', (string) $name));
+
+        return $id . '-error';
     }
 
     /**
@@ -87,7 +248,7 @@ class Form extends FormInputs
         if (!$autocomplete) {
             $attributes['autocomplete'] = 'off';
         }
-        echo (new self())->text($name, $value, $attributes);
+        echo self::withError($name, $attributes, static fn (array $a): string => (new self())->text($name, $value, $a));
     }
 
     /**
@@ -157,7 +318,7 @@ class Form extends FormInputs
     protected static function generic_textarea($name, $value)
     {
         $attributes['id'] = preg_replace('|([^_a-zA-Z0-9-]+)|', '', $name);
-        echo (new self())->textarea($name, $value, $attributes);
+        echo self::withError($name, $attributes, static fn (array $a): string => (new self())->textarea($name, $value, $a));
     }
 
     /**

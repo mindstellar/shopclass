@@ -35,6 +35,7 @@ if (!defined('ABS_PATH')) {
     define('ABS_PATH', dirname(__DIR__) . DIRECTORY_SEPARATOR);
 }
 
+require_once dirname(__DIR__) . '/oc-includes/vendor/autoload.php';
 require_once __DIR__ . '/lib/harness.php';
 require_once ABS_PATH . 'oc-includes/osclass/helpers/hSanitize.php';
 
@@ -60,11 +61,11 @@ function osc_base_url($index = false)
     return 'https://example.test/' . ($index ? 'index.php' : '');
 }
 
-require_once ABS_PATH . 'oc-includes/osclass/classes/admin/ui/Field.php';
-require_once ABS_PATH . 'oc-includes/osclass/classes/admin/ui/Form.php';
-require_once ABS_PATH . 'oc-includes/osclass/classes/admin/ui/Editor.php';
-require_once ABS_PATH . 'oc-includes/osclass/classes/admin/ui/Picker.php';
-require_once ABS_PATH . 'oc-includes/osclass/classes/admin/ui/PhotoGrid.php';
+require_once ABS_PATH . 'oc-includes/classes/admin/ui/Field.php';
+require_once ABS_PATH . 'oc-includes/classes/admin/ui/Form.php';
+require_once ABS_PATH . 'oc-includes/classes/admin/ui/Editor.php';
+require_once ABS_PATH . 'oc-includes/classes/admin/ui/Picker.php';
+require_once ABS_PATH . 'oc-includes/classes/admin/ui/PhotoGrid.php';
 require_once ABS_PATH . 'oc-includes/osclass/helpers/hAdminUi.php';
 
 /** Capture what a helper prints. */
@@ -208,9 +209,9 @@ $panel = render(static function () {
     ));
 });
 
-emits('is a widget-box carrying the publish variant', $panel, '<div class="widget-box osc-publish">');
-emits('titles itself Status by default', $panel, '<div class="widget-box-title"><h3>Status</h3></div>');
-emits('opens the panel body', $panel, '<div class="widget-box-content">');
+emits('is an osc-panel carrying the publish variant', $panel, '<div class="osc-panel osc-publish">');
+emits('titles itself Status by default', $panel, '<div class="osc-panel-head"><h3>Status</h3></div>');
+emits('opens the panel body', $panel, '<div class="osc-panel-body">');
 emits('groups the state pills', $panel, '<div class="osc-publish-status">');
 emits('draws each pill through the shared status component', $panel,
     '<span class="osc-status status-active">Active</span>');
@@ -440,6 +441,12 @@ emits('...the size a file may not pass', $photos, 'data-max-size="2097152"');
 emits('...and the extensions it may have', $photos, 'data-extensions="gif,jpg,png"');
 divs_balance('every div the grid opens is closed', $photos);
 
+$empty = render(static function () use ($photoOpts) {
+    osc_admin_photo_grid(array_merge($photoOpts, array('resources' => array())));
+});
+emits('an empty grid is a named group, not a list with no items', $empty,
+    '<div class="osc-photo-grid" role="group" aria-labelledby="photos-label" data-osc-photo-grid>');
+
 harness_section('a photo waiting for the save');
 
 $staged = render(static function () use ($photoOpts) {
@@ -517,6 +524,113 @@ $dirty = render(static function () {
 });
 omits('the title is escaped', $dirty, '<script>x</script>');
 omits('and so is the hint', $dirty, '<i>h</i>');
+
+/* ----------------------------------------------------------------------------
+ * The panel as a form section.
+ * ------------------------------------------------------------------------- */
+
+harness_section('the panel as a form section');
+
+$plain = render(static function () {
+    osc_admin_panel_open('Seller');
+    echo '<p>x</p>';
+    osc_admin_panel_close();
+});
+pin('a plain panel is an osc-panel with a head and a body', '<div class="osc-panel"><div class="osc-panel-head"><h3>Seller</h3></div>'
+    . '<div class="osc-panel-body"><p>x</p></div></div>', $plain);
+
+$section = render(static function () {
+    osc_admin_panel_open('Price', array(
+        'id'    => 'sec-price',
+        'class' => 'osc-editor-section',
+        'hint'  => array('What buyers pay', array('text' => '1 to fix', 'state' => 'error')),
+        'attrs' => array('data-osc-needs-sell' => true),
+    ));
+    osc_admin_panel_close();
+});
+emits('a section carries its id, class and attributes', $section,
+    '<div class="osc-panel osc-editor-section" id="sec-price" data-osc-needs-sell>');
+emits('its hint sits in the title bar after the heading', $section,
+    '<h3>Price</h3><span class="osc-panel-hint">What buyers pay</span>');
+emits('an error hint is marked', $section, '<span class="osc-panel-hint is-error">1 to fix</span>');
+
+$single = render(static function () {
+    osc_admin_panel_open('Product', array('hint' => '2 to fix', 'hint_state' => 'error'));
+    osc_admin_panel_close();
+});
+emits('a single hint takes hint_state', $single, '<span class="osc-panel-hint is-error">2 to fix</span>');
+
+$folded = render(static function () {
+    osc_admin_panel_open('Location', array('id' => 'sec-location', 'collapsible' => true, 'hint' => 'Optional'));
+    echo '<p>x</p>';
+    osc_admin_panel_close();
+});
+pin('a collapsible panel is a closed details, closed as one', '<details class="osc-panel" id="sec-location">'
+    . '<summary class="osc-panel-head"><h3>Location</h3><span class="osc-panel-hint">Optional</span></summary>'
+    . '<div class="osc-panel-body"><p>x</p></div></details>', $folded);
+
+$unfolded = render(static function () {
+    osc_admin_panel_open('Seller', array('collapsible' => true, 'open' => true));
+    osc_admin_panel_close();
+});
+emits('open starts it expanded', $unfolded, '<details class="osc-panel" open>');
+
+$nested = render(static function () {
+    osc_admin_panel_open('Outer', array('collapsible' => true));
+    osc_admin_panel_open('Inner');
+    osc_admin_panel_close();
+    osc_admin_panel_close();
+});
+check('a plain panel inside a details closes in order', str_ends_with($nested, '</div></div></div></details>'), $nested);
+
+$escaped = render(static function () {
+    osc_admin_panel_open('T', array('hint' => '<b>h</b>', 'id' => '"x'));
+    osc_admin_panel_close();
+});
+omits('the hint is escaped', $escaped, '<b>h</b>');
+omits('and so is the id', $escaped, 'id=""x"');
+
+$full = render(static function () {
+    osc_admin_panel_open('Full', array(
+        'subtitle'    => 's',
+        'hint'        => array('h', array('text' => 'e', 'state' => 'error')),
+        'actions'     => array(array('label' => 'Go', 'url' => 'https://example.test/go')),
+        'collapsible' => true,
+    ));
+    osc_admin_panel_close();
+});
+emits('the header actions sit in osc-panel-actions', $full, '<span class="osc-panel-actions">');
+omits('the helper prints no widget-box class', $full . $plain . $section, 'widget-box');
+
+harness_section('the panel has its own look');
+
+// The panel shares one look (border, surface, heading size) with .widget-box and .card.
+$css = (string)@file_get_contents(ABS_PATH . 'oc-admin/themes/modern/css/main.css');
+check('main.css is built', $css !== '');
+$css = (string)preg_replace('~/\*.*?\*/~s', '', $css);
+$preludes = array();
+preg_match_all('~([^{};]+)\{~', $css, $m);
+foreach ($m[1] as $prelude) {
+    $preludes[] = trim((string)preg_replace('~\s+~', ' ', $prelude));
+}
+$panel = '';
+if (preg_match_all('~(?:^|\})\s*([^{}]*\.osc-panel\s*(?:,[^{}]*)?)\{([^}]*)\}~', $css, $pm, PREG_SET_ORDER) > 0) {
+    foreach ($pm as $hit) {
+        $panel .= $hit[2];
+    }
+}
+check('the panel has a hairline border from the rule token', str_contains($panel, 'var(--osc-rule)'), $panel);
+check('the panel is flat', !str_contains($panel, 'box-shadow'), $panel);
+check('stacked panels keep a gap between them', preg_match('~\\.osc-panel\\s*\\+\\s*\\.osc-panel\\s*\\{[^}]*margin-block-start:\\s*1rem~', $css) === 1);
+// The editor's fold-out .osc-editor-section keeps its own warm head on purpose.
+check('the plain head is not a card header bar', !preg_match('~(?:^|[},])\s*\.osc-panel-head\s*[,{][^}]*background~', $css));
+
+// The panel and page-head helpers have one copy, in core; the stock theme must not redefine them.
+$theme = (string)file_get_contents(ABS_PATH . 'oc-admin/themes/modern/parts/ui.php');
+foreach (array('osc_admin_panel_open', 'osc_admin_panel_close', 'osc_admin_page_head') as $fn) {
+    check($fn . ' is defined only in core', strpos($theme, 'function ' . $fn . '(') === false);
+}
+check('the stock theme renders its page head through the core copy', (new ReflectionFunction('osc_admin_page_head'))->getFileName() === ABS_PATH . 'oc-includes/osclass/helpers/hAdminUi.php');
 
 exit(harness_result());
 

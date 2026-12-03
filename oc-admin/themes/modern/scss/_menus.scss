@@ -1,0 +1,394 @@
+// Appearance > Menus: the menu's items on the left, what can be added on the right.
+.menu-pick {
+  align-items: center;
+  display: flex;
+  flex-wrap: wrap;
+  gap: .5rem;
+
+  .form-sublabel {
+    margin: 0;
+  }
+}
+
+.menu-items {
+  --tree-indent: 1.75rem;
+  --tree-slot-pad: .1875rem;
+  display: flex;
+  flex-direction: column;
+  list-style: none;
+  margin: .75rem 0 0;
+  padding: 0;
+}
+
+// One flat list: each row steps in by its depth, and a hairline per ancestor level runs down the
+// side so depth reads at a glance.
+.menu-items .menu-item.field-chip {
+  padding-block: .1875rem;
+  position: relative;
+
+  &::before {
+    background-image: repeating-linear-gradient(
+      to right,
+      transparent 0,
+      transparent calc(var(--tree-indent) / 2 - .5px),
+      var(--osc-rule) calc(var(--tree-indent) / 2 - .5px),
+      var(--osc-rule) calc(var(--tree-indent) / 2 + .5px),
+      transparent calc(var(--tree-indent) / 2 + .5px),
+      transparent var(--tree-indent)
+    );
+    content: "";
+    inline-size: calc(var(--tree-d, 0) * var(--tree-indent));
+    inset-block: 0;
+    inset-inline-start: 0;
+    pointer-events: none;
+    position: absolute;
+  }
+
+  > .field-chip-row,
+  > .field-chip-editor {
+    margin-inline-start: calc(var(--tree-d, 0) * var(--tree-indent));
+  }
+}
+
+[dir="rtl"] .menu-items .menu-item.field-chip::before {
+  background-image: repeating-linear-gradient(
+    to left,
+    transparent 0,
+    transparent calc(var(--tree-indent) / 2 - .5px),
+    var(--osc-rule) calc(var(--tree-indent) / 2 - .5px),
+    var(--osc-rule) calc(var(--tree-indent) / 2 + .5px),
+    transparent calc(var(--tree-indent) / 2 + .5px),
+    transparent var(--tree-indent)
+  );
+}
+
+
+// The row's own box is its summary line; its child list sits below, outside that box.
+.menu-items .menu-item.field-chip {
+  background: none;
+  border: 0;
+  border-radius: 0;
+  overflow: visible;
+
+  > .field-chip-row {
+    background-color: var(--osc-bench);
+    border: 1px solid var(--osc-rule);
+    border-radius: var(--bs-border-radius);
+    min-height: 2.625rem;
+    transition: background-color var(--osc-duration-fast) var(--osc-ease),
+                border-color var(--osc-duration-fast) var(--osc-ease),
+                box-shadow var(--osc-duration-fast) var(--osc-ease);
+
+    &:hover {
+      background-color: var(--osc-bench-warm);
+      border-color: var(--osc-rule-strong);
+    }
+
+    &:has(.chip-grip:focus-visible) {
+      border-color: var(--osc-bronze);
+    }
+  }
+
+  > .field-chip-editor {
+    border: 1px solid var(--osc-bronze);
+    border-radius: 0 0 var(--bs-border-radius) var(--bs-border-radius);
+    border-top-color: var(--osc-rule);
+  }
+
+  &.is-editing > .field-chip-row {
+    background-color: var(--osc-bronze-tint);
+    border-bottom-left-radius: 0;
+    border-bottom-right-radius: 0;
+    border-color: var(--osc-bronze);
+
+    [data-act="edit"] {
+      background-color: var(--osc-bench);
+      color: var(--osc-bronze);
+    }
+  }
+
+  // A moved or newly added row lights up briefly where it landed.
+  &.is-settled > .field-chip-row {
+    animation: menu-settle 1.2s var(--osc-ease);
+  }
+}
+
+@keyframes menu-settle {
+  0%,
+  30% {
+    background-color: var(--osc-bronze-tint);
+    border-color: var(--osc-bronze);
+  }
+}
+
+.menu-items .menu-item {
+  cursor: grab;
+
+  input,
+  select,
+  textarea {
+    cursor: text;
+  }
+
+  // The handle stays quiet until the row is pointed at or focused.
+  .chip-grip {
+    align-self: stretch;
+    color: var(--osc-rule-strong);
+    margin-block: -.4rem;
+    margin-inline-start: -.55rem;
+    padding-inline: .55rem .25rem;
+    transition: color var(--osc-duration-fast) var(--osc-ease);
+  }
+
+  .field-chip-row:hover .chip-grip {
+    color: var(--osc-ink);
+  }
+
+  @media (hover: none) {
+    .chip-grip {
+      color: var(--osc-ink-muted);
+    }
+  }
+
+  .chip-name {
+    overflow-wrap: anywhere;
+    white-space: normal;
+  }
+
+  &.is-missing .chip-type {
+    background-color: var(--osc-warning-tint);
+    color: var(--osc-warning-deep);
+  }
+
+  .chip-btn:disabled {
+    cursor: default;
+    opacity: .35;
+
+    &:hover {
+      background: transparent;
+      color: var(--osc-ink-muted);
+    }
+  }
+
+  .field-chip-editor {
+    display: grid;
+    gap: .35rem;
+
+    .input-text {
+      max-width: 32rem;
+    }
+  }
+}
+
+// Indent and outdent point the way the row moves.
+[dir="rtl"] .menu-item {
+  [data-act="indent"] .bi,
+  [data-act="outdent"] .bi {
+    transform: scaleX(-1);
+  }
+}
+
+// An empty menu: a row-high slot where the first item will go, as on the Widgets screen.
+#menu-empty {
+  align-items: center;
+  display: flex;
+  gap: .5rem;
+  margin-top: 0;
+  min-height: 2.625rem;
+  padding: .4rem .75rem;
+  text-align: start;
+
+  &[hidden] {
+    display: none;
+  }
+}
+
+// "Unsaved changes" carries a dot so it is seen from the Save button.
+#menu-status:not(:empty) {
+  align-items: center;
+  color: var(--osc-warning-deep);
+  display: inline-flex;
+  font-size: .875rem;
+  font-weight: 500;
+  gap: .375rem;
+
+  &::before {
+    background-color: var(--osc-warning);
+    border-radius: 50%;
+    content: "";
+    height: .5rem;
+    width: .5rem;
+  }
+}
+
+.menu-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: .5rem;
+
+  // Kept away from Save so a slip does not delete the menu.
+  .menu-delete {
+    margin-inline-start: auto;
+  }
+}
+
+// On white, the plain outline read as a disabled button; a tint and weight make it a control.
+.menus-page .btn-dim {
+  --#{$prefix}btn-bg: var(--osc-bench-warm);
+  --#{$prefix}btn-hover-bg: var(--osc-bench-sunk);
+  font-weight: 500;
+}
+
+// Status, hints and type badges stay at 12px or more.
+.menus-page {
+  .form-card-cats,
+  .osc-section-intro,
+  .chip-type {
+    font-size: .875rem;
+  }
+
+  .widgets-col,
+  #menu-form {
+    display: flex;
+    flex-direction: column;
+    gap: var(--osc-field-gap);
+    min-width: 0;
+  }
+}
+
+.menu-new-advanced {
+  display: flex;
+  flex-direction: column;
+  gap: .35rem;
+  margin-top: .4rem;
+
+  > summary {
+    color: var(--osc-ink-muted);
+    cursor: pointer;
+    font-size: .875rem;
+    width: max-content;
+
+    &:hover {
+      color: var(--osc-ink);
+    }
+  }
+
+  &[open] > summary {
+    margin-bottom: .25rem;
+  }
+}
+
+// Phones: 44px targets, a shallower step per level, and the row wraps instead of pushing the
+// page sideways.
+@include media-breakpoint-down(md) {
+  .menu-items {
+    --tree-indent: 1.25rem;
+
+    // Deep menus step in less per level so names keep room.
+    &:has(.menu-item[data-depth="3"]) {
+      --tree-indent: 1rem;
+    }
+
+    &:has(.menu-item[data-depth="5"]) {
+      --tree-indent: .75rem;
+    }
+  }
+
+  .menu-items .menu-item {
+    .field-chip-row {
+      align-items: center;
+      display: grid;
+      gap: 0 .5rem;
+      grid-template-columns: auto minmax(0, 1fr) auto;
+    }
+
+    .chip-grip {
+      grid-row: 1 / span 2;
+      margin-block: 0;
+    }
+
+    .chip-grip,
+    .chip-btn {
+      min-height: 44px;
+      min-width: 44px;
+    }
+
+    .chip-name {
+      padding-top: .5rem;
+    }
+
+    .chip-type {
+      margin-top: .5rem;
+      align-self: start;
+    }
+
+    .chip-actions {
+      grid-column: 2 / -1;
+      justify-self: start;
+      margin-inline-start: -.75rem;
+    }
+  }
+}
+
+.menu-add-card,
+.menu-new {
+  display: flex;
+  flex-direction: column;
+  gap: .35rem;
+
+  .form-sublabel {
+    margin: .4rem 0 0;
+
+    &:first-child {
+      margin-top: 0;
+    }
+  }
+
+  .input-text,
+  .field-select {
+    min-width: 0;
+    width: 100%;
+  }
+
+  > .btn {
+    align-self: flex-start;
+    margin-top: .4rem;
+  }
+}
+
+.menu-add-row {
+  display: flex;
+  gap: .4rem;
+
+  .btn {
+    flex: 0 0 auto;
+  }
+}
+
+.menu-help {
+  color: var(--osc-ink-muted);
+  font-size: .875rem;
+  margin: 0;
+}
+
+.menu-warn {
+  color: var(--osc-warning-deep);
+  font-size: .875rem;
+  margin: .25rem 0 0;
+}
+
+.menu-add-error {
+  color: var(--osc-danger);
+  font-size: .875rem;
+  margin: .25rem 0 0;
+
+  &[hidden] {
+    display: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .menu-items .menu-item.field-chip.is-settled > .field-chip-row {
+    animation: none;
+  }
+}

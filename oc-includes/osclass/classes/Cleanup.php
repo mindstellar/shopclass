@@ -52,7 +52,7 @@ class Cleanup extends DAO
     public static function ruleLabels()
     {
         return array(
-            'reported'          => __('Reported listings'),
+            'reported'          => osc_mode_text(__('Reported listings'), __('Reported products')),
             'expired'           => __('Expired listings'),
             'inactive_listings' => __('Unactivated listings'),
             'spam'              => __('Spam listings'),

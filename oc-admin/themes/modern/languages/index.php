@@ -15,6 +15,7 @@
 
 osc_admin_page(array(
     'section' => __('Settings'),
+    'heading' => __('Manage Languages'),
     'title'   => __('Languages'),
     'help'    => __("Add, edit or delete the language in which your Shopclass is displayed, "
                     . "both the part that's viewable by users and the admin panel."),
@@ -51,63 +52,36 @@ $aData          = __get('aLanguages');
 
 osc_current_admin_theme_path('parts/header.php');
 ?>
-<?php osc_admin_page_head(__('Manage Languages')); ?>
-<div class="relative">
+<?php osc_admin_body_open(array('class' => 'relative')); ?>
     <form id="datatablesForm" action="<?php echo osc_admin_base_url(true); ?>" method="post" data-dialog-open="false">
         <input type="hidden" name="page" value="languages" />
         <?php osc_admin_bulk_actions(array('options' => __get('bulk_options'))); ?>
-        <div class="table-contains-actions">
-            <table class="table" cellpadding="0" cellspacing="0">
-                <thead>
-                    <tr>
-                        <th class="col-bulkactions"><input id="check_all" type="checkbox" /></th>
-                        <th><?php _e('Name'); ?></th>
-                        <th class="col-short-name"><?php _e('Short name'); ?></th>
-                        <th class="col-description"><?php _e('Description'); ?></th>
-                        <th><?php _e('Enabled (website)'); ?></th>
-                        <th><?php _e('Enabled (oc-admin)'); ?></th>
-                    </tr>
-                </thead>
-                <tbody>
-                    <?php if (count($aData['aaData']) > 0) { ?>
-                        <?php foreach ($aData['aaData'] as $array) { ?>
-                            <tr>
-                                <?php foreach ($array as $key => $value) { ?>
-                                    <td <?php if ($key === 0) {
-                                        echo 'class="col-bulkactions"';
-                                    } elseif ($key === 1) {
-                                        echo 'data-col-name="' . __("Name") . '"';
-                                    } elseif ($key === 2) {
-                                        echo 'class="col-short-name" data-col-name="' . __("Short name") . '"';
-                                    } elseif ($key === 3) {
-                                        echo 'class="col-description" data-col-name="' . __("Description") . '"';
-                                    } elseif ($key === 4) {
-                                        echo 'class="col-enabled-website" data-col-name="' . __("Enabled (website)") . '"';
-                                    } elseif ($key === 5) {
-                                        echo 'class="col-enabled-backend" data-col-name="' . __("Enabled (oc-admin)") . '"';
-                                    } ?>>
-                                        <?php echo $value; ?></td>
-                                <?php } ?>
-                            </tr>
-                        <?php } ?>
-                    <?php } else { ?>
-                        <?php osc_admin_table_empty(6, array(
-                            'icon'   => 'bi-translate',
-                            'title'  => __('No languages yet'),
-                            'text'   => __('Import a language from the catalog or upload a package to add one.'),
-                            'action' => array(
-                                'label'   => __('Upload language'),
-                                'url'     => osc_admin_base_url(true) . '?page=languages&amp;action=add',
-                                'variant' => 'primary',
-                            ),
-                        )); ?>
-                    <?php } ?>
-                </tbody>
-            </table>
-            <div id="table-row-actions"></div>
-        </div>
+        <?php
+        $keys = array('bulkactions', 'name', 'short-name', 'description', 'enabled-website', 'enabled-backend');
+        osc_admin_data_table(array(
+            'aColumns' => array_combine($keys, array(
+                \mindstellar\admin\ui\Form::bulkHeader(),
+                __('Name'),
+                __('Short name'),
+                __('Description'),
+                __('Enabled (website)'),
+                __('Enabled (oc-admin)'),
+            )),
+            'aRows'    => array_map(static fn ($row) => array_combine($keys, $row), $aData['aaData']),
+        ), array(
+            'empty' => array(
+                'title'  => __('No languages yet'),
+                'text'   => __('Import a language from the catalog or upload a package to add one.'),
+                'action' => array(
+                    'label'   => __('Upload language'),
+                    'url'     => osc_admin_base_url(true) . '?page=languages&amp;action=add',
+                    'variant' => 'primary',
+                ),
+            ),
+        ));
+        ?>
     </form>
-</div>
+<?php osc_admin_body_close(); ?>
 
 <?php osc_admin_pagination($aData); ?>
 <dialog id="languageModal" class="osc-dialog">
@@ -117,7 +91,7 @@ osc_current_admin_theme_path('parts/header.php');
         <div class="osc-dialog-body">
             <p class="osc-dialog-title"><?php _e('Import a language'); ?>:</p>
             <p class="osc-dialog-text"><?php _e("Import a language from our database. " . "Already imported languages aren't shown."); ?></p>
-            <div class="mb-3">
+            <div class="osc-field">
                 <label><?php _e('Import a language'); ?>:</label>
                 <select class="form-select-sm form-select" name="language" required>
                     <option value=""><?php _e('Select an option'); ?>

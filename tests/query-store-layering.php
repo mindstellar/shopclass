@@ -27,7 +27,7 @@ const STORE_USES_QUERY = '/(?:\bnew\s+|\b)\\\\?(?:\w+\\\\)*(?!RowHashQuery\b)\w*
 
 /** Lines allowed to break a rule, as "path: the code on the line" => why. */
 const LAYERING_ALLOWED = array(
-    'oc-includes/osclass/classes/user/UserQuery.php: $user = \User::getInstance()->findByPrimaryKey($id);'
+    'oc-includes/classes/user/UserQuery.php: $user = \User::getInstance()->findByPrimaryKey($id);'
         => 'the legacy User row, cached by the model, is the shape its callers read',
 );
 
@@ -52,7 +52,7 @@ check('a store naming a query in any form is caught, RowHashQuery aside', preg_m
     && preg_match(STORE_USES_QUERY, 'ListingQuery::find(1);') === 1 && preg_match(STORE_USES_QUERY, 'RowHashQuery::keyedHashes($t, $k, true);') === 0);
 
 $found = array();
-foreach (harness_class_files('oc-includes/osclass/classes', static fn (string $path): bool => preg_match('/(Query|Store)\.php$/', $path) === 1) as $path => $source) {
+foreach (harness_class_files(null, static fn (string $path): bool => preg_match('/(Query|Store)\.php$/', $path) === 1) as $path => $source) {
     $kind = str_ends_with($path, 'Query.php') ? 'query' : 'store';
     foreach (explode("\n", harness_code_only($source)) as $line) {
         $broken = $kind === 'query'

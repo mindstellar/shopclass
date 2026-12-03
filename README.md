@@ -13,7 +13,7 @@
   <a href="https://github.com/mindstellar/shopclass/blob/master/LICENSE"><img src="https://img.shields.io/badge/License-GPLv3-blue.svg" alt="License: GPL v3"></a>
   <a href="https://github.com/mindstellar/shopclass/actions/workflows/test.yml"><img src="https://github.com/mindstellar/shopclass/actions/workflows/test.yml/badge.svg?branch=develop" alt="Tests"></a>
   <a href="https://github.com/mindstellar/shopclass/releases/latest"><img src="https://img.shields.io/github/v/release/mindstellar/shopclass?include_prereleases&label=release" alt="Latest release"></a>
-  <img src="https://img.shields.io/badge/PHP-8.0%2B-777bb4" alt="PHP 8.0+">
+  <img src="https://img.shields.io/badge/PHP-8.2%2B-777bb4" alt="PHP 8.2+">
   <a href="https://github.com/mindstellar/shopclass/stargazers"><img src="https://img.shields.io/github/stars/mindstellar/shopclass" alt="Stars"></a>
 </p>
 
@@ -73,7 +73,7 @@ walks through the history, what carries over, and the upgrade path from a 3.x or
 
 ## Requirements
 
-- PHP **8.0+** with `mysqli`, `gd`, `curl`, `mbstring`, `openssl`, `zip`, `json`,
+- PHP **8.2+** with `mysqli`, `gd`, `curl`, `mbstring`, `openssl`, `zip`, `json`,
   `ctype`, `fileinfo`, and `posix`
 - MySQL 5.7.5+ / MariaDB 10.2+
 - Any web server (Apache or nginx)
@@ -86,7 +86,7 @@ walks through the history, what carries over, and the upgrade path from a 3.x or
 
 1. Download the latest package from the [**Releases**](https://github.com/mindstellar/shopclass/releases) page and unpack it into your web root (e.g. `public_html`).
 2. Open your site in a browser (`https://example.com/`) and the installer starts automatically (or go straight to `oc-includes/osclass/install.php`).
-3. Follow the four steps below.
+3. Follow the five steps below.
 4. Sign in at `https://example.com/oc-admin/` with the admin password shown on the final screen.
 
 ### The installer, step by step
@@ -95,17 +95,23 @@ walks through the history, what carries over, and the upgrade path from a 3.x or
 
 <img src="docs/site/images/install/1-check-server.png" width="640" alt="Installer step 1: server requirements check">
 
-**2 · Connect database**: enter the details from your hosting panel and press **Test connection** to confirm they work *before* anything is written. A database on a non-default port can be entered as `host:port`.
+**2 · Database**: enter the details from your hosting panel. **Test connection** checks them without writing anything; **Connect** saves them and moves on. A database on a non-default port can be entered as `host:port`.
 
 <img src="docs/site/images/install/2-connect-database.png" width="640" alt="Installer step 2: connect the database with a test-connection check">
 
-**3 · Your site**: pick an admin username (leave the password blank and a strong one is generated for you), your site title, contact e-mail and country.
+**3 · Site type**: pick **Classifieds** or **Shop**, each with its own starter categories, and tick **Add example content** for example listings you can remove later.
 
-<img src="docs/site/images/install/3-your-site.png" width="640" alt="Installer step 3: admin account and site details">
+<img src="docs/site/images/install/3-site-type.png" width="640" alt="Installer step 3: classifieds or shop, and sample data">
 
-**4 · Done**: copy your admin password (it's also e-mailed to you) and open the admin panel.
+**4 · Your site**: pick an admin username (leave the password blank and a strong one is generated for you), your site title, contact e-mail and country.
 
-<img src="docs/site/images/install/4-done.png" width="640" alt="Installer step 4: finished, with admin credentials">
+<img src="docs/site/images/install/4-your-site.png" width="640" alt="Installer step 4: admin account and site details">
+
+**5 · Install**: a task list shows each part of the install as it finishes.
+
+**6 · Done**: copy your admin password (it's also e-mailed to you) and open the admin panel. Anything that failed is listed under **To finish later**.
+
+<img src="docs/site/images/install/5-done.png" width="640" alt="Installer done step, with admin credentials">
 
 The installer runs once; if the site is already set up it shows a short notice instead of re-running.
 
@@ -173,7 +179,7 @@ With Docker, `npm run setup` does the same in one step (Composer runs inside the
 These generated files are not in git. Do not commit them.
 
 Dependencies must also resolve on the PHP floor. `config.platform` pins composer
-to 8.0.0, so a package requiring more is refused at resolution even when your own
+to 8.2.0, so a package requiring more is refused at resolution even when your own
 PHP is newer.
 
 ### Run it with Docker

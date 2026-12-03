@@ -11,7 +11,7 @@
 /**
  * Pins the batched location import: a large country is split into several bounded batches
  * that each commit, a repeated batch adds no rows, the end result matches a one-pass
- * import, and a failed batch still lets the installer finish with its places warning.
+ * import, and a failed batch leaves the installer finishable with places under "To finish later".
  *
  * DB-backed.  Usage: php tests/location-import-batches.php
  */
@@ -23,13 +23,6 @@ use mindstellar\location\LocationImporter;
 use mindstellar\location\LocationImportJob;
 
 $admin  = scratchdb_session('osc_location_import_batches');
-// hJobs.php adds a hook as it loads, and the hook store asks for the plugins folder.
-if (!function_exists('osc_plugins_path')) {
-    function osc_plugins_path()
-    {
-        return sys_get_temp_dir() . '/';
-    }
-}
 require_once LIB_PATH . 'osclass/helpers/hJobs.php';
 if (!function_exists('__')) {
     function __($text)
@@ -38,6 +31,9 @@ if (!function_exists('__')) {
     }
 }
 require_once LIB_PATH . 'osclass/install-functions.php';
+// The session starts before any output, so its cookie can still be set.
+$session = Session::getInstance();
+$session->_set('install_location_failed', '');
 $prefix = DB_TABLE_PREFIX;
 $count  = static fn (string $sql): int => (int) $admin->query($sql)->fetch_row()[0];
 $cities = static fn (string $code): int => $count("SELECT COUNT(*) FROM {$prefix}t_city WHERE fk_c_country_code = '{$code}'");
@@ -131,7 +127,6 @@ pin('every city is there once', array(2800, 0), array($cities('ZX'), $dupes('ZX'
 check('the finished job keeps only a short done marker', $count("SELECT COUNT(*) FROM {$prefix}t_key_value WHERE s_group = 'location_import' AND s_value LIKE '%\"finished\":true%'") === 1);
 check('a step for a country never started fails cleanly', (new LocationImportJob(false, $fetch))->step('ZV')['ok'] === false);
 check('a failed download fails the start', (new LocationImportJob(false, static fn (): bool => false))->start($entry)['ok'] === false);
-@unlink($source);
 
 harness_section('two requests for one country');
 $entryW = array('code' => 'ZW', 'file' => 'ZW.json', 'sha' => '', 'ndjson' => 'ZW.ndjson');
@@ -162,8 +157,8 @@ check('no country file is left in the upload folder', array_diff(glob(osc_upload
 @unlink($source);
 
 harness_section('a failed batch leaves the install finishable');
-$calls = array();
-$flaky = static function (string $code, int $batch) use (&$calls): array {
+$calls   = array();
+$flaky   = static function (string $code, int $batch) use (&$calls): array {
     $calls[] = $batch;
     if ($batch === 2) {
         throw new RuntimeException('gateway');
@@ -171,16 +166,16 @@ $flaky = static function (string $code, int $batch) use (&$calls): array {
 
     return array('ok' => true, 'done' => false, 'progress' => $batch / 4);
 };
-$first  = install_locations_step('ZX', 0, $flaky);
-$second = install_locations_step('ZX', 1, $flaky);
+$first  = install_locations_unit('ZX', 0, $flaky);
+$second = install_locations_unit('ZX', 1, $flaky);
 check('a batch with more to do asks for the next', $first['status'] && $first['more'] && $second['more']);
-$failed = install_locations_step('ZX', 2, $flaky);
-check('a failed batch answers false, so the browser finishes with the places warning', $failed['status'] === false && empty($failed['more']) && $calls === array(0, 1, 2));
-$last = install_locations_step('ZX', 3, static fn (): array => array('ok' => true, 'done' => true, 'progress' => 1.0));
-check('a last batch that works is done', $last === array('status' => true));
-check('a path never reaches the download', install_locations_step('../x.json', 0, $flaky)['status'] === false && count($calls) === 3);
-$script = (string) file_get_contents(LIB_PATH . 'osclass/installer/install.js');
-check('the browser posts error_location when places fail', strpos($script, 'submitStepFour(data.email_status, data.password, placesFailed)') !== false);
+check('the country stays listed while batches remain', $session->_get('install_location_failed') === 'ZX');
+$failed = install_locations_unit('ZX', 2, $flaky);
+check('a failed batch answers false with a message', $failed['status'] === false && $failed['message'] !== '' && empty($failed['more']));
+check('and the done step lists places to finish later', $session->_get('install_location_failed') === 'ZX'
+    && (new \mindstellar\install\FinishLater(array('install_location_failed' => $session->_get('install_location_failed')), array(), null))->items() !== array());
+$last = install_locations_unit('ZX', 3, static fn (): array => array('ok' => true, 'done' => true, 'progress' => 1.0));
+check('a last batch that works clears it', $last['status'] && empty($last['more']) && $session->_get('install_location_failed') === '');
 
 if (!defined('MODELS_RUNNER')) {
     exit(harness_result());

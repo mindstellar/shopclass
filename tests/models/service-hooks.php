@@ -24,6 +24,7 @@ if (api_admin_isolated(__FILE__)) {
 }
 
 $admin = api_admin_boot('osc_models_service_hooks');
+scratchdb_pin_site_mode($admin, 'classifieds');
 if (!function_exists('osc_change_user_email_confirm_url')) {
     function osc_change_user_email_confirm_url($userId, $code)
     {
@@ -191,7 +192,7 @@ $web = [
     // CAdminItems 'status', 'status_premium', 'status_spam'
     'listing' => static fn (int $adminId, string $action, int $id): bool => \mindstellar\moderation\ListingModeration::make()->apply($action, $id, $adminId, ''),
     // CAdminAjax 'edit_category_post'
-    'category' => static fn (int $id, string $name): bool => \mindstellar\category\CategoryService::make()->update($id, ['i_expiration_days' => 0, 'b_price_enabled' => 1], ['en_US' => ['s_name' => $name, 's_description' => '', 's_slug' => '']], false),
+    'category' => static fn (int $id, string $name): bool => \mindstellar\category\CategoryService::make()->update($id, ['b_price_enabled' => 1], ['en_US' => ['s_name' => $name, 's_description' => '', 's_slug' => '']], false),
     // CAdminSettingsCurrencies 'edit_post'
     'currency' => static fn (string $code, string $name): bool => \mindstellar\currency\CurrencyService::make()->update($code, $name, '€'),
     // CAdminSettingsCurrencies 'delete'
@@ -339,7 +340,7 @@ pin('the users screen fires these, in order', ['pre_user_post', 'user_edit_flash
 pin('the API fires the same, in the same order', $webAdminEdit, $apiAdminEdit);
 $webBlock = $record(static fn () => $web['adminAct']($bossId, 'disable', $sue));
 $apiBlock = $record(static fn () => $call('PATCH', 'admin/users/' . $tom, ['blocked' => true], $boss));
-pin('blocking a user fires these, in order', ['disable_item', 'item_decrease_stat', 'disable_user'], $webBlock);
+pin('blocking a user fires these, in order', ['disable_item', 'disable_user', 'item_decrease_stat'], $webBlock);
 pin('the API fires the same, in the same order', $webBlock, $apiBlock);
 $web['adminAct']($bossId, 'enable', $sue);
 $call('PATCH', 'admin/users/' . $tom, ['blocked' => false], $boss);
@@ -384,6 +385,9 @@ $webEditComment = $record(static fn () => $web['editComment']($a, 'Edited', 'tom
 $apiEditComment = $record(static fn () => $call('PATCH', 'admin/comments/' . $b, ['body' => 'Edited'], $boss));
 pin('an edit fires edit_comment on both sides', [['edit_comment'], ['edit_comment']], [$webEditComment, $apiEditComment]);
 pin('a bad author e-mail is refused on both sides', [false, 422], [$web['editComment']($a, 'Edited', 'not an address'), $call('PATCH', 'admin/comments/' . $b, ['author_email' => 'not an address'], $boss)->status()]);
+$rated = seed_exec($admin, "INSERT INTO {$p}t_item_comment (fk_i_item_id, dt_pub_date, s_title, s_author_name, s_author_email, s_body, b_enabled, b_active, b_spam, fk_i_user_id, i_rating) VALUES (?, NOW(), '', 'Tom', 'tom@example.test', 'Good', 1, 1, 0, ?, 4)", 'ii', [$sueCar, $tom]);
+pin('a rated comment may lose its text on both sides', [true, 200], [$web['editComment']($rated, '', 'tom@example.test'), $call('PATCH', 'admin/comments/' . $rated, ['body' => ''], $boss)->status()]);
+pin('a comment without a rating still needs text on both sides', [false, 422], [$web['editComment']($a, ' ', 'tom@example.test'), $call('PATCH', 'admin/comments/' . $b, ['body' => ''], $boss)->status()]);
 $webDrop = $record(static fn () => $web['moderate']('delete', $a));
 $apiDrop = $record(static fn () => $call('DELETE', 'admin/comments/' . $b, null, $boss));
 pin('a delete fires delete_comment on both sides', [['delete_comment'], ['delete_comment']], [$webDrop, $apiDrop]);
@@ -407,6 +411,26 @@ $webCategory = $record(static fn () => $web['category']($cars, 'Autos'));
 $apiCategory = $record(static fn () => $call('PATCH', 'admin/categories/' . $cars, ['translations' => ['en_US' => ['name' => 'Motors']]], $boss));
 pin('a category edit fires edited_category on both sides', [['slug', 'edited_category'], ['slug', 'edited_category']], [$webCategory, $apiCategory]);
 pin('the name is saved', 'Motors', $admin->query("SELECT s_name FROM {$p}t_category_description WHERE fk_i_category_id = $cars")->fetch_row()[0]);
+if (!function_exists('osc_theme_supports')) {
+    function osc_theme_supports(string $feature)
+    {
+        return false;
+    }
+}
+$categoryArgs = [];
+foreach (['add_category', 'edited_category', 'edited_category_order'] as $hook) {
+    osc_add_hook($hook, static function (...$args) use (&$categoryArgs, $hook): void {
+        $categoryArgs[] = [$hook, $args];
+    });
+}
+$categories = \mindstellar\category\CategoryService::make();
+$vans       = $categories->create($cars, ['i_expiration_days' => 0, 'b_price_enabled' => 1], ['en_US' => ['s_name' => 'Vans', 's_description' => '']]);
+$categories->update($vans, ['i_expiration_days' => 10, 'b_price_enabled' => 1], ['en_US' => ['s_name' => 'Vans', 's_description' => '', 's_slug' => 'vans']], false, 0, false);
+$categories->move($vans, null, 0);
+pin('create, edit and move fire their hooks with the same arguments', [
+    ['add_category', [$vans]], ['edited_category', [$vans, 0]], ['edited_category_order', [0]],
+], $categoryArgs);
+$categories->delete($vans);
 $GLOBALS['osc_page_cache_purge'] = [];
 $web['currency']('EUR', 'Euros');
 $webPurge = $GLOBALS['osc_page_cache_purge'] ?? [];
@@ -493,14 +517,14 @@ $nameOf = static fn (string $sql): string => (string) $admin->query($sql)->fetch
 $tomBefore  = $nameOf("SELECT s_name FROM {$p}t_user WHERE pk_i_id = $tom");
 $carBefore  = $nameOf("SELECT s_contact_name FROM {$p}t_item WHERE pk_i_id = $tomCar");
 // The last of the user-row cascades now fails, after the user row and the listing were written.
-$admin->query("ALTER TABLE {$p}t_alerts RENAME COLUMN s_email TO s_email_off");
+$admin->query("ALTER TABLE {$p}t_alerts CHANGE s_email s_email_off VARCHAR(100) DEFAULT NULL");
 $threw = false;
 try {
     $web['adminEdit']($bossId, $tom, ['name' => 'Tom Rolled', 'email' => 'tom.rolled@example.test']);
 } catch (\Throwable $e) {
     $threw = true;
 }
-$admin->query("ALTER TABLE {$p}t_alerts RENAME COLUMN s_email_off TO s_email");
+$admin->query("ALTER TABLE {$p}t_alerts CHANGE s_email_off s_email VARCHAR(100) DEFAULT NULL");
 check('the failed alert update stops the save', $threw);
 pin('the user row is rolled back', $tomBefore, $nameOf("SELECT s_name FROM {$p}t_user WHERE pk_i_id = $tom"));
 pin('the listing contact name is rolled back', $carBefore, $nameOf("SELECT s_contact_name FROM {$p}t_item WHERE pk_i_id = $tomCar"));

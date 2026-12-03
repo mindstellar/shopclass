@@ -265,6 +265,7 @@ osc_add_hook('register_jobs', static function () {
     \mindstellar\job\CleanupJobs::register();
     \mindstellar\location\LocationRecountJobs::register();
     \mindstellar\search\AlertJobs::register();
+    \mindstellar\search\FacetJobs::registerJobs();
     \mindstellar\backup\BackupJobs::register();
     \mindstellar\security\MessageHold::registerJobs();
     \mindstellar\billing\Receipts::registerJobs();
@@ -272,8 +273,28 @@ osc_add_hook('register_jobs', static function () {
     \mindstellar\user\SignUpMail::registerJobs();
     \mindstellar\listing\ListingGeocode::registerJobs();
     \mindstellar\listing\ListingPointJobs::registerJobs();
+    \mindstellar\listing\ListingHoldJobs::registerJobs();
     \mindstellar\listing\ListingCounters::registerJobs();
+    \mindstellar\listing\ProductAlerts::registerJobs();
     \mindstellar\webhook\Delivery::register();
+    osc_job_register_handler(
+        \mindstellar\messaging\MessageNotifier::JOB,
+        static fn (\mindstellar\job\Job $job) => \mindstellar\container\Container::root()->get(\mindstellar\messaging\MessageNotifier::class)->run($job)
+    );
+    osc_job_describe(
+        \mindstellar\messaging\MessageNotifier::JOB,
+        __('New message e-mail'),
+        static fn (array $payload): string => sprintf(__('Conversation #%d'), (int) ($payload['conversation'] ?? 0))
+    );
+    osc_job_register_handler(
+        \mindstellar\messaging\PushNotifier::JOB,
+        static fn (\mindstellar\job\Job $job) => \mindstellar\container\Container::root()->get(\mindstellar\messaging\PushNotifier::class)->run($job)
+    );
+    osc_job_describe(
+        \mindstellar\messaging\PushNotifier::JOB,
+        __('Browser notification'),
+        static fn (array $payload): string => sprintf(__('User #%d'), (int) ($payload['recipient'] ?? 0))
+    );
 });
 
 // A job queued by a web request would otherwise wait for the next cron tick. The worker
@@ -289,19 +310,48 @@ osc_add_hook('cron', static function () {
  *
  * @internal
  */
-function _osc_auto_cron_stamp(string $uploads): string
+function _osc_auto_cron_stamp(string $uploads, string $name = 'tick'): string
 {
-    $stamp = $uploads . '.autocron_tick';
+    $stamp = $uploads . '.autocron_' . $name;
     if (is_writable(file_exists($stamp) ? $stamp : $uploads)) {
         return $stamp;
     }
 
-    return rtrim(sys_get_temp_dir(), '/\\') . '/osc-autocron-' . md5($uploads);
+    return rtrim(sys_get_temp_dir(), '/\\') . '/osc-autocron-' . ($name === 'tick' ? '' : $name . '-') . md5($uploads);
 }
 
 /**
- * Runs scheduled tasks after the response when auto-cron is on, at most once per five minutes.
- * Web pages queue the work to run at shutdown; an API response is already sent, so it runs now.
+ * Whether the auto-cron throttle named $name lets a run through now, and takes the slot when it does.
+ * With a real cache backend the lock is shared by every web node; otherwise a stamp file's mtime. Fails open.
+ *
+ * @internal
+ */
+function _osc_auto_cron_due(string $name, int $window): bool
+{
+    $cache = \mindstellar\cache\CacheManager::getInstance();
+    if (!($cache instanceof \mindstellar\cache\MemoryCache)) {
+        $key   = 'osclass_autocron_' . $name;
+        $found = false;
+        if ($cache->get($key, $found) !== false) {
+            return false;
+        }
+        $cache->set($key, 1, $window);
+
+        return true;
+    }
+
+    $stamp = _osc_auto_cron_stamp(osc_uploads_path(), $name);
+    if (@file_exists($stamp) && (time() - (int)@filemtime($stamp)) < $window) {
+        return false;
+    }
+    @touch($stamp);
+
+    return true;
+}
+
+/**
+ * Runs scheduled tasks after the response when auto-cron is on, at most once per five minutes, and
+ * due background jobs at most once a minute. Web pages queue the work to run at shutdown; an API response is already sent, so it runs now.
  *
  * @param bool $responseSent true when the caller has already written the whole response
  */
@@ -311,38 +361,13 @@ function osc_auto_cron_dispatch(bool $responseSent = false): void
         return;
     }
 
-    // Auto-cron sends a fire-and-forget self request to run scheduled tasks. Left ungated it
-    // fires on EVERY page view, so a busy site hammers itself with one internal POST per hit
-    // (each spawns an FPM worker). Throttle it to at most one dispatch per 5 minutes.
-    //
-    // Prefer the object cache as the lock: with a real backend (memcached/apcu) the window is
-    // shared across every web node and every locale (CacheManager directly, not the
-    // locale-suffixed osc_cache_* helpers). The default driver is a per-request array that never
-    // survives between requests and so cannot throttle anything, so there fall back to the
-    // modification time of a stamp file under uploads/, no cache backend required. Either path
-    // fails open (write fails or file unwritable => cron still runs), never closed.
-    // JobWorker::SCHEDULE_EVERY, written out so a page does not load the worker class.
+    // The one-minute jobs throttle is read first, so most pages make one cache read; the full run
+    // (JobWorker::SCHEDULE_EVERY, written out) also drains jobs and may wait a minute more for its slot.
     $window = 300;
-    $fire   = false;
-    $cache  = \mindstellar\cache\CacheManager::getInstance();
-
-    if (!($cache instanceof \mindstellar\cache\MemoryCache)) {
-        $found = false;
-        if ($cache->get('osclass_autocron_tick', $found) === false) {
-            $cache->set('osclass_autocron_tick', 1, $window);
-            $fire = true;
-        }
-    } else {
-        $stamp = _osc_auto_cron_stamp(osc_uploads_path());
-        if (!@file_exists($stamp) || (time() - (int)@filemtime($stamp)) >= $window) {
-            @touch($stamp);
-            $fire = true;
-        }
-    }
-
-    if (!$fire) {
+    if (!_osc_auto_cron_due('jobs', 60)) {
         return;
     }
+    $jobsOnly = !_osc_auto_cron_due('tick', $window);
 
     $finish = null;
     if (function_exists('fastcgi_finish_request')) {
@@ -351,6 +376,10 @@ function osc_auto_cron_dispatch(bool $responseSent = false): void
         $finish = 'litespeed_finish_request';
     }
 
+    // The self request runs the whole cron, so it keeps the five-minute pace.
+    if ($finish === null && $jobsOnly) {
+        return;
+    }
     if ($finish === null) {
         // No way to detach on this SAPI, so the self request stays -- unchanged, including
         // its inability to reach a proxied origin. Shared hosting is where it is still the
@@ -364,7 +393,7 @@ function osc_auto_cron_dispatch(bool $responseSent = false): void
     // call itself over HTTP. That self request is only a way to detach, and it cannot survive an
     // origin behind a proxy, which resolves its own public host to the edge and never hairpins
     // back. Running it here needs no network and puts failures in the site's own error log.
-    $run = static function () use ($finish, $window) {
+    $run = static function () use ($finish, $window, $jobsOnly) {
         $finish();
         // The visitor already has their response, so nothing is waiting on this.
         ignore_user_abort(true);
@@ -373,6 +402,11 @@ function osc_auto_cron_dispatch(bool $responseSent = false): void
         @set_time_limit($window);
         if (!defined('__FROM_CRON__')) {
             define('__FROM_CRON__', true);
+        }
+        if ($jobsOnly) {
+            \mindstellar\auth\Actor::runAsSystem(static fn () => JobWorker::run());
+
+            return;
         }
         require_once LIB_PATH . 'osclass/cron.php';
     };

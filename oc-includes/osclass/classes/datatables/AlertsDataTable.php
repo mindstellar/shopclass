@@ -84,7 +84,7 @@ class AlertsDataTable extends DataTable
     private function addTableHeader()
     {
 
-        $this->addColumn('bulkactions', '<input id="check_all" type="checkbox" />');
+        $this->addColumn('bulkactions', $this->bulkHeader());
         $this->addColumn('email', __('E-mail'));
         $this->addColumn('alert', __('Alert'));
         $this->addColumn('date', __('Date'));
@@ -135,7 +135,7 @@ class AlertsDataTable extends DataTable
                 $options = array();
                 // first column
                 $row['bulkactions'] =
-                    '<input type="checkbox" name="alert_id[]" value="' . $aRow['pk_i_id'] . '" /></div>';
+                    $this->bulkCheckbox($aRow['pk_i_id'], $aRow['s_email'], 'alert_id[]');
 
                 $options[] =
                     '<a onclick="return delete_alert(\'' . $aRow['pk_i_id'] . '\');" href="#">' . __('Delete') . '</a>';
@@ -170,8 +170,8 @@ class AlertsDataTable extends DataTable
 
                 $pieces     = array();
                 if ($held !== null) {
-                    $pieces[] = '<span class="osc-status status-spam">' . osc_esc_html(__('Needs attention'))
-                        . '</span> '
+                    $pieces[] = \mindstellar\admin\ui\Form::statusBadge('spam', osc_esc_html(__('Needs attention')))
+                        . ' '
                         . osc_esc_html(\mindstellar\search\AlertStore::reasonText($held)) . ' '
                         . osc_esc_html(__('It no longer sends email. Ask the user to save the search again.'));
                 } else {

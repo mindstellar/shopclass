@@ -14,8 +14,9 @@
  */
 
 osc_admin_page(array(
-    'section' => __('Listings'),
-    'title'   => __('Reported listings'),
+    'section' => osc_mode_text(__('Listings'), __('Products')),
+    'heading' => osc_mode_text(__('Reported listings'), __('Reported products')),
+    'title'   => osc_mode_text(__('Reported listings'), __('Reported products')),
     'help'    => __('From here, you can edit or delete the listings reported by users (spam, misclassified, duplicate, expired, offensive). You can also delete the report if you consider it mistaken.'),
 ));
 
@@ -26,8 +27,7 @@ $rows      = $aData['aRows'];
 $sort      = Params::getParam('sort');
 $direction = Params::getParam('direction');
 osc_current_admin_theme_path('parts/header.php'); ?>
-<?php osc_admin_page_head(__('Reported listings')); ?>
-<div class="relative">
+<?php osc_admin_body_open(array('class' => 'relative')); ?>
     <?php // One row: bulk actions on the left, the filter reset and page size on the right.
     osc_admin_toolbar_open(array('align' => 'between')); ?>
     <?php osc_admin_bulk_actions(array('name' => 'bulk_actions', 'form' => 'datatablesForm', 'options_html' => static function ($form) { ?>
@@ -52,7 +52,7 @@ osc_current_admin_theme_path('parts/header.php'); ?>
                    echo osc_admin_base_url(true); ?>?page=items&action=items_reported"><?php _e('Reset filters'); ?></a>
             <?php } ?>
             <?php osc_admin_per_page(array(
-                'label'   => __('%d Listings'),
+                'label'   => osc_mode_text(__('%d Listings'), __('%d Products')),
                 'options' => array(10, 25, 50, 100),
                 'current' => (int) Params::getParam('iDisplayLength'),
             )); ?>
@@ -61,49 +61,19 @@ osc_current_admin_theme_path('parts/header.php'); ?>
     <form class="" id="datatablesForm" action="<?php echo osc_admin_base_url(true); ?>" method="post">
         <input type="hidden" name="page" value="items" />
         <input type="hidden" name="action" value="bulk_actions" />
-        <div class="table-contains-actions">
-            <table class="table" cellpadding="0" cellspacing="0">
-                <thead>
-                    <tr>
-                        <?php foreach ($columns as $k => $v) {
-                            if ($direction === 'desc') {
-                                echo '<th class="col-' . $k . ' ' . ($sort === $k ? ('sorting_desc') : '') . '">' . $v . '</th>';
-                            } else {
-                                echo '<th class="col-' . $k . ' ' . ($sort === $k ? ('sorting_asc') : '') . '">' . $v . '</th>';
-                            }
-                        } ?>
-                    </tr>
-                </thead>
-                <tbody>
-                    <?php if (count($rows) > 0) { ?>
-                        <?php foreach ($rows as $key => $row) { ?>
-                            <tr>
-                                <?php foreach ($row as $k => $v) { ?>
-                                    <?php // Status becomes a badge. Wrapped here in the theme, not in the DataTable, so the
-                                          // `items_processing_row` filter still hands plugins the plain word.?>
-                                    <?php // A report count of 0 stays blank, so the reasons that matter stand out.
-                                    if (in_array($k, array('spam', 'bad', 'rep', 'exp', 'off'), true) && (int) $v === 0) {
-                                        $v = '';
-                                    } ?>
-                                    <td class="col-<?php echo $k; ?>" data-col-name="<?php echo osc_admin_col_name($columns, $k); ?>"><?php
-                                        echo $k === 'status' ? '<span class="osc-status">' . $v . '</span>' : $v;
-                                    ?></td>
-                                <?php } ?>
-                            </tr>
-                        <?php } ?>
-                    <?php } else {
-                        osc_admin_table_empty(count($columns), array(
-                            'icon'  => 'bi-flag',
-                            'title' => __('No reported listings'),
-                            'text'  => __('Listings reported by visitors for spam, being misclassified, duplicate, expired, or offensive content show up here.'),
-                        ));
-                    } ?>
-                </tbody>
-            </table>
-            <div id="table-row-actions"></div> <!-- used for table actions -->
-        </div>
+        <?php
+        osc_admin_data_table($aData, array(
+            'sort'      => $sort,
+            'direction' => $direction,
+            'cell'      => static fn ($column, $value, $key) => in_array($column, array('spam', 'bad', 'rep', 'exp', 'off'), true) && (int) $value === 0 ? '' : null,
+            'empty'     => array(
+                'title' => __('No reported listings'),
+                'text'  => __('Listings reported by visitors for spam, being misclassified, duplicate, expired, or offensive content show up here.'),
+            ),
+        ));
+        ?>
     </form>
-</div>
+<?php osc_admin_body_close(); ?>
 <?php
 osc_admin_pagination($aData);
 ?>
@@ -111,8 +81,8 @@ osc_admin_pagination($aData);
     'id'      => 'deleteModal',
     'method'  => 'post',
     'fields'  => array('page' => 'items', 'action' => 'delete', 'id[]' => ''),
-    'title'   => __('Delete listing'),
-    'text'    => __('This permanently deletes the listing and its photos. This cannot be undone.'),
+    'title'   => osc_mode_text(__('Delete listing'), __('Delete product')),
+    'text'    => osc_mode_text(__('This permanently deletes the listing and its photos. This cannot be undone.'), __('This permanently deletes the product and its photos. This cannot be undone.')),
     'confirm' => __('Delete'),
 )); ?>
 <?php osc_admin_bulk_confirm_dialog(); ?>

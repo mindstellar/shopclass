@@ -104,6 +104,23 @@ namespace mindstellar\storage {
     }
 }
 
+namespace mindstellar\image {
+
+    /** The image check: a path naming not-an-image does not open. */
+    final class Processor
+    {
+        public static function site(): self
+        {
+            return new self();
+        }
+
+        public function opens(string $path): bool
+        {
+            return strpos($path, 'not-an-image') === false;
+        }
+    }
+}
+
 namespace {
 
     use mindstellar\admin\ui\FormSpec;
@@ -185,18 +202,6 @@ namespace {
         }
     }
 
-    class ImageProcessing
-    {
-        public static function fromFile($path)
-        {
-            if (strpos($path, 'not-an-image') !== false) {
-                throw new RuntimeException('bad image');
-            }
-
-            return new self();
-        }
-    }
-
     function osc_set_preference($key, $value = '', $section = 'osclass', $type = 'STRING')
     {
         if ($GLOBALS['prefFails']) {
@@ -222,9 +227,7 @@ namespace {
         return $content;
     }
 
-    function osc_add_hook($hook, $fn, $priority = 5)
-    {
-    }
+    require_once __DIR__ . '/lib/admin-ui-stubs.php';
 
     function osc_is_admin_user_logged_in()
     {
@@ -246,11 +249,6 @@ namespace {
         return 'https://example.test/';
     }
 
-    function osc_admin_base_url($index = false)
-    {
-        return 'https://example.test/oc-admin/index.php';
-    }
-
     function osc_add_admin_submenu_page($menu, $title, $url, $id, $capability = 'administrator')
     {
     }
@@ -266,22 +264,23 @@ namespace {
     }
 
     require_once __DIR__ . '/lib/harness.php';
+    require_once ABS_PATH . 'oc-includes/vendor/autoload.php';
     require_once ABS_PATH . 'oc-includes/osclass/helpers/hSanitize.php';
-    require_once ABS_PATH . 'oc-includes/osclass/classes/utility/Sanitize.php';
+    require_once ABS_PATH . 'oc-includes/classes/core/utility/Sanitize.php';
     require_once __DIR__ . '/lib/stubs.php';
-    require_once ABS_PATH . 'oc-includes/osclass/classes/base/Registry.php';
-    require_once ABS_PATH . 'oc-includes/osclass/classes/settings/SettingsPageRegistry.php';
-    require_once ABS_PATH . 'oc-includes/osclass/classes/settings/SettingsImage.php';
-    require_once ABS_PATH . 'oc-includes/osclass/classes/storage/ResourceLocator.php';
-    require_once ABS_PATH . 'oc-includes/osclass/classes/admin/form/store/Store.php';
-    require_once ABS_PATH . 'oc-includes/osclass/classes/admin/form/store/StoreException.php';
-    require_once ABS_PATH . 'oc-includes/osclass/classes/admin/form/store/PreferenceStore.php';
-    require_once ABS_PATH . 'oc-includes/osclass/classes/admin/form/store/TableStore.php';
-    require_once ABS_PATH . 'oc-includes/osclass/classes/admin/form/store/StoreFactory.php';
-    require_once ABS_PATH . 'oc-includes/osclass/classes/admin/ui/FormSpec.php';
-    require_once ABS_PATH . 'oc-includes/osclass/classes/admin/ui/Field.php';
-    require_once ABS_PATH . 'oc-includes/osclass/classes/admin/ui/Form.php';
-    require_once ABS_PATH . 'oc-includes/osclass/classes/admin/ui/SettingsForm.php';
+    require_once ABS_PATH . 'oc-includes/classes/core/base/Registry.php';
+    require_once ABS_PATH . 'oc-includes/classes/core/settings/SettingsPageRegistry.php';
+    require_once ABS_PATH . 'oc-includes/classes/core/settings/SettingsImage.php';
+    require_once ABS_PATH . 'oc-includes/classes/core/storage/ResourceLocator.php';
+    require_once ABS_PATH . 'oc-includes/classes/admin/form/store/Store.php';
+    require_once ABS_PATH . 'oc-includes/classes/admin/form/store/StoreException.php';
+    require_once ABS_PATH . 'oc-includes/classes/admin/form/store/PreferenceStore.php';
+    require_once ABS_PATH . 'oc-includes/classes/admin/form/store/TableStore.php';
+    require_once ABS_PATH . 'oc-includes/classes/admin/form/store/StoreFactory.php';
+    require_once ABS_PATH . 'oc-includes/classes/admin/ui/FormSpec.php';
+    require_once ABS_PATH . 'oc-includes/classes/admin/ui/Field.php';
+    require_once ABS_PATH . 'oc-includes/classes/admin/ui/Form.php';
+    require_once ABS_PATH . 'oc-includes/classes/admin/ui/SettingsForm.php';
     require_once ABS_PATH . 'oc-includes/osclass/helpers/hResources.php';
     require_once ABS_PATH . 'oc-includes/osclass/helpers/hSettings.php';
     require_once ABS_PATH . 'oc-includes/osclass/helpers/hAdminUi.php';
@@ -452,8 +451,8 @@ namespace {
     image_seed(7);
     $empty = image_render('brand', array('show_logo' => true, 'logo' => '', 'icon' => '', 'tagline' => '', 'width' => ''));
     check('a page with an image field posts multipart without asking', strpos($empty, 'enctype="multipart/form-data"') !== false, $empty);
-    check('the file input takes images', strpos($empty, '<input type="file" id="field-logo" name="logo" class="" accept="image/*" />') !== false, $empty);
-    check('an empty required image asks the browser for one', strpos($empty, 'name="icon" class="" accept="image/*" required />') !== false, $empty);
+    check('the file input takes images', strpos($empty, '<input type="file" id="field-logo" name="logo" class="visually-hidden field-image-input" accept="image/*" />') !== false, $empty);
+    check('an empty required image asks the browser for one', strpos($empty, 'name="icon" class="visually-hidden field-image-input" accept="image/*" required />') !== false, $empty);
     check('nothing stored draws no preview', strpos($empty, '<img') === false, $empty);
     check('nothing stored draws no remove box', strpos($empty, '_remove') === false, $empty);
 

@@ -13,9 +13,13 @@
  */
 
 use mindstellar\auth\Actor;
+use mindstellar\billing\ListingCheckout;
 use mindstellar\comment\CommentService;
 use mindstellar\comment\SavedComment;
+use mindstellar\container\Container;
+use mindstellar\exception\BlockedException;
 use mindstellar\exception\ConflictException;
+use mindstellar\exception\ForbiddenException;
 use mindstellar\exception\InvalidException;
 use mindstellar\exception\RefusedException;
 use mindstellar\listing\ListingCounters;
@@ -25,8 +29,10 @@ use mindstellar\listing\ListingNotices;
 use mindstellar\listing\ListingPolicy;
 use mindstellar\listing\ListingQuery;
 use mindstellar\listing\ListingService;
+use mindstellar\listing\ListingStatus;
 use mindstellar\listing\PhotoService;
 use mindstellar\listing\UploadTmpStore;
+use mindstellar\messaging\MessagingService;
 use mindstellar\security\Captcha;
 use mindstellar\utility\Validate;
 
@@ -102,6 +108,12 @@ class CWebItem extends BaseModel
      */
     private function itemAdd(): void
     {
+        // The public form posts as a visitor, never as an admin, so in shop mode nobody here may post.
+        if (osc_is_shop_mode()) {
+            osc_add_flash_warning_message(ListingService::refusalMessage(ListingPolicy::SHOP_MODE));
+            $this->redirectTo(osc_base_url(true));
+        }
+
         if (ListingPolicy::requiresSignIn(Actor::visitor())) {
             osc_add_flash_warning_message(_m('Only registered users are allowed to post listings'));
             // Remember to bring them back to the post form after login — in a signed
@@ -113,13 +125,28 @@ class CWebItem extends BaseModel
         // Turn them back at the door rather than after they have written the whole
         // listing: the submit path refuses on the same answer, so reaching the form
         // at all would only waste the writing. Admins are never metered, and guests
-        // have no quota to be outside of.
-        if (!osc_is_admin_user_logged_in()
-            && osc_is_web_user_logged_in()
-            && !osc_user_can_publish()
-        ) {
+        // have no quota to be outside of. With pay-at-post a seller over the slot limit
+        // writes the listing first and pays on the last step.
+        $rule = !osc_is_admin_user_logged_in() && osc_is_web_user_logged_in()
+            ? ListingCheckout::postingRule((int) osc_logged_user_id())
+            : ListingCheckout::POST_PUBLISH;
+        if ($rule === ListingCheckout::POST_REFUSE) {
             osc_add_flash_error_message(osc_listing_limit_message());
             $this->redirectTo(osc_user_list_items_url());
+        }
+        if ($rule === ListingCheckout::POST_HOLD) {
+            $quote = osc_billing_next_listing_quote();
+            $this->_exportVariableToView('listingPostQuote', $quote);
+            if ($quote['credits'] > 0) {
+                osc_add_flash_info_message(sprintf(
+                    _mn(
+                        'This listing will cost %d credit. You pay on the last step.',
+                        'This listing will cost %d credits. You pay on the last step.',
+                        $quote['credits']
+                    ),
+                    $quote['credits']
+                ));
+            }
         }
 
         $countries = Country::getInstance()->listAll();
@@ -213,7 +240,7 @@ class CWebItem extends BaseModel
             $saved = $listings->create($this->listingData($formData), Actor::visitor());
         } catch (RefusedException $e) {
             ListingNotices::flash($e->notices(), false);
-            osc_add_flash_error_message($e->getMessage());
+            osc_add_flash_error_message($this->refusalLine($e));
             $this->redirectTo(osc_item_post_url());
 
             return false;
@@ -225,6 +252,14 @@ class CWebItem extends BaseModel
         // Uploads were consumed by the successful post; drop the session
         // mapping so it can't bleed into the next listing.
         UploadTmpStore::removeOwner(UploadTmpStore::formOwner());
+        if ($saved->unpaid()) {
+            // Held until paid: it goes live from the pay step, so item_post_redirect_url,
+            // which only sees listings that went live, is not applied.
+            osc_add_flash_info_message(_m('Your listing is saved. Pay for it on the next page to publish it.'));
+            $this->redirectTo(osc_billing_publish_url($saved->id()));
+
+            return null;
+        }
         if ($saved->needsValidation()) {
             osc_add_flash_ok_message(_m('Check your inbox to validate your listing'));
         } elseif (osc_moderate_admin_post()) {
@@ -319,12 +354,13 @@ class CWebItem extends BaseModel
             $data     = $this->listingData($formData);
             // Save to the listing that passed the owner check, never a second reading of the id.
             $data['idItem'] = (int) $item['pk_i_id'];
+            $saved          = null;
             try {
                 $saved   = $listings->update($data, Actor::visitor());
                 $success = $saved->rows();
                 ListingNotices::flash($saved->notices(), false);
             } catch (RefusedException $e) {
-                $success = $e->getMessage();
+                $success = $this->refusalLine($e);
                 ListingNotices::flash($e->notices(), false);
             }
 
@@ -334,6 +370,12 @@ class CWebItem extends BaseModel
                 // Uploads were consumed by the successful edit; drop the session
                 // mapping so it can't bleed into a later listing.
                 UploadTmpStore::removeOwner(UploadTmpStore::formOwner());
+                if ($saved !== null && $saved->unpaid()) {
+                    osc_add_flash_info_message(_m('Your changes are saved. Pay for the listing to publish it.'));
+                    $this->redirectTo(osc_billing_publish_url((int) $item['pk_i_id']));
+
+                    return null;
+                }
                 if (osc_moderate_admin_edit()) {
                     osc_add_flash_ok_message(_m('Your listing will be published after an admin approves the changes.'));
                 } else {
@@ -351,6 +393,21 @@ class CWebItem extends BaseModel
         }
 
         return null;
+    }
+
+    /**
+     * The line that tops a refused listing form. A listing refused on several fields has each
+     * one's message kept for the form to print under that field.
+     */
+    private function refusalLine(RefusedException $e): string
+    {
+        if (!$e instanceof InvalidException) {
+            return $e->getMessage();
+        }
+        $errors = $e->byPointer();
+        Session::getInstance()->_setForm('form_errors', $errors);
+
+        return osc_form_error_line($errors);
     }
 
     /**
@@ -600,7 +657,8 @@ class CWebItem extends BaseModel
                 'message'     => Params::getParamString('message'),
             ));
         } catch (InvalidException $e) {
-            osc_add_flash_error_message(trim(ListingMailService::messages($e)));
+            $errors = $e->byPointer();
+            osc_keep_form(array(), osc_form_error_line($errors), $errors);
             $this->redirectTo(osc_item_send_friend_url());
 
             return false;
@@ -677,14 +735,19 @@ class CWebItem extends BaseModel
             'phoneNumber'  => Params::getParamString('phoneNumber'),
             'message_body' => Params::getParamString('message'),
         );
-        $fail = function (string $error) use ($contactValues) {
-            osc_keep_form($contactValues, $error);
+        $fail = function (string $error, array $errors = array()) use ($contactValues) {
+            osc_keep_form($contactValues, $error, $errors);
             $this->redirectTo(osc_local_referer(osc_item_url()));
         };
         if (!Captcha::passes()) {
             $fail(Captcha::failMessage());
 
             return false;
+        }
+
+        if (osc_item_uses_messaging()) {
+            // Read raw like the inbox reply: a message is plain text, escaped where it is shown.
+            return $this->startConversation($item, Params::getParamString('message', false, false, false), $fail);
         }
 
         try {
@@ -700,7 +763,7 @@ class CWebItem extends BaseModel
 
             return false;
         } catch (InvalidException $e) {
-            $fail(trim(ListingMailService::messages($e)));
+            $fail(osc_form_error_line($e->byPointer()), $e->byPointer());
 
             return false;
         } catch (RefusedException $e) {
@@ -713,6 +776,42 @@ class CWebItem extends BaseModel
         }
 
         $this->redirectTo(osc_item_url());
+
+        return null;
+    }
+
+    /**
+     * Sends the contact form's message as an on-site conversation and lands on the thread.
+     *
+     * @param array<string,mixed>      $item the listing row
+     * @param callable(string, array<string,string>=): mixed $fail sends the visitor back to the form with an error
+     *
+     * @return false|null false when the request was sent back to the form
+     */
+    private function startConversation(array $item, string $body, callable $fail): ?bool
+    {
+        // The same contact hooks as the e-mail path, so a plugin's spam check still runs.
+        osc_run_hook('pre_item_contact_post', $item);
+        try {
+            $sent = Container::root()->get(MessagingService::class)->start((int) $item['pk_i_id'], $body, Actor::visitor());
+        } catch (InvalidException $e) {
+            $fail(osc_form_error_line($e->byPointer()), $e->byPointer());
+
+            return false;
+        } catch (BlockedException $e) {
+            $fail(osc_message_throttle_message($e->retryAfter()));
+
+            return false;
+        } catch (ConflictException | ForbiddenException $e) {
+            osc_add_flash_error_message($e->getMessage());
+            $this->redirectTo(osc_item_url());
+
+            return false;
+        } finally {
+            osc_run_hook('post_item_contact_post', $item);
+        }
+        osc_add_flash_ok_message($sent->held() ? _m('Your message is waiting for review') : _m('Message sent'));
+        $this->redirectTo(osc_messaging_thread_url($sent->conversationId()));
 
         return null;
     }
@@ -743,6 +842,7 @@ class CWebItem extends BaseModel
             'author_email' => Params::getParamString('authorEmail'),
             'title'        => Params::getParamString('title'),
             'body'         => Params::getParamString('body'),
+            'rating'       => Params::getParamString('rating'),
         );
         try {
             $saved = (new CommentService())->post($itemId, $input, Actor::visitor());
@@ -792,6 +892,42 @@ class CWebItem extends BaseModel
     }
 
     /**
+     * Tell an owner or admin why the listing they opened is not public.
+     *
+     * @param array<string,mixed> $item
+     */
+    private function flashStatusNotice(array $item): void
+    {
+        if (ListingStatus::isHeld($item)) {
+            $payLink = (int) $item['fk_i_user_id'] > 0 && (int) $item['fk_i_user_id'] === (int) osc_logged_user_id()
+                ? ' <a href="' . osc_esc_html(osc_billing_publish_url((int) $item['pk_i_id'])) . '">' . osc_esc_html(_m('Pay to publish it')) . '</a>'
+                : '';
+            $deadline = empty($item['dt_expiration']) ? '' : ' ' . osc_esc_html(sprintf(
+                _m('If it is not paid for by %s, this listing will be deleted.'),
+                osc_format_date((string) $item['dt_expiration'])
+            ));
+            // A state, not news: it stays until the listing is paid for.
+            osc_add_flash_info_message(osc_esc_html(_m('This listing is waiting for payment and is not public yet.')) . $deadline . $payLink, 'pubMessages', false);
+        } elseif ($item['b_active'] != 1) {
+            osc_add_flash_warning_message(
+                _m("The listing hasn't been validated. Please validate it in order to make it public")
+            );
+        } elseif ($item['b_enabled'] == 0 || ($item['b_spam'] ?? 0) == 1) {
+            if (osc_is_admin_user_logged_in()) {
+                osc_add_flash_warning_message(
+                    $item['b_enabled'] == 0
+                        ? _m("The listing hasn't been enabled. Please enable it in order to make it public")
+                        : _m('The listing is marked as spam. Unmark it in order to make it public')
+                );
+            } else {
+                osc_add_flash_warning_message(
+                    _m('The listing has been blocked or is awaiting moderation from the admin')
+                );
+            }
+        }
+    }
+
+    /**
      * The listing's page.
      */
     private function showItem(): void
@@ -825,24 +961,6 @@ class CWebItem extends BaseModel
             $this->do404();
 
             return;
-        }
-
-        if ($item['b_active'] != 1) {
-            osc_add_flash_warning_message(
-                _m("The listing hasn't been validated. Please validate it in order to make it public")
-            );
-        } elseif ($item['b_enabled'] == 0 || ($item['b_spam'] ?? 0) == 1) {
-            if (osc_is_admin_user_logged_in()) {
-                osc_add_flash_warning_message(
-                    $item['b_enabled'] == 0
-                        ? _m("The listing hasn't been enabled. Please enable it in order to make it public")
-                        : _m('The listing is marked as spam. Unmark it in order to make it public')
-                );
-            } else {
-                osc_add_flash_warning_message(
-                    _m('The listing has been blocked or is awaiting moderation from the admin')
-                );
-            }
         }
 
         // Neither the admin nor the listing's own owner counts as a view. The final
@@ -911,6 +1029,9 @@ class CWebItem extends BaseModel
         if ($itemURI != $URI) {
             $this->redirectTo(osc_base_url() . $itemURI, 301);
         }
+
+        // After the redirect, so a moved URL does not queue the notice twice.
+        $this->flashStatusNotice($item);
 
         // Self-referential canonical so parameterised or duplicate variants of the
         // listing consolidate onto the one indexable URL (SEO).
@@ -995,10 +1116,11 @@ class CWebItem extends BaseModel
      */
     private function keepCommentForm(array $input): void
     {
-        Session::getInstance()->_setForm('commentAuthorName', trim(strip_tags($input['author_name'])));
-        Session::getInstance()->_setForm('commentAuthorEmail', trim(strip_tags($input['author_email'])));
-        Session::getInstance()->_setForm('commentTitle', trim(strip_tags($input['title'])));
-        Session::getInstance()->_setForm('commentBody', trim(strip_tags($input['body'])));
+        Session::getInstance()->_setForm('commentAuthorName', trim(\mindstellar\utility\Sanitize::stripTags($input['author_name'])));
+        Session::getInstance()->_setForm('commentAuthorEmail', trim(\mindstellar\utility\Sanitize::stripTags($input['author_email'])));
+        Session::getInstance()->_setForm('commentTitle', trim(\mindstellar\utility\Sanitize::stripTags($input['title'])));
+        Session::getInstance()->_setForm('commentBody', trim(\mindstellar\utility\Sanitize::stripTags($input['body'])));
+        Session::getInstance()->_setForm('commentRating', (string) (int) $input['rating']);
     }
 
     /**

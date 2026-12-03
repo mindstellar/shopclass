@@ -18,6 +18,9 @@ $countries = __get('countries');
 $regions   = __get('regions');
 $cities    = __get('cities');
 $locales   = __get('locales');
+$aboutLocale = in_array(osc_current_admin_locale(), array_column((array) $locales, 'pk_c_code'), true)
+    ? osc_current_admin_locale()
+    : (string) ($locales[0]['pk_c_code'] ?? '');
 
 /**
  * The user form's add/edit copy, plus the alerts shown when editing.
@@ -33,13 +36,13 @@ function customFrmText()
         $return['edit']       = true;
         $return['title']      = __('Edit user');
         $return['action_frm'] = 'edit_post';
-        $return['btn_text']   = __('Update user');
+        $return['btn_text']   = __('Save changes');
         $return['alerts']     = Alerts::getInstance()->findByUser($user['pk_i_id'], true);
     } else {
         $return['edit']       = false;
         $return['title']      = __('Add new user');
         $return['action_frm'] = 'create_post';
-        $return['btn_text']   = __('Add new user');
+        $return['btn_text']   = __('Add user');
         $return['alerts']     = array();
     }
 
@@ -48,6 +51,7 @@ function customFrmText()
 
 osc_admin_page(array(
     'section' => __('Users'),
+    'heading' => static fn () => customFrmText()['title'],
 ));
 
 /**
@@ -95,7 +99,7 @@ osc_current_admin_theme_path('parts/header.php'); ?>
 <?php if ($aux['edit'] && count($aux['alerts']) > 0) { ?>
     <script type="text/javascript">
         function delete_alert(id) {
-            document.getElementById("alert_id").value = id;
+            document.querySelector('#dialog-alert-delete input[name="alert_id[]"]').value = id;
             document.getElementById("dialog-alert-delete").showModal();
         }
     </script>
@@ -145,8 +149,7 @@ osc_current_admin_theme_path('parts/header.php'); ?>
     });
 </script>
 <?php
-osc_admin_page_head($aux['title']);
-
+osc_admin_body_open(array('id' => 'user-form'));
 // Editing has two tabs, like a settings page: the profile form, and the user's alerts.
 $tab = $aux['edit'] && Params::getParamString('tab') === 'alerts' ? 'alerts' : 'profile';
 if ($aux['edit']) {
@@ -174,24 +177,21 @@ if ($tab === 'profile') {
         <input type="hidden" name="b_enabled" value="<?php echo (int) $user['b_enabled']; ?>"/>
         <input type="hidden" name="b_active" value="<?php echo (int) $user['b_active']; ?>"/>
         <?php osc_admin_form_section(__('Account')); ?>
-        <?php osc_admin_form_row_open(__('Status')); ?>
-            <div class="user-editor-status">
-                <?php !empty($user['b_active']) ? osc_admin_status('active', __('Active')) : osc_admin_status('inactive', __('Inactive')); ?>
-                <?php !empty($user['b_enabled']) ? osc_admin_status('active', __('Can sign in')) : osc_admin_status('blocked', __('Blocked')); ?>
-            </div>
-        <?php osc_admin_form_row_close(); ?>
-        <?php osc_admin_form_row_open(__('Registered')); ?>
-            <div class="user-editor-text"><?php echo osc_admin_date((string) $user['dt_reg_date']); ?></div>
-        <?php osc_admin_form_row_close(); ?>
-        <?php osc_admin_form_row_open(__('Last seen')); ?>
-            <div class="user-editor-text"><?php echo !empty($user['dt_access_date'])
-                ? osc_admin_date((string) $user['dt_access_date']) . ' ' . osc_esc_html(sprintf(__('from %s'), (string) $user['s_access_ip']))
-                : osc_esc_html(__('Never')); ?></div>
-        <?php osc_admin_form_row_close(); ?>
-        <?php osc_admin_form_row_open(__('Listings')); ?>
-            <div class="user-editor-text"><a href="<?php echo osc_esc_html(osc_admin_base_url(true) . '?page=items&userId=' . (int) $user['pk_i_id']); ?>"><?php
-                echo osc_esc_html(sprintf(_n('%d listing', '%d listings', (int) $user['i_items']), (int) $user['i_items'])); ?></a></div>
-        <?php osc_admin_form_row_close(); ?>
+        <?php
+        $lastSeen = !empty($user['dt_access_date'])
+            ? osc_admin_date((string) $user['dt_access_date']) . ' ' . osc_esc_html(sprintf(__('from %s'), (string) $user['s_access_ip']))
+            : osc_esc_html(__('Never'));
+        osc_admin_definition(array(
+            array('label' => __('Status'), 'html' => true, 'value' => '<div class="user-editor-status">'
+                . \mindstellar\admin\ui\Form::statusBadge(!empty($user['b_active']) ? 'active' : 'inactive', osc_esc_html(!empty($user['b_active']) ? __('Active') : __('Inactive')))
+                . \mindstellar\admin\ui\Form::statusBadge(!empty($user['b_enabled']) ? 'active' : 'blocked', osc_esc_html(!empty($user['b_enabled']) ? __('Can sign in') : __('Blocked')))
+                . '</div>'),
+            array('label' => __('Registered'), 'html' => true, 'value' => osc_admin_date((string) $user['dt_reg_date'])),
+            array('label' => __('Last seen'), 'html' => true, 'value' => $lastSeen),
+            array('label' => __('Listings'), 'html' => true, 'value' => '<a href="'
+                . osc_esc_html(osc_admin_base_url(true) . '?page=items&userId=' . (int) $user['pk_i_id']) . '">'
+                . osc_esc_html(sprintf(_n('%d listing', '%d listings', (int) $user['i_items']), (int) $user['i_items'])) . '</a>'),
+        )); ?>
         <?php osc_admin_form_row_open(__('Actions')); ?>
             <div class="user-editor-actions">
                 <?php foreach ($userMoves['routine'] ?? array() as $move) {
@@ -205,29 +205,29 @@ if ($tab === 'profile') {
     <?php } ?>
 
     <?php osc_admin_form_section(__('Profile')); ?>
-    <?php osc_admin_form_row_open(__('Name')); ?>
+    <?php osc_admin_form_row_open(__('Name'), array('for' => 's_name')); ?>
         <?php UserForm::name_text($user); ?>
     <?php osc_admin_form_row_close(); ?>
-    <?php osc_admin_form_row_open(__('Username')); ?>
+    <?php osc_admin_form_row_open('', array('for' => 's_username', 'label_html' => osc_esc_html(__('Username')) . ' <span class="osc-field-required"></span>')); ?>
         <?php UserForm::username_text($user); ?>
         <div id="available"></div>
     <?php osc_admin_form_row_close(); ?>
-    <?php osc_admin_form_row_open('', array('label_html' => osc_esc_html(__('E-mail')) . ' <span class="osc-field-required"></span>')); ?>
+    <?php osc_admin_form_row_open('', array('for' => 's_email', 'label_html' => osc_esc_html(__('E-mail')) . ' <span class="osc-field-required"></span>')); ?>
         <?php UserForm::email_text($user); ?>
     <?php osc_admin_form_row_close(); ?>
-    <?php osc_admin_form_row_open(__('Cell phone')); ?>
+    <?php osc_admin_form_row_open(__('Cell phone'), array('for' => 's_phone_mobile')); ?>
         <?php UserForm::mobile_text($user); ?>
     <?php osc_admin_form_row_close(); ?>
-    <?php osc_admin_form_row_open(__('Phone')); ?>
+    <?php osc_admin_form_row_open(__('Phone'), array('for' => 's_phone_land')); ?>
         <?php UserForm::phone_land_text($user); ?>
     <?php osc_admin_form_row_close(); ?>
-    <?php osc_admin_form_row_open(__('Website')); ?>
+    <?php osc_admin_form_row_open(__('Website'), array('for' => 's_website')); ?>
         <?php UserForm::website_text($user); ?>
     <?php osc_admin_form_row_close(); ?>
-    <?php osc_admin_form_row_open(__('User type')); ?>
+    <?php osc_admin_form_row_open(__('User type'), array('for' => 'b_company')); ?>
         <?php UserForm::is_company_select($user); ?>
     <?php osc_admin_form_row_close(); ?>
-    <?php osc_admin_form_row_open(__('Photo')); ?>
+    <?php osc_admin_form_row_open(__('Photo'), array('for' => 'avatar')); ?>
         <div class="user-editor-photo">
             <?php if ($aux['edit'] && function_exists('osc_user_avatar_url')) { ?>
                 <img class="user-editor-avatar" src="<?php echo osc_esc_html(osc_user_avatar_url($user['pk_i_id'], 'normal')); ?>"
@@ -242,38 +242,38 @@ if ($tab === 'profile') {
             <?php } ?>
         </div>
     <?php osc_admin_form_row_close(); ?>
-    <?php osc_admin_form_row_open(__('About')); ?>
+    <?php osc_admin_form_row_open(__('About'), array('for' => 's_info[' . $aboutLocale . ']')); ?>
         <?php UserForm::multilanguage_info($locales, $user); ?>
     <?php osc_admin_form_row_close(); ?>
 
     <?php osc_admin_form_section(__('Location')); ?>
-    <?php osc_admin_form_row_open(__('Country')); ?>
+    <?php osc_admin_form_row_open(__('Country'), array('for' => count($countries) > 1 ? 'countryId' : 'country')); ?>
         <?php UserForm::country_select($countries, $user); ?>
     <?php osc_admin_form_row_close(); ?>
-    <?php osc_admin_form_row_open(__('Region')); ?>
+    <?php osc_admin_form_row_open(__('Region'), array('for' => count($regions) >= 1 ? 'regionId' : 'region')); ?>
         <?php UserForm::region_select($regions, $user); ?>
     <?php osc_admin_form_row_close(); ?>
-    <?php osc_admin_form_row_open(__('City')); ?>
+    <?php osc_admin_form_row_open(__('City'), array('for' => count($cities) >= 1 ? 'cityId' : 'city')); ?>
         <?php UserForm::city_select($cities, $user); ?>
     <?php osc_admin_form_row_close(); ?>
-    <?php osc_admin_form_row_open(__('City area')); ?>
+    <?php osc_admin_form_row_open(__('City area'), array('for' => 'cityArea')); ?>
         <?php UserForm::city_area_text($user); ?>
     <?php osc_admin_form_row_close(); ?>
-    <?php osc_admin_form_row_open(__('Zip code')); ?>
+    <?php osc_admin_form_row_open(__('Zip code'), array('for' => 'zip')); ?>
         <?php UserForm::zip_text($user); ?>
     <?php osc_admin_form_row_close(); ?>
-    <?php osc_admin_form_row_open(__('Address')); ?>
+    <?php osc_admin_form_row_open(__('Address'), array('for' => 'address')); ?>
         <?php UserForm::address_text($user); ?>
     <?php osc_admin_form_row_close(); ?>
 
     <?php osc_admin_form_section(__('Password')); ?>
-    <?php osc_admin_form_row_open($aux['edit'] ? __('New password') : __('Password')); ?>
+    <?php osc_admin_form_row_open($aux['edit'] ? __('New password') : __('Password'), array('for' => 's_password')); ?>
         <?php UserForm::password_text($user); ?>
         <?php if ($aux['edit']) { ?>
             <p class="help-box"><?php _e('Leave blank to keep the current password.'); ?></p>
         <?php } ?>
     <?php osc_admin_form_row_close(); ?>
-    <?php osc_admin_form_row_open(__('Repeat password')); ?>
+    <?php osc_admin_form_row_open(__('Repeat password'), array('for' => 's_password2')); ?>
         <?php UserForm::check_password_text($user); ?>
     <?php osc_admin_form_row_close(); ?>
 
@@ -299,66 +299,52 @@ if ($tab === 'profile') {
     if ($aux['alerts'] === array()) { ?>
         <p class="text-muted"><?php _e('This user has no alerts.'); ?></p>
     <?php } else { ?>
-        <div class="table-contains-actions">
-            <table class="table osc-table-stack user-alerts">
-                <thead>
-                <tr>
-                    <th><?php _e('Search'); ?></th>
-                    <th><?php _e('Status'); ?></th>
-                    <th class="text-end"><span class="visually-hidden"><?php _e('Actions'); ?></span></th>
-                </tr>
-                </thead>
-                <tbody>
-                <?php foreach ($aux['alerts'] as $alert) {
-                    $raw    = osc_get_raw_search((array) json_decode((string) $alert['s_search'], true));
-                    $search = array();
-                    if (!empty($raw['sPattern'])) {
-                        $search[] = sprintf(__('Words: %s'), $raw['sPattern']);
+        <?php
+        $tableRows = array();
+        foreach ($aux['alerts'] as $alert) {
+            $raw    = osc_get_raw_search((array) json_decode((string) $alert['s_search'], true));
+            $search = array();
+            if (!empty($raw['sPattern'])) {
+                $search[] = sprintf(__('Words: %s'), $raw['sPattern']);
+            }
+            if (!empty($raw['aCategories'])) {
+                $search[] = sprintf(__('Categories: %s'), implode(', ', (array) $raw['aCategories']));
+            }
+            $toggle = osc_admin_base_url(true) . '?page=users&action=status_alerts&alert_id[]=' . (int) $alert['pk_i_id']
+                . '&' . osc_csrf_token_url() . '&user_id=' . (int) $user['pk_i_id'] . '&status=' . ($alert['b_active'] == 1 ? '0' : '1');
+            $tableRows[] = array(
+                'status' => array('render' => static function () use ($raw, $alert): void {
+                    if (isset($raw['held'])) {
+                        osc_admin_status('spam', __('Needs attention'));
+                        echo ' ' . osc_esc_html(\mindstellar\search\AlertStore::reasonText((string) $raw['held']));
+                    } else {
+                        $alert['b_active'] == 1 ? osc_admin_status('active', __('On')) : osc_admin_status('inactive', __('Off'));
                     }
-                    if (!empty($raw['aCategories'])) {
-                        $search[] = sprintf(__('Categories: %s'), implode(', ', (array) $raw['aCategories']));
-                    }
-                    $toggle = osc_admin_base_url(true) . '?page=users&action=status_alerts&alert_id[]=' . (int) $alert['pk_i_id']
-                        . '&' . osc_csrf_token_url() . '&user_id=' . (int) $user['pk_i_id'] . '&status=' . ($alert['b_active'] == 1 ? '0' : '1'); ?>
-                    <tr>
-                        <td><?php echo osc_esc_html($search !== array() ? implode(' · ', $search) : __('Every new listing')); ?></td>
-                        <td data-col-name="<?php echo osc_esc_html(__('Status')); ?>">
-                            <?php if (isset($raw['held'])) {
-                                osc_admin_status('spam', __('Needs attention'));
-                                echo ' ' . osc_esc_html(\mindstellar\search\AlertStore::reasonText((string) $raw['held']));
-                            } else {
-                                $alert['b_active'] == 1 ? osc_admin_status('active', __('On')) : osc_admin_status('inactive', __('Off'));
-                            } ?>
-                        </td>
-                        <td class="text-end">
-                            <a class="btn btn-sm btn-dim" href="<?php echo osc_esc_html($toggle); ?>"><?php $alert['b_active'] == 1 ? _e('Turn off') : _e('Turn on'); ?></a>
-                            <button type="button" class="btn btn-sm btn-outline-danger" onclick="delete_alert('<?php echo (int) $alert['pk_i_id']; ?>');"><?php _e('Delete'); ?></button>
-                        </td>
-                    </tr>
-                <?php } ?>
-                </tbody>
-            </table>
-        </div>
+                }),
+                'search'  => $search !== array() ? implode(' · ', $search) : __('Every new listing'),
+                'actions' => array('class' => 'text-end', 'render' => static function () use ($toggle, $alert): void { ?>
+                    <a class="btn btn-sm btn-dim" href="<?php echo osc_esc_html($toggle); ?>"><?php $alert['b_active'] == 1 ? _e('Turn off') : _e('Turn on'); ?></a>
+                    <button type="button" class="btn btn-sm btn-outline-danger" onclick="delete_alert('<?php echo (int) $alert['pk_i_id']; ?>');"><?php _e('Delete'); ?></button>
+                <?php }),
+            );
+        }
+        osc_admin_table(array(
+            'status'  => array('label' => __('Status'), 'class' => 'col-status'),
+            'search'  => __('Search'),
+            'actions' => array('label' => __('Actions'), 'hide_label' => true, 'class' => 'text-end', 'col_name' => false),
+        ), $tableRows, array('wrap' => 'actions', 'class' => 'user-alerts', 'stack' => true));
+        ?>
 
-        <dialog id="dialog-alert-delete" class="osc-dialog osc-dialog-danger">
-            <form method="post" action="<?php echo osc_admin_base_url(true); ?>">
-                <input type="hidden" name="page" value="users"/>
-                <input type="hidden" name="action" value="delete_alerts"/>
-                <input type="hidden" id="alert_id" name="alert_id[]" value=""/>
-                <input type="hidden" name="user_id" value="<?php echo (int) $user['pk_i_id']; ?>"/>
-                <div class="osc-dialog-body">
-                    <p class="osc-dialog-title">
-                        <i class="bi bi-exclamation-triangle-fill"></i>
-                        <?php _e('Delete alert'); ?>
-                    </p>
-                    <p class="osc-dialog-text"><?php _e('Are you sure you want to delete this alert?'); ?></p>
-                </div>
-                <div class="osc-dialog-actions">
-                    <button type="button" class="btn btn-dim btn-sm" data-osc-dialog-close><?php _e('Cancel'); ?></button>
-                    <button id="alert-delete-submit" type="submit" class="btn btn-danger btn-sm"><?php _e('Delete'); ?></button>
-                </div>
-            </form>
-        </dialog>
+        <?php osc_admin_confirm_dialog(array(
+            'id'         => 'dialog-alert-delete',
+            'title'      => __('Delete alert'),
+            'text'       => __('Are you sure you want to delete this alert?'),
+            'confirm'    => __('Delete'),
+            'confirm_id' => 'alert-delete-submit',
+            'url'        => osc_admin_base_url(true),
+            'fields'     => array('page' => 'users', 'action' => 'delete_alerts', 'alert_id[]' => '', 'user_id' => (int) $user['pk_i_id']),
+        )); ?>
     <?php }
-} ?>
+}
+osc_admin_body_close(); ?>
 <?php osc_current_admin_theme_path('parts/footer.php'); ?>

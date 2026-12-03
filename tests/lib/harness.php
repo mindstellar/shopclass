@@ -23,6 +23,11 @@
  * the aggregate runner.
  */
 
+// Tests that load classes by hand have no autoloader; registries now live in the container.
+foreach (array('ContainerInterface', 'NotFoundException', 'Container') as $containerFile) {
+    require_once dirname(__DIR__, 2) . '/oc-includes/classes/core/container/' . $containerFile . '.php';
+}
+
 if (!isset($GLOBALS['okCount'])) {
     $GLOBALS['okCount'] = 0;
 }
@@ -228,6 +233,20 @@ if (!function_exists('harness_section')) {
     }
 }
 
+if (!function_exists('harness_reset_container')) {
+    /**
+     * Make a fresh site-wide container with core's services in it, so a section starts with no
+     * listeners or fakes left by the one before. Returns the container it replaced.
+     */
+    function harness_reset_container(): \mindstellar\container\Container
+    {
+        $fresh = new \mindstellar\container\Container();
+        \mindstellar\boot\CoreServices::register($fresh);
+
+        return \mindstellar\container\Container::use($fresh);
+    }
+}
+
 if (!function_exists('harness_method_signature')) {
     /**
      * Build a stable, comparable signature string for one public method.
@@ -364,20 +383,22 @@ if (!function_exists('harness_class_files')) {
     /**
      * Every PHP file under a folder of the repository, sorted, as relative path => source.
      *
-     * @param string                       $dir    a folder relative to the repository root
+     * @param string|null                  $dir    a folder relative to the repository root; null scans both class trees
      * @param (callable(string): bool)|null $filter keeps a relative path when it returns true
      *
      * @return array<string,string>
      */
-    function harness_class_files(string $dir = 'oc-includes/osclass/classes', ?callable $filter = null): array
+    function harness_class_files(?string $dir = null, ?callable $filter = null): array
     {
         $root  = dirname(__DIR__, 2) . '/';
         $files = array();
-        $it    = new RecursiveIteratorIterator(new RecursiveDirectoryIterator($root . $dir, FilesystemIterator::SKIP_DOTS));
-        foreach ($it as $file) {
-            $path = substr($file->getPathname(), strlen($root));
-            if ($file->getExtension() === 'php' && ($filter === null || $filter($path))) {
-                $files[$path] = (string) file_get_contents($file->getPathname());
+        foreach ($dir === null ? array('oc-includes/osclass/classes', 'oc-includes/classes') : array($dir) as $tree) {
+            $it = new RecursiveIteratorIterator(new RecursiveDirectoryIterator($root . $tree, FilesystemIterator::SKIP_DOTS));
+            foreach ($it as $file) {
+                $path = substr($file->getPathname(), strlen($root));
+                if ($file->getExtension() === 'php' && ($filter === null || $filter($path))) {
+                    $files[$path] = (string) file_get_contents($file->getPathname());
+                }
             }
         }
         ksort($files);
@@ -620,6 +641,54 @@ if (!function_exists('harness_result')) {
         }
 
         return $GLOBALS['failCount'] === 0 ? 0 : 1;
+    }
+}
+
+if (!function_exists('test_browser')) {
+    /**
+     * A Chrome or Chromium binary this machine has ($CHROME first), or '' when it has none.
+     */
+    function test_browser(): string
+    {
+        if (!function_exists('shell_exec')) {
+            return '';
+        }
+        foreach (array((string) getenv('CHROME'), '/opt/google/chrome/chrome', 'google-chrome', 'google-chrome-stable', 'chromium', 'chromium-browser') as $c) {
+            if ($c === '') {
+                continue;
+            }
+            if (strpos($c, '/') !== false) {
+                if (is_executable($c)) {
+                    return $c;
+                }
+                continue;
+            }
+            $found = trim((string) shell_exec('command -v ' . escapeshellarg($c) . ' 2>/dev/null'));
+            if ($found !== '' && is_executable($found)) {
+                return $found;
+            }
+        }
+
+        return '';
+    }
+}
+
+if (!function_exists('test_puppeteer')) {
+    /**
+     * The puppeteer-core folder that npm ci installs (a devDependency), or PUPPETEER_CORE when
+     * set. Empty when it or node is missing.
+     */
+    function test_puppeteer(): string
+    {
+        $pc = (string) getenv('PUPPETEER_CORE');
+        if ($pc === '') {
+            $pc = ABS_PATH . 'node_modules/puppeteer-core';
+        }
+        if (!is_file($pc . '/lib/puppeteer/puppeteer-core.js') || !function_exists('shell_exec')) {
+            return '';
+        }
+
+        return trim((string) shell_exec('command -v node 2>/dev/null')) === '' ? '' : $pc;
     }
 }
 

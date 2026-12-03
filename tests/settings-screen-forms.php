@@ -97,20 +97,47 @@ if (!function_exists('_e')) {
         echo $key;
     }
 }
-if (!function_exists('osc_admin_base_url')) {
-    function osc_admin_base_url($index = false)
-    {
-        return 'https://example.test/oc-admin/index.php';
+foreach (array(
+    'osc_register_script'            => '',
+    'osc_enqueue_script'             => '$GLOBALS["enqueued"][] = func_get_arg(0);',
+    'osc_asset_url_versioned'        => 'return (string) func_get_arg(0);',
+    'osc_current_admin_theme_js_url' => 'return (string) func_get_arg(0);',
+) as $fn => $body) {
+    if (!function_exists($fn)) {
+        eval('function ' . $fn . '(...$args) { ' . $body . ' }');
     }
 }
+require_once __DIR__ . '/lib/admin-ui-stubs.php';
+
 if (!function_exists('osc_add_admin_submenu_page')) {
     function osc_add_admin_submenu_page($menu, $title, $url, $id, $capability = 'administrator')
     {
     }
 }
 
+if (!function_exists('osc_get_admin_locales')) {
+    function osc_get_admin_locales()
+    {
+        return \OSCLocale::getInstance()->listAllEnabled(true);
+    }
+}
+
+// The shop form reads money the way an English admin types it.
+if (!function_exists('osc_locale_dec_point')) {
+    function osc_locale_dec_point()
+    {
+        return '.';
+    }
+}
+
 // Recorded rather than enforced: whether the check runs at all, and on which actions, is one
 // of the things this file asserts.
+if (!function_exists('_mn')) {
+    function _mn($one, $many, $count)
+    {
+        return (int) $count === 1 ? $one : $many;
+    }
+}
 $GLOBALS['csrfChecks'] = array();
 if (!function_exists('osc_csrf_check')) {
     function osc_csrf_check($die = true)
@@ -205,6 +232,12 @@ if (!function_exists('osc_sitemap_default_robots_txt')) {
         return "User-agent: *\nDisallow: /oc-admin/\n";
     }
 }
+if (!function_exists('osc_sitemap_url')) {
+    function osc_sitemap_url(): string
+    {
+        return 'https://example.test/sitemapindex.xml';
+    }
+}
 // A save that changed something clears the page cache; counted apart from the effects above.
 $GLOBALS['purges'] = 0;
 if (!function_exists('osc_purge_page_cache')) {
@@ -226,6 +259,12 @@ foreach (array('premium', 'slot', 'item_upgrades', 'seller_limits') as $product)
     }
 }
 
+if (!function_exists('osc_themes_path')) {
+    function osc_themes_path()
+    {
+        return sys_get_temp_dir() . '/osc-no-themes/';
+    }
+}
 require_once ABS_PATH . 'oc-admin/themes/modern/parts/ui.php';
 if (!function_exists('osc_current_admin_theme_path')) {
     function osc_current_admin_theme_path($file = '')
@@ -493,6 +532,7 @@ pin(
         'pageTitle'                    => 'osclass/pageTitle',
         'pageDesc'                     => 'osclass/pageDesc',
         'contactEmail'                 => 'osclass/contactEmail',
+        'site_mode'                    => 'osclass/site_mode',
         'language'                     => 'osclass/language',
         'admin_language'               => 'osclass/admin_language',
         'currency'                     => 'osclass/currency',
@@ -523,6 +563,7 @@ pin(
         'enabled_comments'           => 'osclass/enabled_comments',
         'reg_user_post_comments'     => 'osclass/reg_user_post_comments',
         'enabled_recaptcha_comments' => 'osclass/enabled_recaptcha_comments',
+        'comment_ratings'            => 'osclass/comment_ratings',
         'moderate_comments'          => 'osclass/moderate_comments',
         'num_moderate_comments'      => '(not stored)',
         'comments_per_page'          => 'osclass/comments_per_page',
@@ -532,9 +573,10 @@ pin(
     keymap(CommentSettingsScreen::register())
 );
 pin(
-    'the listing settings screen keeps the field names and preferences it always had',
-    array(
+    'the listing settings screen keeps the field names and preferences it always had, less the poster rows a shop hides',
+    array_diff_key(array(
         'reg_user_post'               => 'osclass/reg_user_post',
+        'item_contact_name_required'  => 'osclass/item_contact_name_required',
         'items_wait_time'             => 'osclass/items_wait_time',
         'moderate_admin_post'         => 'osclass/moderate_admin_post',
         'moderate_admin_edit'         => 'osclass/moderate_admin_edit',
@@ -550,13 +592,21 @@ pin(
         'notify_contact_item'         => 'osclass/notify_contact_item',
         'notify_contact_friends'      => 'osclass/notify_contact_friends',
         'warn_expiration'             => 'osclass/warn_expiration',
+        'search_count_cap'            => 'osclass/search_count_cap',
         'max_chars_per_title'         => 'osclass/title_character_length',
         'max_chars_per_description'   => 'osclass/description_character_length',
         'tinymce'                     => 'osclass/tinymce_frontend',
         'enableField#f_price@items'   => 'osclass/enableField#f_price@items',
+        'item_price_required'         => 'osclass/item_price_required',
         'enableField#images@items'    => 'osclass/enableField#images@items',
+        'photos_min'                  => '(not stored)',
         'numImages@items'             => 'osclass/numImages@items',
-    ),
+        'item_photos_min'             => 'osclass/item_photos_min',
+        'item_required_location'      => 'osclass/item_required_location',
+        'item_location_level'         => '(not stored)',
+        'item_place_from_list'        => 'osclass/item_place_from_list',
+        'item_place_style'            => 'osclass/item_place_style',
+    ), osc_is_shop_mode() ? array_flip(array('reg_user_post', 'moderate_items', 'num_moderate_items', 'logged_user_item_validation')) : array()),
     keymap(ItemSettingsScreen::register())
 );
 pin(
@@ -565,6 +615,8 @@ pin(
         'enabled_users'             => 'osclass/enabled_users',
         'enabled_user_registration' => 'osclass/enabled_user_registration',
         'enabled_user_validation'   => 'osclass/enabled_user_validation',
+        'enabled_messaging'         => 'osclass/enabled_messaging',
+        'enabled_push'              => 'osclass/enabled_push',
         'notify_new_user'           => 'osclass/notify_new_user',
         'username_blacklist'        => 'osclass/username_blacklist',
     ),
@@ -628,6 +680,8 @@ pin(
         'rewrite_user_profile'              => 'osclass/rewrite_user_profile',
         'rewrite_user_items'                => 'osclass/rewrite_user_items',
         'rewrite_user_alerts'               => 'osclass/rewrite_user_alerts',
+        'rewrite_messages'                  => 'osclass/rewrite_messages',
+        'rewrite_messages_thread'           => 'osclass/rewrite_messages_thread',
         'rewrite_user_recover'              => 'osclass/rewrite_user_recover',
         'rewrite_user_forgot'               => 'osclass/rewrite_user_forgot',
         'rewrite_user_change_password'      => 'osclass/rewrite_user_change_password',
@@ -698,6 +752,8 @@ pin(
         'throttle_user_contact'    => 'osclass/throttle_user_contact',
         'throttle_send_friend'     => 'osclass/throttle_send_friend',
         'throttle_alert_subscribe' => 'osclass/throttle_alert_subscribe',
+        'throttle_message_send'    => 'osclass/throttle_message_send',
+        'throttle_message_start'   => 'osclass/throttle_message_start',
     ),
     keymap(SpamSettingsScreen::registerLimits())
 );
@@ -777,8 +833,11 @@ pin(
 harness_section('general settings');
 
 $main = array(
-    'pageTitle'                    => 'My Classifieds',
-    'pageDesc'                     => 'Things for sale',
+    'pageTitleen_US'               => 'My Classifieds',
+    'pageTitlees_ES'               => 'Mis Clasificados',
+    'pageTitlefr_FR'               => 'Mes Petites Annonces',
+    'pageDescen_US'                => 'Things for sale',
+    'pageDesces_ES'                => 'Cosas en venta',
     'contactEmail'                 => 'owner@example.test',
     'language'                     => 'es_ES',
     'admin_language'               => 'es_ES',
@@ -802,7 +861,8 @@ $run = drive('CAdminSettingsMain', 'update', $main);
 pin('the save is CSRF-checked', array('update'), $run['csrf']);
 pin('and reports one success', array('ok:General settings have been updated'), flashed($run));
 pin('and goes back to the screen', array('https://example.test/oc-admin/index.php?page=settings'), $run['redirects']);
-pin('the page title lands as typed', array('My Classifieds', 'STRING'), pref($admin, 'pageTitle'));
+pin('the page title lands as typed, one per language', array(array('My Classifieds', 'STRING'), array('Mis Clasificados', 'STRING')), array(pref($admin, 'pageTitleen_US'), pref($admin, 'pageTitlees_ES')));
+pin('and the single title follows the default language', array(array('Mis Clasificados', 'STRING'), array('Cosas en venta', 'STRING')), array(pref($admin, 'pageTitle'), pref($admin, 'pageDesc')));
 pin('the contact address too', array('owner@example.test', 'STRING'), pref($admin, 'contactEmail'));
 pin('the latest-listings count lands under the key readers use', array('9', 'INTEGER'), pref($admin, 'maxLatestItems@home'));
 pin('and the search page size under its own', array('20', 'INTEGER'), pref($admin, 'defaultResultsPerPage@search'));
@@ -826,16 +886,22 @@ pin('the same save again changes nothing and clears nothing', 0, $GLOBALS['purge
 
 // The one rule the hand-written screen had that a type cannot express: a title of
 // punctuation is not a title.
-$run = drive('CAdminSettingsMain', 'update', array('pageTitle' => '...') + $main);
+$run = drive('CAdminSettingsMain', 'update', array('pageTitleen_US' => '...') + $main);
 pin('a title with no letter or digit is refused', array('warning:Page title field is required'), flashed($run));
 pin('a refused save clears nothing', 0, $GLOBALS['purges']);
-pin('nothing is stored for it', array('My Classifieds', 'STRING'), pref($admin, 'pageTitle'));
+pin('nothing is stored for it', array('My Classifieds', 'STRING'), pref($admin, 'pageTitleen_US'));
 pin('and the screen is redrawn rather than redirected away from', array('settings/index.php'), $run['views']);
 pin('with no redirect at all', array(), $run['redirects']);
 check('with the rejected date format still in it', strpos($run['drawn'], 'value="..."') !== false);
+$head = 'customHead_v' . (count($GLOBALS['viewCopies']) - 1);
+ob_start();
+$head();
+$head = (string) ob_get_clean();
+check('the browser checks the default language\'s title before sending', str_contains($head, "'pageTitlees_ES': { required: true")
+    && str_contains($head, 'Page title: this field is required') && !str_contains($head, "'pageTitleen_US'"));
 
-$run = drive('CAdminSettingsMain', 'update', array('pageTitle' => '') + $main);
-pin('an empty title is refused too', array('warning:Page title cannot be left empty'), flashed($run));
+$run = drive('CAdminSettingsMain', 'update', array('pageTitlees_ES' => '') + $main);
+pin('an empty title is refused too, naming its language', array('warning:Page title (Espanol) cannot be left empty'), flashed($run));
 
 $run = drive('CAdminSettingsMain', 'update', array('language' => 'de_DE') + $main);
 pin(
@@ -977,6 +1043,23 @@ pin('and the -1 lands', array('-1', 'STRING'), pref($admin, 'moderate_comments')
 
 harness_section('listing settings');
 
+// Each page is declared once per request from the site mode; a test that flips the mode
+// drops the declaration so the next draw makes it again.
+$forgetPage = static function (string $pageId): void {
+    $registry = SettingsPageRegistry::getInstance();
+    $entries  = new ReflectionProperty($registry, 'entries');
+    $all      = $entries->getValue($registry);
+    unset($all[$pageId]);
+    $entries->setValue($registry, $all);
+};
+$setMode = static function (string $mode) use ($admin, $forgetPage): void {
+    seed_pref($admin, 'site_mode', $mode);
+    osc_reset_preferences();
+    $forgetPage(ItemSettingsScreen::PAGE_ID);
+};
+$runMode = (string) (pref($admin, 'site_mode')[0] ?? 'classifieds');
+$setMode('classifieds');
+
 if (!function_exists('osc_is_moderator')) {
     function osc_is_moderator()
     {
@@ -1014,6 +1097,41 @@ pin('a title length past the column is refused with its message', array('warning
 pin('and nothing was written', '0', pref($admin, 'items_wait_time')[0] ?? null);
 $run = drive('CAdminItems', 'settings_post', array('max_chars_per_title' => '0') + $items);
 pin('so is a zero title length', array('warning:Titles can be 1 to 100 characters.'), flashed($run));
+
+drive('CAdminItems', 'settings_post', array('search_count_cap' => '5000000') + $items);
+pin('a search count limit past the most is saved as the most', '100000', pref($admin, 'search_count_cap')[0] ?? null);
+drive('CAdminItems', 'settings_post', array('search_count_cap' => '-3') + $items);
+pin('a negative search count limit is saved as 0', '0', pref($admin, 'search_count_cap')[0] ?? null);
+drive('CAdminItems', 'settings_post', array('item_place_from_list' => '1') + $items);
+pin('only places from the list is stored on', array('1', 'BOOLEAN'), pref($admin, 'item_place_from_list'));
+drive('CAdminItems', 'settings_post', array('item_place_from_list' => 'yes') + $items);
+pin('a hand-made value stores it off', array('0', 'BOOLEAN'), pref($admin, 'item_place_from_list'));
+$admin->query('DELETE FROM ' . DB_TABLE_PREFIX . "t_preference WHERE s_section = 'osclass' AND s_name = 'item_place_style'");
+osc_reset_preferences();
+pin('the location field is one box when never saved', 'single', osc_item_place_style());
+foreach (array('fields', 'dropdown') as $style) {
+    drive('CAdminItems', 'settings_post', array('item_place_style' => $style) + $items);
+    osc_reset_preferences();
+    pin('the location field stores ' . $style . ' and reads it back', array(array($style, 'STRING'), $style), array(pref($admin, 'item_place_style'), osc_item_place_style()));
+}
+drive('CAdminItems', 'settings_post', array('item_place_style' => 'x<script>') + $items);
+osc_reset_preferences();
+pin('a hand-made location field is stored as one box', array(array('single', 'STRING'), 'single'), array(pref($admin, 'item_place_style'), osc_item_place_style()));
+seed_pref($admin, 'item_place_style', 'grid');
+osc_reset_preferences();
+pin('an unknown stored location field reads as one box', 'single', osc_item_place_style());
+
+seed_pref($admin, 'reg_user_post', '1', 'BOOLEAN');
+seed_pref($admin, 'moderate_items', '4');
+seed_pref($admin, 'logged_user_item_validation', '1', 'BOOLEAN');
+$setMode('shop');
+$run = drive('CAdminItems', 'settings_post', array('moderate_items' => '', 'items_wait_time' => '12') + $items);
+pin(
+    'a shop save keeps the posting and e-mail confirmation settings it hides',
+    array(array('1', 'BOOLEAN'), array('4', 'STRING'), array('1', 'BOOLEAN'), '12'),
+    array(pref($admin, 'reg_user_post'), pref($admin, 'moderate_items'), pref($admin, 'logged_user_item_validation'), pref($admin, 'items_wait_time')[0] ?? null)
+);
+$setMode($runMode);
 
 harness_section('user settings');
 
@@ -1104,6 +1222,7 @@ $throttle = array(
     'login_attempt_retention_days' => '-1',
 );
 $run = drive('CAdminSettingsSpamnBots', 'login_throttle_post', $throttle);
+pin('the sign-in protection save is CSRF-checked', array('login_throttle_post'), $run['csrf']);
 pin('a zero window is floored, not refused', array('1', 'INTEGER'), pref($admin, 'login_throttle_window', 'security'));
 pin('and so is a negative account limit', array('1', 'INTEGER'), pref($admin, 'login_throttle_max_account', 'security'));
 pin('retention floors at zero instead', array('0', 'INTEGER'), pref($admin, 'login_attempt_retention_days', 'security'));
@@ -1111,12 +1230,66 @@ pin('the throttle switch is a boolean', array('1', 'BOOLEAN'), pref($admin, 'log
 check('and none of it landed in the osclass section', pref($admin, 'login_throttle_window') === null);
 pin('the save reports itself once', array('ok:Sign-in protection settings have been updated'), flashed($run));
 
-$run = drive('CAdminSettingsSpamnBots', 'akismet_post', array('akismetKey' => '  abc123  '));
+$run = drive('CAdminSettingsKeywordBlock', 'akismet_post', array('akismetKey' => '  abc123  '));
+pin('the Akismet save is CSRF-checked', array('akismet_post'), $run['csrf']);
 pin('an Akismet key is trimmed', array('abc123', 'STRING'), pref($admin, 'akismetKey'));
 pin('and a key that was set says so', array('ok:Your Akismet key has been updated'), flashed($run));
-$run = drive('CAdminSettingsSpamnBots', 'akismet_post', array('akismetKey' => ''));
+pin('and the save goes back to Spam filter', array('https://example.test/oc-admin/index.php?page=settings&action=keyword_block'), $run['redirects']);
+$run = drive('CAdminSettingsKeywordBlock', 'akismet_post', array('akismetKey' => ''));
 pin('a cleared one says the other thing', array('info:Your Akismet key has been cleared'), flashed($run));
 pin('and the preference is empty', array('', 'STRING'), pref($admin, 'akismetKey'));
+
+// A refused save registered the form before the status was known; the redraw still shows it.
+SpamSettingsScreen::registerAkismet();
+$akismetForm = SpamSettingsScreen::formVars(2)['akismet'];
+ob_start();
+osc_admin_settings_form($akismetForm['id'], array('titles' => false) + $akismetForm);
+$akismetHtml = (string)ob_get_clean();
+check('the Akismet status shows on a redraw after a refused save', str_contains($akismetHtml, 'The key you entered is invalid'), substr($akismetHtml, 0, 300));
+SpamSettingsScreen::registerAkismet(3);
+ob_start();
+osc_admin_settings_form($akismetForm['id'], array('titles' => false) + $akismetForm);
+check('a later status replaces it', str_contains((string)ob_get_clean(), 'Akismet is disabled'));
+
+harness_section('Settings › Security: old tab links open the new places');
+foreach (array(
+    'akismet'  => 'https://example.test/oc-admin/index.php?page=settings&action=keyword_block',
+    'alerts'   => 'https://example.test/oc-admin/index.php?page=settings&action=spamNbots&tab=limits#s-search-alerts',
+    'messages' => 'https://example.test/oc-admin/index.php?page=messages&action=settings',
+) as $oldTab => $to) {
+    $run = drive('CAdminSettingsSpamnBots', 'spamNbots', array('tab' => $oldTab));
+    pin("tab=$oldTab goes to its new place", array(array($to), ''), array($run['redirects'], $run['drawn']));
+}
+foreach (array('signin' => 'field-login_throttle_window', 'captcha' => 'field-captchaProvider', 'limits' => 'field-throttle_send_friend') as $newTab => $field) {
+    $run = drive('CAdminSettingsSpamnBots', 'spamNbots', array('tab' => $newTab));
+    check("tab=$newTab draws its own form", $run['redirects'] === array() && strpos($run['drawn'], $field) !== false);
+}
+$run = drive('CAdminSettingsSpamnBots', 'spamNbots');
+check('no tab opens Sign-in, with the link to two-step sign-in', strpos($run['drawn'], 'field-login_throttle_window') !== false
+    && strpos($run['drawn'], 'page=admins&amp;action=edit#two-factor') !== false);
+$run = drive('CAdminSettingsSpamnBots', 'spamNbots', array('tab' => 'limits'));
+check('Limits also holds the search alert rules', strpos($run['drawn'], 'field-alerts_max_per_user') !== false
+    && strpos($run['drawn'], 'id="s-search-alerts"') !== false);
+check('the screen draws no tab row of its own; the Security group row is the only one', strpos($run['drawn'], 'tab=akismet') === false
+    && strpos($run['drawn'], 'tab=messages') === false);
+foreach (array('recaptcha_post' => 'settings_captcha', 'limits_post' => 'settings_limits', 'alerts_post' => 'settings_limits',
+    'login_throttle_post' => 'settings_spambots', 'akismet_post' => 'settings_keyword_block') as $postAction => $entry) {
+    $_GET                    = array();
+    $_POST                   = array('page' => 'settings', 'action' => $postAction);
+    $_SERVER['QUERY_STRING'] = '';
+    Params::init();
+    $sidebar = new AdminMenu();
+    $sidebar->init();
+    pin("a refused $postAction keeps its Security tab lit", array('settings', $entry), $sidebar->currentIds());
+}
+
+// Source scan: the list screen needs the paging cookie this harness does not set up.
+$spamFilterView = (string) file_get_contents(ABS_PATH . 'oc-admin/themes/modern/settings/keywordBlock.php');
+$spamFilterCtl  = harness_method_source(ABS_PATH . 'oc-includes/osclass/classes/controller/admin/settings/CAdminSettingsKeywordBlock.php', 'drawList');
+check('Spam filter draws the Akismet form above the keyword blocklist (source scan)',
+    strpos($spamFilterCtl, "SpamSettingsScreen::formVars(") !== false && strpos($spamFilterCtl, "['akismet']") !== false
+    && strpos($spamFilterView, "osc_admin_settings_form(\$akismet['id']") !== false
+    && strpos($spamFilterView, "osc_admin_settings_form(\$akismet['id']") < strpos($spamFilterView, "osc_admin_settings_form(\$prefsForm['id']"));
 
 $run = drive('CAdminSettingsSpamnBots', 'recaptcha_post', array(
     'recaptchaVersion'   => '2',
@@ -1126,20 +1299,39 @@ $run = drive('CAdminSettingsSpamnBots', 'recaptcha_post', array(
     'turnstileSiteKey'   => 'site',
     'turnstileSecretKey' => 'secret',
 ));
+pin('the captcha save is CSRF-checked', array('recaptcha_post'), $run['csrf']);
 pin('the provider lands', array('turnstile', 'STRING'), pref($admin, 'captchaProvider'));
 pin('the hidden version keeps the key it has always had', array('2', 'STRING'), pref($admin, 'recaptcha_version'));
 pin('and a blank key is cleared rather than left alone', array('', 'STRING'), pref($admin, 'recaptchaPubKey'));
 
 $run = drive('CAdminSettingsSpamnBots', 'limits_post', array('throttle_send_friend' => '0', 'throttle_form_submit' => '-3'));
+pin('the limits save is CSRF-checked', array('limits_post'), $run['csrf']);
 pin('a limit of 0 is stored, switching it off', array('0', 'INTEGER'), pref($admin, 'throttle_send_friend'));
 pin('a negative limit is floored at 0', array('0', 'INTEGER'), pref($admin, 'throttle_form_submit'));
 pin('the limits save reports itself once', array('ok:Limits have been updated'), flashed($run));
 check('a spam save returns to its tab', str_ends_with((string) end($run['redirects']), '&tab=limits'), (string) end($run['redirects']));
 
 $run = drive('CAdminSettingsSpamnBots', 'alerts_post', array('alerts_require_login' => '1'));
+pin('the search-alert save is CSRF-checked', array('alerts_post'), $run['csrf']);
 pin('the alert rule is a boolean', array('1', 'BOOLEAN'), pref($admin, 'alerts_require_login'));
 $run = drive('CAdminSettingsSpamnBots', 'alerts_post', array('alerts_max_per_user' => '-4'));
 pin('the saved-search limit is a number, floored at 0', array('0', 'INTEGER'), pref($admin, 'alerts_max_per_user'));
+
+$run = drive('CAdminMessages', 'messages_post', array('message_max_links' => '2', 'message_max_length' => '100', 'message_report_link' => '1', 'message_report_days' => '5'));
+pin('the old messages_post action is CSRF-checked', array('messages_post'), $run['csrf']);
+
+harness_section('security actions need the CSRF token');
+foreach (array(
+    array('CAdminSettingsSpamnBots', 'login_throttle_unblock', array('ip' => '203.0.113.9', 'context' => 'admin')),
+    array('CAdminSettingsSpamnBots', 'login_throttle_reset', array()),
+    array('CAdminSettingsKeywordBlock', 'keyword_block_add_post', array('s_keyword' => 'csrf-pin')),
+    array('CAdminSettingsKeywordBlock', 'keyword_block_edit_post', array('id' => '0', 's_keyword' => 'csrf-pin')),
+    array('CAdminSettingsKeywordBlock', 'keyword_block_delete', array('id' => array('0'))),
+    array('CAdminSettingsKeywordBlock', 'keyword_block_import_post', array('keywords' => '')),
+) as [$controller, $securityAction, $securityFields]) {
+    $run = drive($controller, $securityAction, $securityFields);
+    check($securityAction . ' is CSRF-checked', in_array($securityAction, $run['csrf'], true));
+}
 
 harness_section('keyword blocklist moderation');
 
@@ -1185,10 +1377,163 @@ pin(
 pin('nothing is re-registered for a save that did not happen', array(), $run['effects']);
 pin('and the stored currency is untouched', array('EUR', 'STRING'), pref($admin, 'billing_currency'));
 pin('a refused save redraws its own tab', 'pricing', __get('billing_tab'));
+check('the cash on delivery areas script is not loaded on another tab', !in_array('admin-cod-areas', $GLOBALS['enqueued'] ?? array(), true));
 
 $run = drive('CAdminSettingsBilling', 'billing_post', array('billing_enabled' => '1'));
 pin('the billing switch is a boolean', array('1', 'BOOLEAN'), pref($admin, 'billing_enabled'));
 pin('and reports itself', array('ok:Billing settings have been updated'), flashed($run));
+$forgetSwitchPage = static fn () => $forgetPage(\mindstellar\admin\form\BillingSettingsScreen::PAGE_SWITCH);
+seed_pref($admin, 'site_mode', 'shop');
+osc_reset_preferences();
+$forgetSwitchPage();
+drive('CAdminSettingsBilling', 'billing_post', array());
+pin('a shop cannot untick billing', array(array('1', 'BOOLEAN'), true), array(pref($admin, 'billing_enabled'), osc_billing_enabled()));
+seed_pref($admin, 'billing_enabled', '0', 'BOOLEAN');
+osc_reset_preferences();
+drive('CAdminSettingsBilling', 'billing_post', array());
+$switch = SettingsPageRegistry::getInstance()->fields(\mindstellar\admin\form\BillingSettingsScreen::PAGE_SWITCH)['billing_enabled'] ?? array();
+pin('and stored off it is still on, the box drawn ticked and locked', array(true, true, true), array(osc_billing_enabled(), !empty($switch['disabled']), !empty($switch['default'])));
+seed_pref($admin, 'billing_enabled', '1', 'BOOLEAN');
+seed_pref($admin, 'site_mode', 'classifieds');
+osc_reset_preferences();
+$forgetSwitchPage();
+
+$forgetShopPage = static fn () => $forgetPage(\mindstellar\admin\form\BillingSettingsScreen::PAGE_SHOP);
+seed_pref($admin, 'site_mode', 'shop');
+osc_reset_preferences();
+$forgetShopPage();
+
+$shop = array(
+    'billing_shipping_flat' => '49.50',
+    'billing_free_over'     => '999',
+    'billing_cod_enabled'   => '1',
+    'billing_cod_fee'       => '5',
+    'billing_hold_days'     => '0',
+    'billing_card_hold_minutes' => '1',
+    'billing_open_hold_orders' => '-2',
+    'billing_order_prefix'  => 'KC1',
+);
+$run = drive('CAdminSettingsBilling', 'billing_shop_post', $shop);
+pin('the shop form checks the CSRF token', array('billing_shop_post'), $run['csrf']);
+pin('and reports itself', array('ok:Shop settings have been updated'), flashed($run));
+check('and returns to its tab', str_ends_with((string) end($run['redirects']), '&tab=shop'), (string) end($run['redirects']));
+pin('amounts are stored as micros', array(array('49500000', 'STRING'), array('999000000', 'STRING')), array(pref($admin, 'billing_shipping_flat'), pref($admin, 'billing_free_over')));
+pin('the hold is at least a day', array('1', 'INTEGER'), pref($admin, 'billing_hold_days'));
+pin('the open order limit is never negative', array('0', 'INTEGER'), pref($admin, 'billing_open_hold_orders'));
+pin('the card hold is at least 5 minutes', array('5', 'INTEGER'), pref($admin, 'billing_card_hold_minutes'));
+drive('CAdminSettingsBilling', 'billing_shop_post', array('billing_card_hold_minutes' => '500') + $shop);
+pin('and at most 120', array('120', 'INTEGER'), pref($admin, 'billing_card_hold_minutes'));
+pin('cash on delivery is a boolean', array('1', 'BOOLEAN'), pref($admin, 'billing_cod_enabled'));
+pin('the prefix keeps letters, digits and dashes', array('KC1', 'STRING'), pref($admin, 'billing_order_prefix'));
+drive('CAdminSettingsBilling', 'billing_shop_post', array('shop_country' => 'Spain', 'shop_region' => 'Madrid', 'shop_city' => 'Madrid') + $shop);
+pin('the store address is stored', array(array('Spain', 'STRING'), array('Madrid', 'STRING'), array('Madrid', 'STRING')), array(pref($admin, 'shop_country'), pref($admin, 'shop_region'), pref($admin, 'shop_city')));
+$run = drive('CAdminSettingsBilling', 'billing_shop_post', array('shop_country' => 'UK', 'shop_region' => 'Madrid', 'shop_city' => 'Madrid') + $shop);
+pin('a store country a listing would refuse is refused here', array('warning:Country too short.'), flashed($run));
+pin('and the stored one is kept', array('Spain', 'STRING'), pref($admin, 'shop_country'));
+$run = drive('CAdminSettingsBilling', 'billing_shop_post', array('shop_country' => 'Spain', 'shop_region' => 'Madrid', 'shop_city' => str_repeat('a', 101)) + $shop);
+pin('so is a city longer than a listing holds', array('warning:City must be 100 characters or fewer'), flashed($run));
+$run = drive('CAdminSettingsBilling', 'billing_receipts_post', array('billing_invoice_on' => '1', 'billing_invoice_prefix' => 'inv/', 'billing_credit_prefix' => 'cn-'));
+pin('the receipts form checks the CSRF token', array('billing_receipts_post'), $run['csrf']);
+pin('invoice prefixes are stored in capitals', array(array('INV/', 'STRING'), array('CN-', 'STRING'), array('1', 'BOOLEAN')), array(pref($admin, 'billing_invoice_prefix'), pref($admin, 'billing_credit_prefix'), pref($admin, 'billing_invoice_on')));
+$run = drive('CAdminSettingsBilling', 'billing_receipts_post', array('billing_invoice_on' => '1', 'billing_invoice_prefix' => 'IN V!', 'billing_credit_prefix' => 'CN-'));
+check('a prefix with a space or symbol is refused', str_starts_with((string) (flashed($run)[0] ?? ''), 'warning:'), json_encode(flashed($run)));
+pin('and the stored prefix is kept', array('INV/', 'STRING'), pref($admin, 'billing_invoice_prefix'));
+$run = drive('CAdminSettingsBilling', 'billing_receipts_post', array('billing_invoice_on' => '1', 'billing_invoice_prefix' => 'ABCDEFGHIJKLM', 'billing_credit_prefix' => 'CN-'));
+check('a prefix over 12 characters is refused', str_starts_with((string) (flashed($run)[0] ?? ''), 'warning:'), json_encode(flashed($run)));
+drive('CAdminSettingsBilling', 'billing_receipts_post', array('billing_invoice_prefix' => 'INV-', 'billing_credit_prefix' => 'CN-'));
+pin('an unticked box turns invoices off', array('0', 'BOOLEAN'), pref($admin, 'billing_invoice_on'));
+$run = drive('CAdminSettingsBilling', 'billing_shop_post', array('billing_shipping_flat' => 'lots') + $shop);
+pin('an amount that is not a number is refused', array('warning:Delivery charge: enter an amount of 0 or more, e.g. 49 or 49.50.'), flashed($run));
+$run = drive('CAdminSettingsBilling', 'billing_shop_post', array('billing_shipping_flat' => 'abc', 'billing_free_over' => 'abc', 'billing_cod_fee' => '-5', 'billing_order_prefix' => 'a b<>!') + $shop);
+pin('every bad field gets its own message', array('warning:Delivery charge: enter an amount of 0 or more, e.g. 49 or 49.50.', 'warning:Free delivery from: enter an amount of 0 or more, e.g. 49 or 49.50.', 'warning:Cash on delivery fee: enter an amount of 0 or more, e.g. 49 or 49.50.', 'warning:The order number prefix can only use letters, digits and dashes.'), flashed($run));
+check('and the form shows what was posted', str_contains($run['drawn'], 'value="abc"') && str_contains($run['drawn'], 'value="-5"'));
+pin('and nothing is written', array('49500000', 'STRING'), pref($admin, 'billing_shipping_flat'));
+pin('a refused shop save redraws its own tab', 'shop', __get('billing_tab'));
+pin('the shop tab heads each of its sections', array(1, 1, 1, 1), array_map(static fn ($t) => preg_match('#<h3[^>]*>' . preg_quote($t, '#') . '</h3>#', $run['drawn']), array('Delivery', 'Cash on delivery', 'Store address', 'Orders')));
+check('the areas search is a combobox over a listbox', str_contains($run['drawn'], 'role="combobox"') && str_contains($run['drawn'], 'aria-controls="cod-areas-results"') && str_contains($run['drawn'], 'id="cod-areas-results" role="listbox"'));
+$codJs = (string) file_get_contents(ABS_PATH . 'oc-admin/themes/modern/js/cod-areas.js');
+check('and its script picks a result with the arrow keys and Enter', str_contains($codJs, "'ArrowDown'") && str_contains($codJs, "setAttribute('role', 'option')") && str_contains($codJs, 'aria-activedescendant'));
+check('the shop tab loads the cash on delivery areas script, with no inline script', in_array('admin-cod-areas', $GLOBALS['enqueued'] ?? array(), true) && !str_contains($run['drawn'], 'data-cod-chips]\')') && str_contains($run['drawn'], 'data-store="billing_cod_areas"'));
+
+seed_pref($admin, 'site_mode', 'classifieds');
+osc_reset_preferences();
+$forgetShopPage();
+drive('CAdminSettingsBilling', 'billing');
+$classifiedsShop = array_keys(SettingsPageRegistry::getInstance()->fields(\mindstellar\admin\form\BillingSettingsScreen::PAGE_SHOP));
+pin('classifieds declares the Orders group only', array('billing_hold_days', 'billing_order_prefix'), $classifiedsShop);
+$oneGroup = drive('CAdminSettingsBilling', 'billing', array('tab' => 'shop'));
+pin('a tab of one section is named by the tab, not a heading', ['shop', 0], [__get('billing_tab'), preg_match('#<h3[^>]*>Orders</h3>#', $oneGroup['drawn'])]);
+$run = drive('CAdminSettingsBilling', 'billing_shop_post', array('billing_hold_days' => '5'));
+pin('and a save there leaves delivery and cash on delivery as stored', array(array('49500000', 'STRING'), array('1', 'BOOLEAN'), array('5', 'INTEGER')), array(pref($admin, 'billing_shipping_flat'), pref($admin, 'billing_cod_enabled'), pref($admin, 'billing_hold_days')));
+$forgetShopPage();
+
+seed_pref($admin, 'site_mode', 'shop');
+osc_reset_preferences();
+$run = drive('CAdminSettingsBilling', 'billing');
+pin('a shop hides the credit tabs', array('switch', 'offline', 'receipts', 'shop', 'methods'), __get('billing_tabs'));
+$run = drive('CAdminSettingsBilling', 'billing_pricing_post', array('billing_currency' => 'GBP') + $pricing);
+pin('and their forms do not save, so what is stored is kept', array(array(), array('EUR', 'STRING'), array('settings/billing.php')), array($run['flashes'], pref($admin, 'billing_currency'), $run['views']));
+seed_pref($admin, 'site_mode', 'classifieds');
+osc_reset_preferences();
+drive('CAdminSettingsBilling', 'billing');
+pin('classifieds shows them', array('switch', 'pricing', 'offline', 'upgrades', 'limits', 'receipts', 'shop', 'methods'), __get('billing_tabs'));
+
+harness_section('billing wording');
+$words = '';
+foreach (array(\mindstellar\admin\form\BillingSettingsScreen::PAGE_PRICING, \mindstellar\admin\form\BillingSettingsScreen::PAGE_LIMITS) as $pageId) {
+    foreach (SettingsPageRegistry::getInstance()->fields($pageId) as $field) {
+        $words .= ' ' . ($field['label'] ?? '') . ' ' . ($field['help'] ?? '') . ' ' . ($field['row_label'] ?? '');
+    }
+}
+check('the pricing and limits screens use no shop jargon', !preg_match('/entitlement|flood|\bslot|raised photo|photo cap/i', $words), $words);
+
+harness_section('billing pricing: pay at post');
+
+$payFields = SettingsPageRegistry::getInstance()->fields(\mindstellar\admin\form\BillingSettingsScreen::PAGE_PRICING);
+$keys      = array_keys($payFields);
+check(
+    'the switch sits on Pricing under the slot fields',
+    array_search('billing_pay_at_post', $keys, true) === array_search('billing_slot_quantity', $keys, true) + 1,
+    implode(',', $keys)
+);
+pin('it follows slot sales', 'billing_slot_enabled', $payFields['billing_pay_at_post']['depends'] ?? null);
+$forgetShopPage();
+drive('CAdminSettingsBilling', 'billing');
+check(
+    'the hold-days help names listings',
+    stripos((string) (SettingsPageRegistry::getInstance()->fields(\mindstellar\admin\form\BillingSettingsScreen::PAGE_SHOP)['billing_hold_days']['help'] ?? ''), 'listing') !== false
+);
+seed_pref($admin, 'site_mode', 'shop');
+osc_reset_preferences();
+$forgetShopPage();
+drive('CAdminSettingsBilling', 'billing');
+$shopPage = SettingsPageRegistry::getInstance()->get(\mindstellar\admin\form\BillingSettingsScreen::PAGE_SHOP);
+check(
+    'in a shop the hold-days help talks about orders and stock, not listings',
+    stripos((string) (SettingsPageRegistry::getInstance()->fields(\mindstellar\admin\form\BillingSettingsScreen::PAGE_SHOP)['billing_hold_days']['help'] ?? ''), 'listing') === false
+);
+check('the Delivery text says zones set the charge when the Shipping plugin is on', str_contains(json_encode($shopPage), 'its zones set the charge instead'));
+seed_pref($admin, 'site_mode', 'classifieds');
+osc_reset_preferences();
+$forgetShopPage();
+
+// hBilling.php cannot be loaded whole here (the harness stubs its registrars), so the
+// readers under test (and the credits switch the admin menu reads) are taken from it by name.
+$billingSrc = (string) file_get_contents(ABS_PATH . 'oc-includes/osclass/helpers/hBilling.php');
+foreach (array('osc_billing_credits_enabled', 'osc_billing_slot_enabled', 'osc_billing_pay_at_post') as $reader) {
+    if (!function_exists($reader) && preg_match('/^function ' . $reader . '\(\).*?^}$/ms', $billingSrc, $fn)) {
+        eval($fn[0]);
+    }
+}
+seed_pref($admin, 'billing_enabled', '1', 'BOOLEAN');
+seed_pref($admin, 'billing_slot_enabled', '1', 'BOOLEAN');
+osc_reset_preferences();
+$run = drive('CAdminSettingsBilling', 'billing_pricing_post', array('billing_pay_at_post' => '1') + $pricing);
+pin('ticked stores one', array('1', 'BOOLEAN'), pref($admin, 'billing_pay_at_post'));
+pin('and the helper is on', true, osc_billing_pay_at_post());
+$run = drive('CAdminSettingsBilling', 'billing_pricing_post', $pricing);
+pin('unticked stores a zero, not a missing row', array('0', 'BOOLEAN'), pref($admin, 'billing_pay_at_post'));
+pin('and the helper is off', false, osc_billing_pay_at_post());
 
 harness_section('permalinks, and the two effects that follow a save');
 
@@ -1229,6 +1574,8 @@ $permalinks = array(
     'rewrite_user_profile'              => 'user/profile',
     'rewrite_user_items'                => 'user/items',
     'rewrite_user_alerts'               => 'user/alerts',
+    'rewrite_messages'                  => 'user/messages',
+    'rewrite_messages_thread'           => 'user/messages',
     'rewrite_user_recover'              => 'user/recover',
     'rewrite_user_forgot'               => 'user/forgot',
     'rewrite_user_change_password'      => 'password/change',
@@ -1336,7 +1683,7 @@ pin('and so does the module flag beside it', array('0', 'BOOLEAN'), pref($admin,
 pin('a structure typed while the switch was off is discarded', array('feed', 'STRING'), pref($admin, 'rewrite_feed'));
 check('our own rules file is taken back off disk', !file_exists($htaccess));
 pin('the rule cache is not rebuilt for a structure that was not stored', array(), $run['effects']);
-pin('and the screen says so', array('ok:Friendly URLs successfully deactivated'), flashed($run));
+pin('and the screen says so', array('ok:Friendly URLs turned off'), flashed($run));
 
 // A file somebody else wrote is not ours to delete: it may be carrying rules that have
 // nothing to do with this, and the byte comparison is the only thing that can tell.
@@ -1345,7 +1692,7 @@ $run = drive('CAdminSettingsPermalinks', 'permalinks_post', array_diff_key($perm
 check('a .htaccess written by hand is left where it is', file_exists($htaccess));
 pin(
     'and the screen says why',
-    array('warning:Friendly URLs deactivated, but .htaccess file was modified outside Shopclass and was not deleted'),
+    array('warning:Friendly URLs are off. The .htaccess file was changed outside Shopclass, so it was not deleted.'),
     flashed($run)
 );
 @unlink($htaccess);
@@ -1356,7 +1703,7 @@ $run = drive('CAdminSettingsPermalinks', 'permalinks_post', $permalinks);
 check('on nginx no file is written', !file_exists($htaccess));
 pin(
     'and the save points at the server block instead of a file nobody reads',
-    array('ok:Permalinks structure updated nginx does not read .htaccess: check the server rules below are in your nginx configuration, then reload nginx.'),
+    array('ok:Permalinks structure updated nginx does not read .htaccess files. Check that the server rules below are in your nginx configuration, then reload nginx.'),
     flashed($run)
 );
 pin('the structure is still stored', array('1', 'BOOLEAN'), pref($admin, 'rewriteEnabled'));
@@ -1791,7 +2138,7 @@ check('nor is a typed one on a refused redraw', strpos((string)ob_get_clean(), '
 $pricing = \mindstellar\admin\form\BillingSettingsScreen::formVars()['pricing'];
 ob_start();
 osc_admin_settings_form($pricing['id'], $pricing);
-check('a settings form prints its group heading', strpos((string)ob_get_clean(), '>Pricing</h2>') !== false);
+check('a settings form prints its group heading', preg_match('~<h[23][^>]*>Pricing</h[23]>~', (string)ob_get_clean()) === 1);
 ob_start();
 osc_admin_settings_form($pricing['id'], array('titles' => false) + $pricing);
 check('and leaves it out on a tab that names it', strpos((string)ob_get_clean(), '>Pricing</h2>') === false);
@@ -1880,7 +2227,7 @@ $run = drive('CAdminSettingsStorage', 'storage_post', array('storage_s3_provider
 osc_remove_filter('admin_form_before_save', $toR2);
 pin('a provider a before_save listener switches to r2 is stored', array('r2', 'STRING'), pref($admin, 'storage_s3_provider'));
 pin('and a blank region under it is the preset region', array('auto', 'STRING'), pref($admin, 'storage_s3_region'));
-check('the form reads nothing out of the request', strpos((string)file_get_contents(ABS_PATH . 'oc-includes/osclass/classes/admin/form/StorageSettingsScreen.php'), 'Params::') === false);
+check('the form reads nothing out of the request', strpos((string)file_get_contents(ABS_PATH . 'oc-includes/classes/admin/form/StorageSettingsScreen.php'), 'Params::') === false);
 
 pin('the corrections, called directly: provider', array('r2', 'custom', 'custom'), array(StorageSettingsScreen::provider('r2'), StorageSettingsScreen::provider('nope'), StorageSettingsScreen::provider(null)));
 pin('region', array('auto', '', 'x'), array(StorageSettingsScreen::region('', 'r2'), StorageSettingsScreen::region('', 'custom'), StorageSettingsScreen::region('x', 'r2')));
@@ -2295,7 +2642,7 @@ foreach (array(
     'PermalinkSettingsScreen.php'    => array('rewriteEnabled'),
     'MediaSettingsScreen.php'        => array('watermark_place', 'watermark_text_options', "'/watermark.png'"),
 ) as $file => $keys) {
-    $src = (string)file_get_contents(ABS_PATH . 'oc-includes/osclass/classes/admin/form/' . $file);
+    $src = (string)file_get_contents(ABS_PATH . 'oc-includes/classes/admin/form/' . $file);
     foreach ($keys as $key) {
         check($file . ' still names the "' . $key . '" preference', strpos($src, $key) !== false);
     }
@@ -2303,7 +2650,7 @@ foreach (array(
 
 // One place decides how a refused save is reported, or eight screens drift into reporting
 // it eight ways.
-$shared = (string)file_get_contents(ABS_PATH . 'oc-includes/osclass/classes/admin/form/CoreSettings.php');
+$shared = (string)file_get_contents(ABS_PATH . 'oc-includes/classes/admin/form/CoreSettings.php');
 check('the shared helper is what flashes a refusal', strpos($shared, 'osc_add_flash_warning_message') !== false);
 foreach (array_column($screens, 0) as $controller) {
     $src = (string)file_get_contents(
@@ -2311,5 +2658,164 @@ foreach (array_column($screens, 0) as $controller) {
     );
     check($controller . ' reports one through the shared helper', strpos($src, 'CoreSettings::attempt(') !== false);
 }
+
+// ---- The heading scale ------------------------------------------------------------------
+// A screen's title is the one h2; a section inside it is an h3 and a sub-section an h4, each
+// with the shared heading class that sizes it, and a level is never skipped. One scale in one
+// place is what stops a screen drawing its sections as page-sized h2s again.
+harness_section('Heading scale');
+
+/** @return string[] what is wrong with the headings in a screen's markup */
+function heading_scale_problems(string $html): array
+{
+    preg_match_all('~<h([1-6])\b([^>]*)>(.*?)</h\1>~is', $html, $found, PREG_SET_ORDER);
+    $problems = array();
+    $last     = 1;
+    $titles   = 0;
+    foreach ($found as $h) {
+        $level = (int)$h[1];
+        $text  = trim(strip_tags($h[3]));
+        if ($level < 2 || $level > 4) {
+            continue;
+        }
+        if ($level === 2 && ++$titles > 1) {
+            $problems[] = "second h2 \"$text\": a section is an h3";
+        }
+        if ($level > $last + 1) {
+            $problems[] = "h$level \"$text\" skips a level";
+        }
+        if (!preg_match('~class="[^"]*\brender-title\b~', $h[2])) {
+            $problems[] = "h$level \"$text\" lacks the shared heading class";
+        }
+        $last = $level;
+    }
+
+    return $problems;
+}
+
+$oldTax = '<h2 class="render-title osc-page-title">Tax</h2><h2 class="render-title">Prices</h2><h2 class="render-title">Rates</h2>'
+    . '<strong class="d-block">Rates by buyer country</strong><h4>Rates by category</h4>';
+check('the check refuses the old Tax markup (sections as h2, a bare h4)', count(heading_scale_problems($oldTax)) >= 3);
+check('the check refuses an h4 straight under the title', count(heading_scale_problems('<h2 class="render-title">T</h2><h4 class="render-title">x</h4>')) === 1);
+
+\mindstellar\admin\SettingsSearch::registerCore();
+$rendered = 0;
+foreach (osc_settings_pages() as $pageId => $page) {
+    if ($page['menu'] !== '' && strpos($pageId, 'core.') !== 0) {
+        continue;
+    }
+    ob_start();
+    try {
+        osc_admin_page_head($page['title']);
+        osc_admin_settings_form($pageId, array('titles' => true));
+        $html = (string)ob_get_clean();
+    } catch (Throwable $e) {
+        ob_end_clean();
+        continue;
+    }
+    $rendered++;
+    check("$pageId draws its headings on the scale", heading_scale_problems($html) === array(), implode('; ', heading_scale_problems($html)));
+}
+check('the core settings forms were rendered', $rendered >= 20, (string)$rendered);
+
+harness_section('Find a setting points at the new Security places');
+$found = array();
+AdminMenu::getInstance()->init();
+foreach (\mindstellar\admin\SettingsSearch::build() as $row) {
+    $found[$row[1]] ??= array($row[2], strtok($row[3], '#'));
+}
+$adminUrl = 'https://example.test/oc-admin/index.php';
+$want = array(
+    'Akismet API Key'            => array('Settings › Security › Spam filter › Akismet', $adminUrl . '?page=settings&action=keyword_block'),
+    'Captcha provider'           => array('Settings › Security › Captcha', $adminUrl . '?page=settings&action=spamNbots&tab=captcha'),
+    'Failures per IP address'    => array('Settings › Security › Sign-in', $adminUrl . '?page=settings&action=spamNbots'),
+    'Contact a seller'           => array('Settings › Security › Limits', $adminUrl . '?page=settings&action=spamNbots&tab=limits'),
+    'Saved searches per user'    => array('Settings › Security › Limits › Search alerts', $adminUrl . '?page=settings&action=spamNbots&tab=limits'),
+    'Links allowed in a message' => array('Listings › Messages › Settings', $adminUrl . '?page=messages&action=settings'),
+    'Ban rules'                  => array('Users', $adminUrl . '?page=users&action=ban'),
+);
+$got = array_intersect_key($found, $want);
+ksort($want);
+ksort($got);
+pin('each moved setting is found where it now lives', $want, $got);
+pin('the Messages list is not offered as a page of its own', array(), array_values(array_filter(
+    \mindstellar\admin\SettingsSearch::build(),
+    static fn (array $row): bool => $row[1] === 'Messages' && str_contains($row[3], 'page=messages')
+)));
+
+$screens = array_merge(
+    glob(ABS_PATH . 'oc-admin/themes/modern/settings/*.php') ?: array(),
+    glob(ABS_PATH . 'oc-includes/classes/admin/form/*.php') ?: array(),
+    array(ABS_PATH . 'oc-admin/themes/modern/items/settings.php', ABS_PATH . 'oc-admin/themes/modern/users/settings.php',
+        ABS_PATH . 'oc-admin/themes/modern/users/ban.php', ABS_PATH . 'oc-admin/themes/modern/emails/index.php')
+);
+foreach ($screens as $file) {
+    $raw = array();
+    if (preg_match_all('~<h[2-4]\b[^>]*>~', (string)file_get_contents($file), $tags)) {
+        foreach ($tags[0] as $tag) {
+            if (strpos($tag, 'render-title') === false) {
+                $raw[] = $tag;
+            }
+        }
+    }
+    check(basename($file) . ' writes no heading tag of its own: it uses osc_admin_section_heading()', $raw === array(), implode(' ', $raw));
+}
+
+harness_section('group tab row on a declared page');
+
+// The row is drawn once per request, so the page that should draw it goes last.
+$tabRow = static function (string $id): string {
+    $_GET                    = array('page' => 'settings', 'action' => 'custom', 'id' => $id);
+    $_POST                   = array();
+    $_SERVER['QUERY_STRING'] = 'page=settings&action=custom&id=' . $id;
+    Params::init();
+    ob_start();
+    osc_admin_settings_group_tabs();
+
+    return (string)ob_get_clean();
+};
+$field = array(array('name' => 'a'));
+osc_register_settings_page('np-bare', array('title' => 'Bare', 'menu' => '', 'fields' => $field));
+osc_register_settings_page('np-tabbed', array('title' => 'Tabbed', 'menu' => '', 'fields' => $field,
+    'tabs' => array(array('label' => 'Mine', 'url' => '#', 'active' => true))));
+osc_register_settings_page('np-sys', array('title' => 'Sys', 'menu' => 'settings', 'group' => 'system', 'fields' => $field));
+$groupMenu = AdminMenu::getInstance();
+$groupMenu->init();
+$groupMenu->add_submenu('settings', 'Sys', osc_settings_page_url('np-sys'), 'settings-page-np-sys', 'administrator', null, 'settings_group_system');
+check('a page with no menu entry draws no group tab row', $tabRow('np-bare') === '', $tabRow('np-bare'));
+check('...nor does one with tabs of its own, which the page draws itself', $tabRow('np-tabbed') === '');
+$sysRow = $tabRow('np-sys');
+check('a page in the System group draws the System row', strpos($sysRow, 'Storage') !== false && strpos($sysRow, 'General') === false, $sysRow);
+check('...with itself active', (bool)preg_match('~is-active"[^>]*>Sys<~', $sysRow), $sysRow);
+
+harness_section('sidebar highlight on a declared page');
+
+$litFor = static function (string $id): array {
+    $_GET                    = array('page' => 'settings', 'action' => 'custom', 'id' => $id);
+    $_POST                   = array();
+    $_SERVER['QUERY_STRING'] = 'page=settings&action=custom&id=' . $id;
+    Params::init();
+
+    return AdminMenu::getInstance()->currentIds();
+};
+osc_register_settings_page('np-lit-bare', array('title' => 'Lit bare', 'menu' => '', 'fields' => $field));
+osc_register_settings_page('np-lit-bill', array('title' => 'Lit bill', 'menu' => 'billing', 'fields' => $field));
+$litMenu = AdminMenu::getInstance();
+$litMenu->init();
+$litMenu->add_menu('Billing', osc_admin_base_url(true) . '?page=billing', 'billing', 'administrator');
+$litMenu->add_submenu('billing', 'Lit bill', osc_settings_page_url('np-lit-bill'), 'settings-page-np-lit-bill', 'administrator');
+check('a page with no menu entry lights no Settings sub-item', $litFor('np-lit-bare')[1] === '', json_encode($litFor('np-lit-bare')));
+check('a page in Billing lights Billing and its own entry', $litFor('np-lit-bill') === array('billing', 'settings-page-np-lit-bill'), json_encode($litFor('np-lit-bill')));
+
+$litAfterRefusedSave = static function (string $id): array {
+    $_GET                    = array();
+    $_POST                   = array('page' => 'settings', 'action' => 'custom_post', 'id' => $id);
+    $_SERVER['QUERY_STRING'] = '';
+    Params::init();
+
+    return AdminMenu::getInstance()->currentIds();
+};
+check('a refused save in Billing keeps Billing and its own entry lit', $litAfterRefusedSave('np-lit-bill') === array('billing', 'settings-page-np-lit-bill'), json_encode($litAfterRefusedSave('np-lit-bill')));
+check('a refused save of a page with no entry lights no Settings sub-item', $litAfterRefusedSave('np-lit-bare')[1] === '', json_encode($litAfterRefusedSave('np-lit-bare')));
 
 exit(harness_result());

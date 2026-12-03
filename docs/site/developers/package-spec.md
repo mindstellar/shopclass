@@ -56,8 +56,10 @@ version `2`. Values also end at the end of the line; they cannot wrap.
 | `Plugin URI` | recommended | Homepage. |
 | `Support URI` | recommended | Rendered as the support icon in the admin list. |
 | `Requires Shopclass` | recommended | Minimum core version. |
-| `Tested up to` | recommended | Highest core version you have verified. |
+| `Tested up to` | optional | Highest core version you have verified. Shown for information only; core never warns or blocks on it. |
 | `Requires PHP` | recommended | Minimum PHP version. |
+| `Modes` | optional | Site types it works for: `classifieds`, `shop`. Absent means `classifieds`. |
+| `Requires Plugins` | optional | Plugins it needs, such as `stripe >=1.2.0, digital-goods`. |
 | `Author URI` | optional | |
 | `Plugin update URI` | optional | Legacy self-hosted updates: see [auto-update](/docs/developers/auto-update/). |
 
@@ -76,8 +78,53 @@ Same idea, different names, because theme parsing is a separate function:
 | `Tested up to` | recommended | |
 | `Parent Theme` | optional | Slug of the theme this one extends. See [Child themes](/docs/developers/child-themes/). |
 | `Widgets` | optional | Comma-separated widget location ids. |
+| `Modes` | optional | Site types it works for: `classifieds`, `shop`. Absent means `classifieds`. |
+| `Requires Plugins` | optional | Plugins the theme needs. Activating the theme offers to install and activate them. |
 | `Author URI` | optional | |
 | `Theme update URI` | optional | Legacy self-hosted updates. |
+
+### Modes and required plugins
+
+The site owner picks a site type in **Settings → General**: classifieds or shop. A theme
+or plugin that does not declare that type gets a warning there.
+
+A package in the catalog can say the same in `shopclass.json`, which wins over the header:
+
+```json
+{
+  "modes": ["shop"],
+  "plugins": {
+    "required": { "stripe": ">=1.2.0" },
+    "recommended": { "digital-goods": "*" }
+  }
+}
+```
+
+A theme's required plugins are installed and activated from one screen before the theme goes
+live. Recommended ones can be skipped. A plugin cannot be turned on while one of its required
+plugins is missing, off, or the wrong version. A plain list such as `["stripe"]` accepts any
+version. A bad slug is ignored, and bad JSON reads as if the file had no `modes` or `plugins`.
+
+A shop theme with its own order page names it in `order_url`, with `{id}` where the order
+number goes. Order e-mails then link to it. It is a path on the site, or a full `https://`
+address for a front end on another site:
+
+```json
+{
+  "order_url": "orders/{id}"
+}
+```
+
+When the page has a friendly address only with friendly URLs on, give the plain one in
+`order_url` and the friendly one in `order_url_friendly`. Core uses the friendly one when
+friendly URLs are on, also in e-mails sent from the admin:
+
+```json
+{
+  "order_url": "index.php?page=custom&route=shop-order&id={id}",
+  "order_url_friendly": "orders/{id}"
+}
+```
 
 ## Versioning
 
@@ -85,7 +132,7 @@ Use `MAJOR.MINOR.PATCH`. Core compares versions to decide whether an update is
 available, so a version that does not sort meaningfully will not update
 correctly on people's sites.
 
-`Requires Shopclass` and `Tested up to` decide whether an install offers your
+`Requires Shopclass` and `Requires PHP` decide whether an install offers your
 package at all. Set `Requires Shopclass` to the oldest core version you actually
 support, not the newest one you happen to run.
 
@@ -100,17 +147,11 @@ The checks run in this order, and the first one that matches wins:
 |---|---|---|
 | **Needs 6.5 or newer** | `Requires Shopclass` is above this install | nothing: the site must upgrade first |
 | **Needs PHP 8.2** | Core is fine, but `Requires PHP` is above this server | nothing: the server must upgrade first |
-| **Tested up to 6.3** | It runs here, but your `Tested up to` minor is behind core's | check it on the new release, then raise `Tested up to` |
-| **Works with 6.4** | It runs here and nothing is behind | nothing: this is the goal |
-| **No version declared** | You declared none of the three headers | declare at least `Requires Shopclass` |
+| **Works with 6.4** | It runs here | nothing: this is the goal |
+| **No version declared** | You declared neither `Requires Shopclass` nor `Requires PHP` | declare at least `Requires Shopclass` |
 
-Two details worth knowing:
-
-- `Tested up to` is compared by **minor line only**. `6.3` and `6.3.7` are the
-  same answer, so you do not re-release for a patch.
-- Declaring `Requires Shopclass` or `Requires PHP` and **no** `Tested up to`
-  still reads as *Works with*. `Tested up to` is what lets a site see that you
-  have fallen behind, so declare it.
+An older `Tested up to` does not change the badge, so you do not re-release a
+package only because core moved on.
 
 The catalog uses the same first two checks when it picks which of your releases
 an install is offered: the newest one whose `Requires Shopclass` and

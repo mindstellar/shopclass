@@ -29,30 +29,31 @@
 
 @media (max-width: 1024px) {
   #header .navbar-toggler {
-    display: block;
+    display: inline-flex;
   }
+  // The main cell (first after the checkbox and the status) keeps its room; later cells are cut.
   #datatablesForm {
     .table {
-      .col-bulkactions {
-        & + td {
-          min-width: 3rem;
+      .col-bulkactions + td:not(.col-status),
+      .col-bulkactions + .col-status + td {
+        min-width: 3rem;
 
-          & ~ td {
-            max-width: 4rem;
-            overflow: hidden;
-            text-overflow: ellipsis;
-          }
+        & ~ td {
+          max-width: 4rem;
+          overflow: hidden;
+          text-overflow: ellipsis;
         }
+      }
 
-        & + th {
-          min-width: 3rem;
+      .col-bulkactions + th:not(.col-status),
+      .col-bulkactions + .col-status + th {
+        min-width: 3rem;
 
-          & ~ th {
-            max-width: 6rem;
-            overflow: hidden;
-            text-overflow: ellipsis;
-            white-space: nowrap;
-          }
+        & ~ th {
+          max-width: 6rem;
+          overflow: hidden;
+          text-overflow: ellipsis;
+          white-space: nowrap;
         }
       }
     }
@@ -68,9 +69,12 @@
   // flash/help rows and the page body all move together and stay aligned.
   #content-render {
     --osc-page-inset-x: 0.5rem;
+    --osc-shell-gap: .875rem;
+    --osc-section-gap: 1.125rem;
+    --osc-field-gap: .875rem;
   }
   #content-page {
-    padding-block: 0.5rem 3rem;
+    padding-block-end: 3rem;
   }
   // A core list row becomes one compact card: checkbox, the main cell in bold with its actions,
   // the status badge on the right, then the other cells as one muted line. Scoped to tables
@@ -116,8 +120,9 @@
     .col-status {
       order: 1;
     }
-    // The main cell: the first after the checkbox, or after the thumbnail when there is one.
-    .col-bulkactions + td:not(.col-image),
+    // The main cell: the first after the checkbox and the status, or after the thumbnail.
+    .col-bulkactions + td:not(.col-image, .col-status),
+    .col-bulkactions + .col-status + td:not(.col-image),
     .col-image + td {
       flex: 1 1 0;
       font-weight: 600;
@@ -216,6 +221,15 @@
   .osc-table-stack {
     @include phone-card-rows;
 
+    // A table-layout grid sizes to its widest control and runs past the screen; as blocks it
+    // takes the card's width.
+    table,
+    tbody {
+      display: block;
+    }
+    td :is(input, select) {
+      max-width: 100% !important;
+    }
     tbody tr {
       gap: .125rem 1rem;
     }
@@ -230,6 +244,20 @@
       &:not(:first-child)[data-col-name]::before {
         color: var(--osc-ink-muted);
         content: attr(data-col-name) " ";
+      }
+      // A leading status badge gets its own line; the cell after it is the title.
+      &.col-status:first-child {
+        font-size: .8125rem;
+        font-weight: 400;
+      }
+      &.col-status:first-child + td {
+        flex-basis: 100%;
+        font-size: inherit;
+        font-weight: 600;
+
+        &::before {
+          content: none;
+        }
       }
       // The actions cell needs no label; it sits at the end of the last line.
       &.text-end:last-child {

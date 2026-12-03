@@ -58,6 +58,7 @@ function pageFrmText($return = 'title')
         $text['edit']       = true;
         $text['title']      = __('Edit page');
         $text['action_frm'] = 'edit_post';
+        // Blocks save on their own; this button saves the page's title, text and settings.
         $text['btn_text']   = __('Save changes');
     } else {
         $text['edit']       = false;
@@ -68,10 +69,6 @@ function pageFrmText($return = 'title')
 
     return $text[$return];
 }
-
-osc_admin_page(array(
-    'section' => __('Pages'),
-));
 
 /**
  * Filter callback for `admin_title`: prefix the browser title with the form's title.
@@ -112,7 +109,7 @@ $pageInternalName = $page['s_internal_name'] ?? '';
 if (Session::getInstance()->_getForm('s_internal_name') != '') {
     $pageInternalName = Session::getInstance()->_getForm('s_internal_name');
 }
-foreach (osc_get_admin_locales() as $pageLocale) {
+foreach (\mindstellar\admin\ui\Field::siteLocales() as $pageLocale) {
     $code                = $pageLocale['pk_c_code'];
     $pageLocales[$code]  = $pageLocale['s_name'];
     // Named before the filter runs, because the hook reference is generated from these
@@ -125,29 +122,33 @@ foreach (osc_get_admin_locales() as $pageLocale) {
 
 // Editor images go to the media library (unattached, reusable), so the flow works on
 // unsaved pages and the same images are pickable elsewhere.
-$pageUploadUrl = osc_admin_base_url(true)
-    . '?page=ajax&action=resource_upload&owner_type=library&owner_id=0&' . osc_csrf_token_url();
+$pageUploadUrl = adminLibraryUploadUrl();
 
 $pageBackUrl = osc_admin_base_url(true) . '?page=pages';
 $pageViewUrl = pageFrmText('edit')
     ? osc_base_url(true) . '?page=page&id=' . $page['pk_i_id']
     : '';
 
-osc_current_admin_theme_path('parts/header.php'); ?>
-<div id="adminPageForm">
-    <?php
-    $headActions = array();
-    if ($pageViewUrl !== '') {
-        $headActions[] = array(
-            'label' => __('View page'),
-            'url'   => $pageViewUrl,
-            'icon'  => 'bi-box-arrow-up-right',
-            'attrs' => array('target' => '_blank', 'rel' => 'noopener'),
-        );
-    }
-    $headActions[] = array('label' => __('Back to pages'), 'url' => $pageBackUrl, 'variant' => 'dim');
-    osc_admin_page_head((string) pageFrmText('title'), $headActions);
+$headActions = array();
+if ($pageViewUrl !== '') {
+    $headActions[] = array(
+        'label' => __('View page'),
+        'url'   => $pageViewUrl,
+        'icon'  => 'bi-box-arrow-up-right',
+        'attrs' => array('target' => '_blank', 'rel' => 'noopener'),
+    );
+}
+$headActions[] = array('label' => __('Back to pages'), 'url' => $pageBackUrl, 'variant' => 'dim');
 
+osc_admin_page(array(
+    'section' => __('Pages'),
+    'heading' => (string) pageFrmText('title'),
+    'buttons' => $headActions,
+));
+
+osc_current_admin_theme_path('parts/header.php'); ?>
+<?php osc_admin_body_open(array('id' => 'adminPageForm')); ?>
+    <?php
     // The mode class sets the initial view; the template select toggles it live (see the
     // mode script + .page-mode-* CSS). The title always shows; the text editor and the
     // widget canvas swap.
@@ -190,9 +191,75 @@ osc_current_admin_theme_path('parts/header.php'); ?>
         'placeholder'    => __('Enter title here'),
     ));
 
-    // The wrapper is what the builder mode hides: a page composed from widgets has no
-    // body to write.
+    // A page saved with a builder template shows its blocks as a summary; they are edited
+    // beside a live preview on their own screen.
+    $pageBlocks = __get('pageBlocks');
+    if ($pb_is_builder && is_array($pageBlocks)) {
+        $blockCount = (int) $pageBlocks['count'];
+        osc_admin_panel_open(__('Blocks'), array(
+            'class'   => 'page-blocks-card js-page-widgets',
+            'actions' => array(array(
+                'label'   => __('Edit blocks'),
+                'icon'    => 'bi-pencil',
+                'variant' => 'primary',
+                'url'     => $pageBlocks['edit_url'],
+                'attrs'   => array('id' => 'page-blocks-edit'),
+            )),
+        ));
+        if (!empty($pageBlocks['draft'])) { ?>
+            <p class="page-blocks-draft" id="page-blocks-draft" role="status">
+                <?php _e('You have unpublished block changes. Open Edit blocks to publish or discard them.'); ?>
+            </p>
+        <?php }
+        if ($blockCount > 0) { ?>
+            <div class="page-blocks-summary">
+                <p class="page-blocks-line">
+                    <strong><?php echo osc_esc_html(sprintf(_n('%d block', '%d blocks', $blockCount), $blockCount)); ?>:</strong>
+                    <?php echo osc_esc_html(implode(', ', array_map(static function ($b) {
+                        return (string) $b['type'];
+                    }, $pageBlocks['blocks']))); ?>
+                </p>
+                <ul class="page-blocks-chips">
+                    <?php foreach ($pageBlocks['blocks'] as $b) { ?>
+                        <li>
+                            <i class="bi bi-<?php echo osc_esc_html((string) $b['icon'] !== '' ? (string) $b['icon'] : 'filetype-html'); ?>" aria-hidden="true"></i>
+                            <span><?php echo osc_esc_html((string) $b['name']); ?></span>
+                            <?php if (!empty($b['hidden'])) { ?>
+                                <em>(<?php _e('hidden'); ?>)</em>
+                            <?php } ?>
+                        </li>
+                    <?php } ?>
+                </ul>
+            </div>
+        <?php } else { ?>
+            <p class="page-blocks-line page-blocks-none"><?php _e('No blocks yet.'); ?></p>
+        <?php } ?>
+        <p class="page-field-hint">
+            <?php _e('Blocks are edited with a live preview. Changes go live when you publish.'); ?>
+        </p>
+        <?php
+        osc_admin_panel_close();
+    } else {
+        // Shown when the template select is switched to a builder template but the page is
+        // not yet saved as one.
+        osc_admin_panel_open(__('Blocks'), array('class' => 'page-blocks-card js-page-widgets-hint')); ?>
+        <p class="page-field-hint">
+            <?php _e('Blocks are edited after you save the page with the Page builder template.'); ?>
+        </p>
+        <?php
+        osc_admin_panel_close();
+    }
+    // In builder mode the text is edited in the block editor; the hidden editor still posts it.
     echo '<div class="multilang-description">';
+    echo '<p class="form-text js-page-text-hint">';
+    if ($pb_is_builder && is_array($pageBlocks)) {
+        echo osc_esc_html(__('The page text is edited in the block editor, in a Page text block.'))
+            . ' <a href="' . osc_esc_html($pageBlocks['edit_url']) . '">' . osc_esc_html(__('Edit blocks')) . '</a>';
+    } else {
+        echo osc_esc_html(__('With the Page builder, the page text is edited in the block editor after you save.'));
+    }
+    echo '</p>';
+    echo '<div class="js-page-text-editor">';
     osc_admin_field(array(
         'type'           => 'richtext',
         'name'           => 's_text',
@@ -210,114 +277,15 @@ osc_current_admin_theme_path('parts/header.php'); ?>
         'media'          => true,
         'upload_url'     => $pageUploadUrl,
     ));
-    echo '</div>';
+    echo '</div></div>';
 
-    // Functional widget canvas — rendered only for a page already saved with a builder
-    // template, so its page.{id} widgets are real and an Add widget lands on a builder
-    // page. Add/edit happen inline in the dialog below; delete goes through the
-    // appearance action, threaded with page_builder_id so it returns here.
-    if ($pb_is_builder) {
-        $blockLocation = $pb_location;
-        $pageId        = $pb_page_id;
-        $blocks        = Widget::getInstance()->findByLocation($blockLocation);
-        $widgetTypes   = osc_widget_types();
-
-        osc_admin_panel_open(__('Widgets'), array(
-            'class'   => 'page-blocks-card js-page-widgets',
-            'actions' => array(array(
-                'label' => __('Add widget'),
-                'icon'  => 'bi-plus-lg',
-                'class' => 'js-page-block-add',
-            )),
-        )); ?>
-        <p class="page-field-hint">
-            <?php _e('The widgets below make up this page. Widgets can also appear in your'
-                . ' theme areas — manage those under Appearance.'); ?>
-        </p>
-        <div class="page-blocks-reorder-error alert alert-danger py-1 px-2 small d-none" role="alert"></div>
-        <?php if (count($blocks) > 0) { ?>
-            <ul class="page-blocks-list js-page-blocks"
-                data-location="<?php echo osc_esc_html($blockLocation); ?>">
-                <?php foreach ($blocks as $b) {
-                    $wid       = (int)$b['pk_i_id'];
-                    $isTyped   = !empty($b['s_type']) && isset($widgetTypes[$b['s_type']]);
-                    $typeLabel = $isTyped
-                        ? $widgetTypes[$b['s_type']]['label']
-                        : __('Custom HTML');
-                    // The inline dialog can edit a block only if the user may author its
-                    // type (registered, and not a super_admin type for a moderator).
-                    // Everything else falls back to the appearance widget editor, which
-                    // enforces the same gate server-side.
-                    $inlineEdit = $isTyped
-                        && !(($widgetTypes[$b['s_type']]['capability'] ?? 'admin') === 'super_admin'
-                            && osc_is_moderator());
-                    $editUrl   = osc_admin_base_url(true) . '?page=appearance'
-                        . '&action=edit_widget&id=' . $wid
-                        . '&location=' . rawurlencode($blockLocation)
-                        . '&page_builder_id=' . $pageId;
-                    $deleteUrl = osc_admin_base_url(true) . '?page=appearance'
-                        . '&action=delete_widget&id=' . $wid
-                        . '&page_builder_id=' . $pageId . '&' . osc_csrf_token_url();
-                    ?>
-                    <li class="page-block-row" data-widget-id="<?php echo $wid; ?>"
-                        data-type="<?php echo osc_esc_html((string)($b['s_type'] ?? '')); ?>"
-                        data-description="<?php echo osc_esc_html($b['s_description']); ?>"
-                        data-config="<?php echo osc_esc_html((string)($b['s_config'] ?? '')); ?>">
-                        <span class="page-block-handle" draggable="true" tabindex="0"
-                              role="button"
-                              aria-label="<?php echo osc_esc_html(sprintf(
-                                  __('Reorder widget %s. Drag, or focus and press the up'
-                                            . ' or down arrow keys.'),
-                                  $b['s_description']
-                              )); ?>">
-                            <i class="bi bi-grip-vertical" aria-hidden="true"></i>
-                        </span>
-                        <span class="page-block-main">
-                            <span class="page-block-desc">
-                                <?php echo osc_esc_html($b['s_description']); ?>
-                            </span>
-                            <span class="page-block-type">
-                                <?php echo osc_esc_html($typeLabel); ?>
-                            </span>
-                        </span>
-                        <span class="page-block-actions">
-                            <?php if ($inlineEdit) { ?>
-                                <button type="button" class="btn btn-link btn-sm p-0
-                                        js-page-block-edit"><?php _e('Edit'); ?></button>
-                            <?php } else { ?>
-                                <a href="<?php echo osc_esc_html($editUrl); ?>">
-                                    <?php _e('Edit'); ?>
-                                </a>
-                            <?php } ?>
-                            <a href="<?php echo osc_esc_html($deleteUrl); ?>"
-                               class="page-block-delete"
-                               data-confirm="<?php echo osc_esc_html(
-                                   __('Delete this widget?')
-                               ); ?>"><?php _e('Delete'); ?></a>
-                        </span>
-                    </li>
-                <?php } ?>
-            </ul>
-        <?php } else { ?>
-            <p class="page-blocks-empty">
-                <?php _e('No widgets yet. Add your first widget to build this page.'); ?>
-            </p>
-        <?php }
-        osc_admin_panel_close();
-    } else {
-        // Placeholder shown when the template select is switched to a builder template but
-        // the page is not yet saved as one.
-        osc_admin_panel_open(__('Widgets'), array('class' => 'page-blocks-card js-page-widgets-hint')); ?>
-        <p class="page-field-hint">
-            <?php _e('Save this page with the Page builder template to compose it from'
-                . ' widgets instead of the text editor.'); ?>
-        </p>
-        <?php
-        osc_admin_panel_close();
-    }
-
-    // Plugin fields render full-width here, as they did before the rail existed.
+    // Plugin fields render full-width here. The div keeps plugin markup in block flow, out of the column's flex layout.
+    ob_start();
     osc_run_hook('page_meta');
+    $pageMetaHtml = (string)ob_get_clean();
+    if (trim($pageMetaHtml) !== '') {
+        echo '<div>' . $pageMetaHtml . '</div>';
+    }
 
     osc_admin_editor_rail(array('id' => 'right-side'));
 
@@ -367,6 +335,16 @@ osc_current_admin_theme_path('parts/header.php'); ?>
             'label'   => __('Show a link in the footer'),
         )); ?>
     </div>
+    <div class="page-footer-toggle">
+        <?php osc_admin_checkbox(array(
+            'name'    => 'meta[hide_title]',
+            'id'      => 'meta_hide_title',
+            'value'   => '1',
+            'checked' => !empty($meta['hide_title']),
+            'label'   => __('Hide the page title'),
+            'help'    => __('For a page that opens with its own heading. Screen readers and search engines still get the title.'),
+        )); ?>
+    </div>
 
     <?php
     // Open on a rejected save, so the message is not behind a closed summary.
@@ -384,7 +362,7 @@ osc_current_admin_theme_path('parts/header.php'); ?>
         'label'  => __('Internal name') . ' / ' . __('Slug'),
         'layout' => 'stacked',
         'value'  => $pageInternalName,
-        'help'   => __('Used to quickly identify this page'),
+        'help'   => __('Used to identify this page. Left empty on a new page, it is built from the title.'),
         'error'  => $pageErrors['s_internal_name'] ?? '',
         // Readonly, never disabled: a disabled control posts nothing, and the save refuses
         // a page whose internal name is empty -- so a system page could not be saved at all.
@@ -397,8 +375,8 @@ osc_current_admin_theme_path('parts/header.php'); ?>
     osc_admin_editor_close(array(
         array('label' => pageFrmText('btn_text'), 'type' => 'submit', 'variant' => 'primary'),
         array('label' => __('Back to pages'), 'url' => $pageBackUrl, 'variant' => 'dim'),
-    )); ?>
-</div>
+    ));
+    osc_admin_body_close(); ?>
 <script>
     // Live-switch the editor to match the chosen page template: a builder template
     // shows the widget canvas, anything else shows the text editor. Server-set
@@ -423,201 +401,6 @@ echo json_encode($pb_builder_ids);
         }
         select.addEventListener('change', sync);
         sync();
-    })();
-</script>
-<?php if ($pb_is_builder) {
-    // The block dialog lives outside the page form (it carries its own form).
-    $pbf_location        = $pb_location;
-    $pbf_page_builder_id = $pb_page_id;
-    ?>
-    <dialog id="pageBlockDialog" class="osc-dialog osc-dialog-wide">
-        <div class="osc-dialog-body">
-            <p class="osc-dialog-title" id="pageBlockDialogTitle"><?php _e('Add widget'); ?></p>
-            <?php require __DIR__ . '/../appearance/page-block-form.php'; ?>
-        </div>
-    </dialog>
-    <script>
-        // Add / Edit block: the dialog holds one add-mode form; Edit repurposes it
-        // for a specific block, populating type + config from the row's data-* .
-        (function () {
-            'use strict';
-            var dialog = document.getElementById('pageBlockDialog');
-            var form   = document.getElementById('pageBlockForm');
-            if (!dialog || !form) { return; }
-            var title  = document.getElementById('pageBlockDialogTitle');
-            var action = document.getElementById('pbfAction');
-            var widId  = document.getElementById('pbfWidgetId');
-            var desc   = document.getElementById('pbfDescription');
-            var type   = document.getElementById('pbfType');
-            var submit = document.getElementById('pbfSubmit');
-
-            function fieldId(typeId, name) {
-                // Matches widgetConfigFieldId() (the shared field renderer).
-                return 'widget-cfg-' + (typeId + '-' + name).replace(/[^a-zA-Z0-9_-]/g, '-');
-            }
-            function resetForm() {
-                if (action) { action.value = 'add_widget_post'; }
-                if (widId) { widId.value = ''; }
-                if (desc) { desc.value = ''; }
-                form.querySelectorAll('#pbfFields input, #pbfFields select, #pbfFields textarea')
-                    .forEach(function (c) {
-                        if (c.type === 'checkbox') { c.checked = false; } else { c.value = ''; }
-                    });
-            }
-            function openAdd() {
-                resetForm();
-                if (title) { title.textContent = <?php echo json_encode(__('Add widget')); ?>; }
-                if (submit) { submit.textContent = <?php echo json_encode(__('Add widget')); ?>; }
-                if (type && window.pageBlockFormApplyType) { window.pageBlockFormApplyType(type.value); }
-                dialog.showModal();
-            }
-            function openEdit(row) {
-                resetForm();
-                if (title) { title.textContent = <?php echo json_encode(__('Edit widget')); ?>; }
-                if (submit) { submit.textContent = <?php echo json_encode(__('Save changes')); ?>; }
-                if (action) { action.value = 'edit_widget_post'; }
-                if (widId) { widId.value = row.getAttribute('data-widget-id') || ''; }
-                if (desc) { desc.value = row.getAttribute('data-description') || ''; }
-                var typeId = row.getAttribute('data-type') || '';
-                if (type) {
-                    type.value = typeId;
-                    if (window.pageBlockFormApplyType) { window.pageBlockFormApplyType(typeId); }
-                }
-                var config = {};
-                try { config = JSON.parse(row.getAttribute('data-config') || '{}') || {}; } catch (e) {}
-                Object.keys(config).forEach(function (key) {
-                    var el = document.getElementById(fieldId(typeId, key));
-                    if (!el) { return; }
-                    var val = config[key];
-                    if (el.type === 'checkbox') {
-                        el.checked = (val && val !== '0' && val !== 0);
-                    } else {
-                        el.value = (val === null || val === undefined) ? '' : val;
-                        if (el.classList.contains('widget-image-input') && window.oscSyncWidgetImage) {
-                            window.oscSyncWidgetImage(el);
-                        }
-                    }
-                });
-                dialog.showModal();
-            }
-
-            var addBtn = document.querySelector('.js-page-block-add');
-            if (addBtn) { addBtn.addEventListener('click', openAdd); }
-            document.querySelectorAll('.js-page-block-edit').forEach(function (btn) {
-                btn.addEventListener('click', function () {
-                    var row = btn.closest('.page-block-row');
-                    if (row) { openEdit(row); }
-                });
-            });
-        })();
-    </script>
-<?php } ?>
-<script>
-    // Page-builder blocks: confirm deletes and persist drag/keyboard reordering to
-    // the shared reorder endpoint (scoped by the list's data-location). Mirrors the
-    // appearance widgets screen; no-op when the canvas is absent.
-    (function () {
-        'use strict';
-
-        document.querySelectorAll('.page-block-delete').forEach(function (link) {
-            link.addEventListener('click', function (e) {
-                if (!window.confirm(link.getAttribute('data-confirm') || 'Delete this block?')) {
-                    e.preventDefault();
-                }
-            });
-        });
-
-        var list = document.querySelector('.js-page-blocks');
-        if (!list) {
-            return;
-        }
-
-        var reorderUrl = <?php echo json_encode(
-            osc_admin_base_url(true) . '?page=appearance&action=reorder_widgets_post&' . osc_csrf_token_url()
-        ); ?>;
-        var errorBox = document.querySelector('.page-blocks-reorder-error');
-
-        function blockIds() {
-            return Array.prototype.map.call(
-                list.querySelectorAll('li[data-widget-id]'),
-                function (li) { return li.getAttribute('data-widget-id'); }
-            );
-        }
-
-        function commitOrder() {
-            var body = new URLSearchParams();
-            body.set('location', list.getAttribute('data-location') || '');
-            blockIds().forEach(function (id) { body.append('ids[]', id); });
-            fetch(reorderUrl, {
-                method: 'POST',
-                credentials: 'same-origin',
-                headers: { 'X-Requested-With': 'XMLHttpRequest' },
-                body: body
-            }).then(function (r) { return r.json(); }).then(function (json) {
-                if (json && !json.error) {
-                    if (errorBox) { errorBox.classList.add('d-none'); }
-                } else {
-                    showError();
-                }
-            }).catch(showError);
-        }
-
-        function showError() {
-            if (errorBox) {
-                errorBox.textContent = <?php echo json_encode(
-                    __('Could not save the new widget order. Reloading the page.')
-                ); ?>;
-                errorBox.classList.remove('d-none');
-            }
-            window.setTimeout(function () { window.location.reload(); }, 1500);
-        }
-
-        function move(row, dir) {
-            var sibling = dir < 0 ? row.previousElementSibling : row.nextElementSibling;
-            if (!sibling) { return; }
-            if (dir < 0) { list.insertBefore(row, sibling); } else { list.insertBefore(sibling, row); }
-            var handle = row.querySelector('.page-block-handle');
-            if (handle) { handle.focus(); }
-            commitOrder();
-        }
-
-        var dragged = null, orderAtStart = null;
-        list.querySelectorAll('.page-block-handle').forEach(function (handle) {
-            handle.addEventListener('dragstart', function (e) {
-                dragged = handle.closest('li');
-                if (!dragged) { return; }
-                orderAtStart = blockIds().join(',');
-                e.dataTransfer.effectAllowed = 'move';
-                try { e.dataTransfer.setData('text/plain', dragged.getAttribute('data-widget-id') || ''); } catch (err) {}
-                dragged.classList.add('page-block-dragging');
-            });
-            handle.addEventListener('dragend', function () {
-                if (dragged) {
-                    dragged.classList.remove('page-block-dragging');
-                    if (orderAtStart !== null && blockIds().join(',') !== orderAtStart) { commitOrder(); }
-                }
-                dragged = null;
-                orderAtStart = null;
-            });
-            handle.addEventListener('keydown', function (e) {
-                var row = handle.closest('li');
-                if (!row) { return; }
-                if (e.key === 'ArrowUp') { e.preventDefault(); move(row, -1); }
-                else if (e.key === 'ArrowDown') { e.preventDefault(); move(row, 1); }
-            });
-        });
-
-        list.querySelectorAll('li[data-widget-id]').forEach(function (row) {
-            row.addEventListener('dragover', function (e) {
-                if (!dragged || dragged === row) { return; }
-                e.preventDefault();
-                e.dataTransfer.dropEffect = 'move';
-                var rect = row.getBoundingClientRect();
-                var before = (e.clientY - rect.top) < rect.height / 2;
-                list.insertBefore(dragged, before ? row : row.nextElementSibling);
-            });
-            row.addEventListener('drop', function (e) { e.preventDefault(); });
-        });
     })();
 </script>
 <?php osc_current_admin_theme_path('parts/media-picker.php'); ?>

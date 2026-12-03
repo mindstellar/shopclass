@@ -42,6 +42,7 @@ if (defined('MODELS_RUNNER')) {
 require_once __DIR__ . '/../lib/scratchdb.php';
 
 $admin = scratchdb_session('osc_models_service_request_state');
+scratchdb_pin_site_mode($admin, 'classifieds');
 
 foreach (array(
     'OSC_CACHE_TTL'   => 60,
@@ -225,8 +226,8 @@ UserActions::refreshIdentity($sue);
 pin('the web caller refreshes it', 'Susan', Session::getInstance()->_get('userName'));
 $asUser(null);
 
-$source = static fn (string $path): string => (string) file_get_contents(ABS_PATH . 'oc-includes/osclass/classes/' . $path);
-foreach (array('listing/ListingService.php', 'comment/CommentService.php', 'user/AccountService.php') as $path) {
+$source = static fn (string $path): string => (string) file_get_contents(ABS_PATH . 'oc-includes/' . $path);
+foreach (array('classes/listing/ListingService.php', 'classes/content/comment/CommentService.php', 'classes/user/AccountService.php') as $path) {
     $code = $source($path);
     pin("$path reads no request, View or session", array(false, false, false), array(str_contains($code, 'Params::'), str_contains($code, 'View::'), str_contains($code, 'Session::')));
 }

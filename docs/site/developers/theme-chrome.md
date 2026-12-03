@@ -95,6 +95,21 @@ Text colour and typography are deliberately **not** set on that path: the page
 inherits yours, so it reads as part of your theme rather than a panel dropped
 into it.
 
+## Styling core pages yourself
+
+Core styles its fallback pages and the comments block (`osc_show_item_comments()`)
+unless your theme says it will. To style the `.oe-*` classes in your own CSS and
+drop core's sheets:
+
+```php
+osc_add_theme_support('core-styles', false);
+```
+
+Core then prints neither sheet on a page rendered inside your chrome. Core's own
+standalone page, shown when a theme has no chrome, keeps its styles either way.
+`osc_core_styles_enabled()` tells you which applies. Older cores ignore the
+declaration and keep printing their styles.
+
 ## Theme supports in general
 
 `chrome` is one feature. The registry is generic:
@@ -108,6 +123,34 @@ osc_remove_theme_support(string $feature): void;
 Call `osc_add_theme_support()` from `functions.php`, which core loads before it
 renders anything. A feature nobody declared reads as `false`, and core does what
 it did before: declaring is always optional.
+
+Core reads these features:
+
+| Feature | Value | Effect |
+|---|---|---|
+| `comments` | `false` | Settings, Comments shows a note that the theme shows no comments. Unset or `true` shows nothing. |
+| `category-depth` | integer, 1 or more | How many levels of categories the theme shows. See below. |
+
+### Category depth
+
+```php
+osc_add_theme_support('category-depth', 2);
+```
+
+This says the theme shows two levels of categories: top-level ones and their children. It is the
+only limit. Without it, categories nest without limit.
+
+When it is declared:
+
+- The admin **Categories** screen refuses a drag, key move, **Move to…**, **Parent** choice or
+  **Add subcategory** that would go deeper, and shows **Too deep**.
+- The REST API refuses the same create and move requests. Core keeps a copy of the number in the
+  `category_depth` preference, refreshed whenever an admin page loads, because the API does not
+  load the theme.
+- Categories already deeper stay where they are and are marked; nothing is moved. They may move
+  sideways or up, never deeper.
+
+Declare the number your templates really show. Menus have their own `depth` per place (below).
 
 ## Declaring extra views
 
@@ -181,3 +224,52 @@ osc_show_widgets('footer');
 
 It prints nothing when the zone is empty, which is most zones on most sites, so
 buffer it if your wrapper would otherwise render as an empty box.
+
+## Menus
+
+The owner builds menus in **Appearance → Menus**. Read one with `osc_menu()`:
+
+```php
+foreach (osc_menu('main') as $link) {
+    echo '<a href="' . osc_esc_html($link['url']) . '">' . osc_esc_html($link['label']) . '</a>';
+    // $link['children'] holds the items below it, same shape, when there are any.
+}
+```
+
+- `main` and `footer` always exist. Until the owner saves them they show your place's `default` (below), else the top categories and the linked pages.
+- Other ids are menus the owner made. An unknown id gives an empty array.
+- Labels are plain text in the visitor's language. Escape them when printing.
+- Items nest up to three levels. Show as many as your design has room for.
+
+Declare the places your theme shows menus, so the editor can name them and warn about items that will not show:
+
+```php
+osc_add_theme_support('menus', [
+    'main'   => ['label' => __('Top bar', 'mytheme'), 'depth' => 1],
+    'footer' => ['label' => __('Footer', 'mytheme'), 'depth' => 1, 'hint' => __('Shows in one row; keep it short.', 'mytheme')],
+]);
+```
+
+The key is a menu id. `label` is required; `depth` is how many levels you show, 1 to 3 (default 3). `hint` is an optional plain-text note the editor shows under the place. A declared menu the owner has not made yet is still listed in the editor. Entries that do not fit are skipped. Older cores ignore the key.
+
+A place can declare `default`: the menu shown until the owner saves their own. The editor starts from it, so the owner sees what the site shows and can change it. **Use the automatic menu** goes back to it.
+
+```php
+osc_add_theme_support('menus', [
+    'main' => ['label' => __('Header', 'mytheme'), 'depth' => 1, 'default' => [
+        ['type' => 'builtin', 'ref' => 'home'],
+        ['type' => 'builtin', 'ref' => 'search'],
+        ['type' => 'builtin', 'ref' => 'contact', 'label' => __('Help', 'mytheme')],
+    ]],
+]);
+```
+
+Items have the stored shape: `type` is `builtin`, `category`, `page` (with an id in `ref`) or `link` (with `url`), plus optional `label` and `children`. In a default, `label` may be one string, used for every language; otherwise it is `[locale => text]`. A default that would not pass the editor's save checks is ignored.
+
+The `builtin` refs are `home`, `search`, `contact`, `post`, `login` and `register`. Core builds their URLs on each request, so they follow the permalink setting, and gives them its own translated labels unless the item has one. `login` and `register` drop out when users are off (`register` also when sign-up is off), and `post` when guests may not post or the site is a shop. Owners add them from **Built-in pages** in the editor.
+
+A `link` to this site is stored as a path and printed as a full URL; links to other sites are kept as typed.
+
+The `core.menu` widget prints one menu as `<nav class="osc-menu">` with nested `<ul>` lists and an optional `<h2 class="osc-menu-title">`. Core adds no CSS for it; style `.osc-menu` in your theme. `osc_menu_choices()` lists the menus as `id => name`.
+
+The API serves the same menus at `GET /menus`, with `children` on nested items. See the [API changelog](/docs/developers/api/changelog/).

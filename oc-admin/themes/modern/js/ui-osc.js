@@ -33,6 +33,7 @@ function oscInitTabs(root) {
             var lis = container.querySelectorAll('ul > li');
             for (var i = 0; i < lis.length; i++) {
                 lis[i].classList.remove('ui-tabs-active', 'ui-state-active', 'ui-state-default', 'ui-corner-top', 'ui-tab');
+                lis[i].setAttribute('role', 'presentation');
             }
 
             function panelFor(link) {
@@ -79,8 +80,11 @@ function oscInitTabs(root) {
                 });
                 link.addEventListener('keydown', function (e) {
                     var next = null;
-                    if (e.key === 'ArrowRight' || e.key === 'ArrowDown') { next = linkArr[(idx + 1) % linkArr.length]; }
-                    else if (e.key === 'ArrowLeft' || e.key === 'ArrowUp') { next = linkArr[(idx - 1 + linkArr.length) % linkArr.length]; }
+                    // Right to left, the left arrow goes to the next tab.
+                    var fwd = getComputedStyle(link).direction === 'rtl' ? 'ArrowLeft' : 'ArrowRight';
+                    var back = fwd === 'ArrowLeft' ? 'ArrowRight' : 'ArrowLeft';
+                    if (e.key === fwd || e.key === 'ArrowDown') { next = linkArr[(idx + 1) % linkArr.length]; }
+                    else if (e.key === back || e.key === 'ArrowUp') { next = linkArr[(idx - 1 + linkArr.length) % linkArr.length]; }
                     else if (e.key === 'Home') { next = linkArr[0]; }
                     else if (e.key === 'End') { next = linkArr[linkArr.length - 1]; }
                     if (next) { e.preventDefault(); select(next, true); }
@@ -325,10 +329,10 @@ function oscCatcardsCascade(root, box) {
     }
 }
 
-// Fill a translated template the way the server's sprintf() reads it: %s, %1$s and %%.
+// Fill a translated template the way the server's sprintf() reads it: %s, %d, %1$s and %%.
 function oscFill(tpl, values) {
     var i = 0;
-    return String(tpl || '').replace(/%%|%(\d+\$)?s/g, function (m, pos) {
+    return String(tpl || '').replace(/%%|%(\d+\$)?[sd]/g, function (m, pos) {
         if (m === '%%') { return '%'; }
         var v = values[pos ? parseInt(pos, 10) - 1 : i++];
         return v === undefined ? '' : String(v);
@@ -441,13 +445,150 @@ document.addEventListener('click', function (e) {
 // a labelled dismiss control, and an animated removal that respects reduced motion.
 function oscDismissFlash(fm) {
     if (!fm) { return; }
+    clearTimeout(fm.oscFlashTimer);
+    fm.oscFlashTimer = 0;
+    // #jsMessage is reused for the next message, so it is hidden rather than removed.
+    var gone = function () {
+        if (fm.id === 'jsMessage') {
+            fm.classList.add('hide');
+            fm.classList.remove('is-dismissing');
+        } else {
+            fm.remove();
+        }
+        oscFlashSync();
+    };
     var reduce = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    if (reduce) { fm.remove(); return; }
+    if (reduce) { gone(); return; }
     var done = false;
-    var finish = function () { if (!done) { done = true; fm.remove(); } };
+    // setJsMessage clears is-dismissing when a new message arrives during the exit.
+    var finish = function () { if (!done) { done = true; if (fm.classList.contains('is-dismissing')) { gone(); } } };
     fm.classList.add('is-dismissing');
     fm.addEventListener('animationend', finish, { once: true });
     setTimeout(finish, 400); // fallback if animationend never fires (e.g. hidden tab)
+    oscFlashSync();
+}
+
+// The result messages in #message-wrapper: up to three in view, worst first, then "and N more".
+// ok and info hide after 7 s unless they have no close button; hover or focus pauses the clock.
+var OSC_FLASH_MS = 7000;
+var OSC_FLASH_CAP = 3;
+
+function oscFlashCol() {
+    return document.querySelector('#message-wrapper > .col');
+}
+
+function oscFlashList(col) {
+    return Array.prototype.filter.call(col.children, function (el) {
+        return el.classList.contains('flashmessage') && !el.classList.contains('hide') && !el.classList.contains('is-dismissing');
+    });
+}
+
+function oscFlashRank(el) {
+    if (el.classList.contains('flashmessage-error')) { return 0; }
+    return el.classList.contains('flashmessage-warning') ? 1 : 2;
+}
+
+function oscFlashHides(el) {
+    return (el.classList.contains('flashmessage-ok') || el.classList.contains('flashmessage-info')) && !!el.querySelector('.ico-close');
+}
+
+function oscFlashMore(col, hidden) {
+    var more = col.querySelector(':scope > .osc-flash-more');
+    if (!more && hidden > 0) {
+        more = document.createElement('button');
+        more.type = 'button';
+        more.className = 'btn btn-link osc-flash-more';
+        more.addEventListener('click', function () {
+            var target = col.querySelector(':scope > .flashmessage.is-stacked .ico-close');
+            col.dataset.oscExpanded = '1';
+            oscFlashSync();
+            if (target) { target.focus(); }
+        });
+        col.appendChild(more);
+    }
+    if (more) {
+        var label = col.parentNode.dataset.oscMore ? JSON.parse(col.parentNode.dataset.oscMore) : 'and %d more';
+        more.hidden = hidden === 0;
+        more.textContent = String(osc.plural(label, hidden)).replace('%d', hidden);
+    }
+}
+
+// Sets what is in view and starts or stops the clocks.
+function oscFlashSync() {
+    var col = oscFlashCol();
+    if (!col) { return; }
+    var list = oscFlashList(col);
+    if (list.length === 0) { col.oscFlashHover = false; }
+    if (list.length <= OSC_FLASH_CAP) { delete col.dataset.oscExpanded; }
+    var keep = col.dataset.oscExpanded ? list : list.slice().sort(function (a, b) {
+        return oscFlashRank(a) - oscFlashRank(b) || list.indexOf(b) - list.indexOf(a);
+    }).slice(0, OSC_FLASH_CAP);
+    var paused = !!col.oscFlashHover || col.contains(document.activeElement);
+    list.forEach(function (el) {
+        var inView = keep.indexOf(el) !== -1;
+        el.classList.toggle('is-stacked', !inView);
+        if (!inView || paused || !oscFlashHides(el)) {
+            clearTimeout(el.oscFlashTimer);
+            el.oscFlashTimer = 0;
+        } else if (!el.oscFlashTimer) {
+            el.oscFlashTimer = setTimeout(function () {
+                el.oscFlashTimer = 0;
+                oscDismissFlash(el);
+            }, OSC_FLASH_MS);
+        }
+    });
+    oscFlashMore(col, list.length - keep.length);
+}
+
+function oscFlashText(el) {
+    var copy = el.cloneNode(true);
+    copy.querySelectorAll('.ico-close').forEach(function (close) { close.remove(); });
+    return copy.textContent.replace(/\s+/g, ' ').trim();
+}
+
+// The one always-present speaker: #osc-live holds a polite and an assertive region.
+function oscFlashRegion(type) {
+    var mode = type === 'error' ? 'assertive' : 'polite';
+    var box = document.getElementById('osc-live');
+    if (!box) {
+        box = document.createElement('div');
+        box.id = 'osc-live';
+        box.className = 'visually-hidden';
+        box.innerHTML = '<div data-osc-live="polite" role="status" aria-live="polite"></div>'
+            + '<div data-osc-live="assertive" role="alert" aria-live="assertive"></div>';
+        document.body.appendChild(box);
+    }
+    return box.querySelector('[data-osc-live="' + mode + '"]');
+}
+
+// A flash already in the page at load is not spoken by itself, so it is copied into the speaker.
+function oscFlashSpeakPage(col) {
+    var said = {polite: [], assertive: []};
+    oscFlashList(col).forEach(function (el) {
+        var text = oscFlashText(el);
+        if (text) { said[el.classList.contains('flashmessage-error') ? 'assertive' : 'polite'].push(text); }
+    });
+    setTimeout(function () {
+        if (said.polite.length) { osc.announce(oscFlashRegion('ok'), said.polite.join(' ')); }
+        if (said.assertive.length) { osc.announce(oscFlashRegion('error'), said.assertive.join(' ')); }
+    }, 100);
+}
+
+function oscFlashInit() {
+    var col = oscFlashCol();
+    if (!col) { return; }
+    var wrapper = col.parentNode;
+    wrapper.addEventListener('mouseenter', function () { col.oscFlashHover = true; oscFlashSync(); });
+    wrapper.addEventListener('mouseleave', function () { col.oscFlashHover = false; oscFlashSync(); });
+    wrapper.addEventListener('focusin', oscFlashSync);
+    wrapper.addEventListener('focusout', function () { setTimeout(oscFlashSync, 0); });
+    // A script may add its own .flashmessage here; it follows the same rule.
+    new MutationObserver(function () {
+        oscEnhanceFlash(col);
+        oscFlashSync();
+    }).observe(col, {childList: true});
+    oscFlashSpeakPage(col);
+    oscFlashSync();
 }
 
 function oscEnhanceFlash(root) {
@@ -455,9 +596,15 @@ function oscEnhanceFlash(root) {
         if (fm.dataset.oscFlash) { return; }
         fm.dataset.oscFlash = '1';
         var isError = fm.classList.contains('flashmessage-error');
-        // An error interrupts; anything else is a passive confirmation.
-        if (!fm.hasAttribute('role')) { fm.setAttribute('role', isError ? 'alert' : 'status'); }
-        if (!fm.hasAttribute('aria-live')) { fm.setAttribute('aria-live', isError ? 'assertive' : 'polite'); }
+        // In the stack the shared speaker says it once; elsewhere the box is its own region.
+        if (fm.closest('#message-wrapper')) {
+            fm.removeAttribute('role');
+            fm.removeAttribute('aria-live');
+        } else {
+            // An error interrupts; anything else is a passive confirmation.
+            if (!fm.hasAttribute('role')) { fm.setAttribute('role', isError ? 'alert' : 'status'); }
+            if (!fm.hasAttribute('aria-live')) { fm.setAttribute('aria-live', isError ? 'assertive' : 'polite'); }
+        }
         var close = fm.querySelector('.ico-close');
         if (close) {
             close.setAttribute('role', 'button');
@@ -471,22 +618,99 @@ function oscEnhanceFlash(root) {
 
 // Delegated, so it also covers flash messages shown after load (e.g. #jsMessage on
 // an AJAX result), not just those present at DOMContentLoaded.
+// A notice carrying [data-osc-hide-cookie] stays hidden for 7 days once dismissed.
+function oscCloseFlash(close) {
+    var fm = close.closest('.flashmessage');
+    if (fm.dataset.oscHideCookie) {
+        document.cookie = fm.dataset.oscHideCookie + '=' + encodeURIComponent(fm.dataset.oscHideValue || '1')
+            + '; max-age=604800; path=/; SameSite=Lax';
+    }
+    oscDismissFlash(fm);
+}
 document.addEventListener('click', function (e) {
     var close = e.target.closest ? e.target.closest('.flashmessage .ico-close') : null;
-    if (close) { e.preventDefault(); oscDismissFlash(close.closest('.flashmessage')); }
+    if (close) { e.preventDefault(); oscCloseFlash(close); }
 });
 document.addEventListener('keydown', function (e) {
     if (e.key !== 'Enter' && e.key !== ' ' && e.key !== 'Spacebar') { return; }
     var close = e.target.closest ? e.target.closest('.flashmessage .ico-close') : null;
-    if (close) { e.preventDefault(); oscDismissFlash(close.closest('.flashmessage')); }
+    if (close) { e.preventDefault(); oscCloseFlash(close); }
+});
+// A filter chip is a link drawn as a button, so Space presses it as well as Enter.
+document.addEventListener('keydown', function (e) {
+    if (e.key !== ' ' || !e.target.matches || !e.target.matches('a.osc-chip[role="button"]')) { return; }
+    e.preventDefault();
+    e.target.click();
 });
 
 document.addEventListener('DOMContentLoaded', function () {
     // Flash messages: announce them to assistive tech and wire up dismissal. (The
     // help box closes via Bootstrap's own collapse toggle, so no handler here.)
     oscEnhanceFlash(document);
+    oscFlashInit();
 
     oscInitTabs(document);
+});
+
+// A control marked [data-osc-needs="<name>"] is disabled while that checkbox in its form is
+// off, so a setting that cannot work on its own never looks active.
+function oscSyncNeeds(root) {
+    (root || document).querySelectorAll('[data-osc-needs]').forEach(function (el) {
+        var scope = el.form || document;
+        var master = scope.querySelector('[name="' + el.getAttribute('data-osc-needs').replace(/"/g, '\\"') + '"]');
+        if (!master) {
+            return;
+        }
+        var on = master.type === 'checkbox' ? master.checked : master.value !== '';
+        el.disabled = !on;
+        var row = el.closest('.form-label-checkbox, .form-row');
+        if (row) {
+            row.classList.toggle('is-unavailable', !on);
+        }
+    });
+}
+document.addEventListener('change', function (e) {
+    var name = e.target && e.target.name;
+    if (name && document.querySelector('[data-osc-needs="' + name.replace(/"/g, '\\"') + '"]')) {
+        oscSyncNeeds(document);
+    }
+});
+document.addEventListener('DOMContentLoaded', function () {
+    oscSyncNeeds(document);
+});
+
+// A form marked [data-osc-confirm-empty="#dialogId"] asks first when every visible field is
+// blank. The dialog's own confirm button submits the form, and that submit passes.
+document.addEventListener('submit', function (e) {
+    var form = e.target;
+    var id = form.getAttribute ? form.getAttribute('data-osc-confirm-empty') : null;
+    if (!id || (e.submitter && e.submitter.closest('dialog'))) {
+        return;
+    }
+    var dialog = document.querySelector(id);
+    var filled = Array.prototype.some.call(
+        form.querySelectorAll('input:not([type="hidden"]), textarea, select'),
+        function (field) { return field.value.trim() !== ''; }
+    );
+    if (!filled && dialog && typeof dialog.showModal === 'function') {
+        e.preventDefault();
+        dialog.showModal();
+    }
+});
+
+// A button with [data-osc-fill="#field"] puts its [data-osc-fill-value] into that field.
+document.addEventListener('click', function (e) {
+    var chip = e.target.closest ? e.target.closest('[data-osc-fill]') : null;
+    var field = chip ? document.querySelector(chip.getAttribute('data-osc-fill')) : null;
+    if (!field) {
+        return;
+    }
+    field.value = chip.getAttribute('data-osc-fill-value') || '';
+    field.dispatchEvent(new Event('input', {bubbles: true}));
+    chip.parentNode.querySelectorAll('[data-osc-fill]').forEach(function (other) {
+        other.setAttribute('aria-pressed', other === chip ? 'true' : 'false');
+    });
+    field.focus();
 });
 
 // Shared behaviour for native <dialog class="osc-dialog">: a click on any
@@ -757,8 +981,11 @@ document.addEventListener('input', function (e) {
 
 // osc.collapse — show and hide a .collapse panel from a [data-osc-collapse="#panel"] button,
 // an accordion with data-osc-parent. See docs/site/developers/scripts-and-styles.md.
+// The panel can set --osc-collapse-duration and --osc-collapse-easing; a click while it moves
+// turns it around from where it is.
 osc.collapse = (function () {
     var DURATION = 350;
+    var moving = new WeakMap();
 
     function emit(panel, name, cancelable) {
         return panel.dispatchEvent(new CustomEvent('osc:collapse:' + name, {bubbles: true, cancelable: !!cancelable}));
@@ -772,66 +999,79 @@ osc.collapse = (function () {
         });
     }
 
-    function animate(panel, from, to, done) {
-        if (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+    function timing(panel) {
+        var css = getComputedStyle(panel);
+        var m = /^([\d.]+)(m?s)$/.exec(css.getPropertyValue('--osc-collapse-duration').trim());
+        return {
+            duration: m ? parseFloat(m[1]) * (m[2] === 's' ? 1000 : 1) : DURATION,
+            easing: css.getPropertyValue('--osc-collapse-easing').trim() || 'ease'
+        };
+    }
+
+    function isOpen(panel) {
+        var run = moving.get(panel);
+        return run ? run.open : panel.classList.contains('show');
+    }
+
+    // Animates the panel's height from its current value, so a reversal never jumps.
+    function run(panel, open, done) {
+        var current = moving.get(panel);
+        var from = (current || panel.classList.contains('show')) ? panel.getBoundingClientRect().height : 0;
+        if (current) {
+            moving.delete(panel);
+            current.anim.cancel();
+        }
+        panel.classList.add('show');
+        var full = panel.scrollHeight;
+        var to = open ? full : 0;
+        var t = timing(panel);
+        var duration = full > 0 ? t.duration * Math.abs(to - from) / full : 0;
+        var reduce = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+        function end() {
+            panel.style.overflow = '';
+            if (!open) { panel.classList.remove('show'); }
             done();
+        }
+        if (reduce || duration <= 0 || !panel.animate) {
+            end();
             return;
         }
-        var finished = false;
-        function finish() {
-            if (finished) { return; }
-            finished = true;
-            panel.style.transition = panel.style.height = panel.style.overflow = '';
-            done();
-        }
         panel.style.overflow = 'hidden';
-        panel.style.height = from + 'px';
-        void panel.offsetHeight;
-        panel.style.transition = 'height ' + DURATION + 'ms ease';
-        panel.style.height = to + 'px';
-        panel.addEventListener('transitionend', function end(e) {
-            if (e.target === panel && e.propertyName === 'height') {
-                panel.removeEventListener('transitionend', end);
-                finish();
-            }
-        });
-        setTimeout(finish, DURATION + 50);
+        var state = {open: open};
+        state.anim = panel.animate([{height: from + 'px'}, {height: to + 'px'}], {duration: duration, easing: t.easing, fill: 'forwards'});
+        moving.set(panel, state);
+        state.anim.onfinish = function () {
+            if (moving.get(panel) !== state) { return; }
+            moving.delete(panel);
+            end();
+            state.anim.cancel();
+        };
     }
 
     function show(panel) {
-        if (!panel || panel.classList.contains('show') || panel.dataset.oscCollapseBusy || !emit(panel, 'show', true)) {
+        if (!panel || isOpen(panel) || !emit(panel, 'show', true)) {
             return;
         }
         var group = panel.getAttribute('data-osc-parent');
         if (group) {
-            document.querySelectorAll('.collapse.show[data-osc-parent]').forEach(function (other) {
+            document.querySelectorAll('.collapse[data-osc-parent]').forEach(function (other) {
                 if (other !== panel && other.getAttribute('data-osc-parent') === group) { hide(other); }
             });
         }
-        panel.dataset.oscCollapseBusy = '1';
-        panel.classList.add('show');
         sync(panel, true);
-        animate(panel, 0, panel.scrollHeight, function () {
-            delete panel.dataset.oscCollapseBusy;
-            emit(panel, 'shown');
-        });
+        run(panel, true, function () { emit(panel, 'shown'); });
     }
 
     function hide(panel) {
-        if (!panel || !panel.classList.contains('show') || panel.dataset.oscCollapseBusy || !emit(panel, 'hide', true)) {
+        if (!panel || !isOpen(panel) || !emit(panel, 'hide', true)) {
             return;
         }
-        panel.dataset.oscCollapseBusy = '1';
         sync(panel, false);
-        animate(panel, panel.scrollHeight, 0, function () {
-            panel.classList.remove('show');
-            delete panel.dataset.oscCollapseBusy;
-            emit(panel, 'hidden');
-        });
+        run(panel, false, function () { emit(panel, 'hidden'); });
     }
 
     function toggle(panel) {
-        if (panel) { (panel.classList.contains('show') ? hide : show)(panel); }
+        if (panel) { (isOpen(panel) ? hide : show)(panel); }
     }
 
     document.addEventListener('click', function (e) {
@@ -840,12 +1080,12 @@ osc.collapse = (function () {
         e.preventDefault();
         try {
             toggle(document.querySelector(trigger.getAttribute('data-osc-collapse')));
-        } catch (err) {
+        } catch {
             // An invalid selector in the markup; nothing to toggle.
         }
     });
 
-    return {show: show, hide: hide, toggle: toggle};
+    return {show: show, hide: hide, toggle: toggle, isOpen: isOpen};
 })();
 
 // osc.offcanvas — slide a .offcanvas panel in from a [data-osc-offcanvas="#panel"] button,
@@ -860,6 +1100,11 @@ osc.offcanvas = (function () {
     function settle(panel, done) {
         var finished = false;
         function finish() { if (!finished) { finished = true; done(); } }
+        var css = getComputedStyle(panel);
+        if ((parseFloat(css.transitionDuration) || 0) + (parseFloat(css.transitionDelay) || 0) === 0) {
+            finish();
+            return;
+        }
         panel.addEventListener('transitionend', function end(e) {
             if (e.target === panel) { panel.removeEventListener('transitionend', end); finish(); }
         });
@@ -984,6 +1229,447 @@ osc.dropdown = (function () {
     return {show: show, hide: hide};
 })();
 
+// osc.announce(el, text): puts text in a live region, re-set on the next frame when it is the
+// same so a screen reader reads it again. The same text on another region within a second is not said again.
+var oscSaid = {el: null, text: '', at: 0};
+osc.announce = function (el, text) {
+    if (!el) {
+        return;
+    }
+    var now = Date.now();
+    if (text && text === oscSaid.text && el !== oscSaid.el && now - oscSaid.at < 1000) {
+        return;
+    }
+    oscSaid = {el: el, text: text, at: now};
+    if (el.textContent !== (text || '')) {
+        el.textContent = text || '';
+        return;
+    }
+    el.textContent = '';
+    window.requestAnimationFrame(function () {
+        el.textContent = text || '';
+    });
+};
+
+// osc.plural(p, n): the text for n from plural forms the server sent as {forms, idx} (one digit
+// per n = 0..199); a plain string is returned as it is.
+osc.plural = function (p, n) {
+    if (!p || !Array.isArray(p.forms)) {
+        return p;
+    }
+    var i = n < 200 ? n : 100 + (n % 100);
+    return p.forms[+p.idx.charAt(i) || 0];
+};
+
+// osc.el(tag, attrs, kids): a new element; attrs.text sets its text, other attrs are attributes.
+osc.el = function (tag, attrs, kids) {
+    var node = document.createElement(tag);
+    Object.keys(attrs || {}).forEach(function (k) {
+        if (k === 'text') {
+            node.textContent = attrs[k];
+        } else {
+            node.setAttribute(k, attrs[k]);
+        }
+    });
+    (kids || []).forEach(function (kid) {
+        if (kid) {
+            node.append(kid);
+        }
+    });
+    return node;
+};
+
+// osc.flatTree: helpers for a tree held as a pre-order list with a 0-based depth. A block is a row
+// plus every row nested under it; skipFrom/skipTo leave out a moving block.
+osc.flatTree = (function () {
+    function inSkip(k, skipFrom, skipTo) {
+        return skipTo > skipFrom && k >= skipFrom && k < skipTo;
+    }
+
+    function above(at, skipFrom, skipTo) {
+        var k = at - 1;
+        return inSkip(k, skipFrom, skipTo) ? skipFrom - 1 : k;
+    }
+
+    function below(items, at, skipFrom, skipTo) {
+        var k = inSkip(at, skipFrom, skipTo) ? skipTo : at;
+        return k < items.length ? k : -1;
+    }
+
+    function blockEnd(items, i) {
+        var end = i + 1;
+        while (end < items.length && items[end].depth > items[i].depth) {
+            end++;
+        }
+        return end;
+    }
+
+    function height(items, i) {
+        var h = 0;
+        for (var k = i + 1, end = blockEnd(items, i); k < end; k++) {
+            h = Math.max(h, items[k].depth - items[i].depth);
+        }
+        return h;
+    }
+
+    function range(items, at, skipFrom, skipTo) {
+        var p = above(at, skipFrom, skipTo);
+        var n = below(items, at, skipFrom, skipTo);
+        return {min: n < 0 ? 0 : items[n].depth, max: p < 0 ? 0 : items[p].depth + 1};
+    }
+
+    function parentAt(items, at, depth, skipFrom, skipTo) {
+        if (depth <= 0) {
+            return -1;
+        }
+        for (var k = above(at, skipFrom, skipTo); k >= 0; k--) {
+            if (!inSkip(k, skipFrom, skipTo) && items[k].depth < depth) {
+                return items[k].depth === depth - 1 ? k : -1;
+            }
+        }
+        return -1;
+    }
+
+    function fits(h, depth, maxLevels) {
+        return !maxLevels || depth + h <= maxLevels - 1;
+    }
+
+    // Lowers depths so no item sits more than one level below the one before it, nor deeper than
+    // maxLevels allow (0 = no limit), as a list must be after a removal.
+    function clamp(items, maxLevels) {
+        items.forEach(function (item, i) {
+            var cap = i === 0 ? 0 : items[i - 1].depth + 1;
+            if (maxLevels) {
+                cap = Math.min(cap, maxLevels - 1);
+            }
+            if (item.depth > cap) {
+                item.depth = cap;
+            }
+        });
+    }
+
+    function moveBlock(items, from, at, depth) {
+        var block = items.splice(from, blockEnd(items, from) - from);
+        var by = depth - block[0].depth;
+        block.forEach(function (item) { item.depth += by; });
+        if (at > from) {
+            at = Math.max(from, at - block.length);
+        }
+        Array.prototype.splice.apply(items, [at, 0].concat(block));
+        return at;
+    }
+
+    function prevSibling(items, i) {
+        for (var k = i - 1; k >= 0 && items[k].depth >= items[i].depth; k--) {
+            if (items[k].depth === items[i].depth) {
+                return k;
+            }
+        }
+        return -1;
+    }
+
+    function keyTarget(items, i, key, maxLevels) {
+        var depth = items[i].depth;
+        var end = blockEnd(items, i);
+        var k;
+        if (key === 'up') {
+            k = prevSibling(items, i);
+            return k < 0 ? {refused: 'first'} : {at: k, depth: depth};
+        }
+        if (key === 'down') {
+            if (end >= items.length || items[end].depth !== depth) {
+                return {refused: 'last'};
+            }
+            return {at: blockEnd(items, end), depth: depth};
+        }
+        if (key === 'in') {
+            if (prevSibling(items, i) < 0) {
+                return {refused: 'nothing-above'};
+            }
+            return fits(height(items, i), depth + 1, maxLevels) ? {at: i, depth: depth + 1} : {refused: 'deep'};
+        }
+        if (key === 'out') {
+            if (depth === 0) {
+                return {refused: 'top'};
+            }
+            return {at: blockEnd(items, parentAt(items, i, depth)), depth: depth - 1};
+        }
+        return null;
+    }
+
+    // index is 1-based, for messages such as "3 of 5".
+    function siblingIndex(items, i) {
+        var depth = items[i].depth;
+        var p = parentAt(items, i, depth);
+        var stop = p < 0 ? items.length : blockEnd(items, p);
+        var out = {index: 0, count: 0};
+        for (var k = p + 1; k < stop; k++) {
+            if (items[k].depth === depth) {
+                out.count++;
+                if (k <= i) {
+                    out.index++;
+                }
+            }
+        }
+        return out;
+    }
+
+    // 0-based place among the new siblings of a block dropped before `at` at `depth`.
+    function position(items, at, depth, skipFrom, skipTo) {
+        var n = 0;
+        for (var k = parentAt(items, at, depth, skipFrom, skipTo) + 1; k < at; k++) {
+            if (!inSkip(k, skipFrom, skipTo) && items[k].depth === depth) {
+                n++;
+            }
+        }
+        return n;
+    }
+
+    return {
+        blockEnd: blockEnd, height: height, range: range, parentAt: parentAt, fits: fits, clamp: clamp,
+        moveBlock: moveBlock, keyTarget: keyTarget, siblingIndex: siblingIndex, position: position
+    };
+})();
+
+// osc.sortable — one SortableJS setup for every drag-to-reorder screen. Returns the Sortable
+// instance, or null when SortableJS is not on the page or el is missing; a second call on the
+// same element returns the first instance. Options are merged over the shared defaults.
+// {nested: true} adds the nested-list preset (one sortable per level, shared group).
+// {tree: {...}} hands the list to osc.treeDrag (tree-drag.js, Categories and Menus), which
+// returns a controller; SortableJS is not used for it.
+// SortableJS is read from window at call time, so only screens that enqueue 'sortablejs' load it.
+osc.sortable = (function () {
+    var instances = new WeakMap();
+
+    function defaults() {
+        var still = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+        return {
+            delay: 250,
+            delayOnTouchOnly: true,
+            touchStartThreshold: 5,
+            animation: still ? 0 : 150,
+            ghostClass: 'is-drag-ghost',
+            chosenClass: 'is-drag-chosen',
+            dragClass: 'is-drag-active',
+            scroll: true,
+            scrollSensitivity: 60,
+            filter: 'input, select, textarea, [contenteditable]',
+            preventOnFilter: false,
+            forceFallback: false
+        };
+    }
+
+    return function (el, options) {
+        if (el && options && options.tree) {
+            if (!instances.has(el) && osc.treeDrag) {
+                instances.set(el, osc.treeDrag(el, options, function () { instances.delete(el); }));
+            }
+            return instances.get(el) || null;
+        }
+        if (!el || typeof window.Sortable === 'undefined') { return null; }
+        if (instances.has(el)) { return instances.get(el); }
+        var opts = Object.assign(defaults(), options || {});
+        if (opts.nested) {
+            opts = Object.assign({fallbackOnBody: true, swapThreshold: 0.12}, opts);
+        }
+        delete opts.nested;
+        var instance = new window.Sortable(el, opts);
+        instances.set(el, instance);
+        return instance;
+    };
+})();
+
+// osc.notify(type, text, {undo, ms}): shows and speaks a result (ok, info, warning or error) and
+// returns {close}. With undo (or from osc.toast) it shows at the foot of the screen, otherwise in the stack at the top.
+osc.notify = function (type, text, opts) {
+    opts = opts || {};
+    if (text) {
+        osc.announce(oscFlashRegion(type), text);
+    }
+    if (opts.undo || opts.toast) {
+        return oscToast(type, text, opts);
+    }
+    return oscFlashShow(type, text);
+};
+
+// #jsMessage holds the newest message; one still showing moves up the stack as a copy.
+function oscFlashShow(type, text) {
+    var slot = document.getElementById('jsMessage');
+    if (!slot) {
+        return {close: function () {}};
+    }
+    var body = slot.querySelector('p');
+    var showing = !slot.classList.contains('hide') && !slot.classList.contains('is-dismissing');
+    if (showing && body.textContent !== text) {
+        var copy = slot.cloneNode(true);
+        copy.removeAttribute('id');
+        copy.classList.remove('jsMessage', 'is-stacked');
+        slot.parentNode.insertBefore(copy, slot);
+    }
+    clearTimeout(slot.oscFlashTimer);
+    slot.oscFlashTimer = 0;
+    body.setAttribute('class', type);
+    body.textContent = text;
+    ['ok', 'error', 'warning', 'info'].forEach(function (state) {
+        slot.classList.toggle('flashmessage-' + state, state === type);
+    });
+    slot.classList.remove('hide', 'is-dismissing');
+    slot.removeAttribute('style');
+    oscFlashSync();
+    var filled = slot.oscFlashFill = {};
+    return {close: function () { if (slot.oscFlashFill === filled) { oscDismissFlash(slot); } }};
+}
+
+// The toast: one short note at the foot of the screen with an optional Undo that runs once, and a
+// new one replaces the old. It never takes focus; Esc closes it when focus is inside.
+var oscToast = (function () {
+    var labels = {undo: 'Undo', close: 'Close'};
+    var box = null;
+    var text = null;
+    var undoBtn = null;
+    var closeBtn = null;
+    var timer = 0;
+    var undo = null;
+    var ms = OSC_FLASH_MS;
+    var current = null;
+    var from = null;
+    var icon = null;
+    var ICONS = {ok: 'bi-check-circle-fill', info: 'bi-info-circle-fill', warning: 'bi-exclamation-triangle-fill', error: 'bi-exclamation-octagon-fill'};
+
+    function still() {
+        return !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+    }
+
+    function close() {
+        clearTimeout(timer);
+        undo = null;
+        current = null;
+        if (!box || box.hidden) {
+            return;
+        }
+        box.classList.add('is-leaving');
+        setTimeout(function () {
+            if (box.classList.contains('is-leaving')) {
+                box.hidden = true;
+            }
+        }, still() ? 0 : 200);
+    }
+
+    function arm() {
+        clearTimeout(timer);
+        timer = setTimeout(close, ms);
+    }
+
+    // Rests above a Save bar it would otherwise cover.
+    function place() {
+        if (!box || box.hidden) {
+            return;
+        }
+        box.style.insetBlockEnd = '';
+        var own = box.getBoundingClientRect();
+        var clear = 0;
+        document.querySelectorAll('.form-actions').forEach(function (bar) {
+            var r = bar.getBoundingClientRect();
+            if (r.height > 0 && r.top < own.bottom && r.bottom > own.top && r.left < own.right && r.right > own.left) {
+                clear = Math.max(clear, window.innerHeight - r.top);
+            }
+        });
+        if (clear > 0) {
+            box.style.insetBlockEnd = (clear + 8) + 'px';
+        }
+    }
+
+    function build() {
+        box = document.createElement('div');
+        box.className = 'osc-toast is-leaving';
+        box.hidden = true;
+        icon = document.createElement('i');
+        icon.setAttribute('aria-hidden', 'true');
+        text = document.createElement('span');
+        text.className = 'osc-toast-text';
+        undoBtn = document.createElement('button');
+        undoBtn.type = 'button';
+        undoBtn.className = 'btn btn-secondary osc-toast-undo';
+        closeBtn = document.createElement('button');
+        closeBtn.type = 'button';
+        closeBtn.className = 'osc-toast-close';
+        closeBtn.innerHTML = '<i class="bi bi-x-lg" aria-hidden="true"></i>';
+        box.append(icon, text, undoBtn, closeBtn);
+        document.body.appendChild(box);
+        undoBtn.addEventListener('click', function () {
+            var run = undo;
+            close();
+            if (run) {
+                run();
+            }
+        });
+        closeBtn.addEventListener('click', close);
+        // A toast someone is reading or tabbing through stays until they leave it.
+        box.addEventListener('mouseenter', function () { clearTimeout(timer); });
+        box.addEventListener('focusin', function (e) {
+            clearTimeout(timer);
+            if (e.relatedTarget && !box.contains(e.relatedTarget)) {
+                from = e.relatedTarget;
+            }
+        });
+        box.addEventListener('keydown', function (e) {
+            if (e.key !== 'Escape') {
+                return;
+            }
+            e.preventDefault();
+            var back = from && from.isConnected ? from : null;
+            close();
+            if (back) {
+                back.focus();
+            }
+        });
+        window.addEventListener('scroll', place, {passive: true});
+        window.addEventListener('resize', place);
+        box.addEventListener('mouseleave', function () { if (current) { arm(); } });
+        box.addEventListener('focusout', function () { if (current) { arm(); } });
+    }
+
+    function toast(type, message, opts) {
+        if (!box) {
+            build();
+        }
+        var tone = ICONS[type] ? type : 'info';
+        box.className = 'osc-toast osc-toast-' + tone + (box.classList.contains('is-leaving') ? ' is-leaving' : '');
+        icon.className = 'bi ' + ICONS[tone] + ' osc-toast-icon';
+        text.textContent = message;
+        undo = typeof opts.undo === 'function' ? opts.undo : null;
+        undoBtn.hidden = !undo;
+        undoBtn.textContent = labels.undo;
+        closeBtn.setAttribute('aria-label', labels.close);
+        box.hidden = false;
+        void box.offsetWidth;
+        box.classList.remove('is-leaving');
+        place();
+        ms = opts.ms > 0 ? opts.ms : OSC_FLASH_MS;
+        arm();
+        var handle = {close: function () { if (current === handle) { close(); } }};
+        current = handle;
+        return handle;
+    }
+
+    toast.labels = function (next) {
+        Object.assign(labels, next || {});
+        if (box) {
+            undoBtn.textContent = labels.undo;
+            closeBtn.setAttribute('aria-label', labels.close);
+        }
+    };
+
+    return toast;
+})();
+
+// osc.toast(text, {undo, ms}) shows the foot-of-screen note. It routes through osc.notify.
+osc.toast = function (message, opts) {
+    opts = opts || {};
+    return osc.notify(opts.type || 'ok', message, Object.assign({}, opts, {toast: true}));
+};
+osc.toast.labels = oscToast.labels;
+
 // osc.sidebar — the admin menu: the rail (collapsed) mode with its flyouts, the ghost
 // scrollbar, and bringing an opened section into view. Runs once on DOMContentLoaded;
 // the collapse button saves the state to the URL in its data-osc-save-url.
@@ -1041,10 +1727,17 @@ osc.sidebar = (function () {
 
     function initRail(nav, scroller) {
         var items = Array.prototype.slice.call(nav.querySelectorAll('#dashboard-menu > li.nav-item'));
-        var open = null;
+        var open = null, shown = null;
         addFlyouts(items);
         items.forEach(function (item) {
-            function enter() { if (collapsed()) { open = item; place(item); } }
+            function enter() {
+                if (!collapsed()) { return; }
+                // The last flyout goes at once, so two never overlap.
+                if (shown && shown !== item) { shown.classList.add('is-flyout-gone'); }
+                item.classList.remove('is-flyout-gone');
+                open = shown = item;
+                place(item);
+            }
             function leave() { if (open === item) { open = null; } }
             item.addEventListener('mouseenter', enter);
             item.addEventListener('mouseleave', leave);
@@ -1059,14 +1752,55 @@ osc.sidebar = (function () {
         var toggle = document.getElementById('oscSidebarToggle');
         if (!toggle) { return; }
         toggle.addEventListener('click', function () {
-            var next = root.getAttribute('data-osc-sidebar') === 'collapsed' ? 'expanded' : 'collapsed';
-            root.setAttribute('data-osc-sidebar', next);
+            var state = root.getAttribute('data-osc-sidebar');
+            var next = (state === 'collapsed' || state === 'collapsing') ? 'expanded' : 'collapsed';
+            changeRail(nav, next);
             toggle.setAttribute('aria-expanded', next === 'collapsed' ? 'false' : 'true');
             var url = toggle.getAttribute('data-osc-save-url');
             if (url) {
                 fetch(url + '&state=' + next, {method: 'POST', headers: {'X-Requested-With': 'XMLHttpRequest'}});
             }
         });
+    }
+
+    // Collapse or expand the rail. For the length of the width change the state is
+    // "collapsing" or "expanding": the labels fade, open panels stay in the flow and move
+    // their height with the width, and the flyout rules wait for "collapsed".
+    var railRun = 0;
+    function changeRail(nav, next) {
+        var run = ++railRun;
+        var reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+        var panels = Array.prototype.slice.call(nav.querySelectorAll('#dashboard-menu .sidebar-submenu.show'));
+        var from = panels.map(function (p) {
+            return root.getAttribute('data-osc-sidebar') === 'collapsed' ? 0 : p.getBoundingClientRect().height;
+        });
+        panels.forEach(function (p) { if (p.oscRail) { p.oscRail.cancel(); p.oscRail = null; } });
+        if (reduce || !desktop.matches || !nav.animate) {
+            root.setAttribute('data-osc-sidebar', next);
+            return;
+        }
+        root.setAttribute('data-osc-sidebar', next === 'collapsed' ? 'collapsing' : 'expanding');
+        var width = nav.getAnimations().filter(function (a) { return a.transitionProperty === 'width'; })[0];
+        var css = getComputedStyle(nav);
+        var duration = width ? width.effect.getTiming().duration : (parseFloat(css.transitionDuration) || 0) * 1000;
+        panels.forEach(function (p, i) {
+            var to = next === 'collapsed' ? 0 : p.scrollHeight;
+            p.style.overflow = 'hidden';
+            p.oscRail = p.animate([{height: from[i] + 'px'}, {height: to + 'px'}], {duration: duration, easing: css.transitionTimingFunction, fill: 'forwards'});
+        });
+        function done() {
+            if (run !== railRun) { return; }
+            root.setAttribute('data-osc-sidebar', next);
+            panels.forEach(function (p) {
+                if (p.oscRail) { p.oscRail.cancel(); p.oscRail = null; }
+                p.style.overflow = '';
+            });
+        }
+        if (!width) {
+            done();
+            return;
+        }
+        width.finished.then(done, function () {});
     }
 
     // The native scrollbar is hidden; this thin overlay tracks it, shows on scroll or
@@ -1140,26 +1874,68 @@ osc.sidebar = (function () {
         }
     }
 
-    // An opened section can end below the fold; bring as much of it into view as fits.
+    // An opened section can end below the fold; the menu follows it as it grows, frame by
+    // frame, so the scroll never jumps at the end.
     function revealOnOpen(scroller, measure) {
+        var follow = null;
+        scroller.addEventListener('osc:collapse:show', function (e) {
+            var section = e.target.closest('.nav-item');
+            if (!section || collapsed() || e.defaultPrevented) { return; }
+            follow = section;
+            (function step() {
+                if (follow !== section) { return; }
+                scrollIntoMenu(scroller, section);
+                requestAnimationFrame(step);
+            })();
+        });
+        scroller.addEventListener('osc:collapse:hide', function (e) {
+            if (follow && follow.contains(e.target)) { follow = null; }
+        });
         scroller.addEventListener('osc:collapse:shown', function (e) {
             var section = e.target.closest('.nav-item');
-            if (section && !collapsed()) { scrollIntoMenu(scroller, section); }
+            if (section && follow === section) {
+                follow = null;
+                if (!collapsed()) { scrollIntoMenu(scroller, section); }
+            }
             measure();
+        });
+    }
+
+    // A plain click on a menu link marks it current at once; the next page confirms it.
+    function initGoing(nav) {
+        nav.addEventListener('click', function (e) {
+            var link = e.target.closest('#dashboard-menu a[href]');
+            if (!link || e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey
+                || link.target === '_blank' || link.getAttribute('href').charAt(0) === '#') {
+                return;
+            }
+            nav.querySelectorAll('.is-going').forEach(function (el) { el.classList.remove('is-going'); });
+            (link.closest('.sidebar-submenu') ? link : link.parentNode).classList.add('is-going');
+        });
+        window.addEventListener('pageshow', function (e) {
+            if (e.persisted) {
+                nav.querySelectorAll('.is-going').forEach(function (el) { el.classList.remove('is-going'); });
+            }
         });
     }
 
     // At 1024px and below the menu is an off-canvas panel opened from the top bar.
     function initMobile(nav) {
-        var icon = document.querySelector('#header .toggle-icon');
+        var toggler = document.querySelector('#header .navbar-toggler');
+        function mark(isOpen) {
+            if (!toggler) { return; }
+            toggler.setAttribute('aria-expanded', isOpen ? 'true' : 'false');
+            var label = toggler.getAttribute(isOpen ? 'data-label-close' : 'data-label-open');
+            if (label) { toggler.setAttribute('aria-label', label); }
+        }
         function apply() {
             var small = !desktop.matches;
             if (!small && osc.offcanvas.isOpen(nav)) { osc.offcanvas.hide(nav); }
             nav.classList.toggle('offcanvas', small);
             nav.classList.toggle('offcanvas-start', small);
         }
-        nav.addEventListener('osc:offcanvas:show', function () { if (icon) { icon.classList.add('open'); } });
-        nav.addEventListener('osc:offcanvas:hide', function () { if (icon) { icon.classList.remove('open'); } });
+        nav.addEventListener('osc:offcanvas:show', function (e) { if (!e.defaultPrevented) { mark(true); } });
+        nav.addEventListener('osc:offcanvas:hide', function (e) { if (!e.defaultPrevented) { mark(false); } });
         desktop.addEventListener('change', apply);
         apply();
     }
@@ -1172,6 +1948,7 @@ osc.sidebar = (function () {
         var frame = nav.querySelector('.sidebar-scroll-frame');
         var scroller = frame ? frame.querySelector('.sidebar-scroll') : null;
         initRail(nav, scroller);
+        initGoing(nav);
         if (frame && scroller) {
             var current = nav.querySelector('.sidebar-submenu .sub-active');
             if (current && !collapsed()) { scrollIntoMenu(scroller, current); }
@@ -1193,4 +1970,18 @@ document.addEventListener('DOMContentLoaded', function () {
             current.scrollIntoView({block: 'nearest', inline: 'nearest'});
         }
     });
+});
+
+// An image field's Choose image button shows the name of the file picked; ticking Remove clears it.
+document.addEventListener('change', function (e) {
+    var field = e.target.closest ? e.target.closest('.field-image') : null;
+    var name = field ? field.querySelector('.field-image-name') : null;
+    if (!name) {
+        return;
+    }
+    if (e.target.classList.contains('field-image-input')) {
+        name.textContent = e.target.files && e.target.files.length ? e.target.files[0].name : '';
+    } else if (e.target.type === 'checkbox' && e.target.checked) {
+        name.textContent = '';
+    }
 });

@@ -54,6 +54,7 @@ if (!function_exists('osc_api_register_route')) {
      * must start with `ext/<plugin-slug>/`; other paths are refused when the table is built,
      * except a route with both `deprecated` and `sunset`, which may keep a plugin's old path
      * until its sunset day. A second route with the same method and path is refused and logged.
+     * `plugin` defaults to the plugin or theme whose code makes the call.
      *
      * @api
      *
@@ -67,15 +68,9 @@ if (!function_exists('osc_api_register_route')) {
     function osc_api_register_route(string $method, string $path, array $spec): void
     {
         $key = strtoupper($method) . ' ' . trim($path, '/');
-        if (!isset($spec['plugin']) && function_exists('osc_plugins_path')) {
-            $plugins = rtrim(str_replace('\\', '/', osc_plugins_path()), '/') . '/';
-            foreach (debug_backtrace(DEBUG_BACKTRACE_IGNORE_ARGS) as $frame) {
-                $file = str_replace('\\', '/', (string) ($frame['file'] ?? ''));
-                if (str_starts_with($file, $plugins)) {
-                    $spec['plugin'] = explode('/', substr($file, strlen($plugins)), 2)[0];
-                    break;
-                }
-            }
+        $owner = Plugins::currentOwner();
+        if (!isset($spec['plugin']) && $owner !== null) {
+            $spec['plugin'] = $owner[1];
         }
         osc_add_filter('api_routes', static function ($routes) use ($key, $spec) {
             $routes = is_array($routes) ? $routes : [];
@@ -178,6 +173,12 @@ if (!function_exists('osc_api_url')) {
             return osc_base_url() . 'api/' . $route . ($query === '' ? '' : '?' . $query);
         }
 
+        // PHP keeps the last of two `page` values, so a page number goes before the routing page=api.
+        parse_str($query, $params);
+        if (array_key_exists('page', $params)) {
+            return osc_base_url() . 'index.php?path=' . $route . '&' . $query . '&page=api';
+        }
+
         return osc_base_url() . 'index.php?page=api&path=' . $route . ($query === '' ? '' : '&' . $query);
     }
 }
@@ -200,7 +201,8 @@ if (!function_exists('osc_api_session_meta')) {
     /**
      * A `<meta name="shopclass-api">` tag for the page head. Its content is JSON: the API's
      * address (`url`), the page token (`token`, a guest's when nobody is signed in), the `header`
-     * to send it in and when it expires (`expires_at`). It is printed while the API is off too.
+     * to send it in, when it expires (`expires_at`) and the page's language (`locale`) when the
+     * API serves it. It is printed while the API is off too.
      * osc_head() prints it; a page gets it once, so a second call returns ''.
      *
      * @api
@@ -221,6 +223,10 @@ if (!function_exists('osc_api_session_meta')) {
             'header'     => \mindstellar\apikey\PageTokens::HEADER,
             'expires_at' => \mindstellar\database\UtcDatetime::rfc3339((int) $token->expiresAt()),
         ];
+        $locale = defined('OC_ADMIN') && OC_ADMIN ? osc_current_admin_locale() : osc_current_user_locale();
+        if (in_array($locale, array_column((array) osc_get_locales(), 'pk_c_code'), true)) {
+            $data['locale'] = $locale;
+        }
 
         return '<meta name="shopclass-api" content="' . osc_esc_html((string) json_encode($data, JSON_UNESCAPED_SLASHES)) . '">' . PHP_EOL;
     }
@@ -240,6 +246,51 @@ if (!function_exists('osc_api_admin_session_meta')) {
         $token = \mindstellar\apikey\ApiAccess::site()->pageTokens()->forAdmin();
 
         return $token === null ? '' : osc_api_session_meta($token);
+    }
+}
+
+if (!function_exists('osc_api_get')) {
+    /**
+     * Read an API route from PHP, in this process: no HTTP request, no rate limit, and it works
+     * while the API is switched off. It acts as the signed-in web user, as the admin on an admin
+     * page, or else as a visitor reading public data. An admin route called from a public page
+     * answers 403.
+     *
+     * @api
+     *
+     *     $page = osc_api_get('listings', ['limit' => 12]);
+     *     if ($page['status'] === 200) { foreach ($page['body']['data'] as $listing) { ... } }
+     *
+     * @param string              $path  below the version, e.g. 'listings/12'
+     * @param array<string,mixed> $query the query parameters
+     *
+     * @return array{status:int,body:array<mixed>,headers:array<string,string>}
+     */
+    function osc_api_get(string $path, array $query = []): array
+    {
+        return osc_api_call('GET', $path, $query);
+    }
+}
+
+if (!function_exists('osc_api_call')) {
+    /**
+     * Call an API route from PHP, in this process, with any method. It acts as osc_api_get() does;
+     * a signed-in user or admin may only read, and a problem comes back as its status and body.
+     *
+     * @api
+     *
+     *     $seo = osc_api_call('GET', 'seo', ['for' => 'listing', 'id' => 12]);
+     *
+     * @param string              $method GET, POST, PUT, PATCH or DELETE
+     * @param string              $path   below the version, e.g. 'listings/12'
+     * @param array<string,mixed> $query  the query parameters
+     * @param array<mixed>        $body   the JSON body; none when empty
+     *
+     * @return array{status:int,body:array<mixed>,headers:array<string,string>}
+     */
+    function osc_api_call(string $method, string $path, array $query = [], array $body = []): array
+    {
+        return \mindstellar\apikey\ApiAccess::call($method, $path, $query, $body);
     }
 }
 
@@ -310,4 +361,4 @@ osc_add_hook('admin_signout_all_after', static function ($adminId): void {
 });
 
 // The REST API registers its request handler and turns core events into webhooks.
-require_once __DIR__ . '/../classes/api/boot.php';
+require_once __DIR__ . '/../../classes/api/boot.php';

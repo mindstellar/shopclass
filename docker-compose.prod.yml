@@ -52,6 +52,7 @@ services:
       OSC_CACHE_HOST: valkey
       OSC_CACHE_PASSWORD: shopclass
       OSC_CACHE_PREFIX: ${OSC_CACHE_PREFIX:-}
+      # nchan shares live-message notes through Valkey when it is on; `OSC_LIVE: off` turns live delivery off.
     volumes:
       # Everything in oc-content that has no volume of its own, such as downloaded languages.
       # The volumes below sit inside it and keep their data as before.

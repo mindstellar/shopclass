@@ -35,6 +35,7 @@ require_once __DIR__ . '/../lib/scratchdb.php';
 require_once __DIR__ . '/../lib/harness.php';
 
 $admin = scratchdb_session('osc_models_billing');
+scratchdb_pin_site_mode($admin, 'classifieds');
 
 // Premium::expire() and Item::updateExpirationDate() read osc_item_is_counted() and osc_isExpired().
 require_once ABS_PATH . 'oc-includes/osclass/utils.php';
@@ -341,9 +342,27 @@ harness_section('Orders: lifecycle');
 
 $order = OrderStore::create($userId, 'fake', 9_990_000, 'USD', 100, array('sku' => 'credits-100'));
 pin('new orders start pending', Order::STATUS_PENDING, $order->getStatus());
+pin('the money is in for paid, processing, shipped and delivered', array('paid', 'processing', 'shipped', 'delivered'), Order::SETTLED);
 pin('amount is stored in micros', 9990000, $order->getAmount());
 pin('metadata round-trips', 'credits-100', OrderStore::find($order->getId())->meta('sku'));
 pin('search filters by status and gateway', true, in_array($order->getId(), array_map(static fn ($o) => $o->getId(), OrderStore::search(array('status' => Order::STATUS_PENDING, 'gateway' => 'fake'), 50)), true));
+
+// Seven orders, some placed in the same second: every page is newest first, then the higher id first.
+$paged = array();
+foreach (array('2026-01-03 10:00:00', '2026-01-05 10:00:00', '2026-01-05 10:00:00', '2026-01-04 10:00:00', '2026-01-05 10:00:00', '2026-01-01 10:00:00', '2026-01-04 10:00:00') as $when) {
+    $paged[] = $id = OrderStore::create($userId, 'pager', 1_000_000, 'USD', 1)->getId();
+    $admin->query('UPDATE ' . DB_TABLE_PREFIX . "t_billing_order SET dt_date = '$when' WHERE pk_i_id = $id");
+}
+$expected = array_map('intval', array_column($admin->query('SELECT pk_i_id FROM ' . DB_TABLE_PREFIX . "t_billing_order WHERE s_gateway = 'pager' ORDER BY dt_date DESC, pk_i_id DESC")->fetch_all(MYSQLI_ASSOC), 'pk_i_id'));
+$pages    = array();
+foreach (array(0, 3, 6) as $offset) {
+    $pages = array_merge($pages, array_map(static fn (Order $o): int => $o->getId(), OrderStore::search(array('gateway' => 'pager'), 3, $offset)));
+}
+pin('search pages hold every order once, newest first and the higher id first in a tie', $expected, $pages);
+pin('a page holds whole orders', array('pager', 1_000_000), array(OrderStore::search(array('gateway' => 'pager'), 1, 2)[0]->getGateway(), OrderStore::search(array('gateway' => 'pager'), 1, 2)[0]->getAmount()));
+pin('a page past the end is empty', array(), OrderStore::search(array('gateway' => 'pager'), 3, 7));
+pin('recent() orders the same way', $expected, array_map(static fn (Order $o): int => $o->getId(), array_values(array_filter(OrderStore::recent(50), static fn (Order $o): bool => $o->getGateway() === 'pager'))));
+$admin->query('DELETE FROM ' . DB_TABLE_PREFIX . "t_billing_order WHERE s_gateway = 'pager'");
 
 check('settling a pending order succeeds', OrderStore::settle($order->getId(), Order::STATUS_PAID, 'ext_1'));
 check('re-settling the same order is refused', OrderStore::settle($order->getId(), Order::STATUS_PAID, 'ext_1') === false);
@@ -420,6 +439,16 @@ pin('and the log says it was paid after close', 1, $logged($closed->getId()));
 Billing::handleCallback('fake', array());
 pin('a provider retry of the late payment logs once more', 2, $logged($closed->getId()));
 pin('and still mints nothing', $balance + 200, Wallet::balance($userId));
+$dropped = OrderStore::create($userId, 'fake', 5_000_000, 'USD', 200);
+OrderStore::settle($dropped->getId(), Order::STATUS_CANCELLED);
+$gateway->verdict = CallbackResult::paid($dropped->getId(), 'ext_dropped', 5_000_000, 'USD');
+Billing::handleCallback('fake', array());
+$twice = static fn (int $id): int => (int) $admin->query("SELECT COUNT(*) FROM " . DB_TABLE_PREFIX . "t_log WHERE s_section = 'billing' AND s_action = 'paid twice' AND fk_i_id = $id")->fetch_row()[0];
+pin('a replay on a paid order is not paid twice', 0, $twice($order->getId()));
+$gateway->verdict = CallbackResult::paid($order->getId(), 'ext_other_page', 5_000_000, 'USD');
+Billing::handleCallback('fake', array());
+pin('a second payment of a paid order is logged', 1, $twice($order->getId()));
+pin('a paid callback on a cancelled order is logged too', [Order::STATUS_CANCELLED, 1], [OrderStore::find($dropped->getId())->getStatus(), $logged($dropped->getId())]);
 
 /* A gateway must not be able to settle an order that belongs to another. */
 $rival = new FakeGateway('rival');
@@ -546,6 +575,27 @@ pin('a refund for another order id is refused', CallbackResult::OUTCOME_IGNORED,
 pin('the order stays paid after a mismatched answer', Order::STATUS_PAID, $orderStatus($mismatched));
 pin('a mismatched answer takes no credits', $balance, Wallet::balance($userId));
 
+$pending = $paidRefundy(12);
+$balance = Wallet::balance($userId);
+$refundy->onRefund = static fn (Order $o): CallbackResult => CallbackResult::refundPending($o->getId(), 'processing', 're_p');
+$accepted = null;
+$result   = Billing::refundThroughGateway($pending, $accepted);
+pin('a pending answer is passed back', CallbackResult::OUTCOME_PENDING, $result->getOutcome());
+pin('with the provider\'s note', 'processing', $result->getMessage());
+check('the provider counts as having accepted it', $accepted === true);
+pin('a pending refund leaves the order paid', Order::STATUS_PAID, $orderStatus($pending));
+pin('a pending refund takes no credits', $balance, Wallet::balance($userId));
+check('the sent mark stays, so the button is gone', OrderStore::find($pending->getId())->meta(OrderStore::REFUND_REQUESTED) !== null && Billing::refundableGateway(OrderStore::find($pending->getId())) === null);
+$calls = $refundy->calls;
+Billing::refundThroughGateway($pending);
+pin('and it is never sent twice', $calls, $refundy->calls);
+$refundy->onRefund = null;
+
+$pendingOther = $paidRefundy();
+$refundy->onRefund = static fn (Order $o): CallbackResult => CallbackResult::refundPending($o->getId() + 1000);
+pin('a pending answer for another order id is refused', CallbackResult::OUTCOME_IGNORED, Billing::refundThroughGateway($pendingOther)->getOutcome());
+$refundy->onRefund = null;
+
 $wrongOutcome = $paidRefundy();
 $refundy->onRefund = static fn (Order $o): CallbackResult => CallbackResult::paid($o->getId());
 pin('an answer that is not a refund is refused', CallbackResult::OUTCOME_IGNORED, Billing::refundThroughGateway($wrongOutcome)->getOutcome());
@@ -556,7 +606,9 @@ Billing::markPaid($withMeta, 'ext_meta');
 check('the sent mark can be set', OrderStore::markRefundRequested($withMeta->getId()));
 pin('the plugin\'s own meta is kept', 'cs_keep', OrderStore::find($withMeta->getId())->meta('session'));
 check('and cleared', OrderStore::markRefundRequested($withMeta->getId(), false));
-pin('clearing keeps the plugin\'s meta', array('session' => 'cs_keep'), OrderStore::find($withMeta->getId())->getMeta());
+$cleared = OrderStore::find($withMeta->getId())->getMeta();
+unset($cleared[OrderStore::HISTORY]);
+pin('clearing keeps the plugin\'s meta', array('session' => 'cs_keep', OrderStore::NUMBER_PREFIX => ''), $cleared);
 check('a pending order cannot be marked', !OrderStore::markRefundRequested(OrderStore::create($userId, 'refundy', 1, 'USD', 1)->getId()));
 
 $threw   = $paidRefundy();
@@ -721,12 +773,12 @@ harness_section('Orders: setMeta');
 $metaOrder = OrderStore::create($userId, 'refundy', 1_000_000, 'USD', 1, array('session' => 'cs_1'));
 $metaOf    = static fn (): array => OrderStore::find($metaOrder->getId())->getMeta();
 check('a value is set', OrderStore::setMeta($metaOrder->getId(), 'stripe_livemode', false));
-pin('it reads back typed, other keys kept', array('session' => 'cs_1', 'stripe_livemode' => false), $metaOf());
+pin('it reads back typed, other keys kept', array('session' => 'cs_1', OrderStore::NUMBER_PREFIX => '', 'stripe_livemode' => false), $metaOf());
 check('a value is overwritten', OrderStore::setMeta($metaOrder->getId(), 'stripe_livemode', true));
 pin('the new value reads back', true, OrderStore::find($metaOrder->getId())->meta('stripe_livemode'));
 check('setting the same value again reports success', OrderStore::setMeta($metaOrder->getId(), 'stripe_livemode', true));
 check('null removes the key', OrderStore::setMeta($metaOrder->getId(), 'stripe_livemode', null));
-pin('only the other key is left', array('session' => 'cs_1'), $metaOf());
+pin('only the other key is left', array('session' => 'cs_1', OrderStore::NUMBER_PREFIX => ''), $metaOf());
 check('a reserved key is refused', !OrderStore::setMeta($metaOrder->getId(), OrderStore::REFUND_REQUESTED, 'x'));
 check('any key starting with _ is refused', !OrderStore::setMeta($metaOrder->getId(), '_mine', 1));
 check('an upper-case key is refused', !OrderStore::setMeta($metaOrder->getId(), 'Mode', 1));
@@ -734,7 +786,7 @@ check('a key over 64 characters is refused', !OrderStore::setMeta($metaOrder->ge
 check('an array value is refused', !OrderStore::setMeta($metaOrder->getId(), 'list', array(1)));
 check('a string over 255 characters is refused', !OrderStore::setMeta($metaOrder->getId(), 'long', str_repeat('x', 256)));
 check('a missing order is refused', !OrderStore::setMeta(999999, 'k', 1));
-pin('nothing refused was written', array('session' => 'cs_1'), $metaOf());
+pin('nothing refused was written', array('session' => 'cs_1', OrderStore::NUMBER_PREFIX => ''), $metaOf());
 
 $markedOrder = OrderStore::create($userId, 'refundy', 1_000_000, 'USD', 1);
 Billing::markPaid($markedOrder, 'ext_marked');
@@ -836,6 +888,15 @@ check(
     isset(PaymentGatewayRegistry::getInstance()->available('USD')['fake'])
     && !isset(PaymentGatewayRegistry::getInstance()->available('GBP')['fake'])
 );
+
+osc_set_preference('billing_currency', 'USD', 'osclass', 'STRING');
+osc_reset_preferences();
+check('a credit package lists a gateway that takes the billing currency', isset(osc_billing_gateways()['fake']));
+osc_set_preference('billing_currency', 'GBP', 'osclass', 'STRING');
+osc_reset_preferences();
+check('and not one that does not', !isset(osc_billing_gateways()['fake']));
+osc_set_preference('billing_currency', 'USD', 'osclass', 'STRING');
+osc_reset_preferences();
 
 // Fresh registries, so the first read is still to come. The hook hands over the registry it loads.
 $freshRegistry = static fn (): PaymentGatewayRegistry => (new ReflectionClass(PaymentGatewayRegistry::class))->newInstanceWithoutConstructor();
@@ -1647,6 +1708,54 @@ pin('an admin-disabled listing still occupies a slot', 1, EntitlementStore::live
 Item::getInstance()->deleteByPrimaryKey($disabledItemId);
 
 osc_set_preference(Billing::PREF_ENABLED, '0', Billing::PREF_GROUP, 'BOOLEAN');
+osc_reset_preferences();
+
+/* ----------------------------------------------------------------------------
+ * A held listing (never published, so no dt_first_pub_date) takes no slot, and
+ * osc_billing_pay_at_post() is the switch for holding instead of refusing.
+ * ------------------------------------------------------------------------- */
+harness_section('Entitlements: a held listing takes no slot');
+
+osc_set_preference(Billing::PREF_ENABLED, '1', Billing::PREF_GROUP, 'BOOLEAN');
+osc_set_preference('billing_free_live_listings', '1', 'osclass', 'INTEGER');
+osc_reset_preferences();
+
+$heldUserId = seed_user($admin, 'heldslot', 'heldslot@example.test');
+$heldLiveId = seed_item($admin, $categoryId, $heldUserId, 'Live, takes the slot');
+$heldRowId  = seed_item($admin, $categoryId, $heldUserId, 'Held, unpaid');
+$admin->query(
+    'UPDATE ' . DB_TABLE_PREFIX . 't_item SET b_enabled = 0, b_active = 0, dt_first_pub_date = NULL'
+    . ' WHERE pk_i_id = ' . $heldRowId
+);
+pin('a held row is not counted next to a live one', 1, EntitlementStore::liveListings($heldUserId));
+check('the slot is taken by the live listing alone', EntitlementStore::withinFreeQuota($heldUserId) === false);
+Item::getInstance()->deleteByPrimaryKey($heldLiveId);
+pin('with the live one gone, the held row still counts for nothing', 0, EntitlementStore::liveListings($heldUserId));
+check('the free slot is open again', EntitlementStore::withinFreeQuota($heldUserId));
+Item::getInstance()->deleteByPrimaryKey($heldRowId);
+$rawId = seed_item($admin, $categoryId, $heldUserId, 'Raw insert, no first date');
+$admin->query('UPDATE ' . DB_TABLE_PREFIX . 't_item SET dt_first_pub_date = NULL WHERE pk_i_id = ' . $rawId);
+pin('a live row a plugin wrote without a first date still counts', 1, EntitlementStore::liveListings($heldUserId));
+Item::getInstance()->deleteByPrimaryKey($rawId);
+
+$slotSwitchBefore = osc_get_preference('billing_slot_enabled', 'osclass');
+osc_set_preference('billing_slot_enabled', '1', 'osclass', 'BOOLEAN');
+osc_delete_preference('billing_pay_at_post', 'osclass');
+osc_reset_preferences();
+check('pay at post is on by default', osc_billing_pay_at_post());
+osc_set_preference('billing_pay_at_post', '0', 'osclass', 'BOOLEAN');
+osc_reset_preferences();
+check('pay at post is off when the preference is 0', osc_billing_pay_at_post() === false);
+osc_set_preference('billing_pay_at_post', '1', 'osclass', 'BOOLEAN');
+osc_set_preference('billing_slot_enabled', '0', 'osclass', 'BOOLEAN');
+osc_reset_preferences();
+check('pay at post is off when slot sales are off', osc_billing_pay_at_post() === false);
+osc_set_preference('billing_slot_enabled', '1', 'osclass', 'BOOLEAN');
+osc_set_preference(Billing::PREF_ENABLED, '0', Billing::PREF_GROUP, 'BOOLEAN');
+osc_reset_preferences();
+check('pay at post is off when billing is off', osc_billing_pay_at_post() === false);
+osc_delete_preference('billing_pay_at_post', 'osclass');
+osc_set_preference('billing_slot_enabled', (string) $slotSwitchBefore, 'osclass', 'BOOLEAN');
 osc_reset_preferences();
 
 /* ----------------------------------------------------------------------------
@@ -2674,7 +2783,7 @@ Billing::markPaid($bought, 'pi_receipt_1');
 pin('paying an order sends one receipt', 1, count($mails));
 pin('to the buyer', 'buyer@example.test', $mails[0]['to'] ?? null);
 check('the subject names the order', strpos((string) ($mails[0]['subject'] ?? ''), '#' . $bought->getId()) !== false);
-check('the body has the amount', strpos((string) ($mails[0]['body'] ?? ''), '2.50 USD') !== false);
+check('the body has the amount', strpos((string) ($mails[0]['body'] ?? ''), osc_esc_html(\mindstellar\currency\CurrencyService::make()->money(2_500_000, 'USD'))) !== false);
 check('the body has the credits', strpos((string) ($mails[0]['body'] ?? ''), '30 credits') !== false);
 check('the body has the provider reference', strpos((string) ($mails[0]['body'] ?? ''), 'pi_receipt_1') !== false);
 check('the order records the receipt as sent', OrderStore::find($bought->getId())->meta(OrderStore::RECEIPT_SENT) !== null);
@@ -2806,8 +2915,13 @@ foreach (array('Site', 'Date', 'Credits', 'Amount', 'Gateway', 'Ref', 'Mail') as
 check('the e-mail has no raw tag from a value', strpos($hostileBody, '<b>x') === false);
 check('the e-mail escapes the receipt link', strpos($hostileBody, 'href="https://example.test/r?a=1&amp;b=&quot;2&quot;"') !== false);
 check('the e-mail links to the credits page', strpos($hostileBody, 'href="https://example.test/w?a=1&amp;b=&quot;2&quot;"') !== false);
+$wasOn = osc_billing_enabled();
+osc_set_preference(Billing::PREF_ENABLED, '1', Billing::PREF_GROUP, 'BOOLEAN');
 $paidBody = Receipts::emailBody(Receipts::vars(OrderStore::find($bought->getId())));
 check('a paid order\'s e-mail links to the credits page', strpos($paidBody, 'href="' . osc_esc_html(osc_billing_wallet_url()) . '"') !== false);
+osc_set_preference(Billing::PREF_ENABLED, '0', Billing::PREF_GROUP, 'BOOLEAN');
+check('with credits off it does not', Receipts::vars(OrderStore::find($bought->getId()))['wallet'] === '');
+osc_set_preference(Billing::PREF_ENABLED, $wasOn ? '1' : '0', Billing::PREF_GROUP, 'BOOLEAN');
 
 $receipt   = $hostile;
 $backUrl   = 'https://example.test/back?a=1&b="2"';
@@ -2819,6 +2933,7 @@ foreach (array('Site', 'Date', 'Credits', 'Amount', 'Gateway', 'Ref', 'Mail', 'B
     check('the page escapes the ' . strtolower($what) . ' value', strpos($hostilePage, $what . ' &lt;b&gt;x&lt;/b&gt;&amp;') !== false);
 }
 check('the page has no raw tag from a value', strpos($hostilePage, '<b>x') === false);
+check('the page names its number once, in the title', strpos($hostilePage, 'Receipt number') === false);
 check('the page escapes the back link', strpos($hostilePage, 'href="https://example.test/back?a=1&amp;b=&quot;2&quot;"') !== false);
 
 osc_set_preference(Receipts::PREF_BUSINESS, '', Billing::PREF_GROUP);

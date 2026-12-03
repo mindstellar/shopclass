@@ -43,6 +43,8 @@ class CAdminLanguages extends AdminSecBaseModel
         'enable_bo_selected'  => 'enableAdminSelected',
         'disable_bo_selected' => 'disableAdminSelected',
         'delete'              => 'deleteSelected',
+        'make_default'        => 'makeDefault',
+        'make_admin_default'  => 'makeAdminDefault',
     );
 
     private OSCLocale $localeManager;
@@ -113,10 +115,12 @@ class CAdminLanguages extends AdminSecBaseModel
                 osc_add_flash_error_message($msg, 'admin');
                 break;
             case (1):
-                if (osc_checkLocales()) {
+                $kept = osc_importNewLocales();
+                if ($kept !== null) {
                     $msg = $installed ? _m('This language was already installed. It has been updated.')
-                        : _m('The language has been installed correctly');
+                        : _m('Language installed');
                     osc_add_flash_ok_message($msg, 'admin');
+                    $this->flashKeptMails($kept);
                 } else {
                     $msg = _m('File uploaded but unable to activate the language');
                     osc_add_flash_error_message($msg, 'admin');
@@ -133,13 +137,33 @@ class CAdminLanguages extends AdminSecBaseModel
                 break;
             case (-1):
             default:
-                $msg = _m('There was a problem adding the language');
+                $msg = _m('The language could not be added.');
                 osc_add_flash_error_message($msg, 'admin');
                 break;
         }
 
         osc_invalidate_locale_cache();
         $this->redirectTo(osc_admin_base_url(true) . '?page=languages');
+    }
+
+    /**
+     * Name the e-mail templates that kept their own text over the language's, and link to them.
+     *
+     * @param array<int,string> $kept internal names
+     */
+    private function flashKeptMails(array $kept): void
+    {
+        if ($kept) {
+            $titles = array_map(static fn (string $name): string => osc_esc_html(EmailVariables::label($name)), $kept);
+            osc_add_flash_info_message(
+                sprintf(
+                    _mn('Kept your changes in %1$d e-mail: %2$s.', 'Kept your changes in %1$d e-mails: %2$s.', count($kept)),
+                    count($kept),
+                    implode(', ', $titles)
+                ) . ' <a href="' . osc_admin_base_url(true) . '?page=emails">' . _m('Review e-mails') . '</a>',
+                'admin'
+            );
+        }
     }
 
     /**
@@ -181,11 +205,11 @@ class CAdminLanguages extends AdminSecBaseModel
             if (isset($published[$languageToImport])) {
                 $result = $this->languages->importPublished($languageToImport, $published[$languageToImport]);
                 if (!$result['saved']) {
-                    osc_add_flash_error_message(_m('There was a problem adding the language'), 'admin');
+                    osc_add_flash_error_message(_m('The language could not be added.'), 'admin');
                     $this->redirectTo(osc_admin_base_url(true) . '?page=languages');
                 }
                 if (!$result['mail']) {
-                    osc_add_flash_error_message(_m('There was a problem importing email templates'), 'admin');
+                    osc_add_flash_error_message(_m('The email templates could not be imported.'), 'admin');
                 }
                 $failed = $result['failed'];
                 if ($failed === null) {
@@ -199,8 +223,9 @@ class CAdminLanguages extends AdminSecBaseModel
                         'admin'
                     );
                 } else {
-                    osc_add_flash_ok_message(_m('Language imported successfully'), 'admin');
+                    osc_add_flash_ok_message(_m('Language imported'), 'admin');
                 }
+                $this->flashKeptMails($result['kept']);
                 $this->redirectTo(osc_admin_base_url(true) . '?page=languages');
 
                 return;
@@ -264,20 +289,20 @@ class CAdminLanguages extends AdminSecBaseModel
         }
         $enabledWebstie    = ($enabledWebstie != '');
         $enabledBackoffice = ($enabledBackoffice != '');
-        $languageName      = strip_tags($languageName);
+        $languageName      = \mindstellar\utility\Sanitize::stripTags($languageName);
         $languageName      = trim($languageName);
 
-        $languageShortName = strip_tags($languageShortName);
+        $languageShortName = \mindstellar\utility\Sanitize::stripTags($languageShortName);
         $languageShortName = trim($languageShortName);
 
-        $languageDescription = strip_tags($languageDescription);
+        $languageDescription = \mindstellar\utility\Sanitize::stripTags($languageDescription);
         $languageDescription = trim($languageDescription);
 
-        $languageCurrencyFormat = strip_tags($languageCurrencyFormat);
+        $languageCurrencyFormat = \mindstellar\utility\Sanitize::stripTags($languageCurrencyFormat);
         $languageCurrencyFormat = trim($languageCurrencyFormat);
-        $languageDateFormat     = strip_tags($languageDateFormat);
+        $languageDateFormat     = \mindstellar\utility\Sanitize::stripTags($languageDateFormat);
         $languageDateFormat     = trim($languageDateFormat);
-        $languageStopWords      = strip_tags($languageStopWords);
+        $languageStopWords      = \mindstellar\utility\Sanitize::stripTags($languageStopWords);
         $languageStopWords      = trim($languageStopWords);
 
         $msg = '';
@@ -411,6 +436,38 @@ class CAdminLanguages extends AdminSecBaseModel
     }
 
     /**
+     * Make one language the website's default, the same setting as General settings.
+     */
+    private function makeDefault(): void
+    {
+        $this->setDefault(false);
+    }
+
+    /**
+     * Make one language the default for oc-admin: the language the login screen offers first.
+     */
+    private function makeAdminDefault(): void
+    {
+        $this->setDefault(true);
+    }
+
+    private function setDefault(bool $admin): void
+    {
+        osc_csrf_check();
+        try {
+            $this->languages->makeDefault(Params::getParamString('id'), $admin);
+            if (!$admin) {
+                osc_purge_page_cache('language');
+            }
+            osc_add_flash_ok_message($admin ? _m('The admin default language has been changed')
+                : _m('The default language has been changed'), 'admin');
+        } catch (ConflictException $e) {
+            osc_add_flash_error_message($e->getMessage(), 'admin');
+        }
+        $this->redirectTo(osc_admin_base_url(true) . '?page=languages');
+    }
+
+    /**
      * Turn the selected languages on for the admin.
      */
     private function enableAdminSelected(): void
@@ -476,7 +533,7 @@ class CAdminLanguages extends AdminSecBaseModel
                 switch ($this->languages->delete($code, $adminLocale)) {
                     case LanguageService::IS_CURRENT:
                         osc_add_flash_warning_message(
-                            _m('The current language can\'t be deleted. Please logout and login again with another language.'),
+                            _m('This is the language you are using. Sign in with another language to delete it.'),
                             'admin'
                         );
                         break;
@@ -494,19 +551,19 @@ class CAdminLanguages extends AdminSecBaseModel
                         break;
                     case LanguageService::DIR_KEPT:
                         osc_add_flash_error_message(sprintf(
-                            _m("Directory '%s' couldn't be removed"),
+                            _m('The language was removed, but its folder "%s" could not be deleted. Delete it yourself.'),
                             $code
                         ), 'admin');
                         break;
                     case LanguageService::DELETED:
                         osc_add_flash_ok_message(
-                            sprintf(_m('Directory "%s" has been successfully removed'), $code),
+                            sprintf(_m('Language "%s" removed'), $code),
                             'admin'
                         );
                         break;
                     default:
                         osc_add_flash_error_message(
-                            sprintf(_m("Directory '%s' couldn't be removed;)"), $code),
+                            sprintf(_m('Language "%s" could not be removed.'), $code),
                             'admin'
                         );
                 }
@@ -562,7 +619,8 @@ class CAdminLanguages extends AdminSecBaseModel
         $aData = array();
         foreach ($array['aaData'] as $l) {
             $row   = array();
-            $row[] = '<input type="checkbox" name="id[]" value="' . $l['pk_c_code'] . '" />';
+            $row[] = '<input type="checkbox" name="id[]" value="' . $l['pk_c_code'] . '"'
+                . ' aria-label="' . osc_esc_html(sprintf(__('Select %s'), $l['s_name'])) . '" />';
 
             $options   = array();
             if ($bLanguagesToUpdate && in_array($l['pk_c_code'], $aLanguagesToUpdate)) {
@@ -574,6 +632,18 @@ class CAdminLanguages extends AdminSecBaseModel
             $options[] = '<a href="' . osc_admin_base_url(true) . '?page=languages&amp;action=edit&amp;id='
                          . $l['pk_c_code']
                          . '">' . __('Edit') . '</a>';
+            $isDefault      = $l['pk_c_code'] === osc_language();
+            $isAdminDefault = $l['pk_c_code'] === osc_admin_language();
+            $defaultLink    = static function (string $action, string $label) use ($l): string {
+                return '<a href="' . osc_admin_base_url(true) . '?page=languages&amp;action=' . $action . '&amp;id='
+                    . osc_esc_html(urlencode($l['pk_c_code'])) . '&amp;' . osc_csrf_token_url() . '">' . $label . '</a>';
+            };
+            if (!$isDefault && $l['b_enabled'] == 1) {
+                $options[] = $defaultLink('make_default', __('Make site default'));
+            }
+            if (!$isAdminDefault && $l['b_enabled_bo'] == 1) {
+                $options[] = $defaultLink('make_admin_default', __('Make admin default'));
+            }
             $options[] =
                 '<a href="' . osc_admin_base_url(true) . '?page=languages&amp;action=' . ($l['b_enabled'] == 1
                     ? 'disable_selected' : 'enable_selected') . '&amp;id[]=' . $l['pk_c_code'] . '&amp;'
@@ -599,11 +669,27 @@ class CAdminLanguages extends AdminSecBaseModel
             }
             $actions = '<div class="actions">' . $auxOptions . '</div>' . PHP_EOL;
 
-            $row[] = osc_esc_html($l['s_name']) . $actions;
+            ob_start();
+            if ($isDefault) {
+                echo ' ';
+                osc_admin_status('active', __('Site default'));
+            }
+            if ($isAdminDefault) {
+                echo ' ';
+                osc_admin_status('active', __('Admin default'));
+            }
+            $badge = (string) ob_get_clean();
+            $row[] = osc_esc_html($l['s_name']) . $badge . $actions;
             $row[] = osc_esc_html($l['s_short_name']);
             $row[] = osc_esc_html($l['s_description']);
-            $row[] = ($l['b_enabled'] ? __('Yes') : __('No'));
-            $row[] = ($l['b_enabled_bo'] ? __('Yes') : __('No'));
+            $row[] = \mindstellar\admin\ui\Form::statusBadge(
+                $l['b_enabled'] ? 'active' : 'inactive',
+                osc_esc_html($l['b_enabled'] ? __('Yes') : __('No'))
+            );
+            $row[] = \mindstellar\admin\ui\Form::statusBadge(
+                $l['b_enabled_bo'] ? 'active' : 'inactive',
+                osc_esc_html($l['b_enabled_bo'] ? __('Yes') : __('No'))
+            );
 
             $aData[] = $row;
         }

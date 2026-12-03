@@ -11,7 +11,7 @@
  */
 
 /**
- * The chrome around the six declared billing forms. Each form -- its heading, its intro,
+ * The chrome around the seven declared billing forms. Each form -- its heading, its intro,
  * its route, its fields, their values and the submit row -- is core's, drawn from the
  * declaration the controller saves through. The payment-method table below them is a list
  * of what is installed and belongs to the view.
@@ -19,6 +19,7 @@
 
 osc_admin_page(array(
     'section' => __('Settings'),
+    'heading' => __('Billing settings'),
     'title'   => __('Billing settings'),
     'help'    => __('Switch on the billing section, and see which payment plugins are installed. '
                     . 'Shopclass keeps the record of what was bought; a payment plugin handles the money.'),
@@ -34,13 +35,22 @@ $tabs = array(
     'upgrades' => __('Upgrades'),
     'limits'   => __('Seller limits'),
     'receipts' => __('Receipts'),
+    'shop'     => osc_mode_text(__('Orders'), __('Shop')),
     'methods'  => __('Payment methods'),
 );
+$shown = __get('billing_tabs');
+if (is_array($shown)) {
+    $tabs = array_intersect_key($tabs, array_flip($shown));
+}
 $tab = (string) __get('billing_tab');
+if ($tab === 'shop' && osc_is_shop_mode()) {
+    osc_register_script('admin-cod-areas', osc_asset_url_versioned(osc_current_admin_theme_js_url('cod-areas.js')), array('admin-osc', 'admin-ui-osc'));
+    osc_enqueue_script('admin-cod-areas');
+}
 ?>
 <?php osc_current_admin_theme_path('parts/header.php'); ?>
-<div id="general-settings">
-    <?php osc_admin_page_head(__('Billing settings'));
+<?php osc_admin_body_open(array('id' => 'general-settings')); ?>
+    <?php
     osc_admin_tab_nav(array_map(static fn ($key, $label) => array(
         'label'  => $label,
         'url'    => osc_admin_base_url(true) . '?page=settings&action=billing&tab=' . $key,
@@ -48,10 +58,11 @@ $tab = (string) __get('billing_tab');
     ), array_keys($tabs), $tabs)); ?>
 
     <?php if ($tab !== 'methods') {
-        osc_admin_settings_form($forms[$tab]['id'], array('titles' => false) + $forms[$tab]);
+        // The tab names a form of one section; a form of several heads each one.
+        $groups = (array) (osc_settings_page($forms[$tab]['id'])['groups'] ?? array());
+        osc_admin_settings_form($forms[$tab]['id'], array('titles' => count($groups) > 1) + $forms[$tab]);
     } elseif (empty($gateways)) {
         osc_admin_empty(array(
-            'icon'   => 'bi-credit-card',
             'title'  => __('No payment methods installed'),
             'text'   => __('Shopclass never handles card details itself. To take payments, install a '
                            . 'payment plugin — it adds itself here once activated.'),
@@ -62,37 +73,37 @@ $tab = (string) __get('billing_tab');
             ),
         ));
     } else { ?>
-        <div class="table-responsive">
-            <table class="table">
-                <thead>
-                <tr>
-                    <th scope="col"><?php _e('Payment method'); ?></th>
-                    <th scope="col"><?php _e('Currencies'); ?></th>
-                    <th scope="col"><?php _e('Status'); ?></th>
-                </tr>
-                </thead>
-                <tbody>
-                <?php foreach ($gateways as $gateway) {
-                    $ready = $gateway->isConfigured(); ?>
-                    <tr>
-                        <td>
-                            <strong><?php echo osc_esc_html($gateway->getName()); ?></strong>
-                            <div class="text-muted osc-mono"><?php echo osc_esc_html($gateway->getId()); ?></div>
-                        </td>
-                        <td><?php echo osc_esc_html(
-                            implode(', ', $gateway->getSupportedCurrencies()) ?: __('None declared')
-                        ); ?></td>
-                        <td>
-                            <?php osc_admin_status(
-                                $ready ? 'active' : 'inactive',
-                                $ready ? __('Ready') : __('Needs setting up')
-                            ); ?>
-                        </td>
-                    </tr>
-                <?php } ?>
-                </tbody>
-            </table>
-        </div>
+        <?php
+        $tableRows = array();
+        foreach ($gateways as $gateway) {
+            $ready = $gateway->isConfigured();
+            $setup = osc_billing_gateway_setup_url($gateway);
+            $tableRows[] = array(
+                'status' => array('status' => array(
+                    $ready ? 'active' : 'inactive',
+                    $ready ? __('Ready') : __('Needs setting up'),
+                )),
+                'name' => array('render' => static function () use ($gateway): void { ?>
+                    <strong><?php echo osc_esc_html($gateway->getName()); ?></strong>
+                    <div class="text-muted osc-mono"><?php echo osc_esc_html($gateway->getId()); ?></div>
+                <?php }),
+                'currencies' => \mindstellar\billing\PaymentGatewayRegistry::anyCurrency($gateway)
+                    ? __('Any currency')
+                    : (implode(', ', $gateway->getSupportedCurrencies()) ?: __('None declared')),
+                'setup' => array('class' => 'text-end', 'render' => static function () use ($setup): void {
+                    if ($setup !== '') { ?>
+                        <a href="<?php echo osc_esc_html($setup); ?>"><?php _e('Set up'); ?></a>
+                    <?php }
+                }),
+            );
+        }
+        osc_admin_table(array(
+            'status'     => array('label' => __('Status'), 'class' => 'col-status', 'col_name' => false),
+            'name'       => __('Payment method'),
+            'currencies' => __('Currencies'),
+            'setup'      => array('label' => __('Actions'), 'hide_label' => true, 'col_name' => false),
+        ), $tableRows, array('stack' => true));
+        ?>
     <?php } ?>
-</div>
+<?php osc_admin_body_close(); ?>
 <?php osc_current_admin_theme_path('parts/footer.php'); ?>

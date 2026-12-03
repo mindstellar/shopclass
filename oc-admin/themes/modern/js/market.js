@@ -61,6 +61,16 @@
         var categoryFilter = app.querySelector('.market-filter-category');
         var sortSelect = app.querySelector('.market-sort');
         var noResults = app.querySelector('.market-no-results');
+        var showAll = app.querySelector('.market-show-all');
+        var showAllKey = 'osc-market-show-all-' + (app.getAttribute('data-type') || '');
+
+        if (showAll) {
+            try {
+                showAll.checked = window.localStorage.getItem(showAllKey) === '1';
+            } catch {
+                showAll.checked = false;
+            }
+        }
 
         function applyFilters() {
             if (!grid) {
@@ -80,7 +90,8 @@
                     .toLowerCase();
                 var matchesQuery = q === '' || haystack.indexOf(q) !== -1;
                 var matchesCat = cat === '' || (data.categories || []).indexOf(cat) !== -1;
-                var show = matchesQuery && matchesCat;
+                var matchesMode = (showAll && showAll.checked) || !card || !card.hasAttribute('data-market-other-mode');
+                var show = matchesQuery && matchesCat && matchesMode;
                 item.hidden = !show;
                 if (show) {
                     visible++;
@@ -187,6 +198,16 @@
         if (categoryFilter) {
             categoryFilter.addEventListener('change', applyFilters);
         }
+        if (showAll) {
+            showAll.addEventListener('change', function () {
+                try {
+                    window.localStorage.setItem(showAllKey, showAll.checked ? '1' : '0');
+                } catch {
+                    // Not remembered; the switch still works for this visit.
+                }
+                applyFilters();
+            });
+        }
         if (sortSelect) {
             sortSelect.addEventListener('change', function () {
                 applySort();
@@ -233,6 +254,19 @@
             });
         }
 
+        // An update applied from anywhere drops the "Update to version X" line under the
+        // package and shows the new version in its row or card.
+        function clearInlineUpdate(slug, version) {
+            document.querySelectorAll('[data-market-update-note][data-market-slug="' + cssEscape(slug) + '"]').forEach(function (note) {
+                note.parentNode.removeChild(note);
+            });
+            var row = document.getElementById('pkg-' + slug.replace(/[^A-Za-z0-9_-]+/g, '-'));
+            var shown = row && (row.querySelector('[data-installed-version]') || row.querySelector('.col-version'));
+            if (shown && version) {
+                shown.textContent = version;
+            }
+        }
+
         function cssEscape(value) {
             return window.CSS && CSS.escape ? CSS.escape(value) : value.replace(/["\\]/g, '\\$&');
         }
@@ -275,16 +309,19 @@
                     installedStale = true;
                     flash('ok', res.message);
                     if (action === 'update') {
+                        clearInlineUpdate(slug, version);
                         removeUpdateItem(slug);
                     }
                 } else {
                     setButtonBusy(btn, false);
                     flash('error', (res && res.message) || i18n.ajaxError);
-                    throw new Error((res && res.message) || 'market action failed');
+                    var failure = new Error((res && res.message) || 'market action failed');
+                    failure.flashed = true;
+                    throw failure;
                 }
             }).catch(function (err) {
                 setButtonBusy(btn, false);
-                if (!(err && err.message === 'market action failed')) {
+                if (!(err && err.flashed)) {
                     flash('error', i18n.ajaxError);
                 }
                 throw err;
@@ -418,8 +455,8 @@
         var dTitle = dialog.querySelector('.market-detail-title');
         var dAuthor = dialog.querySelector('.market-detail-author');
         var dDesc = dialog.querySelector('.market-detail-desc');
-        var dNote = dialog.querySelector('.market-detail-note');
         var dReason = dialog.querySelector('.market-detail-reason');
+        var dMode = dialog.querySelector('.market-detail-mode');
         var dVersion = dialog.querySelector('.market-detail-version');
         var dRequiresRow = dialog.querySelector('.market-detail-requires-row');
         var dRequires = dialog.querySelector('.market-detail-requires');
@@ -449,8 +486,6 @@
             switch (status) {
                 case 'ok':
                     return 'active';
-                case 'untested':
-                    return 'untested';
                 case 'incompatible':
                     return 'blocked';
                 default:
@@ -532,15 +567,14 @@
             dScreensNext.hidden = !multi;
         }
 
-        // A package with no real screenshots still shows a single "slide" \u2014 the same
-        // placeholder/icon tile already cloned into .market-detail-thumb \u2014 rather than an
-        // empty strip, so the dialog never implies artwork exists when it does not.
+        // A theme with no real screenshots still shows its placeholder as one slide. A plugin
+        // does not: its icon is already the header tile, so no stage is drawn.
         function setScreenshots(list, placeholderNode) {
             if (list && list.length) {
                 screenState.items = list.map(function (shot) {
                     return { src: shot.src, caption: shot.caption || '' };
                 });
-            } else if (placeholderNode) {
+            } else if (placeholderNode && !dialog.classList.contains('market-detail-dialog--plugin')) {
                 screenState.items = [{ node: placeholderNode, caption: '' }];
             } else {
                 screenState.items = [];
@@ -564,13 +598,13 @@
             moveScreenshot(1);
         });
         dScreensStrip.addEventListener('keydown', function (e) {
-            if (e.key === 'ArrowLeft') {
-                e.preventDefault();
-                moveScreenshot(-1);
-            } else if (e.key === 'ArrowRight') {
-                e.preventDefault();
-                moveScreenshot(1);
+            if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') {
+                return;
             }
+            e.preventDefault();
+            // Right to left, the left arrow goes forward.
+            var back = (e.key === 'ArrowLeft') !== (getComputedStyle(dScreensStrip).direction === 'rtl');
+            moveScreenshot(back ? -1 : 1);
         });
 
         // ---- Version table ------------------------------------------------------
@@ -579,10 +613,10 @@
             (versions || []).forEach(function (v) {
                 var tr = document.createElement('tr');
                 var downloads = Number(v.downloads) || 0;
-                // A tabular secondary stat alongside Size/Requires/Tested, all of which already
+                // A tabular secondary stat alongside Size/Requires, all of which already
                 // read "\u2014" for missing data here \u2014 unlike the card, this isn't a number repeated
                 // on its own across dozens of tiles, so the existing table convention applies.
-                [v.version, v.requires || '\u2014', v.requires_php || '\u2014', v.tested || '\u2014', formatBytes(v.size), downloads > 0 ? formatCount(downloads) : '\u2014']
+                [v.version, v.requires || '\u2014', v.requires_php || '\u2014', formatBytes(v.size), downloads > 0 ? formatCount(downloads) : '\u2014']
                     .forEach(function (text) {
                         var td = document.createElement('td');
                         td.textContent = text;
@@ -654,9 +688,9 @@
                 if (newest.requires_php) {
                     needs.push((i18n.requiresPhp || 'PHP %s or newer').replace('%s', newest.requires_php));
                 }
-                if (newest.tested) {
-                    needs.push((i18n.testedTo || 'tested to %s').replace('%s', newest.tested));
-                }
+                (detail.requires_plugins || []).forEach(function (plugin) {
+                    needs.push(plugin.constraint ? plugin.name + ' ' + plugin.constraint : plugin.name);
+                });
                 dRequires.textContent = needs.join(' \u00b7 ');
                 dRequiresRow.hidden = needs.length === 0;
             }
@@ -726,18 +760,17 @@
             dTitle.textContent = data.name || '';
             dAuthor.textContent = data.author ? (i18n.byAuthor || 'by %s').replace('%s', data.author) : '';
             dDesc.textContent = data.short_description || '';
-            // The muted "not tested yet" note, cloned the same way the badge and the reason
-            // are -- it's server-rendered text, not part of the row JSON, and only present
-            // when osc_market_render_untested_note() actually printed it.
-            var noteSrc = container.querySelector('.market-card-note');
-            if (dNote) {
-                dNote.textContent = noteSrc ? noteSrc.textContent : '';
+            if (dMode) {
+                var modeNote = container.querySelector('.market-card-mode-note');
+                var modeLabel = data.mode_only === 'shop' ? i18n.shopOnly : (data.mode_only === 'classifieds' ? i18n.classifiedsOnly : '');
+                dMode.textContent = modeLabel ? modeLabel + (modeNote ? '. ' + modeNote.textContent : '') : '';
+                dMode.hidden = !modeLabel;
             }
             // Prefer the reason actually shown next to the button: a card can be blocked by
             // directory writability or a disabled deployment, neither of which travels in the
             // row JSON. The `data.compat` fallback is gated on `blocked` -- evaluate() also
-            // returns a non-empty 'reason' for untested/undeclared, which is not a block and
-            // already has its own place (the note above); showing it here too would duplicate it.
+            // returns a non-empty 'reason' for undeclared, which is not a block and already
+            // shows as the badge's title; showing it here too would duplicate it.
             var reasonSrc = container.querySelector('.market-card-reason');
             dReason.textContent = reasonSrc
                 ? reasonSrc.textContent
@@ -786,7 +819,7 @@
                 return;
             }
             e.preventDefault();
-            var container = trigger.closest('.market-card, .market-update-item, .osc-pkg[data-market-item]');
+            var container = trigger.closest('.market-card, .market-update-item, .osc-pkg[data-market-item], tr[data-market-item]');
             if (container) {
                 openDetail(container);
             }

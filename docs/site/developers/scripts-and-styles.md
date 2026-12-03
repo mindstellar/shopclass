@@ -161,8 +161,11 @@ panel that starts open needs `aria-expanded="true"` on its button in the markup.
 `osc.*` namespace and `data-osc-*` attributes the same way for new admin components. Panels that share
 a `data-osc-parent` value work as an accordion: opening one closes the others.
 
-From script, call `osc.collapse.show(panel)`, `osc.collapse.hide(panel)` or
-`osc.collapse.toggle(panel)`. The panel fires these events, which bubble:
+A panel takes 350ms to open or close unless it sets `--osc-collapse-duration` and
+`--osc-collapse-easing` in CSS. A click while it moves turns it around from where it is.
+
+From script, call `osc.collapse.show(panel)`, `osc.collapse.hide(panel)`,
+`osc.collapse.toggle(panel)` or `osc.collapse.isOpen(panel)`. The panel fires these events, which bubble:
 
 | Event | When |
 |---|---|
@@ -193,6 +196,100 @@ The admin menu uses it, so a plugin can listen for `osc:collapse:shown` on
     </div>
 </div>
 ```
+
+## Drag to reorder in the admin
+
+`osc.sortable(el, opts)` makes a list draggable with the mouse or touch. It wraps
+[SortableJS](https://github.com/SortableJS/Sortable), so add `sortablejs` to your script's
+dependencies. `opts` are SortableJS options, merged over shared defaults: a 250 ms hold on
+touch, the `is-drag-ghost`, `is-drag-chosen` and `is-drag-active` classes, no animation under
+reduced motion, and form fields that do not start a drag. It returns the Sortable instance, the
+same one on a second call, or `null` when SortableJS or the element is missing.
+
+For a tree, add `nested: true` and call it once per level with a shared `group`. Dragging a row
+into another row's child list nests it; dragging it out un-nests it.
+
+```js
+osc.sortable(list, {
+    handle: '.my-handle',
+    onEnd: function (evt) { /* save the new order */ }
+});
+
+document.querySelectorAll('.my-tree, .my-tree ul').forEach(function (ul) {
+    osc.sortable(ul, {group: 'my-tree', nested: true});
+});
+```
+
+### Trees: `tree` mode
+
+A list of rows with a depth each, such as Categories and Menus, runs on the admin's own pointer
+and keyboard code, not SortableJS. Pass `tree` and `osc.sortable` returns a controller instead
+(`null` if `tree-drag.js` is not loaded):
+
+```js
+var drag = osc.sortable(tbodyOrList, {
+    handle: '.my-handle',            // default [data-tree-handle]
+    tree: {
+        rows: 'li.item',             // selector for one row
+        depth: function (row) { return +row.dataset.depth; },   // 0-based
+        maxLevels: 3,                // 0 or missing = no limit
+        label: function (parentRow) { return parentRow ? 'Inside ' + name(parentRow) : 'Top level'; },
+        tooDeep: 'Too deep',         // slot text when a drop would pass maxLevels
+        ghost: function (row, below) { return {name: name(row), more: below ? '+ ' + below : ''}; },
+        canMove: function () { return true; },          // false turns dragging and keys off
+        isCollapsed: function (row) { return false; },  // with open(row): hover opens a group
+        open: function (row) {},
+        indent: null,                // pixels per level, or null to measure
+        slotOffset: function () { return 0; },          // extra inline-start space, in pixels
+        keys: true,                  // arrow keys on the handle
+        hint: ['move up or down', 'put under the item above', 'move out'],
+        commit: function (move) {},  // move = {el, from, at, depth, parentEl, index, via}
+        cancelled: function (reason, info) {}
+    }
+});
+```
+
+`commit` runs after a drop or a key move and must reorder the rows itself; it may return a
+promise, which a following move waits for. Put the rows back yourself if saving fails. `via` is `'drag'` or `'key'`. The controller has
+`cancel()`, `refresh()`, `destroy()` and a read-only `dragging`.
+
+The rules for the list live in `osc.flatTree`, which works on a pre-order array of objects with a
+0-based `depth`: `blockEnd(items, i)`, `height(items, i)`, `range`, `parentAt`, `fits`,
+`clamp(items, maxLevels)`, `moveBlock(items, from, at, depth)`, `keyTarget`, `siblingIndex` and
+`position`. Use it to keep your data in step with the rows.
+
+## Messages
+
+| Kind | Use when | How |
+|---|---|---|
+| Result | An action just finished | `osc_add_flash_*_message()` before a redirect, or `osc.notify()` after AJAX |
+| Undo | A result that can be undone | `osc.notify(type, text, {undo})` |
+| Callout | A fact about this screen | `osc_admin_callout($tone, $text)` |
+
+`osc.notify(type, text, {undo, ms})` is the one way to show a result from a script. `type` is `ok`,
+`info`, `warning` or `error`. It speaks the text and shows it in `#message-wrapper`, which stays on
+screen under the top bar. With `undo` it shows as a toast at the foot of the screen. It returns
+`{close}`. `setJsMessage(type, text)` and `osc.toast()` still work and go through it.
+
+Up to three results are in view, errors first, then an "and N more" button. `ok` and `info` hide
+after 7 seconds (with a close button) and wait while the pointer or focus is on them. `error` and
+`warning` stay until closed. A `.flashmessage` outside `#message-wrapper` keeps its own behaviour.
+
+Do not add a flash on every page load for a problem that lasts. Show a callout on the screen that
+can fix it.
+
+## Toasts and announcements
+
+`osc.toast(text, {undo, ms})` shows one short note at the foot of the screen. A new toast replaces
+the old one. `undo` is a function; it adds an **Undo** button that runs it once. `ms` is how long
+it stays (default 7000). A toast never takes focus, stays while the pointer or focus is on it, and
+closes with **Esc** from inside. It returns `{close}`. Set the button texts once per screen with
+`osc.toast.labels({undo: 'Undo', close: 'Close'})`.
+
+`osc.notify` and `osc.toast` speak through `#osc-live`: polite for `ok`, `info` and `warning`,
+assertive for `error`. For your own region use `osc.announce(el, text)` on a screen-reader-only
+element with `role="status"` and `aria-live="polite"`. Calling it twice with the same text speaks
+twice. The same text on another region within a second is said once.
 
 ## Bootstrap's JavaScript
 

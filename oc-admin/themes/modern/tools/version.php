@@ -16,6 +16,7 @@
 
 osc_admin_page(array(
     'section' => static fn () => sprintf(__('Shopclass %s'), OSCLASS_VERSION),
+    'heading' => static fn () => sprintf(__('Shopclass %s'), OSCLASS_VERSION),
 ));
 
 $customPageTitle = static function ($string) {
@@ -27,11 +28,8 @@ unset($customPageTitle);
 
 osc_current_admin_theme_path('parts/header.php');
 ?>
-<div class="widget-box">
-    <div class="widget-box-title">
-        <h3>Shopclass <?php echo OSCLASS_VERSION; ?></h3>
-    </div>
-    <div class="widget-box-content">
+<?php osc_admin_body_open(); ?>
+<?php osc_admin_panel_open(); ?>
 
         <?php
         $changelog = file_get_contents(ABS_PATH . '/CHANGELOG.md');
@@ -53,7 +51,7 @@ osc_current_admin_theme_path('parts/header.php');
         $changelog = implode("\n", $lines);
         echo $changelog;
         ?>
-    </div>
-</div>
+<?php osc_admin_panel_close(); ?>
+<?php osc_admin_body_close(); ?>
 <?php
 osc_current_admin_theme_path('parts/footer.php'); ?>

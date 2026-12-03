@@ -15,18 +15,18 @@
 
 osc_admin_page(array(
     'section' => __('Plugins'),
+    'heading' => __('Add plugin'),
     'title'   => __('Add plugin'),
     'help'    => __('Manually upload Shopclass plugins in .zip format. If you prefer, '
                     . 'you can manually upload the decompressed plugin to <em>oc-content/plugins</em>.'),
 ));
 
 osc_current_admin_theme_path('parts/header.php'); ?>
-<div class="appearance">
-    <?php osc_admin_page_head(__('Add plugin')); ?>
+<?php osc_admin_body_open(array('class' => 'appearance')); ?>
     <div id="upload-plugins">
         <div class="form-horizontal">
             <?php if (is_writable(osc_plugins_path())) { ?>
-                <form class="separate-top" action="<?php echo osc_admin_base_url(true); ?>" method="post"
+                <form action="<?php echo osc_admin_base_url(true); ?>" method="post"
                       enctype="multipart/form-data">
                     <input type="hidden" name="action" value="add_post"/>
                     <input type="hidden" name="page" value="plugins"/>
@@ -49,10 +49,7 @@ osc_current_admin_theme_path('parts/header.php'); ?>
                     )); ?>
                 </form>
             <?php } else { ?>
-                <div class="flashmessage flashmessage-error">
-                    <a class="btn ico btn-mini ico-close" href="#">×</a>
-                    <p><?php _e('Cannot install new plugin'); ?></p>
-                </div>
+                <?php osc_admin_callout('danger', __('Cannot install new plugin')); ?>
                 <p class="text">
                     <?php _e('The plugin folder is not writable on your server so you cannot upload '
                              . 'plugins from the administration panel. Please make the folder writable and try again.');
@@ -65,5 +62,5 @@ osc_current_admin_theme_path('parts/header.php'); ?>
             <?php } ?>
         </div>
     </div>
-</div>
+<?php osc_admin_body_close(); ?>
 <?php osc_current_admin_theme_path('parts/footer.php'); ?>

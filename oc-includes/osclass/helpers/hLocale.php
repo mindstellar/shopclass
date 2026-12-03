@@ -132,6 +132,29 @@ function osc_locale_name()
 }
 
 /**
+ * The name of an enabled language, for a message; its code when it has none or is not enabled.
+ *
+ * @param string $code e.g. en_US
+ *
+ * @return string
+ * @since 7.1.0
+ */
+function osc_locale_name_of(string $code): string
+{
+    try {
+        foreach (osc_get_locales() as $locale) {
+            if (($locale['pk_c_code'] ?? '') === $code && ($locale['s_name'] ?? '') !== '') {
+                return (string) $locale['s_name'];
+            }
+        }
+    } catch (\Throwable) {
+        // No database yet: the code is all there is.
+    }
+
+    return $code;
+}
+
+/**
  * The visitor's language row, or the first enabled language when theirs is not listed.
  *
  * @return array<string,mixed>
@@ -188,6 +211,24 @@ function osc_locale_thousands_sep()
 function osc_locale_text_direction()
 {
     return _osc_user_locale_row()['s_direction'];
+}
+
+/**
+ * The admin's language direction, 'rtl' or 'ltr'. The visitor's language plays no part; for the
+ * visitor's, see osc_locale_text_direction().
+ *
+ * @return string
+ */
+function osc_admin_locale_text_direction(): string
+{
+    $code = (string) osc_current_admin_locale();
+    foreach (osc_get_admin_locales() as $locale) {
+        if (($locale['pk_c_code'] ?? '') === $code) {
+            return ($locale['s_direction'] ?? '') === 'rtl' ? 'rtl' : 'ltr';
+        }
+    }
+
+    return 'ltr';
 }
 
 /**
@@ -321,4 +362,14 @@ function osc_current_admin_locale()
     }
 
     return osc_admin_language();
+}
+
+/**
+ * The language of the screen being drawn: the admin's inside the admin, the visitor's elsewhere.
+ *
+ * @return string Locale code
+ */
+function osc_current_ui_locale(): string
+{
+    return (string)(defined('OC_ADMIN') && OC_ADMIN ? osc_current_admin_locale() : osc_current_user_locale());
 }

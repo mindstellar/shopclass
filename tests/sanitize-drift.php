@@ -19,6 +19,9 @@
  *   blacklist entry must not block every name.
  * - Escape::js() must match osc_esc_js() line for line; the two-array
  *   str_replace() it used to call breaks under PHP 8.
+ * - Sanitize::title() keeps a title's punctuation; it only drops tags and control characters.
+ * - Options a caller passes to Sanitize::string(), float(), email() and encoded() reach
+ *   filter_var(): flags replace the defaults, `options` add to them.
  * - Every osc_sanitize_* helper forwards to Sanitize and gives the same output,
  *   including the cases where the two used to differ.
  *
@@ -39,6 +42,11 @@ harness_section('Sanitize::username() keeps dots');
 pin('a dotted username is kept as-is', 'john.doe', (new Sanitize())->username('john.doe'));
 pin('Formatting::username() forwards to it', (new Sanitize())->username(' Jo-hn  doe.x '), (new \mindstellar\utility\Formatting())->username(' Jo-hn  doe.x '));
 pin('Formatting::name() forwards to Sanitize::name()', (new Sanitize())->name('jOHN  o\'neil'), (new \mindstellar\utility\Formatting())->name('jOHN  o\'neil'));
+
+harness_section('Sanitize::title() keeps punctuation');
+
+pin('commas, brackets, slashes and ampersands stay', 'Mugs, set of 2 (blue) 10/12 &amp; more: 50% off!', (new Sanitize())->title('Mugs, set of 2 (blue) 10/12 & more: 50% off!'));
+pin('tags and control characters go, spaces collapse', 'Tee bold x', (new Sanitize())->title(" Tee <b>bold</b>\x07\n\t x "));
 
 harness_section('front-end username controllers call Sanitize::username(), not osc_sanitize_username()');
 
@@ -133,8 +141,13 @@ $cases    = array(
         ''      => 0,  // the helper returned ''
     )),
     'osc_sanitize_url' => array('url', array(
-        'https://a b.com/x' => 'https://ab.com/x',
-        ''                  => '',
+        'https://a b.com/x'   => 'https://ab.com/x',
+        ''                    => '',
+        '/a?b=1&c=2#d'        => '/a?b=1&c=2#d',
+        'mailto:a@b.c'        => 'mailto:a@b.c',
+        'javascript:alert(1)' => '',
+        'JavaScript :alert(1)' => '',
+        'data:text/html,x'    => '',
     )),
     'osc_sanitize_string' => array('slug', array(
         'Hello World!' => 'hello-world',
@@ -159,6 +172,16 @@ pin('osc_sanitize_text() walks arrays', array('a' => $sanitize->text($dirty)), o
 pin('osc_sanitize_html() matches Sanitize::richHtml()', '<p>hi</p>', osc_sanitize_html($dirty));
 pin('Sanitize::richHtml() keeps markup', '<p>hi</p>', $sanitize->richHtml($dirty));
 pin('Sanitize::html() still escapes, unlike richHtml()', '&lt;p&gt;', $sanitize->html('<p>'));
+
+harness_section('caller options reach filter_var()');
+
+$sanitize = new Sanitize();
+pin('string() keeps quotes by default', 'a"b', $sanitize->string('a"b'));
+pin('string() with flags 0 encodes them', 'a&quot;b', $sanitize->string('a"b', ['flags' => 0]));
+pin('string() takes bare int flags', 'a&quot;b', $sanitize->string('a"b', 0));
+pin('float() keeps the point by default', '1.5', $sanitize->float('1.5'));
+pin('float() with flags 0 drops it', '15', $sanitize->float('1.5', ['flags' => 0]));
+pin('email() still strips bad characters', 'a@b.test', $sanitize->email('a <@b.test'));
 
 harness_section('Escape::js() matches osc_esc_js()');
 

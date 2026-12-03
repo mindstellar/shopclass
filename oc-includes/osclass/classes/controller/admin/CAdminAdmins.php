@@ -16,6 +16,7 @@ if (!defined('ABS_PATH')) {
  * SPDX-License-Identifier: GPL-3.0-or-later
  */
 
+use mindstellar\admin\AdminNoticeFeed;
 use mindstellar\admin\BulkAction;
 use mindstellar\admin\form\AdminAccountForm;
 use mindstellar\admin\ListPaging;
@@ -189,7 +190,7 @@ class CAdminAdmins extends AdminSecBaseModel
         $isDeleted = \mindstellar\auth\AdminStore::delete($adminId);
 
         if ($isDeleted) {
-            osc_add_flash_ok_message(_m('The admin has been deleted correctly'), 'admin');
+            osc_add_flash_ok_message(_m('Admin deleted'), 'admin');
         } else {
             osc_add_flash_error_message(_m('The admin couldn\'t be deleted'), 'admin');
         }
@@ -385,6 +386,7 @@ class CAdminAdmins extends AdminSecBaseModel
             $stamp = (int)$id === (int)Session::getInstance()->_get('adminId') ? \mindstellar\auth\AdminPassword::stamp((int)$id) : null;
             if ($stamp !== null) {
                 Session::getInstance()->_set('adminStamp', $stamp);
+                \mindstellar\auth\AdminBrowsing::issue(['pk_i_id' => (int)$id, \mindstellar\auth\AuthStamp::COLUMN => $stamp]);
             }
         }
 
@@ -449,6 +451,7 @@ class CAdminAdmins extends AdminSecBaseModel
                 }
                 $session->_drop('admin2faSetup');
                 $session->_set('admin2faCodes', $codes);
+                AdminNoticeFeed::forget();
                 osc_add_flash_ok_message(_m('Two-step sign-in is on.'), 'admin');
                 break;
             case '2fa_codes':
@@ -456,6 +459,7 @@ class CAdminAdmins extends AdminSecBaseModel
                 break;
             case '2fa_off':
                 AdminTwoFactor::disable($target);
+                AdminNoticeFeed::forget();
                 osc_add_flash_ok_message(_m('Two-step sign-in is off.'), 'admin');
                 break;
         }

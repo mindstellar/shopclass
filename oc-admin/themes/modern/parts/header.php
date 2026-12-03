@@ -17,7 +17,7 @@ if ($oscSidebar !== 'collapsed') {
     $oscSidebar = 'expanded';
 } ?>
 <!DOCTYPE html>
-<html lang="<?php echo substr(osc_current_admin_locale(), 0, 2); ?>" data-bs-theme="<?php echo $oscAdminTheme; ?>" data-osc-sidebar="<?php echo $oscSidebar; ?>">
+<html lang="<?php echo osc_esc_html(substr(osc_current_admin_locale(), 0, 2)); ?>"<?php echo osc_admin_locale_text_direction() === 'rtl' ? ' dir="rtl"' : ''; ?> data-bs-theme="<?php echo $oscAdminTheme; ?>" data-osc-sidebar="<?php echo $oscSidebar; ?>">
 <head>
     <meta charset="utf-8">
     <title><?php echo osc_apply_filter('admin_title', osc_page_title() . ' - Shopclass'); ?></title>
@@ -57,12 +57,41 @@ if ($oscSidebar !== 'collapsed') {
         </nav>
         <main id="content-render" class="col">
             <header id="header" class="admin-topbar navbar navbar-expand-md">
-                <button class="navbar-toggler" type="button" data-osc-offcanvas="#sidebar-wrapper" aria-controls="sidebar-wrapper"
-                        aria-label="<?php echo osc_esc_html(__('Menu')); ?>">
-                    <div class="toggle-icon"><span></span><span></span><span></span></div>
+                <button class="navbar-toggler admin-topbar-btn admin-topbar-menu" type="button" data-osc-offcanvas="#sidebar-wrapper" aria-controls="sidebar-wrapper"
+                        aria-expanded="false" aria-label="<?php echo osc_esc_html(__('Open menu')); ?>"
+                        data-label-open="<?php echo osc_esc_html(__('Open menu')); ?>" data-label-close="<?php echo osc_esc_html(__('Close menu')); ?>">
+                    <i class="bi bi-list admin-topbar-menu-open" aria-hidden="true"></i>
                 </button>
+                <?php osc_admin_breadcrumb(); ?>
                 <ul class="navbar-nav admin-topbar-tools ms-auto">
+                    <?php if (!osc_is_moderator()) {
+                        $findLabel = osc_esc_html(__('Find a setting')); ?>
+                    <li class="nav-item admin-topbar-find" data-osc-find
+                        data-src="<?php echo osc_esc_html(osc_admin_base_url(true) . '?page=ajax&action=settings_index&v=' . \mindstellar\admin\SettingsSearch::version()); ?>"
+                        data-none="<?php echo osc_esc_html(__('No setting matches.')); ?>"
+                        data-count="<?php echo osc_esc_html(__('%d results')); ?>">
+                        <button type="button" class="admin-topbar-btn osc-find-open" aria-expanded="false"
+                                title="<?php echo $findLabel; ?>" aria-label="<?php echo $findLabel; ?>">
+                            <i class="bi bi-search" aria-hidden="true"></i>
+                        </button>
+                        <div class="osc-find-panel" role="search">
+                            <label class="visually-hidden" for="osc-find-input"><?php echo $findLabel; ?></label>
+                            <i class="bi bi-search osc-find-icon" aria-hidden="true"></i>
+                            <input type="search" id="osc-find-input" class="form-control form-control-sm" autocomplete="off"
+                                   placeholder="<?php echo $findLabel; ?>" role="combobox" aria-expanded="false"
+                                   aria-controls="osc-find-list" aria-autocomplete="list">
+                            <kbd class="osc-find-key" aria-hidden="true">/</kbd>
+                            <button type="button" class="osc-find-close" aria-label="<?php echo osc_esc_html(__('Close')); ?>">
+                                <i class="bi bi-x-lg" aria-hidden="true"></i>
+                            </button>
+                            <ul id="osc-find-list" class="osc-find-list" role="listbox" hidden></ul>
+                            <span class="visually-hidden osc-find-status" role="status" aria-live="polite"></span>
+                        </div>
+                        <script src="<?php echo osc_esc_html(osc_asset_url_versioned(osc_current_admin_theme_js_url('settings-find.js'))); ?>" defer></script>
+                    </li>
+                    <?php } ?>
                     <?php AdminToolbar::getInstance()->render(); ?>
+                    <?php require __DIR__ . '/notices-bell.php'; ?>
                     <li class="nav-item admin-topbar-divider" aria-hidden="true"></li>
                     <li class="nav-item">
                         <button type="button" id="oscThemeToggle" class="admin-topbar-btn"
@@ -104,10 +133,8 @@ if ($oscSidebar !== 'collapsed') {
                 <div class="col">
                     <?php osc_run_hook('admin_page_header'); ?>
                 </div>
-            </div>
-            <div id="help-wrapper" class="row">
-                <div class="col">
-                    <div id="help-box" class="pt-2 collapse">
+                <div id="help-box" class="collapse">
+                    <div id="help-wrapper">
                         <div class="help-callout" role="note">
                             <i class="bi bi-info-circle help-callout-icon" aria-hidden="true"></i>
                             <div class="help-callout-body">
@@ -121,11 +148,15 @@ if ($oscSidebar !== 'collapsed') {
                     </div>
                 </div>
             </div>
-            <div id="message-wrapper" class="row">
+            <div id="osc-live" class="visually-hidden">
+                <div data-osc-live="polite" role="status" aria-live="polite"></div>
+                <div data-osc-live="assertive" role="alert" aria-live="assertive"></div>
+            </div>
+            <div id="message-wrapper" class="row" data-osc-more="<?php echo osc_esc_html((string) json_encode(\mindstellar\admin\AdminText::pluralForms(static fn (int $n): string => _n('and %d more', 'and %d more', $n)))); ?>">
                 <div class="col">
                     <?php osc_show_flash_message('admin'); ?>
-                    <div id="jsMessage" class="jsMessage flashmessage flashmessage-info hide shadow-sm">
-                        <a class="btn ico btn-mini ico-close">×</a>
+                    <div id="jsMessage" class="jsMessage flashmessage flashmessage-info hide">
+                        <a class="btn ico btn-mini ico-close" data-oc-close-label="<?php echo osc_esc_html(__('Dismiss')); ?>">×</a>
                         <p></p>
                     </div>
                 </div>

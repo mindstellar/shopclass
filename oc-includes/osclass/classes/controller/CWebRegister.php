@@ -58,8 +58,17 @@ class CWebRegister extends BaseModel
                 $userActions = new UserActions(false);
                 $success     = $userActions->add();
                 if ($success == 1) {
-                    osc_add_flash_ok_message(_m('The user has been created. An activation email has been sent'));
-                    $this->redirectTo(osc_base_url());
+                    if (\mindstellar\mail\Mailer::secretLinksBlocked()) {
+                        osc_add_flash_warning_message(_m('The user has been created, but the activation email could not be sent. Please contact the site.'));
+                    } else {
+                        osc_add_flash_ok_message(_m('The user has been created. An activation email has been sent'));
+                    }
+                    // A checkout or listing page sent them here; the validate link takes them back.
+                    $return = osc_login_return_path();
+                    if ($return !== '') {
+                        osc_set_login_redirect(\mindstellar\auth\SignIn::returnUrl($return));
+                    }
+                    $this->redirectTo($return !== '' ? osc_user_login_url($return) : osc_base_url());
                 } elseif ($success == 2) {
                     osc_add_flash_ok_message(_m('Your account has been created successfully'));
                     Params::setParam('action', 'login_post');
@@ -69,7 +78,7 @@ class CWebRegister extends BaseModel
                     $do->doModel();
                 } else {
                     osc_add_flash_error_message($success);
-                    $this->redirectTo(osc_register_account_url());
+                    $this->redirectTo(osc_register_account_url(osc_login_return_path()));
                 }
                 break;
             case ('validate'):       //validate account
@@ -92,7 +101,7 @@ class CWebRegister extends BaseModel
                 osc_run_hook('validate_user', $user);
 
                 osc_add_flash_ok_message(_m('Your account has been validated'));
-                $this->redirectTo(osc_base_url());
+                $this->redirectTo(osc_pop_login_redirect() ?: osc_base_url());
                 break;
         }
     }

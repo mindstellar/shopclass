@@ -29,8 +29,8 @@ const SEARCH_EXPORTS_FIXTURE = __DIR__ . '/fixtures/search-exports.txt';
 /** Classes the scan follows calls into, by short name. */
 const SEARCH_EXPORTS_FILES = array(
     'CWebSearch'        => 'oc-includes/osclass/classes/controller/CWebSearch.php',
-    'SearchUriResolver' => 'oc-includes/osclass/classes/search/SearchUriResolver.php',
-    'SearchRunner'      => 'oc-includes/osclass/classes/search/SearchRunner.php',
+    'SearchUriResolver' => 'oc-includes/classes/search/SearchUriResolver.php',
+    'SearchRunner'      => 'oc-includes/classes/search/SearchRunner.php',
 );
 
 /**
@@ -190,9 +190,9 @@ $exports = array_values(array_map(
 ));
 pin('view exports', array(
     'search_uri', 'canonical', 'search_start', 'search_end', 'search_category', 'search_order_type',
-    'search_order', 'search_radius', 'search_near', 'search_pattern', 'search_from_user', 'search_total_pages', 'search_page',
+    'search_order', 'search_radius', 'search_near', 'search_bbox', 'search_pattern', 'search_from_user', 'search_total_pages', 'search_page',
     'search_has_pic', 'search_only_premium', 'search_country', 'search_region', 'search_city',
-    'search_price_min', 'search_price_max', 'search_total_items', 'items', 'search_show_as', 'search', 'search_extras',
+    'search_price_min', 'search_price_max', 'search_total_items', 'search_total_capped', 'items', 'search_show_as', 'search', 'search_extras',
     'search_alert', 'search_alert_subscribed', 'meta_noindex', 'canonical',
 ), $exports);
 

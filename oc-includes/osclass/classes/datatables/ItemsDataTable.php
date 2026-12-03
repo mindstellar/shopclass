@@ -13,6 +13,7 @@
  */
 
 use mindstellar\admin\ListPaging;
+use mindstellar\listing\ListingStatus;
 use mindstellar\search\SearchRunner;
 use mindstellar\utility\Sanitize;
 
@@ -31,6 +32,89 @@ class ItemsDataTable extends DataTable
      */
     private $mSearch;
     private $withFilters = false;
+
+    /**
+     * The filters a request applies, each with the link that drops it. The status tab is not
+     * one of them: the tab strip already shows it.
+     *
+     * @param array<string,mixed> $params       the request's parameters
+     * @param callable|null       $categoryName category id => its name
+     *
+     * @return list<array{label: string, value: string, url: string}>
+     * @since 7.1.0
+     */
+    public static function filterChips(array $params, ?callable $categoryName = null): array
+    {
+        $text = static fn (string $key): string => isset($params[$key]) && is_scalar($params[$key]) ? trim((string) $params[$key]) : '';
+        $flag = static fn (string $key, bool $on): string => $text($key) === ($on ? '1' : '0') ? __('ON') : __('OFF');
+        $categoryName ??= static function (string $id): string {
+            $row = \Category::getInstance()->findByPrimaryKey((int) $id);
+
+            return is_array($row) ? (string) ($row['s_name'] ?? $id) : $id;
+        };
+
+        // Each filter: its label, the shown value, and every parameter that goes with it.
+        $filters = array(
+            array(__('Pattern'), $text('sSearch'), array('sSearch')),
+            array(__('Category'), $text('catId') === '' ? '' : $categoryName($text('catId')), array('catId')),
+            array(__('Country'), $text('country') !== '' ? $text('country') : $text('countryId'), array('country', 'countryId', 'region', 'regionId', 'city', 'cityId')),
+            array(__('Region'), $text('region') !== '' ? $text('region') : $text('regionId'), array('region', 'regionId', 'city', 'cityId')),
+            array(__('City'), $text('city') !== '' ? $text('city') : $text('cityId'), array('city', 'cityId')),
+            array(__('Email'), $text('user'), array('user', 'userId')),
+            array(__('Item ID'), $text('itemId'), array('itemId')),
+            array(__('Premium'), $text('b_premium') === '' ? '' : $flag('b_premium', true), array('b_premium')),
+            array(__('Active'), $text('b_active') === '' ? '' : $flag('b_active', true), array('b_active')),
+            array(__('Block'), $text('b_enabled') === '' ? '' : $flag('b_enabled', false), array('b_enabled')),
+            array(__('Spam'), $text('b_spam') === '' ? '' : $flag('b_spam', true), array('b_spam')),
+        );
+        $keep = self::keptParams($params);
+
+        $chips = array();
+        foreach ($filters as [$label, $value, $keys]) {
+            if ($value === '') {
+                continue;
+            }
+            $chips[] = array(
+                'label' => $label,
+                'value' => $value,
+                'url'   => osc_admin_base_url(true) . '?' . http_build_query(array_diff_key($keep, array_flip($keys))),
+            );
+        }
+
+        return $chips;
+    }
+
+    /**
+     * The list's link for a status chip ('' is All), keeping the search, the filters and the order.
+     *
+     * @param array<string,mixed> $params
+     */
+    public static function statusUrl(array $params, string $status): string
+    {
+        $keep = self::keptParams($params);
+        unset($keep['status']);
+
+        return osc_admin_base_url(true) . '?' . http_build_query($keep + ($status !== '' ? array('status' => $status) : array()));
+    }
+
+    /**
+     * The request parameters that make up the current list: the page, its length and order, and every filter.
+     *
+     * @param array<string,mixed> $params
+     *
+     * @return array<string,string>
+     */
+    private static function keptParams(array $params): array
+    {
+        $keep = array('page' => 'items');
+        foreach (array('status', 'iDisplayLength', 'sort', 'direction', 'shortcut-filter', 'sSearch', 'catId', 'country', 'countryId', 'region', 'regionId', 'city', 'cityId', 'user', 'userId', 'itemId', 'b_premium', 'b_active', 'b_enabled', 'b_spam') as $key) {
+            if (isset($params[$key]) && is_scalar($params[$key]) && trim((string) $params[$key]) !== '') {
+                $keep[$key] = trim((string) $params[$key]);
+            }
+        }
+
+        return $keep;
+    }
 
     /**
      * Registers the row_class() filter so each listing row gets its status class.
@@ -98,8 +182,8 @@ class ItemsDataTable extends DataTable
         );
 
         $this->addColumn('status-border', '');
+        $this->addColumn('bulkactions', $this->bulkHeader());
         $this->addColumn('status', __('Status'));
-        $this->addColumn('bulkactions', '<input id="check_all" type="checkbox" />');
         $this->addColumn('image', __('Image'));
         $this->addColumn('title', __('Title'));
         $this->addColumn('user', __('User'));
@@ -191,6 +275,10 @@ class ItemsDataTable extends DataTable
                 $this->mSearch->addFlag('b_spam', $sanitizer->int($v) === 1);
                 $this->withFilters = true;
             }
+            if ($k === 'status' && $v === 'unpaid') {
+                $this->mSearch->addConditions(ListingStatus::heldSql(Item::getInstance()->getTableName() . '.'));
+                $this->withFilters = true;
+            }
             if ($k === 'user' && $v != '') {
                 $no_user_email = $v;
             }
@@ -258,21 +346,17 @@ class ItemsDataTable extends DataTable
 
                 // Options of each row
                 $options_more = array();
-                if ($aRow['b_active']) {
-                    $options_more[] = '<a href="' . osc_admin_base_url(true) . '?page=items&amp;action=status&amp;id='
-                        . $aRow['pk_i_id'] . '&amp;' . $csrf_token_url . '&amp;value=INACTIVE">' . __('Deactivate')
-                        . '</a>';
+                $rowLink      = static fn (string $query, string $label): string => '<a href="' . osc_admin_base_url(true)
+                    . '?page=items&amp;action=' . $query . '">' . $label . '</a>';
+                $status       = static fn (string $value, string $label): string => $rowLink(
+                    'status&amp;id=' . $aRow['pk_i_id'] . '&amp;' . $csrf_token_url . '&amp;value=' . $value,
+                    $label
+                );
+                if (osc_item_is_unpaid()) {
+                    $options_more[] = $rowLink('publish_free&amp;id=' . $aRow['pk_i_id'] . '&amp;' . $csrf_token_url, __('Publish without payment'));
                 } else {
-                    $options_more[] = '<a href="' . osc_admin_base_url(true) . '?page=items&amp;action=status&amp;id='
-                        . $aRow['pk_i_id'] . '&amp;' . $csrf_token_url . '&amp;value=ACTIVE">' . __('Activate')
-                        . '</a>';
-                }
-                if ($aRow['b_enabled']) {
-                    $options_more[] = '<a href="' . osc_admin_base_url(true) . '?page=items&amp;action=status&amp;id='
-                        . $aRow['pk_i_id'] . '&amp;' . $csrf_token_url . '&amp;value=DISABLE">' . __('Block') . '</a>';
-                } else {
-                    $options_more[] = '<a href="' . osc_admin_base_url(true) . '?page=items&amp;action=status&amp;id='
-                        . $aRow['pk_i_id'] . '&amp;' . $csrf_token_url . '&amp;value=ENABLE">' . __('Unblock') . '</a>';
+                    $options_more[] = $aRow['b_active'] ? $status('INACTIVE', __('Deactivate')) : $status('ACTIVE', __('Activate'));
+                    $options_more[] = $aRow['b_enabled'] ? $status('DISABLE', __('Block')) : $status('ENABLE', __('Unblock'));
                 }
                 if ($aRow['b_premium']) {
                     $options_more[] =
@@ -339,11 +423,10 @@ class ItemsDataTable extends DataTable
                 $actions = '<div class="actions">' . $auxOptions . '</div>' . PHP_EOL;
 
                 // fill a row
-                $row['bulkactions']   =
-                    '<input type="checkbox" name="id[]" value="' . $aRow['pk_i_id'] . '" active="' . $aRow['b_active']
-                    . '" blocked="' . $aRow['b_enabled'] . '"/>';
                 $status               = $this->get_row_status();
                 $row['status-border'] = '';
+                $row['bulkactions']   =
+                    $this->bulkCheckbox($aRow['pk_i_id'], $aRow['s_title'], 'id[]', array('active' => $aRow['b_active'], 'blocked' => $aRow['b_enabled']));
                 $row['status']        = $status['text'];
 
                 // A spam-quarantined listing has no user reports behind it (that is the
@@ -353,9 +436,11 @@ class ItemsDataTable extends DataTable
                 if ($aRow['b_spam']) {
                     $modLog = ItemModerationLog::getInstance()->latestForItem((int) $aRow['pk_i_id']);
                     if ($modLog !== null) {
-                        $moderationBadge = ' <span class="badge bg-warning text-dark" title="'
-                            . osc_esc_html(osc_format_date($modLog['dt_date'], osc_date_format() . ' ' . osc_time_format()))
-                            . '">' . osc_esc_html($this->moderationReasonLabel($modLog)) . '</span>';
+                        $moderationBadge = ' ' . \mindstellar\admin\ui\Form::statusBadge(
+                            'spam',
+                            osc_esc_html($this->moderationReasonLabel($modLog)),
+                            osc_format_date($modLog['dt_date'], osc_date_format() . ' ' . osc_time_format())
+                        );
                     }
                 }
                 $itemUrl    = osc_esc_html(osc_item_url());
@@ -367,7 +452,8 @@ class ItemsDataTable extends DataTable
                     ? '<img src="' . osc_esc_html($thumbUrl) . '" loading="lazy" alt=""/>'
                     : '<i class="bi bi-image" aria-hidden="true"></i>';
                 $row['image'] = '<a class="listing-thumb' . ($thumbUrl === '' ? ' listing-thumb--empty' : '')
-                    . '" href="' . $itemUrl . '" target="_blank" rel="noopener">' . $thumbInner . '</a>';
+                    . '" href="' . $itemUrl . '" target="_blank" rel="noopener" aria-label="'
+                    . osc_esc_html(osc_item_title()) . '">' . $thumbInner . '</a>';
 
                 // Title cell: the title link + row actions, with the moderation/spam
                 // keyword badge dropped to its own line below everything.
@@ -442,6 +528,13 @@ class ItemsDataTable extends DataTable
      */
     private function get_row_status()
     {
+        if (osc_item_is_unpaid()) {
+            return array(
+                'class' => 'status-unpaid',
+                'text'  => __('Waiting for payment')
+            );
+        }
+
         if (osc_item_is_spam()) {
             return array(
                 'class' => 'status-spam',
@@ -648,7 +741,7 @@ class ItemsDataTable extends DataTable
         $url_date       = $url_base . $arg_date;
         $url_expiration = $url_base . $arg_expiration;
 
-        $this->addColumn('bulkactions', '<input id="check_all" type="checkbox" />');
+        $this->addColumn('bulkactions', $this->bulkHeader());
         $this->addColumn('title', __('Title'));
         $this->addColumn('user', __('User'));
         // Distinct, deduplicated reporters (one vote per person) and the recorded
@@ -743,8 +836,7 @@ class ItemsDataTable extends DataTable
 
                 // fill a row
                 $row['bulkactions'] =
-                    '<input type="checkbox" name="id[]" value="' . $aRow['pk_i_id'] . '" active="' . $aRow['b_active']
-                    . '" blocked="' . $aRow['b_enabled'] . '"/>';
+                    $this->bulkCheckbox($aRow['pk_i_id'], $aRow['s_title'], 'id[]', array('active' => $aRow['b_active'], 'blocked' => $aRow['b_enabled']));
                 $row['title']       = '<a href="' . osc_esc_html(osc_item_url()) . '" target="_blank">' . osc_esc_html($title) . '</a>' . $actions;
                 $row['user']        = osc_esc_html($aRow['s_user_name']);
                 $row['reporters']   = $this->reportersCell((int) $aRow['pk_i_id']);
@@ -790,8 +882,7 @@ class ItemsDataTable extends DataTable
             $parts[] = osc_esc_html($reason) . ': ' . (int) $reasonCount;
         }
 
-        return '<span class="badge bg-secondary" title="' . osc_esc_html(implode(', ', $parts)) . '">'
-            . (int) $count . '</span>';
+        return trim(osc_admin_count((int) $count, '', implode(', ', $parts)));
     }
 
     /**
@@ -809,9 +900,11 @@ class ItemsDataTable extends DataTable
             return '';
         }
 
-        return '<span class="badge bg-warning text-dark" title="'
-            . osc_esc_html(osc_format_date($modLog['dt_date'], osc_date_format() . ' ' . osc_time_format())) . '">'
-            . osc_esc_html($this->moderationReasonLabel($modLog)) . '</span>';
+        return \mindstellar\admin\ui\Form::statusBadge(
+            'spam',
+            osc_esc_html($this->moderationReasonLabel($modLog)),
+            osc_format_date($modLog['dt_date'], osc_date_format() . ' ' . osc_time_format())
+        );
     }
 
     /**

@@ -15,19 +15,18 @@
 
 osc_admin_page(array(
     'section' => __('Appearance'),
+    'heading' => __('Add new theme'),
     'title'   => __('Add theme'),
     'help'    => __('Manually add Shopclass themes in .zip format. If you prefer, '
                     . 'you can manually upload the decompressed theme to <em>oc-content/themes</em>.'),
 ));
 
 osc_current_admin_theme_path('parts/header.php'); ?>
-<!-- themes list -->
-<div class="appearance">
-    <?php osc_admin_page_head(__('Add new theme')); ?>
+<?php osc_admin_body_open(array('class' => 'appearance')); ?>
     <div id="upload-themes" class="ui-osc-tabs-panel">
         <div class="form-horizontal">
             <?php if (is_writable(osc_themes_path())) { ?>
-                <form class="separate-top" action="<?php echo osc_admin_base_url(true); ?>" method="post"
+                <form action="<?php echo osc_admin_base_url(true); ?>" method="post"
                       enctype="multipart/form-data">
                     <input type="hidden" name="action" value="add_post"/>
                     <input type="hidden" name="page" value="appearance"/>
@@ -49,10 +48,7 @@ osc_current_admin_theme_path('parts/header.php'); ?>
                     )); ?>
                 </form>
             <?php } else { ?>
-                <div class="flashmessage flashmessage-error">
-                    <a class="btn ico btn-mini ico-close" href="#">×</a>
-                    <p><?php _e("Can't install a new theme"); ?></p>
-                </div>
+                <?php osc_admin_callout('danger', __("Can't install a new theme")); ?>
                 <p class="text">
                     <?php _e("The theme folder is not writable on your server so you can't upload themes from "
                              . "the administration panel. Please make the theme folder writable and try again."); ?>
@@ -64,6 +60,5 @@ osc_current_admin_theme_path('parts/header.php'); ?>
             <?php } ?>
         </div>
     </div>
-</div>
-<!-- /themes list -->
+<?php osc_admin_body_close(); ?>
 <?php osc_current_admin_theme_path('parts/footer.php'); ?>

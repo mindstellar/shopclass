@@ -1,6 +1,6 @@
 ---
 title: Key-value store
-description: "Keep small values by group and key without a table of your own: osc_kv_get(), osc_kv_set(), osc_kv_delete(), osc_kv_claim() and osc_kv_delete_group(), with expiry, JSON values and the key rules."
+description: "Keep small values by group and key without a table of your own: osc_kv_get(), osc_kv_set(), osc_kv_delete(), osc_kv_claim(), osc_kv_list() and osc_kv_delete_group(), with expiry, JSON values and the key rules."
 sidebar:
   order: 29
 ---
@@ -39,6 +39,7 @@ a bad group or key, and `mindstellar\database\DbException` when the query fails.
 | `osc_kv_set(string $group, string $key, $value, ?int $ttl = null): void` | Nothing. Replaces any value and expiry the key had. `$ttl` is seconds; `null` keeps it until deleted. |
 | `osc_kv_delete(string $group, string $key): bool` | `false` when there was nothing to remove. |
 | `osc_kv_claim(string $group, string $key, int $ttl, string $state = 'locked'): bool` | `true` for exactly one caller while the key is absent or expired. |
+| `osc_kv_list(string $group, int $limit = 100, ?string $updatedBefore = null, ?string $afterKey = null): array` | One page (at most 1000) of live keys in key order, as `{key, value, updated_at, expires_at}`. Pass the last key as `$afterKey` for the next page. `$updatedBefore` is a UTC `Y-m-d H:i:s`; a key never rewritten counts from its creation. |
 | `osc_kv_delete_group(string $group): int` | How many keys were removed. |
 
 ## Values
@@ -75,6 +76,7 @@ Name your group after your plugin slug, such as `acme`. Do not use a name core u
 | `alerts_sent` | How many alert e-mails went out, one key per day. |
 | `cron` | When the hourly, daily and weekly schedules last ran and next run. |
 | `email_change` | A pending e-mail change, one key per user. It expires after 7 days. |
+| `admin_notice` | The admin bell: stored notices, when each started, each admin's hides and the cached system checks. Use [`osc_add_admin_notice()`](/docs/developers/admin-notices/), not this group. |
 | `plugin_categories` | The categories each plugin is limited to, one key per plugin. |
 | `upload.…` | Photos uploaded before their listing is saved: one group per form or API user, expiring after 2 hours. Every group that starts with `upload.` is reserved. |
 
@@ -138,3 +140,10 @@ osc_add_hook(osc_plugin_path(__FILE__) . '_uninstall', static function () {
     osc_kv_delete_group('acme');
 });
 ```
+
+## Files
+
+For files, not rows, use `osc_plugin_data_path('acme')`. It returns
+`oc-content/plugin-data/acme/` with a trailing slash. Core makes the folder on first use and
+closes it to the web. It keeps its contents through plugin updates. It returns `''` when the slug
+is not a plain folder name or the folder cannot be made.

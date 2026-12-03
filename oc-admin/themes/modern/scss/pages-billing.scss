@@ -2,31 +2,89 @@
 // Billing
 // -----------------------------------------------------------------------------
 // Almost everything here is drawn from the shared patterns in ui-patterns.scss
-// and the existing table/panel/badge components. What remains is the two-column
-// detail layout and the balance figure — the only shapes billing needed that
+// and the existing table/panel/badge components. What remains is the phone order
+// of the detail panels and the balance figure — the only shapes billing needed that
 // nothing else in the admin has.
 // =============================================================================
 
-// A record on the left, the things you can do to it on the right. The side column
-// is fixed and narrow because it holds short forms and a number, not content;
-// giving it a fraction of the width would let it stretch on a wide monitor and
-// leave the reading column short.
-.billing-detail-grid {
-  align-items: start;
-  display: grid;
-  gap: 1.25rem;
-  grid-template-columns: minmax(0, 1fr) 22rem;
+// The billing detail body: a split body whose columns are gap stacks, so older panel margins
+// must not add to the gap. On a narrow screen the columns dissolve and the next step comes first.
+.billing-detail-grid.osc-body-split > * > :not(dialog) {
+  margin-block: 0;
+}
 
-  @media (max-width: 991.98px) {
-    grid-template-columns: minmax(0, 1fr);
+@media (max-width: 991.98px) {
+  .billing-detail-grid.osc-body-split > :is(div, aside) {
+    display: contents;
+  }
+
+  .billing-detail-grid .billing-detail-next {
+    order: -2;
+  }
+
+  .billing-detail-grid .billing-detail-summary {
+    order: -1;
   }
 }
 
-// Panels stacked in the side column are separate cards, so they need air between them.
-// Bootstrap's .card carries no bottom margin — it expects a grid gap to do this — and
-// without one, three cards share their borders and read as a single segmented block.
-.billing-detail-grid .widget-box + .widget-box {
-  margin-block-start: 1.25rem;
+.order-tracking-fields {
+  display: grid;
+  gap: .875rem;
+  grid-template-columns: minmax(0, 1fr);
+  margin-block-end: 1rem;
+}
+
+.order-parcel-edit > form {
+  padding-block-start: var(--osc-field-gap);
+}
+
+.order-refund-part-fields {
+  display: grid;
+  gap: .875rem;
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.order-refund-part-fields > .panel-subtitle:last-child {
+  margin-block-end: 0;
+}
+
+.order-carrier-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: .375rem;
+  margin-block-start: -.375rem;
+}
+
+.order-carrier-chip {
+  background-color: var(--osc-bench);
+  border: 1px solid var(--osc-rule-strong);
+  border-radius: $border-radius;
+  color: var(--osc-ink);
+  font-size: .8125rem;
+  line-height: 1.4;
+  padding: .25rem .625rem;
+  transition: background-color .15s ease-out, border-color .15s ease-out;
+
+  &:hover {
+    background-color: var(--osc-bench-warm);
+    border-color: var(--osc-bronze);
+  }
+
+  &:focus-visible {
+    outline: 2px solid var(--osc-bronze);
+    outline-offset: 2px;
+  }
+
+  &[aria-pressed="true"] {
+    background-color: var(--osc-bronze-tint);
+    border-color: var(--osc-bronze);
+    color: var(--osc-bronze);
+    font-weight: 600;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    transition: none;
+  }
 }
 
 // The counts beside the filters: "128 orders · 96 paid · 12 awaiting payment".
@@ -93,4 +151,83 @@
     width: 1%;
     white-space: nowrap;
   }
+
+  .col-numeric {
+    white-space: nowrap;
+  }
+}
+
+// Settings > Billing > Shop: the cash on delivery areas picker.
+.cod-areas {
+  max-width: 32rem;
+  position: relative;
+}
+
+.cod-areas-chips,
+.cod-areas-results {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.cod-areas-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: .375rem;
+
+  &:not(:empty) {
+    margin-block-end: .5rem;
+  }
+}
+
+.cod-chip {
+  align-items: center;
+  background: var(--bs-secondary-bg);
+  border: 1px solid var(--bs-border-color);
+  border-radius: 1rem;
+  display: inline-flex;
+  gap: .25rem;
+  padding: .125rem .25rem .125rem .75rem;
+}
+
+.cod-chip-x {
+  background: none;
+  border: 0;
+  color: var(--bs-secondary-color);
+  line-height: 1;
+  padding: .125rem .375rem;
+
+  &:hover,
+  &:focus-visible {
+    color: var(--bs-body-color);
+  }
+}
+
+.cod-areas-results {
+  background: var(--bs-body-bg);
+  border: 1px solid var(--bs-border-color);
+  border-radius: var(--bs-border-radius);
+  margin-block-start: .25rem;
+  max-height: 16rem;
+  overflow-y: auto;
+}
+
+.cod-result {
+  cursor: pointer;
+  display: flex;
+  gap: .5rem;
+  justify-content: space-between;
+  padding: .375rem .75rem;
+  text-align: start;
+  width: 100%;
+
+  &:hover,
+  &[aria-selected="true"] {
+    background: var(--bs-secondary-bg);
+  }
+}
+
+.cod-none {
+  color: var(--bs-secondary-color);
+  padding: .375rem .75rem;
 }

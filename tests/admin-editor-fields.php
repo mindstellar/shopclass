@@ -188,12 +188,9 @@ if (!function_exists('osc_plugins_path')) {
         return PLUGINS_PATH;
     }
 }
-if (!function_exists('osc_admin_base_url')) {
-    function osc_admin_base_url($index = false)
-    {
-        return 'https://example.test/oc-admin/index.php';
-    }
-}
+define('OSC_TEST_REAL_HOOKS', true);
+require_once __DIR__ . '/lib/admin-ui-stubs.php';
+
 if (!function_exists('osc_base_url')) {
     function osc_base_url($index = false)
     {
@@ -216,10 +213,45 @@ if (!function_exists('osc_enqueue_script')) {
     {
     }
 }
+if (!function_exists('osc_enqueue_style')) {
+    function osc_enqueue_style($id)
+    {
+    }
+}
 if (!function_exists('osc_item_url')) {
     function osc_item_url()
     {
         return 'https://example.test/a-red-bicycle_i42';
+    }
+}
+if (!function_exists('osc_is_shop_mode')) {
+    function osc_is_shop_mode()
+    {
+        return !empty($GLOBALS['fixtureShop']);
+    }
+}
+if (!function_exists('osc_weight_unit')) {
+    function osc_weight_unit(): string
+    {
+        return 'metric';
+    }
+}
+if (!function_exists('osc_mode_text')) {
+    function osc_mode_text(string $classifieds, string $shop): string
+    {
+        return osc_is_shop_mode() ? $shop : $classifieds;
+    }
+}
+if (!function_exists('osc_page_title')) {
+    function osc_page_title()
+    {
+        return 'Demo shop';
+    }
+}
+if (!function_exists('osc_contact_email')) {
+    function osc_contact_email()
+    {
+        return 'shop@example.test';
     }
 }
 if (!function_exists('osc_is_moderator')) {
@@ -246,6 +278,49 @@ if (!function_exists('osc_max_images_per_item')) {
         return 10;
     }
 }
+if (!function_exists('osc_item_price_required')) {
+    function osc_item_price_required(): bool
+    {
+        return false;
+    }
+}
+if (!function_exists('osc_item_photos_min')) {
+    function osc_item_photos_min(): int
+    {
+        return 0;
+    }
+}
+if (!function_exists('osc_item_place_from_list')) {
+    function osc_item_place_from_list(): bool
+    {
+        return false;
+    }
+}
+if (!function_exists('osc_item_required_location')) {
+    function osc_item_required_location(): string
+    {
+        return 'none';
+    }
+}
+if (!function_exists('osc_current_ui_locale')) {
+    function osc_current_ui_locale(): string
+    {
+        return 'en_US';
+    }
+}
+// Place names come back as stored: this test is about the form, not the translations.
+\mindstellar\container\Container::root()->instance(\mindstellar\location\LocationNames::class, new class () {
+    public function name(string $type, $id, string $locale, string $fallback): string
+    {
+        return $fallback;
+    }
+});
+if (!function_exists('osc_item_location_required')) {
+    function osc_item_location_required(string $place): bool
+    {
+        return false;
+    }
+}
 if (!function_exists('osc_max_characters_per_title')) {
     function osc_max_characters_per_title()
     {
@@ -262,12 +337,6 @@ if (!function_exists('osc_allowed_extension')) {
     function osc_allowed_extension()
     {
         return 'gif,jpg,png,webp';
-    }
-}
-if (!function_exists('osc_locale_thousands_sep')) {
-    function osc_locale_thousands_sep()
-    {
-        return ',';
     }
 }
 if (!function_exists('osc_locale_dec_point')) {
@@ -330,10 +399,16 @@ if (!function_exists('osc_csrf_token_url')) {
         return 'CSRFName=t&CSRFToken=t';
     }
 }
+if (!function_exists('adminLibraryUploadUrl')) {
+    function adminLibraryUploadUrl(): string
+    {
+        return osc_admin_base_url(true) . '?page=ajax&action=resource_upload&owner_type=library&owner_id=0&' . osc_csrf_token_url();
+    }
+}
 if (!function_exists('osc_page_template')) {
     function osc_page_template($id)
     {
-        return null;
+        return $id === 'builder' ? array('builder' => true, 'label' => 'Page builder') : null;
     }
 }
 if (!function_exists('osc_page_templates')) {
@@ -363,11 +438,37 @@ require_once __DIR__ . '/lib/stubs.php';
 require_once ABS_PATH . 'oc-includes/osclass/helpers/hUtils.php';
 require_once ABS_PATH . 'oc-includes/osclass/helpers/hItems.php';
 require_once ABS_PATH . 'oc-includes/osclass/helpers/hAdminUi.php';
+require_once ABS_PATH . 'oc-includes/osclass/helpers/hLocation.php';
 require_once ABS_PATH . 'oc-admin/themes/modern/parts/ui.php';
 
 /* ----------------------------------------------------------------------------
  * The child half: render one screen and print it.
  * ------------------------------------------------------------------------- */
+
+/**
+ * The summary PageBlocks::summary() hands the page form, for one builder screen.
+ *
+ * @param string $screen One of page-builder, page-builder-draft, page-builder-empty
+ *
+ * @return array
+ */
+function builder_summary(string $screen): array
+{
+    $url = 'https://example.test/oc-admin/index.php?page=pages&action=blocks&id=9';
+    if ($screen === 'page-builder-empty') {
+        return array('count' => 0, 'blocks' => array(), 'draft' => false, 'edit_url' => $url);
+    }
+
+    return array(
+        'count'    => 2,
+        'blocks'   => array(
+            array('name' => 'Intro <b>one</b>', 'type' => 'Heading', 'icon' => 'type-h1', 'hidden' => false),
+            array('name' => 'Quiet', 'type' => 'Rich text', 'icon' => 'text-left', 'hidden' => true),
+        ),
+        'draft'    => $screen === 'page-builder-draft',
+        'edit_url' => $url,
+    );
+}
 
 /**
  * Draw one of the four screens, the way its controller draws it.
@@ -380,6 +481,30 @@ function render_screen(string $screen): string
 {
     $view = View::getInstance();
 
+    // A refused save: one seller field and one title error, as the controller exports them.
+    if (str_ends_with($screen, '-err')) {
+        $view->_exportVariableToView('editorErrors', array('contactEmail' => 'Write a full address.', 'title' => 'Add a title.'));
+        $screen = substr($screen, 0, -4);
+    }
+    // A refused save as the listing service words it: one line per fault, each naming its
+    // field by pointer, and the title per locale.
+    if (str_ends_with($screen, '-refused')) {
+        $view->_exportVariableToView('editorErrors', array(
+            'Description too short (English).', 'Description too short (Hindi).', 'Category invalid.', 'City too short.',
+            'title' => array('en_US' => 'English: this listing needs a title', 'summary' => 'Add a title in at least one language.'),
+        ));
+        $view->_exportVariableToView('editorErrorFields', array('/description', '/description', '/category_id', '/city'));
+        $screen = substr($screen, 0, -8);
+    }
+    if (str_ends_with($screen, '-variants')) {
+        $GLOBALS['fixtureVariants'] = true;
+        $screen                     = substr($screen, 0, -9);
+    }
+    if (str_ends_with($screen, '-shop')) {
+        $GLOBALS['fixtureShop'] = true;
+        $screen                 = substr($screen, 0, -5);
+    }
+
     if ($screen === 'item-add' || $screen === 'item-edit') {
         $isNew = ($screen === 'item-add');
         $view->_exportVariableToView('new_item', $isNew);
@@ -389,6 +514,15 @@ function render_screen(string $screen): string
             $view->_exportVariableToView('resources', $GLOBALS['fixtureResources']);
         } else {
             $view->_exportVariableToView('resources', array());
+            if (!empty($GLOBALS['fixtureShop'])) {
+                $product = mindstellar\listing\ListingInput::productForm(0);
+                if (!empty($GLOBALS['fixtureVariants'])) {
+                    $product = array('hasOptions' => true, 'options' => array(array('name' => 'Size', 'values' => array('S'))), 'variants' => array(array(
+                        'values' => array('S'), 'photoId' => '', 'sku' => 'T-S', 'price' => '', 'compareAt' => '', 'stock' => '', 'weight' => '', 'shippingClass' => 'bulky',
+                    ))) + $product;
+                }
+                $view->_exportVariableToView('itemProduct', $product);
+            }
         }
 
         ob_start();
@@ -403,9 +537,17 @@ function render_screen(string $screen): string
         echo '<input type="text" name="plugin_meta_probe" value="from-a-plugin"/>';
     });
 
+    $page = $screen === 'page-edit' ? $GLOBALS['fixturePage'] : array();
+    if (str_starts_with($screen, 'page-builder')) {
+        $isNew = ($screen === 'page-builder-new');
+        $page  = $isNew ? array() : array('s_meta' => '{"template":"builder"}') + $GLOBALS['fixturePage'];
+        $view->_exportVariableToView('pageBlocks', $isNew ? null : builder_summary($screen));
+    }
+
     $view->_exportVariableToView('templates', array('landing'));
-    $view->_exportVariableToView('registeredTemplates', array());
-    $view->_exportVariableToView('page', $screen === 'page-edit' ? $GLOBALS['fixturePage'] : array());
+    $view->_exportVariableToView('registeredTemplates', str_starts_with($screen, 'page-builder')
+        ? array('builder' => array('builder' => true, 'label' => 'Page builder')) : array());
+    $view->_exportVariableToView('page', $page);
 
     ob_start();
     include ABS_PATH . 'oc-admin/themes/modern/pages/frm.php';
@@ -641,10 +783,10 @@ $itemEdit = array(
     'showEmail'            => array('checkbox', 'checked:1'),
     'ipAddress'            => array('text', '203.0.113.7'),
     // Location
-    'countryId'            => array('select', 'US'),
-    'region'               => array('text', 'California'),
+    'countryId'            => array('hidden', 'US'),
+    'region'               => array('hidden', ''),
     'regionId'             => array('hidden', '12'),
-    'city'                 => array('text', 'San Jose'),
+    'city'                 => array('text', 'San Jose, California'),
     'cityId'               => array('hidden', '340'),
     'cityArea'             => array('text', 'Downtown'),
     'zip'                  => array('text', '95110'),
@@ -775,6 +917,8 @@ harness_section('the page editor keeps the plugin hook inside the form');
 
 foreach (array('page-edit', 'page-add') as $screen) {
     pin_field($screen, 'plugin_meta_probe', 'text', 'from-a-plugin');
+    $probeParent = dom($screen)->query('//input[@name="plugin_meta_probe"]')->item(0)?->parentNode;
+    pin("$screen: page_meta output sits in a plain block div", array('div', ''), array($probeParent?->nodeName, $probeParent instanceof DOMElement ? $probeParent->getAttribute('class') : null));
 }
 
 harness_section('no field is disabled, on any screen');
@@ -791,6 +935,174 @@ foreach (array('item-edit', 'item-add', 'page-edit', 'page-add') as $screen) {
     }
     sort($disabled);
     pin($screen . ': no named control is disabled', array(), $disabled);
+}
+
+harness_section('shop mode and classifieds mode on the listing form');
+pin('classifieds: no sell fields', 0, dom('item-add')->query('//*[contains(@class,"osc-sell-fields")]')->length);
+pin('classifieds: no product controls', 0, count(controls('item-add', 'product[sell]')));
+pin('shop: the sell fields are there, in Price and stock', 1, dom('item-add-shop')->query('//*[@id="sec-price"]//*[contains(@class,"osc-sell-fields")]')->length);
+$sell = controls('item-add-shop', 'product[sell]');
+pin('shop: a new product starts ticked as sellable', true, $sell !== array() && $sell[count($sell) - 1]->hasAttribute('checked'));
+pin('shop: the contact name defaults to the shop', 'Demo shop', controls('item-add-shop', 'contactName')[0]->getAttribute('value'));
+pin('shop: the contact e-mail defaults to the shop e-mail', 'shop@example.test', controls('item-add-shop', 'contactEmail')[0]->getAttribute('value'));
+pin('classifieds: the contact fields start empty', '', controls('item-add', 'contactName')[0]->getAttribute('value'));
+check('shop: the form says product', strpos(screen('item-add-shop'), 'Add product') !== false);
+
+harness_section('the listing form is drawn as sections, in order');
+
+/**
+ * The ids of the sections drawn in the main column, in document order.
+ *
+ * @param string $screen
+ *
+ * @return string[]
+ */
+function section_ids(string $screen): array
+{
+    $ids = array();
+    foreach (dom($screen)->query('//*[@id="left-side"]//*[starts-with(@id,"sec-")]') as $node) {
+        $ids[] = $node->getAttribute('id');
+    }
+
+    return $ids;
+}
+
+$classifiedsOrder = array('sec-product', 'sec-photos', 'sec-price', 'sec-details', 'sec-location', 'sec-seller');
+$shopOrder        = array('sec-product', 'sec-photos', 'sec-price', 'sec-options', 'sec-shipping', 'sec-details', 'sec-location', 'sec-seller');
+foreach (array('item-add' => $classifiedsOrder, 'item-edit' => $classifiedsOrder, 'item-add-shop' => $shopOrder, 'item-edit-shop' => $shopOrder) as $screen => $order) {
+    pin("$screen: the sections, in order", $order, section_ids($screen));
+    check("$screen: #plugin-hook sits in Details", dom($screen)->query('//*[@id="sec-details"]//*[@id="plugin-hook"]')->length === 1);
+    check("$screen: and is still inside the form", id_in_form($screen, 'plugin-hook'));
+    check("$screen: the price sits in its section", dom($screen)->query('//*[@id="sec-price"]//input[@id="price"]')->length === 1);
+    check("$screen: the contact e-mail sits in Seller", dom($screen)->query('//*[@id="sec-seller"]//input[@id="contactEmail"]')->length === 1);
+    check("$screen: the place field sits in Location", dom($screen)->query('//*[@id="sec-location"]//input[@name="city"][@role="combobox"]')->length === 1);
+
+    $rail = array();
+    foreach (dom($screen)->query('//*[@id="right-side"]/*') as $node) {
+        $rail[] = $node->getAttribute('class');
+    }
+    pin("$screen: the rail holds Publishing and the section list", 2, count($rail));
+    check("$screen: Publishing comes first", isset($rail[0]) && str_contains($rail[0], 'osc-publish'));
+    check("$screen: then the section list", isset($rail[1]) && str_contains($rail[1], 'osc-toc'));
+    pin("$screen: Publishing is titled so", 'Publishing', trim((string)dom($screen)->query('//*[@id="right-side"]//*[contains(@class,"osc-publish")]//h3')->item(0)?->textContent));
+
+    $links = array();
+    foreach (dom($screen)->query('//*[contains(@class,"osc-toc")]//a') as $node) {
+        $links[] = ltrim($node->getAttribute('href'), '#');
+    }
+    pin("$screen: the section list links every section drawn", $order, $links);
+
+    check("$screen: the save bar offers Cancel back to the list",
+        dom($screen)->query('//*[contains(@class,"form-actions")]//a[normalize-space(.)="Cancel"][@href="https://example.test/oc-admin/index.php?page=items"]')->length === 1);
+}
+
+foreach (array('item-add', 'item-edit') as $screen) {
+    pin("$screen: classifieds posts no product field", 0, dom($screen)->query('//*[starts-with(@name,"product[")]')->length);
+    pin("$screen: classifieds draws Location open, not folded", 0, dom($screen)->query('//details[@id="sec-location" or @id="sec-seller"]')->length);
+    pin("$screen: the form says which mode it is in", 'classifieds', dom($screen)->query('//*[@id="adminItemForm"]/@data-osc-mode')->item(0)?->nodeValue);
+}
+pin('item-add-shop: the form says which mode it is in', 'shop', dom('item-add-shop')->query('//*[@id="adminItemForm"]/@data-osc-mode')->item(0)?->nodeValue);
+pin('item-add: the form says it is new', '1', dom('item-add')->query('//*[@id="adminItemForm"]/@data-osc-new')->item(0)?->nodeValue);
+pin('item-edit: the form says it is not', '0', dom('item-edit')->query('//*[@id="adminItemForm"]/@data-osc-new')->item(0)?->nodeValue);
+
+harness_section('shop mode folds Location and Seller until they hold an error');
+
+foreach (array('sec-location', 'sec-seller') as $id) {
+    $node = dom('item-add-shop')->query('//*[@id="' . $id . '"]')->item(0);
+    pin("item-add-shop: #$id is a details", 'details', $node?->nodeName);
+    check("item-add-shop: #$id starts closed", $node instanceof DOMElement && !$node->hasAttribute('open'));
+}
+$seller   = dom('item-add-shop-err')->query('//*[@id="sec-seller"]')->item(0);
+$location = dom('item-add-shop-err')->query('//*[@id="sec-location"]')->item(0);
+check('item-add-shop-err: Seller holds an error, so it is open', $seller instanceof DOMElement && $seller->hasAttribute('open'));
+check('item-add-shop-err: Location holds none, so it stays closed', $location instanceof DOMElement && !$location->hasAttribute('open'));
+pin('item-add-shop-err: Seller says how many to fix', '1 to fix',
+    trim((string)dom('item-add-shop-err')->query('//*[@id="sec-seller"]//*[contains(@class,"osc-panel-hint") and contains(@class,"is-error")]')->item(0)?->textContent));
+pin('item-add-shop-err: so does Product', '1 to fix',
+    trim((string)dom('item-add-shop-err')->query('//*[@id="sec-product"]//*[contains(@class,"osc-panel-hint") and contains(@class,"is-error")]')->item(0)?->textContent));
+pin('item-add-shop-err: Price has nothing to fix', 0,
+    dom('item-add-shop-err')->query('//*[@id="sec-price"]//*[contains(@class,"is-error")]')->length);
+
+$fixOf = static fn (string $screen, string $id): string => trim((string)dom($screen)->query('//*[@id="' . $id . '"]//*[contains(@class,"osc-panel-hint") and contains(@class,"is-error")]')->item(0)?->textContent);
+check('item-add-shop-refused: the banner counts five', str_contains((string)dom('item-add-shop-refused')->query('//*[@id="error_list"]//strong')->item(0)?->textContent, '5 things'));
+pin('item-add-shop-refused: Product holds the title, both descriptions and the category', '4 to fix', $fixOf('item-add-shop-refused', 'sec-product'));
+pin('item-add-shop-refused: Location holds the city', '1 to fix', $fixOf('item-add-shop-refused', 'sec-location'));
+$location = dom('item-add-shop-refused')->query('//*[@id="sec-location"]')->item(0);
+pin('item-add-shop-refused: the city refusal shows under the place field', 'City too short.', trim((string)dom('item-add-shop-refused')->query('//*[@id="sec-location"]//p[@id="city-error"]')->item(0)?->textContent));
+check('item-add-shop-refused: so the folded Location opens', $location instanceof DOMElement && $location->hasAttribute('open'));
+
+harness_section('Sell online is a switch that still posts product[sell]');
+
+foreach (array('item-add-shop', 'item-edit-shop') as $screen) {
+    $sell = controls($screen, 'product[sell]');
+    pin("$screen: two controls carry product[sell]", 2, count($sell));
+    pin("$screen: the hidden 0 comes first", array('hidden', '0'), isset($sell[0]) ? array($sell[0]->getAttribute('type'), $sell[0]->getAttribute('value')) : null);
+    pin("$screen: then the switch", array('checkbox', 'product-sell', 'switch', '1'), isset($sell[1])
+        ? array($sell[1]->getAttribute('type'), $sell[1]->getAttribute('id'), $sell[1]->getAttribute('role'), $sell[1]->getAttribute('value'))
+        : null);
+    check("$screen: Sell online is drawn as the same switch as the options one",
+        dom($screen)->query('//div[contains(@class,"form-check") and contains(@class,"form-switch")]/input[@id="product-sell"][contains(@class,"form-check-input")]/following-sibling::label[@for="product-sell"][@class="form-check-label"]/following-sibling::div[@class="form-text"]')->length === 1);
+    foreach (array('product-compareAt', 'product-sku', 'product-stock') as $id) {
+        check("$screen: #$id sits in Price and stock, shown only for a plain sellable product",
+            dom($screen)->query('//*[@id="sec-price"]//*[@data-osc-needs-sell]//*[@data-variant-default]//input[@id="' . $id . '"]')->length === 1);
+    }
+    check("$screen: no node is toggled by both Sell online and the options switch",
+        dom($screen)->query('//*[@data-osc-needs-sell][@data-variant-default or @data-variant-with-options]')->length === 0);
+    check("$screen: the weight sits in Shipping, for a plain physical product",
+        dom($screen)->query('//*[@id="sec-shipping"]//*[@data-osc-physical-only]//*[@data-variant-default]//input[@id="product-weight"]')->length === 1);
+    check("$screen: the shipping class sits in Shipping",
+        dom($screen)->query('//*[@id="sec-shipping"]//*[@data-osc-physical-only]//input[@id="product-shippingClass"]')->length === 1);
+    check("$screen: the options switch and editor sit in Options",
+        dom($screen)->query('//*[@id="sec-options"]//input[@id="product-has-options"]')->length === 1
+        && dom($screen)->query('//*[@id="sec-options"]//*[@data-variant-editor]')->length === 1);
+    foreach (array('sec-options', 'sec-shipping') as $id) {
+        check("$screen: #$id needs Sell online", dom($screen)->query('//*[@id="' . $id . '"][@data-osc-needs-sell]')->length === 1);
+    }
+    check("$screen: a quiet line for a product not sold online", dom($screen)->query('//*[@id="sec-price"]//*[@data-osc-not-selling]')->length === 1);
+    check("$screen: a line for a digital product", dom($screen)->query('//*[@id="sec-shipping"]//*[@data-osc-digital-only]')->length === 1);
+    check("$screen: notes for a product with options", dom($screen)->query('//*[@data-variant-with-options]')->length === 2);
+}
+
+harness_section('each option row has its own shipping class');
+
+$ship = controls('item-add-shop-variants', 'product[variants][0][shippingClass]');
+pin('item-add-shop-variants: a visible text box holds the row\'s class', array(1, 'text', 'bulky', '40'), array(
+    count($ship), $ship[0]?->getAttribute('type'), $ship[0]?->getAttribute('value'), $ship[0]?->getAttribute('maxlength'),
+));
+check('item-add-shop-variants: the rows have a Shipping class column',
+    dom('item-add-shop-variants')->query('//table[contains(@class,"osc-variant-table")]//th[.="Shipping class"]')->length === 1);
+check('a row added in the browser gets the same box',
+    preg_match("/var FIELDS = \\[[^\\]]*'shippingClass'/", (string) file_get_contents(ABS_PATH . 'oc-admin/themes/modern/js/variants.js')) === 1);
+
+harness_section('page form: the Blocks card is a summary');
+
+$editUrl = 'https://example.test/oc-admin/index.php?page=pages&action=blocks&id=9';
+$q       = dom('page-builder');
+check('page-builder: Edit blocks links to the blocks screen',
+    $q->query('//a[@id="page-blocks-edit"][@href="' . $editUrl . '"]')->length === 1);
+check('page-builder: the count line says how many blocks',
+    str_contains((string) $q->query('//*[contains(@class,"page-blocks-line")]')->item(0)?->textContent, '2 blocks'));
+check('page-builder: one chip per block', $q->query('//ul[contains(@class,"page-blocks-chips")]/li')->length === 2);
+check('page-builder: a block name is escaped',
+    str_contains(screen('page-builder'), 'Intro &lt;b&gt;one&lt;/b&gt;') && !str_contains(screen('page-builder'), 'Intro <b>one'));
+check('page-builder: a hidden block says so',
+    str_contains((string) $q->query('//ul[contains(@class,"page-blocks-chips")]/li')->item(1)?->textContent, '(hidden)')
+    && !str_contains((string) $q->query('//ul[contains(@class,"page-blocks-chips")]/li')->item(0)?->textContent, '(hidden)'));
+check('page-builder: no draft note without a draft', $q->query('//*[@id="page-blocks-draft"]')->length === 0);
+check('page-builder-draft: the draft note shows',
+    dom('page-builder-draft')->query('//*[@id="page-blocks-draft"][@role="status"]')->length === 1);
+check('page-builder-empty: a quiet line, still an Edit blocks button',
+    str_contains(screen('page-builder-empty'), 'No blocks yet.')
+    && dom('page-builder-empty')->query('//a[@id="page-blocks-edit"]')->length === 1
+    && dom('page-builder-empty')->query('//ul[contains(@class,"page-blocks-chips")]/li')->length === 0);
+check('page-builder-new: blocks are edited after the first save, with no Edit blocks',
+    str_contains(screen('page-builder-new'), 'Blocks are edited after you save the page with the Page builder template.')
+    && dom('page-builder-new')->query('//*[@id="page-blocks-edit"]')->length === 0);
+
+foreach (array('page-builder', 'page-builder-draft', 'page-builder-empty', 'page-builder-new') as $screen) {
+    foreach (array('pageBlockDialog', 'pageBlockForm', 'page_block_', 'page_builder_id', 'js-page-block') as $gone) {
+        check("$screen: no $gone", !str_contains(screen($screen), $gone));
+    }
 }
 
 exit(harness_result());

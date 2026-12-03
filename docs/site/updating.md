@@ -20,8 +20,16 @@ easier to undo when you can put them back.
 
 1. Open **Admin → Tools → Upgrade Shopclass**.
 2. If a release is available, the page offers it with its changelog.
-3. Press update and wait. The updater downloads the package, replaces core
-   files, and runs any pending database migrations.
+3. Press update and wait. The updater downloads the package and replaces the core
+   files. The page then moves on by itself and runs any pending database migrations.
+
+On a new X.Y release (7.1 to 7.2), `oc-admin` and `oc-includes` are replaced whole, so
+files the release dropped are gone. Keep your own files in `oc-content`. A patch
+release (7.1.0 to 7.1.1) copies the files over the old ones.
+
+Some releases need a newer version first. The page then says, for example, "Shopclass
+7.2.0 needs version 7.1.0 or newer first", and offers the newest release you can take
+now. Update to it, then update again.
 
 That is the whole procedure on a healthy install.
 
@@ -37,6 +45,9 @@ the one that owns the files (often `nobody`). **Tools → System info → Server
 php oc-cli.php core:update
 ```
 
+The updater also refuses a release that needs a newer PHP than your server runs, before it
+changes anything.
+
 ## Update channel and automatic security updates
 
 **Settings → General → Software updates** has two choices:
@@ -48,7 +59,18 @@ php oc-cli.php core:update
   security release for the version you run (6.4.1 on a 6.4.0 site, never 6.5.0) once
   it is a day old, and e-mails the contact address whether it worked. A failed
   attempt is not repeated; update from the admin instead. If your cron runs from the
-  command line, restart PHP-FPM after the e-mail arrives.
+  command line, restart PHP-FPM after the e-mail arrives. A release that needs a newer
+  version first is never installed this way.
+
+## Upgrading to 7.1.0 specifically
+
+7.1.0 needs **PHP 8.2 or newer**. PHP 8.0 and 8.1 no longer get security fixes.
+Check **Tools → System info → Server** before you update, and ask your host to move
+the site to PHP 8.2 or newer first.
+
+From 7.0.4 the updater checks this for you. On PHP 8.0 or 8.1 it refuses the update
+before it changes any file, and the site keeps running on 7.0.x. Older 7.0 updaters
+do not check, so update to 7.0.4 first.
 
 ## Upgrading to 6.4.0 specifically
 
@@ -201,6 +223,14 @@ php oc-cli.php db:upgrade
 `db:upgrade` runs the pending migrations and nothing else. Run it again to finish
 an interrupted update. If the database is still missing a table, column or index
 afterwards, `php oc-cli.php db:repair` (or **Tools → System info → Database**) adds it.
+
+The update builds the filter index inline for up to 5,000 listings (at most 20 seconds). The rest is built by
+a background job, which large sites wait on cron or the worker to run (automatic cron runs it every five minutes). Until the index is ready, custom-field and option filters give complete results but run
+slower. A plugin that writes
+`t_item_meta` with raw SQL leaves the index stale until you run `php oc-cli.php search:reindex` or use **Rebuild filter index** under
+**Tools → System info → Database**.
+
+Updated sites keep exact search counts until you change **Listings → Settings → Search count limit**.
 
 ### 4. Check the site
 

@@ -85,6 +85,10 @@ osc_add_hook('admin_footer', static function () use ($selfUpdateOff, $isAvailabl
                     // A fatal error or a timeout mid-run answers with something other than JSON.
                     if (!json || typeof json !== 'object') {
                         report(verdict('warning', t.noReply));
+                    } else if (json.error == 0 && typeof json.next === 'string') {
+                        // The database step runs on its own page, in a request that loads the new files.
+                        report(verdict('success', json.message));
+                        window.location.assign(json.next);
                     } else if (json.error == 0) {
                         report(verdict('success', t.upgraded, {label: t.notes, url: t.notesUrl}));
                     } else {
@@ -194,15 +198,6 @@ osc_add_hook('admin_footer', static function () use ($selfUpdateOff, $isAvailabl
     <?php
 });
 
-// The files backup moved to Tools > Backup and restore; old links to it follow. Remove in 7.0.
-osc_add_hook('admin_footer', static function () { ?>
-    <script>
-        if (location.hash === '#backup-files') {
-            location.replace(<?php echo json_encode(osc_admin_base_url(true) . '?page=tools&action=backup'); ?>);
-        }
-    </script>
-<?php });
-
 /**
  * Filter callback for `render-wrapper`: the CSS class the page wrapper renders with.
  *
@@ -215,21 +210,25 @@ function render_offset()
 
 osc_admin_page(array(
     'section' => __('Tools'),
+    'heading' => __('Upgrade Shopclass'),
     'title'   => __('Upgrade'),
     'help'    => __("Check to see if you're using the latest version of Shopclass. If you're not, "
                     . 'the system will let you know so you can update and use the newest features.'),
 ));
 
-osc_current_admin_theme_path('parts/header.php'); ?>
-    <?php osc_admin_page_head(__('Upgrade Shopclass')); ?>
-    <div class="upgrade-tool">
+osc_current_admin_theme_path('parts/header.php');
+osc_admin_body_open(array('class' => 'upgrade-tool')); ?>
         <p class="form-intro">
             <?php
-            printf(
-                osc_esc_html(__('Your Shopclass installation can be auto-upgraded. %1$s: the database and oc-content. You can also upgrade Shopclass manually, more information in the %2$s.')),
-                '<a href="' . osc_esc_html(osc_admin_base_url(true) . '?page=tools&action=backup') . '">' . osc_esc_html(__('Back up first')) . '</a>',
-                '<a href="https://docs.mindstellar.com/">' . osc_esc_html(__('Documentation')) . '</a>'
-            );
+            if ($selfUpdateOff) {
+                _e('This site runs from a container image. It is updated by deploying a newer image, not from this screen.');
+            } else {
+                printf(
+                    osc_esc_html(__('Your Shopclass installation can be auto-upgraded. %1$s: the database and oc-content. You can also upgrade Shopclass manually, more information in the %2$s.')),
+                    '<a href="' . osc_esc_html(osc_admin_base_url(true) . '?page=tools&action=backup') . '">' . osc_esc_html(__('Back up first')) . '</a>',
+                    '<a href="' . osc_esc_html(\mindstellar\utility\ProjectLinks::DOCS) . '">' . osc_esc_html(__('Documentation')) . '</a>'
+                );
+            }
             ?>
         </p>
         <div id="steps_div">
@@ -242,7 +241,8 @@ osc_current_admin_theme_path('parts/header.php'); ?>
                 } elseif ($selfUpdateOff) {
                     osc_admin_verdict(array(array(
                         'tone' => 'info',
-                        'text' => __('This installation runs from a container image. Update by deploying a newer image tag; the database is migrated automatically when the container starts.'),
+                        'text' => __('This installation runs from a container image. Update by deploying a newer image tag; the database is migrated automatically when the container starts.')
+                            . ' ' . BuildInfo::imageUpdateText((string) osc_get_preference('version'), $isAvailable ? $remoteVersion : ''),
                     )));
                 } elseif (!$isAvailable && $waiting !== null) {
                     osc_admin_verdict(array(array(
@@ -291,11 +291,14 @@ osc_current_admin_theme_path('parts/header.php'); ?>
                         ) . '</p>',
                         'confirm'   => sprintf(__('Upgrade to %s'), $remoteVersion),
                     )); ?>
-                    <section class="upgrade-tool-notes" id="upgrade-release-notes" hidden>
-                        <?php osc_admin_form_section(sprintf(__("What's new in %s"), $remoteVersion), array('spaced' => true)); ?>
-                    </section>
+                    <?php osc_admin_section(sprintf(__("What's new in %s"), $remoteVersion), array(
+                        'class' => 'upgrade-tool-notes',
+                        'id'    => 'upgrade-release-notes',
+                        'attrs' => array('hidden' => 'hidden'),
+                    ));
+                    osc_admin_section_close(); ?>
                 <?php } ?>
             </div>
         </div>
-    </div>
+<?php osc_admin_body_close(); ?>
 <?php osc_current_admin_theme_path('parts/footer.php'); ?>

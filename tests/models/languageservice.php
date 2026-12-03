@@ -30,6 +30,8 @@ require_once dirname(__DIR__, 2) . '/oc-includes/osclass/helpers/hHttpCache.php'
 require_once dirname(__DIR__, 2) . '/oc-includes/osclass/utils.php';
 require_once dirname(__DIR__, 2) . '/oc-includes/osclass/helpers/hKv.php';
 require_once dirname(__DIR__, 2) . '/oc-includes/osclass/locales.php';
+require_once dirname(__DIR__, 2) . '/oc-includes/osclass/helpers/hSanitize.php';
+require_once dirname(__DIR__, 2) . '/oc-includes/osclass/helpers/hMessages.php';
 
 use mindstellar\exception\ConflictException;
 use mindstellar\language\LanguageService;
@@ -37,6 +39,28 @@ use mindstellar\language\LocaleStore;
 
 if (!function_exists('_m')) {
     function _m($text)
+    {
+        return $text;
+    }
+}
+
+if (!defined('OSC_DEBUG')) {
+    define('OSC_DEBUG', false);
+}
+if (!function_exists('osc_admin_base_url')) {
+    function osc_admin_base_url($withIndex = false)
+    {
+        return 'http://admin.test/oc-admin/' . ($withIndex ? 'index.php' : '');
+    }
+}
+if (!function_exists('_mn')) {
+    function _mn($single, $plural, $count)
+    {
+        return $count === 1 ? $single : $plural;
+    }
+}
+if (!function_exists('__')) {
+    function __($text)
     {
         return $text;
     }
@@ -73,6 +97,8 @@ foreach (array('aa_AA', 'bb_BB', 'cc_CC', 'ee_EE') as $code) {
 }
 $admin->query("DELETE FROM " . DB_TABLE_PREFIX . "t_preference WHERE s_section = 'osclass' AND s_name = 'language'");
 $admin->query("INSERT INTO " . DB_TABLE_PREFIX . "t_preference (s_section, s_name, s_value, e_type) VALUES ('osclass', 'language', 'aa_AA', 'STRING')");
+$admin->query("DELETE FROM " . DB_TABLE_PREFIX . "t_preference WHERE s_section = 'osclass' AND s_name = 'admin_language'");
+$admin->query("INSERT INTO " . DB_TABLE_PREFIX . "t_preference (s_section, s_name, s_value, e_type) VALUES ('osclass', 'admin_language', 'aa_AA', 'STRING')");
 osc_reset_preferences();
 
 $row = static function (string $code) use ($admin, $table): ?array {
@@ -109,6 +135,67 @@ try {
 check('the default language cannot be disabled', $refused !== null && str_contains($refused, 'aa_AA'));
 pin('...and stays on', '1', (string) $row('aa_AA')['b_enabled']);
 
+harness_section('Make default');
+
+$refusedDefault = static function (string $code) use ($service): bool {
+    try {
+        $service->makeDefault($code);
+    } catch (ConflictException $e) {
+        return true;
+    }
+
+    return false;
+};
+check('a language off for the website cannot be the default', $refusedDefault('cc_CC'));
+check('an unknown code cannot be the default', $refusedDefault('zz_ZZ'));
+osc_reset_preferences();
+pin('...and the default stays', 'aa_AA', osc_language());
+LocaleStore::update('bb_BB', array('b_enabled' => 1));
+$service->makeDefault('bb_BB');
+osc_reset_preferences();
+pin('a language on for the website becomes the default', 'bb_BB', osc_language());
+$service->makeDefault('aa_AA');
+osc_reset_preferences();
+
+LocaleStore::update('bb_BB', array('b_enabled' => 0, 'b_enabled_bo' => 0));
+$refusedAdmin = false;
+try {
+    $service->makeDefault('bb_BB', true);
+} catch (ConflictException $e) {
+    $refusedAdmin = true;
+}
+check('a language off for oc-admin cannot be the admin default', $refusedAdmin);
+LocaleStore::update('bb_BB', array('b_enabled_bo' => 1));
+$service->makeDefault('bb_BB', true);
+osc_reset_preferences();
+pin('a language on for oc-admin becomes the admin default, the site default unchanged', array('bb_BB', 'aa_AA'), array(osc_admin_language(), osc_language()));
+$adminRefused = null;
+try {
+    $service->disable('bb_BB', true);
+} catch (ConflictException $e) {
+    $adminRefused = $e->getMessage();
+}
+check('the admin default cannot be disabled for oc-admin', $adminRefused !== null && str_contains($adminRefused, 'bb_BB'));
+pin('the admin default cannot be deleted', LanguageService::IS_DEFAULT, $service->delete('bb_BB', 'cc_CC'));
+$service->makeDefault('aa_AA', true);
+osc_reset_preferences();
+
+harness_section('Default fallback');
+
+$setPref = static function (string $name, string $value) use ($admin): void {
+    $admin->query("UPDATE " . DB_TABLE_PREFIX . "t_preference SET s_value = '" . $admin->real_escape_string($value) . "' WHERE s_section = 'osclass' AND s_name = '" . $name . "'");
+    osc_reset_preferences();
+};
+$setPref('language', 'zz_ZZ');
+pin('a default that is not a language on falls back to the first one on', 'aa_AA', osc_language());
+$setPref('language', '');
+pin('...and so does an empty default', 'aa_AA', osc_language());
+$setPref('admin_language', 'zz_ZZ');
+pin('the admin default falls back the same way', 'aa_AA', osc_admin_language());
+$setPref('language', 'aa_AA');
+$setPref('admin_language', 'aa_AA');
+pin('a valid default is used as saved', array('aa_AA', 'aa_AA'), array(osc_language(), osc_admin_language()));
+
 harness_section('Delete');
 
 pin('the language the admin is using is refused', LanguageService::IS_CURRENT, $service->delete('bb_BB', 'bb_BB'));
@@ -131,39 +218,32 @@ $manifest = array(
     'version' => '2.0', 'direction' => 'ltr', 'author_name' => 'M', 'author_url' => 'https://example.test',
     'currency_format' => '{NUMBER}', 'date_format' => 'd/m/Y',
 );
-check('an install with no mail.json succeeds', $service->install($manifest, 'dd_DD', false));
+check('an install with no mail.json succeeds', $service->install($manifest, 'dd_DD', false) !== null);
 pin('...and adds the row, on for oc-admin only', array('0', '1'), array((string) $row('dd_DD')['b_enabled'], (string) $row('dd_DD')['b_enabled_bo']));
-check('an unreadable mail.json is reported', !$service->install($manifest, 'dd_DD', 'not json'));
+check('an unreadable mail.json is reported', $service->install($manifest, 'dd_DD', 'not json') === null);
 $logged  = ini_get('error_log');
 $log     = tempnam(sys_get_temp_dir(), 'osc-mail-');
 ini_set('error_log', $log);
 $mail = json_encode(array('language' => 'dd_DD', 'template' => array(
     array('fk_i_page_id' => 999999, 's_title' => 'Gone', 's_description' => 'A page this version no longer has'),
 )));
-check('a template for a page that does not exist is skipped', $service->install($manifest, 'dd_DD', $mail));
+check('a template for a page that does not exist is skipped', $service->install($manifest, 'dd_DD', $mail) !== null);
 pin('...with no failed query', '', (string) file_get_contents($log));
 ini_set('error_log', (string) $logged);
 @unlink($log);
 
 $pages = DB_TABLE_PREFIX . 't_pages';
-$admin->query("INSERT INTO $pages (pk_i_id, s_internal_name, b_indelible, dt_pub_date) VALUES (9023, 'about-us', 0, NOW()), (9040, 'email_test_import', 1, NOW())");
-$texts = static function () use ($admin): array {
-    $res = $admin->query('SELECT fk_i_pages_id, s_title FROM ' . DB_TABLE_PREFIX . "t_pages_description WHERE fk_c_locale_code = 'dd_DD' AND fk_i_pages_id IN (9023, 9040)");
-
-    return array_column($res->fetch_all(MYSQLI_ASSOC), 's_title', 'fk_i_pages_id');
-};
-$service->install($manifest, 'dd_DD', json_encode(array('language' => 'dd_DD', 'template' => array(
-    array('fk_i_page_id' => 9023, 's_internal_name' => 'email_listing_unpaid_reminder', 's_title' => 'Newer e-mail', 's_description' => 'x'),
-    array('fk_i_page_id' => 9023, 's_title' => 'Id only', 's_description' => 'x'),
-    array('fk_i_page_id' => 1, 's_internal_name' => 'email_test_import', 's_title' => 'By name', 's_description' => 'x'),
-    array('fk_i_page_id' => 1, 's_internal_name' => 'about-us', 's_title' => 'Named static page', 's_description' => 'x'),
-))));
-pin('an e-mail template is matched by name, to e-mail pages only; with only an id it writes to an e-mail page only, never a static page', array(9040 => 'By name'), $texts());
-$service->install($manifest, 'dd_DD', json_encode(array('language' => 'dd_DD', 'template' => array(
-    array('fk_i_page_id' => 9040, 's_title' => 'Id of an e-mail page', 's_description' => 'x'),
-))));
-pin('...and an id alone still reaches an e-mail page', array(9040 => 'Id of an e-mail page'), $texts());
-$admin->query("DELETE FROM $pages WHERE pk_i_id IN (9023, 9040)");
+$admin->query("INSERT INTO $pages (s_internal_name, b_indelible, dt_pub_date) VALUES ('email_ls_probe', 1, NOW())");
+$probe = static fn (string $text): string => json_encode(array('language' => 'dd_DD', 'template' => array(
+    array('s_internal_name' => 'email_ls_probe', 's_title' => 'T', 's_description' => $text),
+)));
+$service->install($manifest, 'dd_DD', $probe('Pack one'));
+Page::getInstance()->updateDescription((int) $admin->insert_id, 'dd_DD', 'T', 'Admin text');
+$flash = new ReflectionMethod(CAdminLanguages::class, 'flashKeptMails');
+$flash->invoke((new ReflectionClass(CAdminLanguages::class))->newInstanceWithoutConstructor(), array('email_new_item_admin', 'email_ls_probe'));
+$notice = (string) (Session::getInstance()->_getMessage('admin')[0]['msg'] ?? '');
+check('the kept notice names the e-mails and links to them', str_contains($notice, 'Kept your changes in 2 e-mails: ') && str_contains($notice, '?page=emails"') && str_contains($notice, EmailVariables::label('email_new_item_admin')));
+check('an install reports the e-mails that kept the admin\'s text', ($service->install($manifest, 'dd_DD', $probe('Pack two'))['kept'] ?? null) === array('email_ls_probe'));
 
 harness_section('Saving the row');
 
@@ -177,12 +257,12 @@ $logRows = static function (string $code) use ($admin): array {
 
     return $found;
 };
-check('a language whose short name another language has gets its row', $service->install(array('locale_code' => 'hh_HH') + $manifest, 'hh_HH', false));
+check('a language whose short name another language has gets its row', $service->install(array('locale_code' => 'hh_HH') + $manifest, 'hh_HH', false) !== null);
 pin('...beside the first one', array('Dee', 'Dee'), array($row('dd_DD')['s_short_name'] ?? null, $row('hh_HH')['s_short_name'] ?? null));
 $broken = array('locale_code' => 'ii_II', 'name' => null) + $manifest;
-check('a row the database refuses fails the install', !$service->install($broken, 'ii_II', false));
-check('...and the activity log has the database error', ($logRows('ii_II')[0] ?? '') !== '' && str_contains($logRows('ii_II')[0], 's_name'));
-pin('an import whose row the database refuses says so and downloads nothing', array(array('saved' => false, 'mail' => false, 'failed' => 0), false), array(
+check('a row the database refuses fails the install', $service->install($broken, 'ii_II', false) === null);
+check('...and the activity log has the database error', str_contains($logRows('ii_II')[0] ?? '', 's_name'));
+pin('an import whose row the database refuses says so and downloads nothing', array(array('saved' => false, 'mail' => false, 'failed' => 0, 'kept' => array()), false), array(
     $service->importPublished('ii_II', $broken, static fn () => 'x'), is_dir(osc_translations_path() . 'ii_II'),
 ));
 pin('...and has no row', null, $row('ii_II'));
@@ -254,7 +334,7 @@ pin('a code that is not a locale code is refused before any folder or fetch', ar
 osc_update_check_save('languages', array('checked' => 1, 'count' => 2, 'to_update' => array('ff_FF', 'hh_HH'), 'downloaded' => array()));
 $asked  = array();
 $import = $service->importPublished('ff_FF', array('locale_code' => 'ff_FF') + $manifest, $fetch);
-pin('importPublished reads its mail.json (not JSON here, so reported) and counts the files that failed', array(array('saved' => true, 'mail' => false, 'failed' => 1), true), array(
+pin('importPublished reads its mail.json (not JSON here, so reported) and counts the files that failed', array(array('saved' => true, 'mail' => false, 'failed' => 1, 'kept' => array()), true), array(
     $import, in_array(osc_get_i18n_repository_url('src/translations/ff_FF/mail.json'), $asked, true),
 ));
 pin('...and takes it off the pending-update list', array(array('hh_HH'), 1), array(osc_update_check_state('languages')['to_update'], osc_update_check_state('languages')['count']));

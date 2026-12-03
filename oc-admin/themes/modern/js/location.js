@@ -23,6 +23,7 @@
     const RECALC_DELAY = 250;
     // Polls in a row without the queue shrinking before a recount gives up.
     const RECALC_STALLS = 3;
+    const el = window.osc.el;
 
     function init() {
         const app = document.querySelector('.locations-app');
@@ -138,13 +139,7 @@
         }
 
         function announce(text) {
-            if (!announcer) {
-                return;
-            }
-            announcer.textContent = '';
-            window.requestAnimationFrame(function () {
-                announcer.textContent = text || '';
-            });
+            window.osc.announce(announcer, text);
         }
 
         function flash(type, text) {
@@ -202,23 +197,6 @@
             } else if (mode === 'replace') {
                 window.history.replaceState({ locations: true }, '', href);
             }
-        }
-
-        function el(tag, attrs, children) {
-            const node = document.createElement(tag);
-            Object.keys(attrs || {}).forEach(function (key) {
-                if (key === 'text') {
-                    node.textContent = attrs[key];
-                } else {
-                    node.setAttribute(key, attrs[key]);
-                }
-            });
-            (children || []).forEach(function (child) {
-                if (child) {
-                    node.append(child);
-                }
-            });
-            return node;
         }
 
         function icon(name) {
@@ -466,7 +444,6 @@
             if (total === 0) {
                 const clear = listUrl({ country: form.elements.country ? form.elements.country.value : '', region: form.elements.region ? form.elements.region.value : '' });
                 results.append(el('div', { class: 'osc-empty' }, [
-                    el('i', { class: 'bi bi-search osc-empty-icon', 'aria-hidden': 'true' }),
                     el('p', { class: 'osc-empty-title', text: format(i18n.nothingTitle, q) }),
                     el('p', { class: 'osc-empty-text', text: i18n.nothingText }),
                     el('div', { class: 'osc-empty-action' }, [

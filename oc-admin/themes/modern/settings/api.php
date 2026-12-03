@@ -22,6 +22,13 @@ $input   = (array) __get('api_key_input');
 $issued  = __get('api_key_issued');
 $adminId = (int) __get('api_admin_id');
 $twoStep = (bool) __get('api_reauth_2fa');
+$apiOff  = !osc_api_enabled();
+$offNote = static function () use ($apiOff): void {
+    if ($apiOff) {
+        echo '<p class="text-muted" id="api-off-note">'
+            . osc_esc_html(__('The API is off, so keys and webhooks do nothing until you switch it on above.')) . '</p>';
+    }
+};
 
 $webhooks     = (array) __get('api_webhooks');
 $hookEvents   = (array) __get('api_webhook_events');
@@ -100,20 +107,18 @@ $reauthFields = static function (string $prefix) use ($twoStep): string {
 
 osc_admin_page(array(
     'section' => __('Settings'),
+    'heading' => __('API'),
     'title'   => __('API'),
     'help'    => __('The REST API lets apps, scripts and other sites read and change your site\'s data. Keys say who is calling and what they may do.'),
 ));
 
 osc_current_admin_theme_path('parts/header.php'); ?>
-<div id="api-settings">
-    <?php osc_admin_page_head(__('API')); ?>
+<?php osc_admin_body_open(array('id' => 'api-settings')); ?>
     <p><?php printf(__('The API is served at %s.'), '<code>' . osc_esc_html(osc_api_url()) . '</code>'); ?></p>
 
     <?php if (is_array($issued) && !empty($issued['token'])) { ?>
         <div class="api-key-issued" id="api-key-issued">
-            <div class="callout-warning callout-block">
-                <?php echo osc_esc_html(sprintf(__('Your new key "%s". Copy it now and keep it somewhere safe: it is not shown again.'), (string) ($issued['name'] ?? ''))); ?>
-            </div>
+            <?php osc_admin_callout('warning', sprintf(__('Your new key "%s". Copy it now and keep it somewhere safe: it is not shown again.'), (string) ($issued['name'] ?? ''))); ?>
             <div class="api-key-token">
                 <code class="osc-mono" id="api-key-token"><?php echo osc_esc_html((string) $issued['token']); ?></code>
                 <button type="button" class="btn btn-dim btn-sm" data-api-copy="api-key-token"><?php _e('Copy'); ?></button>
@@ -123,9 +128,7 @@ osc_current_admin_theme_path('parts/header.php'); ?>
 
     <?php if (is_array($hookSecret) && !empty($hookSecret['secret'])) { ?>
         <div class="api-key-issued" id="api-webhook-secret">
-            <div class="callout-warning callout-block">
-                <?php echo osc_esc_html(sprintf(__('The signing secret of %s. Copy it now and keep it somewhere safe: it is not shown again.'), (string) ($hookSecret['url'] ?? ''))); ?>
-            </div>
+            <?php osc_admin_callout('warning', sprintf(__('The signing secret of %s. Copy it now and keep it somewhere safe: it is not shown again.'), (string) ($hookSecret['url'] ?? ''))); ?>
             <div class="api-key-token">
                 <code class="osc-mono" id="api-webhook-secret-value"><?php echo osc_esc_html((string) $hookSecret['secret']); ?></code>
                 <button type="button" class="btn btn-dim btn-sm" data-api-copy="api-webhook-secret-value"><?php _e('Copy'); ?></button>
@@ -137,76 +140,69 @@ osc_current_admin_theme_path('parts/header.php'); ?>
         <?php osc_admin_settings_form($form['id'], $form); ?>
     </div>
 
-    <div id="api-keys" class="separate-top">
-        <?php osc_admin_form_section(__('Keys'), array(
-            'intro' => __('Admin keys act as you, with the scopes you give them. Public keys only read public data and are safe to put in an app or a web page.'),
-        )); ?>
+    <?php osc_admin_section(__('Keys'), array(
+        'id'    => 'api-keys',
+        'intro' => __('Admin keys act as you, with the scopes you give them. Public keys only read public data and are safe to put in an app or a web page.'),
+    ));
+    $offNote(); ?>
         <?php
         // Live keys first; revoked and expired ones fold away below, so New key stays near.
         $liveKeys = array_values(array_filter($keys, static fn ($k) => $k['status'] === ApiKeyService::STATUS_ACTIVE));
         $oldKeys  = array_values(array_filter($keys, static fn ($k) => $k['status'] !== ApiKeyService::STATUS_ACTIVE));
-        $keyTable = static function (array $rows) use ($statusWords, $kindWords, $adminId, $when) { ?>
-            <div class="table-contains-actions">
-                <table class="table api-keys-table osc-table-stack" cellpadding="0" cellspacing="0">
-                    <thead>
-                    <tr>
-                        <th><?php _e('Name'); ?></th>
-                        <th><?php _e('Type'); ?></th>
-                        <th><?php _e('Scopes'); ?></th>
-                        <th><?php _e('Owner'); ?></th>
-                        <th><?php _e('Created'); ?></th>
-                        <th><?php _e('Last used'); ?></th>
-                        <th><?php _e('Expires'); ?></th>
-                        <th><?php _e('Status'); ?></th>
-                        <th class="text-end"><span class="visually-hidden"><?php _e('Actions'); ?></span></th>
-                    </tr>
-                    </thead>
-                    <tbody>
-                    <?php foreach ($rows as $key) {
-                        [$state, $word] = $statusWords[$key['status']] ?? array('inactive', $key['status']);
-                        $active    = $key['status'] === ApiKeyService::STATUS_ACTIVE;
-                        $canRotate = $active && ($key['kind'] === 'public' || $key['owner_admin'] === $adminId); ?>
-                        <tr>
-                            <td data-col-name="<?php echo osc_esc_html(__('Name')); ?>">
-                                <strong><?php echo osc_esc_html($key['name']); ?></strong>
-                                <div class="text-muted osc-mono api-key-prefix"><?php echo osc_esc_html($key['prefix']); ?>&hellip;</div>
-                            </td>
-                            <td data-col-name="<?php echo osc_esc_html(__('Type')); ?>"><?php echo osc_esc_html($kindWords[$key['kind']] ?? $key['kind']); ?></td>
-                            <td data-col-name="<?php echo osc_esc_html(__('Scopes')); ?>">
-                                <span class="api-key-scopes osc-mono"><?php echo osc_esc_html(implode(' ', $key['scopes'])); ?></span>
-                            </td>
-                            <td data-col-name="<?php echo osc_esc_html(__('Owner')); ?>"><?php echo $key['owner'] !== '' ? osc_esc_html($key['owner']) : '<span class="text-muted">&mdash;</span>'; ?></td>
-                            <td data-col-name="<?php echo osc_esc_html(__('Created')); ?>"><?php echo $when($key['created']); ?></td>
-                            <td data-col-name="<?php echo osc_esc_html(__('Last used')); ?>"><?php echo $key['last_used'] === null ? '<span class="text-muted">' . osc_esc_html(__('Never')) . '</span>' : $when($key['last_used']); ?></td>
-                            <td data-col-name="<?php echo osc_esc_html(__('Expires')); ?>"><?php echo $key['expires'] === null ? '<span class="text-muted">' . osc_esc_html(__('Never')) . '</span>' : $when($key['expires']); ?></td>
-                            <td data-col-name="<?php echo osc_esc_html(__('Status')); ?>"><?php osc_admin_status($state, $word); ?></td>
-                            <td class="text-end">
-                                <?php if ($active) { ?>
-                                    <span class="api-key-actions">
-                                        <?php if ($canRotate) {
-                                            osc_admin_action_button(array(
-                                                'label'   => __('Rotate'),
-                                                'variant' => 'dim',
-                                                'attrs'   => array('data-osc-dialog-open' => '#api-rotate-dialog', 'data-api-key' => $key['id']),
-                                            ));
-                                        }
-                                        osc_admin_action_button(array(
-                                            'label'   => __('Revoke'),
-                                            'variant' => 'outline-danger',
-                                            'attrs'   => array('data-osc-dialog-open' => '#api-revoke-dialog', 'data-api-key' => $key['id']),
-                                        )); ?>
-                                    </span>
-                                <?php } ?>
-                            </td>
-                        </tr>
-                    <?php } ?>
-                    </tbody>
-                </table>
-            </div>
-        <?php };
+        $keyTable = static function (array $rows) use ($statusWords, $kindWords, $adminId, $when) {
+            $tableRows = array();
+            foreach ($rows as $key) {
+                [$state, $word] = $statusWords[$key['status']] ?? array('inactive', $key['status']);
+                $active    = $key['status'] === ApiKeyService::STATUS_ACTIVE;
+                $canRotate = $active && ($key['kind'] === 'public' || $key['owner_admin'] === $adminId);
+                $tableRows[] = array(
+                    'status'    => array('status' => array($state, $word)),
+                    'name'      => array('render' => static function () use ($key) { ?>
+                        <strong><?php echo osc_esc_html($key['name']); ?></strong>
+                        <div class="text-muted osc-mono api-key-prefix"><?php echo osc_esc_html($key['prefix']); ?>&hellip;</div>
+                    <?php }),
+                    'type'      => $kindWords[$key['kind']] ?? $key['kind'],
+                    'scopes'    => array('html' => '<span class="api-key-scopes osc-mono">' . osc_esc_html(implode(' ', $key['scopes'])) . '</span>'),
+                    'owner'     => array('html' => $key['owner'] !== '' ? osc_esc_html($key['owner']) : '<span class="text-muted">&mdash;</span>'),
+                    'created'   => array('html' => $when($key['created'])),
+                    'last_used' => array('html' => $key['last_used'] === null ? '<span class="text-muted">' . osc_esc_html(__('Never')) . '</span>' : $when($key['last_used'])),
+                    'expires'   => array('html' => $key['expires'] === null ? '<span class="text-muted">' . osc_esc_html(__('Never')) . '</span>' : $when($key['expires'])),
+                    'actions'   => array('render' => static function () use ($key, $active, $canRotate) {
+                        if (!$active) {
+                            return;
+                        } ?>
+                        <span class="api-key-actions">
+                            <?php if ($canRotate) {
+                                osc_admin_action_button(array(
+                                    'label'   => __('Rotate'),
+                                    'variant' => 'dim',
+                                    'attrs'   => array('data-osc-dialog-open' => '#api-rotate-dialog', 'data-api-key' => $key['id']),
+                                ));
+                            }
+                            osc_admin_action_button(array(
+                                'label'   => __('Revoke'),
+                                'variant' => 'outline-danger',
+                                'attrs'   => array('data-osc-dialog-open' => '#api-revoke-dialog', 'data-api-key' => $key['id']),
+                            )); ?>
+                        </span>
+                    <?php }, 'class' => 'text-end'),
+                );
+            }
+            osc_admin_table(array(
+                'status'    => array('label' => __('Status'), 'class' => 'col-status'),
+                'name'      => __('Name'),
+                'type'      => __('Type'),
+                'scopes'    => __('Scopes'),
+                'owner'     => __('Owner'),
+                'created'   => __('Created'),
+                'last_used' => __('Last used'),
+                'expires'   => __('Expires'),
+                'actions'   => array('label' => __('Actions'), 'hide_label' => true, 'class' => 'text-end', 'col_name' => false),
+            ), $tableRows, array('class' => 'api-keys-table', 'stack' => true, 'wrap' => 'actions'));
+        };
 
         if ($liveKeys === array()) { ?>
-            <p class="text-muted"><?php $keys === array() ? _e('No keys yet.') : _e('No active keys.'); ?></p>
+            <?php osc_admin_empty(array('title' => $keys === array() ? __('No keys yet.') : __('No active keys.'))); ?>
         <?php } else {
             $keyTable($liveKeys);
         }
@@ -216,10 +212,9 @@ osc_current_admin_theme_path('parts/header.php'); ?>
                 <?php $keyTable($oldKeys); ?>
             </details>
         <?php } ?>
-    </div>
+    <?php osc_admin_section_close(); ?>
 
-    <div id="api-key-new" class="separate-top">
-        <?php osc_admin_form_section(__('New key')); ?>
+    <?php osc_admin_section(__('New key'), array('id' => 'api-key-new')); ?>
         <?php osc_admin_form_open(array(
             'name'   => 'api_key_form',
             'page'   => 'settings',
@@ -257,6 +252,7 @@ osc_current_admin_theme_path('parts/header.php'); ?>
         osc_admin_field(array(
             'type'  => 'custom',
             'name'  => 'key_expires',
+            'id'    => 'key_expires',
             'label' => __('Expires'),
             'help'  => __('Optional. Leave empty for a key that works until you revoke it.'),
             'render' => static function () use ($input) {
@@ -285,95 +281,85 @@ osc_current_admin_theme_path('parts/header.php'); ?>
         osc_admin_form_close(array(
             array('label' => __('Create key'), 'type' => 'submit'),
         )); ?>
-    </div>
+    <?php osc_admin_section_close(); ?>
 
-    <div id="api-webhooks" class="separate-top">
-        <?php osc_admin_form_section(__('Webhooks'), array(
-            'intro' => __('A webhook tells another system when something happens here, such as a new listing, by sending it a signed POST. A delivery that fails is tried again for about two hours; an endpoint that fails 8 times in a row is paused and you get an e-mail.'),
-        )); ?>
+    <?php osc_admin_section(__('Webhooks'), array(
+        'id'    => 'api-webhooks',
+        'intro' => __('A webhook tells another system when something happens here, such as a new listing, by sending it a signed POST. A delivery that fails is tried again for about two hours; an endpoint that fails 8 times in a row is paused and you get an e-mail.'),
+    ));
+    $offNote(); ?>
         <?php if ($webhooks === array()) { ?>
-            <p class="text-muted"><?php _e('No webhook endpoints yet.'); ?></p>
+            <?php osc_admin_empty(array('title' => __('No webhook endpoints yet.'))); ?>
         <?php } else { ?>
-            <div class="table-contains-actions">
-                <table class="table api-webhooks-table osc-table-stack" cellpadding="0" cellspacing="0">
-                    <thead>
-                    <tr>
-                        <th><?php _e('Address'); ?></th>
-                        <th><?php _e('Events'); ?></th>
-                        <th><?php _e('Last delivery'); ?></th>
-                        <th><?php _e('Status'); ?></th>
-                        <th class="text-end"><span class="visually-hidden"><?php _e('Actions'); ?></span></th>
-                    </tr>
-                    </thead>
-                    <tbody>
-                    <?php foreach ($webhooks as $hook) {
-                        if (!$hook instanceof Endpoint) {
-                            continue;
-                        }
-                        [$state, $word] = $hookStates[$hook->status()]; ?>
-                        <tr>
-                            <td data-col-name="<?php echo osc_esc_html(__('Address')); ?>">
-                                <strong class="osc-mono api-webhook-url"><?php echo osc_esc_html($hook->url()); ?></strong>
-                                <?php if ($hook->description() !== '') { ?>
-                                    <div class="text-muted"><?php echo osc_esc_html($hook->description()); ?></div>
-                                <?php } ?>
-                            </td>
-                            <td data-col-name="<?php echo osc_esc_html(__('Events')); ?>">
-                                <span class="api-key-scopes osc-mono"><?php echo osc_esc_html(implode(' ', $hook->events())); ?></span>
-                            </td>
-                            <td data-col-name="<?php echo osc_esc_html(__('Last delivery')); ?>">
-                                <?php if ($hook->lastAttempt() === null) { ?>
-                                    <span class="text-muted"><?php _e('Never'); ?></span>
-                                <?php } else { ?>
-                                    <span class="osc-mono"><?php echo osc_esc_html((string) $hook->lastStatus()); ?></span>
-                                    <div class="text-muted"><?php echo $when($hook->lastAttempt()); ?></div>
-                                <?php } ?>
-                                <?php if ($hook->failures() > 0) { ?>
-                                    <div class="text-muted"><?php echo osc_esc_html(sprintf(__('%d failed in a row'), $hook->failures())); ?></div>
-                                <?php } ?>
-                            </td>
-                            <td data-col-name="<?php echo osc_esc_html(__('Status')); ?>"><?php osc_admin_status($state, $word); ?></td>
-                            <td class="text-end">
-                                <span class="api-key-actions">
-                                    <?php
-                                    osc_admin_action_button(array('label' => __('Edit'), 'variant' => 'dim', 'url' => CAdminSettingsApi::webhookUrl($hook->id())));
-                                    $hookButton(array(
-                                        'action' => 'api_webhook_test',
-                                        'label'  => __('Send test'),
-                                        'fields' => array('webhook' => $hook->id()),
-                                    ));
-                                    $hookButton(array(
-                                        'action' => 'api_webhook_toggle',
-                                        'label'  => $hook->enabled() ? __('Switch off') : __('Switch on'),
-                                        'fields' => array('webhook' => $hook->id(), 'enabled' => $hook->enabled() ? '0' : '1'),
-                                    ));
-                                    osc_admin_action_button(array(
-                                        'label'   => __('Rotate secret'),
-                                        'variant' => 'dim',
-                                        'attrs'   => array('data-osc-dialog-open' => '#api-webhook-rotate-dialog', 'data-api-webhook' => $hook->id()),
-                                    ));
-                                    osc_admin_action_button(array(
-                                        'label'   => __('Delete'),
-                                        'variant' => 'outline-danger',
-                                        'attrs'   => array('data-osc-dialog-open' => '#api-webhook-delete-dialog', 'data-api-webhook' => $hook->id()),
-                                    )); ?>
-                                </span>
-                            </td>
-                        </tr>
-                    <?php } ?>
-                    </tbody>
-                </table>
-            </div>
+            <?php
+            $hookRows = array();
+            foreach ($webhooks as $hook) {
+                if (!$hook instanceof Endpoint) {
+                    continue;
+                }
+                [$state, $word] = $hookStates[$hook->status()];
+                $hookRows[] = array(
+                    'status' => array('status' => array($state, $word)),
+                    'address' => array('render' => static function () use ($hook) { ?>
+                        <strong class="osc-mono api-webhook-url"><?php echo osc_esc_html($hook->url()); ?></strong>
+                        <?php if ($hook->description() !== '') { ?>
+                            <div class="text-muted"><?php echo osc_esc_html($hook->description()); ?></div>
+                        <?php }
+                    }),
+                    'events' => array('html' => '<span class="api-key-scopes osc-mono">' . osc_esc_html(implode(' ', $hook->events())) . '</span>'),
+                    'last' => array('render' => static function () use ($hook, $when) {
+                        if ($hook->lastAttempt() === null) { ?>
+                            <span class="text-muted"><?php _e('Never'); ?></span>
+                        <?php } else { ?>
+                            <span class="osc-mono"><?php echo osc_esc_html((string) $hook->lastStatus()); ?></span>
+                            <div class="text-muted"><?php echo $when($hook->lastAttempt()); ?></div>
+                        <?php }
+                        if ($hook->failures() > 0) { ?>
+                            <div class="text-muted"><?php echo osc_esc_html(sprintf(__('%d failed in a row'), $hook->failures())); ?></div>
+                        <?php }
+                    }),
+                    'actions' => array('render' => static function () use ($hook, $hookButton) { ?>
+                        <span class="api-key-actions">
+                            <?php
+                            osc_admin_action_button(array('label' => __('Edit'), 'variant' => 'dim', 'url' => CAdminSettingsApi::webhookUrl($hook->id())));
+                            $hookButton(array(
+                                'action' => 'api_webhook_test',
+                                'label'  => __('Send test'),
+                                'fields' => array('webhook' => $hook->id()),
+                            ));
+                            $hookButton(array(
+                                'action' => 'api_webhook_toggle',
+                                'label'  => $hook->enabled() ? __('Switch off') : __('Switch on'),
+                                'fields' => array('webhook' => $hook->id(), 'enabled' => $hook->enabled() ? '0' : '1'),
+                            ));
+                            osc_admin_action_button(array(
+                                'label'   => __('Rotate secret'),
+                                'variant' => 'dim',
+                                'attrs'   => array('data-osc-dialog-open' => '#api-webhook-rotate-dialog', 'data-api-webhook' => $hook->id()),
+                            ));
+                            osc_admin_action_button(array(
+                                'label'   => __('Delete'),
+                                'variant' => 'outline-danger',
+                                'attrs'   => array('data-osc-dialog-open' => '#api-webhook-delete-dialog', 'data-api-webhook' => $hook->id()),
+                            )); ?>
+                        </span>
+                    <?php }, 'class' => 'text-end'),
+                );
+            }
+            osc_admin_table(array(
+                'status'  => array('label' => __('Status'), 'class' => 'col-status'),
+                'address' => __('Address'),
+                'events'  => __('Events'),
+                'last'    => __('Last delivery'),
+                'actions' => array('label' => __('Actions'), 'hide_label' => true, 'class' => 'text-end', 'col_name' => false),
+            ), $hookRows, array('class' => 'api-webhooks-table', 'stack' => true, 'wrap' => 'actions')); ?>
         <?php } ?>
-    </div>
+    <?php osc_admin_section_close(); ?>
 
     <?php if ($hookEditing !== null) { ?>
-        <div id="api-webhook-edit" class="separate-top">
-            <?php osc_admin_form_section(sprintf(__('Edit %s'), $hookEditing->url())); ?>
+        <?php osc_admin_section(sprintf(__('Edit %s'), $hookEditing->url()), array('id' => 'api-webhook-edit')); ?>
             <?php if ($hookEditing->paused()) { ?>
-                <div class="callout-warning callout-block api-webhook-paused">
-                    <?php echo osc_esc_html(sprintf(__('Paused: %s. Switch it on again once the receiver works.'), (string) $hookEditing->pausedReason())); ?>
-                </div>
+                <?php osc_admin_callout('warning', sprintf(__('Paused: %s. Switch it on again once the receiver works.'), (string) $hookEditing->pausedReason()), array('class' => 'api-webhook-paused')); ?>
             <?php } ?>
             <?php osc_admin_form_open(array(
                 'name'   => 'api_webhook_edit_form',
@@ -400,44 +386,40 @@ osc_current_admin_theme_path('parts/header.php'); ?>
             $eventBoxes('api-webhook-edit-events', $hookEditing->events());
             osc_admin_form_row_close();
             osc_admin_form_close(array(
-                array('label' => __('Save endpoint'), 'type' => 'submit'),
+                array('label' => __('Save changes'), 'type' => 'submit'),
             )); ?>
 
-            <?php osc_admin_form_section(__('Deliveries waiting or given up')); ?>
+            <?php osc_admin_section(__('Deliveries waiting or given up'), array('level' => 'subsection')); ?>
             <?php if ($deliveries === array()) { ?>
                 <p class="text-muted"><?php _e('None. Deliveries that got an answer leave the queue.'); ?></p>
             <?php } else { ?>
-                <table class="table api-webhook-deliveries osc-table-stack" cellpadding="0" cellspacing="0">
-                    <thead>
-                    <tr>
-                        <th><?php _e('Event'); ?></th>
-                        <th><?php _e('Message'); ?></th>
-                        <th><?php _e('Tries'); ?></th>
-                        <th><?php _e('Last error'); ?></th>
-                        <th><?php _e('Next try'); ?></th>
-                        <th><?php _e('Status'); ?></th>
-                    </tr>
-                    </thead>
-                    <tbody>
-                    <?php foreach ($deliveries as $delivery) {
-                        [$state, $word] = $jobStates[$delivery['status']] ?? array('inactive', $delivery['status']); ?>
-                        <tr>
-                            <td data-col-name="<?php echo osc_esc_html(__('Event')); ?>"><code class="osc-mono"><?php echo osc_esc_html($delivery['type']); ?></code></td>
-                            <td data-col-name="<?php echo osc_esc_html(__('Message')); ?>"><span class="osc-mono api-key-prefix"><?php echo osc_esc_html($delivery['message_id']); ?></span></td>
-                            <td data-col-name="<?php echo osc_esc_html(__('Tries')); ?>"><?php echo (int) $delivery['attempts']; ?></td>
-                            <td data-col-name="<?php echo osc_esc_html(__('Last error')); ?>"><?php echo $delivery['last_error'] === null ? '<span class="text-muted">&mdash;</span>' : osc_esc_html($delivery['last_error']); ?></td>
-                            <td data-col-name="<?php echo osc_esc_html(__('Next try')); ?>"><?php echo $delivery['status'] === 'pending' ? $when($delivery['next_run']) : '<span class="text-muted">&mdash;</span>'; ?></td>
-                            <td data-col-name="<?php echo osc_esc_html(__('Status')); ?>"><?php osc_admin_status($state, $word); ?></td>
-                        </tr>
-                    <?php } ?>
-                    </tbody>
-                </table>
+                <?php
+                $deliveryRows = array();
+                foreach ($deliveries as $delivery) {
+                    [$state, $word] = $jobStates[$delivery['status']] ?? array('inactive', $delivery['status']);
+                    $deliveryRows[] = array(
+                        'status'  => array('status' => array($state, $word)),
+                        'event'   => array('html' => '<code class="osc-mono">' . osc_esc_html($delivery['type']) . '</code>'),
+                        'message' => array('html' => '<span class="osc-mono api-key-prefix">' . osc_esc_html($delivery['message_id']) . '</span>'),
+                        'tries'   => (string) (int) $delivery['attempts'],
+                        'error'   => array('html' => $delivery['last_error'] === null ? '<span class="text-muted">&mdash;</span>' : osc_esc_html($delivery['last_error'])),
+                        'next'    => array('html' => $delivery['status'] === 'pending' ? $when($delivery['next_run']) : '<span class="text-muted">&mdash;</span>'),
+                    );
+                }
+                osc_admin_table(array(
+                    'status'  => array('label' => __('Status'), 'class' => 'col-status'),
+                    'event'   => __('Event'),
+                    'message' => __('Message'),
+                    'tries'   => __('Tries'),
+                    'error'   => __('Last error'),
+                    'next'    => __('Next try'),
+                ), $deliveryRows, array('class' => 'api-webhook-deliveries', 'stack' => true, 'wrap' => false)); ?>
             <?php } ?>
-        </div>
+            <?php osc_admin_section_close(); ?>
+        <?php osc_admin_section_close(); ?>
     <?php } ?>
 
-    <div id="api-webhook-new" class="separate-top">
-        <?php osc_admin_form_section(__('New webhook endpoint')); ?>
+    <?php osc_admin_section(__('New webhook endpoint'), array('id' => 'api-webhook-new')); ?>
         <?php osc_admin_form_open(array(
             'name'   => 'api_webhook_form',
             'page'   => 'settings',
@@ -461,9 +443,10 @@ osc_current_admin_theme_path('parts/header.php'); ?>
         osc_admin_form_row_open(__('Events'));
         $eventBoxes('api-webhook-events', (array) ($hookInput['events'] ?? array()));
         osc_admin_form_row_close();
-        osc_admin_form_row_open(__('Status'));
+        osc_admin_form_row_open(__('Status'), array('for' => 'api-webhook-enabled'));
         osc_admin_checkbox(array(
             'name'    => 'webhook_enabled',
+            'id'      => 'api-webhook-enabled',
             'value'   => '1',
             'checked' => $hookInput === array() || !empty($hookInput['enabled']),
             'label'   => __('Send events to it from now on'),
@@ -490,8 +473,8 @@ osc_current_admin_theme_path('parts/header.php'); ?>
         osc_admin_form_close(array(
             array('label' => __('Add endpoint'), 'type' => 'submit'),
         )); ?>
-    </div>
-</div>
+    <?php osc_admin_section_close(); ?>
+<?php osc_admin_body_close(); ?>
 <?php
 osc_admin_confirm_dialog(array(
     'id'        => 'api-rotate-dialog',

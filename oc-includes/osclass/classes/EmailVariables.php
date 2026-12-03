@@ -30,6 +30,81 @@ class EmailVariables
     private $variables;
 
     /**
+     * A plain name for a core e-mail template, for the templates list. A template a plugin
+     * adds, which has no name here, shows its internal name with the underscores as spaces.
+     *
+     * @param string $internalName the template key, such as email_item_inquiry
+     *
+     * @return string
+     */
+    public static function label(string $internalName): string
+    {
+        $labels = array(
+            'email_item_inquiry'                      => __('Question about a listing'),
+            'email_contact_user'                      => __('Message to a user'),
+            'email_send_friend'                       => __('Listing sent to a friend'),
+            'email_user_registration'                 => __('Welcome, new account'),
+            'email_user_validation'                   => __('Confirm your account'),
+            'email_user_forgot_password'              => __('Password reset'),
+            'email_new_email'                         => __('Confirm a new e-mail address'),
+            'email_item_validation'                   => __('Confirm a new listing'),
+            'email_item_validation_non_register_user' => __('Confirm a new listing, guest'),
+            'email_new_item_non_register_user'        => __('Listing posted, guest'),
+            'email_alert_validation'                  => __('Confirm a search alert'),
+            'email_comment_validated'                 => __('Comment approved'),
+            'email_new_comment_user'                  => __('New comment on your listing'),
+            'email_new_comment_admin'                 => __('New comment, to the admin'),
+            'email_admin_new_item'                    => __('New listing, to the admin'),
+            'email_admin_new_user'                    => __('New user, to the admin'),
+            'email_new_admin'                         => __('New admin account'),
+            'email_warn_expiration'                   => __('Listing about to expire'),
+            'email_listing_unpaid_reminder'           => __('Unpaid listing reminder'),
+            'alert_email_hourly'                      => __('Search alert, hourly'),
+            'alert_email_daily'                       => __('Search alert, daily'),
+            'alert_email_weekly'                      => __('Search alert, weekly'),
+        );
+
+        return $labels[$internalName] ?? ucfirst(str_replace('_', ' ', $internalName));
+    }
+
+    /**
+     * A template's subject as plain words: the site-name prefix is dropped and any other
+     * placeholder reads as {item title} rather than {ITEM_TITLE}.
+     *
+     * @param string $subject
+     *
+     * @return string
+     */
+    public static function plainSubject(string $subject): string
+    {
+        $subject = preg_replace('/^\s*\{WEB_TITLE\}\s*[-:\x{2013}\x{2014}]?\s*/u', '', $subject) ?? $subject;
+
+        return preg_replace_callback(
+            '/\{([A-Z0-9_]+)\}/',
+            static fn (array $m): string => '{' . strtolower(str_replace('_', ' ', $m[1])) . '}',
+            $subject
+        ) ?? $subject;
+    }
+
+    /**
+     * The subject for the templates list as safe HTML: escaped, with each placeholder as an
+     * italic word, e.g. `New comment on <em>listing title</em>`.
+     */
+    public static function plainSubjectHtml(string $subject): string
+    {
+        $subject = preg_replace('/^\s*\{WEB_TITLE\}\s*[-:\x{2013}\x{2014}]?\s*/u', '', $subject) ?? $subject;
+        $parts   = preg_split('/\{([A-Z0-9_]+)\}/', $subject, -1, PREG_SPLIT_DELIM_CAPTURE) ?: array($subject);
+        $html    = '';
+        foreach ($parts as $i => $part) {
+            $html .= $i % 2 === 1
+                ? '<em>' . osc_esc_html(preg_replace('/\bitem\b/', 'listing', strtolower(str_replace('_', ' ', $part)))) . '</em>'
+                : osc_esc_html($part);
+        }
+
+        return $html;
+    }
+
+    /**
      * Populate the variable list with the built-in placeholders.
      */
     public function __construct()
@@ -68,6 +143,10 @@ class EmailVariables
             '{ITEM_LINK}'                      => __('Listing list'),
             '{ITEM_TITLE}'                     => __('Listing title'),
             '{ITEM_ID}'                        => __('Listing id'),
+            '{CREDITS}'                        => __('Credits the listing costs'),
+            '{DEADLINE}'                       => __('Date the unpaid listing is deleted'),
+            '{PAY_URL}'                        => __('Url to pay for the listing'),
+            '{PAY_LINK}'                       => __('Link to pay for the listing'),
             '{EDIT_LINK}'                      => __('Link for edit listing'),
             '{EDIT_URL}'                       => __('Url for edit listing'),
             '{DELETE_LINK}'                    => __('Delete listing link'),
@@ -327,6 +406,15 @@ class EmailVariables
                 '{SELLER_EMAIL}',
                 '{CONTACT_NAME}',
                 '{CONTACT_EMAIL}'
+            ),
+            'email_listing_unpaid_reminder'           => array(
+                '{USER_NAME}',
+                '{ITEM_TITLE}',
+                '{ITEM_ID}',
+                '{CREDITS}',
+                '{DEADLINE}',
+                '{PAY_URL}',
+                '{PAY_LINK}'
             )
         );
 

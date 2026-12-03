@@ -34,11 +34,11 @@ class FieldForm extends Form
 
     /**
      * Retained for backward compatibility. Custom-field dates now use a native
-     * <input type="date"> (see initDatePicker), so no jQuery-UI datepicker
+     * <input type="date"> so no jQuery-UI datepicker
      * locale bootstrap is needed and this is a no-op.
      *
      * @return void
-     * @deprecated since 5.3.0 native date input needs no locale bootstrap
+     * @deprecated since 6.4.3; a no-op, the native date input needs no locale bootstrap
      */
     public static function i18n_datePicker()
     {
@@ -147,13 +147,31 @@ class FieldForm extends Form
      */
     public static function newtab_checkbox($field = null)
     {
-        $name             = 'b_new_tab';
-        $attributes['id'] = $name;
+        self::metaCheckbox('b_new_tab', $field);
+    }
 
-        if (!empty($field)) {
-            $json_decoded_field = json_decode($field['s_meta'], true);
-        }
-        if (isset($json_decoded_field['b_new_tab']) && $json_decoded_field['b_new_tab']) {
+    /**
+     * Echo the "hide from visitors" checkbox, read from the field's s_meta JSON.
+     *
+     * @param array<string,mixed>|null $field
+     *
+     * @return void
+     */
+    public static function hidden_checkbox($field = null)
+    {
+        self::metaCheckbox(\mindstellar\fields\FieldQuery::HIDDEN, $field);
+    }
+
+    /**
+     * A checkbox named after an s_meta key, ticked when the field's s_meta sets it.
+     *
+     * @param array<string,mixed>|null $field
+     */
+    private static function metaCheckbox(string $name, $field): void
+    {
+        $attributes = array('id' => $name);
+        $meta       = !empty($field['s_meta']) ? json_decode((string) $field['s_meta'], true) : null;
+        if (!empty($meta[$name])) {
             $attributes['checked'] = true;
         }
 
@@ -214,15 +232,17 @@ class FieldForm extends Form
             return false;
         }
 
+        // One list for all the categories, in form order, each field once.
         $aCustomFields = array();
-        // we check if the category is the same as our plugin
         foreach ($catId as $id) {
-            $aTemp = Field::getInstance()->findByCategory($id);
-            foreach ($aTemp as $field) {
+            foreach (Field::getInstance()->findByCategory($id) as $field) {
                 if ($field['b_searchable']) {
-                    $aCustomFields[$field['pk_i_id']] = $field;
+                    $aCustomFields[$field['pk_i_id']] ??= $field;
                 }
             }
+        }
+        if (count($catId) > 1) {
+            uasort($aCustomFields, array(\mindstellar\fields\FieldQuery::class, 'compareFormOrder'));
         }
 
         if (count($aCustomFields) > 0) {
@@ -433,7 +453,8 @@ class FieldForm extends Form
                     if ($search) {
                         $options['sanitize'] = 'html';
 
-                        echo '<h6>' . osc_esc_html((string) $label) . '</h6>';
+                        echo '<h6 id="' . osc_esc_html($id) . '-label">' . osc_esc_html((string) $label) . '</h6>';
+                        $attributes['aria-labelledby'] = $id . '-label';
                         echo self::getInstance()->text($name, $value, $attributes, $options);
                     } else {
                         $value              = osc_apply_filter(
@@ -448,26 +469,30 @@ class FieldForm extends Form
                     break;
                 case 'DROPDOWN':
                     if ($search) {
-                        echo '<h6>' . osc_esc_html((string) $label) . '</h6>';
+                        echo '<h6 id="' . osc_esc_html($id) . '-label">' . osc_esc_html((string) $label) . '</h6>';
+                        $attributes['aria-labelledby'] = $id . '-label';
                     } else {
                         $options['label'] = $label;
                     }
 
                     if (isset($field['s_options']) || $cascadeUnion !== null) {
                         $options['selectOptions']     = $cascadeUnion !== null ? $cascadeUnion : $field['s_options'];
-                        $options['selectPlaceholder'] = __('Select');
+                        $options['selectPlaceholder'] = $search ? __('Any') : __('Select');
                         echo self::getInstance()->select($name, $value, $attributes, $options);
                     }
                     break;
                 case 'RADIO':
                     if ($search) {
-                        echo '<h6>' . osc_esc_html((string) $label) . '</h6>';
+                        echo '<h6 id="' . osc_esc_html($id) . '-label">' . osc_esc_html((string) $label) . '</h6>';
                     } else {
                         $options['label'] = $label;
                     }
                     if (isset($field['s_options'])) {
                         $options['radioOptions'] = $field['s_options'];
-                        echo self::getInstance()->radio($name, $value, $attributes, $options);
+                        $radios = self::getInstance()->radio($name, $value, $attributes, $options);
+                        echo $search
+                            ? '<div role="group" aria-labelledby="' . osc_esc_html($id) . '-label">' . $radios . '</div>'
+                            : $radios;
                     }
                     break;
                 case 'CHECKBOX':
@@ -480,7 +505,7 @@ class FieldForm extends Form
                     break;
                 case 'DATE':
                     if ($search) {
-                        echo '<h6 id="' . $id . '-label">' . osc_esc_html((string) $label) . '</h6>';
+                        echo '<h6 id="' . osc_esc_html($id) . '-label">' . osc_esc_html((string) $label) . '</h6>';
                         $attributes['aria-labelledby'] = $id . '-label';
                     } else {
                         $options['label'] = $label;
@@ -497,7 +522,7 @@ class FieldForm extends Form
                     self::dateFieldScript();
                     break;
                 case 'DATEINTERVAL':
-                    $groupLabelId = $id . '-label';
+                    $groupLabelId = osc_esc_html($id) . '-label';
                     if ($search) {
                         echo '<h6 id="' . $groupLabelId . '">' . osc_esc_html((string) $label) . '</h6>';
                     } else {
@@ -523,9 +548,9 @@ class FieldForm extends Form
                     break;
                 case 'NUMBER':
                     if ($search) {
-                        echo '<h6 id="' . $id . '-label">' . osc_esc_html((string) $label) . '</h6>';
+                        echo '<h6 id="' . osc_esc_html($id) . '-label">' . osc_esc_html((string) $label) . '</h6>';
 
-                        echo '<div class="input-group input-group-sm" role="group" aria-labelledby="' . $id . '-label">';
+                        echo '<div class="input-group input-group-sm" role="group" aria-labelledby="' . osc_esc_html($id) . '-label">';
                         unset($attributes['id']);
                         foreach (self::rangeEnds() as $end => [$endText, $endLabel]) {
                             $attributes['aria-label'] = osc_esc_html($endLabel);
@@ -546,7 +571,8 @@ class FieldForm extends Form
                     break;
                 default:
                     if ($search) {
-                        echo '<h6>' . osc_esc_html((string) $label) . '</h6>';
+                        echo '<h6 id="' . osc_esc_html($id) . '-label">' . osc_esc_html((string) $label) . '</h6>';
+                        $attributes['aria-labelledby'] = $id . '-label';
                     } else {
                         $options['label'] = $label;
                     }
@@ -931,27 +957,26 @@ class FieldForm extends Form
      */
     public static function multiLangTitle($field)
     {
-        $locales       = osc_get_admin_locales();
-        $currentLocale = osc_current_admin_locale();
+        $locales       = \mindstellar\admin\ui\Field::siteLocales();
+        $currentLocale = \mindstellar\admin\ui\Field::openLocaleOf($locales);
 
-        echo '<div id="language-tab" class="ui-osc-tabs osc-tab mt-3">';
-        echo '<ul>';
+        $tabs = array();
         foreach ($locales as $locale) {
-            echo \mindstellar\admin\ui\Field::localeTab(
+            $tabs[] = \mindstellar\admin\ui\Field::localeTab(
                 'meta_' . $locale['pk_c_code'],
                 $locale['s_name'],
                 $locale['pk_c_code'],
                 $currentLocale
             );
         }
-        echo '</ul>';
+        ob_start();
         foreach ($locales as $locale) {
             $hidden = ($locale['pk_c_code'] === $currentLocale) ? '' : ' hidden';
             echo '<div id="meta_' . osc_esc_html($locale['pk_c_code']) . '" role="tabpanel"' . $hidden . '>';
             self::getInstance()->printFieldTitle($locale, $field);
             echo '</div>';
         }
-        echo '</div>';
+        echo \mindstellar\admin\ui\Field::localeStrip($tabs, array('id' => 'language-tab', 'class' => 'ui-osc-tabs osc-tab mt-3', 'panels' => ob_get_clean()));
     }
 
     /**

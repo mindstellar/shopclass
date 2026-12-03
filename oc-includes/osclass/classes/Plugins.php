@@ -12,6 +12,8 @@
  * SPDX-License-Identifier: GPL-3.0-or-later
  */
 
+use mindstellar\event\HookBridge;
+
 /**
  * Class Plugins
  */
@@ -22,6 +24,10 @@ class Plugins
     private static $hooks;
     private static $installed;
     private static $enabled;
+    /** @var list<array{0:string,1:string}> */
+    private static array $owners = array();
+    /** @var array<string,array<int,array<int|string,array{0:string,1:string}>>> */
+    private static array $hookOwners = array();
 
     /**
      * Nothing to set up; every member of this class is static.
@@ -43,13 +49,23 @@ class Plugins
     {
         if (isset(self::$hooks[$hook])) {
             self::$used_hooks[$hook] = true;
-            foreach (self::$hooks[$hook] as $bucket) {
+            foreach (self::$hooks[$hook] as $priority => $bucket) {
                 if (!is_array($bucket)) {
                     continue;
                 }
-                foreach ($bucket as $fxName) {
+                foreach ($bucket as $k => $fxName) {
                     if (is_callable($fxName)) {
-                        $content = $fxName($content, ...$args);
+                        $owner = self::$hookOwners[$hook][$priority][$k] ?? null;
+                        if ($owner === null) {
+                            $content = $fxName($content, ...$args);
+                        } else {
+                            self::$owners[] = $owner;
+                            try {
+                                $content = $fxName($content, ...$args);
+                            } finally {
+                                array_pop(self::$owners);
+                            }
+                        }
                     } else {
                         trigger_error('Unknown filter ' . $fxName, E_USER_WARNING);
                     }
@@ -89,7 +105,7 @@ class Plugins
         if (isset(self::$installed)) {
             return self::$installed;
         }
-        $plugins_list = unserialize(osc_installed_plugins(), array('allowed_classes' => false));
+        $plugins_list = self::storedList(osc_installed_plugins());
         if (is_array($plugins_list)) {
             self::$installed = $plugins_list;
 
@@ -128,7 +144,7 @@ class Plugins
         if (isset(self::$enabled)) {
             return self::$enabled;
         }
-        $plugins_list = unserialize(osc_active_plugins(), array('allowed_classes' => false));
+        $plugins_list = self::storedList(osc_active_plugins());
         if (is_array($plugins_list)) {
             self::$enabled = $plugins_list;
 
@@ -145,6 +161,7 @@ class Plugins
      * @param array<string,string> $b
      *
      * @return int
+     * @deprecated since 7.1.0, removed in 8.0
      */
     public static function strnatcmpCustom($a, $b)
     {
@@ -157,6 +174,7 @@ class Plugins
      * @param string $uri
      *
      * @return string|false false when no plugin declares it
+     * @deprecated since 7.1.0, removed in 8.0
      */
     public static function findByUpdateURI($uri)
     {
@@ -235,7 +253,7 @@ class Plugins
      *
      * @param string $plugin 'dir/index.php' path
      *
-     * @return array<string,string>
+     * @return array<string,mixed> header strings, plus modes and requires_plugins arrays
      */
     public static function getInfo($plugin)
     {
@@ -316,6 +334,10 @@ class Plugins
             $info['requires_php'] = '';
         }
 
+        $manifest                 = \mindstellar\market\PackageManifest::read(dirname(osc_plugins_path() . $plugin), $s_info);
+        $info['modes']            = $manifest['modes'];
+        $info['requires_plugins'] = $manifest['plugins'];
+
         $info['filename']             = $plugin;
         self::$plugins_infos[$plugin] = $info;
 
@@ -355,7 +377,8 @@ class Plugins
     }
 
     /**
-     * Register a callback on a hook, unless that exact callback is already on it.
+     * Register a callback on a hook, unless that exact callback is already on it. On a name a typed
+     * event owns, the callback becomes a listener of that event instead.
      *
      * @param string   $hook
      * @param callable $function
@@ -365,10 +388,20 @@ class Plugins
      */
     public static function addHook($hook, $function, $priority = 5)
     {
-        $hook         = preg_replace('|/+|', '/', str_replace('\\', '/', $hook));
-        $plugin_path  = str_replace('\\', '/', osc_plugins_path());
-        $hook         = str_replace($plugin_path, '', $hook);
-        $priority     = (int)$priority;
+        $hook = (string) $hook;
+        // Only a name holding a path, such as a plugin's install hook, needs cleaning.
+        if (strpbrk($hook, '/\\') !== false) {
+            $hook        = preg_replace('|/+|', '/', str_replace('\\', '/', $hook));
+            $plugin_path = str_replace('\\', '/', osc_plugins_path());
+            $hook        = str_replace($plugin_path, '', $hook);
+        }
+        $priority    = (int)$priority;
+        $bridge      = HookBridge::claims($hook) ? HookBridge::active() : null;
+        if ($bridge !== null && $bridge->eventFor($hook) !== null) {
+            $bridge->add($hook, $function, $priority);
+
+            return;
+        }
         $found_plugin = false;
         if (isset(self::$hooks[$hook])) {
             foreach (self::$hooks[$hook] as $bucket) {
@@ -382,23 +415,13 @@ class Plugins
         }
         if (!$found_plugin) {
             self::$hooks[$hook][$priority][] = $function;
+            $owner = self::currentOwner();
+            if ($owner !== null) {
+                self::$hookOwners[$hook][$priority][array_key_last(self::$hooks[$hook][$priority])] = $owner;
+            }
             // Sorted here, once per registration, so firing a hook never sorts.
             ksort(self::$hooks[$hook], SORT_NUMERIC);
         }
-    }
-
-    /**
-     * Why a plugin needs a newer Shopclass or PHP than this site runs, or null when it fits.
-     *
-     * @param string $path 'dir/index.php' path
-     */
-    public static function incompatibility($path): ?string
-    {
-        if ($path === '' || str_contains($path, '..') || !is_file(PLUGINS_PATH . $path)) {
-            return null;
-        }
-
-        return \mindstellar\market\Compatibility::reason(self::getInfo($path));
     }
 
     /**
@@ -413,7 +436,7 @@ class Plugins
         osc_run_hook('before_plugin_install');
         self::resetOpcache();
 
-        $plugins_list = unserialize(osc_installed_plugins(), array('allowed_classes' => false));
+        $plugins_list = self::storedList(osc_installed_plugins());
 
         if (is_array($plugins_list) && in_array($path, $plugins_list)) {
             return array('error_code' => 'error_installed');
@@ -423,13 +446,8 @@ class Plugins
             return array('error_code' => 'error_file');
         }
 
-        $incompatible = self::incompatibility($path);
-        if ($incompatible !== null) {
-            return array('error_code' => 'custom_error', 'msg' => $incompatible);
-        }
-
         try {
-            include_once PLUGINS_PATH . $path;
+            self::includeAs('plugin', self::slug($path), PLUGINS_PATH . $path);
 
             self::runHook('install_' . $path);
         } catch (Throwable $e) {
@@ -437,7 +455,7 @@ class Plugins
         }
 
         // A crash in an earlier install can leave the plugin active but not installed; finish that install.
-        $active = unserialize(osc_active_plugins(), array('allowed_classes' => false));
+        $active = self::storedList(osc_active_plugins());
         if (!(is_array($active) && in_array($path, $active, true)) && !self::activate($path)) {
             return array('error_code' => '');
         }
@@ -456,6 +474,27 @@ class Plugins
     }
 
     /**
+     * What went wrong in an install() result, or null when it worked. An install that printed
+     * output is installed and on, but still reported.
+     *
+     * @param true|array<string,string> $result what install() returned
+     */
+    public static function installError($result): ?string
+    {
+        if ($result === true) {
+            return null;
+        }
+
+        return match (is_array($result) ? (string) ($result['error_code'] ?? '') : '') {
+            'error_installed' => __('Plugin is already installed'),
+            'error_file'      => __("Plugin couldn't be installed because their files are missing"),
+            'custom_error'    => sprintf(__("Plugin couldn't be installed because of: %s"), (string) ($result['msg'] ?? '')),
+            'error_output'    => sprintf(__('Plugin was installed, but printed this output while installing: %s'), (string) ($result['output'] ?? '')),
+            default           => __("Plugin couldn't be installed"),
+        };
+    }
+
+    /**
      * Run every callback registered on an action hook, in priority order.
      *
      * @param string $hook
@@ -467,13 +506,23 @@ class Plugins
     {
         if (isset(self::$hooks[$hook])) {
             self::$used_hooks[$hook] = true;
-            foreach (self::$hooks[$hook] as $bucket) {
+            foreach (self::$hooks[$hook] as $priority => $bucket) {
                 if (!is_array($bucket)) {
                     continue;
                 }
-                foreach ($bucket as $fxName) {
+                foreach ($bucket as $k => $fxName) {
                     if (is_callable($fxName)) {
-                        $fxName(...$args);
+                        $owner = self::$hookOwners[$hook][$priority][$k] ?? null;
+                        if ($owner === null) {
+                            $fxName(...$args);
+                        } else {
+                            self::$owners[] = $owner;
+                            try {
+                                $fxName(...$args);
+                            } finally {
+                                array_pop(self::$owners);
+                            }
+                        }
                     } else {
                         trigger_error('Invalid callable ' . $fxName . ' on hook ' . $hook, E_USER_WARNING);
                     }
@@ -494,7 +543,7 @@ class Plugins
         osc_run_hook('before_plugin_activate');
         self::resetOpcache();
 
-        $plugins_list = unserialize(osc_active_plugins(), array('allowed_classes' => false));
+        $plugins_list = self::storedList(osc_active_plugins());
 
         if (is_array($plugins_list) && in_array($path, $plugins_list)) {
             return false;
@@ -547,11 +596,77 @@ class Plugins
             foreach ($plugins_list as $plugin_name) {
                 $pluginPath = PLUGINS_PATH . $plugin_name;
                 if (file_exists($pluginPath)) {
-                    //This should include the file and adds the hooks
-                    include_once $pluginPath;
+                    self::includeAs('plugin', self::slug($plugin_name), $pluginPath);
                 }
             }
         }
+    }
+
+    /**
+     * The plugin or theme whose code is running, as array(kind, slug) with kind 'plugin' or
+     * 'theme'; null for core. Set while its entry file is included and while a hook callback it
+     * added runs, so the slug is the folder name core loaded it by, symlink or not.
+     *
+     * @return array{0:string,1:string}|null
+     */
+    public static function currentOwner(): ?array
+    {
+        return self::$owners === array() ? null : self::$owners[array_key_last(self::$owners)];
+    }
+
+    /**
+     * The folder name of the plugin whose code is running; null for core or a theme.
+     */
+    public static function currentPluginSlug(): ?string
+    {
+        $owner = self::currentOwner();
+
+        return $owner !== null && $owner[0] === 'plugin' ? $owner[1] : null;
+    }
+
+    /**
+     * Run $fn as code of the plugin or theme $slug. Nests: the previous owner is back afterwards.
+     *
+     * @return mixed what $fn returns
+     */
+    public static function runAs(string $kind, string $slug, callable $fn)
+    {
+        self::$owners[] = array($kind, $slug);
+        try {
+            return $fn();
+        } finally {
+            array_pop(self::$owners);
+        }
+    }
+
+    /**
+     * include_once $file as code of the plugin or theme $slug.
+     */
+    public static function includeAs(string $kind, string $slug, string $file): void
+    {
+        self::runAs($kind, $slug, static function () use ($file): void {
+            include_once $file;
+        });
+    }
+
+    /**
+     * Reads a stored plugin list; an empty preference is an empty list, not an unserialize warning.
+     *
+     * @return array|false
+     */
+    private static function storedList($stored)
+    {
+        $stored = (string) $stored;
+
+        return $stored === '' ? array() : unserialize($stored, array('allowed_classes' => false));
+    }
+
+    /**
+     * The plugin folder in a 'dir/index.php' path.
+     */
+    public static function slug(string $path): string
+    {
+        return explode('/', ltrim(str_replace('\\', '/', $path), '/'), 2)[0];
     }
 
     /**
@@ -595,6 +710,10 @@ class Plugins
      */
     public static function hasHook($hook)
     {
+        $bridge = HookBridge::claims($hook) ? HookBridge::active() : null;
+        if ($bridge !== null && $bridge->eventFor($hook) !== null) {
+            return $bridge->has($hook);
+        }
         if (!isset(self::$hooks[$hook])) {
             return false;
         }
@@ -617,6 +736,10 @@ class Plugins
      */
     public static function callbacks(string $hook): array
     {
+        $bridge = HookBridge::claims($hook) ? HookBridge::active() : null;
+        if ($bridge !== null && $bridge->eventFor($hook) !== null) {
+            return $bridge->callbacks($hook);
+        }
         $callbacks = array();
         foreach (self::$hooks[$hook] ?? array() as $bucket) {
             foreach ((array)$bucket as $callback) {
@@ -639,14 +762,14 @@ class Plugins
         osc_run_hook('before_plugin_uninstall');
         self::resetOpcache();
 
-        $plugins_list = unserialize(osc_installed_plugins(), array('allowed_classes' => false));
+        $plugins_list = self::storedList(osc_installed_plugins());
 
         $path = str_replace(PLUGINS_PATH, '', $path);
-        if (!is_array($plugins_list)) {
+        if (!is_array($plugins_list) || $plugins_list === array()) {
             return false;
         }
 
-        include_once PLUGINS_PATH . $path;
+        self::includeAs('plugin', self::slug($path), PLUGINS_PATH . $path);
 
         self::deactivate($path);
         /* if( !self::deactivate($path) ) {
@@ -683,7 +806,7 @@ class Plugins
         osc_run_hook('before_plugin_deactivate');
         self::resetOpcache();
 
-        $plugins_list = unserialize(osc_active_plugins(), array('allowed_classes' => false));
+        $plugins_list = self::storedList(osc_active_plugins());
 
         $path = str_replace(osc_plugins_path(), '', $path);
         // check if there is some plugin enabled
@@ -771,7 +894,7 @@ class Plugins
     {
         $plugin = str_replace(PLUGINS_PATH, '', $path);
         if (stripos($plugin, '.php') === false) {
-            $plugins_list = unserialize(osc_active_plugins(), array('allowed_classes' => false));
+            $plugins_list = self::storedList(osc_active_plugins());
             if (is_array($plugins_list)) {
                 foreach ($plugins_list as $p) {
                     $data = self::getInfo($p);
@@ -825,16 +948,36 @@ class Plugins
      */
     public static function removeHook($hook, $function)
     {
+        $bridge = HookBridge::claims($hook) ? HookBridge::active() : null;
+        if ($bridge !== null && $bridge->eventFor($hook) !== null) {
+            $bridge->remove($hook, $function);
+
+            return;
+        }
         if (!isset(self::$hooks[$hook])) {
             return;
         }
         foreach (self::$hooks[$hook] as $priority => $bucket) {
             foreach ($bucket as $k => $v) {
                 if ($v == $function) {
-                    unset(self::$hooks[$hook][$priority][$k]);
+                    unset(self::$hooks[$hook][$priority][$k], self::$hookOwners[$hook][$priority][$k]);
                 }
             }
         }
+    }
+
+    /**
+     * Take every callback off a hook and return them, as priority => list of callbacks. Used when a
+     * typed event starts owning the name, so callbacks added before that move over to it.
+     *
+     * @return array<int,array<int,callable|string>>
+     */
+    public static function detach(string $hook): array
+    {
+        $callbacks = self::$hooks[$hook] ?? array();
+        unset(self::$hooks[$hook], self::$hookOwners[$hook]);
+
+        return $callbacks;
     }
 
     /**

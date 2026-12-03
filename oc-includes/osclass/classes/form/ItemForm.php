@@ -68,41 +68,46 @@ class ItemForm extends Form
             $item = osc_item();
         }
 
-        $extra = '';
-        foreach ($attributes as $attrName => $attrValue) {
-            // Attribute names are developer-supplied keys; values are escaped so a caller
-            // can pass required/data-* without hand-injecting markup into the <select>.
-            $extra .= ' ' . $attrName . '="' . osc_esc_html((string)$attrValue) . '"';
-        }
-        echo '<select name="catId" id="catId"' . $extra . '>';
-        if (isset($default_item)) {
-            echo '<option value="">' . $default_item . '</option>';
-        } else {
-            echo '<option value="">' . __('Select a category') . '</option>';
-        }
-
-        if (count($categories) == 1) {
-            $parent_selectable = 1;
-        }
-
-        foreach ($categories as $c) {
-            if (!osc_selectable_parent_categories() && !$parent_selectable) {
-                echo '<optgroup label="' . osc_esc_html((string) $c['s_name']) . '">';
-                if (isset($c['categories']) && is_array($c['categories'])) {
-                    self::subcategory_select($c['categories'], $item, $default_item, 1);
-                }
-            } else {
-                $selected = ((isset($item['fk_i_category_id'])
-                        && $item['fk_i_category_id'] == $c['pk_i_id'])
-                    || (isset($catId) && $catId == $c['pk_i_id']));
-                echo '<option value="' . $c['pk_i_id'] . '"' . ($selected ? ' selected="selected"'
-                        : '') . '>' . osc_esc_html((string) $c['s_name']) . '</option>';
-                if (isset($c['categories']) && is_array($c['categories'])) {
-                    self::subcategory_select($c['categories'], $item, $default_item, 1);
+        echo parent::withError('catId', ['id' => 'catId'] + (array) $attributes, static function (array $a) use ($categories, $item, $default_item, $parent_selectable, $catId): string {
+            ob_start();
+            $extra      = '';
+            foreach ($a as $attrName => $attrValue) {
+                if ($attrName !== 'id') {
+                    $extra .= ' ' . $attrName . '="' . osc_esc_html((string)$attrValue) . '"';
                 }
             }
-        }
-        echo '</select>';
+            echo '<select name="catId" id="catId"' . $extra . '>';
+            if (isset($default_item)) {
+                echo '<option value="">' . $default_item . '</option>';
+            } else {
+                echo '<option value="">' . __('Select a category') . '</option>';
+            }
+
+            if (count($categories) == 1) {
+                $parent_selectable = 1;
+            }
+
+            foreach ($categories as $c) {
+                if (!osc_selectable_parent_categories() && !$parent_selectable) {
+                    echo '<optgroup label="' . osc_esc_html((string) $c['s_name']) . '">';
+                    if (isset($c['categories']) && is_array($c['categories'])) {
+                        self::subcategory_select($c['categories'], $item, $default_item, 1);
+                    }
+                } else {
+                    $selected = ((isset($item['fk_i_category_id'])
+                            && $item['fk_i_category_id'] == $c['pk_i_id'])
+                        || (isset($catId) && $catId == $c['pk_i_id']));
+                    echo '<option value="' . $c['pk_i_id'] . '"' . ($selected ? ' selected="selected"'
+                            : '') . '>' . osc_esc_html((string) $c['s_name']) . '</option>';
+                    if (isset($c['categories']) && is_array($c['categories'])) {
+                        self::subcategory_select($c['categories'], $item, $default_item, 1);
+                    }
+                }
+            }
+            echo '</select>';
+
+            return (string) ob_get_clean();
+        });
 
         return true;
     }
@@ -358,7 +363,7 @@ class ItemForm extends Form
             $value = '-1';  // default no change expiration date
         }
         echo '<input class="form-control form-control-sm" id="dt_expiration" type="text" name="dt_expiration" value="'
-            . osc_esc_html(htmlentities($value, ENT_COMPAT, 'UTF-8'))
+            . osc_esc_html(\mindstellar\utility\Escape::htmlEntities($value, ENT_COMPAT, 'UTF-8'))
             . '" placeholder="yyyy-mm-dd HH:mm:ss" />';
 
         return true;
@@ -495,7 +500,8 @@ class ItemForm extends Form
         $locale              = self::field_locale($locale);
         $attributes['id']    = self::locale_field_id($name, $locale);
         $options['sanitize'] = null;
-        echo (new self())->textarea($name . '[' . $locale . ']', $value, $attributes, $options);
+        $field               = $name . '[' . $locale . ']';
+        echo parent::withError($field, $attributes, static fn (array $a): string => (new self())->textarea($field, $value, $a, $options));
 
         return true;
     }
@@ -517,7 +523,7 @@ class ItemForm extends Form
         }
         parent::generic_input_text(
             'price',
-            isset($item['i_price']) ? osc_prepare_price($item['i_price']) : null
+            isset($item['i_price']) ? osc_prepare_price($item['i_price'], $item['fk_c_currency_code'] ?? null) : null
         );
     }
 
@@ -585,7 +591,7 @@ class ItemForm extends Form
             }
             parent::generic_select(
                 'countryId',
-                $countries,
+                _osc_location_list($countries, 'country'),
                 'pk_c_code',
                 's_name',
                 __('Select a country...'),
@@ -673,7 +679,7 @@ class ItemForm extends Form
             }
             parent::generic_select(
                 'regionId',
-                $regions,
+                _osc_location_list($regions, 'region'),
                 'pk_i_id',
                 's_name',
                 __('Select a region...'),
@@ -736,7 +742,7 @@ class ItemForm extends Form
             }
             parent::generic_select(
                 'cityId',
-                $cities,
+                _osc_location_list($cities, 'city'),
                 'pk_i_id',
                 's_name',
                 __('Select a city...'),
@@ -906,10 +912,15 @@ class ItemForm extends Form
         if (Session::getInstance()->_getForm('contactName') != '') {
             $item['s_contact_name'] = Session::getInstance()->_getForm('contactName');
         }
-        parent::generic_input_text(
-            'contactName',
-            isset($item['s_contact_name']) ? $item['s_contact_name'] : null
-        );
+        $value = isset($item['s_contact_name']) ? $item['s_contact_name'] : null;
+        if (self::nameRequired()) {
+            // The browser asks for the name before posting, in every theme.
+            $attributes = array('id' => 'contactName', 'required' => 'required', 'minlength' => '3', 'maxlength' => '35');
+            echo self::withError('contactName', $attributes, static fn (array $a): string => (new self())->text('contactName', $value, $a));
+
+            return true;
+        }
+        parent::generic_input_text('contactName', $value);
 
         return true;
     }
@@ -1090,7 +1101,7 @@ class ItemForm extends Form
                         currency: {required: true},
                         <?php } ?>
                         <?php if ($path === 'front') { ?>
-                        contactName: {minlength: 3, maxlength: 35},
+                        contactName: {<?php echo self::nameRequired() ? 'required: true, ' : ''; ?>minlength: 3, maxlength: 35},
                         contactEmail: {required: true, email: true},
                         <?php } ?>
                         city: {maxlength: 60},
@@ -1106,6 +1117,7 @@ class ItemForm extends Form
                         <?php } ?>
                         <?php if ($path === 'front') { ?>
                         contactName: {
+                            required: "<?php echo osc_esc_js(__('Add your name.')); ?>",
                             minlength: "<?php echo osc_esc_js(__('Name: enter at least 3 characters')); ?>.",
                             maxlength: "<?php echo osc_esc_js(__('Name: no more than 35 characters')); ?>."
                         },
@@ -1125,7 +1137,8 @@ class ItemForm extends Form
                 }
 
                 function boot() {
-                    if (typeof oscAutocomplete === 'function') { initAutocomplete(); }
+                    // The place field handles its own suggestions and ids.
+                    if (typeof oscAutocomplete === 'function' && !document.querySelector('[data-osc-place]')) { initAutocomplete(); }
                     initValidation();
                 }
                 if (document.readyState === 'loading') { document.addEventListener('DOMContentLoaded', boot); } else { boot(); }
@@ -1273,7 +1286,7 @@ class ItemForm extends Form
                     currency: {required: true},
                     <?php } ?>
                     <?php if ($path === 'front') { ?>
-                    contactName: {minlength: 3, maxlength: 35},
+                    contactName: {<?php echo self::nameRequired() ? 'required: true, ' : ''; ?>minlength: 3, maxlength: 35},
                     contactEmail: {required: true, email: true},
                     <?php } ?>
                     regionId: {required: true, digits: true},
@@ -1290,6 +1303,7 @@ class ItemForm extends Form
                     <?php } ?>
                     <?php if ($path === 'front') { ?>
                     contactName: {
+                        required: "<?php echo osc_esc_js(__('Add your name.')); ?>",
                         minlength: "<?php echo osc_esc_js(__('Name: enter at least 3 characters')); ?>.",
                         maxlength: "<?php echo osc_esc_js(__('Name: no more than 35 characters')); ?>."
                     },
@@ -1709,6 +1723,16 @@ class ItemForm extends Form
     }
 
     /**
+     * Whether the publish form asks a guest for a name, as ListingService does.
+     *
+     * @return bool
+     */
+    private static function nameRequired(): bool
+    {
+        return osc_item_contact_name_required() && !osc_is_web_user_logged_in() && !osc_is_edit_page();
+    }
+
+    /**
      * The plugin fields for whichever form this is. plugin_edit_item() has to
      * carry the listing id and plugin_post_item() must not, so picking between
      * them was another branch every theme wrote.
@@ -1792,7 +1816,7 @@ class ItemForm extends Form
                 <?php } ?>
             </div>
             <label class="osc-uploader-drop">
-                <input type="file" class="osc-uploader-input" multiple accept="<?php echo osc_esc_html($acceptAttr); ?>" hidden>
+                <input type="file" class="osc-uploader-input" multiple accept="<?php echo osc_esc_html($acceptAttr); ?>">
                 <span><?php _e('Click, or drop images here, to upload'); ?></span>
             </label>
             <div class="osc-uploader-errors"></div>

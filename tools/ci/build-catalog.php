@@ -62,6 +62,7 @@ const PLUGIN_FIELDS = [
     'requires'          => 'Requires Shopclass',
     'tested_up_to'      => 'Tested up to',
     'requires_php'      => 'Requires PHP',
+    'modes'             => 'Modes',
 ];
 
 /** Header fields read out of a theme's index.php, per PACKAGE-SPEC §3.3. Mirrors tools/package-lint.php. */
@@ -75,6 +76,7 @@ const THEME_FIELDS = [
     'requires'         => 'Requires Shopclass',
     'tested_up_to'     => 'Tested up to',
     'requires_php'     => 'Requires PHP',
+    'modes'            => 'Modes',
 ];
 
 function printUsage(): void
@@ -332,12 +334,34 @@ function ghGetReleases(string $ownerRepo, bool $offline, string $cacheDir, ?stri
             : ['releases' => $cached, 'error' => null, 'fatal' => false];
     }
 
+    // The ETag of the first page lets an unchanged list come back as a 304, which
+    // GitHub does not count against an authenticated rate limit.
+    $etagFile = $cacheFile . '.etag';
+    $cachedEtag = is_file($etagFile) ? trim((string) @file_get_contents($etagFile)) : '';
+    if (!preg_match('/^(W\/)?"[^"\r\n]*"$/', $cachedEtag)) {
+        $cachedEtag = '';
+    }
     $all = [];
+    $etag = '';
     $url = "https://api.github.com/repos/{$ownerRepo}/releases?per_page=100";
     $hops = 0;
     while ($url !== null && $hops < 10) {
         $hops++;
-        $resp = httpGet($url, githubHeaders($token));
+        $headers = githubHeaders($token);
+        if ($hops === 1 && $cachedEtag !== '') {
+            $headers[] = 'If-None-Match: ' . $cachedEtag;
+        }
+        $resp = httpGet($url, $headers);
+        if ($hops === 1 && $resp['status'] === 304) {
+            $cached = readJsonFile($cacheFile);
+            if ($cached !== null) {
+                return ['releases' => $cached, 'error' => null, 'fatal' => false];
+            }
+            $resp = httpGet($url, githubHeaders($token));
+        }
+        if ($hops === 1) {
+            $etag = (string) ($resp['headers']['etag'] ?? '');
+        }
         if ($resp['status'] !== 200) {
             $cached = readJsonFile($cacheFile);
             $detail = $resp['error'] ?? "HTTP {$resp['status']}";
@@ -362,18 +386,30 @@ function ghGetReleases(string $ownerRepo, bool $offline, string $cacheDir, ?stri
     }
 
     writeJsonFile($cacheFile, $all);
+    if ($etag !== '') {
+        @file_put_contents($etagFile, $etag);
+    } elseif (is_file($etagFile)) {
+        @unlink($etagFile);
+    }
 
     return ['releases' => $all, 'error' => null, 'fatal' => false];
 }
 
-/**
- * Downloads a release asset's raw bytes, cached by URL. The host allowlist is
- * checked by the caller before this is ever invoked — this function assumes
- * the URL already cleared it.
- */
-function ghDownloadAsset(string $url, bool $offline, string $cacheDir): ?string
+/** What changes when a release asset is uploaded again: its updated_at and size. */
+function assetVersion(array $asset): string
 {
-    $cacheFile = $cacheDir . '/assets/' . sha1($url) . '.bin';
+    return (string) ($asset['updated_at'] ?? '') . '|' . (string) ($asset['size'] ?? '');
+}
+
+/**
+ * Downloads a release asset's raw bytes, cached by URL and $version (from
+ * assetVersion()), so a file uploaded again under the same URL is fetched again.
+ * The host allowlist is checked by the caller before this is ever invoked — this
+ * function assumes the URL already cleared it.
+ */
+function ghDownloadAsset(string $url, bool $offline, string $cacheDir, string $version = ''): ?string
+{
+    $cacheFile = $cacheDir . '/assets/' . sha1($url . "\n" . $version) . '.bin';
     if (is_file($cacheFile)) {
         $bytes = @file_get_contents($cacheFile);
 
@@ -554,20 +590,23 @@ function readZipTextFile(string $bytes, string $slugDir, string $relPath): ?stri
     return $data === false ? null : $data;
 }
 
-// The README and CHANGELOG renderer is core's own, so the admin's detail dialog and this
-// catalog agree. In the package-ci bundle it sits beside this file; in a checkout, in core.
-$markdownClass = null;
-foreach ([__DIR__ . '/Markdown.php', __DIR__ . '/../../oc-includes/osclass/classes/market/Markdown.php'] as $candidate) {
-    if (is_file($candidate)) {
-        $markdownClass = $candidate;
-        break;
+// The README and CHANGELOG renderer and the modes reader are core's own, so the admin and
+// this catalog agree. In the package-ci bundle they sit beside this file; in a checkout, in core.
+foreach (['core/utility/Escape.php', 'market/Markdown.php', 'market/PackageManifest.php'] as $corePath) {
+    $coreClass = basename($corePath);
+    $found     = null;
+    foreach ([__DIR__ . '/' . $coreClass, __DIR__ . '/../../oc-includes/classes/' . $corePath] as $candidate) {
+        if (is_file($candidate)) {
+            $found = $candidate;
+            break;
+        }
     }
+    if ($found === null) {
+        fwrite(STDERR, "build-catalog: {$coreClass} not found beside this script or in core.\n");
+        exit(2);
+    }
+    require_once $found;
 }
-if ($markdownClass === null) {
-    fwrite(STDERR, "build-catalog: Markdown.php not found beside this script or in core.\n");
-    exit(2);
-}
-require_once $markdownClass;
 
 function renderMarkdownSafe(?string $markdown, ?string $baseUrl = null): string
 {
@@ -737,13 +776,13 @@ function discoverExternalPackages(string $root, string $type, array &$errors): a
  *
  * @return array{ok:bool, entry:?array, artwork_zip_bytes:?string, artwork_slug_dir:?string, error:?string}
  */
-function resolveOneRelease(string $slug, string $type, string $assetUrl, string $publishedAt, int $downloadCount, bool $offline, string $cacheDir): array
+function resolveOneRelease(string $slug, string $type, string $assetUrl, string $publishedAt, int $downloadCount, bool $offline, string $cacheDir, string $assetVersion = ''): array
 {
     if (!isAllowedDownloadUrl($assetUrl)) {
         return ['ok' => false, 'entry' => null, 'artwork_zip_bytes' => null, 'artwork_slug_dir' => null, 'error' => "refusing to emit a download URL outside the host allowlist: {$assetUrl}"];
     }
 
-    $bytes = ghDownloadAsset($assetUrl, $offline, $cacheDir);
+    $bytes = ghDownloadAsset($assetUrl, $offline, $cacheDir, $assetVersion);
     if ($bytes === null) {
         return ['ok' => false, 'entry' => null, 'artwork_zip_bytes' => null, 'artwork_slug_dir' => null, 'error' => $offline ? "not cached (offline): {$assetUrl}" : "could not download: {$assetUrl}"];
     }
@@ -834,7 +873,7 @@ function resolveInRepoVersions(string $slug, string $type, array $allReleases, b
             continue;
         }
 
-        $resolved = resolveOneRelease($slug, $type, (string) $chosen['browser_download_url'], (string) ($release['published_at'] ?? ''), (int) ($chosen['download_count'] ?? 0), $offline, $cacheDir);
+        $resolved = resolveOneRelease($slug, $type, (string) $chosen['browser_download_url'], (string) ($release['published_at'] ?? ''), (int) ($chosen['download_count'] ?? 0), $offline, $cacheDir, assetVersion($chosen));
         if (!$resolved['ok']) {
             $notes[] = "{$tag}: {$resolved['error']}";
             $hadError = true;
@@ -894,7 +933,7 @@ function resolveExternalVersions(string $slug, string $type, array $manifest, bo
             $notes[] = "{$tag}: asset_pattern matched " . count($matchingAssets) . ' assets — using ' . $matchingAssets[0]['name'];
         }
 
-        $resolved = resolveOneRelease($slug, $type, (string) $matchingAssets[0]['browser_download_url'], (string) ($release['published_at'] ?? ''), (int) ($matchingAssets[0]['download_count'] ?? 0), $offline, $cacheDir);
+        $resolved = resolveOneRelease($slug, $type, (string) $matchingAssets[0]['browser_download_url'], (string) ($release['published_at'] ?? ''), (int) ($matchingAssets[0]['download_count'] ?? 0), $offline, $cacheDir, assetVersion($matchingAssets[0]));
         if (!$resolved['ok']) {
             $notes[] = "{$tag}: {$resolved['error']}";
             $hadError = true;
@@ -1104,6 +1143,19 @@ function buildPackageEntry(
 
     $range = packageSupportedRange($versionsOut);
 
+    // An in-repo manifest is the package's own shopclass.json; an external one is the
+    // registry entry, so the package's own copy is read out of its newest zip.
+    $packageJson = $manifest;
+    if ($source !== 'in-repo') {
+        $zipJson = $resolution['artwork']['bytes'] !== null && $resolution['artwork']['slug_dir'] !== null
+            ? readZipTextFile($resolution['artwork']['bytes'], $resolution['artwork']['slug_dir'], 'shopclass.json')
+            : null;
+        $packageJson = $zipJson !== null && is_array($decoded = json_decode($zipJson, true)) ? $decoded : [];
+    }
+    $modes = \mindstellar\market\PackageManifest::modes($packageJson, (string) ($header['modes'] ?? ''));
+    // Without a declaration `modes` is only the ["classifieds"] default, so say which it is.
+    $modesDeclared = array_key_exists('modes', $packageJson) || trim((string) ($header['modes'] ?? '')) !== '';
+
     $categories = array_values(array_unique(array_map('strval', $manifest['categories'] ?? [])));
     sort($categories, SORT_STRING);
     $tags = array_values(array_unique(array_map('strval', $manifest['tags'] ?? [])));
@@ -1127,6 +1179,8 @@ function buildPackageEntry(
         'license'          => $manifest['license'] ?? null,
         'categories'       => $categories,
         'tags'             => $tags,
+        'modes'            => $modes,
+        'modes_declared'   => $modesDeclared,
         'icon'             => $icon,
         'screenshots'      => $screenshots,
         'latest_version'   => $newest['version'] ?? null,
@@ -1189,6 +1243,8 @@ function buildIndexJson(array $packages): array
             'icon'             => $pkg['icon'],
             'categories'       => $pkg['categories'],
             'tags'             => $pkg['tags'],
+            'modes'            => $pkg['modes'],
+            'modes_declared'   => $pkg['modes_declared'],
             'updated_at'       => $pkg['updated_at'],
             'downloads'        => $pkg['downloads'],
             'requires_min'     => $pkg['requires_min'],

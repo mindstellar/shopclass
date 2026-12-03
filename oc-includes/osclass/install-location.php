@@ -54,56 +54,15 @@ if (is_osclass_installed() || install_database_unreachable()) {
 header('Content-Type: application/json; charset=utf-8');
 
 // State-changing request: require the installer nonce (osc_csrf_check() cannot
-// work yet — no preferences exist).
-if (!install_nonce_check() || !Session::getInstance()->_get('install_db_done')) {
+// work yet — no preferences exist). The browser stops the whole run on a fatal answer.
+if (!install_ajax_allowed()) {
     echo json_encode(array(
         'status' => false,
+        'fatal'  => true,
         'error'  => __('Your session expired. Reload the page and start again.'),
     ));
     exit;
 }
 
-// Places import a batch per request once the admin account exists, so no request runs into a gateway timeout.
-if (Params::getParamString('action') === 'locations') {
-    echo json_encode(install_admin_exists()
-        ? install_locations_step(Params::getParamString('location-json'), max(0, Params::getParamInt('batch')))
-        : array('status' => false));
-    exit;
-}
-
-// Re-validate on the server. The browser validates too, but never trust it.
-$adminUser = (string)Params::getParam('s_name');
-$email     = (string)Params::getParam('email');
-if ($adminUser !== '' && !preg_match('/^[A-Za-z0-9]+$/', $adminUser)) {
-    echo json_encode(array(
-        'status' => false,
-        'error'  => __('The admin username may only contain letters and numbers.'),
-    ));
-    exit;
-}
-if (!filter_var($email, FILTER_VALIDATE_EMAIL)) {
-    echo json_encode(array(
-        'status' => false,
-        'error'  => __('Enter a valid contact email address.'),
-    ));
-    exit;
-}
-
-$json_message           = array();
-$json_message['status'] = true;
-
-try {
-    $result = basic_info();
-} catch (\Throwable $e) {
-    error_log('Shopclass install: creating the admin account failed: ' . $e->getMessage());
-    echo json_encode(array(
-        'status' => false,
-        'error'  => __('The admin account could not be created. Nothing was saved — please try again.'),
-    ));
-    exit;
-}
-
-$json_message['email_status'] = $result['email_status'];
-$json_message['password']     = $result['s_password'];
-
-echo json_encode($json_message);
+// One unit of work per request, so no request runs into a shared host's time limit.
+echo json_encode(install_run_unit(Params::getParamString('action')));

@@ -54,16 +54,15 @@ osc_add_hook('admin_footer', $media_js, 10);
 
 osc_admin_page(array(
     'section' => __('Media'),
+    'heading' => __('Media Settings'),
     'title'   => __('Media Settings'),
     'help'    => __('Manage the options for the images users can upload along with their listings. You can limit their size, '
                     . 'the number of images per ad, include a watermark, etc.'),
 ));
 
 osc_current_admin_theme_path('parts/header.php'); ?>
-    <div id="general-settings">
-        <?php osc_admin_page_head(__('Media Settings')); ?>
+<?php osc_admin_body_open(array('id' => 'general-settings')); ?>
         <?php osc_admin_settings_form($form['id'], $form); ?>
-
         <?php osc_admin_action_section(array(
     'title'   => __('Regenerate images'),
     'intro'   => __('You can regenerate different image dimensions. If you have changed the dimension of thumbnails, '
@@ -76,7 +75,7 @@ osc_current_admin_theme_path('parts/header.php'); ?>
         ),
     ),
 )); ?>
-    </div>
+<?php osc_admin_body_close(); ?>
     <dialog id="dialog-watermark-warning" class="osc-dialog">
         <div class="osc-dialog-body">
             <p class="osc-dialog-title"><?php echo osc_esc_html(__('Recommendation')); ?></p>

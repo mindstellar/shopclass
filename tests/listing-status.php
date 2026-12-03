@@ -21,6 +21,7 @@ require_once __DIR__ . '/lib/harness.php';
 require_once __DIR__ . '/../oc-includes/vendor/autoload.php';
 
 use mindstellar\auth\Actor;
+use mindstellar\database\QueryBuilder;
 use mindstellar\listing\ListingStatus;
 
 $now  = strtotime('2026-06-01 12:00:00');
@@ -37,6 +38,32 @@ pin('spam before blocked before pending before expired', array('spam', 'disabled
     ListingStatus::of(array('b_active' => '0', 'dt_expiration' => null) + $live, $now),
 ));
 check('isLive() is of() === active', ListingStatus::isLive($live, $now) && !ListingStatus::isLive(array('b_active' => 0) + $live, $now));
+
+harness_section('held for payment');
+$held = array('b_enabled' => '0', 'b_active' => '0', 'b_spam' => '0', 'dt_first_pub_date' => null) + $live;
+pin('a held row reads unpaid', ListingStatus::UNPAID, ListingStatus::of($held, $now));
+pin('an empty string is held too', ListingStatus::UNPAID, ListingStatus::of(array('dt_first_pub_date' => '') + $held, $now));
+pin('the same row once published reads disabled', ListingStatus::DISABLED, ListingStatus::of(array('dt_first_pub_date' => '2026-05-01 00:00:00') + $held, $now));
+pin('held wins over spam', ListingStatus::UNPAID, ListingStatus::of(array('b_spam' => '1') + $held, $now));
+pin('a row with no dt_first_pub_date key is not held', ListingStatus::DISABLED, ListingStatus::of(array('b_enabled' => '0', 'b_active' => '0') + $live, $now));
+pin('an enabled row with a NULL first date is not held', ListingStatus::PENDING, ListingStatus::of(array('b_enabled' => '1') + $held, $now));
+pin('isHeld(): held', true, ListingStatus::isHeld($held));
+pin('isHeld(): an empty first date is held, as of() reads it', true, ListingStatus::isHeld(array('dt_first_pub_date' => '') + $held));
+pin('isHeld(): a row that once went live is not', false, ListingStatus::isHeld(array('dt_first_pub_date' => '2026-01-01 00:00:00') + $held));
+pin('isHeld(): one flag off is not', false, ListingStatus::isHeld(array('b_enabled' => '1') + $held));
+pin('isHeld(): a row without the column is not', false, ListingStatus::isHeld(array('b_enabled' => 0, 'b_active' => 0)));
+pin('the jobs class keeps no copy of the rule', false, method_exists(\mindstellar\listing\ListingHoldJobs::class, 'isHeld'));
+check('ALL lists unpaid', in_array('unpaid', ListingStatus::ALL, true));
+$where = static fn (string $status): string => ListingStatus::condition(new QueryBuilder('t_item'), array($status), $now)->toSql();
+pin('the held rule as SQL', '(i.b_enabled = 0 AND i.b_active = 0 AND i.dt_first_pub_date IS NULL)', ListingStatus::heldSql('i.'));
+check('unpaid SQL is that rule', strpos($where(ListingStatus::UNPAID), ListingStatus::heldSql()) !== false);
+check('disabled SQL excludes held rows', strpos($where(ListingStatus::DISABLED), 'b_spam = 0 AND b_enabled = 0 AND NOT ' . ListingStatus::heldSql()) !== false);
+check('pending SQL keeps an enabled row with no first date, as of() does', strpos($where(ListingStatus::PENDING), 'dt_first_pub_date') === false);
+$src = '';
+foreach (array('osclass/classes/model/Item.php', 'classes/listing/ListingStore.php', 'classes/billing/EntitlementStore.php') as $file) {
+    $src .= (string) file_get_contents(__DIR__ . '/../oc-includes/' . $file);
+}
+pin('no other class spells the held rule out', 0, preg_match_all('/dt_first_pub_date IS (NOT )?NULL/', $src));
 
 harness_section('the SQL');
 $sql = ListingStatus::liveConditions('i.', $now);
@@ -57,5 +84,12 @@ pin('a guest', array(null, null, false, true, 'user', 0), array(Actor::guest()->
 pin('admin rights with nobody signed in', array(true, 0), array(Actor::admin(0)->isAdmin(), Actor::admin(0)->logId()));
 pin('a user id of 0 is nobody', null, (new Actor(0, null))->userId());
 pin('withSecret() leaves the original alone', array('', 'x'), array(Actor::user(5)->secret(), Actor::user(5)->withSecret('x')->secret()));
+
+harness_section('the delete job waits whole calendar days, like the deadline');
+$tz     = new DateTimeZone('Europe/London');
+$before = new DateTimeImmutable('2026-03-28 12:00:00', $tz); // the clocks go forward on 29 March
+pin('across the spring change, 2 days are 47 hours', 47 * 3600, \mindstellar\listing\ListingHoldJobs::daysAhead(2, $before));
+pin('across the autumn change, 2 days are 49 hours', 49 * 3600, \mindstellar\listing\ListingHoldJobs::daysAhead(2, new DateTimeImmutable('2026-10-24 12:00:00', $tz)));
+pin('with no change, 2 days are 48 hours', 48 * 3600, \mindstellar\listing\ListingHoldJobs::daysAhead(2, new DateTimeImmutable('2026-06-01 12:00:00', $tz)));
 
 exit(harness_result());

@@ -51,6 +51,8 @@ $expected = array(
     'user-dashboard.php',
     'user-items.php',
     'user-alerts.php',
+    'user-messages.php',
+    'user-conversation.php',
     'user-profile.php',
     'user-change_email.php',
     'user-change_password.php',
@@ -63,6 +65,7 @@ $expected = array(
     'user-custom.php',
     'user-delete_account.php',
     'user-api_access.php',
+    'user-addresses.php',
 );
 
 // ---------------------------------------------------------------- the map --
@@ -179,11 +182,14 @@ $slotPages = array(
     'user-dashboard'      => $accountIn . 'user-dashboard-content.php',
     'user-items'          => $accountIn . 'user-items-content.php',
     'user-alerts'         => $accountIn . 'user-alerts-content.php',
+    'user-messages'       => $accountIn . 'user-messages-content.php',
+    'user-conversation'   => $accountIn . 'user-conversation-content.php',
     'user-profile'        => $accountIn . 'user-profile-content.php',
     'user-signin'         => $accountIn . 'user-signin-content.php',
     'user-custom'         => $accountIn . 'user-custom-content.php',
     'user-delete_account' => $guiDir . 'user-delete_account-content.php',
     'user-api_access'     => $accountIn . 'user-api_access-content.php',
+    'user-addresses'      => $accountIn . 'user-addresses-content.php',
     'billing-wallet'      => $guiDir . 'billing/wallet-content.php',
     'billing-buy'         => $guiDir . 'billing/buy-content.php',
     'billing-orders'      => $guiDir . 'billing/orders-content.php',
@@ -195,7 +201,7 @@ foreach ($slotPages as $slug => $file) {
 }
 
 $row = (string) file_get_contents($accountIn . 'parts/item-row.php');
-foreach (array('listing_row_badges', 'listing_row_meta', 'listing_row_actions') as $filter) {
+foreach (array('listing_row_badges', 'listing_row_meta', 'listing_row_actions', 'listing_row_price') as $filter) {
     check("the row applies {$filter}", strpos($row, "osc_apply_filter('{$filter}'") !== false);
 }
 // A blocked listing read "Published" when the row never asked whether it was enabled.
@@ -220,11 +226,27 @@ check('the public profile posts user contact_post', strpos($profile, "'hidden'  
 check('the public profile form fires user_contact_form', strpos($profile, "osc_run_hook('user_contact_form', ") !== false);
 $contactPart = (string) file_get_contents($guiDir . 'parts/contact-form.php');
 check('the shared contact form refills after a failed send', strpos($contactPart, "osc_gui_kept('message_body')") !== false);
-foreach (array($guiDir . 'contact-content.php', $guiDir . 'item-contact-content.php', $accountIn . 'user-public-profile-content.php') as $file) {
+$itemHelper = harness_method_source(ABS_PATH . 'oc-includes/osclass/helpers/hItems.php', 'osc_item_contact_form');
+foreach (array($guiDir . 'contact-content.php', $accountIn . 'user-public-profile-content.php') as $file) {
     $src = (string) file_get_contents($file);
     check(basename($file) . ' uses the shared contact form', strpos($src, "parts/contact-form.php'") !== false
         && strpos($src, 'name="yourName"') === false);
 }
+// One message-only form, in the partial (tests/messaging-theme-parts.php renders it).
+check('the partial reads the messaging option', strpos($contactPart, "\$cf['messaging']") !== false);
+$itemContact = (string) file_get_contents($guiDir . 'item-contact-content.php');
+check('item-contact-content.php prints osc_item_contact_form() and has no form of its own', strpos($itemContact, 'osc_item_contact_form()') !== false
+    && strpos($itemContact, '<textarea') === false && strpos($itemContact, '<form') === false);
+check('osc_item_contact_form() prints the shared form and passes messaging', strpos($itemHelper, "parts/contact-form.php'") !== false
+    && strpos($itemHelper, "'messaging'  => osc_item_uses_messaging()") !== false);
+check('osc_item_contact_form() fires item_contact_form with the item id', strpos($itemHelper, "osc_run_hook('item_contact_form', osc_item_id())") !== false);
+$writingAs = 0;
+foreach (new RecursiveIteratorIterator(new RecursiveDirectoryIterator(ABS_PATH . 'oc-includes/osclass/gui', FilesystemIterator::SKIP_DOTS)) as $f) {
+    if (substr($f->getFilename(), -4) === '.php' && strpos((string) file_get_contents($f->getPathname()), 'You are writing as %s') !== false) {
+        $writingAs++;
+    }
+}
+check('the "You are writing as" line lives in one file', $writingAs === 1);
 $contactCase = array(harness_method_source(ABS_PATH . 'oc-includes/osclass/classes/controller/CWebUserNonSecure.php', 'contactPost'));
 check('user contact_post checks the CSRF token', isset($contactCase[0]) && strpos($contactCase[0], 'osc_csrf_check()') !== false);
 check('user contact_post is throttled', isset($contactCase[0]) && strpos($contactCase[0], "ActionThrottle::exceededFor('user_contact'") !== false);
@@ -232,11 +254,17 @@ check('user contact_post is throttled', isset($contactCase[0]) && strpos($contac
 $alertsSrc = (string) file_get_contents($accountIn . 'user-alerts-content.php');
 check('alerts apply alert_row_actions', strpos($alertsSrc, "osc_apply_filter('alert_row_actions'") !== false);
 check('alerts draw actions through the shared row-actions part', strpos($alertsSrc, "parts/row-actions.php") !== false);
+check('alerts intro differs in shop mode', strpos($alertsSrc, 'osc_is_shop_mode()') !== false);
+check('alerts do not repeat the product part the title already shows', strpos($alertsSrc, "unset(\$alertParts['product'])") !== false);
 
 $profileForm = (string) file_get_contents($accountIn . 'user-profile-content.php');
 // Without these fields, profile_post saved b_company = 0 and an empty city area.
 check('the profile form posts b_company', strpos($profileForm, 'UserForm::is_company_select(') !== false);
 check('the profile form posts cityArea', strpos($profileForm, 'UserForm::city_area_text(') !== false);
+check('a shop hides the seller fields and posts their stored values back', strpos($profileForm, '$profileSeller = !osc_is_shop_mode();') !== false
+    && substr_count($profileForm, 'if ($profileSeller) {') === 3
+    && strpos($profileForm, 'name="b_company" value=') !== false && strpos($profileForm, 'name="s_website" value=') !== false);
+check('and its delete text does not mention listings', strpos($profileForm, "osc_mode_text(\n                    _m('Your listings and messages") !== false);
 check('the profile form fires user_avatar_form', strpos($profileForm, "osc_run_hook('user_avatar_form', ") !== false);
 check('the profile form never lists every city', strpos(
     $profileForm,
@@ -248,7 +276,7 @@ check("core's Delete is a POST action", (bool) preg_match("/'delete'\\] = array\
 check('the CSRF token is posted only to this site', strpos($rowParts, 'strpos($actionUrl, $siteRoot) === 0') !== false);
 
 check('the profile contact form is a dialog the head button opens', strpos($profile, 'id="oe-contact-dialog"') !== false
-    && strpos($profile, 'data-osc-dialog-open="oe-contact-dialog"') !== false);
+    && strpos($profile, "'data-osc-dialog-open' => 'oe-contact-dialog'") !== false);
 
 // Every contact form's controller keeps the typed values and the reason through one helper.
 $hUtils = (string) file_get_contents(ABS_PATH . 'oc-includes/osclass/helpers/hUtils.php');

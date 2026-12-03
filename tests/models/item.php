@@ -301,6 +301,8 @@ pin(
         'findResourcesByID',
         'fitTitle',
         'getInstance',
+        'insert',
+        'insertGetId',
         'insertLocale',
         'listAllWithCategories',
         'listLatest',
@@ -343,6 +345,7 @@ $region   = seed_region($admin, $country, 'Alpha');
 $city     = seed_city($admin, $region, 'Springfield', $country);
 $cat      = seed_category($admin, 'Motors', null, $locale);
 $sub      = seed_category($admin, 'Cars', $cat, $locale);
+(new ReflectionProperty('Category', 'instance'))->setValue(null, null);
 $user     = seed_user($admin);
 
 $A = seed_item($admin, $cat, $user, 'Item A');
@@ -888,8 +891,8 @@ osc_add_hook('item_expiration_updated', static function ($id, $date) use (&$expH
     $expHook = array('id' => $id, 'date' => $date);
 });
 pin('a falsy expiration_time returns false without touching the row', false, $model->updateExpirationDate($expItem, false));
-pin('a "0" expiration_time is falsy too and returns false', false, $model->updateExpirationDate($expItem, '0'));
 check('a rejected update fires no item_expiration_updated hook', $expHook === array());
+pin('a "0" expiration_time means the listing never ends', '9999-12-31 23:59:59', $model->updateExpirationDate($expItem, '0'));
 
 // Numeric string > 0: the DATE_ADD(dt_pub_date, INTERVAL n DAY) expression branch,
 // written UNescaped. Returns the freshly computed dt_expiration string.
@@ -1152,6 +1155,44 @@ pin('an unset preference falls back to the column width', 100, $titlePref(''));
 pin('a stored 200 is capped at 100', 100, $titlePref('200'));
 pin('a stored 60 is kept', 60, $titlePref('60'));
 pin('a stored 0 falls back to the column width', 100, $titlePref('0'));
+
+/* ----------------------------------------------------------------------------
+ * My listings tabs with a held listing: it has its own tab and no other tab shows it.
+ * ------------------------------------------------------------------------- */
+harness_section('Item::findItemByTypes — held listings and the unpaid tab');
+
+$resetDao();
+$holder  = seed_user($admin, 'holder', 'holder@example.test');
+$heldId  = seed_item($admin, $cat, $holder, 'Held', 5.0, 0, 0);
+$setItem($heldId, 'dt_first_pub_date = NULL');
+$blockId = seed_item($admin, $cat, $holder, 'Blocked', 5.0, 1, 0);
+$pendId  = seed_item($admin, $cat, $holder, 'Pending', 5.0, 0, 1);
+$liveId  = seed_item($admin, $cat, $holder, 'Live', 5.0);
+$mine    = 'fk_i_user_id = ' . (int) $holder;
+$idsOf   = static function (string $type) use ($model, $holder): array {
+    $ids = array_map(static fn ($row) => (int) $row['pk_i_id'], $model->findItemTypesByUserID($holder, 0, 100, $type));
+    sort($ids);
+
+    return $ids;
+};
+
+pin('unpaid counts the held row only', '1', $model->findItemByTypes($mine, 'unpaid', true));
+pin('blocked does not count the held row', '1', $model->findItemByTypes($mine, 'blocked', true));
+pin('pending does not count the held row', '1', $model->findItemByTypes($mine, 'pending', true));
+pin('all counts every row', '4', $model->findItemByTypes($mine, 'all', true));
+pin('the unpaid tab lists the held id', array((int) $heldId), $idsOf('unpaid'));
+pin('the blocked tab lists the blocked id', array((int) $blockId), $idsOf('blocked'));
+pin('the pending tab lists the pending id', array((int) $pendId), $idsOf('pending'));
+pin('the unpaid count agrees', '1', $model->countItemTypesByUserID($holder, 'unpaid'));
+
+// Rows a plugin wrote without dt_first_pub_date: only a hidden and inactive one can read as held.
+$legacyPend  = seed_item($admin, $cat, $holder, 'Legacy pending', 5.0, 0, 1);
+$legacyBlock = seed_item($admin, $cat, $holder, 'Legacy blocked', 5.0, 1, 0);
+$setItem($legacyPend, 'dt_first_pub_date = NULL');
+$setItem($legacyBlock, 'dt_first_pub_date = NULL');
+pin('a legacy row waiting for validation stays in the pending tab', array((int) $pendId, (int) $legacyPend), $idsOf('pending'));
+pin('a legacy blocked row that is active stays in the blocked tab', array((int) $blockId, (int) $legacyBlock), $idsOf('blocked'));
+pin('and neither reads as unpaid', array((int) $heldId), $idsOf('unpaid'));
 
 if (!defined('MODELS_RUNNER')) {
     exit(harness_result());

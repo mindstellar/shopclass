@@ -17,6 +17,7 @@
 
 osc_admin_page(array(
     'section' => __('Settings'),
+    'heading' => __('Sitemap'),
     'title'   => __('Sitemap'),
     'help'    => __('Configure the XML sitemap: how many URLs go in each file, which extra location pages to '
                     . 'include, any custom URLs to append, and the robots.txt that advertises it to search engines.'),
@@ -36,8 +37,7 @@ $freqOptions = array(
 );
 
 osc_current_admin_theme_path('parts/header.php'); ?>
-<div id="sitemap-setting">
-    <?php osc_admin_page_head(__('Sitemap')); ?>
+<?php osc_admin_body_open(array('id' => 'sitemap-setting')); ?>
     <p>
         <?php printf(
             __('The sitemap index is served at %s and always reflects the current site content.'),
@@ -45,13 +45,11 @@ osc_current_admin_theme_path('parts/header.php'); ?>
         ); ?>
     </p>
 
-    <div id="sitemap-general-settings">
-        <?php osc_admin_form_section(__('Sitemap settings')); ?>
+    <?php osc_admin_section(__('Sitemap settings'), array('id' => 'sitemap-general-settings')); ?>
         <?php osc_admin_settings_form($forms['settings']['id'], $forms['settings']); ?>
-    </div>
+    <?php osc_admin_section_close(); ?>
 
-    <div id="sitemap-custom-urls" class="separate-top">
-        <?php osc_admin_form_section(__('Custom sitemap URLs')); ?>
+    <?php osc_admin_section(__('Custom sitemap URLs'), array('id' => 'sitemap-custom-urls')); ?>
         <p><?php _e('Add URLs the sitemap would not otherwise discover on its own, such as pages served by a plugin.'); ?></p>
         <?php osc_admin_form_open(array(
             'name'   => 'sitemap_url_form',
@@ -84,63 +82,49 @@ osc_current_admin_theme_path('parts/header.php'); ?>
                 )); ?>
 
         <?php if (!empty($custom_urls)) { ?>
-            <table class="table" cellpadding="0" cellspacing="0">
-                <thead>
-                <tr>
-                    <th><?php _e('URL'); ?></th>
-                    <th><?php _e('Frequency'); ?></th>
-                    <th><?php _e('Last modified'); ?></th>
-                    <th class="text-end"><?php _e('Remove'); ?></th>
-                </tr>
-                </thead>
-                <tbody>
-                <?php foreach ($custom_urls as $index => $custom) { ?>
-                    <tr>
-                        <td data-col-name="<?php echo osc_esc_html(__('URL')); ?>">
-                            <?php echo osc_esc_html($custom['url'] ?? ''); ?>
-                        </td>
-                        <td data-col-name="<?php echo osc_esc_html(__('Frequency')); ?>">
-                            <?php echo osc_esc_html($custom['freq'] ?? ''); ?>
-                        </td>
-                        <td data-col-name="<?php echo osc_esc_html(__('Last modified')); ?>">
-                            <?php echo osc_esc_html($custom['lastmod'] ?? ''); ?>
-                        </td>
-                        <td class="text-end">
-                            <?php
-                            osc_admin_form_open(array(
-                                'name'       => 'sitemap_url_remove_form',
-                                'page'   => 'settings',
-                                'action'     => 'sitemap_custom_url_remove',
-                                'fields'     => array('sitemap_url_index' => $index),
-                                'horizontal' => false,
-                            ));
-                            osc_admin_action_button(array(
-                                'label'   => __('Remove'),
-                                'type'    => 'submit',
-                                'variant' => 'dim',
-                            ));
-                            osc_admin_form_close(null, array('horizontal' => false)); ?>
-                        </td>
-                    </tr>
-                <?php } ?>
-                </tbody>
-            </table>
+            <?php
+            $tableRows = array();
+            foreach ($custom_urls as $index => $custom) {
+                $tableRows[] = array(
+                    'url'     => (string) ($custom['url'] ?? ''),
+                    'freq'    => (string) ($custom['freq'] ?? ''),
+                    'lastmod' => (string) ($custom['lastmod'] ?? ''),
+                    'remove'  => array('class' => 'text-end', 'render' => static function () use ($index): void {
+                        osc_admin_form_open(array(
+                            'name'       => 'sitemap_url_remove_form',
+                            'page'       => 'settings',
+                            'action'     => 'sitemap_custom_url_remove',
+                            'fields'     => array('sitemap_url_index' => $index),
+                            'horizontal' => false,
+                        ));
+                        osc_admin_action_button(array(
+                            'label'   => __('Remove'),
+                            'type'    => 'submit',
+                            'variant' => 'dim',
+                        ));
+                        osc_admin_form_close(null, array('horizontal' => false));
+                    }),
+                );
+            }
+            osc_admin_table(array(
+                'url'     => __('URL'),
+                'freq'    => __('Frequency'),
+                'lastmod' => __('Last modified'),
+                'remove'  => array('label' => __('Remove'), 'class' => 'text-end', 'col_name' => false),
+            ), $tableRows, array('wrap' => false, 'stack' => true));
+            ?>
         <?php } ?>
-    </div>
+    <?php osc_admin_section_close(); ?>
 
-    <div id="sitemap-robots" class="separate-top">
-        <?php osc_admin_form_section(__('robots.txt')); ?>
+    <?php osc_admin_section(__('robots.txt'), array('id' => 'sitemap-robots')); ?>
         <?php if (!$robots_writable) { ?>
-            <div class="flashmessage flashmessage-error">
-                <?php _e('robots.txt is not writable by the web server. Fix the file or folder permissions before saving changes here.'); ?>
-            </div>
+            <?php osc_admin_callout('danger', __('robots.txt is not writable by the web server. Fix the file or folder permissions before saving changes here.')); ?>
         <?php } ?>
         <?php osc_admin_settings_form($forms['robots']['id'], $forms['robots']); ?>
-    </div>
+    <?php osc_admin_section_close(); ?>
 
     <?php osc_admin_action_section(array(
         'title'   => __('Regenerate'),
-        'spaced'  => true,
         'intro'   => __('The sitemap is cached for a few hours after it is first requested. Use this if you need '
                         . 'search engines to see fresh content immediately.'),
         'actions' => array(
@@ -153,5 +137,5 @@ osc_current_admin_theme_path('parts/header.php'); ?>
             ),
         ),
     )); ?>
-</div>
+<?php osc_admin_body_close(); ?>
 <?php osc_current_admin_theme_path('parts/footer.php'); ?>

@@ -11,6 +11,9 @@
 }
 
 .osc-editor-main {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
   min-width: 0;
 }
 
@@ -41,6 +44,15 @@
   .osc-publish {
     order: -1;
   }
+
+  // On Add the body comes first and Publishing closes the page; Edit keeps the state up top.
+  [data-osc-new="1"] .osc-publish {
+    order: 0;
+  }
+
+  .osc-toc {
+    display: none;
+  }
 }
 
 // One field, label above control.
@@ -57,6 +69,14 @@
 .osc-field .form-control,
 .osc-field .form-select {
   border-color: var(--osc-rule-strong);
+}
+
+// Reboot floats a fieldset's legend and only clears the element right after it, so the
+// row that follows the hidden input sat beside the legend and shrank to nothing.
+.osc-sell-fields > legend {
+  float: none;
+  inline-size: auto;
+  padding: 0;
 }
 
 .osc-field .help-box {
@@ -377,7 +397,8 @@
 }
 
 // Status panel.
-.osc-publish .widget-box-content {
+.osc-publish .widget-box-content,
+.osc-publish .osc-panel-body {
   padding-block-start: .75rem;
 }
 
@@ -434,7 +455,8 @@
 
 // Rail panels: fields stack, and every control fills the column rather than keeping the
 // width its type implies on a full-width settings row.
-.osc-editor-side .widget-box-content .osc-field:last-child {
+.osc-editor-side .widget-box-content .osc-field:last-child,
+.osc-editor-side .osc-panel-body .osc-field:last-child {
   margin-block-end: 0;
 }
 
@@ -530,8 +552,8 @@
   margin-inline-start: .35rem;
 }
 
-// The sticky save bar is the real .form-actions with the real dirty attributes; only its
-// offset from the block above differs from a settings page.
+// The sticky save bar is the real .form-actions with the real dirty attributes, styled like
+// every other save bar.
 // A sticky bar can only slide inside its own parent's box, and a wrapper the height of the
 // bar leaves it nowhere to slide. Taking the wrapper out of the box tree makes the form the
 // bar's containing block, which is what lets bottom: 0 hold it in view.
@@ -539,24 +561,12 @@
   display: contents;
 }
 
-.osc-editor-actions > .form-actions {
-  margin-block-start: 1.5rem;
+#item-form {
+  padding-block-end: 1rem;
 }
 
 .osc-editor-actions .form-actions[data-osc-dirty-bar] {
   border: 1px solid var(--osc-rule);
-}
-
-// Plugin / custom-field group in the main column.
-.osc-editor-group {
-  border-block-start: 1px solid var(--osc-rule);
-  margin-block-start: 1.5rem;
-  padding-block-start: 1rem;
-}
-
-.osc-editor-group .render-title {
-  font-size: 1.0625rem;
-  margin-block-end: .9rem;
 }
 
 .osc-editor-cols {
@@ -762,9 +772,186 @@
 // none at all -- an empty card is a rule across the column explaining nothing. It holds
 // whitespace, so this asks for an element rather than :empty.
 .osc-editor-main > #plugin-hook:not(:has(*)) {
-  border: 0;
+  display: none;
+}
+
+// Until the form script has looked; it also hides a hook holding only an empty wrapper.
+#sec-details:not([data-osc-synced]):not(:has(#plugin-hook > *)) {
+  display: none;
+}
+
+// A hidden attribute must beat any display rule a field or section carries.
+#adminItemForm [hidden] {
+  display: none;
+}
+
+// Product form sections: one card per concern, a warm title bar with a muted subtitle.
+.osc-editor-main .osc-editor-section {
+  min-inline-size: 0;
+}
+
+.osc-editor-section > .osc-panel-head {
+  align-items: baseline;
+  background: var(--osc-bench-warm);
+  border-block-end: 1px solid var(--osc-rule);
+  display: flex;
+  flex-wrap: wrap;
+  font-weight: 600;
+  gap: .25rem .75rem;
+  padding: .8rem 1.25rem;
+}
+
+.osc-editor-section > .osc-panel-body {
+  padding: 1.25rem;
+}
+
+.osc-editor-section > .osc-panel-body > :last-child {
+  margin-block-end: 0;
+}
+
+.osc-panel-hint {
+  color: var(--osc-ink-muted);
+  font-size: .875rem;
+  font-weight: 400;
+}
+
+.osc-panel-hint.is-error {
+  background: var(--osc-danger-tint);
+  border-radius: 999px;
+  color: var(--osc-danger);
+  font-size: .75rem;
+  font-weight: 600;
+  margin-inline-start: auto;
+  padding: .05rem .6rem;
+}
+
+// Collapsible sections: no marker, a chevron that turns, the hint pushed to the end.
+details.osc-editor-section > summary {
+  cursor: pointer;
+  list-style: none;
+}
+
+details.osc-editor-section > summary::-webkit-details-marker {
+  display: none;
+}
+
+details.osc-editor-section > summary::before {
+  block-size: .45rem;
+  border-block-end: 2px solid var(--osc-ink-muted);
+  border-inline-end: 2px solid var(--osc-ink-muted);
+  content: "";
+  display: inline-block;
+  inline-size: .45rem;
+  margin-inline-end: .1rem;
+  transform: rotate(-45deg);
+  transition: transform 150ms;
+}
+
+details.osc-editor-section[open] > summary::before {
+  transform: rotate(45deg);
+}
+
+details.osc-editor-section:not([open]) > summary {
+  border-block-end: 0;
+  border-radius: inherit;
+}
+
+details.osc-editor-section > summary .osc-panel-hint:not(.is-error) {
+  margin-inline-start: auto;
+}
+
+details.osc-editor-section[open] {
+  border-color: var(--osc-rule-strong);
+}
+
+// "On this page" in the rail; a phone has no room for it.
+.osc-toc ul {
+  list-style: none;
   margin: 0;
   padding: 0;
+}
+
+.osc-toc a {
+  color: var(--osc-ink);
+  display: block;
+  padding-block: .25rem;
+  text-decoration: none;
+
+  &:hover,
+  &:focus-visible {
+    color: var(--osc-bronze);
+    text-decoration: underline;
+  }
+}
+
+// The sell switch: a bold label with a muted line under it, on a warm strip.
+.osc-editor-section .form-switch {
+  align-items: start;
+  background: var(--osc-bench-warm);
+  border: 1px solid var(--osc-rule);
+  border-radius: 6px;
+  column-gap: .75rem;
+  display: grid;
+  grid-template-columns: auto 1fr;
+  margin-block-end: 1.1rem;
+  padding: .75rem 1rem;
+}
+
+.osc-editor-section .form-switch > * {
+  grid-column: 2;
+  margin-block: 0;
+}
+
+.osc-editor-section .form-switch > .form-check-input {
+  float: none;
+  grid-column: 1;
+  grid-row: 1;
+  margin: .15em 0 0;
+}
+
+.osc-editor-section .form-switch .form-check-label {
+  font-weight: 600;
+}
+
+// The form's own label spacing would push the label below the switch.
+#item-form .osc-editor-section .form-switch > .form-check-label {
+  margin: 0;
+}
+
+.osc-editor-section .form-switch .form-text,
+.osc-editor-section .form-switch small {
+  color: var(--osc-ink-muted);
+  display: block;
+  font-size: .8125rem;
+  font-weight: 400;
+}
+
+// Seller: name, e-mail and phone share a row.
+.osc-editor-cols-3 {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+@media (max-width: 767.98px) {
+  .osc-editor-cols-3 {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+// A unit such as the weight's "g" sits in a box at the end of its input.
+.osc-editor-section .field-group > .field-suffix {
+  align-self: stretch;
+  background: var(--osc-bench-warm);
+  border: 1px solid var(--osc-rule-strong);
+  border-inline-start: 0;
+  @include rounded-corners(0 4px 4px 0);
+  display: inline-flex;
+  align-items: center;
+  padding-inline: .6rem;
+}
+
+// A focused field must stay clear of the sticky save bar.
+:root:has(#item-form) {
+  scroll-padding-block-end: 5.5rem;
 }
 
 // The error surface is hidden until something is in it: the browser-side validator appends
@@ -775,10 +962,6 @@
 
 // The user form, laid out as a settings page: plain values, status pills and the action buttons
 // sit on the same baseline as the inputs in other rows.
-.user-editor-text {
-  padding-block-start: 6px;
-}
-
 .user-editor-status,
 .user-editor-actions {
   align-items: center;

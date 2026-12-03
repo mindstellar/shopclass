@@ -11,13 +11,7 @@
  */
 
 use mindstellar\billing\Order;
-
-osc_admin_page(array(
-    'section' => __('Billing'),
-    'title'   => __('Billing'),
-    'help'    => __('Every payment taken on this site, whichever payment plugin handled it. '
-                    . 'Open an order to see what it bought and to settle or refund it by hand.'),
-));
+use mindstellar\billing\OrderStore;
 
 $orders   = __get('orders');
 $users    = __get('users');
@@ -27,6 +21,8 @@ $filters  = __get('filters');
 $total    = (int)__get('total');
 $pageNum  = (int)__get('pageNum');
 $perPage  = (int)__get('perPage');
+$toShip   = (bool)__get('toShip');
+$partly   = is_array(__get('partlyRefunded')) ? __get('partlyRefunded') : array();
 
 $base = osc_admin_base_url(true) . '?page=billing';
 
@@ -34,17 +30,42 @@ $base = osc_admin_base_url(true) . '?page=billing';
 $statusWords = array(
     Order::STATUS_PENDING   => __('Pending'),
     Order::STATUS_PAID      => __('Paid'),
+    Order::STATUS_PROCESSING => __('Processing'),
+    Order::STATUS_SHIPPED   => __('Shipped'),
+    Order::STATUS_DELIVERED => __('Delivered'),
     Order::STATUS_FAILED    => __('Failed'),
     Order::STATUS_REFUNDED  => __('Refunded'),
     Order::STATUS_CANCELLED => __('Cancelled'),
 );
 
-$isFiltered = ($filters['status'] ?? '') !== ''
+$isFiltered = $toShip
+              || ($filters['status'] ?? '') !== ''
               || ($filters['gateway'] ?? '') !== ''
-              || (int)($filters['user_id'] ?? 0) > 0;
+              || (int)($filters['user_id'] ?? 0) > 0
+              || ($filters['q'] ?? '') !== '';
+
+osc_admin_page(array(
+    'section' => __('Billing'),
+    'title'   => __('Billing'),
+    'help'    => __('Every payment taken on this site, whichever payment plugin handled it. '
+                    . 'Open an order to see what it bought and to settle or refund it by hand.'),
+    'heading' => __('Orders'),
+    'buttons' => osc_is_shop_mode() ? array(array(
+        'label' => $toShip ? __('All orders') : __('To ship'),
+        'url'   => $toShip ? $base : $base . '&toShip=1',
+        'icon'  => $toShip ? 'bi-list' : 'bi-box-seam',
+    )) : array(),
+));
 ?>
 <?php osc_current_admin_theme_path('parts/header.php'); ?>
-    <?php osc_admin_page_head(__('Orders')); ?>
+<?php osc_admin_body_open(); ?>
+
+    <?php if ((bool) __get('showDocuments')) {
+        osc_admin_tab_nav(array(
+            array('label' => __('Orders'), 'url' => $base, 'active' => true),
+            array('label' => __('Invoices'), 'url' => $base . '&action=documents', 'active' => false),
+        ));
+    } ?>
 
     <?php osc_admin_toolbar_open(); ?>
         <?php osc_admin_list_filter(array(
@@ -53,6 +74,14 @@ $isFiltered = ($filters['status'] ?? '') !== ''
             'reset'  => $base,
             'submit' => __('Filter'),
             'fields' => array_values(array_filter(array(
+                array(
+                    'type'        => 'search',
+                    'name'        => 'q',
+                    'id'          => 'fSearch',
+                    'label'       => __('Search'),
+                    'placeholder' => __('Order number, name or e-mail'),
+                    'value'       => (string) ($filters['q'] ?? ''),
+                ),
                 array(
                     'type'        => 'select',
                     'name'        => 'status',
@@ -68,28 +97,34 @@ $isFiltered = ($filters['status'] ?? '') !== ''
                     'id'          => 'fGateway',
                     'label'       => __('Payment method'),
                     'placeholder' => __('Any payment method'),
-                    'options'     => array_combine($gateways, $gateways),
+                    'options'     => array_combine($gateways, array_map('osc_billing_gateway_name', $gateways)),
                     'value'       => (string) ($filters['gateway'] ?? ''),
                 ),
             ))),
         )); ?>
 
         <p class="billing-summary">
-            <?php printf(
-                osc_esc_html(__('%1$s orders · %2$s paid · %3$s awaiting payment')),
-                '<strong>' . number_format($summary['count']) . '</strong>',
-                '<strong>' . number_format($summary['paid']) . '</strong>',
-                '<strong>' . number_format($summary['pending']) . '</strong>'
-            ); ?>
+            <?php if (($filters['status'] ?? '') !== '') {
+                printf(
+                    osc_esc_html(_n('%s order', '%s orders', (int) $summary['count'])),
+                    '<strong>' . number_format($summary['count']) . '</strong>'
+                );
+            } else {
+                printf(
+                    osc_esc_html(_n('%1$s order · %2$s paid · %3$s awaiting payment', '%1$s orders · %2$s paid · %3$s awaiting payment', (int) $summary['count'])),
+                    '<strong>' . number_format($summary['count']) . '</strong>',
+                    '<strong>' . number_format($summary['paid']) . '</strong>',
+                    '<strong>' . number_format($summary['pending']) . '</strong>'
+                );
+            } ?>
         </p>
     <?php osc_admin_toolbar_close(); ?>
 
     <?php if (empty($orders)) {
         osc_admin_empty(array(
-            'icon'  => 'bi-receipt',
             'title' => $isFiltered ? __('No orders match this filter') : __('No orders yet'),
             'text'  => $isFiltered
-                ? __('Try a different status or payment method.')
+                ? (($filters['q'] ?? '') !== '' ? __('Try a different search.') : __('Try a different status or payment method.'))
                 : __('Orders appear here as soon as a payment plugin takes its first payment.'),
             'action' => $isFiltered
                 ? array('label' => __('Clear filter'), 'url' => $base)
@@ -99,55 +134,67 @@ $isFiltered = ($filters['status'] ?? '') !== ''
                 ),
         ));
     } else { ?>
-        <div class="table-responsive">
-            <table class="table billing-orders">
-                <thead>
-                <tr>
-                    <th scope="col"><?php _e('Status'); ?></th>
-                    <th scope="col"><?php _e('Order'); ?></th>
-                    <th scope="col"><?php _e('User'); ?></th>
-                    <th scope="col"><?php _e('Payment method'); ?></th>
-                    <th scope="col" class="col-numeric"><?php _e('Amount'); ?></th>
-                    <th scope="col" class="col-numeric"><?php _e('Credits'); ?></th>
-                    <th scope="col"><?php _e('Date'); ?></th>
-                </tr>
-                </thead>
-                <tbody>
-                <?php foreach ($orders as $order) {
-                    $user    = $users[$order->getUserId()] ?? null;
-                    $orderUrl = $base . '&action=order&id=' . $order->getId(); ?>
-                    <tr>
-                        <td>
-                            <?php osc_admin_status(
-                                $order->getStatus(),
-                                $statusWords[$order->getStatus()] ?? $order->getStatus()
-                            ); ?>
-                        </td>
-                        <td>
-                            <a class="billing-order-link" href="<?php echo osc_esc_html($orderUrl); ?>">
-                                <?php echo osc_esc_html('#' . $order->getId()); ?>
-                            </a>
-                        </td>
-                        <td>
-                            <?php if ($user !== null) { ?>
-                                <a href="<?php echo osc_esc_html(
-                                    osc_admin_base_url(true) . '?page=users&action=edit&id=' . $order->getUserId()
-                                ); ?>"><?php echo osc_esc_html($user['s_username'] ?: $user['s_name']); ?></a>
-                            <?php } else { ?>
-                                <span class="text-muted"><?php _e('Deleted user'); ?></span>
-                            <?php } ?>
-                        </td>
-                        <td><?php echo osc_esc_html(osc_billing_gateway_name($order->getGateway())); ?></td>
-                        <td class="col-numeric">
-                            <?php echo osc_esc_html(osc_admin_money($order->getAmount(), $order->getCurrency())); ?>
-                        </td>
-                        <td class="col-numeric"><?php echo number_format($order->getCredits()); ?></td>
-                        <td><?php echo osc_admin_date($order->getDate(), true); ?></td>
-                    </tr>
-                <?php } ?>
-                </tbody>
-            </table>
-        </div>
+        <?php $showCredits = array_filter($orders, static fn ($o): bool => !$o->isGoods()) !== array(); ?>
+        <?php
+        $columns = array(
+            'status'  => array('label' => __('Status'), 'class' => 'col-status', 'col_name' => false),
+            'order'   => _x('Order', 'purchase order'),
+            'user'    => __('User'),
+            'gateway' => __('Payment method'),
+            'amount'  => array('label' => __('Amount'), 'numeric' => true),
+        );
+        if ($showCredits) {
+            $columns['credits'] = array('label' => __('Credits'), 'numeric' => true);
+        }
+        $columns['date'] = __('Date');
+
+        $tableRows = array();
+        foreach ($orders as $order) {
+            $user     = $users[$order->getUserId()] ?? null;
+            $orderUrl = $base . '&action=order&id=' . $order->getId();
+            $cells    = array(
+                'status' => array('render' => static function () use ($order, $statusWords, $partly): void {
+                    osc_admin_status($order->getStatus(), $statusWords[$order->getStatus()] ?? $order->getStatus());
+                    if (isset($partly[$order->getId()])) { ?>
+                        <br><span class="text-muted"><?php _e('Partly refunded'); ?></span>
+                    <?php }
+                }),
+                'order' => array('render' => static function () use ($order, $orderUrl): void { ?>
+                    <a class="billing-order-link" href="<?php echo osc_esc_html($orderUrl); ?>">
+                        <?php echo osc_esc_html('#' . $order->getId()); ?>
+                    </a>
+                    <?php if ($order->isGoods()) { ?>
+                        <br><span class="text-muted"><?php echo osc_esc_html($order->getLabel()); ?></span>
+                    <?php } elseif ($order->isListing()) { ?>
+                        <br><span class="text-muted"><?php echo osc_esc_html($order->getLabel()); ?></span>
+                        <?php if ($order->meta(OrderStore::PUBLISH_FAILED) !== null && OrderStore::listingState((int) $order->listingId()) === 'held') { ?>
+                            <span class="text-muted">· <?php _e('listing not published'); ?></span>
+                        <?php } ?>
+                    <?php }
+                }),
+                'user' => array('render' => static function () use ($user, $order): void {
+                    if ($user !== null) { ?>
+                        <a href="<?php echo osc_esc_html(
+                            osc_admin_base_url(true) . '?page=users&action=edit&id=' . $order->getUserId()
+                        ); ?>"><?php echo osc_esc_html(\mindstellar\user\UserStore::displayName($user)); ?></a>
+                    <?php } else {
+                        $buyer = (array) $order->meta('_buyer');
+                        $kept  = trim((string) ($buyer['name'] ?? '')) ?: trim((string) ($buyer['email'] ?? ''));
+                        ?>
+                        <span class="text-muted"><?php echo osc_esc_html($kept !== '' ? $kept . ' ' . __('(deleted)') : __('Deleted user')); ?></span>
+                    <?php }
+                }),
+                'gateway' => osc_billing_gateway_name($order->getGateway()),
+                'amount'  => osc_admin_money($order->getAmount(), $order->getCurrency()),
+                'date'    => array('html' => osc_admin_date($order->getDate(), true)),
+            );
+            if ($showCredits) {
+                $cells['credits'] = $order->isGoods() ? '–' : number_format($order->getCredits());
+            }
+            $tableRows[] = $cells;
+        }
+        osc_admin_table($columns, $tableRows, array('class' => 'billing-orders', 'stack' => true));
+        ?>
     <?php } ?>
 
     <?php osc_admin_pager(array(
@@ -159,6 +206,9 @@ $isFiltered = ($filters['status'] ?? '') !== ''
             'status'  => $filters['status'] ?? '',
             'gateway' => $filters['gateway'] ?? '',
             'userId'  => $filters['user_id'] ?? 0,
+            'q'       => $filters['q'] ?? '',
+            'toShip'  => $toShip ? 1 : 0,
         )),
     )); ?>
+<?php osc_admin_body_close(); ?>
 <?php osc_current_admin_theme_path('parts/footer.php'); ?>

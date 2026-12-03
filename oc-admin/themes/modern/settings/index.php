@@ -34,14 +34,14 @@ function customHead()
         document.addEventListener('DOMContentLoaded', function () {
             oscValidateForm(document.querySelector('form[name=settings_form]'), {
                 rules: {
-                    pageTitle: { required: true, minlength: 1 },
+                    '<?php echo osc_esc_js('pageTitle' . osc_language()); ?>': { required: true, minlength: 1 },
                     contactEmail: { required: true, email: true },
                     num_rss_items: { required: true, digits: true },
                     max_latest_items_at_home: { required: true, digits: true },
                     default_results_per_page: { required: true, digits: true }
                 },
                 messages: {
-                    pageTitle: {
+                    '<?php echo osc_esc_js('pageTitle' . osc_language()); ?>': {
                         required: '<?php echo osc_esc_js(__('Page title: this field is required')); ?>.',
                         minlength: '<?php echo osc_esc_js(__('Page title: this field is required')); ?>.'
                     },
@@ -136,22 +136,23 @@ osc_add_hook('admin_header', 'customHead', 10);
 
 osc_admin_page(array(
     'section' => __('Settings'),
+    'heading' => __('General Settings'),
     'title'   => __('General Settings'),
-    'help'    => __("Change the basic configuration of your Shopclass. From here, you can modify variables such as the site’s name, "
-                    . "the default currency or how lists of listings are displayed. <strong>Be careful</strong> when modifying default "
-                    . "values if you're not sure what you're doing!"),
+    'help'    => osc_mode_text(
+        __("Change the basic configuration of your Shopclass. From here, you can modify variables such as the site’s name, "
+            . "the default currency or how lists of listings are displayed. <strong>Be careful</strong> when modifying default "
+            . "values if you're not sure what you're doing!"),
+        __("Change the basic configuration of your Shopclass. From here, you can modify variables such as the site’s name, "
+            . "the default currency or how lists of products are displayed. <strong>Be careful</strong> when modifying default "
+            . "values if you're not sure what you're doing!")
+    ),
 ));
 
 osc_current_admin_theme_path('parts/header.php'); ?>
-<div id="general-setting">
-    <!-- settings form -->
-    <div id="general-settings">
-        <?php osc_admin_page_head(__('General Settings')); ?>
-        <ul id="error_list"></ul>
-        <?php osc_admin_settings_form($form['id'], $form); ?>
-    </div>
-    <!-- /settings form -->
-</div>
+<?php osc_admin_body_open(array('id' => 'general-settings')); ?>
+    <ul id="error_list"></ul>
+    <?php osc_admin_settings_form($form['id'], $form); ?>
+<?php osc_admin_body_close(); ?>
 <script>
     document.getElementById('check-updates').addEventListener('click', function () {
         var lastVersionElement = document.getElementById('last-version-check');
@@ -161,7 +162,7 @@ osc_current_admin_theme_path('parts/header.php'); ?>
                 lastVersionElement.textContent = '<?php echo osc_esc_js(__('Last checked on ')); ?>' + new Date().toLocaleString();
                 setJsMessage('info', data.msg);
             })
-            .catch(function (error) { setJsMessage('error', error); });
+            .catch(function () { setJsMessage('error', '<?php echo osc_esc_js(__('Could not check for updates')); ?>'); });
     });
 </script>
 <?php osc_current_admin_theme_path('parts/footer.php'); ?>

@@ -246,9 +246,9 @@ function osc_mail_links_trusted($mail, array $params = array()): bool
  *
  * @see \mindstellar\mail\Mailer::beauty()
  */
-function osc_mailBeauty($text, $params)
+function osc_mailBeauty($text, $params, ?string $locale = null)
 {
-    return \mindstellar\mail\Mailer::beauty($text, $params);
+    return \mindstellar\mail\Mailer::beauty($text, $params, $locale);
 }
 
 /**
@@ -385,6 +385,7 @@ function osc_change_permissions($dir = ABS_PATH)
  * @param string $file Filename to write
  *
  * @return int 1 on success; -1 empty path, -2 no dump handle, -3 no tables, -4 path not writable
+ * @deprecated since 7.1.0, removed in 8.0; use the Backup system (BackupJobs) instead
  */
 function osc_dbdump($path, $file)
 {
@@ -450,6 +451,7 @@ function osc_dbdump($path, $file)
  * @return boolean true if the string is a hex, otherwise false
  * @since 3.0
  *
+ * @deprecated since 7.1.0, removed in 8.0; use ctype_xdigit()
  */
 function is_hex($hex)
 {
@@ -637,7 +639,7 @@ function osc_unzip_file($file, $to)
 }
 
 /**
- * Common interface to zip a specified folder to a file using ziparchive or pclzip
+ * Zips a folder to a file
  *
  * @param string $archive_folder full path of the folder
  * @param string $archive_name   full path of the destination zip file
@@ -736,13 +738,14 @@ function osc_replace_double_slash($path)
 /**
  * Format a stored integer price for display.
  *
- * @param int|string $price Price in the currency's smallest stored unit
+ * @param int|string  $price    Price in the currency's smallest stored unit
+ * @param string|null $currency Code whose decimals apply; the site currency when empty
  *
  * @return string
  */
-function osc_prepare_price($price)
+function osc_prepare_price($price, $currency = null)
 {
-    return Utils::preparePrice($price);
+    return Utils::preparePrice($price, $currency);
 }
 
 /**
@@ -948,6 +951,7 @@ function osc_prune_array(&$input)
  * @param string $osclass_version Core version to test against
  *
  * @return bool
+ * @deprecated since 7.1.0, removed in 8.0
  */
 function osc_is_update_compatible($section, $element, $osclass_version = OSCLASS_VERSION)
 {
@@ -987,8 +991,7 @@ if (!function_exists('hex2b64')) {
      * @param string $str Hex string to re-encode
      *
      * @return string
-     * @deprecated since 4.0.0
-     * @see Utils::hex2b64()
+     * @deprecated since 4.0.0; use Utils::hex2b64()
      */
     function hex2b64($str)
     {
@@ -1007,8 +1010,7 @@ if (!function_exists('hmacsha1')) {
      * @param string $data
      *
      * @return string
-     * @deprecated since 4.0.0
-     * @see Utils::hmacsha1()
+     * @deprecated since 4.0.0; use Utils::hmacsha1()
      */
     function hmacsha1($key, $data)
     {

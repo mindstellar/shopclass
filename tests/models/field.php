@@ -514,8 +514,8 @@ pin(
     array_column($catFields, 'pk_i_id')
 );
 pin(
-    'each row is mf.* plus cf_group_position plus the appended locale key',
-    array('pk_i_id', 's_name', 's_slug', 'e_type', 's_options', 'b_required', 'b_searchable', 's_meta', 'i_position', 'fk_i_group_id', 'cf_group_position', 'locale'),
+    'each row is mf.* plus its section and positions plus the appended locale key',
+    array('pk_i_id', 's_name', 's_slug', 'e_type', 's_options', 'b_required', 'b_searchable', 's_meta', 'i_position', 'fk_i_group_id', 'cf_group_name', 'cf_group_position', 'cf_field_position', 'locale'),
     array_keys($catFields[0])
 );
 $catRowCols = $catFields[0];
@@ -569,6 +569,23 @@ pin(
     array((string)$oLoose, (string)$oB, (string)$oC, (string)$oA),
     array_column($model->findByCategory($oCat), 'pk_i_id')
 );
+
+harness_section('Field::findByCategory — search and the post form share one order');
+// X sits in two forms: position 5 in the first form, 0 in the second. It sorts by its
+// place in the first form, after Y, for search and for the post form alike.
+$oCat   = seed_category($admin, 'Shared order');
+$oFormA = $seedGroup('Form A', 'form-a', 1);
+$oFormB = $seedGroup('Form B', 'form-b', 2);
+$oX     = $seedField('X', 'x-shared');
+$oY     = $seedField('Y', 'y-shared');
+$linkFieldToGroup($oFormA, $oX, 5);
+$linkFieldToGroup($oFormA, $oY, 3);
+$linkFieldToGroup($oFormB, $oX, 0);
+$linkGroupToCat($oFormA, $oCat);
+$linkGroupToCat($oFormB, $oCat);
+pin('search order follows the first form', array((string)$oY, (string)$oX), array_column($model->findByCategory($oCat), 'pk_i_id'));
+pin('the post form has the same order', array((string)$oY, (string)$oX), array_column($model->findByCategoryItem($oCat, 0), 'pk_i_id'));
+pin('the post form keeps the first form as the section', array('Form A', 'Form A'), array_column($model->findByCategoryItem($oCat, 0), 'cf_group_name'));
 
 harness_section('Field::findByCategory — the parent does not see the child\'s fields');
 
@@ -750,6 +767,52 @@ $fiCols = $fi[0];
 unset($fiCols['locale']);
 check('every scalar column is a string or null (C4)', all_values_string($fiCols), describe($fiCols));
 pin('an item with no stored values returns an empty array', array(), $model->findByItem(seed_item($admin, seed_category($admin, 'Empty item cat'))));
+
+// The listing page follows the form order search and the post form use.
+scratchdb_truncate_all($admin);
+$kCat   = seed_category($admin, 'Form order');
+$kItem  = seed_item($admin, $kCat);
+$kLoose = $seedField('Loose', 'fo-loose', 'TEXT', 0, 0, null, null, 9);
+$kA     = $seedField('A', 'fo-a', 'TEXT', 0, 0, null, null, 1);
+$kB     = $seedField('B', 'fo-b', 'TEXT', 0, 0, null, null, 2);
+$kForm  = $seedGroup('Order form', 'order-form', 1);
+$linkFieldToGroup($kForm, $kB, 0);
+$linkFieldToGroup($kForm, $kA, 1);
+$linkGroupToCat($kForm, $kCat);
+foreach (array($kLoose, $kA, $kB) as $kId) {
+    $seedItemMeta($kItem, $kId, 'v');
+}
+pin(
+    'findByItem lists loose fields first, then the form order',
+    array((string)$kLoose, (string)$kB, (string)$kA),
+    array_column($model->findByItem($kItem), 'pk_i_id')
+);
+pin(
+    'valuesOf uses the same order',
+    array((string)$kLoose, (string)$kB, (string)$kA),
+    array_column(\mindstellar\fields\FieldQuery::valuesOf(array($kItem)), 'pk_i_id')
+);
+
+harness_section('FieldQuery::forItem — fields hidden from visitors');
+$model->updateJsonMeta($kA, \mindstellar\fields\FieldQuery::HIDDEN, 1);
+pin(
+    'forItem leaves out a hidden field',
+    array((int)$kLoose, (int)$kB),
+    array_keys(\mindstellar\fields\FieldQuery::forItem($kItem))
+);
+pin(
+    'forItem with hidden fields keeps every field',
+    array((int)$kLoose, (int)$kB, (int)$kA),
+    array_keys(\mindstellar\fields\FieldQuery::forItem($kItem, true))
+);
+pin(
+    'the deprecated findByItem still returns hidden fields',
+    array((string)$kLoose, (string)$kB, (string)$kA),
+    array_column($model->findByItem($kItem), 'pk_i_id')
+);
+\mindstellar\fields\FieldService::make('en_US')->update((int)$kA, array('searchable' => true));
+pin('a hidden field cannot be made searchable', '0', (string)\mindstellar\fields\FieldQuery::find((int)$kA)['b_searchable']);
+pin('Item::metaFields follows the visitor view', array((int)$kLoose, (int)$kB), array_keys(Item::getInstance()->metaFields($kItem)));
 
 /* ----------------------------------------------------------------------------
  * getDateIntervalByPrimaryKey() — the from/to pair keyed by s_multi.
@@ -1046,6 +1109,15 @@ $seedField('Alphabetic', 'alphabetic', 'TEXT'); // s_slug='alphabetic', s_name='
 // Converted: bound '0' compares as a string, so nothing matches.
 pin('findBySlug("0") no longer coerces the VARCHAR column to a numeric match', array(), $model->findBySlug('0'));
 pin('findByName("0") no longer coerces the VARCHAR column to a numeric match', array(), $model->findByName('0'));
+
+$rows = [
+    ['pk_i_id' => 9, 'cf_group_position' => 2, 'cf_field_position' => 1],
+    ['pk_i_id' => 4, 'cf_group_position' => 1, 'cf_field_position' => 2],
+    ['pk_i_id' => 7, 'cf_group_position' => 1, 'cf_field_position' => 2],
+    ['pk_i_id' => 5, 'cf_group_position' => 1, 'cf_field_position' => 1],
+];
+usort($rows, [\mindstellar\fields\FieldQuery::class, 'compareFormOrder']);
+pin('rows from several categories sort in form order: form, then place in it, then id', [5, 4, 7, 9], array_column($rows, 'pk_i_id'));
 
 if (!defined('MODELS_RUNNER')) {
     exit(harness_result());

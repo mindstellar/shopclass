@@ -127,8 +127,8 @@ class CAdminEmails extends AdminSecBaseModel
                     $actions = '<div class="actions">' . $auxOptions . '</div>' . PHP_EOL;
 
                     $row     = array();
-                    $row[]   = $email['s_internal_name'] . $actions;
-                    $row[]   = $title['s_title'];
+                    $row[]   = '<strong>' . osc_esc_html(EmailVariables::label((string)$email['s_internal_name'])) . '</strong>' . $actions;
+                    $row[]   = EmailVariables::plainSubjectHtml((string)$title['s_title']);
                     $aData[] = $row;
                 }
                 // ----

@@ -50,9 +50,22 @@ hidden.
 | **Search** | Type a name. Choose **This level**, or **Everywhere** to search all places. |
 | **A–Z strip** | Jump to a letter. It appears when a level has many entries. |
 | **Paging** | 50 rows a page, for example *Showing 1–50 of 17,505 cities*. |
-| **Edit** | Opens a panel beside the list. Rename, change the slug, hide or show. |
+| **Edit** | Opens a panel beside the list. Rename, change the slug, set names in other languages, hide or show. |
 | **Add** | **Add country**, **Add region** or **Add city**, depending on the level. |
 | **Bulk actions** | Tick rows, then apply one action to all of them. |
+
+#### Names per language
+
+Add or edit a country, region or city to see a **Names per language** section. It has one field per
+enabled site language, with the site's default language first. Visitors reading
+the site in a language see that language's name. A blank field uses the stored
+name. The section is hidden when the site has only one language.
+
+Deleting a language and adding it again wipes the place names saved in it.
+
+The slug does not change: a place has one slug, whatever the language. The
+lists in the admin panel keep showing the stored name. To add a language, see
+[Languages](/docs/use/languages/).
 
 ### Deleting a location
 
@@ -69,6 +82,29 @@ You cannot undo a delete.
 :::caution[Editing locations affects your statistics]
 The listing counts do not change until you recalculate them on the **Data** tab.
 :::
+
+## How visitors pick a place
+
+The place field suggests cities as you type, with the region beside each
+("Pune, Maharashtra"). Picking one fills in the city, region and country. So a
+city needs a region, and a region needs a country, or it can never be
+suggested. Hidden places are not suggested.
+
+Choose how the post and edit forms ask in **Listings → Settings → Location → Location field**:
+
+- **One box that suggests places** (the default).
+- **Separate country, region and city boxes**: a country list, then region and city boxes that suggest places.
+- **Dropdown lists**: country, region and city lists, each filled from the one before.
+
+The admin listing form always has the one box. The public posting form has the field
+only when the theme prints `osc_place_field()`; other themes keep their own
+location boxes.
+
+With **Listings → Settings → Location → Only places from the list** on, a place
+typed by hand is refused. Turn it on only once your theme prints the place
+field: an older theme's typed city has no id, so every post from it is refused.
+With it off, the field still suggests places, but typed text is kept as it was
+typed.
 
 ## From the command line
 

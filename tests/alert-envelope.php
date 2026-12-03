@@ -37,6 +37,13 @@ function osc_apply_filter($hook, $content = '', ...$args)
     return $content;
 }
 
+$GLOBALS['__geo'] = true;
+
+function osc_geo_search_enabled()
+{
+    return $GLOBALS['__geo'];
+}
+
 $build = static function (array $request): string {
     return AlertEnvelope::build(SearchCriteria::fromRequest($request), $request);
 };
@@ -146,6 +153,9 @@ $refuse = array(
     'empty value kept'              => '{"v":2,"params":{"sPattern":""}}',
     'keys out of order'             => '{"v":2,"params":{"sPattern":"a","bPic":1}}',
     'escaped slash (not canonical)' => '{"v":2,"params":{"sPattern":"a\/b"}}',
+    'bbox not canonical'            => '{"v":2,"params":{"bbox":"72.80,18.9,73.1,19.3"}}',
+    'bbox out of range'             => '{"v":2,"params":{"bbox":"72.8,18.9,73.1,95"}}',
+    'bbox as a list'                => '{"v":2,"params":{"bbox":[72.8,18.9,73.1,19.3]}}',
     'oversize'                      => '{"v":2,"params":{"sPattern":"' . str_repeat('a', AlertEnvelope::MAX_BYTES) . '"}}',
 );
 foreach ($refuse as $label => $json) {
@@ -156,6 +166,20 @@ pin('isEnvelope() tells v2 from v1', array(true, false), array(
     AlertEnvelope::isEnvelope(array('v' => 2, 'held' => 'x')),
     AlertEnvelope::isEnvelope(array('price_min' => 0)),
 ));
+
+harness_section('a map area');
+
+$boxed = $build(array('sPattern' => 'bike', 'bbox' => '72.80, 18.9,73.1,19.30'));
+pin('the box is kept in its short form', '{"v":2,"params":{"bbox":"72.8,18.9,73.1,19.3","sPattern":"bike"}}', $boxed);
+pin('and validates', array('bbox' => '72.8,18.9,73.1,19.3', 'sPattern' => 'bike'), AlertEnvelope::validate($boxed));
+pin('replaying it gives the same box', array(72.8, 18.9, 73.1, 19.3), SearchCriteria::fromRequest((array) AlertEnvelope::validate($boxed))->box());
+pin('across the date line too', '{"v":2,"params":{"bbox":"170,-20,-170,20"}}', $build(array('bbox' => '170,-20,-170,20')));
+pin('with a radius both are kept', '{"v":2,"params":{"bbox":"1,2,3,4","iRadius":25}}', $build(array('bbox' => '1,2,3,4', 'iRadius' => '25')));
+pin('an invalid box is dropped', '{"v":2,"params":{}}', $build(array('bbox' => '1,5,3,4')));
+$GLOBALS['__geo'] = false;
+pin('with distance search off the box is not kept', '{"v":2,"params":{"sPattern":"bike"}}', $build(array('sPattern' => 'bike', 'bbox' => '1,2,3,4')));
+$GLOBALS['__geo'] = true;
+pin('fromValues() takes a box too', '{"v":2,"params":{"bbox":"1,2,3,4"}}', AlertEnvelope::fromValues(array('bbox' => '1.0,2,3,4'), array()));
 
 harness_section('plugin keys through alert_search_params');
 
@@ -204,5 +228,53 @@ pin(
 
 $GLOBALS['__plugin'] = null;
 pin('without the plugin, its key is unknown and refused', null, AlertEnvelope::validate($withPlugin));
+
+harness_section('product alerts');
+$stock = AlertEnvelope::product(12, null, 'stock');
+pin('a stock alert holds only the product, every member present', '{"v":2,"params":{"product":{"below":null,"kind":"stock","listing":12,"variant":null}}}', $stock);
+$price = AlertEnvelope::product(12, 7, 'price', 699000000);
+pin('a price alert keeps its variant and price', '{"v":2,"params":{"product":{"below":699000000,"kind":"price","listing":12,"variant":7}}}', $price);
+pin('the same alert gives the same bytes, so it dedupes', $stock, AlertEnvelope::product(12, null, 'stock'));
+pin('validate() accepts it', array('product' => array('below' => null, 'kind' => 'stock', 'listing' => 12, 'variant' => null)), AlertEnvelope::validate($stock));
+pin('productOf() reads it back', array('below' => 699000000, 'kind' => 'price', 'listing' => 12, 'variant' => 7), AlertEnvelope::productOf($price));
+pin('productPattern() is cut from the stored envelope', '%"kind":"price","listing":12,"variant":%', AlertEnvelope::productPattern(12, 'price'));
+pin('and matches that envelope', 1, preg_match('/^' . str_replace('%', '.*', preg_quote(AlertEnvelope::productPattern(12, 'price'), '/')) . '$/', $price));
+pin('productOf() is null for a saved search', null, AlertEnvelope::productOf('{"v":2,"params":{"sPattern":"bike"}}'));
+pin('the job finds a listing by a pattern that stops at its id', true, strpos($stock, '"kind":"stock","listing":12,"variant":') !== false && strpos($stock, '"listing":1,') === false);
+foreach (array(
+    'listing 0'               => array(0, null, 'stock', null),
+    'a negative variant'      => array(12, -1, 'stock', null),
+    'an unknown kind'         => array(12, null, 'restock', null),
+    'a price alert, no price' => array(12, null, 'price', null),
+    'a price of 0'            => array(12, null, 'price', 0),
+    'a stock alert with a price' => array(12, null, 'stock', 5),
+) as $label => $args) {
+    pin($label . ' is refused', '', AlertEnvelope::product(...$args));
+}
+foreach (array(
+    'a product with search params'   => '{"v":2,"params":{"product":{"below":null,"kind":"stock","listing":12,"variant":null},"sPattern":"x"}}',
+    'a product missing a member'     => '{"v":2,"params":{"product":{"kind":"stock","listing":12,"variant":null}}}',
+    'a product with an extra member' => '{"v":2,"params":{"product":{"below":null,"kind":"stock","listing":12,"variant":null,"x":1}}}',
+    'a listing id as a string'       => '{"v":2,"params":{"product":{"below":null,"kind":"stock","listing":"12","variant":null}}}',
+    'members out of order'           => '{"v":2,"params":{"product":{"listing":12,"kind":"stock","below":null,"variant":null}}}',
+) as $label => $json) {
+    pin('validate() refuses ' . $label, null, AlertEnvelope::validate($json));
+}
+$GLOBALS['__plugin'] = static function (array $params): array {
+    $params['product'] = array('below' => null, 'kind' => 'stock', 'listing' => 5, 'variant' => null);
+
+    return $params;
+};
+pin('a plugin cannot add a product to a search', '{"v":2,"params":{"sPattern":"kept"}}', $build(array('sPattern' => 'kept')));
+$GLOBALS['__plugin'] = static function (array $params): array {
+    $params['bbox'] = '0,0,1,1';
+
+    return $params;
+};
+pin('a plugin cannot add a box, bbox is a core key', '{"v":2,"params":{"sPattern":"kept"}}', $build(array('sPattern' => 'kept')));
+$boxOnly = $build(array('bbox' => '1,2,3,4'));
+pin('nor change one, and an alert with only a box keeps it', '{"v":2,"params":{"bbox":"1,2,3,4"}}', $boxOnly);
+pin('which validates with the plugin on', array('bbox' => '1,2,3,4'), AlertEnvelope::validate($boxOnly));
+$GLOBALS['__plugin'] = null;
 
 exit(harness_result());

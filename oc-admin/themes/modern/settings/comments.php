@@ -73,13 +73,17 @@ osc_add_hook('admin_header', 'customHead', 10);
 
 osc_admin_page(array(
     'section' => __('Settings'),
+    'heading' => static fn () => (string) (osc_settings_page($form['id'])['groups'][0]['title'] ?? ''),
     'title'   => __('Comment Settings'),
     'help'    => __("Modify the options that allow your users to publish comments on your site's listings."),
 ));
 
 osc_current_admin_theme_path('parts/header.php'); ?>
-<div id="general-settings">
+<?php osc_admin_body_open(array('id' => 'general-settings')); ?>
     <ul id="error_list"></ul>
+    <?php if (\mindstellar\admin\form\CommentSettingsScreen::themeHidesComments()) { ?>
+        <p class="text-muted" id="comments-theme-note"><?php echo osc_esc_html(__('The active theme shows no comments, so these settings have no visible effect.')); ?></p>
+    <?php } ?>
     <?php osc_admin_settings_form($form['id'], $form); ?>
-</div>
+<?php osc_admin_body_close(); ?>
 <?php osc_current_admin_theme_path('parts/footer.php'); ?>

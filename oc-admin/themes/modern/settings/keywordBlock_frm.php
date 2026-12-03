@@ -26,12 +26,12 @@ function customFrmText()
         $return['edit']       = true;
         $return['title']      = __('Edit keyword');
         $return['action_frm'] = 'keyword_block_edit_post';
-        $return['btn_text']   = __('Update keyword');
+        $return['btn_text']   = __('Save changes');
     } else {
         $return['edit']       = false;
         $return['title']      = __('Add new keyword');
         $return['action_frm'] = 'keyword_block_add_post';
-        $return['btn_text']   = __('Add new keyword');
+        $return['btn_text']   = __('Add keyword');
     }
 
     return $return;
@@ -39,6 +39,7 @@ function customFrmText()
 
 osc_admin_page(array(
     'section' => __('Settings'),
+    'heading' => static fn () => customFrmText()['title'],
 ));
 
 /**
@@ -60,8 +61,7 @@ osc_add_filter('admin_title', 'customPageTitle');
 $aux = customFrmText();
 ?>
 <?php osc_current_admin_theme_path('parts/header.php'); ?>
-<?php osc_admin_page_head($aux['title']); ?>
-<div class="settings-user">
+<?php osc_admin_body_open(array('class' => 'settings-user')); ?>
     <ul id="error_list"></ul>
     <?php osc_admin_form_open(array(
         'name'   => 'keyword_block_form',
@@ -89,7 +89,7 @@ $aux = customFrmText();
                         'meta'        => __('Custom fields'),
                     ),
                 )); ?>
-                <?php osc_admin_form_row_open(__('Substring')); ?>
+                <?php osc_admin_form_row_open(__('Substring'), array('for' => 'b_substring')); ?>
                         <?php osc_admin_checkbox(array(
                             'name'      => 'b_substring',
                             'id'        => 'b_substring',
@@ -107,5 +107,5 @@ $aux = customFrmText();
                         'url'     => osc_admin_base_url(true) . '?page=settings&action=keyword_block',
                     ),
                 )); ?>
-</div>
+<?php osc_admin_body_close(); ?>
 <?php osc_current_admin_theme_path('parts/footer.php'); ?>

@@ -15,6 +15,7 @@
 
 osc_admin_page(array(
     'section' => __('Pages'),
+    'heading' => __('Manage pages'),
     'title'   => __('Pages'),
     'help'    => __('With Shopclass you can create static pages on which information can be stored, '
                     . 'such as "About Us" or "Info" pages. From here you can create, edit or delete your site\'s static pages.'),
@@ -67,51 +68,27 @@ $rows    = $aData['aRows'];
 
 osc_current_admin_theme_path('parts/header.php');
 ?>
-    <?php osc_admin_page_head(__('Manage pages')); ?>
-    <div class="relative">
+    <?php osc_admin_body_open(array('class' => 'relative')); ?>
         <form class="" id="datatablesForm" action="<?php echo osc_admin_base_url(true); ?>" method="post">
             <input type="hidden" name="page" value="pages"/>
             <?php osc_admin_bulk_actions(array('options' => __get('bulk_options'))); ?>
-            <div class="table-contains-actions">
-                <table class="table" cellpadding="0" cellspacing="0">
-                    <thead>
-                    <tr>
-                        <?php foreach ($columns as $k => $v) {
-                            if ($direction === 'desc') {
-                                echo '<th class="col-' . $k . ' ' . ($sort === $k ? ('sorting_desc') : '') . '">' . $v . '</th>';
-                            } else {
-                                echo '<th class="col-' . $k . ' ' . ($sort === $k ? ('sorting_asc') : '') . '">' . $v . '</th>';
-                            }
-                        } ?>
-                    </tr>
-                    </thead>
-                    <tbody>
-                    <?php if (count($rows) > 0) { ?>
-                        <?php foreach ($rows as $key => $row) { ?>
-                            <tr>
-                                <?php foreach ($row as $k => $v) { ?>
-                                    <td class="col-<?php echo $k; ?>" data-col-name="<?php echo osc_admin_col_name($columns, $k); ?>"><?php echo $v; ?></td>
-                                <?php } ?>
-                            </tr>
-                        <?php } ?>
-                    <?php } else { ?>
-                        <?php osc_admin_table_empty(count($columns), array(
-                            'icon'   => 'bi-file-earmark-text',
-                            'title'  => __('No pages yet'),
-                            'text'   => __('Static pages like "About Us" or "Info" live here.'),
-                            'action' => array(
-                                'label'   => __('Create page'),
-                                'url'     => osc_admin_base_url(true) . '?page=pages&amp;action=add',
-                                'variant' => 'primary',
-                            ),
-                        )); ?>
-                    <?php } ?>
-                    </tbody>
-                </table>
-                <div id="table-row-actions"></div> <!-- used for table actions -->
-            </div>
+            <?php
+            osc_admin_data_table($aData, array(
+                'sort'      => $sort,
+                'direction' => $direction,
+                'empty'     => array(
+                    'title'  => __('No pages yet'),
+                    'text'   => __('Static pages like "About Us" or "Info" live here.'),
+                    'action' => array(
+                        'label'   => __('Create page'),
+                        'url'     => osc_admin_base_url(true) . '?page=pages&amp;action=add',
+                        'variant' => 'primary',
+                    ),
+                ),
+            ));
+            ?>
         </form>
-    </div>
+    <?php osc_admin_body_close(); ?>
 <?php
 osc_admin_pagination($aData);
 ?>

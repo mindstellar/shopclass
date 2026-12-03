@@ -94,9 +94,10 @@ class CommentsDataTable extends DataTable
     {
 
         $this->addColumn('status-border', '');
+        $this->addColumn('bulkactions', $this->bulkHeader());
         $this->addColumn('status', __('Status'));
-        $this->addColumn('bulkactions', '<input id="check_all" type="checkbox" />');
         $this->addColumn('author', __('Author'));
+        $this->addColumn('rating', __('Rating'));
         $this->addColumn('comment', __('Comment'));
         $this->addColumn('date', __('Date'));
 
@@ -202,17 +203,20 @@ class CommentsDataTable extends DataTable
                 $actions = '<div class="actions">' . $auxOptions . '</div>' . PHP_EOL;
 
                 $status               = $this->get_row_status($aRow);
-                $row['status-border'] = '';
-                $row['status']        = $status['text'];
-                $row['bulkactions']   = '<input type="checkbox" name="id[]" value="' . $aRow['pk_i_id'] . '" />';
                 if (empty($aRow['s_author_name'])) {
                     $user                  = User::getInstance()->findByPrimaryKey($aRow['fk_i_user_id']);
-                    $aRow['s_author_name'] = $user['s_email'];
+                    $aRow['s_author_name'] = $user['s_email'] ?? '';
                 }
+                $row['status-border'] = '';
+                $row['bulkactions']   = $this->bulkCheckbox($aRow['pk_i_id'], $aRow['s_author_name']);
+                $row['status']        = $status['text'];
                 $row['author']  =
                     osc_esc_html($aRow['s_author_name']) . ' (<a target="_blank" href="' . osc_esc_html(osc_item_url()) . '">'
                     . osc_esc_html(osc_item_title()) . '</a>)' . $actions;
-                $row['comment'] = osc_esc_html($aRow['s_body']);
+                $row['rating']  = self::stars($aRow['i_rating'] ?? null);
+                $row['comment'] = (trim((string) ($aRow['s_title'] ?? '')) !== ''
+                    ? '<strong>' . osc_esc_html($aRow['s_title']) . '</strong><br>' : '')
+                    . osc_esc_html($aRow['s_body']);
                 $row['date']    = osc_admin_date($aRow['dt_pub_date'], true);
 
                 $row = osc_apply_filter('comments_processing_row', $row, $aRow);
@@ -221,6 +225,22 @@ class CommentsDataTable extends DataTable
                 $this->rawRows[] = $aRow;
             }
         }
+    }
+
+    /**
+     * A rating as filled and empty stars with the number for screen readers, or '' for none.
+     *
+     * @param mixed $rating
+     */
+    private static function stars($rating): string
+    {
+        $stars = (int) $rating;
+        if ($stars < 1 || $stars > 5) {
+            return '';
+        }
+
+        return '<span title="' . osc_esc_html(sprintf(__('%d out of 5'), $stars)) . '" aria-label="'
+            . osc_esc_html(sprintf(__('%d out of 5'), $stars)) . '">' . str_repeat('★', $stars) . str_repeat('☆', 5 - $stars) . '</span>';
     }
 
     /**
@@ -241,25 +261,7 @@ class CommentsDataTable extends DataTable
      */
     private function get_row_status($user)
     {
-
-        if ($user['b_enabled'] == 0) {
-            return array(
-                'class' => 'status-blocked',
-                'text'  => __('Blocked')
-            );
-        }
-
-        if ($user['b_active'] == 0) {
-            return array(
-                'class' => 'status-inactive',
-                'text'  => __('Inactive')
-            );
-        }
-
-        return array(
-            'class' => 'status-active',
-            'text'  => __('Active')
-        );
+        return $this->flagStatus($user);
     }
 
     /**

@@ -26,6 +26,7 @@ Each endpoint needs one scope. A key holds only the scopes it was made with.
 |---|---|
 | `admin:listings` | `/admin/listings` |
 | `admin:comments` | `/admin/comments` |
+| `admin:conversations` | `/admin/conversations`, `/admin/messages` |
 | `admin:users` | `/admin/users` |
 | `admin:taxonomy` | `/admin/categories`, `/admin/currencies`, `/admin/custom-fields`, `/admin/regions`, `/admin/cities`, `/admin/areas` |
 | `admin:settings` | `/admin/settings`, `/admin/jobs` |
@@ -37,9 +38,9 @@ public data.
 
 ### Moderator keys
 
-A key made for a moderator account can hold only `admin:listings` and `admin:comments`, and
-only while moderators may open those pages in the admin. Make one with
-`php oc-cli.php api:key:create --admin=<moderator> --scopes=admin:listings,admin:comments`.
+A key made for a moderator account can hold only `admin:listings`, `admin:comments` and
+`admin:conversations`, and only while moderators may open those pages in the admin. Make one with
+`php oc-cli.php api:key:create --admin=<moderator> --scopes=admin:listings,admin:comments,admin:conversations`.
 The settings screen is for full admins.
 
 ### Who is acting
@@ -71,16 +72,18 @@ is refused, nothing is saved.
 
 | Endpoint | Does |
 |---|---|
-| `GET /admin/listings` | Search. Filters: `status` (`active`, `pending`, `disabled`, `expired`, `spam`; a comma list or repeated), `user` (ids) and `category` (ids or slugs, subcategories included; an id may name a category that is off), each a comma list or repeated as in search, `q` (title contains), `include`, `locale`, `fields`, `limit`, `cursor`, `count`. |
+| `GET /admin/listings` | Search. Filters: `status` (`active`, `pending`, `disabled`, `expired`, `spam`, `unpaid`; a comma list or repeated), `user` (ids) and `category` (ids or slugs, subcategories included; an id may name a category that is off), each a comma list or repeated as in search, `q` (title contains), `include`, `locale`, `fields`, `limit`, `cursor`, `count`. |
 | `GET /admin/listings/{id}` | One listing. |
-| `PATCH /admin/listings/{id}` | Edit any member of a listing, plus `owner_id` (`null` for none), `contact_name`, `contact_email` and `expires_at` (a day or an RFC 3339 date-time, which names its day in UTC; `null` for never). `approved` approves a listing that waits for moderation, or sends it back. `blocked`, `spam` and `premium` (no end date) set or clear each one. |
+| `PATCH /admin/listings/{id}` | Edit any member of a listing, plus `owner_id` (`null` for none), `contact_name`, `contact_email` and `expires_at` (a day or an RFC 3339 date-time, which names its day in UTC; `null` for never). `approved` approves a listing that waits for moderation, or sends it back. `blocked`, `spam` and `premium` (no end date) set or clear each one. `product` sells it; see [Selling a listing](#selling-a-listing). |
 | `DELETE /admin/listings/{id}` | Delete. |
-| `POST /admin/listings/{id}/bump` | Move to the top of "newest first". |
+| `POST /admin/listings/{id}/bump` | Move to the top of "newest first". `409` for a listing that waits for payment. |
+| `POST /admin/listings/{id}/publish` | Publish a listing that waits for payment, without charging the seller. `200` when it is already live; `409` when it is neither live nor waiting for payment. |
 
 The admin view reads `approved`, `blocked`, `spam` and `premium` back under the same names;
 `status` sums them up. A flag already as asked changes nothing. An unblock runs first and a
 block last, whatever order the members come in. A status change answers `409` when the listing refuses it, such as
-approving a blocked one; send `blocked: false` in the same call. The e-mails the screens send
+approving a blocked one; send `blocked: false` in the same call. A listing that waits for payment
+(`status: "unpaid"`) refuses `approved: true` and `blocked: false` with `409`: publish it instead. The e-mails the screens send
 go out after the change is saved.
 
 ```bash
@@ -89,6 +92,43 @@ curl -X PATCH $API/admin/listings/412 -H "Authorization: Bearer $KEY" \
 
 curl "$API/admin/listings?status=pending&limit=50" -H "Authorization: Bearer $KEY"
 ```
+
+### Selling a listing
+
+`product` on `PATCH /admin/listings/{id}` makes a listing buyable. An object sets its default
+variant with the members sent: `sku` (up to 64 characters), `price`, `stock` (`null` does not
+track it), `weight` in grams and `shipping_class` (up to 40 characters). A member left out keeps
+its value. A product with no options sells at the listing price, so `product.price` (a decimal
+such as `"12.50"`) sets the listing price; a top-level `price` sent too wins, and `null` changes
+nothing. The default variant always reads back `price: null`. `product: null` stops
+selling and removes the row.
+
+Only an admin writes `product`. A user's `POST` or `PATCH` that sends it is a `422`. The admin view
+reads the stock count back as `product.variants[].stock`; everyone else sees only `in_stock`.
+A sale takes stock in one statement that refuses to go below zero, so two buyers cannot both take
+the last unit.
+
+```bash
+curl -X PATCH $API/admin/listings/412 -H "Authorization: Bearer $KEY" \
+  -H "Content-Type: application/json" -d '{"product": {"sku": "MUG-1", "price": "9.50", "stock": 4}}'
+```
+
+For options such as Colour and Size, send `product.variants`: one row per combination, each with
+`options` (name => value) and the same members as above plus `photo_id` (one of the listing's
+photos). A row's `price` is its own; `null` sells it at the listing price. The rows replace every row the listing has; a row whose options match a stored one keeps
+its id. Limits: 3 option names of up to 30 characters, 30 values of up to 40 characters per name,
+100 rows, every row names every option, and no combination twice. Sending the default members
+without `variants` turns the listing back into one default row.
+
+```bash
+curl -X PATCH $API/admin/listings/412 -H "Authorization: Bearer $KEY" \
+  -H "Content-Type: application/json" -d '{"product": {"variants": [
+    {"options": {"Colour": "Sunflower", "Size": "M"}, "price": "25", "stock": 3},
+    {"options": {"Colour": "Cherry", "Size": "M"}, "price": "25", "stock": 0}]}}'
+```
+
+A kept row whose stock or selling price changes fires `variant_stock_changed` or
+`variant_price_changed` with the variant id, listing id, old and new value.
 
 ## Comments
 
@@ -102,6 +142,24 @@ curl "$API/admin/listings?status=pending&limit=50" -H "Authorization: Bearer $KE
 | `DELETE /admin/comments/{id}` | Delete. |
 
 As for listings, a flag already as asked changes nothing, and an unblock runs before an approval.
+
+## Conversations
+
+`admin:conversations`. The same review as **Listings → Messages**, and it works while the site
+switch for messaging is off. Moderators need the Messages page.
+
+| Endpoint | Does |
+|---|---|
+| `GET /admin/conversations` | List, newest first. Filters: `status` (`open`, `held`, `closed`, `reported`), `user` (buyer or seller) and `listing` (ids), each a comma list or repeated, `limit`, `cursor`. |
+| `GET /admin/conversations/{id}` | One conversation with every message, held ones included. |
+| `POST /admin/conversations/{id}/close` | Close a reported conversation. `409` when it is not reported. |
+| `POST /admin/conversations/{id}/clear-report` | Drop the report and open it again. `409` when it is not reported. |
+| `GET /admin/messages` | Messages waiting for review, newest first. `status` takes `held`. |
+| `GET /admin/messages/{id}` | One message, with its sender and `state` (`sent`, `held`, `removed`). |
+| `POST /admin/messages/{id}/release` | Deliver a held message. `409` when it is not held. |
+| `POST /admin/messages/{id}/remove` | Drop a held message. `409` when it is not held. |
+
+There is no admin reply or edit. On a demo site the writes answer `403 demo_site`.
 
 ## Users
 
@@ -132,7 +190,7 @@ curl -X DELETE $API/admin/users/23/sessions/9 -H "Authorization: Bearer $KEY"
 | `POST /admin/categories` | Add one. Needs `translations`. The slug is made from the name. Optional: `parent_id`, `expiration_days`, `price_enabled`, `enabled`. |
 | `PATCH /admin/categories/{id}` | Edit. A new slug keeps the old one redirecting. `apply_to_subcategories` copies the expiry and price setting down. `enabled: false` on a top category takes its subcategories and their listings with it. |
 | `DELETE /admin/categories/{id}` | Delete with its subcategories and their listings. A large one answers `202` with no body and no `Location`: it is hidden now and emptied in the background. Read `GET /admin/categories/{id}` until it answers `404`. |
-| `GET`, `PATCH`, `DELETE /admin/currencies/{code}`, `POST /admin/currencies` | Add, rename or change the symbol of, or delete a currency. A currency a listing uses, or the site default, cannot be deleted (`409`). |
+| `GET`, `PATCH`, `DELETE /admin/currencies/{code}`, `POST /admin/currencies` | Add, rename or change the symbol or `decimals` (0 to 4) of, or delete a currency. A currency a listing uses, or the site default, cannot be deleted (`409`). |
 | `GET`, `PATCH`, `DELETE /admin/custom-fields/{id}`, `POST /admin/custom-fields` | Custom fields: `name`, `type`, `slug`, `required`, `searchable`, `options`, `categories`. Deleting a field deletes its values. |
 | `GET`, `PATCH`, `DELETE /admin/regions/{id}`, `POST /admin/regions` | Regions. `POST` takes `country` and `name`. A `country` that does not exist is a `422` on `/country`. |
 | `GET`, `PATCH`, `DELETE /admin/cities/{id}`, `POST /admin/cities` | Cities. `POST` takes `region_id` and `name`. A `region_id` that does not exist is a `422` on `/region_id`. |

@@ -20,9 +20,11 @@ $prefix = DB_TABLE_PREFIX;             // in raw SQL
 |---|---|
 | `t_item` | Listings: price, dates, contact, coordinates, flags. |
 | `t_item_description` | Title and description, one row per language. Carries the full-text index. |
+| `t_item_variant` | What makes a listing buyable: `s_sku`, `i_price` (same units as `t_item.i_price`; NULL uses the listing price, and always NULL on the default row), `i_stock` (NULL does not track), `i_weight` (grams), `s_shipping_class`, `s_options` (NULL for the default row). A listing with a row is for sale. Rows go with their listing. Write it with `mindstellar\listing\VariantStore`; change stock only with `VariantStore::adjustStock()`, which refuses to go below zero. |
 | `t_resource` | Uploaded files: listing photos (owner type `item`), avatars, page and settings images. Read listing photos with the `osc_*resource*` helpers. |
 | `t_category` / `t_category_description` | The category tree and its translations. |
 | `t_country`, `t_region`, `t_city` | [Location data](/docs/configure/locations/). |
+| `t_location_name` | Country, region and city names per language. Write it with `mindstellar\location\LocationNameStore`; read a name with `osc_location_name()`. |
 | `t_user` | Accounts, with `t_admin` for admin users. |
 | `t_preference` | Every setting, grouped by section: the row that decides how the site behaves. After writing it with raw SQL, call `osc_reset_preferences()`. |
 | `t_pages` | Static pages. |
@@ -108,6 +110,24 @@ to `config.php`.
 Each `osc_db_*` helper calls the same method on `mindstellar\database\Db`, such as
 `Db::table()` and `Db::select()`, which core uses. The class needs Shopclass 7.0; the
 helpers also work on 6.x.
+
+## Write transactions
+
+In a transaction, lock the rows you will change before the first plain `SELECT`. Lock them
+with `SELECT ... FOR UPDATE`, or by running the `UPDATE` itself.
+
+Any plain `SELECT` opens a snapshot. That includes a DAO read and a read made by a hook. On
+MariaDB 11.6 and later, a later write to a row another request changed since then fails with
+error 1020 ("Record has changed since last read"). MySQL does not raise it.
+
+Lock in this order, and never the other way round: user, wallet, listing, listing stats,
+listing variants (by id), order, order lines. `ListingStore::lockForWrite($id)` takes the
+listing, its stats and its variants in that order. Do side work that needs no lock, such as
+counters, jobs and mail, after the commit with `Db::afterCommit()`.
+
+A plugin feature's `apply()` method must lock its listing first, with
+`ListingStore::lockForWrite($id)`. Use `ListingStore::find($id, $columns, true)` only when you
+touch the `t_item` row alone.
 
 ## Adding your own tables
 

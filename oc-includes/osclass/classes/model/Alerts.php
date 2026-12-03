@@ -13,6 +13,7 @@
  */
 
 use mindstellar\database\Db;
+use mindstellar\search\AlertEnvelope;
 
 /**
  * Alerts DAO
@@ -23,6 +24,9 @@ class Alerts extends DAO
 
     /** How often alerts go out. Hourly ones were made daily in 7.0. */
     public const TYPES = array('DAILY', 'WEEKLY');
+
+    /** A product alert (back in stock, price drop): sent by a job, never by the digest cron. */
+    public const PRODUCT = 'CUSTOM';
 
     /**
      * Alerts constructor.
@@ -41,7 +45,8 @@ class Alerts extends DAO
             'b_active',
             'e_type',
             'dt_date',
-            'dt_unsub_date'
+            'dt_unsub_date',
+            'fk_i_item_id'
         );
         $this->setFields($array_fields);
     }
@@ -342,14 +347,14 @@ class Alerts extends DAO
      * @param string $email
      * @param string $alert  Serialised search conditions
      * @param string $secret
-     * @param string $type
+     * @param string $type   DAILY, WEEKLY or PRODUCT; anything else is DAILY
      *
      * @return int|false The new alert id, or false when the same alert already exists
      * @throws \mindstellar\database\DbException on a query failure
      */
     public function createAlert($userid, $email, $alert, $secret, $type = 'DAILY')
     {
-        $type = in_array($type, self::TYPES, true) ? $type : 'DAILY';
+        $type = in_array($type, self::TYPES, true) || $type === self::PRODUCT ? $type : 'DAILY';
         $query = Db::table($this->getTableName())
             ->where('s_search', $alert)
             ->whereRaw('dt_unsub_date IS NULL');
@@ -376,6 +381,7 @@ class Alerts extends DAO
                 'e_type'       => $type,
                 's_secret'     => $secret,
                 'dt_date'      => date('Y-m-d H:i:s'),
+                'fk_i_item_id' => AlertEnvelope::productOf((string) $alert)['listing'] ?? null,
             ));
         }
 

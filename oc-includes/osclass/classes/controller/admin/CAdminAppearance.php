@@ -19,13 +19,21 @@ if (!defined('ABS_PATH')) {
 /**
  * Class CAdminAppearance
  */
+use mindstellar\market\Catalog;
+use mindstellar\market\PluginDependencies;
+use mindstellar\menu\MenuService;
 use mindstellar\security\PluginAjaxFile;
 use mindstellar\utility\AjaxResponse;
+use mindstellar\widgets\Customiser;
+use mindstellar\widgets\CustomiserDraft;
+use mindstellar\widgets\CustomiserScreen;
+use mindstellar\widgets\WidgetConfig;
 use mindstellar\widgets\WidgetStore;
 
 class CAdminAppearance extends AdminSecBaseModel
 {
     use \mindstellar\base\ActionMap;
+    use \mindstellar\admin\CustomiserResponses;
 
     /** Each action and the method that answers it; any other action goes to themes(). */
     private const ACTIONS = array(
@@ -33,7 +41,6 @@ class CAdminAppearance extends AdminSecBaseModel
         'add_post'             => 'addPost',
         'delete'               => 'deleteTheme',
         'widgets'              => 'widgets',
-        'add_widget'           => 'addWidgetForm',
         'edit_widget'          => 'editWidgetForm',
         'delete_widget'        => 'deleteWidget',
         'edit_widget_post'     => 'editWidgetPost',
@@ -41,7 +48,16 @@ class CAdminAppearance extends AdminSecBaseModel
         'widget_create_post'   => 'createWidgetPost',
         'widget_move_post'     => 'moveWidgetPost',
         'reorder_widgets_post' => 'reorderWidgetsPost',
+        'widget_toggle_post'   => 'toggleWidgetPost',
+        'customise'              => 'customiseScreen',
+        'customise_draft_post'   => 'customiseDraftPost',
+        'customise_publish_post' => 'customisePublishPost',
+        'customise_discard_post' => 'customiseDiscardPost',
+        'menus'                  => 'menusScreen',
+        'menu_save_post'         => 'menuSavePost',
+        'menu_delete_post'       => 'menuDeletePost',
         'activate'             => 'activateTheme',
+        'dependencies'         => 'dependencies',
         'render'               => 'render',
     );
 
@@ -93,7 +109,7 @@ class CAdminAppearance extends AdminSecBaseModel
                 osc_add_flash_error_message($msg, 'admin');
                 break;
             case (1):
-                $msg = _m('The theme has been installed correctly');
+                $msg = _m('Theme installed');
                 osc_add_flash_ok_message($msg, 'admin');
                 break;
             case (2):
@@ -107,7 +123,7 @@ class CAdminAppearance extends AdminSecBaseModel
                 break;
             case (-1):
             default:
-                $msg = _m('There was a problem adding the theme');
+                $msg = _m('The theme could not be added.');
                 osc_add_flash_error_message($msg, 'admin');
                 break;
         }
@@ -158,13 +174,13 @@ class CAdminAppearance extends AdminSecBaseModel
             );
         } else {
             if (file_exists(osc_content_path() . 'themes/' . $theme . '/functions.php')) {
-                include osc_content_path() . 'themes/' . $theme . '/functions.php';
+                Plugins::includeAs('theme', $theme, osc_content_path() . 'themes/' . $theme . '/functions.php');
             }
             osc_run_hook('theme_delete_' . $theme);
             if (osc_deleteDir(osc_content_path() . 'themes/' . $theme . '/')) {
-                osc_add_flash_ok_message(_m('Theme removed successfully'), 'admin');
+                osc_add_flash_ok_message(_m('Theme removed'), 'admin');
             } else {
-                osc_add_flash_error_message(_m('There was a problem removing the theme'), 'admin');
+                osc_add_flash_error_message(_m('The theme could not be removed. Check the folder permissions.'), 'admin');
             }
         }
 
@@ -181,14 +197,6 @@ class CAdminAppearance extends AdminSecBaseModel
         $this->_exportVariableToView('info', $info);
 
         $this->doView('appearance/widgets.php');
-    }
-
-    /**
-     * The form for a new widget.
-     */
-    private function addWidgetForm(): void
-    {
-        $this->doView('appearance/add_widget.php');
     }
 
     /**
@@ -220,7 +228,7 @@ class CAdminAppearance extends AdminSecBaseModel
             // A failed delete still flashes success, as the legacy model did.
         }
         osc_run_hook('after_delete_widget', $widgetId);
-        osc_add_flash_ok_message(_m('Widget removed correctly'), 'admin');
+        osc_add_flash_ok_message(_m('Widget removed'), 'admin');
         $this->redirectTo($this->widgetReturnUrl());
     }
 
@@ -230,19 +238,34 @@ class CAdminAppearance extends AdminSecBaseModel
     private function editWidgetPost(): void
     {
         osc_csrf_check();
+        $this->nameFromType();
         if (!osc_validate_text(Params::getParam('description'))) {
             osc_add_flash_error_message(_m('Description field is required'), 'admin');
             $this->redirectTo($this->widgetReturnUrl());
         }
 
         $type = $this->resolveWidgetType(Params::getParam('s_type'));
+        if ($type !== null) {
+            try {
+                $stored = WidgetStore::find(Params::getParamInt('id'));
+            } catch (Throwable $e) {
+                $stored = null;
+            }
+            if ($stored !== null && !$this->typeFits($type, (string) $stored['s_location'])) {
+                osc_add_flash_error_message($this->typeMisfitMessage($type), 'admin');
+                $this->redirectTo($this->widgetReturnUrl());
+
+                return;
+            }
+        }
 
         if ($type !== null) {
+            $config = WidgetStore::keepEnabled(Params::getParamInt('id'), $this->buildWidgetConfig($type));
             $values = array(
                 's_description' => Params::getParam('description'),
                 's_content'     => '',
                 's_type'        => $type['id'],
-                's_config'      => json_encode($this->buildWidgetConfig($type))
+                's_config'      => json_encode($config)
             );
         } else {
             $values = array(
@@ -260,9 +283,9 @@ class CAdminAppearance extends AdminSecBaseModel
         }
         if ($res) {
             osc_purge_page_cache('widget');
-            osc_add_flash_ok_message(_m('Widget updated correctly'), 'admin');
+            osc_add_flash_ok_message(_m('Widget updated'), 'admin');
         } else {
-            osc_add_flash_error_message(_m('Widget cannot be updated correctly'), 'admin');
+            osc_add_flash_error_message(_m('The widget could not be updated.'), 'admin');
         }
         $this->redirectTo($this->widgetReturnUrl());
     }
@@ -273,6 +296,7 @@ class CAdminAppearance extends AdminSecBaseModel
     private function addWidgetPost(): void
     {
         osc_csrf_check();
+        $this->nameFromType();
         if (!osc_validate_text(Params::getParam('description'))) {
             osc_add_flash_error_message(_m('Description field is required'), 'admin');
             $this->redirectTo($this->widgetReturnUrl());
@@ -280,6 +304,12 @@ class CAdminAppearance extends AdminSecBaseModel
 
         $location = Params::getParam('location');
         $type     = $this->resolveWidgetType(Params::getParam('s_type'));
+        if ($type !== null && !$this->typeFits($type, (string) $location)) {
+            osc_add_flash_error_message($this->typeMisfitMessage($type), 'admin');
+            $this->redirectTo($this->widgetReturnUrl());
+
+            return;
+        }
 
         $row = array(
             's_location'    => $location,
@@ -299,8 +329,19 @@ class CAdminAppearance extends AdminSecBaseModel
             // A failed insert still flashes success, as the legacy model did.
         }
         osc_purge_page_cache('widget');
-        osc_add_flash_ok_message(_m('Widget added correctly'), 'admin');
+        osc_add_flash_ok_message(_m('Widget added'), 'admin');
         $this->redirectTo($this->widgetReturnUrl());
+    }
+
+    /**
+     * A typed block posted without a name is named after its type, so the name stays optional.
+     */
+    private function nameFromType(): void
+    {
+        $type = \mindstellar\widgets\WidgetRegistry::getInstance()->get((string) Params::getParam('s_type'));
+        if ($type !== null && trim((string) Params::getParam('description')) === '') {
+            Params::setParam('description', $type['label']);
+        }
     }
 
     /**
@@ -320,6 +361,10 @@ class CAdminAppearance extends AdminSecBaseModel
         $location = Params::getParam('location');
         $type     = $this->resolveWidgetType(Params::getParam('s_type'));
         $label    = $type !== null ? $type['label'] : __('Custom HTML');
+        if ($type !== null && !$this->typeFits($type, (string) $location)) {
+            AjaxResponse::json(array('error' => 1, 'message' => $this->typeMisfitMessage($type)));
+            return;
+        }
 
         $row = array(
             's_location'    => $location,
@@ -351,7 +396,7 @@ class CAdminAppearance extends AdminSecBaseModel
                 'location'    => $location
             )
             : array('error' => 1));
-        exit;
+        return;
     }
 
     /**
@@ -376,10 +421,16 @@ class CAdminAppearance extends AdminSecBaseModel
         // forged post cannot invent a location.
         $locations = osc_widget_locations();
         $ok        = false;
+        $message   = '';
 
         try {
             $widgetRow = $moved > 0 ? WidgetStore::find($moved) : null;
-            if ($widgetRow !== null && is_string($location) && isset($locations[$location])) {
+            $movedType = $widgetRow !== null && !empty($widgetRow['s_type'])
+                ? \mindstellar\widgets\WidgetRegistry::getInstance()->get((string) $widgetRow['s_type'])
+                : null;
+            if ($movedType !== null && is_string($location) && !$this->typeFits($movedType, $location)) {
+                $message = $this->typeMisfitMessage($movedType);
+            } elseif ($widgetRow !== null && is_string($location) && isset($locations[$location])) {
                 WidgetStore::moveTo($moved, $location);
                 $ok = WidgetStore::reorderWithin($location, $ids);
                 osc_purge_page_cache('widget');
@@ -388,8 +439,8 @@ class CAdminAppearance extends AdminSecBaseModel
             $ok = false;
         }
 
-        AjaxResponse::json(array('error' => $ok ? 0 : 1));
-        exit;
+        AjaxResponse::json($ok ? array('error' => 0) : array('error' => 1, 'message' => $message));
+        return;
     }
 
     /**
@@ -417,31 +468,296 @@ class CAdminAppearance extends AdminSecBaseModel
     }
 
     /**
-     * Make a theme the site's theme.
+     * Hide or show a typed widget, answered in JSON.
+     */
+    private function toggleWidgetPost(): void
+    {
+        if (!defined('IS_AJAX')) {
+            define('IS_AJAX', true);
+        }
+        osc_csrf_check();
+
+        try {
+            $row = WidgetStore::find(Params::getParamInt('id'));
+        } catch (Throwable $e) {
+            $row = null;
+        }
+        // A legacy row has no type and so nothing to hide.
+        if ($row === null || (string) ($row['s_type'] ?? '') === '') {
+            AjaxResponse::json(array('error' => 1), 404);
+            return;
+        }
+        $type = \mindstellar\widgets\WidgetRegistry::getInstance()->get((string) $row['s_type']);
+        if ($type !== null && $type['capability'] === 'super_admin' && osc_is_moderator()) {
+            AjaxResponse::json(array('error' => 1), 403);
+            return;
+        }
+
+        $enabled = false;
+        try {
+            $enabled = WidgetStore::toggleEnabled((int) $row['pk_i_id']);
+            osc_purge_page_cache('widget');
+            $ok = true;
+        } catch (Throwable $e) {
+            $ok = false;
+        }
+
+        AjaxResponse::json(array('error' => $ok ? 0 : 1, 'enabled' => $enabled), $ok ? 200 : 500);
+    }
+
+    /**
+     * The customiser screen: the theme's sections and look fields beside a live preview.
+     */
+    private function customiseScreen(): void
+    {
+        if (osc_is_moderator()) {
+            http_response_code(403);
+            osc_add_flash_error_message(_m('Only an administrator can customise the theme.'), 'admin');
+            $this->_exportVariableToView('customiser', null);
+            $this->doView('appearance/customise.php');
+
+            return;
+        }
+        $spec = osc_customiser_spec();
+        if ($spec === null) {
+            osc_add_flash_info_message(_m('This theme has nothing to customise.'), 'admin');
+            $this->redirectTo(osc_admin_base_url(true) . '?page=appearance');
+
+            return;
+        }
+        $store  = new CustomiserDraft(osc_theme(), osc_logged_admin_id());
+        $draft  = $store->read();
+        $screen = CustomiserScreen::build($spec, $draft);
+
+        $screen['stale'] = $draft !== null && (new Customiser($spec, $store))->staleLocations($draft) !== array();
+        $info   = WebThemes::getInstance()->loadThemeInfo(osc_theme());
+        $screen['theme_name'] = is_array($info) && $info['name'] !== '' ? ucfirst((string) $info['name']) : osc_theme();
+        $this->_exportVariableToView('customiser', $screen);
+        $this->doView('appearance/customise.php');
+    }
+
+    /**
+     * Save the customiser's draft, answered in JSON.
+     */
+    private function customiseDraftPost(): void
+    {
+        $customiser = $this->customiser();
+        if ($customiser !== null) {
+            $this->answerCustomiserDraft($customiser, osc_customiser_preview_url());
+        }
+    }
+
+    /**
+     * Publish the customiser's draft, answered in JSON.
+     */
+    private function customisePublishPost(): void
+    {
+        $customiser = $this->customiser();
+        if ($customiser !== null) {
+            $this->answerCustomiserPublish($customiser, _m('The sections could not be published.'));
+        }
+    }
+
+    /**
+     * Throw the customiser's draft away, answered in JSON.
+     */
+    private function customiseDiscardPost(): void
+    {
+        $customiser = $this->customiser();
+        if ($customiser !== null) {
+            $this->answerCustomiserDiscard($customiser);
+        }
+    }
+
+    /**
+     * The customiser for this admin, after the checks every customiser action shares: a valid
+     * CSRF token, an administrator, and a theme that declares one. Null once refused.
+     */
+    private function customiser(): ?Customiser
+    {
+        if (!defined('IS_AJAX')) {
+            define('IS_AJAX', true);
+        }
+        osc_csrf_check();
+        if (osc_is_moderator()) {
+            AjaxResponse::json(array('error' => 1, 'errors' => array(_m('Only an administrator can customise the theme.'))), 403);
+
+            return null;
+        }
+        $customiser = Customiser::forCurrentAdmin();
+        if ($customiser === null) {
+            AjaxResponse::json(array('error' => 1, 'errors' => array(_m('This theme has nothing to customise.'))), 404);
+        }
+
+        return $customiser;
+    }
+
+    /**
+     * The menu editor: one menu at a time, with the categories and pages it can link to.
+     */
+    private function menusScreen(?array $draft = null): void
+    {
+        if (osc_is_moderator()) {
+            http_response_code(403);
+            osc_add_flash_error_message(_m('Only an administrator can edit the menus.'), 'admin');
+            $this->_exportVariableToView('menuEditor', null);
+            $this->doView('appearance/menus.php');
+
+            return;
+        }
+        $service = MenuService::getInstance();
+        $ids     = $service->editableIds();
+        $id      = Params::getParamString('menu');
+        $id      = in_array($id, $ids, true) ? $id : 'main';
+        $saved   = $service->load($id);
+        $picker  = $service->pickerItems(osc_current_admin_locale());
+        $themed  = $service->themeDefault($id) !== null;
+        $offered = $service->builtins();
+        $labels  = MenuService::builtinLabels();
+        $builtin = array();
+        foreach ($labels as $ref => $name) {
+            $builtin[] = array('id' => $ref, 'name' => $name, 'on' => isset($offered[$ref]));
+        }
+
+        $this->_exportVariableToView('menuEditor', array(
+            'id'         => $id,
+            'menus'      => osc_menu_choices(),
+            'saved'      => $saved !== null,
+            'core'       => in_array($id, MenuService::CORE, true) || $themed,
+            'themed'     => $themed,
+            'place'      => $service->themePlaces()[$id] ?? null,
+            'places'     => $service->themePlaces() !== array(),
+            'items'      => $draft ?? ($saved !== null ? $saved['items'] : $service->automaticItems($id)),
+            'draft'      => $draft !== null,
+            'categories' => $picker['categories'],
+            'pages'      => $picker['pages'],
+            'builtins'   => $builtin,
+        ));
+        $this->doView('appearance/menus.php');
+    }
+
+    /**
+     * Save a whole menu posted as JSON, or create an empty one.
+     */
+    private function menuSavePost(): void
+    {
+        osc_csrf_check();
+        $back = osc_admin_base_url(true) . '?page=appearance&action=menus';
+        if (osc_is_moderator()) {
+            osc_add_flash_error_message(_m('Only an administrator can edit the menus.'), 'admin');
+            $this->redirectTo($back);
+
+            return;
+        }
+        $service = MenuService::getInstance();
+        $id      = Params::getParamString('menu');
+        $create  = Params::getParamString('create') === '1';
+        $errors  = $create
+            ? $service->save($id, array(), Params::getParamString('label', false, false, false), true)
+            : $service->save($id, json_decode(Params::getParamString('items', false, false, false), true), null);
+        foreach ($errors as $error) {
+            // A message can name a posted label, and flash messages print as HTML.
+            osc_add_flash_error_message(osc_esc_html($error), 'admin');
+        }
+        // A draft only goes back to its own menu, never to another one in its place.
+        if ($errors !== array() && !$create && in_array($id, $service->editableIds(), true)) {
+            // Back to the editor with the posted items, so the owner fixes the one item named
+            // instead of building the menu again.
+            $this->menusScreen($service->draft(json_decode(Params::getParamString('items', false, false, false), true)));
+
+            return;
+        }
+        if ($errors === array()) {
+            osc_add_flash_ok_message($create ? _m('Menu created. Add items to it.') : _m('Menu saved.'), 'admin');
+        }
+        $opened = $errors === array() || !$create || in_array($id, $service->menuIds(), true);
+        $this->redirectTo($back . (preg_match(MenuService::ID, $id) === 1 && $opened ? '&menu=' . urlencode($id) : ''));
+    }
+
+    /**
+     * Delete a custom menu, or send main or footer back to the automatic one.
+     */
+    private function menuDeletePost(): void
+    {
+        osc_csrf_check();
+        $back = osc_admin_base_url(true) . '?page=appearance&action=menus';
+        if (osc_is_moderator()) {
+            osc_add_flash_error_message(_m('Only an administrator can edit the menus.'), 'admin');
+            $this->redirectTo($back);
+
+            return;
+        }
+        $id   = Params::getParamString('menu');
+        $service = MenuService::getInstance();
+        $core    = in_array($id, MenuService::CORE, true) || $service->themeDefault($id) !== null;
+        if ($service->delete($id)) {
+            osc_add_flash_ok_message($core ? _m('The automatic menu is back.') : _m('Menu deleted.'), 'admin');
+        } else {
+            osc_add_flash_error_message(_m('The menu could not be deleted.'), 'admin');
+        }
+        $this->redirectTo($back . ($core ? '&menu=' . $id : ''));
+    }
+
+    /**
+     * Make a theme the site's theme. A theme whose plugins are not ready goes to the plugins screen first.
      */
     private function activateTheme(): void
     {
         osc_csrf_check();
-        // Only an installed theme, the same rule theme:activate applies on the CLI.
+        $back  = osc_admin_base_url(true) . '?page=appearance';
         $theme = Params::getParamString('theme');
-        if (!in_array($theme, WebThemes::getInstance()->getListThemes(), true)) {
+        // Only an installed theme, the same rule theme:activate applies on the CLI.
+        $requires = PluginDependencies::themeRequirements($theme);
+        if ($requires === null) {
             osc_add_flash_error_message(_m('That theme is not installed.'), 'admin');
-            $this->redirectTo(osc_admin_base_url(true) . '?page=appearance');
+            $this->redirectTo($back);
             return;
         }
-        $incompatible = WebThemes::getInstance()->incompatibility($theme);
+        $incompatible = PluginDependencies::refuseTheme($theme);
         if ($incompatible !== null) {
             osc_add_flash_error_message(osc_esc_html($incompatible), 'admin');
+            $this->redirectTo($back);
+            return;
+        }
+        $deps = PluginDependencies::forSite();
+        if ($theme === osc_theme()) {
+            if ($deps->missingRequired($requires) === array()) {
+                osc_add_flash_ok_message(_m('The plugins this theme needs are active.'), 'admin');
+            }
+            $this->redirectTo($back);
+            return;
+        }
+        if ($deps->activateTheme($theme, $requires, Params::getParamInt('plugins_seen') === 1) === 'held') {
+            $this->redirectTo($back . '&action=dependencies&theme=' . urlencode($theme));
+            return;
+        }
+        osc_add_flash_ok_message(_m('Theme activated'), 'admin');
+        $this->redirectTo($back);
+    }
+
+    /**
+     * The plugins a theme asks for, with one button that installs and turns them all on.
+     */
+    private function dependencies(): void
+    {
+        $theme    = Params::getParamString('theme');
+        $requires = PluginDependencies::themeRequirements($theme);
+        $info     = $requires === null ? false : WebThemes::getInstance()->loadThemeInfo($theme);
+        $problem  = $requires === null
+            ? _m('That theme is not installed.')
+            : PluginDependencies::themeModeProblem($info);
+        if ($problem !== null) {
+            osc_add_flash_error_message($problem, 'admin');
             $this->redirectTo(osc_admin_base_url(true) . '?page=appearance');
             return;
         }
-        osc_set_preference('theme', $theme);
-        // Clear opcache so the new theme's code runs at once even with
-        // opcache.validate_timestamps=Off (see Plugins::resetOpcache).
-        Plugins::resetOpcache();
-        osc_add_flash_ok_message(_m('Theme activated correctly'), 'admin');
-        osc_run_hook('theme_activate', $theme);
-        $this->redirectTo(osc_admin_base_url(true) . '?page=appearance');
+        Catalog::forPlugins()->refreshIfDue();
+
+        $this->_exportVariableToView('theme', $theme);
+        $this->_exportVariableToView('themeName', is_array($info) && $info['name'] !== '' ? ucfirst((string) $info['name']) : $theme);
+        $this->_exportVariableToView('isActiveTheme', $theme === osc_theme());
+        $this->_exportVariableToView('dependencies', PluginDependencies::forSite()->resolve($requires));
+        $this->doView('appearance/dependencies.php');
     }
 
     /**
@@ -458,7 +774,7 @@ class CAdminAppearance extends AdminSecBaseModel
             }
         } else {
             // DEPRECATED: Disclosed path in URL is deprecated, use routes instead
-            // This will be REMOVED in 3.6
+            // Kept: old plugins still link to file= pages.
             $file = Params::getParamString('file');
             // We pass the GET variables (in case we have somes)
             if (preg_match('|(.+?)\?(.*)|', $file, $match)) {
@@ -480,7 +796,7 @@ class CAdminAppearance extends AdminSecBaseModel
             array(osc_themes_path(), osc_plugins_path())
         );
         if ($resolved === null) {
-            osc_add_flash_warning_message(__('Error loading theme custom file'), 'admin');
+            osc_add_flash_warning_message(__('That custom file could not be loaded.'), 'admin');
         }
         $this->_exportVariableToView('file', $resolved);
         $this->doView('appearance/view.php');
@@ -538,6 +854,7 @@ class CAdminAppearance extends AdminSecBaseModel
                 'tags'              => $row['tags'],
                 'updated_at'        => is_string($row['updated_at'] ?? null) ? $row['updated_at'] : '',
                 'downloads'         => is_int($row['downloads'] ?? null) ? $row['downloads'] : 0,
+                'mode_only'         => $row['mode_only'],
                 'compat'            => array(
                     'status'  => $row['compatibility']['status'],
                     'blocked' => $row['compatibility']['blocked'],
@@ -616,21 +933,10 @@ class CAdminAppearance extends AdminSecBaseModel
     }
 
     /**
-     * Where a widget add/edit/delete returns to. A widget managed from a static
-     * page's block canvas carries page_builder_id, so the action returns to that
-     * page editor instead of the appearance widgets screen. The id is rebuilt
-     * server-side into a fixed internal URL (never a caller-supplied redirect),
-     * so it cannot be turned into an open redirect.
-     *
-     * @return string
+     * Where a widget add/edit/delete returns to: the Widgets screen.
      */
-    private function widgetReturnUrl()
+    private function widgetReturnUrl(): string
     {
-        $pageBuilderId = Params::getParamInt('page_builder_id');
-        if ($pageBuilderId > 0) {
-            return osc_admin_base_url(true) . '?page=pages&action=edit&id=' . $pageBuilderId;
-        }
-
         return osc_admin_base_url(true) . '?page=appearance&action=widgets';
     }
 
@@ -669,9 +975,25 @@ class CAdminAppearance extends AdminSecBaseModel
     }
 
     /**
-     * Build the config array for a typed widget from the posted config[] values,
-     * keeping only the keys the type declares in 'fields' and sanitising each
-     * value per its declared field type. Unknown posted keys are dropped.
+     * Whether a registered type may be placed in a section.
+     *
+     * @param array<string,mixed> $type
+     */
+    private function typeFits(array $type, string $location): bool
+    {
+        return \mindstellar\widgets\WidgetRegistry::getInstance()->fits((string) $type['id'], $location);
+    }
+
+    /**
+     * @param array<string,mixed> $type
+     */
+    private function typeMisfitMessage(array $type): string
+    {
+        return sprintf(__('%s cannot be placed in this section.'), $type['label']);
+    }
+
+    /**
+     * The sanitised config for a typed widget from the posted config[] values.
      *
      * @param array<string,mixed> $type A registered widget-type spec.
      *
@@ -679,126 +1001,10 @@ class CAdminAppearance extends AdminSecBaseModel
      */
     private function buildWidgetConfig($type)
     {
-        // Default purification (HTMLPurifier) already applied to each value.
-        $posted = Params::getParam('config');
-        if (!is_array($posted)) {
-            $posted = array();
-        }
-
-        // Unpurified copy of the same posted values, used only by 'code' fields
-        // on a super_admin-gated type so their raw HTML/JS survives. Fetched
-        // fully raw (no xss_check, no html_encode, no quotes_encode).
+        $posted    = Params::getParam('config');
         $postedRaw = Params::getParam('config', false, false, false);
-        if (!is_array($postedRaw)) {
-            $postedRaw = array();
-        }
 
-        // Whether this widget type may store raw code at all. A 'code' field on
-        // any non-super_admin type falls back to purified text (defence in
-        // depth: a moderator-reachable type must never persist raw markup).
-        $isSuperAdmin = ($type['capability'] ?? 'admin') === 'super_admin';
-
-        $config = array();
-        foreach ($type['fields'] as $field) {
-            if (empty($field['name'])) {
-                continue;
-            }
-            $name      = $field['name'];
-            $fieldType = $field['type'] ?? 'text';
-            $default   = $field['default'] ?? null;
-            $hasValue  = array_key_exists($name, $posted);
-            $raw       = $hasValue ? $posted[$name] : null;
-
-            switch ($fieldType) {
-                case 'number':
-                    $config[$name] = $hasValue ? (int) $raw : (int) $default;
-                    break;
-                case 'checkbox':
-                    $config[$name] = ($hasValue && $raw !== '' && $raw !== '0') ? 1 : 0;
-                    break;
-                case 'select':
-                    // Pass the spec through untouched: options may be a callable for a
-                    // dynamic list (core.form's picker is 'osc_form_widget_options').
-                    // Guarding with is_array() here stripped the callable before
-                    // selectAllowedValues() could resolve it, so nothing validated and
-                    // every posted value fell back to the default — the chosen form was
-                    // silently discarded on save.
-                    $allowed = $this->selectAllowedValues($field['options'] ?? array());
-                    $value   = $hasValue && is_scalar($raw) ? (string) $raw : (string) $default;
-                    $config[$name] = in_array($value, $allowed, true) ? $value : (string) $default;
-                    break;
-                case 'image':
-                    // A media URL from the picker. Read the unpurified value (so a
-                    // query string on an offloaded URL survives) but store only an
-                    // http(s) URL — anything else, incl. javascript: dressed up as a
-                    // URL, is dropped. The value only ever lands in an <img src>.
-                    $hasRaw   = array_key_exists($name, $postedRaw);
-                    $imageUrl = $hasRaw && is_string($postedRaw[$name]) ? trim($postedRaw[$name]) : (string) $default;
-                    $config[$name] = ($imageUrl !== '' && filter_var($imageUrl, FILTER_VALIDATE_URL)
-                        && preg_match('#^https?://#i', $imageUrl)) ? $imageUrl : '';
-                    break;
-                case 'code':
-                    // Raw HTML/JS, stored unfiltered — but ONLY for a
-                    // super_admin-gated type. For any other type a 'code' field
-                    // degrades to purified text so raw markup can never reach
-                    // storage from a moderator-reachable path (stored-XSS guard).
-                    if ($isSuperAdmin) {
-                        $hasRaw     = array_key_exists($name, $postedRaw);
-                        $rawValue   = $hasRaw ? $postedRaw[$name] : null;
-                        $config[$name] = $hasRaw && is_string($rawValue) ? $rawValue : (string) $default;
-                    } else {
-                        $config[$name] = $hasValue && is_string($raw) ? $raw : (string) $default;
-                    }
-                    break;
-                case 'textarea':
-                case 'text':
-                default:
-                    $config[$name] = $hasValue && is_string($raw) ? $raw : (string) $default;
-                    break;
-            }
-        }
-
-        return $config;
-    }
-
-    /**
-     * Whitelist of acceptable string values for a select field, tolerant of the
-     * common option shapes: an associative value=>label map (keys are the
-     * values), a flat list of scalar values, or a list of
-     * ['value'=>..,'label'=>..] entries.
-     *
-     * @param array|callable $options Declared field options, or a callable resolving to them.
-     *
-     * @return string[] Allowed values as strings.
-     */
-    private function selectAllowedValues($options)
-    {
-        // A widget type may supply select options as a callable (dynamic list, e.g.
-        // the core.form picker); resolve it before validating the posted value.
-        if (is_callable($options)) {
-            $options = call_user_func($options);
-        }
-        $allowed = array();
-        if (!is_array($options)) {
-            return $allowed;
-        }
-        foreach ($options as $key => $option) {
-            if (is_array($option)) {
-                if (array_key_exists('value', $option) && is_scalar($option['value'])) {
-                    $allowed[] = (string) $option['value'];
-                }
-                continue;
-            }
-            if (!is_int($key)) {
-                // Associative map: the key is the option value.
-                $allowed[] = (string) $key;
-            } elseif (is_scalar($option)) {
-                // Flat list: the entry itself is the option value.
-                $allowed[] = (string) $option;
-            }
-        }
-
-        return $allowed;
+        return WidgetConfig::fromPosted($type, is_array($posted) ? $posted : array(), is_array($postedRaw) ? $postedRaw : array());
     }
 
 }

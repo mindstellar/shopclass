@@ -28,7 +28,7 @@ use mindstellar\billing\PaymentGatewayRegistry;
  */
 class CAdminSettingsBilling extends AdminSecBaseModel
 {
-    /** The six forms on the screen: the action each posts to, and the tab it sits on. */
+    /** The seven forms on the screen: the action each posts to, and the tab it sits on. */
     private const FORMS = array(
         'billing_post'          => 'switch',
         'billing_pricing_post'  => 'pricing',
@@ -36,7 +36,11 @@ class CAdminSettingsBilling extends AdminSecBaseModel
         'billing_upgrades_post' => 'upgrades',
         'billing_limits_post'   => 'limits',
         'billing_receipts_post' => 'receipts',
+        'billing_shop_post'     => 'shop',
     );
+
+    /** Tabs for selling credits, which a shop does not do: hidden there, their values kept. */
+    private const CREDIT_TABS = array('pricing', 'upgrades', 'limits');
 
     /**
      * Boots the admin controller and fires the init_admin_settings_billing hook.
@@ -49,13 +53,13 @@ class CAdminSettingsBilling extends AdminSecBaseModel
 
     //Business Layer...
     /**
-     * Saves whichever of the six billing forms was posted, otherwise draws the screen.
+     * Saves whichever of the seven billing forms was posted, otherwise draws the screen.
      *
      * @return void
      */
     public function doModel()
     {
-        if (isset(self::FORMS[$this->action])) {
+        if (isset(self::FORMS[$this->action]) && in_array(self::FORMS[$this->action], self::tabs(), true)) {
             $this->save($this->action);
 
             return;
@@ -65,7 +69,7 @@ class CAdminSettingsBilling extends AdminSecBaseModel
     }
 
     /**
-     * Save one of the six forms. Which preferences are written, and what is re-registered
+     * Save one of the seven forms. Which preferences are written, and what is re-registered
      * afterwards, is the declaration's; all that is left here is the CSRF check, the message
      * and where to go next.
      *
@@ -88,6 +92,19 @@ class CAdminSettingsBilling extends AdminSecBaseModel
 
         osc_add_flash_ok_message(self::saved($action), 'admin');
         $this->redirectTo(self::tabUrl(self::FORMS[$action]));
+    }
+
+    /**
+     * The tabs this site shows: every form's and the payment methods, without the credit tabs
+     * in shop mode.
+     *
+     * @return string[]
+     */
+    private static function tabs(): array
+    {
+        $tabs = array_merge(array_values(self::FORMS), array('methods'));
+
+        return osc_is_shop_mode() ? array_values(array_diff($tabs, self::CREDIT_TABS)) : $tabs;
     }
 
     /**
@@ -123,6 +140,8 @@ class CAdminSettingsBilling extends AdminSecBaseModel
                 return _m('Seller limit settings have been updated');
             case 'billing_receipts_post':
                 return _m('Receipt settings have been updated');
+            case 'billing_shop_post':
+                return _m('Shop settings have been updated');
             default:
                 return _m('Billing settings have been updated');
         }
@@ -148,13 +167,15 @@ class CAdminSettingsBilling extends AdminSecBaseModel
                 return BillingSettingsScreen::registerLimits();
             case 'billing_receipts_post':
                 return BillingSettingsScreen::registerReceipts();
+            case 'billing_shop_post':
+                return BillingSettingsScreen::registerShop();
             default:
                 return BillingSettingsScreen::registerSwitch();
         }
     }
 
     /**
-     * Exports the six billing forms and the gateway list, then renders the billing view.
+     * Exports the seven billing forms and the gateway list, then renders the billing view.
      *
      * @param string     $rejected the page id of the form that was refused, if any
      * @param array|null $values   that form's submitted values
@@ -167,12 +188,17 @@ class CAdminSettingsBilling extends AdminSecBaseModel
         if ($tab === '') {
             $tab = Params::getParamString('tab');
         }
-        $this->_exportVariableToView('billing_tab', in_array($tab, self::FORMS, true) || $tab === 'methods' ? $tab : 'switch');
+        $this->_exportVariableToView('billing_tab', in_array($tab, self::tabs(), true) ? $tab : 'switch');
+        $this->_exportVariableToView('billing_tabs', self::tabs());
         // Exported under the name it has always had as well: a replaced admin theme's own
         // view reads it, and View::_get() answers '' for a key nobody exported -- so the
         // switch would draw unticked and the next save would turn billing off.
         $this->_exportVariableToView('billing_enabled', osc_billing_enabled());
-        $this->_exportVariableToView('gateways', PaymentGatewayRegistry::getInstance()->all());
+        $listed = PaymentGatewayRegistry::getInstance()->all();
+        if (!osc_is_shop_mode()) {
+            unset($listed[\mindstellar\billing\gateway\CashOnDeliveryGateway::ID]);
+        }
+        $this->_exportVariableToView('gateways', $listed);
         $this->_exportVariableToView('billing_forms', BillingSettingsScreen::formVars($rejected, $values));
         $this->doView('settings/billing.php');
     }

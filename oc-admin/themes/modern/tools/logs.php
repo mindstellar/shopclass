@@ -12,6 +12,7 @@
 
 osc_admin_page(array(
     'section' => __('Tools'),
+    'heading' => __('Activity log'),
     'title'   => __('Activity log'),
     'help'    => __('A record of admin and listing activity — who did what, and when. '
                     . 'Use the settings below to keep it pruned automatically or turn it off entirely.'),
@@ -21,96 +22,77 @@ $aData      = __get('aData');
 $sections   = __get('sections');
 $curSection = (string) Params::getParam('section');
 $curQuery   = (string) Params::getParam('q');
-$hasFilter  = ($curSection !== '' || $curQuery !== '');
+$curFrom    = LogsDataTable::dateParam('from');
+$curTo      = LogsDataTable::dateParam('to');
+$hasFilter  = ($curSection !== '' || $curQuery !== '' || $curFrom !== '' || $curTo !== '');
+$sectionLabels  = array_map(static fn ($code) => \mindstellar\admin\LogView::sectionLabel((string) $code), $sections);
+$sectionCounts  = array_count_values($sectionLabels);
+$sectionOptions = array();
+foreach ($sections as $i => $code) {
+    $sectionOptions[$code] = $sectionCounts[$sectionLabels[$i]] > 1 ? $sectionLabels[$i] . ' (' . $code . ')' : $sectionLabels[$i];
+}
 $sort       = Params::getParam('sort');
 $direction  = Params::getParam('direction');
 
 $columns = $aData['aColumns'];
 $rows    = $aData['aRows'];
 
-osc_current_admin_theme_path('parts/header.php'); ?>
-    <?php osc_admin_page_head(__('Activity log')); ?>
+osc_current_admin_theme_path('parts/header.php');
+osc_admin_body_open(); ?>
 
-    <div id="log-settings">
-        <?php osc_admin_form_section(__('Logging')); ?>
+    <?php osc_admin_section(__('Logging'), array('id' => 'log-settings')); ?>
         <?php $form = __get('log_form');
         osc_admin_settings_form($form['id'], $form); ?>
-    </div>
+    <?php osc_admin_section_close(); ?>
 
-    <?php osc_admin_form_section(__('Recent activity'), array('spaced' => true)); ?>
+    <?php osc_admin_section(__('Recent activity')); ?>
     <div class="relative">
-        <div class="table-toolbar">
-            <form method="get" action="<?php echo osc_admin_base_url(true); ?>">
-                <input type="hidden" name="page" value="tools"/>
-                <input type="hidden" name="action" value="logs"/>
-                <div class="input-group input-group-sm">
-                    <?php if ($hasFilter) { ?>
-                        <a class="btn btn-dim"
-                           href="<?php echo osc_admin_base_url(true); ?>?page=tools&amp;action=logs"><?php _e('Reset'); ?></a>
-                    <?php } ?>
-                    <select name="section" class="form-select form-select-sm">
-                        <option value=""><?php _e('All sections'); ?></option>
-                        <?php foreach ($sections as $s) { ?>
-                            <option value="<?php echo osc_esc_html($s); ?>" <?php echo($curSection === $s ? 'selected="selected"' : ''); ?>>
-                                <?php echo osc_esc_html($s); ?>
-                            </option>
-                        <?php } ?>
-                    </select>
-                    <input type="text" name="q" class="form-control"
-                           placeholder="<?php echo osc_esc_html(__('details, action or IP')); ?>"
-                           value="<?php echo osc_esc_html($curQuery); ?>"/>
-                    <button type="submit" class="btn btn-primary" title="<?php echo osc_esc_html(__('Find')); ?>">
-                        <i class="bi bi-search"></i>
-                    </button>
-                </div>
-            </form>
-        </div>
-        <div class="table-contains-actions">
-            <table class="table osc-table-stack" cellpadding="0" cellspacing="0">
-                <thead>
-                <tr>
-                    <?php foreach ($columns as $k => $v) {
-                        $cls = $sort === $k ? ($direction === 'desc' ? 'sorting_desc' : 'sorting_asc') : '';
-                        echo '<th class="col-' . osc_esc_html($k) . ' ' . $cls . '">' . $v . '</th>';
-                    } ?>
-                </tr>
-                </thead>
-                <tbody>
-                <?php if (count($rows) > 0) { ?>
-                    <?php foreach ($rows as $row) { ?>
-                        <tr>
-                            <?php foreach ($row as $k => $v) { ?>
-                                <td class="col-<?php echo osc_esc_html($k); ?>" data-col-name="<?php echo osc_admin_col_name($columns, $k); ?>"><?php echo $v; ?></td>
-                            <?php } ?>
-                        </tr>
-                    <?php } ?>
-                <?php } elseif ($hasFilter) {
-                    osc_admin_table_empty(count($columns), array(
-                        'icon'   => 'bi-search',
-                        'title'  => __('No entries match your filter.'),
-                        'action' => array(
-                            'label'   => __('Reset'),
-                            'url'     => osc_admin_base_url(true) . '?page=tools&amp;action=logs',
-                            'variant' => 'secondary',
-                        ),
-                    ));
-                } else {
-                    osc_admin_table_empty(count($columns), array(
-                        'icon'  => 'bi-clock-history',
-                        'title' => __('No activity has been logged yet.'),
-                    ));
-                } ?>
-                </tbody>
-            </table>
-            <div id="table-row-actions"></div>
-        </div>
+        <?php osc_admin_toolbar_open(array('align' => 'between')); ?>
+        <?php osc_admin_list_filter(array(
+            'page'   => 'tools',
+            'hidden' => array('action' => 'logs'),
+            'active' => $hasFilter,
+            'reset'  => osc_admin_base_url(true) . '?page=tools&action=logs',
+            'fields' => array(
+                array(
+                    'type'        => 'select',
+                    'name'        => 'section',
+                    'label'       => __('Section'),
+                    'value'       => $curSection,
+                    'placeholder' => __('All sections'),
+                    'options'     => $sectionOptions,
+                ),
+                array('type' => 'date', 'name' => 'from', 'label' => __('From'), 'value' => $curFrom),
+                array('type' => 'date', 'name' => 'to', 'label' => __('To'), 'value' => $curTo),
+                array('name' => 'q', 'value' => $curQuery, 'placeholder' => __('details, action or IP')),
+            ),
+        )); ?>
+        <button type="button" class="btn btn-danger btn-sm" data-osc-dialog-open="#logs-clear-dialog"><?php _e('Clear log'); ?></button>
+        <?php osc_admin_toolbar_close(); ?>
+        <?php
+        osc_admin_data_table($aData, array(
+            'sort'      => $sort,
+            'direction' => $direction,
+            'empty'     => $hasFilter
+                ? array(
+                    'title'  => __('No entries match your filter.'),
+                    'action' => array(
+                        'label'   => __('Reset'),
+                        'url'     => osc_admin_base_url(true) . '?page=tools&amp;action=logs',
+                        'variant' => 'secondary',
+                    ),
+                )
+                : array(
+                    'title' => __('No activity has been logged yet.'),
+                ),
+        ));
+        ?>
     </div>
 <?php
 osc_admin_pagination($aData);
 ?>
-    <div class="form-actions">
-        <button type="button" class="btn btn-danger btn-sm" data-osc-dialog-open="#logs-clear-dialog"><?php _e('Clear log'); ?></button>
-    </div>
+    <?php osc_admin_section_close(); ?>
+<?php osc_admin_body_close(); ?>
 
     <?php osc_admin_confirm_dialog(array(
         'id'      => 'logs-clear-dialog',

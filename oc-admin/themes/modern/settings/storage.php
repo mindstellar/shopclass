@@ -82,20 +82,17 @@ osc_add_hook('admin_footer', $storage_js, 10);
 
 osc_admin_page(array(
     'section' => __('Settings'),
+    'heading' => __('Storage Settings'),
     'title'   => __('Storage Settings'),
     'help'    => __('Configure S3-compatible object storage for listing images. When enabled, uploads are moved to your '
                     . 'bucket by the background storage queue; the local disk stays the default until you switch it on.'),
 ));
 
 osc_current_admin_theme_path('parts/header.php'); ?>
-    <div id="storage-settings">
-        <?php osc_admin_page_head(__('Storage Settings')); ?>
-
+<?php osc_admin_body_open(array('id' => 'storage-settings')); ?>
         <?php if ($betterS3Active) { ?>
-            <div class="flashmessage flashmessage-error">
-                <?php _e('The <strong>Better S3</strong> plugin is currently active. Disable it before turning on '
-                         . 'core S3 storage below, otherwise both will rewrite resource URLs and uploads will break.'); ?>
-            </div>
+            <?php osc_admin_callout('danger', __('The <strong>Better S3</strong> plugin is currently active. Disable it before turning on '
+                         . 'core S3 storage below, otherwise both will rewrite resource URLs and uploads will break.'), array('html' => true)); ?>
         <?php } ?>
 
         <?php osc_admin_settings_form($form['id'], $form); ?>
@@ -180,8 +177,7 @@ osc_current_admin_theme_path('parts/header.php'); ?>
             'actions' => $migrationActions,
         ));
         ?>
-    </div>
-
+<?php osc_admin_body_close(); ?>
 <?php
 osc_admin_confirm_dialog(array(
     'id'      => 'storage-offload-dialog',

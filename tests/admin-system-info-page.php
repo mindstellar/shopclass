@@ -50,6 +50,13 @@ $body = static function (string $name) use ($controller): string {
     return '';
 };
 
+/** A method of SystemEnvironment, where the checks' input is read. */
+$envBody = static function (string $name): string {
+    $source = (string) file_get_contents(ABS_PATH . 'oc-includes/classes/admin/SystemEnvironment.php');
+
+    return preg_match('/(?:public|private) static function ' . preg_quote($name, '/') . '\(.*?\n    \}\n/s', $source, $m) ? $m[0] : '';
+};
+
 harness_section('Tabs');
 
 pin('the page has six tabs', array('overview', 'database', 'server', 'jobs', 'security', 'cache'), SystemChecks::TABS);
@@ -65,7 +72,6 @@ check('the shell draws one verdict and no status pill', substr_count($shell, 'os
     && strpos($shell, 'osc_admin_status(') === false && strpos($server, 'osc_admin_status(') === false);
 foreach (array('jobs' => $jobs, 'security' => $security, 'cache' => $cache) as $name => $src) {
     check("the $name tab has no verdict box or status pill of its own", strpos($src, 'osc_admin_verdict(') === false && strpos($src, 'osc_admin_status(') === false);
-    check("...and no big empty-state block", strpos($src, 'osc_admin_empty(') === false);
 }
 check('the masonry grid is gone from the page', strpos($shell, 'sysinfo-grid') === false && strpos($server, 'sysinfo-grid') === false);
 check('oscsi_row() stays defined for plugins', strpos($shell, "if (!function_exists('oscsi_row'))") !== false);
@@ -74,7 +80,7 @@ check('the Server tab links its help from the verdict', strpos($server, 'id="ser
 
 harness_section('Old URLs');
 
-$routes = array('database', 'system_info', 'system-info', 'upgrade', 'backup', 'import', 'import_post', 'jobs', 'cache', 'jobs_run', 'jobs_retry', 'jobs_forget', 'cache_clear');
+$routes = array('database', 'system-info', 'upgrade', 'backup', 'import', 'jobs', 'cache', 'jobs_run', 'jobs_retry', 'jobs_forget', 'cache_clear');
 foreach ($routes as $action) {
     check("the controller routes action=$action", harness_action_source(ABS_PATH . 'oc-includes/osclass/classes/controller/admin/CAdminTools.php', $action) !== '');
 }
@@ -83,7 +89,9 @@ check('...which is System info > Database', strpos($body('databaseUrl'), "self::
 pin('...at this address', '?page=tools&action=system-info&tab=database', CAdminTools::movedTo('database'));
 check('no action lands on System info', strpos(harness_method_source(ABS_PATH . 'oc-includes/osclass/classes/controller/admin/CAdminTools.php', 'doModel'), "actionMethod('systemInfo')") !== false
     && strpos($body('system-info'), '$this->systemInfoPage();') !== false);
-check('#backup and #restore on the old Database URL follow to Backup and restore', strpos($shell, "location.hash === '#backup' || location.hash === '#restore'") !== false);
+foreach (array('system_info', 'import_post') as $action) {
+    check("action=$action is no longer routed", harness_action_source(ABS_PATH . 'oc-includes/osclass/classes/controller/admin/CAdminTools.php', $action) === '');
+}
 check('the old Database page file is gone', !is_file($theme . 'tools/database.php'));
 check('action=jobs and action=cache redirect through movedTo', $body('jobs') === $body('cache')
     && strpos($body('jobs'), '$this->redirectTo(osc_admin_base_url(true) . self::movedTo($this->action));') !== false);
@@ -127,7 +135,7 @@ check('Repair is refused when nothing is fixable', (static function (string $c):
 
     return $refuse !== false && $run !== false && $refuse < $run;
 })($post));
-$repair = (string) file_get_contents(ABS_PATH . 'oc-includes/osclass/classes/admin/DatabaseTools.php');
+$repair = (string) file_get_contents(ABS_PATH . 'oc-includes/classes/admin/DatabaseTools.php');
 check('Repair waits for a running upgrade', strpos($post, 'if ($repair === null)') !== false
     && strpos($repair, 'self::upgradeLock($conn)') !== false && strpos($repair, '$release();') !== false);
 check('the update dialog posts to the Database tab', (bool) preg_match("/'id'\\s*=> 'db-update-dialog',.*?'url'\\s*=> SystemChecks::url\\(\\\$env, 'database', 'db-update'\\)/s", $shell));
@@ -145,13 +153,13 @@ check('the report is read for the Overview and the Database tab only', (bool) pr
     "/if \\(\\\$tab === 'overview' \\|\\| \\\$tab === 'database'\\) \\{.*?StrictModeReadiness::report\\(DB_TABLE_PREFIX, \\\$env\\['now'\\], \\\$tab === 'database'\\)/s",
     $body('systemInfoPage')
 ));
-check('a fact group can carry the anchor See which points at', strpos($shell, "isset(\$group['id']) ? ' id=\"' . osc_esc_html(\$group['id']) . '\"' : ''") !== false);
-check('the Database tab partial adds no verdict box or empty-state block for it', strpos($database, 'strict') === false && strpos($database, 'osc_admin_empty(') === false);
+check('a fact group can carry the anchor See which points at', strpos($shell, "'id'         => \$group['id'] ?? null") !== false);
+check('the Database tab partial adds no verdict box for it', strpos($database, 'strict') === false);
 
 harness_section('Admin address allow list');
 
 check('the Security tab is told how many entries OSC_ADMIN_IP_ALLOW has, or null when it is off', strpos(
-    $body('systemEnvironment'),
+    $envBody('read'),
     "'admin_ip_allow'   => (\$allow = \\mindstellar\\security\\AdminIpAllowlist::fromConfig()) === null ? null : \$allow->count(),"
 ) !== false);
 
@@ -172,7 +180,7 @@ check('the Jobs tab posts run, retry and forget', strpos($jobs, "'action' => 'jo
     && strpos($jobs, "'action' => 'jobs_forget'") !== false);
 check('...and throwing away asks first', strpos($jobs, "'data-osc-dialog-open' => '#jobs-forget-dialog'") !== false && strpos($jobs, "'id'      => 'jobs-forget-dialog'") !== false);
 check('the Cache tab posts cache_clear', strpos($cache, "'action' => 'cache_clear'") !== false);
-check('the cache probe trusts the write, not only the read', strpos($body('cacheAnswers'), '$cache->set($key, $value, 60) === false') !== false);
+check('the cache probe trusts the write, not only the read', strpos($envBody('cacheAnswers'), '$cache->set($key, $value, 60) === false') !== false);
 
 $spamBody = static function (string $name) use ($spamCtl): string {
     return preg_match("/case \\('" . preg_quote($name, '/') . "'\\):(.*?)(?=\\n\\s*case \\(|\\n        \\}\\n)/s", $spamCtl, $m) ? $m[1] : '';
@@ -186,7 +194,7 @@ foreach (array('login_throttle_unblock', 'login_throttle_reset') as $action) {
     check("...which the Security tab posts to", strpos($security, "'action'     => '$action'") !== false || strpos($security, "'action' => '$action'") !== false);
 }
 check('Security tab URL', strpos($spamCtl, "'?page=tools&action=system-info&tab=security#signin-activity'") !== false);
-check('Spam and bots keeps its settings form', strpos($spamView, "'signin'   => array(") !== false && strpos($spamView, "'login_throttle'") !== false && strpos($spamView, 'osc_admin_settings_form($forms[$form][\'id\']') !== false);
+check('Settings › Security › Sign-in keeps its settings form', strpos($spamView, "'signin'  => array(") !== false && strpos($spamView, "'login_throttle'") !== false && strpos($spamView, 'osc_admin_settings_form($forms[$form][\'id\']') !== false);
 check('...but no longer lists who is blocked', strpos($spamView, 'login_throttle_activity') === false && strpos($spamView, 'login_throttle_unblock') === false);
 check('...and links to the Security tab instead', strpos($spamView, 'tab=security#signin-activity') !== false);
 

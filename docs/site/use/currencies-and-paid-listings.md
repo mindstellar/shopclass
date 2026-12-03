@@ -14,6 +14,15 @@ The list shows how many listings use each currency, so you can see what is safe
 to remove. Deleting a currency that listings are priced in leaves those listings
 without a valid one. Check the count first.
 
+Each currency has a **Decimals** number (0 to 4), filled in from the ISO 4217 list when you add
+it: 0 for yen or won, 3 for dinar, 2 for most others. Prices in that currency show and save with
+that many decimals everywhere: listings, cart, orders, receipts, e-mails and the API. A whole
+amount still drops its decimals ("$12", not "$12.00"). The language's own decimal setting no
+longer changes money.
+
+Changing Decimals on a currency in use changes how its prices show at once. Saved prices keep
+their full value; a price saved after the change is rounded to the new number of decimals.
+
 A single-country site should offer exactly one. Every extra currency is another
 decision on the publish form and another thing to compare in search results.
 
@@ -48,6 +57,36 @@ payment instructions and settle each order by hand once the money arrives, with
 no card processor or API keys involved. Right for a local site with a handful of
 paying sellers.
 
+**Cash on delivery** is built in too. Switch it on under **Settings → Billing → Shop**,
+with an optional fee added to the order. The buyer pays the courier: ship the order
+unpaid, and marking it delivered marks it paid. An unshipped order left unpaid is
+cancelled after **Cancel unpaid orders after (days)** (Settings → Billing → Shop).
+
+### Selling goods
+
+In shop mode the **Shop** tab holds the settings a goods checkout needs. On a classifieds
+site the same tab is called **Orders** and shows only **Cancel unpaid orders after (days)**
+and **Order number prefix**.
+
+- **Delivery charge** and **Free delivery from**: one "Standard delivery" method at a
+  flat charge, free once the order reaches the amount (0 means never).
+- **Cash on delivery** and its fee.
+- **Store address**: country, region and city used for a product that has no location of its own.
+- **Cancel unpaid orders after (days)**: bank transfer and cash on delivery orders keep
+  their stock from the moment they are placed. Left unpaid this long (7 days by default),
+  they are cancelled once a day and the stock goes back on sale.
+- **Hold stock for card payments (minutes)**: a card order keeps its stock this long while
+  the buyer pays (15 by default, 5 to 120). Still unpaid then, it is cancelled with no mail
+  to the buyer and the stock goes back on sale. On shared hosting the job queue runs on page
+  visits, so the cancel may come a little late.
+- **Open unpaid orders per buyer**: the most unpaid bank transfer orders one buyer may hold
+  at once (3 by default, 0 for no limit). Cash on delivery and card orders are not limited.
+  Past it, checkout asks them to pay for or cancel an open order first.
+- **Order number prefix**: `KC-` makes order 1042 read `#KC-1042`. Orders already placed keep their number.
+
+Every order takes its stock when placed, so two buyers cannot both order the last one. A
+card payment that arrives after its order was cancelled is refunded by the payment plugin.
+
 **Test Payments** is a bundled plugin for trying the flow out. Its checkout page
 lets you choose **Pay**, **Decline**, **Leave pending** or **Fail**, and each one
 drives the real billing callback, so you can see an order succeed, hang or fail
@@ -65,16 +104,16 @@ Test Payments hands out credits for nothing. It is for testing only.
 | **Highlight** | Visual emphasis in listing results, for a set number of days |
 | **Urgent** | An urgency marker, for a set number of days |
 | **Bump to top** | Back to the top of results, with a cooldown between bumps |
-| **Extra photos** | A raised photo cap on one listing |
+| **Sell extra photos** | A raised photo cap on one listing |
 | **Extra listing runtime** | More days than the category's limit allows |
-| **Extra slots** | More listings than the free allowance |
+| **Sell extra listing places** | More listings than the free allowance |
 | **Skip the posting wait** | Waives the flood-control delay between posts |
 
 Each is sold independently (turn on only what you actually want to sell) and
 each has its own price in credits and, where relevant, its own duration.
 
 Sellers buy listing upgrades from **My listings**, next to each listing. They buy account
-upgrades (extra slots, extra photos, longer listings, skip the posting wait) from their
+upgrades (extra listing places, extra photos, longer listings, skip the posting wait) from their
 **Credits** page, under "Upgrades for your account". That box shows only the upgrades you turn on.
 
 ### Credit bundles
@@ -112,13 +151,36 @@ invoice.
 If the e-mail cannot be sent, it waits on the background queue and is tried again.
 A buyer gets one receipt per order.
 
+### Selling goods: order mails and fulfilment
+
+A paid goods order sends the buyer one confirmation with every item, the delivery
+address and the delivery method, and sends you a "New order" mail. A bank transfer or
+cash on delivery order sends both at once, before payment, and the confirmation when you
+mark it paid. If a mail cannot be sent, it waits on the background queue and is tried
+again.
+
+Open an order in **Billing → Orders** to see its items, address and buyer. If stock ran
+out after the order was paid, an **Oversold** note lists the short items. Use **Mark
+shipped** (carrier, tracking number and an optional https tracking link) and **Mark
+delivered** to move it along; the buyer is e-mailed when it ships. **Cancel order** closes
+a pending order, and a cash on delivery order that has not shipped. **Edit tracking** changes the carrier or tracking of a shipped order. Shipping with no tracking number asks you to confirm first. **To ship** at the top of the list shows paid orders that
+have not shipped.
+
 ### Seller limits
 
-**Free listings per seller** and the **photo cap** set what sellers get for
+**Free listings per seller** and **Photos allowed** set what sellers get for
 nothing. These are what make the upgrades worth buying: with unlimited free
-listings and no photo cap, nobody needs extra slots or extra photos.
+listings and no photo limit, nobody needs extra places or extra photos.
 
 Set the free allowance to what a casual seller needs and a dealer does not.
+
+**Take payment at the end of posting** (Settings → Billing → Pricing, on by default
+when **Sell extra listing places** is on). A seller over the limit fills in the whole form, the
+listing is saved hidden as **Waiting for payment**, and they pay on the last step with
+credits or a package. It is deleted after **Cancel unpaid orders after (days)** (Settings → Billing → Shop) if they never pay, and they
+get a reminder e-mail a day before (edit it in Settings → Emails). Turn the switch off
+and an over-limit seller is stopped at the form. In **Listings**, filter by Waiting for
+payment, and use **Publish without payment** to put one live free.
 
 ### Before charging anyone
 

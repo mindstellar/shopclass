@@ -174,14 +174,21 @@ curl -fsS -b "$JAR" -c "$JAR" -X POST "${BASE}/oc-includes/osclass/install.php" 
   -o "$WORK/step3.html" || fail "the database step did not respond"
 
 # The installer re-renders the database form with the message when it fails, and
-# moves on to the site-details form when it succeeds. The nonce field on the
+# moves on to the site-type form when it succeeds. The nonce field on the
 # page that comes back is the one the finish step needs.
 if grep -qiE 'ins-panel-danger[^>]*>[^<]*[A-Za-z]' "$WORK/step3.html"; then
   grep -oiE 'ins-panel-danger.{0,200}' "$WORK/step3.html" | head -2 >&2
   fail "the database step reported an error"
 fi
-grep -q 'id="ins-target-form"' "$WORK/step3.html" || fail "the database step did not reach the site-details form"
+grep -q 'id="ins-site-type-form"' "$WORK/step3.html" || fail "the database step did not reach the site-type form"
 ok "schema created"
+
+echo "==> step 4: site type"
+curl -fsS -b "$JAR" -c "$JAR" -X POST "${BASE}/oc-includes/osclass/install.php" \
+  -d "step=4" -d "install_nonce=$(nonce_from "$WORK/step3.html")" -d "site_type=classifieds" \
+  -o "$WORK/step4.html" || fail "the site-type step did not respond"
+grep -q 'id="ins-target-form"' "$WORK/step4.html" || fail "the site-type step did not reach the site-details form"
+ok "site type saved"
 
 # The country list on this form comes from the published catalog, which is reached
 # through a document naming the current release rather than one listing countries.
@@ -198,9 +205,9 @@ CATALOG_URL="$(sed -n "s/.*return '\(https:\/\/[^']*latest\.json\)'.*/\1/p" \
 : "${CATALOG_URL:=https://geo.mindstellar.com/releases/latest.json}"
 
 if curl -fsS --max-time 25 -o /dev/null "$CATALOG_URL" 2>/dev/null; then
-  grep -q 'id="location-json"' "$WORK/step3.html" \
+  grep -q 'id="location-json"' "$WORK/step4.html" \
     || fail "the catalog is reachable but the form offered no country list"
-  COUNTRIES="$(grep -coE '<option value="[A-Za-z]{2}"' "$WORK/step3.html" || true)"
+  COUNTRIES="$(grep -oE '<option value="[A-Za-z]{2}"' "$WORK/step4.html" | wc -l)"
   [ "${COUNTRIES:-0}" -ge 50 ] \
     || fail "the country list offered ${COUNTRIES:-0} countries, expected the catalog's"
   ok "country list populated (${COUNTRIES} countries)"
@@ -211,63 +218,61 @@ fi
 
 # ---------------------------------------------------------------------------
 echo "==> creating the admin account"
-NONCE="$(nonce_from "$WORK/step3.html")"
+NONCE="$(nonce_from "$WORK/step4.html")"
 [ -n "$NONCE" ] || fail "no installer nonce on the site-details form"
 
-# A location that cannot be imported must still let the install finish.
-curl -fsS -b "$JAR" -c "$JAR" -X POST "${BASE}/oc-includes/osclass/install-location.php" \
-  -d "install_nonce=${NONCE}" \
+# Each unit of the install is its own request. The account call only creates the admin;
+# a country that cannot be imported fails its own unit and the install goes on.
+unit() {
+  local out="$1"
+  shift
+  curl -fsS -b "$JAR" -c "$JAR" -X POST "${BASE}/oc-includes/osclass/install-location.php" \
+    -d "install_nonce=${NONCE}" "$@" -o "$WORK/$out" || fail "the install endpoint did not respond ($out)"
+}
+
+unit account-1.json \
   -d "s_name=${ADMIN_USER}" -d "s_passwd=first-try-pass" \
   -d "webtitle=Install Smoke Test" -d "email=${ADMIN_MAIL}" \
-  -o "$WORK/finish-1.json" || fail "the finish endpoint did not respond"
-grep -q '"status":true' "$WORK/finish-1.json" \
-  || { cat "$WORK/finish-1.json" >&2; fail "the account step did not report success"; }
-curl -fsS -b "$JAR" -c "$JAR" -X POST "${BASE}/oc-includes/osclass/install-location.php" \
-  -d "install_nonce=${NONCE}" -d "action=locations" -d "batch=0" \
-  -d "location-json=XX-No-Such-Country.json" \
-  -o "$WORK/places-bad.json" || fail "the location batch endpoint did not respond"
-grep -q '"status":true' "$WORK/places-bad.json" \
-  && { cat "$WORK/places-bad.json" >&2; fail "an unknown country was reported as imported"; }
-ok "a failed location import does not stop the install"
+  -d "location-json=XX-No-Such-Country.json"
+grep -q '"status":true' "$WORK/account-1.json" && ! grep -q '"location_error"' "$WORK/account-1.json" \
+  || { cat "$WORK/account-1.json" >&2; fail "the account call did more than create the admin"; }
+ok "the account call only creates the admin"
+
+unit starter.json -d "action=starter"
+grep -q '"status":true' "$WORK/starter.json" \
+  || { cat "$WORK/starter.json" >&2; fail "the starter categories were not added"; }
+ok "starter categories added"
+
+unit locations-1.json -d "action=locations" -d "location-json=XX-No-Such-Country.json"
+grep -q '"status":false' "$WORK/locations-1.json" \
+  || { cat "$WORK/locations-1.json" >&2; fail "a country that cannot be imported was reported as added"; }
+ok "a failed location import fails only its own unit"
 
 # A second click finds the admin account the first one made. Sign-in below uses the
 # second password, so it also proves the account was updated. It sends what the form
 # sends: a small country when the catalog is reachable, else "Skip for now".
-curl -fsS -b "$JAR" -c "$JAR" -X POST "${BASE}/oc-includes/osclass/install-location.php" \
-  -d "install_nonce=${NONCE}" \
+if [ -n "${CATALOG_OK:-}" ]; then LOCATION_ARGS=(-d "skip-location-input=0" -d "location-json=MT"); \
+else LOCATION_ARGS=(-d "skip-location-input=1" -d "location-json=skip"); fi
+unit account.json \
   -d "s_name=${ADMIN_USER}" -d "s_passwd=${ADMIN_PASS}" \
-  -d "webtitle=Install Smoke Test" -d "email=${ADMIN_MAIL}" \
-  -o "$WORK/finish.json" || fail "the finish endpoint did not respond"
+  -d "webtitle=Install Smoke Test" -d "email=${ADMIN_MAIL}"
+grep -q '"status":true' "$WORK/account.json" \
+  || { cat "$WORK/account.json" >&2; fail "the account call did not report success"; }
 
-grep -q '"status":true' "$WORK/finish.json" \
-  || { cat "$WORK/finish.json" >&2; fail "the finish endpoint did not report success"; }
+unit locations.json -d "action=locations" "${LOCATION_ARGS[@]}"
+grep -q '"status":true' "$WORK/locations.json" \
+  || { cat "$WORK/locations.json" >&2; fail "the location step failed (${LOCATION_ARGS[*]})"; }
 ok "admin account created"
-
-# Places import one batch per request, the way the form calls them, until none is left.
-if [ -n "${CATALOG_OK:-}" ]; then
-  BATCH=0
-  while :; do
-    curl -fsS -b "$JAR" -c "$JAR" -X POST "${BASE}/oc-includes/osclass/install-location.php" \
-      -d "install_nonce=${NONCE}" -d "action=locations" -d "batch=${BATCH}" -d "location-json=MT" \
-      -o "$WORK/places.json" || fail "the location batch endpoint did not respond"
-    grep -q '"status":true' "$WORK/places.json" \
-      || { cat "$WORK/places.json" >&2; fail "location batch ${BATCH} failed (MT)"; }
-    grep -q '"more":true' "$WORK/places.json" || break
-    BATCH=$((BATCH + 1))
-    [ "$BATCH" -lt 200 ] || fail "the location import did not finish in 200 batches"
-  done
-  ok "places imported in $((BATCH + 1)) batch(es)"
-fi
 
 # ---------------------------------------------------------------------------
 # Only this step writes the osclass_installed sentinel, and until it is written
 # every page renders "not installed". A release that gets this far and no
 # further looks installed and is not.
-echo "==> step 4: finalising"
+echo "==> step 5: finalising"
 curl -fsS -b "$JAR" -c "$JAR" \
-  "${BASE}/oc-includes/osclass/install.php?step=4&install_nonce=${NONCE}&password=${ADMIN_PASS}" \
-  -o "$WORK/step4.html" || fail "step 4 did not render"
-grep -qi "session expired" "$WORK/step4.html" && fail "step 4 rejected the installer nonce"
+  "${BASE}/oc-includes/osclass/install.php?step=5&install_nonce=${NONCE}&password=${ADMIN_PASS}" \
+  -o "$WORK/step5.html" || fail "step 5 did not render"
+grep -qi "session expired" "$WORK/step5.html" && fail "step 5 rejected the installer nonce"
 ok "finalised"
 
 # ---------------------------------------------------------------------------

@@ -11,9 +11,10 @@ if (!defined('ABS_PATH')) {
     exit('ABS_PATH is not loaded. Direct access is not allowed.');
 }
 ?>
-<html dir="ltr" lang="en-US">
+<html lang="<?php echo osc_esc_html(str_replace('_', '-', (string) osc_current_admin_locale())); ?>"<?php echo osc_admin_locale_text_direction() === 'rtl' ? ' dir="rtl"' : ''; ?>>
 <head>
     <meta http-equiv="Content-Type" content="text/html; charset=UTF-8"/>
+    <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="robots" content="noindex, nofollow, noarchive"/>
     <meta name="googlebot" content="noindex, nofollow, noarchive"/>
     <title><?php echo osc_page_title(); ?> &raquo; <?php _e('Log in'); ?></title>
@@ -38,19 +39,16 @@ if (!defined('ABS_PATH')) {
                 </a>
             </h1>
             <div class="mb-3">
-                <?php osc_show_flash_message('admin', 'alert'); ?>
+                <?php osc_show_flash_message('admin'); ?>
             </div>
             <?php require_once osc_admin_base_path() . View::getInstance()->_get('login_admin_form'); ?>
         </div>
+        <script src="<?php echo osc_assets_url('osclass/flash-dismiss.js?v=' . OSCLASS_VERSION); ?>"></script>
         <script type="text/javascript">
-            // The login shell renders its flash message as `.alert` (see the
-            // osc_show_flash_message call above), not `.flashmessage`, so the admin theme's
-            // own dismissal handler does not cover it — and the theme's JS is not loaded
-            // here anyway. Delegated from the document so a plugin rendering its own
-            // dismissible box into the login page gets the behaviour for free.
+            // flash-dismiss.js closes `.flashmessage`. A plugin's own dismissible box still closes here.
             document.addEventListener('click', function (e) {
                 var close = e.target.closest ? e.target.closest('.ico-close') : null;
-                if (!close) {
+                if (!close || close.closest('.flashmessage')) {
                     return;
                 }
                 e.preventDefault();

@@ -22,18 +22,35 @@ require ABS_PATH . 'oc-includes/vendor/autoload.php';
 require_once __DIR__ . '/lib/harness.php';
 require_once __DIR__ . '/lib/stubs.php';
 
-$GLOBALS['sep'] = array(',', '.');
+$GLOBALS['sep']     = array(',', '.');
+$GLOBALS['money']   = array('{CURRENCY}{NUMBER}', 2);
+$GLOBALS['lookups'] = 0;
+// Like the real helpers, each osc_locale_*() reads the locale row, so lookups can be counted.
+function _osc_user_locale_row(): array
+{
+    $GLOBALS['lookups']++;
+
+    return array('s_thousands_sep' => $GLOBALS['sep'][0], 's_dec_point' => $GLOBALS['sep'][1], 's_currency_format' => $GLOBALS['money'][0], 'i_num_dec' => $GLOBALS['money'][1], 'pk_c_code' => $GLOBALS['code'] ?? 'en_US');
+}
 function osc_locale_thousands_sep()
 {
-    return $GLOBALS['sep'][0];
+    return _osc_user_locale_row()['s_thousands_sep'];
 }
 function osc_locale_dec_point()
 {
-    return $GLOBALS['sep'][1];
+    return _osc_user_locale_row()['s_dec_point'];
 }
 function osc_current_user_locale()
 {
     return 'en_US';
+}
+function osc_locale_currency_format()
+{
+    return _osc_user_locale_row()['s_currency_format'];
+}
+function osc_locale_num_dec()
+{
+    return _osc_user_locale_row()['i_num_dec'];
 }
 
 require_once ABS_PATH . 'oc-includes/osclass/formatting.php';
@@ -56,6 +73,28 @@ pin('parse refuses what is not a number', null, Money::parse('12 EUR'));
 $GLOBALS['sep'] = array('.', ',');
 pin('parse with a comma decimal point', 1234500000, Money::parse('1.234,5'));
 pin('format with a comma decimal point', '1.234,50 USD', Money::format(1234500000, 'USD'));
+$GLOBALS['sep'] = array(',', '.');
+pin('display uses the locale\'s currency format and drops whole decimals', ['₹1,234', '₹1,234.50'], [Money::display(1234000000, '₹'), Money::display(1234500000, '₹')]);
+pin('display puts the minus before the whole amount', ["\u{2212}₹150", "\u{2212}₹119.70"], [Money::display(-150000000, '₹'), Money::display(-119700000, '₹')]);
+pin('fixed keeps the decimals on a whole amount', '₹3.00', Money::display(3000000, '₹', 2, true));
+pin('display shows zero as an amount, not "Free"', '₹0', Money::display(0, '₹'));
+$GLOBALS['code'] = 'en_IN';
+pin('en_IN groups in lakhs', ['₹0', '₹999', '₹1,000', '₹1,00,000', '₹12,34,567.50', "\u{2212}₹1,20,000", '₹12,34,56,789.50'], array_map(fn ($m) => Money::display($m, '₹'), [0, 999000000, 1000000000, 100000000000, 1234567500000, -120000000000, 123456789500000]));
+$GLOBALS['code'] = 'hi_IN';
+pin('hi_IN groups in lakhs', '₹1,20,000', Money::display(120000000000, '₹'));
+$keep = $GLOBALS['sep'];
+$GLOBALS['sep'] = array('', '.');
+pin('an Indian locale with no separator set still groups with commas', '₹1,20,000', Money::display(120000000000, '₹'));
+$GLOBALS['sep'] = $keep;
+$GLOBALS['code'] = 'en_US';
+pin('en_US keeps groups of three', '₹1,234,567.50', Money::display(1234567500000, '₹'));
+unset($GLOBALS['code']);
+$GLOBALS['money'] = array('{NUMBER} {CURRENCY}', 2);
+pin('display with the symbol after the number', "\u{2212}12.50 €", Money::display(-12500000, '€'));
+$GLOBALS['money'] = array('{CURRENCY}{NUMBER}', 2);
+$GLOBALS['lookups'] = 0;
+Money::display(1234500000, '₹');
+pin('display reads the locale row once', 1, $GLOBALS['lookups']);
 
 harness_section('byte sizes');
 
@@ -71,8 +110,8 @@ harness_section('RFC 3339 times');
 pin('UtcDatetime::rfc3339', '2026-01-31T12:00:00Z', UtcDatetime::rfc3339(1769860800));
 pin('Format::timestamp uses it', UtcDatetime::rfc3339(1769860800), Format::timestamp('1769860800'));
 $typed = array();
-foreach (array('apikey/AccessEntry.php', 'webhook/Endpoint.php', 'webhook/Dispatcher.php', 'api/serializer/Format.php') as $f) {
-    $source = @file_get_contents(ABS_PATH . 'oc-includes/osclass/classes/' . $f);
+foreach (array('classes/user/apikey/AccessEntry.php', 'classes/webhook/Endpoint.php', 'classes/webhook/Dispatcher.php', 'classes/api/serializer/Format.php') as $f) {
+    $source = @file_get_contents(ABS_PATH . 'oc-includes/' . $f);
     if ($source === false || strpos($source, 'TH:i:s') !== false) {
         $typed[] = $f;
     }

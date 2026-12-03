@@ -15,16 +15,16 @@
 
 osc_admin_page(array(
     'section' => __('Settings'),
+    'heading' => __('Add language'),
     'title'   => __('Add language'),
 ));
 
 osc_current_admin_theme_path('parts/header.php'); ?>
-<div class="appearance">
-    <?php osc_admin_page_head(__('Add language')); ?>
+<?php osc_admin_body_open(array('class' => 'appearance')); ?>
     <div id="upload-language">
         <div class="form-horizontal">
             <?php if (is_writable(osc_translations_path())) { ?>
-                <form class="separate-top" action="<?php echo osc_admin_base_url(true); ?>" method="post"
+                <form action="<?php echo osc_admin_base_url(true); ?>" method="post"
                       enctype="multipart/form-data">
                     <input type="hidden" name="action" value="add_post"/>
                     <input type="hidden" name="page" value="languages"/>
@@ -41,10 +41,7 @@ osc_current_admin_theme_path('parts/header.php'); ?>
                     )); ?>
                 </form>
             <?php } else { ?>
-                <div class="flashmessage flashmessage-error">
-                    <a class="btn ico btn-mini ico-close" href="#">×</a>
-                    <p><?php _e("Can't install a new language"); ?></p>
-                </div>
+                <?php osc_admin_callout('danger', __("Can't install a new language")); ?>
                 <p class="text">
                     <?php _e('The translations folder is not writable on your server '
                              . "so you can't upload translations from the administration panel. "
@@ -57,5 +54,5 @@ osc_current_admin_theme_path('parts/header.php'); ?>
             <?php } ?>
         </div>
     </div>
-</div>
+<?php osc_admin_body_close(); ?>
 <?php osc_current_admin_theme_path('parts/footer.php'); ?>

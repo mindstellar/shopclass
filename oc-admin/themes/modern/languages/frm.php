@@ -16,6 +16,7 @@
 
 osc_admin_page(array(
     'section' => __('Settings'),
+    'heading' => __('Edit language'),
     'title'   => __('Edit language'),
 ));
 
@@ -35,8 +36,7 @@ osc_add_hook('admin_header', 'customHead', 10);
 $aLocale = __get('aLocale');
 
 osc_current_admin_theme_path('parts/header.php'); ?>
-    <?php osc_admin_page_head(__('Edit language')); ?>
-    <div id="language-form" class="col-lg-6">
+<?php osc_admin_body_open(array('id' => 'language-form', 'class' => 'col-lg-6')); ?>
         <ul id="error_list"></ul>
         <?php osc_admin_form_open(array(
             'name'   => 'language_form',
@@ -62,7 +62,7 @@ osc_current_admin_theme_path('parts/header.php'); ?>
             <?php osc_admin_text(array('name' => 's_thousands_sep', 'label' => __('Thousands separator'), 'value' => $aLocale['s_thousands_sep'] ?? '')); ?>
             <?php osc_admin_text(array('name' => 's_date_format', 'label' => __('Date format'), 'value' => $aLocale['s_date_format'] ?? '')); ?>
             <?php osc_admin_textarea(array('name' => 's_stop_words', 'label' => __('Stopwords'), 'value' => $aLocale['s_stop_words'] ?? '')); ?>
-            <?php osc_admin_form_row_open(__('Availability')); ?>
+            <?php osc_admin_form_row_open(__('Availability'), array('for' => 'b_enabled')); ?>
                     <?php osc_admin_checkbox(array(
                         'name'    => 'b_enabled',
                         'id'      => 'b_enabled',
@@ -82,5 +82,5 @@ osc_current_admin_theme_path('parts/header.php'); ?>
             array('label' => __('Cancel'), 'url' => osc_admin_base_url(true) . '?page=languages', 'variant' => 'dim'),
             array('label' => __('Save changes'), 'type' => 'submit', 'variant' => 'primary'),
         )); ?>
-    </div>
+<?php osc_admin_body_close(); ?>
 <?php osc_current_admin_theme_path('parts/footer.php'); ?>

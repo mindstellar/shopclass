@@ -43,15 +43,16 @@ if (!defined('OC_ADMIN')) {
 }
 
 require_once __DIR__ . '/lib/harness.php';
+require_once ABS_PATH . 'oc-includes/vendor/autoload.php';
 require_once ABS_PATH . 'oc-includes/osclass/helpers/hSanitize.php';
-require_once ABS_PATH . 'oc-includes/osclass/classes/utility/Sanitize.php';
-require_once ABS_PATH . 'oc-includes/osclass/classes/base/Registry.php';
-require_once ABS_PATH . 'oc-includes/osclass/classes/settings/SettingsPageRegistry.php';
-require_once ABS_PATH . 'oc-includes/osclass/classes/admin/form/store/Store.php';
-require_once ABS_PATH . 'oc-includes/osclass/classes/admin/form/store/PreferenceStore.php';
-require_once ABS_PATH . 'oc-includes/osclass/classes/admin/form/store/TableStore.php';
-require_once ABS_PATH . 'oc-includes/osclass/classes/admin/form/store/StoreFactory.php';
-require_once ABS_PATH . 'oc-includes/osclass/classes/utility/Validate.php';
+require_once ABS_PATH . 'oc-includes/classes/core/utility/Sanitize.php';
+require_once ABS_PATH . 'oc-includes/classes/core/base/Registry.php';
+require_once ABS_PATH . 'oc-includes/classes/core/settings/SettingsPageRegistry.php';
+require_once ABS_PATH . 'oc-includes/classes/admin/form/store/Store.php';
+require_once ABS_PATH . 'oc-includes/classes/admin/form/store/PreferenceStore.php';
+require_once ABS_PATH . 'oc-includes/classes/admin/form/store/TableStore.php';
+require_once ABS_PATH . 'oc-includes/classes/admin/form/store/StoreFactory.php';
+require_once ABS_PATH . 'oc-includes/classes/core/utility/Validate.php';
 
 use mindstellar\settings\SettingsPageRegistry;
 use mindstellar\utility\Validate;
@@ -142,9 +143,7 @@ function osc_set_preference($key, $value = '', $section = 'osclass', $type = 'ST
     return (int)((string)$was !== (string)$value);
 }
 
-function osc_add_hook($hook, $fn, $priority = 5)
-{
-}
+require_once __DIR__ . '/lib/admin-ui-stubs.php';
 
 /** The real filter runner in miniature: listeners chain and the last return wins. */
 function osc_apply_filter($hook, $content = '', ...$args)
@@ -174,6 +173,18 @@ function unlisten(): void
     $GLOBALS['filters'] = array();
 }
 
+/** The site's default language; a test sets $GLOBALS['__siteLocale']. */
+function osc_language()
+{
+    return $GLOBALS['__siteLocale'] ?? '';
+}
+
+/** Languages on for oc-admin only: fewer than the website has. */
+function osc_get_admin_locales()
+{
+    return array(array('pk_c_code' => 'en_US', 's_name' => 'English'));
+}
+
 /** Validate::localeCode() checks membership of the enabled list, not only its width. */
 function osc_get_locales()
 {
@@ -193,11 +204,6 @@ function osc_current_admin_theme_path($path)
 {
 }
 
-function osc_admin_base_url($index = false)
-{
-    return 'https://example.test/oc-admin/index.php';
-}
-
 function osc_add_admin_submenu_page($menu, $title, $url, $id, $capability = 'administrator')
 {
 }
@@ -213,9 +219,9 @@ function osc_validate_url($value, $required = false, $headers = false)
 }
 
 require_once ABS_PATH . 'oc-includes/osclass/helpers/hSettings.php';
-require_once ABS_PATH . 'oc-includes/osclass/classes/admin/ui/Field.php';
-require_once ABS_PATH . 'oc-includes/osclass/classes/admin/ui/Form.php';
-require_once ABS_PATH . 'oc-includes/osclass/classes/admin/ui/SettingsForm.php';
+require_once ABS_PATH . 'oc-includes/classes/admin/ui/Field.php';
+require_once ABS_PATH . 'oc-includes/classes/admin/ui/Form.php';
+require_once ABS_PATH . 'oc-includes/classes/admin/ui/SettingsForm.php';
 require_once ABS_PATH . 'oc-includes/osclass/helpers/hAdminUi.php';
 
 /** Draw a declared page through the view core owns, and hand back the markup. */
@@ -265,33 +271,6 @@ function set_locales(array $locales): void
 {
     $GLOBALS['locales'] = $locales;
     osc_settings_locales(true);
-}
-
-/** A Chrome or Chromium binary this machine has, or '' when it has none. */
-function test_browser(): string
-{
-    if (!function_exists('shell_exec')) {
-        return '';
-    }
-
-    $candidates = array((string)getenv('CHROME'), 'google-chrome', 'google-chrome-stable', 'chromium', 'chromium-browser');
-    foreach ($candidates as $candidate) {
-        if ($candidate === '') {
-            continue;
-        }
-        if (strpos($candidate, '/') !== false) {
-            if (is_executable($candidate)) {
-                return $candidate;
-            }
-            continue;
-        }
-        $found = trim((string)shell_exec('command -v ' . escapeshellarg($candidate) . ' 2>/dev/null'));
-        if ($found !== '' && is_executable($found)) {
-            return $found;
-        }
-    }
-
-    return '';
 }
 
 /**
@@ -820,7 +799,7 @@ pin(
 );
 
 $html = render_settings_page('multi');
-emits('the tab strip is the shared widget, not a private one', $html, '<div class="osc-tab">');
+emits('the tab strip is the shared widget, not a private one', $html, '<div class="ui-osc-tabs osc-tab">');
 emits('one tab per locale: the first', $html, '>English <span class="visually-hidden">');
 emits('and the second', $html, '>Español</a>');
 emits('one control per locale: the first', $html, 'name="s_titleen_US"');
@@ -869,7 +848,7 @@ foreach (translate_widgets($mine) as $index => $widget) {
 emits(
     'and its tab is the one marked',
     $mine,
-    '<li class="ui-tabs-active ui-state-active" data-osc-tab-mine title="Your admin language"><a href="#field-s_title-es_ES">'
+    '<li role="presentation" class="ui-tabs-active ui-state-active" data-osc-tab-mine title="Your admin language"><a href="#field-s_title-es_ES">'
 );
 pin('only one tab per strip is marked', 2, substr_count($mine, 'data-osc-tab-mine'));
 // A locale's name and a panel id are printed into markup, so both are escaped.
@@ -887,6 +866,77 @@ pin(
     'a language the field does not offer opens the first tab and marks none',
     array(0, array(true, false)),
     array(substr_count($other, 'data-osc-tab-mine'), array_values(translate_widgets($other)[0]['panels']))
+);
+
+// The site's default language opens and comes first; the admin's own is the fallback.
+$field = \mindstellar\admin\ui\Field::class;
+$GLOBALS['__adminLocale'] = 'es_ES';
+$GLOBALS['__siteLocale']  = 'en_US';
+$site = render_settings_page('multi');
+$GLOBALS['__siteLocale']  = 'es_ES';
+$siteEs = render_settings_page('multi');
+unset($GLOBALS['__adminLocale'], $GLOBALS['__siteLocale']);
+pin(
+    'the site default opens even when the admin language is another',
+    array(true, false),
+    array_values(translate_widgets($site)[0]['panels'])
+);
+pin(
+    'the site default tab comes first',
+    array('#field-s_title-es_ES', '#field-s_title-en_US'),
+    translate_widgets($siteEs)[0]['tabs']
+);
+pin(
+    'openLocale: site default, else admin, else first',
+    array('en_US', 'es_ES', 'fr_FR'),
+    (static function () use ($field) {
+        $list = array('fr_FR' => 'F', 'es_ES' => 'E', 'en_US' => 'N');
+        $GLOBALS['__siteLocale']  = 'en_US';
+        $GLOBALS['__adminLocale'] = 'es_ES';
+        $a = $field::openLocale($list);
+        $GLOBALS['__siteLocale'] = 'de_DE';
+        $b = $field::openLocale($list);
+        $GLOBALS['__adminLocale'] = 'pt_PT';
+        $c = $field::openLocale($list);
+        unset($GLOBALS['__adminLocale'], $GLOBALS['__siteLocale']);
+
+        return array($a, $b, $c);
+    })()
+);
+$GLOBALS['__siteLocale'] = 'es_ES';
+pin(
+    'siteFirst orders a code map and a list of rows, keeping the rest in order',
+    array(array('es_ES', 'en_US', 'fr_FR'), array('es_ES', 'en_US', 'fr_FR')),
+    array(
+        array_keys($field::siteFirst(array('en_US' => 'N', 'es_ES' => 'E', 'fr_FR' => 'F'))),
+        array_column($field::siteFirst(array(
+            array('pk_c_code' => 'en_US'), array('pk_c_code' => 'es_ES'), array('pk_c_code' => 'fr_FR'),
+        )), 'pk_c_code'),
+    )
+);
+
+require_once ABS_PATH . 'oc-includes/vendor/autoload.php';
+// Pages, custom fields and e-mail templates hold site content: a language that is on for
+// the website but not for oc-admin still gets a tab.
+$GLOBALS['locales'][] = array('pk_c_code' => 'fr_FR', 's_name' => 'Français');
+$GLOBALS['__siteLocale'] = 'en_US';
+ob_start();
+PageForm::printMultiLangTab();
+$pageTabs = (string)ob_get_clean();
+ob_start();
+FieldForm::multiLangTitle(null);
+$fieldTabs = (string)ob_get_clean();
+unset($GLOBALS['__siteLocale']);
+array_pop($GLOBALS['locales']);
+emits('a site-only language gets a tab on a page', $pageTabs, 'href="#fr_FR"');
+emits('a site-only language gets a tab on a custom field', $fieldTabs, 'href="#meta_fr_FR"');
+pin(
+    'the e-mail template form lists the website languages',
+    array(false, true),
+    array(
+        str_contains((string)file_get_contents(ABS_PATH . 'oc-admin/themes/modern/emails/frm.php'), 'osc_get_admin_locales'),
+        str_contains((string)file_get_contents(ABS_PATH . 'oc-admin/themes/modern/emails/frm.php'), 'siteLocales'),
+    )
 );
 
 $panelIds = array_merge(...array_map(static function ($widget) {

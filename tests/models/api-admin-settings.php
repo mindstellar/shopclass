@@ -27,8 +27,9 @@ use mindstellar\apikey\Credential;
 use mindstellar\settings\SettingsPageRegistry;
 
 $admin = api_admin_boot('osc_models_api_admin_settings');
+scratchdb_pin_site_mode($admin, 'classifieds');
+
 require_once ABS_PATH . 'oc-includes/osclass/helpers/hSettings.php';
-require_once ABS_PATH . 'oc-includes/osclass/helpers/hAdminUi.php';
 
 $p      = DB_TABLE_PREFIX;
 $locale = seed_locale($admin);
@@ -59,6 +60,17 @@ $pref     = static fn (string $name, string $section = 'osclass'): ?string => $a
     "SELECT s_value FROM {$p}t_preference WHERE s_section = '$section' AND s_name = '" . $admin->real_escape_string($name) . "'"
 )->fetch_row()[0] ?? null;
 
+harness_section('settings: the screens the API serves need no admin UI helpers');
+pin('admin UI helpers not loaded, as in a real API call', false, function_exists('osc_admin_settings_form'));
+foreach (array_unique(array_column(ExposedSettings::FIELDS, 0)) as $screen) {
+    try {
+        $fields = SettingsPageRegistry::getInstance()->fields($screen::register());
+    } catch (Error $e) {
+        $fields = $e->getMessage();
+    }
+    check($screen . ' declares its fields', is_array($fields) && $fields !== [], is_string($fields) ? $fields : '');
+}
+
 harness_section('settings: who may call');
 pin('an admin key: 200', 200, $call('GET', 'admin/settings', null, $boss)->status());
 pin('a moderator: 403', '403 insufficient_scope', api_admin_code($call('GET', 'admin/settings', null, $mod)));
@@ -71,6 +83,15 @@ pin('the stored values, typed', ['My shop', 'owner@example.test', 10, true], [
     $r->body()['data']['site_title'] ?? null, $r->body()['data']['contact_email'] ?? null, $r->body()['data']['comments_per_page'] ?? null, $r->body()['data']['comments_enabled'] ?? null,
 ]);
 pin('matches the schema', [], api_admin_schema_errors('SettingsDocument', $r));
+osc_set_preference('selectable_parent_categories', '0', 'osclass', 'BOOLEAN');
+osc_reset_preferences();
+$parents = static fn (): bool => (new ExposedSettings())->read()['selectable_parent_categories'];
+$plain   = $parents();
+osc_set_preference('site_mode', 'shop');
+osc_reset_preferences();
+pin('a shop reads parent categories as selectable, whatever is stored', [false, true], [$plain, $parents()]);
+osc_set_preference('site_mode', 'classifieds');
+osc_reset_preferences();
 pin('no stored secret is in the answer', [], array_values(array_filter($secrets, static fn (string $secret): bool => str_contains($json, $secret))));
 $fields = [];
 foreach (ExposedSettings::FIELDS as $member => [$form, $field]) {

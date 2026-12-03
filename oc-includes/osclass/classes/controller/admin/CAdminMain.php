@@ -59,6 +59,8 @@ class CAdminMain extends AdminSecBaseModel
                 );
                 $this->_exportVariableToView('numReportedItems', Item::getInstance()->countByMarkas('spam'));
 
+                $this->exportToShip();
+
                 // stats
                 $items       = array();
                 $stats_items = Stats::getInstance()->new_items_count(date(
@@ -104,10 +106,10 @@ class CAdminMain extends AdminSecBaseModel
                             osc_add_flash_warning_message(_m("You're already subscribed"), 'admin');
                             break;
                         case 1:
-                            osc_add_flash_ok_message(_m('Subscribed correctly'), 'admin');
+                            osc_add_flash_ok_message(_m('Subscribed'), 'admin');
                             break;
                         default:
-                            osc_add_flash_warning_message(_m('Error subscribing'), 'admin');
+                            osc_add_flash_warning_message(_m('Could not subscribe. Try again later.'), 'admin');
                             break;
                     }
                 }
@@ -121,6 +123,19 @@ class CAdminMain extends AdminSecBaseModel
 
     //hopefully generic...
 
+    /**
+     * Shop mode: the orders waiting to ship, oldest first, for the dashboard card.
+     *
+     * @return void
+     */
+    private function exportToShip(): void
+    {
+        if (!osc_is_shop_mode() || !osc_billing_enabled() || osc_is_moderator()) {
+            return;
+        }
+        $this->_exportVariableToView('toShip', array(
+            'count'  => \mindstellar\billing\OrderStore::toShipCount(),
+            'orders' => \mindstellar\billing\OrderStore::oldestToShip(5),
+        ));
+    }
 }
-
-/* file end: ./oc-admin/CAdminSettingsMain.php */

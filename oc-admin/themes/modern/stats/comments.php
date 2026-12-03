@@ -40,12 +40,6 @@ function render_offset()
     return 'row-offset';
 }
 
-osc_admin_page(array(
-    'section' => __('Statistics'),
-    'title'   => __('Comment Statistics'),
-    'help'    => __('See how many comments the listings published on your site have received.'),
-));
-
 /**
  * Emit the comment-statistics chart and the Google Visualization loader it needs.
  *
@@ -89,24 +83,27 @@ function customHead()
             chart.draw(data, oscChartOpts({
                 pointSize: 6,
                 legend: 'none'
-            }));
+            }, data, chart.getContainer()));
         }
     </script>
     <?php }
     }
 
 osc_add_hook('admin_header', 'customHead', 10);
-?>
-<?php osc_current_admin_theme_path('parts/header.php'); ?>
-<?php
+
 $stats_ranges = array(
     'month' => __('Last 10 months'),
     'week'  => __('Last 10 weeks'),
     'day'   => __('Last 10 days'),
 );
 $active_range = $type ?: 'day';
-osc_admin_page_head(__('Comment Statistics'), array(), array(
-    'actions_html' => static function () use ($stats_ranges, $active_range) {
+
+osc_admin_page(array(
+    'section' => __('Statistics'),
+    'title'   => __('Comment Statistics'),
+    'help'    => osc_mode_text(__('See how many comments the listings published on your site have received.'), __('See how many comments the products in your shop have received.')),
+    'heading' => __('Comment Statistics'),
+    'buttons_html' => static function () use ($stats_ranges, $active_range) {
         $links = array();
         foreach ($stats_ranges as $key => $label) {
             $links[] = array(
@@ -117,65 +114,44 @@ osc_admin_page_head(__('Comment Statistics'), array(), array(
         }
         osc_admin_link_group($links);
     },
-)); ?>
-    <div class="row g-3" id="stats-page">
-        <div class="col-md-6">
-            <div class="widget-box">
-                <div class="widget-box-title">
-                    <h3><?php _e('Comments'); ?></h3>
-                </div>
-                <div class="widget-box-content">
-                    <b class="stats-title"></b>
+));
+?>
+<?php osc_current_admin_theme_path('parts/header.php'); ?>
+    <?php osc_admin_body_open(array('id' => 'stats-page', 'layout' => 'grid', 'class' => 'stats-grid')); ?>
+        <?php osc_admin_panel_open(__('Comments')); ?>
                     <div id="placeholder" class="graph-placeholder" style="height:150px">
                         <?php if (count($comments) == 0) {
                             _e('There are no statistics yet');
                         } ?>
                     </div>
-                </div>
-            </div>
-        </div>
-        <div class="col-md-6">
-            <div class="widget-box">
-                <div class="widget-box-title"><h3><?php _e('Latest comments on the web'); ?></h3></div>
-                <div class="widget-box-content">
+        <?php osc_admin_panel_close(); ?>
+        <?php osc_admin_panel_open(__('Latest comments on the web')); ?>
                     <?php if (count($latest_comments) > 0) { ?>
-                        <table class="table" cellpadding="0" cellspacing="0">
-                            <thead>
-                            <tr>
-                                <th>ID</th>
-                                <th class="col-title"><?php _e('Title'); ?></th>
-                                <th><?php _e('Author'); ?></th>
-                                <th><?php _e('Comment'); ?></th>
-                            </tr>
-                            </thead>
-                            <tbody>
-                            <?php foreach ($latest_comments as $c) { ?>
-                                <tr>
-                                    <td>
-                                        <a href="<?php echo osc_admin_base_url(true); ?>?page=comments&amp;action=comment_edit&amp;id=<?php echo $c['pk_i_id']; ?>"><?php echo $c['pk_i_id']; ?></a>
-                                    </td>
-                                    <td>
-                                        <a href="<?php echo osc_admin_base_url(true); ?>?page=comments&amp;action=comment_edit&amp;id=<?php echo $c['pk_i_id']; ?>"><?php echo osc_esc_html($c['s_title']); ?></a>
-                                    </td>
-                                    <td>
-                                        <a href="<?php echo osc_admin_base_url(true); ?>?page=comments&amp;action=comment_edit&amp;id=<?php echo $c['pk_i_id']; ?>"><?php echo osc_esc_html($c['s_author_name']
-                                                                                                                                                                               . ' - '
-                                                                                                                                                                               . $c['s_author_email']); ?></a>
-                                    </td>
-                                    <td>
-                                        <a href="<?php echo osc_admin_base_url(true); ?>?page=comments&amp;action=comment_edit&amp;id=<?php echo $c['pk_i_id']; ?>"><?php echo osc_esc_html($c['s_body']); ?></a>
-                                    </td>
-                                </tr>
-                            <?php } ?>
-                            </tbody>
-                        </table>
+                        <?php
+                        $editUrl   = osc_admin_base_url(true) . '?page=comments&amp;action=comment_edit&amp;id=';
+                        $tableRows = array();
+                        foreach ($latest_comments as $c) {
+                            $link = static fn ($text): array => array(
+                                'html' => '<a href="' . $editUrl . (int) $c['pk_i_id'] . '">' . osc_esc_html((string) $text) . '</a>',
+                            );
+                            $tableRows[] = array(
+                                'id'      => $link($c['pk_i_id']),
+                                'title'   => $link($c['s_title']),
+                                'author'  => $link($c['s_author_name'] . ' - ' . $c['s_author_email']),
+                                'comment' => $link($c['s_body']),
+                            );
+                        }
+                        osc_admin_table(array(
+                            'id'      => 'ID',
+                            'title'   => array('label' => __('Title'), 'class' => 'col-title'),
+                            'author'  => __('Author'),
+                            'comment' => __('Comment'),
+                        ), $tableRows, array('wrap' => false));
+                        ?>
                     <?php } else { ?>
                         <p><?php _e("There are no statistics yet"); ?></p>
                     <?php } ?>
 
-
-                </div>
-            </div>
-        </div>
-    </div>
+        <?php osc_admin_panel_close(); ?>
+    <?php osc_admin_body_close(); ?>
 <?php osc_current_admin_theme_path('parts/footer.php'); ?>

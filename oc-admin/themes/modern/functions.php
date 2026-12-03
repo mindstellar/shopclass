@@ -54,6 +54,9 @@ osc_add_hook('admin_header', 'admin_js_lang_string');
  */
 function admin_broken_plugin_notice()
 {
+    if (!in_array(Params::getParamString('page'), array('', 'main', 'plugins'), true)) {
+        return;
+    }
     foreach (Plugins::listEnabled() as $plugin) {
         if (!is_file(osc_plugins_path() . $plugin)) {
             continue;
@@ -61,18 +64,33 @@ function admin_broken_plugin_notice()
         $info   = Plugins::getInfo($plugin);
         $needed = \mindstellar\market\Compatibility::brokenBelow(dirname($plugin), (string) ($info['version'] ?? ''));
         if ($needed !== null) {
-            osc_add_flash_warning_message(sprintf(
+            osc_admin_callout('warning', sprintf(
                 __('%1$s %2$s does not fully work on this version of Shopclass. Update it to %3$s or newer.'),
                 (string) ($info['plugin_name'] ?? dirname($plugin)),
                 (string) $info['version'],
                 $needed
-            ), 'admin');
+            ));
         }
     }
 }
 
-// Early, so the warning is queued before the page prints its flash messages.
-osc_add_hook('admin_page_header', 'admin_broken_plugin_notice', 1);
+// On the dashboard and Plugins only: a warning repeated on every screen is just noise.
+osc_add_hook('admin_page_header', 'admin_broken_plugin_notice', 10);
+
+/**
+ * Print the one payment test-mode notice where it belongs (dashboard and billing screens).
+ *
+ * @return void
+ */
+function admin_payment_test_notice()
+{
+    echo osc_admin_payment_test_notice(
+        array('page' => Params::getParam('page'), 'action' => Params::getParam('action'), 'id' => Params::getParam('id')),
+        (string) ($_COOKIE[OSC_PAY_TEST_COOKIE] ?? '')
+    );
+}
+
+osc_add_hook('admin_page_header', 'admin_payment_test_notice', 10);
 
 // favicons
 /**
@@ -137,11 +155,11 @@ function admin_footer_html()
     <div class="admin-footer-credit">
         <?php printf(
             __('Thank you for using <a href="%s" target="_blank">Shopclass</a>'),
-            'https://github.com/mindstellar/shopclass/'
+            \mindstellar\utility\ProjectLinks::REPOSITORY
         ); ?> -
-        <a title="<?php _e('Forums'); ?>" href="https://github.com/mindstellar/shopclass/discussions"
+        <a title="<?php _e('Forums'); ?>" href="<?php echo osc_esc_html(\mindstellar\utility\ProjectLinks::FORUM); ?>"
            target="_blank" rel="noopener"><?php _e('Forums'); ?></a> &middot;
-        <a title="<?php _e('Report Issue'); ?>" href="https://github.com/mindstellar/shopclass/issues/"
+        <a title="<?php _e('Report Issue'); ?>" href="<?php echo osc_esc_html(\mindstellar\utility\ProjectLinks::ISSUES); ?>"
            target="_blank" rel="noopener"><?php _e('Report Issue'); ?></a>
     </div>
     <div class="admin-footer-version">
@@ -307,9 +325,17 @@ function widgetConfigSelectOptions($options)
 }
 
 /**
+ * Where admin screens upload an image to the media library (unattached, reusable).
+ */
+function adminLibraryUploadUrl(): string
+{
+    return osc_admin_base_url(true) . '?page=ajax&action=resource_upload&owner_type=library&owner_id=0&' . osc_csrf_token_url();
+}
+
+/**
  * DOM id for a widget config control, namespaced by type so ids stay unique
  * across the (hidden) per-type field groups. Shared by the appearance widget form
- * and the page-builder block dialog.
+ * and the Customise screen.
  *
  * @param string $typeId
  * @param string $fieldName
@@ -324,11 +350,11 @@ function widgetConfigFieldId($typeId, $fieldName)
 /**
  * Render one widget config field as a control named config[<name>].
  *
- * The single source both the appearance widget editor and the page-builder block dialog
+ * The single source both the appearance widget editor and the Customise screen
  * use, so a field looks and behaves the same in both. $disabled is true for a field whose
  * type is not the currently selected one, so it does not post until the type is switched
  * client-side. Supported types: text, number, textarea, select, checkbox, code, image.
- * Field types map to what CAdminAppearance::buildWidgetConfig() accepts.
+ * Field types map to what WidgetConfig::fromPosted() accepts.
  *
  * Everything except `image` goes through the core field primitives -- this function used to
  * be a second, theme-local implementation of them, one `case` per type, with its own idea
@@ -351,9 +377,18 @@ function osc_widget_config_field($typeId, $field, $value, $disabled)
 
     $label     = isset($field['label']) && is_string($field['label']) ? $field['label'] : $name;
     $fieldType = isset($field['type']) && is_string($field['type']) ? $field['type'] : 'text';
+    // A note is a line of help between fields; it has no input and stores nothing.
+    if ($fieldType === 'note') {
+        if (isset($field['help']) && is_string($field['help']) && $field['help'] !== '') { ?>
+            <p class="form-text widget-field widget-field-note"><?php echo osc_esc_html($field['help']); ?></p>
+        <?php }
+
+        return;
+    }
     $id        = widgetConfigFieldId($typeId, $name);
     $inputName = 'config[' . $name . ']';
-    $val       = (string)$value;
+    $locales   = \mindstellar\widgets\WidgetConfig::locales($field);
+    $val       = is_array($value) ? '' : (string)$value;
 
     $spec = array(
         'row'      => false,
@@ -362,13 +397,54 @@ function osc_widget_config_field($typeId, $field, $value, $disabled)
         'value'    => $val,
         'disabled' => $disabled,
     );
-    ?>
-    <div class="mb-3">
-        <?php if ($fieldType !== 'checkbox') { ?>
+    if (isset($field['placeholder']) && is_string($field['placeholder'])) {
+        $spec['placeholder'] = $field['placeholder'];
+    }
+    // Shown only while another field of the block holds one value (data-show-*, see the block form script).
+    $showIf = isset($field['show_if']) && is_array($field['show_if']) && count($field['show_if']) === 1 ? $field['show_if'] : array();
+    // A section heading opens a group of fields, such as a block's optional button.
+    if (isset($field['section']) && is_string($field['section']) && $field['section'] !== '') { ?>
+        <p class="widget-field-section"><?php echo osc_esc_html($field['section']);
+        if (!empty($field['section_note'])) { ?> <span><?php echo osc_esc_html((string) $field['section_note']); ?></span><?php } ?></p>
+    <?php } ?>
+    <div class="mb-3 widget-field<?php echo !empty($field['half']) ? ' widget-field--half' : ''; ?>"<?php
+    if ($showIf !== array()) {
+        echo ' data-show-name="config[' . osc_esc_html((string) array_key_first($showIf)) . ']" data-show-value="'
+            . osc_esc_html((string) reset($showIf)) . '"';
+    } ?>>
+        <?php if ($locales !== array()) { ?>
+            <label class="form-sublabel" for="<?php echo osc_esc_html(\mindstellar\admin\ui\Field::idFor(array('name' => 'config[' . $name . \mindstellar\admin\ui\Field::openLocale($locales) . ']'))); ?>"><?php echo osc_esc_html($label); ?></label>
+        <?php } elseif ($fieldType !== 'checkbox' && $fieldType !== 'choice') { ?>
             <label class="form-sublabel" for="<?php echo osc_esc_html($id); ?>"><?php echo osc_esc_html($label); ?></label>
+        <?php } elseif ($fieldType === 'choice') { ?>
+            <span class="form-sublabel" id="<?php echo osc_esc_html($id); ?>-label"><?php echo osc_esc_html($label); ?></span>
         <?php }
 
+        // Text saved before the field was rich opens as paragraphs, not as one run-on line.
+        $richText  = static fn ($text) => (string) $text !== '' && !preg_match('/<[a-z]/i', (string) $text) ? osc_autop((string) $text) : $text;
+        $richExtra = $fieldType !== 'richtext' ? array() : array('rows' => 8, 'width' => 'full', 'preset' => 'full', 'height' => 300, 'media' => true, 'upload_url' => adminLibraryUploadUrl());
+        if ($locales !== array()) {
+            // One control per locale in the settings screens' language tabs, posted as config[<name><locale>].
+            $texts = is_array($value) ? $value : array();
+            if ($fieldType === 'richtext') {
+                $texts = array_map($richText, $texts);
+            }
+            $extra = $fieldType === 'richtext' ? $richExtra : ($fieldType === 'textarea' ? array('rows' => 5, 'width' => 'full') : array());
+            osc_admin_field(array_merge($spec, $extra, array(
+                'type'           => $fieldType,
+                'value'          => $texts,
+                'translate'      => true,
+                'locales'        => $locales,
+                'translate_name' => 'config[' . $name . '%s]',
+                'label'          => $label,
+                'attrs'          => array('data-osc-translated' => '1'),
+            )));
+            $fieldType = 'translated';
+        }
+
         switch ($fieldType) {
+            case 'translated':
+                break;
             case 'checkbox':
                 // value stays '1': it is what a ticked box submits, not what is stored.
                 osc_admin_checkbox(array_merge($spec, array(
@@ -388,6 +464,24 @@ function osc_widget_config_field($typeId, $field, $value, $disabled)
             case 'number':
                 osc_admin_number($spec);
                 break;
+            case 'choice':
+                // A few short options as one segmented switch; the default is checked on a new block.
+                $current = $val !== '' ? $val : (string) ($field['default'] ?? '');
+                echo '<fieldset class="osc-segmented" aria-labelledby="' . osc_esc_html($id) . '-label">';
+                $i = 0;
+                foreach (widgetConfigSelectOptions($field['options'] ?? array()) as $opt) {
+                    $optId = $id . '-' . $i++;
+                    $icon  = (string) ($field['icons'][$opt['value']] ?? '');
+                    echo '<input type="radio" id="' . osc_esc_html($optId) . '" name="' . osc_esc_html($inputName) . '"'
+                        . ' value="' . osc_esc_html($opt['value']) . '"'
+                        . ($opt['value'] === (string) ($field['default'] ?? '') ? ' data-default="1"' : '')
+                        . ($opt['value'] === $current ? ' checked' : '') . ($disabled ? ' disabled' : '') . ' />'
+                        . '<label for="' . osc_esc_html($optId) . '">'
+                        . (preg_match('/^[a-z0-9-]+$/', $icon) ? '<i class="bi bi-' . $icon . '" aria-hidden="true"></i>' : '')
+                        . osc_esc_html($opt['label']) . '</label>';
+                }
+                echo '</fieldset>';
+                break;
             case 'code':
                 // Raw HTML/JS: a plain monospace textarea, never TinyMCE. The
                 // widget-code-editor class keeps the appearance TinyMCE init away.
@@ -402,6 +496,10 @@ function osc_widget_config_field($typeId, $field, $value, $disabled)
             case 'textarea':
                 osc_admin_textarea(array_merge($spec, array('rows' => 5, 'width' => 'full')));
                 break;
+            case 'richtext':
+                // Mounted by editor.js where the screen loads it; a plain textarea elsewhere.
+                osc_admin_field(array_merge($spec, $richExtra, array('type' => 'richtext', 'value' => $richText($val))));
+                break;
             case 'image':
                 // A media URL chosen via the picker (parts/media-picker.php), so the value
                 // itself is hidden and the buttons are the control.
@@ -413,12 +511,15 @@ function osc_widget_config_field($typeId, $field, $value, $disabled)
                     <div class="widget-image-preview"<?php echo $val !== '' ? '' : ' hidden'; ?>>
                         <img src="<?php echo osc_esc_html($val); ?>" alt=""/>
                     </div>
-                    <div class="widget-image-actions">
-                        <button type="button" class="btn btn-secondary btn-sm widget-image-choose">
-                            <?php _e('Choose image'); ?>
-                        </button>
-                        <button type="button" class="btn btn-link btn-sm widget-image-clear"
-                            <?php echo $val !== '' ? '' : 'hidden'; ?>><?php _e('Remove'); ?></button>
+                    <div class="widget-image-side">
+                        <div class="widget-image-actions">
+                            <button type="button" class="btn btn-secondary btn-sm widget-image-choose">
+                                <?php _e('Choose image'); ?>
+                            </button>
+                            <button type="button" class="btn btn-link btn-sm widget-image-clear"
+                                <?php echo $val !== '' ? '' : 'hidden'; ?>><?php _e('Remove'); ?></button>
+                        </div>
+                        <p class="widget-image-meta" hidden></p>
                     </div>
                 </div>
                 <?php
@@ -426,7 +527,10 @@ function osc_widget_config_field($typeId, $field, $value, $disabled)
             default:
                 osc_admin_text($spec);
                 break;
-        } ?>
+        }
+        if (isset($field['help']) && is_string($field['help']) && $field['help'] !== '') { ?>
+            <p class="form-text"><?php echo osc_esc_html($field['help']); ?></p>
+        <?php } ?>
     </div>
     <?php
 }

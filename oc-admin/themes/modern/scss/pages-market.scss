@@ -137,6 +137,33 @@
   }
 }
 
+.market-show-all-label {
+  align-items: center;
+  display: inline-flex;
+  gap: .4rem;
+  margin: 0;
+}
+
+.market-mode-label {
+  background: var(--bs-tertiary-bg);
+  color: var(--osc-ink-muted);
+  flex: 0 0 auto;
+  white-space: nowrap;
+}
+
+.market-card-mode-note {
+  color: var(--osc-ink-muted);
+  display: block;
+  font-size: $font-size-label;
+  margin-block-start: .25rem;
+}
+
+.market-detail-mode {
+  color: var(--osc-ink-muted);
+  font-size: $font-size-label;
+  margin: 0 0 .5rem;
+}
+
 // The details wrapper lays out nothing itself: its parts are placed on the card's grid.
 .market-card-body {
   display: contents;
@@ -196,16 +223,6 @@
   margin: .25rem 0 0;
 }
 
-// Informational, not a warning -- an untested package still installs and updates, so this
-// gets the same muted treatment as .market-card-reason rather than a callout tint.
-.market-card-note {
-  color: var(--osc-ink-muted);
-  font-size: $font-size-label;
-  grid-area: note;
-  margin: .25rem 0 0;
-  padding-inline: 1rem;
-}
-
 .market-card-actions {
   align-items: center;
   border-block-start: 1px solid var(--osc-rule);
@@ -261,7 +278,7 @@
 
 // Same geometry as the installed row (packages.scss): a pending update is the same object
 // in a different state, so it is read the same way.
-.market-update-item {
+li.market-update-item {
   --osc-pkg-bg: var(--osc-bench);
   --osc-pkg-shade: color-mix(in srgb, var(--osc-ink) 22%, transparent);
   align-items: flex-start;
@@ -282,10 +299,6 @@
     flex: 0 0 auto;
     inline-size: var(--osc-pkg-media-w);
   }
-}
-
-.market-updates-list {
-  border-block-start: 1px solid var(--osc-rule);
 }
 
 .market-update-thumb-btn {
@@ -309,7 +322,9 @@
 
 .market-update-title {
   font-size: 1.0625rem; // Title, as the installed row
+  font-weight: 600;
   margin: 0;
+  text-align: start;
 }
 
 .market-update-versions {
@@ -342,6 +357,42 @@
     border-block-start: 1px solid var(--osc-rule);
     inset-block-end: 0;
     position: sticky;
+  }
+}
+
+// The whole dialog scrolls, so the header, screenshots and text stack instead of squeezing
+// into the fixed-height flex column every other dialog uses.
+.market-detail-dialog.osc-dialog[open]:has(.osc-dialog-body) {
+  display: block;
+  overflow: auto;
+}
+
+// A plugin's icon is the same tile as on the cards, beside the title.
+.market-detail-dialog--plugin .market-detail-body {
+  flex-wrap: nowrap;
+}
+
+.market-detail-dialog--plugin .market-detail-thumb {
+  background-color: var(--osc-bench-sunk);
+  block-size: 4.5rem;
+  border: 1px solid var(--osc-rule);
+  border-radius: $border-radius-lg;
+  box-sizing: border-box;
+  flex-shrink: 0;
+  inline-size: 4.5rem;
+  overflow: hidden;
+
+  .osc-thumb {
+    aspect-ratio: auto;
+    block-size: 100%;
+    border-radius: 0;
+    box-sizing: border-box;
+    inline-size: 100%;
+    padding: .5rem;
+  }
+
+  .osc-thumb-letter {
+    font-size: 2rem;
   }
 }
 
@@ -387,15 +438,6 @@
 
 .market-detail-desc {
   margin: 0 0 .5rem;
-}
-
-.market-detail-note {
-  color: var(--osc-ink-muted);
-  font-size: $font-size-label;
-
-  &:empty {
-    display: none;
-  }
 }
 
 .market-detail-reason {

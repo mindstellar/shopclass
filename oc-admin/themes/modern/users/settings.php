@@ -17,11 +17,14 @@ $form = __get('user_form');
 
 osc_admin_page(array(
     'section' => __('Users'),
+    'heading' => static fn () => (string) (osc_settings_page($form['id'])['groups'][0]['title'] ?? ''),
     'title'   => __('User Settings'),
     'help'    => __('Manage the options related to users on your site. Here, you can decide if users must register or if '
                     . 'email confirmation is necessary, among other options.'),
 ));
 
 osc_current_admin_theme_path('parts/header.php'); ?>
+<?php osc_admin_body_open(array('id' => 'user-settings')); ?>
     <?php osc_admin_settings_form($form['id'], $form); ?>
+<?php osc_admin_body_close(); ?>
 <?php osc_current_admin_theme_path('parts/footer.php'); ?>

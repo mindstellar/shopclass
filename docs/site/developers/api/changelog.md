@@ -75,6 +75,129 @@ None.
 
 ## Changes
 
+### v1: city search
+
+Added to v1 on 2026-11-12.
+
+- `GET /cities?q=` finds active cities in any region whose name starts with `q` (2 characters or more), in any language. Each row has the city's region and country and a `label` ("City, Region"). `country` keeps one country, `limit` is 8 by default and at most 20, and `meta.more` says how many more match, up to 100.
+
+### v1: places from the list
+
+Added to v1 on 2026-11-12.
+
+- New field error code `not_listed`: with "Only places from the list" on, a listing write that sends a typed `city`, `region` or `country` that is not one of the site's places is refused on that pointer. An edit that sends no place member is not checked.
+- A listing write that sends only `city_id` gets the city's region and country.
+
+### v1: order parcels
+
+Added to v1 on 2026-11-02.
+
+- An order has `shipments`: one entry per parcel with its lines, carrier and tracking. `packed_at` is when the seller marked it packed, else `null`.
+- An order `status` can be `processing`: paid and being prepared, or part sent.
+
+### v1: currency decimals and country address format
+
+Added to v1 on 2026-11-02.
+
+- A currency has `decimals` (0 to 4), the digits after the point in its prices. `POST /admin/currencies` and `PATCH /admin/currencies/{code}` take it; left out on `POST`, the ISO 4217 value for the code is used.
+- A country in `GET /countries` has `address_format`: `fields` (the address fields to ask for, in order), `required`, `labels` (`state`, `postcode`), `pattern` and `example`.
+- On `POST /account/addresses` and `PUT /account/addresses/{id}`, `state` and `postcode` are no longer always required: the country decides.
+
+### v1: no profile link in shop mode
+
+Changed in v1 on 2026-10-28.
+
+- In shop mode a user's and a listing seller's `url` is `""`, since a shop has no public profile.
+- In shop mode `GET /users/{id}` and `GET /users/{id}/listings` answer `404` except to the user and to admin keys with `admin:users`.
+
+### v1: order bank details and open-order limit
+
+Added to v1 on 2026-10-27.
+
+- An order has `pay_instructions`: the bank details and reference for a pending bank transfer order, else `null`.
+- `GET /cart/quote` has `open_orders` (`count`, `limit`) for a signed-in buyer: their unpaid bank transfer orders and the most they may hold. `too_many_open` counts bank transfer orders only.
+
+### v1: location names on admin routes
+
+Added to v1 on 2026-10-26.
+
+- `PATCH /admin/regions/{id}` and `/admin/cities/{id}` take `names`: locale => name in a site language. A blank name deletes it, a language left out keeps its name, a language the site lacks is `422`.
+- `GET`, `POST` and `PATCH` on `/admin/regions` and `/admin/cities` answer with `names` (`{}` when none). Countries have no admin routes yet.
+
+### v1: location names in the asked language
+
+Added to v1 on 2026-10-26.
+
+- `GET /countries`, `/countries/{code}/regions`, `/regions/{id}/cities` take `locale`: `name` is in that language when one is saved, else the stored name. The list stays in stored-name order. `q` also matches a name in any language.
+
+### v1: map area
+
+Added to v1 on 2026-10-26.
+
+- `GET /listings` and `GET /users/{id}/listings` take `bbox=west,south,east,north`: only listings whose point is inside the box. West above east crosses the date line. With `lat`, `lng` and `radius` both apply.
+- A box that is not four numbers in range, or with south above north, is `422`, as is any `bbox` while distance search is off.
+- `POST /account/alerts` keeps `bbox` in a saved search's `filters`.
+
+### v1: menus the owner builds
+
+Added to v1 on 2026-10-24.
+
+- `GET /menus`: a `main` or `footer` menu the owner built in Appearance → Menus replaces the automatic one; other saved menus follow them.
+- A menu item may carry `children`, items of the same shape, up to three levels in all. The `api_menus` filter gets and returns them too.
+
+### v1: conversations
+
+Added to v1 on 2026-10-23.
+
+- `GET` and `POST /account/conversations`, `GET /account/conversations/{id}`, `GET` and `POST /account/conversations/{id}/messages`, and `POST /account/conversations/{id}/read`, `/block` (`DELETE` lifts it) and `/report`. Scopes `conversations:read` and `conversations:write`.
+- `GET /admin/conversations`, `GET /admin/conversations/{id}`, `POST /admin/conversations/{id}/close` and `/clear-report`, `GET /admin/messages`, `GET /admin/messages/{id}`, `POST /admin/messages/{id}/release` and `/remove`. Scope `admin:conversations`, also for moderator keys.
+- New warning `message_held`.
+- New webhook events `message.created` and `conversation.reported`; they carry ids only.
+
+### v1: address book
+
+Added to v1 on 2026-10-25.
+
+- `GET /account/addresses`, `POST /account/addresses`, `PUT /account/addresses/{id}`, `DELETE /account/addresses/{id}` and `POST /account/addresses/{id}/default`, with the scopes `addresses:read` and `addresses:write`.
+- `POST /account/orders` takes `address.id` (a saved address; needs `addresses:read`) and `address.save` (keep the typed one; needs `addresses:write`).
+- `GET /cart/quote` takes `city`.
+
+### v1: capped search count
+
+Added to v1 on 2026-10-22.
+
+- With `count=true`, a listing search's `meta` has `total_capped`. When true, counting stopped at the site's search count limit: `total` is that limit and more listings match.
+
+### v1: pay at the end of posting
+
+Added to v1 on 2026-10-19.
+
+- A listing can be `unpaid`, in `Listing.status` and in the `status` filter of `GET /account/listings` and `GET /admin/listings`. `POST /listings` may answer `201` with that status, the `listing_unpaid` warning and a `payment` member.
+- `POST /listings/{id}/publish` publishes it with credits, or with `{package, gateway}` starts an order and answers `order` and `next`. `POST /admin/listings/{id}/publish` publishes without payment.
+- New error `insufficient_credits` (`422`, with `payment`) and new warning `listing_unpaid`.
+- `listing.created` is sent when a listing that waited for payment goes live.
+- The site document's `mode` is `classifieds` or `shop`; `both` is gone.
+
+### v1: cart quote and orders
+
+Added to v1.
+
+- `GET /cart/quote?lines=variant:qty,…`: a cart priced on the server with delivery, fees, totals and the payment methods on offer. Needs no sign-in.
+- `POST /account/orders`, `GET /account/orders`, `GET /account/orders/{id}`, `POST /account/orders/{id}/pay` and `POST /account/orders/{id}/cancel`, with the scopes `orders:read` and `orders:write`.
+- `GET /account/cart` and `PUT /account/cart`: the signed-in shopper's saved cart, with the scopes `cart:read` and `cart:write`.
+- New field error codes `out_of_stock`, `not_buyable`, `unavailable` and `too_many_open`.
+
+### v1: pages, menus, SEO and products
+
+Added to v1.
+
+- `GET /pages`, `GET /pages/{id|name}` and `GET /menus`: linked pages, one page with its text, and the site menus (`main`, `footer`). A plugin adds or edits menus with the `api_menus` filter. All take `locale`.
+- `GET /seo?for=home|listing|category|page|search`: canonical URL, title, description, robots, breadcrumbs, hreflang and Open Graph. A hidden or unknown target is a 404.
+- The site document carries `mode` and `features.shop`. In shop mode `POST /listings` answers `403 feature_disabled`.
+- A listing has a `product` member with its `variants` (SKU, price, stock, weight, shipping class) when it is for sale. Only an admin writes them.
+- `product.options` lists the option names and values (Colour, Size); `variants[].photo` is the variant's photo. An admin sends option rows as `product.variants`.
+- Reviews: a comment carries `rating` (1 to 5 or `null`), and `POST /listings/{id}/comments` takes `rating` (a comment may have text, a rating or both; a second rated comment is `409 already_reviewed`; while `features.ratings` is false a rating is `403 feature_disabled`). `GET /listings/{id}/comments` takes `sort=newest`. `include=rating` adds `rating: {average, count}` to a listing, with `distribution` on one listing.
+
 ### v1: search extras
 
 Added to v1.

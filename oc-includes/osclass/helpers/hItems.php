@@ -140,6 +140,49 @@ function osc_item_user_id()
 }
 
 /**
+ * Whether the contact form on the current item starts an on-site conversation instead of an e-mail.
+ * A shop-mode buyer has no inbox, so they keep the e-mail form.
+ *
+ * @return bool
+ */
+function osc_item_uses_messaging(): bool
+{
+    if (!osc_messaging_enabled() || !osc_is_web_user_logged_in() || osc_is_shopper()) {
+        return false;
+    }
+    $sellerId = osc_item_user_id();
+
+    return $sellerId > 0 && $sellerId !== osc_logged_user_id();
+}
+
+/**
+ * Prints core's contact form for the current item: the e-mail form, or only the message field when
+ * the item uses on-site messaging. Fires item_contact_form with the item id before the button.
+ *
+ * @param array<string, mixed> $args options of gui/parts/contact-form.php to change, such as
+ *                                   prefix (the field id prefix) or hint
+ *
+ * @return void
+ */
+function osc_item_contact_form(array $args = array()): void
+{
+    $contactForm = array_merge(array(
+        'hidden'     => array('page' => 'item', 'action' => 'contact_post', 'id' => (int) osc_item_id()),
+        'prefix'     => 'oe-your',
+        'hint'       => _m('The seller replies to this address.'),
+        'phone'      => true,
+        'attachment' => (bool) osc_item_attachment(),
+        'captcha'    => 'contact_seller',
+        'hooks'      => static function () {
+            osc_run_hook('item_contact_form', osc_item_id());
+        },
+        'messaging'  => osc_item_uses_messaging(),
+    ), $args);
+    require_once dirname(__DIR__) . '/gui/page-fn.php';
+    require dirname(__DIR__) . '/gui/parts/contact-form.php';
+}
+
+/**
  * Gets description from current item, if $locale is unspecified $locale is current user locale
  *
  * @param string $locale
@@ -361,6 +404,37 @@ function osc_item_price()
 function osc_item_formatted_price()
 {
     return (string)osc_format_price(osc_item_price());
+}
+
+/**
+ * Price of the current item as its product shows it in shop mode: the lowest variant price, with
+ * "From" when the variants differ, or the price of the one variant named. A variant without a price
+ * of its own takes the listing's. With no variants or outside shop mode it is the listing price.
+ *
+ * @param int|null $variantId a variant of this listing, e.g. the one a price alert follows
+ *
+ * @return string
+ */
+function osc_item_formatted_variant_price(?int $variantId = null): string
+{
+    $variants = osc_is_shop_mode() ? \mindstellar\listing\VariantStore::ofItem((int) osc_item_id()) : array();
+    $base     = osc_item_price();
+    $prices   = array();
+    foreach ($variants as $variant) {
+        $price = $variant['i_price'] !== null ? (float) $variant['i_price'] : $base;
+        if ($variantId !== null && (int) $variant['pk_i_id'] === $variantId) {
+            return (string) osc_format_price($price);
+        }
+        if ($price !== null && $price > 0) {
+            $prices[] = $price;
+        }
+    }
+    if ($prices === array()) {
+        return osc_item_formatted_price();
+    }
+    $text = (string) osc_format_price(min($prices));
+
+    return max($prices) > min($prices) ? sprintf(_m('From %s'), $text) : $text;
 }
 
 /**
@@ -623,6 +697,32 @@ function osc_item_views($viewAll = false)
 }
 
 /**
+ * How many user wishlists hold a listing; the current item by default. The loaded item row
+ * already carries the count, so a loop over search results costs no query.
+ *
+ * @param int|null $itemId
+ *
+ * @return int
+ */
+function osc_item_saved_count(?int $itemId = null): int
+{
+    $item = osc_item();
+    if (($itemId === null || $itemId === osc_item_id()) && isset($item['i_num_saved'])) {
+        return (int) $item['i_num_saved'];
+    }
+    $itemId ??= osc_item_id();
+    if ($itemId <= 0) {
+        return 0;
+    }
+
+    try {
+        return (new \mindstellar\listing\WishlistService())->savedCount($itemId);
+    } catch (\mindstellar\database\DbException $e) {
+        return 0;
+    }
+}
+
+/**
  * Return true if item is expired, else return false
  *
  * @return boolean
@@ -634,6 +734,94 @@ function osc_item_is_expired()
     }
 
     return osc_isExpired(osc_item_dt_expiration());
+}
+
+/**
+ * Whether the current item is held, waiting for its owner to pay before it goes live.
+ *
+ * @return boolean
+ */
+function osc_item_is_unpaid()
+{
+    return \mindstellar\listing\ListingStatus::isHeld((array) osc_item());
+}
+
+/**
+ * The pay step of the current item when it is held and the viewer owns it, else ''.
+ * Themes show a Pay button beside the owner's Edit and Delete with it.
+ *
+ * @return string
+ */
+function osc_item_pay_url(): string
+{
+    $item  = (array) osc_item();
+    $owner = (int) ($item['fk_i_user_id'] ?? 0);
+    if ($owner <= 0 || $owner !== (int) osc_logged_user_id() || !\mindstellar\listing\ListingStatus::isHeld($item)) {
+        return '';
+    }
+
+    return osc_billing_publish_url((int) $item['pk_i_id']);
+}
+
+/**
+ * Marks a held listing in the seller's own list, with the date it is deleted unless paid.
+ *
+ * @param array<string,mixed> $badges
+ * @param mixed               $item
+ * @param string              $context
+ *
+ * @return array<string,mixed>
+ */
+function osc_listing_row_unpaid_badge($badges, $item, $context = '')
+{
+    $badges = (array) $badges;
+    if ($context === 'user_items' && is_array($item) && \mindstellar\listing\ListingStatus::isHeld($item)) {
+        $badges['status'] = array('label' => _m('Waiting for payment'), 'class' => 'pending');
+        if (!empty($item['dt_expiration'])) {
+            $badges['deadline'] = array('label' => sprintf(_m('Deleted on %s if not paid'), osc_format_date((string) $item['dt_expiration'])), 'class' => 'refunded');
+        }
+    }
+
+    return $badges;
+}
+
+/**
+ * Gives a held listing a Publish button to the pay step, marked 'primary', and takes away its upgrade links.
+ *
+ * @param array<string,mixed> $actions
+ * @param mixed               $item
+ * @param string              $context
+ *
+ * @return array<string,mixed>
+ */
+function osc_listing_row_unpaid_actions($actions, $item, $context = '')
+{
+    static $quote = null;
+
+    $actions = (array) $actions;
+    if ($context !== 'user_items' || !is_array($item) || !\mindstellar\listing\ListingStatus::isHeld($item)) {
+        return $actions;
+    }
+
+    $quote ??= osc_billing_next_listing_quote();
+    $credits = (int) $quote['credits'];
+    $publish = array(
+        'label'   => $credits > 0
+            ? sprintf(_mn('Publish (%d credit)', 'Publish (%d credits)', $credits), $credits)
+            : _m('Publish for free'),
+        'url'     => osc_billing_publish_url((int) ($item['pk_i_id'] ?? 0)),
+        'class'   => 'oe-btn oe-btn--primary oe-row-primary',
+        'primary' => true,
+    );
+
+    $kept = array();
+    foreach ($actions as $key => $action) {
+        if (!is_array($action) || ($action['group'] ?? '') !== 'promote') {
+            $kept[$key] = $action;
+        }
+    }
+
+    return array('publish' => $publish) + $kept;
 }
 
 /**
@@ -875,6 +1063,18 @@ function osc_comment_body()
 }
 
 /**
+ * Gets the star rating of current comment, 1 to 5, or null when it has none
+ *
+ * @return int|null
+ */
+function osc_comment_rating(): ?int
+{
+    $rating = osc_comment_field('i_rating');
+
+    return is_numeric($rating) && (int) $rating >= 1 ? (int) $rating : null;
+}
+
+/**
  * Gets user id of current comment
  *
  * @return int
@@ -984,7 +1184,7 @@ function osc_resource_owner_title($resource)
     }
 
     $ownerType  = (string)($resource['s_owner_type'] ?? '');
-    $prefLocale = (defined('OC_ADMIN') && OC_ADMIN) ? osc_current_admin_locale() : osc_current_user_locale();
+    $prefLocale = osc_current_ui_locale();
 
     // Pick a non-empty s_title from a *_description table, preferring the current locale.
     $localizedTitle = static function ($type, $id) use ($prefLocale) {
@@ -1373,7 +1573,7 @@ function osc_show_item_comments()
     // The core page stylesheet is scoped .oe-page and this block renders inside a
     // theme's own page, so it carries its own defaults instead.
     static $styled = false;
-    if (!$styled) {
+    if (!$styled && osc_core_styles_enabled()) {
         $styled = true;
         require ABS_PATH . 'oc-includes/osclass/gui/item-comments-style.php';
     }
@@ -1573,11 +1773,12 @@ function osc_reset_custom_items()
  * Formats the price using the appropiate currency.
  *
  * @param float|int|null $price  In millionths of the currency unit
- * @param string|null    $symbol Defaults to the current item's currency symbol
+ * @param string|null    $symbol   Defaults to the current item's currency symbol
+ * @param string|null    $currency Code whose decimals apply; defaults to the current item's, then the site's
  *
  * @return string
  */
-function osc_format_price($price, $symbol = null)
+function osc_format_price($price, $symbol = null, $currency = null)
 {
     if ($price === null) {
         return osc_apply_filter('item_price_null', __('Check with seller'));
@@ -1586,27 +1787,19 @@ function osc_format_price($price, $symbol = null)
         return osc_apply_filter('item_price_zero', __('Free'));
     }
 
+    $itemCode = osc_item_currency();
+    $code     = $currency !== null && $currency !== '' ? (string) $currency : $itemCode;
+    $row      = null;
     if ($symbol == null) {
-        $symbol = osc_item_currency_symbol();
+        $row    = Currency::getInstance()->findByPrimaryKey($itemCode);
+        $symbol = is_array($row) ? $row['s_description'] : '';
     }
+    // The item's currency row already holds its decimals, so a listing price needs no second lookup.
+    $decimals = $code === $itemCode && isset($row['i_decimals'])
+        ? (int) $row['i_decimals']
+        : \mindstellar\currency\Money::decimals($code === '' ? null : $code);
 
-    $price /= \mindstellar\currency\Money::MICROS;
-
-    // Drop the fractional part when the price is whole at the locale's precision,
-    // so 1234.00 renders as "1,234" while 1234.50 keeps its decimals.
-    $locale   = _osc_user_locale_row();
-    $decimals = (int) $locale['i_num_dec'];
-    $rounded  = round($price, $decimals);
-    if ($decimals > 0 && $rounded == floor($rounded)) {
-        $decimals = 0;
-    }
-
-    $currencyFormat = str_replace(
-        '{NUMBER}',
-        number_format($price, $decimals, $locale['s_dec_point'], $locale['s_thousands_sep']),
-        $locale['s_currency_format']
-    );
-    $currencyFormat = str_replace('{CURRENCY}', $symbol, $currencyFormat);
+    $currencyFormat = \mindstellar\currency\Money::display((int) round((float) $price), (string) $symbol, $decimals);
 
     return osc_apply_filter('item_price', $currencyFormat);
 }
@@ -1615,7 +1808,7 @@ function osc_format_price($price, $symbol = null)
  * Gets number of items
  *
  * @return int
- * @deprecated since 2.4
+ * @deprecated since 2.4; use osc_count_items()
  */
 function osc_priv_count_items()
 {
@@ -1626,7 +1819,7 @@ function osc_priv_count_items()
  * Gets number of item resources
  *
  * @return int
- * @deprecated since 2.4
+ * @deprecated since 2.4; use osc_count_item_resources()
  */
 function osc_priv_count_item_resources()
 {
@@ -1645,7 +1838,7 @@ function osc_priv_count_item_resources()
 function osc_count_item_meta()
 {
     if (!View::getInstance()->_exists('metafields')) {
-        View::getInstance()->_exportVariableToView('metafields', Item::getInstance()->metaFields(osc_item_id()));
+        View::getInstance()->_exportVariableToView('metafields', \mindstellar\fields\FieldQuery::forItem((int) osc_item_id()));
     }
 
     return View::getInstance()->_count('metafields');
@@ -1659,7 +1852,7 @@ function osc_count_item_meta()
 function osc_has_item_meta()
 {
     if (!View::getInstance()->_exists('metafields')) {
-        View::getInstance()->_exportVariableToView('metafields', Item::getInstance()->metaFields(osc_item_id()));
+        View::getInstance()->_exportVariableToView('metafields', \mindstellar\fields\FieldQuery::forItem((int) osc_item_id()));
     }
 
     return View::getInstance()->_next('metafields');
@@ -1673,7 +1866,7 @@ function osc_has_item_meta()
 function osc_get_item_meta()
 {
     if (!View::getInstance()->_exists('metafields')) {
-        View::getInstance()->_exportVariableToView('metafields', Item::getInstance()->metaFields(osc_item_id()));
+        View::getInstance()->_exportVariableToView('metafields', \mindstellar\fields\FieldQuery::forItem((int) osc_item_id()));
     }
 
     return View::getInstance()->_get('metafields');
@@ -1712,8 +1905,8 @@ function osc_item_meta_value()
                 && $value['to'] != ''
                 && is_numeric($value['to'])
             ) {
-                $return = __('From') . ' ' . htmlentities(date(osc_date_format(), $value['from']), ENT_COMPAT, 'UTF-8');
-                $return .= ' ' . __('to') . ' ' . htmlentities(
+                $return = __('From') . ' ' . \mindstellar\utility\Escape::htmlEntities(date(osc_date_format(), $value['from']), ENT_COMPAT, 'UTF-8');
+                $return .= ' ' . __('to') . ' ' . \mindstellar\utility\Escape::htmlEntities(
                     date(osc_date_format(), $value['to']),
                     ENT_COMPAT,
                     'UTF-8'
@@ -1725,7 +1918,7 @@ function osc_item_meta_value()
             return '';
         } else {
             if ($value != '' && is_numeric($value)) {
-                return htmlentities(date(osc_date_format(), $value), ENT_COMPAT, 'UTF-8');
+                return \mindstellar\utility\Escape::htmlEntities(date(osc_date_format(), $value), ENT_COMPAT, 'UTF-8');
             }
 
             return '';
@@ -1760,14 +1953,14 @@ function osc_item_meta_value()
             return '';
         }
     } elseif ($meta['e_type'] == 'TEXTAREA') {
-        $value = nl2br(htmlentities($value));
+        $value = nl2br(\mindstellar\utility\Escape::htmlEntities($value));
         $value = osc_apply_filter('osc_item_meta_textarea_value_filter', $value, $meta);
 
         return $value;
     } elseif ($meta['e_type'] == 'DROPDOWN' || $meta['e_type'] == 'RADIO') {
         return osc_esc_html(html_entity_decode((string) $value, ENT_QUOTES, 'UTF-8'));
     } else {
-        $value = nl2br(htmlentities($value));
+        $value = nl2br(\mindstellar\utility\Escape::htmlEntities($value));
         $value = osc_apply_filter('osc_item_meta_value_filter', $value, $meta);
 
         return $value;
@@ -2036,7 +2229,7 @@ function _osc_item_adjacent(string $direction, ?int $itemId): array
     }
 
     $dir    = $direction === 'prev' ? 'prev' : 'next';
-    $locale = OC_ADMIN ? osc_current_admin_locale() : osc_current_user_locale();
+    $locale = osc_current_ui_locale();
     $suffix = '_' . $itemId . '_' . (osc_rewrite_enabled() ? '1' : '0') . '_' . $locale;
 
     $found  = false;

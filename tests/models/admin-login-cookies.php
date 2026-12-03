@@ -33,11 +33,7 @@ $p  = DB_TABLE_PREFIX;
 
 harness_section('an installed site');
 seed_locale($db, 'en_US', 'English (US)');
-Connection::getInstance()->executeScript(str_replace(
-    ['/*TABLE_PREFIX*/', '/*OSCLASS_VERSION*/'],
-    [$p, OSCLASS_VERSION],
-    file_get_contents(ABS_PATH . 'oc-includes/osclass/installer/basic_data.sql') . file_get_contents(ABS_PATH . 'oc-includes/osclass/installer/pages.sql')
-));
+Connection::getInstance()->executeScript(scratchdb_install_sql());
 foreach ([
     ['osclass', 'osclass_installed', '1'],
     ['osclass', 'csrf_secret', OSC_CSRF_SECRET],
@@ -425,7 +421,7 @@ $upload = static function () use ($call, $session, $formCsrf, $zipPath): array {
 };
 [$code, , $set] = $upload();
 $body           = $afterRedirect($set, $session);
-check('a new language says it was installed', $code === 302 && str_contains($body, 'The language has been installed correctly') && !str_contains($body, 'already installed'), (string) $code);
+check('a new language says it was installed', $code === 302 && str_contains($body, 'Language installed') && !str_contains($body, 'already installed'), (string) $code);
 [$code, , $set] = $upload();
 $body           = $afterRedirect($set, $session);
 check('the same language again says it was already installed and is updated', $code === 302 && str_contains($body, 'This language was already installed. It has been updated.'), (string) $code);
@@ -472,6 +468,8 @@ check('...and the login page has no timing comment', !str_contains($body, 'seg. 
 [, , $set] = $call($debug . '/oc-admin/index.php', [], ['page' => 'login', 'action' => 'login_post', 'user' => 'plain', 'password' => 'secret-pass', 'locale' => 'en_US'] + $debugCsrf);
 $debugSession = $valueOf($set, 'osclass');
 check('an admin signs in on it', $debugSession !== '');
+[$code, , , $body] = $call($debug . '/oc-admin/index.php', ['osclass' => $debugSession], ['page' => 'appearance', 'action' => 'customise_draft_post'] + $debugCsrf);
+check('a Customise draft save answers plain JSON', is_array(json_decode($body, true)), $code . ' ' . substr($body, -200));
 [$code, , , $body] = $call($debug . '/oc-admin/index.php?page=languages&action=published', ['osclass' => $debugSession]);
 check('the language list answers plain JSON, without the query panel', is_array(json_decode($body, true)), $code . ' ' . substr($body, 0, 200));
 [, , , $body] = $call($debug . '/oc-admin/index.php?page=languages', ['osclass' => $debugSession]);

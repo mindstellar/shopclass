@@ -1,6 +1,6 @@
 ---
 title: API writes
-description: "Post, edit and delete listings through the ShopClass REST API, upload photos, comment, save searches, sign users up, retry safely with Idempotency-Key, and know the limits and warnings."
+description: "Post, edit and delete listings through the ShopClass REST API, upload photos, comment, save searches, message sellers, sign users up, retry safely with Idempotency-Key, and know the limits and warnings."
 sidebar:
   order: 3
 ---
@@ -28,6 +28,28 @@ TOKEN=sca_…        # an access token, or a personal key
 | `POST /account/alerts` | `alerts:write` | Save a search. |
 | `GET /account/alerts/{id}` | `alerts:read` | One saved search. The `Location` of a new one. |
 | `DELETE /account/alerts/{id}` | `alerts:write` | Stop a saved search. `204`. |
+| `GET /account/conversations` | `conversations:read` | Your conversations, newest activity first. `meta` has your unread total. |
+| `POST /account/conversations` | `conversations:write` | Write to a listing's seller. `201`. |
+| `GET /account/conversations/{id}` | `conversations:read` | One of your conversations. The `Location` of a new one. |
+| `GET /account/conversations/{id}/messages` | `conversations:read` | Its messages, newest first, or the newer ones with `after`. Marks nothing read. |
+| `POST /account/conversations/{id}/messages` | `conversations:write` | Reply. `201`. |
+| `POST /account/conversations/{id}/read` | `conversations:write` | Mark it read. |
+| `POST /account/conversations/{id}/block` | `conversations:write` | Block it: nobody writes in it until you unblock. |
+| `DELETE /account/conversations/{id}/block` | `conversations:write` | Lift your own block. |
+| `POST /account/conversations/{id}/report` | `conversations:write` | Report it to the admins. |
+| `GET /cart/quote` | `listings:read` | Price a cart. Needs no sign-in. A signed-in buyer also gets `open_orders` (`count`, `limit`): their unpaid bank transfer orders and the most they may hold. |
+| `GET /account/orders` | `orders:read` | Your orders, newest first. |
+| `POST /account/orders` | `orders:write` | Place an order. `201`. |
+| `GET /account/orders/{id}` | `orders:read` | One of your orders. The `Location` of a new one. |
+| `POST /account/orders/{id}/pay` | `orders:write` | Start paying a pending card order again; `next` says where to go. |
+| `POST /account/orders/{id}/cancel` | `orders:write` | Cancel a pending bank transfer or cash on delivery order. |
+| `GET /account/cart` | `cart:read` | Your saved cart: variant ids and quantities, never prices. |
+| `PUT /account/cart` | `cart:write` | Replace your saved cart. A variant that cannot be bought is dropped. Up to 50 lines, 20 of each. `204`. |
+| `GET /account/addresses` | `addresses:read` | Your saved delivery addresses, the default first. |
+| `POST /account/addresses` | `addresses:write` | Save an address; the first one, or one sent with `default: true`, becomes the default. `201`. At most 10. |
+| `PUT /account/addresses/{id}` | `addresses:write` | Replace one saved address. |
+| `DELETE /account/addresses/{id}` | `addresses:write` | Delete one; deleting the default makes the next one the default. `204`. |
+| `POST /account/addresses/{id}/default` | `addresses:write` | Make one the default: it becomes the account's own address. |
 | `POST /users` | none | Sign up, when the site allows it. `201`. The password needs at least 5 characters. |
 
 A write that is not allowed gets `403`. A user who is not the owner of a live listing gets
@@ -55,6 +77,7 @@ Every `Location` can be read with `GET`.
 | `POST /listings/{id}/photos` | `/listings/{id}/photos/{photo}` |
 | `POST /listings/{id}/comments` | `/comments/{id}` |
 | `POST /account/alerts` | `/account/alerts/{id}` |
+| `POST /account/orders` | `/account/orders/{id}` |
 | `POST /account/keys` | `/account/keys/{id}` |
 
 `POST /users` has no `Location` either: see [Sign up](#sign-up).
@@ -98,6 +121,18 @@ Location: https://example.com/api/v1/listings/412
 }
 ```
 
+A site that sells listing slots may save the listing without making it live. Then `data.status` is `unpaid`, the `listing_unpaid` warning is set, and `payment` says what it costs. The listing is hidden from everyone but its owner until it is [published](#publish-a-listing). Its `published_at` is when it was saved and its `expires_at` is the payment deadline.
+
+```json
+{
+  "data": { "id": 412, "status": "unpaid", "title": "Vintage Hardcover Classics Collection", "…": "…" },
+  "warnings": [
+    { "code": "listing_unpaid", "message": "The listing is saved and waits for payment. Publish it with credits or at payment.publish_url." }
+  ],
+  "payment": { "credits": 2, "balance": 0, "shortfall": 2, "publish_url": "https://example.com/…" }
+}
+```
+
 Required: `category_id`, `title`, `description`.
 
 | Member | Type | Notes |
@@ -107,7 +142,7 @@ Required: `category_id`, `title`, `description`.
 | `description` | string, up to 20000 | The same. |
 | `locale` | string | The language of `title` and `description`, such as `en_US`. Must be one of the site's languages. |
 | `translations` | object | `{"de_DE": {"title": "…", "description": "…"}}` for other languages. |
-| `price` | string, number or `null` | A decimal such as `"12.50"`. `null` for no price. |
+| `price` | string, number or `null` | A decimal such as `"12.50"`. `0` is free; `null` for no price. |
 | `currency` | string | Three capitals, such as `USD`. |
 | `country` | string | A two-letter code. Empty clears it. |
 | `region_id`, `city_id` | integer or `null` | Ids from `GET /countries/…/regions` and the like. An unknown id is a `422`. |
@@ -134,9 +169,11 @@ Plugins can change the body before it is saved with the `api_listing_input` filt
 | Answer | Why |
 |---|---|
 | `422 validation_failed` | A bad member, or the web form's own refusal: a missing field, or the posting wait. `errors` points at the member. |
-| `422 listing_limit` | The user has reached the site's listing limit. `detail` says which. |
+| `422 validation_failed` (`required`) | A field the site's **Listings → Settings** make Required is missing. A required price is on `/price`: `null` or `""` is none, `0` is a price. A photo minimum is on `/photos`: a new listing counts its `photo_tokens` and `photo_urls`, an edit adds them to the photos the listing already has. A required location is on `/country`, `/region` or `/city`; a typed `region` or `city` name counts as given. |
+| `422 listing_limit` | The user has reached the site's listing limit and the site does not take payment at the end of posting. `detail` says which. Otherwise the listing is saved and `payment` says what it costs. |
 | `403 banned` | The account or address is banned from posting. |
 | `403 wrong_credential` | The site lets only signed-in users post, and the caller is not one. |
+| `403 feature_disabled` | The site is a shop: only an admin adds listings. |
 | `429 rate_limited` | Over the [hourly cap](#limits). |
 
 ## Edit a listing
@@ -198,6 +235,34 @@ curl -X DELETE $API/listings/412 -H "Authorization: Bearer $TOKEN"
 ```
 
 `204`, no body. The listing and its photos are removed as the web delete does it.
+
+## Publish a listing
+
+A listing with `status: "unpaid"` waits for payment. `POST /listings/{id}/publish` puts it live. Only its owner may call it, with a credential that holds both `listings:write` and `orders:write`: either path spends money.
+
+```bash
+curl -i -X POST $API/listings/412/publish \
+  -H "Authorization: Bearer $TOKEN" -H "Idempotency-Key: $(uuidgen)"
+```
+
+With an empty body the site takes the listing's credits from the user's balance. To buy the credits that are missing, send a package and a payment method. The site starts an order, as `POST /account/orders` does. Follow `next` to pay, then watch `GET /account/orders`.
+
+```json
+{ "package": 5, "gateway": "offline" }
+```
+
+| Answer | When |
+|---|---|
+| `200` | The listing is published. `data.status` is `active`, or `pending` if the site checks new listings. |
+| `200` | The listing was already published. Nothing is spent. |
+| `200` with `order` and `next` | A `package` and `gateway` were sent. The order is started and the listing stays `unpaid` until it is paid. `payment` is set. |
+| `422 insufficient_credits` | The balance is too low. `payment` says the price and the shortfall. |
+| `403 insufficient_scope` | The credential lacks `orders:write`. |
+| `404` | Not your listing, or it does not exist. |
+
+`payment.publish_url` is the site's pay page. It needs the seller signed in on the site, so an app should use the order path instead.
+
+A repeat with the same `Idempotency-Key` gets the first answer back. Starting orders is limited to 20 an hour per user: `429 rate_limited`. A refused request is not counted. `listing.created` is sent to webhooks when the listing goes live.
 
 ## Photos
 
@@ -311,7 +376,7 @@ curl -i -X POST $API/listings/412/comments \
 | `title` | Optional, up to 200. |
 | Author | Taken from the account. You cannot set a name or e-mail. |
 | Moderation | If the site approves comments first, or the spam check holds one, you get `comment_pending`. |
-| Refusals | `403` when comments are off, or the account is banned. `404` when the listing is pending, disabled or spam. |
+| Refusals | `403` when comments are off, or the account is banned. `404` when the listing is pending, disabled, spam or unpaid. |
 | Delete | `DELETE /comments/{id}` removes your own approved comment. Someone else's is `403`; one still waiting for approval is `409`. |
 
 ## Saved searches
@@ -340,10 +405,146 @@ curl -i -X POST $API/account/alerts \
 |---|---|
 | Filters | `q`, `category`, `country`, `region`, `city`, `city_area`, `user`, `locale`, `price_min`, `price_max`, `with_photos`, `premium`, `custom_field`. At least one. |
 | Same search again | Answers `200` with the saved one, not a second `201`. |
-| Limit | A user keeps at most 20 saved searches; the site owner can change it. One more is `422 validation_failed` at `/`. The hourly alert limit in **Spam and bots** also applies: over it is `429 rate_limited`. |
+| Limit | A user keeps at most 20 saved searches; the site owner can change it. One more is `422 validation_failed` at `/`. The hourly alert limit in **Settings → Security → Limits** also applies: over it is `429 rate_limited`. |
 | `type` | How often it mails: `daily` or `weekly`. |
 | List and stop | `GET /account/alerts`, `DELETE /account/alerts/{id}` (`204`). |
 | Shown on the web | The same search appears on the account's alerts page. |
+
+## Conversations
+
+Messages between a buyer and a listing's seller. Every call acts as the signed-in user, so a conversation you are not part of is a `404`.
+
+```bash
+curl -i -X POST $API/account/conversations \
+  -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/json" \
+  -d '{ "listing": 412, "body": "Is the bike still for sale?" }'
+```
+
+`201` with the message and `Location: …/account/conversations/31`. A second message about the same listing goes into the conversation already there: still `201` with the new message, and the `Location` of that conversation.
+
+```json
+{
+  "data": {
+    "id": 88, "conversation_id": 31, "sender_id": 23,
+    "body": "Is the bike still for sale?", "held": false, "created_at": "2026-10-23T09:30:00Z"
+  }
+}
+```
+
+Reply in a conversation:
+
+```bash
+curl -i -X POST $API/account/conversations/31/messages \
+  -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/json" \
+  -d '{ "body": "Yes, it is." }'
+```
+
+List and poll. `GET /account/conversations` carries `meta.unread` and `meta.latest_at`, so `limit=1` is a cheap check for news. Messages come newest first and page with `cursor`. To poll, pass `after` with the last message id you hold: you get the newer ones, oldest first, and no cursor.
+
+```bash
+curl "$API/account/conversations/31/messages?after=88" -H "Authorization: Bearer $TOKEN"
+```
+
+Reading never marks anything read, so an app syncing in the background does not clear the badge. Call `POST …/read` when the person has seen the thread.
+
+```bash
+curl -X POST $API/account/conversations/31/read -H "Authorization: Bearer $TOKEN"
+curl -X POST $API/account/conversations/31/block -H "Authorization: Bearer $TOKEN"
+curl -X DELETE $API/account/conversations/31/block -H "Authorization: Bearer $TOKEN"
+curl -X POST $API/account/conversations/31/report \
+  -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/json" -d '{ "reason": "spam" }'
+```
+
+`read`, `block`, `DELETE block` and `report` answer `200` with the conversation as it is now.
+
+| Rule | Detail |
+|---|---|
+| `listing` | Required, a live listing. |
+| `body` | Required, up to the site's **Longest message** setting (5000 characters by default). |
+| `reason` | One of `spam`, `scam`, `offensive`, `other`. Reporting also blocks the conversation for you. |
+| State | A conversation is `open`, `held`, `closed` or `reported`. `blocked_by_me` and `blocked_by_them` say who blocked. |
+| Moderation | If the site holds the message for review, you get `201` with `held: true` and the warning `message_held`. The other person sees it once an admin releases it. |
+| Webhooks | `message.created` and `conversation.reported` carry ids only, never the text. See [Webhooks](/docs/developers/api/webhooks/). |
+
+What a refusal means:
+
+| Status | Meaning |
+|---|---|
+| `403 feature_disabled` | Messages are switched off on this site, or the account is not live. |
+| `403 wrong_credential` | The call needs a signed-in user. |
+| `403 forbidden` | The other person blocked the conversation. |
+| `403 not_owner` | `DELETE .../block` on a block the other person set. Only they can lift it. |
+| `403 banned` | The e-mail address or IP address is banned. |
+| `404 not_found` | No such live listing, or a conversation you are not part of. A seller gets `404` for a thread still held for review. |
+| `409 conflict` | Your own listing, a listing with no seller, a closed, held or reported conversation, or a report on one already reported. `detail` says which. |
+| `422 validation_failed` | Empty or too long `body`, or an unknown `reason`. A `body` the site's spam, link or word rules refuse has the field code `rejected`. |
+| `429 rate_limited` | Over the hourly limit. See [Limits](#limits). |
+
+### Wake an app for new messages
+
+An app that gets its own push endpoint can register it. The push carries no text; the app asks `GET /account/conversations` what is new.
+
+```bash
+curl -X PUT $API/account/push-subscriptions \
+  -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/json" \
+  -d '{ "endpoint": "https://fcm.googleapis.com/fcm/send/abc" }'
+```
+
+`200` with `{ "data": { "browser": "…", "expires_at": "…" } }`. Register it again before `expires_at` (90 days) to keep it. Stop with `DELETE /account/push-subscriptions/{browser}` (`204`). There is no list. Needs the `conversations:write` scope.
+
+| Status | Meaning |
+|---|---|
+| `404 not_found` | Browser notifications are switched off on this site, or on `DELETE` the `browser` is not yours. |
+| `422 validation_failed` | `endpoint` is empty, longer than 1024 bytes, not `https://`, or not a public address. |
+
+## Cart and orders
+
+The request names variants and quantities. Prices, delivery, fees, totals and stock are worked out on the server; an amount in the body is ignored.
+
+```bash
+curl "$API/cart/quote?lines=12:2,15:1&gateway=offline"
+```
+
+`lines` is `variant:qty` pairs, at most 50, a quantity of 1 to 20. A variant that is gone, hidden or out of stock does not fail the call: it is listed in `problems` (`not_buyable`, `out_of_stock`, `qty`) with its position in `lines`, and an out-of-stock line stays out of the totals. `shipping` picks a delivery method from `shipping_methods`; `gateway` adds that payment method's fee. Every amount is `{amount, currency, formatted}`. A quote is never cached.
+
+Before checkout a shopper may add `country` (two letters), `state` and `city` (up to 100 characters), `postcode` (up to 15) and `coupon` (letters, digits and `-`, up to 40, read in upper case). Delivery, tax and discount plugins use them; a value that does not fit is left out, not refused.
+
+| Field | Detail |
+|---|---|
+| `needs_shipping` | `false` when every line is a download: no address, delivery or cash on delivery. |
+| `free_over` | `{amount, remaining}`: free delivery from this subtotal and what is left to reach it, or `null`. A delivery plugin may set its own. |
+| `taxes[].included` | `true` for tax already in the prices: shown, not added to `total`. |
+| `totals.tax` / `totals.tax_included` | Tax added on top of the prices, and tax already in them. |
+| `problems` | Each has `line`, `code`, `pointer` and `message`. A line problem has a `line` and a `null` pointer. A plugin's problem has `line` `null`, a `pointer` (`/coupon`, `/address/postcode`, `/address/state`, `/address/country` or `/shipping_method`) and a `message` to show the shopper. |
+
+```bash
+curl -i -X POST $API/account/orders \
+  -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/json" -H "Idempotency-Key: $(uuidgen)" \
+  -d '{ "lines": [{ "variant": 12, "qty": 2 }], "shipping_method": "standard", "gateway": "offline",
+        "coupon": "WELCOME10",
+        "address": { "name": "Tom Lee", "phone": "5550100", "line1": "1 Main St", "city": "Austin", "state": "TX", "postcode": "73301", "country": "US", "save": true } }'
+```
+
+To deliver to a saved address, send only its id: `"address": { "id": "k3v9x2aa" }`.
+
+The `201` has the order in `data` and where to pay in `next`: `{ "kind": "redirect", "payload": "<url>" }` to send the buyer to, or `{ "kind": "html", "payload": "<markup>" }`, the gateway's own page to print as it is.
+
+| Rule | Detail |
+|---|---|
+| Who | A signed-in user. A guest page token can price a cart but not place one. |
+| Refused | `422` with a pointer: `/lines/n` (`out_of_stock`, `not_buyable`), `/shipping_method` (`unknown`, also when it is missing on a cart that ships; a cart that does not ship needs none), `/gateway` (`unavailable`, `too_many_open`), `/address/<field>` (`required`, `maxLength`). A plugin's problem (a bad coupon, a postcode outside every delivery zone) is `rejected` at its pointer, with its message. Nothing is written. |
+| `coupon` | Optional, the same rule as on the quote. |
+| `address` | Typed fields within the address book's lengths (`line1` 100, `postcode` 15, `country` two letters). The country decides which of `state` and `postcode` are needed and the postcode's pattern; read `address_format` from `GET /countries`. A phone has 4 to 15 digits, with an optional `+`. `address.id` orders to a saved address and needs `addresses:read`; an id not in your book is `422` on `/address/id`. `address.save: true` also adds the typed address to the book, and needs `addresses:write`; it must pass the book's checks. A key without the scope gets `403 insufficient_scope`. |
+| Included tax | A tax line already in the prices is stored with `amount` 0, `unit` the tax and `included` true, so the lines still add up to `total`. |
+| Retry | Send an `Idempotency-Key`: a repeat gets the first order back and does not ask the gateway again. |
+| Limit | 20 orders an hour per user: `429 rate_limited`. A refused request (`422`) is not counted. |
+| `status` | `pending`, `paid`, `processing`, `shipped`, `delivered`, `failed`, `refunded`, `cancelled`. `processing` is paid and being prepared, or part sent. |
+| Parcels | `shipments` lists each parcel: `n`, `shipped_at`, `carrier`, `tracking`, `tracking_url` and its `lines` (`line_id`, `title`, `qty`). `packed_at` is when the seller marked the order packed, else `null`. |
+| Lines | `kind` is `item`, `shipping`, `tax`, `discount` or `fee`; a discount's amount is negative. `listing` links the live listing and is `null` once it is gone. |
+| Cancel | `POST /account/orders/{id}/cancel`, only while `can_cancel` is true: a pending bank transfer or cash on delivery order. `200` with the order, else `409 conflict`. |
+| Pay again | A pending card order has `can_pay` true instead. `POST /account/orders/{id}/pay` asks the gateway again and answers `200` with the order and a new `next`; any other order is `409 conflict`. |
+| Pay instructions | `pay_instructions` is the bank details and the reference to quote, for a pending bank transfer order; `null` otherwise. |
+| Other users | Another user's order is `404`. |
 
 ## Sign up
 
@@ -434,6 +635,8 @@ curl -X POST $API/listings -H "Authorization: Bearer $TOKEN" \
 | Saved searches | The site's hourly alert limit, counted with the web form | `429 rate_limited` |
 | Staged photos waiting | 50 per user | `422` on `/photo` |
 | `photo_tokens` / `photo_urls` in one body | 50 / 20 | `422 validation_failed` |
+| Payments started for a listing | 20 an hour per user, with the orders above | `429 rate_limited` |
+| Messages | 30 an hour per user for replies (`throttle_message_send`), 10 an hour for new conversations (`throttle_message_start`). Both are in **Settings → Security → Limits** and count with the site's own message forms. | `429 rate_limited` |
 | Sign-ups | 5 an hour per address; 100 for the site by default (a setting), counting only those that passed their checks | `429 rate_limited` |
 
 Each `429` has `Retry-After`. The site owner sets the listing number: [Set up the REST API](/docs/configure/api/#rate-limits).
@@ -444,7 +647,7 @@ Each `429` has `Retry-After`. The site owner sets the listing number: [Set up th
 |---|---|---|
 | `GET /account` | `account:read` | Your profile, in the owner's view. |
 | `PATCH /account` | `account:write` | Edit the profile: `name`, `website`, `phone_land`, `phone_mobile`, `country`, `region_id`, `city_id`, `city_area`, `address`, `zip`, `lat`, `lng`, `is_company`, `email` (with `current_password`). A `website` that is not a web address is a `422`. |
-| `GET /account/listings` | `account:read` | Your listings in any status, newest first, as your listings page shows them. Filters: `status` (`active`, `pending`, `disabled`, `expired`, `spam`), `limit`, `cursor`, `count`. |
+| `GET /account/listings` | `account:read` | Your listings in any status, newest first, as your listings page shows them. Filters: `status` (`active`, `pending`, `unpaid`, `disabled`, `expired`, `spam`), `limit`, `cursor`, `count`. |
 | `POST /account/password` | `account:write` | Change the password. The new one needs at least 5 characters, as on the site's forms; shorter is a `422` on `/new_password`. |
 | `GET /account/sessions` | `account:read` | Your live sign-ins. Keys are at `/account/keys`. |
 | `DELETE /account/sessions/{id}` | `account:write` | End one sign-in. `204`. |
@@ -464,5 +667,7 @@ the answer carries the warning `email_confirmation_sent`. The e-mail changes whe
 | `photo_skipped` | `POST`, `PATCH /listings` | Some photos were not added: the listing holds as many as it may. |
 | `comment_pending` | `POST …/comments` | The comment shows once it is approved. |
 | `email_confirmation_sent` | `PATCH /account` | A link went to the new address. |
+| `listing_unpaid` | `POST`, `PATCH /listings` | The listing is saved but not live: it waits for payment. `payment` says what it costs and where to pay. |
+| `message_held` | `POST /account/conversations`, `POST …/messages` | The message waits for review before the other side sees it. |
 
 Errors are in [API errors](/docs/developers/api/errors/).

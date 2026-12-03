@@ -93,19 +93,15 @@ osc_add_hook('admin_header', 'customHead', 10);
 
 osc_admin_page(array(
     'section' => __('Settings'),
+    'heading' => __('Latest searches'),
     'title'   => __('Latest searches'),
     'help'    => __("Save the searches users do on your site. In this way, you can get information on what they're most "
                     . 'interested in. From here, you can manage the options on how much information you want to save.'),
 ));
 
 osc_current_admin_theme_path('parts/header.php'); ?>
-<div id="general-setting">
-    <!-- settings form -->
-    <div id="general-settings">
-        <?php osc_admin_page_head(__('Latest searches')); ?>
-        <ul id="error_list"></ul>
-        <?php osc_admin_settings_form($form['id'], $form); ?>
-    </div>
-    <!-- /settings form -->
-</div>
+<?php osc_admin_body_open(array('id' => 'general-settings')); ?>
+    <ul id="error_list"></ul>
+    <?php osc_admin_settings_form($form['id'], $form); ?>
+<?php osc_admin_body_close(); ?>
 <?php osc_current_admin_theme_path('parts/footer.php'); ?>

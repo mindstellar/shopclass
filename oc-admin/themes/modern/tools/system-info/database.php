@@ -75,31 +75,21 @@ $groups = array(
 );
 ?>
     <?php if ($hasPending) { ?>
-        <div id="db-update">
-            <?php osc_admin_form_section(__('Database update'), array(
-                'spaced' => true,
+            <?php osc_admin_section(__('Database update'), array(
+                'id' => 'db-update',
                 'intro_html' => osc_esc_html(__('New Shopclass files are in place, but the database has not caught up yet. Run these updates to finish.'))
                 . ' <a href="' . osc_esc_html(osc_admin_base_url(true) . '?page=tools&action=backup') . '">'
                 . osc_esc_html(__('Take a backup first.')) . '</a>',
             )); ?>
-            <div class="table-responsive">
-                <table class="table">
-                    <thead>
-                    <tr>
-                        <th><?php _e('Update'); ?></th>
-                        <th><?php _e('File'); ?></th>
-                    </tr>
-                    </thead>
-                    <tbody>
-                    <?php foreach ($pending as $migration) { ?>
-                        <tr>
-                            <td><?php echo osc_esc_html(DatabaseTools::title(MigrationRunner::coreDir(), (string) $migration)); ?></td>
-                            <td class="text-muted"><code><?php echo osc_esc_html((string) $migration); ?></code></td>
-                        </tr>
-                    <?php } ?>
-                    </tbody>
-                </table>
-            </div>
+            <?php
+            $pendingRows = array();
+            foreach ($pending as $migration) {
+                $pendingRows[] = array(
+                    'update' => DatabaseTools::title(MigrationRunner::coreDir(), (string) $migration),
+                    'file'   => array('html' => '<code>' . osc_esc_html((string) $migration) . '</code>', 'class' => 'text-muted'),
+                );
+            }
+            osc_admin_table(array('update' => __('Update'), 'file' => __('File')), $pendingRows); ?>
             <?php osc_admin_action_section(array(
                 'actions' => array(array(
                     'label'   => __('Run database update'),
@@ -109,48 +99,39 @@ $groups = array(
                     'help'    => __('The same update the command line runs with db:upgrade. On a large site it can take a few minutes.'),
                 )),
             )); ?>
-        </div>
+            <?php osc_admin_section_close(); ?>
     <?php } ?>
 
     <?php if (is_array($repair)) { ?>
-        <?php osc_admin_form_section(__('Repair result'), array('spaced' => true)); ?>
+        <?php osc_admin_section(__('Repair result')); ?>
         <?php if ($repair['ran'] === array() && $repair['failed'] === array()) { ?>
-            <p class="text-muted"><?php _e('Nothing needed repairing.'); ?></p>
+            <?php osc_admin_empty(array('title' => __('Nothing needed repairing.'))); ?>
         <?php } else { ?>
-            <div class="table-responsive">
-                <table class="table sysinfo-table-wide">
-                    <thead>
-                    <tr>
-                        <th class="col-status"><?php _e('Result'); ?></th>
-                        <th><?php _e('Change made'); ?></th>
-                    </tr>
-                    </thead>
-                    <tbody>
-                    <?php foreach ($repair['failed'] as $query) { ?>
-                        <tr>
-                            <td class="col-status"><?php osc_admin_status('failed', __('Failed')); ?></td>
-                            <td><code><?php echo osc_esc_html(trim(preg_replace('/\s+/', ' ', (string) $query))); ?></code></td>
-                        </tr>
-                    <?php } ?>
-                    <?php foreach ($repair['ran'] as $query) { ?>
-                        <tr>
-                            <td class="col-status"><?php osc_admin_status('active', __('Done')); ?></td>
-                            <td><code><?php echo osc_esc_html(trim(preg_replace('/\s+/', ' ', (string) $query))); ?></code></td>
-                        </tr>
-                    <?php } ?>
-                    </tbody>
-                </table>
-            </div>
+            <?php
+            $repairRows = array();
+            foreach ($repair['failed'] as $query) {
+                $repairRows[] = array('result' => array('status' => array('failed', __('Failed'))), 'change' => array('html' => '<code>' . osc_esc_html(trim(preg_replace('/\s+/', ' ', (string) $query))) . '</code>'));
+            }
+            foreach ($repair['ran'] as $query) {
+                $repairRows[] = array('result' => array('status' => array('active', __('Done'))), 'change' => array('html' => '<code>' . osc_esc_html(trim(preg_replace('/\s+/', ' ', (string) $query))) . '</code>'));
+            }
+            osc_admin_table(array(
+                'result' => array('label' => __('Result'), 'class' => 'col-status'),
+                'change' => __('Change made'),
+            ), $repairRows, array('class' => 'sysinfo-table-wide')); ?>
         <?php } ?>
+        <?php osc_admin_section_close(); ?>
     <?php } ?>
 
-    <div id="db-check">
+    <?php osc_admin_body_open(array('id' => 'db-check')); ?>
         <?php if ($error !== '') { ?>
-            <?php osc_admin_form_section(__('Check and repair'), array('spaced' => true)); ?>
+            <?php osc_admin_section(__('Check and repair')); ?>
             <?php osc_admin_verdict(array(array('tone' => 'danger', 'text' => sprintf(__('Could not read the schema: %s'), $error)))); ?>
+            <?php osc_admin_section_close(); ?>
         <?php } elseif ($findings === array()) { ?>
-            <?php osc_admin_form_section(__('Check and repair'), array('spaced' => true)); ?>
-            <p class="text-muted mb-0"><?php _e('Everything matches. Nothing to repair.'); ?></p>
+            <?php osc_admin_section(__('Check and repair')); ?>
+            <?php osc_admin_empty(array('title' => __('Everything matches. Nothing to repair.'))); ?>
+            <?php osc_admin_section_close(); ?>
         <?php } else { ?>
             <?php foreach ($groups as $group) { ?>
                 <?php $rows = array_values(array_filter($findings, static function ($f) use ($group) {
@@ -159,37 +140,27 @@ $groups = array(
                 <?php if ($rows === array()) {
                     continue;
                 } ?>
-                <?php osc_admin_form_section($group['title'], array('intro' => $group['intro'], 'spaced' => true)); ?>
-                <div class="table-responsive">
-                    <table class="table sysinfo-table-findings">
-                        <thead>
-                        <tr>
-                            <th><?php _e('Table'); ?></th>
-                            <th><?php _e('What'); ?></th>
-                            <?php if ($group['show_expected']) { ?>
-                                <th><?php _e('Shopclass expects'); ?></th>
-                            <?php } ?>
-                            <th><?php _e('Your database has'); ?></th>
-                        </tr>
-                        </thead>
-                        <tbody>
-                        <?php foreach ($rows as $f) { ?>
-                            <?php $isPrimary = $f['kind'] === SchemaDoctor::MISSING_INDEX && $f['name'] === 'PRIMARY'; ?>
-                            <tr>
-                                <td><code><?php echo osc_esc_html($f['table']); ?></code></td>
-                                <td><?php echo osc_esc_html($kindLabel($f));
-                                    if (!$isPrimary) { ?><br />
-                                    <code><?php echo osc_esc_html($f['name']); ?></code>
-                                <?php } ?></td>
-                                <?php if ($group['show_expected']) { ?>
-                                    <td class="text-muted"><?php echo osc_esc_html($f['declared']); ?></td>
-                                <?php } ?>
-                                <td class="text-muted"><?php echo osc_esc_html($foundText($f)); ?></td>
-                            </tr>
-                        <?php } ?>
-                        </tbody>
-                    </table>
-                </div>
+                <?php osc_admin_section($group['title'], array('intro' => $group['intro'])); ?>
+                <?php
+                $findingRows = array();
+                foreach ($rows as $f) {
+                    $isPrimary = $f['kind'] === SchemaDoctor::MISSING_INDEX && $f['name'] === 'PRIMARY';
+                    $findingRows[] = array(
+                        'table'    => array('html' => '<code>' . osc_esc_html($f['table']) . '</code>'),
+                        'what'     => array('html' => osc_esc_html($kindLabel($f)) . ($isPrimary ? '' : '<br /><code>' . osc_esc_html($f['name']) . '</code>')),
+                        'expected' => array('html' => osc_esc_html($f['declared']), 'class' => 'text-muted'),
+                        'found'    => array('html' => osc_esc_html($foundText($f)), 'class' => 'text-muted'),
+                    );
+                }
+                $findingCols = array(
+                    'table' => __('Table'),
+                    'what'  => __('What'),
+                );
+                if ($group['show_expected']) {
+                    $findingCols['expected'] = __('Shopclass expects');
+                }
+                $findingCols['found'] = __('Your database has');
+                osc_admin_table($findingCols, $findingRows, array('class' => 'sysinfo-table-findings')); ?>
                 <?php if (!empty($group['repair'])) { ?>
                     <?php osc_admin_action_section(array(
                         'actions' => array(array(
@@ -201,9 +172,39 @@ $groups = array(
                         )),
                     )); ?>
                 <?php } ?>
+                <?php osc_admin_section_close(); ?>
             <?php } ?>
         <?php } ?>
-    </div>
+    <?php osc_admin_body_close(); ?>
+
+    <?php if (isset($env['facet_ready'])) { ?>
+        <?php $facet = DatabaseTools::facetStatus($env); ?>
+            <?php osc_admin_section(__('Listing filter index'), array('id' => 'db-facet')); ?>
+            <p class="text-muted"><?php echo osc_esc_html($facet['text']); ?></p>
+            <?php if ($facet['note'] !== '') { ?>
+                <p class="text-muted small"><?php echo osc_esc_html($facet['note']); ?></p>
+            <?php } ?>
+            <?php osc_admin_action_section(array(
+                'actions' => array(array(
+                    'label'   => __('Rebuild filter index'),
+                    'icon'    => 'bi-arrow-repeat',
+                    'variant' => 'primary',
+                    'confirm' => '#db-facet-dialog',
+                    'help'    => __('Searches keep working while it rebuilds.'),
+                )),
+            )); ?>
+            <?php osc_admin_section_close(); ?>
+        <?php osc_admin_confirm_dialog(array(
+            'id'      => 'db-facet-dialog',
+            'tone'    => 'plain',
+            'method'  => 'post',
+            'url'     => $self,
+            'fields'  => array('facet_rebuild' => '1'),
+            'title'   => __('Rebuild the filter index?'),
+            'text'    => __('It rebuilds in the background, a batch of listings at a time. On a large site it can take a while.'),
+            'confirm' => __('Rebuild'),
+        )); ?>
+    <?php } ?>
 
     <?php if ($canRepair) { ?>
         <?php osc_admin_confirm_dialog(array(

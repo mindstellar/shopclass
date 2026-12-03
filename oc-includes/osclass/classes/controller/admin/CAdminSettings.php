@@ -56,10 +56,8 @@ class CAdminSettings
                 $do = new CAdminSettingsPermalinks();
                 break;
             case ('spamNbots'):
-            case ('akismet_post'):
             case ('recaptcha_post'):
             case ('alerts_post'):
-            case ('messages_post'):
             case ('limits_post'):
             case ('login_throttle_post'):
             case ('login_throttle_reset'):
@@ -82,7 +80,12 @@ class CAdminSettings
             case ('keyword_block_delete'):
             case ('keyword_block_import_post'):
             case ('keyword_block_prefs_post'):
+            case ('akismet_post'):
                 $do = new CAdminSettingsKeywordBlock();
+                break;
+            // An old form posting this action saves the message rules on Listings › Messages.
+            case ('messages_post'):
+                $do = new CAdminMessages();
                 break;
             case ('currencies'):
                 $do = new CAdminSettingsCurrencies();
@@ -94,6 +97,7 @@ class CAdminSettings
             case ('billing_upgrades_post'):
             case ('billing_limits_post'):
             case ('billing_receipts_post'):
+            case ('billing_shop_post'):
                 $do = new CAdminSettingsBilling();
                 break;
             case ('mailserver'):

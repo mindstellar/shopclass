@@ -18,7 +18,7 @@ If you wrote for Osclass, you already know most of this.
 
 Worth knowing before you port something:
 
-- **PHP 8 throughout.** The floor is 8.0. Code that relied on PHP 7 leniency
+- **PHP 8 throughout.** The floor is 8.2. Code that relied on PHP 7 leniency
   (implicit type juggling, dynamic properties, `create_function`) will fatal.
 - **jQuery is not loaded for you.** The admin panel is Bootstrap 5 and registers
   `bootstrap5`, `popper` and `sortablejs`; the front end loads nothing by
@@ -46,15 +46,19 @@ Worth knowing before you port something:
 | Run your code inside core | [Hooks and filters](/docs/developers/hooks/) |
 | Find the `osc_*` helper for a job | [Helper functions](/docs/developers/helpers/) |
 | Know which core class to call, and where hooks fire | [Architecture](/docs/developers/architecture/) |
+| Report tax per line and ask for a tax number at checkout | [Tax per line and checkout fields](/docs/developers/shop-tax/) |
 | Add a page of your own | [Routes](/docs/developers/routes/) |
 | Add admin screens | [Administrator menus](/docs/developers/admin-menus/) |
 | Add an admin settings page | [Settings pages](/docs/developers/settings-pages/) |
+| Lay out an admin screen | [Admin screens](/docs/developers/admin-screens/) |
 | Build an admin add/edit screen | [Admin editors](/docs/developers/admin-editors/) |
 | Take payments | [Payment gateways](/docs/developers/payment-gateways/) |
 | Call another service over HTTPS | [HTTP client](/docs/developers/http-client/) |
 | Add toolbar shortcuts | [Admin toolbar](/docs/developers/admin-toolbar/) |
+| Show a warning in the admin bell | [Admin notices](/docs/developers/admin-notices/) |
 | Load CSS and JavaScript | [Scripts and styles](/docs/developers/scripts-and-styles/) |
 | Host core's own pages in your theme | [Theme chrome](/docs/developers/theme-chrome/) |
+| Let owners customise a theme with a live preview | [Customiser](/docs/developers/customiser/) |
 | Style the account and sign-in pages | [Account pages](/docs/developers/account-pages/) |
 | Extend a theme without forking it | [Child themes](/docs/developers/child-themes/) |
 | Show distance search in a theme | [Distance search in themes](/docs/developers/distance-search/) |
@@ -63,6 +67,7 @@ Worth knowing before you port something:
 | Style the e-mails the site sends, or e-mail the site owner | [E-mail layout](/docs/developers/email-layout/) |
 | Run slow work out of the request | [Background jobs](/docs/developers/jobs/) |
 | Keep a small value, flag or lock without a table | [Key-value store](/docs/developers/kv-store/) |
+| Price a cart, add shipping, tax or discounts, hear order events | [Cart hooks in Billing](https://github.com/mindstellar/shopclass/blob/develop/docs/BILLING.md#cart-hooks) |
 | Keep a search filter working in saved alerts | [Saved-search alerts](/docs/developers/alerts/) |
 | Bring listings in from elsewhere | [Importing listings](/docs/developers/importing-listings/) |
 | Call the site from another program | [REST API](/docs/developers/api/) |

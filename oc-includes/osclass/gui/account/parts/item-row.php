@@ -20,12 +20,15 @@ if (!defined('ABS_PATH')) {
  *
  * Badges are ['label', 'class']; meta entries are ['text'] with an optional 'url' or
  * 'datetime'; actions are ['label', 'url', 'class', 'confirm'], plus 'method' => 'post'
- * with 'fields' for a form, and 'group' => 'promote' for the paid upgrades line.
+ * with 'fields' for a form, 'group' => 'promote' for the paid upgrades line, and
+ * 'primary' => true for the one action the row should lead with.
  */
 
 $rowOwned   = isset($rowOwned) ? (bool) $rowOwned : true;
 $rowContext = isset($rowContext) ? (string) $rowContext : ($rowOwned ? 'user_items' : 'public_profile');
 $rowItem    = osc_item();
+$rowAlert   = $rowContext === 'alert' ? \mindstellar\search\AlertEnvelope::productOf((string) osc_alert_field('s_search')) : null;
+$rowPrice   = (string) osc_apply_filter('listing_row_price', osc_item_formatted_variant_price($rowAlert['variant'] ?? null), $rowItem, $rowContext);
 
 $rowBadges = array();
 if ($rowOwned) {
@@ -130,5 +133,5 @@ $rowActions = (array) osc_apply_filter('listing_row_actions', $rowActions, $rowI
         <?php require __DIR__ . '/row-actions.php'; ?>
     </div>
 
-    <p class="oe-price"><?php echo osc_esc_html(osc_item_formatted_price()); ?></p>
+    <p class="oe-price"><?php echo osc_esc_html($rowPrice); ?></p>
 </li>

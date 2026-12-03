@@ -128,6 +128,29 @@
   object-position: top;
 }
 
+// A plugin icon is a fixed tile, whatever its art: full-bleed squares and rounded or padded
+// icons all sit in the same clipped, bordered box, level with the name beside it.
+.osc-pkg-list:not(.osc-pkg-list--themes) .osc-pkg-art,
+.market-app:not([data-type="theme"]) .market-card .market-card-thumb-btn {
+  aspect-ratio: 1;
+  background-color: var(--osc-bench-sunk);
+  border: 1px solid var(--osc-rule);
+  border-radius: $border-radius-lg;
+  box-sizing: border-box;
+  inline-size: 3.5rem;
+  margin: .85rem 0 0 1rem;
+  overflow: hidden;
+
+  .osc-thumb {
+    box-sizing: border-box;
+    padding: .375rem;
+  }
+
+  .osc-thumb-letter {
+    font-size: 1.5rem;
+  }
+}
+
 // The details wrapper lays out nothing itself: its parts are placed on the card's grid.
 .osc-pkg-main {
   display: contents;
@@ -150,6 +173,12 @@
 }
 
 .osc-pkg-note {
+  align-self: start;
+  grid-area: note;
+}
+
+// A note followed by more (the pending-update line) shares the one note cell.
+.osc-pkg-notes {
   align-self: start;
   grid-area: note;
 }
@@ -211,9 +240,7 @@
   color: var(--osc-ink-muted);
   font-size: $font-size-label; // Label
   margin: .2rem 0 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  overflow-wrap: break-word;
 
   a {
     color: inherit;
@@ -245,6 +272,8 @@
 .osc-pkg-note {
   font-size: $font-size-label;
   margin: .35rem 0 0;
+  overflow-wrap: break-word;
+  white-space: normal;
 
   &.osc-pkg-note--info {
     color: var(--osc-ink-muted);
@@ -336,5 +365,109 @@
   .osc-pkg-danger {
     flex-basis: 100%;
     margin-inline-start: 0;
+  }
+}
+
+// Installed plugins as a data table (Name / Version / Status / Actions).
+.plugins-table {
+  .plugin-name {
+    font-size: 1rem;
+  }
+
+  .plugin-desc,
+  .plugin-by {
+    color: var(--osc-ink-muted);
+    display: block;
+    font-weight: 400;
+    font-size: $font-size-label;
+    margin: .2rem 0 0;
+    max-inline-size: 60ch;
+  }
+
+  .plugin-desc {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .plugin-links {
+    margin-block-start: .35rem;
+  }
+
+  // Table link colours must not reach the buttons in the Actions cell.
+  .col-actions a.btn {
+    color: var(--bs-btn-color);
+
+    &:hover,
+    &:focus-visible {
+      color: var(--bs-btn-hover-color);
+    }
+  }
+
+  .col-actions .osc-pkg-actions {
+    border: 0;
+    justify-content: flex-end;
+    margin: 0;
+    padding: 0;
+  }
+
+  .osc-pkg-note {
+    font-size: $font-size-label;
+    margin: .2rem 0 0;
+    padding-inline: 0;
+
+    a {
+      color: inherit;
+    }
+  }
+}
+
+// Table links have no underline, but this one sits inside coloured text and needs it.
+#upload-plugins .plugins-table .osc-pkg-note a {
+  text-decoration-line: underline;
+}
+
+// The table sits in #upload-plugins and #datatablesForm, whose phone rules both label cells.
+#upload-plugins #datatablesForm .plugins-table tbody tr {
+  @media (max-width: 768px) {
+    td:is(.col-name, .col-status)::before {
+      content: none;
+    }
+
+    td.col-version::before {
+      content: attr(data-col-name) " ";
+    }
+
+    // On a phone the name leads the card and the status takes its own line under it.
+    td.col-status {
+      flex: 0 0 100%;
+      min-inline-size: 0;
+      order: 2;
+    }
+
+    td.col-name {
+      font-size: inherit;
+    }
+  }
+}
+
+// State and site-mode badges in the plugins Status cell: one per line.
+.osc-pkg-badges {
+  align-items: flex-start;
+  display: flex;
+  flex-direction: column;
+  gap: .25rem;
+}
+
+// The pending-update button sits right under the name.
+.osc-pkg-note[data-market-update-note] {
+  margin-block: .35rem;
+
+  .market-card-action {
+    margin: 0;
+  }
+
+  .market-card-reason {
+    margin: .25rem 0 0;
   }
 }

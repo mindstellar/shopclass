@@ -56,14 +56,15 @@ function _alert_email_recipient($user, $ads, $s_search)
  *
  * @see \mindstellar\mail\CoreEmails::alertDeliver()
  */
-function _alert_email_deliver($user, $title, $body)
+function _alert_email_deliver($user, $title, $body, ?string $locale = null)
 {
-    \mindstellar\mail\CoreEmails::alertDeliver($user, $title, $body);
+    \mindstellar\mail\CoreEmails::alertDeliver($user, $title, $body, $locale);
 }
 
 /**
  * Email one subscriber the hourly digest of new listings matching their saved search.
  *
+ * @deprecated since 7.1.0, removed in 8.0
  * @see \mindstellar\mail\CoreEmails::alertHourly()
  */
 function fn_alert_email_hourly($user, $ads, $s_search, $items, $totalItems)
@@ -312,11 +313,19 @@ function fn_email_warn_expiration($aItem)
 }
 
 osc_add_hook('hook_email_warn_expiration', 'fn_email_warn_expiration');
+osc_add_hook('billing_order_placed', array(\mindstellar\billing\Receipts::class, 'afterPlaced'));
+osc_add_hook('billing_order_shipped', array(\mindstellar\billing\Receipts::class, 'afterShipped'));
+osc_add_hook('billing_shipment_add_after', array(\mindstellar\billing\Receipts::class, 'afterShipmentAdded'));
+osc_add_hook('billing_order_delivered', array(\mindstellar\billing\Receipts::class, 'afterDelivered'));
+osc_add_hook('billing_order_cancelled', array(\mindstellar\billing\Receipts::class, 'afterCancelled'));
+osc_add_hook('billing_order_refunded', array(\mindstellar\billing\Receipts::class, 'afterRefunded'));
+osc_add_hook('billing_document_issued', array(\mindstellar\billing\Receipts::class, 'afterDocumentIssued'));
 
 /**
  * Report the outcome of an automatic core upgrade to every administrator.
  *
  * @see \mindstellar\mail\CoreEmails::autoUpgrade()
+ * @deprecated since 7.1.0, removed in 8.0
  */
 function fn_email_auto_upgrade($result)
 {

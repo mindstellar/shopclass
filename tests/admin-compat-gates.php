@@ -133,9 +133,9 @@ $flashes = gate_drive('CAdminAppearance', 'activate', array('theme' => 'toonew')
 pin('a theme that needs a newer Shopclass is refused with the reason', array('Requires Shopclass 99.0.0 or newer (you have 9.9.9).'), $flashes);
 pin('...and is not made the theme', false, isset($GLOBALS['prefs']['theme']));
 
-harness_section('turning a plugin on');
-$flashes = gate_drive('CAdminPlugins', 'enable', array('plugin' => 'toonew/index.php'));
-pin('a plugin that needs a newer Shopclass is refused with the reason', array('Requires Shopclass 99.0.0 or newer (you have 9.9.9).'), $flashes);
+harness_section('the plugin install frame');
+$flashes = gate_drive('CAdminPlugins', 'error_plugin', array('plugin' => 'toonew/index.php'));
+pin('a plugin that needs a newer Shopclass is refused before its file is loaded', array('Requires Shopclass 99.0.0 or newer (you have 9.9.9).'), $flashes);
 
 unlink($GLOBALS['pluginsDir'] . 'toonew/index.php');
 rmdir($GLOBALS['pluginsDir'] . 'toonew');

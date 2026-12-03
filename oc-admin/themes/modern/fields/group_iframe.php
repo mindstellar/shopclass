@@ -22,7 +22,6 @@ $groupSlug = $group['s_slug'] ?? '';
 $groupMeta = (isset($group['s_meta']) && $group['s_meta'] !== '') ? json_decode($group['s_meta'], true) : array();
 $isPlaceable = is_array($groupMeta) && !empty($groupMeta['placeable']);
 ?>
-<!-- field group frame -->
 <div id="edit-field-group-frame" class="card custom-field-frame">
     <div class="form-horizontal">
         <form id="edit_group_form" action="<?php echo osc_admin_base_url(true); ?>" method="post">
@@ -32,7 +31,7 @@ $isPlaceable = is_array($groupMeta) && !empty($groupMeta['placeable']);
             <h3 class="card-header"><?php _e('Edit field group'); ?></h3>
             <fieldset>
                 <div class="card-body">
-                    <?php osc_admin_form_row_open(__('Group name')); ?>
+                    <?php osc_admin_form_row_open(__('Group name'), array('for' => 'group_name')); ?>
                             <?php osc_admin_text(array(
                                 'row'   => false,
                                 'id'    => 'group_name',
@@ -41,7 +40,7 @@ $isPlaceable = is_array($groupMeta) && !empty($groupMeta['placeable']);
                                 'attrs' => array('autocomplete' => 'off'),
                             )); ?>
                     <?php osc_admin_form_row_close(); ?>
-                    <?php osc_admin_form_row_open(__('Identifier name')); ?>
+                    <?php osc_admin_form_row_open(__('Identifier name'), array('for' => 'field-group_slug')); ?>
                             <?php osc_admin_text(array(
                                 'row'   => false,
                                 'name'  => 'group_slug',
@@ -49,10 +48,13 @@ $isPlaceable = is_array($groupMeta) && !empty($groupMeta['placeable']);
                             )); ?>
                             <p class="help-inline"><?php _e('Only alphanumeric characters are allowed [a-z0-9_-]'); ?></p>
                     <?php osc_admin_form_row_close(); ?>
-                    <?php osc_admin_form_row_open(''); ?>
-                            <label><input type="checkbox" name="group_placeable" value="1"<?php echo $isPlaceable ? ' checked' : ''; ?> />
-                                <span><?php _e('Available as a block (place this form on pages and layouts)'); ?></span></label>
-                    <?php osc_admin_form_row_close(); ?>
+                    <?php osc_admin_checkbox(array(
+                        'name'    => 'group_placeable',
+                        'id'      => 'group_placeable',
+                        'value'   => '1',
+                        'checked' => $isPlaceable,
+                        'label'   => __('Available as a block (place this form on pages and layouts)'),
+                    )); ?>
                     <?php osc_admin_tree_picker(array(
                         'id'         => 'group_cat_tree',
                         'intro'      => __('Select the categories where you want to apply this group:'),
@@ -68,7 +70,6 @@ $isPlaceable = is_array($groupMeta) && !empty($groupMeta['placeable']);
         </form>
     </div>
 </div>
-<!-- /field group frame -->
 <script type="text/javascript">
     (function () {
         if (typeof oscTreeview === 'function') {
@@ -110,10 +111,10 @@ $isPlaceable = is_array($groupMeta) && !empty($groupMeta['placeable']);
                     if (window.cfCloseDrawer) { window.cfCloseDrawer(); }
                     else { var frame = document.getElementById('edit-field-group-frame'); if (frame) { frame.remove(); } }
                 } else {
-                    setJsMessage('error', (ret && ret.error) || '<?php echo osc_esc_js(__('Ajax error, try again.')); ?>');
+                    setJsMessage('error', (ret && ret.error) || '<?php echo osc_esc_js(__('The request failed. Check your connection and try again.')); ?>');
                 }
             }).catch(function () {
-                setJsMessage('error', '<?php echo osc_esc_js(__('Ajax error, try again.')); ?>');
+                setJsMessage('error', '<?php echo osc_esc_js(__('The request failed. Check your connection and try again.')); ?>');
             });
         });
     })();

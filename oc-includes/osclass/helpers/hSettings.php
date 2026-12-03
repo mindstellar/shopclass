@@ -39,19 +39,53 @@ if (!function_exists('osc_register_settings_page')) {
     /**
      * Declare a settings page. Thin wrapper over SettingsPageRegistry::register().
      *
-     * See SettingsPageRegistry::register() for the $spec shape.
+     * See SettingsPageRegistry::register() for the $spec shape. A refused declaration
+     * from a plugin or theme is logged and left out, with a notice for the admin, so the
+     * site stays up; one from core still throws.
      *
      * @param string $id   Namespaced slug, usually the plugin's own.
      * @param array  $spec Page specification.
      *
      * @return void
+     * @throws InvalidArgumentException on a refused declaration made by core.
      */
     function osc_register_settings_page($id, $spec)
     {
-        SettingsPageRegistry::getInstance()->register($id, $spec);
+        try {
+            SettingsPageRegistry::getInstance()->register($id, $spec);
+        } catch (InvalidArgumentException $e) {
+            $owner = Plugins::currentOwner();
+            if ($owner === null) {
+                throw $e;
+            }
+            error_log(sprintf('Shopclass: %s "%s" settings page "%s" left out: %s', $owner[0], $owner[1], $id, $e->getMessage()));
+            SettingsPageRegistry::getInstance()->refuse((string)$id, $owner[1], $owner[0], $e->getMessage());
+
+            return;
+        }
         // A theme declares its pages after admin_menu_init has run, so add the entry now.
         if (SettingsPageRegistry::getInstance()->menuReady() && function_exists('osc_settings_menu_init')) {
             osc_settings_menu_init();
+        }
+    }
+}
+
+if (!function_exists('osc_settings_refused_notices')) {
+    /**
+     * Show a callout on the dashboard, Plugins and Appearance for each settings page left out.
+     *
+     * @return void
+     */
+    function osc_settings_refused_notices()
+    {
+        if (!in_array(Params::getParamString('page'), array('', 'main', 'plugins', 'appearance'), true)) {
+            return;
+        }
+        foreach (SettingsPageRegistry::getInstance()->refused() as $page) {
+            $text = $page['kind'] === 'theme'
+                ? __('The %1$s theme has a settings page Shopclass cannot load, so it is left out: %2$s. Update the theme or switch to another one.')
+                : __('The %1$s plugin has a settings page Shopclass cannot load, so it is left out: %2$s. Update or deactivate the plugin.');
+            osc_admin_callout('warning', sprintf($text, $page['owner'], $page['error']));
         }
     }
 }
@@ -923,13 +957,22 @@ if (!function_exists('osc_settings_menu_init')) {
             if ($page['menu'] === '') {
                 continue;
             }
-            osc_add_admin_submenu_page(
-                $page['menu'],
+            // While billing is off, add_submenu() moves a Billing page under its heading in Settings.
+            $menu = $page['menu'];
+            $add  = static fn () => osc_add_admin_submenu_page(
+                $menu,
                 $page['menu_title'],
                 osc_settings_page_url($id),
                 'settings-page-' . $id,
-                $page['capability']
+                $page['capability'],
+                $menu === 'settings' && $page['group'] !== '' ? 'settings_group_' . $page['group'] : null
             );
+            // Added as the declaring plugin's own entry, so the Plugins menu groups it there.
+            if (($page['plugin'] ?? '') !== '') {
+                Plugins::runAs('plugin', $page['plugin'], $add);
+            } else {
+                $add();
+            }
         }
         SettingsPageRegistry::getInstance()->menuReady(true);
     }
@@ -969,5 +1012,19 @@ if (!function_exists('osc_category_mode')) {
         return CategoryModes::modeFor($value, $categoryId);
     }
 }
+
+if (!function_exists('osc_admin_captcha_settings_path')) {
+    /**
+     * The menu path to the Captcha settings, built from the menu's own names.
+     *
+     * @return string
+     */
+    function osc_admin_captcha_settings_path(): string
+    {
+        return implode(' › ', array(__('Settings'), __('Security'), __('Captcha')));
+    }
+}
+
+osc_add_hook('admin_page_header', 'osc_settings_refused_notices', 10);
 
 /* file end: ./oc-includes/osclass/helpers/hSettings.php */

@@ -14,12 +14,16 @@
 
 use mindstellar\admin\ListPaging;
 use mindstellar\auth\Actor;
+use mindstellar\billing\OrderStore;
 use mindstellar\exception\BlockedException;
 use mindstellar\exception\InvalidException;
 use mindstellar\exception\RefusedException;
+use mindstellar\listing\ListingStatus;
+use mindstellar\search\AlertEnvelope;
 use mindstellar\search\UserAlerts;
 use mindstellar\user\AccountInput;
 use mindstellar\user\AccountService;
+use mindstellar\user\AddressBook;
 use mindstellar\user\Usernames;
 use mindstellar\utility\AjaxResponse;
 
@@ -30,7 +34,7 @@ class CWebUser extends WebSecBaseModel
 {
     use \mindstellar\base\ActionMap;
 
-    /** Each action and the method that answers it; any other action does nothing. */
+    /** Each action and the method that answers it; any other named action nothing answered is a 404. */
     private const ACTIONS = array(
         'dashboard'            => 'dashboard',
         'profile'              => 'profile',
@@ -46,6 +50,8 @@ class CWebUser extends WebSecBaseModel
         'items'                => 'items',
         'unsub_alert'          => 'unsubscribeAlert',
         'export'               => 'export',
+        'addresses'            => 'addresses',
+        'addresses_post'       => 'addressesPost',
         'api_access'           => 'apiAccessPage',
         'api_access_post'      => 'apiAccessPagePost',
         'delete'               => 'deleteForm',
@@ -77,8 +83,14 @@ class CWebUser extends WebSecBaseModel
     {
         $method = $this->actionMethod(null);
         if ($method === null) {
+            // A plugin may answer its own action from the init_user hook; only an action nothing answered is a 404.
+            if (is_string($this->action) && $this->action !== '' && !headers_sent() && (int) ob_get_length() === 0) {
+                $this->do404();
+            }
+
             return;
         }
+        $this->redirectShopperHome();
 
         $this->$method();
     }
@@ -88,6 +100,14 @@ class CWebUser extends WebSecBaseModel
      */
     private function dashboard(): void
     {
+        if (osc_is_shopper()) {
+            $orders = osc_billing_enabled() ? OrderStore::forUser((int) osc_logged_user_id(), 5) : array();
+            $this->_exportVariableToView('orders', $orders);
+            $this->_exportVariableToView('items', array());
+            $this->doView(osc_locate_template(array('user-dashboard.php'), 'user-dashboard'));
+
+            return;
+        }
         $max_items =
             (Params::getParam('max_items') != '') ? Params::getParam('max_items') : 5;
         $aItems    =
@@ -166,14 +186,26 @@ class CWebUser extends WebSecBaseModel
     }
 
     /**
-     * The saved searches, each with its newest listings.
+     * The saved searches, each with its newest listings, and the product alerts, each with its
+     * product. A shopper sees only product alerts.
      */
     private function alerts(): void
     {
         $aAlerts = (new UserAlerts())->live((int) Session::getInstance()->_get('userId'));
         $user    =
             User::getInstance()->findByPrimaryKey(Session::getInstance()->_get('userId'));
+        $shopper = osc_is_shopper();
         foreach ($aAlerts as $k => $a) {
+            $product = AlertEnvelope::productOf((string) $a['s_search']);
+            if ($product !== null) {
+                $item = Item::getInstance()->findByPrimaryKey($product['listing']);
+                $aAlerts[$k]['items'] = is_array($item) && $item !== array() && ListingStatus::isLive($item) ? array($item) : array();
+                continue;
+            }
+            if ($shopper) {
+                unset($aAlerts[$k]);
+                continue;
+            }
             $search = \mindstellar\search\AlertReplay::search($a);
             if ($search === null) {
                 $aAlerts[$k]['items'] = array();
@@ -185,10 +217,91 @@ class CWebUser extends WebSecBaseModel
             $aAlerts[$k]['items'] = $search->doSearch();
         }
 
-        $this->_exportVariableToView('alerts', $aAlerts);
+        $this->_exportVariableToView('alerts', array_values($aAlerts));
         View::getInstance()->_reset('alerts');
         $this->_exportVariableToView('user', $user);
         $this->doView(osc_locate_template(array('user-alerts.php'), 'user-alerts'));
+    }
+
+    /**
+     * The address book; `edit` names the address the form opens with.
+     *
+     * @param array<string,mixed>|null $form   what was posted, shown again with $errors
+     * @param array<string,string>     $errors field => message
+     */
+    private function addresses(?array $form = null, array $errors = array()): void
+    {
+        if (!osc_address_book_enabled()) {
+            $this->do404();
+
+            return;
+        }
+        $addresses = (new AddressBook())->all((int) osc_logged_user_id());
+        $editing   = Params::getParamString('edit', false, false);
+        if ($form === null && $editing !== '') {
+            foreach ($addresses as $address) {
+                if ($address['id'] === $editing) {
+                    $form = $address;
+                }
+            }
+        }
+        $this->_exportVariableToView('addresses', $addresses);
+        $this->_exportVariableToView('address_form', $form ?? array());
+        $this->_exportVariableToView('address_errors', $errors);
+        $this->doView(osc_locate_template(array('user-addresses.php'), 'user-addresses'));
+    }
+
+    /**
+     * Save, delete or make default one address (`do`: save, delete, default).
+     */
+    private function addressesPost(): void
+    {
+        osc_csrf_check();
+        if (!osc_address_book_enabled()) {
+            $this->do404();
+
+            return;
+        }
+        $userId = (int) osc_logged_user_id();
+        $book   = new AddressBook();
+        $id     = Params::getParamString('id', false, false);
+        $form   = array('id' => $id);
+        foreach (array_keys(AddressBook::FIELDS) as $field) {
+            $form[$field] = Params::getParamString($field, false, false);
+        }
+        try {
+            switch (Params::getParamString('do', false, false)) {
+                case 'delete':
+                    $book->remove($userId, $id);
+                    osc_add_flash_ok_message(_m('The address has been deleted.'));
+                    break;
+                case 'default':
+                    $book->makeDefault($userId, $id);
+                    osc_add_flash_ok_message(_m('That is now your default address.'));
+                    break;
+                default:
+                    if ($id === '') {
+                        $book->add($userId, $form, Params::getParamString('default', false, false) === '1');
+                    } else {
+                        $book->update($userId, $id, $form);
+                    }
+                    osc_add_flash_ok_message(_m('The address has been saved.'));
+            }
+        } catch (InvalidException $e) {
+            $errors = array();
+            foreach ($e->errors() as $error) {
+                $errors[ltrim((string) $error['pointer'], '/')] = (string) $error['message'];
+            }
+            if (isset($errors[''])) {
+                osc_add_flash_error_message($errors['']);
+            }
+            $this->addresses($form, $errors);
+
+            return;
+        } catch (\mindstellar\exception\NotFoundException $e) {
+            osc_add_flash_error_message(_m('That address was not found.'));
+        }
+        $this->redirectTo(osc_user_addresses_url());
     }
 
     /**
@@ -211,6 +324,8 @@ class CWebUser extends WebSecBaseModel
             osc_add_flash_error_message($e->getMessage());
             $this->redirectTo(osc_change_user_email_url());
         }
+        // The same answer whether or not the address was free, so it does not reveal who has an account.
+        osc_add_flash_ok_message(_m('If that address is free, we sent a link to it.'));
         $this->redirectTo(osc_user_profile_url());
     }
 

@@ -32,30 +32,23 @@ $apiDate      = static function ($time): string {
         <?php osc_run_hook('account_page_before', 'user-api_access'); ?>
 
         <?php if ($apiNewKey !== '') { ?>
-            <section class="oe-panel">
-                <div class="oe-field">
-                    <label class="oe-label" for="osc-api-new-key"><?php echo osc_esc_html(_m('Your new key')); ?></label>
-                    <input class="oe-input" id="osc-api-new-key" type="text" readonly value="<?php echo osc_esc_html($apiNewKey); ?>"
-                           aria-describedby="osc-api-new-key-hint" />
-                    <p class="oe-hint" id="osc-api-new-key-hint"><?php echo osc_esc_html(
-                        _m('Copy it now and keep it secret. It is not shown again.')
-                    ); ?></p>
-                </div>
-            </section>
+            <?php osc_gui_panel_open(); ?>
+                <?php osc_gui_field('osc-api-new-key', _m('Your new key'), '<input class="oe-input" id="osc-api-new-key" type="text" readonly value="'
+                    . osc_esc_html($apiNewKey) . '" aria-describedby="osc-api-new-key-hint" />', _m('Copy it now and keep it secret. It is not shown again.')); ?>
+            <?php osc_gui_panel_close(); ?>
         <?php } ?>
 
         <p class="oe-muted"><?php echo osc_esc_html(
             _m('Apps you signed in to with this account, and keys you made for your own scripts. End any you do not recognise.')
         ); ?></p>
 
-        <?php if ($apiSessions === array()) { ?>
-            <p class="oe-empty"><?php echo osc_esc_html(_m('No app or key has access.')); ?></p>
-        <?php } else {
+        <?php if ($apiSessions === array()) {
+            osc_gui_empty(_m('No app or key has access.'));
+        } else {
             foreach ($apiSessions as $apiSession) {
                 $apiIsKey = $apiSession['type'] === 'key';
                 ?>
-                <section class="oe-panel">
-                    <h2><?php echo osc_esc_html($apiSession['label'] !== '' ? $apiSession['label'] : ($apiIsKey ? _m('Key') : _m('Signed-in app'))); ?></h2>
+                <?php osc_gui_panel_open($apiSession['label'] !== '' ? (string) $apiSession['label'] : ($apiIsKey ? _m('Key') : _m('Signed-in app'))); ?>
                     <p class="oe-meta">
                         <span class="oe-badge paid"><?php echo osc_esc_html($apiIsKey ? _m('Key') : _m('Signed in')); ?></span>
                         <?php if ($apiIsKey) { ?>
@@ -82,7 +75,7 @@ $apiDate      = static function ($time): string {
                                 echo osc_esc_html($apiIsKey ? _m('Revoke key') : _m('Sign out')); ?></button>
                         </form>
                     </div>
-                </section>
+                <?php osc_gui_panel_close(); ?>
             <?php }
             if (function_exists('osc_gui_print_confirm_script')) {
                 osc_gui_print_confirm_script();
@@ -97,32 +90,22 @@ $apiDate      = static function ($time): string {
                 <input type="hidden" name="do" value="create" />
                 <fieldset class="oe-group">
                     <legend><?php echo osc_esc_html(_m('Make a key')); ?></legend>
-                    <div class="oe-field">
-                        <label class="oe-label" for="osc-api-key-name"><?php echo osc_esc_html(_m('Name')); ?></label>
-                        <input class="oe-input" id="osc-api-key-name" type="text" name="name" maxlength="100" required
-                               aria-describedby="osc-api-key-name-hint" />
-                        <p class="oe-hint" id="osc-api-key-name-hint"><?php echo osc_esc_html(_m('So you know later what uses it.')); ?></p>
-                    </div>
-                    <div class="oe-field">
-                        <label class="oe-label" for="osc-api-key-expires"><?php echo osc_esc_html(_m('Last day it works')); ?></label>
+                    <?php osc_gui_field('osc-api-key-name', _m('Name'), '<input class="oe-input" id="osc-api-key-name" type="text" name="name" maxlength="100" required'
+                        . ' aria-describedby="osc-api-key-name-hint" />', _m('So you know later what uses it.')); ?>
+                    <?php osc_gui_field('osc-api-key-expires', _m('Last day it works'), static function (): void { ?>
                         <input class="oe-input" id="osc-api-key-expires" type="date" name="expires" required
                                min="<?php echo osc_esc_html(date('Y-m-d', time() + 86400)); ?>"
                                max="<?php echo osc_esc_html(date('Y-m-d', time() + 365 * 86400)); ?>" />
-                    </div>
+                    <?php }); ?>
                     <?php foreach ($apiKeyScopes as $apiScope => $apiScopeText) { ?>
                         <label class="oe-check">
                             <input type="checkbox" name="scopes[]" value="<?php echo osc_esc_html((string) $apiScope); ?>" />
                             <?php echo osc_esc_html($apiScopeText !== '' ? $apiScopeText : (string) $apiScope); ?>
                         </label>
                     <?php } ?>
-                    <div class="oe-field">
-                        <label class="oe-label" for="osc-api-key-password"><?php echo osc_esc_html(_m('Your password')); ?></label>
-                        <input class="oe-input" id="osc-api-key-password" type="password" name="password" autocomplete="current-password" required />
-                    </div>
+                    <?php osc_gui_field('osc-api-key-password', _m('Your password'), '<input class="oe-input" id="osc-api-key-password" type="password" name="password" autocomplete="current-password" required />'); ?>
                 </fieldset>
-                <div class="oe-actions">
-                    <button class="oe-btn" type="submit"><?php echo osc_esc_html(_m('Make key')); ?></button>
-                </div>
+                <?php osc_gui_actions(array(array('label' => _m('Make key')))); ?>
             </form>
         <?php } ?>
 

@@ -33,8 +33,12 @@ class Search extends DAO
     // Declares private static $instance; resetInstance() below replaces it.
     use \mindstellar\base\SharedInstance;
 
+    /** The highest search count cap; a larger one is lowered to it. */
+    public const COUNT_CAP_MAX = 100000;
+
     private SearchParts $parts;
     private $total_results;
+    private bool $total_capped = false;
     private $total_results_table;
     private $primeResources = true;
 
@@ -56,7 +60,7 @@ class Search extends DAO
         $this->total_results       = null;
         $this->total_results_table = null;
         $admin                     = defined('OC_ADMIN') && OC_ADMIN;
-        $this->parts->userLocale   = $admin ? osc_current_admin_locale() : osc_current_user_locale();
+        $this->parts->userLocale   = osc_current_ui_locale();
         if ($admin) {
             $this->addField(sprintf('%st_item_location.*', DB_TABLE_PREFIX));
         }
@@ -235,18 +239,21 @@ class Search extends DAO
      * $condition does. One filter per field: a second call replaces the typed rule but both
      * conditions apply, so filters() then reports raw SQL and a backend leaves the search to MySQL.
      *
+     * $countCondition is the text the count runs instead, matching the same listings; null = the same.
+     *
      * @param int                 $fieldId
-     * @param array<string,mixed> $filter    type, op and its values; see SearchFilters::$meta
+     * @param array<string,mixed> $filter         type, op and its values; see SearchFilters::$meta
      * @param string              $condition
+     * @param string|null         $countCondition
      *
      * @return void
      * @since 7.0.0
      */
-    public function addFieldFilter(int $fieldId, array $filter, string $condition): void
+    public function addFieldFilter(int $fieldId, array $filter, string $condition, ?string $countCondition = null): void
     {
         $condition                   = trim($condition);
         $this->parts->meta[$fieldId] = array('filter' => $filter, 'sql' => $condition);
-        $this->addConditions($condition);
+        $this->addPair($condition, $countCondition);
     }
 
     /**
@@ -268,20 +275,56 @@ class Search extends DAO
      * toJson() show them), so each value is type-checked and inlined: ints and finite
      * floats as they are, booleans as 1/0, null as NULL, strings escaped and quoted.
      * The fragment itself may hold no quotes, so every `?` in it is a placeholder.
+     * $countSql is the text the count runs instead, matching the same listings; its `?` are filled
+     * from the same $params, so it has as many as $sql, or none; null = the same text.
      *
-     * @param string                              $sql    e.g. 't_item.pk_i_id < ?'
+     * @param string                              $sql      e.g. 't_item.pk_i_id < ?'
      * @param array<int,int|float|string|bool|null> $params
+     * @param string|null                         $countSql
      *
      * @return void
-     * @throws InvalidArgumentException for a quote in $sql, a count that does not match, or a value of another type
+     * @throws InvalidArgumentException for a quote in $sql or $countSql, a count that does not match, or a value of another type
      */
-    public function addCondition(string $sql, array $params = array())
+    public function addCondition(string $sql, array $params = array(), ?string $countSql = null)
+    {
+        $params = array_values($params);
+        $page   = self::inline($sql, $params);
+        if ($countSql !== null && !str_contains($countSql, '?')) {
+            $count = self::inline($countSql, array());
+        } else {
+            $count = $countSql === null ? null : self::inline($countSql, $params);
+        }
+        $this->addPair($page, $count);
+    }
+
+    /**
+     * @param string      $page
+     * @param string|null $count
+     *
+     * @return void
+     */
+    private function addPair(string $page, ?string $count): void
+    {
+        if ($count === null) {
+            $this->addConditions($page);
+        } else {
+            $this->parts->plugin->addCondition($page, $count);
+        }
+    }
+
+    /**
+     * @param string                                $sql
+     * @param array<int,int|float|string|bool|null> $params
+     *
+     * @return string
+     * @throws InvalidArgumentException
+     */
+    private static function inline(string $sql, array $params): string
     {
         if (strpbrk($sql, "'\"\\`#") !== false || str_contains($sql, '--') || str_contains($sql, '/*')) {
             throw new InvalidArgumentException('Search::addCondition(): pass values in $params, not quoted in the SQL.');
         }
-        $parts  = explode('?', $sql);
-        $params = array_values($params);
+        $parts = explode('?', $sql);
         if (count($parts) - 1 !== count($params)) {
             throw new InvalidArgumentException('Search::addCondition(): ' . (count($parts) - 1) . ' placeholders, ' . count($params) . ' values.');
         }
@@ -297,7 +340,8 @@ class Search extends DAO
             };
             $out .= $parts[$i + 1];
         }
-        $this->addConditions($out);
+
+        return $out;
     }
 
     /**
@@ -509,20 +553,34 @@ class Search extends DAO
 
     /**
      * Count the matches without reading the rows; count() then returns it too.
-     * With $cached the total is kept apart from the page and the sort.
+     * With $cached the total is kept apart from the page and the sort. With $cap above 0
+     * it stops at $cap (at most COUNT_CAP_MAX) and totalCapped() says whether there were more.
      *
      * @return int
      */
-    public function countMatches(bool $cached = false): int
+    public function countMatches(bool $cached = false, int $cap = 0): int
     {
         $dao   = $this->pluginDao();
-        $total = fn (): int => SearchExecutor::total(SearchCompiler::count(SearchCompiler::results($this->parts, $dao, true)));
+        $cap   = min($cap, self::COUNT_CAP_MAX);
+        $limit = $cap > 0 ? $cap + 1 : 0;
+        $total = fn (): int => SearchExecutor::total(SearchCompiler::count(SearchCompiler::results($this->parts, $dao, true), $limit));
         if (!$cached) {
-            return $this->total_results = $total();
+            $found = $total();
+        } else {
+            $key   = 'total|' . osc_current_user_locale() . '|' . ($limit > 0 ? 'cap' . $limit . '|' : '') . SearchRecord::encodeMatching($this->parts);
+            $found = (int) \mindstellar\cache\CacheGroup::remember('search', $key, $total);
         }
-        $key = 'total|' . osc_current_user_locale() . '|' . SearchRecord::encodeMatching($this->parts);
+        $this->total_capped = $cap > 0 && $found > $cap;
 
-        return $this->total_results = (int) \mindstellar\cache\CacheGroup::remember('search', $key, $total);
+        return $this->total_results = $this->total_capped ? $cap : $found;
+    }
+
+    /**
+     * Whether the last countMatches() stopped at its cap, so there are more matches than it gave.
+     */
+    public function totalCapped(): bool
+    {
+        return $this->total_capped;
     }
 
     /**
@@ -547,7 +605,7 @@ class Search extends DAO
         $mainError = false;
         $dao = $this->pluginDao();
         try {
-            $items = SearchExecutor::rows(SearchCompiler::results($this->parts, $dao));
+            $items = SearchExecutor::page($this->parts, $dao);
         } catch (DbException $e) {
             $items     = array();
             $mainError = true;
@@ -762,6 +820,24 @@ class Search extends DAO
     public function nearPoint(): ?array
     {
         return $this->parts->radius->recorded();
+    }
+
+    /**
+     * Keep only listings whose point is inside this box. West past east crosses the date line.
+     */
+    public function inBox(float $west, float $south, float $east, float $north): void
+    {
+        $this->parts->box->within($west, $south, $east, $north);
+    }
+
+    /**
+     * The box set by inBox(), or null.
+     *
+     * @return array{west:float,south:float,east:float,north:float}|null
+     */
+    public function box(): ?array
+    {
+        return $this->parts->box->recorded();
     }
 
     /**

@@ -52,6 +52,7 @@ register_shutdown_function(static function () use ($lwRoot): void {
 require_once __DIR__ . '/../lib/scratchdb.php';
 
 $admin = scratchdb_session('osc_models_api_listing_writes');
+scratchdb_pin_site_mode($admin, 'classifieds');
 
 foreach (array(
     'OSC_CACHE_TTL'   => 60,
@@ -120,6 +121,7 @@ require_once ABS_PATH . 'oc-includes/osclass/helpers/hApi.php';
 use mindstellar\api\ApiServices;
 use mindstellar\api\auth\UserRows;
 use mindstellar\api\identity\WebIdentity;
+use mindstellar\api\Problem;
 use mindstellar\api\ratelimit\RateLimiter;
 use mindstellar\api\ratelimit\RatePolicy;
 use mindstellar\api\read\SiteFacts;
@@ -183,7 +185,7 @@ final class WriteLinks implements Links
         return 'http://localhost/api/' . ($version ?? 'v1') . '/' . $path;
     }
 
-    public function price(?int $micros, string $symbol): string
+    public function price(?int $micros, string $symbol, ?string $code = null): string
     {
         return '';
     }
@@ -370,7 +372,7 @@ pin('a region of another country or a city of another region answers mismatch', 
     $placeError($call('POST', 'listings', $listing(array('region_id' => $otherRegion)), $sueToken)),
     $placeError($call('POST', 'listings', $listing(array('city_id' => $otherCity)), $sueToken)),
 ));
-pin('ItemActions\' own refusal is 422 with its message', array(422, 'Description too short (en_US).'), (static fn (Response $r): array => array($r->status(), $r->body()['errors'][0]['message'] ?? null))($call('POST', 'listings', $listing(array('description' => 'ab')), $sueToken)));
+pin('ItemActions\' own refusal is 422 with its message', array(422, 'Description too short (English).'), (static fn (Response $r): array => array($r->status(), $r->body()['errors'][0]['message'] ?? null))($call('POST', 'listings', $listing(array('description' => 'ab')), $sueToken)));
 pin('a refusal carries the member and code of each error', array('validation_failed', '/description', 'minLength'), (static fn (Response $r): array => array($r->body()['code'] ?? null, $r->body()['errors'][0]['pointer'] ?? null, $r->body()['errors'][0]['code'] ?? null))($call('POST', 'listings', $listing(array('description' => 'ab')), $sueToken)));
 pin('a language the site does not have is 422', array(422, '/translations/fr_FR'), (static fn (Response $r): array => array($r->status(), $r->body()['errors'][0]['pointer'] ?? null))($call('POST', 'listings', $listing(array('translations' => array('fr_FR' => array('title' => 'Voiture')))), $sueToken)));
 pin('a required custom field left out is refused as on the form', 422, $call('POST', 'listings', $listing(array('custom_fields' => array())), $sueToken)->status());
@@ -429,6 +431,44 @@ osc_reset_preferences();
 $r = $call('POST', 'listings', $listing(array('title' => 'Over the limit')), $tomToken);
 $r = $call('POST', 'listings', $listing(array('title' => 'Over the limit two')), $tomToken);
 pin('past the listing limit it is 422 listing_limit', '422 listing_limit', $code($r));
+
+harness_section('a listing held for payment');
+require_once ABS_PATH . 'oc-includes/osclass/helpers/hJobs.php';
+osc_set_preference('billing_slot_enabled', '1', 'osclass', 'BOOLEAN');
+osc_set_preference('billing_slot_credits', '3', 'osclass', 'INTEGER');
+osc_set_preference('billing_slot_quantity', '1', 'osclass', 'INTEGER');
+osc_reset_preferences();
+osc_register_billing_slot();
+$fired = array();
+$r     = $call('POST', 'listings', $listing(array('title' => 'Held for payment')), $tomToken);
+$unpaidId = (int) ($r->body()['data']['id'] ?? 0);
+$unpaidRow = $itemRow($unpaidId);
+pin('a post past the free limit is saved unpaid', array(201, 'unpaid'), array($r->status(), $r->body()['data']['status'] ?? null));
+pin('...with the one warning listing_unpaid and no listing_pending', array('listing_unpaid'), array_column($r->body()['warnings'] ?? array(), 'code'));
+$pay = $r->body()['payment'] ?? array();
+pin('...and payment: credits, balance, shortfall', array(3, 0, 3), array($pay['credits'] ?? null, $pay['balance'] ?? null, $pay['shortfall'] ?? null));
+pin('...and the publish_url from the billing helper', osc_billing_publish_url($unpaidId), $pay['publish_url'] ?? null);
+pin('...Location names it, the answer matches the schema, posted_item has not fired', array('listings/' . $unpaidId, array(), 0), array(
+    substr((string) $r->header('Location'), -strlen('listings/' . $unpaidId)), $schemaErrors('SavedListing', $r), $fired['posted_item'] ?? 0,
+));
+pin('...and the schema checks payment: a wrong member is refused', true, $validator->check(Schema::ref('SavedListing'), array('data' => $r->body()['data'], 'payment' => array('credits' => 'x'))) !== array());
+pin('...the row is held: not enabled, not active, never published', array('0', '0', null), array($unpaidRow['b_enabled'], $unpaidRow['b_active'], $unpaidRow['dt_first_pub_date']));
+$r = $call('PATCH', 'listings/' . $unpaidId, array('price' => '777'), $tomToken);
+pin('an edit of the held listing stays unpaid and warns again', array(200, 'unpaid', 'listing_unpaid', true), array($r->status(), $r->body()['data']['status'] ?? null, $r->body()['warnings'][0]['code'] ?? null, isset($r->body()['payment'])));
+pin('...and the price is stored', '777.00', $r->body()['data']['price']['amount'] ?? null);
+pin('the owner reads it: unpaid', array(200, 'unpaid'), array($call('GET', 'listings/' . $unpaidId, null, $tomToken)->status(), $call('GET', 'listings/' . $unpaidId, null, $tomToken)->body()['data']['status'] ?? null));
+pin('another user gets 404', 404, $call('GET', 'listings/' . $unpaidId, null, $sueToken)->status());
+$pub = $call('GET', 'users/' . $unpaidRow['fk_i_user_id'] . '/listings', null, $sueToken);
+pin('the seller\'s public listing page does not list it', array(200, false), array($pub->status(), in_array($unpaidId, array_column($pub->body()['data'] ?? array(), 'id'), true)));
+osc_set_preference('billing_pay_at_post', '0', 'osclass', 'INTEGER');
+osc_reset_preferences();
+$r = $call('POST', 'listings', $listing(array('title' => 'Switch off')), $tomToken);
+pin('with the pay-at-post switch off it is 422 listing_limit', '422 listing_limit', $code($r));
+osc_set_preference('billing_pay_at_post', '', 'osclass', 'INTEGER');
+osc_set_preference('billing_slot_enabled', '0', 'osclass', 'BOOLEAN');
+osc_reset_preferences();
+pin('too_small answers the field code minimum', 'minimum', Problem::fieldCode('too_small'));
+pin('nothing_to_pay answers the field code rejected', 'rejected', Problem::fieldCode('nothing_to_pay'));
 osc_set_preference(Billing::PREF_ENABLED, '0', Billing::PREF_GROUP, 'BOOLEAN');
 osc_reset_preferences();
 
@@ -855,19 +895,23 @@ $admin->query("DELETE FROM {$p}t_rate_counter");
 
 harness_section('queries');
 $qMade = 0;
+// A new request has looked up no field yet.
+$qTypes = new ReflectionProperty(\mindstellar\search\FacetIndex::class, 'storages');
+$qTypes->setAccessible(true);
+$qTypes->setValue(null, array());
 $qPost = harness_query_count(static function () use ($call, $listing, $sueToken, &$qMade): void {
     $qMade = (int) ($call('POST', 'listings', $listing(array('title' => 'Counted car')), $sueToken)->body()['data']['id'] ?? 0);
 });
 $qPatch = harness_query_count(static fn () => $call('PATCH', 'listings/' . $qMade, array('price' => '999'), $sueToken));
 echo "  POST /listings: $qPost queries, PATCH: $qPatch\n";
-pin('POST /listings, no photos: 24 queries (one checks the sign-in is live, one checks the places and one reads them, one sets the search point; ban rules and the category custom fields come from the cache)', 24, $qPost);
-pin('PATCH /listings/{id}, no photos: 17 queries (an unchanged location and custom field are not rewritten; edited_item reuses the locked row and the texts; the custom fields come from the cache)', 17, $qPatch);
+pin('POST /listings, no photos: 32 queries (the variants read is one; each custom field also costs two savepoint pairs (its write and its filter rows) and a delete and insert of its filter row; one checks the sign-in is live, one checks the places and one reads them, one sets the search point; ban rules and the category custom fields come from the cache; a category with no end date rule gives the listing its never-ends date, two more)', 32, $qPost);
+pin('PATCH /listings/{id}, no photos: 21 queries (the listing is locked with its stats and variants first, the variants read is one, and a price change reads the variants with no price of their own; an unchanged location and custom field are not rewritten; edited_item reuses the locked row and the texts; the custom fields come from the cache)', 21, $qPatch);
 $qGet     = harness_query_count(static fn () => $call('GET', 'listings/' . $qMade, null, $sueToken));
 $qEtag    = (string) $call('GET', 'listings/' . $qMade, null, $sueToken)->header('ETag');
 $qMatched = harness_query_count(static fn () => $call('PATCH', 'listings/' . $qMade, array('price' => '998'), $sueToken, array('If-Match' => $qEtag)));
 echo "  GET /listings/{id} as its owner: $qGet queries, PATCH with If-Match: $qMatched\n";
-pin('GET /listings/{id} as its owner: 6 queries (sign-in, row version for the ETag, t_item, texts, stats and location, photos; the seller is the signed-in user)', 6, $qGet);
-pin('PATCH with If-Match: 26 queries, the 17 plus the owner check, 5 locked row hashes (photos too), the new version and the outer transaction', 26, $qMatched);
+pin('GET /listings/{id} as its owner: 7 queries (sign-in, row version for the ETag, t_item, texts, stats and location, photos, variants; the seller is the signed-in user)', 7, $qGet);
+pin('PATCH with If-Match: 30 queries, the 21 plus the owner check, 5 locked row hashes (photos too), the new version and the outer transaction', 30, $qMatched);
 $sellerOf = static function (?\mindstellar\api\auth\MemoisedRows $known) use ($qMade): mixed {
     $reader = new \mindstellar\api\read\ListingReader(\mindstellar\api\read\CategoryCatalog::fromSite(), $GLOBALS['lw_services']->listingSerializer(), $known);
 
@@ -965,6 +1009,17 @@ pin('matches the schema', array(), $schemaErrors('AlertList', $list));
 pin('no filter at all is 422', 422, $call('POST', 'account/alerts', array('filters' => array()), $sueToken)->status());
 pin('an unknown category is 422', 422, $call('POST', 'account/alerts', array('filters' => array('category' => 'nope')), $sueToken)->status());
 pin('an unknown filter is 422', 422, $call('POST', 'account/alerts', array('filters' => array('colour' => 'red')), $sueToken)->status());
+pin('a map area while distance search is off is 422', 422, $call('POST', 'account/alerts', array('filters' => array('bbox' => '1,2,3,4')), $sueToken)->status());
+Preference::getInstance()->set('geo_search', '1');
+scratchdb_forget_cache();
+osc_reset_preferences();
+$boxed = $call('POST', 'account/alerts', array('filters' => array('bbox' => '72.80,18.9,73.1,19.3')), $sueToken);
+pin('a map area is saved in its short form', array(201, '72.8,18.9,73.1,19.3'), array($boxed->status(), $boxed->body()['data']['filters']['bbox'] ?? null));
+pin('a bad map area is 422 at the filter', 422, $call('POST', 'account/alerts', array('filters' => array('bbox' => '1,5,3,4')), $sueToken)->status());
+$call('DELETE', 'account/alerts/' . (int) ($boxed->body()['data']['id'] ?? 0), null, $sueToken);
+Preference::getInstance()->set('geo_search', '0');
+scratchdb_forget_cache();
+osc_reset_preferences();
 pin('another user cannot stop it', 404, $call('DELETE', 'account/alerts/' . $alertId, null, $tomToken)->status());
 pin('its owner can', 204, $call('DELETE', 'account/alerts/' . $alertId, null, $sueToken)->status());
 pin('a deleted alert is no longer listed', array(), $call('GET', 'account/alerts', null, $sueToken)->body()['data']);

@@ -21,6 +21,8 @@
  *   - a refund or decline for a different amount does nothing
  *   - the admin Refund button refunds its own paid orders once, and nothing else
  *
+ *   - a gateway's optional settingsUrl() gives the Settings > Billing "Set up" link
+ *
  * Usage:  php tests/test-gateway.php   (own scratch database, dropped on exit)
  */
 
@@ -161,11 +163,14 @@ pin('the order stays pending', Order::STATUS_PENDING, $status($order));
 
 $setting('enabled', '1', 'BOOLEAN');
 check('switching test mode on offers the gateway', isset(PaymentGatewayRegistry::getInstance()->available('USD')[TestGateway::ID]));
-check('billing off takes it away again', (static function () {
+check('on a classifieds site, billing off takes it away again', (static function () {
+    $mode = osc_site_mode();
+    osc_set_preference('site_mode', 'classifieds');
     osc_set_preference(Billing::PREF_ENABLED, '0', Billing::PREF_GROUP, 'BOOLEAN');
     osc_reset_preferences();
     $off = !TestGateway::enabled();
     osc_set_preference(Billing::PREF_ENABLED, '1', Billing::PREF_GROUP, 'BOOLEAN');
+    osc_set_preference('site_mode', $mode);
     osc_reset_preferences();
 
     return $off;
@@ -304,6 +309,34 @@ pin('no currencies set means the billing currency', array('USD'), $gateway->getS
 $setting('currencies', 'eur, GBP, nope');
 pin('listed codes are used and a bad one is skipped', array('EUR', 'GBP'), $gateway->getSupportedCurrencies());
 
+$checkoutPage = static function (Order $order): string {
+    View::getInstance()->_exportVariableToView('testGatewayOrder', $order);
+    ob_start();
+    include ABS_PATH . 'oc-content/plugins/test-gateway/checkout.php';
+
+    return (string) ob_get_clean();
+};
+foreach (array('osc_locale_dec_point' => '.', 'osc_locale_thousands_sep' => ',', 'osc_locale_currency_format' => '{CURRENCY}{NUMBER}') as $fn => $value) {
+    if (!function_exists($fn)) {
+        eval('function ' . $fn . '() { return ' . var_export($value, true) . '; }');
+    }
+}
+if (!function_exists('osc_csrf_token_form')) {
+    function osc_csrf_token_form()
+    {
+        return '';
+    }
+}
+if (!function_exists('osc_billing_orders_url')) {
+    function osc_billing_orders_url(): string
+    {
+        return WEB_PATH . 'orders';
+    }
+}
+check('a credits order shows its Credits row', strpos($checkoutPage($newOrder(25)), 'Credits') !== false);
+$goodsOrder = OrderStore::create($buyer, TestGateway::ID, 25_000_000, 'USD', 0, array('_kind' => Order::KIND_GOODS));
+check('a goods order shows no Credits row', strpos($checkoutPage($goodsOrder), 'Credits') === false);
+
 /* ----------------------------------------------------------------------------
  * The admin Refund button.
  * ------------------------------------------------------------------------- */
@@ -344,5 +377,27 @@ harness_section('Dashboard link');
 $linked = $newOrder(1);
 check('the test checkout page is its dashboard', strpos((string) $gateway->dashboardUrl($linked), 'route=test-gateway-checkout') !== false);
 pin('core shows no link on an http site', null, Billing::dashboardUrl($linked));
+
+harness_section('Set up link');
+
+pin('a gateway without settingsUrl has no link', '', osc_billing_gateway_setup_url($gateway));
+$withUrl = new class ($gateway) {
+    public function __construct(private $inner)
+    {
+    }
+
+    public function settingsUrl(): ?string
+    {
+        return 'https://example.test/oc-admin/?page=settings&action=custom&id=acme';
+    }
+};
+pin('a gateway that names its settings page gets the link', 'https://example.test/oc-admin/?page=settings&action=custom&id=acme', osc_billing_gateway_setup_url($withUrl));
+$nullUrl = new class () {
+    public function settingsUrl(): ?string
+    {
+        return null;
+    }
+};
+pin('a null answer is no link', '', osc_billing_gateway_setup_url($nullUrl));
 
 exit(harness_result());

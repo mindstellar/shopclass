@@ -70,7 +70,7 @@ function osc_user_email()
 
 require_once __DIR__ . '/lib/stubs.php';
 require_once __DIR__ . '/../oc-includes/vendor/autoload.php';
-require_once __DIR__ . '/../oc-includes/osclass/classes/routing/CoreRoutes.php';
+require_once __DIR__ . '/../oc-includes/classes/core/routing/CoreRoutes.php';
 require_once __DIR__ . '/../oc-includes/osclass/classes/Rewrite.php';
 require_once __DIR__ . '/../oc-includes/osclass/helpers/hDefines.php';
 require_once __DIR__ . '/lib/harness.php';
@@ -106,6 +106,8 @@ $GLOBALS['__prefs'] = array(
     'rewrite_user_profile'              => 'user/profile',
     'rewrite_user_items'                => 'user/items',
     'rewrite_user_alerts'               => 'user/alerts',
+    'rewrite_messages'                  => 'user/messages',
+    'rewrite_messages_thread'           => 'user/messages',
     'rewrite_billing_wallet'            => 'user/credits',
     'rewrite_billing_buy'               => 'user/credits/buy',
     'rewrite_billing_orders'            => 'user/orders',
@@ -267,14 +269,19 @@ $VIA_TABLE = array(
     'credit wallet'    => array('billing_wallet', array()),
     'buy credit'       => array('billing_buy', array()),
     'orders'           => array('billing_orders', array()),
+    'addresses'        => array('user_addresses', array()),
     'receipt'          => array('billing_receipt', array('id' => 42)),
+    'invoice'          => array('billing_document', array('id' => 42)),
     'feature a listing' => array('billing_upgrade', array('itemId' => 42)),
+    'pay for a held listing' => array('billing_publish', array('itemId' => 42)),
     'buy an account upgrade' => array('billing_account_upgrade', array('feature' => 'listing.slot')),
     'feature a listing, named feature' => array('billing_upgrade', array('itemId' => 42, 'feature' => 'top ad')),
     'view beacon'      => array('item_view_beacon', array('id' => 42)),
     'export my data'   => array('user_export', array('id' => 5, 'secret' => 'a/b')),
     'delete my account' => array('user_delete', array()),
     'delete a comment' => array('item_delete_comment', array('id' => 42, 'comment' => 9)),
+    'inbox'            => array('messages', array()),
+    'thread'           => array('messages_thread', array('id' => 7)),
     'static page, query form' => array('page', array('id' => 3)),
     'static page, query form in locale' => array('page', array('id' => 3, 'lang' => 'es_ES')),
 );
@@ -287,8 +294,11 @@ $VIA_OFF = array(
     'credit wallet'    => 'http://example.com/index.php?page=billing',
     'buy credit'       => 'http://example.com/index.php?page=billing&action=buy',
     'orders'           => 'http://example.com/index.php?page=billing&action=orders',
+    'addresses'        => 'http://example.com/index.php?page=user&action=addresses',
     'receipt'          => 'http://example.com/index.php?page=billing&action=receipt&id=42',
+    'invoice'          => 'http://example.com/index.php?page=billing&action=document&id=42',
     'feature a listing' => 'http://example.com/index.php?page=billing&action=upgrade&itemId=42',
+    'pay for a held listing' => 'http://example.com/index.php?page=billing&action=publish&itemId=42',
     'buy an account upgrade' => 'http://example.com/index.php?page=billing&action=account_upgrade&feature=listing.slot',
     'feature a listing, named feature' => 'http://example.com/index.php?page=billing&action=upgrade'
         . '&itemId=42&feature=top%20ad',
@@ -296,6 +306,8 @@ $VIA_OFF = array(
     'export my data'   => 'http://example.com/index.php?page=user&action=export&id=5&secret=a%2Fb',
     'delete my account' => 'http://example.com/index.php?page=user&action=delete',
     'delete a comment' => 'http://example.com/index.php?page=item&action=delete_comment&id=42&comment=9',
+    'inbox'            => 'http://example.com/index.php?page=messages',
+    'thread'           => 'http://example.com/index.php?page=messages&id=7',
     'static page, query form' => 'http://example.com/index.php?page=page&id=3',
     'static page, query form in locale' => 'http://example.com/index.php?page=page&id=3&lang=es_ES',
 );
@@ -308,14 +320,19 @@ $VIA_ON = array(
     'credit wallet'    => 'http://example.com/user/credits',
     'buy credit'       => 'http://example.com/user/credits/buy',
     'orders'           => 'http://example.com/user/orders',
+    'addresses'        => 'http://example.com/user/addresses',
     'receipt'          => $VIA_OFF['receipt'],
+    'invoice'          => $VIA_OFF['invoice'],
     'feature a listing' => $VIA_OFF['feature a listing'],
+    'pay for a held listing' => $VIA_OFF['pay for a held listing'],
     'buy an account upgrade' => $VIA_OFF['buy an account upgrade'],
     'feature a listing, named feature' => $VIA_OFF['feature a listing, named feature'],
     'view beacon'      => $VIA_OFF['view beacon'],
     'export my data'   => $VIA_OFF['export my data'],
     'delete my account' => $VIA_OFF['delete my account'],
     'delete a comment' => $VIA_OFF['delete a comment'],
+    'inbox'            => 'http://example.com/user/messages',
+    'thread'           => 'http://example.com/user/messages/7',
     'static page, query form' => $VIA_OFF['static page, query form'],
     'static page, query form in locale' => $VIA_OFF['static page, query form in locale'],
 );
@@ -624,6 +641,8 @@ $PARSE = array(
     ),
     'my listings'        => array('user/items', array('page' => 'user', 'action' => 'items')),
     'my alerts'          => array('user/alerts', array('page' => 'user', 'action' => 'alerts')),
+    'messages inbox'     => array('user/messages', array('page' => 'messages')),
+    'message thread'     => array('user/messages/7', array('page' => 'messages', 'id' => '7')),
     'recover password'   => array('user/recover', array('page' => 'login', 'action' => 'recover')),
     'forgot password'    => array(
         'user/forgot/5/CODE',
@@ -639,6 +658,7 @@ $PARSE = array(
     'credit wallet'      => array('user/credits', array('page' => 'billing')),
     'buy credit'         => array('user/credits/buy', array('page' => 'billing', 'action' => 'buy')),
     'orders'             => array('user/orders', array('page' => 'billing', 'action' => 'orders')),
+    'addresses'          => array('user/addresses', array('page' => 'user', 'action' => 'addresses')),
     'static page'        => array('about-us-p3', array('page' => 'page', 'id' => '3', 'slug' => 'about-us')),
     'api root'           => array('api', array('page' => 'api')),
     'api version root'   => array('api/v1', array('page' => 'api')),

@@ -11,7 +11,8 @@ Writing a settings page used to mean writing everything yourself: a view, a
 a flash message and a redirect. Every plugin wrote its own version, and each
 one was a place to get the CSRF check or the escaping wrong.
 
-Declare the page instead. Core owns all of it.
+Declare the page instead. Core owns all of it. For a screen you lay out yourself, see
+[Admin screens](/docs/developers/admin-screens/).
 
 ```php
 osc_register_settings_page('acme.delivery', array(
@@ -34,6 +35,10 @@ osc_register_settings_page('acme.delivery', array(
 Register it while your plugin loads. A theme registers from `functions.php` on
 the `init` hook, once translations are ready. Its menu entry is added at the
 same time.
+
+If core refuses your declaration, it leaves that page out, logs the error and
+shows the admin a notice naming your plugin or theme; the rest of the site
+keeps working.
 
 That is the whole page. It:
 
@@ -102,6 +107,7 @@ Keys every field takes:
 |---|---|
 | `default` | Value used until something is saved |
 | `required` | Rejected as empty on save |
+| `disabled` | Drawn disabled (`->disabled()`), a checkbox too |
 | `sanitize` | `callable(mixed $value): mixed`, run before validation |
 | `validate` | `callable(mixed $value, array $field): ?string`: the error, or null |
 | `depends` | Another field on this page. While that field is off, this one is hidden, is not required, and its posted value is **discarded** |
@@ -143,6 +149,11 @@ stored value through `osc_esc_html()` or `osc_esc_js()` as you always would.
 A `secret` field must say whether the admin can read it back (an API key) or
 must never see it again (a password). The type alone does not say which, so
 `write_only` is required on it: registration fails without it.
+
+A saved secret never reaches the page. Its box is drawn empty, with dots (`••••••••`) as
+the placeholder while a value is saved and no placeholder when none is. To keep the saved
+value when the box is sent blank, give the field a `persist` callable that returns null
+for an empty value.
 
 ## Images
 
@@ -186,6 +197,16 @@ stored is the image's resource id.
 current request: it then reads the preference `logo` in the section `folio`
 directly. A page that sets its own `section` or `column` must be registered
 for this to work.
+
+## Translated fields on a preference page
+
+A `text`, `textarea` or `richtext` field with `translate` is stored once per enabled
+language, as the field name plus the locale code (`hero_titlefr_FR`). The plain name
+(`hero_title`) is the text saved before the field was translated, or the default language's
+text. Always read it with `osc_settings_text_value( $name, $section )`: the visitor's
+language, then the default language, then the plain name, then `''`. In a Customise preview
+it reads the drafted language first. Keep one stored key per language even on a one-language
+site, so turning on a second language strands nothing.
 
 ## Storing in a table instead
 
@@ -278,7 +299,7 @@ offers two hooks so a plugin can extend it without owning the page:
 | Hook | Kind | When |
 |---|---|---|
 | `admin_locations_row_actions` | filter | Building a row's actions cell. Receives `$actions` (array keyed by name, starting with `edit`), `$level` (`country`, `region` or `city`) and `$row` (that row's data). Return the array with your entry added; each value is raw, already-escaped HTML |
-| `admin_locations_drawer_fields` | action | Rendering the add/edit drawer, after the built-in fields. Receives `$level` and `$record` (`null` when adding, the row's data when editing) |
+| `admin_locations_drawer_fields` | action | Rendering the add/edit drawer, after the built-in fields (in the edit drawer, after the Names section when the site has more than one language). The posted names are in `names[locale]`. Receives `$level` and `$record` (`null` when adding, the row's data when editing) |
 
 A declaration gives you the CSRF check, the capability check, the escaping,
 the `depends` handling and the redirect: all written once in core. Move an
@@ -325,10 +346,64 @@ one.
 | `osc_admin_text()` · `osc_admin_number()` · `osc_admin_select()` · `osc_admin_textarea()` · `osc_admin_checkbox()` · `osc_admin_radio_group()` · `osc_admin_secret()` | One field of that type. |
 | `osc_admin_tree_picker()` | The category checkbox tree: a card per main category, subcategories folded below. |
 | `osc_admin_form_open()` · `osc_admin_form_close()` | The form element, the hidden route, the CSRF token, and the submit row. |
-| `osc_admin_form_section($title)` | A titled group of fields. |
+| `osc_admin_form_section($title)` | A titled group of fields (a section heading). |
+| `osc_admin_section_heading($text, $level)` | A section (`'section'`) or sub-section (`'subsection'`) heading. |
+| `osc_admin_body_open($opts)` · `osc_admin_body_close()` | The screen's body, a stack spaced by gap. `'layout'` is `'stack'` (default), `'split'` or `'grid'`. |
+| `osc_admin_body_rail($opts)` | In a `'split'` body: ends the main column and starts the rail. |
+| `osc_admin_section($title, $opts)` · `osc_admin_section_close()` | A section with its heading, intro and content. `'actions'` puts buttons in the head row. No icon option: headings carry none. |
 | `osc_admin_form_row_open($label)` · `osc_admin_form_row_close()` | One labelled row holding several controls. |
-| `osc_admin_page_head($title, $actions)` | The screen title with its action buttons. |
+| `osc_admin_page_head($title, $actions, $opts)` | The screen title with its action buttons, for a screen that does not declare a `heading`. `'level' => 3` draws a section with buttons; the header draws its own title row with `'level' => 1`. |
 | `osc_admin_action_section()` | An intro, a status block, and buttons, no form. |
+
+### Body and sections
+
+Open one body per screen and make each block a direct child of it. The body's gap spaces
+them, so blocks need no margins of their own.
+
+```php
+osc_admin_body_open();
+osc_admin_section(__('Payments', 'my_plugin'), array('intro' => __('How buyers pay.', 'my_plugin')));
+// fields, tables, panels
+osc_admin_section_close();
+osc_admin_body_close();
+```
+
+Inside a body or section, the `'spaced'` option of `osc_admin_form_section()` and the
+`.separate-top` class do nothing: the gap replaces them. A plain form nested in a block keeps
+its usual row and heading spacing. A plugin or theme admin page is not a body by default, so
+call `osc_admin_body_open()` yourself to use one.
+
+### Headings
+
+Every admin screen uses one heading scale. Draw headings with
+`osc_admin_section_heading()` and never write a heading tag yourself; a test fails on a
+screen that does.
+
+| Level | Tag | Size | Use |
+|---|---|---|---|
+| Screen title | h1 | 1.3125rem (18.4px) | `osc_admin_page()`'s `heading`, drawn in the header row. A screen without one calls `osc_admin_page_head($title)` (h2) once. |
+| Section | h2 | 1.125rem (15.75px) | `osc_admin_section_heading($text)` or `osc_admin_form_section($text)` |
+| Sub-section | h3 | 0.9375rem (13.1px) | `osc_admin_section_heading($text, 'subsection')`, only under a section |
+
+On a screen whose title is the h2 from `osc_admin_page_head()`, sections are h3 and
+sub-sections h4, so the outline never skips a level. The size comes from the class, so both
+look the same. A declared page gets this for free: its group titles are sections.
+
+A theme screen declares its title with the rest of its header:
+
+```php
+osc_admin_page(array(
+    'section' => __('Pages'),
+    'heading' => __('Manage pages'),
+    'buttons' => array(array('label' => __('Export'), 'url' => $exportUrl)),
+));
+```
+
+The header draws one row: the title as the h1, then `buttons` (`osc_admin_action_button()`
+specs), then `buttons_html` (a callable for a control that is not a button), then the icon
+`actions`, help last. The top bar shows "Section › Title". After that, a level-2
+`osc_admin_page_head()` with the same title prints nothing, and one with other text is
+drawn as a section.
 
 `osc_admin_field()` takes `type`, `name`, `label`, `value`, `help`,
 `options`, `prefix`, `suffix`, `width`, `required`, `disabled`, `id` and

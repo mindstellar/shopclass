@@ -64,6 +64,12 @@ if (!function_exists('osc_current_admin_theme_path')) {
     {
     }
 }
+if (!function_exists('osc_current_admin_locale')) {
+    function osc_current_admin_locale()
+    {
+        return 'en_US';
+    }
+}
 if (!function_exists('osc_enqueue_script')) {
     function osc_enqueue_script($id)
     {
@@ -144,6 +150,11 @@ check(
         && row_start($html, 's_email') !== row_start($html, 's_phone_mobile'),
     $html
 );
+
+harness_section('the username row is marked required');
+
+pin('Username is labelled', 'Username', row_label($html, 's_username'));
+check('and marked required', strpos($html, 'Username <span class="osc-field-required"></span>') !== false);
 
 harness_section('the cell phone row is back');
 

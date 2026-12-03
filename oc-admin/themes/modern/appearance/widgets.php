@@ -20,23 +20,22 @@ osc_enqueue_script('sortablejs');
 
 osc_admin_page(array(
     'section' => __('Appearance'),
+    'heading' => __('Manage Widgets'),
     'title'   => __('Appearance'),
     'help'    => __("Modify your site's header or footer here."),
 ));
 
 osc_current_admin_theme_path('parts/header.php'); ?>
-<div id="appearance-page">
-    <div class="appearance">
-        <?php osc_admin_page_head(__('Manage Widgets')); ?>
-    </div>
-</div>
-</div> <!-- -->
 <?php
 // Palette of available widget types, grouped by source. "Legacy" sorts last: the
 // raw-markup escape hatch should be reachable but never the obvious first pick.
 $paletteTypes = array();
 foreach (osc_widget_types() as $typeId => $typeSpec) {
     if (osc_is_moderator() && isset($typeSpec['capability']) && $typeSpec['capability'] === 'super_admin') {
+        continue;
+    }
+    // Layout blocks belong to the Page builder, never to a widget section.
+    if (!empty($typeSpec['builder'])) {
         continue;
     }
     $paletteTypes[$typeSpec['group']][$typeId] = $typeSpec;
@@ -65,46 +64,34 @@ foreach (Widget::getInstance()->distinctLocations() as $stored) {
     if (isset($sections[$stored])) {
         continue;
     }
-    // "page.<id>" is the page builder's own canvas, not a theme section, so it is only
-    // orphaned once the page itself is gone. Its widgets are edited on that page.
+    // "page.<id>" holds a page builder page's blocks: they are edited on that page, so they are not
+    // a section here. Only blocks of a page that is gone are listed, so they can be removed.
     if (strpos($stored, 'page.') === 0) {
         $pageId = (int)substr($stored, 5);
-        $page   = $pageId > 0 ? Page::getInstance()->findByPrimaryKey($pageId) : array();
-        if (!empty($page)) {
-            $locales = isset($page['locale']) && is_array($page['locale']) ? $page['locale'] : array();
-            $current = $locales[osc_current_admin_locale()] ?? reset($locales);
-            $title   = is_array($current) && isset($current['s_title']) && $current['s_title'] !== ''
-                ? $current['s_title']
-                : ($page['s_internal_name'] ?? ('#' . $pageId));
-            $sections[$stored] = array(
-                'label'       => sprintf(__('Page: %s'), $title),
-                'description' => __('Placed on this page in the page builder. Edit it there.'),
-                'orphan'      => false,
-            );
+        if ($pageId > 0 && !empty(Page::getInstance()->findByPrimaryKey($pageId))) {
             continue;
         }
     }
-    $sections[$stored] = array('label' => $stored, 'description' => '', 'orphan' => true);
+    $sections[$stored] = array('label' => sprintf(__('Unused: %s'), $stored), 'description' => '', 'orphan' => true);
 }
 ?>
+<?php osc_admin_body_open(array('id' => 'appearance-page', 'class' => 'appearance')); ?>
 <?php if ($locations === array()) { ?>
-    <div class="builder-empty"><?php _e('The current theme does not declare any widget sections.'); ?></div>
+    <?php osc_admin_empty(array('title' => __('The current theme does not declare any widget sections.'))); ?>
 <?php } else { ?>
 <div class="widgets-builder">
     <div class="widgets-builder-grid">
 
-        <!-- LEFT: the theme's sections -->
-        <div class="widgets-col">
-            <div class="col-head">
-                <h3 class="col-title"><?php _e('Sections'); ?></h3>
-            </div>
-            <p class="col-hint"><?php _e('Each section is a place your theme renders widgets. Drag a type in from the right, and drag widgets to reorder them or move them between sections.'); ?></p>
+        <?php osc_admin_section(__('Sections'), array(
+            'class' => 'widgets-col',
+            'intro' => __('Each section is a place your theme renders widgets. Drag a type in from the right, and drag widgets to reorder them or move them between sections.'),
+        )); ?>
 
             <?php foreach ($sections as $location => $section) {
                 $isOrphan = $section['orphan'];
                 $widgets  = Widget::getInstance()->findByLocation($location); ?>
                 <div class="form-card widget-section<?php echo $isOrphan ? ' is-unavailable' : ''; ?>"
-                     data-location="<?php echo osc_esc_html($location); ?>"<?php echo $isOrphan ? ' data-unavailable="1"' : ''; ?>>
+                     data-location="<?php echo osc_esc_html($location); ?>" data-label="<?php echo osc_esc_html($section['label']); ?>"<?php echo $isOrphan ? ' data-unavailable="1"' : ''; ?>>
                     <div class="form-card-head">
                         <button type="button" class="form-card-toggle" aria-expanded="true"
                                 aria-label="<?php echo osc_esc_html(__('Collapse or expand this section')); ?>"><i class="bi bi-chevron-down" aria-hidden="true"></i></button>
@@ -118,13 +105,14 @@ foreach (Widget::getInstance()->distinctLocations() as $stored) {
                                     <i class="bi bi-exclamation-circle" aria-hidden="true"></i>
                                     <?php _e('Your theme no longer has this section — these widgets are not shown on the site. Move them somewhere else, or delete them.'); ?>
                                 </span>
-                            <?php } else { ?>
-                                <span class="form-card-cats"><span class="widget-count"><?php
-                                    printf(osc_esc_html(_n('%d widget', '%d widgets', count($widgets))), count($widgets)); ?></span></span>
                             <?php } ?>
                         </div>
                         <span class="form-card-actions">
                             <span class="form-card-status" role="status" aria-live="polite"></span>
+                            <?php if (!$isOrphan) { ?>
+                                <span class="widget-count"><?php
+                                    printf(osc_esc_html(_n('%d widget', '%d widgets', count($widgets))), count($widgets)); ?></span>
+                            <?php } ?>
                         </span>
                     </div>
 
@@ -135,22 +123,34 @@ foreach (Widget::getInstance()->distinctLocations() as $stored) {
                             $type     = (!empty($w['s_type']) && isset($allTypes[$w['s_type']]))
                                 ? $allTypes[$w['s_type']]
                                 : null;
-                            $label = $w['s_description'] !== '' ? $w['s_description'] : sprintf(__('Widget %d'), $wid); ?>
-                            <li class="field-chip widget-row" data-widget-id="<?php echo $wid; ?>">
+                            $label = $w['s_description'] !== '' ? $w['s_description'] : sprintf(__('Widget %d'), $wid);
+                            $canHide = $type !== null && !(osc_is_moderator() && $type['capability'] === 'super_admin');
+                            $rowCfg  = $type !== null ? json_decode((string)$w['s_config'], true) : null;
+                            $hidden  = $canHide && is_array($rowCfg) && !\mindstellar\widgets\WidgetConfig::enabled($rowCfg); ?>
+                            <li class="field-chip widget-row<?php echo $hidden ? ' is-hidden' : ''; ?>" data-widget-id="<?php echo $wid; ?>"<?php echo $type !== null && !empty($type['locations']) ? ' data-locations="' . osc_esc_html(implode(' ', $type['locations'])) . '"' : ''; ?>>
                                 <div class="field-chip-row">
                                     <button type="button" class="chip-grip widget-drag-handle" draggable="true" tabindex="0"
                                             title="<?php echo osc_esc_html(__('Drag to reorder or move, or focus and use the arrow keys')); ?>"
                                             aria-label="<?php echo osc_esc_html(sprintf(__('Reorder %s'), $label)); ?>"><i class="bi bi-grip-vertical" aria-hidden="true"></i></button>
-                                    <span class="chip-name"><?php echo osc_esc_html($label); ?></span>
+                                    <span class="chip-name" title="<?php echo osc_esc_html($label); ?>"><?php echo osc_esc_html($label); ?></span>
                                     <span class="chip-type"><?php echo osc_esc_html($type !== null ? $type['label'] : __('Custom HTML')); ?></span>
                                     <span class="chip-actions">
+                                        <?php if ($canHide) { ?>
+                                            <button type="button" class="chip-btn js-widget-toggle"
+                                                    data-widget-id="<?php echo $wid; ?>"
+                                                    aria-pressed="<?php echo $hidden ? 'true' : 'false'; ?>"
+                                                    title="<?php echo osc_esc_html($hidden ? __('Show widget') : __('Hide widget')); ?>"
+                                                    aria-label="<?php echo osc_esc_html($hidden ? sprintf(__('Show %s'), $label) : sprintf(__('Hide %s'), $label)); ?>"><i class="bi <?php echo $hidden ? 'bi-eye-slash-fill' : 'bi-eye-fill'; ?>" aria-hidden="true"></i></button>
+                                        <?php } ?>
                                         <button type="button" class="chip-btn js-widget-edit"
                                                 data-widget-id="<?php echo $wid; ?>"
                                                 data-location="<?php echo osc_esc_html($location); ?>"
-                                                title="<?php echo osc_esc_html(__('Edit widget')); ?>"><i class="bi bi-pencil-fill" aria-hidden="true"></i></button>
-                                        <button type="button" class="chip-btn chip-danger"
+                                                title="<?php echo osc_esc_html(__('Edit widget')); ?>"
+                                                aria-label="<?php echo osc_esc_html(__('Edit widget')); ?>"><i class="bi bi-pencil-fill" aria-hidden="true"></i></button>
+                                        <button type="button" class="chip-btn chip-danger chip-btn-text"
                                                 onclick="return delete_dialog('<?php echo $wid; ?>');"
-                                                title="<?php echo osc_esc_html(__('Delete widget')); ?>"><i class="bi bi-trash-fill" aria-hidden="true"></i></button>
+                                                title="<?php echo osc_esc_html(__('Delete widget')); ?>"
+                                                aria-label="<?php echo osc_esc_html(sprintf(__('Delete %s'), $label)); ?>"><i class="bi bi-trash" aria-hidden="true"></i><span><?php _e('Delete'); ?></span></button>
                                     </span>
                                 </div>
                                 <div class="field-chip-editor edit" hidden></div>
@@ -158,27 +158,25 @@ foreach (Widget::getInstance()->distinctLocations() as $stored) {
                         <?php } ?>
                     </ul>
                     <?php if (!$isOrphan) { ?>
-                        <div class="form-empty js-widget-empty"<?php echo count($widgets) > 0 ? ' style="display:none"' : ''; ?>><?php
-                            _e('Drop a widget type here'); ?></div>
+                        <div class="form-empty js-widget-empty"<?php echo count($widgets) > 0 ? ' style="display:none"' : ''; ?>><span><?php
+                            _e('Drop a widget type here'); ?></span></div>
                     <?php } ?>
                     <div class="widget-reorder-error alert alert-danger py-1 px-2 small d-none" role="alert"></div>
                 </div>
             <?php } ?>
-        </div>
+        <?php osc_admin_section_close(); ?>
 
-        <!-- RIGHT: available widget types, by source -->
-        <div class="widgets-palette-col">
-            <div class="col-head">
-                <h3 class="col-title"><?php _e('Available widgets'); ?></h3>
-            </div>
-            <p class="col-hint"><?php _e('Drag a type into a section on the left to add it there. You can place the same type as many times as you like.'); ?></p>
+        <?php osc_admin_section(__('Available widgets'), array(
+            'class' => 'widgets-palette-col',
+            'intro' => __('Drag a type into a section on the left to add it there. You can place the same type as many times as you like.'),
+        )); ?>
 
             <?php foreach ($paletteTypes as $group => $types) { ?>
                 <div class="palette-group">
                     <h4 class="palette-group-title"><?php echo osc_esc_html(__($group)); ?></h4>
                     <ul class="palette-list js-widget-palette">
                         <?php foreach ($types as $typeId => $typeSpec) { ?>
-                            <li class="field-chip widget-type" data-type-id="<?php echo osc_esc_html($typeId); ?>">
+                            <li class="field-chip widget-type" data-type-id="<?php echo osc_esc_html($typeId); ?>"<?php echo !empty($typeSpec['locations']) ? ' data-locations="' . osc_esc_html(implode(' ', $typeSpec['locations'])) . '"' : ''; ?>>
                                 <div class="field-chip-row">
                                     <button type="button" class="chip-grip" draggable="true" tabindex="-1"
                                             title="<?php echo osc_esc_html(__('Drag into a section')); ?>" aria-hidden="true"><i class="bi bi-grip-vertical"></i></button>
@@ -199,13 +197,12 @@ foreach (Widget::getInstance()->distinctLocations() as $stored) {
                     </ul>
                 </div>
             <?php } ?>
-        </div>
+        <?php osc_admin_section_close(); ?>
 
     </div>
 </div>
 <?php } ?>
-</div>
-</div>
+<?php osc_admin_body_close(); ?>
 <?php osc_admin_confirm_dialog(array(
     'id'         => 'deleteModal',
     'method'     => 'post',
@@ -224,41 +221,6 @@ foreach (Widget::getInstance()->distinctLocations() as $stored) {
         return false;
     }
 </script>
-<style>
-    .widget-drag-cell {
-        width: 1%;
-        white-space: nowrap;
-        vertical-align: middle;
-    }
-
-    .widget-drag-handle {
-        display: inline-flex;
-        align-items: center;
-        cursor: grab;
-        padding: 0.25rem;
-        border-radius: 0.25rem;
-    }
-
-    .widget-drag-handle:focus-visible {
-        outline: 2px solid var(--bs-primary);
-        outline-offset: 1px;
-    }
-
-    .widget-order-buttons {
-        display: inline-flex;
-        flex-direction: column;
-        vertical-align: middle;
-        margin-left: 0.25rem;
-    }
-
-    .widget-order-buttons .btn {
-        line-height: 1;
-    }
-
-    .widget-row.widget-row-dragging {
-        opacity: 0.5;
-    }
-</style>
 <script type="text/javascript">
 (function () {
     var ADMIN = '<?php echo osc_admin_base_url(true); ?>';
@@ -269,8 +231,28 @@ foreach (Widget::getInstance()->distinctLocations() as $stored) {
         failed:  '<?php echo osc_esc_js(__('Could not save the new order. Reload and try again.')); ?>',
         loading: '<?php echo osc_esc_js(__('Loading…')); ?>',
         moved:   '<?php echo osc_esc_js(__('Moved to position %1$d of %2$d in %3$s.')); ?>',
-        pick:    '<?php echo osc_esc_js(__('Add to which section?')); ?>'
+        pick:    '<?php echo osc_esc_js(__('Add to which section?')); ?>',
+        toggleFailed: '<?php echo osc_esc_js(__('Could not change the widget. Reload and try again.')); ?>',
+        show:    '<?php echo osc_esc_js(__('Show widget')); ?>',
+        hide:    '<?php echo osc_esc_js(__('Hide widget')); ?>',
+        del:      '<?php echo osc_esc_js(__('Delete widget')); ?>',
+        delShort: '<?php echo osc_esc_js(__('Delete')); ?>',
+        misfit:  '<?php echo osc_esc_js(__('This widget cannot be placed in that section.')); ?>',
+        count:   '<?php echo osc_esc_js(_n('%d widget', '%d widgets', 2)); ?>',
+        reorder: '<?php echo osc_esc_js(__('Reorder %s')); ?>',
+        dragHint: '<?php echo osc_esc_js(__('Drag to reorder or move, or focus and use the arrow keys')); ?>',
+        edit:    '<?php echo osc_esc_js(__('Edit widget')); ?>',
+        delOne:  '<?php echo osc_esc_js(__('Delete %s')); ?>',
+        hideOne: '<?php echo osc_esc_js(__('Hide %s')); ?>',
+        showOne: '<?php echo osc_esc_js(__('Show %s')); ?>'
     };
+    var STILL = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+    // data-locations is a space-separated list of sections a typed widget fits; absent means all.
+    function fits(el, location) {
+        var list = el.getAttribute('data-locations');
+        return !list || list.split(' ').indexOf(location) !== -1;
+    }
 
     function announce(msg) {
         var live = document.getElementById('widgets-live');
@@ -296,9 +278,9 @@ foreach (Widget::getInstance()->distinctLocations() as $stored) {
         } else { el.textContent = ''; }
     }
 
-    function showError(section) {
+    function showError(section, message) {
         var box = section.querySelector('.widget-reorder-error');
-        if (box) { box.textContent = TXT.failed; box.classList.remove('d-none'); }
+        if (box) { box.textContent = message || TXT.failed; box.classList.remove('d-none'); }
     }
     function clearError(section) {
         var box = section.querySelector('.widget-reorder-error');
@@ -314,7 +296,7 @@ foreach (Widget::getInstance()->distinctLocations() as $stored) {
         if (badge) {
             badge.textContent = count === 1
                 ? '<?php echo osc_esc_js(__('1 widget')); ?>'
-                : count + ' <?php echo osc_esc_js(__('widgets')); ?>';
+                : TXT.count.replace('%d', count);
         }
     }
 
@@ -335,7 +317,7 @@ foreach (Widget::getInstance()->distinctLocations() as $stored) {
             headers: { 'X-Requested-With': 'XMLHttpRequest' }, body: body
         }).then(function (r) { return r.json(); }).then(function (o) {
             if (o && o.error === 0) { clearError(section); setStatus(section, 'saved'); }
-            else { showError(section); setStatus(section, ''); }
+            else { showError(section, o && o.message); setStatus(section, ''); }
         }).catch(function () { showError(section); setStatus(section, ''); });
     }
 
@@ -366,7 +348,7 @@ foreach (Widget::getInstance()->distinctLocations() as $stored) {
                     if (old.src) { sc.src = old.src; } else { sc.textContent = old.textContent; }
                     old.parentNode.replaceChild(sc, old);
                 });
-                slot.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+                slot.scrollIntoView({ behavior: STILL ? 'auto' : 'smooth', block: 'nearest' });
                 var first = slot.querySelector('input:not([type=hidden]), select, textarea');
                 if (first) { first.focus({ preventScroll: true }); }
             });
@@ -387,7 +369,7 @@ foreach (Widget::getInstance()->distinctLocations() as $stored) {
             method: 'POST', credentials: 'same-origin',
             headers: { 'X-Requested-With': 'XMLHttpRequest' }, body: body
         }).then(function (r) { return r.json(); }).then(function (o) {
-            if (!o || o.error !== 0) { showError(section); setStatus(section, ''); return null; }
+            if (!o || o.error !== 0) { showError(section, o && o.message); setStatus(section, ''); return null; }
             var list = listOf(section);
             var li = document.createElement('li');
             li.className = 'field-chip widget-row';
@@ -398,13 +380,34 @@ foreach (Widget::getInstance()->distinctLocations() as $stored) {
                 + '  <span class="chip-name"></span>'
                 + '  <span class="chip-type"></span>'
                 + '  <span class="chip-actions">'
-                + '    <button type="button" class="chip-btn js-widget-edit" data-widget-id="' + o.id + '" data-location="' + (section.getAttribute('data-location') || '') + '"><i class="bi bi-pencil-fill"></i></button>'
-                + '    <button type="button" class="chip-btn chip-danger" onclick="return delete_dialog(\'' + o.id + '\');"><i class="bi bi-trash-fill"></i></button>'
+                + '    <button type="button" class="chip-btn js-widget-toggle" aria-pressed="false"><i class="bi bi-eye-fill" aria-hidden="true"></i></button>'
+                + '    <button type="button" class="chip-btn js-widget-edit"><i class="bi bi-pencil-fill" aria-hidden="true"></i></button>'
+                + '    <button type="button" class="chip-btn chip-danger chip-btn-text"><i class="bi bi-trash" aria-hidden="true"></i><span></span></button>'
                 + '  </span>'
                 + '</div>'
                 + '<div class="field-chip-editor edit" hidden></div>';
-            li.querySelector('.chip-name').textContent = o.description;
-            li.querySelector('.chip-type').textContent = o.type_label || o.description;
+            var label = o.description;
+            var name = li.querySelector('.chip-name');
+            name.textContent = label;
+            name.title = label;
+            li.querySelector('.chip-type').textContent = o.type_label || label;
+            var grip = li.querySelector('.chip-grip');
+            grip.title = TXT.dragHint;
+            grip.setAttribute('aria-label', TXT.reorder.replace('%s', label));
+            var tgl = li.querySelector('.js-widget-toggle');
+            tgl.dataset.widgetId = o.id;
+            tgl.title = TXT.hide;
+            tgl.setAttribute('aria-label', TXT.hideOne.replace('%s', label));
+            var edt = li.querySelector('.js-widget-edit');
+            edt.dataset.widgetId = o.id;
+            edt.dataset.location = section.getAttribute('data-location') || '';
+            edt.title = TXT.edit;
+            edt.setAttribute('aria-label', TXT.edit);
+            var del = li.querySelector('.chip-danger');
+            del.title = TXT.del;
+            del.setAttribute('aria-label', TXT.delOne.replace('%s', label));
+            del.querySelector('span').textContent = TXT.delShort;
+            del.addEventListener('click', function () { delete_dialog(String(o.id)); });
             var ref = (typeof index === 'number') ? list.children[index] : null;
             list.insertBefore(li, ref || null);
             refreshSection(section);
@@ -424,12 +427,12 @@ foreach (Widget::getInstance()->distinctLocations() as $stored) {
     }
 
     ready(function initDragAndDrop() {
-    if (typeof Sortable !== 'undefined') {
+    {
         // The palette is a clone source of TYPES; dropping one creates a widget.
         document.querySelectorAll('.js-widget-palette').forEach(function (pal) {
-            new Sortable(pal, {
+            osc.sortable(pal, {
                 group: { name: 'widgets', pull: 'clone', put: false },
-                sort: false, handle: '.chip-grip', animation: 150, ghostClass: 'chip-ghost'
+                sort: false, handle: '.chip-grip', ghostClass: 'chip-ghost'
             });
         });
 
@@ -438,16 +441,24 @@ foreach (Widget::getInstance()->distinctLocations() as $stored) {
             if (section.hasAttribute('data-unavailable')) {
                 // A section the theme no longer has: you may drag widgets OUT of it,
                 // but putting more in would be adding to something invisible.
-                new Sortable(list, {
+                osc.sortable(list, {
                     group: { name: 'widgets', pull: true, put: false },
-                    handle: '.chip-grip', animation: 150, ghostClass: 'chip-ghost',
+                    handle: '.chip-grip', ghostClass: 'chip-ghost',
                     onStart: closeEditors,
                     onRemove: function (evt) { refreshSection(section); persist(section); }
                 });
                 return;
             }
-            new Sortable(list, {
-                group: 'widgets', handle: '.chip-grip', animation: 150, ghostClass: 'chip-ghost',
+            osc.sortable(list, {
+                group: {
+                    name: 'widgets',
+                    put: function (to, from, dragEl) {
+                        var ok = fits(dragEl, section.getAttribute('data-location') || '');
+                        if (!ok) { showError(section, TXT.misfit); }
+                        return ok;
+                    }
+                },
+                handle: '.chip-grip', ghostClass: 'chip-ghost',
                 onStart: closeEditors,
                 onAdd: function (evt) {
                     var el = evt.item;
@@ -470,6 +481,33 @@ foreach (Widget::getInstance()->distinctLocations() as $stored) {
 
     // ---- Clicks --------------------------------------------------------------
     document.addEventListener('click', function (e) {
+        var toggle = e.target.closest('.js-widget-toggle');
+        if (toggle) {
+            e.preventDefault();
+            var trow = toggle.closest('.widget-row');
+            var tsec = sectionOf(toggle);
+            var tbody = new URLSearchParams();
+            tbody.set('id', toggle.dataset.widgetId);
+            fetch(ADMIN + '?page=appearance&action=widget_toggle_post&' + CSRF, {
+                method: 'POST', credentials: 'same-origin',
+                headers: { 'X-Requested-With': 'XMLHttpRequest' }, body: tbody
+            }).then(function (r) { return r.json(); }).then(function (o) {
+                if (!o || o.error !== 0) { throw new Error('toggle'); }
+                var hidden = !o.enabled;
+                trow.classList.toggle('is-hidden', hidden);
+                toggle.setAttribute('aria-pressed', hidden ? 'true' : 'false');
+                toggle.title = hidden ? TXT.show : TXT.hide;
+                var tname = trow.querySelector('.chip-name');
+                toggle.setAttribute('aria-label', (hidden ? TXT.showOne : TXT.hideOne).replace('%s', tname ? tname.textContent : ''));
+                var icon = toggle.querySelector('i');
+                if (icon) { icon.className = 'bi ' + (hidden ? 'bi-eye-slash-fill' : 'bi-eye-fill'); }
+                clearError(tsec);
+            }).catch(function () {
+                var box = tsec.querySelector('.widget-reorder-error');
+                if (box) { box.textContent = TXT.toggleFailed; box.classList.remove('d-none'); }
+            });
+            return;
+        }
         var edit = e.target.closest('.js-widget-edit');
         if (edit) {
             e.preventDefault();
@@ -487,11 +525,12 @@ foreach (Widget::getInstance()->distinctLocations() as $stored) {
             if (!menu.hidden) { menu.hidden = true; place.setAttribute('aria-expanded', 'false'); return; }
             menu.innerHTML = '';
             document.querySelectorAll('.widget-section:not([data-unavailable])').forEach(function (sec) {
+                if (!fits(chip, sec.getAttribute('data-location'))) { return; }
                 var item = document.createElement('button');
                 item.type = 'button';
                 item.className = 'cf-add-item';
                 item.setAttribute('role', 'menuitem');
-                item.textContent = sec.getAttribute('data-location');
+                item.textContent = sec.getAttribute('data-label') || sec.getAttribute('data-location');
                 item.addEventListener('click', function () {
                     menu.hidden = true;
                     place.setAttribute('aria-expanded', 'false');
@@ -549,7 +588,7 @@ foreach (Widget::getInstance()->distinctLocations() as $stored) {
         var rows = list.querySelectorAll(':scope > .widget-row');
         var pos = Array.prototype.indexOf.call(rows, row) + 1;
         announce(TXT.moved.replace('%1$d', pos).replace('%2$d', rows.length)
-            .replace('%3$s', section.getAttribute('data-location')));
+            .replace('%3$s', section.getAttribute('data-label') || section.getAttribute('data-location')));
         persist(section);
     });
 
@@ -568,8 +607,5 @@ foreach (Widget::getInstance()->distinctLocations() as $stored) {
 })();
 </script>
 <div id="widgets-live" class="visually-hidden" role="status" aria-live="polite"></div>
-<div class="row">
-    <div class="col-12">
-        <div class="row-wrapper">
-            <?php osc_current_admin_theme_path('parts/media-picker.php'); ?>
-            <?php osc_current_admin_theme_path('parts/footer.php'); ?>
+<?php osc_current_admin_theme_path('parts/media-picker.php'); ?>
+<?php osc_current_admin_theme_path('parts/footer.php'); ?>

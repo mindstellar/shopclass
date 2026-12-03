@@ -60,7 +60,7 @@ check('it prints the stylesheet', strpos($body, 'item-comments-style.php') !== f
 check('the stylesheet is printed once per request', strpos($body, 'static $styled') !== false);
 
 harness_section('the field contract CWebItem reads');
-foreach (array('authorName', 'authorEmail', 'title', 'body') as $field) {
+foreach (array('authorName', 'authorEmail', 'title', 'body', 'rating') as $field) {
     check("posts a field named {$field}", strpos($src, 'name="' . $field . '"') !== false);
 }
 foreach (array('page" value="item', 'action" value="add_comment') as $hidden) {
@@ -72,8 +72,19 @@ check('carries the listing id', strpos($src, 'name="id"') !== false);
 preg_match('/<form\b[^>]*>/s', $src, $formTag);
 check('the form is not marked nocsrf', !empty($formTag) && strpos($formTag[0], 'nocsrf') === false);
 
+// A rating needs an account and the switch, so the stars show only when both are true.
+check('the stars show only when ratings are on and the user is signed in', strpos($src, '$oeRatingsOn    = osc_comment_ratings_enabled();') !== false && strpos($src, '$oeCommentStars = $oeRatingsOn && osc_is_web_user_logged_in();') !== false);
+check('a comment shows its stars only while ratings are on', strpos($src, '$oeRatingsOn && osc_comment_rating() !== null') !== false);
+check('the rating field is printed only under that test', preg_match('/if \(\$oeCommentStars\) \{.*?name="rating"/s', $src) === 1);
+check('the comment text is optional only while the stars show', strpos($src, "\$oeCommentStars ? '' : ' required'") !== false);
+
+check('deleting a comment asks first', strpos($src, 'data-osc-confirm=') !== false && strpos($src, 'osc_gui_print_confirm_script()') !== false);
+check('the pager prints only when it links to another page', strpos($src, "strpos(\$oeCommentPager, '<a ') !== false") !== false);
+// The pager counts the comments with a query of its own; on the first page with none it is never shown.
+check('the pager is built only when the page has comments or is a later page', strpos($src, "\$oeCommentPager = \$oeCommentTotal > 0 || osc_item_comments_page() > 0 ? (string)osc_comments_pagination() : '';") !== false);
+
 harness_section('the values a rejected post is restored from');
-foreach (array('commentAuthorName', 'commentAuthorEmail', 'commentTitle', 'commentBody') as $key) {
+foreach (array('commentAuthorName', 'commentAuthorEmail', 'commentTitle', 'commentBody', 'commentRating') as $key) {
     check("repopulates {$key}", strpos($src, $key) !== false);
 }
 
@@ -100,9 +111,9 @@ $emitted = array_keys($emitted);
 sort($emitted);
 check('the partial emits .oe-* classes at all', $emitted !== array());
 foreach ($emitted as $class) {
-    // .oe-field and .oe-actions are shared with the core page vocabulary and are
-    // styled there; the rest are this block's own.
-    if (in_array($class, array('oe-field', 'oe-actions'), true)) {
+    // .oe-field, .oe-label and .oe-actions are shared with the core page vocabulary and
+    // are styled there; the rest are this block's own.
+    if (in_array($class, array('oe-field', 'oe-label', 'oe-actions'), true)) {
         continue;
     }
     check("the stylesheet covers .{$class}", strpos($css, '.' . $class) !== false);

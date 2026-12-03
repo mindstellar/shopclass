@@ -188,16 +188,51 @@ When the admin confirms, core:
   only if it is still paid;
 - on `refunded()` for this order's id, marks the order refunded and takes the credits
   back, once;
+- on `refundPending()`, for a refund the provider accepted but is still processing,
+  changes nothing and tells the admin it was sent; the order stays paid until the
+  provider's webhook returns `refunded()`;
 - on `ignored()`, changes nothing and shows your reason to the admin, so keep it short
   and free of secrets;
 - on any other answer, or an exception, changes nothing and logs it.
 
 Core marks the order as sent just before it calls `refund()`, and clears the mark only
-on `ignored()`. While the mark is set the Refund button is gone, so an unclear outcome
+on `ignored()` (`refundPending()` keeps it). While the mark is set the Refund button is gone, so an unclear outcome
 is never sent twice; the admin checks the provider and uses **Record a refund**.
 
 If the provider also sends a refund webhook, return `refunded()` from
 `handleCallback()` as before. Core ignores the second one for an order already refunded.
+
+## Partial refunds
+
+Implement `mindstellar\billing\PartialRefundableGateway` (it extends `RefundableGateway`) and add
+`refundPart()`. The admin order page then offers **Refund part** through the provider; without it
+the refund is recorded only.
+
+```php
+public function refundPart(Order $order, int $amount, string $key): CallbackResult
+{
+    // $amount is micros of the order's currency; $key is the same on every retry of one refund.
+    $response = $this->api->refund($order->getExternalRef(), $amount, $key);
+    if (!$response->ok) {
+        return CallbackResult::ignored($response->message);
+    }
+
+    return CallbackResult::refunded($order->getId(), $response->id);
+}
+```
+
+Core checks the amount against what is left to refund and holds the order's refund lock. On
+`refunded()` or `refundPending()` it issues the credit note with your refund id; on `ignored()` it
+changes nothing. Throw when the outcome is unknown, such as a timeout or a 5xx: the key stays open,
+so the admin's retry sends the same key. The order becomes refunded when the credit notes reach the paid total, so a full
+refund webhook that arrives later adds only the remainder. Guard the `implements` with
+`interface_exists()` if your plugin must run on older cores.
+
+## Invoices
+
+Core issues a numbered invoice after `markPaid()` and a credit note after each refund. A gateway
+does nothing for this. Plugins add lines to the frozen document with the `billing_document_compose`
+event and react to `billing_document_issued`.
 
 ## Declaring its settings page
 

@@ -26,6 +26,11 @@ require_once ABS_PATH . 'oc-includes/osclass/helpers/hSanitize.php';
 require_once __DIR__ . '/lib/stubs.php';
 require_once ABS_PATH . 'oc-includes/osclass/helpers/hFields.php';
 
+function osc_form_error(string $pointer): string
+{
+    return '';
+}
+
 class Params
 {
     public static function getParam($key, $a = false, $b = true)
@@ -119,8 +124,22 @@ check('the category tree\'s labels are escaped, & kept as it was', !str_contains
 harness_section('a custom field on the search form');
 $field = ['pk_i_id' => 7, 's_slug' => 'colour', 's_name' => 'Colour &amp; trim ' . $evil, 'e_type' => 'TEXT', 's_value' => 'red'];
 $out   = $capture(static fn () => FieldForm::meta($field, true));
-check('the heading is escaped, & kept as it was', !str_contains($out, '<img') && str_contains($out, '<h6>Colour &amp; trim &lt;img src=x onerror=alert(1)&gt;</h6>'));
+check('the heading is escaped, & kept as it was', !str_contains($out, '<img') && str_contains($out, '<h6 id="meta_colour-label">Colour &amp; trim &lt;img src=x onerror=alert(1)&gt;</h6>'));
 $out = $capture(static fn () => FieldForm::meta(['s_name' => 'Size'] + $field, true));
-check('a plain name prints as before', str_contains($out, '<h6>Size</h6>'));
+check('a plain name prints as before', str_contains($out, '<h6 id="meta_colour-label">Size</h6>'));
+
+harness_section('attribute values');
+$inputs = new \mindstellar\form\FormInputs();
+$attrs  = new ReflectionMethod($inputs, 'attributesToString');
+$attrs->setAccessible(true);
+$str = $attrs->invoke($inputs, ['title' => 'a" onfocus="x', 'data-x' => 'Tom &amp; Jerry']);
+check('a quote in an attribute value cannot end the attribute', !str_contains($str, '" onfocus="') && str_contains($str, 'title="a&quot; onfocus=&quot;x"'));
+check('an already escaped value is not encoded twice', str_contains($str, 'data-x="Tom &amp; Jerry"'));
+$keys = $attrs->invoke($inputs, ['@click' => 'open = true', 'x" y' => '1']);
+check('a framework attribute such as @click keeps its name', str_contains($keys, ' @click="open = true"'));
+check('a quote or space in an attribute name is dropped', str_contains($keys, ' xy="1"'));
+$bad = ['pk_i_id' => 8, 's_slug' => 'a"><b>', 's_name' => 'Size', 'e_type' => 'TEXT', 's_value' => ''];
+$out = $capture(static fn () => FieldForm::meta($bad, true));
+check('a slug cannot break the label id', !str_contains($out, '<b>-label') && !str_contains($out, 'id="meta_a"><b>'));
 
 exit(harness_result());

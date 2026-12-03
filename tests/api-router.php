@@ -31,6 +31,7 @@ if (!function_exists('osc_rewrite_enabled')) {
 
 use mindstellar\api\ApiCall;
 use mindstellar\api\ApiServices;
+use mindstellar\api\http\CachePolicy;
 use mindstellar\api\Kernel;
 use mindstellar\api\Request;
 use mindstellar\api\Response;
@@ -178,23 +179,37 @@ foreach ($coreTable->all() as $key => $route) {
 ksort($routeTable);
 ksort($adminTable);
 pin('the core table needs no database; every route names its auth and scope', [
+    'DELETE account/addresses/{address}' => 'user addresses:write',
     'DELETE account/alerts/{id}'        => 'user alerts:write',
+    'DELETE account/conversations/{id}/block' => 'user conversations:write',
     'DELETE account/keys/{id}'          => 'user account:write',
+    'DELETE account/push-subscriptions/{browser}' => 'user conversations:write',
     'DELETE account/sessions/{session}' => 'user account:write',
+    'DELETE account/wishlist/{listing}' => 'user wishlist:write',
     'DELETE comments/{id}'              => 'user comments:write',
     'DELETE listings/{id}'              => 'user listings:delete',
     'DELETE listings/{id}/photos/{photo}' => 'user listings:write',
     'GET '                              => 'public listings:read',
     'GET account'                       => 'user account:read',
+    'GET account/addresses'             => 'user addresses:read',
     'GET account/alerts'                => 'user alerts:read',
     'GET account/alerts/{id}'           => 'user alerts:read',
+    'GET account/cart'                  => 'user cart:read',
+    'GET account/conversations'         => 'user conversations:read',
+    'GET account/conversations/{id}'    => 'user conversations:read',
+    'GET account/conversations/{id}/messages' => 'user conversations:read',
     'GET account/keys'                  => 'user account:write',
     'GET account/keys/{id}'             => 'user account:write',
     'GET account/listings'              => 'user account:read',
+    'GET account/orders'                => 'user orders:read',
+    'GET account/orders/{id}'           => 'user orders:read',
     'GET account/sessions'              => 'user account:read',
+    'GET account/wishlist'              => 'user wishlist:read',
     'GET auth/session'                  => 'user account:read',
+    'GET cart/quote'                    => 'public listings:read',
     'GET categories'                    => 'public listings:read',
     'GET categories/{category}'         => 'public listings:read',
+    'GET cities'                        => 'public listings:read',
     'GET cities/{id}/areas'             => 'public listings:read',
     'GET comments/{id}'                 => 'public listings:read',
     'GET countries'                     => 'public listings:read',
@@ -207,25 +222,45 @@ pin('the core table needs no database; every route names its auth and scope', [
     'GET listings/{id}/photos'          => 'public listings:read',
     'GET listings/{id}/photos/{photo}'  => 'public listings:read',
     'GET listings/{id}/related'         => 'public listings:read',
+    'GET menus'                         => 'public listings:read',
     'GET openapi.json'                  => 'none -',
+    'GET pages'                         => 'public listings:read',
+    'GET pages/{page}'                  => 'public listings:read',
     'GET regions/{id}/cities'           => 'public listings:read',
     'GET search/categories'             => 'public listings:read',
     'GET search/suggest'                => 'public listings:read',
+    'GET seo'                           => 'public listings:read',
     'GET users/{id}'                    => 'public listings:read',
     'GET users/{id}/listings'           => 'public listings:read',
     'PATCH account'                     => 'user account:write',
     'PATCH listings/{id}'               => 'user listings:write',
+    'POST account/addresses'            => 'user addresses:write',
+    'POST account/addresses/{address}/default' => 'user addresses:write',
     'POST account/alerts'               => 'user alerts:write',
+    'POST account/conversations'        => 'user conversations:write',
+    'POST account/conversations/{id}/block' => 'user conversations:write',
+    'POST account/conversations/{id}/messages' => 'user conversations:write',
+    'POST account/conversations/{id}/read' => 'user conversations:write',
+    'POST account/conversations/{id}/report' => 'user conversations:write',
     'POST account/keys'                 => 'user account:write',
+    'POST account/orders'               => 'user orders:write',
+    'POST account/orders/{id}/cancel'   => 'user orders:write',
+    'POST account/orders/{id}/pay'      => 'user orders:write',
     'POST account/password'             => 'user account:write',
     'POST account/sign-out-everywhere'  => 'user account:write',
+    'POST account/wishlist/{listing}'   => 'user wishlist:write',
     'POST auth/sign-out'                => 'user -',
     'POST auth/token'                   => 'none -',
     'POST listings'                     => 'user listings:write',
     'POST listings/{id}/comments'       => 'user comments:write',
     'POST listings/{id}/photos'         => 'user listings:write',
+    'POST listings/{id}/publish'        => 'user listings:write',
     'POST photos'                       => 'user listings:write',
     'POST users'                        => 'none -',
+    'PUT account/addresses/{address}'   => 'user addresses:write',
+    'PUT account/cart'                  => 'user cart:write',
+    'PUT account/push-subscriptions'    => 'user conversations:write',
+    'PUT account/wishlist'              => 'user wishlist:write',
 ], $routeTable);
 pin('every admin route needs an admin key and names an admin scope', [
     'DELETE admin/areas/{id}'                     => 'admin admin:taxonomy',
@@ -246,6 +281,8 @@ pin('every admin route needs an admin key and names an admin scope', [
     'GET admin/cities/{id}'                       => 'admin admin:taxonomy',
     'GET admin/comments'                          => 'admin admin:comments',
     'GET admin/comments/{id}'                     => 'admin admin:comments',
+    'GET admin/conversations'                     => 'admin admin:conversations',
+    'GET admin/conversations/{id}'                => 'admin admin:conversations',
     'GET admin/currencies/{code}'                 => 'admin admin:taxonomy',
     'GET admin/custom-fields/{id}'                       => 'admin admin:taxonomy',
     'GET admin/jobs'                              => 'admin admin:settings',
@@ -253,6 +290,8 @@ pin('every admin route needs an admin key and names an admin scope', [
     'GET admin/keys/{id}'                         => 'admin admin:keys',
     'GET admin/listings'                          => 'admin admin:listings',
     'GET admin/listings/{id}'                     => 'admin admin:listings',
+    'GET admin/messages'                          => 'admin admin:conversations',
+    'GET admin/messages/{id}'                     => 'admin admin:conversations',
     'GET admin/regions/{id}'                      => 'admin admin:taxonomy',
     'GET admin/settings'                          => 'admin admin:settings',
     'GET admin/users'                             => 'admin admin:users',
@@ -276,11 +315,16 @@ pin('every admin route needs an admin key and names an admin scope', [
     'POST admin/areas'                            => 'admin admin:taxonomy',
     'POST admin/categories'                       => 'admin admin:taxonomy',
     'POST admin/cities'                           => 'admin admin:taxonomy',
+    'POST admin/conversations/{id}/clear-report'  => 'admin admin:conversations',
+    'POST admin/conversations/{id}/close'         => 'admin admin:conversations',
     'POST admin/currencies'                       => 'admin admin:taxonomy',
     'POST admin/custom-fields'                           => 'admin admin:taxonomy',
     'POST admin/keys'                             => 'admin admin:keys',
     'POST admin/keys/{id}/rotate'                 => 'admin admin:keys',
     'POST admin/listings/{id}/bump'               => 'admin admin:listings',
+    'POST admin/listings/{id}/publish'            => 'admin admin:listings',
+    'POST admin/messages/{id}/release'            => 'admin admin:conversations',
+    'POST admin/messages/{id}/remove'             => 'admin admin:conversations',
     'POST admin/regions'                          => 'admin admin:taxonomy',
     'POST admin/users/{id}/sign-out-everywhere'   => 'admin admin:users',
     'POST admin/webhooks'                         => 'admin admin:webhooks',
@@ -325,6 +369,33 @@ osc_api_register_route('GET', '/ext/acme/hello/', $none + ['plugin' => 'acme']);
 $logged = [];
 $built  = Router::build($validator, $core, $log);
 pin('osc_api_register_route() adds through the api_routes filter', 'GET ext/acme/hello', $built->match('GET', 'ext/acme/hello')->route()->key());
+$saved = Plugins::detach('api_routes');
+$tmp   = sys_get_temp_dir() . '/osc-route-owner-' . getmypid();
+@mkdir($tmp . '/elsewhere/real-name', 0777, true);
+@mkdir($tmp . '/plugins', 0777, true);
+@mkdir($tmp . '/content', 0777, true);
+file_put_contents($tmp . '/elsewhere/real-name/index.php', "<?php osc_api_register_route('GET', 'ext/linkname/x', ['handler' => 'strlen', 'auth' => 'none']);");
+file_put_contents($tmp . '/content/stray.php', "<?php osc_api_register_route('GET', 'ext/stray/x', ['handler' => 'strlen', 'auth' => 'none']);");
+symlink($tmp . '/elsewhere/real-name', $tmp . '/plugins/linkname');
+Plugins::includeAs('plugin', 'linkname', $tmp . '/plugins/linkname/index.php');
+Plugins::runAs('theme', 'acmetheme', static fn () => osc_api_register_route('GET', 'ext/acmetheme/x', $none));
+include $tmp . '/content/stray.php';
+osc_api_register_route('GET', 'ext/coreside/x', $none);
+$tagged = osc_apply_filter('api_routes', []);
+exec('rm -rf ' . escapeshellarg($tmp));
+pin('a symlinked plugin\'s route is tagged with the folder core loaded it by', 'linkname', $tagged['GET ext/linkname/x']['plugin'] ?? null);
+pin('a theme\'s route is tagged with the theme', 'acmetheme', $tagged['GET ext/acmetheme/x']['plugin'] ?? null);
+pin('a file core did not load as a plugin tags nothing', false, isset($tagged['GET ext/stray/x']['plugin']));
+pin('a core caller tags nothing', false, isset($tagged['GET ext/coreside/x']['plugin']));
+$logged = [];
+pin('...so its ext/ route is refused', null, Router::build($validator, $core, $log)->match('GET', 'ext/coreside/x'));
+check('a tagged route is served', Router::build($validator, $core, $log)->match('GET', 'ext/linkname/x') !== null);
+Plugins::detach('api_routes');
+foreach ($saved as $priority => $callbacks) {
+    foreach ($callbacks as $callback) {
+        Plugins::addHook('api_routes', $callback, $priority);
+    }
+}
 $built = api_with_filter('api_routes', static function (array $routes): array {
     unset($routes['GET ext/acme/hello']);
 
@@ -393,6 +464,7 @@ $refusals = api_test_kernel(new Router($validator, [
         ['pointer' => '/b', 'code' => 'taken', 'message' => 'is worse'],
     ])),
     'GET r/refused'   => $refusing(new \mindstellar\exception\RefusedException('Not now.')),
+    'GET r/conversation' => $refusing(new \mindstellar\exception\ForbiddenException('This conversation is blocked', \mindstellar\messaging\MessagePolicy::BLOCKED)),
 ]), api_test_authenticator(new ApiKeys($store, new Scopes(), new SystemClock())), new ApiSettings(true), validator: $validator);
 $refused = static fn (string $path): Response => $refusals->handle(new Request('GET', 'v1/r/' . $path, [], [], '127.0.0.1'));
 pin('NotFound is 404, Conflict 409, Forbidden 403', [[404, 'not_found'], [409, 'conflict'], [403, 'forbidden']], [
@@ -402,6 +474,7 @@ pin('NotFound is 404, Conflict 409, Forbidden 403', [[404, 'not_found'], [409, '
 ]);
 pin('Blocked is 429 login_blocked with Retry-After', [429, 'login_blocked', '30'], [$refused('blocked')->status(), $refused('blocked')->body()['code'], $refused('blocked')->header('Retry-After')]);
 pin('Invalid is 422 with every field', [422, ['/a', '/b']], [$refused('invalid')->status(), array_column($refused('invalid')->body()['errors'], 'pointer')]);
+pin('a blocked conversation is 403 forbidden titled for messaging', [403, 'forbidden', 'This conversation is blocked, so no message can be sent.', 'This conversation is blocked'], [$refused('conversation')->status(), $refused('conversation')->body()['code'], $refused('conversation')->body()['title'], $refused('conversation')->body()['detail']]);
 pin('any other refusal is 422 with its message', [422, 'Not now.'], [$refused('refused')->status(), $refused('refused')->body()['detail']]);
 
 harness_section('composition root');
@@ -465,6 +538,10 @@ check('a plugin route may opt in to v2', $v2->addPlugin('GET', 'ext/pinned/both'
     && $v2->match('GET', 'ext/pinned/both', 'v2') !== null);
 pin('a context built without a request, as a webhook payload is, keeps the pinned version', 'v1', (new \mindstellar\api\serializer\ViewContext(Credential::anonymous(), 'en_US'))->version());
 pin('osc_api_url() points at the pinned version unless told otherwise', ['https://shop.test/api/v1/ext/a', 'https://shop.test/api/v2'], [osc_api_url('ext/a'), osc_api_url('', 'v2')]);
+$GLOBALS['rewrite'] = false;
+pin('without friendly URLs a page number goes before page=api, which routes the call', 'https://shop.test/index.php?path=v1/listings&page=2&page=api', osc_api_url('listings?page=2'));
+pin('without friendly URLs and no page number the URL is unchanged', 'https://shop.test/index.php?page=api&path=v1/listings&limit=2', osc_api_url('listings?limit=2'));
+unset($GLOBALS['rewrite']);
 pin('an unknown version is refused', 'GET x: unknown API version v9.', (static function () use ($none): string {
     try {
         new RouteSpec('GET', 'x', $none + ['versions' => ['v9']]);
@@ -600,12 +677,17 @@ $kitRouter = new Router($validator, ['GET k' => ['handler' => static fn (ApiCall
 pin('a route built with a kit hands it to the call', \mindstellar\api\ApiKit::class, $kitRouter->match('GET', 'k')->route()->call(new Request('GET', 'v1/k'), Credential::anonymous(), [])->body()['data']['kit']);
 
 harness_section('cache headers');
-$policy = new \mindstellar\api\http\CachePolicy(60);
+$policy = new CachePolicy(60);
 $keyed  = new Credential(\mindstellar\apikey\CredentialKind::KEY, ['listings:read'], 4);
 $cc     = static fn (string $path): string => $policy->header(new Request('GET', 'v1/' . $path), $keyed);
 pin('account, admin and session reads are never stored', ['private, no-store', 'private, no-store', 'private, no-store', 'private, no-store'], [
     $cc('account'), $cc('account/keys/3'), $cc('admin/listings'), $cc('admin/users/4/sessions'),
 ]);
+$readVary = static fn (CachePolicy $p, array $query): array => $p->vary(new Request('GET', 'v1/regions/1/cities', $query), false);
+pin('a site with one language does not vary on Accept-Language', ['Authorization', 'X-Shopclass-Token'], $readVary($policy, []));
+$many = new CachePolicy(60, true);
+pin('with several, a read without locale varies on Accept-Language', ['Authorization', 'X-Shopclass-Token', 'Accept-Language'], $readVary($many, []));
+pin('a read with locale does not', ['Authorization', 'X-Shopclass-Token'], $readVary($many, ['locale' => 'en_US']));
 pin('other keyed reads are revalidated', ['private, no-cache', 'private, no-cache'], [$cc('listings/4'), $cc('accounts-like')]);
 
 harness_section('plugin schemas');
@@ -642,6 +724,18 @@ pin('a core refusal reason maps to its API code', ['feature_disabled', 'wrong_cr
     \mindstellar\api\Problem::fromRefusal(new \mindstellar\exception\ForbiddenException('Sign in.', \mindstellar\exception\ForbiddenException::SIGN_IN))->body()['code'],
     \mindstellar\api\Problem::fromRefusal(new \mindstellar\exception\ForbiddenException('No.', 'something_else'))->body()['code'],
 ]);
+
+foreach ([
+    new \mindstellar\exception\RefusedException('No.'),
+    new \mindstellar\exception\ForbiddenException('No.', \mindstellar\exception\ForbiddenException::SIGN_IN),
+    new \mindstellar\exception\NotFoundException('No.'),
+    new \mindstellar\exception\ConflictException('No.', \mindstellar\exception\ConflictException::ALREADY_REVIEWED),
+    new \mindstellar\exception\InvalidException('/body', 'minLength', 'No.'),
+    \mindstellar\exception\BlockedException::rateLimit('No.', 5),
+    new \mindstellar\exception\BlockedException('No.', 5),
+] as $refused) {
+    pin(get_class($refused) . ' answers the status the web pages use', $refused->httpStatus(), \mindstellar\api\Problem::fromRefusal($refused)->status());
+}
 
 harness_section('If-Match');
 $coreGets  = [];

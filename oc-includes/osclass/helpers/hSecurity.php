@@ -178,6 +178,8 @@ function osc_is_ip_banned($ip, $rules = null)
     if ($rules === null) {
         $rules = osc_ban_rules();
     }
+    // A dual-stack server reports an IPv4 visitor as ::ffff:a.b.c.d; IPv4 rules still apply.
+    $ip        = \mindstellar\security\AddressGuard::mappedV4((string) $ip) ?? (string) $ip;
     $ip_blocks = explode('.', $ip);
     if (count($ip_blocks) == 4) {
         foreach ($rules as $rule) {
@@ -204,6 +206,17 @@ function osc_is_ip_banned($ip, $rules = null)
         }
     }
 
+    // A rule with ':' or '/' is a single address (either family) or a CIDR range, such as
+    // 203.0.113.0/24 or 2001:db8::/32. Dotted-block rules never reach it.
+    foreach ($rules as $rule) {
+        $entry = (string) $rule['s_ip'];
+        if ((str_contains($entry, ':') || str_contains($entry, '/'))
+            && \mindstellar\security\AddressGuard::matches((string) $ip, $entry)
+        ) {
+            return true;
+        }
+    }
+
     return false;
 }
 
@@ -223,7 +236,7 @@ function osc_is_email_banned($email, $rules = null)
         $rules = osc_ban_rules();
     }
     // Match the address as it will be stored, so spaces or stray symbols cannot slip past a rule.
-    $email = strtolower(trim((string) filter_var((string) $email, FILTER_SANITIZE_EMAIL)));
+    $email = strtolower(trim((string) (new \mindstellar\utility\Sanitize())->email((string) $email)));
     foreach ($rules as $rule) {
         $rule = str_replace(array('*', '|'), array('.*', "\\"), str_replace('.', "\.", strtolower($rule['s_email'])));
         if ($rule != '') {
@@ -314,6 +327,27 @@ function osc_login_throttle_message($seconds)
         _mn(
             'Too many failed attempts. Please try again in %d minute.',
             'Too many failed attempts. Please try again in %d minutes.',
+            $minutes
+        ),
+        $minutes
+    );
+}
+
+/**
+ * Wording for an on-site message refused by the send limit.
+ *
+ * @param int $seconds how long until the next message is taken
+ *
+ * @return string
+ */
+function osc_message_throttle_message(int $seconds): string
+{
+    $minutes = max(1, (int) ceil($seconds / 60));
+
+    return sprintf(
+        _mn(
+            'You are sending messages too fast. Try again in %d minute.',
+            'You are sending messages too fast. Try again in %d minutes.',
             $minutes
         ),
         $minutes

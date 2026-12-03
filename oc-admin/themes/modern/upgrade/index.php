@@ -15,6 +15,7 @@
 
 osc_admin_page(array(
     'section' => __('Tools'),
+    'heading' => __('Upgrade'),
 ));
 
 /**
@@ -129,6 +130,9 @@ function customHead()
                 head.appendChild(h);
                 if (!failed && data.version) {
                     head.appendChild(el('p', 'upgrade-report-sub', 'Shopclass ' + data.version));
+                    // This page can be served by the old code, so the footer would show the old version.
+                    var footerVersion = document.querySelector('.admin-footer-version strong');
+                    if (footerVersion) { footerVersion.textContent = 'Shopclass ' + data.version; }
                 }
                 section.appendChild(head);
 
@@ -237,8 +241,7 @@ function upgradeReleaseNotes()
 
 osc_current_admin_theme_path('parts/header.php'); ?>
 
-<div id="backup-settings">
-    <?php osc_admin_page_head(__('Upgrade')); ?>
+<?php osc_admin_body_open(array('id' => 'backup-settings')); ?>
     <div id="result">
         <div id="output" class="upgrade-running" style="display:none" role="status" aria-live="polite">
             <span class="spinner-border upgrade-running-spinner" aria-hidden="true"></span>
@@ -251,13 +254,12 @@ osc_current_admin_theme_path('parts/header.php'); ?>
         </div>
         <div id="tohide">
             <p>
-                <?php _e('You have uploaded a new version of Shopclass, you need to upgrade Shopclass for it to work correctly.'); ?>
+                <?php _e('You have uploaded a new version of Shopclass. Upgrade it for the site to work.'); ?>
             </p>
             <a class="btn btn-dim"
                href="<?php echo osc_admin_base_url(true); ?>?page=upgrade&confirm=true"><?php _e('Upgrade now'); ?></a>
         </div>
     </div>
-</div>
 <?php
 $release  = upgradeReleaseNotes();
 $whatsNew = $release['entries'];
@@ -266,24 +268,19 @@ $whatsNew = $release['entries'];
 // to the releases listing if the version can't be parsed.
 $version    = defined('OSCLASS_VERSION') ? OSCLASS_VERSION : '';
 $releaseUrl = preg_match('/^\d+\.\d+\.\d+/', $version, $m)
-    ? 'https://github.com/mindstellar/shopclass/releases/tag/v' . $m[0]
-    : 'https://github.com/mindstellar/shopclass/releases';
+    ? \mindstellar\utility\ProjectLinks::RELEASES . '/tag/v' . $m[0]
+    : \mindstellar\utility\ProjectLinks::RELEASES;
 if (!empty($whatsNew)) {
     $shown     = array_slice($whatsNew, 0, 10);
     $remaining = count($whatsNew) - count($shown);
     ?>
-    <section class="whatsnew" aria-labelledby="whatsnew-title">
-        <header class="whatsnew-head">
-            <div>
-                <h3 id="whatsnew-title" class="whatsnew-heading"><?php _e("What's new"); ?></h3>
-                <p class="whatsnew-sub">
-                    <?php printf(__('Highlights from %s'), osc_esc_html($release['label'])); ?>
-                </p>
-            </div>
-            <span class="whatsnew-count">
-                <?php printf(_n('%d change', '%d changes', count($whatsNew)), count($whatsNew)); ?>
-            </span>
-        </header>
+    <?php osc_admin_section(__("What's new"), array(
+        'id'         => 'whatsnew',
+        'class'      => 'whatsnew',
+        'intro_html' => '<span class="whatsnew-sub">' . sprintf(__('Highlights from %s'), osc_esc_html($release['label']))
+            . '</span> <span class="whatsnew-count">'
+            . sprintf(_n('%d change', '%d changes', count($whatsNew)), count($whatsNew)) . '</span>',
+    )); ?>
         <ul class="whatsnew-list">
             <?php foreach ($shown as $entry) {
                 $slug = strtolower(preg_replace('/[^a-z]/i', '', $entry['cat'])); ?>
@@ -305,6 +302,7 @@ if (!empty($whatsNew)) {
                 <span aria-hidden="true">↗</span>
             </a>
         </footer>
-    </section>
+    <?php osc_admin_section_close(); ?>
 <?php } ?>
+<?php osc_admin_body_close(); ?>
 <?php osc_current_admin_theme_path('parts/footer.php'); ?>
