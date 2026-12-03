@@ -83,6 +83,11 @@ final class CacheManager
 
             return new MemoryCache();
         }
+        if ($class !== MemoryCache::class && \mindstellar\base\Cache::keyPrefix() === null) {
+            error_log('Cache prefix (OSC_CACHE_PREFIX) is not valid: the shared cache is off and each request caches only for itself.');
+
+            return new MemoryCache();
+        }
         if (!$class::is_supported()) {
             trigger_error('Cache ' . $name . ' NOT SUPPORTED - loaded the in-request cache', E_USER_NOTICE);
 

@@ -2001,7 +2001,7 @@ class Cli
         $driver = defined('OSC_CACHE') ? (string) OSC_CACHE : 'default';
         $driver === 'default'
             ? $check('warn', 'Object cache', 'per-request only (no persistent backend)')
-            : $check('ok', 'Object cache', $driver);
+            : $check('ok', 'Object cache', $driver . ((string) \mindstellar\base\Cache::keyPrefix() !== '' ? ', key prefix ' . \mindstellar\base\Cache::keyPrefix() : ''));
 
         // Apache hides the Authorization header from PHP unless .htaccess passes it on.
         $htaccess = osc_base_path() . '.htaccess';

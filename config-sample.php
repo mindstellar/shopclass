@@ -98,6 +98,12 @@ defined('WEB_PATH') or define('WEB_PATH', 'web_path_here'); // i.e http://localh
  */
 //define('OSC_CACHE', 'memcached');
 
+/**
+ * Optional text put before every cache key, for a Redis host that lets each app use only one
+ * prefix (e.g. Cloudways). Up to 64 printable characters, no spaces. Also 'prefix' in $_cache_config.
+ */
+//define('OSC_CACHE_PREFIX', 'myapp:');
+
 /** Cache entry lifetime in seconds. Default is 60. */
 //define('OSC_CACHE_TTL', 60);
 

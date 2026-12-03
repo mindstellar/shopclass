@@ -269,6 +269,14 @@ namespace {
     pin('a link out of the admin points at System info too', ['https://example.com/oc-admin/index.php?page=tools&action=system-info', 'See details'], [$by['backups_open']->link, $by['backups_open']->linkLabel]);
     pin('an action inside the admin keeps its link and label', ['https://example.com/oc-admin/index.php?page=tools&action=maintenance', 'Maintenance mode'], [$by['maintenance_on']->link, $by['maintenance_on']->linkLabel]);
 
+    harness_section('an invalid cache prefix');
+    $reset();
+    [$rows] = $feed($healthy(['cache_driver' => 'redis', 'cache_supported' => true, 'cache_prefix_ok' => false]))->notices($store(), 1, false, $now);
+    $prefix = array_values(array_filter($rows, static fn (AdminNotice $n): bool => $n->id === 'cache_prefix_invalid'));
+    check('the bell says the prefix is not valid and the shared cache is off', $prefix !== [] && str_contains($prefix[0]->text, 'OSC_CACHE_PREFIX') && str_contains($prefix[0]->text, 'shared cache is off'));
+    check('...and which characters are allowed', $prefix !== [] && str_contains($prefix[0]->detail, 'no spaces'));
+    $reset();
+
     harness_section('the owner and the moderator');
     pin('an admin who is in the list keeps "Turn on yours"', 'Turn on yours', $by['admins_no_2fa']->linkLabel);
     check('...and the list of names', str_contains($by['admins_no_2fa']->text, 'owner, mod'));

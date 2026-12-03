@@ -193,6 +193,14 @@ run badhost OSC_LIVE=nchan OSC_CACHE=redis OSC_CACHE_HOST='valkey;evil' OSC_CACH
 ! has badhost/live_http.conf 'redis|evil'
 ok $? "badhost: a host with ';' is not written into nginx"
 
+run prefix OSC_LIVE=nchan OSC_CACHE=redis OSC_CACHE_HOST=valkey OSC_CACHE_PREFIX=app1:
+has prefix/live_http.conf '^nchan_redis_namespace app1:shopclass:live:[0-9a-f]{12};$'
+ok $? "prefix: the namespace starts with OSC_CACHE_PREFIX"
+
+run badprefix OSC_LIVE=nchan OSC_CACHE=redis OSC_CACHE_HOST=valkey OSC_CACHE_PREFIX='a;b'
+! has badprefix/live_http.conf 'redis|a;b'
+ok $? "badprefix: a prefix with ';' is not written into nginx"
+
 # The parts outside write_live_conf.
 grep -q '^write_live_conf$' "$ENTRY"
 ok $? "entrypoint calls write_live_conf"

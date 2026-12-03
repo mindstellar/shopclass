@@ -56,12 +56,46 @@ abstract class Cache implements \mindstellar\cache\CacheDriver
     /** @var int Seconds a value lives when the caller gives none. */
     public $default_expiration = 60;
 
+    /** Longest key prefix a site may set, so keys stay well inside memcached's 250 bytes. */
+    public const PREFIX_MAX = 64;
+
     public function __construct()
     {
-        $this->site_root   = 'osc_' . substr(md5(defined('WEB_PATH') ? WEB_PATH : __DIR__), 0, 12) . '_';
+        $own               = (string) self::keyPrefix();
+        $site              = 'osc_' . substr(md5(defined('WEB_PATH') ? WEB_PATH : __DIR__), 0, 12) . '_';
+        $this->site_root   = $own . $site;
         $this->site_prefix = $this->site_root . substr(md5(defined('OSCLASS_VERSION') ? OSCLASS_VERSION : ''), 0, 6) . '_';
-        $database = defined('DB_NAME') ? (defined('DB_HOST') ? DB_HOST : '') . '|' . DB_NAME . '|' . (defined('DB_TABLE_PREFIX') ? DB_TABLE_PREFIX : '') : $this->site_root;
-        $this->shared_prefix = 'osc_' . substr(md5($database), 0, 12) . '_db_';
+        $database = defined('DB_NAME') ? (defined('DB_HOST') ? DB_HOST : '') . '|' . DB_NAME . '|' . (defined('DB_TABLE_PREFIX') ? DB_TABLE_PREFIX : '') : $site;
+        $this->shared_prefix = $own . 'osc_' . substr(md5($database), 0, 12) . '_db_';
+    }
+
+    /**
+     * The site's own prefix for every key: OSC_CACHE_PREFIX, else 'prefix' in the first $_cache_config entry.
+     * Empty when neither is set; null when the value set is not a valid prefix.
+     */
+    public static function keyPrefix(): ?string
+    {
+        if (defined('OSC_CACHE_PREFIX')) {
+            $prefix = OSC_CACHE_PREFIX;
+        } else {
+            $config = $GLOBALS['_cache_config'][0] ?? null;
+            $prefix = is_array($config) ? ($config['prefix'] ?? '') : '';
+        }
+        if ($prefix === '') {
+            return '';
+        }
+
+        return is_string($prefix) && self::validPrefix($prefix) ? $prefix : null;
+    }
+
+    /**
+     * Whether $prefix may start every key: printable ASCII, no spaces, at most PREFIX_MAX bytes.
+     * Glob characters are refused too, since a flush matches keys by pattern.
+     */
+    public static function validPrefix(string $prefix): bool
+    {
+        return preg_match('/^[\x21-\x7E]{1,' . self::PREFIX_MAX . '}$/', $prefix) === 1
+            && strpbrk($prefix, '*?[]\\') === false;
     }
 
     /**

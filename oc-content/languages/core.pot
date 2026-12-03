@@ -15987,6 +15987,13 @@ msgstr ""
 msgid "The cache is working."
 msgstr ""
 
+#: oc-includes/classes/admin/SystemChecks.php
+msgid ""
+"The cache key prefix (OSC_CACHE_PREFIX) is not valid, so the shared cache is "
+"off. Use up to %d letters, digits or symbols, with no spaces and none of "
+"these: * ? [ ] \\."
+msgstr ""
+
 #: oc-admin/themes/modern/tools/system-info/cache.php
 msgid ""
 "The cache only holds copies. Clearing it is safe: the site rebuilds what it "
