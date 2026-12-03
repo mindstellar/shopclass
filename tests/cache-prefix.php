@@ -109,7 +109,7 @@ $probe = static function (string $setup, string $code, array $env = array(), boo
         . ' function __($t) { return $t; } ' . $code;
 
     return trim((string) shell_exec('env -u OSC_CACHE_PREFIX ' . implode(' ', $vars) . ' '
-        . escapeshellarg(PHP_BINARY) . ' -d display_errors=0 -d log_errors=0 -r ' . escapeshellarg($php)));
+        . escapeshellarg(PHP_BINARY) . ' -d display_errors=0 -d log_errors=0 -r ' . escapeshellarg($php) . ' 2>/dev/null'));
 };
 
 harness_section('which prefixes are refused');
@@ -196,7 +196,7 @@ unlink($dir . '/config.php');
 rmdir($dir);
 
 $shared  = 'require ABS_PATH . "oc-includes/osclass/config-loader.php"; $c = new mindstellar\cache\RedisCache(new class implements mindstellar\cache\RedisClient { public function command(string ...$a): mixed { return null; } });'
-    . ' $k = new ReflectionProperty($c, "shared_prefix"); $k->setAccessible(true); echo $k->getValue($c);';
+    . ' $k = new ReflectionProperty($c, "shared_prefix"); if (PHP_VERSION_ID < 80100) { $k->setAccessible(true); } echo $k->getValue($c);';
 $db      = array('DB_NAME' => 'shop', 'DB_HOST' => 'db', 'DB_USER' => 'u', 'OSC_CACHE_PREFIX' => 'env:');
 $web     = $probe('', $shared, $db + array('WEB_PATH' => 'https://shop.example/'), false);
 $cli     = $probe('', $shared, $db + array('WEB_PATH' => 'https://shop.example/', 'OSC_CLI_URL' => 'http://localhost/'), false);
@@ -212,6 +212,12 @@ pin('so does an invalid $_cache_config prefix', 'mindstellar\cache\MemoryCache',
     $probe('define("OSC_CACHE", "redis"); $GLOBALS["_cache_config"] = [["prefix" => "x*"]];', $driver));
 pin('and a prefix that is not a string', 'mindstellar\cache\MemoryCache',
     $probe('define("OSC_CACHE", "redis"); $GLOBALS["_cache_config"] = [["prefix" => ["a"]]];', $driver));
+
+$log = trim((string) shell_exec('env -u OSC_CACHE_PREFIX OSC_IGNORE_CONFIG_FILE=1 ' . escapeshellarg(PHP_BINARY)
+    . ' -d display_errors=0 -d log_errors=1 -d error_log=/dev/stdout -r ' . escapeshellarg('define("ABS_PATH", ' . var_export(ABS_PATH, true) . ');'
+    . ' require ABS_PATH . "oc-includes/vendor/autoload.php"; define("OSC_CACHE", "redis"); define("OSC_CACHE_PREFIX", "bad prefix");'
+    . ' mindstellar\\cache\\CacheManager::getInstance();')));
+check('an invalid prefix writes one line to the error log', substr_count($log, 'OSC_CACHE_PREFIX') === 1 && str_contains($log, 'not valid'));
 
 $server = getenv('OSC_TEST_REDIS');
 if (!$server) {

@@ -1182,6 +1182,7 @@ class CAdminTools extends AdminSecBaseModel
             'reserved_slugs'   => $reservedSlugs,
             'cache_driver'     => $cacheDriver,
             'cache_supported'  => $cacheOn,
+            'cache_prefix_ok'  => \mindstellar\base\Cache::keyPrefix() !== null,
             'cache_working'    => $cacheDriver !== 'default' && $cacheOn ? self::cacheAnswers() : null,
             'cache_stats'      => $cacheOn ? osc_cache_stats() : null,
             'cache_drivers'    => $drivers,
