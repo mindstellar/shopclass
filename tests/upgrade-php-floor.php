@@ -19,9 +19,9 @@ $site = sys_get_temp_dir() . '/osc-php-floor-site-' . bin2hex(random_bytes(4));
 define('ABS_PATH', $site . '/');
 define('CONTENT_PATH', $site . '/oc-content/');
 define('OSCLASS_VERSION', '7.1.0');
-define('OSC_MAINTENANCE_UPGRADE_MARKER', 'upgrade');
 
 require_once __DIR__ . '/lib/harness.php';
+require_once dirname(__DIR__) . '/oc-includes/osclass/helpers/hMaintenance.php';
 require_once dirname(__DIR__) . '/oc-includes/vendor/autoload.php';
 
 use mindstellar\upgrade\Upgrade;

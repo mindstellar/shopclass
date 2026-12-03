@@ -7,6 +7,9 @@ Older releases are archived in [ChangelogHistory.txt](ChangelogHistory.txt).
 ### New
 - Cache keys can carry your own prefix (`OSC_CACHE_PREFIX`), for Redis hosts that limit each app to one prefix.
 
+### Fixed
+- An update no longer turns maintenance mode off when the owner had it on (#620).
+
 ## Shopclass 7.0.21
 
 ### Fixed
