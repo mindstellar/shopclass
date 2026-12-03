@@ -378,6 +378,7 @@ class Upgrade
             throw new RuntimeException(__('The download failed, or did not match its checksum. Nothing was changed.'));
         }
 
+        $maintenanceWas = osc_maintenance_saved(ABS_PATH . '.maintenance');
         try {
             $originDir = self::packageRoot($extracted_package_path, $this->objPackage->getFolderNames());
             if ($originDir === null) {
@@ -441,10 +442,9 @@ class Upgrade
 
             $this->objPackage->afterProcessUpgrade();
         } finally {
-            // Unconditional: leaving the extracted temp directory or the maintenance flag
-            // behind on a thrown error is its own follow-up problem for the next request.
+            // Runs on a thrown error too: maintenance mode goes back to how the owner had it.
             $this->FileSystem->remove($extracted_package_path);
-            $this->FileSystem->remove(ABS_PATH . '.maintenance');
+            osc_maintenance_put_back(ABS_PATH . '.maintenance', $maintenanceWas);
             osc_purge_page_cache('upgrade');
         }
     }

@@ -84,6 +84,7 @@ Older releases are archived in [ChangelogHistory.txt](ChangelogHistory.txt).
 - The memory limit at start-up is only raised, never cut.
 - Two first upgrade grants for one listing no longer deadlock.
 - Admin forms, list checkboxes, search and photo upload work with screen readers and the keyboard.
+- An update no longer turns maintenance mode off when the owner had it on (#620).
 
 ### For developers
 - `tests/page-budget.php` fails when a public page includes more files, or sends more queries or cache commands, than `tests/page-budget.json` allows.
