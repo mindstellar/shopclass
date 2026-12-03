@@ -153,6 +153,10 @@ if (!defined('OSC_CACHE_LOCAL') && filter_var((string)getenv('OSC_CACHE_LOCAL'),
 if (!defined('OSC_CACHE') && $oscEnv('OSC_CACHE') !== null) {
     define('OSC_CACHE', $oscEnv('OSC_CACHE'));
 }
+// Put before every cache key, for a Redis host that lets each app use only one prefix.
+if (!defined('OSC_CACHE_PREFIX') && $oscEnv('OSC_CACHE_PREFIX') !== null) {
+    define('OSC_CACHE_PREFIX', (string)$oscEnv('OSC_CACHE_PREFIX'));
+}
 if (defined('OSC_CACHE')
     && in_array(OSC_CACHE, array('memcached', 'memcache', 'redis'), true)
     && !isset($GLOBALS['_cache_config'])

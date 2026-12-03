@@ -83,6 +83,11 @@ final class CacheManager
 
             return new MemoryCache();
         }
+        if ($class !== MemoryCache::class && \mindstellar\base\Cache::keyPrefix() === null) {
+            trigger_error('Cache prefix NOT VALID - loaded the in-request cache', E_USER_NOTICE);
+
+            return new MemoryCache();
+        }
         if (!$class::is_supported()) {
             trigger_error('Cache ' . $name . ' NOT SUPPORTED - loaded the in-request cache', E_USER_NOTICE);
 
