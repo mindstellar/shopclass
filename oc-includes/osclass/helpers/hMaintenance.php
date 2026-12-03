@@ -149,6 +149,46 @@ function osc_maintenance_set($on, $path = null)
 }
 
 /**
+ * What `.maintenance` holds before an update or a restore puts its own marker there, so it
+ * can be put back after: the owner's contents, or null when the site was open.
+ *
+ * A marker left behind by a crashed update or restore counts as open.
+ *
+ * @param string $path Path to the `.maintenance` file.
+ *
+ * @return string|null
+ */
+function osc_maintenance_saved($path)
+{
+    $was = is_file($path) ? @file_get_contents($path) : false;
+    if (!is_string($was)
+        || in_array(trim($was), array(OSC_MAINTENANCE_UPGRADE_MARKER, OSC_MAINTENANCE_RESTORE_MARKER), true)
+    ) {
+        return null;
+    }
+
+    return $was;
+}
+
+/**
+ * Put `.maintenance` back as osc_maintenance_saved() found it: write the owner's contents,
+ * or remove the file when the site was open.
+ *
+ * @param string      $path Path to the `.maintenance` file.
+ * @param string|null $was  osc_maintenance_saved() answer.
+ *
+ * @return bool false when the file could not be written or removed
+ */
+function osc_maintenance_put_back($path, $was)
+{
+    if (is_string($was)) {
+        return @file_put_contents($path, $was) !== false;
+    }
+
+    return !file_exists($path) || @unlink($path);
+}
+
+/**
  * Whether `.maintenance` was written by the package upgrader.
  *
  * @param string $path Path to the `.maintenance` file.

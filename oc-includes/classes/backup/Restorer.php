@@ -258,8 +258,7 @@ final class Restorer
         $p['entries']['total'] = $p['parts']['files'] ? $info['files'] : 0;
 
         $file = (string) $this->opts['maintenance'];
-        $was  = is_file($file) ? @file_get_contents($file) : null;
-        $p['maintenance_was'] = is_string($was) ? $was : null;
+        $p['maintenance_was'] = osc_maintenance_saved($file);
         if (@file_put_contents($file, OSC_MAINTENANCE_RESTORE_MARKER) === false) {
             throw new BackupException(__('The site could not be put in maintenance mode.'), 'start');
         }
@@ -490,10 +489,6 @@ final class Restorer
         if (!function_exists('osc_maintenance_is_restoring') || !osc_maintenance_is_restoring($file)) {
             return;
         }
-        if (is_string($p['maintenance_was'] ?? null)) {
-            @file_put_contents($file, $p['maintenance_was']);
-        } else {
-            @unlink($file);
-        }
+        osc_maintenance_put_back($file, $p['maintenance_was'] ?? null);
     }
 }
