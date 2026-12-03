@@ -174,8 +174,10 @@ write_live_conf() {
         r_db="${OSC_CACHE_DB:-0}"
         r_user="${OSC_CACHE_USERNAME:-}"
         r_pass="${OSC_CACHE_PASSWORD:-}"
+        r_prefix="${OSC_CACHE_PREFIX:-}"
         # Values go into nginx inside double quotes, so a quote, backslash or line break is refused.
         if printf '%s' "$r_host" | grep -Eq '^[A-Za-z0-9._-]+$' \
+            && { [ -z "$r_prefix" ] || printf '%s' "$r_prefix" | grep -Eq '^[A-Za-z0-9._:@/+=~-]{1,64}$'; } \
             && printf '%s' "$r_port" | grep -Eq '^[0-9]+$' \
             && printf '%s' "$r_db" | grep -Eq '^[0-9]+$' \
             && ! printf '%s' "$r_user$r_pass" | grep -q '["\\]' \
@@ -187,7 +189,7 @@ write_live_conf() {
                 [ -z "$r_pass" ] || printf '    nchan_redis_password "%s";\n' "$r_pass"
                 echo '}'
                 # Sites sharing one Valkey must not share channels, and pub/sub ignores the db number.
-                printf 'nchan_redis_namespace shopclass:live:%s;\n' "$(printf '%s' "${WEB_PATH:-}" | md5sum | cut -c1-12)"
+                printf 'nchan_redis_namespace %sshopclass:live:%s;\n' "$r_prefix" "$(printf '%s' "${WEB_PATH:-}" | md5sum | cut -c1-12)"
             } >> "$live_http"
             chmod 600 "$live_http"
             live_via=", Valkey"

@@ -361,6 +361,7 @@ services:
       OSC_CACHE: redis
       OSC_CACHE_HOST: valkey
       OSC_CACHE_PASSWORD: \${VALKEY_PASSWORD}
+      OSC_CACHE_PREFIX: \${OSC_CACHE_PREFIX:-}
       SMTP_HOST: \${SMTP_HOST:-}
       SMTP_PORT: \${SMTP_PORT:-587}
       SMTP_USER: \${SMTP_USER:-}

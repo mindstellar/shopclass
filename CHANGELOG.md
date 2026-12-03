@@ -32,6 +32,7 @@ Older releases are archived in [ChangelogHistory.txt](ChangelogHistory.txt).
 - **Installer** redesigned, with Stripe and PayPal beside Razorpay.
 - **Activity log** with plain names, a date filter and one row per action.
 - **Right-to-left admin** for right-to-left languages, and a Default admin language setting.
+- Cache keys can carry your own prefix (`OSC_CACHE_PREFIX`), for Redis hosts that limit each app to one prefix.
 
 ### Breaking
 - Shopclass now needs PHP 8.2 or newer; the updater refuses a release the server's PHP cannot run.
