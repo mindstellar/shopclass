@@ -84,6 +84,22 @@ A host starting with `/` is a Unix socket, and `tls://host` connects over TLS. A
 `'username'` for a server with users (ACL). Several sites can share one server:
 each keeps its own keys, and emptying the cache empties only that site's.
 
+### A host that allows one key prefix
+
+Some hosts, such as Cloudways, give each app a Redis user that may only touch keys
+starting with one prefix. Other keys fail with `NOPERM No permissions to access a key`.
+Set that prefix, and every key ShopClass writes starts with it:
+
+```php
+define('OSC_CACHE_PREFIX', 'myapp:');
+```
+
+Or add `'prefix' => 'myapp:'` to the `$_cache_config` entry. When both are set,
+`OSC_CACHE_PREFIX` wins. The prefix is up to 64 printable characters, with no spaces
+and no `*`, `?`, `[`, `]` or `\`. An invalid prefix turns the shared cache off: the site
+falls back to the per-request cache and logs a notice. Web pages, cron and the command
+line all use the same prefix, and emptying the cache stays inside it.
+
 With Redis or Valkey, a background job also starts the moment it is queued, when the
 job listener runs (`oc-cli.php jobs:work --listen`; the Docker image runs it). See
 [Background jobs](/docs/developers/jobs/).
@@ -165,6 +181,7 @@ environment variables instead:
 | `OSC_CACHE_PASSWORD` | Redis only: the server's password |
 | `OSC_CACHE_USERNAME` | Redis only: the user name, for a server with users |
 | `OSC_CACHE_DB` | Redis only: the database number. Default `0` |
+| `OSC_CACHE_PREFIX` | Text put before every key, for a host that allows one prefix |
 
 A `define()` in `config.php`, or a `$_cache_config` array, always wins over
 these variables.

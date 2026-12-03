@@ -163,6 +163,7 @@ $cases = array(
     'admins_no_2fa'        => array('security', array('admins' => array(array('id' => 2, 'username' => 'ed', 'two_factor' => false))), 'warning', $base . '?page=admins'),
     'signin_blocked'       => array('security', array('throttle' => array('enabled' => true, 'blocked' => 3)), 'info', '#signin-activity'),
     'cache_unsupported'    => array('cache', array('cache_driver' => 'redis', 'cache_supported' => false), 'warning', $base . '?page=tools&action=system-info&tab=server#server-help'),
+    'cache_prefix_invalid' => array('cache', array('cache_driver' => 'redis', 'cache_supported' => true, 'cache_prefix_ok' => false), 'warning', $base . '?page=tools&action=system-info&tab=server#server-help'),
     'cache_unreachable'    => array('cache', array('cache_driver' => 'memcached', 'cache_supported' => true, 'cache_working' => false), 'warning', null),
     'backup_old'           => array('overview', array('backup_last' => array('date' => date('c', $now - 31 * 86400), 'what' => 'database')), 'warning', $base . '?page=tools&action=backup'),
 );

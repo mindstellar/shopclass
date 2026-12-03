@@ -600,6 +600,12 @@ final class SystemChecks
             return array();
         }
         $help = array('label' => __('How to change it'), 'url' => self::url($env, 'server', 'server-help'));
+        if (($env['cache_prefix_ok'] ?? true) === false) {
+            return array(self::issue('cache_prefix_invalid', 'warning', sprintf(
+                __('The cache key prefix (OSC_CACHE_PREFIX) is not valid, so the shared cache is off. Use up to %d letters, digits or symbols, with no spaces and none of these: * ? [ ] \\.'),
+                \mindstellar\base\Cache::PREFIX_MAX
+            ), $help));
+        }
         if (empty($env['cache_supported'])) {
             return array(self::issue('cache_unsupported', 'warning', sprintf(
                 __('config.php asks for the %s object cache, but that driver is not installed, so nothing is cached.'),
