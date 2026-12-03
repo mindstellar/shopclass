@@ -8,6 +8,7 @@ Older releases are archived in [ChangelogHistory.txt](ChangelogHistory.txt).
 
 ### New
 - **Shop mode**: Settings → General → Site is a sets classifieds or shop. In a shop only admins post, and visitors see buyer pages only. The installer asks for the site type and can add sample data.
+- **Aisle**, a new shop theme, ships in the release zip, and the shop plugins (Shipping, Tax, Tax GST, Promotions, Shop emails, Digital Goods) are in the plugin catalogue.
 - **Products with options**: Colour × Size and so on, each with its own SKU, price, stock, weight and shipping class, an old price shown crossed out, and a low-stock note.
 - **Cart and checkout**: pay by card (Stripe, PayPal, Razorpay), bank transfer or cash on delivery. Stock is taken on order and given back on refund or cancel; unpaid card orders are cancelled after the stock hold time.
 - **Orders**: Billing → Orders shows a To ship list, ships in parcels with tracking, and marks orders processing, delivered or cancelled, with a history of each change.
@@ -16,8 +17,8 @@ Older releases are archived in [ChangelogHistory.txt](ChangelogHistory.txt).
 - **Buyer account**: up to 10 saved addresses, a wishlist, back-in-stock and price-drop alerts, and order e-mails for every step (placed, paid, shipped, delivered, cancelled, refunded).
 - **Star ratings** on comments (Settings → Comments).
 - **Addresses and money for any country**: address forms follow the country, and each currency has its own number of decimals.
+- **Instant messaging** between buyers and sellers: messages arrive live without a reload, with Seen marks, a typing indicator and browser notifications. Each user has an inbox in their account, and admins review messages under Listings → Messages. Turn it on under Users → Settings. Works on shared hosting; the Docker image delivers messages instantly through nchan.
 - **Pay at the end of posting**: a listing over the free limit is saved and paid for on the last step, with a reminder before an unpaid listing is deleted.
-- **Messaging** between buyers and sellers, with an inbox, live delivery, Seen marks, typing and browser notifications. Admins review messages under Listings → Messages.
 - **Map area search**, and the free **Map search** plugin to use it.
 - **Place names in each language** for countries, regions and cities.
 - **Location field**: one box with city suggestions, separate boxes, or dropdowns; Only places from the list refuses a place typed by hand.
