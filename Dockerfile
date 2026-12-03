@@ -13,7 +13,7 @@
 # nchan, the module behind live messages, is not packaged by Alpine. It is built here
 # against the source of the exact nginx that apk installs, and the final stage refuses
 # to build if the two versions differ. Bump NCHAN_VERSION and NCHAN_SHA256 together.
-FROM php:8.5-fpm-alpine AS nchan-build
+FROM php:8.6-fpm-alpine AS nchan-build
 ARG NCHAN_VERSION=1.3.8
 ARG NCHAN_SHA256=86e40f97bf380cb81d62c279aa0f992c2d8c93ebcfe242cf0be95e5b6ade9a98
 RUN set -eu; \
@@ -56,7 +56,7 @@ RUN --mount=type=secret,id=gh_token,required=false set -euo pipefail; \
         rm -f "/tmp/$THEME.zip"; \
     done
 
-FROM php:8.5-fpm-alpine
+FROM php:8.6-fpm-alpine
 
 LABEL org.opencontainers.image.title="Shopclass" \
       org.opencontainers.image.description="Self-hosted PHP classifieds CMS" \
