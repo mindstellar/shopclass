@@ -23,7 +23,7 @@ New core code calls the services and models under `mindstellar\` instead; see
 
 <!-- generated:helpers -->
 
-Core defines 1310 helpers, 29 of them deprecated. Generated from the source; do not edit by hand.
+Core defines 1312 helpers, 29 of them deprecated. Generated from the source; do not edit by hand.
 
 ### alerts (1)
 
@@ -797,7 +797,7 @@ Core defines 1310 helpers, 29 of them deprecated. Generated from the source; do 
 | `osc_region_name()` | Gets region's name |
 | `osc_region_url()` | Gets region's url |
 
-### hMaintenance (10)
+### hMaintenance (12)
 
 `oc-includes/osclass/helpers/hMaintenance.php`
 
@@ -809,6 +809,8 @@ Core defines 1310 helpers, 29 of them deprecated. Generated from the source; do 
 | `osc_maintenance_lockout_enabled()` | Whether public visitors should get HTTP 503 while `.maintenance` exists. |
 | `osc_maintenance_lockout_from_pref($value)` | Whether a stored lockout preference means "503 the public site". |
 | `osc_maintenance_locks_everyone($path)` | Whether `.maintenance` holds a marker that locks out everyone but admins: an upgrade or a restore in progress. |
+| `osc_maintenance_put_back($path, $was)` | Put `.maintenance` back as osc_maintenance_saved() found it: write the owner's contents, or remove the file when the site was open. |
+| `osc_maintenance_saved($path)` | What `.maintenance` holds before an update or a restore puts its own marker there, so it can be put back after: the owner's contents, or null when the site was open. |
 | `osc_maintenance_set($on, $path = null)` | Turn maintenance mode on or off by writing or removing the `.maintenance` file, and clear the page cache when it changed. |
 | `osc_maintenance_should_lockout_request($fileExists, $lockoutEnabled, $isAdmin, $isCli, $upgrading = false)` | Should this request be answered with HTTP 503? |
 | `osc_maintenance_visitor_message()` | Plain-text message shown on the public banner and the 503 page. |
