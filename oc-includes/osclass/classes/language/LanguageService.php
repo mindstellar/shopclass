@@ -13,6 +13,7 @@ declare(strict_types=1);
 namespace mindstellar\language;
 
 use mindstellar\exception\ConflictException;
+use mindstellar\market\Compatibility;
 use OSCLocale;
 use Page;
 
@@ -42,14 +43,16 @@ final class LanguageService
     }
 
     /**
-     * The languages the i18n repository publishes, keyed by locale code. Static, as the
-     * installer calls it before there is a database.
+     * The languages the i18n repository publishes, keyed by locale code, each resolved for this
+     * core and PHP by resolve(). Static, as the installer calls it before there is a database.
      *
      * @param (callable(string): (string|false))|null $fetch reads a URL; osc_file_get_contents() when null
+     * @param string|null                             $core  defaults to OSCLASS_VERSION
+     * @param string|null                             $php   defaults to PHP_VERSION
      *
      * @return array<string,array<string,mixed>>|null null when the list could not be read
      */
-    public static function published(?callable $fetch = null): ?array
+    public static function published(?callable $fetch = null, ?string $core = null, ?string $php = null): ?array
     {
         $list = json_decode((string) ($fetch ?? 'osc_file_get_contents')(osc_get_i18n_repository_url()), true);
         if (!is_array($list)) {
@@ -58,11 +61,51 @@ final class LanguageService
         $published = array();
         foreach ($list as $entry) {
             if (is_array($entry) && isset($entry['locale_code'])) {
-                $published[(string) $entry['locale_code']] = $entry;
+                $published[(string) $entry['locale_code']] = self::resolve($entry, $core, $php);
             }
         }
 
         return $published;
+    }
+
+    /**
+     * A locale_list.json entry as this site sees it: the newest of the entry and its `versions` items
+     * whose `requires` and `requires_php` fit, with `blocked` and `reason` set when none fits.
+     *
+     * @param array<string,mixed> $entry
+     *
+     * @return array<string,mixed>
+     */
+    public static function resolve(array $entry, ?string $core = null, ?string $php = null): array
+    {
+        $plain = $entry;
+        unset($plain['versions'], $plain['blocked'], $plain['reason']);
+        $shared = $plain;
+        unset($shared['version'], $shared['requires'], $shared['requires_php'], $shared['path']);
+        $candidates = array($plain);
+        foreach (is_array($entry['versions'] ?? null) ? $entry['versions'] : array() as $item) {
+            if (is_array($item)) {
+                unset($item['versions'], $item['blocked'], $item['reason']);
+                $candidates[] = array('locale_code' => $plain['locale_code'] ?? '') + $item + $shared;
+            }
+        }
+        $picked  = Compatibility::pickBestVersion($candidates, $core, $php) ?? $plain;
+        $verdict = Compatibility::evaluate($picked, $core, $php);
+
+        return $picked + array('blocked' => $verdict['blocked'], 'reason' => $verdict['blocked'] ? $verdict['reason'] : '');
+    }
+
+    /**
+     * Why a language package's locale.json, or a published entry, cannot be installed on this
+     * core and PHP; null when it fits or declares nothing.
+     *
+     * @param array<string,mixed> $manifest
+     */
+    public static function refusal(array $manifest, ?string $core = null, ?string $php = null): ?string
+    {
+        $verdict = Compatibility::evaluate($manifest, $core, $php);
+
+        return $verdict['blocked'] ? $verdict['reason'] : null;
     }
 
     /**
@@ -92,14 +135,16 @@ final class LanguageService
      * calls it before there is a database.
      *
      * @param (callable(string): (string|false))|null $fetch reads a URL; osc_file_get_contents() when null
+     * @param string                                  $path  the entry's `path`, a repository folder; src/translations/<code>/ when empty
      *
-     * @return int|null files that could not be downloaded, or null when the code is not a locale code
-     *                  or the folder could not be made
+     * @return int|null files that could not be downloaded, or null when the code is not a locale code,
+     *                  the path is not a plain repository folder, or the folder could not be made
      */
-    public static function downloadFiles(string $code, ?callable $fetch = null): ?int
+    public static function downloadFiles(string $code, ?callable $fetch = null, string $path = ''): ?int
     {
+        $source = self::sourceFolder($code, $path);
         // The code names a folder, so only a locale code such as "en" or "en_US" is taken.
-        if (!preg_match('/^[a-z]{2,3}(_[A-Z]{2})?$/D', $code)) {
+        if (!preg_match('/^[a-z]{2,3}(_[A-Z]{2})?$/D', $code) || $source === null) {
             return null;
         }
         $fetch ??= 'osc_file_get_contents';
@@ -109,7 +154,7 @@ final class LanguageService
         }
         $failed = 0;
         foreach (self::FILES as $file) {
-            $body = $fetch(osc_get_i18n_repository_url('src/translations/' . $code . '/' . $file));
+            $body = $fetch(osc_get_i18n_repository_url($source . $file));
             if ($body && file_put_contents($dir . $file, $body) !== false) {
                 continue;
             }
@@ -121,22 +166,26 @@ final class LanguageService
 
     /**
      * Install a language from the translation repository: its manifest entry and e-mail
-     * templates, then its files. A language installed this way leaves the pending-update list.
+     * templates, then its files. A language installed this way leaves the pending-update list,
+     * and one that needs a newer Shopclass or PHP is refused with refusal()'s reason.
      *
      * @param array<string,mixed>                     $manifest its entry in published()
      * @param (callable(string): (string|false))|null $fetch    reads a URL; osc_file_get_contents() when null
      *
-     * @return array{saved:bool,mail:bool,failed:?int} whether the language's row was saved (nothing else is
-     *         done when it was not), whether the e-mail templates were imported, and downloadFiles()'s answer
+     * @return array{saved:bool,mail:bool,failed:?int,refused:?string} whether the language's row was saved
+     *         (nothing else is done when it was not), whether the e-mail templates were imported,
+     *         downloadFiles()'s answer, and why it was refused
      */
     public function importPublished(string $code, array $manifest, ?callable $fetch = null): array
     {
-        if (!$this->saveLocale($manifest, $code)) {
-            return array('saved' => false, 'mail' => false, 'failed' => 0);
+        $path    = (string) ($manifest['path'] ?? '');
+        $refused = self::refusal($manifest) ?? (self::sourceFolder($code, $path) === null ? __('The translation repository lists an invalid folder for this language.') : null);
+        if ($refused !== null || !$this->saveLocale($manifest, $code)) {
+            return array('saved' => false, 'mail' => false, 'failed' => 0, 'refused' => $refused);
         }
         $fetch ??= 'osc_file_get_contents';
-        $mail    = $this->importMails($fetch(osc_get_i18n_repository_url('src/translations/' . $code . '/mail.json')));
-        $failed  = self::downloadFiles($code, $fetch);
+        $mail    = $this->importMails($fetch(osc_get_i18n_repository_url(self::sourceFolder($code, $path) . 'mail.json')));
+        $failed  = self::downloadFiles($code, $fetch, $path);
         if ($failed !== null) {
             $pending = osc_update_check_state('languages');
             if (($k = array_search($code, $pending['to_update'], true)) !== false) {
@@ -147,7 +196,7 @@ final class LanguageService
             }
         }
 
-        return array('saved' => true, 'mail' => $mail, 'failed' => $failed);
+        return array('saved' => true, 'mail' => $mail, 'failed' => $failed, 'refused' => null);
     }
 
     /**
@@ -174,6 +223,29 @@ final class LanguageService
         }
 
         return $codes !== array();
+    }
+
+    /**
+     * Why a package zip cannot be installed here: refusal() of the first locale.json that needs a
+     * newer Shopclass or PHP; null when every one fits.
+     */
+    public static function packageRefusal(string $zipFile): ?string
+    {
+        $zip = class_exists(\ZipArchive::class) ? new \ZipArchive() : null;
+        if ($zip === null || $zip->open($zipFile) !== true) {
+            return null;
+        }
+        $refused = null;
+        for ($i = 0; $i < $zip->numFiles && $refused === null; $i++) {
+            $name = (string) $zip->getNameIndex($i);
+            if (basename($name) === 'locale.json') {
+                $manifest = json_decode((string) $zip->getFromIndex($i), true);
+                $refused  = is_array($manifest) ? self::refusal($manifest) : null;
+            }
+        }
+        $zip->close();
+
+        return $refused;
     }
 
     /**
@@ -274,6 +346,20 @@ final class LanguageService
         );
 
         return false;
+    }
+
+    /**
+     * The repository folder a language's files are read from, or null when `path` is not a plain
+     * relative folder.
+     */
+    private static function sourceFolder(string $code, string $path): ?string
+    {
+        if ($path === '') {
+            return 'src/translations/' . $code . '/';
+        }
+        $path = trim($path, '/');
+
+        return preg_match('#^(?!.*(?:^|/)\.{1,2}(?:/|$))[A-Za-z0-9._-]+(?:/[A-Za-z0-9._-]+)*$#D', $path) ? $path . '/' : null;
     }
 
     /**

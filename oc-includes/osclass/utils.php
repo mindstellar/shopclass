@@ -832,7 +832,7 @@ function osc_check_language_update($update_uri, $version = null, $disable = fals
     if ($published === null) {
         $published = array();
         foreach (\mindstellar\language\LanguageService::published(static fn ($url) => @osc_file_get_contents($url)) ?? array() as $code => $locale) {
-            if (isset($locale['version'])) {
+            if (isset($locale['version']) && !$locale['blocked']) {
                 $published[$code] = (string) $locale['version'];
             }
         }

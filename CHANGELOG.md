@@ -2,6 +2,11 @@
 
 Older releases are archived in [ChangelogHistory.txt](ChangelogHistory.txt).
 
+## Shopclass 7.0.24
+
+### New
+- Language packs can say which Shopclass and PHP they need; a pack that does not fit is shown with the reason and is not installed.
+
 ## Shopclass 7.0.23
 
 A small fix release: updates keep maintenance mode on, and the contact form explains an unverified or disabled account.
