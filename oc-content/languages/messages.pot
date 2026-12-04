@@ -3061,6 +3061,16 @@ msgstr ""
 msgid "This alert could not be kept after an update. Save the search again."
 msgstr ""
 
+#: oc-includes/osclass/classes/user/UserStore.php
+msgid "This e-mail has an account that is disabled. Please contact us another way."
+msgstr ""
+
+#: oc-includes/osclass/classes/user/UserStore.php
+msgid ""
+"This e-mail has an account that is not verified yet. Verify it from the "
+"e-mail we sent, or sign in, then send your message."
+msgstr ""
+
 #: oc-includes/osclass/classes/currency/CurrencyService.php
 msgid "This is the site's default currency."
 msgstr ""
@@ -3575,7 +3585,6 @@ msgstr ""
 msgid "Your current IP is not allowed"
 msgstr ""
 
-#: oc-includes/osclass/classes/controller/CWebContact.php
 #: oc-includes/osclass/classes/controller/CWebLogin.php
 #: oc-includes/osclass/classes/listing/ListingService.php
 #: oc-includes/osclass/classes/security/MessageGuard.php
