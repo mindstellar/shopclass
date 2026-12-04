@@ -100,6 +100,13 @@ class CAdminLanguages extends AdminSecBaseModel
         $filePackage = Params::getFiles('package');
         $installed   = false;
 
+        $refused = isset($filePackage['tmp_name']) && is_string($filePackage['tmp_name'])
+            ? \mindstellar\language\LanguageService::packageRefusal($filePackage['tmp_name']) : null;
+        if ($refused !== null) {
+            @unlink($filePackage['tmp_name']);
+            osc_add_flash_error_message(osc_esc_html($refused), 'admin');
+            $this->redirectTo(osc_admin_base_url(true) . '?page=languages&action=add');
+        }
         if (isset($filePackage['size']) && $filePackage['size'] !== 0) {
             $path      = osc_translations_path();
             $installed = \mindstellar\language\LanguageService::make()->packageInstalled($filePackage['tmp_name']);
@@ -204,6 +211,10 @@ class CAdminLanguages extends AdminSecBaseModel
 
             if (isset($published[$languageToImport])) {
                 $result = $this->languages->importPublished($languageToImport, $published[$languageToImport]);
+                if ($result['refused'] !== null) {
+                    osc_add_flash_error_message(osc_esc_html($result['refused']), 'admin');
+                    $this->redirectTo(osc_admin_base_url(true) . '?page=languages');
+                }
                 if (!$result['saved']) {
                     osc_add_flash_error_message(_m('The language could not be added.'), 'admin');
                     $this->redirectTo(osc_admin_base_url(true) . '?page=languages');

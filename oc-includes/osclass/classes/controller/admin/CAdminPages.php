@@ -107,6 +107,11 @@ class CAdminPages extends AdminSecBaseModel
     private function editPost(): void
     {
         osc_csrf_check();
+        // Email templates are indelible pages, and a demo site keeps them as they are.
+        $row = $this->pageManager->findByPrimaryKey(Params::getParam('id'));
+        if (!empty($row['b_indelible']) && $this->refuseOnDemo(osc_admin_base_url(true) . '?page=emails')) {
+            return;
+        }
         $this->savePage(Params::getParam('id'));
     }
 

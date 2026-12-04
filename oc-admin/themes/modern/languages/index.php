@@ -159,6 +159,10 @@ osc_current_admin_theme_path('parts/header.php');
                         if(isUpdated) {
                             opt.textContent += ' (<?php echo osc_esc_js(__('Updated')); ?>)';
                         }
+                        if (locale.blocked) {
+                            opt.disabled = true;
+                            opt.textContent += ' — ' + locale.reason;
+                        }
                         importSelect.appendChild(opt);
                     }
                 });

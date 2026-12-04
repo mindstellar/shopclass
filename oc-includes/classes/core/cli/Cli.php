@@ -353,8 +353,13 @@ class Cli
 
                 return 2;
             }
+            if ($published[$locale]['blocked']) {
+                $this->err(sprintf("The language %s cannot be installed. %s\n", $locale, $published[$locale]['reason']));
+
+                return 2;
+            }
             $this->out(sprintf("Downloading the %s language\n", $locale));
-            if (LanguageService::downloadFiles($locale) === null || !isset(osc_listLocales()[$locale])) {
+            if (LanguageService::downloadFiles($locale, null, (string) ($published[$locale]['path'] ?? '')) === null || !isset(osc_listLocales()[$locale])) {
                 $this->err(sprintf("Could not download the %s language. Check that %s is writable.\n", $locale, osc_translations_path()));
 
                 return 1;
