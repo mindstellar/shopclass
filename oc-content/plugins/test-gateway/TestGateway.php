@@ -278,17 +278,22 @@ final class TestGateway implements PartialRefundableGateway, DashboardLinkGatewa
         $order   = OrderStore::find($orderId);
         $status  = $order === null ? '' : $order->getStatus();
         $pending = $before === Order::STATUS_PENDING;
+        $credits = $order !== null && $order->getCredits() > 0;
 
         if ($outcome === 'pending') {
             osc_add_flash_info_message(sprintf(__('Order #%d is left pending.', 'test-gateway'), $orderId));
         } elseif ($outcome === 'error') {
             osc_add_flash_error_message(sprintf(__('The test provider returned an error. Order #%d was not changed.', 'test-gateway'), $orderId));
         } elseif ($outcome === 'paid' && $pending && $status === Order::STATUS_PAID) {
-            osc_add_flash_ok_message(sprintf(__('Test payment for order #%d succeeded. Credits added.', 'test-gateway'), $orderId));
+            osc_add_flash_ok_message(sprintf($credits
+                ? __('Test payment for order #%d succeeded. Credits added.', 'test-gateway')
+                : __('Test payment for order #%d succeeded. The order is paid.', 'test-gateway'), $orderId));
         } elseif ($outcome === 'declined' && $pending && $status === Order::STATUS_FAILED) {
             osc_add_flash_error_message(sprintf(__('Test payment for order #%d was declined.', 'test-gateway'), $orderId));
         } elseif ($outcome === 'refunded' && $before === Order::STATUS_PAID && $status === Order::STATUS_REFUNDED) {
-            osc_add_flash_info_message(sprintf(__('Order #%d was refunded. Credits removed.', 'test-gateway'), $orderId));
+            osc_add_flash_info_message(sprintf($credits
+                ? __('Order #%d was refunded. Credits removed.', 'test-gateway')
+                : __('Order #%d was refunded.', 'test-gateway'), $orderId));
         } else {
             osc_add_flash_warning_message(sprintf(__('Order #%d was not changed.', 'test-gateway'), $orderId));
         }
