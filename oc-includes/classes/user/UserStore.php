@@ -204,6 +204,20 @@ final class UserStore extends Model
     }
 
     /**
+     * What to tell someone whose e-mail belongs to an account that is not live.
+     *
+     * @param array<string,mixed> $user a t_user row
+     */
+    public static function notLiveMessage(array $user): string
+    {
+        if ((int) ($user['b_enabled'] ?? 0) !== 1) {
+            return _m('This e-mail has an account that is disabled. Please contact us another way.');
+        }
+
+        return _m('This e-mail has an account that is not verified yet. Verify it from the e-mail we sent, or sign in, then send your message.');
+    }
+
+    /**
      * The name to show for a user row: the full name, else the username.
      *
      * @param array<string,mixed> $row a row with s_name and s_username

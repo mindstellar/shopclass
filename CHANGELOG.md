@@ -6,6 +6,7 @@ Older releases are archived in [ChangelogHistory.txt](ChangelogHistory.txt).
 
 ### Fixed
 - An update no longer turns maintenance mode off when the owner had it on (#620).
+- The contact form tells you plainly when your e-mail has an unverified or disabled account, instead of saying it is not allowed (#621).
 
 ## Shopclass 7.1.0
 
