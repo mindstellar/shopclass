@@ -7,6 +7,9 @@ Older releases are archived in [ChangelogHistory.txt](ChangelogHistory.txt).
 ### New
 - Language packs can say which Shopclass and PHP they need; a pack that does not fit is shown with the reason and is not installed.
 
+### Security
+- A demo site (OSC_DEMO) no longer lets visitors change billing, shop and payment settings, plugin settings, currencies or e-mail templates.
+
 ## Shopclass 7.1.1
 
 A small fix release: updates keep maintenance mode on, and the contact form explains an unverified or disabled account.

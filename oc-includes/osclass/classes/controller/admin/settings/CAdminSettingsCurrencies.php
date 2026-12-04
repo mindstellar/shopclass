@@ -45,7 +45,15 @@ class CAdminSettingsCurrencies extends AdminSecBaseModel
      */
     public function doModel()
     {
-        switch (Params::getParam('type')) {
+        $type = Params::getParam('type');
+        if (in_array($type, array('add_post', 'edit_post', 'delete'), true)) {
+            osc_csrf_check();
+            if ($this->refuseOnDemo(osc_admin_base_url(true) . '?page=settings&action=currencies')) {
+                return;
+            }
+        }
+
+        switch ($type) {
             case ('add'):
                 // calling add currency view
                 $newCode   = CurrencyCode::normalize(Params::getParamString('code')) ?? '';
@@ -61,7 +69,6 @@ class CAdminSettingsCurrencies extends AdminSecBaseModel
                 $this->doView('settings/currency_form.php');
                 break;
             case ('add_post'):
-                osc_csrf_check();
                 try {
                     $this->service()->create(
                         Params::getParamString('pk_c_code'),
@@ -106,7 +113,6 @@ class CAdminSettingsCurrencies extends AdminSecBaseModel
                 $this->doView('settings/currency_form.php');
                 break;
             case ('edit_post'):
-                osc_csrf_check();
                 $currencyCode = trim(Params::getParamString('pk_c_code'));
                 try {
                     if ($this->service()->update(
@@ -128,7 +134,6 @@ class CAdminSettingsCurrencies extends AdminSecBaseModel
                 break;
             case ('delete'):
                 // deleting a currency
-                osc_csrf_check();
                 $rowChanged    = 0;
                 $aCurrencyCode = Params::getParam('code');
 
