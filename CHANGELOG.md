@@ -4,11 +4,16 @@ Older releases are archived in [ChangelogHistory.txt](ChangelogHistory.txt).
 
 ## Shopclass 7.1.2
 
+Language packs now say which Shopclass they fit, and demo sites lock shop settings.
+
 ### New
 - Language packs can say which Shopclass and PHP they need; a pack that does not fit is shown with the reason and is not installed.
 
 ### Security
 - A demo site (OSC_DEMO) no longer lets visitors change billing, shop and payment settings, plugin settings, currencies or e-mail templates.
+
+### Fixed
+- Test payments says a shop order is paid instead of "Credits added".
 
 ## Shopclass 7.1.1
 
