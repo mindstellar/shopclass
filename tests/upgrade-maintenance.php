@@ -57,7 +57,8 @@ mkdir($site . '/oc-content', 0755, true);
 $flag = $site . '/.maintenance';
 
 // Runs one update; $fail makes the last step throw. Returns what .maintenance held mid-update.
-$update = static function (bool $fail) use ($port, $site): array {
+function upgrade_maintenance_run(bool $fail, int $port, string $site): array
+{
     file_put_contents($site . '/index.php', 'old');
     touch($site . '/index.php', time() - 3600);
     $seen    = array(null);
@@ -92,38 +93,38 @@ $update = static function (bool $fail) use ($port, $site): array {
     }
 
     return array($package->seen[0] ?? null, $error);
-};
+}
 
 harness_section('maintenance on before the update');
 file_put_contents($flag, 'Back at noon');
-list($during, $error) = $update(false);
+list($during, $error) = upgrade_maintenance_run(false, $port, $site);
 pin('the update ran', array('', 'new'), array($error, file_get_contents($site . '/index.php')));
 pin('...with the site closed for everyone meanwhile', OSC_MAINTENANCE_UPGRADE_MARKER, $during);
 pin('...and maintenance is still on after, with the owner\'s file', 'Back at noon', @file_get_contents($flag));
 
 harness_section('an empty maintenance file is put back too');
 file_put_contents($flag, '');
-$update(false);
+upgrade_maintenance_run(false, $port, $site);
 pin('maintenance is still on', array(true, ''), array(is_file($flag), @file_get_contents($flag)));
 
 harness_section('maintenance off before the update');
 @unlink($flag);
-list($during) = $update(false);
+list($during) = upgrade_maintenance_run(false, $port, $site);
 pin('the site was closed meanwhile', OSC_MAINTENANCE_UPGRADE_MARKER, $during);
 pin('...and is open again after', false, file_exists($flag));
 
 harness_section('a failed update');
 file_put_contents($flag, 'Back at noon');
-list(, $error) = $update(true);
+list(, $error) = upgrade_maintenance_run(true, $port, $site);
 pin('the error is passed on', 'the last step failed', $error);
 pin('maintenance stays on with the owner\'s file', 'Back at noon', @file_get_contents($flag));
 @unlink($flag);
-$update(true);
+upgrade_maintenance_run(true, $port, $site);
 pin('a site that was open is open again', false, file_exists($flag));
 
 harness_section('a marker left by a crashed update');
 file_put_contents($flag, OSC_MAINTENANCE_UPGRADE_MARKER);
-$update(false);
+upgrade_maintenance_run(false, $port, $site);
 pin('is cleared, not put back', false, file_exists($flag));
 
 proc_terminate($server);
