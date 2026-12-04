@@ -157,6 +157,44 @@ The catalog uses the same first two checks when it picks which of your releases
 an install is offered: the newest one whose `Requires Shopclass` and
 `Requires PHP` that site satisfies. So an old release stays reachable for old sites.
 
+## Language packs
+
+A language pack declares itself in its `locale.json`, and the repository's
+`locale_list.json` carries one entry per pack with the same fields. Two of them
+are checked the way plugin headers are:
+
+| Field | Meaning |
+|---|---|
+| `requires` | Oldest Shopclass the pack works with, e.g. `"7.1.0"`. A 7.1.0 rc or beta counts as 7.1.0. |
+| `requires_php` | Oldest PHP it works with. |
+
+A pack with neither is offered everywhere. One that does not fit is shown
+greyed out on **Settings → Languages** with the reason, is left out of the
+update count, and is refused if someone tries to install it anyway.
+
+A `locale_list.json` entry may also carry `versions`: older or newer builds of
+the same pack, each with its own `version`, `requires`, `requires_php` and
+`path` (the repository folder holding its files; `src/translations/<code>/` when
+left out). A site takes the newest of the entry and its `versions` that fits.
+Cores before 7.0.24 and 7.1.2 ignore `versions` and use the plain entry, so keep
+it working for them.
+
+```json
+{
+  "locale_code": "fr_FR",
+  "name": "French (France)",
+  "version": "1.0.154",
+  "versions": [
+    {
+      "version": "2.0.3",
+      "requires": "7.1.0",
+      "requires_php": "8.2",
+      "path": "src/7.1/translations/fr_FR/"
+    }
+  ]
+}
+```
+
 ## Artwork
 
 | Asset | Plugin | Theme | Spec |

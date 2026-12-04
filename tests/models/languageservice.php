@@ -262,7 +262,7 @@ pin('...beside the first one', array('Dee', 'Dee'), array($row('dd_DD')['s_short
 $broken = array('locale_code' => 'ii_II', 'name' => null) + $manifest;
 check('a row the database refuses fails the install', $service->install($broken, 'ii_II', false) === null);
 check('...and the activity log has the database error', str_contains($logRows('ii_II')[0] ?? '', 's_name'));
-pin('an import whose row the database refuses says so and downloads nothing', array(array('saved' => false, 'mail' => false, 'failed' => 0, 'kept' => array()), false), array(
+pin('an import whose row the database refuses says so and downloads nothing', array(array('saved' => false, 'mail' => false, 'failed' => 0, 'kept' => array(), 'refused' => null), false), array(
     $service->importPublished('ii_II', $broken, static fn () => 'x'), is_dir(osc_translations_path() . 'ii_II'),
 ));
 pin('...and has no row', null, $row('ii_II'));
@@ -334,7 +334,7 @@ pin('a code that is not a locale code is refused before any folder or fetch', ar
 osc_update_check_save('languages', array('checked' => 1, 'count' => 2, 'to_update' => array('ff_FF', 'hh_HH'), 'downloaded' => array()));
 $asked  = array();
 $import = $service->importPublished('ff_FF', array('locale_code' => 'ff_FF') + $manifest, $fetch);
-pin('importPublished reads its mail.json (not JSON here, so reported) and counts the files that failed', array(array('saved' => true, 'mail' => false, 'failed' => 1, 'kept' => array()), true), array(
+pin('importPublished reads its mail.json (not JSON here, so reported) and counts the files that failed', array(array('saved' => true, 'mail' => false, 'failed' => 1, 'kept' => array(), 'refused' => null), true), array(
     $import, in_array(osc_get_i18n_repository_url('src/translations/ff_FF/mail.json'), $asked, true),
 ));
 pin('...and takes it off the pending-update list', array(array('hh_HH'), 1), array(osc_update_check_state('languages')['to_update'], osc_update_check_state('languages')['count']));
