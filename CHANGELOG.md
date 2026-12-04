@@ -2,6 +2,14 @@
 
 Older releases are archived in [ChangelogHistory.txt](ChangelogHistory.txt).
 
+## Shopclass 7.1.1
+
+A small fix release: updates keep maintenance mode on, and the contact form explains an unverified or disabled account.
+
+### Fixed
+- An update no longer turns maintenance mode off when the owner had it on (#620).
+- The contact form tells you plainly when your e-mail has an unverified or disabled account, instead of saying it is not allowed (#621).
+
 ## Shopclass 7.1.0
 
 **Shopclass 7.1 brings Shop mode: your site can now be a real online shop.** Add products with sizes and colours, take orders through a cart and checkout, and ship them with tracking, all on your own hosting. Classifieds sites get pay at the end of posting, messaging between buyers and sellers, map area search, place names in each language and faster filters. Shopclass now needs PHP 8.2 or newer.
