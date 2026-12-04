@@ -17,15 +17,13 @@ use mindstellar\admin\AdminText;
 use mindstellar\cache\CacheGroup;
 use mindstellar\database\Db;
 use mindstellar\exception\ConflictException;
-use mindstellar\exception\ForbiddenException;
 use mindstellar\exception\InvalidException;
 use mindstellar\exception\NotFoundException;
-use mindstellar\security\Demo;
 
 /**
  * Currency reads and writes for the currencies screen and the API: the enabled list, add one,
  * rename it or change its symbol, and delete one that neither the site nor a listing uses.
- * Each change purges the page cache, and a demo site refuses them all.
+ * Each change purges the page cache.
  */
 final class CurrencyService
 {
@@ -148,14 +146,12 @@ final class CurrencyService
      * @param string $code three letters, stored in capitals
      *
      * @return string the code as stored
-     * @throws ForbiddenException on a demo site
      * @throws InvalidException for a code that is not three letters
      * @throws ConflictException when a currency with this code exists
      * @throws \RuntimeException when the row is not written
      */
     public function create(string $code, string $name, string $symbol, ?int $decimals = null): string
     {
-        Demo::refuse();
         $code = CurrencyCode::normalize($code);
         if ($code === null) {
             throw new InvalidException('/code', 'pattern', _m('The currency code is not in the correct format'));
@@ -186,13 +182,11 @@ final class CurrencyService
      * Rename a currency or change its symbol; null keeps the stored value.
      *
      * @return bool whether anything changed
-     * @throws ForbiddenException on a demo site
      * @throws NotFoundException
      * @throws InvalidException for decimals outside 0 to 4
      */
     public function update(string $code, ?string $name, ?string $symbol, ?int $decimals = null): bool
     {
-        Demo::refuse();
         $decimals = $this->checkedDecimals($decimals);
         $row      = $this->find($code) ?? throw new NotFoundException(_m('No such currency.'));
         $changed  = (int) $this->currencies->update([
@@ -209,13 +203,11 @@ final class CurrencyService
     }
 
     /**
-     * @throws ForbiddenException on a demo site
      * @throws NotFoundException
      * @throws ConflictException for the site's default currency, or one a listing is priced in
      */
     public function delete(string $code): void
     {
-        Demo::refuse();
         if ($this->find($code) === null) {
             throw new NotFoundException(_m('No such currency.'));
         }
