@@ -80,6 +80,9 @@ class CAdminSettingsCustom extends AdminSecBaseModel
         switch ($this->action) {
             case ('custom_post'):
                 osc_csrf_check();
+                if ($this->refuseOnDemo(osc_settings_page_url($page['id']))) {
+                    return;
+                }
                 $result = osc_settings_save($page['id']);
 
                 if ($result['errors'] !== array()) {

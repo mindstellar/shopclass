@@ -74,7 +74,8 @@ foreach ($locales as $localeCode => $localeInfo) {
     $jsonLocales[$localeCode] = $localeInfo['name'] ?? $localeCode;
 }
 
-foreach (mindstellar\language\LanguageService::published() ?? array() as $code => $publishedLocale) {
+$publishedLocales = array_filter(mindstellar\language\LanguageService::published() ?? array(), static fn (array $entry): bool => !$entry['blocked']);
+foreach ($publishedLocales as $code => $publishedLocale) {
     $jsonLocales[$code] = (string) ($publishedLocale['name'] ?? $code);
 }
 asort($jsonLocales);
@@ -143,9 +144,9 @@ switch ($step) {
         $error        = !requirements_met($requirements);
         if (
             $error === false && $install_locale && !array_key_exists($install_locale, $locales)
-            && array_key_exists($install_locale, $jsonLocales)
+            && isset($publishedLocales[$install_locale])
         ) {
-            mindstellar\language\LanguageService::downloadFiles($install_locale);
+            mindstellar\language\LanguageService::downloadFiles($install_locale, null, (string) ($publishedLocales[$install_locale]['path'] ?? ''));
             header('Location: ' . $_SERVER['REQUEST_URI']);
             die;
         }

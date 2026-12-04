@@ -67,7 +67,8 @@ function osc_core_url($name, $args = array())
 $GLOBALS['flash'] = array();
 function osc_add_flash_ok_message($msg, $section = 'pubMessages')
 {
-    $GLOBALS['flash'][] = 'ok';
+    $GLOBALS['flash'][]     = 'ok';
+    $GLOBALS['flashText'][] = $msg;
 }
 function osc_add_flash_error_message($msg, $section = 'pubMessages')
 {
@@ -75,7 +76,8 @@ function osc_add_flash_error_message($msg, $section = 'pubMessages')
 }
 function osc_add_flash_info_message($msg, $section = 'pubMessages')
 {
-    $GLOBALS['flash'][] = 'info';
+    $GLOBALS['flash'][]     = 'info';
+    $GLOBALS['flashText'][] = $msg;
 }
 function osc_add_flash_warning_message($msg, $section = 'pubMessages')
 {
@@ -278,6 +280,23 @@ $GLOBALS['flash'] = array();
 TestGateway::flashOutcome($declined->getId(), 'declined', Order::STATUS_PENDING);
 TestGateway::flashOutcome($declined->getId(), 'declined', Order::STATUS_FAILED);
 pin('only the press that changed the order reports it', array('error', 'warning'), $GLOBALS['flash']);
+
+/* Only a credit pack adds credits, so only its notice says so. */
+$GLOBALS['flashText'] = array();
+$other = seed_user($admin, 'shopper', 'shopper@example.test');
+$pack  = OrderStore::create($other, TestGateway::ID, 9_990_000, 'USD', 10);
+$goods = OrderStore::create($other, TestGateway::ID, 9_990_000, 'USD', 0, array('_kind' => Order::KIND_GOODS));
+foreach (array($pack, $goods) as $paying) {
+    Billing::handleCallback(TestGateway::ID, TestGateway::payload($paying, 'paid'));
+    TestGateway::flashOutcome($paying->getId(), 'paid', Order::STATUS_PENDING);
+}
+Billing::handleCallback(TestGateway::ID, TestGateway::payload($goods, 'refunded'));
+TestGateway::flashOutcome($goods->getId(), 'refunded', Order::STATUS_PAID);
+pin('a credit pack says credits were added; a goods order says it is paid, then refunded', array(
+    sprintf('Test payment for order #%d succeeded. Credits added.', $pack->getId()),
+    sprintf('Test payment for order #%d succeeded. The order is paid.', $goods->getId()),
+    sprintf('Order #%d was refunded.', $goods->getId()),
+), $GLOBALS['flashText']);
 
 /* ----------------------------------------------------------------------------
  * Checkout and currencies.

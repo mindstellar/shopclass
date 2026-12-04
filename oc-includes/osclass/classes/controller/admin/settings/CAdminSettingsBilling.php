@@ -80,6 +80,9 @@ class CAdminSettingsBilling extends AdminSecBaseModel
     private function save(string $action)
     {
         osc_csrf_check();
+        if ($this->refuseOnDemo(self::tabUrl(self::FORMS[$action]))) {
+            return;
+        }
 
         $pageId = self::pageId($action);
         $result = CoreSettings::attempt($pageId);

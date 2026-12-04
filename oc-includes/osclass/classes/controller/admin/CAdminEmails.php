@@ -67,6 +67,9 @@ class CAdminEmails extends AdminSecBaseModel
                 break;
             case 'edit_post':
                 osc_csrf_check();
+                if ($this->refuseOnDemo(osc_admin_base_url(true) . '?page=emails')) {
+                    return;
+                }
                 $id = Params::getParamInt('id');
 
                 $aFieldsDescription = self::descriptions(Params::getParamsAsArray('', false));

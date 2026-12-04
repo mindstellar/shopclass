@@ -19,6 +19,7 @@ use mindstellar\api\Response;
 use mindstellar\api\serializer\LocationSerializer;
 use mindstellar\currency\CurrencyCode;
 use mindstellar\currency\CurrencyService;
+use mindstellar\security\Demo;
 
 /**
  * `/admin/currencies`: the currency screen's writes, through CurrencyService.
@@ -34,6 +35,7 @@ final class AdminCurrenciesController
 
     public function create(ApiCall $call): Response
     {
+        Demo::refuse();
         $input = $call->input();
         $code  = $this->currencies->create((string) $input['code'], (string) $input['name'], (string) ($input['symbol'] ?? ''), isset($input['decimals']) ? (int) $input['decimals'] : null);
 
@@ -50,6 +52,7 @@ final class AdminCurrenciesController
 
     public function update(ApiCall $call): Response
     {
+        Demo::refuse();
         $code  = self::code($call->args());
         $input = $call->input();
         $this->currencies->update(
@@ -64,6 +67,7 @@ final class AdminCurrenciesController
 
     public function delete(ApiCall $call): Response
     {
+        Demo::refuse();
         $this->currencies->delete(self::code($call->args()));
 
         return Response::noContent();
