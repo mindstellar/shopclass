@@ -4,6 +4,8 @@ Older releases are archived in [ChangelogHistory.txt](ChangelogHistory.txt).
 
 ## Shopclass 7.0.24
 
+Language packs now say which Shopclass they fit.
+
 ### New
 - Language packs can say which Shopclass and PHP they need; a pack that does not fit is shown with the reason and is not installed.
 
