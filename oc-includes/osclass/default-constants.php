@@ -13,7 +13,7 @@
  */
 
 if (!defined('OSCLASS_VERSION')) {
-    define('OSCLASS_VERSION', '7.0.25');
+    define('OSCLASS_VERSION', '7.0.26');
 }
 
 // The oldest version that may update straight to this release, or '' for any. An older site is
