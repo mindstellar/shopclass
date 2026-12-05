@@ -2,6 +2,11 @@
 
 Older releases are archived in [ChangelogHistory.txt](ChangelogHistory.txt).
 
+## Shopclass 7.1.4
+
+### Fixed
+- English (US) shows prices as "$25" instead of "25 $" on new sites; an existing site can change it under Settings → Languages.
+
 ## Shopclass 7.1.3
 
 A small fix release: guest messages through the contact forms are confirmed reliably.
