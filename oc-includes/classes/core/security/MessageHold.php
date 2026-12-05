@@ -11,6 +11,7 @@
 namespace mindstellar\security;
 
 use mindstellar\job\JobQueue;
+use mindstellar\model\KeyValue;
 use mindstellar\user\UserStore;
 use mindstellar\utility\ViewScope;
 
@@ -27,6 +28,10 @@ final class MessageHold
     private const HOLD_TTL  = 86400;
     private const TRUST_TTL = 30 * 86400;
     private const COOKIE    = 'osc_msg_trust';
+
+    /** Seconds before the confirm link for one address is mailed again. */
+    public const COOLDOWN       = 300;
+    public const COOLDOWN_GROUP = 'message_hold';
 
     /**
      * Whether $email is confirmed for this visitor.
@@ -54,8 +59,8 @@ final class MessageHold
 
     /**
      * Send the message now when the sender is confirmed, or hold it and mail them a link.
-     * One message per address waits at a time. A held message sets its own flash message,
-     * the same whether or not another was already waiting.
+     * One message per address waits at a time: a newer one replaces it, and the link is
+     * mailed again at most once per COOLDOWN seconds. Sets its own flash message.
      *
      * @param string              $kind  'site_contact', 'item_contact', 'user_contact' or 'send_friend'
      * @param string              $email the sender's address
@@ -69,29 +74,41 @@ final class MessageHold
             return self::send($kind, $args);
         }
 
-        $queue = JobQueue::getInstance();
-        $key   = self::key($email);
-        $id    = 0;
-        if (!$queue->hasKey(self::JOB, $key)) {
-            try {
-                $id = $queue->enqueue(
-                    self::JOB,
-                    array('kind' => $kind, 'email' => $email, 'args' => $args),
-                    array('delay' => self::HOLD_TTL, 'unique_key' => $key, 'keep_existing' => true)
-                );
-            } catch (\InvalidArgumentException $e) {
-                $id = 0;
-            }
-            // @phpstan-ignore booleanNot.alwaysTrue (a concurrent request may have queued it meanwhile)
-            if ($id <= 0 && !$queue->hasKey(self::JOB, $key)) {
-                osc_add_flash_error_message(_m('Your message could not be sent. Please try again later.'));
+        $key = self::key($email);
+        try {
+            // A waiting job with this key keeps its id and takes the newer payload.
+            $id = JobQueue::getInstance()->enqueue(
+                self::JOB,
+                array('kind' => $kind, 'email' => $email, 'args' => $args),
+                array('delay' => self::HOLD_TTL, 'unique_key' => $key)
+            );
+        } catch (\InvalidArgumentException $e) {
+            $id = 0;
+        }
+        if ($id <= 0) {
+            osc_add_flash_error_message(_m('Your message could not be sent. Please try again later.'));
 
-                return false;
-            }
+            return false;
         }
 
-        if ($id > 0) {
-            self::mailConfirmLink($email, $id);
+        try {
+            $due = (new KeyValue())->claim(self::COOLDOWN_GROUP, $key, time() + self::COOLDOWN);
+        } catch (\mindstellar\database\DbException $e) {
+            $due = true;
+        }
+        if (!$due) {
+            osc_add_flash_info_message(sprintf(
+                _m('We already e-mailed a link to %s. That link still works and sends your latest message.'),
+                $email
+            ));
+
+            return false;
+        }
+        if (!self::mailConfirmLink($email, $id)) {
+            self::endCooldown($key);
+            osc_add_flash_error_message(_m('We could not send the confirmation e-mail. Please try again later.'));
+
+            return false;
         }
         osc_add_flash_info_message(sprintf(
             _m('Check your inbox at %s. A message is sent only when you click the link we e-mailed.'),
@@ -179,6 +196,8 @@ final class MessageHold
         if ($held === null) {
             return 'gone';
         }
+        // The next held message from this address gets its own link at once.
+        self::endCooldown($link['key']);
         if ($discard) {
             return 'done';
         }
@@ -260,9 +279,9 @@ final class MessageHold
      * @param string $email
      * @param int    $id
      *
-     * @return void
+     * @return bool false when the mail was not sent
      */
-    private static function mailConfirmLink(string $email, int $id): void
+    private static function mailConfirmLink(string $email, int $id): bool
     {
         $url = self::confirmUrl($id, $email);
 
@@ -274,14 +293,14 @@ final class MessageHold
             . '<p>' . osc_esc_html(_m('If it was not you, ignore this e-mail. The message is deleted in 24 hours.'))
             . '</p>';
 
-        osc_sendMail(array(
+        return osc_sendMail(array(
             'from'      => _osc_from_email_aux(),
             'from_name' => osc_page_title(),
             'to'        => $email,
             'subject'   => sprintf(__('Confirm your message on %s'), osc_page_title()),
             'body'      => $body,
             'secret_link' => true,
-        ));
+        )) !== false;
     }
 
     /**
@@ -311,6 +330,23 @@ final class MessageHold
         $value = SignedPayload::pack('message-trust', array('h' => self::key($email)), self::TRUST_TTL);
         osc_write_signed_redirect_cookie(self::COOKIE, $value, time() + self::TRUST_TTL);
         $_COOKIE[self::COOKIE] = $value;
+    }
+
+    /**
+     * Let the confirm link for this address hash be mailed again now.
+     *
+     * @param string $key
+     *
+     * @return void
+     */
+    private static function endCooldown(string $key): void
+    {
+        try {
+            (new KeyValue())->delete(self::COOLDOWN_GROUP, $key);
+        } catch (\mindstellar\database\DbException $e) {
+            // The row expires on its own within COOLDOWN seconds.
+            error_log('Message confirm cooldown was not cleared: ' . $e->getMessage());
+        }
     }
 
     /**
