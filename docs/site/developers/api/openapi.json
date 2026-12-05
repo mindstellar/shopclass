@@ -40152,7 +40152,7 @@
                         "name": "include",
                         "in": "query",
                         "required": false,
-                        "description": "Comma list: cover, the first photo of the newest live listing in the category or below it; null when there is none.",
+                        "description": "Comma list: cover, the picture chosen for the category, else the first photo of the newest live listing in the category or below it; null when there is neither.",
                         "schema": {
                             "type": "string",
                             "maxLength": 100
@@ -55159,7 +55159,8 @@
                         ],
                         "properties": {
                             "id": {
-                                "type": "integer"
+                                "type": "integer",
+                                "description": "0 for a picture linked from another site."
                             },
                             "thumbnail": {
                                 "type": "string"
@@ -55185,7 +55186,7 @@
                             "normal",
                             "original"
                         ],
-                        "description": "With `include=cover`: a photo, shaped as a listing's, of the newest live listing in the category or below it; null when none has one."
+                        "description": "With `include=cover`: the picture chosen for the category, else a photo of the newest live listing in the category or below it, both shaped as a listing's photo; null when there is neither."
                     },
                     "ext": {
                         "type": "object",

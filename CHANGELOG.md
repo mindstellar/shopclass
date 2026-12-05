@@ -2,6 +2,11 @@
 
 Older releases are archived in [ChangelogHistory.txt](ChangelogHistory.txt).
 
+## Shopclass 7.2.0
+
+### New
+- Categories can have a picture, chosen in the edit panel with the media picker; themes show it with `osc_category_picture_url()` and the REST API's `include=cover` returns it first.
+
 ## Shopclass 7.1.3
 
 A small fix release: guest messages through the contact forms are confirmed reliably.

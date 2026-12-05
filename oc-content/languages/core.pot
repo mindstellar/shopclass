@@ -3728,6 +3728,10 @@ msgstr ""
 msgid "Category id is not a valid integer"
 msgstr ""
 
+#: oc-admin/themes/modern/categories/iframe.php
+msgid "Category picture"
+msgstr ""
+
 #: oc-includes/classes/admin/form/MainSettingsScreen.php
 msgid "Category settings"
 msgstr ""
@@ -3962,7 +3966,7 @@ msgstr ""
 msgid "Choose an option"
 msgstr ""
 
-#: oc-admin/themes/modern/functions.php
+#: oc-admin/themes/modern/parts/ui.php
 #: oc-includes/classes/admin/ui/Field.php
 msgid "Choose image"
 msgstr ""
@@ -13093,9 +13097,9 @@ msgid "Remote downloads (allow_url_fopen)"
 msgstr ""
 
 #: oc-admin/themes/modern/appearance/customise.php
-#: oc-admin/themes/modern/functions.php
 #: oc-admin/themes/modern/items/frm.php
 #: oc-admin/themes/modern/messages/index.php
+#: oc-admin/themes/modern/parts/ui.php
 #: oc-admin/themes/modern/settings/sitemap.php
 #: oc-admin/themes/modern/users/frm.php
 #: oc-includes/classes/admin/ui/PhotoGrid.php
@@ -16674,6 +16678,12 @@ msgstr ""
 #: oc-admin/themes/modern/appearance/menus.php
 msgid ""
 "Themes and widgets that show this menu show nothing until you make it again."
+msgstr ""
+
+#: oc-admin/themes/modern/categories/iframe.php
+msgid ""
+"Themes show it where they show the category. Without one, they use a photo "
+"from the newest listing."
 msgstr ""
 
 #: oc-admin/themes/modern/parts/market.php

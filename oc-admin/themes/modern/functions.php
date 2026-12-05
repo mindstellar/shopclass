@@ -501,28 +501,7 @@ function osc_widget_config_field($typeId, $field, $value, $disabled)
                 osc_admin_field(array_merge($spec, $richExtra, array('type' => 'richtext', 'value' => $richText($val))));
                 break;
             case 'image':
-                // A media URL chosen via the picker (parts/media-picker.php), so the value
-                // itself is hidden and the buttons are the control.
-                ?>
-                <div class="widget-image-field">
-                    <input type="hidden" id="<?php echo osc_esc_html($id); ?>" class="widget-image-input"
-                           name="<?php echo osc_esc_html($inputName); ?>"
-                           value="<?php echo osc_esc_html($val); ?>" <?php echo $disabled ? 'disabled="disabled"' : ''; ?>/>
-                    <div class="widget-image-preview"<?php echo $val !== '' ? '' : ' hidden'; ?>>
-                        <img src="<?php echo osc_esc_html($val); ?>" alt=""/>
-                    </div>
-                    <div class="widget-image-side">
-                        <div class="widget-image-actions">
-                            <button type="button" class="btn btn-secondary btn-sm widget-image-choose">
-                                <?php _e('Choose image'); ?>
-                            </button>
-                            <button type="button" class="btn btn-link btn-sm widget-image-clear"
-                                <?php echo $val !== '' ? '' : 'hidden'; ?>><?php _e('Remove'); ?></button>
-                        </div>
-                        <p class="widget-image-meta" hidden></p>
-                    </div>
-                </div>
-                <?php
+                osc_admin_media_image_field((string) $id, (string) $inputName, (string) $val, (bool) $disabled);
                 break;
             default:
                 osc_admin_text($spec);

@@ -119,6 +119,11 @@ Rename early, or not at all.
 
 **Edit** opens a panel with the category's own rules:
 
+- **Category picture**: an image themes show for the category, such as a
+  round photo in a category row. **Choose image** opens the media picker:
+  upload a file, pick one from the library, or link to an image. **Remove**
+  clears it. Without a picture, themes use a photo from the newest listing in
+  the category.
 - **Listings expire**: how long a listing in this category lives. This is
   where listing expiry is set, not in the global listing settings. Choose
   **Never**, 30, 60 or 90 days, or **Other**. Never means listings in this

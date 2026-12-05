@@ -9,8 +9,8 @@
  */
 
 /**
- * GET /categories?include=cover: the first photo of the newest live listing with a photo in the
- * category or below it, null for an empty one, hidden listings skipped, flat and tree, and a
+ * GET /categories?include=cover: the category's chosen picture, else the first photo of the newest
+ * live listing with a photo in the category or below it, null for an empty one, hidden listings skipped, flat and tree, and a
  * query count that does not grow with the number of categories.
  * Usage: php tests/api-categories-cover.php
  */
@@ -118,5 +118,40 @@ for ($i = 0; $i < 8; $i++) {
 $more = $cost(['include' => 'cover']);
 check('cover adds two queries or fewer', $with - $plain <= 2, "plain $plain, cover $with");
 pin('and the same with eight more categories', $with, $more);
+
+harness_section('a chosen picture comes first');
+$library = seed_exec(
+    $admin,
+    "INSERT INTO {$p}t_resource (s_owner_type, i_owner_id, s_name, s_extension, s_content_type, s_path, s_storage, dt_created)
+     VALUES ('library', 0, 'lamp', 'jpg', 'image/jpeg', 'oc-content/uploads/library/0/', 'local', NOW())",
+    '',
+    []
+);
+$admin->query("UPDATE {$p}t_category SET s_icon = '/oc-content/uploads/library/0/$library.jpg' WHERE pk_i_id = $lamps");
+$admin->query("UPDATE {$p}t_category SET s_icon = 'https://cdn.example.test/home.png' WHERE pk_i_id = $home");
+\mindstellar\cache\CacheGroup::invalidate('category');
+$cats = $flat();
+pin('an uploaded picture comes in the media sizes, with its id', [
+    'id'        => $library,
+    'thumbnail' => "http://localhost/oc-content/uploads/library/0/{$library}_thumbnail.jpg",
+    'preview'   => "http://localhost/oc-content/uploads/library/0/{$library}_preview.jpg",
+    'normal'    => "http://localhost/oc-content/uploads/library/0/$library.jpg",
+    'original'  => null,
+], $cats['lamps']['cover']);
+pin('a linked picture is one address in every size, with id 0', [0, 'https://cdn.example.test/home.png', 'https://cdn.example.test/home.png'], [$cats['home']['cover']['id'], $cats['home']['cover']['thumbnail'], $cats['home']['cover']['normal']]);
+pin('a category without one still takes the newest listing photo', $rugPhoto, $cats['rugs']['cover']['id'] ?? null);
+pin('roots keeps the top level picture', 'https://cdn.example.test/home.png', (static function () use ($flat): ?string {
+    return $flat(['roots' => 'true'])['home']['cover']['normal'] ?? null;
+})());
+pin('the tree carries it too', 'https://cdn.example.test/home.png', (static function () use ($call, $key): ?string {
+    $tree = $call('GET', 'categories', null, $key, [], ['include' => 'cover', 'tree' => 'true'])->body()['data'];
+
+    return array_values(array_filter($tree, static fn (array $c): bool => $c['slug'] === 'home'))[0]['cover']['normal'] ?? null;
+})());
+pin('the response still matches the schema', [], api_admin_schema_errors('CategoryList', $call('GET', 'categories', null, $key, [], ['include' => 'cover'])));
+$admin->query("UPDATE {$p}t_category SET s_icon = NULL WHERE pk_i_id IN ($lamps, $home)");
+\mindstellar\cache\CacheGroup::invalidate('category');
+$cats = $flat();
+pin('cleared, both fall back to a listing photo', [$firstPhoto, true], [$cats['lamps']['cover']['id'] ?? null, is_int($cats['home']['cover']['id'] ?? null)]);
 
 exit(harness_result());

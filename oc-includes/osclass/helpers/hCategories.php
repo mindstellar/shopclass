@@ -251,6 +251,29 @@ function osc_category_price_enabled()
 }
 
 /**
+ * The picture chosen for the current category on its admin edit screen, or for the category
+ * $categoryId when given. A picture uploaded to this site comes in each media size; a linked
+ * picture is the same address in every size.
+ *
+ * @param string   $size       'thumbnail', 'preview' or 'normal'
+ * @param int|null $categoryId a category id, or null for the current category
+ *
+ * @return string the address, or '' when the category has no picture or the size is unknown
+ * @since 7.2.0
+ */
+function osc_category_picture_url(string $size = 'preview', ?int $categoryId = null): string
+{
+    if ($categoryId === null) {
+        $value = osc_category_field('s_icon');
+    } else {
+        $row   = $categoryId > 0 ? Category::getInstance()->findByPrimaryKey($categoryId) : false;
+        $value = is_array($row) ? ($row['s_icon'] ?? '') : '';
+    }
+
+    return \mindstellar\category\CategoryPicture::url((string) $value, $size);
+}
+
+/**
  * Returns category's parent id
  *
  * @return string Empty string for a top-level category

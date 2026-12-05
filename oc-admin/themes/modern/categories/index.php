@@ -494,6 +494,7 @@ if (count($inside_words) < 2) {
         <span class="visually-hidden" id="cat-i1"><?php echo osc_esc_html(trim($inside_words[0])); ?></span>
         <span class="visually-hidden" id="cat-i2"><?php echo osc_esc_html(trim($inside_words[1] ?? '')); ?></span>
         <p class="visually-hidden" id="cat-key-help"><?php _e('Use the arrow keys to move it: up or down to reorder, sideways to put it under the category above or move it out of its group.'); ?></p>
+<?php osc_current_admin_theme_path('parts/media-picker.php'); ?>
 <?php osc_admin_body_close(); ?>
 
 <?php osc_current_admin_theme_path('parts/footer.php'); ?>

@@ -57,11 +57,11 @@ final class CategoryService
      * Add a category, last among its siblings or with $first before every root category,
      * and fire `add_category`. Without $enabled it is on unless its parent is off.
      *
-     * @param array{i_expiration_days:int,b_price_enabled:int} $settings
+     * @param array{i_expiration_days:int,b_price_enabled:int,s_icon?:string} $settings s_icon: the picture
      * @param array<string,array<string,mixed>>                 $descriptions locale => s_name, s_description
      *
      * @return int the new id
-     * @throws InvalidException for a parent that does not exist, or one at the theme's depth limit
+     * @throws InvalidException for a parent that does not exist, one at the theme's depth limit, or a picture that is not an image address
      * @throws ConflictException when $enabled is true under a disabled parent
      */
     public function create(?int $parentId, array $settings, array $descriptions, ?bool $enabled = null, bool $first = false): int
@@ -88,6 +88,10 @@ final class CategoryService
             'b_enabled'         => $on ? 1 : 0,
             'b_price_enabled'   => (int) $settings['b_price_enabled'],
         ];
+        $picture = CategoryPicture::clean((string) ($settings['s_icon'] ?? ''));
+        if ($picture !== '') {
+            $fields['s_icon'] = $picture;
+        }
         $categories = $this->categories;
 
         return (int) Db::transaction(static function () use ($categories, $fields, $descriptions, $first): int {
@@ -110,14 +114,14 @@ final class CategoryService
      * Save a category's settings and texts, and fire `edited_category` with $outcome, or 2
      * when the write failed. Without `i_expiration_days`, or with it empty, the expiry is left
      * alone; with it, the expiry is written as setExpiry() does, giving listings new end dates
-     * only when $newDates.
+     * only when $newDates. `s_icon` is the picture, '' for none; without it the picture is kept.
      *
-     * @param array{i_expiration_days?:int|string,b_price_enabled:int} $fields
+     * @param array{i_expiration_days?:int|string,b_price_enabled:int,s_icon?:string} $fields
      * @param array<string,array<string,mixed>>                        $descriptions locale => s_name, s_description, s_slug
      * @param int                                                      $outcome      the screen's code: 0 saved, 1 saved with a title missing
      *
      * @return bool false when the write failed
-     * @throws InvalidException for a slug the site's API has reserved, or days that are not a whole number of 0 or more
+     * @throws InvalidException for a slug the site's API has reserved, days that are not a whole number of 0 or more, or a picture that is not an image address
      */
     public function update(int $id, array $fields, array $descriptions, bool $toSubcategories, int $outcome = 0, bool $newDates = false): bool
     {
@@ -131,6 +135,9 @@ final class CategoryService
             unset($fields['i_expiration_days']);
         } elseif (!is_int($days) && !(is_string($days) && ctype_digit($days))) {
             throw new InvalidException('/expiration_days', 'invalid', _m('Enter a number of days, 0 or more.'));
+        }
+        if (array_key_exists('s_icon', $fields)) {
+            $fields['s_icon'] = CategoryPicture::clean((string) $fields['s_icon']);
         }
         $result = $this->categories->updateByPrimaryKey(['fields' => $fields, 'aFieldsDescription' => $descriptions], $id);
         if (array_key_exists('i_expiration_days', $fields)) {
@@ -149,7 +156,7 @@ final class CategoryService
      * siblings before the fields are written.
      *
      * @param int|null                                                 $parentId the new parent (0 = top level), null to leave it
-     * @param array{i_expiration_days?:int|string,b_price_enabled:int} $fields
+     * @param array{i_expiration_days?:int|string,b_price_enabled:int,s_icon?:string} $fields
      * @param array<string,array<string,mixed>>                        $descriptions locale => s_name, s_description, s_slug
      *
      * @return array{outcome:int,moved:bool} outcome: one of the SAVE_* constants
@@ -202,7 +209,7 @@ final class CategoryService
      * changes the category.
      *
      * @param array<string,mixed>      $category the category's row
-     * @param array{fields:array{i_expiration_days?:int|string,b_price_enabled:int},descriptions:array<string,array<string,mixed>>,toSubcategories:bool,newDates?:bool}|null $edit null for no edit; newDates defaults to false
+     * @param array{fields:array{i_expiration_days?:int|string,b_price_enabled:int,s_icon?:string},descriptions:array<string,array<string,mixed>>,toSubcategories:bool,newDates?:bool}|null $edit null for no edit; newDates defaults to false
      * @param bool|null                $enabled  null to leave it
      *
      * @return string 'ok', 'failed' when the edit's write failed, or 'parent_off' when the parent is off; nothing is kept unless 'ok'

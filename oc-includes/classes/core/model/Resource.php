@@ -154,6 +154,21 @@ class Resource extends Model
     }
 
     /**
+     * The rows with these ids, in one query.
+     *
+     * @param int[] $ids
+     *
+     * @return array<int,array<string,mixed>>
+     * @throws \mindstellar\database\DbException on a query failure
+     */
+    public function findMany(array $ids): array
+    {
+        $ids = array_values(array_unique(array_filter(array_map('intval', $ids), static fn (int $id): bool => $id > 0)));
+
+        return $ids === array() ? array() : $this->table()->whereIn('pk_i_id', $ids)->get();
+    }
+
+    /**
      * The row an id names for this owner type. A row that was given a new id keeps its old one
      * in s_base_name, so an id stored before that, such as a settings image, still finds it.
      *

@@ -43,6 +43,7 @@ if (!class_exists('OSCLocale', false)) {
         public function listAllEnabled() { return [["pk_c_code" => "en_US", "s_name" => "English (US)"]]; } }');
 }
 require_once ABS_PATH . 'oc-includes/osclass/helpers/hUtils.php';
+require_once ABS_PATH . 'oc-admin/themes/modern/parts/ui.php';
 
 /**
  * @param array<string,mixed> $category A category row as editIframe() exports it

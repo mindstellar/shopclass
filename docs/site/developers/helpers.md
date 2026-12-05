@@ -23,7 +23,7 @@ New core code calls the services and models under `mindstellar\` instead; see
 
 <!-- generated:helpers -->
 
-Core defines 1312 helpers, 29 of them deprecated. Generated from the source; do not edit by hand.
+Core defines 1313 helpers, 29 of them deprecated. Generated from the source; do not edit by hand.
 
 ### alerts (1)
 
@@ -323,7 +323,7 @@ Core defines 1312 helpers, 29 of them deprecated. Generated from the source; do 
 | `osc_invalidate_search_cache()` | Bump the search-cache generation, invalidating every cached search/latest-items result. Called on the item lifecycle events that change what a search returns (post, edit, disable, enable, spam on/off) so a quarantined or edited listing leaves the search cache immediately instead of lingering for the cache TTL. |
 | `osc_invalidate_user_cache($userId)` | Invalidate the cached row for one user (User::findByPrimaryKey). Used when a user's password changes: the cached row carries s_password, which is the remember-me binding, so a persistent object cache serving the old hash would delay "log out on password change" by up to the cache TTL. The osc_cache_* helpers suffix every key with the current user locale, so the row is cached once per locale that has requested it; clear each enabled locale's entry. |
 
-### hCategories (24)
+### hCategories (25)
 
 `oc-includes/osclass/helpers/hCategories.php`
 
@@ -338,6 +338,7 @@ Core defines 1312 helpers, 29 of them deprecated. Generated from the source; do 
 | `osc_category_move_to_parent()` | Move the category pointer back up to the current category's parent. |
 | `osc_category_name($locale = '')` | Gets the name of the current category |
 | `osc_category_parent_id()` | Returns category's parent id |
+| `osc_category_picture_url(string $size = 'preview', ?int $categoryId = null)` | The picture chosen for the current category on its admin edit screen, or for the category $categoryId when given. A picture uploaded to this site comes in each media size; a linked picture is the same address in every size. |
 | `osc_category_price_enabled()` | Returns if the category has the prices enabled or not |
 | `osc_category_slug($locale = '')` | Gets the slug of the current category. WARNING: This slug could NOT be used as a valid W3C HTML tag attribute as it could have other characters besides [A-Za-z0-9-_] We only did a urlencode to the variable |
 | `osc_category_total_items()` | Gets the total items related with the current category |

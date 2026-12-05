@@ -198,6 +198,10 @@ final class CategoryAjax extends AjaxHandler
             'i_expiration_days' => Params::getParamString('i_expiration_days'),
             'b_price_enabled'   => (Params::getParam('b_price_enabled') != '') ? 1 : 0,
         );
+        // A form without the picture field leaves the picture alone.
+        if (Params::existParam('s_icon')) {
+            $fields['s_icon'] = Params::getParamString('s_icon');
+        }
         $descriptions = array();
         foreach (Params::getParamsAsArray() as $k => $v) {
             if (is_string($v) && preg_match('|(.+?)#(.+)|', (string) $k, $m)) {
@@ -269,7 +273,7 @@ final class CategoryAjax extends AjaxHandler
         try {
             $id = CategoryService::make()->create(
                 $parentId > 0 ? $parentId : null,
-                array('i_expiration_days' => (int) $fields['i_expiration_days'], 'b_price_enabled' => (int) $fields['b_price_enabled']),
+                array('i_expiration_days' => (int) $fields['i_expiration_days'], 'b_price_enabled' => (int) $fields['b_price_enabled'], 's_icon' => $fields['s_icon'] ?? ''),
                 $descriptions,
                 true,
                 $parentId <= 0
