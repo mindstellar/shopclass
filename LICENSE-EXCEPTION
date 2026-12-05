@@ -1,0 +1,48 @@
+ShopClass Plugin and Theme Exception, version 1.0
+
+Copyright (c) 2026 Navjot Tomer (Mindstellar)
+
+This is an additional permission under section 7 of the GNU General Public
+License, version 3 ("GPLv3"). It applies to ShopClass, distributed under the
+GPLv3 or any later version, to the extent that the copyright holders named in
+the file NOTICE hold the copyright.
+
+1. Definitions
+
+"ShopClass" means the program distributed with this file, including its core,
+its administration panel and its bundled assets.
+
+"Public Interface" means the parts of ShopClass that are documented for use by
+add-ons: action and filter hooks, the osc_* helper functions, theme template
+files and template tags, widget and section registration, the documented
+classes and services marked for extension, and the HTTP REST API.
+
+"Independent Add-on" means a plugin, theme, child theme, widget or other module
+that is written by its own authors, that works with ShopClass only through the
+Public Interface, and that contains no code, markup, style sheets or other
+material copied or adapted from ShopClass or from any plugin or theme licensed
+under the GPL.
+
+2. Permission
+
+As a special exception, you may create, distribute, sell and use an
+Independent Add-on under terms of your choice, including proprietary and
+commercial terms, and you may combine it with ShopClass and run the combination,
+regardless of the GPLv3 terms that would otherwise apply to the combined work.
+ShopClass itself remains under the GPLv3; this exception does not change the
+terms of ShopClass or of any GPL-licensed plugin or theme.
+
+3. Limits
+
+This exception does not apply to:
+  (a) any part of an add-on that is copied or adapted from ShopClass, or from a
+      plugin or theme licensed under the GPL (for example a theme made by
+      copying files of a bundled theme); those parts stay under their own
+      licence;
+  (b) a modified version of ShopClass itself.
+
+4. Removal
+
+If you modify ShopClass, you may extend this exception to your version, but
+you are not obliged to. If you do not wish to do so, delete this exception
+statement from your version.

@@ -42,6 +42,7 @@ Worth knowing before you port something:
 | If you want to… | Read |
 |---|---|
 | Publish a plugin or theme | [Package specification](/docs/developers/package-spec/) |
+| Sell or license your plugin or theme | [Licensing policy](/docs/developers/licensing/) |
 | Get it listed for every install | [The market](/docs/developers/market/) |
 | Run your code inside core | [Hooks and filters](/docs/developers/hooks/) |
 | Find the `osc_*` helper for a job | [Helper functions](/docs/developers/helpers/) |

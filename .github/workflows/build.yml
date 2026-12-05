@@ -12,6 +12,7 @@ on:
       - 'docs/**'
       - 'LICENSE'
       - 'LICENSE-APACHE'
+      - 'LICENSE-EXCEPTION'
       - 'NOTICE'
       - '.gitignore'
 permissions:
