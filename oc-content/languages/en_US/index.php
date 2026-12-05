@@ -19,7 +19,7 @@ function locale_en_US_info() {
         ,'version'         => '1.0.0'
         ,'author_name'     => 'Shopclass Community'
         ,'author_url'      => 'https://github.com/navjottomer/osclass-languages'
-        ,'currency_format' => '{NUMBER} {CURRENCY}'
+        ,'currency_format' => '{CURRENCY}{NUMBER}'
         ,'date_format'     => 'm/d/Y'
         ,'stop_words'      => 'i,a,about,an,are,as,at,be,by,com,for,from,how,in,is,it,of,on,or,that,the,this,to,was,what,when,where,who,will,with,the'
     );
