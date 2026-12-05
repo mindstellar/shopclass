@@ -105,7 +105,7 @@ function osc_csrf_check()
 function osc_proxy_ip_mismatch()
 {
     return \mindstellar\security\ProxyIpMismatch::detect(
-        get_ip(),
+        \mindstellar\utility\Utils::getClientIp(),
         Params::getServerParamsAsArray()
     );
 }
@@ -149,7 +149,7 @@ function osc_ban_rules(string $scope = 'all'): array
 function osc_is_banned($email = '', $ip = null, string $scope = 'all')
 {
     if ($ip === null) {
-        $ip = get_ip();
+        $ip = \mindstellar\utility\Utils::getClientIp();
     }
     $rules = osc_ban_rules($scope);
     if (!osc_is_ip_banned($ip, $rules)) {

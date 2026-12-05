@@ -115,7 +115,7 @@ class Akismet
          * Otherwise the user_ip appears as the IP address of the PHP4 server passing the requests to the
          * PHP5 one...
          */
-        $this->comment['user_ip'] = get_ip();
+        $this->comment['user_ip'] = \mindstellar\utility\Utils::getClientIp();
     }
 
     /**

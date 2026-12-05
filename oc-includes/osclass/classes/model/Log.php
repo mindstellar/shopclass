@@ -13,6 +13,7 @@
  */
 
 use mindstellar\database\Db;
+use mindstellar\utility\Utils;
 
 /**
  * Log DAO
@@ -69,7 +70,7 @@ class Log extends DAO
             return false;
         }
 
-        $ip = get_ip();
+        $ip = Utils::getClientIp();
         if (!$ip) {
             // No request address (e.g. a cron run): record the loopback address,
             // and expose it on $_SERVER for anything later in the same request.
