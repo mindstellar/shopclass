@@ -2,6 +2,10 @@
 
 Older releases are archived in [ChangelogHistory.txt](ChangelogHistory.txt).
 
+## Shopclass 7.2.0
+
+### New
+
 ## Shopclass 7.1.4
 
 Plugins and themes you write yourself may now use any licence, and US English shows prices as $25.
