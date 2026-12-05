@@ -2,6 +2,16 @@
 
 Older releases are archived in [ChangelogHistory.txt](ChangelogHistory.txt).
 
+## Shopclass 7.1.5
+
+A security update for a bundled library.
+
+### Security
+- Updated symfony/http-client, the library Shopclass uses for outgoing web requests, to a release with security fixes.
+
+### Fixed
+- The release zip and Docker image include TinyMCE's licence file again.
+
 ## Shopclass 7.1.4
 
 Plugins and themes you write yourself may now use any licence, and US English shows prices as $25.
