@@ -82,7 +82,7 @@ final class SiteDetails
         $code = self::countryCode($location);
         if ($code !== null) {
             $zones = @\DateTimeZone::listIdentifiers(\DateTimeZone::PER_COUNTRY, $code);
-            if (is_array($zones) && $zones !== []) {
+            if ($zones !== []) {
                 return (string) $zones[0];
             }
         }

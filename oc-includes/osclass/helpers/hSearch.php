@@ -1484,7 +1484,7 @@ function _aux_search_meta_path($meta)
     foreach ($meta as $field => $value) {
         if (is_array($value)) {
             foreach ($value as $part => $partValue) {
-                if ($value != '') {
+                if ($partValue != '') {
                     $path .= '/meta' . $field . '-' . $part . ',' . urlencode($partValue);
                 }
             }
