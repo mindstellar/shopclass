@@ -15,3 +15,7 @@ allows the combined work to be distributed under the GPLv3.
 
 Per Section 4 of the Apache License 2.0, this NOTICE file must be retained and
 propagated with any redistribution of the original Apache-licensed portions.
+
+As an additional permission under section 7 of the GNU GPLv3, independent plugins
+and themes that use ShopClass only through its public interface may be distributed
+under terms of their authors' choice; see LICENSE-EXCEPTION.
