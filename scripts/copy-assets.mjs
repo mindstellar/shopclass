@@ -28,7 +28,7 @@ const TARGETS = [
   { dest: `${ASSETS}/bootstrap-icons`, flatten: true, src: ['bootstrap-icons/LICENSE'] },
   { dest: `${ASSETS}/bootstrap-icons`, flatten: false, cwd: 'bootstrap-icons/font', src: ['**/*'] },
 
-  { dest: `${ASSETS}/tinymce`, flatten: false, cwd: 'tinymce', src: ['license.txt', 'tinymce.min.js'] },
+  { dest: `${ASSETS}/tinymce`, flatten: false, cwd: 'tinymce', src: ['license.*', 'tinymce.min.js'] },
   { dest: `${ASSETS}/tinymce`, flatten: false, cwd: 'tinymce', src: ['icons/**/*.min.*', 'skins/ui/oxide/**/*.min.*', 'skins/content/default/**/*.min.*', 'themes/silver/**/*.min.*'] },
   { dest: `${ASSETS}/tinymce/models/dom`, flatten: false, cwd: 'tinymce/models/dom', src: ['**/*.min.js'] },
   { dest: `${ASSETS}/tinymce/skins`, flatten: false, cwd: 'tinymce/skins', src: ['content/default/content.min.css', 'ui/oxide/skin.min.css'] },
