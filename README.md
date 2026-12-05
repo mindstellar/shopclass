@@ -350,6 +350,10 @@ ShopClass is distributed under the **GNU General Public License v3.0 or later**
 under the **Apache License 2.0** ([LICENSE-APACHE](LICENSE-APACHE)); those
 notices are retained in [NOTICE](NOTICE) as that license requires.
 
+Plugins and themes you write yourself may use any licence, including commercial and
+closed-source ones: see the [ShopClass Plugin and Theme Exception](LICENSE-EXCEPTION) and the
+[licensing policy](https://mindstellar.com/docs/developers/licensing/).
+
 ## Links
 
 - 🏠 [Website](https://mindstellar.com) · [Live demo](https://demo.mindstellar.com)
