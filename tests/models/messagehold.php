@@ -41,6 +41,9 @@ foreach (array('_m', '__') as $fn) {
 if (!function_exists('osc_sendMail')) {
     function osc_sendMail($params)
     {
+        if (!empty($GLOBALS['held_mail_fail'])) {
+            return false;
+        }
         $GLOBALS['held_mail'][] = $params;
 
         return true;
@@ -100,6 +103,9 @@ if (class_exists(\PHPMailer\PHPMailer\PHPMailer::class)) {
     {
         public function send()
         {
+            if (!empty($GLOBALS['held_mail_fail'])) {
+                throw new \PHPMailer\PHPMailer\Exception('mail server down');
+            }
             $GLOBALS['held_mail'][] = array('to' => $this->getToAddresses()[0][0] ?? '', 'body' => $this->Body);
 
             return true;
@@ -156,14 +162,6 @@ if (!defined('DEMO')) {
     );
 }
 
-MessageHold::deliver('user_contact', 'guest@example.test', array('message' => 'Second try') + $args);
-pin('a second message from the same address does not queue', 1, $jobs());
-if (!defined('DEMO')) {
-    pin('nor send a second confirm mail', 1, count($GLOBALS['held_mail']));
-}
-
-harness_section('MessageHold: the link sends it, once');
-
 $heldId = static function () use ($admin): int {
     return (int) $admin->query(
         'SELECT MAX(pk_i_id) i FROM ' . DB_TABLE_PREFIX . "t_job_queue WHERE s_type = '" . MessageHold::JOB . "'"
@@ -174,8 +172,51 @@ $tokenOf = static function (string $url): string {
 
     return (string) ($q['t'] ?? '');
 };
+$firstId = $heldId();
+if (!defined('DEMO')) {
+    pin(
+        'the first message says to check the inbox',
+        'Check your inbox at Guest@Example.test. A message is sent only when you click the link we e-mailed.',
+        end($GLOBALS['held_flash'])
+    );
+}
+
+harness_section('MessageHold: a second message from the same address');
+
+MessageHold::deliver('user_contact', 'guest@example.test', array('message' => 'Second try') + $args);
+pin('does not queue a second job', 1, $jobs());
+pin('the waiting job keeps its id', $firstId, $heldId());
+pin(
+    'and now holds the newer text',
+    'Second try',
+    MessageHold::preview($tokenOf(MessageHold::confirmUrl($firstId, 'guest@example.test')))['message'] ?? null
+);
+if (!defined('DEMO')) {
+    pin('within the cooldown no second confirm mail', 1, count($GLOBALS['held_mail']));
+    pin(
+        'and the notice says the earlier link still works',
+        'We already e-mailed a link to guest@example.test. That link still works and sends your latest message.',
+        end($GLOBALS['held_flash'])
+    );
+}
+
+// The cooldown has passed.
+$admin->query('DELETE FROM ' . DB_TABLE_PREFIX . "t_key_value WHERE s_group = '" . MessageHold::COOLDOWN_GROUP . "'");
+$args['message'] = 'Third try';
+MessageHold::deliver('user_contact', 'guest@example.test', $args);
+pin('a later message still keeps one job', 1, $jobs());
+if (!defined('DEMO')) {
+    pin('after the cooldown the link is mailed again', 2, count($GLOBALS['held_mail']));
+    check(
+        'and that mail carries the link',
+        strpos((string) ($GLOBALS['held_mail'][1]['body'] ?? ''), 'action=confirm') !== false
+    );
+}
+
+harness_section('MessageHold: the link sends it, once');
+
 $token = $tokenOf(MessageHold::confirmUrl($heldId(), 'guest@example.test'));
-pin('the link page shows the text', 'Is it still for sale?', MessageHold::preview($token)['message'] ?? null);
+pin('the link page shows the latest text', 'Third try', MessageHold::preview($token)['message'] ?? null);
 pin('and who it goes to', 'member', MessageHold::preview($token)['to'] ?? null);
 pin('a forged link shows nothing', null, MessageHold::preview('forged.token'));
 pin('a forged link is refused', 'invalid', MessageHold::confirm('forged.token'));
@@ -186,7 +227,7 @@ pin(
 );
 pin('and leaves the message waiting', 1, $jobs());
 pin('the link sends the message', 'done', MessageHold::confirm($token));
-pin('the member got the first message', array(array($memberId, 'guest@example.test', 'Is it still for sale?')), $sent);
+pin('the member got the latest message', array(array($memberId, 'guest@example.test', 'Third try')), $sent);
 pin('the queue is empty again', 0, $jobs());
 pin('the same link again sends nothing', 'gone', MessageHold::confirm($token));
 pin('still one mail to the member', 1, count($sent));
@@ -197,7 +238,7 @@ pin('the address is now confirmed here', true, MessageHold::verified('GUEST@exam
 pin('the next message goes straight out', true, MessageHold::deliver('user_contact', 'guest@example.test', $args));
 pin('the member got it', 2, count($sent));
 if (!defined('DEMO')) {
-    pin('no new confirm mail', 1, count($GLOBALS['held_mail']));
+    pin('no new confirm mail', 2, count($GLOBALS['held_mail']));
 }
 
 harness_section('MessageHold: a message for a member who is gone');
@@ -219,6 +260,25 @@ pin('deleting it succeeds', 'done', MessageHold::confirm($planted, true));
 pin('nothing was sent', $before, count($sent));
 pin('the browser is not trusted for that address', false, MessageHold::verified('framed@example.test'));
 pin('the link is used up', 'gone', MessageHold::confirm($planted));
+
+harness_section('MessageHold: a confirm mail that fails');
+
+if (!defined('DEMO')) {
+    unset($_COOKIE['osc_msg_trust']);
+    $GLOBALS['held_mail_fail'] = true;
+    set_error_handler(static fn () => true, E_USER_WARNING);
+    MessageHold::deliver('user_contact', 'down@example.test', $args);
+    restore_error_handler();
+    $GLOBALS['held_mail_fail'] = false;
+    pin(
+        'shows an error, not the inbox notice',
+        array('We could not send the confirmation e-mail. Please try again later.'),
+        array_slice($GLOBALS['held_flash'], -1)
+    );
+    $mails = count($GLOBALS['held_mail']);
+    MessageHold::deliver('user_contact', 'down@example.test', $args);
+    pin('a retry mails the link at once', $mails + 1, count($GLOBALS['held_mail']));
+}
 
 harness_section('JobQueue: keep_existing leaves a waiting job alone');
 
