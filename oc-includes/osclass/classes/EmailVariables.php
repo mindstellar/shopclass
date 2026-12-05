@@ -59,6 +59,7 @@ class EmailVariables
             'email_new_admin'                         => __('New admin account'),
             'email_warn_expiration'                   => __('Listing about to expire'),
             'email_listing_unpaid_reminder'           => __('Unpaid listing reminder'),
+            'email_item_approved'                     => __('Listing approved'),
             'alert_email_hourly'                      => __('Search alert, hourly'),
             'alert_email_daily'                       => __('Search alert, daily'),
             'alert_email_weekly'                      => __('Search alert, weekly'),
@@ -415,6 +416,13 @@ class EmailVariables
                 '{DEADLINE}',
                 '{PAY_URL}',
                 '{PAY_LINK}'
+            ),
+            'email_item_approved'                     => array(
+                '{USER_NAME}',
+                '{ITEM_TITLE}',
+                '{ITEM_ID}',
+                '{ITEM_URL}',
+                '{ITEM_LINK}'
             )
         );
 

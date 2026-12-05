@@ -88,6 +88,19 @@ final class ItemSettingsScreen extends SettingsScreen
         if (!$shop) {
             self::emailConfirmation($form, $moderated);
         }
+        // Shown by the page script only while a moderation switch above is on.
+        $form
+            ->custom('approved_mail_open', static function () {
+                echo '<div class="item-approved-mail">';
+            })
+                ->set('row', false)
+            ->checkbox('notify_item_approved', osc_mode_text(__('E-mail the owner when a listing is approved'), __('E-mail the owner when a product is approved')))
+                ->set('row', false)
+                ->default(true)
+            ->custom('approved_mail_close', static function () {
+                echo '</div>';
+            })
+                ->set('row', false);
         $form
             ->checkbox('enabled_recaptcha_items', osc_mode_text(__('Show reCAPTCHA in add/edit listing form'), __('Show reCAPTCHA in add/edit product form')), __('Needs reCAPTCHA keys first.'))
                 ->set('row', false);

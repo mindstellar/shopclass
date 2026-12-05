@@ -132,6 +132,12 @@
             "s_internal_name": "email_listing_unpaid_reminder",
             "s_title": "{WEB_TITLE} - Pay to publish your listing",
             "s_description": "<p>Hi {USER_NAME},<\/p><p>Your listing <a href=\"{PAY_URL}\">{ITEM_TITLE}<\/a> is saved but not published. It costs {CREDITS} credits to publish.<\/p><p>Pay for it by {DEADLINE} or it is deleted: {PAY_LINK}<\/p><p>Regards,<\/p><p>{WEB_LINK}<\/p>"
+        },
+        {
+            "fk_i_page_id": 24,
+            "s_internal_name": "email_item_approved",
+            "s_title": "{WEB_TITLE} - Your listing is approved",
+            "s_description": "<p>Hi {USER_NAME},<\/p><p>Your listing <a href=\"{ITEM_URL}\">{ITEM_TITLE}<\/a> is approved and now live.<\/p><p>Regards,<\/p><p>{WEB_LINK}<\/p>"
         }
     ]
 }

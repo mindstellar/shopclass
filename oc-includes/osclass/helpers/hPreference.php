@@ -595,6 +595,17 @@ function osc_notify_new_item()
 }
 
 /**
+ * Whether the owner is e-mailed when an admin approves a listing that waited for moderation.
+ * On until an admin turns it off.
+ *
+ * @return bool
+ */
+function osc_notify_item_approved()
+{
+    return getPreference('notify_item_approved') !== '0';
+}
+
+/**
  * Gets if notification are sent to admin with new user
  *
  * @return boolean

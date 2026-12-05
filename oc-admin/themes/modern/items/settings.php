@@ -27,7 +27,8 @@ osc_admin_page(array(
 
 //customize Head
 /**
- * Emit the listing-settings script: the moderation toggle shows and resets the moderated-listing count.
+ * Emit the listing-settings script: the moderation toggle shows and resets the moderated-listing count,
+ * and the approved-listing mail switch shows only while a moderation switch is on.
  *
  * @return void
  */
@@ -56,6 +57,13 @@ function customHead()
                     setRows('none');
                 }
             }
+            var holds = [moderate, document.querySelector('input[name="moderate_admin_post"]')].filter(Boolean);
+            function setApprovedMail() {
+                var on = holds.some(function (el) { return el.checked; });
+                document.querySelectorAll('.item-approved-mail').forEach(function (el) { el.style.display = on ? '' : 'none'; });
+            }
+            holds.forEach(function (el) { el.addEventListener('change', setApprovedMail); });
+            setApprovedMail();
         });
     </script>
     <?php

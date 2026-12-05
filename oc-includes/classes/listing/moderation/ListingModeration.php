@@ -63,8 +63,8 @@ final class ListingModeration
     }
 
     /**
-     * Run one of ACTIONS on a listing. Premium has no end date; a bump fires `item_bumped`
-     * as a bought bump does and keeps the first publish date.
+     * Run one of ACTIONS on a listing; a first approval tells the owner (ListingApproval).
+     * Premium has no end date; a bump fires `item_bumped` as a bought bump does and keeps the first publish date.
      *
      * @param string $note what the activity log says the change came through, e.g. `API key #4`
      *
@@ -86,9 +86,13 @@ final class ListingModeration
         $row     = Db::stringifyRow($row);
         $at      = date('Y-m-d H:i:s', $this->clock->now());
         $changed = (bool) DeferredMail::transaction(static function () use ($action, $id, $row, $at): bool {
+            $awaits = in_array($action, ['activate', 'enable'], true) && ListingApproval::awaits($id);
             $result = self::change($action, $id, $row, new ListingService(), $at);
             if ($result === false) {
                 throw new \RuntimeException('The listing could not be changed.');
+            }
+            if ($result === true && $awaits) {
+                ListingApproval::approved($id);
             }
 
             return $result === true;

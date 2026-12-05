@@ -62,6 +62,7 @@ is how core finds the template, so it cannot be changed.
 |---|---|
 | **Account activation** | A user who never gets this cannot register. |
 | **Listing validation** | A seller who never gets this has an invisible listing. |
+| **Listing approved** | Tells the owner an admin approved a listing that waited for moderation. Switch it off under **Listings → Settings**. |
 | **Password reset** | The only self-service route back in. |
 | **Contact publisher** | The message that makes the marketplace work at all. |
 | **Alerts** | Saved-search notifications: the thing that brings users back. |
