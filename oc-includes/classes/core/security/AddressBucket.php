@@ -12,6 +12,8 @@ declare(strict_types=1);
 
 namespace mindstellar\security;
 
+use mindstellar\utility\Utils;
+
 /**
  * The key a client address is counted under by a rate limit. An IPv6 client usually holds a
  * whole /64, so it is counted as one, or it could step around every per-address limit.
@@ -40,12 +42,11 @@ final class AddressBucket
     }
 
     /**
-     * The bucket for this request's REMOTE_ADDR, '' when there is none. A forwarded-for header
-     * is written by the client, so a proxy must set REMOTE_ADDR instead.
+     * The bucket for this request's client address, '' when there is none.
      */
     public static function ofRequest(): string
     {
-        $ip = (string) \Params::getServerParam('REMOTE_ADDR');
+        $ip = Utils::getClientIp();
 
         return $ip === '' ? '' : self::of($ip);
     }

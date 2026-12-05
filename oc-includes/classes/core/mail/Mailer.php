@@ -17,6 +17,7 @@ declare(strict_types=1);
 namespace mindstellar\mail;
 
 use EmailVariables;
+use mindstellar\utility\Utils;
 use Params;
 use PHPMailer\PHPMailer\PHPMailer;
 use PHPMailer\PHPMailer\POP3;
@@ -401,7 +402,7 @@ final class Mailer
             '<a href="' . osc_base_url() . '">' . $title . '</a>',
             date(osc_date_format() ?: 'Y-m-d') . ' ' . date(osc_time_format() ?: 'H:i:s'),
             date(osc_time_format() ?: 'H:i'),
-            Params::getServerParam('REMOTE_ADDR')
+            Utils::getClientIp()
         );
 
         // A key without a value is removed, as str_ireplace() did.

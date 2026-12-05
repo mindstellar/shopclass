@@ -18,6 +18,7 @@ use ItemTmpUpload;
 use mindstellar\auth\Actor;
 use mindstellar\currency\Money;
 use mindstellar\location\LocationService;
+use mindstellar\utility\Utils;
 use Params;
 use Session;
 
@@ -364,7 +365,7 @@ final class ListingInput
         if ($admin) {
             return Actor::fromSession(true);
         }
-        $ip = (string) Params::getServerParam('REMOTE_ADDR');
+        $ip = Utils::getClientIp();
 
         // Resolves a remember-me cookie into the session identity before it is read.
         osc_is_web_user_logged_in();

@@ -69,7 +69,7 @@ class Log extends DAO
             return false;
         }
 
-        $ip = Params::getServerParam('REMOTE_ADDR');
+        $ip = get_ip();
         if (!$ip) {
             // No request address (e.g. a cron run): record the loopback address,
             // and expose it on $_SERVER for anything later in the same request.

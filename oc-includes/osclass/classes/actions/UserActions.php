@@ -80,7 +80,7 @@ class UserActions
         $row   = (new AccountService())->input(AccountInput::read($admin), $admin);
         if ($is_add) {
             $date = date('Y-m-d H:i:s');
-            $row  = ['dt_reg_date' => $date, 'dt_access_date' => $date, 's_secret' => osc_genRandomPassword(), 's_access_ip' => Params::getServerParam('REMOTE_ADDR')] + $row;
+            $row  = ['dt_reg_date' => $date, 'dt_access_date' => $date, 's_secret' => osc_genRandomPassword(), 's_access_ip' => get_ip()] + $row;
         }
 
         return $row;

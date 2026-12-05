@@ -14,8 +14,8 @@ namespace mindstellar\security;
  * Per-address rate limit for public forms (share a listing, contact the seller, post): at most
  * N events per rolling window per address, counted with {@see RateLimit::addRolling()}.
  *
- * It keys on REMOTE_ADDR alone, per {@see AddressBucket} so an IPv6 client is one /64; a
- * forwarded-for header is written by the client and would let it reset the count. Like
+ * It keys on the client address (Utils::getClientIp()), per {@see AddressBucket} so an IPv6
+ * client is one /64. Like
  * RateLimit it fails open, so a counter that cannot be reached never takes a form down.
  */
 class ActionThrottle

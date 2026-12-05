@@ -8742,6 +8742,11 @@ msgstr ""
 msgid "List of terms not allowed in usernames, separated by commas"
 msgstr ""
 
+#: oc-includes/classes/admin/SystemChecks.php
+msgid ""
+"List the proxy in %s in config.php, or have the web server pass the real IP."
+msgstr ""
+
 #: oc-admin/themes/modern/billing/order.php
 #: oc-admin/themes/modern/comments/frm.php
 #: oc-admin/themes/modern/items/frm.php

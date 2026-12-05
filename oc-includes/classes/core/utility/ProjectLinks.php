@@ -40,7 +40,7 @@ final class ProjectLinks
 
     public const CRON = 'https://mindstellar.com/docs/configure/cron/';
 
-    public const SECURITY_PROXY = 'https://mindstellar.com/docs/deploy/security/#login-throttling-and-the-real-client-ip';
+    public const SECURITY_PROXY = 'https://mindstellar.com/docs/deploy/security/#behind-a-proxy-or-cloudflare';
 
     public const SECURITY_BACKUPS = 'https://mindstellar.com/docs/deploy/security/#the-backups-folder';
 

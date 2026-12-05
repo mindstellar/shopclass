@@ -314,7 +314,7 @@ class CWebLogin extends BaseModel
                         (int)$user['pk_i_id'],
                         Params::getParamString('new_password', false, false),
                         Params::getParamString('code'),
-                        (string) Params::getServerParam('REMOTE_ADDR')
+                        get_ip()
                     );
                 } catch (\mindstellar\exception\InvalidException $e) {
                     osc_add_flash_error_message($e->getMessage());

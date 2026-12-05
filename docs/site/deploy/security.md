@@ -139,8 +139,8 @@ every entry is wrong, only loopback gets in.
   their admin abilities on the public site (editing or deleting listings) from any
   address, and admin API keys work from anywhere. Limit keys with their scopes.
 - Loopback (`127.0.0.0/8` and `::1`) always gets in, so an SSH tunnel to the server works.
-- The address checked is `REMOTE_ADDR`. Behind a proxy, set up the real client IP
-  first (see [below](#login-throttling-and-the-real-client-ip)), or the list sees
+- The address checked is the visitor IP. Behind a proxy, set up the real client IP
+  first (see [below](#behind-a-proxy-or-cloudflare)), or the list sees
   only the proxy. A proxy on the same server then arrives as `127.0.0.1`, so the
   list lets everyone in. `Tools → System info → Security` shows the list and warns
   about this.
@@ -167,15 +167,43 @@ per-IP limit then treats your entire audience as one person, and abuse reports
 all key to the same address, and stored IPs and IP bans stop meaning anything.
 :::
 
-ShopClass reads the visitor IP only from `REMOTE_ADDR`. It never trusts a
-forwarding header from the request itself, because an unauthenticated visitor
-could set one to fake any address they like. `Tools → System info` warns when
-`REMOTE_ADDR` does not match a forwarding header your proxy is sending, which
-usually means this is not set up yet.
+Set up the real client IP as shown in [Behind a proxy or Cloudflare](#behind-a-proxy-or-cloudflare).
 
-The fix is at the web server, not in ShopClass: rewrite `REMOTE_ADDR` to the
-real client address, and only for connections that actually come from your
-proxy.
+Tune the limits in **Settings → Security → Sign-in**.
+
+## Behind a proxy or Cloudflare
+
+ShopClass takes the visitor IP from `REMOTE_ADDR`. It reads a forwarding header
+only from a proxy you list, because any visitor can send one to fake an address.
+`Tools → System info` warns when the address it sees looks like a proxy's.
+
+There are two ways to fix it. Use one.
+
+### List your proxies in config.php
+
+```php
+define('OSC_TRUSTED_PROXIES', 'cloudflare, 10.0.0.0/8');
+```
+
+Or set the `OSC_TRUSTED_PROXIES` environment variable to the same text (a value
+in `config.php` wins). Entries are IPv4 or IPv6 addresses and CIDR ranges,
+separated by commas or spaces. `cloudflare` stands for
+[Cloudflare's published ranges](https://www.cloudflare.com/ips/). This works on
+shared hosting.
+
+- A request from a listed address is read through. The visitor IP is
+  `CF-Connecting-IP` when the request comes from Cloudflare. Otherwise it is the
+  rightmost address in `X-Forwarded-For` that is not listed; anything to its left
+  was written by the visitor and is ignored.
+- A request from any other address keeps `REMOTE_ADDR`, whatever headers it sends.
+- List every proxy between the visitor and your server, for example Cloudflare and
+  your load balancer. A hop you leave out is taken for the visitor.
+- A wrong entry is left out; with `OSC_DEBUG` on, it is named in the PHP error log.
+
+### Or fix it at the web server
+
+Rewrite `REMOTE_ADDR` to the real client address, and only for connections that
+actually come from your proxy.
 
 **nginx** (the `ngx_http_realip_module`, built in on most distributions):
 
@@ -203,8 +231,6 @@ every range in `set_real_ip_from` / `RemoteIPTrustedProxy`, not just one.
 Whichever proxy you use, trust the narrowest set of peers that can actually
 reach your server. A header anyone can send is worse than no header at all,
 because it lets an attacker forge a different IP on every login attempt.
-
-Tune the limits in **Settings → Security → Sign-in**.
 
 ## Bots and abuse
 

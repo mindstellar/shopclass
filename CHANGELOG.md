@@ -2,6 +2,11 @@
 
 Older releases are archived in [ChangelogHistory.txt](ChangelogHistory.txt).
 
+## Shopclass 7.2.0
+
+### New
+- Sites behind Cloudflare, a load balancer or nginx can list their proxies in `OSC_TRUSTED_PROXIES` to get the real visitor IP.
+
 ## Shopclass 7.1.3
 
 A small fix release: guest messages through the contact forms are confirmed reliably.

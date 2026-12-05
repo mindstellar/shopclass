@@ -12,6 +12,8 @@ declare(strict_types=1);
 
 namespace mindstellar\auth;
 
+use mindstellar\utility\Utils;
+
 /**
  * Who is acting, as a controller hands it to a service: a signed-in user, an admin, both, or a
  * guest, with their address and, for a guest listing, the edit secret they sent.
@@ -55,7 +57,7 @@ final class Actor
      */
     public static function fromSession(bool $admin): self
     {
-        $ip = (string) \Params::getServerParam('REMOTE_ADDR');
+        $ip = Utils::getClientIp();
         if (!$admin) {
             return new self((int) osc_logged_user_id(), null, $ip);
         }
@@ -122,7 +124,7 @@ final class Actor
         return new self(
             osc_is_web_user_logged_in() ? (int) osc_logged_user_id() : null,
             $withAdmin && osc_is_admin_user_logged_in() ? (int) osc_logged_admin_id() : null,
-            (string) \Params::getServerParam('REMOTE_ADDR'),
+            Utils::getClientIp(),
             $secret
         );
     }

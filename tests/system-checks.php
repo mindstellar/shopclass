@@ -243,7 +243,7 @@ pin('the Server tab no longer raises what moved to other tabs', array(), array_v
 )));
 pin('the Overview shows one line per tab with problems, red first', array('security_summary', 'jobs_summary', 'cache_summary'), $ids(SystemChecks::report('overview', $loud)));
 $line = $issue('overview', $loud, 'security_summary');
-pin('...the worst line of that tab, with a count of the rest', 'Visitor addresses look wrong: the site is behind a proxy (X-Forwarded-For), so every visitor seems to come from 10.0.0.1. Sign-in protection and IP bans cannot tell visitors apart. And 2 more.', $line['text']);
+pin('...the worst line of that tab, with a count of the rest', 'Visitor addresses look wrong: the site is behind a proxy (X-Forwarded-For), so every visitor seems to come from 10.0.0.1. Sign-in protection and IP bans cannot tell visitors apart. List the proxy in OSC_TRUSTED_PROXIES in config.php, or have the web server pass the real IP. And 2 more.', $line['text']);
 pin('...in its tone', 'danger', $line['tone']);
 pin('...and opens the tab', array('Open Security', $base . '?page=tools&action=system-info&tab=security'), array($line['action']['label'], $line['action']['url']));
 check('an info line alone stays off the Overview', $issue('overview', $env(array('throttle' => array('enabled' => true, 'blocked' => 4))), 'security_summary') === null);

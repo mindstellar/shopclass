@@ -98,7 +98,7 @@ class ItemReport extends DAO
                     $itemId,
                     $this->reporterKey(),
                     $userId,
-                    substr((string)Params::getServerParam('REMOTE_ADDR'), 0, 64),
+                    substr(get_ip(), 0, 64),
                     substr((string)$reason, 0, 20),
                     date('Y-m-d H:i:s'),
                 )

@@ -115,7 +115,7 @@ class Akismet
          * Otherwise the user_ip appears as the IP address of the PHP4 server passing the requests to the
          * PHP5 one...
          */
-        $this->comment['user_ip'] = Params::getServerParam('REMOTE_ADDR') != getenv('SERVER_ADDR') ? Params::getServerParam('REMOTE_ADDR') : getenv('HTTP_X_FORWARDED_FOR');
+        $this->comment['user_ip'] = get_ip();
     }
 
     /**
