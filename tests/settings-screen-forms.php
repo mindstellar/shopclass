@@ -583,6 +583,7 @@ pin(
         'moderate_items'              => 'osclass/moderate_items',
         'num_moderate_items'          => '(not stored)',
         'logged_user_item_validation' => 'osclass/logged_user_item_validation',
+        'notify_item_approved'        => 'osclass/notify_item_approved',
         'enabled_recaptcha_items'     => 'osclass/enabled_recaptcha_items',
         'reg_user_can_contact'        => 'osclass/reg_user_can_contact',
         'item_attachment'             => 'osclass/item_attachment',

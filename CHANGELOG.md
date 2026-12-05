@@ -2,6 +2,11 @@
 
 Older releases are archived in [ChangelogHistory.txt](ChangelogHistory.txt).
 
+## Shopclass 7.2.0
+
+### New
+- When moderation is on, the owner gets a "Your listing is approved" e-mail once an admin approves the listing; switch it off under Listings → Settings, edit it under Settings → E-mail templates.
+
 ## Shopclass 7.1.3
 
 A small fix release: guest messages through the contact forms are confirmed reliably.

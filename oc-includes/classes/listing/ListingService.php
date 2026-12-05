@@ -22,6 +22,7 @@ use mindstellar\exception\InvalidException;
 use mindstellar\exception\RefusedException;
 use mindstellar\fields\FieldQuery;
 use mindstellar\location\LocationService;
+use mindstellar\moderation\ListingApproval;
 use mindstellar\security\ActionThrottle;
 use mindstellar\user\UserQuery;
 use mindstellar\utility\DeferredMail;
@@ -722,8 +723,12 @@ final class ListingService
             ));
         }
 
-        if ((!$actor->isAdmin() || $import) && osc_moderate_admin_post()) {
+        $held = (!$actor->isAdmin() || $import) && osc_moderate_admin_post();
+        if ($held) {
             $this->disable($item['pk_i_id'], $item);
+        }
+        if ($held || $active === 'INACTIVE') {
+            ListingApproval::await((int) $item['pk_i_id']);
         }
 
         // Listeners may read the new listing through osc_item_*().

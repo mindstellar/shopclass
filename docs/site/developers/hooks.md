@@ -230,7 +230,7 @@ Every name core fires, with where it is fired and what it passes.
 
 <!-- generated:hooks -->
 
-Core fires 654 names. Generated from the source; do not edit by hand.
+Core fires 659 names. Generated from the source; do not edit by hand.
 
 ### Admin (82)
 
@@ -348,7 +348,7 @@ Core fires 654 names. Generated from the source; do not edit by hand.
 | `edit_comment` | action | `$id` | `oc-includes/classes/listing/moderation/CommentModeration.php` |
 | `enable_comment` | action | `$id` | `oc-includes/classes/listing/moderation/CommentModeration.php` |
 
-### Email (137)
+### Email (141)
 
 | Name | Kind | Arguments | Fired at |
 |---|---|---|---|
@@ -377,6 +377,10 @@ Core fires 654 names. Generated from the source; do not edit by hand.
 | `email_comment_validated_title` | filter | `s_title, $aComment` | `oc-includes/classes/core/mail/CoreEmails.php` |
 | `email_comment_validated_title_after` | filter | `mail_beauty, $aComment` | `oc-includes/classes/core/mail/CoreEmails.php` |
 | `email_description` | filter | `apply_filter` | `oc-includes/classes/core/mail/CoreEmails.php` |
+| `email_item_approved_description` | event | `MailComposing` | `oc-includes/classes/core/mail/event/MailComposing.php` |
+| `email_item_approved_description_after` | event | `MailComposing` | `oc-includes/classes/core/mail/event/MailComposing.php` |
+| `email_item_approved_title` | event | `MailComposing` | `oc-includes/classes/core/mail/event/MailComposing.php` |
+| `email_item_approved_title_after` | event | `MailComposing` | `oc-includes/classes/core/mail/event/MailComposing.php` |
 | `email_item_inquiry_description` | filter | `s_text, $aItem` | `oc-includes/classes/core/mail/CoreEmails.php` |
 | `email_item_inquiry_description_after` | filter | `mail_beauty, $aItem` | `oc-includes/classes/core/mail/CoreEmails.php` |
 | `email_item_inquiry_title` | filter | `s_title, $aItem` | `oc-includes/classes/core/mail/CoreEmails.php` |
@@ -490,7 +494,7 @@ Core fires 654 names. Generated from the source; do not edit by hand.
 | `hook_email_user_validation` | action | `$user, $input` | `oc-includes/classes/user/AccountService.php` |
 | `hook_email_warn_expiration` | action | `$item` | `oc-includes/osclass/cron.php` |
 
-### Item (77)
+### Item (78)
 
 | Name | Kind | Arguments | Fired at |
 |---|---|---|---|
@@ -509,6 +513,7 @@ Core fires 654 names. Generated from the source; do not edit by hand.
 | `init_item` | action | none | `oc-includes/osclass/classes/controller/CWebItem.php` |
 | `invalidate_item_cache` | action | `$itemId` | `oc-includes/osclass/helpers/hCache.php` |
 | `item_add_prepare_data` | filter | `$aItem` | `oc-includes/classes/listing/ListingService.php` |
+| `item_approved` | action | `$id` | `oc-includes/classes/listing/moderation/ListingApproval.php` |
 | `item_bulk_filter` | filter | `$bulk_options` | `oc-includes/osclass/classes/controller/admin/CAdminItems.php` |
 | `item_bumped` | action | `$id` | `oc-includes/classes/listing/ListingService.php` |
 | `item_comments_after` | action | none | `oc-includes/osclass/gui/item-comments-content.php` |

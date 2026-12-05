@@ -143,6 +143,10 @@ action edit_page
 action edited_category
 action edited_category_order
 action edited_item
+action email_item_approved_description
+action email_item_approved_description_after
+action email_item_approved_title
+action email_item_approved_title_after
 action email_listing_unpaid_reminder_description
 action email_listing_unpaid_reminder_description_after
 action email_listing_unpaid_reminder_title
@@ -226,6 +230,7 @@ action init_user
 action init_user_non_secure
 action invalidate_item_cache
 action invalidate_locale_cache
+action item_approved
 action item_bumped
 action item_comments_after
 action item_comments_before

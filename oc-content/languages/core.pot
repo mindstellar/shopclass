@@ -5949,6 +5949,14 @@ msgstr ""
 msgid "E-mail rule"
 msgstr ""
 
+#: oc-includes/classes/admin/form/ItemSettingsScreen.php
+msgid "E-mail the owner when a listing is approved"
+msgstr ""
+
+#: oc-includes/classes/admin/form/ItemSettingsScreen.php
+msgid "E-mail the owner when a product is approved"
+msgstr ""
+
 #: oc-includes/classes/admin/form/CommentSettingsScreen.php
 msgid "E-mail user whenever"
 msgstr ""
@@ -8780,6 +8788,10 @@ msgstr ""
 
 #: oc-includes/classes/admin/form/PermalinkSettingsScreen.php
 msgid "Listing activate"
+msgstr ""
+
+#: oc-includes/osclass/classes/EmailVariables.php
+msgid "Listing approved"
 msgstr ""
 
 #: oc-includes/osclass/classes/EmailVariables.php

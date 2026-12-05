@@ -23,7 +23,7 @@ New core code calls the services and models under `mindstellar\` instead; see
 
 <!-- generated:helpers -->
 
-Core defines 1312 helpers, 29 of them deprecated. Generated from the source; do not edit by hand.
+Core defines 1313 helpers, 29 of them deprecated. Generated from the source; do not edit by hand.
 
 ### alerts (1)
 
@@ -915,7 +915,7 @@ Core defines 1312 helpers, 29 of them deprecated. Generated from the source; do 
 | `osc_remove_hook($hook, $function)` | Remove a hook's function |
 | `osc_run_hook($hook, ...$args)` | Run a hook |
 
-### hPreference (153)
+### hPreference (154)
 
 `oc-includes/osclass/helpers/hPreference.php`
 
@@ -1011,6 +1011,7 @@ Core defines 1312 helpers, 29 of them deprecated. Generated from the source; do 
 | `osc_normal_dimensions()` | Gets normal size images' dimensions |
 | `osc_notify_contact_friends()` | Gets if notification are sent to admin when a send-a-friend message is sent |
 | `osc_notify_contact_item()` | Gets if notification are sent to admin when a contact message is sent |
+| `osc_notify_item_approved()` | Whether the owner is e-mailed when an admin approves a listing that waited for moderation. On until an admin turns it off. |
 | `osc_notify_new_comment()` | Gets if notification of new comments is enabled or not to admin |
 | `osc_notify_new_comment_user()` | Gets if notification of new comments is enabled or notto users |
 | `osc_notify_new_item()` | Gets if notification are sent to admin with new item |

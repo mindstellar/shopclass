@@ -1923,6 +1923,18 @@ final class CoreEmails
     }
 
     /**
+     * Tell the owner of a listing that waited for moderation that an admin approved it.
+     *
+     * @param array<string,mixed> $item the listing row with its title and contact fields
+     *
+     * @return bool false when the mailer refused the mail
+     */
+    public static function itemApproved(array $item): bool
+    {
+        return self::instance()->mailItemApproved($item);
+    }
+
+    /**
      * Tell a product alert's owner the listing is back in stock, or its price went down.
      *
      * @param array<string,mixed> $alert t_alerts row; fk_i_user_id and s_email are read
@@ -2335,6 +2347,37 @@ final class CoreEmails
                     __('<p>Order {ORDER_NUMBER} came in from {USER_NAME} ({USER_EMAIL}). Payment: {PAYMENT_METHOD}.</p>{ORDER_LINES}{ORDER_ADDRESS}<p>{ORDER_LINK}</p>'),
                 );
         }
+    }
+
+    /**
+     * @param array<string,mixed> $item
+     *
+     * @return bool false when the mailer refused the mail; true when it was sent or had no recipient
+     */
+    public function mailItemApproved(array $item): bool
+    {
+        $to = (string) ($item['s_contact_email'] ?? '');
+        if ($to === '') {
+            return true;
+        }
+        $name    = (string) ($item['s_contact_name'] ?? '');
+        $content = self::template('email_item_approved');
+        if (null === $content) {
+            return true;
+        }
+        $url = osc_item_url_from_item($item);
+
+        [$words, $htmlWords] = self::words(
+            array(
+                '{USER_NAME}'  => $name !== '' ? $name : $to,
+                '{ITEM_TITLE}' => (string) ($item['s_title'] ?? ''),
+                '{ITEM_ID}'    => (string) (int) ($item['pk_i_id'] ?? 0),
+                '{ITEM_URL}'   => osc_esc_html($url),
+                '{ITEM_LINK}'  => '<a href="' . osc_esc_html($url) . '">' . osc_esc_html($url) . '</a>',
+            ),
+            array('{USER_NAME}', '{ITEM_TITLE}')
+        );
+        return $this->deliver(new MailComposing('item_approved', $to, $name, $content['s_title'], $content['s_text'], $words, $htmlWords, null, null, $item, array($item), $content['locale']));
     }
 
     /**
