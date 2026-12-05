@@ -35,6 +35,11 @@ check('a new category has data-self 0', str_contains($new, 'data-self="0"'));
 $top = categories_drawer_html($row(['fk_i_parent_id' => null]));
 check('a top-level category shows Top level', (bool) preg_match('~<option value="0" selected>Top level</option>~', $top));
 
+harness_section('Picture');
+$pic = categories_drawer_html($row(['s_icon' => '/oc-content/uploads/library/0/3.jpg']));
+check('the picture posts as s_icon with the stored value', str_contains($pic, 'name="s_icon"') && str_contains($pic, 'value="/oc-content/uploads/library/0/3.jpg"'));
+check('a category without one hides the preview', (bool) preg_match('~<div class="widget-image-preview" hidden>~', $top));
+
 harness_section('Expiry control');
 $chips = static fn (string $h): array => (function () use ($h) {
     preg_match_all('~<input type="radio" name="cat-f-choice" value="([a-z0-9]+)"( checked)?>~', $h, $m, PREG_SET_ORDER);
@@ -65,7 +70,7 @@ $bad  = categories_drawer_html(
     $row(['locale' => ['en_US' => ['s_name' => $evil, 's_slug' => $evil, 's_description' => $evil]]]),
     ['parent' => ['id' => 2, 'name' => $evil], 'subcategory_count' => 1]
 );
-check('no raw tag from a name', !str_contains($bad, '<img'));
+check('no raw tag from a name', !str_contains($bad, '<img src=x'));
 check('no HTML comment reaches the browser', !str_contains($html, '<!--') && !str_contains($bad, '<!--'));
 
 exit(harness_result());

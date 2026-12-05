@@ -75,6 +75,12 @@ None.
 
 ## Changes
 
+### v1: category pictures
+
+Added to v1 on 2026-12-05.
+
+- `GET /categories?include=cover` returns the picture an admin chose for the category first, and the newest listing's photo only when there is none. A chosen picture has `original: null`, and `id: 0` when it is a link to an image elsewhere.
+
 ### v1: city search
 
 Added to v1 on 2026-11-12.

@@ -152,6 +152,24 @@ When it is declared:
 
 Declare the number your templates really show. Menus have their own `depth` per place (below).
 
+### Category pictures
+
+An admin can choose a picture for each category in its edit panel. Show it with
+`osc_category_picture_url($size)` inside a category loop, or `osc_category_picture_url($size, $categoryId)`
+anywhere:
+
+```php
+<?php $picture = osc_category_picture_url('thumbnail'); ?>
+<?php if ($picture !== '') { ?>
+    <img src="<?php echo osc_esc_html($picture); ?>" alt="">
+<?php } ?>
+```
+
+`$size` is `thumbnail`, `preview` (the default) or `normal`, the image sizes set under **Media →
+Settings**. A picture linked from another site is the same address in every size. The helper returns
+`''` when there is none. Themes that read the REST API get it from `GET /categories?include=cover`,
+which falls back to the newest listing's photo.
+
 ## Declaring extra views
 
 A static page's internal name becomes a URL segment, so core keeps a list of

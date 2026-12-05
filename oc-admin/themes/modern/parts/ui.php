@@ -1101,4 +1101,34 @@ if (!function_exists('osc_admin_confirm_dialog')) {
     }
 }
 
+if (!function_exists('osc_admin_media_image_field')) {
+    /**
+     * An image chosen through the media picker (parts/media-picker.php): a hidden input holding the
+     * address, a preview, and Choose image / Remove buttons. The page must include the picker.
+     */
+    function osc_admin_media_image_field(string $id, string $name, string $value, bool $disabled = false): void
+    {
+        ?>
+        <div class="widget-image-field">
+            <input type="hidden" id="<?php echo osc_esc_html($id); ?>" class="widget-image-input"
+                   name="<?php echo osc_esc_html($name); ?>"
+                   value="<?php echo osc_esc_html($value); ?>" <?php echo $disabled ? 'disabled="disabled"' : ''; ?>/>
+            <div class="widget-image-preview"<?php echo $value !== '' ? '' : ' hidden'; ?>>
+                <img src="<?php echo osc_esc_html($value); ?>" alt=""/>
+            </div>
+            <div class="widget-image-side">
+                <div class="widget-image-actions">
+                    <button type="button" class="btn btn-secondary btn-sm widget-image-choose">
+                        <?php _e('Choose image'); ?>
+                    </button>
+                    <button type="button" class="btn btn-link btn-sm widget-image-clear"
+                        <?php echo $value !== '' ? '' : 'hidden'; ?>><?php _e('Remove'); ?></button>
+                </div>
+                <p class="widget-image-meta" hidden></p>
+            </div>
+        </div>
+        <?php
+    }
+}
+
 /* file end: ./oc-admin/themes/modern/parts/ui.php */

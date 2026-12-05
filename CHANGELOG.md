@@ -5,6 +5,7 @@ Older releases are archived in [ChangelogHistory.txt](ChangelogHistory.txt).
 ## Shopclass 7.2.0
 
 ### New
+- Categories can have a picture, chosen in the edit panel with the media picker; themes show it with `osc_category_picture_url()` and the REST API's `include=cover` returns it first.
 - When moderation is on, the owner gets a "Your listing is approved" e-mail once an admin approves the listing; switch it off under Listings → Settings, edit it under Settings → E-mail templates.
 
 ## Shopclass 7.1.4
