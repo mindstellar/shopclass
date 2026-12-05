@@ -7,7 +7,7 @@
     "eslint": "^10.16.0",
     "gettext-parser": "^10.0.0",
     "globals": "^17.14.0",
-    "puppeteer-core": "^25.16.0",
+    "puppeteer-core": "^25.19.0",
     "sass-embedded": "^1.108.2"
   },
   "description": "Shopclass is a free and open script to create your advertisement or listings site. Best features: Plugins, themes, multi-language, CAPTCHA, dashboard, SEO friendly.",
