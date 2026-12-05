@@ -29,7 +29,8 @@
  * only), and the object cache — OSC_CACHE (driver name) plus
  * OSC_CACHE_HOST / OSC_CACHE_PORT for the memcached or redis server, and
  * OSC_CACHE_PASSWORD / OSC_CACHE_USERNAME / OSC_CACHE_DB for redis, and
- * OSC_ADMIN_IP_ALLOW, the addresses the admin panel answers.
+ * OSC_ADMIN_IP_ALLOW, the addresses the admin panel answers, and OSC_TRUSTED_PROXIES, the
+ * proxies whose forwarding headers carry the visitor IP.
  *
  * Safe to include more than once.
  */
@@ -106,6 +107,11 @@ if (!defined('DEMO') && filter_var((string)getenv('OSC_DEMO'), FILTER_VALIDATE_B
 // Admin panel address allow list (optional): see AdminIpAllowlist. A value in config.php still wins.
 if (!defined('OSC_ADMIN_IP_ALLOW') && $oscEnv('OSC_ADMIN_IP_ALLOW') !== null) {
     define('OSC_ADMIN_IP_ALLOW', $oscEnv('OSC_ADMIN_IP_ALLOW'));
+}
+
+// Proxies whose forwarding headers carry the visitor IP (optional): see TrustedProxies. A value in config.php still wins.
+if (!defined('OSC_TRUSTED_PROXIES') && $oscEnv('OSC_TRUSTED_PROXIES') !== null) {
+    define('OSC_TRUSTED_PROXIES', $oscEnv('OSC_TRUSTED_PROXIES'));
 }
 
 // Strict SQL modes (optional). Lets an env-only deploy keep the server's own strict

@@ -1271,7 +1271,7 @@ Core defines 1313 helpers, 29 of them deprecated. Generated from the source; do 
 | `osc_is_username_blacklisted($username)` | Check if username is blacklisted |
 | `osc_login_throttle_message($seconds)` | Wording for a sign-in refused by \mindstellar\security\LoginThrottle. |
 | `osc_message_throttle_message(int $seconds)` | Wording for an on-site message refused by the send limit. |
-| `osc_proxy_ip_mismatch()` | Whether the current request's REMOTE_ADDR looks like a proxy's address instead of the visitor's — a forwarding header disagrees with it. Detection only; core still reads the visitor IP from REMOTE_ADDR alone, see osc_is_banned() and osc_validate_spam_delay(). |
+| `osc_proxy_ip_mismatch()` | Whether the visitor address core sees (get_ip()) looks like a proxy's address instead of the visitor's: a forwarding header disagrees with it. Detection only; see OSC_TRUSTED_PROXIES. |
 | `osc_random_string($length)` | A random string of $length characters from A-Z, a-z, 0-9, "." and "/". |
 | `osc_set_alert_private_key()` | Mint the install's persistent alert private key if it has none yet. |
 | `osc_verify_password($password, $hash)` | Verify an user's password |

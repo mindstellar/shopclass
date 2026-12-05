@@ -97,16 +97,15 @@ function osc_csrf_check()
 }
 
 /**
- * Whether the current request's REMOTE_ADDR looks like a proxy's address instead of the
- * visitor's — a forwarding header disagrees with it. Detection only; core still reads the
- * visitor IP from REMOTE_ADDR alone, see osc_is_banned() and osc_validate_spam_delay().
+ * Whether the visitor address core sees (get_ip()) looks like a proxy's address instead of the
+ * visitor's: a forwarding header disagrees with it. Detection only; see OSC_TRUSTED_PROXIES.
  *
- * @return array{header: string, proxy: string}|null the triggering header and REMOTE_ADDR, or null when nothing disagrees
+ * @return array{header: string, proxy: string}|null the triggering header and that address, or null when nothing disagrees
  */
 function osc_proxy_ip_mismatch()
 {
     return \mindstellar\security\ProxyIpMismatch::detect(
-        Params::getServerParam('REMOTE_ADDR'),
+        \mindstellar\utility\Utils::getClientIp(),
         Params::getServerParamsAsArray()
     );
 }
@@ -141,7 +140,7 @@ function osc_ban_rules(string $scope = 'all'): array
  * Check if an email and/or IP are banned
  *
  * @param string      $email
- * @param string|null $ip    Defaults to the request's REMOTE_ADDR
+ * @param string|null $ip    Defaults to get_ip()
  * @param string      $scope 'messages' also applies the rules that block messages only
  *
  * @return int 0: not banned, 1: email is banned, 2: IP is banned
@@ -150,7 +149,7 @@ function osc_ban_rules(string $scope = 'all'): array
 function osc_is_banned($email = '', $ip = null, string $scope = 'all')
 {
     if ($ip === null) {
-        $ip = Params::getServerParam('REMOTE_ADDR');
+        $ip = \mindstellar\utility\Utils::getClientIp();
     }
     $rules = osc_ban_rules($scope);
     if (!osc_is_ip_banned($ip, $rules)) {

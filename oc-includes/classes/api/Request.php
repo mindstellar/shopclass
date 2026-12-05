@@ -17,6 +17,7 @@ use mindstellar\api\identity\WebIdentity;
 use mindstellar\apikey\ApiSettings;
 use mindstellar\apikey\Credential;
 use mindstellar\apikey\Scopes;
+use mindstellar\utility\Utils;
 use Params;
 
 /**
@@ -117,7 +118,7 @@ final class Request
             ),
             $query,
             $headers,
-            (string) Params::getServerParam('REMOTE_ADDR', false, false),
+            Utils::getClientIp(),
             null,
             self::uploadedFiles($_FILES),
             static function (int $cap): ?string {

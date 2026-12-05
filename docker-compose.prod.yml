@@ -45,6 +45,9 @@ services:
       # Answer the admin panel only from these addresses and CIDR ranges; any other
       # address gets a 404. Behind a proxy, set OSC_REAL_IP_HEADER as well.
       # OSC_ADMIN_IP_ALLOW: "203.0.113.7, 2001:db8::/32"
+      # Behind a proxy, either set OSC_REAL_IP_HEADER (nginx rewrites the address) or list
+      # the proxies here so the app reads their forwarding headers; "cloudflare" means its ranges.
+      # OSC_TRUSTED_PROXIES: "cloudflare, 172.16.0.0/12"
       # Valkey holds the object cache and wakes the job worker the moment a job is
       # queued. To run without it, remove these two lines, the valkey service and
       # the valkey entry under depends_on.

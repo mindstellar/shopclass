@@ -13,11 +13,11 @@ namespace mindstellar\security;
 /**
  * Detects a visitor-IP proxy that core does not trust yet.
  *
- * Core reads the visitor IP only from REMOTE_ADDR, on purpose: an unauthenticated request
- * can set any forwarding header it likes, so trusting one by default would let a visitor
- * fake their IP and dodge a ban or sign-in throttle. Behind Cloudflare, a load balancer, or
- * a second web server with no real-IP setup, REMOTE_ADDR is the proxy's own address instead
- * of the visitor's, and a forwarding header disagrees with it. This class only compares the
+ * Core reads a forwarding header only from a proxy listed in OSC_TRUSTED_PROXIES: an
+ * unauthenticated request can set any header it likes, so trusting one by default would let a
+ * visitor fake their IP and dodge a ban or sign-in throttle. Behind Cloudflare, a load balancer,
+ * or a second web server that is not listed and has no real-IP setup, the address core sees is
+ * the proxy's own, and a forwarding header disagrees with it. This class only compares the
  * two and reports the mismatch; it never changes which address core trusts.
  */
 final class ProxyIpMismatch
@@ -36,10 +36,10 @@ final class ProxyIpMismatch
     );
 
     /**
-     * @param string               $remoteAddr the request's REMOTE_ADDR
+     * @param string               $remoteAddr the visitor address core resolved, see get_ip()
      * @param array<string,mixed>  $server     server params keyed as in $_SERVER; only the headers listed above are read
      *
-     * @return array{header: string, proxy: string}|null the triggering header and REMOTE_ADDR, or null when addresses agree
+     * @return array{header: string, proxy: string}|null the triggering header and that address, or null when addresses agree
      */
     public static function detect(string $remoteAddr, array $server): ?array
     {
@@ -131,7 +131,7 @@ final class ProxyIpMismatch
      *
      * @return string|null lower-cased so an IPv6 address compares regardless of hex case
      */
-    private static function parseIp(string $raw): ?string
+    public static function parseIp(string $raw): ?string
     {
         $raw = trim($raw);
         if ($raw === '') {

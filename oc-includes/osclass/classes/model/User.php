@@ -13,6 +13,7 @@
  */
 
 use mindstellar\database\Db;
+use mindstellar\utility\Utils;
 
 /**
  * User DAO
@@ -56,7 +57,7 @@ class User extends DAO
             array(
                 's_pass_code' => self::passCodeHash($purpose, $code),
                 's_pass_date' => date('Y-m-d H:i:s'),
-                's_pass_ip'   => Params::getServerParam('REMOTE_ADDR'),
+                's_pass_ip'   => Utils::getClientIp(),
             ),
             array('pk_i_id' => $userId)
         );

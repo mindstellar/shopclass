@@ -65,6 +65,13 @@ defined('WEB_PATH') or define('WEB_PATH', 'web_path_here'); // i.e http://localh
  */
 //define('OSC_ADMIN_IP_ALLOW', '203.0.113.7, 2001:db8::/32');
 
+/**
+ * The proxies in front of this site (Cloudflare, a load balancer, nginx): addresses and CIDR
+ * ranges separated by commas, and "cloudflare" for Cloudflare's ranges. Only requests from these
+ * addresses may tell the site the visitor's IP.
+ */
+//define('OSC_TRUSTED_PROXIES', 'cloudflare, 10.0.0.0/8');
+
 /** Turn off restoring a backup from the admin; backups still work. */
 //define('OSC_DISABLE_WEB_RESTORE', true);
 
