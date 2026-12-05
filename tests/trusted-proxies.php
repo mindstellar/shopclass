@@ -72,7 +72,8 @@ pin('a malformed header leaves REMOTE_ADDR', '10.0.0.5', $lb->clientIp('10.0.0.5
 pin('a malformed hop stops the walk at the last good one', '10.0.0.9', $lb->clientIp('10.0.0.5', '198.51.100.7, <script>, 10.0.0.9', ''));
 pin('...it never reaches past to a forged left entry', '10.0.0.5', $lb->clientIp('10.0.0.5', '198.51.100.7, 999.1.1.1', ''));
 pin('an empty entry stops it too', '10.0.0.5', $lb->clientIp('10.0.0.5', '198.51.100.7,', ''));
-pin('a malformed CF-Connecting-IP falls back to X-Forwarded-For', '198.51.100.7', $cf->clientIp('104.16.1.1', '198.51.100.7', 'x.y.z.w'));
+pin('a malformed CF-Connecting-IP keeps the Cloudflare hop, not X-Forwarded-For', '104.16.1.1', $cf->clientIp('104.16.1.1', '198.51.100.7', 'x.y.z.w'));
+pin('a missing CF-Connecting-IP ignores X-Forwarded-For too', '104.16.1.1', $cf->clientIp('104.16.1.1', '198.51.100.7', ''));
 pin('a list in CF-Connecting-IP is not an address', '104.16.1.1', $cf->clientIp('104.16.1.1', '', '1.1.1.1, 2.2.2.2'));
 check('nothing malformed is ever returned', filter_var($lb->clientIp('10.0.0.5', "198.51.100.7\r\nX: y", ''), FILTER_VALIDATE_IP) !== false);
 

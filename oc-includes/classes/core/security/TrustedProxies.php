@@ -99,11 +99,9 @@ final class TrustedProxies
         if (!$this->trusts($remoteAddr)) {
             return $remoteAddr;
         }
-        if ($cfConnectingIp !== '' && self::inAny($remoteAddr, self::CLOUDFLARE)) {
-            $ip = ProxyIpMismatch::parseIp($cfConnectingIp);
-            if ($ip !== null) {
-                return $ip;
-            }
+        // Cloudflare always sends CF-Connecting-IP; without a valid one its hop is the address we keep.
+        if (self::inAny($remoteAddr, self::CLOUDFLARE)) {
+            return ProxyIpMismatch::parseIp($cfConnectingIp) ?? $remoteAddr;
         }
 
         // Walk back from the nearest hop; anything left of the first untrusted address is the client's own claim.

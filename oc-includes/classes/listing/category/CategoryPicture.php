@@ -70,7 +70,8 @@ final class CategoryPicture
      */
     public static function sizes(string $value): ?array
     {
-        $value = trim($value);
+        // A value saved before 7.2 never passed the picture check, so check it on read too.
+        $value = WidgetConfig::imageValue($value);
         if ($value === '') {
             return null;
         }
