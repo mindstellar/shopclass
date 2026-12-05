@@ -2,6 +2,13 @@
 
 Older releases are archived in [ChangelogHistory.txt](ChangelogHistory.txt).
 
+## Shopclass 7.1.3
+
+A small fix release: guest messages through the contact forms are confirmed reliably.
+
+### Fixed
+- A guest who writes again before confirming now has the newer message sent, and a failed confirm e-mail shows an error instead of "Check your inbox" (#621).
+
 ## Shopclass 7.1.2
 
 Language packs now say which Shopclass they fit, and demo sites lock shop settings.
