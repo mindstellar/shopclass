@@ -583,7 +583,8 @@ class AdminMenu
         }
         // A public page never draws the admin menu, so it skips the owner bookkeeping and the notice.
         $drawn = (defined('OC_ADMIN') && OC_ADMIN) || !\mindstellar\utility\Utils::isWebRequest();
-        if ($drawn && defined('OSC_DEBUG') && OSC_DEBUG && !self::isSection($this->aMenu[$menu_id] ?? null)) {
+        // A menu never built (a CLI run, cron) has no sections at all, so a missing parent there is not a fault.
+        if ($drawn && array_filter($this->aMenu, static fn ($m) => self::isSection($m)) !== array() && defined('OSC_DEBUG') && OSC_DEBUG && !self::isSection($this->aMenu[$menu_id] ?? null)) {
             error_log(sprintf('Admin menu: entry "%s" was not shown, its parent menu "%s" does not exist.', $submenu_id, $menu_id));
         }
 

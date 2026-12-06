@@ -274,14 +274,14 @@ $_GET = [];
 Params::init();
 
 harness_section('Unknown parent menu');
-$child = static function (bool $debug): string {
+$child = static function (bool $debug, bool $built = true): string {
     $log  = tempnam(sys_get_temp_dir(), 'menu');
     $code = ($debug ? "define('OSC_DEBUG', true);" : '')
         . "define('ABS_PATH', " . var_export(ABS_PATH, true) . ");"
         . "require ABS_PATH . 'oc-includes/vendor/autoload.php';"
         . "require ABS_PATH . 'oc-includes/classes/core/base/SharedInstance.php';"
         . "require ABS_PATH . 'oc-includes/osclass/classes/AdminMenu.php';"
-        . "\$m = new AdminMenu(); \$m->add_menu('Users', 'u', 'users');"
+        . "\$m = new AdminMenu();" . ($built ? " \$m->add_menu('Users', 'u', 'users');" : '')
         . "\$m->add_submenu('users', 'Fine', 'f', 'p-fine'); \$m->add_submenu('nosuch', 'Lost', 'l', 'p-lost');";
     exec(escapeshellarg(PHP_BINARY) . ' -d log_errors=1 -d error_log=' . escapeshellarg($log) . ' -r ' . escapeshellarg($code));
     $out = (string) file_get_contents($log);
@@ -292,6 +292,7 @@ $logged = $child(true);
 pin('in debug one warning names the entry and its missing parent', [1, true, true, false],
     [substr_count($logged, 'Admin menu:'), str_contains($logged, '"p-lost"'), str_contains($logged, '"nosuch"'), str_contains($logged, 'p-fine')]);
 pin('without debug nothing is logged', '', $child(false));
+pin('a menu never built (a CLI run) logs nothing', '', $child(true, false));
 pin('with billing off there is no Billing section', false, isset($off->get_array_menu()['billing']));
 
 require_once ABS_PATH . 'oc-includes/classes/admin/ui/Form.php';
