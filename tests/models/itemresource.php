@@ -112,7 +112,6 @@ $flush = static function () use ($cache): void {
 /** The listing ids primeResourcesCache() keeps for this request. */
 $primedIds = static function (): array {
     $memo = new ReflectionProperty('ItemResource', 'primed');
-    $memo->setAccessible(true);
 
     return array_keys($memo->getValue(ItemResource::getInstance()));
 };
