@@ -36,7 +36,7 @@ final class FormSlotRegistry extends Registry
     /**
      * Add a slot. Spec keys: title, applies, note (strings), groups (id => heading) and fields, a list of
      * array('name', 'label', 'group' => a group id, 'words' => list of WORDS, 'modes' => list of MODES, 'default' => one of them,
-     * optional 'levels' => level => label (a Required field asks for one), 'min' => default minimum,
+     * optional 'levels' => level => label (a Required field asks for one), 'min' => default minimum, 'place' => true (the field also holds the place style and only-places-from-list choices),
      * 'sub' => fn(rules): string, 'width' => one of FieldTypeRegistry::WIDTHS, 'class' => CSS class names, 'legacy' => fn(rules): old preference name => value).
      *
      * @param array<string,mixed> $spec

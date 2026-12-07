@@ -39,7 +39,7 @@ scratchdb_forget_cache();
 osc_reset_preferences();
 osc_set_preference('language', 'en_US');
 osc_set_preference('admin_language', 'en_US');
-osc_form_slot_listing_declare();
+_osc_form_slot_listing_declare();
 
 if (!function_exists('osc_admin_base_url')) {
     function osc_admin_base_url($index = false)
@@ -81,7 +81,7 @@ final class SlotAdminRecorder extends CAdminAjax
 }
 
 $params = static function (array $post): void {
-    foreach (array('slot', 'field', 'words', 'mode', 'level', 'width', 'class') as $k) {
+    foreach (array('slot', 'field', 'words', 'mode', 'level', 'width', 'class', 'place_style', 'from_list') as $k) {
         Params::setParam($k, null);
     }
     foreach ($post as $k => $v) {
@@ -141,12 +141,12 @@ $sendOrder = static function (string $order) use ($params): array {
     return json_decode((string) ob_get_clean(), true) ?? array('unparsed' => true);
 };
 pin('a good order saves and shows in the store', array(true, 'description'), array(
-    isset($sendOrder('["description","title","price","photos","location","contact_name","contact_email","contact_phone"]')['ok']),
+    isset($sendOrder('["description","title","price","photos","location","city_area","address","contact_name","contact_email","contact_phone"]')['ok']),
     (new FormSlotStore())->order('listing')[0],
 ));
 pin('a bad order, a body that is not a list, and a list with a non-text name are refused', array(true, true, true), array(
     isset($sendOrder('["title"]')['error']), isset($sendOrder('nope')['error']),
-    isset($sendOrder('[["title"],"description","price","photos","location","contact_name","contact_email","contact_phone"]')['error']),
+    isset($sendOrder('[["title"],"description","price","photos","location","city_area","address","contact_name","contact_email","contact_phone"]')['error']),
 ));
 $params(array('slot' => 'listing', 'order' => array('x')));
 ob_start();
@@ -230,6 +230,27 @@ ob_start();
 ob_end_clean();
 pin('an unknown field opens no panel', '', $rec->file);
 
+harness_section('location panel: place style and only places from the list');
+osc_set_preference('form_slot_listing', '');
+osc_set_preference('item_place_style', 'dropdown');
+osc_set_preference('item_place_from_list', '1');
+$loc = $panel(array('slot' => 'listing', 'field' => 'location'));
+pin('the panel shows the current values from the old keys', array(true, true), array(
+    (bool) preg_match('~<option value="dropdown"[^>]*selected~', $loc),
+    (bool) preg_match('~name="from_list" value="1"[^>]*checked~', $loc),
+));
+pin('only the Location panel has them', false, str_contains($panel(array('slot' => 'listing', 'field' => 'price')), 'place_style'));
+$ret = $save(array('slot' => 'listing', 'field' => 'location', 'mode' => 'optional', 'place_style' => 'fields', 'from_list' => '0'));
+pin('saving writes the slot and the old keys', array('Saved', 'fields', '0', 'fields', '0'), array(
+    $ret['ok'] ?? null,
+    osc_get_preference('item_place_style'),
+    osc_get_preference('item_place_from_list'),
+    (new FormSlotStore())->saved('listing', 'location')['place_style'] ?? null,
+    (new FormSlotStore())->saved('listing', 'location')['from_list'] ?? null,
+));
+$ret = $save(array('slot' => 'listing', 'field' => 'location', 'mode' => 'optional', 'place_style' => 'grid', 'from_list' => '1'));
+pin('a style that does not exist is refused', array(true, 'fields'), array(isset($ret['error']), osc_get_preference('item_place_style')));
+
 harness_section('card');
 $card = static function (): string {
     ob_start();
@@ -239,14 +260,14 @@ $card = static function (): string {
 };
 osc_set_preference('form_slot_listing', (string) json_encode(array('v' => 1, 'fields' => array('title' => array('locale' => array('en_US' => array('label' => '<b>Name</b>"x')))))));
 $html = $card();
-pin('the card has a chip for each declared field', 8, substr_count($html, 'data-builtin="'));
+pin('the card has a chip for each declared field', 10, substr_count($html, 'data-builtin="'));
 pin('a saved label shows on its chip, escaped', array(true, false), array(str_contains($html, '&lt;b&gt;Name&lt;/b&gt;&quot;x'), str_contains($html, '<b>Name')));
-pin('chips can be dragged but not removed', array(8, false), array(substr_count($html, 'class="chip-grip"'), str_contains($html, 'chip-remove')));
+pin('chips can be dragged but not removed', array(10, false), array(substr_count($html, 'class="chip-grip"'), str_contains($html, 'chip-remove')));
 pin('the card has the three group headings, each with its own list', array(3, 3), array(substr_count($html, 'class="lb-group"'), substr_count($html, '<ul class="lb-list"')));
 osc_set_preference('form_slot_listing', (string) json_encode(array('v' => 1, 'order' => array('description', 'title'))));
 $html = $card();
 pin('the card draws the saved order', true, strpos($html, 'data-builtin="description"') < strpos($html, 'data-builtin="title"'));
-pin('each chip says Required, Optional or Off', true, preg_match_all('/chip-show is-(required|optional|off)/', $html) === 8);
+pin('each chip says Required, Optional or Off', true, preg_match_all('/chip-show is-(required|optional|off)/', $html) === 10);
 pin('the card says it is built in and applies everywhere', array(true, true), array(str_contains($html, 'Built-in'), str_contains($html, 'every category')));
 
 exit(harness_result());

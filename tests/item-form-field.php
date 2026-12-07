@@ -136,7 +136,7 @@ function osc_register_form_slot(string $id, array $spec): void
 }
 
 require_once ABS_PATH . 'oc-includes/osclass/helpers/hItems.php';
-osc_form_slot_listing_declare();
+_osc_form_slot_listing_declare();
 View::getInstance()->_exportVariableToView('item', array(
     's_contact_name' => 'Ann', 's_contact_email' => 'ann@example.test', 's_contact_phone' => '555', 'i_price' => null,
     'locale' => array('en_US' => array('s_title' => 'Bike', 's_description' => 'Red bike')),

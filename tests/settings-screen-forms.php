@@ -599,8 +599,6 @@ pin(
         'tinymce'                     => 'osclass/tinymce_frontend',
         'photos_min'                  => '(not stored)',
         'numImages@items'             => 'osclass/numImages@items',
-        'item_place_from_list'        => 'osclass/item_place_from_list',
-        'item_place_style'            => 'osclass/item_place_style',
     ), osc_is_shop_mode() ? array_flip(array('reg_user_post', 'moderate_items', 'num_moderate_items', 'logged_user_item_validation')) : array()),
     keymap(ItemSettingsScreen::register())
 );
@@ -1128,24 +1126,8 @@ drive('CAdminItems', 'settings_post', array('search_count_cap' => '5000000') + $
 pin('a search count limit past the most is saved as the most', '100000', pref($admin, 'search_count_cap')[0] ?? null);
 drive('CAdminItems', 'settings_post', array('search_count_cap' => '-3') + $items);
 pin('a negative search count limit is saved as 0', '0', pref($admin, 'search_count_cap')[0] ?? null);
-drive('CAdminItems', 'settings_post', array('item_place_from_list' => '1') + $items);
-pin('only places from the list is stored on', array('1', 'BOOLEAN'), pref($admin, 'item_place_from_list'));
-drive('CAdminItems', 'settings_post', array('item_place_from_list' => 'yes') + $items);
-pin('a hand-made value stores it off', array('0', 'BOOLEAN'), pref($admin, 'item_place_from_list'));
-$admin->query('DELETE FROM ' . DB_TABLE_PREFIX . "t_preference WHERE s_section = 'osclass' AND s_name = 'item_place_style'");
-osc_reset_preferences();
-pin('the location field is one box when never saved', 'single', osc_item_place_style());
-foreach (array('fields', 'dropdown') as $style) {
-    drive('CAdminItems', 'settings_post', array('item_place_style' => $style) + $items);
-    osc_reset_preferences();
-    pin('the location field stores ' . $style . ' and reads it back', array(array($style, 'STRING'), $style), array(pref($admin, 'item_place_style'), osc_item_place_style()));
-}
-drive('CAdminItems', 'settings_post', array('item_place_style' => 'x<script>') + $items);
-osc_reset_preferences();
-pin('a hand-made location field is stored as one box', array(array('single', 'STRING'), 'single'), array(pref($admin, 'item_place_style'), osc_item_place_style()));
-seed_pref($admin, 'item_place_style', 'grid');
-osc_reset_preferences();
-pin('an unknown stored location field reads as one box', 'single', osc_item_place_style());
+drive('CAdminItems', 'settings_post', array('item_place_from_list' => '1', 'item_place_style' => 'fields') + $items);
+pin('the Settings screen no longer stores the place choices', array(false, false), array(pref($admin, 'item_place_from_list') !== null && pref($admin, 'item_place_from_list')[0] === '1', osc_item_place_style() === 'fields'));
 
 seed_pref($admin, 'reg_user_post', '1', 'BOOLEAN');
 seed_pref($admin, 'moderate_items', '4');

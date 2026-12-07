@@ -2082,6 +2082,7 @@ msgstr ""
 #: oc-admin/themes/modern/appearance/menus.php
 #: oc-admin/themes/modern/settings/api.php
 #: oc-admin/themes/modern/users/frm.php
+#: oc-includes/osclass/helpers/hItems.php
 msgid "Address"
 msgstr ""
 
@@ -4039,6 +4040,7 @@ msgstr ""
 
 #: oc-admin/themes/modern/users/frm.php
 #: oc-includes/classes/admin/ui/Picker.php
+#: oc-includes/osclass/helpers/hItems.php
 msgid "City area"
 msgstr ""
 
@@ -5962,7 +5964,7 @@ msgstr ""
 msgid "Drop images here or choose files. The first photo is the cover."
 msgstr ""
 
-#: oc-includes/classes/admin/form/ItemSettingsScreen.php
+#: oc-admin/themes/modern/fields/slot_field.php
 msgid "Dropdown lists"
 msgstr ""
 
@@ -7648,7 +7650,7 @@ msgid ""
 "hour."
 msgstr ""
 
-#: oc-includes/classes/admin/form/ItemSettingsScreen.php
+#: oc-admin/themes/modern/fields/slot_field.php
 msgid ""
 "How the post and edit forms ask for the place. The admin form always uses "
 "one box."
@@ -9222,14 +9224,13 @@ msgstr ""
 
 #: oc-admin/themes/modern/items/frm.php
 #: oc-admin/themes/modern/users/frm.php
-#: oc-includes/classes/admin/form/ItemSettingsScreen.php
 #: oc-includes/classes/admin/ui/Picker.php
 #: oc-includes/osclass/classes/datatables/ItemsDataTable.php
 #: oc-includes/osclass/helpers/hItems.php
 msgid "Location"
 msgstr ""
 
-#: oc-includes/classes/admin/form/ItemSettingsScreen.php
+#: oc-admin/themes/modern/fields/slot_field.php
 msgid "Location field"
 msgstr ""
 
@@ -11394,7 +11395,7 @@ msgstr ""
 msgid "One backup at a time. Wait for the one running to finish."
 msgstr ""
 
-#: oc-includes/classes/admin/form/ItemSettingsScreen.php
+#: oc-admin/themes/modern/fields/slot_field.php
 msgid "One box that suggests places"
 msgstr ""
 
@@ -11494,7 +11495,7 @@ msgstr ""
 msgid "Only new and renewed listings use the new expiry."
 msgstr ""
 
-#: oc-includes/classes/admin/form/ItemSettingsScreen.php
+#: oc-admin/themes/modern/fields/slot_field.php
 msgid "Only places from the list"
 msgstr ""
 
@@ -13087,7 +13088,7 @@ msgid ""
 "Check the credit notes."
 msgstr ""
 
-#: oc-includes/classes/admin/form/ItemSettingsScreen.php
+#: oc-admin/themes/modern/fields/slot_field.php
 msgid ""
 "Refuse a place typed by hand. Posters must pick their town or city from the "
 "suggestions, which the admin form has and themes that print the place field "
@@ -14472,7 +14473,7 @@ msgstr ""
 msgid "Sep"
 msgstr ""
 
-#: oc-includes/classes/admin/form/ItemSettingsScreen.php
+#: oc-admin/themes/modern/fields/slot_field.php
 msgid "Separate country, region and city boxes"
 msgstr ""
 
@@ -19012,7 +19013,8 @@ msgstr ""
 #: oc-includes/classes/admin/form/ItemSettingsScreen.php
 msgid ""
 "Whether price, photos, location and the contact details are required, "
-"optional or off is now set per field in %s."
+"optional or off, and how the Location field asks for a place, is now set per "
+"field in %s."
 msgstr ""
 
 #: oc-includes/classes/admin/form/MainSettingsScreen.php

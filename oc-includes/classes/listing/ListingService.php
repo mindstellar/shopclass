@@ -1163,6 +1163,12 @@ final class ListingService
         $locationManager   = \ItemLocation::getInstance();
         $old_item_location = ListingStore::location($aItem['idItem'], true);
         $old_item_location = $old_item_location === null ? false : Db::stringifyRow($old_item_location);
+        // A field set to Off is not on the post form, so a poster's edit keeps what the listing had.
+        foreach (array('city_area' => 's_city_area', 'address' => 's_address') as $field => $column) {
+            if (!$actor->isAdmin() && is_array($old_item_location) && ListingValidator::mode($field) === 'off') {
+                $location[$column] = $old_item_location[$column] ?? null;
+            }
+        }
         $location          = self::keepCoordinates($location, $old_item_location);
 
         // A rejected update leaves the previous location in place and every hook

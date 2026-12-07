@@ -232,7 +232,7 @@ seed_locale($admin, 'de_DE', 'Deutsch');
 harness_reset_container();
 scratchdb_forget_cache();
 
-osc_form_slot_listing_declare();
+_osc_form_slot_listing_declare();
 $store  = new FormSlotStore();
 $form   = static fn (Response $r): array => (array) ($r->body()['data'] ?? array());
 $byName = static fn (Response $r): array => array_column($form($r)['fields'] ?? array(), null, 'name');
@@ -241,7 +241,7 @@ $names  = static fn (Response $r): array => array_column($form($r)['fields'] ?? 
 harness_section('the answer');
 $r = $get('forms/listing', array(), $publicKey);
 pin('a public key reads it', 200, $r->status());
-pin('every declared field, in the declared order', array('title', 'description', 'price', 'photos', 'location', 'contact_name', 'contact_email', 'contact_phone'), $names($r));
+pin('every declared field, in the declared order', array('title', 'description', 'price', 'photos', 'location', 'city_area', 'address', 'contact_name', 'contact_email', 'contact_phone'), $names($r));
 pin('the site language is the default', 'en_US', $form($r)['locale']);
 pin('the answer matches its schema', array(), $schemaErrors('ListingFormDocument', $r));
 $noWidth = $r->body();
@@ -250,7 +250,7 @@ pin('the schema demands width and class', 2, count($validator->check(Schema::ref
 pin('title: locked required, declared label, no help', array('title', 'Title', '', '', 'required'), array_values(array_intersect_key($byName($r)['title'], array_flip(array('name', 'label', 'help', 'placeholder', 'mode')))));
 pin('photos take no placeholder and carry min', array(null, 1), array($byName($r)['photos']['placeholder'], $byName($r)['photos']['min']));
 pin('every field lists its width and class', array(true, true), array(
-    array_column($form($r)['fields'], 'width') === array('full', 'full', 'half', 'full', 'full', 'half', 'half', 'half'),
+    array_column($form($r)['fields'], 'width') === array('full', 'full', 'half', 'full', 'full', 'half', 'half', 'half', 'half', 'half'),
     array_unique(array_column($form($r)['fields'], 'class')) === array(''),
 ));
 pin('location carries level', 'city', $byName($r)['location']['level']);
@@ -262,12 +262,12 @@ $store->saveRules('listing', 'photos', array('mode' => 'required', 'min' => 3));
 $store->saveRules('listing', 'location', array('mode' => 'required', 'level' => 'region'));
 $store->save('listing', 'title', array('en_US' => array('label' => 'Headline', 'help' => 'Short'), 'de_DE' => array('label' => 'Titel')));
 $store->saveRules('listing', 'contact_phone', array('width' => 'full', 'class' => 'phone-box'));
-$store->saveOrder('listing', array('description', 'title', 'price', 'photos', 'location', 'contact_phone', 'contact_name', 'contact_email'));
+$store->saveOrder('listing', array('description', 'title', 'price', 'photos', 'location', 'address', 'city_area', 'contact_phone', 'contact_name', 'contact_email'));
 harness_reset_container();
 scratchdb_forget_cache();
-osc_form_slot_listing_declare();
+_osc_form_slot_listing_declare();
 $r = $get('forms/listing', array(), $publicKey);
-pin('the saved order is the answer order', array('description', 'title', 'price', 'photos', 'location', 'contact_phone', 'contact_name', 'contact_email'), $names($r));
+pin('the saved order is the answer order', array('description', 'title', 'price', 'photos', 'location', 'address', 'city_area', 'contact_phone', 'contact_name', 'contact_email'), $names($r));
 pin('an Off field is listed with mode off', 'off', $byName($r)['price']['mode']);
 pin('photos mode and min', array('required', 3), array($byName($r)['photos']['mode'], $byName($r)['photos']['min']));
 pin('location level', array('required', 'region'), array($byName($r)['location']['mode'], $byName($r)['location']['level']));

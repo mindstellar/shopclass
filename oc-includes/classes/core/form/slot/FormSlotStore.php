@@ -14,6 +14,7 @@ declare(strict_types=1);
 namespace mindstellar\form\slot;
 
 use mindstellar\fields\FieldTypeRegistry;
+use mindstellar\location\PlaceField;
 use mindstellar\utility\Sanitize;
 
 /**
@@ -107,6 +108,11 @@ final class FormSlotStore
         if (isset($declared['min'])) {
             $rules['min'] = max(1, (int) ($saved['min'] ?? $declared['min']));
         }
+        if (!empty($declared['place'])) {
+            // No saved copy yet: the old preferences are the current values.
+            $rules['place_style'] = PlaceField::style((string) ($saved['place_style'] ?? osc_get_preference('item_place_style')));
+            $rules['from_list']   = (string) ($saved['from_list'] ?? (osc_get_preference('item_place_from_list') ? '1' : '0'));
+        }
 
         return $rules;
     }
@@ -123,7 +129,7 @@ final class FormSlotStore
      * Save a field's mode, level or min, and its words when given, in one write. Nothing is
      * saved unless every given rule is allowed.
      *
-     * @param array<string,mixed>                     $rules mode, width and class ('' resets either), and level or min for a field that declares them
+     * @param array<string,mixed>                     $rules mode, width and class ('' resets either), and level, min, place_style or from_list for a field that declares them
      * @param array<string,array<string,mixed>>|null $words as for save(); null keeps the saved words
      *
      * @return string|null null when saved, else why it was refused
@@ -151,6 +157,8 @@ final class FormSlotStore
                 'class' => true,
                 'level' => is_string($value) && isset($declared['levels'][$value]),
                 'min'   => isset($declared['min']) && $min !== false,
+                'place_style' => !empty($declared['place']) && in_array($value, array('single', 'fields', 'dropdown'), true),
+                'from_list'   => !empty($declared['place']) && in_array($value, array('0', '1'), true),
                 default => false,
             };
             if (!$fits) {
@@ -294,7 +302,7 @@ final class FormSlotStore
         }
 
         $legacy = $field === null ? null : FormSlotRegistry::getInstance()->field($slot, $field)['legacy'] ?? null;
-        if ($legacy !== null && array_intersect(array('mode', 'level', 'min'), array_keys($row['fields'][$field] ?? array())) !== array()) {
+        if ($legacy !== null && array_intersect(array('mode', 'level', 'min', 'place_style', 'from_list'), array_keys($row['fields'][$field] ?? array())) !== array()) {
             foreach ($legacy($this->rules($slot, $field)) as $key => $value) {
                 osc_set_preference($key, (string) $value);
             }

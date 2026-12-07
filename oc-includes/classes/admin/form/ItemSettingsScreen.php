@@ -15,7 +15,6 @@ namespace mindstellar\admin\form;
 use mindstellar\admin\ui\FormSpec;
 use mindstellar\base\SettingsScreen;
 use mindstellar\form\slot\FormSlotStore;
-use mindstellar\location\PlaceField;
 
 /**
  * The listing settings screen (Listings > Settings).
@@ -178,7 +177,7 @@ final class ItemSettingsScreen extends SettingsScreen
             printf(
                 '<p class="help-box">%s</p>',
                 sprintf(
-                    __('Whether price, photos, location and the contact details are required, optional or off is now set per field in %s.'),
+                    __('Whether price, photos, location and the contact details are required, optional or off, and how the Location field asks for a place, is now set per field in %s.'),
                     '<a href="' . osc_esc_html(osc_admin_base_url(true) . '?page=cfields') . '">' . osc_esc_html(__('Forms → Manage forms')) . '</a>'
                 )
             );
@@ -209,24 +208,6 @@ final class ItemSettingsScreen extends SettingsScreen
                 ->clampMin(0)
                 ->default(0);
         self::rowClose($form, 'photos');
-
-        self::rowOpen($form, 'location', __('Location'));
-        $form
-            ->checkbox('item_place_from_list', __('Only places from the list'), __('Refuse a place typed by hand. Posters must pick their town or city from the suggestions, which the admin form has and themes that print the place field show.'))
-                ->set('row', false)
-                // Only the box's own value turns it on.
-                ->set('collect', static fn (): bool => \Params::getParamString('item_place_from_list') === '1')
-            ->select('item_place_style', __('Location field'), array(
-                'single'   => __('One box that suggests places'),
-                'fields'   => __('Separate country, region and city boxes'),
-                'dropdown' => __('Dropdown lists'),
-            ), __('How the post and edit forms ask for the place. The admin form always uses one box.'))
-                ->set('row', false)
-                ->attrs(array('aria-label' => __('Location field')))
-                ->prefix(__('Location field'))
-                ->sanitize(static fn ($value): string => PlaceField::style(is_string($value) ? $value : ''))
-                ->default(osc_item_place_style());
-        self::rowClose($form, 'location');
 
         $form->register();
     }

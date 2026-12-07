@@ -29,7 +29,7 @@ foreach (array('hSettings', 'hAdminUi', 'hPlugins', 'hWidgets', 'hFields', 'hFor
     require_once ABS_PATH . "oc-includes/osclass/helpers/$helper.php";
 }
 osc_set_preference('language', 'en_US');
-osc_form_slot_listing_declare();
+_osc_form_slot_listing_declare();
 
 $conn  = Connection::getInstance();
 $mig   = require ABS_PATH . 'oc-includes/osclass/installer/migrations/0096_listing_form_modes.php';

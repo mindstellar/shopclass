@@ -62,17 +62,17 @@ pin('a saved mode answers before the slot is declared', array('required', 'off',
 ));
 osc_set_preference('form_slot_listing', '');
 
-osc_form_slot_listing_declare();
+_osc_form_slot_listing_declare();
 $store = new FormSlotStore();
 
 harness_section('declared');
 pin(
-    'the listing slot has the eight fields in order',
-    array('title', 'description', 'price', 'photos', 'location', 'contact_name', 'contact_email', 'contact_phone'),
+    'the listing slot has the ten fields in order',
+    array('title', 'description', 'price', 'photos', 'location', 'city_area', 'address', 'contact_name', 'contact_email', 'contact_phone'),
     array_keys(FormSlotRegistry::getInstance()->get('listing')['fields'])
 );
 pin('photos take no placeholder', array('label', 'help'), FormSlotRegistry::getInstance()->field('listing', 'photos')['words']);
-osc_form_slot_listing_declare();
+_osc_form_slot_listing_declare();
 pin('declaring twice is harmless', 1, count(array_filter(array_keys(FormSlotRegistry::getInstance()->all()), static fn ($id) => $id === 'listing')));
 
 harness_section('save');
@@ -182,19 +182,19 @@ pin('level and min are kept', array(null, null, 'region', 4), array(
 ));
 
 harness_section('order');
-$declared = array('title', 'description', 'price', 'photos', 'location', 'contact_name', 'contact_email', 'contact_phone');
+$declared = array('title', 'description', 'price', 'photos', 'location', 'city_area', 'address', 'contact_name', 'contact_email', 'contact_phone');
 osc_set_preference('form_slot_listing', '');
 pin('no saved order is the declared order', $declared, $store->order('listing'));
-pin('saving a good order reads back', array(null, array('description', 'title', 'photos', 'price', 'location', 'contact_phone', 'contact_name', 'contact_email')), array(
-    $store->saveOrder('listing', array('description', 'title', 'photos', 'price', 'location', 'contact_phone', 'contact_name', 'contact_email')),
+pin('saving a good order reads back', array(null, array('description', 'title', 'photos', 'price', 'location', 'city_area', 'address', 'contact_phone', 'contact_name', 'contact_email')), array(
+    $store->saveOrder('listing', array('description', 'title', 'photos', 'price', 'location', 'city_area', 'address', 'contact_phone', 'contact_name', 'contact_email')),
     $store->order('listing'),
 ));
 osc_set_preference('form_slot_listing', '{"v":1,"order":["gone","price","title"]}');
-pin('a stale name is dropped and a missing one goes last', array('price', 'title', 'description', 'photos', 'location', 'contact_name', 'contact_email', 'contact_phone'), $store->order('listing'));
+pin('a stale name is dropped and a missing one goes last', array('price', 'title', 'description', 'photos', 'location', 'city_area', 'address', 'contact_name', 'contact_email', 'contact_phone'), $store->order('listing'));
 osc_set_preference('form_slot_listing', '{"v":1,"order":["contact_phone","title","location","price","contact_name"]}');
 pin('a saved order that mixes groups is read group by group, each in its saved order', array(
     'general'  => array('title', 'price', 'description', 'photos'),
-    'location' => array('location'),
+    'location' => array('location', 'city_area', 'address'),
     'contact'  => array('contact_phone', 'contact_name', 'contact_email'),
 ), $store->orderByGroup('listing'));
 $row = (string) osc_get_preference('form_slot_listing');
@@ -202,15 +202,15 @@ foreach (array(
     'a missing name'    => array_slice($declared, 1),
     'an unknown name'   => array_merge(array_slice($declared, 1), array('nope')),
     'a repeated name'   => array_merge(array_slice($declared, 1), array('price')),
-    'a name swapped for another of its group' => array('title', 'title', 'price', 'photos', 'location', 'contact_name', 'contact_email', 'contact_phone'),
+    'a name swapped for another of its group' => array('title', 'title', 'price', 'photos', 'location', 'city_area', 'address', 'contact_name', 'contact_email', 'contact_phone'),
     'nothing'           => array(),
-    'a move across groups' => array('location', 'description', 'price', 'photos', 'title', 'contact_name', 'contact_email', 'contact_phone'),
+    'a move across groups' => array('location', 'description', 'price', 'photos', 'title', 'city_area', 'address', 'contact_name', 'contact_email', 'contact_phone'),
 ) as $label => $names) {
     check($label . ' is refused', $store->saveOrder('listing', $names) !== null);
 }
 pin('a refused order saves nothing', $row, (string) osc_get_preference('form_slot_listing'));
 $store->saveRules('listing', 'price', array('mode' => 'off'), array('en_US' => array('label' => 'Cost')));
-$store->saveOrder('listing', array('description', 'title', 'price', 'photos', 'location', 'contact_name', 'contact_email', 'contact_phone'));
+$store->saveOrder('listing', array('description', 'title', 'price', 'photos', 'location', 'city_area', 'address', 'contact_name', 'contact_email', 'contact_phone'));
 pin('saving the order keeps words, modes and the old keys', array('Cost', 'off', '0'), array($store->label('listing', 'price', 'en_US'), $store->mode('listing', 'price'), osc_get_preference('enableField#f_price@items')));
 $store->saveRules('listing', 'price', array('mode' => 'optional'));
 pin('saving words or a mode keeps the order', array('description', 'title'), array_slice($store->order('listing'), 0, 2));
@@ -231,7 +231,7 @@ pin('a class is cleaned on save', array('big', false), array($store->rules('list
 $store->saveRules('listing', 'price', array('class' => ''));
 pin('empty clears the class', '', $store->rules('listing', 'price')['class']);
 $store->saveRules('listing', 'price', array('mode' => 'required', 'width' => 'full', 'class' => 'k'));
-$store->saveOrder('listing', array('description', 'title', 'price', 'photos', 'location', 'contact_name', 'contact_email', 'contact_phone'));
+$store->saveOrder('listing', array('description', 'title', 'price', 'photos', 'location', 'city_area', 'address', 'contact_name', 'contact_email', 'contact_phone'));
 pin('saving the width keeps words, mode, order and the old keys', array('Headline', 'required', 'description', '1'), array($store->label('listing', 'title', 'en_US'), $store->mode('listing', 'price'), $store->order('listing')[0], osc_get_preference('item_price_required')));
 osc_set_preference('form_slot_listing', '');
 

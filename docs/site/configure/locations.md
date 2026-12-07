@@ -90,7 +90,7 @@ The place field suggests cities as you type, with the region beside each
 city needs a region, and a region needs a country, or it can never be
 suggested. Hidden places are not suggested.
 
-Choose how the post and edit forms ask in **Listings → Settings → Location → Location field**:
+Choose how the post and edit forms ask in **Forms → Manage forms → Listing basics → Location → Location field**:
 
 - **One box that suggests places** (the default).
 - **Separate country, region and city boxes**: a country list, then region and city boxes that suggest places.
@@ -100,7 +100,7 @@ The admin listing form always has the one box. The public posting form has the f
 only when the theme prints `osc_place_field()`; other themes keep their own
 location boxes.
 
-With **Listings → Settings → Location → Only places from the list** on, a place
+With **Forms → Manage forms → Listing basics → Location → Only places from the list** on, a place
 typed by hand is refused. Turn it on only once your theme prints the place
 field: an older theme's typed city has no id, so every post from it is refused.
 With it off, the field still suggests places, but typed text is kept as it was

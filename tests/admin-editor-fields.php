@@ -452,7 +452,7 @@ if (!function_exists('osc_register_form_slot')) {
         \mindstellar\form\slot\FormSlotRegistry::getInstance()->register($id, $spec);
     }
 }
-osc_form_slot_listing_declare();
+_osc_form_slot_listing_declare();
 
 /* ----------------------------------------------------------------------------
  * The child half: render one screen and print it.

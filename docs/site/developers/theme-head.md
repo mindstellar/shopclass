@@ -211,25 +211,36 @@ setting the old preferences alone leaves the two out of step.
 
 ### Printing the fields
 
-`osc_item_form_field($name, $args = [])` prints one built-in field: its wrapper, label (with a Required mark),
-the control, help and error. It prints nothing when the field is Off. `osc_item_form_fields($names = [], $args = [])`
-prints several in the admin's order (all of them when `$names` is empty).
+Print the whole post form with one call, between your category picker and your captcha and submit button:
 
 ```php
-$sf = ['class' => 'sf-field', 'req_class' => 'sf-req', 'hint_class' => 'sf-field__hint'];
-
-// one section of the form
-osc_item_form_fields(['title', 'description', 'price', 'photos'], $sf);
-
-// one field
-osc_item_form_field('contact_phone', $sf);
+osc_item_form_fields([], ['class' => 'sf-field', 'req_class' => 'sf-req', 'hint_class' => 'sf-field__hint']);
 ```
 
+Core prints each group in a fieldset with its legend, in the declared order, and the fields inside in the admin's order:
+
+```html
+<fieldset class="oe-item-form__group oe-item-form__group--general">
+    <legend class="oe-item-form__legend">General information</legend>
+    <!-- title, description, custom fields, price, photos -->
+</fieldset>
+<fieldset class="oe-item-form__group oe-item-form__group--location">…</fieldset>
+<fieldset class="oe-item-form__group oe-item-form__group--contact">…</fieldset>
+```
+
+The groups are General information (title, description, price, photos), Listing location (location, city area,
+address) and Your contact information (contact name, e-mail, phone). A group with nothing to show prints nothing,
+legend included: for example the contact group for a signed-in poster when Phone is Off. The theme only styles
+`.oe-item-form__group` and `.oe-item-form__legend`; it writes no section headings and no field markup of its own.
+
+For finer control, `osc_item_form_fields($names, $args)` prints only the named fields, in the admin's order and
+without fieldsets, and `osc_item_form_field($name, $args)` prints one field: its wrapper, label (with a Required
+mark), the control, help and error. Both print nothing for a field that is Off.
+
 `$args` takes `class`, `label_class`, `req_class`, `hint_class` and `item` (the row when editing).
-Price and Photos also stay hidden while they are turned off in the site settings.
-Each built-in field belongs to a group: General information (title, description, price, photos), Listing location
-(location) or Your contact information (contact name, e-mail, phone). The admin orders fields only inside their group,
-so print the groups one after the other and the order always matches the admin.
+Price and Photos also stay hidden while they are turned off in the site settings. City area and Address are
+Optional or Off; `ItemForm::city_area_text()` and `address_text()` print nothing when they are Off, and a
+poster's edit then keeps what the listing had.
 
 `osc_item_form_fields()` fires the custom-field and plugin hook once, right after Description, when Description is
 printed. A `$names` list without `description` prints no custom or plugin fields, so put Description in the section

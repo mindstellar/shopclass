@@ -127,7 +127,7 @@ osc_reset_preferences();
 $runs('with words');
 
 harness_section('with the phone Required');
-osc_form_slot_listing_declare();
+_osc_form_slot_listing_declare();
 pin('the phone is set Required', null, (new FormSlotStore())->saveRules('listing', 'contact_phone', array('mode' => 'required')));
 $runs('phone Required');
 

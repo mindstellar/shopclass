@@ -92,6 +92,28 @@ $tabs = Field::localeTabs('lbm_', static function (array $locale) use ($rows, $f
                             <?php } ?>
                         </div>
                     </div>
+                    <?php if (isset($rules['place_style'])) {
+                        osc_admin_form_row_open(__('Location field'), array('for' => 'lb_place_style'));
+                        osc_admin_select(array(
+                            'row'      => false,
+                            'id'       => 'lb_place_style',
+                            'name'     => 'place_style',
+                            'selected' => $rules['place_style'],
+                            'options'  => array(
+                                'single'   => __('One box that suggests places'),
+                                'fields'   => __('Separate country, region and city boxes'),
+                                'dropdown' => __('Dropdown lists'),
+                            ),
+                        ));
+                        echo '<p class="help-inline">' . osc_esc_html(__('How the post and edit forms ask for the place. The admin form always uses one box.')) . '</p>';
+                        osc_admin_form_row_close();
+                        osc_admin_form_row_open(__('Only places from the list'));
+                        echo '<input type="hidden" name="from_list" value="0">'
+                            . '<label><input type="checkbox" name="from_list" value="1" class="form-check-input"' . ($rules['from_list'] === '1' ? ' checked' : '') . '> '
+                            . osc_esc_html(__('Only places from the list')) . '</label>'
+                            . '<p class="help-inline">' . osc_esc_html(__('Refuse a place typed by hand. Posters must pick their town or city from the suggestions, which the admin form has and themes that print the place field show.')) . '</p>';
+                        osc_admin_form_row_close();
+                    } ?>
                     <?php
                     $widthSaved = (string) ($saved['width'] ?? '');
                     $widthAuto  = sprintf(/* translators: %s is Full or Half */ __('Auto (%s)'), $field['width'] === 'half' ? __('Half') : __('Full'));

@@ -247,4 +247,4 @@ function osc_register_form_slot(string $id, array $spec): void
     \mindstellar\form\slot\FormSlotRegistry::getInstance()->register($id, $spec);
 }
 
-osc_add_hook('init', 'osc_form_slot_listing_declare');
+osc_add_hook('init', '_osc_form_slot_listing_declare');

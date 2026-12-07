@@ -67,7 +67,7 @@ scratchdb_forget_cache();
 osc_reset_preferences();
 (new ReflectionProperty(Category::class, 'instance'))->setValue(null, null);
 $_SERVER['REMOTE_ADDR'] = '192.0.2.91';
-osc_form_slot_listing_declare();
+_osc_form_slot_listing_declare();
 
 $store = new FormSlotStore();
 $set   = static function (string $field, string $mode, array $more = array()) use ($store): void {
@@ -216,6 +216,26 @@ $apiItem = (int) ($call('POST', 'listings', $body(), $token)->body()['data']['id
 pin('Off: an API post with a phone is accepted, the phone dropped', '', $row($apiItem)[1]);
 $r = $call('PATCH', 'listings/' . $sueItem, array('contact_phone' => '+15550000'), $token);
 pin('Off: an API edit with a phone is accepted, the stored phone kept', array(200, '+15551234'), array($r->status(), $row($sueItem)[1]));
+
+harness_section('city area and address');
+$place = static fn (int $id): array => array_values(array_intersect_key(
+    (array) $admin->query("SELECT s_city_area, s_address FROM {$p}t_item_location WHERE fk_i_item_id = $id")->fetch_assoc(),
+    array('s_city_area' => 1, 's_address' => 1)
+));
+$set('city_area', 'optional');
+$set('address', 'optional');
+$placed = $add($user, array('contactEmail' => 'sue@example.test', 'cityArea' => 'Old Town', 'address' => 'Main St 1'));
+pin('Optional: both save as posted', array('Old Town', 'Main St 1'), $place($placed));
+$editAs($user, $placed, array('contactEmail' => 'sue@example.test', 'cityArea' => '', 'address' => 'Side St 2'));
+pin('Optional: an edit saves what the form posts, an empty box too', array('', 'Side St 2'), $place($placed));
+$set('city_area', 'off');
+$set('address', 'off');
+$editAs($user, $placed, array('contactEmail' => 'sue@example.test'));
+pin('Off: a poster\'s edit keeps the stored ones', array('', 'Side St 2'), $place($placed));
+$editAs($boss, $placed, array('contactEmail' => 'sue@example.test', 'address' => 'Admin Rd 3'));
+pin('Off: an admin\'s edit still saves them', array('', 'Admin Rd 3'), $place($placed));
+$set('city_area', 'optional');
+$set('address', 'optional');
 
 harness_section('an admin edit of a listing with no owner');
 $defaults();

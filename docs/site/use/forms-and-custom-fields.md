@@ -49,8 +49,8 @@ your reusable fields on the right. The first card on the left is
 ## Listing basics
 
 The first card in **Forms → Manage forms** is **Listing basics**. It covers the
-fields every listing has: Title, Description, Price, Photos, Location, and the
-contact Name, E-mail and Phone. They apply to every category and cannot
+fields every listing has: Title, Description, Price, Photos, Location, City area,
+Address, and the contact Name, E-mail and Phone. They apply to every category and cannot
 be removed.
 
 Press the edit button on a field to change its words:
@@ -74,8 +74,8 @@ only when the location is one search box.
 
 Listing basics shows three groups: General information, Listing location and Your contact information. Drag a
 field by its grip, or focus the grip and use the arrow keys, to move it inside its group. Fields do not move
-between groups. The order shows on the post form of themes that read it, such as Storefront, which keeps its
-sections and orders the fields inside each. Your custom fields come right after Description.
+between groups. The post form shows the same three groups, each under its heading, in this order. A group with
+nothing to ask is left out. Your custom fields come right after Description.
 
 ### Width and CSS class
 
@@ -99,7 +99,8 @@ sense for that field:
 |---|---|
 | Title, Description, E-mail | Always Required. |
 | Price, Photos, Name, Phone | Required, Optional (the default) or Off. |
-| Location | Required or Optional (the default). Required also asks how much: country, country and region, or country, region and city. |
+| Location | Required or Optional (the default). Required also asks how much: country, country and region, or country, region and city. **Location field** picks how the form asks for the place: one box that suggests places (default), separate country, region and city boxes, or dropdown lists (the admin form always uses one box; the theme must print the place field). **Only places from the list** refuses a place typed by hand: posters must pick their town or city from the suggestions, in the web form, admin, API and imports. Off by default; turn it on once your theme prints the place field. |
+| City area, Address | Optional (the default) or Off. |
 
 The card shows the choice on each field. Required refuses a listing without the
 field from the web form, the admin, the API and imports. Two exceptions:
@@ -109,7 +110,7 @@ field from the web form, the admin, the API and imports. Two exceptions:
 - A category set to take no price never needs one.
 
 On Location, a city typed by hand counts as given, unless **Only places from the
-list** is on in Listings → Settings.
+list** is on for the Location field.
 
 **Off** means the post form does not ask for it. A new listing then has no phone,
 and its contact name is saved as "Anonymous" unless it has an owner. Listings

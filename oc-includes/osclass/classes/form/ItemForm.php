@@ -863,16 +863,16 @@ class ItemForm extends Form
      */
     public static function city_area_text($item = null)
     {
+        if (osc_item_form_mode('city_area') === 'off') {
+            return true;
+        }
         if ($item == null) {
             $item = osc_item();
         }
         if (Session::getInstance()->_getForm('cityArea') != '') {
             $item['s_city_area'] = Session::getInstance()->_getForm('cityArea');
         }
-        parent::generic_input_text(
-            'cityArea',
-            isset($item['s_city_area']) ? $item['s_city_area'] : null
-        );
+        self::wordsText('city_area', 'cityArea', isset($item['s_city_area']) ? $item['s_city_area'] : null);
         parent::generic_input_hidden(
             'cityAreaId',
             (isset($item['fk_i_city_area_id']) && $item['fk_i_city_area_id'] != null)
@@ -891,18 +891,17 @@ class ItemForm extends Form
      */
     public static function address_text($item = null)
     {
+        if (osc_item_form_mode('address') === 'off') {
+            return true;
+        }
         if ($item == null) {
             $item = osc_item();
         }
         if (Session::getInstance()->_getForm('address') != '') {
             $item['s_address'] = Session::getInstance()->_getForm('address');
         }
-        parent::generic_input_text(
-            'address',
-            isset($item['s_address']) ? $item['s_address'] : null
-        );
 
-        return true;
+        return self::wordsText('address', 'address', isset($item['s_address']) ? $item['s_address'] : null);
     }
 
     /**

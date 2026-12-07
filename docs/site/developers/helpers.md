@@ -23,7 +23,7 @@ New core code calls the services and models under `mindstellar\` instead; see
 
 <!-- generated:helpers -->
 
-Core defines 1323 helpers, 29 of them deprecated. Generated from the source; do not edit by hand.
+Core defines 1322 helpers, 29 of them deprecated. Generated from the source; do not edit by hand.
 
 ### alerts (1)
 
@@ -561,7 +561,7 @@ Core defines 1323 helpers, 29 of them deprecated. Generated from the source; do 
 | `osc_send_response_cache_headers()` | Emit the Cache-Control header for a front-end response, once, after the page has been built. |
 | `osc_server_timing_value(float $start, float $now)` | The Server-Timing value for a page built between $start and $now, in milliseconds. |
 
-### hItems (134)
+### hItems (133)
 
 `oc-includes/osclass/helpers/hItems.php`
 
@@ -584,7 +584,6 @@ Core defines 1323 helpers, 29 of them deprecated. Generated from the source; do 
 | `osc_count_items()` | Gets number of items in current array items |
 | `osc_count_latest_items($total_latest_items = null, $options = array())` | Gets number of latest items |
 | `osc_delete_comment_url()` | Gets  link to delete the current comment of current item |
-| `osc_form_slot_listing_declare()` | Declare the listing form's built-in fields once, on init (after translations load). Each field's legacy callable names the old preferences its mode keeps equal. |
 | `osc_format_price($price, $symbol = null, $currency = null)` | Formats the price using the appropiate currency. |
 | `osc_get_item_meta()` | Gets item meta fields |
 | `osc_get_item_resources()` | Gets current resource of current array resources of current item |
@@ -622,7 +621,7 @@ Core defines 1323 helpers, 29 of them deprecated. Generated from the source; do 
 | `osc_item_dt_expiration()` | Gets date expiration of current item |
 | `osc_item_field($field, $locale = '')` | Gets a specific field from current item |
 | `osc_item_form_field(string $name, array $args = array())` | Print one built-in listing field of the post form: its label, a Required mark when it is Required, and the control with the admin's help and any error. Prints nothing when it is Off. |
-| `osc_item_form_fields(array $names = array(), array $args = array())` | Print the post form's built-in fields in the admin's order, without name and e-mail for a signed-in poster. Custom and plugin fields print once, right after Description, so a list without 'description' prints none. |
+| `osc_item_form_fields(array $names = array(), array $args = array())` | Print the post form: each group in a fieldset with its legend, the fields in the admin's order. A group with nothing to show prints nothing; a signed-in poster is not asked for name and e-mail. Custom and plugin fields print once, right after Description. With $names it prints only those fields, without fieldsets, so a list without 'description' prints no custom fields. |
 | `osc_item_form_help(string $name)` | The help text an admin set under a built-in listing field, or ''. Plain text; the caller escapes it. |
 | `osc_item_form_label(string $name, string $default = '')` | The label of a built-in listing field: the admin's word, else $default, else the declared label. Plain text; the caller escapes it. |
 | `osc_item_form_mode(string $name)` | How a built-in listing field is shown on the post form: 'required', 'optional' or 'off'. |

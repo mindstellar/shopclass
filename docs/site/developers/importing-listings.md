@@ -35,7 +35,7 @@ $result = $actions->add();
 $itemId = Params::getParamInt('itemId');
 ```
 
-With **Only places from the list** on, a typed place must match one of the site's
+With **Only places from the list** on (Forms → Manage forms), a typed place must match one of the site's
 places, or the row is refused on `/city` with "Munich is not one of the site’s places."
 Send `countryId` with the region and city names as the site stores them, and they are
 matched to their ids. Or send `cityId` (with `regionId` and `countryId` if you have them).

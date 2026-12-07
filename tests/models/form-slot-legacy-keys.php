@@ -34,7 +34,7 @@ require_once ABS_PATH . 'oc-includes/osclass/helpers/hForms.php';
 require_once ABS_PATH . 'oc-includes/osclass/helpers/hItems.php';
 
 osc_set_preference('language', 'en_US');
-osc_form_slot_listing_declare();
+_osc_form_slot_listing_declare();
 $store = new FormSlotStore();
 
 /** The old preferences and helper answers, in one list. */
@@ -83,6 +83,22 @@ foreach (array('country' => array(false, false), 'region' => array(true, false),
     pin("required $level: key", $level, $now['keys'][4]);
     pin("required $level: helpers", array($level, $region, $city), array($now['helpers'][4], $now['helpers'][5], $now['helpers'][6]));
 }
+
+harness_section('place style and only places from the list');
+osc_set_preference('item_place_style', 'dropdown');
+osc_set_preference('item_place_from_list', '1');
+osc_set_preference('form_slot_listing', '');
+pin('with no saved copy the rules read the old keys', array('dropdown', '1'), array($store->rules('listing', 'location')['place_style'], $store->rules('listing', 'location')['from_list']));
+foreach (array(array('fields', '0'), array('single', '1'), array('dropdown', '0')) as [$style, $list]) {
+    $store->saveRules('listing', 'location', array('mode' => 'optional', 'place_style' => $style, 'from_list' => $list));
+    pin("style $style, list $list: old keys", array($style, $list), array(osc_get_preference('item_place_style'), osc_get_preference('item_place_from_list')));
+    pin("style $style, list $list: helpers", array($style, $list === '1'), array(osc_item_place_style(), osc_item_place_from_list()));
+    pin("style $style, list $list: slot copy", array($style, $list), array($store->saved('listing', 'location')['place_style'], $store->saved('listing', 'location')['from_list']));
+}
+pin('a style that does not exist is refused and nothing is written', array(true, 'dropdown'), array($store->saveRules('listing', 'location', array('place_style' => 'grid')) !== null, osc_get_preference('item_place_style')));
+pin('another field cannot carry them', true, $store->saveRules('listing', 'price', array('place_style' => 'fields')) !== null);
+$store->saveRules('listing', 'location', array('place_style' => 'fields'));
+pin('the post form reads the saved style', 'fields', osc_item_place_style());
 
 harness_section('contact name');
 foreach (array('required' => array('1', true), 'optional' => array('0', false), 'off' => array('0', false)) as $mode => [$key, $helper]) {

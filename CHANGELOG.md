@@ -13,12 +13,14 @@ Older releases are archived in [ChangelogHistory.txt](ChangelogHistory.txt).
 - Built-in listing fields such as price, photos, location, contact name and phone can be Required, Optional or Off in Forms → Manage forms → Listing basics.
 - Drag the fields in Listing basics, or use the arrow keys, to set the order of the post form.
 - Each post-form field, built-in or custom, has a Width (Auto, Full or Half) and a CSS class box in its panel in Forms → Manage forms.
+- City area and Address are in Listing basics under Listing location: change their words, width and order, or turn them Off.
 
 ### Changed
-- The Price, Photos, Location and "Name is required" choices moved from Listings → Settings to Listing basics; your settings carry over.
+- The Price, Photos, Location (including the Location field style and "Only places from the list") and "Name is required" choices moved from Listings → Settings to Listing basics; your settings carry over.
 - Storefront's post form asks for a phone number unless Contact phone is Off in Listing basics.
 - Storefront's post form follows the Listing basics order inside each section and shows custom fields right after Description, not after the contact details; Photos moved into General information.
 - Storefront's post form puts half-width fields side by side on wide screens, such as Price, Name, E-mail and Phone.
+- The post form shows the Listing basics groups under their own headings and leaves out a group with nothing to ask, in Storefront, Folio and Glance.
 
 ### For developers
 - `osc_item_form_label()`, `osc_item_form_help()` and `osc_item_form_placeholder()` give a theme the Listing basics words. See [Theme head](https://mindstellar.com/docs/developers/theme-head/).
@@ -29,6 +31,7 @@ Older releases are archived in [ChangelogHistory.txt](ChangelogHistory.txt).
 - REST API: `GET /forms/listing` returns the post form's built-in fields with their words, modes and order.
 - Post-form field wrappers carry `oe-item-field--full` or `oe-item-field--half` plus the admin's CSS classes; slot fields declare a default `width` and `class`, and `osc_register_field_type()` a default `width`.
 - REST API: `GET /forms/listing` also returns each field's `width` and `class`.
+- `osc_item_form_fields()` with no names prints the whole post form: each group in a `fieldset.oe-item-form__group` with a `legend.oe-item-form__legend`.
 
 ## Shopclass 7.1.5
 

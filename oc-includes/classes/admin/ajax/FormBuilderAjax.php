@@ -148,7 +148,12 @@ final class FormBuilderAjax extends AjaxHandler
         $name  = Params::getParamString('field');
         $store = new FormSlotStore();
         $rules = array_filter(
-            array('mode' => Params::getParamString('mode'), 'level' => Params::getParamString('level')),
+            array(
+                'mode'        => Params::getParamString('mode'),
+                'level'       => Params::getParamString('level'),
+                'place_style' => Params::getParamString('place_style'),
+                'from_list'   => Params::getParamString('from_list'),
+            ),
             static fn (string $value): bool => $value !== ''
         ) + array('width' => Params::getParamString('width'), 'class' => Params::getParamString('class'));
         $refusal = $store->saveRules($slot, $name, $rules, Params::getParamArray('words'));
