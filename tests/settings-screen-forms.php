@@ -576,7 +576,6 @@ pin(
     'the listing settings screen keeps the field names and preferences it always had, less the poster rows a shop hides',
     array_diff_key(array(
         'reg_user_post'               => 'osclass/reg_user_post',
-        'item_contact_name_required'  => 'osclass/item_contact_name_required',
         'items_wait_time'             => 'osclass/items_wait_time',
         'moderate_admin_post'         => 'osclass/moderate_admin_post',
         'moderate_admin_edit'         => 'osclass/moderate_admin_edit',
@@ -597,14 +596,8 @@ pin(
         'max_chars_per_title'         => 'osclass/title_character_length',
         'max_chars_per_description'   => 'osclass/description_character_length',
         'tinymce'                     => 'osclass/tinymce_frontend',
-        'enableField#f_price@items'   => 'osclass/enableField#f_price@items',
-        'item_price_required'         => 'osclass/item_price_required',
-        'enableField#images@items'    => 'osclass/enableField#images@items',
         'photos_min'                  => '(not stored)',
         'numImages@items'             => 'osclass/numImages@items',
-        'item_photos_min'             => 'osclass/item_photos_min',
-        'item_required_location'      => 'osclass/item_required_location',
-        'item_location_level'         => '(not stored)',
         'item_place_from_list'        => 'osclass/item_place_from_list',
         'item_place_style'            => 'osclass/item_place_style',
     ), osc_is_shop_mode() ? array_flip(array('reg_user_post', 'moderate_items', 'num_moderate_items', 'logged_user_item_validation')) : array()),
@@ -1086,6 +1079,36 @@ $run = drive('CAdminItems', 'settings_post', $items);
 pin('the save is accepted', array("ok:Listings' settings have been updated"), flashed($run));
 pin('moderation on stores the count', array('4', 'STRING'), pref($admin, 'moderate_items'));
 pin('the wait time lands', '30', pref($admin, 'items_wait_time')[0] ?? null);
+
+\mindstellar\form\slot\FormSlotRegistry::getInstance()->register('listing', array(
+    'title'  => 'Listing basics',
+    'groups' => array('general' => 'General'),
+    'fields' => array(array(
+        'name'    => 'photos',
+        'group'   => 'general',
+        'label'   => 'Photos',
+        'words'   => array('label'),
+        'modes'   => array('required', 'optional', 'off'),
+        'default' => 'optional',
+        'min'     => 1,
+        'legacy'  => static fn (array $rules): array => array('item_photos_min' => $rules['mode'] === 'required' ? (string) $rules['min'] : '0'),
+    )),
+));
+$slot = new \mindstellar\form\slot\FormSlotStore();
+$slot->saveRules('listing', 'photos', array('mode' => 'optional'));
+drive('CAdminItems', 'settings_post', array('photos_min' => '3') + $items);
+pin('the photo minimum is kept in the Listing basics row', 3, $slot->rules('listing', 'photos')['min']);
+pin('and the old key stays 0 while Photos is not Required', '0', pref($admin, 'item_photos_min')[0] ?? null);
+$slot->saveRules('listing', 'photos', array('mode' => 'required'));
+drive('CAdminItems', 'settings_post', array('photos_min' => '2', 'numImages@items' => '5') + $items);
+pin('with Photos Required the old key follows the minimum', '2', pref($admin, 'item_photos_min')[0] ?? null);
+$run = drive('CAdminItems', 'settings_post', array('photos_min' => '6', 'numImages@items' => '5') + $items);
+pin('a minimum above the photo limit is refused and not saved', array(2, '2'), array($slot->rules('listing', 'photos')['min'], pref($admin, 'item_photos_min')[0] ?? null));
+$run = drive('CAdminItems', 'settings_post', array('photos_min' => '150', 'numImages@items' => '0') + $items);
+pin('a minimum above 100 is refused with its message', array(array('warning:Minimum photos must be 100 or less'), 2), array(flashed($run), $slot->rules('listing', 'photos')['min']));
+drive('CAdminItems', 'settings_post', array('photos_min' => '0', 'numImages@items' => '5') + $items);
+pin('a minimum of 0 is raised to 1', array(1, '1'), array($slot->rules('listing', 'photos')['min'], pref($admin, 'item_photos_min')[0] ?? null));
+$slot->saveRules('listing', 'photos', array('mode' => 'optional'));
 
 drive('CAdminItems', 'settings_post', array('moderate_items' => '') + $items);
 pin('moderation off stores -1', '-1', pref($admin, 'moderate_items')[0] ?? null);

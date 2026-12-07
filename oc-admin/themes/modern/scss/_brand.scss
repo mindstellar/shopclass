@@ -185,6 +185,8 @@ $input-placeholder-color:  $gray-600;
 $input-disabled-bg:        $gray-200;
 $input-focus-border-color: $teal;
 $input-focus-box-shadow:   0 0 0 $focus-ring-width $focus-ring-color;
+// Radios and checkboxes take the control border token too; Bootstrap's default is the divider grey.
+$form-check-input-border: var(--bs-border-width) solid var(--osc-rule-strong);
 
 
 // -----------------------------------------------------------------------------

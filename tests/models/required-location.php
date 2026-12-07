@@ -9,9 +9,8 @@
  */
 
 /**
- * The Required price, photos and location settings: each refuses a listing without it on
- * create and edit through ListingService, and the settings screen's dropdowns store the
- * preferences sites already have.
+ * Price, Photos and Location set to Required in Listing basics: each refuses a listing without
+ * it on create and edit through ListingService.
  *
  * Usage:  php tests/models/required-location.php       (standalone, own scratch database)
  *         php tests/run-models.php required-location   (as part of the suite)
@@ -41,8 +40,6 @@ register_shutdown_function(static function () use ($rlRoot): void {
     @rmdir($rlRoot);
 });
 
-use mindstellar\admin\ExposedSettings;
-use mindstellar\admin\form\ItemSettingsScreen;
 use mindstellar\auth\Actor;
 use mindstellar\exception\InvalidException;
 use mindstellar\listing\ListingInput;
@@ -235,69 +232,6 @@ pin('and one new upload makes it two again', array('saved', 2), array($editPhoto
 $setPref(array('enableField#images@items' => '0'));
 pin('photos off ask for none, whatever the minimum', array(0, 'saved'), array(osc_item_photos_min(), $post(0)));
 $setPref(array('enableField#images@items' => '1', 'item_photos_min' => '0'));
-
-harness_section('settings screen');
-$page     = ItemSettingsScreen::register();
-$build    = new ReflectionMethod(ExposedSettings::class, 'post');
-$registry = mindstellar\settings\SettingsPageRegistry::getInstance();
-$entries  = new ReflectionProperty($registry, 'entries');
-// The page reads the stored settings when it is declared, so each draw declares it again.
-$redeclare = static function () use ($registry, $entries): string {
-    $all = $entries->getValue($registry);
-    unset($all[ItemSettingsScreen::PAGE_ID]);
-    $entries->setValue($registry, $all);
-
-    return ItemSettingsScreen::register();
-};
-$submit = static function (array $changes) use ($build, $redeclare): array {
-    $page   = $redeclare();
-    $fields = mindstellar\settings\SettingsPageRegistry::getInstance()->fields($page);
-    $data   = $build->invoke(null, osc_settings_values($page), $changes, $fields);
-    $result = Params::withRequest($data, static fn () => osc_settings_save($page));
-    scratchdb_forget_cache();
-    osc_reset_preferences();
-
-    return $result['errors'];
-};
-$stored = static fn (string ...$keys): array => array_map(static fn (string $k): string => (string) Preference::getInstance()->get($k), $keys);
-$shown  = static function (string ...$names) use ($redeclare): array {
-    $values = osc_settings_values($redeclare());
-
-    return array_map(static fn (string $n): string => (string) $values[$n], $names);
-};
-
-$setPref(array('enableField#f_price@items' => '1', 'enableField#images@items' => '0'));
-$dropPref('item_price_required', 'item_photos_min');
-pin('an existing site reads Optional price and Off photos', array('optional', 'off'), $shown('enableField#f_price@items', 'enableField#images@items'));
-$submit(array('enableField#f_price@items' => 'required'));
-pin('Required price stores on and the flag', array('1', '1'), $stored('enableField#f_price@items', 'item_price_required'));
-pin('and reads back Required', array('required'), $shown('enableField#f_price@items'));
-$submit(array('enableField#f_price@items' => 'optional'));
-pin('Optional price stores on, no flag', array('1', '0'), $stored('enableField#f_price@items', 'item_price_required'));
-$submit(array('enableField#f_price@items' => 'off'));
-pin('Off price stores off', array('0', '0'), $stored('enableField#f_price@items', 'item_price_required'));
-$submit(array('enableField#f_price@items' => '1'));
-pin('the old ticked box still means Optional', array('1', '0'), $stored('enableField#f_price@items', 'item_price_required'));
-
-$submit(array('enableField#images@items' => 'required', 'numImages@items' => '3', 'photos_min' => '2'));
-pin('Required photos store on and the minimum', array('1', '2', '3'), $stored('enableField#images@items', 'item_photos_min', 'numImages@items'));
-pin('and read back Required with it', array('required', '2'), $shown('enableField#images@items', 'photos_min'));
-$refused = $submit(array('enableField#images@items' => 'required', 'numImages@items' => '3', 'photos_min' => '5'));
-pin('a minimum over the limit is refused', array('At least 5 photos is more than the 3 images a listing can have.'), $refused);
-pin('and nothing changes', array('2', '3'), $stored('item_photos_min', 'numImages@items'));
-pin('with no limit any minimum is fine', array(), $submit(array('enableField#images@items' => 'required', 'numImages@items' => '0', 'photos_min' => '5')));
-pin('a minimum of 0 is raised to 1', array('1'), ($submit(array('enableField#images@items' => 'required', 'photos_min' => '0')) ?: $stored('item_photos_min')));
-$submit(array('enableField#images@items' => 'optional', 'photos_min' => '3'));
-pin('Optional photos store on and no minimum', array('1', '0'), $stored('enableField#images@items', 'item_photos_min'));
-$submit(array('enableField#images@items' => 'off'));
-pin('Off photos store off', array('0', '0'), $stored('enableField#images@items', 'item_photos_min'));
-
-$submit(array('item_required_location' => 'required', 'item_location_level' => 'region'));
-pin('Required location stores the level', 'region', osc_item_required_location());
-pin('and reads back', array('required', 'region'), $shown('item_required_location', 'item_location_level'));
-$submit(array('item_required_location' => 'optional', 'item_location_level' => 'city'));
-pin('Optional stores none, whatever the level', 'none', osc_item_required_location());
-pin('a hand-made level is refused', 1, count($submit(array('item_required_location' => 'required', 'item_location_level' => 'planet'))));
 
 if (!defined('MODELS_RUNNER')) {
     exit(harness_result());

@@ -736,7 +736,8 @@ if (!function_exists('osc_admin_photo_grid')) {
      *       fk_i_item_id, s_name, s_path and s_extension, 'staged' => file names in
      *       uploads/temp/, 'max' (0 for no ceiling), 'max_size' in bytes, 'extensions',
      *       'upload_url', 'delete_url', 'temp_url', 'secret', 'cover', 'min' => the photos
-     *       a listing must have, which marks the label required and says so (0 for none).
+     *       a listing must have, which marks the label required and says so (0 for none). 'help' => a line under
+     *       the grid.
      *
      * @param array $opts
      *

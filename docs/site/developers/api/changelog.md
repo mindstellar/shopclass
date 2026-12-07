@@ -75,6 +75,13 @@ None.
 
 ## Changes
 
+### v1: listing form
+
+Added to v1 on 2026-12-07.
+
+- `GET /forms/listing` returns the post form's built-in fields in the admin's order, each with its label, help, placeholder and mode (`required`, `optional` or `off`), plus `min` for photos and `level` for location. `GET /` links it as `listing_form`.
+- `GET /forms/listing` also returns each field's `width` (`full` or `half`) and `class` (CSS class names).
+
 ### v1: category pictures
 
 Added to v1 on 2026-12-05.

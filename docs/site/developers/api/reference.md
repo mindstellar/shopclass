@@ -2013,6 +2013,7 @@ Answers: 200 OK (`SearchSuggestionsDocument`); 304 Not modified; 401 No valid cr
 |---|---|---|---|---|
 | GET | `/` | public | `listings:read` | The site, its locales and its collections |
 | GET | `/currencies` | public | `listings:read` | The currencies listings are priced in |
+| GET | `/forms/listing` | public | `listings:read` | The post form's built-in fields in the admin's order, with their words and whether each is required, optional or off |
 
 ### GET `/`
 
@@ -2034,6 +2035,17 @@ The currencies listings are priced in
 | `If-None-Match` | header | string | no | An ETag from an earlier answer: 304 with no body while it still matches. |
 
 Answers: 200 OK (`CurrencyList`); 304 Not modified; 401 No valid credential; 403 Not allowed for this credential; 422 Not valid; 429 Too many requests; 500 Server error; 503 Maintenance.
+
+### GET `/forms/listing`
+
+The post form's built-in fields in the admin's order, with their words and whether each is required, optional or off
+
+| Parameter | In | Type | Required | Notes |
+|---|---|---|---|---|
+| `locale` | query | string | no | A language of the site, e.g. en_US. Without it the best match for Accept-Language is used, else the site's default. |
+| `If-None-Match` | header | string | no | An ETag from an earlier answer: 304 with no body while it still matches. |
+
+Answers: 200 OK (`ListingFormDocument`); 304 Not modified; 401 No valid credential; 403 Not allowed for this credential; 422 Not valid; 429 Too many requests; 500 Server error; 503 Maintenance.
 
 ## Users
 

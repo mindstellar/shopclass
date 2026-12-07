@@ -118,7 +118,7 @@ function ajax_drive(array $query, bool $moderator = false): string
 $csrf = array(
     'resource_upload', 'save_admin_theme', 'save_sidebar_state',
     'field_categories_post', 'delete_field', 'add_field', 'add_group', 'group_post',
-    'delete_group', 'form_set_fields', 'migrate_loose_fields', 'form_submission_status',
+    'delete_group', 'form_set_fields', 'migrate_loose_fields', 'form_slot_field_post', 'form_slot_order', 'form_submission_status',
     'form_submission_delete', 'form_submissions_purge', 'enable_category', 'delete_category',
     'edit_category_post', 'category_move', 'category_bulk', 'test_mail', 'test_mail_template', 'order_pages', 'market_refresh',
     'market_install', 'market_update', 'market_detail', 'upgrade', 'upgrade_db',
@@ -127,14 +127,14 @@ $csrf = array(
 $open = array(
     'regions', 'cities', 'location_catalog', 'userajax', 'date_format',
     'media_list', 'runhook', 'category_edit_iframe', 'category_delete_preview', 'category_expiry_preview', 'field_categories_iframe',
-    'group_categories_iframe', 'custom', 'check_version', 'check_languages', 'check_themes',
+    'group_categories_iframe', 'form_slot_field', 'custom', 'check_version', 'check_languages', 'check_themes',
     'check_plugins', 'country_slug', 'region_slug', 'city_slug', 'location_search',
     'location_record', 'error_permissions', 'settings_index',
 );
 
 harness_section('every action still has a handler');
 $all = array_merge($csrf, $open);
-pin('57 actions, none added or lost', 57, count($all));
+pin('60 actions, none added or lost', 60, count($all));
 $registered = AjaxRegistry::actions();
 sort($registered);
 $expected = $all;

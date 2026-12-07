@@ -38,7 +38,7 @@ final class Schema
     /** The object schemas, each written out below. */
     private const OBJECTS = [
         'Problem', 'PageMeta', 'PageLinks', 'Photo', 'CategoryRef', 'CustomFieldValue', 'Listing', 'User', 'Category', 'CustomField',
-        'Country', 'Region', 'City', 'CitySuggestion', 'CityArea', 'Currency', 'Comment', 'Site', 'OpenApiDocument',
+        'Country', 'Region', 'City', 'CitySuggestion', 'CityArea', 'Currency', 'Comment', 'Site', 'ListingFormField', 'ListingForm', 'OpenApiDocument',
         'Warning', 'TokenDocument', 'TokenRequest', 'SessionToken', 'AccountInput', 'AccountDocument', 'PasswordChange', 'Session',
         'PersonalKey', 'PersonalKeyInput', 'Registration', 'NewAccount',
         'ListingInput', 'ListingPatch', 'SavedListing', 'ListingPayment', 'ListingPublishInput', 'ListingPublished', 'PhotoToken', 'CommentInput', 'SavedComment',
@@ -56,7 +56,7 @@ final class Schema
     private const PAGES = ['Listing', 'Comment'];
 
     /** `<name>Document`: one resource. */
-    private const DOCUMENTS = ['Page', 'Listing', 'User', 'Category', 'Site', 'PersonalKey', 'NewAccount', 'Photo', 'PhotoToken', 'Alert', 'Comment', 'SessionToken', 'SearchSuggestions', 'CategorySuggestions', 'Seo', 'Address'];
+    private const DOCUMENTS = ['Page', 'Listing', 'User', 'Category', 'Site', 'PersonalKey', 'NewAccount', 'Photo', 'PhotoToken', 'Alert', 'Comment', 'SessionToken', 'SearchSuggestions', 'CategorySuggestions', 'Seo', 'Address', 'ListingForm'];
 
     private function __construct()
     {
@@ -213,6 +213,21 @@ final class Schema
                 'published_at' => self::time(),
             ], ['id', 'listing_id', 'title', 'body', 'author', 'rating', 'published_at']),
             'Site'         => self::site(),
+            'ListingFormField' => self::object([
+                'name'        => ['type' => 'string'],
+                'label'       => ['type' => 'string'],
+                'help'        => ['type' => 'string'],
+                'placeholder' => self::nullable('string', 'null for a field that takes none.'),
+                'mode'        => ['type' => 'string', 'enum' => ['required', 'optional', 'off']],
+                'width'       => ['type' => 'string', 'enum' => ['full', 'half'], 'description' => 'How wide a theme shows the field.'],
+                'class'       => ['type' => 'string', 'description' => 'CSS class names the admin added to the field.'],
+                'min'         => ['type' => 'integer', 'minimum' => 1, 'description' => 'Photos only: the least a poster must add when required.'],
+                'level'       => ['type' => 'string', 'enum' => ['country', 'region', 'city'], 'description' => 'Location only: how deep a required place goes.'],
+            ], ['name', 'label', 'help', 'placeholder', 'mode', 'width', 'class']),
+            'ListingForm'  => self::object([
+                'locale' => ['type' => 'string'],
+                'fields' => ['type' => 'array', 'items' => self::ref('ListingFormField')],
+            ], ['locale', 'fields']),
             'OpenApiDocument' => ['type' => 'object', 'description' => 'An OpenAPI 3.1 document.'],
         ] + self::account() + self::writes() + self::suggestions() + self::pages();
 

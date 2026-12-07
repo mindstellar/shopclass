@@ -65,6 +65,7 @@ Worth knowing before you port something:
 | Show distance search in a theme | [Distance search in themes](/docs/developers/distance-search/) |
 | Know which view file core picks | [Template hierarchy](/docs/developers/template-hierarchy/) |
 | Let core write the document head | [Theme head](/docs/developers/theme-head/) |
+| Show the admin's words on a post form | [Theme head: words for the post form](/docs/developers/theme-head/#words-for-the-post-form) |
 | Style the e-mails the site sends, or e-mail the site owner | [E-mail layout](/docs/developers/email-layout/) |
 | Run slow work out of the request | [Background jobs](/docs/developers/jobs/) |
 | Keep a small value, flag or lock without a table | [Key-value store](/docs/developers/kv-store/) |

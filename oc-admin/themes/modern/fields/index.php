@@ -205,6 +205,9 @@ function customHead()
                 var slot = chip.querySelector('.field-chip-editor');
                 if (slot) { slot.hidden = true; slot.innerHTML = ''; }
             });
+            document.querySelectorAll('.chip-edit[data-slot]').forEach(function (btn) {
+                btn.setAttribute('aria-expanded', 'false');
+            });
             document.querySelectorAll('.form-card.is-editing').forEach(function (card) {
                 card.classList.remove('is-editing');
                 var slot = card.querySelector('.form-card-editor');
@@ -224,39 +227,71 @@ function customHead()
                 });
         }
 
+        // Opens an editor inside host (a chip or a form card); a second click on the same one closes it.
+        function openEditor(host, slot, url) {
+            var already = host.classList.contains('is-editing');
+            window.cfCloseDrawer();
+            if (already) { return false; }
+            host.classList.add('is-editing');
+            slot.hidden = false;
+            injectAndFocus(slot, url);
+            return true;
+        }
+
         // Field-definition editor. Always expands the field's row in the Fields
         // library (which has the room); a click from a form chip routes here and
         // scrolls the library row into view. builder=1 saves the definition only.
         function edit_field(id) {
             var chip = document.querySelector('#palette-list > .field-chip[data-field-id="' + id + '"]');
-            if (!chip) { return false; }
-            var already = chip.classList.contains('is-editing');
-            window.cfCloseDrawer();
-            if (already) { return false; }
-            chip.classList.add('is-editing');
-            var slot = chip.querySelector('.field-chip-editor');
-            slot.hidden = false;
-            injectAndFocus(
-                slot,
-                '<?php echo osc_admin_base_url(true); ?>?page=ajax&action=field_categories_iframe&builder=1&<?php echo $csrf_token; ?>&id=' + id
-            );
+            if (chip) {
+                openEditor(chip, chip.querySelector('.field-chip-editor'),
+                    '<?php echo osc_admin_base_url(true); ?>?page=ajax&action=field_categories_iframe&builder=1&<?php echo $csrf_token; ?>&id=' + id);
+            }
             return false;
+        }
+
+        // Edit panel of a built-in field: only its words can change.
+        function edit_slot_field(btn) {
+            var chip = btn.closest('.field-chip');
+            var url = '<?php echo osc_admin_base_url(true); ?>?page=ajax&action=form_slot_field&<?php echo $csrf_token; ?>&slot='
+                + encodeURIComponent(btn.getAttribute('data-slot')) + '&field=' + encodeURIComponent(chip.getAttribute('data-builtin'));
+            if (openEditor(chip, chip.querySelector('.field-chip-editor'), url)) {
+                btn.setAttribute('aria-expanded', 'true');
+            }
         }
 
         // Form editor (name + category assignment), expanded inside the form card.
         function show_group_iframe(id) {
             var card = document.querySelector('.form-card[data-form-id="' + id + '"]');
-            if (!card) { return false; }
-            var already = card.classList.contains('is-editing');
-            window.cfCloseDrawer();
-            if (already) { return false; }
-            card.classList.add('is-editing');
-            injectAndFocus(
-                card.querySelector('.form-card-editor'),
-                '<?php echo osc_admin_base_url(true); ?>?page=ajax&action=group_categories_iframe&<?php echo $csrf_token; ?>&id=' + id
-            );
+            if (card) {
+                openEditor(card, card.querySelector('.form-card-editor'),
+                    '<?php echo osc_admin_base_url(true); ?>?page=ajax&action=group_categories_iframe&<?php echo $csrf_token; ?>&id=' + id);
+            }
             return false;
         }
+
+        // Posts an editor's form; a reply that is not JSON (a PHP warning, say) shows as a failure.
+        window.cfPostPanel = function (form, url, onOk) {
+            fetch(url, {
+                method: 'POST',
+                credentials: 'same-origin',
+                headers: { 'X-Requested-With': 'XMLHttpRequest' },
+                body: new URLSearchParams(new FormData(form))
+            }).then(function (r) {
+                return r.text();
+            }).then(function (data) {
+                var ret = null;
+                try { ret = JSON.parse(data); } catch (err) { ret = null; }
+                if (!ret || !ret.ok) {
+                    setJsMessage('error', (ret && ret.error) || CF_TXT.ajaxError);
+                    return;
+                }
+                onOk(ret);
+                window.cfCloseDrawer();
+            }).catch(function () {
+                setJsMessage('error', CF_TXT.ajaxError);
+            });
+        };
 
 
         function delete_group(id) {
@@ -300,7 +335,7 @@ function customHead()
         // stops; a palette grip is drag-only and stays out of the tab order.
         function refreshGripTabIndex() {
             document.querySelectorAll('.field-chip .chip-grip').forEach(function (g) {
-                g.tabIndex = g.closest('.form-fieldlist') ? 0 : -1;
+                g.tabIndex = g.closest('.form-fieldlist, .lb-list') ? 0 : -1;
             });
         }
 
@@ -456,36 +491,46 @@ function customHead()
             el.innerHTML = html;
         };
 
-        // Persist a form's whole ordered field list (add/remove/reorder in one call).
+        // One debounced POST per key, with the card's "Saving… / Saved" note.
         var saveTimers = {};
+        function postDebounced(key, card, action, fields) {
+            var status = card ? card.querySelector('.form-card-status') : null;
+            setCardStatus(status, 'saving');
+            clearTimeout(saveTimers[key]);
+            saveTimers[key] = setTimeout(function () {
+                fetch(BASE + '?page=ajax&action=' + action + '&' + CSRF, {
+                    method: 'POST', credentials: 'same-origin',
+                    headers: { 'X-Requested-With': 'XMLHttpRequest' }, body: new URLSearchParams(fields)
+                }).then(function (r) { return r.json(); }).then(function (ret) {
+                    if (ret.error) { setJsMessage('error', ret.error); setCardStatus(status, ''); }
+                    else { setCardStatus(status, 'saved'); }
+                }).catch(function () {
+                    setJsMessage('error', CF_TXT.ajaxError);
+                    setCardStatus(status, '');
+                });
+                refreshEmptyStates();
+            }, 250);
+        }
+
+        // Persist a form's whole ordered field list (add/remove/reorder in one call).
         function saveForm(listEl) {
             if (!listEl) { return; }
             var formId = listEl.getAttribute('data-form-id');
-            var card = listEl.closest('.form-card');
-            var status = card ? card.querySelector('.form-card-status') : null;
             var ids = Array.prototype.map.call(listEl.querySelectorAll(':scope > .field-chip'),
                 function (li) { return li.getAttribute('data-field-id'); });
             // Membership just changed in the DOM — reflect it on the palette at once.
             refreshSharedBadges();
             refreshGripTabIndex();
-            setCardStatus(status, 'saving');
-            clearTimeout(saveTimers[formId]);
-            saveTimers[formId] = setTimeout(function () {
-                var body = new URLSearchParams();
-                body.set('form_id', formId);
-                body.set('fields', JSON.stringify(ids));
-                fetch(BASE + '?page=ajax&action=form_set_fields&' + CSRF, {
-                    method: 'POST', credentials: 'same-origin',
-                    headers: { 'X-Requested-With': 'XMLHttpRequest' }, body: body
-                }).then(function (r) { return r.json(); }).then(function (ret) {
-                    if (ret.error) { setJsMessage('error', ret.error); setCardStatus(status, ''); }
-                    else { setCardStatus(status, 'saved'); }
-                }).catch(function () {
-                    setJsMessage('error', '<?php echo osc_esc_js(__('The request failed. Check your connection and try again.')); ?>');
-                    setCardStatus(status, '');
-                });
-                refreshEmptyStates();
-            }, 250);
+            postDebounced(formId, listEl.closest('.form-card'), 'form_set_fields', { form_id: formId, fields: JSON.stringify(ids) });
+        }
+
+        // Persist the built-in fields' whole order, read across the card's groups.
+        function saveSlotOrder(listEl) {
+            var card = listEl.closest('.form-card');
+            var slot = listEl.getAttribute('data-slot');
+            var names = Array.prototype.map.call(card.querySelectorAll('.lb-list > .field-chip'),
+                function (li) { return li.getAttribute('data-builtin'); });
+            postDebounced('slot:' + slot, card, 'form_slot_order', { slot: slot, order: JSON.stringify(names) });
         }
 
         function refreshEmptyStates() {
@@ -546,6 +591,12 @@ function customHead()
                 });
             }
             document.querySelectorAll('.form-fieldlist').forEach(initFormSortable);
+            document.querySelectorAll('.lb-list').forEach(function (list) {
+                osc.sortable(list, {
+                    group: { name: 'slot', pull: false, put: false }, handle: '.chip-grip', ghostClass: 'chip-ghost',
+                    onUpdate: function () { saveSlotOrder(list); }
+                });
+            });
             refreshEmptyStates();
             refreshSharedBadges();
             refreshGripTabIndex();
@@ -558,7 +609,7 @@ function customHead()
                 var grip = e.target.closest('.chip-grip');
                 if (!grip) { return; }
                 var chip = grip.closest('.field-chip');
-                var list = chip ? chip.closest('.form-fieldlist') : null;
+                var list = chip ? chip.closest('.form-fieldlist, .lb-list') : null;
                 if (!list) { return; }
                 var moved = false;
                 if (e.key === 'ArrowUp') {
@@ -580,7 +631,12 @@ function customHead()
                 var chips = list.querySelectorAll(':scope > .field-chip');
                 var pos = Array.prototype.indexOf.call(chips, chip) + 1;
                 cfAnnounce(CF_TXT.moved.replace('%1$d', pos).replace('%2$d', chips.length));
-                saveForm(list);
+                if (list.classList.contains('lb-list')) { saveSlotOrder(list); } else { saveForm(list); }
+            });
+
+            document.addEventListener('click', function (e) {
+                var btn = e.target.closest('.chip-edit[data-slot]');
+                if (btn) { edit_slot_field(btn); }
             });
 
             // Collapse / expand a form via its caret (state persists across reloads).
@@ -793,6 +849,7 @@ if ($looseCount > 0) { ?>
                     'attrs'   => array('id' => 'add-form-button'),
                 )),
             )); ?>
+                <?php include __DIR__ . '/slot_card.php'; ?>
                 <div id="forms-list">
                     <?php if (count($forms) === 0) { ?>
                         <?php osc_admin_empty(array(

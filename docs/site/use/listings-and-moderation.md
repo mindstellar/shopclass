@@ -23,9 +23,7 @@ Set them before you have users, not after.
 | **E-mail the owner when a listing is approved** | Shown while a moderation or confirmation switch above is on. When an admin activates or enables a listing that waited since it was posted, the owner gets the **Listing approved** e-mail, once. Re-activating a listing that was live before sends nothing. On by default. |
 | **Warn about expiration** | Days of notice a seller gets before a listing expires. 0 sends no warning. |
 | **Search count limit** | The most matches a search page or the API counts. Past it the total shows as "1,000+", which keeps big sites fast. 0 counts every match. New sites start at 1000; updated sites start at 0. |
-| **Price** | **Required**, **Optional** or **Off**. Required refuses a new or edited listing with an empty price; 0 counts and shows as Free. A category set to take no price never needs one. Off hides the price field. |
-| **Photos** | **Required**, **Optional** or **Off**, beside **Attach *n* images per listing**, the photo limit (0 means no limit). Required asks for **at least *n*** photos, which cannot be more than the limit. An edit counts the photos the listing keeps plus new uploads, so removing one counts down. Off hides the photo field. |
-| **Location** | **Required** or **Optional** (the default). Required asks for the country, the country and region, or the country, region and city. A city typed by hand counts, unless **Only places from the list** is on. |
+| **Photos** | **Attach *n* images per listing**, the photo limit (0 means no limit), and **Minimum photos**, used when Photos is Required in Listing basics. It cannot be more than the limit. An edit counts the photos the listing keeps plus new uploads, so removing one counts down. |
 | **Location field** | How the post and edit forms ask for the place: one box that suggests places (default), separate country, region and city boxes, or dropdown lists. The admin form always uses one box. Needs a theme that prints the place field. |
 | **Only places from the list** | Refuses a place typed by hand. Posters must pick their town or city from the suggestions, and the form says "Pick your location from the list." if they do not. The admin form has the suggestions; the posting form has them only when the theme prints the place field, so turn this on after that. It applies to the web form, the admin, the API and imports. An old listing with a typed place needs a picked place the next time it is saved; an API edit that does not send a place is left alone. Off by default. |
 | **Title length** and **Description length** | The most characters a seller may type. The page refuses a length outside the allowed range and shows why. |
@@ -36,8 +34,10 @@ Set them before you have users, not after.
 | **Notify admin when a new listing is added** | An e-mail to you on every publish. Useful early, unbearable at volume. |
 | **Enable the "send to a friend" form** | A sharing form on the listing page. |
 
-The posting forms mark a Required price, photos or location, and the web form, the admin,
-the API and imports all refuse a listing without them.
+Whether price, photos, location, contact name and phone are Required, Optional or Off
+is set per field in **Forms → Manage forms → Listing basics**. The posting forms mark
+a Required field, and the web form, the admin, the API and imports all refuse a listing
+without it. Existing choices were moved there when you updated.
 
 :::note
 **RSS shows** and **Latest listings shown** (how many listings appear in the

@@ -880,11 +880,11 @@ final class ListingService
         $aItem['cityArea']     = $aItem['cityArea'] ? self::place($aItem['cityArea']) : '';
         $aItem['address']      = $aItem['address'] ? self::place($aItem['address']) : '';
 
-        // A guest must give a name when the site asks for one; otherwise a short name is Anonymous.
+        // A listing with no owner must give a name when Contact name is Required; otherwise a short name is Anonymous.
         $errors    = self::ownerErrors($aItem, $actor);
         $nameGiven = osc_validate_text($aItem['contactName'], 3);
-        if (!$nameGiven && $actor->isGuest() && empty($aItem['userId']) && osc_item_contact_name_required()) {
-            $errors[] = ListingValidator::entry('/contact_name', 'required', _m('Add your name.'));
+        if (!$nameGiven && empty($aItem['userId'])) {
+            $errors = array_merge($errors, self::missingName());
         }
         $aItem['contactName'] = $nameGiven ? $aItem['contactName'] : __('Anonymous');
 
@@ -1111,7 +1111,14 @@ final class ListingService
         );
         // Only an admin editing a listing with no owner writes the contact name and e-mail.
         if ($actor->isAdmin() && !$aItem['userId']) {
-            $errors = array_merge($errors, $this->validator->contactWidths($aItem));
+            $aItem['contactEmail'] = $this->sanitize->email($aItem['contactEmail']);
+            $errors                = array_merge($errors, $this->validator->contactWidths($aItem));
+            if (!osc_validate_email($aItem['contactEmail'])) {
+                $errors[] = ListingValidator::entry('/contact_email', 'invalid', $aItem['contactEmail'] === '' ? _m('Add a contact e-mail.') : _m('Email invalid.'));
+            }
+            if (!osc_validate_text((string) $aItem['contactName'], 3)) {
+                $errors = array_merge($errors, self::missingName());
+            }
         }
 
         [$meta, $metaErrors] = $this->customFields($aItem);
@@ -1186,8 +1193,10 @@ final class ListingService
             'i_price'            => $aItem['price'],
             'fk_c_currency_code' => $aItem['currency'],
             'b_show_email'       => $aItem['showEmail'],
-            's_contact_phone'    => $aItem['contactPhone'],
         );
+        if (ListingValidator::mode('contact_phone') !== 'off') {
+            $aUpdate['s_contact_phone'] = $aItem['contactPhone'];
+        }
 
         // only can change the user if you're an admin
         if ($actor->isAdmin()) {
@@ -1197,8 +1206,10 @@ final class ListingService
                 $aItem['contactEmail'] = $user['s_email'];
             }
             $aUpdate['fk_i_user_id']    = $aItem['userId'];
-            $aUpdate['s_contact_name']  = $aItem['contactName'];
             $aUpdate['s_contact_email'] = $aItem['contactEmail'];
+            if ($aItem['userId'] || ListingValidator::mode('contact_name') !== 'off') {
+                $aUpdate['s_contact_name'] = $aItem['contactName'];
+            }
         } else {
             $aUpdate['s_ip'] = $aItem['s_ip'];
         }
@@ -1335,7 +1346,20 @@ final class ListingService
     }
 
     /**
-     * The sanitising a new listing and an edit share: titles, price and phone.
+     * The refusal for a listing with no owner and no name, when Contact name is Required.
+     *
+     * @return list<array{pointer:string,code:string,message:string}>
+     */
+    private static function missingName(): array
+    {
+        return ListingValidator::mode('contact_name') === 'required'
+            ? array(ListingValidator::entry('/contact_name', 'required', _m('Add your name.')))
+            : array();
+    }
+
+    /**
+     * The sanitising a new listing and an edit share: titles, price and phone, and the
+     * contact values of a field set to Off.
      *
      * @param array<string,mixed> $aItem
      *
@@ -1350,6 +1374,13 @@ final class ListingService
             $aItem['price'] = $this->sanitize->price($aItem['price']);
         }
         $aItem['contactPhone'] = $this->sanitize->phone($aItem['contactPhone']);
+        // A field set to Off is not asked, so what was posted for it is dropped; an edit keeps the stored value.
+        if (ListingValidator::mode('contact_phone') === 'off') {
+            $aItem['contactPhone'] = '';
+        }
+        if (empty($aItem['userId']) && ListingValidator::mode('contact_name') === 'off') {
+            $aItem['contactName'] = '';
+        }
         if ($aItem['price'] === null) {
             $catId                       = (int) $aItem['catId'];
             $aItem['categoryTakesPrice'] = $catId <= 0 || CategoryStore::takesPrice($catId);

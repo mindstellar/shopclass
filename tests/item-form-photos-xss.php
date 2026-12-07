@@ -35,6 +35,11 @@ function osc_item_secret()
     return (string)($GLOBALS['viewItem']['s_secret'] ?? '');
 }
 
+function osc_item_form_mode(string $name): string
+{
+    return 'optional';
+}
+
 function osc_apply_filter($name, $value)
 {
     return $value;

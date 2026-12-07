@@ -17,8 +17,8 @@ use mindstellar\fields\FieldTypeRegistry;
  */
 
 /**
- * Register a custom-field type so the field builder can offer it. Thin wrapper over
- * FieldTypeRegistry::register().
+ * Register a custom-field type so the field builder can offer it; its `'width'` (full or half,
+ * default full) is how wide it shows on the post form. Thin wrapper over FieldTypeRegistry::register().
  *
  * See FieldTypeRegistry::register() for the $spec shape.
  *
@@ -105,6 +105,7 @@ function osc_field_resolve_type($field)
 
 osc_register_field_type('TEXT', array(
     'label'  => 'Text',
+    'width'  => 'half',
     'group'  => 'Basic',
     'icon'   => 'input-cursor-text',
     'config' => array('placeholder', 'help_text', 'default', 'maxlength', 'pattern'),
@@ -112,6 +113,7 @@ osc_register_field_type('TEXT', array(
 
 osc_register_field_type('NUMBER', array(
     'label'      => 'Number',
+    'width'      => 'half',
     'group'      => 'Basic',
     'icon'       => 'hash',
     'input_type' => 'number',
@@ -127,6 +129,7 @@ osc_register_field_type('TEXTAREA', array(
 
 osc_register_field_type('DROPDOWN', array(
     'label'       => 'Dropdown',
+    'width'       => 'half',
     'group'       => 'Choice',
     'icon'        => 'menu-button-wide',
     'has_options' => true,
@@ -135,6 +138,7 @@ osc_register_field_type('DROPDOWN', array(
 
 osc_register_field_type('RADIO', array(
     'label'       => 'Radio buttons',
+    'width'       => 'half',
     'group'       => 'Choice',
     'icon'        => 'ui-radios',
     'has_options' => true,
@@ -143,6 +147,7 @@ osc_register_field_type('RADIO', array(
 
 osc_register_field_type('CHECKBOX', array(
     'label'  => 'Checkbox',
+    'width'  => 'half',
     'group'  => 'Choice',
     'icon'   => 'check-square',
     'config' => array('help_text'),
@@ -158,6 +163,7 @@ osc_register_field_type('URL', array(
 
 osc_register_field_type('DATE', array(
     'label'  => 'Date',
+    'width'  => 'half',
     'group'  => 'Date',
     'icon'   => 'calendar-date',
     'config' => array('help_text'),
@@ -172,6 +178,7 @@ osc_register_field_type('DATEINTERVAL', array(
 
 osc_register_field_type('EMAIL', array(
     'label'    => 'Email',
+    'width'    => 'half',
     'group'    => 'Basic',
     'icon'       => 'envelope',
     'storage'    => 'TEXT',
@@ -188,6 +195,7 @@ osc_register_field_type('EMAIL', array(
 
 osc_register_field_type('PHONE', array(
     'label'   => 'Phone',
+    'width'   => 'half',
     'group'   => 'Basic',
     'icon'       => 'telephone',
     'storage'    => 'TEXT',
@@ -201,6 +209,7 @@ osc_register_field_type('PHONE', array(
 // itself from the data- attributes FieldForm emits; themes style .osc-ac-list.
 osc_register_field_type('AUTOCOMPLETE', array(
     'label'   => 'Autocomplete',
+    'width'   => 'half',
     'group'   => 'Advanced',
     'icon'       => 'search',
     'storage'    => 'TEXT',

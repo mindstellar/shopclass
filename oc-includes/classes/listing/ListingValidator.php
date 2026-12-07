@@ -15,6 +15,7 @@ namespace mindstellar\listing;
 
 use mindstellar\exception\InvalidException;
 use mindstellar\form\builder\FieldValidator;
+use mindstellar\form\slot\FormSlotStore;
 use mindstellar\location\LocationQuery;
 use mindstellar\location\LocationService;
 use mindstellar\location\PlaceField;
@@ -68,6 +69,15 @@ final class ListingValidator
     public static function entry(string $pointer, string $code, string $message): array
     {
         return array('pointer' => $pointer, 'code' => $code, 'message' => $message);
+    }
+
+    /**
+     * How the site's Listing basics show a built-in field: 'required', 'optional' or 'off'.
+     * The one reader: osc_item_form_mode() calls it, so services need no helper file.
+     */
+    public static function mode(string $field): string
+    {
+        return (new FormSlotStore())->mode('listing', $field);
     }
 
     /**
@@ -206,7 +216,9 @@ final class ListingValidator
         }
         // Checked after Sanitize::phone() has reduced the input to digits and a leading
         // plus, so this is the format of what would be stored, not of what was typed.
-        if (!osc_validate_phone((string)($aItem['contactPhone'] ?? ''), 4)) {
+        if ((string) ($aItem['contactPhone'] ?? '') === '' && self::mode('contact_phone') === 'required') {
+            $errors[] = self::entry('/contact_phone', 'required', _m('Add a phone number.'));
+        } elseif (!osc_validate_phone((string)($aItem['contactPhone'] ?? ''), 4)) {
             $errors[] = self::entry('/contact_phone', 'invalid', _m('Phone invalid.'));
         }
 

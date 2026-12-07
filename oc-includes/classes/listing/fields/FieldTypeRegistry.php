@@ -51,6 +51,21 @@ final class FieldTypeRegistry extends Registry
         'DATEINTERVAL',
     );
 
+    /** Widths a field may take in a post form; the first is the default. */
+    public const WIDTHS = array('full', 'half');
+
+    /** The value when it is one of WIDTHS, else the fallback. */
+    public static function width(mixed $value, string $fallback = self::WIDTHS[0]): string
+    {
+        return in_array($value, self::WIDTHS, true) ? (string) $value : $fallback;
+    }
+
+    /** The classes a post-form field wrapper carries: its width and the admin's CSS classes. */
+    public static function wrapperClass(string $width, string $class): string
+    {
+        return trim('oe-item-field--' . $width . ' ' . $class);
+    }
+
     /**
      * Register a field type.
      *
@@ -71,6 +86,8 @@ final class FieldTypeRegistry extends Registry
      *                            then validates the value and offers the matching
      *                            mobile keyboard; themes style the element as usual.
      *                            Omit for types that are not a plain <input>.
+     *   'width'      => string   Default form width, one of WIDTHS. Default (and for
+     *                            any other value) 'full'.
      *   'render'     => callable Optional callable(array $field): void that emits
      *                            the input. When absent the storage primitive's
      *                            native rendering is used.
@@ -119,6 +136,7 @@ final class FieldTypeRegistry extends Registry
             'has_options' => !empty($spec['has_options']),
             'config'      => isset($spec['config']) && is_array($spec['config']) ? array_values($spec['config']) : array(),
             'input_type'  => isset($spec['input_type']) && is_string($spec['input_type']) ? $spec['input_type'] : '',
+            'width'       => self::width($spec['width'] ?? null),
             'render'      => $spec['render'] ?? null,
             'sanitize'    => $spec['sanitize'] ?? null,
             'validate'    => $spec['validate'] ?? null,

@@ -228,3 +228,23 @@ osc_register_form_context('page', array(
 osc_register_form_context('widget', array(
     'label' => 'Widget',
 ));
+
+/**
+ * Declare a system form slot (core only). A call from a plugin or theme is logged and left out.
+ *
+ * @param array<string,mixed> $spec See FormSlotRegistry::register()
+ *
+ * @throws InvalidArgumentException when core's own spec is refused
+ */
+function osc_register_form_slot(string $id, array $spec): void
+{
+    $owner = Plugins::currentOwner();
+    if ($owner !== null) {
+        error_log(sprintf('Shopclass: %s "%s" cannot register form slot "%s"; slots are core only', $owner[0], $owner[1], $id));
+
+        return;
+    }
+    \mindstellar\form\slot\FormSlotRegistry::getInstance()->register($id, $spec);
+}
+
+osc_add_hook('init', 'osc_form_slot_listing_declare');

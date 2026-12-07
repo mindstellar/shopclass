@@ -24,7 +24,7 @@ if (api_admin_isolated(__FILE__)) {
 }
 
 $admin = api_admin_boot('osc_models_place_field_prefill');
-foreach (['hLocation', 'hUtils', 'hSanitize', 'hPreference'] as $helper) {
+foreach (['hLocation', 'hUtils', 'hSanitize', 'hPreference', 'hItems'] as $helper) {
     require_once ABS_PATH . 'oc-includes/osclass/helpers/' . $helper . '.php';
 }
 $p     = DB_TABLE_PREFIX;
@@ -129,6 +129,25 @@ pin('a refused place shows its message and marks the input', [1, 1], [
     preg_match('/<p class="oe-field-error" id="loc-error">Pick your location from the list\.<\/p>/', $html),
     preg_match('/<input[^>]*id="loc"[^>]*aria-invalid="true"/', $html),
 ]);
+
+harness_section('Listing basics words');
+$kept([]);
+$slotWords = static function (array $words): void {
+    Preference::getInstance()->set('form_slot_listing', (string) json_encode(['v' => 1, 'fields' => ['location' => ['locale' => ['en_US' => $words]]]]));
+    scratchdb_forget_cache();
+    osc_reset_preferences();
+};
+$slotWords(['label' => 'Where is it', 'help' => 'Pick the nearest town.', 'placeholder' => 'Town']);
+$html = $print();
+pin('the saved label, help and placeholder reach the field', [1, 1, 1, 1], [
+    preg_match('/<label for="place">Where is it<span/', $html),
+    preg_match('/<p class="form-text osc-field-help" id="place-help">Pick the nearest town\.<\/p>/', $html),
+    preg_match('/<input[^>]*id="place"[^>]*placeholder="Town"/', $html),
+    preg_match('/<input[^>]*id="place"[^>]*aria-describedby="place-hint place-help place-note"/', $html),
+]);
+Preference::getInstance()->set('form_slot_listing', '');
+scratchdb_forget_cache();
+osc_reset_preferences();
 
 harness_section('fields and dropdown styles');
 $x = static function (string $html): DOMXPath {

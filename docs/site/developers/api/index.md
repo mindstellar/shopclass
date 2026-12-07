@@ -60,6 +60,7 @@ curl -H "Authorization: Bearer $KEY" $API/
       "countries": "https://example.com/api/v1/countries",
       "currencies": "https://example.com/api/v1/currencies",
       "custom_fields": "https://example.com/api/v1/custom-fields",
+      "listing_form": "https://example.com/api/v1/forms/listing",
       "openapi": "https://example.com/api/v1/openapi.json"
     }
   }

@@ -404,6 +404,8 @@
   }
 
   .form-fieldlist,
+  .lb-list,
+  .lb-foot,
   .form-empty,
   .form-card-add {
     display: none;
@@ -468,7 +470,8 @@
   }
 }
 
-.form-fieldlist {
+.form-fieldlist,
+.lb-list {
   display: flex;
   flex-direction: column;
   gap: .4rem;
@@ -476,6 +479,20 @@
   margin: 0;
   min-height: 2.5rem;
   padding: 0;
+}
+
+// A group's small heading above its built-in fields; a rule sets each later group apart.
+.lb-group {
+  color: var(--osc-ink-muted);
+  font-size: $font-size-label;
+  font-weight: 500;
+  margin: .75rem 0 .4rem;
+}
+
+.lb-list + .lb-group {
+  border-top: 1px solid var(--osc-rule);
+  margin-top: 1rem;
+  padding-top: .75rem;
 }
 
 // The drop hint shown when a form has no fields.
@@ -487,6 +504,142 @@
   margin-top: .4rem;
   padding: .6rem;
   text-align: center;
+}
+
+// ---- Listing basics: the locked built-in form ---------------------------------
+.form-card-builtin {
+  margin-bottom: .75rem;
+
+  .form-card-heading {
+    min-width: 0;
+  }
+
+  .chip-name {
+    align-items: baseline;
+    display: inline-flex;
+    gap: .4rem;
+  }
+
+  .field-chip.is-off .chip-name {
+    color: var(--osc-ink-muted);
+    font-weight: 400;
+  }
+}
+
+.badge-builtin {
+  align-items: center;
+  background-color: var(--osc-bronze-tint);
+  border-radius: $border-radius-pill;
+  color: var(--osc-bronze);
+  display: inline-flex;
+  font-size: .7rem;
+  font-weight: 500;
+  gap: .2rem;
+  margin-inline-start: .35rem;
+  padding: .05rem .45rem;
+  vertical-align: .1em;
+  white-space: nowrap;
+}
+
+.lb-foot {
+  color: var(--osc-ink-muted);
+  font-size: $font-size-label;
+  line-height: 1.4;
+  margin: .6rem 0 0;
+}
+
+.chip-sub {
+  color: var(--osc-ink-muted);
+  font-size: .75rem;
+  font-weight: 400;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+// Required / Optional / Off: the word is always shown; Off adds an icon and a dashed edge.
+.chip-show {
+  border-radius: $border-radius-pill;
+  flex: 0 0 auto;
+  font-size: .75rem;
+  font-weight: 500;
+  padding: .05rem .45rem;
+  white-space: nowrap;
+
+  &.is-required {
+    background-color: var(--osc-bronze-tint);
+    color: var(--osc-bronze);
+  }
+
+  &.is-optional {
+    background-color: var(--osc-bench-sunk);
+    color: var(--osc-ink-muted);
+  }
+
+  &.is-off {
+    border: 1px dashed var(--osc-rule-strong);
+    color: var(--osc-ink-muted);
+  }
+}
+
+.chip-btn.chip-lock,
+.chip-btn.chip-lock:hover {
+  background: transparent;
+  color: var(--osc-ink-muted);
+  cursor: default;
+}
+
+.lb-editor {
+  [hidden] {
+    display: none !important;
+  }
+
+  .lb-tabs {
+    margin-bottom: .75rem;
+
+    [role="tabpanel"] {
+      padding-top: .85rem;
+    }
+  }
+
+  textarea {
+    font-size: .875rem;
+    line-height: 1.45;
+    min-height: 3.25rem;
+    resize: vertical;
+  }
+
+  .lb-show {
+    display: flex;
+    flex-direction: column;
+    gap: .4rem;
+
+    > label {
+      align-items: baseline;
+      display: flex;
+      flex-wrap: wrap;
+      gap: .4rem;
+
+      input {
+        position: relative;
+        top: .1em;
+      }
+    }
+  }
+
+  .lb-show-hint {
+    color: var(--osc-ink-muted);
+    font-size: $font-size-label;
+  }
+
+  .lb-rule {
+    margin-top: .25rem;
+
+    select {
+      display: inline-block;
+      margin-left: .4rem;
+      width: auto;
+    }
+  }
 }
 
 // ---- Field palette (right) --------------------------------------------------
@@ -753,6 +906,17 @@
   .cf-editor-body {
     max-width: none;
     width: 100%;
+  }
+
+  .help-inline {
+    color: var(--osc-ink-muted);
+    font-size: $font-size-label;
+    margin: .25rem 0 0;
+
+    span {
+      color: var(--osc-ink);
+      font-weight: 500;
+    }
   }
 
   // Stack every row: label first, then its control.

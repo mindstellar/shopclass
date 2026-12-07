@@ -43,6 +43,18 @@ function osc_current_ui_locale()
         return $fallback;
     }
 });
+function osc_item_form_label(string $name, string $default = ''): string
+{
+    return $default;
+}
+function osc_item_form_help(string $name): string
+{
+    return '';
+}
+function osc_item_form_placeholder(string $name): string
+{
+    return '';
+}
 function osc_enqueue_script($id)
 {
 }

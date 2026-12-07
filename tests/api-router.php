@@ -216,6 +216,7 @@ pin('the core table needs no database; every route names its auth and scope', [
     'GET countries/{code}/regions'      => 'public listings:read',
     'GET currencies'                    => 'public listings:read',
     'GET custom-fields'                 => 'public listings:read',
+    'GET forms/listing'                 => 'public listings:read',
     'GET listings'                      => 'public listings:read',
     'GET listings/{id}'                 => 'public listings:read',
     'GET listings/{id}/comments'        => 'public listings:read',

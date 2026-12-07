@@ -280,4 +280,24 @@ if ($chrome === '') {
     pin('the event bubbles from #plugin-hook', 'plugin-hook', $r['afterClear']['target'] ?? null);
 }
 
+harness_section('the field wrapper');
+
+osc_register_field_type('PLUGINTYPE', array('label' => 'Plugin type'));
+$wrapperOf = static function (array $f): string {
+    ob_start();
+    FieldForm::renderFieldList(array($f));
+    $html = (string) ob_get_clean();
+
+    return preg_match('/<div class="(meta(?: [^"]*)?)">/', $html, $m) ? $m[1] : '';
+};
+pin('a text area is full by its type', 'meta oe-item-field oe-item-field--full', $wrapperOf($field(51, 'a', 'TEXTAREA')));
+pin('a number is half by its type', 'meta oe-item-field oe-item-field--half', $wrapperOf($field(52, 'b', 'NUMBER')));
+pin('a plugin type with no width is full', 'meta oe-item-field oe-item-field--full', $wrapperOf($field(53, 'c', 'TEXT', '', array('type' => 'PLUGINTYPE'))));
+pin('a saved width wins over the type', 'meta oe-item-field oe-item-field--full', $wrapperOf($field(54, 'd', 'NUMBER', '', array('width' => 'full'))));
+pin('a bad saved width falls back to the type', 'meta oe-item-field oe-item-field--half', $wrapperOf($field(55, 'e', 'NUMBER', '', array('width' => 'wide'))));
+pin('the class follows, escaped', 'meta oe-item-field oe-item-field--half a&quot;b', $wrapperOf($field(56, 'f', 'NUMBER', '', array('class' => 'a"b'))));
+
+define('OC_ADMIN', true);
+pin('admin screens keep plain meta', 'meta', $wrapperOf($field(57, 'g', 'NUMBER', '', array('width' => 'full', 'class' => 'd-none'))));
+
 exit(harness_result());

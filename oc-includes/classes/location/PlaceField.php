@@ -159,6 +159,11 @@ final class PlaceField
             'error'    => osc_form_error('/city') ?: osc_form_error('/region') ?: osc_form_error('/country'),
         );
         $opts['style'] = self::style((string) $opts['style']);
+        $opts         += array(
+            'default_label' => osc_item_form_label('location', _m('Location')),
+            'help'          => osc_item_form_help('location'),
+            'placeholder'   => osc_item_form_placeholder('location'),
+        );
         if ($admin) {
             $opts += array('class' => 'osc-field', 'hint_class' => 'form-text', 'error_class' => 'field-error');
         }

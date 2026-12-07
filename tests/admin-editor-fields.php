@@ -208,6 +208,12 @@ if (!function_exists('osc_current_admin_theme_url')) {
         return 'https://example.test/oc-admin/themes/modern/' . $file;
     }
 }
+if (!function_exists('osc_get_preference')) {
+    function osc_get_preference($name, $section = 'osclass')
+    {
+        return '';
+    }
+}
 if (!function_exists('osc_enqueue_script')) {
     function osc_enqueue_script($id)
     {
@@ -440,6 +446,13 @@ require_once ABS_PATH . 'oc-includes/osclass/helpers/hItems.php';
 require_once ABS_PATH . 'oc-includes/osclass/helpers/hAdminUi.php';
 require_once ABS_PATH . 'oc-includes/osclass/helpers/hLocation.php';
 require_once ABS_PATH . 'oc-admin/themes/modern/parts/ui.php';
+if (!function_exists('osc_register_form_slot')) {
+    function osc_register_form_slot($id, $spec)
+    {
+        \mindstellar\form\slot\FormSlotRegistry::getInstance()->register($id, $spec);
+    }
+}
+osc_form_slot_listing_declare();
 
 /* ----------------------------------------------------------------------------
  * The child half: render one screen and print it.

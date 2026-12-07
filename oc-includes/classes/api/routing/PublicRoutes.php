@@ -310,6 +310,14 @@ final class PublicRoutes
                 query: ['locale' => self::LOCALE, 'category' => ['type' => 'string', 'maxLength' => 200]],
                 errors: [422]
             ),
+            'GET forms/listing' => RouteSpec::read(
+                handler: [SiteController::class, 'listingForm'],
+                tag: 'Site',
+                summary: 'The post form\'s built-in fields in the admin\'s order, with their words and whether each is required, optional or off',
+                response: 'ListingFormDocument',
+                query: ['locale' => self::LOCALE],
+                errors: [422]
+            ),
             'GET currencies' => RouteSpec::read(
                 handler: [SiteController::class, 'currencies'],
                 tag: 'Site',

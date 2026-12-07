@@ -114,6 +114,12 @@ $formCount = (int)__get('form_count');
                             <label><?php FieldForm::required_checkbox($field); ?>
                                     <span><?php _e('This field is required'); ?></span></label>
                         <?php osc_admin_form_row_close(); ?>
+                        <?php
+                        $widthSaved = (string) ($field['width'] ?? '');
+                        $widthAuto  = __('Auto (from the field type)');
+                        $cssClass   = (string) ($field['class'] ?? '');
+                        require __DIR__ . '/width_class.php';
+                        ?>
 
                         <?php
                         // Configuration inputs. Each row carries the config key it
@@ -426,45 +432,22 @@ _e('Tick to open links in new tab'); ?></label>
 
                 serializeRule();
 
-                fetch(form.getAttribute('action'), {
-                    method: 'POST',
-                    credentials: 'same-origin',
-                    headers: { 'X-Requested-With': 'XMLHttpRequest' },
-                    body: new URLSearchParams(new FormData(form))
-                }).then(function (r) {
-                    return r.text();
-                }).then(function (data) {
-                    var ret;
-                    // Hard JSON parse — never eval the response body. A non-JSON body
-                    // means the save endpoint errored (e.g. a PHP warning corrupted it);
-                    // surface that instead of executing whatever came back.
-                    try { ret = JSON.parse(data); } catch (err) {
-                        setJsMessage('error', '<?php echo osc_esc_js(__('The request failed. Check your connection and try again.')); ?>');
-                        return;
-                    }
-                    if (ret && ret.ok) {
-                        // Legacy list label (if present)…
-                        var label = document.getElementById('quick_edit_' + ret.field_id);
-                        if (label) { label.textContent = ret.text; }
-                        // …and every builder chip for this field (name + type badge).
-                        document.querySelectorAll('.field-chip[data-field-id="' + ret.field_id + '"]').forEach(function (chip) {
-                            var n = chip.querySelector('.chip-name');
-                            if (n) { n.textContent = ret.text; }
-                            if (ret.type_label) {
-                                var t = chip.querySelector('.chip-type');
-                                if (t) { t.textContent = ret.type_label; }
-                            }
-                        });
-                        setJsMessage('ok', ret.ok);
-                        var cl = document.querySelector('.content_list_<?php echo (int)$field['pk_i_id']; ?>');
-                        if (cl) { cl.innerHTML = ''; }
-                        // Close the drawer once the definition is saved.
-                        if (window.cfCloseDrawer) { window.cfCloseDrawer(); }
-                    } else {
-                        setJsMessage('error', (ret && ret.error) || '<?php echo osc_esc_js(__('The request failed. Check your connection and try again.')); ?>');
-                    }
-                }).catch(function () {
-                    setJsMessage('error', '<?php echo osc_esc_js(__('The request failed. Check your connection and try again.')); ?>');
+                window.cfPostPanel(form, form.getAttribute('action'), function (ret) {
+                    // Legacy list label (if present)…
+                    var label = document.getElementById('quick_edit_' + ret.field_id);
+                    if (label) { label.textContent = ret.text; }
+                    // …and every builder chip for this field (name + type badge).
+                    document.querySelectorAll('.field-chip[data-field-id="' + ret.field_id + '"]').forEach(function (chip) {
+                        var n = chip.querySelector('.chip-name');
+                        if (n) { n.textContent = ret.text; }
+                        if (ret.type_label) {
+                            var t = chip.querySelector('.chip-type');
+                            if (t) { t.textContent = ret.type_label; }
+                        }
+                    });
+                    setJsMessage('ok', ret.ok);
+                    var cl = document.querySelector('.content_list_<?php echo (int)$field['pk_i_id']; ?>');
+                    if (cl) { cl.innerHTML = ''; }
                 });
             });
         }

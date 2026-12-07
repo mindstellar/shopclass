@@ -8,6 +8,26 @@ Older releases are archived in [ChangelogHistory.txt](ChangelogHistory.txt).
 - Sites behind Cloudflare, a load balancer or nginx can list their proxies in `OSC_TRUSTED_PROXIES` to get the real visitor IP.
 - Categories can have a picture, chosen in the edit panel with the media picker; themes show it with `osc_category_picture_url()` and the REST API's `include=cover` returns it first.
 - When moderation is on, the owner gets a "Your listing is approved" e-mail once an admin approves the listing; switch it off under Listings → Settings, edit it under Settings → E-mail templates.
+- Forms → Manage forms has a Listing basics card: change the label, help text and placeholder of each built-in listing field, per language; the post form shows them.
+- Built-in listing fields such as price, photos, location, contact name and phone can be Required, Optional or Off in Forms → Manage forms → Listing basics.
+- Drag the fields in Listing basics, or use the arrow keys, to set the order of the post form.
+- Each post-form field, built-in or custom, has a Width (Auto, Full or Half) and a CSS class box in its panel in Forms → Manage forms.
+
+### Changed
+- The Price, Photos, Location and "Name is required" choices moved from Listings → Settings to Listing basics; your settings carry over.
+- Storefront's post form asks for a phone number unless Contact phone is Off in Listing basics.
+- Storefront's post form follows the Listing basics order inside each section and shows custom fields right after Description, not after the contact details; Photos moved into General information.
+- Storefront's post form puts half-width fields side by side on wide screens, such as Price, Name, E-mail and Phone.
+
+### For developers
+- `osc_item_form_label()`, `osc_item_form_help()` and `osc_item_form_placeholder()` give a theme the Listing basics words. See [Theme head](https://mindstellar.com/docs/developers/theme-head/).
+- `osc_item_form_mode()` tells a theme whether a built-in listing field is required, optional or off.
+- Custom-field help lines now have an id, and the field's `aria-describedby` points to it.
+- `osc_item_form_field()` prints one built-in listing field with its label, help and error; `osc_item_form_fields()` prints them in the admin's order, with custom fields after Description.
+- In themes that use `osc_item_form_fields()`, such as Storefront, plugin fields on the `item_form` and `item_edit` hooks show after Description, not at the end of the form.
+- REST API: `GET /forms/listing` returns the post form's built-in fields with their words, modes and order.
+- Post-form field wrappers carry `oe-item-field--full` or `oe-item-field--half` plus the admin's CSS classes; slot fields declare a default `width` and `class`, and `osc_register_field_type()` a default `width`.
+- REST API: `GET /forms/listing` also returns each field's `width` and `class`.
 
 ## Shopclass 7.1.5
 
@@ -144,9 +164,9 @@ A small fix release: updates keep maintenance mode on, and the contact form expl
 - `tests/page-budget.php` fails when a public page includes more files, or sends more queries or cache commands, than `tests/page-budget.json` allows.
 - Shop, messaging, pages, menus and SEO API endpoints; `GET /listings` filters by option, map area, stock and sale.
 - `osc_api_get()` and `osc_api_call()` call the API from PHP with no key.
-- Typed cart and order hooks for shipping, tax, promotion and payment plugins. See [Hooks](https://shopclass.org/docs/developers/hooks/).
-- `shopclass.json` and the `Modes:` and `Requires Plugins:` headers declare site modes and required plugins. See [Package spec](https://shopclass.org/docs/developers/package-spec/).
-- New helpers: `osc_site_mode()`, `osc_menu()`, `osc_place_field()`, `osc_settings_text_value()`, `osc_admin_filter_chips()`, `osc_search_bbox()`, `osc_address_formats()`, `osc_weight_display()` and more. See [Helpers](https://shopclass.org/docs/developers/helpers/).
+- Typed cart and order hooks for shipping, tax, promotion and payment plugins. See [Hooks](https://mindstellar.com/docs/developers/hooks/).
+- `shopclass.json` and the `Modes:` and `Requires Plugins:` headers declare site modes and required plugins. See [Package spec](https://mindstellar.com/docs/developers/package-spec/).
+- New helpers: `osc_site_mode()`, `osc_menu()`, `osc_place_field()`, `osc_settings_text_value()`, `osc_admin_filter_chips()`, `osc_search_bbox()`, `osc_address_formats()`, `osc_weight_display()` and more. See [Helpers](https://mindstellar.com/docs/developers/helpers/).
 - `OSC_DEBUG` and `OSC_DEBUG_LOG` can be set as environment variables.
 - `ImageProcessing` and `ImageResizer` are deprecated; use `mindstellar\image\Processor`. `Field::findByItem()` is deprecated; use `FieldQuery::forItem()`.
 - The full list of hook, API and helper changes is in the developer docs.

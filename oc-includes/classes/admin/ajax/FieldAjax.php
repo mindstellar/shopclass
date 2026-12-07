@@ -23,6 +23,7 @@ use mindstellar\fields\FieldSlug;
 use mindstellar\fields\FieldTypeRegistry;
 use mindstellar\form\builder\FormService;
 use mindstellar\utility\AjaxResponse;
+use mindstellar\utility\Sanitize;
 use Params;
 use RuntimeException;
 
@@ -84,8 +85,8 @@ final class FieldAjax extends AjaxHandler
                 }
 
                 // The name shown in lists: the site language's, else the admin's, else any typed.
-                $fieldName = $aMetaNames[osc_language()] ?? $aMetaNames[$currentAdminLocale]
-                    ?? (string)(current(array_filter($aMetaNames)) ?: '');
+                $fieldName = trim((string) (($aMetaNames[osc_language()] ?? '') ?: ($aMetaNames[$currentAdminLocale] ?? '')
+                    ?: current(array_filter($aMetaNames))));
 
                 $metaOptions = Params::getParamString('s_options');
 
@@ -129,6 +130,8 @@ final class FieldAjax extends AjaxHandler
                 Field::getInstance()->updateJsonMeta(Params::getParamInt('id'), 'b_new_tab', Params::getParam('b_new_tab'));
                 Field::getInstance()->updateJsonMeta(Params::getParamInt('id'), FieldQuery::HIDDEN, Params::getParam(FieldQuery::HIDDEN) === '1' ? 1 : '');
                 Field::getInstance()->updateJsonMeta(Params::getParamInt('id'), 'locale', $metaLocale);
+                Field::getInstance()->updateJsonMeta(Params::getParamInt('id'), 'width', FieldTypeRegistry::width(Params::getParamString('width'), ''));
+                Field::getInstance()->updateJsonMeta(Params::getParamInt('id'), 'class', Sanitize::classNames(Params::getParamString('class')));
                 self::persistConfig(Params::getParamInt('id'), $chosenType);
                 if (is_bool($res) && !$res) {
                     $error = 1;

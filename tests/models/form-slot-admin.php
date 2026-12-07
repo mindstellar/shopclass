@@ -1,0 +1,252 @@
+<?php
+/*
+ * This file is part of Shopclass (Mindstellar).
+ * Copyright (c) 2021-2026 Navjot Tomer (Mindstellar) and contributors
+ *
+ * Distributed under the GNU General Public License v3.0 or later. See LICENSE.
+ *
+ * SPDX-License-Identifier: GPL-3.0-or-later
+ */
+
+/**
+ * The Listing basics edit panel and its save: admin only, CSRF on the save, words round-trip,
+ * markup is escaped, unknown fields are refused, only enabled languages and supported words show.
+ * Usage: php tests/models/form-slot-admin.php
+ */
+
+require_once __DIR__ . '/../lib/harness.php';
+require_once __DIR__ . '/../lib/api-admin-kit.php';
+
+if (api_admin_isolated(__FILE__)) {
+    return;
+}
+
+use mindstellar\admin\ajax\AjaxRegistry;
+use mindstellar\admin\ajax\FormBuilderAjax;
+use mindstellar\form\slot\FormSlotStore;
+
+$admin = api_admin_boot('osc_models_form_slot_admin');
+foreach (array('hSettings', 'hAdminUi', 'hPlugins', 'hWidgets', 'hFields', 'hForms', 'hItems') as $helper) {
+    require_once ABS_PATH . 'oc-includes/osclass/helpers/' . $helper . '.php';
+}
+
+$p = DB_TABLE_PREFIX;
+seed_locale($admin);
+seed_locale($admin, 'fr_FR', 'French');
+seed_locale($admin, 'de_DE', 'German');
+$admin->query("UPDATE {$p}t_locale SET b_enabled = 0 WHERE pk_c_code = 'de_DE'");
+scratchdb_forget_cache();
+osc_reset_preferences();
+osc_set_preference('language', 'en_US');
+osc_set_preference('admin_language', 'en_US');
+osc_form_slot_listing_declare();
+
+if (!function_exists('osc_admin_base_url')) {
+    function osc_admin_base_url($index = false)
+    {
+        return 'http://test.example/oc-admin/' . ($index ? 'index.php' : '');
+    }
+}
+if (!function_exists('osc_current_admin_theme_path')) {
+    function osc_current_admin_theme_path($file = '')
+    {
+        require ABS_PATH . 'oc-admin/themes/modern/' . $file;
+    }
+}
+if (!function_exists('_e')) {
+    function _e($text)
+    {
+        echo __($text);
+    }
+}
+
+/** A controller that records the view instead of printing a page. */
+final class SlotAdminRecorder extends CAdminAjax
+{
+    public string $file = '';
+
+    public function __construct()
+    {
+    }
+
+    public function _exportVariableToView($key, $value)
+    {
+        View::getInstance()->_exportVariableToView($key, $value);
+    }
+
+    public function doView($file)
+    {
+        $this->file = $file;
+    }
+}
+
+$params = static function (array $post): void {
+    foreach (array('slot', 'field', 'words', 'mode', 'level', 'width', 'class') as $k) {
+        Params::setParam($k, null);
+    }
+    foreach ($post as $k => $v) {
+        Params::setParam($k, $v);
+    }
+};
+$save = static function (array $post) use ($params): array {
+    $params($post);
+    ob_start();
+    (new FormBuilderAjax(new SlotAdminRecorder()))->slotFieldPost();
+
+    return json_decode((string) ob_get_clean(), true) ?? array('unparsed' => true);
+};
+$panel = static function (array $post) use ($params): string {
+    $params($post);
+    $rec = new SlotAdminRecorder();
+    (new FormBuilderAjax($rec))->slotField();
+    ob_start();
+    include ABS_PATH . 'oc-admin/themes/modern/' . $rec->file;
+
+    return (string) ob_get_clean();
+};
+
+harness_section('routes');
+$get  = AjaxRegistry::route('form_slot_field');
+$post = AjaxRegistry::route('form_slot_field_post');
+pin('the panel and the save are routed to the builder', array(FormBuilderAjax::class, FormBuilderAjax::class), array($get['handler'] ?? null, $post['handler'] ?? null));
+pin('the save needs a CSRF token', true, $post['csrf'] ?? null);
+pin('a moderator reaches neither', array(false, false), array(AjaxRegistry::moderatorMay('form_slot_field'), AjaxRegistry::moderatorMay('form_slot_field_post')));
+pin('the order save is routed to the builder, needs a CSRF token and is closed to moderators', array(FormBuilderAjax::class, true, false), array(
+    AjaxRegistry::route('form_slot_order')['handler'] ?? null,
+    AjaxRegistry::route('form_slot_order')['csrf'] ?? null,
+    AjaxRegistry::moderatorMay('form_slot_order'),
+));
+
+harness_section('save');
+$r = $save(array('slot' => 'listing', 'field' => 'description', 'words' => array(
+    'en_US' => array('label' => 'About it', 'help' => 'Say what it is.', 'placeholder' => 'e.g. blue bike'),
+)));
+pin('a save answers ok with the chip to show', array(true, true), array(isset($r['ok']), str_contains($r['chip'] ?? '', '<span class="chip-label">About it</span>')));
+pin('the words round-trip through the store', array('About it', 'Say what it is.', 'e.g. blue bike'), array_values((new FormSlotStore())->words('listing', 'description', 'en_US')));
+$r = $save(array('slot' => 'listing', 'field' => 'description', 'words' => array('en_US' => array('label' => ''))));
+pin('an empty label answers the declared one', true, str_contains($r['chip'] ?? '', '<span class="chip-label">Description</span>'));
+$r = $save(array('slot' => 'listing', 'field' => 'nope', 'words' => array('en_US' => array('label' => 'x'))));
+pin('an unknown field is refused', true, isset($r['error']));
+$r = $save(array('slot' => 'nope', 'field' => 'title', 'words' => array('en_US' => array('label' => 'x'))));
+pin('an unknown slot is refused', true, isset($r['error']));
+$r = $save(array('slot' => 'listing', 'field' => 'title', 'words' => array('en_US' => array('label' => array('a'), 'help' => 'ok'))));
+pin('a word posted as an array is ignored, not a crash', array(true, '', 'ok'), array(isset($r['ok']), (new FormSlotStore())->words('listing', 'title', 'en_US')['label'], (new FormSlotStore())->words('listing', 'title', 'en_US')['help']));
+
+harness_section('order');
+$sendOrder = static function (string $order) use ($params): array {
+    $params(array('slot' => 'listing', 'order' => $order));
+    ob_start();
+    (new FormBuilderAjax(new SlotAdminRecorder()))->slotOrder();
+
+    return json_decode((string) ob_get_clean(), true) ?? array('unparsed' => true);
+};
+pin('a good order saves and shows in the store', array(true, 'description'), array(
+    isset($sendOrder('["description","title","price","photos","location","contact_name","contact_email","contact_phone"]')['ok']),
+    (new FormSlotStore())->order('listing')[0],
+));
+pin('a bad order, a body that is not a list, and a list with a non-text name are refused', array(true, true, true), array(
+    isset($sendOrder('["title"]')['error']), isset($sendOrder('nope')['error']),
+    isset($sendOrder('[["title"],"description","price","photos","location","contact_name","contact_email","contact_phone"]')['error']),
+));
+$params(array('slot' => 'listing', 'order' => array('x')));
+ob_start();
+(new FormBuilderAjax(new SlotAdminRecorder()))->slotOrder();
+pin('an order posted as an array is refused', true, isset(json_decode((string) ob_get_clean(), true)['error']));
+
+harness_section('show this field');
+osc_set_preference('form_slot_listing', '');
+$r = $save(array('slot' => 'listing', 'field' => 'price', 'mode' => 'required', 'words' => array('en_US' => array('label' => 'Cost'))));
+pin('mode and words save in one request', array(true, 'required', 'Cost'), array(isset($r['ok']), (new FormSlotStore())->mode('listing', 'price'), (new FormSlotStore())->label('listing', 'price', 'en_US')));
+pin('the chip in the reply shows the new mode', true, str_contains($r['chip'] ?? '', 'chip-show is-required">Required<'));
+pin('the old price key follows', '1', osc_get_preference('item_price_required'));
+$r = $save(array('slot' => 'listing', 'field' => 'location', 'mode' => 'required', 'level' => 'region'));
+pin('level saves with the mode and the chip carries the card line', array('region', true), array((new FormSlotStore())->rules('listing', 'location')['level'], str_contains($r['chip'] ?? '', '<span class="chip-sub">Country and region</span>')));
+$r = $save(array('slot' => 'listing', 'field' => 'contact_phone', 'mode' => 'off'));
+pin('an Off chip is marked off', true, str_contains($r['chip'] ?? '', 'field-chip is-builtin is-off'));
+$r = $save(array('slot' => 'listing', 'field' => 'title', 'mode' => 'off', 'words' => array('en_US' => array('label' => 'Nope'))));
+pin('a mode the field does not allow is refused and nothing is saved', array(true, 'Title', 'required'), array(isset($r['error']), (new FormSlotStore())->label('listing', 'title', 'en_US'), (new FormSlotStore())->mode('listing', 'title')));
+foreach (array(array('contact_email', 'optional'), array('location', 'off'), array('price', 'maybe')) as [$field, $mode]) {
+    $r = $save(array('slot' => 'listing', 'field' => $field, 'mode' => $mode));
+    pin("{$field} cannot be set to {$mode}", true, isset($r['error']));
+}
+$r = $save(array('slot' => 'listing', 'field' => 'location', 'mode' => 'required', 'level' => 'planet'));
+pin('a bad level is refused', array(true, 'region'), array(isset($r['error']), (new FormSlotStore())->rules('listing', 'location')['level']));
+$r = $save(array('slot' => 'listing', 'field' => 'price', 'level' => 'city'));
+pin('a rule the field does not have is refused', true, isset($r['error']));
+$r = $save(array('slot' => 'listing', 'field' => 'phone_none', 'mode' => 'off'));
+pin('an unknown field with a mode is refused', true, isset($r['error']));
+$radios = static fn (string $html): array => preg_match_all('/name="mode" value="(\w+)"/', $html, $m) ? $m[1] : array();
+pin('the panel offers only the modes the field allows', array(array('required', 'optional', 'off'), array('required', 'optional'), array()), array(
+    $radios($panel(array('slot' => 'listing', 'field' => 'contact_phone'))),
+    $radios($panel(array('slot' => 'listing', 'field' => 'location'))),
+    $radios($panel(array('slot' => 'listing', 'field' => 'title'))),
+));
+$html = $panel(array('slot' => 'listing', 'field' => 'contact_email'));
+pin('e-mail shows the locked line, no radios and no radio group', array(true, false, false), array(str_contains($html, 'cannot be turned off'), str_contains($html, 'type="radio"'), str_contains($html, 'radiogroup')));
+$html = $panel(array('slot' => 'listing', 'field' => 'location'));
+pin('location shows the level select with the saved level', true, str_contains($html, '<option value="region" selected>'));
+$html = $panel(array('slot' => 'listing', 'field' => 'photos'));
+pin('photos shows the minimum line with a link to Settings, no input', array(true, true, false), array(str_contains($html, 'At least 1, set in <a'), str_contains($html, 'action=settings'), str_contains($html, 'type="number"')));
+pin('the saved mode is the checked radio', 1, preg_match('/value="optional"[^>]*checked/', $html));
+
+harness_section('width and CSS class');
+osc_set_preference('form_slot_listing', '');
+$r = $save(array('slot' => 'listing', 'field' => 'price', 'width' => 'full', 'class' => 'big "x" onclick=y <b>'));
+pin('width and a cleaned class save from the panel', array(true, 'full', 'big'), array(isset($r['ok']), (new FormSlotStore())->rules('listing', 'price')['width'], (new FormSlotStore())->rules('listing', 'price')['class']));
+$html = $panel(array('slot' => 'listing', 'field' => 'price'));
+pin('the panel shows the saved width and class', array(1, 1), array(preg_match('/<option value="full" selected>/', $html), preg_match('/name="class"[^>]*value="big"/', $html)));
+pin('and the declared width as the Auto choice', true, str_contains($html, 'Auto (Half)'));
+$r = $save(array('slot' => 'listing', 'field' => 'price', 'width' => '', 'class' => ''));
+pin('Auto and an empty class clear both', array(true, 'half', ''), array(isset($r['ok']), (new FormSlotStore())->rules('listing', 'price')['width'], (new FormSlotStore())->rules('listing', 'price')['class']));
+pin('an unset saved value shows Auto selected', true, str_contains($panel(array('slot' => 'listing', 'field' => 'price')), '<option value="" selected>'));
+$save(array('slot' => 'listing', 'field' => 'price', 'width' => 'half'));
+pin('a saved Half on a Half field shows Half, not Auto', true, str_contains($panel(array('slot' => 'listing', 'field' => 'price')), '<option value="half" selected>'));
+$r = $save(array('slot' => 'listing', 'field' => 'price', 'width' => 'wide'));
+pin('a bad width is refused', true, isset($r['error']));
+
+harness_section('escaping');
+osc_set_preference('form_slot_listing', (string) json_encode(array('v' => 1, 'fields' => array('title' => array('locale' => array('en_US' => array(
+    'label' => '<script>alert(1)</script>',
+    'help' => '<script>alert(2)</script>',
+    'placeholder' => '"><script>alert(3)</script>',
+)))))));
+$html = $panel(array('slot' => 'listing', 'field' => 'title'));
+pin('raw script tags from the words never reach the panel', false, str_contains($html, '<script>alert'));
+pin('they come back escaped', true, str_contains($html, '&lt;script&gt;alert(1)'));
+
+harness_section('panel');
+osc_set_preference('form_slot_listing', (string) json_encode(array('v' => 1, 'fields' => array('description' => array('locale' => array('fr_FR' => array('help' => 'Dites-le.')))))));
+$html = $panel(array('slot' => 'listing', 'field' => 'description'));
+pin('site languages are tabs, a language off for the site is not', array(true, true, false), array(str_contains($html, 'English'), str_contains($html, 'French'), str_contains($html, 'German')));
+pin('a saved word fills its box', true, str_contains($html, 'Dites-le.'));
+pin('title shows label, help and placeholder boxes in each language', 6, preg_match_all('/name="words\[\w+\]\[\w+\]"/', $panel(array('slot' => 'listing', 'field' => 'title'))));
+$photos = $panel(array('slot' => 'listing', 'field' => 'photos'));
+pin('photos shows no placeholder box', array(false, true), array(str_contains($photos, '[placeholder]"'), str_contains($photos, '[help]"')));
+pin('the default label is named', true, str_contains($photos, 'Photos'));
+$params(array('slot' => 'listing', 'field' => 'nope'));
+$rec = new SlotAdminRecorder();
+ob_start();
+(new FormBuilderAjax($rec))->slotField();
+ob_end_clean();
+pin('an unknown field opens no panel', '', $rec->file);
+
+harness_section('card');
+$card = static function (): string {
+    ob_start();
+    include ABS_PATH . 'oc-admin/themes/modern/fields/slot_card.php';
+
+    return (string) ob_get_clean();
+};
+osc_set_preference('form_slot_listing', (string) json_encode(array('v' => 1, 'fields' => array('title' => array('locale' => array('en_US' => array('label' => '<b>Name</b>"x')))))));
+$html = $card();
+pin('the card has a chip for each declared field', 8, substr_count($html, 'data-builtin="'));
+pin('a saved label shows on its chip, escaped', array(true, false), array(str_contains($html, '&lt;b&gt;Name&lt;/b&gt;&quot;x'), str_contains($html, '<b>Name')));
+pin('chips can be dragged but not removed', array(8, false), array(substr_count($html, 'class="chip-grip"'), str_contains($html, 'chip-remove')));
+pin('the card has the three group headings, each with its own list', array(3, 3), array(substr_count($html, 'class="lb-group"'), substr_count($html, '<ul class="lb-list"')));
+osc_set_preference('form_slot_listing', (string) json_encode(array('v' => 1, 'order' => array('description', 'title'))));
+$html = $card();
+pin('the card draws the saved order', true, strpos($html, 'data-builtin="description"') < strpos($html, 'data-builtin="title"'));
+pin('each chip says Required, Optional or Off', true, preg_match_all('/chip-show is-(required|optional|off)/', $html) === 8);
+pin('the card says it is built in and applies everywhere', array(true, true), array(str_contains($html, 'Built-in'), str_contains($html, 'every category')));
+
+exit(harness_result());

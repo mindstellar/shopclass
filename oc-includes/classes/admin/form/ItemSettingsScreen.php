@@ -14,6 +14,7 @@ namespace mindstellar\admin\form;
 
 use mindstellar\admin\ui\FormSpec;
 use mindstellar\base\SettingsScreen;
+use mindstellar\form\slot\FormSlotStore;
 use mindstellar\location\PlaceField;
 
 /**
@@ -34,16 +35,7 @@ final class ItemSettingsScreen extends SettingsScreen
     protected static function declareFields(): void
     {
         $moderated = osc_moderate_items();
-        $photosMin = osc_item_photos_min();
-        $level     = osc_item_required_location();
-        $modes     = array('required' => __('Required'), 'optional' => __('Optional'), 'off' => __('Off'));
-        // The old checkboxes posted '1' or nothing, which still mean Optional and Off.
-        $posted  = static fn ($value): string => match ((string) $value) {
-            '1'     => 'optional',
-            '', '0' => 'off',
-            default => (string) $value,
-        };
-        $enabled = static fn ($value): string => $value === 'off' ? '0' : '1';
+        $photosMin = (new FormSlotStore())->rules('listing', 'photos')['min'];
 
         $form = CoreSettings::page(self::PAGE_ID, osc_mode_text(__('Listing Settings'), __('Product Settings')))
             // The two lengths are one rule with its own wording, checked together, and the
@@ -63,6 +55,11 @@ final class ItemSettingsScreen extends SettingsScreen
 
                 return $errors;
             })
+            ->onAfterSave(static function (array $values) {
+                if (isset($values['photos_min'])) {
+                    (new FormSlotStore())->saveRules('listing', 'photos', array('min' => (int) $values['photos_min']));
+                }
+            })
             ->group(osc_mode_text(__('Listing Settings'), __('Product Settings')));
 
         // A shop has no poster sign-up or e-mail confirmation; leaving the fields out keeps their stored values.
@@ -73,8 +70,6 @@ final class ItemSettingsScreen extends SettingsScreen
                 ->set('row', false);
         }
         $form
-            ->checkbox('item_contact_name_required', osc_mode_text(__('Name is required when publishing a new listing'), __('Name is required when publishing a new product')))
-                ->set('row', false)
             ->number('items_wait_time', __('Wait time'), __('0 means no wait.'))
                 ->set('row', false)
                 ->prefix(__('Wait'))
@@ -178,46 +173,31 @@ final class ItemSettingsScreen extends SettingsScreen
                 ->rowLabel(__('Rich Edit'))
                 ->column('tinymce_frontend');
 
-        $form
-            ->select('enableField#f_price@items', __('Price'), $modes, osc_mode_text(__('Required refuses a listing without a price. A price of 0 counts and shows as Free.'), __('Required refuses a product without a price. A price of 0 counts and shows as Free.')))
-                ->sanitize($posted)
-                ->persist($enabled)
-                // Stored as on/off plus the flag below, so the control cannot read it back.
-                ->writeOnly()
-                ->default(!osc_price_enabled_at_items() ? 'off' : (osc_item_price_required() ? 'required' : 'optional'))
-            ->hidden('item_price_required')
-                ->set('collect', static fn (): string => '')
-                ->persist(static fn ($value, array $values): string => ($values['enableField#f_price@items'] ?? '') === 'required' ? '1' : '0')
-                ->writeOnly()
-                ->default('');
+        $form->custom('required_fields', static function () {
+            osc_admin_form_row_open(__('Required fields'));
+            printf(
+                '<p class="help-box">%s</p>',
+                sprintf(
+                    __('Whether price, photos, location and the contact details are required, optional or off is now set per field in %s.'),
+                    '<a href="' . osc_esc_html(osc_admin_base_url(true) . '?page=cfields') . '">' . osc_esc_html(__('Forms → Manage forms')) . '</a>'
+                )
+            );
+            osc_admin_form_row_close();
+        })
+            ->set('row', false);
 
         self::rowOpen($form, 'photos', __('Photos'));
         $form
-            ->select('enableField#images@items', __('Photos'), $modes)
-                ->set('row', false)
-                ->attrs(array('aria-label' => __('Photos')))
-                ->sanitize($posted)
-                ->persist($enabled)
-                ->writeOnly()
-                ->default(!osc_images_enabled_at_items() ? 'off' : ($photosMin > 0 ? 'required' : 'optional'))
-            ->custom('photos_min_open', static function () {
-                echo '<div data-osc-depends="enableField#images@items" data-osc-depends-value=\'["required"]\'>';
-            })
-                ->set('row', false)
-            ->number('photos_min', __('Minimum photos'))
+            ->number('photos_min', __('Minimum photos'), __('Used when Photos is set to Required in Forms → Manage forms.'))
                 ->set('row', false)
                 ->prefix(__('At least'))
                 ->suffix(__('photos'))
                 ->clampMin(1)
-                ->dependsOn('enableField#images@items', 'required')
-                // Not stored: item_photos_min below stores it, or 0 when photos are not required.
+                ->set('max', 100)
+                // Saved after the page, through the Listing basics row.
                 ->persist(false)
                 ->writeOnly()
-                ->default(max(1, $photosMin))
-            ->custom('photos_min_close', static function () {
-                echo '</div>';
-            })
-                ->set('row', false)
+                ->default($photosMin)
             ->number(
                 'numImages@items',
                 osc_mode_text(__('Images per listing'), __('Images per product')),
@@ -227,51 +207,11 @@ final class ItemSettingsScreen extends SettingsScreen
                 ->prefix(__('Attach'))
                 ->suffix(osc_mode_text(__('images per listing'), __('images per product')))
                 ->clampMin(0)
-                ->default(0)
-            ->hidden('item_photos_min')
-                ->set('collect', static fn (): string => '')
-                ->persist(static fn ($value, array $values): string => ($values['enableField#images@items'] ?? '') === 'required'
-                    ? (string) max(1, (int) ($values['photos_min'] ?? 1))
-                    : '0')
-                ->writeOnly()
-                ->default('');
+                ->default(0);
         self::rowClose($form, 'photos');
 
         self::rowOpen($form, 'location', __('Location'));
         $form
-            ->select('item_required_location', __('Location'), array('required' => __('Required'), 'optional' => __('Optional')))
-                ->set('row', false)
-                ->attrs(array('aria-label' => __('Location')))
-                // Stores the level chosen beside it, or none.
-                ->persist(static fn ($value, array $values): string => $value === 'required'
-                    ? ((string) ($values['item_location_level'] ?? '') ?: 'country')
-                    : 'none')
-                ->writeOnly()
-                ->default($level === 'none' ? 'optional' : 'required')
-            ->custom('location_level_open', static function () {
-                echo '<div data-osc-depends="item_required_location" data-osc-depends-value=\'["required"]\'>';
-            })
-                ->set('row', false)
-            ->select(
-                'item_location_level',
-                __('Required location'),
-                array(
-                    'country' => __('Country'),
-                    'region'  => __('Country and region'),
-                    'city'    => __('Country, region and city'),
-                ),
-                osc_mode_text(__('New and edited listings must give at least this much of where they are.'), __('New and edited products must give at least this much of where they are.'))
-            )
-                ->set('row', false)
-                ->attrs(array('aria-label' => __('Required location')))
-                ->dependsOn('item_required_location', 'required')
-                ->persist(false)
-                ->writeOnly()
-                ->default($level === 'none' ? 'country' : $level)
-            ->custom('location_level_close', static function () {
-                echo '</div>';
-            })
-                ->set('row', false)
             ->checkbox('item_place_from_list', __('Only places from the list'), __('Refuse a place typed by hand. Posters must pick their town or city from the suggestions, which the admin form has and themes that print the place field show.'))
                 ->set('row', false)
                 // Only the box's own value turns it on.

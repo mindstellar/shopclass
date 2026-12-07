@@ -12,6 +12,7 @@
  * SPDX-License-Identifier: GPL-3.0-or-later
  */
 
+use mindstellar\fields\FieldTypeRegistry;
 use mindstellar\utility\DateInput;
 use mindstellar\utility\Escape;
 use mindstellar\utility\Sanitize;
@@ -790,7 +791,7 @@ class FieldForm extends Form
                 echo '<h5 class="meta-section-title">' . osc_esc_html($gname) . '</h5>';
             }
             foreach ($sectionFields as $field) {
-                echo '<div class="meta">';
+                echo '<div class="' . osc_esc_html(self::wrapperClass($field)) . '">';
                 self::meta($field);
                 echo '</div>';
             }
@@ -800,6 +801,22 @@ class FieldForm extends Form
         }
         echo '</div>';
         self::conditionalLogicScript($enqueueJs);
+    }
+
+    /**
+     * The class list of a field's `.meta` wrapper: its width (saved, else the type's) and the
+     * admin's CSS classes. Admin screens keep plain `meta`.
+     *
+     * @param array<string,mixed> $field
+     */
+    private static function wrapperClass(array $field): string
+    {
+        if (defined('OC_ADMIN') && OC_ADMIN) {
+            return 'meta';
+        }
+        $typeWidth = FieldTypeRegistry::width(osc_field_type(osc_field_resolve_type($field))['width'] ?? null);
+
+        return 'meta oe-item-field ' . FieldTypeRegistry::wrapperClass(FieldTypeRegistry::width($field['width'] ?? null, $typeWidth), (string) ($field['class'] ?? ''));
     }
 
     /**
@@ -957,26 +974,11 @@ class FieldForm extends Form
      */
     public static function multiLangTitle($field)
     {
-        $locales       = \mindstellar\admin\ui\Field::siteLocales();
-        $currentLocale = \mindstellar\admin\ui\Field::openLocaleOf($locales);
-
-        $tabs = array();
-        foreach ($locales as $locale) {
-            $tabs[] = \mindstellar\admin\ui\Field::localeTab(
-                'meta_' . $locale['pk_c_code'],
-                $locale['s_name'],
-                $locale['pk_c_code'],
-                $currentLocale
-            );
-        }
-        ob_start();
-        foreach ($locales as $locale) {
-            $hidden = ($locale['pk_c_code'] === $currentLocale) ? '' : ' hidden';
-            echo '<div id="meta_' . osc_esc_html($locale['pk_c_code']) . '" role="tabpanel"' . $hidden . '>';
-            self::getInstance()->printFieldTitle($locale, $field);
-            echo '</div>';
-        }
-        echo \mindstellar\admin\ui\Field::localeStrip($tabs, array('id' => 'language-tab', 'class' => 'ui-osc-tabs osc-tab mt-3', 'panels' => ob_get_clean()));
+        echo \mindstellar\admin\ui\Field::localeTabs(
+            'meta_',
+            static fn (array $locale) => self::getInstance()->printFieldTitle($locale, $field),
+            array('id' => 'language-tab', 'class' => 'ui-osc-tabs osc-tab mt-3')
+        );
     }
 
     /**
@@ -990,7 +992,8 @@ class FieldForm extends Form
     private function printFieldTitle($locale, ?array $field = null)
     {
         $fieldTitleInputName         = 'meta_s_name' . '[' . $locale['pk_c_code'] . ']';
-        $valueTitleInput        = $field['locale'][$locale['pk_c_code']]['s_name'] ?? '';
+        $valueTitleInput        = $field['locale'][$locale['pk_c_code']]['s_name']
+            ?? ($locale['pk_c_code'] === osc_language() ? (string) ($field['s_name'] ?? '') : '');
         $fieldTitleAttributes   = [
             'id'          => $fieldTitleInputName,
             'placeholder' => __('Enter field name'),

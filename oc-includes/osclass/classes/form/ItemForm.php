@@ -442,9 +442,7 @@ class ItemForm extends Form
      */
     public static function title_input($name, $locale = null, $value = '')
     {
-        parent::generic_input_text($name . '[' . self::field_locale($locale) . ']', $value, osc_max_characters_per_title());
-
-        return true;
+        return self::wordsText('title', $name . '[' . self::field_locale($locale) . ']', $value, array('maxlength' => osc_max_characters_per_title()));
     }
 
     /**
@@ -466,6 +464,36 @@ class ItemForm extends Form
         // being browsed in, so an edit updates the translation it shows instead of
         // copying it into a second one.
         return osc_is_edit_page() ? osc_item_content_locale() : osc_current_user_locale();
+    }
+
+    /**
+     * A built-in listing field's control with the placeholder and help an admin saved for it.
+     *
+     * @param array<string,mixed>                   $attributes
+     * @param callable(array<string,mixed>): string $draw
+     */
+    private static function withWords(string $field, string $name, array $attributes, callable $draw): string
+    {
+        $placeholder = osc_item_form_placeholder($field);
+        if ($placeholder !== '') {
+            $attributes['placeholder'] = $placeholder;
+        }
+
+        return parent::withHelp($name, $attributes, osc_item_form_help($field), $draw);
+    }
+
+    /**
+     * Echo a built-in listing field's text input, drawn as generic_input_text() draws it.
+     *
+     * @param string|int|null     $value
+     * @param array<string,mixed> $attributes
+     */
+    private static function wordsText(string $field, string $name, $value, array $attributes = array()): bool
+    {
+        $attributes = array('id' => preg_replace('|([^_a-zA-Z0-9-]+)|', '', $name)) + $attributes;
+        echo self::withWords($field, $name, $attributes, static fn (array $a): string => (new self())->text($name, $value, $a));
+
+        return true;
     }
 
     /**
@@ -501,7 +529,7 @@ class ItemForm extends Form
         $attributes['id']    = self::locale_field_id($name, $locale);
         $options['sanitize'] = null;
         $field               = $name . '[' . $locale . ']';
-        echo parent::withError($field, $attributes, static fn (array $a): string => (new self())->textarea($field, $value, $a, $options));
+        echo self::withWords('description', $field, $attributes, static fn (array $a): string => (new self())->textarea($field, $value, $a, $options));
 
         return true;
     }
@@ -515,16 +543,16 @@ class ItemForm extends Form
      */
     public static function price_input_text($item = null)
     {
+        if (osc_item_form_mode('price') === 'off') {
+            return;
+        }
         if ($item == null) {
             $item = osc_item();
         }
         if (Session::getInstance()->_getForm('price') != '') {
             $item['i_price'] = Session::getInstance()->_getForm('price');
         }
-        parent::generic_input_text(
-            'price',
-            isset($item['i_price']) ? osc_prepare_price($item['i_price'], $item['fk_c_currency_code'] ?? null) : null
-        );
+        self::wordsText('price', 'price', isset($item['i_price']) ? osc_prepare_price($item['i_price'], $item['fk_c_currency_code'] ?? null) : null);
     }
 
     /**
@@ -906,6 +934,9 @@ class ItemForm extends Form
      */
     public static function contact_name_text($item = null)
     {
+        if (osc_item_form_mode('contact_name') === 'off') {
+            return true;
+        }
         if ($item == null) {
             $item = osc_item();
         }
@@ -915,14 +946,10 @@ class ItemForm extends Form
         $value = isset($item['s_contact_name']) ? $item['s_contact_name'] : null;
         if (self::nameRequired()) {
             // The browser asks for the name before posting, in every theme.
-            $attributes = array('id' => 'contactName', 'required' => 'required', 'minlength' => '3', 'maxlength' => '35');
-            echo self::withError('contactName', $attributes, static fn (array $a): string => (new self())->text('contactName', $value, $a));
-
-            return true;
+            return self::wordsText('contact_name', 'contactName', $value, array('required' => 'required', 'minlength' => '3', 'maxlength' => '35'));
         }
-        parent::generic_input_text('contactName', $value);
 
-        return true;
+        return self::wordsText('contact_name', 'contactName', $value);
     }
 
     /**
@@ -940,12 +967,7 @@ class ItemForm extends Form
         if (Session::getInstance()->_getForm('contactEmail') != '') {
             $item['s_contact_email'] = Session::getInstance()->_getForm('contactEmail');
         }
-        parent::generic_input_text(
-            'contactEmail',
-            isset($item['s_contact_email']) ? $item['s_contact_email'] : null
-        );
-
-        return true;
+        return self::wordsText('contact_email', 'contactEmail', isset($item['s_contact_email']) ? $item['s_contact_email'] : null);
     }
 
     /**
@@ -957,18 +979,18 @@ class ItemForm extends Form
      */
     public static function contact_phone_text($item = null)
     {
+        if (osc_item_form_mode('contact_phone') === 'off') {
+            return true;
+        }
         if ($item == null) {
             $item = osc_item();
         }
         if (Session::getInstance()->_getForm('contactPhone') != '') {
             $item['s_contact_phone'] = Session::getInstance()->_getForm('contactPhone');
         }
-        parent::generic_input_text(
-            'contactPhone',
-            isset($item['s_contact_phone']) ? $item['s_contact_phone'] : null
-        );
+        $attributes = osc_item_form_mode('contact_phone') === 'required' ? array('required' => 'required') : array();
 
-        return true;
+        return self::wordsText('contact_phone', 'contactPhone', isset($item['s_contact_phone']) ? $item['s_contact_phone'] : null, $attributes);
     }
     // NOTHING TO DO
 
@@ -1398,6 +1420,9 @@ class ItemForm extends Form
      */
     public static function photos($resources = null)
     {
+        if (osc_item_form_mode('photos') === 'off') {
+            return;
+        }
         if ($resources == null) {
             $resources = osc_get_item_resources();
         }
@@ -1729,7 +1754,7 @@ class ItemForm extends Form
      */
     private static function nameRequired(): bool
     {
-        return osc_item_contact_name_required() && !osc_is_web_user_logged_in() && !osc_is_edit_page();
+        return osc_item_form_mode('contact_name') === 'required' && !osc_is_web_user_logged_in() && !osc_is_edit_page();
     }
 
     /**
@@ -1759,6 +1784,9 @@ class ItemForm extends Form
      */
     public static function ajax_photos($resources = null)
     {
+        if (osc_item_form_mode('photos') === 'off') {
+            return;
+        }
         // Core enqueues both from the head for the publish and edit routes. These
         // cover a caller somewhere else: the script still lands (scripts print in
         // the footer), the stylesheet only if the head has not been flushed yet.
@@ -1791,6 +1819,7 @@ class ItemForm extends Form
         $maxImages         = self::maxImagesForForm();
         $isAdd             = Params::getParam('action') === 'item_add';
         $secret            = Params::getParamString('secret');
+        $help              = osc_item_form_help('photos');
         ?>
         <div class="osc-uploader" id="osc-uploader">
             <div class="osc-uploader-grid">
@@ -1816,11 +1845,12 @@ class ItemForm extends Form
                 <?php } ?>
             </div>
             <label class="osc-uploader-drop">
-                <input type="file" class="osc-uploader-input" multiple accept="<?php echo osc_esc_html($acceptAttr); ?>">
+                <input type="file" class="osc-uploader-input" multiple accept="<?php echo osc_esc_html($acceptAttr); ?>"<?php echo $help !== '' ? ' aria-describedby="osc-uploader-help"' : ''; ?>>
                 <span><?php _e('Click, or drop images here, to upload'); ?></span>
             </label>
             <div class="osc-uploader-errors"></div>
         </div>
+        <?php echo $help !== '' ? parent::helpLine('osc-uploader-help', $help) : ''; ?>
         <script>
             (function () {
                 // osc-uploader.js is printed in the footer (self-enqueued above), so wait

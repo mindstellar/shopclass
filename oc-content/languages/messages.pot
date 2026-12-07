@@ -421,6 +421,10 @@ msgid "Add a description (%s)."
 msgstr ""
 
 #: oc-includes/classes/listing/ListingValidator.php
+msgid "Add a phone number."
+msgstr ""
+
+#: oc-includes/classes/listing/ListingValidator.php
 msgid "Add a price."
 msgstr ""
 
@@ -1793,6 +1797,7 @@ msgstr ""
 msgid "Loading…"
 msgstr ""
 
+#: oc-includes/classes/location/PlaceField.php
 #: oc-includes/osclass/gui/account/user-profile-content.php
 #: oc-includes/osclass/gui/parts/place-field.php
 msgid "Location"

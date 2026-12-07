@@ -164,3 +164,85 @@ When **Only places from the list** refuses a save, the error is one entry on
 entry is on `/country`, `/region` or `/city`, whichever level failed, and shows under that
 level as `{id}-{level}-error`. The helper prints it itself; a theme that prints its own errors reads it with `osc_form_error('/city')`.
 With the option off, typed text is accepted and the field only suggests; the ids are then not checked against each other.
+
+## Words for the post form
+
+An admin can set a label, help text and placeholder for each built-in listing field
+(Forms → Manage forms → Listing basics). The field names are `title`, `description`, `price`,
+`photos`, `location`, `contact_name`, `contact_email` and `contact_phone`.
+
+```php
+<label for="title"><?php echo osc_esc_html(osc_item_form_label('title', __('Title', 'mytheme'))); ?></label>
+```
+
+- `osc_item_form_label($name, $default = '')` returns the saved label, else `$default`, else core's own label.
+- `osc_item_form_help($name)` and `osc_item_form_placeholder($name)` return the saved text, or `''`.
+
+All three return plain text in the page language. Escape it on output.
+
+`ItemForm` prints the placeholder and the help line itself, so a theme that uses its
+inputs and `osc_place_field()` needs no extra markup. The help line is
+`<p class="form-text osc-field-help" id="{control id}-help">` right after the control, and the control's
+`aria-describedby` points to it, joined with the error line's id after a refused submit.
+Photos help sits under the uploader with the id `osc-uploader-help`. Location help follows
+the place field's own hint, with the id `{field id}-help`.
+Style `.osc-field-help`. With nothing saved the markup is unchanged, so a theme
+that never calls these helpers works as before.
+
+### Required, optional or off
+
+`osc_item_form_mode($name)` returns `'required'`, `'optional'` or `'off'` for a built-in
+field (Forms → Manage forms → Listing basics). `ItemForm` prints nothing for an Off
+field and marks a Required one, so a theme that uses its inputs needs no change. A theme
+that prints its own label or markup around an input should skip it when the mode is `off`:
+
+```php
+<?php if (osc_item_form_mode('contact_phone') !== 'off') { ?>
+    <label for="contactPhone"><?php echo osc_esc_html(osc_item_form_label('contact_phone', __('Phone', 'mytheme'))); ?></label>
+    <?php ItemForm::contact_phone_text(); ?>
+<?php } ?>
+```
+
+Title, description and contact e-mail are always `required`. The older helpers such as
+`osc_price_enabled_at_items()` still answer, and agree with the mode: saving a mode
+also writes their old settings. A plugin that changes a mode should do the same through
+`(new \mindstellar\form\slot\FormSlotStore())->saveRules('listing', $name, ['mode' => $mode])`;
+setting the old preferences alone leaves the two out of step.
+
+### Printing the fields
+
+`osc_item_form_field($name, $args = [])` prints one built-in field: its wrapper, label (with a Required mark),
+the control, help and error. It prints nothing when the field is Off. `osc_item_form_fields($names = [], $args = [])`
+prints several in the admin's order (all of them when `$names` is empty).
+
+```php
+$sf = ['class' => 'sf-field', 'req_class' => 'sf-req', 'hint_class' => 'sf-field__hint'];
+
+// one section of the form
+osc_item_form_fields(['title', 'description', 'price', 'photos'], $sf);
+
+// one field
+osc_item_form_field('contact_phone', $sf);
+```
+
+`$args` takes `class`, `label_class`, `req_class`, `hint_class` and `item` (the row when editing).
+Price and Photos also stay hidden while they are turned off in the site settings.
+Each built-in field belongs to a group: General information (title, description, price, photos), Listing location
+(location) or Your contact information (contact name, e-mail, phone). The admin orders fields only inside their group,
+so print the groups one after the other and the order always matches the admin.
+
+`osc_item_form_fields()` fires the custom-field and plugin hook once, right after Description, when Description is
+printed. A `$names` list without `description` prints no custom or plugin fields, so put Description in the section
+that should hold them. Plugin output on the `item_form` and `item_edit` hooks therefore shows after Description, not
+at the end of the form. Do not call `ItemForm::plugin_post_item()` or `plugin_edit_item()` as well. For a signed-in poster it skips
+contact name and e-mail. The category, captcha and submit button stay in the theme. The `ItemForm` methods are unchanged,
+so a theme that calls them directly keeps working.
+
+Every field wrapper, built-in and custom, has the block class `oe-item-field` and carries `oe-item-field--full` or `oe-item-field--half`,
+then the CSS classes the admin typed. The width is the admin's choice, else the field's declared default
+(`'width'` in the slot declaration, or `'width'` on `osc_register_field_type()`; one of `full` or `half`, default `full`;
+a type with any other width gets `full`). A slot may also declare a default `'class'`. On admin screens a custom field's
+wrapper stays plain `meta`, and `osc_item_form_field()` is for the front-end post form only. A theme that ignores the classes
+keeps one field per row, and Storefront lays half fields out in two columns on wide screens.
+
+`osc_register_form_slot()` declares the built-in fields. It is core only in 7.2; a call from a plugin or theme is logged and ignored.

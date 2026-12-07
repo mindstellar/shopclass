@@ -32,7 +32,8 @@ listings yet. Creating the form is only half the job.
 ## Creating a form
 
 **Forms → Manage forms** is a two-panel builder: your forms on the left,
-your reusable fields on the right.
+your reusable fields on the right. The first card on the left is
+[Listing basics](#listing-basics), the built-in fields; your own forms follow it.
 
 ![The Forms admin screen: a Vehicle Details form on the left holding Make, Model, Year, Mileage, Fuel Type, Transmission and Condition, beside a panel of reusable fields on the right.](../images/forms/forms-builder.png)
 
@@ -44,6 +45,83 @@ your reusable fields on the right.
 4. Open the form's **settings** (the gear icon) to attach it to the
    categories it applies to. Each form shows its **Applies to:** line
    underneath.
+
+## Listing basics
+
+The first card in **Forms → Manage forms** is **Listing basics**. It covers the
+fields every listing has: Title, Description, Price, Photos, Location, and the
+contact Name, E-mail and Phone. They apply to every category and cannot
+be removed.
+
+Press the edit button on a field to change its words:
+
+- **Label** replaces the field's name on the form.
+- **Help text** is one short line under the field, such as "Say what it is and
+  its condition."
+- **Placeholder** is an example shown inside the empty box. Photos has no
+  placeholder.
+
+Each word is saved per language. Leave a box empty to use the default. A
+language with no words of its own uses the site language's words.
+
+The words show on the post form and on the admin's Add and Edit listing screen.
+Help text and placeholders reach every theme. Labels need a theme that reads
+them: Storefront does; another theme keeps its own field names. On Location, the
+help text is an extra line under the built-in hint, and the placeholder shows
+only when the location is one search box.
+
+### Order of the fields
+
+Listing basics shows three groups: General information, Listing location and Your contact information. Drag a
+field by its grip, or focus the grip and use the arrow keys, to move it inside its group. Fields do not move
+between groups. The order shows on the post form of themes that read it, such as Storefront, which keeps its
+sections and orders the fields inside each. Your custom fields come right after Description.
+
+### Width and CSS class
+
+Every field's panel, built-in or custom, has a **Width** (Auto, Full or Half) and a **CSS class** box.
+Auto means the default: built-in fields have their own (Price, Name, E-mail and Phone are Half), and a custom
+field takes its width from its type (Text, Number, Dropdown and similar are Half; Text area, URL and Date range are Full).
+Pick Full or Half to override it; pick Auto to go back.
+
+The CSS class box takes class names separated by spaces. Letters, digits, `-` and `_` are allowed, and a name
+must start with a letter. Anything else is dropped when you save, repeated names are removed, and the list is
+cut to 100 characters. Your theme decides what the width means:
+Storefront puts Half fields side by side on wide screens and stacks everything on phones. Themes that do not
+read the width keep one field per row. Width and class apply to the post form, not to the admin's Add and Edit listing screen.
+
+### Required, Optional or Off
+
+Each field's panel has **Show this field**. It offers only the choices that make
+sense for that field:
+
+| Field | Choices |
+|---|---|
+| Title, Description, E-mail | Always Required. |
+| Price, Photos, Name, Phone | Required, Optional (the default) or Off. |
+| Location | Required or Optional (the default). Required also asks how much: country, country and region, or country, region and city. |
+
+The card shows the choice on each field. Required refuses a listing without the
+field from the web form, the admin, the API and imports. Two exceptions:
+
+- A Required contact name applies only to a listing with no owner, such as a
+  guest's. A signed-in poster's listing takes the account name.
+- A category set to take no price never needs one.
+
+On Location, a city typed by hand counts as given, unless **Only places from the
+list** is on in Listings → Settings.
+
+**Off** means the post form does not ask for it. A new listing then has no phone,
+and its contact name is saved as "Anonymous" unless it has an owner. Listings
+already posted keep what they hold, and an admin editing one still sees the
+value. Price and Photos Off also hide those on the site, as the old Listings →
+Settings choice did. Your own settings carry over when you update.
+
+A theme with no phone box cannot collect a Required phone, so posting is
+blocked until the theme prints one.
+
+The photo minimum stays in **Listings → Settings**; it applies while Photos is
+Required.
 
 ## Field types
 

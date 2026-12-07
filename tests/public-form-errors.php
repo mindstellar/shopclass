@@ -34,6 +34,17 @@ if (!function_exists('_m')) {
         return $key;
     }
 }
+foreach (array('osc_item_form_help', 'osc_item_form_placeholder') as $wordsFn) {
+    if (!function_exists($wordsFn)) {
+        eval('function ' . $wordsFn . '(string $name): string { return \'\'; }');
+    }
+}
+if (!function_exists('osc_item_form_mode')) {
+    function osc_item_form_mode(string $name): string
+    {
+        return 'optional';
+    }
+}
 if (!function_exists('osc_add_flash_error_message')) {
     function osc_add_flash_error_message($msg)
     {
@@ -68,6 +79,12 @@ if (!function_exists('osc_item_required_location')) {
     function osc_item_required_location(): string
     {
         return 'none';
+    }
+}
+if (!function_exists('osc_get_preference')) {
+    function osc_get_preference($key, $section = 'osclass')
+    {
+        return '';
     }
 }
 if (!function_exists('osc_item_place_from_list')) {
