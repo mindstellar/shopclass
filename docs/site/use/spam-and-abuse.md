@@ -153,6 +153,11 @@ away for 30 days. One message per address can wait at a time. A file can be
 attached only once the address is confirmed. The site's own contact form works
 the same way.
 
+**Switching confirmation off.** Settings → General → Contact Settings has *Guests
+confirm their e-mail before a message is sent*. Turn it off only if your mail
+delivery is unreliable: messages then send at once and files can be attached by
+anyone. Bans, rate limits, captcha and spam checks still apply.
+
 **Mail from your contact form** ends with *Report the sender* too. It bans the
 address from the whole site for good: sign-in, posting and messages. Only a
 signed-in admin can use it; anyone else is asked to sign in first.

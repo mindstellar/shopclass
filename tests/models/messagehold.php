@@ -280,6 +280,35 @@ if (!defined('DEMO')) {
     pin('a retry mails the link at once', $mails + 1, count($GLOBALS['held_mail']));
 }
 
+harness_section('MessageHold: guest confirmation switched off');
+
+unset($_COOKIE['osc_msg_trust']);
+$guestDefault = osc_guest_message_confirm();
+pin('confirmation is on until it is saved off', true, $guestDefault);
+$offBefore = array(count($sent), $jobs(), count($GLOBALS['held_mail']));
+osc_set_preference('guest_message_confirm', '0', 'osclass', 'BOOLEAN');
+osc_reset_preferences();
+pin('the helper reads off', false, osc_guest_message_confirm());
+pin('a guest user message is sent at once', true, MessageHold::deliver('user_contact', 'nobody@example.test', array('message' => 'Straight out') + $args));
+pin('the member got it', $offBefore[0] + 1, count($sent));
+pin('no job was held', $offBefore[1], $jobs());
+pin('no confirm mail went out', $offBefore[2], count($GLOBALS['held_mail']));
+if (!defined('DEMO')) {
+    pin(
+        'a guest message to the site is sent at once too',
+        true,
+        MessageHold::deliver('site_contact', 'nobody@example.test', array('params' => array('to' => 'owner@example.test', 'subject' => 'Hi', 'body' => 'Hello')))
+    );
+}
+pin('and held nothing', $offBefore[1], $jobs());
+pin('a file from a guest is allowed', null, MessageHold::attachmentError('nobody@example.test', array('path' => '/x')));
+pin('a refused file is still refused', true, MessageHold::attachmentError('nobody@example.test', false) !== null);
+osc_set_preference('guest_message_confirm', '1', 'osclass', 'BOOLEAN');
+osc_reset_preferences();
+pin('switched back on, a guest message waits again', false, MessageHold::deliver('user_contact', 'nobody@example.test', $args));
+pin('one job is held', $offBefore[1] + 1, $jobs());
+pin('and a guest file is refused', true, MessageHold::attachmentError('nobody@example.test', array('path' => '/x')) !== null);
+
 harness_section('JobQueue: keep_existing leaves a waiting job alone');
 
 $queue = \mindstellar\job\JobQueue::getInstance();

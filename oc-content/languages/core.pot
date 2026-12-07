@@ -4554,6 +4554,13 @@ msgstr ""
 msgid "Contact email"
 msgstr ""
 
+#: oc-includes/classes/admin/form/MainSettingsScreen.php
+msgid ""
+"Contact forms are open to anyone, so a guest could type someone else's "
+"address. The confirmation proves the address is theirs. Switch it off only "
+"if your mail delivery is unreliable."
+msgstr ""
+
 #: oc-includes/osclass/classes/EmailVariables.php
 msgid "Contact name"
 msgstr ""
@@ -7355,6 +7362,14 @@ msgstr ""
 msgid ""
 "Grouped fields inherit their categories from the group and render as a "
 "section."
+msgstr ""
+
+#: oc-includes/classes/admin/form/MainSettingsScreen.php
+msgid "Guest messages"
+msgstr ""
+
+#: oc-includes/classes/admin/form/MainSettingsScreen.php
+msgid "Guests confirm their e-mail before a message is sent"
 msgstr ""
 
 #: oc-admin/themes/modern/appearance/add_widget.php

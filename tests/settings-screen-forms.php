@@ -548,6 +548,7 @@ pin(
         'selectable_parent_categories' => 'osclass/selectable_parent_categories',
         'enabled_attachment'           => 'osclass/contact_attachment',
         'attachment_max_mb'            => 'osclass/attachment_max_mb',
+        'guest_message_confirm'        => 'osclass/guest_message_confirm',
         'auto_cron'                    => 'osclass/auto_cron',
         'map_type'                     => 'osclass/map_type',
         'googlemaps_api_key'           => 'osclass/googlemaps_api_key',
@@ -862,6 +863,7 @@ pin('the latest-listings count lands under the key readers use', array('9', 'INT
 pin('and the search page size under its own', array('20', 'INTEGER'), pref($admin, 'defaultResultsPerPage@search'));
 pin('the attachment switch under contact_attachment', array('1', 'BOOLEAN'), pref($admin, 'contact_attachment'));
 check('and not under the name of its control', pref($admin, 'enabled_attachment') === null);
+pin('the guest confirmation switch saves off', array('0', 'BOOLEAN'), pref($admin, 'guest_message_confirm'));
 pin('the update channel is stored as chosen', array('beta', 'STRING'), pref($admin, 'update_channel'));
 pin('the security updates switch is stored as a boolean', array('1', 'BOOLEAN'), pref($admin, 'auto_security_updates'));
 pin('a hidden date format is stored like any other value', array('Y/m/d', 'STRING'), pref($admin, 'dateFormat'));

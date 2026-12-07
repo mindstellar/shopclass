@@ -231,6 +231,16 @@ function osc_user_validation_enabled()
 }
 
 /**
+ * Whether a guest must confirm their e-mail before a contact message is sent. On unless saved as off.
+ *
+ * @return boolean
+ */
+function osc_guest_message_confirm(): bool
+{
+    return (string) getPreference('guest_message_confirm') !== '0';
+}
+
+/**
  * Gets if validation for logged users is required or not
  *
  * @return boolean
