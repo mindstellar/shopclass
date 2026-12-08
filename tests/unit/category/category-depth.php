@@ -15,56 +15,37 @@
  * DB-free.  Usage: php tests/unit/category/category-depth.php
  */
 
-define('ABS_PATH', dirname(__DIR__, 3) . '/');
+define('OC_ADMIN', true);
 
-require ABS_PATH . 'oc-includes/vendor/autoload.php';
+require_once __DIR__ . '/../../lib/boot.php';
 require_once __DIR__ . '/../../lib/harness.php';
-
-$state = array('declared' => false, 'api' => false, 'prefs' => array(), 'writes' => 0);
-
-function osc_theme_supports(string $feature)
-{
-    global $state;
-
-    return $feature === 'category-depth' ? $state['declared'] : false;
-}
-
-function osc_is_api_request(): bool
-{
-    global $state;
-
-    return $state['api'];
-}
-
-function osc_get_preference($key, $section = 'osclass')
-{
-    global $state;
-
-    return $state['prefs'][$key] ?? '';
-}
-
-function osc_set_preference($key, $value = '', $section = 'osclass', $type = 'STRING')
-{
-    global $state;
-    $state['prefs'][$key] = $value;
-    $state['writes']++;
-
-    return true;
-}
-
-function osc_themes_path()
-{
-    return $GLOBALS['themes_path'] ?? '/nonexistent/';
-}
-
-function osc_add_hook($hook, $callback, $priority = 5)
-{
-    global $state;
-    $state['hooks'][$hook][] = $callback;
-}
 
 use mindstellar\category\CategoryDepth;
 use mindstellar\category\CategoryTree;
+
+/** What the active theme declares; false withdraws it. */
+function declared($depth): void
+{
+    $depth === false ? osc_remove_theme_support('category-depth') : osc_add_theme_support('category-depth', $depth);
+}
+
+/** Whether the request is one to the API. */
+function to_api(bool $api): void
+{
+    $_GET = $api ? array('page' => 'api') : array();
+    Params::init();
+}
+
+/** The stored limit and, since the last call, how often a setting was written. */
+$stored = static fn (): ?string => array_column(Preference::getInstance()->findBySection('osclass') ?: array(), 's_value', 's_name')['category_depth'] ?? null;
+$writes = static function (): int {
+    static $before = 0;
+    $now    = Preference::revision();
+    $since  = $now - $before;
+    $before = $now;
+
+    return $since;
+};
 
 // 1-2-3-4-5 chain; 10-11-12; 20-21 (height 2); 40-41-42-43-44 chain
 $tree = new CategoryTree(array(
@@ -76,17 +57,17 @@ $tree = new CategoryTree(array(
 
 harness_section('reading the limit');
 foreach (array(false, '3', 0, -1, true, array(3), 2.0) as $bad) {
-    $state['declared'] = $bad;
+    declared($bad);
     pin('not a limit: ' . harness_export($bad), null, CategoryDepth::limit());
 }
-$state['declared'] = 3;
+declared(3);
 pin('int 3', 3, CategoryDepth::limit());
-$state['declared'] = false;
+declared(false);
 pin('nothing declared, everything allowed', true, CategoryDepth::allows($tree, 20, 44));
 pin('nothing declared, child allowed', true, CategoryDepth::allowsChild($tree, 44));
 
 harness_section('limit 3');
-$state['declared'] = 3;
+declared(3);
 pin('child of a level-3 parent refused', false, CategoryDepth::allowsChild($tree, 12));
 pin('child of a level-2 parent allowed', true, CategoryDepth::allowsChild($tree, 11));
 pin('top-level child allowed', true, CategoryDepth::allowsChild($tree, null));
@@ -101,55 +82,46 @@ pin('level-5 leaf to level 6 refused', false, CategoryDepth::allows($tree, 5, 44
 pin('deep chain to the top', true, CategoryDepth::allows($tree, 41, null));
 
 harness_section('the API reads the stored copy');
-$state['api']      = true;
-$state['declared'] = 2;
+to_api(true);
+declared(2);
 pin('nothing stored, no limit', null, CategoryDepth::limit());
-$state['prefs']['category_depth'] = '4';
+osc_set_preference('category_depth', '4');
 pin('stored 4', 4, CategoryDepth::limit());
-$state['prefs']['category_depth'] = 'x';
+osc_set_preference('category_depth', 'x');
 pin('junk stored', null, CategoryDepth::limit());
-$state['prefs']['category_depth'] = '0';
+osc_set_preference('category_depth', '0');
 pin('zero stored', null, CategoryDepth::limit());
-$state['api'] = false;
+to_api(false);
 
 harness_section('sync');
-$state['prefs'] = array();
-$state['writes'] = 0;
-$state['declared'] = 3;
+osc_set_preference('category_depth', '');
+declared(3);
+$writes();
 CategoryDepth::sync();
-pin('stored', '3', $state['prefs']['category_depth'] ?? null);
+pin('stored', '3', $stored());
 CategoryDepth::sync();
-pin('same value written once', 1, $state['writes']);
-$state['declared'] = false;
+pin('same value written once', 1, $writes());
+declared(false);
 CategoryDepth::sync();
-pin('theme dropped the limit, stored empty', '', $state['prefs']['category_depth']);
-pin('second write', 2, $state['writes']);
-$state['api'] = true;
-$state['declared'] = 5;
+pin('theme dropped the limit, stored empty', '', $stored());
+pin('second write', 1, $writes());
+to_api(true);
+declared(5);
 CategoryDepth::sync();
-pin('no write on an API request', 2, $state['writes']);
+pin('no write on an API request', 0, $writes());
 
 harness_section('admin requests save the theme depth');
-// functions.php cannot load on its own here, so its admin block is lifted out and run.
-$src = (string) file_get_contents(ABS_PATH . 'oc-includes/osclass/functions.php');
-$ok  = preg_match("/if \\(defined\\('OC_ADMIN'\\) && OC_ADMIN\\) \\{(.*?)\n\\}/s", $src, $m);
-pin('functions.php has the admin-only block', 1, $ok);
-define('OC_ADMIN', true);
-$state['hooks'] = array();
-eval($m[1] ?? '');
-$synced = $state['hooks']['after_init_web_theme'] ?? array();
-pin('after_init_web_theme runs CategoryDepth::sync', array(array(CategoryDepth::class, 'sync')), $synced);
-$state['api']      = false;
-$state['prefs']    = array();
-$state['declared'] = 3;
-foreach ($synced as $callback) {
-    $callback();
-}
-pin('a theme declaring 3 stores 3', '3', $state['prefs']['category_depth'] ?? null);
+to_api(false);
+declared(3);
+check('after_init_web_theme runs CategoryDepth::sync', in_array(array(CategoryDepth::class, 'sync'), Plugins::callbacks('after_init_web_theme'), true));
+osc_run_hook('after_init_web_theme');
+pin('a theme declaring 3 stores 3', '3', $stored());
+$public = 'require ' . var_export(__DIR__ . '/../../lib/boot.php', true) . '; osc_add_theme_support("category-depth", 3);'
+    . ' osc_run_hook("after_init_web_theme"); echo "stored:", osc_get_preference("category_depth");';
+pin('a page of the public site does not', 'stored:', (string) shell_exec(escapeshellarg(PHP_BINARY) . ' -r ' . escapeshellarg($public) . ' 2>&1'));
 
 harness_section('a theme switch stores the new limit');
-$dir = sys_get_temp_dir() . '/cat-depth-' . getmypid();
-@mkdir($dir, 0700, true);
+$dir = rtrim(osc_themes_path(), '/');
 file_put_contents($dir . '/child.php', "<?php\n// osc_add_theme_support('category-depth', 9);\nosc_add_theme_support( 'category-depth' , 2 );\n");
 file_put_contents($dir . '/parent.php', "<?php\nosc_add_theme_support('category-depth', 4);\n");
 file_put_contents($dir . '/runtime.php', "<?php\nosc_add_theme_support('category-depth', get_depth());\n");
@@ -163,21 +135,18 @@ foreach (array('kid' => "Parent Theme: base\n", 'base' => '') as $slug => $head)
     file_put_contents($dir . '/' . $slug . '/index.php', "<?php\n/*\nTheme Name: " . $slug . "\n" . $head . "*/\n");
 }
 file_put_contents($dir . '/base/functions.php', "<?php\nosc_add_theme_support('category-depth', 3);\n");
-$GLOBALS['themes_path'] = $dir . '/';
-$state['prefs']  = array('category_depth' => '');
-$state['writes'] = 0;
+osc_set_preference('category_depth', '');
+$writes();
 CategoryDepth::activated('kid');
-pin('activating a child theme stores its parent\'s limit', '3', $state['prefs']['category_depth']);
+pin('activating a child theme stores its parent\'s limit', '3', $stored());
 CategoryDepth::activated('kid');
-pin('...and writes once', 1, $state['writes']);
+pin('...and writes once', 1, $writes());
 CategoryDepth::activated('base');
-pin('switching to the same limit writes nothing', 1, $state['writes']);
+pin('switching to the same limit writes nothing', 0, $writes());
 file_put_contents($dir . '/kid/functions.php', "<?php\n");
 file_put_contents($dir . '/base/functions.php', "<?php\n");
 CategoryDepth::activated('kid');
-pin('a theme with no limit clears it', ['', 2], [$state['prefs']['category_depth'], $state['writes']]);
-exec('rm -rf ' . escapeshellarg($dir));
-$code = harness_code_only((string) file_get_contents(ABS_PATH . 'oc-includes/osclass/functions.php'));
-check('theme_activate runs CategoryDepth::activated on every request', preg_match("/^osc_add_hook\\('theme_activate', array\\(\\\\mindstellar\\\\category\\\\CategoryDepth::class, 'activated'\\)\\);$/m", $code) === 1);
+pin('a theme with no limit clears it', ['', 1], [$stored(), $writes()]);
+check('theme_activate runs CategoryDepth::activated on every request', in_array(array(CategoryDepth::class, 'activated'), Plugins::callbacks('theme_activate'), true));
 
 exit(harness_result());

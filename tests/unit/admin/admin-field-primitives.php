@@ -28,37 +28,8 @@
  * Usage:  php tests/unit/admin/admin-field-primitives.php
  */
 
-if (!defined('ABS_PATH')) {
-    define('ABS_PATH', dirname(__DIR__, 3) . DIRECTORY_SEPARATOR);
-}
-
-require_once dirname(__DIR__, 3) . '/oc-includes/vendor/autoload.php';
+require_once __DIR__ . '/../../lib/boot.php';
 require_once __DIR__ . '/../../lib/harness.php';
-require_once ABS_PATH . 'oc-includes/osclass/helpers/hSanitize.php';
-
-require_once __DIR__ . '/../../lib/stubs.php';
-
-if (!class_exists('Params')) {
-    class Params
-    {
-        public static function getParam($key, $a = false, $b = true)
-        {
-            return $GLOBALS['params'][$key] ?? '';
-        }
-    }
-}
-
-function osc_admin_base_url($index = false)
-{
-    return 'https://example.test/oc-admin/index.php';
-}
-
-// For osc_tinymce_config(), which a richtext field's configuration comes from.
-require_once ABS_PATH . 'oc-includes/osclass/helpers/hUtils.php';
-
-require_once ABS_PATH . 'oc-includes/classes/admin/ui/Field.php';
-require_once ABS_PATH . 'oc-includes/classes/admin/ui/Form.php';
-require_once ABS_PATH . 'oc-includes/osclass/helpers/hAdminUi.php';
 
 /** Capture what a helper prints. */
 function render(callable $fn): string
@@ -444,7 +415,7 @@ $html = render(static function () {
     osc_admin_form_open(array('action' => 'comments_post', 'page' => 'settings', 'name' => 'comments_form'));
     osc_admin_form_close(array());
 });
-emits('opens a post form', $html, '<form action="https://example.test/oc-admin/index.php" method="post" name="comments_form">');
+emits('opens a post form', $html, '<form action="http://localhost/oc-admin/index.php" method="post" name="comments_form">');
 // The route a form posts to was a pair of hidden fields every screen wrote for itself.
 emits('carries the page it posts to', $html, '<input type="hidden" name="page" value="settings"/>');
 emits('and the action', $html, '<input type="hidden" name="action" value="comments_post"/>');
@@ -586,8 +557,6 @@ emits('a field with no row label still labels the row with its own', $html, '<la
 harness_section('the length hint, and the mirror it depends on');
 // Field keeps its own copy of the purified-type list so a markup primitive need not load
 // the settings registry. The copy is only safe while it stays a copy.
-require_once ABS_PATH . 'oc-includes/classes/core/base/Registry.php';
-require_once ABS_PATH . 'oc-includes/classes/core/settings/SettingsPageRegistry.php';
 $mirror = new ReflectionClassConstant('mindstellar\\admin\\ui\\Field', 'PURIFIED_TYPES');
 pin(
     'Field\'s purified-type list still matches the registry it mirrors',

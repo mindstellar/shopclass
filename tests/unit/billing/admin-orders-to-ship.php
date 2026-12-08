@@ -16,110 +16,24 @@
  * Usage: php tests/unit/billing/admin-orders-to-ship.php
  */
 
+define('OC_ADMIN', true);
+
+require_once __DIR__ . '/../../lib/boot.php';
 require_once __DIR__ . '/../../lib/harness.php';
-require_once __DIR__ . '/../../lib/api-admin-kit.php';
+require_once __DIR__ . '/../../lib/admin-billing.php';
 
 use mindstellar\billing\Billing;
 use mindstellar\billing\Order;
 use mindstellar\billing\OrderStore;
 
-$admin = api_admin_boot('osc_admin_orders_to_ship');
+$admin = admin_billing_site('osc_admin_orders_to_ship');
 $p     = DB_TABLE_PREFIX;
+$tom   = seed_user($admin, 'tom', 'tom@example.test');
 
-seed_locale($admin);
-seed_currency($admin);
-$tom = seed_user($admin, 'tom', 'tom@example.test');
-foreach (['enabled_users' => '1', 'language' => 'en_US', 'currency' => 'USD', 'billing_enabled' => '1', 'billing_currency' => 'USD'] as $k => $v) {
-    Preference::getInstance()->set($k, $v);
-}
-scratchdb_forget_cache();
-osc_reset_preferences();
-
-if (!defined('OC_ADMIN')) {
-    define('OC_ADMIN', true);
-}
-foreach (['_e' => 'echo $key;', '_n' => 'return $key;'] as $fn => $body) {
-    if (!function_exists($fn)) {
-        eval('function ' . $fn . '($key, $plural = "", $n = 0) { ' . $body . ' }');
-    }
-}
-if (!function_exists('osc_admin_base_url')) {
-    function osc_admin_base_url($index = false)
-    {
-        return 'https://example.test/oc-admin/' . ($index ? 'index.php' : '');
-    }
-}
-if (!function_exists('osc_current_admin_locale')) {
-    function osc_current_admin_locale()
-    {
-        return 'en_US';
-    }
-}
-if (!function_exists('osc_current_admin_theme_path')) {
-    function osc_current_admin_theme_path($file = '')
-    {
-    }
-}
-foreach (array('error', 'ok', 'warning', 'info') as $kind) {
-    if (!function_exists('osc_add_flash_' . $kind . '_message')) {
-        eval('function osc_add_flash_' . $kind . '_message($msg, $section = "pubMessages") {'
-             . '$GLOBALS["flashes"][] = "' . $kind . ':" . $msg; }');
-    }
-}
-require_once ABS_PATH . 'oc-admin/themes/modern/parts/ui.php';
-require_once ABS_PATH . 'oc-includes/osclass/helpers/hSanitize.php';
-require_once ABS_PATH . 'oc-includes/osclass/helpers/hValidate.php';
-require_once ABS_PATH . 'oc-includes/osclass/helpers/hAdminUi.php';
-require_once ABS_PATH . 'oc-includes/osclass/helpers/hUtils.php';
-
-/** The base controller, stubbed: redirects are recorded, and the view is drawn into the output. */
-class AdminSecBaseModel
-{
-    protected $action;
-
-    protected $page;
-
-    public function __construct()
-    {
-        $this->action = Params::getParam('action');
-        $this->page   = Params::getParam('page');
-    }
-
-    public function doModel()
-    {
-    }
-
-    public function redirectTo($url, $code = null)
-    {
-        $GLOBALS['redirects'][] = $url;
-    }
-
-    public function _exportVariableToView($key, $value)
-    {
-        View::getInstance()->_exportVariableToView($key, $value);
-    }
-
-    public function doView($view)
-    {
-        include ABS_PATH . 'oc-admin/themes/modern/' . $view;
-    }
-}
-
-require_once ABS_PATH . 'oc-includes/osclass/classes/controller/admin/CAdminBilling.php';
-require_once ABS_PATH . 'oc-includes/osclass/classes/AdminMenu.php';
-
-require_once ABS_PATH . 'oc-includes/osclass/helpers/hBilling.php';
-
-$m    = static fn (float $units): int => (int) round($units * 1000000);
+$m     = static fn (float $units): int => (int) round($units * 1000000);
 $goods = static function (string $gateway, float $units = 10) use ($m, $tom): Order {
     return OrderStore::create($tom, $gateway, $m($units), 'USD', 0, ['_kind' => Order::KIND_GOODS, '_label' => 'Tee']);
 };
-if (!function_exists('osc_is_moderator')) {
-    function osc_is_moderator()
-    {
-        return false;
-    }
-}
 
 /** The sidebar entries Billing and Orders, as the menu holds them. */
 $menu = static function (): array {

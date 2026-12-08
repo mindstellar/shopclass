@@ -15,18 +15,11 @@
  * DB-free, with a fake fetcher.  Usage: php tests/unit/install/install-fallback-theme.php
  */
 
-define('ABS_PATH', dirname(__DIR__, 3) . '/');
-define('LIB_PATH', ABS_PATH . 'oc-includes/');
 define('OSCLASS_VERSION', '7.1.0');
 define('CONTENT_PATH', sys_get_temp_dir() . '/fallback-theme-' . getmypid() . '/');
 mkdir(CONTENT_PATH . 'themes', 0777, true);
 
-function __($text)
-{
-    return $text;
-}
-
-require_once LIB_PATH . 'vendor/autoload.php';
+require_once __DIR__ . '/../../lib/boot.php';
 require_once __DIR__ . '/../../lib/harness.php';
 require_once LIB_PATH . 'osclass/install-functions.php';
 

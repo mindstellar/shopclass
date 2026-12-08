@@ -15,111 +15,11 @@
  * Usage: php tests/unit/form/custom-field-search-labels.php
  */
 
-define('ABS_PATH', dirname(__DIR__, 3) . '/');
-
-require ABS_PATH . 'oc-includes/vendor/autoload.php';
-require_once ABS_PATH . 'oc-includes/osclass/classes/Params.php';
+require_once __DIR__ . '/../../lib/boot.php';
 require_once __DIR__ . '/../../lib/harness.php';
-require_once __DIR__ . '/../../lib/stubs.php';
 
 error_reporting(E_ALL & ~E_DEPRECATED);
 date_default_timezone_set('UTC');
-
-/** Stored interval values, as Field::getDateIntervalByPrimaryKey() hands them over. */
-class Field
-{
-    public static function getInstance(): self
-    {
-        return new self();
-    }
-
-    public static function newInstance(): self
-    {
-        return self::getInstance();
-    }
-
-    public function getDateIntervalByPrimaryKey($itemId, $fieldId)
-    {
-        return $GLOBALS['testInterval'][$fieldId] ?? array();
-    }
-}
-
-class Session
-{
-    public static function getInstance(): self
-    {
-        return new self();
-    }
-
-    public static function newInstance(): self
-    {
-        return self::getInstance();
-    }
-
-    public function _getForm($key = '')
-    {
-        return '';
-    }
-}
-
-class Category
-{
-    public static function getInstance(): self
-    {
-        return new self();
-    }
-
-    public static function newInstance(): self
-    {
-        return self::getInstance();
-    }
-
-    public function listAll($order = true)
-    {
-        return array(
-            array('pk_i_id' => 1, 'b_price_enabled' => 1),
-            array('pk_i_id' => 2, 'b_price_enabled' => 1),
-            array('pk_i_id' => 3, 'b_price_enabled' => 0),
-        );
-    }
-}
-
-function osc_get_admin_locales()
-{
-    return array();
-}
-function osc_current_admin_locale()
-{
-    return 'en_US';
-}
-function osc_get_locales()
-{
-    return array();
-}
-function osc_current_user_locale()
-{
-    return 'en_US';
-}
-function osc_base_url($withIndex = false)
-{
-    return 'http://test.local/' . ($withIndex ? 'index.php' : '');
-}
-function osc_admin_base_url($withIndex = false)
-{
-    return 'http://test.local/oc-admin/' . ($withIndex ? 'index.php' : '');
-}
-function osc_esc_js($s)
-{
-    return addslashes((string) $s);
-}
-function osc_enqueue_script($id)
-{
-}
-function osc_enqueue_style($id)
-{
-}
-
-require_once ABS_PATH . 'oc-includes/osclass/helpers/hFields.php';
 
 $field = static function (int $id, string $slug, string $type): array {
     return array(

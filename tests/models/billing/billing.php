@@ -31,82 +31,14 @@
  *         php tests/run-models.php billing      (as part of the suite)
  */
 
+require_once __DIR__ . '/../../lib/boot.php';
 require_once __DIR__ . '/../../lib/scratchdb.php';
 require_once __DIR__ . '/../../lib/harness.php';
 
 $admin = scratchdb_session('osc_models_billing');
 scratchdb_pin_site_mode($admin, 'classifieds');
 
-// Premium::expire() and Item::updateExpirationDate() read osc_item_is_counted() and osc_isExpired().
-require_once ABS_PATH . 'oc-includes/osclass/utils.php';
-
-// hBilling.php registers the built-in features and a couple of hooks the moment it is
-// included, and Plugins::addHook() resolves the caller against PLUGINS_PATH -- the
-// same stand-in tests/models/listing/item.php uses, since hDefines.php pulls in far more than
-// this file needs.
-if (!defined('PLUGINS_PATH')) {
-    define('PLUGINS_PATH', ABS_PATH . 'oc-content/plugins/');
-}
-if (!function_exists('osc_plugins_path')) {
-    function osc_plugins_path()
-    {
-        return PLUGINS_PATH;
-    }
-}
-// The billing URL helpers delegate to the core route table; hDefines.php, where
-// osc_core_url() lives, pulls in far more than this file needs.
-if (!function_exists('osc_core_url')) {
-    function osc_core_url($name, $args = array())
-    {
-        return \mindstellar\routing\CoreRoutes::url($name, $args);
-    }
-}
-// hBilling.php also registers the wallet/buy/orders render targets, which needs
-// osc_register_render_target() from hTheme.php -- a no-op stand-in keeps that
-// registration harmless without pulling in hTheme.php.
-if (!function_exists('osc_register_render_target')) {
-    function osc_register_render_target($id, $path)
-    {
-    }
-}
-// Category's constructor branches on OC_ADMIN and reaches osc_base_url() through its
-// cache-key builder (osc_validate_category(), reached by the ItemActions::add()
-// choke-point section below, goes through Category) -- the same stand-ins
-// tests/models/listing/item.php uses for the same reason.
-if (!defined('OC_ADMIN')) {
-    define('OC_ADMIN', false);
-}
-if (!defined('WEB_PATH')) {
-    define('WEB_PATH', 'http://localhost/');
-}
-if (!defined('OSC_CACHE_TTL')) {
-    define('OSC_CACHE_TTL', 60);
-}
-if (!function_exists('osc_base_url')) {
-    function osc_base_url($with_index = false)
-    {
-        return WEB_PATH . ($with_index ? 'index.php' : '');
-    }
-}
-// The account-menu hook labels its entries with _m(), whose real definition drags in
-// the whole translation stack; the labels are not what these pins read.
-if (!function_exists('_m')) {
-    function _m($key)
-    {
-        return $key;
-    }
-}
-// Billing::refundThroughGateway() words its refusals with __(); hTranslations.php is
-// never loaded here.
-if (!function_exists('__')) {
-    function __($key, $domain = 'core')
-    {
-        return $key;
-    }
-}
-// EntitlementStore::withinFreeQuota()/canPublish() read osc_billing_free_live_listings()
-// and friends, which live here rather than in the default bootstrap requires.
-require_once __DIR__ . '/../../../oc-includes/osclass/helpers/hBilling.php';
+seed_locale($admin);
 
 use mindstellar\billing\Billing;
 use mindstellar\billing\CallbackResult;
@@ -941,7 +873,6 @@ check('registering an invalid id throws', $threw);
  * ------------------------------------------------------------------------- */
 harness_section('Premium: expiry sweep');
 
-seed_locale($admin);
 seed_country($admin);
 seed_currency($admin);
 $categoryId = seed_category($admin);
@@ -1595,20 +1526,8 @@ check(
 osc_set_preference(Billing::PREF_ENABLED, '0', Billing::PREF_GROUP, 'BOOLEAN');
 osc_reset_preferences();
 
-// Fixtures for the ItemActions::add() tests below: sanitisation/validation helpers,
-// a real (non-root) category, an item-data builder and a warnings-capturing harness,
-// all reused by more than one section from here on.
-
-// ItemActions::add() reaches sanitisation, validation and Item::updateExpirationDate()
-// -- none of hValidate.php/hSanitize.php/hSecurity.php
-// is pulled in by the requires above, unlike tests/models/listing/item.php's stand-ins, because
-// nothing else in this file needed them until now.
-require_once ABS_PATH . 'oc-includes/osclass/helpers/hValidate.php';
-require_once ABS_PATH . 'oc-includes/osclass/helpers/hSanitize.php';
-require_once ABS_PATH . 'oc-includes/osclass/helpers/hSecurity.php';
-require_once ABS_PATH . 'oc-includes/osclass/helpers/hLocale.php'; // Category::__construct() -> osc_current_user_locale()
-require_once ABS_PATH . 'oc-includes/osclass/helpers/hCache.php';  // Category::__construct() -> toTree() -> the category cache
-require_once ABS_PATH . 'oc-includes/osclass/helpers/hUsers.php';  // Log::insertLog() -> osc_logged_user_id()
+// Fixtures for the ItemActions::add() tests below: a real (non-root) category, an item-data
+// builder and a warnings-capturing harness, all reused by more than one section from here on.
 
 // osc_validate_category() requires a non-root category (or osc_selectable_parent_categories()),
 // so the fixture needs a parent, unlike $categoryId above.
@@ -1904,8 +1823,6 @@ osc_reset_preferences();
  * An importer has no form post, so 'meta' in the data stands in for the posted one.
  * ------------------------------------------------------------------------- */
 harness_section('ItemActions::add(): custom field values from the data');
-
-require_once ABS_PATH . 'oc-includes/osclass/helpers/hFields.php'; // handleMetaField() -> osc_field_type()
 
 $metaFieldId = seed_exec(
     $admin,
@@ -2721,36 +2638,7 @@ pin('the parent follows the sweep', 1, $catCount($countRoot));
  * ------------------------------------------------------------------------- */
 harness_section('Receipts');
 
-// Defined before hJobs.php, whose own copy is guarded: a test can make the queue throw.
-if (!function_exists('osc_job_enqueue')) {
-    function osc_job_enqueue(string $type, array $payload = array(), array $options = array()): int
-    {
-        if (isset($GLOBALS['enqueueThrows'])) {
-            throw $GLOBALS['enqueueThrows'];
-        }
-
-        return \mindstellar\job\JobQueue::getInstance()->enqueue($type, $payload, $options);
-    }
-}
-require_once ABS_PATH . 'oc-includes/osclass/helpers/hJobs.php';
-if (!function_exists('_osc_from_email_aux')) {
-    function _osc_from_email_aux()
-    {
-        return 'site@example.test';
-    }
-}
-foreach (array('osc_page_title' => 'Test site', 'osc_locale_dec_point' => '.', 'osc_locale_thousands_sep' => ',',
-    'osc_current_user_locale' => 'en_US') as $fn => $value) {
-    if (!function_exists($fn)) {
-        eval('function ' . $fn . '() { return ' . var_export($value, true) . '; }');
-    }
-}
-if (!function_exists('osc_format_date')) {
-    function osc_format_date($date, $format = null)
-    {
-        return substr((string) $date, 0, 10);
-    }
-}
+osc_set_preference('pageTitle', 'Test site');
 
 $mails = array();
 $mailWorks = true;
@@ -2828,27 +2716,28 @@ $crashed = OrderStore::create($userId, 'refundy', 1_000_000, 'USD', 10);
 check('a mailer that throws does not break settlement', Billing::markPaid($crashed, 'pi_receipt_3'));
 pin('and the receipt is queued', 1, $receiptJobs($crashed->getId()));
 Receipts::$mailer = $thrower;
+$jobTable = DB_TABLE_PREFIX . 't_job_queue';
 $noQueue = OrderStore::create($userId, 'refundy', 1_000_000, 'USD', 10);
 OrderStore::settle($noQueue->getId(), Order::STATUS_PAID, 'pi_receipt_4');
-$GLOBALS['enqueueThrows'] = new RuntimeException('queue down');
+$admin->query("RENAME TABLE {$jobTable} TO {$jobTable}_off");
 $escaped = null;
 try {
     Receipts::afterPaid(OrderStore::find($noQueue->getId()));
 } catch (Throwable $e) {
     $escaped = get_class($e);
 }
-unset($GLOBALS['enqueueThrows']);
+$admin->query("RENAME TABLE {$jobTable}_off TO {$jobTable}");
 pin('a queue that throws as well does not escape afterPaid()', null, $escaped);
 pin('the order stays paid', Order::STATUS_PAID, OrderStore::find($noQueue->getId())->getStatus());
 
-$GLOBALS['enqueueThrows'] = new RuntimeException('queue down');
+$admin->query("RENAME TABLE {$jobTable} TO {$jobTable}_off");
 $escaped = null;
 try {
     $settledAnyway = Billing::markPaid(OrderStore::create($userId, 'refundy', 1_000_000, 'USD', 10), 'pi_receipt_5');
 } catch (Throwable $e) {
     $escaped = get_class($e);
 }
-unset($GLOBALS['enqueueThrows']);
+$admin->query("RENAME TABLE {$jobTable}_off TO {$jobTable}");
 pin('markPaid survives a failing mailer and a failing queue', null, $escaped);
 check('and reports the order settled', !empty($settledAnyway));
 
@@ -2943,13 +2832,6 @@ osc_reset_preferences();
 Receipts::$mailer = null;
 
 harness_section('Account upgrades can be bought (issue #561)');
-
-if (!function_exists('_mn')) {
-    function _mn($single, $plural, $count)
-    {
-        return (int) $count === 1 ? $single : $plural;
-    }
-}
 
 osc_set_preference(Billing::PREF_ENABLED, '1', Billing::PREF_GROUP, 'BOOLEAN');
 $accountPrefs = array(
@@ -3081,6 +2963,8 @@ $endJobs = static function () use ($admin): array {
 
     return $out;
 };
+// The upgrades sold above queued their own.
+$admin->query('DELETE FROM ' . DB_TABLE_PREFIX . "t_job_queue WHERE s_type = '" . Premium::JOB . "'");
 $timed = seed_item($admin, $categoryId, $userId, 'Timed premium');
 (new ItemActions(true))->premium($timed, true, 3);
 $timedEnd = $admin->query('SELECT dt_premium_expiration FROM ' . DB_TABLE_PREFIX . 't_item WHERE pk_i_id = ' . $timed)->fetch_assoc()['dt_premium_expiration'];

@@ -14,9 +14,11 @@
  * Usage: php tests/unit/billing/billing-shipments-race.php
  */
 
+require_once __DIR__ . '/../../lib/boot.php';
 require_once __DIR__ . '/../../lib/harness.php';
 require_once __DIR__ . '/../../lib/api-admin-kit.php';
 require_once __DIR__ . '/../../lib/race.php';
+require_once __DIR__ . '/../../lib/mail-recorder.php';
 
 use mindstellar\billing\Order;
 use mindstellar\billing\OrderLineStore;
@@ -24,6 +26,7 @@ use mindstellar\billing\OrderStore;
 use mindstellar\billing\Shipments;
 
 $admin = api_admin_boot('osc_billing_shipments_race');
+test_record_mail();
 $p     = DB_TABLE_PREFIX;
 
 seed_locale($admin);

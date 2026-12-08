@@ -86,9 +86,9 @@ foreach (array('oc-includes/osclass', 'oc-includes/classes') as $tree) {
 }
 
 harness_section('The scan');
-pin('a namespaced class and a global one are found', array('mindstellar\base\ActionMap', 'CWebItem'), array(
+pin('a namespaced class and a global one are found', array('mindstellar\base\ActionMap', 'CWebSample'), array(
     declared_names("<?php\nnamespace mindstellar\\base;\ntrait ActionMap {}\n")[0] ?? null,
-    declared_names("<?php\nclass CWebItem extends BaseModel { function f() { return self::class; } }\n")[0] ?? null,
+    declared_names("<?php\nclass CWebSample extends BaseModel { function f() { return self::class; } }\n")[0] ?? null,
 ));
 check('the scan reads core', $seen > 500, $seen . ' declarations');
 check('and the modules in oc-includes/classes', $moved > 40, $moved . ' declarations');

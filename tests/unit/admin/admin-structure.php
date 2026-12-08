@@ -20,33 +20,10 @@ declare(strict_types=1);
 use mindstellar\admin\ui\Form;
 use mindstellar\admin\ui\PageState;
 
-if (!defined('ABS_PATH')) {
-    define('ABS_PATH', dirname(__DIR__, 3) . DIRECTORY_SEPARATOR);
-}
-if (!defined('OC_ADMIN')) {
-    define('OC_ADMIN', true);
-}
+define('OC_ADMIN', true);
 
-require_once dirname(__DIR__, 3) . '/oc-includes/vendor/autoload.php';
+require_once __DIR__ . '/../../lib/boot.php';
 require_once __DIR__ . '/../../lib/harness.php';
-require_once ABS_PATH . 'oc-includes/osclass/helpers/hSanitize.php';
-require_once __DIR__ . '/../../lib/stubs.php';
-
-class Params
-{
-    public static function getParam($key, $a = false, $b = true)
-    {
-        return '';
-    }
-}
-
-function osc_admin_base_url($index = false)
-{
-    return 'https://example.test/oc-admin/index.php';
-}
-
-require_once ABS_PATH . 'oc-includes/classes/admin/ui/Field.php';
-require_once ABS_PATH . 'oc-includes/osclass/helpers/hAdminUi.php';
 
 function render(callable $fn): string
 {

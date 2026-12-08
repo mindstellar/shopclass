@@ -15,6 +15,7 @@
  * Usage: php tests/unit/search/admin-facet-rebuild.php
  */
 
+require_once __DIR__ . '/../../lib/boot.php';
 require_once __DIR__ . '/../../lib/harness.php';
 require_once __DIR__ . '/../../lib/api-admin-kit.php';
 
@@ -26,7 +27,6 @@ $p     = DB_TABLE_PREFIX;
 
 harness_section('Status line');
 
-require_once ABS_PATH . 'oc-includes/osclass/helpers/hAdminUi.php';
 $now   = strtotime('2026-10-21 10:00:00');
 $build = static fn (int $after, string $status = 'pending', string $created = '2026-10-21 10:00:00'): array => array(
     'type' => FacetIndex::JOB_BUILD, 'status' => $status, 'payload' => array('after' => $after), 'error' => '', 'created' => $created,
@@ -107,4 +107,4 @@ $admin->query("UPDATE {$p}t_job_queue SET s_status = 'running'");
 pin('a running build is building too', 'building', DatabaseTools::facetRebuild(array()));
 $admin->query("DELETE FROM {$p}t_job_queue");
 
-harness_result();
+exit(harness_result());

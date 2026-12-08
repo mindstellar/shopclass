@@ -14,36 +14,14 @@
  * DB-backed. Usage: php tests/unit/admin/admin-cleanup-page.php
  */
 
+define('OC_ADMIN', true);
+
+require_once __DIR__ . '/../../lib/boot.php';
 require_once __DIR__ . '/../../lib/scratchdb.php';
 require_once __DIR__ . '/../../lib/harness.php';
 
 $admin = scratchdb_session('osc_admin_cleanup_page');
 
-if (!defined('PLUGINS_PATH')) {
-    define('PLUGINS_PATH', ABS_PATH . 'oc-content/plugins/');
-}
-if (!defined('OC_ADMIN')) {
-    define('OC_ADMIN', true);
-}
-foreach (['_m' => 'return $key;', '_e' => 'echo $key;'] as $fn => $body) {
-    if (!function_exists($fn)) {
-        eval('function ' . $fn . '($key, $domain = "core") { ' . $body . ' }');
-    }
-}
-foreach ([
-    'osc_admin_base_url'       => 'return "https://example.test/oc-admin/index.php";',
-    'osc_current_admin_locale' => 'return "en_US";',
-    'osc_is_moderator'         => 'return false;',
-    'osc_plugins_path'         => 'return ABS_PATH . "oc-content/plugins/";',
-] as $fn => $body) {
-    if (!function_exists($fn)) {
-        eval('function ' . $fn . '(...$a) { ' . $body . ' }');
-    }
-}
-require_once ABS_PATH . 'oc-includes/osclass/helpers/hSanitize.php';
-require_once __DIR__ . '/../../lib/stubs.php';
-require_once ABS_PATH . 'oc-includes/osclass/helpers/hSettings.php';
-require_once ABS_PATH . 'oc-includes/osclass/helpers/hAdminUi.php';
 require_once ABS_PATH . 'oc-admin/themes/modern/parts/ui.php';
 
 use mindstellar\admin\form\CleanupSettingsScreen;

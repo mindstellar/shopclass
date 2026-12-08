@@ -13,6 +13,7 @@
  * Usage: php tests/models/api/api-webhooks-messaging.php
  */
 
+require_once __DIR__ . '/../../lib/boot.php';
 require_once __DIR__ . '/../../lib/harness.php';
 require_once __DIR__ . '/../../lib/api-doubles.php';
 require_once __DIR__ . '/../../lib/api-admin-kit.php';
@@ -40,8 +41,6 @@ use mindstellar\webhook\WebhookService;
 use mindstellar\webhook\WebhookServices;
 
 $admin = api_admin_boot('osc_models_api_webhooks_messaging');
-require_once ABS_PATH . 'oc-includes/osclass/helpers/hSecurity.php';
-require_once ABS_PATH . 'oc-includes/osclass/helpers/hUsers.php';
 $p = DB_TABLE_PREFIX;
 $_SERVER['REMOTE_ADDR'] = '192.0.2.71';
 

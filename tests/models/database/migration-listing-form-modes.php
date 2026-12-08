@@ -14,6 +14,7 @@
  * Usage: php tests/models/database/migration-listing-form-modes.php
  */
 
+require_once __DIR__ . '/../../lib/boot.php';
 require_once __DIR__ . '/../../lib/harness.php';
 require_once __DIR__ . '/../../lib/api-admin-kit.php';
 
@@ -26,9 +27,6 @@ use mindstellar\form\FormSettings;
 use mindstellar\listing\form\ListingForm;
 
 $admin = api_admin_boot('osc_models_migration_listing_form_modes');
-foreach (array('hSettings', 'hAdminUi', 'hPlugins', 'hWidgets', 'hFields', 'hForms', 'hItems') as $helper) {
-    require_once ABS_PATH . "oc-includes/osclass/helpers/$helper.php";
-}
 osc_set_preference('language', 'en_US');
 ListingForm::declare();
 

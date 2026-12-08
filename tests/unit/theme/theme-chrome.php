@@ -23,63 +23,23 @@
  * DB-free. Usage:  php tests/unit/theme/theme-chrome.php
  */
 
-if (!defined('ABS_PATH')) {
-    define('ABS_PATH', dirname(__DIR__, 3) . DIRECTORY_SEPARATOR);
-}
-
+require_once __DIR__ . '/../../lib/boot.php';
 require_once __DIR__ . '/../../lib/harness.php';
-require_once ABS_PATH . 'oc-includes/classes/core/base/SharedInstance.php';
-require_once ABS_PATH . 'oc-includes/classes/core/utility/Validate.php';
-require_once ABS_PATH . 'oc-includes/classes/core/theme/ThemeSupports.php';
 
-$themeRoot = sys_get_temp_dir() . '/osc-theme-chrome-' . getmypid() . '/';
-
-/** Stands in for WebThemes::getInstance()->getCurrentThemePath(). */
-class WebThemes
-{
-    public static string $path = '';
-    /** Theme slug of the declared parent, or '' for none. */
-    public static string $parent = '';
-
-    public static function getInstance(): self
-    {
-        return new self();
-    }
-
-    public static function newInstance(): self
-    {
-        return self::getInstance();
-    }
-
-    public function getCurrentThemePath(): string
-    {
-        return self::$path;
-    }
-
-    public function getCurrentTheme(): string
-    {
-        return 'child';
-    }
-
-    /** @return array<string,string> */
-    public function loadThemeInfo($theme): array
-    {
-        return array('template' => self::$parent);
-    }
-}
-
-/** Where a parent theme's directory would live. */
-function osc_themes_path(): string
-{
-    return sys_get_temp_dir() . '/osc-theme-chrome-' . getmypid() . '-themes/';
-}
-
-require_once ABS_PATH . 'oc-includes/osclass/helpers/hTheme.php';
-
-WebThemes::$path = $themeRoot;
+$themeRoot = osc_themes_path() . 'child/';
+mkdir($themeRoot);
+/** The child theme's header names this parent, or none; the clock is moved on so the header is read again. */
+$setParent = static function (string $parent) use ($themeRoot): void {
+    static $tick = 1700000000;
+    file_put_contents($themeRoot . 'index.php', "<?php\n/*\nTheme Name: Child\n" . ($parent === '' ? '' : "Parent Theme: $parent\n") . "*/\n");
+    touch($themeRoot . 'index.php', $tick += 10);
+    clearstatcache();
+};
+$setParent('');
+WebThemes::getInstance()->setCurrentTheme('child');
 
 /**
- * Rebuild the fake theme with exactly $files present.
+ * Rebuild the theme with exactly $files present.
  *
  * @param string[] $files
  */
@@ -194,18 +154,17 @@ harness_section('a child theme inherits its parent\'s chrome');
 // its own must get the parent's, or every page it does not override renders with
 // no header at all. The bundled fallback theme is deliberately not in this walk.
 $parentRoot = osc_themes_path() . 'folio-parent/';
-if (!is_dir($parentRoot . 'common')) {
-    mkdir($parentRoot . 'common', 0777, true);
-}
+mkdir($parentRoot . 'common', 0777, true);
+file_put_contents($parentRoot . 'index.php', "<?php\n/*\nTheme Name: Folio parent\n*/\n");
 file_put_contents($parentRoot . 'common/header.php', '<?php /* parent */');
 file_put_contents($parentRoot . 'common/footer.php', '<?php /* parent */');
 
 $makeTheme(array());
 \mindstellar\theme\ThemeSupports::getInstance()->reset();
-WebThemes::$parent = '';
+$setParent('');
 check('no parent declared: still no chrome', osc_theme_chrome() === null);
 
-WebThemes::$parent = 'folio-parent';
+$setParent('folio-parent');
 $fromParent = osc_theme_chrome();
 check('the child falls back to the parent', $fromParent !== null);
 check(
@@ -228,17 +187,6 @@ check(
     'a parent-declared pair resolves in the parent directory',
     ($c = osc_theme_chrome()) !== null && strpos($c['header'], 'folio-parent/') !== false
 );
-WebThemes::$parent = '';
-
-@unlink($parentRoot . 'common/header.php');
-@unlink($parentRoot . 'common/footer.php');
-@rmdir($parentRoot . 'common');
-@rmdir($parentRoot);
-@rmdir(osc_themes_path());
-
-$makeTheme(array());
-@rmdir($themeRoot . 'common');
-@rmdir($themeRoot . 'chrome');
-@rmdir($themeRoot);
+$setParent('');
 
 exit(harness_result());

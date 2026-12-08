@@ -1,7 +1,7 @@
 <?php
 /*
  * This file is part of Shopclass (Mindstellar).
- * Copyright (c) 2021-2026 Navjot Tomer (Mindstellar) and contributors
+ * Copyright (c) 2026 Navjot Tomer (Mindstellar) and contributors
  *
  * Distributed under the GNU General Public License v3.0 or later. See LICENSE.
  *
@@ -9,46 +9,28 @@
  */
 
 /**
- * For DB-free tests of the listing form: the listing form row is built from $GLOBALS['modes']
- * (field => mode) and $GLOBALS['words'] (field => word => text, in en_US), so the real rules run.
- * Price and photos are on unless a mode says otherwise.
+ * Writes the listing form setting of a DB-free test, so the real rules run. Price and photos
+ * are on. Load boot.php first.
  *
- * Usage:  require_once __DIR__ . '/lib/listing-form-stubs.php';
+ * Usage:  listing_form_setting(array('contact_name' => 'required'), array('title' => array('help' => 'Short')));
  */
 
-if (!function_exists('osc_get_preference')) {
-    function osc_get_preference($key, $section = 'osclass')
-    {
-        if ($key === 'form_listing') {
-            $fields = array();
-            foreach ((array) ($GLOBALS['modes'] ?? array()) as $name => $mode) {
-                $fields[$name]['mode'] = $mode;
-            }
-            foreach ((array) ($GLOBALS['words'] ?? array()) as $name => $words) {
-                $fields[$name]['locale']['en_US'] = $words;
-            }
+/**
+ * @param array<string,string>               $modes field => mode (required, optional, off)
+ * @param array<string,array<string,string>> $words field => word => text, in en_US
+ */
+function listing_form_setting(array $modes = array(), array $words = array()): void
+{
+    $fields = array();
+    foreach ($modes as $name => $mode) {
+        $fields[$name]['mode'] = $mode;
+    }
+    foreach ($words as $name => $text) {
+        $fields[$name]['locale']['en_US'] = $text;
+    }
+    osc_set_preference('enableField#f_price@items', '1');
+    osc_set_preference('enableField#images@items', '1');
+    osc_set_preference('form_listing', (string) json_encode(array('v' => 1, 'fields' => $fields)));
+}
 
-            return (string) json_encode(array('v' => 1, 'fields' => $fields));
-        }
-
-        return in_array($key, array('enableField#f_price@items', 'enableField#images@items'), true) ? '1' : '';
-    }
-}
-if (!function_exists('__')) {
-    function __($key, $domain = 'core')
-    {
-        return $key;
-    }
-}
-if (!function_exists('osc_language')) {
-    function osc_language()
-    {
-        return 'en_US';
-    }
-}
-if (!function_exists('osc_current_ui_locale')) {
-    function osc_current_ui_locale()
-    {
-        return 'en_US';
-    }
-}
+/* file end: ./tests/lib/listing-form-stubs.php */

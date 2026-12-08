@@ -13,6 +13,7 @@
  * once they end, and a missing table allowing the request rather than refusing it.
  */
 
+require_once __DIR__ . '/../../lib/boot.php';
 require_once __DIR__ . '/../../lib/scratchdb.php';
 require_once __DIR__ . '/../../lib/harness.php';
 
@@ -113,7 +114,6 @@ $admin->query("RENAME TABLE {$table}_gone TO $table");
 
 harness_section('with a Redis-protocol cache');
 
-require_once __DIR__ . '/../../lib/cache-swap.php';
 $rlCache = test_redis_cache();
 if ($rlCache === null) {
     echo "  (no OSC_TEST_REDIS server: the Redis checks were not run)\n";

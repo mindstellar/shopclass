@@ -15,8 +15,10 @@
  * Usage: php tests/unit/billing/billing-cod-areas.php
  */
 
+require_once __DIR__ . '/../../lib/boot.php';
 require_once __DIR__ . '/../../lib/harness.php';
 require_once __DIR__ . '/../../lib/api-admin-kit.php';
+require_once __DIR__ . '/../../lib/mail-recorder.php';
 
 use mindstellar\billing\CartPricer;
 use mindstellar\billing\CodAreas;
@@ -25,6 +27,7 @@ use mindstellar\exception\InvalidException;
 use mindstellar\listing\VariantStore;
 
 $admin = api_admin_boot('osc_billing_cod_areas');
+test_record_mail();
 
 $locale = seed_locale($admin);
 seed_currency($admin);

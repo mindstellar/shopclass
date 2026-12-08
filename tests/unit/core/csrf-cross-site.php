@@ -18,25 +18,14 @@
 
 error_reporting(E_ALL & ~E_DEPRECATED);
 
-define('ABS_PATH', dirname(__DIR__, 3) . '/');
-
-function osc_base_url($withIndex = false)
-{
-    return 'https://shop.example/';
-}
-
-require ABS_PATH . 'oc-includes/vendor/autoload.php';
+define('WEB_PATH', 'https://shop.example/');
+require_once __DIR__ . '/../../lib/boot.php';
 require_once __DIR__ . '/../../lib/harness.php';
 
 use mindstellar\security\Csrf;
 
 // check() ends the request on a refusal, so each case runs in its own process.
 if (isset($argv[1])) {
-    function _m($text)
-    {
-        return $text;
-    }
-    define('OSC_CSRF_SECRET', 'test-secret');
     define('IS_AJAX', true);
     $case = json_decode($argv[1], true);
     if ($case['user'] !== '') {

@@ -19,70 +19,11 @@ declare(strict_types=1);
 
 error_reporting(E_ALL & ~E_DEPRECATED);
 
-if (!defined('ABS_PATH')) {
-    define('ABS_PATH', dirname(__DIR__, 3) . DIRECTORY_SEPARATOR);
-}
-if (!defined('OC_ADMIN')) {
-    define('OC_ADMIN', true);
-}
+define('OC_ADMIN', true);
 
-require_once ABS_PATH . 'oc-includes/vendor/autoload.php';
+require_once __DIR__ . '/../../lib/boot.php';
 require_once __DIR__ . '/../../lib/harness.php';
-require_once __DIR__ . '/../../lib/stubs.php';
-require_once __DIR__ . '/../../lib/admin-ui-stubs.php';
-
-$GLOBALS['prefs'] = array();
-$GLOBALS['view']  = array();
-
-foreach (array(
-    '__get'                          => '$k',
-    'osc_get_preference'             => '$k, $s = ""',
-    'osc_language'                   => '',
-    'osc_current_admin_locale'       => '',
-    'osc_csrf_token_url'             => '',
-    'osc_enqueue_script'             => '...$a',
-    'osc_register_script'            => '...$a',
-    'osc_asset_url_versioned'        => '$u',
-    'osc_current_admin_theme_js_url' => '$f',
-    'osc_admin_page'                 => '...$a',
-    'osc_current_admin_theme_path'   => '...$a',
-) as $fn => $args) {
-    $body = array(
-        '__get'                          => 'return $GLOBALS["view"][$k] ?? null;',
-        'osc_get_preference'             => 'return $GLOBALS["prefs"][$k] ?? "";',
-        'osc_language'                   => 'return "en_US";',
-        'osc_current_admin_locale'       => 'return "en_US";',
-        'osc_csrf_token_url'             => 'return "CSRFName=n&CSRFToken=t";',
-        'osc_asset_url_versioned'        => 'return $u;',
-        'osc_current_admin_theme_js_url' => 'return "js/" . $f;',
-    )[$fn] ?? 'return null;';
-    if (!function_exists($fn)) {
-        eval('function ' . $fn . '(' . $args . ') { ' . $body . ' }');
-    }
-}
-if (!class_exists('View', false)) {
-    class View
-    {
-        public static function getInstance(): self
-        {
-            return new self();
-        }
-
-        public function _exportVariableToView($k, $v): void
-        {
-            $GLOBALS['view'][$k] = $v;
-        }
-    }
-}
-foreach (array('hAdminUi', 'hFields') as $helper) {
-    require_once ABS_PATH . 'oc-includes/osclass/helpers/' . $helper . '.php';
-}
-if (!function_exists('_e')) {
-    function _e($key, $domain = 'core')
-    {
-        echo $key;
-    }
-}
+require_once __DIR__ . '/../../lib/admin-shell.php';
 require_once ABS_PATH . 'oc-includes/classes/admin/ui/Field.php';
 require_once ABS_PATH . 'oc-admin/themes/modern/parts/ui.php';
 
@@ -102,7 +43,8 @@ $registry->register('beta', $spec('Beta form', 'Built-in beta.'));
 
 /** The page for the given custom fields and forms. */
 $page = static function (array $fields, array $forms, array $cats = array(), array $loose = array()): string {
-    $GLOBALS['view'] = array(
+    test_instance(View::class, null);
+    $vars = array(
         'fields'                 => $fields,
         'groups'                 => $forms,
         'category_names'         => $cats,
@@ -112,6 +54,9 @@ $page = static function (array $fields, array $forms, array $cats = array(), arr
         ),
         'loose_field_categories' => $loose,
     );
+    foreach ($vars as $name => $value) {
+        View::getInstance()->_exportVariableToView($name, $value);
+    }
     ob_start();
     include ABS_PATH . 'oc-admin/themes/modern/fields/index.php';
 
@@ -204,7 +149,7 @@ pin('one Add field popover is printed in a template, and each Add field button o
 
 harness_section('text');
 pin('the intro line is exact', array("Edit your site's forms: rename or switch off built-in fields, and add your own."), $texts($x, '//p[@class="fb-intro"]'));
-$GLOBALS['prefs']['form_alpha'] = (string) json_encode(array('v' => 1, 'fields' => array('note' => array('locale' => array('en_US' => array('label' => '<b>Memo</b>"x'))))));
+osc_set_preference('form_alpha', (string) json_encode(array('v' => 1, 'fields' => array('note' => array('locale' => array('en_US' => array('label' => '<b>Memo</b>"x')))))));
 $evil = $page(array($field(1, '<i>Bad</i>"', 'TEXT')), array($form(10, '<u>Form</u>', array(1))), array());
 $ex   = $dom($evil);
 pin('a saved label shows as text', '<b>Memo</b>"x', $texts($ex, '//li[@data-fb-field="note"]//span[@class="fb-name"]/b')[0] ?? null);

@@ -9,128 +9,54 @@
  */
 
 /**
- * Pins the "Post another listing" box and the tabs on the credits pages, rendered
- * with stubbed helpers. DB-free.
+ * Pins the "Post another listing" box and the tabs on the credits pages, drawn for a seller with
+ * so many live listings and credits.
  *
  * Usage:  php tests/unit/billing/billing-slot-prompt.php
  */
 
-if (!defined('ABS_PATH')) {
-    define('ABS_PATH', dirname(__DIR__, 3) . DIRECTORY_SEPARATOR);
-}
-
+require_once __DIR__ . '/../../lib/boot.php';
 require_once __DIR__ . '/../../lib/harness.php';
+require_once __DIR__ . '/../../lib/api-admin-kit.php';
 
-$S = array();
-function osc_is_web_user_logged_in()
-{
-    global $S;
-    return $S['in'];
-}
-function osc_billing_credits_enabled()
-{
-    global $S;
-    return $S['on'];
-}
-function osc_logged_user_id()
-{
-    return 7;
-}
-function osc_user_can_publish()
-{
-    global $S;
-    return $S['limit'] === -1 || $S['used'] < $S['limit'];
-}
-function osc_user_listing_limit($id = null)
-{
-    global $S;
-    return $S['limit'];
-}
-function osc_user_listings_used($id = null)
-{
-    global $S;
-    return $S['used'];
-}
-function osc_user_credits($id = null)
-{
-    global $S;
-    return $S['credits'];
-}
-function osc_billing_next_listing_quote($id = null)
-{
-    global $S;
-    return array(
-        'slots'     => (int) max(0, ceil(($S['used'] - $S['limit'] + 1) / $S['qty'])),
-        'credits'   => 5 * (int) max(0, ceil(($S['used'] - $S['limit'] + 1) / $S['qty'])),
-        'balance'   => $S['credits'],
-        'shortfall' => 0,
-    );
-}
-function osc_billing_slot_quantity()
-{
-    global $S;
-    return $S['qty'];
-}
-function osc_billing_pay_at_post()
-{
-    global $S;
-    return $S['pay'];
-}
-function osc_item_post_url()
-{
-    return 'https://s.test/post';
-}
-function osc_billing_can_buy()
-{
-    global $S;
-    return $S['canBuy'];
-}
-function osc_account_upgrade_offers($id)
-{
-    return array(array('feature' => 'listing.slot', 'label' => 'Extra listing slot', 'credits' => 5));
-}
-function osc_account_upgrade_url($f)
-{
-    return 'https://s.test/upgrade/' . $f;
-}
-function osc_billing_buy_url()
-{
-    return 'https://s.test/buy';
-}
-function osc_billing_wallet_url()
-{
-    return 'https://s.test/credits';
-}
-function osc_billing_orders_url()
-{
-    return 'https://s.test/orders';
-}
-function osc_csrf_token_form()
-{
-    return '';
-}
-function osc_esc_html($s)
-{
-    return htmlspecialchars((string) $s, ENT_QUOTES);
-}
-function osc_sanitize_url($s)
-{
-    require_once ABS_PATH . 'oc-includes/classes/core/utility/Sanitize.php';
+use mindstellar\billing\Billing;
+use mindstellar\billing\PackageStore;
+use mindstellar\billing\Wallet;
 
-    return (new \mindstellar\utility\Sanitize())->url($s);
+$admin = api_admin_boot('osc_billing_slot_prompt');
+scratchdb_pin_site_mode($admin, 'classifieds');
+seed_locale($admin);
+seed_currency($admin);
+$cat = seed_category($admin, 'Cars', null, 'en_US', 1, 30);
+foreach (array('enabled_users' => '1', 'language' => 'en_US', 'currency' => 'USD', 'billing_currency' => 'USD', 'billing_slot_enabled' => '1', 'billing_slot_credits' => '5', 'billing_offline_enabled' => '1', 'billing_offline_instructions' => 'Account 42') as $k => $v) {
+    osc_set_preference($k, $v);
 }
-function _m($s)
-{
-    return $s;
-}
-function _mn($one, $many, $n)
-{
-    return $n === 1 ? $one : $many;
-}
+osc_register_billing_slot();
+$pack    = array('s_name' => 'Five pack', 'i_amount' => 2_000_000, 's_currency' => 'USD', 'i_credits' => 5);
+$package = PackageStore::create($pack);
 
-$render = static function (string $file, array $state, array $vars = array()): string {
-    global $S;
-    $S = $state + array('limit' => 3, 'used' => 3, 'credits' => 0, 'qty' => 1, 'canBuy' => true, 'in' => true, 'on' => true, 'pay' => false);
+// A new seller each time: limit 0 is no limit, used is live listings, qty is slots per purchase.
+$sellers = 0;
+$render  = static function (string $file, array $state, array $vars = array()) use ($admin, $cat, $pack, $package, &$sellers): string {
+    $state += array('limit' => 3, 'used' => 3, 'credits' => 0, 'qty' => 1, 'canBuy' => true, 'in' => true, 'on' => true, 'pay' => false);
+    osc_set_preference(Billing::PREF_ENABLED, $state['on'] ? '1' : '0', Billing::PREF_GROUP, 'BOOLEAN');
+    osc_set_preference('billing_free_live_listings', (string) $state['limit']);
+    osc_set_preference('billing_slot_quantity', (string) $state['qty']);
+    osc_set_preference('billing_pay_at_post', $state['pay'] ? '1' : '0');
+    PackageStore::update($package, $pack + array('b_enabled' => $state['canBuy'] ? 1 : 0));
+    $name = 'seller' . ++$sellers;
+    $user = seed_user($admin, $name, $name . '@example.test');
+    for ($i = 0; $i < $state['used']; $i++) {
+        seed_item($admin, $cat, $user, 'Car ' . $i);
+    }
+    if ($state['credits'] > 0) {
+        Wallet::credit($user, $state['credits'], Wallet::REASON_GRANT);
+    }
+    test_sign_in_user(null);
+    if ($state['in']) {
+        test_sign_in_user(User::getInstance()->findByPrimaryKey($user));
+    }
+
     extract($vars);
     ob_start();
     require ABS_PATH . 'oc-includes/osclass/gui/billing/' . $file;
@@ -145,12 +71,13 @@ $box = $render('slot-prompt.php', array('credits' => 10));
 check('at the limit with credits: buy and post', strpos($box, 'Use 5 credits and post') !== false && strpos($box, 'name="next" value="post"') !== false);
 check('at the limit, no over-limit line', strpos($box, 'over your listing limit') === false);
 $box = $render('slot-prompt.php', array());
-check('at the limit without credits: buy credits', strpos($box, 'href="https://s.test/buy"') !== false);
+check('at the limit without credits: buy credits', strpos($box, 'href="http://localhost/index.php?page=billing&amp;action=buy"') !== false);
 check('without credits and nothing to buy: hidden', $render('slot-prompt.php', array('canBuy' => false)) === '');
+check('one credit is singular', strpos($render('slot-prompt.php', array('credits' => 1)), 'You have 1 credit.') !== false);
 check('exactly enough credits: buy and post', strpos($render('slot-prompt.php', array('credits' => 5)), 'Use 5 credits and post') !== false);
 check('hidden when logged out', $render('slot-prompt.php', array('in' => false)) === '');
 check('hidden with billing off', $render('slot-prompt.php', array('on' => false)) === '');
-check('hidden with no limit', $render('slot-prompt.php', array('limit' => -1)) === '');
+check('hidden with no limit', $render('slot-prompt.php', array('limit' => 0)) === '');
 
 $box = $render('slot-prompt.php', array('used' => 5, 'credits' => 10));
 check('2 over the limit: the box shows', strpos($box, 'oe-slot-prompt') !== false);
@@ -166,13 +93,13 @@ harness_section('slot box with pay at the end of posting');
 $box = $render('slot-prompt.php', array('used' => 4, 'credits' => 0, 'pay' => true));
 check('the price is the next listing price, not one slot', strpos($box, 'Your next listing costs 10 credits') !== false && strpos($box, '5 credits') === false);
 check('no advice to buy slots several times', strpos($box, 'Buy this') === false);
-check('it sends the seller to the post form', strpos($box, 'href="https://s.test/post"') !== false && strpos($box, 'upgrade/listing.slot') === false);
+check('it sends the seller to the post form', strpos($box, 'href="http://localhost/index.php?page=item&amp;action=item_add"') !== false && strpos($box, 'listing.slot') === false);
 
 harness_section('slot box inside the My listings notice');
 
 $box = $render('slot-prompt.php', array('used' => 4, 'credits' => 0, 'pay' => true), array('slotInline' => true));
 check('it gives the price as a line', strpos($box, 'Your next listing costs 10 credits') !== false);
-check('with no card and no second Post a listing button', strpos($box, 'oe-panel') === false && strpos($box, 'https://s.test/post') === false);
+check('with no card and no second Post a listing button', strpos($box, 'oe-panel') === false && strpos($box, 'http://localhost/index.php?page=item&amp;action=item_add') === false);
 $box = $render('slot-prompt.php', array('credits' => 10), array('slotInline' => true));
 check('buying a slot keeps its button, without the card', strpos($box, 'Use 5 credits and post') !== false && strpos($box, 'oe-panel') === false);
 
@@ -180,10 +107,10 @@ harness_section('credits tabs');
 
 $tabs = $render('tabs.php', array(), array('billingTab' => 'orders'));
 check('three tabs', substr_count($tabs, '<a ') === 3);
-check('the current tab is marked', strpos($tabs, 'href="https://s.test/orders" aria-current="page"') !== false);
+check('the current tab is marked', strpos($tabs, 'href="http://localhost/index.php?page=billing&amp;action=orders" aria-current="page"') !== false);
 check('only one tab is current', substr_count($tabs, 'aria-current') === 1);
 $tabs = $render('tabs.php', array('canBuy' => false), array('billingTab' => 'wallet'));
-check('no Buy tab when nothing can be bought', strpos($tabs, 'https://s.test/buy') === false && substr_count($tabs, '<a ') === 2);
+check('no Buy tab when nothing can be bought', strpos($tabs, 'http://localhost/index.php?page=billing&amp;action=buy') === false && substr_count($tabs, '<a ') === 2);
 foreach (array('wallet', 'buy', 'orders') as $page) {
     $src = (string) file_get_contents(ABS_PATH . "oc-includes/osclass/gui/billing/{$page}-content.php");
     check("the {$page} page shows the tabs", strpos($src, "\$billingTab = '{$page}';") !== false && strpos($src, 'billing/tabs.php') !== false);

@@ -13,23 +13,15 @@
  * With OSC_TEST_REDIS set it also signs in as a user limited to one prefix, as Cloudways sets up.
  */
 
-define('ABS_PATH', dirname(__DIR__, 3) . '/');
 define('WEB_PATH', 'http://prefix.example/');
 
-require ABS_PATH . 'oc-includes/vendor/autoload.php';
+require_once __DIR__ . '/../../lib/boot.php';
 require_once __DIR__ . '/../../lib/harness.php';
 
 use mindstellar\base\Cache;
 use mindstellar\cache\RedisCache;
 use mindstellar\cache\RedisClient;
 use mindstellar\cache\RespClient;
-
-if (!function_exists('__')) {
-    function __($text)
-    {
-        return $text;
-    }
-}
 
 /** Records every command and answers each the way a server would for an empty store. */
 final class RecordingClient implements RedisClient
@@ -101,8 +93,7 @@ $probe = static function (string $setup, string $code, array $env = array(), boo
         $vars[] = $k . '=' . escapeshellarg($v);
     }
     $php = 'define("ABS_PATH", ' . var_export(ABS_PATH, true) . ');' . ($webPath ? ' define("WEB_PATH", "http://prefix.example/");' : '')
-        . $setup . ' require ABS_PATH . "oc-includes/vendor/autoload.php";'
-        . ' function __($t) { return $t; } ' . $code;
+        . $setup . ' require ABS_PATH . "oc-includes/vendor/autoload.php"; ' . $code;
 
     return trim((string) shell_exec('env -u OSC_CACHE_PREFIX ' . implode(' ', $vars) . ' '
         . escapeshellarg(PHP_BINARY) . ' -d display_errors=0 -d log_errors=0 -r ' . escapeshellarg($php) . ' 2>/dev/null'));
@@ -126,7 +117,7 @@ $plain                    = new RecordingClient();
 $cache                    = $exercise($plain);
 $root                     = 'osc_' . substr(md5(WEB_PATH), 0, 12) . '_';
 pin('the site part is osc_ and the address hash', $root, $cache->site_root);
-pin('the key prefix adds the release hash', $root . substr(md5(''), 0, 6) . '_', $cache->site_prefix);
+pin('the key prefix adds the release hash', $root . substr(md5(OSCLASS_VERSION), 0, 6) . '_', $cache->site_prefix);
 check('every key starts with osc_', array_filter($plain->keys(), static fn ($k) => !str_starts_with($k, 'osc_')) === array());
 pin('Cache::keyPrefix() is empty', '', Cache::keyPrefix());
 

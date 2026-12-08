@@ -10,136 +10,53 @@
 
 /**
  * The messaging markup core hands a theme: osc_messaging_link() for the header, and the shared
- * contact form's 'messaging' option (message only, no e-mail fields). Rendered with DB-free stubs.
+ * contact form's 'messaging' option (message only, no e-mail fields).
  *
- * Usage: php tests/unit/messaging/messaging-theme-parts.php
+ * DB-free.  Usage: php tests/unit/messaging/messaging-theme-parts.php
  */
 
 declare(strict_types=1);
 
-if (!defined('ABS_PATH')) {
-    define('ABS_PATH', dirname(__DIR__, 3) . DIRECTORY_SEPARATOR);
-}
-
+require_once __DIR__ . '/../../lib/boot.php';
 require_once __DIR__ . '/../../lib/harness.php';
-require_once ABS_PATH . 'oc-includes/vendor/autoload.php';
 
-$GLOBALS['state'] = array();
-
-function osc_esc_html($s)
-{
-    return htmlspecialchars((string) $s, ENT_QUOTES, 'UTF-8');
+foreach (array('enabled_users' => '1', 'message_max_length' => '2000', 'turnstileSiteKey' => 'site', 'turnstileSecretKey' => 'secret') as $name => $value) {
+    osc_set_preference($name, $value);
 }
+Session::getInstance()->_setForm('message_body', 'kept text');
 
-function _m($text)
-{
-    return $text;
-}
-
-function osc_messaging_enabled(): bool
-{
-    return $GLOBALS['state']['enabled'];
-}
-
-function osc_is_web_user_logged_in()
-{
-    return $GLOBALS['state']['user'];
-}
-
-function osc_is_shopper(): bool
-{
-    return $GLOBALS['state']['shopper'];
-}
-
-function osc_messaging_unread_count(): int
-{
-    return $GLOBALS['state']['unread'];
-}
-
-function osc_get_osclass_location()
-{
-    return $GLOBALS['state']['location'];
-}
-
-function osc_messaging_inbox_url(): string
-{
-    return 'https://example.test/?page=messages&a=1';
-}
-
-function osc_logged_user_name()
-{
-    return 'Sam <b>';
-}
-
-function osc_logged_user_email()
-{
-    return 'sam@example.test';
-}
-
-function osc_base_url($withIndex = false)
-{
-    return 'https://example.test/' . ($withIndex ? 'index.php' : '');
-}
-
-function osc_messaging_live_url(): string
-{
-    return '';
-}
-
-function osc_assets_url($path)
-{
-    return 'https://example.test/oc-includes/assets/' . $path;
-}
-
-function osc_asset_url_versioned($url)
-{
-    return $url . '?v=1';
-}
-
-function osc_gui_kept($key, $default = '')
-{
-    return $key === 'message_body' ? 'kept text' : $default;
-}
-
-function osc_get_int_preference($key, $default = 0, $min = null)
-{
-    return 2000;
-}
-
-function osc_captcha_enabled()
-{
-    return true;
-}
-
-function osc_show_captcha($context)
-{
-    echo '<div class="captcha" data-context="' . $context . '"></div>';
-}
-
-$source = harness_method_source(ABS_PATH . 'oc-includes/osclass/helpers/hUsers.php', 'osc_messaging_link');
-check('osc_messaging_link is in hUsers.php', $source !== '');
-eval($source);
+// The count is a query; user 3 has 3 unread messages. Each user is asked for once per request.
+\mindstellar\container\Container::root()->instance(\mindstellar\messaging\MessagingService::class, new class () {
+    public function unreadCount(int $userId): int
+    {
+        return $userId === 3 ? 3 : 0;
+    }
+});
 
 $link = static function (array $state, array $args = array()): string {
-    $GLOBALS['state'] = $state + array('enabled' => true, 'user' => true, 'shopper' => false, 'unread' => 0, 'location' => 'item');
+    $state += array('messaging' => '1', 'user' => 1, 'mode' => 'classifieds', 'location' => 'item');
+    osc_set_preference('enabled_messaging', $state['messaging']);
+    osc_set_preference('site_mode', $state['mode']);
+    test_sign_in_user($state['user'] === 0 ? null : array('pk_i_id' => (string) $state['user'], 's_name' => 'Sam <b>', 's_email' => 'sam@example.test'));
+    Rewrite::getInstance()->set_location($state['location']);
 
     return osc_messaging_link($args);
 };
 
 harness_section('osc_messaging_link()');
-pin('messaging off: nothing', '', $link(array('enabled' => false)));
-pin('a guest: nothing', '', $link(array('user' => false)));
-pin('a shopper: nothing', '', $link(array('shopper' => true)));
+pin('messaging off: nothing', '', $link(array('messaging' => '0')));
+pin('a guest: nothing', '', $link(array('user' => 0)));
+pin('a shopper: nothing', '', $link(array('mode' => 'shop')));
 pin(
     'no unread: the link with a hidden badge',
-    '<a class="oe-msg-link" href="https://example.test/?page=messages&amp;a=1" aria-label="Messages"'
+    '<a class="oe-msg-link" href="http://localhost/index.php?page=messages" aria-label="Messages"'
     . ' data-osc-messages-link data-label="Messages" data-label-unread="Messages, %d unread"'
-    . ' data-check-url="https://example.test/index.php?page=ajax&amp;action=messages_check" data-live-url="">'
+    . ' data-check-url="http://localhost/index.php?page=ajax&amp;action=messages_check" data-live-url="">'
     . '<span class="oe-msg-label">Messages</span><span class="oe-badge oe-unread" data-osc-unread hidden>0</span></a>'
-    . '<script src="https://example.test/oc-includes/assets/osclass/messages.js?v=1" defer></script>',
+    . '<script src="http://localhost/oc-includes/assets/osclass/messages.js?v=' . filemtime(ABS_PATH . 'oc-includes/assets/osclass/messages.js') . '" defer></script>',
     $link(array())
 );
-$three = $link(array('unread' => 3), array('class' => 'sf-icon-btn "x"', 'icon' => '<svg class="i"></svg>'));
+$three = $link(array('user' => 3), array('class' => 'sf-icon-btn "x"', 'icon' => '<svg class="i"></svg>'));
 check('three unread: the badge shows 3', strpos($three, '<span class="oe-badge oe-unread" data-osc-unread>3</span>') !== false);
 check('...and the label says so', strpos($three, 'aria-label="Messages, 3 unread"') !== false);
 check('extra classes are added and escaped', strpos($three, 'class="oe-msg-link sf-icon-btn &quot;x&quot;"') !== false);
@@ -147,6 +64,11 @@ check('the second link on the page does not load the script again', strpos($thre
 check('away from the messages pages the link is not marked current', strpos($three, 'aria-current') === false);
 check('on the messages pages the link is marked current', strpos($link(array('location' => 'messages')), ' aria-current="page">') !== false);
 check('the icon is printed as given, before the label', strpos($three, '><svg class="i"></svg><span class="oe-msg-label">') !== false);
+
+osc_set_preference('rewriteEnabled', '1');
+osc_set_preference('rewrite_messages', 'user/messages');
+check('with friendly URLs it goes to the friendly address', strpos($link(array()), ' href="http://localhost/user/messages"') !== false);
+osc_set_preference('rewriteEnabled', '0');
 
 harness_section('the contact form');
 $form = static function (bool $messaging): string {
@@ -183,7 +105,7 @@ foreach (array(
     'the hidden fields'          => '<input type="hidden" name="action" value="contact_post" />',
     'the kept message'           => '>kept text</textarea>',
     'the length cap'             => 'minlength="10" maxlength="2000"',
-    'the captcha'                => 'data-context="contact_seller"',
+    'the captcha'                => 'data-action="contact_seller"',
     'the item_contact_form hook' => 'item-contact-hook',
     'the Send button'            => '<button class="oe-btn oe-btn--primary" type="submit">Send message</button>',
 ) as $what => $needle) {

@@ -17,30 +17,16 @@
  *         php tests/run-models.php comment-guard      (as part of the suite)
  */
 
-if (!function_exists('_m')) {
-    function _m($text)
-    {
-        return $text;
-    }
-}
-
+require_once __DIR__ . '/../../lib/boot.php';
 require_once __DIR__ . '/../../lib/scratchdb.php';
 require_once __DIR__ . '/../../lib/harness.php';
 
 $admin = scratchdb_session('osc_models_comment_guard');
 
-require_once __DIR__ . '/../../lib/action-standins.php';
-
 use mindstellar\auth\Actor;
 use mindstellar\comment\CommentPolicy;
 
 $admin->query('TRUNCATE TABLE ' . DB_TABLE_PREFIX . 't_rate_counter');
-if (!function_exists('osc_item_url')) {
-    function osc_item_url()
-    {
-        return 'http://localhost/item';
-    }
-}
 
 seed_locale($admin);
 seed_country($admin);

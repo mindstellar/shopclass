@@ -42,345 +42,14 @@
  * Env:    DRIFT_DB_HOST DRIFT_DB_PORT DRIFT_DB_USER DRIFT_DB_PASS
  */
 
-require_once __DIR__ . '/../../lib/scratchdb.php';
+define('OC_ADMIN', true);
+
+require_once __DIR__ . '/../../lib/boot.php';
 require_once __DIR__ . '/../../lib/harness.php';
-
-// The media screen moves its watermark into osc_uploads_path(), so that is a scratch folder
-// of its own rather than the shared temp dir the bootstrap would otherwise point it at.
-$GLOBALS['fakeUploads'] = rtrim((string)tempnam(sys_get_temp_dir(), 'oscuploads_'), '/');
-@unlink($GLOBALS['fakeUploads']);
-@mkdir($GLOBALS['fakeUploads']);
-if (!defined('UPLOADS_PATH')) {
-    define('UPLOADS_PATH', $GLOBALS['fakeUploads'] . '/');
-}
-register_shutdown_function(static function () {
-    foreach ((array)glob($GLOBALS['fakeUploads'] . '/{,.}*', GLOB_BRACE) as $file) {
-        if (is_file($file)) {
-            @unlink($file);
-        }
-    }
-    @rmdir($GLOBALS['fakeUploads']);
-});
-
-// move_uploaded_file() only moves a file PHP itself received, and a CLI run receives none.
-// The call is unqualified inside the form's namespace, so this stand-in answers it: it moves
-// what the test marked as uploaded and refuses anything else, as the real one does.
-$GLOBALS['uploaded'] = array();
-eval('namespace mindstellar\\admin\\form;'
-     . ' function move_uploaded_file($from, $to) {'
-     . ' if (!isset($GLOBALS["uploaded"][$from])) { return false; }'
-     . ' unset($GLOBALS["uploaded"][$from]); return rename($from, $to); }');
-
-$admin = scratchdb_session('osc_settings_screen_forms');
-
-if (!defined('OC_ADMIN')) {
-    define('OC_ADMIN', true);
-}
-if (!defined('PLUGINS_PATH')) {
-    define('PLUGINS_PATH', ABS_PATH . 'oc-content/plugins/');
-}
-if (!function_exists('osc_plugins_path')) {
-    function osc_plugins_path()
-    {
-        return PLUGINS_PATH;
-    }
-}
-if (!function_exists('_m')) {
-    function _m($key)
-    {
-        return $key;
-    }
-}
-if (!function_exists('_e')) {
-    function _e($key, $domain = 'core')
-    {
-        echo $key;
-    }
-}
-foreach (array(
-    'osc_register_script'            => '',
-    'osc_enqueue_script'             => '$GLOBALS["enqueued"][] = func_get_arg(0);',
-    'osc_asset_url_versioned'        => 'return (string) func_get_arg(0);',
-    'osc_current_admin_theme_js_url' => 'return (string) func_get_arg(0);',
-) as $fn => $body) {
-    if (!function_exists($fn)) {
-        eval('function ' . $fn . '(...$args) { ' . $body . ' }');
-    }
-}
-require_once __DIR__ . '/../../lib/admin-ui-stubs.php';
-
-if (!function_exists('osc_add_admin_submenu_page')) {
-    function osc_add_admin_submenu_page($menu, $title, $url, $id, $capability = 'administrator')
-    {
-    }
-}
-
-if (!function_exists('osc_get_admin_locales')) {
-    function osc_get_admin_locales()
-    {
-        return \OSCLocale::getInstance()->listAllEnabled(true);
-    }
-}
-
-// The shop form reads money the way an English admin types it.
-if (!function_exists('osc_locale_dec_point')) {
-    function osc_locale_dec_point()
-    {
-        return '.';
-    }
-}
-
-// Recorded rather than enforced: whether the check runs at all, and on which actions, is one
-// of the things this file asserts.
-if (!function_exists('_mn')) {
-    function _mn($one, $many, $count)
-    {
-        return (int) $count === 1 ? $one : $many;
-    }
-}
-$GLOBALS['csrfChecks'] = array();
-if (!function_exists('osc_csrf_check')) {
-    function osc_csrf_check($die = true)
-    {
-        $GLOBALS['csrfChecks'][] = Params::getParam('action');
-
-        return true;
-    }
-}
-if (!function_exists('osc_csrf_token_url')) {
-    function osc_csrf_token_url()
-    {
-        return 'CSRFName=test&CSRFToken=test';
-    }
-}
-foreach (array('error', 'ok', 'warning', 'info') as $kind) {
-    if (!function_exists('osc_add_flash_' . $kind . '_message')) {
-        eval('function osc_add_flash_' . $kind . '_message($msg, $section = "pubMessages") {'
-             . '$GLOBALS["flashes"][] = array("' . $kind . '", $msg); }');
-    }
-}
-
-// Permalinks writes a file and rebuilds the rule cache. The file goes to a scratch root, not
-// to the checkout, and the rebuild is recorded rather than run: what is under test is that
-// each happens once on a save and not at all on a refusal.
-if (!defined('REL_WEB_URL')) {
-    define('REL_WEB_URL', '/');
-}
-$GLOBALS['fakeRoot'] = rtrim((string)tempnam(sys_get_temp_dir(), 'oscroot_'), '/');
-@unlink($GLOBALS['fakeRoot']);
-@mkdir($GLOBALS['fakeRoot']);
-register_shutdown_function(static function () {
-    @unlink($GLOBALS['fakeRoot'] . '/.htaccess');
-    @unlink($GLOBALS['fakeRoot'] . '/robots.txt');
-    @rmdir($GLOBALS['fakeRoot'] . '/robots.txt');
-    @rmdir($GLOBALS['fakeRoot']);
-});
-if (!function_exists('osc_base_path')) {
-    function osc_base_path()
-    {
-        return $GLOBALS['fakeRoot'] . '/';
-    }
-}
-if (!function_exists('apache_mod_loaded')) {
-    function apache_mod_loaded($mod)
-    {
-        return false;
-    }
-}
-
-/** The rule-cache rebuild, recorded. Declared before anything can autoload the real one. */
-class Rewrite
-{
-    private static $instance;
-
-    public static function getInstance()
-    {
-        return self::$instance ?? (self::$instance = new self());
-    }
-
-    public static function newInstance()
-    {
-        return self::getInstance();
-    }
-
-    public function rebuildAndPersistRules()
-    {
-        $GLOBALS['effects'][] = 'rewrite:rebuild';
-
-        return array();
-    }
-}
-
-// The effects the declarations own. Recorded, because the guarantee under test is that they
-// run once on a save and not at all on a refusal.
-$GLOBALS['effects'] = array();
-if (!function_exists('osc_calculate_location_slug')) {
-    function osc_calculate_location_slug($type)
-    {
-        $GLOBALS['effects'][] = 'slug:' . $type;
-    }
-}
-if (!function_exists('osc_sitemap_clear_cache')) {
-    function osc_sitemap_clear_cache()
-    {
-        $GLOBALS['effects'][] = 'sitemap:clear';
-    }
-}
-if (!function_exists('osc_sitemap_default_robots_txt')) {
-    function osc_sitemap_default_robots_txt()
-    {
-        return "User-agent: *\nDisallow: /oc-admin/\n";
-    }
-}
-if (!function_exists('osc_sitemap_url')) {
-    function osc_sitemap_url(): string
-    {
-        return 'https://example.test/sitemapindex.xml';
-    }
-}
-// A save that changed something clears the page cache; counted apart from the effects above.
-$GLOBALS['purges'] = 0;
-if (!function_exists('osc_purge_page_cache')) {
-    function osc_purge_page_cache($reason = '')
-    {
-        $GLOBALS['purges']++;
-    }
-}
-if (!function_exists('osc_base_url')) {
-    function osc_base_url($withIndex = false)
-    {
-        return 'https://example.test/';
-    }
-}
-foreach (array('premium', 'slot', 'item_upgrades', 'seller_limits') as $product) {
-    if (!function_exists('osc_register_billing_' . $product)) {
-        eval('function osc_register_billing_' . $product . '() {'
-             . '$GLOBALS["effects"][] = "billing:' . $product . '"; }');
-    }
-}
-
-if (!function_exists('osc_themes_path')) {
-    function osc_themes_path()
-    {
-        return sys_get_temp_dir() . '/osc-no-themes/';
-    }
-}
-require_once ABS_PATH . 'oc-admin/themes/modern/parts/ui.php';
-if (!function_exists('osc_current_admin_theme_path')) {
-    function osc_current_admin_theme_path($file = '')
-    {
-    }
-}
-if (!function_exists('osc_current_admin_theme_url')) {
-    function osc_current_admin_theme_url($file = '')
-    {
-        return 'https://example.test/oc-admin/themes/modern/' . $file;
-    }
-}
-
-require_once ABS_PATH . 'oc-includes/osclass/helpers/hSanitize.php';
-// After hSanitize.php, so its real osc_esc_html() is not shadowed by stubs.php's.
-require_once __DIR__ . '/../../lib/stubs.php';
-// The general screen's save drops the saved update check, which lives in the key-value store.
-require_once ABS_PATH . 'oc-includes/osclass/helpers/hKv.php';
-require_once ABS_PATH . 'oc-includes/osclass/helpers/hValidate.php';
-require_once ABS_PATH . 'oc-includes/osclass/helpers/hSettings.php';
-require_once ABS_PATH . 'oc-includes/osclass/helpers/hAdminUi.php';
-require_once ABS_PATH . 'oc-includes/osclass/helpers/hPreference.php';
-require_once ABS_PATH . 'oc-includes/osclass/helpers/hUtils.php';
-
-/**
- * The controller's base class, stubbed: a redirect is recorded rather than taken (the real
- * one exits), and the section permission check has already happened by the time doModel()
- * runs.
- */
-class AdminSecBaseModel
-{
-    protected $action;
-
-    protected $page;
-
-    public function __construct()
-    {
-        $this->action = Params::getParam('action');
-        $this->page   = Params::getParam('page');
-    }
-
-    public function doModel()
-    {
-    }
-
-    public function isModerator()
-    {
-        return false;
-    }
-
-    public function redirectTo($url, $code = null)
-    {
-        $GLOBALS['redirects'][] = $url;
-    }
-
-    public function _exportVariableToView($key, $value)
-    {
-        View::getInstance()->_exportVariableToView($key, $value);
-    }
-
-    /**
-     * The admin theme's view for this screen, drawn where the real one would draw it.
-     *
-     * Every settings view declares a customHead() at file scope under that one name, so a
-     * process that draws more than one of them -- which a request never does and this file
-     * does constantly -- would die on the redeclaration. Each view is therefore included
-     * through a copy whose head function carries a name of its own. Nothing else about the
-     * file is touched, so what is asserted below is the view as it ships.
-     */
-    public function doView($view)
-    {
-        $GLOBALS['views'][] = $view;
-
-        $suffix = 'v' . count($GLOBALS['viewCopies']);
-        $src    = (string)file_get_contents(ABS_PATH . 'oc-admin/themes/modern/' . $view);
-        $src    = str_replace(
-            array('function customHead(', "'customHead'"),
-            array('function customHead_' . $suffix . '(', "'customHead_" . $suffix . "'"),
-            $src
-        );
-        $copy = tempnam(sys_get_temp_dir(), 'oscview_') . '.php';
-        file_put_contents($copy, $src);
-        $GLOBALS['viewCopies'][] = $copy;
-        register_shutdown_function(static fn () => @unlink($copy));
-
-        include $copy;
-    }
-
-    /** Mirrors the real guard: flashes, redirects, and says that it refused. */
-    protected function refuseOnDemo($redirectUrl = null)
-    {
-        if (!defined('DEMO')) {
-            return false;
-        }
-        osc_add_flash_warning_message('This action cannot be done because it is a demo site', 'admin');
-        $this->redirectTo($redirectUrl ?? osc_admin_base_url(true));
-
-        return true;
-    }
-}
-
-foreach (array(
-    'Main',
-    'Comments',
-    'Mailserver',
-    'LatestSearches',
-    'Advanced',
-    'SpamnBots',
-    'Billing',
-    'Permalinks',
-    'Sitemap',
-    'Media',
-    'Storage',
-) as $screen) {
-    require_once ABS_PATH . 'oc-includes/osclass/classes/controller/admin/settings/CAdminSettings' . $screen . '.php';
-}
+require_once __DIR__ . '/../../lib/scratchdb.php';
+require_once __DIR__ . '/../../lib/seeds.php';
+require_once __DIR__ . '/../../lib/stops-at-redirect.php';
+require_once __DIR__ . '/../../lib/admin-shell.php';
 
 use mindstellar\admin\form\AdvancedSettingsScreen;
 use mindstellar\admin\form\CommentSettingsScreen;
@@ -396,12 +65,130 @@ use mindstellar\admin\form\SpamSettingsScreen;
 use mindstellar\admin\form\StorageSettingsScreen;
 use mindstellar\admin\form\store\PreferenceStore;
 use mindstellar\admin\form\UserSettingsScreen;
+use mindstellar\admin\ui\PageState;
+use mindstellar\billing\FeatureRegistry;
 use mindstellar\settings\SettingsPageRegistry;
 
-$GLOBALS['flashes']   = array();
-$GLOBALS['redirects'] = array();
-$GLOBALS['views']     = array();
-$GLOBALS['viewCopies'] = array();
+// move_uploaded_file() only moves a file PHP itself received, and a CLI run receives none.
+// The call is unqualified inside the form's namespace, so this stand-in answers it: it moves
+// what the test marked as uploaded and refuses anything else, as the real one does.
+$GLOBALS['uploaded'] = array();
+eval('namespace mindstellar\\admin\\form;'
+     . ' function move_uploaded_file($from, $to) {'
+     . ' if (!isset($GLOBALS["uploaded"][$from])) { return false; }'
+     . ' unset($GLOBALS["uploaded"][$from]); return rename($from, $to); }');
+
+$admin = scratchdb_session('osc_settings_screen_forms');
+
+/* ---------------------------------------------------------------------------------------
+ * The effects the declarations own. The guarantee under test is that they run on a save and
+ * not at all on a refusal, so each one leaves a mark that drive() reads.
+ * ------------------------------------------------------------------------------------ */
+
+$GLOBALS['effects'] = array();
+test_instance(Rewrite::class, new class () extends Rewrite {
+    public function rebuildAndPersistRules()
+    {
+        $GLOBALS['effects'][] = 'rewrite:rebuild';
+
+        return parent::rebuildAndPersistRules();
+    }
+});
+test_instance(Sitemap::class, new class () extends Sitemap {
+    public function clearCache()
+    {
+        $GLOBALS['effects'][] = 'sitemap:clear';
+        parent::clearCache();
+    }
+});
+
+// A city with no slug gets one when the slugs are recalculated, and each pass reads such cities once.
+seed_country($admin);
+$GLOBALS['db']     = $admin;
+test_instance(City::class, new class () extends City {
+    public function listByEmptySlug()
+    {
+        $GLOBALS['effects'][] = 'slug:pass';
+
+        return parent::listByEmptySlug();
+    }
+});
+$GLOBALS['cityId'] = seed_city($admin, seed_region($admin, 'US', 'Texas'), 'Austin', 'US');
+
+/** Take back what the effects leave behind. */
+function effects_reset(): void
+{
+    $GLOBALS['effects'] = array();
+    $GLOBALS['db']->query('UPDATE ' . DB_TABLE_PREFIX . "t_city SET s_slug = '' WHERE pk_i_id = " . $GLOBALS['cityId']);
+    $entries = new ReflectionProperty(FeatureRegistry::getInstance(), 'entries');
+    $entries->setValue(FeatureRegistry::getInstance(), array());
+}
+
+/** The effects since then. */
+function effects_seen(): array
+{
+    $slug = $GLOBALS['db']->query('SELECT s_slug FROM ' . DB_TABLE_PREFIX . 't_city WHERE pk_i_id = ' . $GLOBALS['cityId'])->fetch_row()[0];
+    $seen = $GLOBALS['effects'];
+    if ((string) $slug !== '') {
+        $seen[] = 'slug:city';
+    }
+    foreach (array('premium', 'slot') as $product) {
+        if (FeatureRegistry::getInstance()->get('listing.' . $product) !== null) {
+            $seen[] = 'billing:' . $product;
+        }
+    }
+
+    return $seen;
+}
+
+/** Forget the title the last page drew: the next one is another request. */
+function title_reset(): void
+{
+    (new ReflectionProperty(PageState::class, 'headerTitle'))->setValue(null, null);
+    (new ReflectionProperty(PageState::class, 'titled'))->setValue(null, false);
+}
+
+/** Whether a purge of the page cache was asked for since the last call. */
+function page_cache_purged(): bool
+{
+    $purged = osc_page_cache_purge_pending();
+    osc_page_cache_purge_flush();
+
+    return $purged;
+}
+
+// Several settings views declare a customHead() at file scope, so a process that draws more
+// than one of them -- which a request never does and this file does constantly -- would die on
+// the redeclaration. Such a view is drawn from a copy whose head function has a name of its own.
+$GLOBALS['views']      = array();
+$GLOBALS['viewCopies'] = 0;
+osc_add_hook('before_admin_html', static function (): void {
+    foreach (debug_backtrace(0) as $frame) {
+        if ($frame['function'] === 'doView') {
+            break;
+        }
+    }
+    $view               = $frame['args'][0];
+    $GLOBALS['views'][] = $view;
+    $theme              = AdminThemes::getInstance()->getCurrentThemePath();
+    $real               = ABS_PATH . 'oc-admin/themes/modern/';
+    $source             = (string) file_get_contents($real . $view);
+    if (!str_contains($source, 'function customHead(')) {
+        return;
+    }
+    // The theme folder is made of links; the view's own folder has to be a real one.
+    $dir = dirname($view) . '/';
+    if (is_link($theme . rtrim($dir, '/'))) {
+        unlink($theme . rtrim($dir, '/'));
+        mkdir($theme . $dir);
+        foreach (array_diff(scandir($real . $dir), array('.', '..')) as $entry) {
+            symlink($real . $dir . $entry, $theme . $dir . $entry);
+        }
+    }
+    unlink($theme . $view);
+    $name = 'customHead_v' . ++$GLOBALS['viewCopies'];
+    file_put_contents($theme . $view, str_replace(array('function customHead(', "'customHead'"), array('function ' . $name . '(', "'" . $name . "'"), $source));
+});
 
 /** One preference row exactly as the table holds it, or null when there is none. */
 function pref(mysqli $admin, string $name, string $section = 'osclass'): ?array
@@ -428,38 +215,37 @@ function seed_pref(mysqli $admin, string $name, string $value, string $type = 'S
     $stmt->close();
 }
 
-/** Put a request in front of a real controller the way a browser would. */
+/**
+ * Put a request in front of a real controller the way a browser would. A request that changes
+ * something is first sent without a token: 'csrf' names the action when that was refused.
+ */
 function drive(string $controller, string $action, array $fields = array(), array $files = array()): array
 {
-    $_GET   = array('page' => 'settings', 'action' => $action);
-    $_POST  = $fields;
     $_FILES = $files;
-    Params::init();
-    $GLOBALS['flashes']    = array();
-    $GLOBALS['redirects']  = array();
-    $GLOBALS['csrfChecks'] = array();
-    $GLOBALS['effects']    = array();
-    $GLOBALS['views']      = array();
-
-    ob_start();
-    $instance = new $controller();
-    $instance->doModel();
-    $drawn = (string)ob_get_clean();
+    $csrf   = array();
+    if (preg_match('/^update$|_post$|_delete$|^login_throttle_/', $action) === 1) {
+        $refused = test_admin_request(static fn () => (new $controller())->doModel(), 'settings', $action, $fields, token: false);
+        $csrf    = $refused['messages'] === array('error:Probable invalid request.') ? array($action) : array();
+    }
+    effects_reset();
+    title_reset();
+    $GLOBALS['views'] = array();
+    $run              = test_admin_request(static fn () => (new $controller())->doModel(), 'settings', $action, $fields);
 
     return array(
-        'flashes'   => $GLOBALS['flashes'],
-        'redirects' => $GLOBALS['redirects'],
-        'csrf'      => $GLOBALS['csrfChecks'],
-        'effects'   => $GLOBALS['effects'],
+        'flashes'   => $run['messages'],
+        'redirects' => $run['redirect'] === '' ? array() : array($run['redirect']),
+        'csrf'      => $csrf,
+        'effects'   => effects_seen(),
         'views'     => $GLOBALS['views'],
-        'drawn'     => $drawn,
+        'drawn'     => $run['html'],
     );
 }
 
 /** The messages a run flashed, as "kind:body" so both halves are asserted at once. */
 function flashed(array $result): array
 {
-    return array_map(static fn ($flash) => $flash[0] . ':' . $flash[1], $result['flashes']);
+    return $result['flashes'];
 }
 
 seed_locale($admin, 'en_US', 'English');
@@ -496,10 +282,14 @@ foreach (array(
     array('akismetKey', '', 'STRING'),
     array('recaptcha_version', '2', 'STRING'),
     array('billing_currency', 'USD', 'STRING'),
+    array('version', OSCLASS_VERSION, 'STRING'),
+    array('admin_theme', 'modern', 'STRING'),
 ) as $seed) {
     seed_pref($admin, $seed[0], $seed[1], $seed[2]);
 }
 osc_reset_preferences();
+test_sign_in_admin(seed_admin($admin));
+osc_invalidate_locale_cache();
 
 /* ---------------------------------------------------------------------------------------
  * The map: which preference each control writes, and in which section. This is the one
@@ -859,7 +649,7 @@ $run = drive('CAdminSettingsMain', 'update', $main);
 
 pin('the save is CSRF-checked', array('update'), $run['csrf']);
 pin('and reports one success', array('ok:General settings have been updated'), flashed($run));
-pin('and goes back to the screen', array('https://example.test/oc-admin/index.php?page=settings'), $run['redirects']);
+pin('and goes back to the screen', array('http://localhost/oc-admin/index.php?page=settings'), $run['redirects']);
 pin('the page title lands as typed, one per language', array(array('My Classifieds', 'STRING'), array('Mis Clasificados', 'STRING')), array(pref($admin, 'pageTitleen_US'), pref($admin, 'pageTitlees_ES')));
 pin('and the single title follows the default language', array(array('Mis Clasificados', 'STRING'), array('Cosas en venta', 'STRING')), array(pref($admin, 'pageTitle'), pref($admin, 'pageDesc')));
 pin('the contact address too', array('owner@example.test', 'STRING'), pref($admin, 'contactEmail'));
@@ -876,24 +666,23 @@ pin('a key is trimmed', array('gmk', 'STRING'), pref($admin, 'googlemaps_api_key
 
 // A checkbox that was not ticked submits nothing at all, and the preference has to say so
 // rather than keeping the value from the last save.
-$GLOBALS['purges'] = 0;
+page_cache_purged();
 $run = drive('CAdminSettingsMain', 'update', array_diff_key($main, array('auto_cron' => 1)));
 pin('an unticked switch stores a zero, not an empty string', array('0', 'BOOLEAN'), pref($admin, 'auto_cron'));
-pin('a save that changed something clears the page cache', 1, $GLOBALS['purges']);
-$GLOBALS['purges'] = 0;
+pin('a save that changed something clears the page cache', true, page_cache_purged());
 drive('CAdminSettingsMain', 'update', array_diff_key($main, array('auto_cron' => 1)));
-pin('the same save again changes nothing and clears nothing', 0, $GLOBALS['purges']);
+pin('the same save again changes nothing and clears nothing', false, page_cache_purged());
 
 // The one rule the hand-written screen had that a type cannot express: a title of
 // punctuation is not a title.
 $run = drive('CAdminSettingsMain', 'update', array('pageTitleen_US' => '...') + $main);
 pin('a title with no letter or digit is refused', array('warning:Page title field is required'), flashed($run));
-pin('a refused save clears nothing', 0, $GLOBALS['purges']);
+pin('a refused save clears nothing', false, page_cache_purged());
 pin('nothing is stored for it', array('My Classifieds', 'STRING'), pref($admin, 'pageTitleen_US'));
 pin('and the screen is redrawn rather than redirected away from', array('settings/index.php'), $run['views']);
 pin('with no redirect at all', array(), $run['redirects']);
 check('with the rejected date format still in it', strpos($run['drawn'], 'value="..."') !== false);
-$head = 'customHead_v' . (count($GLOBALS['viewCopies']) - 1);
+$head = 'customHead_v' . $GLOBALS['viewCopies'];
 ob_start();
 $head();
 $head = (string) ob_get_clean();
@@ -1060,13 +849,6 @@ $setMode = static function (string $mode) use ($admin, $forgetPage): void {
 $runMode = (string) (pref($admin, 'site_mode')[0] ?? 'classifieds');
 $setMode('classifieds');
 
-if (!function_exists('osc_is_moderator')) {
-    function osc_is_moderator()
-    {
-        return false;
-    }
-}
-
 $items = array(
     'items_wait_time'           => '30',
     'moderate_items'            => '1',
@@ -1201,7 +983,7 @@ harness_section('advanced settings, and the effect that belongs to them');
 $run = drive('CAdminSettingsAdvanced', 'advanced_post', array('e_type' => 'city', 's_host' => ' example.test '));
 pin('the subdomain type lands under its own key', array('city', 'STRING'), pref($admin, 'subdomain_type'));
 pin('and the host, trimmed', array('example.test', 'STRING'), pref($admin, 'subdomain_host'));
-pin('the slugs are recalculated once', array('slug:city'), $run['effects']);
+pin('the slugs are recalculated once', array('slug:pass', 'slug:city'), $run['effects']);
 
 $run = drive('CAdminSettingsAdvanced', 'advanced_post', array('e_type' => 'planet', 's_host' => 'x'));
 pin(
@@ -1234,7 +1016,7 @@ $run = drive('CAdminSettingsKeywordBlock', 'akismet_post', array('akismetKey' =>
 pin('the Akismet save is CSRF-checked', array('akismet_post'), $run['csrf']);
 pin('an Akismet key is trimmed', array('abc123', 'STRING'), pref($admin, 'akismetKey'));
 pin('and a key that was set says so', array('ok:Your Akismet key has been updated'), flashed($run));
-pin('and the save goes back to Spam filter', array('https://example.test/oc-admin/index.php?page=settings&action=keyword_block'), $run['redirects']);
+pin('and the save goes back to Spam filter', array('http://localhost/oc-admin/index.php?page=settings&action=keyword_block'), $run['redirects']);
 $run = drive('CAdminSettingsKeywordBlock', 'akismet_post', array('akismetKey' => ''));
 pin('a cleared one says the other thing', array('info:Your Akismet key has been cleared'), flashed($run));
 pin('and the preference is empty', array('', 'STRING'), pref($admin, 'akismetKey'));
@@ -1253,9 +1035,9 @@ check('a later status replaces it', str_contains((string)ob_get_clean(), 'Akisme
 
 harness_section('Settings › Security: old tab links open the new places');
 foreach (array(
-    'akismet'  => 'https://example.test/oc-admin/index.php?page=settings&action=keyword_block',
-    'alerts'   => 'https://example.test/oc-admin/index.php?page=settings&action=spamNbots&tab=limits#s-search-alerts',
-    'messages' => 'https://example.test/oc-admin/index.php?page=messages&action=settings',
+    'akismet'  => 'http://localhost/oc-admin/index.php?page=settings&action=keyword_block',
+    'alerts'   => 'http://localhost/oc-admin/index.php?page=settings&action=spamNbots&tab=limits#s-search-alerts',
+    'messages' => 'http://localhost/oc-admin/index.php?page=messages&action=settings',
 ) as $oldTab => $to) {
     $run = drive('CAdminSettingsSpamnBots', 'spamNbots', array('tab' => $oldTab));
     pin("tab=$oldTab goes to its new place", array(array($to), ''), array($run['redirects'], $run['drawn']));
@@ -1355,12 +1137,14 @@ $pricing = array(
     'billing_premium_days'       => '30',
     'billing_currency'           => 'eur',
 );
-$run = drive('CAdminSettingsBilling', 'billing_pricing_post', $pricing);
+seed_pref($admin, 'billing_enabled', '1', 'BOOLEAN');
+osc_reset_preferences();
+$run = drive('CAdminSettingsBilling', 'billing_pricing_post', array('billing_premium_enabled' => '1') + $pricing);
 pin('a currency is stored upper-cased', array('EUR', 'STRING'), pref($admin, 'billing_currency'));
 check('a save returns to the tab it came from', str_ends_with((string) end($run['redirects']), '&tab=pricing'), (string) end($run['redirects']));
 pin('a negative price is floored', array('0', 'INTEGER'), pref($admin, 'billing_slot_credits'));
 pin('and a zero quantity at one', array('1', 'INTEGER'), pref($admin, 'billing_slot_quantity'));
-pin('the products are re-registered once each', array('billing:premium', 'billing:slot'), $run['effects']);
+pin('the products are registered again', array('billing:premium', 'billing:slot'), $run['effects']);
 
 $run = drive('CAdminSettingsBilling', 'billing_pricing_post', array('billing_currency' => 'e1') + $pricing);
 pin(
@@ -1377,7 +1161,7 @@ pin(
 pin('nothing is re-registered for a save that did not happen', array(), $run['effects']);
 pin('and the stored currency is untouched', array('EUR', 'STRING'), pref($admin, 'billing_currency'));
 pin('a refused save redraws its own tab', 'pricing', __get('billing_tab'));
-check('the cash on delivery areas script is not loaded on another tab', !in_array('admin-cod-areas', $GLOBALS['enqueued'] ?? array(), true));
+check('the cash on delivery areas script is not loaded on another tab', !in_array('admin-cod-areas', Scripts::getInstance()->queue ?? array(), true));
 
 $run = drive('CAdminSettingsBilling', 'billing_post', array('billing_enabled' => '1'));
 pin('the billing switch is a boolean', array('1', 'BOOLEAN'), pref($admin, 'billing_enabled'));
@@ -1449,11 +1233,11 @@ pin('every bad field gets its own message', array('warning:Delivery charge: ente
 check('and the form shows what was posted', str_contains($run['drawn'], 'value="abc"') && str_contains($run['drawn'], 'value="-5"'));
 pin('and nothing is written', array('49500000', 'STRING'), pref($admin, 'billing_shipping_flat'));
 pin('a refused shop save redraws its own tab', 'shop', __get('billing_tab'));
-pin('the shop tab heads each of its sections', array(1, 1, 1, 1), array_map(static fn ($t) => preg_match('#<h3[^>]*>' . preg_quote($t, '#') . '</h3>#', $run['drawn']), array('Delivery', 'Cash on delivery', 'Store address', 'Orders')));
+pin('the shop tab heads each of its sections', array(1, 1, 1, 1), array_map(static fn ($t) => preg_match('#<h2[^>]*>' . preg_quote($t, '#') . '</h2>#', $run['drawn']), array('Delivery', 'Cash on delivery', 'Store address', 'Orders')));
 check('the areas search is a combobox over a listbox', str_contains($run['drawn'], 'role="combobox"') && str_contains($run['drawn'], 'aria-controls="cod-areas-results"') && str_contains($run['drawn'], 'id="cod-areas-results" role="listbox"'));
 $codJs = (string) file_get_contents(ABS_PATH . 'oc-admin/themes/modern/js/cod-areas.js');
 check('and its script picks a result with the arrow keys and Enter', str_contains($codJs, "'ArrowDown'") && str_contains($codJs, "setAttribute('role', 'option')") && str_contains($codJs, 'aria-activedescendant'));
-check('the shop tab loads the cash on delivery areas script, with no inline script', in_array('admin-cod-areas', $GLOBALS['enqueued'] ?? array(), true) && !str_contains($run['drawn'], 'data-cod-chips]\')') && str_contains($run['drawn'], 'data-store="billing_cod_areas"'));
+check('the shop tab loads the cash on delivery areas script, with no inline script', in_array('admin-cod-areas', Scripts::getInstance()->queue ?? array(), true) && !str_contains($run['drawn'], 'data-cod-chips]\')') && str_contains($run['drawn'], 'data-store="billing_cod_areas"'));
 
 seed_pref($admin, 'site_mode', 'classifieds');
 osc_reset_preferences();
@@ -1462,7 +1246,7 @@ drive('CAdminSettingsBilling', 'billing');
 $classifiedsShop = array_keys(SettingsPageRegistry::getInstance()->fields(\mindstellar\admin\form\BillingSettingsScreen::PAGE_SHOP));
 pin('classifieds declares the Orders group only', array('billing_hold_days', 'billing_order_prefix'), $classifiedsShop);
 $oneGroup = drive('CAdminSettingsBilling', 'billing', array('tab' => 'shop'));
-pin('a tab of one section is named by the tab, not a heading', ['shop', 0], [__get('billing_tab'), preg_match('#<h3[^>]*>Orders</h3>#', $oneGroup['drawn'])]);
+pin('a tab of one section is named by the tab, not a heading', ['shop', 0], [__get('billing_tab'), preg_match('#<h2[^>]*>Orders</h2>#', $oneGroup['drawn'])]);
 $run = drive('CAdminSettingsBilling', 'billing_shop_post', array('billing_hold_days' => '5'));
 pin('and a save there leaves delivery and cash on delivery as stored', array(array('49500000', 'STRING'), array('1', 'BOOLEAN'), array('5', 'INTEGER')), array(pref($admin, 'billing_shipping_flat'), pref($admin, 'billing_cod_enabled'), pref($admin, 'billing_hold_days')));
 $forgetShopPage();
@@ -1517,14 +1301,6 @@ seed_pref($admin, 'site_mode', 'classifieds');
 osc_reset_preferences();
 $forgetShopPage();
 
-// hBilling.php cannot be loaded whole here (the harness stubs its registrars), so the
-// readers under test (and the credits switch the admin menu reads) are taken from it by name.
-$billingSrc = (string) file_get_contents(ABS_PATH . 'oc-includes/osclass/helpers/hBilling.php');
-foreach (array('osc_billing_credits_enabled', 'osc_billing_slot_enabled', 'osc_billing_pay_at_post') as $reader) {
-    if (!function_exists($reader) && preg_match('/^function ' . $reader . '\(\).*?^}$/ms', $billingSrc, $fn)) {
-        eval($fn[0]);
-    }
-}
 seed_pref($admin, 'billing_enabled', '1', 'BOOLEAN');
 seed_pref($admin, 'billing_slot_enabled', '1', 'BOOLEAN');
 osc_reset_preferences();
@@ -1584,7 +1360,7 @@ $permalinks = array(
     'rewrite_user_change_username'      => 'username/change',
 );
 
-$htaccess = $GLOBALS['fakeRoot'] . '/.htaccess';
+$htaccess = osc_base_path() . '.htaccess';
 @unlink($htaccess);
 seed_pref($admin, 'rewriteEnabled', '0', 'BOOLEAN');
 seed_pref($admin, 'mod_rewrite_loaded', '0', 'BOOLEAN');
@@ -1724,7 +1500,7 @@ check('an unsaved count shows the default', strpos($run['drawn'], 'name="sitemap
 check('categories show included before they are ever saved', strpos($run['drawn'], 'name="sitemap_categories" id="sitemap_categories" value="1" checked') !== false);
 check('and so do pages', strpos($run['drawn'], 'name="sitemap_pages" id="sitemap_pages" value="1" checked') !== false);
 check('while a location toggle starts off', strpos($run['drawn'], 'name="sitemap_cities" id="sitemap_cities" value="1" />') !== false);
-check('the robots.txt box starts from the default body', strpos($run['drawn'], "Disallow: /oc-admin/\n</textarea>") !== false);
+check('the robots.txt box starts from the default body', strpos($run['drawn'], "Disallow: /oc-admin/\nSitemap: http://localhost/sitemapindex.xml\n</textarea>") !== false);
 
 $sitemap = array(
     'sitemap_number'     => '1234',
@@ -1739,7 +1515,7 @@ pin('an unticked default-on toggle stores the zero that switches it off', array(
 pin('and an unticked location toggle a zero too', array('0', 'BOOLEAN'), pref($admin, 'sitemap_cat_city'));
 pin('the cached sitemap is cleared exactly once', array('sitemap:clear'), $run['effects']);
 pin('the save reports itself once', array('ok:Sitemap settings have been updated'), flashed($run));
-pin('and goes back to the screen', array('https://example.test/oc-admin/index.php?page=settings&action=sitemap'), $run['redirects']);
+pin('and goes back to the screen', array('http://localhost/oc-admin/index.php?page=settings&action=sitemap'), $run['redirects']);
 $run = drive('CAdminSettingsSitemap', 'sitemap');
 check('pages opted out stay opted out on the next draw', strpos($run['drawn'], 'name="sitemap_pages" id="sitemap_pages" value="1" />') !== false);
 
@@ -1763,7 +1539,7 @@ osc_reset_preferences();
 $run = drive('CAdminSettingsSitemap', 'sitemap');
 check('a stored zero draws the default', strpos($run['drawn'], 'name="sitemap_number" class="input-text field-num" value="5000"') !== false);
 
-$robots = $GLOBALS['fakeRoot'] . '/robots.txt';
+$robots = osc_base_path() . 'robots.txt';
 @unlink($robots);
 $typed = "User-agent: *\r\nDisallow: /x?a=1&b=2\r\n# keep <this>\r\n";
 $run   = drive('CAdminSettingsSitemap', 'sitemap_robots_post', array('sitemap_robots' => $typed));
@@ -1783,11 +1559,9 @@ pin('and clears nothing: the sitemap did not change', array(), $run['effects']);
 $run = drive('CAdminSettingsSitemap', 'sitemap');
 check('the next draw shows the file, escaped', strpos($run['drawn'], "Disallow: /x?a=1&amp;b=2\n# keep &lt;this&gt;\n</textarea>") !== false);
 
-// A root with no folder under it: nothing there can be written, whoever runs this.
-$realRoot             = $GLOBALS['fakeRoot'];
-$GLOBALS['fakeRoot']  = $realRoot . '/missing';
+chmod($robots, 0444);
 $run = drive('CAdminSettingsSitemap', 'sitemap_robots_post', array('sitemap_robots' => "User-agent: refused\n"));
-$GLOBALS['fakeRoot']  = $realRoot;
+chmod($robots, 0644);
 pin(
     'an unwritable robots.txt is refused',
     array('warning:robots.txt is not writable. Fix the file or folder permissions and try again'),
@@ -1856,7 +1630,7 @@ $media = array(
 $run = drive('CAdminSettingsMedia', 'media_post', $media);
 pin('the media save is CSRF-checked', array('media_post'), $run['csrf']);
 pin('and reports one success', array('ok:Media config has been updated'), flashed($run));
-pin('and goes back to the screen', array('https://example.test/oc-admin/index.php?page=settings&action=media'), $run['redirects']);
+pin('and goes back to the screen', array('http://localhost/oc-admin/index.php?page=settings&action=media'), $run['redirects']);
 pin('an image size is lower-cased', array('240x200', 'STRING'), pref($admin, 'dimThumbnail'));
 pin('and trimmed', array('640x480', 'STRING'), pref($admin, 'dimNormal'));
 pin('a ticked switch is a boolean', array('1', 'BOOLEAN'), pref($admin, 'keep_original_image'));
@@ -2089,7 +1863,7 @@ osc_remove_hook('settings_page_saved', $spy);
 
 pin('the storage save is CSRF-checked', array('storage_post'), $run['csrf']);
 pin('and reports the success it always did', array('ok:Storage settings updated'), flashed($run));
-pin('and goes back to the screen', array('https://example.test/oc-admin/index.php?page=settings&action=storage'), $run['redirects']);
+pin('and goes back to the screen', array('http://localhost/oc-admin/index.php?page=settings&action=storage'), $run['redirects']);
 pin('the backend is written', array('s3', 'STRING'), pref($admin, 'storage_active'));
 pin('the provider', array('aws', 'STRING'), pref($admin, 'storage_s3_provider'));
 pin('the bucket', array('my-bucket', 'STRING'), pref($admin, 'storage_s3_bucket'));
@@ -2417,7 +2191,7 @@ seed_pref($admin, 'sitemap_pages', '0', 'BOOLEAN');
 seed_pref($admin, 'sitemap_cities', '1', 'BOOLEAN');
 seed_pref($admin, 'custom_urls', '[{"url":"https://example.test/a","freq":"daily","lastmod":"2026-01-02"}]');
 osc_reset_preferences();
-file_put_contents($GLOBALS['fakeRoot'] . '/robots.txt', "User-agent: *\n");
+file_put_contents(osc_base_path() . 'robots.txt', "User-agent: *\n");
 drive('CAdminSettingsSitemap', 'sitemap');
 pin(
     'the sitemap screen still exports its preferences, typed as they were',
@@ -2436,13 +2210,13 @@ pin(
 pin('the robots.txt body', "User-agent: *\n", __get('robots_content'));
 pin('whether it can be written', true, __get('robots_writable'));
 pin('whether it exists', true, __get('robots_exists'));
-pin('the sitemap index address', 'https://example.test/sitemapindex.xml', __get('sitemap_index_url'));
+pin('the sitemap index address', 'http://localhost/sitemapindex.xml', __get('sitemap_index_url'));
 pin(
     'and the custom URL list',
     array(array('url' => 'https://example.test/a', 'freq' => 'daily', 'lastmod' => '2026-01-02')),
     __get('custom_urls')
 );
-unlink($GLOBALS['fakeRoot'] . '/robots.txt');
+unlink(osc_base_path() . 'robots.txt');
 drive('CAdminSettingsMedia', 'media');
 pin('the media screen still exports the PHP upload limit, in kilobytes', MediaSettingsScreen::uploadLimitKb(), __get('max_size_upload'));
 foreach (array(
@@ -2704,6 +2478,7 @@ foreach (osc_settings_pages() as $pageId => $page) {
     if ($page['menu'] !== '' && strpos($pageId, 'core.') !== 0) {
         continue;
     }
+    title_reset();
     ob_start();
     try {
         osc_admin_page_head($page['title']);
@@ -2724,7 +2499,7 @@ AdminMenu::getInstance()->init();
 foreach (\mindstellar\admin\SettingsSearch::build() as $row) {
     $found[$row[1]] ??= array($row[2], strtok($row[3], '#'));
 }
-$adminUrl = 'https://example.test/oc-admin/index.php';
+$adminUrl = 'http://localhost/oc-admin/index.php';
 $want = array(
     'Akismet API Key'            => array('Settings › Security › Spam filter › Akismet', $adminUrl . '?page=settings&action=keyword_block'),
     'Captcha provider'           => array('Settings › Security › Captcha', $adminUrl . '?page=settings&action=spamNbots&tab=captcha'),

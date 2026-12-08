@@ -17,13 +17,8 @@
 
 declare(strict_types=1);
 
-if (!defined('ABS_PATH')) {
-    define('ABS_PATH', dirname(__DIR__, 3) . DIRECTORY_SEPARATOR);
-}
-
-require_once ABS_PATH . 'oc-includes/vendor/autoload.php';
+require_once __DIR__ . '/../../lib/boot.php';
 require_once __DIR__ . '/../../lib/harness.php';
-require_once ABS_PATH . 'oc-includes/osclass/helpers/hSanitize.php';
 
 require ABS_PATH . 'oc-includes/osclass/gui/page-fn.php';
 
@@ -109,12 +104,7 @@ $tabsHtml = $render(static function () use ($tabs): void {
     include ABS_PATH . 'oc-includes/osclass/gui/parts/tabs.php';
 });
 check('parts/tabs.php', !str_contains($tabsHtml, 'javascript') && str_contains($tabsHtml, '<a href="/ok?x=1&amp;y=2" aria-current="page">B</a>'));
-if (!function_exists('_m')) {
-    function _m($text)
-    {
-        return $text;
-    }
-}
+
 $pager = array('prev' => $bad, 'next' => '/p?page=2');
 $pagerHtml = $render(static function () use ($pager): void {
     include ABS_PATH . 'oc-includes/osclass/gui/parts/pager.php';

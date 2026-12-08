@@ -20,69 +20,27 @@
 
 error_reporting(E_ALL & ~E_DEPRECATED);
 
-define('ABS_PATH', dirname(__DIR__, 3) . '/');
-define('UPLOADS_PATH', sys_get_temp_dir() . '/');
-
-require_once ABS_PATH . 'oc-includes/vendor/autoload.php';
-require_once ABS_PATH . 'oc-includes/osclass/helpers/hPlugins.php';
+require_once __DIR__ . '/../../lib/boot.php';
 require_once __DIR__ . '/../../lib/harness.php';
 
-$GLOBALS['okCount']    = 0;
-$GLOBALS['failCount']  = 0;
-$GLOBALS['failLabels'] = array();
+// The 404 sends a status header, so nothing may go out before the test ends.
+ob_start();
 
-function osc_plugins_path()
-{
-    return ABS_PATH . 'oc-content/plugins/';
-}
-
-function osc_uploads_path()
-{
-    return UPLOADS_PATH;
-}
-
-/** Thrown by the stand-in do404() in place of rendering the theme and exiting. */
+/** Thrown by the theme's 404 page, after which the product exits. */
 class RouteTestNotFound extends Exception
 {
 }
-
-/** Stand-in for BaseModel: the real constructor needs a database and a theme. */
-abstract class BaseModel
-{
-    protected $ajax;
-
-    public function __construct()
-    {
-        $this->ajax = false;
-        osc_run_hook('init');
-    }
-
-    public function do404()
-    {
-        throw new RouteTestNotFound();
-    }
-
-    abstract protected function doModel();
-
-    abstract protected function doView($file);
-}
+mkdir(osc_themes_path() . osc_theme());
+file_put_contents(osc_themes_path() . osc_theme() . '/404.php', '<?php throw new RouteTestNotFound();');
+$_SERVER['HTTP_HOST'] = 'localhost';
+Params::init();
 
 // The page=route dispatch, through the same table index.php uses.
 $dispatcher = new \mindstellar\routing\PageDispatcher(\mindstellar\routing\PageRoutes::web(), \mindstellar\routing\PageRoutes::WEB_FALLBACK);
 pin('page=route runs CWebRoute', 'CWebRoute', $dispatcher->resolve('route', '', static fn (): bool => true));
 
 // Routes as a plugin registers them: one hook route, one file route.
-$rw = (new ReflectionClass('Rewrite'))->newInstanceWithoutConstructor();
-$rp = new ReflectionProperty('Rewrite', 'routes');
-if (PHP_VERSION_ID < 80100) {
-    $rp->setAccessible(true);
-}
-$rp->setValue($rw, array());
-$ip = new ReflectionProperty('Rewrite', 'instance');
-if (PHP_VERSION_ID < 80100) {
-    $ip->setAccessible(true);
-}
-$ip->setValue(null, $rw);
+$rw = Rewrite::getInstance();
 $rw->addRouteHook('demo-pay', 'demo/pay', 'demo/pay');
 $rw->addRoute('demo-page', 'demo/page', 'demo/page', 'demo/page.php');
 
@@ -138,9 +96,7 @@ foreach (array('cron_hourly', 'demo-page', 'no-such-route', '') as $name) {
 pin('route[] array is 404', '404', dispatch_route(array('cron_hourly')));
 pin('route[] array fired no route hook', array(), fired_route_hooks());
 
-harness_section('wiring');
-$base = (string) file_get_contents(ABS_PATH . 'oc-includes/osclass/classes/controller/BaseModel.php');
-check('the real BaseModel constructor fires init', strpos($base, "osc_run_hook('init');") !== false);
+pin('a request for no route runs init too', array('404', true), array(dispatch_route('no-such-route'), $gatewayReady));
 
 exit(harness_result());
 

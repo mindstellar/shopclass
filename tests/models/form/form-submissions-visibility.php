@@ -17,7 +17,8 @@
  *         php tests/run-models.php form-submissions-visibility
  */
 
-require_once __DIR__ . '/../../lib/scratchdb.php';
+require_once __DIR__ . '/../../lib/boot.php';
+require_once __DIR__ . '/../../lib/seeds.php';
 require_once __DIR__ . '/../../lib/harness.php';
 
 $admin  = scratchdb_session('osc_models_form_submissions_visibility');
@@ -25,11 +26,7 @@ $prefix = DB_TABLE_PREFIX;
 
 use mindstellar\model\FormSubmission;
 
-$group = static function (string $name, ?string $meta) use ($admin, $prefix): int {
-    seed_exec($admin, "INSERT INTO {$prefix}t_meta_group (s_name, s_slug, s_meta) VALUES (?, ?, ?)", 'sss', array($name, $name, $meta));
-
-    return (int) $admin->insert_id;
-};
+$group = static fn (string $name, ?string $meta): int => seed_meta_group($admin, $name, array('slug' => $name, 'meta' => $meta));
 $names = static fn (array $rows): array => array_map(static fn (array $r): string => $r['s_name'] . (isset($r['not_block']) ? '*' : ''), $rows);
 
 harness_section('menu entry');

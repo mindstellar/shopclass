@@ -22,15 +22,12 @@
 
 error_reporting(E_ALL & ~E_DEPRECATED);
 
-define('ABS_PATH', dirname(__DIR__, 3) . '/');
 define('OSCLASS_VERSION', '6.4.0');
 define('DB_TABLE_PREFIX', 'sc_');
 
+require_once __DIR__ . '/../../lib/boot.php';
 require_once __DIR__ . '/../../lib/harness.php';
-require_once __DIR__ . '/../../lib/stubs.php';
 require_once __DIR__ . '/../../lib/fake-s3.php';
-require_once ABS_PATH . 'oc-includes/osclass/helpers/hMaintenance.php';
-require_once ABS_PATH . 'oc-includes/vendor/autoload.php';
 
 use mindstellar\backup\BackupBucket;
 use mindstellar\backup\BackupJobs;
@@ -43,18 +40,6 @@ use mindstellar\job\Job;
 use mindstellar\storage\S3Storage;
 use Symfony\Component\HttpClient\MockHttpClient;
 use Symfony\Component\HttpClient\Response\MockResponse;
-
-$GLOBALS['prefs'] = array();
-function osc_get_preference($key, $section = 'osclass')
-{
-    return $GLOBALS['prefs'][$key] ?? '';
-}
-function osc_set_preference($key, $value = '', $section = 'osclass', $type = 'STRING')
-{
-    $GLOBALS['prefs'][$key] = $value;
-
-    return true;
-}
 
 /** Records what would run, and fails on the statements it is told to. */
 final class FakeConnection extends Connection
@@ -352,7 +337,7 @@ $http    = new MockHttpClient(static function (string $method, string $url) use 
     return new MockResponse('', array('http_code' => $anonAns));
 });
 $bucket  = new S3Storage(array('endpoint' => 'https://s3.example', 'bucket' => 'shop-backups', 'access_key' => 'k', 'secret_key' => 's', 'client' => $s3, 'http' => $http));
-$GLOBALS['prefs']['storage_s3_bucket'] = 'shop-backups';
+osc_set_preference('storage_s3_bucket', 'shop-backups');
 $uploads = array();
 $effects = array(
     'saved'    => static function (array $p) use (&$saved) {
@@ -412,7 +397,7 @@ pin('the copy here is removed', array(), glob($store->dir() . substr($name, 0, -
 pin('...and the backup is reported saved in the bucket', array(1, 'bucket'), array(count($saved), $saved[0]['where'] ?? null));
 pin('the bucket lists it', array($name), array_column((array) $store->bucketAll($bucket), 'name'));
 pin('...after one unsigned HEAD for the backup', array('HEAD https://shop-backups.s3.example/' . BackupBucket::key($name)), $anon);
-pin('...which a private bucket refuses, so nothing is flagged', '', $GLOBALS['prefs'][BackupBucket::PUBLIC_FLAG] ?? null);
+pin('...which a private bucket refuses, so nothing is flagged', '', Preference::getInstance()->findValueByName(BackupBucket::PUBLIC_FLAG));
 
 $anonAns = 200;
 list(, $built) = $runJob(static function (Job $job) use ($store, $builder) {
@@ -420,7 +405,7 @@ list(, $built) = $runJob(static function (Job $job) use ($store, $builder) {
 }, Builder::begin('database', 'bucket'));
 $runJob($uploadJob, $uploads[count($uploads) - 1]);
 pin('an upload that anyone can read still finishes', 'done', $store->state()['status']);
-pin('...and flags the bucket', BackupBucket::label(), $GLOBALS['prefs'][BackupBucket::PUBLIC_FLAG] ?? null);
+pin('...and flags the bucket', BackupBucket::label(), Preference::getInstance()->findValueByName(BackupBucket::PUBLIC_FLAG));
 check('...so the page warns', BackupBucket::flaggedPublic());
 check('...inside the verdict', (bool) preg_match("/if \\(\\\$open\\) \\{\\s*\\\$issues\\[\\] = array\\(\\s*'tone'\\s*=> 'danger',\\s*'text'\\s*=> __\\('Anyone can read your backups in this bucket. Make the bucket private.'\\)/",
     (string) file_get_contents(ABS_PATH . 'oc-admin/themes/modern/tools/backup.php')));

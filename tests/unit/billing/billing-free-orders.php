@@ -16,9 +16,11 @@
  * Usage: php tests/unit/billing/billing-free-orders.php
  */
 
+require_once __DIR__ . '/../../lib/boot.php';
 require_once __DIR__ . '/../../lib/harness.php';
 require_once __DIR__ . '/../../lib/api-admin-kit.php';
 require_once __DIR__ . '/../../lib/race.php';
+require_once __DIR__ . '/../../lib/mail-recorder.php';
 
 use mindstellar\apikey\ApiKeys;
 use mindstellar\apikey\KeyOwner;
@@ -38,7 +40,6 @@ use mindstellar\billing\Receipts;
 use mindstellar\billing\Wallet;
 use mindstellar\exception\InvalidException;
 use mindstellar\listing\VariantStore;
-use PHPMailer\PHPMailer\PHPMailer;
 
 $admin = api_admin_boot('osc_billing_free_orders');
 scratchdb_pin_site_mode($admin, 'shop');
@@ -59,43 +60,15 @@ $settings = static function (array $values): void {
     osc_reset_preferences();
 };
 $settings(['enabled_users' => '1', 'language' => 'en_US', 'currency' => 'USD', 'billing_enabled' => '1', 'billing_currency' => 'USD', 'contactEmail' => 'owner@shop.test']);
-require_once ABS_PATH . 'oc-includes/osclass/emails.php';
 
-foreach (['osc_get_domain' => 'shop.test', 'osc_mailserver_name_from' => '', 'osc_mailserver_mail_from' => 'noreply@shop.test', 'osc_themes_path' => ABS_PATH . 'oc-content/themes/', 'osc_theme' => ''] as $fn => $value) {
-    if (!function_exists($fn)) {
-        eval('function ' . $fn . '() { return ' . var_export($value, true) . '; }');
-    }
-}
-if (!function_exists('osc_admin_base_url')) {
-    function osc_admin_base_url($withIndex = false)
-    {
-        return 'https://shop.test/oc-admin/' . ($withIndex ? 'index.php' : '');
-    }
-}
+test_record_mail();
+/** @return list<array<string,string>> what was sent since the last call */
+$taken = static function (): array {
+    $sent = TestMailer::$sent;
+    TestMailer::$sent = [];
 
-/** A mailer that keeps what it would have sent. */
-final class FreeMails extends PHPMailer
-{
-    /** @var array<int,array<string,string>> */
-    public static array $sent = [];
-
-    public function send()
-    {
-        self::$sent[] = ['to' => (string) ($this->getToAddresses()[0][0] ?? ''), 'subject' => $this->Subject, 'body' => $this->Body];
-
-        return true;
-    }
-
-    /** @return array<int,array<string,string>> what was sent since the last call */
-    public static function take(): array
-    {
-        $sent       = self::$sent;
-        self::$sent = [];
-
-        return $sent;
-    }
-}
-osc_add_filter('init_send_mail', static fn ($mail) => new FreeMails(true));
+    return $sent;
+};
 
 /** A card gateway that, like a real one, cannot take an amount of 0. */
 class FreeTestGateway implements PaymentGateway
@@ -242,13 +215,13 @@ pin('the history has the move to paid', [['pending', 'paid']], array_map(static 
 pin('it has its number and lines', ['#' . $id, ['item', 'shipping']], [Receipts::number($order), array_column(OrderLineStore::ofOrder($id), 'kind')]);
 pin('it can be shipped and waits in To ship', [true, true], [$order->canShip(), in_array($id, array_map(static fn (Order $o): int => $o->getId(), OrderStore::search(OrderStore::TO_SHIP)), true)]);
 pin('the buyer cannot pay again or cancel', [false, false], [$order->canPayAgain(), $order->buyerMayCancel()]);
-$sent = FreeMails::take();
+$sent = $taken();
 pin('one mail to the buyer and one to the owner', ['tom@example.test', 'owner@shop.test'], array_column($sent, 'to'));
 pin('the buyer\'s subject does not speak of paying', 'We received your order #' . $id, $sent[0]['subject']);
 check('the buyer\'s says no payment was needed', str_contains($sent[0]['body'], 'No payment was needed.') && !str_contains($sent[0]['body'], ', paid on '));
 check('the owner\'s names the method', str_contains($sent[1]['body'], 'Payment: No payment needed.'));
 pin('no invoice is made or queued', [[], 0], [DocumentStore::forOrder($id), (int) $admin->query("SELECT COUNT(*) FROM {$p}t_job_queue WHERE s_type IN ('billing.invoice', 'billing.card_hold_expire')")->fetch_row()[0]]);
-pin('settling it again does nothing', [false, '9', []], [Billing::markPaid($order), $stock($guide), FreeMails::take()]);
+pin('settling it again does nothing', [false, '9', []], [Billing::markPaid($order), $stock($guide), $taken()]);
 
 $calls = $card->calls;
 $sentGateway = OrderStore::find($place($tom, [$old], 'card')['order']->getId());
@@ -304,12 +277,12 @@ osc_remove_filter('cart_needs_shipping', $digital);
 pin('goods still need an address', true, in_array('/address/line1 required', $refused(static fn () => $checkout->place($tom, [['variant' => $guide, 'qty' => 1]], [], 'standard', '')), true));
 
 harness_section('cancelling a free order');
-FreeMails::take();
+$taken();
 $fired = [];
 $was   = (int) $stock($guide);
 pin('it goes the way of a refund, once', [true, false], [Billing::refund(OrderStore::find($id)), Billing::refund(OrderStore::find($id))]);
 pin('stock back, hook once', [(string) ($was + 1), ['billing_order_refunded']], [$stock($guide), array_column($fired, 0)]);
-$sent = FreeMails::take();
+$sent = $taken();
 check('the buyer is told it was cancelled, not that money comes back', count($sent) === 1 && str_contains($sent[0]['subject'], 'was cancelled') && !str_contains($sent[0]['body'], 'refunded'));
 pin('and no document is made', [], DocumentStore::forOrder($id));
 $shown = OrderStore::find($id);

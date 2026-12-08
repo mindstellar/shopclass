@@ -14,17 +14,15 @@
  * method) makes the bucket option disappear instead of failing. The separate backups
  * bucket is used when set, and a shared public photo bucket is flagged.
  *
- * No database. Usage:  php tests/unit/media/storage-adapter-optional-methods.php
+ * Usage:  php tests/unit/media/storage-adapter-optional-methods.php
  */
 
 error_reporting(E_ALL & ~E_DEPRECATED);
 
-define('ABS_PATH', dirname(__DIR__, 3) . '/');
-
+require_once __DIR__ . '/../../lib/boot.php';
 require_once __DIR__ . '/../../lib/harness.php';
-require_once __DIR__ . '/../../lib/stubs.php';
+require_once __DIR__ . '/../../lib/scratchdb.php';
 require_once __DIR__ . '/../../lib/fake-s3.php';
-require_once ABS_PATH . 'oc-includes/vendor/autoload.php';
 
 use mindstellar\backup\BackupBucket;
 use mindstellar\backup\BackupService;
@@ -32,17 +30,9 @@ use mindstellar\storage\S3Storage;
 use mindstellar\storage\StorageAdapter;
 use mindstellar\storage\StorageManager;
 
-$GLOBALS['prefs'] = array();
+scratchdb_session('osc_storage_adapter_methods');
 BackupBucket::useBase('https://www.example.com/');
 $ownFolder = 'www.example.com-2a0b0c8e';
-function osc_get_preference($key, $section = 'osclass')
-{
-    return $GLOBALS['prefs'][$key] ?? '';
-}
-function osc_job_stats($type = null)
-{
-    return array('pending' => 0, 'running' => 0);
-}
 
 /** A plugin adapter written against the interface only. */
 class PluginAdapter implements StorageAdapter
@@ -152,16 +142,16 @@ $manager = StorageManager::getInstance();
 foreach (array(new PluginAdapter(), new AlmostAdapter(), new FullAdapter()) as $adapter) {
     $manager->register($adapter);
 }
-$GLOBALS['prefs']['storage_active'] = 'plugin';
+osc_set_preference('storage_active', 'plugin');
 pin('an interface-only adapter is not a bucket', false, BackupBucket::supports(new PluginAdapter()));
 pin('...so there is no bucket to save to', null, BackupBucket::adapter());
-$GLOBALS['prefs']['storage_active'] = 'almost';
+osc_set_preference('storage_active', 'almost');
 pin('an adapter without list() is not a bucket', false, BackupBucket::supports(new AlmostAdapter()));
 pin('...so there is no bucket to save to either', null, BackupBucket::adapter());
 pin('...and a backup to the bucket is refused in words, not with an error',
     'Saving to a bucket needs S3 storage turned on in Settings > Storage.',
     BackupService::startBackup('everything', 'bucket'));
-$GLOBALS['prefs']['storage_active'] = 'local';
+osc_set_preference('storage_active', 'local');
 pin('with offload off there is no bucket', null, BackupBucket::adapter());
 
 $controller = (string) file_get_contents(ABS_PATH . 'oc-includes/osclass/classes/controller/admin/CAdminTools.php');
@@ -171,25 +161,25 @@ check('...and offers the bucket choice only then, and not over plain http', (boo
 
 harness_section('With them, the bucket option');
 
-$GLOBALS['prefs']['storage_active'] = 'full';
+osc_set_preference('storage_active', 'full');
 $full = BackupBucket::adapter();
 pin('an adapter with every method is the bucket', 'full', $full !== null ? $full->getId() : null);
-$GLOBALS['prefs']['storage_s3_backup_bucket'] = 'private-backups';
+osc_set_preference('storage_s3_backup_bucket', 'private-backups');
 pin('...without withBucket() a backups bucket cannot be used, so backups share its bucket', true, BackupBucket::shared());
 pin('...which is public, so the page warns', true, BackupBucket::exposed());
 
 $client = new FakeS3Client();
 $manager->register(new S3Storage(array('endpoint' => 'https://s3.example', 'bucket' => 'photos', 'access_key' => 'k', 'secret_key' => 's', 'client' => $client)));
-$GLOBALS['prefs']['storage_active']           = 's3';
-$GLOBALS['prefs']['storage_s3_bucket']        = 'photos';
-$GLOBALS['prefs']['storage_s3_public_url']    = 'https://cdn.example';
-$GLOBALS['prefs']['storage_s3_backup_bucket'] = '';
+osc_set_preference('storage_active', 's3');
+osc_set_preference('storage_s3_bucket', 'photos');
+osc_set_preference('storage_s3_public_url', 'https://cdn.example');
+osc_set_preference('storage_s3_backup_bucket', '');
 pin('the core S3 adapter with no backups bucket uses the photo bucket', true, BackupBucket::shared());
 pin('...under backups/ in the site folder', 'photos/backups/' . $ownFolder . '/', BackupBucket::label());
 pin('...and warns while it has a public URL', true, BackupBucket::exposed());
-$GLOBALS['prefs']['storage_s3_public_url'] = '';
+osc_set_preference('storage_s3_public_url', '');
 pin('...and while it serves photos without signed links', true, BackupBucket::exposed());
-$GLOBALS['prefs']['storage_s3_backup_bucket'] = 'private-backups';
+osc_set_preference('storage_s3_backup_bucket', 'private-backups');
 pin('a backups bucket is used when set', false, BackupBucket::shared());
 pin('...shown by name', 'private-backups/backups/' . $ownFolder . '/', BackupBucket::label());
 pin('...with no warning', false, BackupBucket::exposed());
@@ -228,7 +218,7 @@ check('the page warns and hides the bucket choice', strpos($view, '$plain   = $b
     && strpos($view, "if (\$plain) {") !== false);
 $manager->register(new S3Storage(array('endpoint' => 'https://s3.example', 'bucket' => 'photos', 'client' => $client)));
 
-$GLOBALS['prefs']['storage_s3_backup_bucket'] = 'photos';
+osc_set_preference('storage_s3_backup_bucket', 'photos');
 pin('naming the photo bucket as the backups bucket still counts as shared', true, BackupBucket::shared());
 
 exit(harness_result());

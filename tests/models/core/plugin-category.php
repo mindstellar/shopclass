@@ -17,44 +17,13 @@
  *         php tests/run-models.php plugin-category    (as part of the suite)
  */
 
+require_once __DIR__ . '/../../lib/boot.php';
 require_once __DIR__ . '/../../lib/scratchdb.php';
 require_once __DIR__ . '/../../lib/harness.php';
 
 use mindstellar\database\Connection;
 
 $admin = scratchdb_session('osc_models_plugin_category');
-
-if (!defined('OSC_CACHE_TTL')) {
-    define('OSC_CACHE_TTL', 60);
-}
-if (!defined('OC_ADMIN')) {
-    define('OC_ADMIN', false);
-}
-if (!defined('WEB_PATH')) {
-    define('WEB_PATH', 'http://localhost/');
-}
-if (!function_exists('osc_base_url')) {
-    function osc_base_url($with_index = false)
-    {
-        return WEB_PATH . ($with_index ? 'index.php' : '');
-    }
-}
-if (!defined('PLUGINS_PATH')) {
-    define('PLUGINS_PATH', ABS_PATH . 'oc-content/plugins/');
-}
-if (!function_exists('osc_plugins_path')) {
-    function osc_plugins_path()
-    {
-        return PLUGINS_PATH;
-    }
-}
-require_once ABS_PATH . 'oc-includes/osclass/helpers/hPlugins.php';
-require_once __DIR__ . '/../../lib/stubs.php';
-require_once ABS_PATH . 'oc-includes/osclass/helpers/hPreference.php';
-require_once ABS_PATH . 'oc-includes/osclass/helpers/hLocale.php';
-require_once ABS_PATH . 'oc-includes/osclass/helpers/hCache.php';
-require_once ABS_PATH . 'oc-includes/osclass/helpers/hKv.php';
-require_once ABS_PATH . 'oc-includes/osclass/formatting.php';
 
 Preference::getInstance();
 

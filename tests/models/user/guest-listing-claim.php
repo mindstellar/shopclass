@@ -17,19 +17,11 @@
  *         php tests/run-models.php guest-listing-claim      (as part of the suite)
  */
 
-if (!function_exists('_m')) {
-    function _m($text)
-    {
-        return $text;
-    }
-}
-
-require_once __DIR__ . '/../../lib/scratchdb.php';
+require_once __DIR__ . '/../../lib/boot.php';
+require_once __DIR__ . '/../../lib/seeds.php';
 require_once __DIR__ . '/../../lib/harness.php';
 
 $admin = scratchdb_session('osc_models_guest_listing_claim');
-
-require_once __DIR__ . '/../../lib/action-standins.php';
 
 $prefix = DB_TABLE_PREFIX;
 seed_locale($admin);
@@ -44,7 +36,7 @@ $otherItem = seed_item($admin, $cat, $other, 'Owned listing');
 foreach (array($guestItem, $otherItem) as $id) {
     $admin->query("UPDATE {$prefix}t_item SET s_contact_email = '$victim', s_contact_name = 'Seller' WHERE pk_i_id = $id");
 }
-$admin->query("INSERT INTO {$prefix}t_alerts (s_email, fk_i_user_id, s_search, b_active) VALUES ('$victim', NULL, '{}', 1)");
+seed_alert($admin, $victim);
 $alertId = (int)$admin->insert_id;
 
 $ownerOf = static function (string $table, int $id) use ($admin, $prefix) {

@@ -15,16 +15,10 @@
  * Usage: php tests/unit/category/categories-actions-ui.php
  */
 
-define('ABS_PATH', dirname(__DIR__, 3) . '/');
+define('OC_ADMIN', true);
 
+require_once __DIR__ . '/../../lib/boot.php';
 require_once __DIR__ . '/../../lib/harness.php';
-require_once ABS_PATH . 'oc-includes/vendor/autoload.php';
-require_once __DIR__ . '/../../lib/stubs.php';
-if (!function_exists('osc_esc_html')) {
-    require_once ABS_PATH . 'oc-includes/osclass/helpers/hUtils.php';
-}
-// The real expiry control, so the Set expiry… dialog has its chips.
-class_exists('CategoryForm');
 require_once __DIR__ . '/../../lib/categories-browser.php';
 
 /**

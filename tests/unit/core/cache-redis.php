@@ -15,21 +15,12 @@
  * Usage: OSC_TEST_REDIS=127.0.0.1:6379 php tests/unit/core/cache-redis.php
  */
 
-define('ABS_PATH', dirname(__DIR__, 3) . '/');
-
-require ABS_PATH . 'oc-includes/vendor/autoload.php';
+require_once __DIR__ . '/../../lib/boot.php';
 require_once __DIR__ . '/../../lib/harness.php';
 
 use mindstellar\cache\PhpRedisClient;
 use mindstellar\cache\RedisCache;
 use mindstellar\cache\RespClient;
-
-if (!function_exists('__')) {
-    function __($text)
-    {
-        return $text;
-    }
-}
 
 harness_section('the built-in client speaks the protocol');
 

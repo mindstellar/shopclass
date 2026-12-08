@@ -15,58 +15,22 @@
  * DB-free.  Usage:  php tests/unit/market/cli-plugin-install.php
  */
 
-define('ABS_PATH', dirname(__DIR__, 3) . '/');
 define('OSCLASS_VERSION', '9.9.9');
 
-$base = sys_get_temp_dir() . '/osc-cli-plugin-install-' . getmypid() . '/';
-foreach (array('good', 'throws', 'noisy', 'needy', 'toonew') as $dir) {
-    @mkdir($base . $dir, 0777, true);
-}
-define('PLUGINS_PATH', $base);
-$themes = sys_get_temp_dir() . '/osc-cli-themes-' . getmypid() . '/';
-@mkdir($themes . 'oldtheme', 0777, true);
-@mkdir($themes . 'toonewtheme', 0777, true);
-
-require ABS_PATH . 'oc-includes/vendor/autoload.php';
+require_once __DIR__ . '/../../lib/boot.php';
 require_once __DIR__ . '/../../lib/harness.php';
-require_once __DIR__ . '/../../lib/stubs.php';
-require_once ABS_PATH . 'oc-includes/classes/core/cli/Cli.php';
 
-$GLOBALS['prefs'] = array('active_plugins' => serialize(array()), 'installed_plugins' => serialize(array()));
-
-function osc_active_plugins()
-{
-    return $GLOBALS['prefs']['active_plugins'];
+$base   = osc_plugins_path();
+$themes = osc_themes_path();
+foreach (array('good', 'throws', 'noisy', 'needy', 'toonew') as $dir) {
+    mkdir($base . $dir);
 }
+mkdir($themes . 'oldtheme');
+mkdir($themes . 'toonewtheme');
+osc_set_preference('theme', 'oldtheme');
 
-function osc_installed_plugins()
-{
-    return $GLOBALS['prefs']['installed_plugins'];
-}
-
-function osc_set_preference($name, $value)
-{
-    $GLOBALS['prefs'][$name] = $value;
-}
-
-function osc_reset_preferences()
-{
-}
-
-function osc_themes_path()
-{
-    return $GLOBALS['themes'];
-}
-
-function osc_theme()
-{
-    return 'oldtheme';
-}
-
-function osc_plugins_path()
-{
-    return PLUGINS_PATH;
-}
+/** The plugins in one of the two stored lists. */
+$stored = static fn (string $list): array => (array) unserialize(osc_get_preference($list));
 
 file_put_contents($base . 'good/index.php', '<?php');
 file_put_contents(
@@ -95,11 +59,11 @@ final class Capture extends php_user_filter
 }
 stream_filter_register('capture', Capture::class);
 
-/** Forget the installed list Plugins cached, after a test edits the preference. */
-function forget_installed(): void
+/** Store this as the installed plugins; Plugins keeps a copy of the list for the request. */
+function set_installed(array $plugins): void
 {
+    osc_set_preference('installed_plugins', serialize($plugins));
     $prop = new ReflectionProperty('Plugins', 'installed');
-    $prop->setAccessible(true);
     $prop->setValue(null, null);
 }
 
@@ -118,8 +82,8 @@ harness_section('a plugin in place');
 [$code, $out] = cli(array('plugin:install', '--plugin=good'));
 pin('exit code 0', 0, $code);
 pin('says so', true, str_contains($out, "Plugin 'good' installed and enabled."));
-pin('it is installed', array('good/index.php'), unserialize($GLOBALS['prefs']['installed_plugins']));
-pin('and enabled', array('good/index.php'), unserialize($GLOBALS['prefs']['active_plugins']));
+pin('it is installed', array('good/index.php'), $stored('installed_plugins'));
+pin('and enabled', array('good/index.php'), $stored('active_plugins'));
 
 harness_section('what fails');
 [$code, $out] = cli(array('plugin:install', '--plugin=good'));
@@ -143,39 +107,26 @@ pin('no --plugin: exit code 2', 2, $code);
 
 [$code] = cli(array('plugin:install', '--plugin=../../evil/index.php'));
 pin('a path outside the plugins folder: exit code 2', 2, $code);
-pin('and nothing is installed', array('good/index.php', 'noisy/index.php'), unserialize($GLOBALS['prefs']['installed_plugins']));
+pin('and nothing is installed', array('good/index.php', 'noisy/index.php'), $stored('installed_plugins'));
 
 harness_section('required plugins');
 [$code, $out] = cli(array('plugin:install', '--plugin=needy'));
 pin('a missing required plugin: exit code 1', 1, $code);
 pin('names it and the version', true, str_contains($out, 'absent version ^0.2.0'));
-pin('and it is not installed', false, in_array('needy/index.php', unserialize($GLOBALS['prefs']['installed_plugins']), true));
-$GLOBALS['prefs']['installed_plugins'] = serialize(array('good/index.php', 'noisy/index.php', 'needy/index.php'));
-forget_installed();
+pin('and it is not installed', false, in_array('needy/index.php', $stored('installed_plugins'), true));
+set_installed(array('good/index.php', 'noisy/index.php', 'needy/index.php'));
 [$code, $out] = cli(array('plugin:activate', '--plugin=needy'));
-pin('activate is refused too', array(1, false), array($code, in_array('needy/index.php', unserialize($GLOBALS['prefs']['active_plugins']), true)));
+pin('activate is refused too', array(1, false), array($code, in_array('needy/index.php', $stored('active_plugins'), true)));
 unlink($base . 'needy/shopclass.json');
 
 harness_section('a plugin or theme that needs a newer Shopclass');
 [$code, $out] = cli(array('plugin:install', '--plugin=toonew'));
 pin('install is refused', array(1, true), array($code, str_contains($out, 'Requires Shopclass 99.0.0 or newer (you have 9.9.9)')));
-$GLOBALS['prefs']['installed_plugins'] = serialize(array('toonew/index.php'));
-forget_installed();
+set_installed(array('toonew/index.php'));
 [$code, $out] = cli(array('plugin:activate', '--plugin=toonew'));
-pin('activate is refused', array(1, false), array($code, in_array('toonew/index.php', unserialize($GLOBALS['prefs']['active_plugins']), true)));
+pin('activate is refused', array(1, false), array($code, in_array('toonew/index.php', $stored('active_plugins'), true)));
 pin('...with the reason', true, str_contains($out, 'Requires Shopclass 99.0.0'));
 [$code, $out] = cli(array('theme:activate', '--theme=toonewtheme'));
-pin('theme:activate is refused', array(1, true, null), array($code, str_contains($out, 'Requires Shopclass 99.0.0'), $GLOBALS['prefs']['theme'] ?? null));
-
-foreach (array('good', 'throws', 'noisy', 'needy', 'toonew') as $dir) {
-    unlink($base . $dir . '/index.php');
-    rmdir($base . $dir);
-}
-rmdir($base);
-foreach (array('oldtheme', 'toonewtheme') as $dir) {
-    unlink($themes . $dir . '/index.php');
-    rmdir($themes . $dir);
-}
-rmdir($themes);
+pin('theme:activate is refused', array(1, true, 'oldtheme'), array($code, str_contains($out, 'Requires Shopclass 99.0.0'), osc_theme()));
 
 exit(harness_result());

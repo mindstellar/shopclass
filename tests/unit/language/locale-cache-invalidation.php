@@ -22,79 +22,40 @@
  * actions from the controller rather than listing them, so an action added later is held
  * to the same rule instead of being quietly exempt.
  *
- * DB-free: everything the helper reaches outside itself is stubbed.
+ * DB-free: the installed languages are kept in memory.
  *
  * Usage: php tests/unit/language/locale-cache-invalidation.php
  */
 
-if (!defined('ABS_PATH')) {
-    define('ABS_PATH', dirname(__DIR__, 3) . DIRECTORY_SEPARATOR);
-}
-
+require_once __DIR__ . '/../../lib/boot.php';
 require_once __DIR__ . '/../../lib/harness.php';
-require_once ABS_PATH . 'oc-includes/vendor/autoload.php';
 
-$GLOBALS['locales'] = array(
-    array('pk_c_code' => 'en_US', 's_name' => 'English'),
-);
-$GLOBALS['queries'] = 0;
-$GLOBALS['fired']   = array();
+/** The installed languages as the site holds them, counting how often the list is asked for. */
+$counted = new class () extends OSCLocale {
+    public int $queries = 0;
 
-// Defined before the helpers load, so there is no redeclaration.
-function osc_add_hook($hook, $callback = null, $priority = 5)
-{
-}
+    /** @var list<array<string,string>> */
+    public array $rows = array(array('pk_c_code' => 'en_US', 's_name' => 'English'));
 
-/** Records what fired, and what the list looked like at that moment. */
-function osc_run_hook($hook, ...$args)
-{
-    $GLOBALS['fired'][] = array(
-        'hook'    => $hook,
-        'args'    => $args,
-        'locales' => osc_settings_locales(),
-    );
-}
-
-require_once __DIR__ . '/../../lib/stubs.php';
-
-function osc_base_url($withIndex = false)
-{
-    return 'http://example.test/';
-}
-
-function osc_current_user_locale()
-{
-    return 'en_US';
-}
-
-function osc_get_locales()
-{
-    return $GLOBALS['locales'];
-}
-
-/** Counts reads, which is the point of the memo the helper drops. */
-class OSCLocale
-{
-    public static function getInstance()
+    public function __construct()
     {
-        return new self();
-    }
-
-    public static function newInstance()
-    {
-        return self::getInstance();
     }
 
     public function listAllEnabled($isBo = false, $indexedByPk = false)
     {
-        $GLOBALS['queries']++;
+        $this->queries++;
 
-        return $GLOBALS['locales'];
+        return $this->rows;
     }
-}
+};
+test_instance(OSCLocale::class, $counted);
+osc_invalidate_locale_cache();
 
-require_once ABS_PATH . 'oc-includes/osclass/helpers/hSettings.php';
-require_once ABS_PATH . 'oc-includes/osclass/helpers/hCache.php';
+// What the list looked like each time the hook fired.
+$fired = array();
+osc_add_hook('invalidate_locale_cache', static function (...$args) use (&$fired): void {
+    $fired[] = array('args' => $args, 'locales' => osc_settings_locales());
+});
 
 /** Every action in the controller's ACTIONS map, keyed by name, with the source of its method. */
 function case_blocks(string $file): array
@@ -116,15 +77,15 @@ function case_blocks(string $file): array
 harness_section('the enabled-locale list is read once per request');
 
 pin('the first read goes to the database', array('en_US' => 'English'), osc_settings_locales());
-pin('...and is one query', 1, $GLOBALS['queries']);
+pin('...and is one query', 1, $counted->queries);
 pin('the second read is the memo', array('en_US' => 'English'), osc_settings_locales());
-pin('...and is no query at all', 1, $GLOBALS['queries']);
+pin('...and is no query at all', 1, $counted->queries);
 
 harness_section('osc_invalidate_locale_cache — what a locale write has to do');
 
 // A locale is enabled. Without the flush every translated field drawn after this point,
 // and every locale the store writes, is still working from the list above.
-$GLOBALS['locales'][] = array('pk_c_code' => 'es_ES', 's_name' => 'Español');
+$counted->rows[] = array('pk_c_code' => 'es_ES', 's_name' => 'Español');
 pin('until it is called, the memo still hides the new locale', array('en_US' => 'English'), osc_settings_locales());
 
 osc_invalidate_locale_cache();
@@ -134,9 +95,6 @@ pin(
     osc_settings_locales()
 );
 
-$fired = array_values(array_filter($GLOBALS['fired'], static function ($entry) {
-    return $entry['hook'] === 'invalidate_locale_cache';
-}));
 pin('the hook fires once', 1, count($fired));
 // The rest of this family hands the id of what changed; the locale list is a whole, so
 // there is nothing to hand and a listener that expects an argument would be wrong.

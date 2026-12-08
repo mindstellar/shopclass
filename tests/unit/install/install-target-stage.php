@@ -49,14 +49,7 @@ check('the account failure returns to the form', str_contains($js, 'function sho
 check('the runner never reads prefers-reduced-motion', !str_contains($js, 'prefers-reduced-motion'));
 check('rail and phone line are swapped by the runner', str_contains($js, 'function setRail') && str_contains($js, 'ins-mstep-label') && str_contains($js, 'ins-mstep-count'));
 
-$node = trim((string) shell_exec('command -v node 2>/dev/null'));
-if ($node !== '') {
-    exec(escapeshellarg($node) . ' ' . escapeshellarg(__DIR__ . '/../../js/install-runner-js.test.mjs') . ' 2>&1', $nodeOut, $nodeCode);
-    check('the runner passes its stub-DOM tests: skips, lost units, account stop, fatal stop', $nodeCode === 0);
-    if ($nodeCode !== 0) {
-        echo implode("\n", $nodeOut), "\n";
-    }
-}
+test_script('install-runner-js', 'the runner passes its stub-DOM tests: skips, lost units, account stop, fatal stop');
 
 harness_section('theme and fade');
 check('theme toggle uses window.insTheme', str_contains($js, 'window.insTheme') && str_contains($js, 'function initThemeToggle'));

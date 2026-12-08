@@ -17,13 +17,8 @@
  * DB-free. Usage:  php tests/unit/core/maintenance-mode.php
  */
 
-require_once dirname(__DIR__, 3) . '/oc-includes/vendor/autoload.php';
-require_once __DIR__ . '/../../../oc-includes/osclass/helpers/hMaintenance.php';
+require_once __DIR__ . '/../../lib/boot.php';
 require_once __DIR__ . '/../../lib/harness.php';
-
-$GLOBALS['okCount']    = 0;
-$GLOBALS['failCount']  = 0;
-$GLOBALS['failLabels'] = array();
 
 harness_section('lockout pref defaults on');
 check('null is on', osc_maintenance_lockout_from_pref(null) === true);
@@ -111,17 +106,19 @@ pin(
 pin('empty after tags', '', osc_sanitize_maintenance_message('<p></p>'));
 
 harness_section('turning it on and off');
-$purged = array();
-function osc_purge_page_cache($why)
-{
-    $GLOBALS['purged'][] = $why;
-}
-$flag = sys_get_temp_dir() . '/osc-maintenance-' . getmypid();
-@unlink($flag);
+/** Why the page cache was to be cleared since the last call. */
+$purged = static function (): array {
+    $why = $GLOBALS['osc_page_cache_purge'] ?? array();
+    unset($GLOBALS['osc_page_cache_purge']);
+
+    return $why;
+};
+$flag = test_temp_dir('maintenance') . '.maintenance';
 check('on writes the file', osc_maintenance_set(true, $flag) && is_file($flag));
+$on = $purged();
 check('off removes it', osc_maintenance_set(false, $flag) && !is_file($flag));
-pin('each change clears the page cache', array('maintenance', 'maintenance'), $purged);
-check('off with no file reports the failure, and clears nothing', !osc_maintenance_set(false, $flag) && count($purged) === 2);
+pin('each change clears the page cache', array(array('maintenance'), array('maintenance')), array($on, $purged()));
+check('off with no file reports the failure, and clears nothing', !osc_maintenance_set(false, $flag) && $purged() === array());
 check('on in a folder that does not exist reports the failure', !osc_maintenance_set(true, $flag . '/missing/.maintenance'));
 
 exit(harness_result());

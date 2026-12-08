@@ -17,6 +17,7 @@
  *         php tests/run-models.php listing-save-writes   (as part of the suite)
  */
 
+require_once __DIR__ . '/../../lib/boot.php';
 require_once __DIR__ . '/../../lib/harness.php';
 require_once __DIR__ . '/../../lib/api-admin-kit.php';
 
@@ -36,12 +37,6 @@ use mindstellar\model\Resource;
 
 $admin = api_admin_boot('osc_models_listing_save_writes');
 scratchdb_pin_site_mode($admin, 'classifieds');
-if (!function_exists('osc_item_map_type')) {
-    require_once ABS_PATH . 'oc-includes/osclass/helpers/hItems.php';
-}
-if (!function_exists('osc_google_maps_geocode_url')) {
-    require_once ABS_PATH . 'oc-includes/osclass/helpers/hUtils.php';
-}
 
 $p   = DB_TABLE_PREFIX;
 $en  = seed_locale($admin);

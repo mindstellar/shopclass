@@ -34,6 +34,7 @@
  *         php tests/run-models.php page      (as part of the suite)
  */
 
+require_once __DIR__ . '/../../lib/boot.php';
 require_once __DIR__ . '/../../lib/scratchdb.php';
 require_once __DIR__ . '/../../lib/harness.php';
 
@@ -317,7 +318,14 @@ pin('updateLink reports one changed row', 1, $model->updateLink($target, 0));
 pin('the link flag changed', '0', $model->findByPrimaryKey($target)['b_link']);
 pin('updateMeta reports one changed row', 1, $model->updateMeta($target, 'a:0:{}'));
 pin('the meta changed', 'a:0:{}', $model->findByPrimaryKey($target)['s_meta']);
-pin('updating to the same value reports zero changed rows', 0, $model->updateMeta($target, 'a:0:{}'));
+// A save also writes dt_mod_date, so a repeat changes no row only inside one clock second. If the second
+// changes between the two saves, the pair is tried again; a repeat that always changed a row still fails.
+$repeat = null;
+for ($try = 0; $try < 5 && $repeat !== 0; $try++) {
+    $model->updateMeta($target, 'a:0:{}');
+    $repeat = $model->updateMeta($target, 'a:0:{}');
+}
+pin('updating to the same value reports zero changed rows', 0, $repeat);
 
 /* ----------------------------------------------------------------------------
  * deleteByPrimaryKey — and the reordering it triggers.

@@ -17,26 +17,11 @@
  * DB-free.  Usage:  php tests/unit/content/widgets-enabled.php
  */
 
-if (!defined('ABS_PATH')) {
-    define('ABS_PATH', dirname(__DIR__, 3) . DIRECTORY_SEPARATOR);
-}
+define('WEB_PATH', 'http://shop.test:8090/sub/');
+define('REL_WEB_URL', '/sub/');
 
-require_once ABS_PATH . 'oc-includes/vendor/autoload.php';
+require_once __DIR__ . '/../../lib/boot.php';
 require_once __DIR__ . '/../../lib/harness.php';
-require_once __DIR__ . '/../../lib/stubs.php';
-if (!function_exists('osc_autop')) {
-    function osc_autop($text)
-    {
-        return (string) $text;
-    }
-}
-if (!function_exists('osc_sanitize_html')) {
-    function osc_sanitize_html($value)
-    {
-        return (new \mindstellar\utility\Sanitize())->richHtml($value);
-    }
-}
-require_once ABS_PATH . 'oc-includes/osclass/helpers/hWidgets.php';
 
 use mindstellar\widgets\WidgetConfig;
 use mindstellar\widgets\WidgetRegistry;
@@ -111,16 +96,6 @@ pin('an http(s) image keeps its query string', 'https://cdn.test/a.jpg?w=1', $co
 pin('missing values take their defaults', array('Hello', 7, 0, 'grid'), array($config['title'], $config['count'], $config['show'], $config['layout']));
 
 harness_section('site paths');
-
-if (!defined('WEB_PATH')) {
-    define('WEB_PATH', 'http://shop.test:8090/sub/');
-}
-if (!function_exists('osc_base_url')) {
-    function osc_base_url($with_index = false)
-    {
-        return WEB_PATH;
-    }
-}
 
 foreach (array('/oc-content/uploads/a.jpg?x=1', '/') as $path) {
     pin('a site path is kept: ' . $path, $path, WidgetConfig::imageValue($path));

@@ -14,6 +14,7 @@
  * Usage: php tests/unit/api/api-admin-conversations.php
  */
 
+require_once __DIR__ . '/../../lib/boot.php';
 require_once __DIR__ . '/../../lib/harness.php';
 require_once __DIR__ . '/../../lib/api-admin-kit.php';
 
@@ -28,8 +29,6 @@ use mindstellar\model\ApiCredential;
 use mindstellar\utility\SystemClock;
 
 $admin = api_admin_boot('osc_api_admin_conversations');
-require_once ABS_PATH . 'oc-includes/osclass/helpers/hSecurity.php';
-require_once ABS_PATH . 'oc-includes/osclass/helpers/hUsers.php';
 $p = DB_TABLE_PREFIX;
 
 $set = static function (string $key, string $value): void {

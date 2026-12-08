@@ -14,7 +14,7 @@
  * aria-describedby. An Off field prints nothing. The wrapper class and the label's for/id
  * pairing are what themes style and rely on.
  *
- * DB-free.  Usage: php tests/unit/form/item-form-field.php
+ * Usage: php tests/unit/form/item-form-field.php
  */
 
 use mindstellar\listing\form\ListingForm;
@@ -22,111 +22,27 @@ use mindstellar\listing\form\ListingFormPrinter;
 
 error_reporting(E_ALL & ~E_DEPRECATED);
 
-define('ABS_PATH', dirname(__DIR__, 3) . '/');
-
-require_once ABS_PATH . 'oc-includes/vendor/autoload.php';
+require_once __DIR__ . '/../../lib/boot.php';
 require_once __DIR__ . '/../../lib/harness.php';
-require_once ABS_PATH . 'oc-includes/osclass/helpers/hSanitize.php';
-require_once __DIR__ . '/../../lib/stubs.php';
-require_once ABS_PATH . 'oc-includes/osclass/helpers/hFields.php';
+require_once __DIR__ . '/../../lib/scratchdb.php';
 
-$GLOBALS['prefs']  = array('enableField#f_price@items' => '1', 'enableField#images@items' => '1');
-$GLOBALS['errors'] = array();
+$admin = scratchdb_session('osc_item_form_field');
+seed_locale($admin);
+seed_currency($admin, 'USD', 'US Dollar');
+seed_currency($admin, 'EUR', 'Euro');
+seed_country($admin, 'US', 'United States');
+osc_set_preference('language', 'en_US');
+osc_set_preference('dateFormat', 'F j, Y');
 
-function osc_get_preference($name)
-{
-    return $GLOBALS['prefs'][$name] ?? '';
-}
-function osc_set_preference($name, $value)
-{
-    $GLOBALS['prefs'][$name] = $value;
+osc_set_preference('enableField#f_price@items', '1');
+osc_set_preference('enableField#images@items', '1');
 
-    return true;
-}
-function _e($text)
+/** The refusal lines the form shows, by pointer. */
+function set_errors(array $errors): void
 {
-    echo $text;
-}
-function osc_field($item, $field, $locale)
-{
-    return $item[$field] ?? '';
-}
-function osc_get_locales(): array
-{
-    return array(array('pk_c_code' => 'en_US'));
-}
-function osc_language(): string
-{
-    return 'en_US';
-}
-function osc_current_ui_locale(): string
-{
-    return 'en_US';
-}
-function osc_form_error(string $pointer): string
-{
-    return $GLOBALS['errors'][$pointer] ?? '';
-}
-function osc_is_edit_page(): bool
-{
-    return false;
-}
-function osc_max_characters_per_title(): int
-{
-    return 80;
-}
-function osc_current_user_locale(): string
-{
-    return 'en_US';
-}
-function osc_is_web_user_logged_in(): bool
-{
-    return false;
-}
-function osc_prepare_price($price, $currency = null)
-{
-    return $price;
-}
-function osc_get_currencies(): array
-{
-    return array(array('pk_c_code' => 'USD', 's_description' => 'US Dollar'), array('pk_c_code' => 'EUR', 's_description' => 'Euro'));
-}
-function osc_keep_original_image(): bool
-{
-    return false;
-}
-function osc_normal_dimensions(): string
-{
-    return '640x480';
-}
-function osc_enqueue_script($name)
-{
-}
-function osc_enqueue_style($name)
-{
-}
-function osc_allowed_extension(): string
-{
-    return 'jpg,png';
-}
-function osc_max_size_kb(): int
-{
-    return 1024;
-}
-function osc_max_images_for_user($id): int
-{
-    return 5;
-}
-function osc_base_url($raw = false)
-{
-    return 'https://example.test/';
-}
-function osc_place_field(array $args = array()): void
-{
-    echo '<input name="place">';
+    Session::getInstance()->_setForm('form_errors', $errors);
 }
 
-require_once ABS_PATH . 'oc-includes/osclass/helpers/hItems.php';
 ListingForm::declare();
 View::getInstance()->_exportVariableToView('item', array(
     's_contact_name' => 'Ann', 's_contact_email' => 'ann@example.test', 's_contact_phone' => '555', 'i_price' => null,
@@ -166,6 +82,13 @@ check('Required phone: mark and the browser attribute', str_contains($out = $cap
 check('e-mail has the show-e-mail checkbox with its label', str_contains($out = $capture('contact_email'), 'name="showEmail"') && str_contains($out, 'for="showEmail"'));
 check('photos have a label line and the uploader', str_contains($out = $capture('photos'), '>Photos</p>') && str_contains($out, 'osc-uploader'));
 
+harness_section('a saved price');
+$item = View::getInstance()->_get('item');
+View::getInstance()->_exportVariableToView('item', array('i_price' => 12500000, 'fk_c_currency_code' => 'USD'));
+preg_match('/<input[^>]*id="price"[^>]*>/', $capture('price'), $box);
+pin('the price box shows a saved price as typed', true, str_contains($box[0] ?? '', 'value="12.50"'));
+View::getInstance()->_exportVariableToView('item', $item);
+
 harness_section('args');
 $out = $capture('title', array('class' => 'sf-field', 'label_class' => 'lbl', 'req_class' => 'sf-req'));
 check('class, label_class and req_class land on their elements', str_contains($out, 'oe-item-field--full sf-field"') && str_contains($out, 'oe-item-field__label lbl"') && str_contains($out, 'oe-item-field__req sf-req"'));
@@ -173,17 +96,17 @@ check('an unknown field prints nothing', $capture('nope') === '');
 
 harness_section('words: help, error, label, escaping');
 // A row written around the store (an import, a hand edit) must still come out escaped.
-$GLOBALS['prefs']['form_listing'] = json_encode(array('v' => 1, 'fields' => array('description' => array('locale' => array('en_US' => array(
+osc_set_preference('form_listing', json_encode(array('v' => 1, 'fields' => array('description' => array('locale' => array('en_US' => array(
     'label' => 'About ' . $evil, 'help' => 'Help ' . $evil, 'placeholder' => 'Hint ' . $evil,
-))))));
-$GLOBALS['errors']['/description/en_US'] = 'Too short ' . $evil;
+)))))));
+set_errors(array('/description/en_US' => 'Too short ' . $evil));
 $out = $capture('description');
 check('label override is printed, escaped', str_contains($out, 'About &lt;script&gt;alert(1)&lt;/script&gt;'));
 check('help and error lines are printed, escaped', str_contains($out, 'id="descriptionen_US-help">Help &lt;script&gt;') && str_contains($out, 'id="descriptionen_US-error">Too short &lt;script&gt;'));
 check('the control names both in aria-describedby', str_contains($out, 'aria-describedby="descriptionen_US-error descriptionen_US-help"') || str_contains($out, 'aria-describedby="descriptionen_US-help descriptionen_US-error"'));
 check('placeholder is escaped', str_contains($out, 'placeholder="Hint &lt;script&gt;'));
 check('no raw script anywhere', !str_contains($out, '<script'));
-$GLOBALS['errors'] = array();
+set_errors(array());
 
 harness_section('width and CSS class');
 check('Title is declared full, Price half', str_contains($capture('title'), 'oe-item-field--full') && str_contains($capture('price'), 'oe-item-field--price oe-item-field--half"'));
@@ -197,9 +120,12 @@ $store->saveRules('listing', 'title', array('class' => 'big "x" onclick=y <b>'))
 check('a class is cleaned and printed before the theme class', str_contains($out = $capture('title', array('class' => 'sf')), 'oe-item-field--full big sf"') && !str_contains($out, 'onclick'));
 $store->saveRules('listing', 'title', array('class' => ''));
 check('an empty class clears it', !str_contains($capture('title'), 'big'));
-$GLOBALS['prefs']['form_listing'] = json_encode(array('v' => 1, 'fields' => array('title' => array('class' => 'a" onmouseover="x'))));
+osc_set_preference('form_listing', json_encode(array('v' => 1, 'fields' => array('title' => array('class' => 'a" onmouseover="x')))));
 check('a class written around the store is escaped on output', str_contains($out = $capture('title'), 'a&quot; onmouseover=&quot;x') && !str_contains($out, '"x'));
-unset($GLOBALS['prefs']['form_listing']);
+osc_set_preference('form_listing', '');
+
+harness_section('settings');
+check('osc_set_preference answers true and keeps the section apart', osc_set_preference('probe', '1', 'plugin') === true && osc_get_preference('probe', 'plugin') === '1' && osc_get_preference('probe') === '');
 
 harness_section('Off');
 $save('price', array(), array('mode' => 'off'));

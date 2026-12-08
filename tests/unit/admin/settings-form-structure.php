@@ -21,65 +21,23 @@ use mindstellar\admin\form\PermalinkSettingsScreen;
 use mindstellar\admin\ui\PageState;
 use mindstellar\admin\ui\SettingsForm;
 
-if (!defined('ABS_PATH')) {
-    define('ABS_PATH', dirname(__DIR__, 3) . DIRECTORY_SEPARATOR);
-}
-if (!defined('OC_ADMIN')) {
-    define('OC_ADMIN', true);
-}
+define('OC_ADMIN', true);
 
-$GLOBALS['fired']   = array();
-$GLOBALS['nginx']   = true;
-$GLOBALS['filters'] = array();
-
-function osc_run_hook($hook, ...$args)
-{
-    if ($hook === 'settings_page_after_group') {
-        $GLOBALS['fired'][] = $args;
-        echo '<b class="after-group" data-index="' . (int)$args[2] . '"></b>';
-    }
-}
-
-require_once __DIR__ . '/../../lib/admin-ui-stubs.php';
-
-function osc_add_filter($hook, $fn, $priority = 5)
-{
-}
-
-function osc_apply_filter($hook, $content = '', ...$args)
-{
-    return isset($GLOBALS['filters'][$hook]) ? $GLOBALS['filters'][$hook]($content, ...$args) : $content;
-}
-
-function osc_server_is_nginx()
-{
-    return $GLOBALS['nginx'];
-}
-
-function osc_server_rewrite_rules()
-{
-    return 'rewrite <rules>;';
-}
-
-function osc_base_path()
-{
-    return $GLOBALS['basePath'];
-}
-
-class Params
-{
-    public static function getParam($key, $a = false, $b = true)
-    {
-        return '';
-    }
-}
-
-require_once dirname(__DIR__, 3) . '/oc-includes/vendor/autoload.php';
+require_once __DIR__ . '/../../lib/boot.php';
 require_once __DIR__ . '/../../lib/harness.php';
-require_once ABS_PATH . 'oc-includes/osclass/helpers/hSanitize.php';
-require_once __DIR__ . '/../../lib/stubs.php';
-require_once ABS_PATH . 'oc-includes/osclass/helpers/hSettings.php';
-require_once ABS_PATH . 'oc-includes/osclass/helpers/hAdminUi.php';
+
+$fired = array();
+osc_add_hook('settings_page_after_group', static function (...$args) use (&$fired): void {
+    $fired[] = $args;
+    echo '<b class="after-group" data-index="' . (int) $args[2] . '"></b>';
+});
+
+/** The web server the request came through. */
+function served_by(string $software): void
+{
+    $_SERVER['SERVER_SOFTWARE'] = $software;
+    Params::init();
+}
 
 /** @param array<string,mixed> $field */
 function declared(array $field): array
@@ -174,8 +132,8 @@ pin('and is not inside a section', 0, $x->query("//section//div[contains(@class,
 check('no separate-top', strpos($GLOBALS['last'], 'separate-top') === false);
 
 harness_section('settings_page_after_group');
-pin('fires once per group', 3, count($GLOBALS['fired']));
-pin('with the page id, the group and its index', array('demo', 'Sharing', 1), array($GLOBALS['fired'][1][0], $GLOBALS['fired'][1][1]['title'], $GLOBALS['fired'][1][2]));
+pin('fires once per group', 3, count($fired));
+pin('with the page id, the group and its index', array('demo', 'Sharing', 1), array($fired[1][0], $fired[1][1]['title'], $fired[1][2]));
 foreach (array('s-general', 's-sharing', 's-limits') as $index => $anchor) {
     pin(
         'its output lands in the body of ' . $anchor,
@@ -210,12 +168,13 @@ pin('a page with an image field posts multipart', 'multipart/form-data', drawn($
 pin('a page without one does not', '', drawn($three)->query('//form')->item(0)->getAttribute('enctype'));
 
 harness_section('admin_form_render_field');
-$GLOBALS['filters']['admin_form_render_field'] = static function (array $field, $pageId) {
+$relabel = static function (array $field, $pageId) {
     return array('label' => 'Relabelled on ' . $pageId) + $field;
 };
+osc_add_filter('admin_form_render_field', $relabel);
 $x = drawn(page_of(array(group('General', '', 'a'))));
 pin('the filter still applies', array('Relabelled on demo'), texts($x, '//label'));
-unset($GLOBALS['filters']['admin_form_render_field']);
+osc_remove_filter('admin_form_render_field', $relabel);
 
 harness_section('permalinks: server rules');
 $rules = new ReflectionMethod(PermalinkSettingsScreen::class, 'serverRules');
@@ -226,30 +185,28 @@ $draw  = static function () use ($rules): DOMXPath {
     return parse((string)ob_get_clean());
 };
 
+served_by('nginx/1.28');
 $x = $draw();
 pin('nginx rules are a section', 1, $x->query("//div[@class='server-config']/section[@id='s-server-rules-nginx']")->length);
 pin('with its heading', array('Server rules (nginx)'), texts($x, '//section/h2'));
 pin('and an intro', 1, $x->query("//section/p[contains(@class, 'osc-section-intro')]")->length);
-pin('the rules inside the body, escaped', array('rewrite <rules>;'), texts($x, "//section/div[@class='osc-section-body']/div[@class='server-config-grid']/div[@class='server-config-block']/pre"));
+pin('the rules inside the body, escaped', array("location / {\n    try_files \$uri \$uri/ /index.php?\$args;\n}"), texts($x, "//section/div[@class='osc-section-body']/div[@class='server-config-grid']/div[@class='server-config-block']/pre"));
 check('no spaced margin', strpos($GLOBALS['last'], 'separate-top') === false);
 
-$GLOBALS['nginx']    = false;
-$GLOBALS['basePath'] = sys_get_temp_dir() . '/osc-permalink-' . getmypid() . '/';
-mkdir($GLOBALS['basePath']);
+served_by('Apache/2.4');
 $x = $draw();
 pin('.htaccess rules are a section', 1, $x->query("//div[@class='server-config']/section[@id='s-server-rules-htaccess']")->length);
 pin('one sub-section with no file yet', array('What your .htaccess file should look like'), texts($x, "//section[contains(@class, 'server-config-block')]/h3[contains(@class, 'osc-subsection-title')]"));
 pin('which has no anchor of its own', 0, $x->query("//section[contains(@class, 'server-config-block')][@id]")->length);
 
-file_put_contents($GLOBALS['basePath'] . '.htaccess', 'old <file>');
+file_put_contents(osc_base_path() . '.htaccess', 'old <file>');
 $x = $draw();
 pin('two sub-sections beside a file', array('Your current .htaccess file', 'What it should look like'), texts($x, "//div[@class='server-config-grid']/section/h3"));
-pin('each with its text in its body', array('old <file>', 'rewrite <rules>;'), texts($x, "//div[@class='server-config-grid']/section/div[@class='osc-section-body']/pre"));
-unlink($GLOBALS['basePath'] . '.htaccess');
-rmdir($GLOBALS['basePath']);
+pin('each with its text in its body', array('old <file>', trim(\mindstellar\routing\ServerRules::apache('/'))), texts($x, "//div[@class='server-config-grid']/section/div[@class='osc-section-body']/pre"));
+check('...escaped, as the Apache rules hold tags', str_contains($GLOBALS['last'], '&lt;IfModule'));
 
 harness_section('permalinks: the disclosure');
-$GLOBALS['nginx'] = true;
+served_by('nginx/1.28');
 $page              = osc_settings_page(PermalinkSettingsScreen::register());
 ob_start();
 SettingsForm::render($page, array('rewrite_enabled' => 1));

@@ -34,35 +34,11 @@
  * Usage:  php tests/unit/admin/admin-form-builder.php
  */
 
-if (!defined('ABS_PATH')) {
-    define('ABS_PATH', dirname(__DIR__, 3) . DIRECTORY_SEPARATOR);
-}
-
+require_once __DIR__ . '/../../lib/boot.php';
 require_once __DIR__ . '/../../lib/harness.php';
-require_once ABS_PATH . 'oc-includes/classes/core/base/Registry.php';
-require_once ABS_PATH . 'oc-includes/classes/listing/category/CategoryModes.php';
-require_once ABS_PATH . 'oc-includes/classes/core/settings/SettingsPageRegistry.php';
-require_once ABS_PATH . 'oc-includes/classes/admin/form/store/Store.php';
-require_once ABS_PATH . 'oc-includes/classes/admin/form/store/PreferenceStore.php';
-require_once ABS_PATH . 'oc-includes/classes/admin/form/store/TableStore.php';
-require_once ABS_PATH . 'oc-includes/classes/admin/form/store/StoreFactory.php';
-require_once ABS_PATH . 'oc-includes/classes/admin/ui/FormSpec.php';
-require_once ABS_PATH . 'oc-includes/osclass/classes/Plugins.php';
 
 use mindstellar\admin\ui\FormSpec;
 use mindstellar\settings\SettingsPageRegistry;
-
-// --- the slice of core the helper leans on -----------------------------------------
-$GLOBALS['hooks'] = array();
-
-require_once __DIR__ . '/../../lib/stubs.php';
-
-function osc_add_hook($hook, $fn, $priority = 5)
-{
-    $GLOBALS['hooks'][$hook][] = $fn;
-}
-
-require_once ABS_PATH . 'oc-includes/osclass/helpers/hSettings.php';
 
 /** Register a page, returning the exception message when the spec is refused. */
 function register_error(string $id, array $spec): ?string
@@ -116,7 +92,6 @@ check(
     strpos((string)file_get_contents(ABS_PATH . 'oc-includes/osclass/helpers/hSettings.php'), 'function osc_admin_form') !== false
 );
 $ocLoad     = (string)file_get_contents(ABS_PATH . 'oc-load.php');
-require_once ABS_PATH . 'oc-includes/classes/core/boot/Boot.php';
 $atHelper   = strpos($ocLoad, 'Boot::HELPERS');
 $atPlugins  = strpos($ocLoad, 'Plugins::init()');
 check('oc-load.php loads that file', in_array('osclass/helpers/hSettings.php', \mindstellar\boot\Boot::HELPERS, true) && $atHelper !== false);

@@ -28,32 +28,10 @@
  * DB-free. Usage:  php tests/unit/theme/theme-preview.php
  */
 
-if (!defined('ABS_PATH')) {
-    define('ABS_PATH', dirname(__DIR__, 3) . DIRECTORY_SEPARATOR);
-}
-
+require_once __DIR__ . '/../../lib/boot.php';
 require_once __DIR__ . '/../../lib/harness.php';
-require_once ABS_PATH . 'oc-includes/classes/core/base/SharedInstance.php';
-require_once ABS_PATH . 'oc-includes/classes/core/utility/Validate.php';
 
-$root = sys_get_temp_dir() . '/osc-theme-preview-' . getmypid() . '/';
-
-define('WEB_PATH', 'http://example.test/');
-define('CONTENT_PATH', $root);
-define('THEMES_PATH', $root . 'themes/');
-
-if (!function_exists('osc_apply_filter')) {
-    function osc_apply_filter($hook, $value = '')
-    {
-        return $value;
-    }
-}
-
-require_once ABS_PATH . 'oc-includes/osclass/helpers/hDefines.php';
-require_once ABS_PATH . 'oc-includes/osclass/classes/theme/Themes.php';
-require_once ABS_PATH . 'oc-includes/osclass/classes/theme/WebThemes.php';
-require_once ABS_PATH . 'oc-includes/classes/market/Installer.php';
-require_once ABS_PATH . 'oc-includes/classes/market/PackageManifest.php';
+$root = CONTENT_PATH;
 
 /** A theme directory, valid enough for getListThemes() to count it. */
 $makeTheme = static function (string $slug) use ($root) {
@@ -124,18 +102,5 @@ sort($installed);
 pin('it lists the installed themes, a dotted name too', array('folio', 'my-theme', 'my.theme', 'storefront'), $installed);
 check('and not the directory planted outside', !in_array('outside', $installed, true));
 check('a traversal string is not in it', !in_array('../outside', $installed, true));
-
-/* Clean up the fixture tree. */
-$rm = static function (string $dir) use (&$rm) {
-    if (!is_dir($dir)) {
-        return;
-    }
-    foreach (array_diff(scandir($dir) ?: array(), array('.', '..')) as $entry) {
-        $path = $dir . '/' . $entry;
-        is_dir($path) ? $rm($path) : @unlink($path);
-    }
-    @rmdir($dir);
-};
-$rm(rtrim($root, '/'));
 
 exit(harness_result());

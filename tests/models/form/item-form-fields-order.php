@@ -15,6 +15,7 @@
  * Usage: php tests/models/form/item-form-fields-order.php
  */
 
+require_once __DIR__ . '/../../lib/boot.php';
 require_once __DIR__ . '/../../lib/harness.php';
 require_once __DIR__ . '/../../lib/api-admin-kit.php';
 
@@ -25,35 +26,6 @@ if (api_admin_isolated(__FILE__)) {
 use mindstellar\form\FormSettings;
 
 $admin = api_admin_boot('osc_models_item_form_fields_order');
-foreach (array('hSettings', 'hAdminUi', 'hPlugins', 'hWidgets', 'hFields', 'hForms', 'hItems') as $helper) {
-    require_once ABS_PATH . 'oc-includes/osclass/helpers/' . $helper . '.php';
-}
-function osc_is_edit_page()
-{
-    return !empty($GLOBALS['edit_page']);
-}
-
-foreach (array(
-    'osc_get_currencies'            => 'return array();',
-    'osc_current_user_locale'       => "return 'en_US';",
-    'osc_current_ui_locale'         => "return 'en_US';",
-    'osc_max_characters_per_title'  => 'return 80;',
-    'osc_prepare_price'             => 'return $price;',
-    'osc_form_error'                => "return '';",
-    'osc_place_field'               => '$GLOBALS["place"] = $args[0]; echo "[place]";',
-    '_e'                            => 'echo $args[0];',
-    'osc_enqueue_script'            => '',
-    'osc_enqueue_style'             => '',
-    'osc_keep_original_image'       => 'return false;',
-    'osc_normal_dimensions'         => "return '640x480';",
-    'osc_allowed_extension'         => "return 'jpg,png';",
-    'osc_max_size_kb'               => 'return 1024;',
-    'osc_max_images_for_user'       => 'return 5;',
-) as $name => $body) {
-    if (!function_exists($name)) {
-        eval('function ' . $name . '(...$args) { ' . $body . ' }');
-    }
-}
 
 $p = DB_TABLE_PREFIX;
 seed_locale($admin);
@@ -90,8 +62,16 @@ pin('general fields follow it', array('description', 'title', 'photos', 'price')
 pin('and so do the contact fields', array('contact_phone', 'contact_name', 'contact_email'), $only(array('contact_name', 'contact_email', 'contact_phone')));
 
 pin('location sits where the order puts it', array('description', 'title', 'photos', 'price', 'address', 'location', 'city_area', 'contact_phone', 'contact_name', 'contact_email'), $printed($capture()));
-$capture(array('class' => 'sf-field', 'hint_class' => 'h', 'req_class' => 'r', 'label_class' => 'not-for-place'));
-pin('the place field gets the class on itself and its parts, hint_class and req_class', array('class' => 'sf-field', 'part_class' => 'sf-field', 'hint_class' => 'h', 'req_class' => 'r'), $GLOBALS['place']);
+$store->saveRules('listing', 'location', array('mode' => 'required', 'level' => 'city'));
+osc_set_preference('item_place_style', 'fields');
+$place = (string) strstr($capture(array('class' => 'sf-field', 'hint_class' => 'h', 'req_class' => 'r', 'label_class' => 'not-for-place')), 'oe-item-field--location');
+$place = substr($place, 0, (int) strpos($place, 'oe-item-field--city_area'));
+osc_set_preference('item_place_style', '');
+$store->saveRules('listing', 'location', array('mode' => 'optional', 'level' => 'city'));
+pin('the place field gets the class on itself and its parts, hint_class and req_class', array(1, 2, 1, 2, false), array(
+    substr_count($place, 'class="oe-place oe-place--fields sf-field"'), substr_count($place, 'class="oe-place__part sf-field"'),
+    substr_count($place, 'class="oe-place__hint h"'), substr_count($place, 'class="oe-place__req r"'), str_contains($place, 'not-for-place'),
+));
 osc_set_preference('enableField#f_price@items', '0');
 pin('price turned off in the site settings is not printed', array('title'), $only(array('title', 'price')));
 osc_set_preference('enableField#f_price@items', '1');
@@ -148,17 +128,25 @@ $out = $capture();
 pin('with Description first in the order it still comes right after it', true, $count($out) === 1 && strpos($out, 'var catPriceEnabled') > strpos($out, 'id="descriptionen_US"') && strpos($out, 'id="titleen_US"') > strpos($out, 'var catPriceEnabled'));
 
 harness_section('edit page');
-$GLOBALS['edit_page'] = true;
+$page = static function (string $action): void {
+    $_GET                   = array('page' => 'item', 'action' => $action);
+    $_SERVER['REQUEST_URI'] = '/index.php?' . http_build_query($_GET);
+    Params::init();
+    Rewrite::getInstance()->init();
+};
+$page('item_edit');
 $row = array(
     'pk_i_id' => 7, 's_contact_name' => 'Ann Edit', 's_contact_email' => 'ann@edit.test', 's_contact_phone' => '555-0101',
+    'i_price' => '1234500000', 'fk_c_currency_code' => 'USD',
     'locale'  => array('en_US' => array('s_title' => 'Old bike', 's_description' => 'Red & fast</textarea><b>x</b>')),
 );
 View::getInstance()->_exportVariableToView('item', array('s_contact_phone' => '000') + $row);
 $out = $capture(array('item' => $row));
 pin('the edit hook fires once, not the post one', array(1, true, false), array($count($out), str_contains($out, "'item_edit'"), str_contains($out, "'item_form'")));
 check('the row passed as item fills the controls', str_contains($out, 'value="Old bike"') && str_contains($out, 'value="555-0101"'));
+check('the price is in whole units with its decimals', str_contains($out, 'value="1234.50"'));
 check('the description is escaped inside its box', str_contains($out, 'Red &amp; fast&lt;/textarea&gt;&lt;b&gt;x&lt;/b&gt;</textarea>'));
-$GLOBALS['edit_page'] = false;
+$page('item_add');
 View::getInstance()->_exportVariableToView('item', array());
 
 harness_section('signed-in poster');

@@ -16,17 +16,16 @@
  * Usage: php tests/unit/api/api-addresses.php
  */
 
+require_once __DIR__ . '/../../lib/boot.php';
 require_once __DIR__ . '/../../lib/harness.php';
 require_once __DIR__ . '/../../lib/api-admin-kit.php';
+require_once __DIR__ . '/../../lib/mail-recorder.php';
+require_once __DIR__ . '/../../lib/pay-gateway.php';
 
 use mindstellar\apikey\CredentialKind;
 use mindstellar\apikey\KeyOwner;
 use mindstellar\apikey\Scopes;
-use mindstellar\billing\CallbackResult;
-use mindstellar\billing\CheckoutIntent;
-use mindstellar\billing\Order;
 use mindstellar\billing\OrderStore;
-use mindstellar\billing\PaymentGateway;
 use mindstellar\billing\PaymentGatewayRegistry;
 use mindstellar\exception\InvalidException;
 use mindstellar\exception\NotFoundException;
@@ -36,6 +35,7 @@ use mindstellar\user\AddressBook;
 use mindstellar\user\AddressStore;
 
 $admin = api_admin_boot('osc_api_addresses');
+test_record_mail();
 $p     = DB_TABLE_PREFIX;
 
 $locale = seed_locale($admin);
@@ -193,39 +193,7 @@ pin('anonymous is a 401', 401, $call('GET', 'account/addresses')->status());
 pin('DELETE removes', [204, [$homeId]], [$call('DELETE', 'account/addresses/' . $workId, null, $sueKey)->status(), array_column($book->all($sue), 'id')]);
 
 harness_section('placing an order');
-final class AddressesFakeGateway implements PaymentGateway
-{
-    public function getId(): string
-    {
-        return 'fake';
-    }
-
-    public function getName(): string
-    {
-        return 'Fake pay';
-    }
-
-    public function getSupportedCurrencies(): array
-    {
-        return ['USD'];
-    }
-
-    public function isConfigured(): bool
-    {
-        return true;
-    }
-
-    public function createCheckout(Order $order): CheckoutIntent
-    {
-        return CheckoutIntent::redirect('https://pay.example.test/' . $order->getId());
-    }
-
-    public function handleCallback(array $request): CallbackResult
-    {
-        return CallbackResult::ignored('none');
-    }
-}
-PaymentGatewayRegistry::getInstance()->register(new AddressesFakeGateway());
+PaymentGatewayRegistry::getInstance()->register(new TestPayGateway(name: 'Fake pay'));
 $mug   = seed_item($admin, $cat, $tom, 'Mug', 9.0);
 $mugV  = VariantStore::saveDefault($mug, ['i_stock' => null]);
 $order = static fn (array $address): \mindstellar\api\Response => $call('POST', 'account/orders', ['lines' => [['variant' => $mugV, 'qty' => 1]], 'address' => $address, 'shipping_method' => 'standard', 'gateway' => 'fake'], $sueKey);

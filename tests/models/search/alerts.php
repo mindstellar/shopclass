@@ -39,6 +39,7 @@
  *         php tests/run-models.php alerts      (as part of the suite)
  */
 
+require_once __DIR__ . '/../../lib/boot.php';
 require_once __DIR__ . '/../../lib/scratchdb.php';
 require_once __DIR__ . '/../../lib/harness.php';
 
@@ -569,7 +570,6 @@ pin('migration 0069 makes hourly alerts daily, and runs twice safely', array('DA
     'WEEKLY' => count($model->findByType('WEEKLY')),
 ));
 
-require_once ABS_PATH . 'oc-includes/osclass/alerts.php';
 $admin->query("INSERT INTO $table (s_email, s_search, s_secret, b_active, e_type, dt_date) VALUES ('h3@example.test', '{\"q\":\"h3\"}', 's', 1, 'HOURLY', '2026-01-01 00:00:00')");
 pin('osc_runAlert(HOURLY) does nothing, not even a lookup', 0, harness_query_count(static function (): void {
     osc_runAlert('HOURLY', '2000-01-01 00:00:00');

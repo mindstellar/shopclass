@@ -41,56 +41,15 @@
  *         php tests/run-models.php itemresource      (as part of the suite)
  */
 
+require_once __DIR__ . '/../../lib/boot.php';
 require_once __DIR__ . '/../../lib/scratchdb.php';
 require_once __DIR__ . '/../../lib/harness.php';
 
 $admin = scratchdb_session('osc_models_itemresource');
 
-/*
- * The model reaches osc_cache_get()/osc_cache_set() and osc_base_url(). The cache
- * helpers are real (hCache.php below) because the cache behaviour IS the contract
- * here; osc_base_url() and osc_plugins_path() are stood in for.
- *
- * They cannot be taken from hDefines.php: that file also declares
- * osc_uploads_path() with no function_exists guard, and the shared scratch-db
- * bootstrap has always defined a stand-in for it before any model test file is
- * loaded — so requiring hDefines.php from a model test is a redeclare fatal no
- * matter what this file does. Both stand-ins are guarded and return exactly what
- * the real helpers return in a test process (no filters registered, no plugins).
- */
-if (!defined('OSC_CACHE_TTL')) {
-    define('OSC_CACHE_TTL', 60);
-}
-if (!defined('WEB_PATH')) {
-    define('WEB_PATH', 'http://localhost/');
-}
-if (!defined('PLUGINS_PATH')) {
-    define('PLUGINS_PATH', ABS_PATH . 'oc-content/plugins/');
-}
-if (!function_exists('osc_base_url')) {
-    function osc_base_url($with_index = false)
-    {
-        return WEB_PATH . ($with_index ? 'index.php' : '');
-    }
-}
-if (!function_exists('osc_plugins_path')) {
-    function osc_plugins_path()
-    {
-        return PLUGINS_PATH;
-    }
-}
-
-require_once ABS_PATH . 'oc-includes/osclass/helpers/hPlugins.php';   // osc_add_hook, used by hCache at load
-require_once ABS_PATH . 'oc-includes/osclass/helpers/hPreference.php'; // osc_language
-require_once ABS_PATH . 'oc-includes/osclass/helpers/hLocale.php';     // osc_current_user_locale
-require_once ABS_PATH . 'oc-includes/osclass/helpers/hCache.php';
-
-/*
- * osc_cache_get() suffixes its key with osc_current_user_locale(), which reads a
- * preference; the Preference singleton loads the whole table on construction. Warm
- * it here so that one-off query is never attributed to a query-count measurement.
- */
-Preference::getInstance();
+// With its language set and installed, a site reads no table to know it, as the query counts expect.
+osc_set_preference('language', 'en_US');
+is_dir(osc_translations_path() . 'en_US') || mkdir(osc_translations_path() . 'en_US');
 
 $model = ItemResource::getInstance();
 $table = DB_TABLE_PREFIX . 't_resource';

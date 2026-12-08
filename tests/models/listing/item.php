@@ -52,65 +52,19 @@
  *    record this are in a clearly-labelled section at the end; they are RED
  *    against the pre-conversion model by design and flip green once converted.
  *
- * The cache helpers are REAL (hCache.php) because the prime/read pair IS the
- * contract here; osc_base_url()/osc_plugins_path()/__() are stood in for, since
- * hDefines.php cannot be required from a model test (it redeclares the
- * bootstrap's osc_uploads_path()). This mirrors tests/models/media/itemresource.php and
- * tests/models/category/category.php. hUsers.php and utils.php are the REAL files: the
- * delete cascade reaches PhotoService::deleteFilesFromDisk() -> osc_logged_user_id()
- * and osc_isExpired(), and requiring the real files (idempotent) exercises the true
- * paths rather than a fake (amendment L). DEMO is defined so osc_deleteResource()
- * short-circuits instead of touching the filesystem.
- *
  * Usage:  php tests/models/listing/item.php          (standalone, own scratch database)
  *         php tests/run-models.php item      (as part of the suite)
  */
 
+require_once __DIR__ . '/../../lib/boot.php';
 require_once __DIR__ . '/../../lib/scratchdb.php';
 require_once __DIR__ . '/../../lib/harness.php';
 
 $admin = scratchdb_session('osc_models_item');
 
-if (!defined('OSC_CACHE_TTL')) {
-    define('OSC_CACHE_TTL', 60);
-}
-if (!defined('WEB_PATH')) {
-    define('WEB_PATH', 'http://localhost/');
-}
-if (!defined('PLUGINS_PATH')) {
-    define('PLUGINS_PATH', ABS_PATH . 'oc-content/plugins/');
-}
-if (!defined('OC_ADMIN')) {
-    define('OC_ADMIN', false);
-}
-if (!defined('DEMO')) {
-    // osc_deleteResource() short-circuits under DEMO, so the delete cascade never
-    // reaches the filesystem while still firing every hook and DB delete.
-    define('DEMO', true);
-}
-if (!function_exists('osc_base_url')) {
-    function osc_base_url($with_index = false)
-    {
-        return WEB_PATH . ($with_index ? 'index.php' : '');
-    }
-}
-if (!function_exists('osc_plugins_path')) {
-    function osc_plugins_path()
-    {
-        return PLUGINS_PATH;
-    }
-}
-require_once ABS_PATH . 'oc-includes/osclass/helpers/hPlugins.php';    // osc_run_hook/osc_add_hook (hCache uses osc_add_hook at load)
-// After hPlugins.php, so stubs.php's guarded osc_run_hook()/osc_apply_filter() stand-ins
-// stay out of the way and only __() (hTranslations.php is never loaded here) is filled in.
-require_once __DIR__ . '/../../lib/stubs.php';
-require_once ABS_PATH . 'oc-includes/osclass/helpers/hPreference.php'; // osc_language
-require_once ABS_PATH . 'oc-includes/osclass/helpers/hLocale.php';     // osc_current_user_locale
-require_once ABS_PATH . 'oc-includes/osclass/helpers/hCache.php';
-require_once ABS_PATH . 'oc-includes/osclass/helpers/hUsers.php';      // osc_logged_user_id (delete cascade -> ItemActions)
-require_once ABS_PATH . 'oc-includes/osclass/utils.php';               // osc_isExpired, osc_deleteResource
-
-Preference::getInstance(); // warm the preference map so osc_current_user_locale() never charges a query to a count pin
+// With its language set and installed, a site reads no table to know it, as the query counts expect.
+osc_set_preference('language', 'en_US');
+is_dir(osc_translations_path() . 'en_US') || mkdir(osc_translations_path() . 'en_US');
 
 $cache        = \mindstellar\cache\CacheManager::getInstance();
 $itemTable    = DB_TABLE_PREFIX . 't_item';

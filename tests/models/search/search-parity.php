@@ -16,81 +16,28 @@
  * so any change in results or query count fails.
  *
  * Usage:  php tests/models/search/search-parity.php [--admin] [--write] [--perf N] [--dump FILE]
- *         php tests/run-models.php search-parity      (runs both sides)
+ *         php tests/run-models.php search-parity
  *
- * --admin runs it as the admin panel (OC_ADMIN), --write rewrites the fixture, --perf N
- * runs the matrix N more times and prints the time, --dump FILE writes every returned
- * row (dates left out) as JSON for a diff.
+ * Without options it runs both sides; --admin runs only the admin panel's (OC_ADMIN).
+ * --write rewrites the fixture, --perf N runs the matrix N more times and prints the time,
+ * --dump FILE writes every returned row (dates left out) as JSON for a diff.
  */
 
+$adminSide = !defined('MODELS_RUNNER') && in_array('--admin', $argv, true);
+if ($adminSide) {
+    define('OC_ADMIN', true);
+}
+require_once __DIR__ . '/../../lib/boot.php';
 require_once __DIR__ . '/../../lib/harness.php';
+require_once __DIR__ . '/../../lib/api-admin-kit.php';
 
-// It stubs page helpers other model files load for real, so under the runner it runs alone.
-if (defined('MODELS_RUNNER')) {
-    foreach (array('', ' --admin') as $spSide) {
-        $spOut = array();
-        exec(escapeshellarg(PHP_BINARY) . ' ' . escapeshellarg(__FILE__) . $spSide . ' 2>&1', $spOut, $spCode);
-        $spOut = implode("\n", $spOut);
-        echo $spOut, "\n";
-        $spFound = preg_match('/RESULT: (\d+) passed, (\d+) failed/', $spOut, $spM) === 1;
-        $spFail  = $spFound ? (int)$spM[2] : 0;
-        if (!$spFound || ($spCode !== 0 && $spFail === 0)) {
-            $spFail = max(1, $spFail);
-        }
-        $GLOBALS['okCount']   += $spFound ? (int)$spM[1] : 0;
-        $GLOBALS['failCount'] += $spFail;
-        if ($spFail > 0) {
-            $GLOBALS['failLabels'][] = 'search-parity' . $spSide . ': ' . $spFail . ' failed (exit ' . $spCode . ')';
-        }
-    }
-
+if (api_admin_isolated(__FILE__)) {
     return;
 }
 
-require_once __DIR__ . '/../../lib/scratchdb.php';
+require_once __DIR__ . '/../../lib/seeds.php';
 
-$adminSide = in_array('--admin', array_slice($argv, 1), true);
-$admin     = scratchdb_session('osc_models_search_parity' . ($adminSide ? '_admin' : ''));
-
-foreach (array(
-    'OSC_CACHE_TTL' => 60,
-    'WEB_PATH'      => 'http://localhost/',
-    'REL_WEB_URL'   => '/',
-    'PLUGINS_PATH'  => ABS_PATH . 'oc-content/plugins/',
-    'OC_ADMIN'      => $adminSide,
-    'DEMO'          => true,
-) as $const => $value) {
-    if (!defined($const)) {
-        define($const, $value);
-    }
-}
-if (!function_exists('osc_base_url')) {
-    function osc_base_url($with_index = false)
-    {
-        return WEB_PATH . ($with_index ? 'index.php' : '');
-    }
-}
-if (!function_exists('osc_plugins_path')) {
-    function osc_plugins_path()
-    {
-        return PLUGINS_PATH;
-    }
-}
-if (!function_exists('osc_prime_item_upgrades')) {
-    function osc_prime_item_upgrades(array $items)
-    {
-    }
-}
-require_once ABS_PATH . 'oc-includes/osclass/helpers/hPlugins.php';
-require_once ABS_PATH . 'oc-includes/osclass/helpers/hSanitize.php';
-require_once __DIR__ . '/../../lib/stubs.php';
-require_once ABS_PATH . 'oc-includes/osclass/helpers/hPreference.php';
-require_once ABS_PATH . 'oc-includes/osclass/helpers/hLocale.php';
-require_once ABS_PATH . 'oc-includes/osclass/helpers/hCache.php';
-require_once ABS_PATH . 'oc-includes/osclass/helpers/hUsers.php';
-require_once ABS_PATH . 'oc-includes/osclass/helpers/hItems.php';
-require_once ABS_PATH . 'oc-includes/osclass/utils.php';
-require_once ABS_PATH . 'oc-includes/osclass/helpers/hSearch.php';
+$admin = scratchdb_session('osc_models_search_parity' . ($adminSide ? '_admin' : ''));
 
 use mindstellar\search\AlertEnvelope;
 use mindstellar\search\AlertReplay;
@@ -108,6 +55,9 @@ $fixture = dirname(__DIR__, 2) . '/fixtures/search-parity' . ($adminSide ? '-adm
 $p       = DB_TABLE_PREFIX;
 
 $_COOKIE['oc_userLocale'] = 'en_US';
+mkdir(osc_translations_path() . 'en_US');
+osc_set_preference('language', 'en_US');
+osc_set_preference('admin_language', 'en_US');
 
 /* ----------------------------------------------------------------------------
  * Fixture: two countries, three regions, three cities, two city areas; a category
@@ -126,7 +76,8 @@ $rGamma = seed_region($admin, $ca, 'Gamma');
 $cA = seed_city($admin, $rAlpha, 'Aville', $us);
 $cB = seed_city($admin, $rBeta, 'Bville', $us);
 $cG = seed_city($admin, $rGamma, 'Gtown', $ca);
-$admin->query("INSERT INTO {$p}t_city_area (pk_i_id, fk_i_city_id, s_name) VALUES (1, $cA, 'Downtown'), (2, $cB, 'Uptown')");
+seed_city_area($admin, $cA, 'Downtown', 1);
+seed_city_area($admin, $cB, 'Uptown', 2);
 
 $catCars  = seed_category($admin, 'Cars', null, $locale);
 $catSport = seed_category($admin, 'Sports Cars', $catCars, $locale);
@@ -188,7 +139,7 @@ $mk = static function (array $o) use ($admin, $p, $locale, &$label): int {
         'issisisis',
         array($id, $o['loc'][0], $o['loc'][1], $o['loc'][2], $o['loc'][3], $o['loc'][4], $o['loc'][5], $o['area'], $o['areaName'])
     );
-    seed_exec($admin, "INSERT INTO {$p}t_item_stats (fk_i_item_id, dt_date) VALUES (?, CURDATE())", 'i', array($id));
+    seed_item_stats($admin, $id);
     if ($o['pic']) {
         seed_photo($admin, $id, array('s_path' => '/p.jpg'));
         seed_photo($admin, $id, array('s_name' => 'photo2', 's_path' => '/p2.jpg'));
@@ -213,8 +164,8 @@ $hid   = $mk(array('key' => 'hidden', 'title' => 'Hidden Wagon', 'cat' => $catCa
 $exp   = $mk(array('key' => 'expired', 'title' => 'Old Truck', 'cat' => $catCars, 'price' => 4000, 'hours' => 10, 'user' => $u2, 'loc' => $locB, 'expired' => true));
 $spam  = $mk(array('key' => 'spam', 'title' => 'Spam Van', 'cat' => $catCars, 'price' => 4500, 'hours' => 11, 'user' => $u3, 'loc' => $locG, 'spam' => 1));
 
-$meta = static function (int $item, string $type, string $value, string $multi = '') use ($admin, $p, &$fields): void {
-    seed_exec($admin, "INSERT INTO {$p}t_item_meta (fk_i_item_id, fk_i_field_id, s_value, s_multi) VALUES (?, ?, ?, ?)", 'iiss', array($item, $fields[$type], $value, $multi));
+$meta = static function (int $item, string $type, string $value, string $multi = '') use ($admin, &$fields): void {
+    seed_item_meta($admin, $item, $fields[$type], $value, $multi);
 };
 $meta($car1, 'TEXT', 'mint condition');
 $meta($car2, 'TEXT', 'needs work');
@@ -1092,6 +1043,14 @@ set_error_handler(static function (int $no, string $message) use (&$warning): bo
 $missing = (new Search())->no_such_property;
 restore_error_handler();
 check('any other missing property still warns, naming the caller', $missing === null && str_contains($warning, 'Search::$no_such_property in ' . __FILE__));
+
+if (array_slice($argv, 1) === array()) {
+    exec(escapeshellarg(PHP_BINARY) . ' ' . escapeshellarg(__FILE__) . ' --admin 2>&1', $adminOut, $adminCode);
+    $adminPassed = count(preg_grep('/^PASS/', $adminOut));
+    echo "\n", implode("\n", preg_grep('/^(-+$|RESULT)/', $adminOut, PREG_GREP_INVERT)), "\n";
+    $GLOBALS['okCount'] += $adminPassed;
+    check('the admin side ran and passed', $adminCode === 0 && $adminPassed > 0);
+}
 
 exit(harness_result());
 

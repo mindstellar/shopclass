@@ -17,25 +17,11 @@
  *         php tests/run-models.php service-request-state    (as part of the suite)
  */
 
+require_once __DIR__ . '/../../lib/boot.php';
 require_once __DIR__ . '/../../lib/harness.php';
+require_once __DIR__ . '/../../lib/api-admin-kit.php';
 
-// Loads page helpers that earlier files in the suite stub, so under the runner it runs alone.
-if (defined('MODELS_RUNNER')) {
-    $srOut = array();
-    exec(escapeshellarg(PHP_BINARY) . ' ' . escapeshellarg(__FILE__) . ' 2>&1', $srOut, $srCode);
-    $srOut = implode("\n", $srOut);
-    echo $srOut, "\n";
-    $srFound = preg_match('/RESULT: (\d+) passed, (\d+) failed/', $srOut, $srM) === 1;
-    $srFail  = $srFound ? (int) $srM[2] : 0;
-    if (!$srFound || ($srCode !== 0 && $srFail === 0)) {
-        $srFail = max(1, $srFail);
-    }
-    $GLOBALS['okCount']   += $srFound ? (int) $srM[1] : 0;
-    $GLOBALS['failCount'] += $srFail;
-    if ($srFail > 0) {
-        $GLOBALS['failLabels'][] = 'service-request-state: ' . $srFail . ' failed (exit ' . $srCode . ')';
-    }
-
+if (api_admin_isolated(__FILE__)) {
     return;
 }
 
@@ -43,47 +29,6 @@ require_once __DIR__ . '/../../lib/scratchdb.php';
 
 $admin = scratchdb_session('osc_models_service_request_state');
 scratchdb_pin_site_mode($admin, 'classifieds');
-
-foreach (array(
-    'OSC_CACHE_TTL'   => 60,
-    'WEB_PATH'        => 'http://localhost/',
-    'REL_WEB_URL'     => '/',
-    'PLUGINS_PATH'    => ABS_PATH . 'oc-content/plugins/',
-    'UPLOADS_PATH'    => sys_get_temp_dir() . '/',
-    'OC_ADMIN'        => false,
-    'OSC_DEBUG'       => false,
-    'OSC_CSRF_SECRET' => 'service-request-state-secret',
-    'BCRYPT_COST'     => 4,
-) as $const => $value) {
-    if (!defined($const)) {
-        define($const, $value);
-    }
-}
-foreach (array('_m', '__') as $translate) {
-    if (!function_exists($translate)) {
-        eval('function ' . $translate . '($text) { return $text; }');
-    }
-}
-if (!function_exists('osc_base_url')) {
-    function osc_base_url($with_index = false)
-    {
-        return WEB_PATH;
-    }
-}
-if (!function_exists('osc_register_render_target')) {
-    function osc_register_render_target($id, $path)
-    {
-    }
-}
-require_once ABS_PATH . 'oc-includes/osclass/helpers/hPlugins.php';
-require_once ABS_PATH . 'oc-includes/osclass/helpers/hPreference.php';
-require_once __DIR__ . '/../../lib/action-standins.php';
-require_once ABS_PATH . 'oc-includes/osclass/helpers/hHttpCache.php';
-require_once ABS_PATH . 'oc-includes/osclass/helpers/hBilling.php';
-require_once ABS_PATH . 'oc-includes/osclass/helpers/hFields.php';
-if (!function_exists('osc_item')) {
-    require_once ABS_PATH . 'oc-includes/osclass/helpers/hItems.php';
-}
 
 use mindstellar\auth\Actor;
 use mindstellar\comment\CommentService;

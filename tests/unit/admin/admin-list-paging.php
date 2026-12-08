@@ -21,10 +21,9 @@
 
 error_reporting(E_ALL & ~E_DEPRECATED);
 
-define('ABS_PATH', dirname(__DIR__, 3) . '/');
 define('OC_ADMIN', true);
 
-require ABS_PATH . 'oc-includes/vendor/autoload.php';
+require_once __DIR__ . '/../../lib/boot.php';
 require_once __DIR__ . '/../../lib/harness.php';
 
 // The real Params, driven through $_REQUEST the way a request drives it.
@@ -105,12 +104,6 @@ pin('...however wrong the page', 0, ListPaging::start(-7, 25));
 
 harness_section('Past the end');
 
-if (!function_exists('osc_admin_base_url')) {
-    function osc_admin_base_url($index = false)
-    {
-        return 'https://example.test/oc-admin/' . ($index ? 'index.php' : '');
-    }
-}
 /** The redirect for an empty page, given the request's query string. */
 $pastEnd = static function (string $query, int $rows, int $total, int $length, int $page): ?string {
     $_SERVER['QUERY_STRING'] = $query;
@@ -118,7 +111,7 @@ $pastEnd = static function (string $query, int $rows, int $total, int $length, i
 
     return ListPaging::pastEndUrl($rows, $total, $length, $page);
 };
-$base = 'https://example.test/oc-admin/index.php?';
+$base = 'http://localhost/oc-admin/index.php?';
 
 pin('a page with rows stays', null, $pastEnd('page=items&iPage=9', 3, 30, 10, 9));
 pin('page 1 stays, even empty', null, $pastEnd('page=items&iPage=1', 0, 0, 10, 1));
@@ -144,20 +137,6 @@ pin('missing counts mean page 1', $base . 'page=items&iPage=1', ListPaging::past
 
 harness_section('One pager for both widget names');
 
-require_once __DIR__ . '/../../lib/stubs.php';
-if (!function_exists('_e')) {
-    function _e($key, $domain = 'core')
-    {
-        echo $key;
-    }
-}
-if (!function_exists('osc_admin_base_url')) {
-    function osc_admin_base_url($index = false)
-    {
-        return 'https://example.test/oc-admin/index.php';
-    }
-}
-require_once ABS_PATH . 'oc-includes/osclass/helpers/hPagination.php';
 require_once ABS_PATH . 'oc-admin/themes/modern/parts/ui.php';
 
 $render = static function (callable $draw): string {
@@ -171,7 +150,7 @@ $pager = $render(static fn () => osc_admin_pager(array(
     'total'    => 240,
     'per_page' => 25,
     'page'     => 3,
-    'base_url' => 'https://example.test/oc-admin/index.php?page=billing',
+    'base_url' => 'http://localhost/oc-admin/index.php?page=billing',
     'params'   => array('status' => 'paid'),
 )));
 $table = $render(static fn () => osc_admin_pagination(array(
@@ -179,7 +158,7 @@ $table = $render(static fn () => osc_admin_pagination(array(
     'iTotalDisplayRecords' => 240,
     'iDisplayLength'       => 25,
     'iPage'                => 3,
-    'base_url'             => 'https://example.test/oc-admin/index.php?page=billing&status=paid',
+    'base_url'             => 'http://localhost/oc-admin/index.php?page=billing&status=paid',
 )));
 pin('both names draw the same markup', $table, $pager);
 check('the range line is stated', strpos($pager, 'Showing 51 to 75 of 240 results') !== false, $pager);
@@ -189,7 +168,7 @@ $long = $render(static fn () => osc_admin_pager(array(
     'total'    => 400,
     'per_page' => 25,
     'page'     => 3,
-    'base_url' => 'https://example.test/oc-admin/index.php?page=billing',
+    'base_url' => 'http://localhost/oc-admin/index.php?page=billing',
     'params'   => array('status' => 'paid'),
 )));
 check('the go-to form keeps the list filters', strpos($long, 'gotoPage') !== false && strpos($long, 'name="status"') !== false && strpos($long, 'name="page"') !== false, $long);

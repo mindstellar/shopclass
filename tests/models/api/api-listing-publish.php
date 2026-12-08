@@ -14,6 +14,7 @@
  * Usage: php tests/models/api/api-listing-publish.php
  */
 
+require_once __DIR__ . '/../../lib/boot.php';
 require_once __DIR__ . '/../../lib/harness.php';
 require_once __DIR__ . '/../../lib/api-admin-kit.php';
 
@@ -34,13 +35,6 @@ use mindstellar\billing\Wallet;
 use mindstellar\model\ApiCredential;
 use mindstellar\utility\SystemClock;
 
-// The listing writes controller names the photo temp folder; this file stores no photo.
-if (!function_exists('osc_content_path')) {
-    function osc_content_path()
-    {
-        return sys_get_temp_dir() . '/osc-api-publish/';
-    }
-}
 $admin = api_admin_boot('osc_models_api_listing_publish');
 scratchdb_pin_site_mode($admin, 'classifieds');
 require_once __DIR__ . '/../../lib/listing-order-gateway.php';

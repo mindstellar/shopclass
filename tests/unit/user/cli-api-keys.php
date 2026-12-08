@@ -16,18 +16,12 @@
  * Needs a database (the scratch container by default). Usage:  php tests/unit/user/cli-api-keys.php
  */
 
+require_once __DIR__ . '/../../lib/boot.php';
 require_once __DIR__ . '/../../lib/scratchdb.php';
 require_once __DIR__ . '/../../lib/harness.php';
+require_once __DIR__ . '/../../lib/seeds.php';
 
 $admin = scratchdb_session('osc_cli_api_keys');
-require_once ABS_PATH . 'oc-includes/osclass/helpers/hSanitize.php';
-
-if (!function_exists('_m')) {
-    function _m($key)
-    {
-        return $key;
-    }
-}
 
 use mindstellar\apikey\ApiKeys;
 use mindstellar\apikey\Scopes;

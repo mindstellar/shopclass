@@ -15,6 +15,7 @@
  * Needs a database (the scratch container by default). Usage:  php tests/unit/database/schema-repair.php
  */
 
+require_once __DIR__ . '/../../lib/boot.php';
 require_once __DIR__ . '/../../lib/scratchdb.php';
 require_once __DIR__ . '/../../lib/harness.php';
 
@@ -24,19 +25,6 @@ use mindstellar\migration\MigrationRunner;
 
 $scratch = 'osc_schema_repair_' . getmypid();
 $admin   = scratchdb_session($scratch);
-
-if (!function_exists('__')) {
-    function __($s, $d = 'core')
-    {
-        return $s;
-    }
-}
-if (!function_exists('osc_lib_path')) {
-    function osc_lib_path()
-    {
-        return LIB_PATH;
-    }
-}
 
 $conn = Connection::getInstance();
 
@@ -121,9 +109,7 @@ check('upgradeDB() no longer reports repairs', is_array($result) && !array_key_e
 
 harness_section('MigrationRunner: one run at a time');
 // A refused run would wait 5 s for the lock each time; the refusal is the same at 0.
-if (!defined('OSC_LOCK_WAIT')) {
-    define('OSC_LOCK_WAIT', 0);
-}
+define('OSC_LOCK_WAIT', 0);
 
 $tmpDir = sys_get_temp_dir() . '/osc_runner_lock_' . getmypid();
 @mkdir($tmpDir);

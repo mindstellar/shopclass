@@ -15,28 +15,8 @@
  * Usage: php tests/unit/media/image-jpeg-padding.php
  */
 
-define('ABS_PATH', dirname(__DIR__, 3) . '/');
-
-require ABS_PATH . 'oc-includes/vendor/autoload.php';
+require_once __DIR__ . '/../../lib/boot.php';
 require_once __DIR__ . '/../../lib/harness.php';
-require_once __DIR__ . '/../../lib/stubs.php';
-
-function osc_use_imagick()
-{
-    return false;
-}
-
-function osc_force_aspect_image()
-{
-    return false;
-}
-
-if (!function_exists('osc_get_preference')) {
-    function osc_get_preference($key, $section = 'osclass')
-    {
-        return '';
-    }
-}
 
 $dir = sys_get_temp_dir() . '/osc-jpeg-padding-' . getmypid();
 @mkdir($dir);

@@ -10,69 +10,27 @@
 
 /**
  * The stock admin theme draws page heads and panels through the one copy in hAdminUi.php.
- * The theme file loads first here, so a copy coming back to it would win and fail these pins.
+ * A live admin loads the theme file first, so a copy coming back to it would win there.
  *
  * Usage:  php tests/unit/rules/admin-ui-single-copy.php
  */
 
 declare(strict_types=1);
 
-if (!defined('ABS_PATH')) {
-    define('ABS_PATH', dirname(__DIR__, 3) . DIRECTORY_SEPARATOR);
-}
-if (!defined('OC_ADMIN')) {
-    define('OC_ADMIN', true);
-}
+define('OC_ADMIN', true);
 
-require_once dirname(__DIR__, 3) . '/oc-includes/vendor/autoload.php';
+require_once __DIR__ . '/../../lib/boot.php';
 require_once __DIR__ . '/../../lib/harness.php';
-require_once ABS_PATH . 'oc-includes/osclass/helpers/hSanitize.php';
-require_once __DIR__ . '/../../lib/stubs.php';
-
-class Params
-{
-    public static function getParam($key, $a = false, $b = true)
-    {
-        return '';
-    }
-
-    public static function getParamString(string $key): string
-    {
-        return '';
-    }
-}
-
-class AdminMenu
-{
-    public static function getInstance(): self
-    {
-        return new self();
-    }
-
-    public function currentIds(): array
-    {
-        return array('settings', 'settings_general');
-    }
-
-    public function settingsGroupTabs($entry, $moderator): array
-    {
-        return array(array('label' => 'Site', 'url' => 'https://example.test/a', 'current' => true));
-    }
-}
-
-function osc_is_moderator()
-{
-    return false;
-}
-
-function osc_admin_base_url($index = false)
-{
-    return 'https://example.test/oc-admin/index.php';
-}
-
 require_once ABS_PATH . 'oc-admin/themes/modern/parts/ui.php';
-require_once ABS_PATH . 'oc-includes/classes/admin/ui/Field.php';
-require_once ABS_PATH . 'oc-includes/osclass/helpers/hAdminUi.php';
+
+test_sign_in_admin(1);
+// A shop's menu also counts orders, and the Submissions entry asks the database.
+osc_set_preference('site_mode', 'classifieds');
+\mindstellar\cache\CacheGroup::remember('form_submission_menu', 'visible', static fn (): int => 1, 60);
+$_SERVER['QUERY_STRING'] = 'page=settings';
+$_GET                    = array('page' => 'settings');
+Params::init();
+AdminMenu::getInstance()->init();
 
 function render(callable $fn): string
 {
@@ -84,8 +42,14 @@ function render(callable $fn): string
 
 harness_section('one copy');
 $helpers = realpath(ABS_PATH . 'oc-includes/osclass/helpers/hAdminUi.php');
-foreach (array('osc_admin_page_head', 'osc_admin_panel_open', 'osc_admin_panel_close', 'osc_admin_action_button', 'osc_admin_definition', 'osc_admin_form_actions', 'osc_admin_status') as $fn) {
-    pin($fn . ' is defined in hAdminUi.php', $helpers, (new ReflectionFunction($fn))->getFileName());
+$names   = array('osc_admin_page_head', 'osc_admin_panel_open', 'osc_admin_panel_close', 'osc_admin_action_button', 'osc_admin_definition', 'osc_admin_form_actions', 'osc_admin_status');
+// In the order of a live admin: the theme file, then the helpers.
+$live = 'define("OC_ADMIN", true); foreach (array_slice($argv, 1, 3) as $file) { require $file; }'
+    . ' foreach (array_slice($argv, 4) as $fn) { echo (new ReflectionFunction($fn))->getFileName(), "\n"; }';
+$files = array(ABS_PATH . 'oc-includes/vendor/autoload.php', ABS_PATH . 'oc-admin/themes/modern/parts/ui.php', $helpers);
+$found = explode("\n", trim((string) shell_exec(implode(' ', array_map('escapeshellarg', array_merge(array(PHP_BINARY, '-r', $live), $files, $names))) . ' 2>&1')));
+foreach ($names as $i => $fn) {
+    pin($fn . ' is defined in hAdminUi.php', $helpers, $found[$i] ?? null);
 }
 
 harness_section('action button');

@@ -16,13 +16,7 @@
  *         php tests/run-models.php contact-premium-expiry
  */
 
-if (!function_exists('_m')) {
-    function _m($text)
-    {
-        return $text;
-    }
-}
-
+require_once __DIR__ . '/../../lib/boot.php';
 require_once __DIR__ . '/../../lib/scratchdb.php';
 require_once __DIR__ . '/../../lib/harness.php';
 
@@ -31,20 +25,6 @@ use mindstellar\exception\InvalidException;
 use mindstellar\listing\ListingMailService;
 
 scratchdb_session('osc_models_contact_premium_expiry');
-if (!defined('WEB_PATH')) {
-    define('WEB_PATH', 'http://localhost/');
-}
-require_once ABS_PATH . 'oc-includes/osclass/utils.php';
-// The contact checks read the ban list, the field rules and the login state.
-if (!function_exists('osc_plugins_path')) {
-    function osc_plugins_path()
-    {
-        return ABS_PATH . 'oc-content/plugins/';
-    }
-}
-foreach (['hSecurity', 'hValidate', 'hUsers'] as $helper) {
-    require_once ABS_PATH . 'oc-includes/osclass/helpers/' . $helper . '.php';
-}
 
 $past = date('Y-m-d H:i:s', time() - 86400);
 // A blank name stops the send at validation, after the expiry check has run.

@@ -14,6 +14,7 @@
  * Usage: php tests/models/user/admin-browsing.php
  */
 
+require_once __DIR__ . '/../../lib/boot.php';
 require_once __DIR__ . '/../../lib/harness.php';
 require_once __DIR__ . '/../../lib/api-admin-kit.php';
 
@@ -36,10 +37,7 @@ foreach ([
     ['osclass', 'csrf_secret', OSC_CSRF_SECRET],
     ['api', 'api_enabled', '1'],
 ] as [$section, $name, $value]) {
-    $db->query("UPDATE {$p}t_preference SET s_value = '$value' WHERE s_section = '$section' AND s_name = '$name'");
-    if ($db->affected_rows === 0) {
-        seed_exec($db, "INSERT INTO {$p}t_preference VALUES (?, ?, ?, 'STRING')", 'sss', [$section, $name, $value]);
-    }
+    osc_set_preference($name, $value, $section);
 }
 $ledger = \mindstellar\migration\MigrationRunner::forCore();
 $ledger->ensureLedger();
@@ -51,7 +49,6 @@ check('two admins', AdminStore::find($otherId) !== null);
 
 harness_section('the cookie checks itself');
 
-require_once ABS_PATH . 'oc-includes/osclass/helpers/hUsers.php';
 $session = 'abcdefghijklmnopqrstuvwxyz';
 $verify  = static function (string $token, ?int $now = null) use ($session): bool {
     $_COOKIE = $token === '' ? ['osclass' => $session] : ['osclass' => $session, AdminBrowsing::COOKIE => $token];
@@ -114,6 +111,7 @@ register_shutdown_function(static function () use (&$server, $dir): void {
 });
 $root = rtrim(ABS_PATH, '/');
 file_put_contents($dir . 'router.php', '<?php
+define("UPLOADS_PATH", ' . var_export(UPLOADS_PATH, true) . ');
 $path = (string) parse_url($_SERVER["REQUEST_URI"], PHP_URL_PATH);
 if ($path === "/oc-admin/" || $path === "/oc-admin/index.php") {
     $_SERVER["SCRIPT_NAME"] = $_SERVER["PHP_SELF"] = "/oc-admin/index.php";

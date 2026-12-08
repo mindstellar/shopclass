@@ -16,34 +16,9 @@
  * DB-free.  Usage: php tests/unit/install/install-site-type-step.php
  */
 
-define('ABS_PATH', dirname(__DIR__, 3) . '/');
-define('LIB_PATH', ABS_PATH . 'oc-includes/');
 define('OSCLASS_VERSION', '7.1.0');
 
-$GLOBALS['installsOff'] = false;
-
-function osc_market_changes_blocked()
-{
-    return $GLOBALS['installsOff'];
-}
-
-function __($text)
-{
-    return $text;
-}
-
-function _e($text)
-{
-    echo $text;
-}
-
-function _n($single, $plural, $count)
-{
-    return (int) $count === 1 ? $single : $plural;
-}
-
-require_once LIB_PATH . 'vendor/autoload.php';
-require_once LIB_PATH . 'osclass/helpers/hSanitize.php';
+require_once __DIR__ . '/../../lib/boot.php';
 require_once __DIR__ . '/../../lib/harness.php';
 
 use mindstellar\install\ShopSetup;
@@ -173,11 +148,11 @@ check('the earlier ticks are kept', str_contains($box($html, 'razorpay'), 'check
 check('sample data stays ticked', str_contains($sample($html), 'checked'));
 
 harness_section('package installs turned off');
-$GLOBALS['installsOff'] = true;
+putenv('OSC_DISABLE_PACKAGE_INSTALLS=1');
 $html = $render($online);
 check('the Shop card cannot be chosen', str_contains($shopRadio($html), 'disabled'));
 check('it says installs are off', str_contains($html, 'Package installs are turned off on this server.'));
-$GLOBALS['installsOff'] = false;
+putenv('OSC_DISABLE_PACKAGE_INSTALLS');
 
 harness_section('install_save_site_choice');
 require_once LIB_PATH . 'osclass/install-functions.php';
@@ -195,7 +170,7 @@ check('shop is not kept when it was not offered', $s->_get('install_site_type') 
 check('and no plugins are kept', $s->_get('install_shop_plugins') === array());
 
 harness_section('translations');
-$pot = (string) file_get_contents(ABS_PATH . 'oc-content/languages/core.pot');
+$pot = (string) file_get_contents(dirname(__DIR__, 3) . '/oc-content/languages/core.pot');
 foreach (array('Needs internet. You can switch to shop mode later in the admin.') as $msg) {
     check('core.pot has "' . $msg . '"', str_contains($pot, 'msgid "' . $msg . '"'));
 }

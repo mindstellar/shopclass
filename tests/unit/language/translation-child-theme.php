@@ -14,25 +14,10 @@
  * Usage: php tests/unit/language/translation-child-theme.php
  */
 
+require_once __DIR__ . '/../../lib/boot.php';
 require_once __DIR__ . '/../../lib/harness.php';
-require_once __DIR__ . '/../../lib/api-admin-kit.php';
 
-api_admin_boot('osc_translation_child_theme');
-
-$themes = sys_get_temp_dir() . '/osc-translation-child-' . getmypid() . '/';
-register_shutdown_function(static function () use ($themes) {
-    exec('rm -rf ' . escapeshellarg($themes));
-});
-eval('function osc_themes_path() { return ' . var_export($themes, true) . '; }');
-foreach (array(
-    'osc_translations_path' => ABS_PATH . 'oc-content/languages/',
-    'osc_plugins_path'      => ABS_PATH . 'oc-content/plugins/',
-) as $fn => $path) {
-    if (!function_exists($fn)) {
-        eval('function ' . $fn . '() { return ' . var_export($path, true) . '; }');
-    }
-}
-
+$themes = osc_themes_path();
 $locale = osc_current_user_locale();
 $theme  = static function (string $slug, string $header) use ($themes): void {
     @mkdir($themes . $slug, 0755, true);

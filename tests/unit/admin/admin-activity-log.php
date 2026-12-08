@@ -15,195 +15,27 @@
  * DB-backed.  Usage:  php tests/unit/admin/admin-activity-log.php
  */
 
-require_once __DIR__ . '/../../lib/scratchdb.php';
+define('OC_ADMIN', true);
+
+require_once __DIR__ . '/../../lib/boot.php';
 require_once __DIR__ . '/../../lib/harness.php';
-
-$admin = scratchdb_session('osc_admin_activity_log');
-
-// The session lives in memory: started before anything is printed, never sent anywhere.
-$_SESSION = array();
-
-if (!defined('WEB_PATH')) {
-    define('WEB_PATH', 'https://example.test/');
-}
-if (!defined('OC_ADMIN')) {
-    define('OC_ADMIN', true);
-}
-if (!defined('PLUGINS_PATH')) {
-    define('PLUGINS_PATH', ABS_PATH . 'oc-content/plugins/');
-}
-if (!function_exists('osc_plugins_path')) {
-    function osc_plugins_path()
-    {
-        return PLUGINS_PATH;
-    }
-}
-foreach (array('_m' => 'return $key;', '_e' => 'echo $key;') as $fn => $body) {
-    if (!function_exists($fn)) {
-        eval('function ' . $fn . '($key, $domain = "core") { ' . $body . ' }');
-    }
-}
-if (!function_exists('osc_admin_base_url')) {
-    function osc_admin_base_url($index = false)
-    {
-        return 'https://example.test/oc-admin/index.php';
-    }
-}
-if (!function_exists('osc_base_url')) {
-    function osc_base_url($withIndex = false)
-    {
-        return 'https://example.test/';
-    }
-}
-if (!function_exists('_n')) {
-    function _n($single, $plural, $n, $domain = 'core')
-    {
-        return $n === 1 ? $single : $plural;
-    }
-}
-if (!function_exists('osc_current_admin_locale')) {
-    function osc_current_admin_locale()
-    {
-        return 'en_US';
-    }
-}
-if (!function_exists('osc_current_ui_locale')) {
-    function osc_current_ui_locale(): string
-    {
-        return 'en_US';
-    }
-}
-if (!function_exists('osc_logged_admin_id')) {
-    function osc_logged_admin_id()
-    {
-        return (int) $GLOBALS['adminId'];
-    }
-}
-// A refused token stops the request, as the real check does by exiting.
-$GLOBALS['csrfRefuse'] = false;
-$GLOBALS['csrfChecks'] = array();
-if (!function_exists('osc_csrf_check')) {
-    function osc_csrf_check($die = true)
-    {
-        $GLOBALS['csrfChecks'][] = Params::getParam('action');
-        if ($GLOBALS['csrfRefuse']) {
-            throw new RuntimeException('csrf refused');
-        }
-
-        return true;
-    }
-}
-foreach (array('error', 'ok', 'warning', 'info') as $kind) {
-    if (!function_exists('osc_add_flash_' . $kind . '_message')) {
-        eval('function osc_add_flash_' . $kind . '_message($msg, $section = "pubMessages") {'
-             . '$GLOBALS["flashes"][] = "' . $kind . ':" . $msg; }');
-    }
-}
-
-require_once ABS_PATH . 'oc-admin/themes/modern/parts/ui.php';
-if (!function_exists('osc_current_admin_theme_path')) {
-    function osc_current_admin_theme_path($file = '')
-    {
-    }
-}
-require_once ABS_PATH . 'oc-includes/osclass/helpers/hSanitize.php';
-require_once __DIR__ . '/../../lib/stubs.php';
-require_once ABS_PATH . 'oc-includes/osclass/helpers/hValidate.php';
-require_once ABS_PATH . 'oc-includes/osclass/helpers/hSettings.php';
-require_once ABS_PATH . 'oc-includes/osclass/helpers/hAdminUi.php';
-require_once ABS_PATH . 'oc-includes/osclass/helpers/hApi.php';
-require_once ABS_PATH . 'oc-includes/osclass/helpers/hHttpCache.php';
-// The security helpers, less the real CSRF check: the stand-in above records and refuses instead.
-$security = tempnam(sys_get_temp_dir(), 'oschsec_') . '.php';
-file_put_contents($security, str_replace('function osc_csrf_check(', 'function osc_csrf_check_unused(', (string) file_get_contents(ABS_PATH . 'oc-includes/osclass/helpers/hSecurity.php')));
-register_shutdown_function(static fn () => @unlink($security));
-require_once $security;
-
-/** The base controller, stubbed: redirects are recorded, and the view is drawn into the output. */
-class AdminSecBaseModel
-{
-    protected $action;
-
-    protected $page;
-
-    public function __construct()
-    {
-        $this->action = Params::getParam('action');
-        $this->page   = Params::getParam('page');
-    }
-
-    public function doModel()
-    {
-    }
-
-    public function isModerator()
-    {
-        return (int) $GLOBALS['adminId'] === (int) ($GLOBALS['moderatorId'] ?? 0);
-    }
-
-    public function redirectTo($url, $code = null)
-    {
-        $GLOBALS['redirects'][] = $url;
-    }
-
-    public function _exportVariableToView($key, $value)
-    {
-        View::getInstance()->_exportVariableToView($key, $value);
-    }
-
-    public function doView($view)
-    {
-        $GLOBALS['views'][] = $view;
-        include ABS_PATH . 'oc-admin/themes/modern/' . $view;
-    }
-
-    protected function refuseOnDemo($redirectUrl = null)
-    {
-        return false;
-    }
-}
-
-require_once ABS_PATH . 'oc-includes/osclass/classes/controller/admin/CAdminTools.php';
+require_once __DIR__ . '/../../lib/scratchdb.php';
+require_once __DIR__ . '/../../lib/seeds.php';
+require_once __DIR__ . '/../../lib/stops-at-redirect.php';
+require_once __DIR__ . '/../../lib/admin-shell.php';
 
 use mindstellar\admin\LogView;
 
-if (!function_exists('_mn')) {
-    function _mn($single, $plural, $n, $domain = 'core')
-    {
-        return $n === 1 ? $single : $plural;
-    }
-}
+$admin = scratchdb_session('osc_admin_activity_log');
+seed_locale($admin);
+osc_set_preference('version', OSCLASS_VERSION);
+osc_set_preference('admin_theme', 'modern');
+test_sign_in_admin(seed_admin($admin));
 
-foreach (array('osc_admin_page', 'osc_admin_body_open', 'osc_admin_body_close', 'osc_admin_section', 'osc_admin_section_close', 'osc_admin_settings_form', 'osc_show_pagination_admin') as $fn) {
-    if (!function_exists($fn)) {
-        eval('function ' . $fn . '(...$a) {}');
-    }
-}
-
-/** One request to the screen. */
-function drive(string $action, array $query = array(), array $post = array()): array
+/** One request to the screen; returns what test_request() does. */
+function drive(string $action, array $query = array(), bool $token = true): array
 {
-    $_GET  = array('page' => 'tools', 'action' => $action) + $query;
-    $_POST = $post;
-    Params::init();
-    $GLOBALS['redirects']  = array();
-    $GLOBALS['csrfChecks'] = array();
-    $GLOBALS['flashes']    = array();
-
-    ob_start();
-    $refused = false;
-    try {
-        (new CAdminTools())->doModel();
-    } catch (RuntimeException $e) {
-        $refused = $e->getMessage() === 'csrf refused';
-    }
-
-    return array(
-        'html'      => (string) ob_get_clean(),
-        'refused'   => $refused,
-        'csrf'      => $GLOBALS['csrfChecks'],
-        'redirects' => $GLOBALS['redirects'],
-    );
+    return test_admin_request(static fn () => (new CAdminTools())->doModel(), 'tools', $action, array(), $query, $token);
 }
 
 harness_section('labels');
@@ -280,13 +112,11 @@ pin('a bad date is ignored', $all, $rowsIn($bad['html']));
 harness_section('clear log');
 $count = static fn (): int => (int) $admin->query("SELECT COUNT(*) FROM $log")->fetch_row()[0];
 $before = $count();
-$GLOBALS['csrfRefuse'] = true;
-$refused = drive('logs_clear', array(), array('page' => 'tools', 'action' => 'logs_clear'));
-check('a request without a valid token is stopped', $refused['refused']);
+$refused = drive('logs_clear', token: false);
+pin('a request without a valid token is stopped', array('http://localhost/oc-admin/index.php', array('error:Probable invalid request.')), array($refused['redirect'], $refused['messages']));
 pin('...and clears nothing', $before, $count());
-$GLOBALS['csrfRefuse'] = false;
-$cleared = drive('logs_clear', array(), array('page' => 'tools', 'action' => 'logs_clear'));
-pin('with a token it checks CSRF first', array('logs_clear'), $cleared['csrf']);
+$cleared = drive('logs_clear');
+pin('with a token it goes back to the log', array('http://localhost/oc-admin/index.php?page=tools&action=logs', array('ok:5 log entries have been removed')), array($cleared['redirect'], $cleared['messages']));
 pin('...and empties the log', 0, $count());
 
 exit(harness_result());

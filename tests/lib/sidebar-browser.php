@@ -16,34 +16,12 @@ declare(strict_types=1);
  * (helpers, including a seekable clock over every running animation) and fills r.
  */
 
-if (!defined('ABS_PATH')) {
-    define('ABS_PATH', dirname(__DIR__, 2) . '/');
-}
-if (!defined('OC_ADMIN')) {
-    define('OC_ADMIN', true);
-}
-$GLOBALS['moderator'] = false;
-if (!function_exists('osc_is_moderator')) {
-    function osc_is_moderator()
-    {
-        return $GLOBALS['moderator'];
-    }
-}
-if (!function_exists('osc_admin_notice_name')) {
-    function osc_admin_notice_name(int $count, int $action): string
-    {
-        return $count < 1 ? '' : $count . ' notices';
-    }
-}
+defined('OC_ADMIN') || define('OC_ADMIN', true);
 
-require_once ABS_PATH . 'oc-includes/vendor/autoload.php';
+require_once __DIR__ . '/boot.php';
 require_once __DIR__ . '/harness.php';
-require_once __DIR__ . '/admin-ui-stubs.php';
-require_once ABS_PATH . 'oc-includes/osclass/helpers/hSanitize.php';
-require_once __DIR__ . '/stubs.php';
-require_once ABS_PATH . 'oc-includes/osclass/helpers/hAdminUi.php';
-require_once ABS_PATH . 'oc-includes/classes/core/base/SharedInstance.php';
-require_once ABS_PATH . 'oc-includes/osclass/classes/AdminMenu.php';
+
+test_sign_in_admin(1);
 
 /**
  * A menu shaped like the real one: leaves, sections with submenus, a count, a plugin section
@@ -53,7 +31,7 @@ require_once ABS_PATH . 'oc-includes/osclass/classes/AdminMenu.php';
  */
 function sidebar_fixture_menu(): array
 {
-    $u = static fn (string $q): string => 'https://example.test/oc-admin/index.php?page=' . $q;
+    $u = static fn (string $q): string => 'http://localhost/oc-admin/index.php?page=' . $q;
     $sub = static function (string $section, array $titles) use ($u): array {
         $out = array();
         foreach ($titles as $i => $title) {

@@ -14,8 +14,10 @@
  * Usage: php tests/models/core/site-title-locales.php
  */
 
+require_once __DIR__ . '/../../lib/boot.php';
 require_once __DIR__ . '/../../lib/harness.php';
 require_once __DIR__ . '/../../lib/api-admin-kit.php';
+require_once __DIR__ . '/../../lib/mail-recorder.php';
 
 if (api_admin_isolated(__FILE__)) {
     return;
@@ -27,17 +29,14 @@ use mindstellar\api\read\SiteFacts;
 use mindstellar\mail\CoreEmails;
 use mindstellar\mail\Mailer;
 use mindstellar\seo\SeoResolver;
-use PHPMailer\PHPMailer\PHPMailer;
 
 $admin = api_admin_boot('osc_models_site_title_locales');
 scratchdb_pin_site_mode($admin, 'classifieds');
 
-require_once ABS_PATH . 'oc-includes/osclass/helpers/hSettings.php';
-require_once ABS_PATH . 'oc-includes/osclass/helpers/hLocale.php';
-
 $p = DB_TABLE_PREFIX;
 seed_locale($admin);
 seed_locale($admin, 'es_ES', 'Espanol');
+osc_invalidate_locale_cache();
 seed_currency($admin);
 // A site from before the update: one title and one description, nothing per language.
 foreach (['pageTitle' => 'Old Market', 'pageDesc' => 'Old words', 'contactEmail' => 'owner@example.test', 'language' => 'en_US',
@@ -121,36 +120,13 @@ pin('the SEO title and site name follow the language asked', ['Mercado', 'Mercad
 ]);
 
 harness_section('mail');
-if (!function_exists('osc_get_domain')) {
-    function osc_get_domain()
-    {
-        return 'example.test';
-    }
-}
-if (!function_exists('osc_themes_path')) {
-    function osc_themes_path()
-    {
-        return ABS_PATH . 'oc-content/themes/';
-    }
-}
-final class SiteTitleRecordingMailer extends PHPMailer
-{
-    public static ?array $last = null;
-
-    public function send()
-    {
-        self::$last = ['from' => $this->FromName, 'body' => $this->Body];
-
-        return true;
-    }
-}
-osc_add_filter('init_send_mail', static fn () => new SiteTitleRecordingMailer(true));
+test_record_mail();
 $mail = $as('en_US', static function (): array {
     $template = CoreEmails::template('email_user_forgot_password', 'es_ES');
     $title    = osc_mailBeauty('{WEB_TITLE}', [[], []], $template['locale'] ?? null);
-    SiteTitleRecordingMailer::$last = null;
+    TestMailer::$sent = [];
     osc_sendMail(['to' => 'user@example.test', 'subject' => 's', 'body' => '<p>' . $title . '</p>', 'locale' => $template['locale'] ?? null]);
-    $sent  = SiteTitleRecordingMailer::$last;
+    $sent  = TestMailer::$sent[0] ?? null;
     $after = osc_mailBeauty('{WEB_TITLE}', [[], []]);
 
     return [$template['locale'] ?? null, $title, $sent['from'] ?? null, str_contains((string) ($sent['body'] ?? ''), 'You received this e-mail from Mercado'), $after];
@@ -158,10 +134,10 @@ $mail = $as('en_US', static function (): array {
 pin('a mail written in Spanish for a user while the sender browses in English uses the Spanish title', ['es_ES', 'Mercado', 'Mercado', true, 'Market'], $mail);
 $leak = $as('en_US', static function (): array {
     CoreEmails::template('email_user_forgot_password', 'es_ES');
-    SiteTitleRecordingMailer::$last = null;
+    TestMailer::$sent = [];
     osc_sendMail(['to' => 'user@example.test', 'subject' => 's', 'body' => '<p>x</p>']);
 
-    return [osc_mailBeauty('{WEB_TITLE}', [[], []]), SiteTitleRecordingMailer::$last['from'] ?? null];
+    return [osc_mailBeauty('{WEB_TITLE}', [[], []]), TestMailer::$sent[0]['from'] ?? null];
 });
 pin('picking a template that is never sent leaves the next mail in the sender\'s language', ['Market', 'Market'], $leak);
 pin('a send may name the language itself', 'Mercado', Mailer::siteTitle(['locale' => 'es_ES']));

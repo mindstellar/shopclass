@@ -10,42 +10,35 @@
 
 /**
  * Money shows and reads the currency's own decimals (JPY 0, KWD 3), not the locale's.
- * With no database the lookup falls back to the ISO 4217 default, which is what is pinned here.
+ * A currency with no decimals of its own has the ISO 4217 default, which is what most lines pin.
  *
  * Usage: php tests/unit/billing/money-decimals.php
  */
 
-define('ABS_PATH', dirname(__DIR__, 3) . '/');
-
-require ABS_PATH . 'oc-includes/vendor/autoload.php';
+require_once __DIR__ . '/../../lib/boot.php';
 require_once __DIR__ . '/../../lib/harness.php';
-require_once __DIR__ . '/../../lib/stubs.php';
-
-$GLOBALS['sep'] = array(',', '.');
-function _osc_user_locale_row(): array
-{
-    return array('s_thousands_sep' => $GLOBALS['sep'][0], 's_dec_point' => $GLOBALS['sep'][1], 's_currency_format' => '{CURRENCY}{NUMBER}', 'i_num_dec' => 2, 'pk_c_code' => 'en_US');
-}
-function osc_locale_thousands_sep()
-{
-    return _osc_user_locale_row()['s_thousands_sep'];
-}
-function osc_locale_dec_point()
-{
-    return _osc_user_locale_row()['s_dec_point'];
-}
-
-require_once ABS_PATH . 'oc-includes/osclass/formatting.php';
-require_once ABS_PATH . 'oc-includes/osclass/helpers/hUtils.php';
-require_once ABS_PATH . 'oc-includes/osclass/helpers/hItems.php';
-require_once ABS_PATH . 'oc-includes/osclass/utils.php';
 
 use mindstellar\currency\Money;
+
+test_locales([['pk_c_code' => 'en_US', 's_currency_format' => '{CURRENCY}{NUMBER}']]);
+test_instance(Currency::class, new class () extends Currency {
+    public function listAll()
+    {
+        $rows = array();
+        foreach (array('USD' => null, 'JPY' => null, 'KWD' => null, 'ZZZ' => null, 'BTC' => '4') as $code => $decimals) {
+            $rows[] = array('pk_c_code' => $code, 's_name' => $code, 's_description' => $code, 'b_enabled' => '1', 'i_decimals' => $decimals);
+        }
+
+        return $rows;
+    }
+});
 
 harness_section('decimals per currency');
 
 pin('JPY 0, KWD 3, USD 2, an unknown code 2', array(0, 3, 2, 2), array(Money::decimals('JPY'), Money::decimals('kwd'), Money::decimals('USD'), Money::decimals('ZZZ')));
 pin('no code is the site currency, USD when none is set', 2, Money::decimals());
+
+pin('a currency of the site has the decimals set there', 4, Money::decimals('BTC'));
 
 harness_section('display');
 

@@ -16,19 +16,17 @@
  * DB-free: the page store records its calls instead of writing.  Usage:  php tests/unit/mail/admin-email-save.php
  */
 
-define('ABS_PATH', dirname(__DIR__, 3) . '/');
-
+require_once __DIR__ . '/../../lib/boot.php';
 require_once __DIR__ . '/../../lib/harness.php';
-
-/** Stands in for the controller's parent, which needs a logged-in admin to build. */
-class AdminSecBaseModel
-{
-}
+require_once ABS_PATH . 'oc-includes/osclass/classes/controller/admin/CAdminEmails.php';
 
 /** Records every write, so a pin can say exactly what a save touched. */
-class Page
-{
+$recorder = static fn (): Page => new class () extends Page {
     public array $calls = array();
+
+    public function __construct()
+    {
+    }
 
     public function updateDescription($id, $locale, $title, $text)
     {
@@ -39,9 +37,7 @@ class Page
     {
         $this->calls[] = array('updateInternalName', $id, $name);
     }
-}
-
-require_once ABS_PATH . 'oc-includes/osclass/classes/controller/admin/CAdminEmails.php';
+};
 
 $GLOBALS['okCount']    = 0;
 $GLOBALS['failCount']  = 0;
@@ -73,7 +69,7 @@ pin(
 
 harness_section('saving');
 
-$pages = new Page();
+$pages = $recorder();
 $saved = CAdminEmails::save(4, array(
     'en_US' => array('s_title' => 'Hi', 's_text' => '<p>Hello</p>'),
     'hi_IN' => array('s_title' => '', 's_text' => ''),
@@ -88,7 +84,7 @@ pin(
     $pages->calls
 );
 
-$pages = new Page();
+$pages = $recorder();
 pin(
     'a template with no subject in any locale is refused',
     false,
@@ -99,7 +95,7 @@ pin(
 );
 pin('and nothing is written', array(), $pages->calls);
 
-$pages = new Page();
+$pages = $recorder();
 CAdminEmails::save(4, array('en_US' => array('s_title' => 'Hi')), $pages);
 pin(
     'a locale posted without a message is written with an empty one',
@@ -107,7 +103,7 @@ pin(
     $pages->calls
 );
 
-$pages = new Page();
+$pages = $recorder();
 CAdminEmails::save(4, CAdminEmails::descriptions(array(
     's_internal_name' => 'renamed',
     'en_US#s_title'   => 'Hi',

@@ -20,37 +20,12 @@
 
 error_reporting(E_ALL & ~E_DEPRECATED);
 
-define('ABS_PATH', dirname(__DIR__, 3) . '/');
-define('LIB_PATH', ABS_PATH . 'oc-includes/');
-
-require ABS_PATH . 'oc-includes/vendor/autoload.php';
+require_once __DIR__ . '/../../lib/boot.php';
 require_once __DIR__ . '/../../lib/harness.php';
-
-if (!function_exists('osc_get_preference')) {
-    function osc_get_preference($key, $section = 'osclass')
-    {
-        return '';
-    }
-}
+require_once __DIR__ . '/../../lib/image-engine.php';
 
 // GD, so the assertions hold on a box without Imagick as well as one with it.
-if (!function_exists('osc_use_imagick')) {
-    function osc_use_imagick()
-    {
-        return false;
-    }
-}
-
-/** The filters saveToFile() consults; no plugin is loaded here. */
-if (!class_exists('Plugins')) {
-    class Plugins
-    {
-        public static function applyFilter($hook, $content = '', ...$args)
-        {
-            return $content;
-        }
-    }
-}
+test_image_engine(false);
 
 $dir = sys_get_temp_dir() . '/koreenc-' . getmypid();
 @mkdir($dir, 0777, true);

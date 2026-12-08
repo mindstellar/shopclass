@@ -15,6 +15,7 @@
  * Usage: php tests/unit/search/product-alerts.php
  */
 
+require_once __DIR__ . '/../../lib/boot.php';
 require_once __DIR__ . '/../../lib/harness.php';
 require_once __DIR__ . '/../../lib/api-admin-kit.php';
 
@@ -23,8 +24,6 @@ use mindstellar\listing\VariantStore;
 use mindstellar\search\AlertEnvelope;
 
 $admin = api_admin_boot('osc_product_alerts');
-require_once ABS_PATH . 'oc-includes/osclass/helpers/hUsers.php';
-require_once ABS_PATH . 'oc-includes/osclass/helpers/hItems.php';
 $p     = DB_TABLE_PREFIX;
 
 $locale = seed_locale($admin);
@@ -193,13 +192,6 @@ VariantStore::saveDefault($cap, ['i_stock' => 3]);
 $r        = $post($annK, ['product' => ['listing' => $cap, 'kind' => 'price']]);
 $capAlert = (int) ($r->body()['data']['id'] ?? 0);
 pin('a price alert on it goes under the listing\'s price', '20.00', $r->body()['data']['product']['below'] ?? null);
-if (!function_exists('osc_content_path')) {
-    // A listing edit reads the upload staging folder; this test sends no photos.
-    function osc_content_path()
-    {
-        return sys_get_temp_dir() . '/';
-    }
-}
 $owner = $keys->create('key', 'owner', ['listings:write'], \mindstellar\apikey\KeyOwner::user($sue))->token();
 $mails = [];
 pin('the edit is saved', 200, $call('PATCH', 'listings/' . $cap, ['price' => '25'], $owner)->status());

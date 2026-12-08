@@ -25,63 +25,12 @@
  */
 
 define('WEB_PATH', 'http://example.com/');
-define('OSC_DEBUG', false);
-define('OC_ADMIN', false);
-define('ABS_PATH', __DIR__ . '/../../no-such-webroot/');
-define('REL_WEB_URL', '/');
-
-$GLOBALS['__prefs'] = array();
-$GLOBALS['__rw']    = false;
-
-// Controlled-input stand-ins, defined before the real helpers load so there is no
-// redeclaration: none of these live in the files required below.
-function osc_get_preference($key, $section = 'osclass')
-{
-    return $GLOBALS['__prefs'][$key] ?? '';
-}
-function osc_rewrite_enabled()
-{
-    return (bool)$GLOBALS['__rw'];
-}
-function osc_item_id()
-{
-    return 42;
-}
-function osc_category_id()
-{
-    return 7;
-}
-function osc_csrf_token_url()
-{
-    return 'CSRFName=N&CSRFToken=T';
-}
-function osc_alert_id()
-{
-    return 3;
-}
-function osc_alert_secret()
-{
-    return 'ALSEC';
-}
-function osc_user_email()
-{
-    return 'a b@example.com';
-}
-
-require_once __DIR__ . '/../../lib/stubs.php';
-require_once __DIR__ . '/../../../oc-includes/vendor/autoload.php';
-require_once __DIR__ . '/../../../oc-includes/classes/core/routing/CoreRoutes.php';
-require_once __DIR__ . '/../../../oc-includes/osclass/classes/Rewrite.php';
-require_once __DIR__ . '/../../../oc-includes/osclass/helpers/hDefines.php';
+require_once __DIR__ . '/../../lib/boot.php';
 require_once __DIR__ . '/../../lib/harness.php';
-
-$GLOBALS['okCount']    = 0;
-$GLOBALS['failCount']  = 0;
-$GLOBALS['failLabels'] = array();
 
 // The shipped defaults (basic_data.sql). Paths an admin can rename are inputs, so
 // the table is stated here rather than read from a database.
-$GLOBALS['__prefs'] = array(
+foreach (array(
     'rewrite_item_url'                  => '{ITEM_TITLE}_i{ITEM_ID}',
     'rewrite_page_url'                  => '{PAGE_SLUG}-p{PAGE_ID}',
     'rewrite_cat_url'                   => '{CATEGORIES}',
@@ -117,7 +66,16 @@ $GLOBALS['__prefs'] = array(
     'rewrite_user_change_email'         => 'email/change',
     'rewrite_user_change_username'      => 'username/change',
     'rewrite_user_change_email_confirm' => 'email/confirm',
-);
+) as $name => $value) {
+    osc_set_preference($name, $value);
+}
+
+// The listing, category, alert and user of the page.
+View::getInstance()->_exportVariableToView('item', array('pk_i_id' => '42'));
+View::getInstance()->_exportVariableToView('category', array('pk_i_id' => '7'));
+View::getInstance()->_exportVariableToView('alerts', array(array('pk_i_id' => '3', 's_secret' => 'ALSEC')));
+View::getInstance()->_exportVariableToView('user', array('s_email' => 'a b@example.com'));
+$token = osc_csrf_token_url();
 
 /* ------------------------------------------------------------------ build side */
 
@@ -194,7 +152,7 @@ $EXPECTED_OFF = array(
     'item edit'                => 'http://example.com/index.php?page=item&action=item_edit&id=42&secret=SEC',
     'item edit no secret'      => 'http://example.com/index.php?page=item&action=item_edit&id=42',
     'item delete'              => 'http://example.com/index.php?page=item&action=item_delete&id=42&secret=SEC',
-    'item delete no secret'    => 'http://example.com/index.php?page=item&action=item_delete&id=42&CSRFName=N&CSRFToken=T',
+    'item delete no secret'    => 'http://example.com/index.php?page=item&action=item_delete&id=42&' . $token,
     'item activate'            => 'http://example.com/index.php?page=item&action=activate&id=42&secret=SEC',
     'item activate no secret'  => 'http://example.com/index.php?page=item&action=activate&id=42',
     'resource delete'          => 'http://example.com/index.php?page=item&action=deleteResources'
@@ -237,7 +195,7 @@ $EXPECTED_ON = array(
     'item edit'                => 'http://example.com/item/edit/42/SEC',
     'item edit no secret'      => 'http://example.com/item/edit/42/',
     'item delete'              => 'http://example.com/item/delete/42/SEC',
-    'item delete no secret'    => 'http://example.com/item/delete/42/?CSRFName=N&CSRFToken=T',
+    'item delete no secret'    => 'http://example.com/item/delete/42/?' . $token,
     'item activate'            => 'http://example.com/item/activate/42/SEC',
     'item activate no secret'  => 'http://example.com/item/activate/42/',
     'resource delete'          => 'http://example.com/resource/delete/8/42/CD/SEC',
@@ -250,7 +208,7 @@ $EXPECTED_ON = array(
 
 foreach (array('off' => $EXPECTED_OFF, 'on' => $EXPECTED_ON) as $mode => $expected) {
     harness_section('URLs core builds, friendly URLs ' . $mode);
-    $GLOBALS['__rw'] = ($mode === 'on');
+    osc_set_preference('rewriteEnabled', $mode === 'on' ? '1' : '0');
     foreach ($BUILD as $label => $call) {
         pin($label, $expected[$label], call_user_func_array($call[0], $call[1]));
     }
@@ -258,9 +216,8 @@ foreach (array('off' => $EXPECTED_OFF, 'on' => $EXPECTED_ON) as $mode => $expect
 
 /* -------------------------------------- routes reached through other helpers */
 
-// hItems, hUsers, hBilling and hViews each delegate a one-line helper to the table.
-// Those files pull in far more of core than a DB-free test can load, so the route
-// each one names is pinned here directly.
+// hItems, hUsers, hBilling and hViews each delegate a one-line helper to the table;
+// the route each one names is pinned here directly.
 $VIA_TABLE = array(
     'report spam'      => array('item_mark', array('as' => 'spam', 'id' => 42)),
     'report bad category' => array('item_mark', array('as' => 'badcat', 'id' => 42)),
@@ -339,7 +296,7 @@ $VIA_ON = array(
 
 foreach (array('off' => $VIA_OFF, 'on' => $VIA_ON) as $mode => $expected) {
     harness_section('routes other helpers delegate, friendly URLs ' . $mode);
-    $GLOBALS['__rw'] = ($mode === 'on');
+    osc_set_preference('rewriteEnabled', $mode === 'on' ? '1' : '0');
     foreach ($VIA_TABLE as $label => $call) {
         pin($label, $expected[$label], osc_core_url($call[0], $call[1]));
     }
@@ -355,10 +312,10 @@ use mindstellar\routing\CoreRoutes;
 /** Swap one structure in, run $fn, put the table back. */
 function withStructure(string $pref, string $value, callable $fn)
 {
-    $was = $GLOBALS['__prefs'][$pref];
-    $GLOBALS['__prefs'][$pref] = $value;
+    $was = osc_get_preference($pref);
+    osc_set_preference($pref, $value);
     $out = $fn();
-    $GLOBALS['__prefs'][$pref] = $was;
+    osc_set_preference($pref, $was);
 
     return $out;
 }
@@ -518,13 +475,13 @@ pin(
 
 harness_section('a value that would otherwise escape its parameter');
 
-$GLOBALS['__rw'] = true;
+osc_set_preference('rewriteEnabled', '1');
 pin(
     'a listing filter carrying a separator is encoded',
     'http://example.com/user/items?itemType=a%26b%3Dc',
     osc_core_url('user_items', array('itemType' => 'a&b=c'))
 );
-$GLOBALS['__rw'] = false;
+osc_set_preference('rewriteEnabled', '0');
 pin(
     'and encoded with friendly URLs off too',
     'http://example.com/index.php?page=user&action=items&itemType=a%26b%3Dc',

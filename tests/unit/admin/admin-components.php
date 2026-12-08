@@ -21,29 +21,11 @@ declare(strict_types=1);
 use mindstellar\admin\ui\Field;
 use mindstellar\admin\ui\Form;
 
-if (!defined('ABS_PATH')) {
-    define('ABS_PATH', dirname(__DIR__, 3) . DIRECTORY_SEPARATOR);
-}
-if (!defined('OC_ADMIN')) {
-    define('OC_ADMIN', true);
-}
+define('OC_ADMIN', true);
 
-require_once __DIR__ . '/../../lib/admin-ui-stubs.php';
-
-function osc_run_hook($hook, ...$args)
-{
-}
-function osc_add_filter($hook, $fn, $priority = 5)
-{
-}
-
-require_once dirname(__DIR__, 3) . '/oc-includes/vendor/autoload.php';
+require_once __DIR__ . '/../../lib/boot.php';
 require_once __DIR__ . '/../../lib/harness.php';
-require_once ABS_PATH . 'oc-includes/osclass/helpers/hSanitize.php';
-require_once __DIR__ . '/../../lib/stubs.php';
-
 require_once ABS_PATH . 'oc-admin/themes/modern/parts/ui.php';
-require_once ABS_PATH . 'oc-includes/osclass/helpers/hAdminUi.php';
 
 /** Collapses the indentation of a PHP template so markup can be compared exactly. */
 function squeezed(string $html): string

@@ -17,45 +17,8 @@
  *         php tests/run-models.php cleanup      (as part of the suite)
  */
 
-if (!function_exists('osc_base_path')) {
-    function osc_base_path()
-    {
-        return ABS_PATH;
-    }
-}
-if (!function_exists('osc_base_url')) {
-    function osc_base_url($dummy = false)
-    {
-        return 'http://localhost/';
-    }
-}
-if (!function_exists('osc_cache_get')) {
-    // The same request-lifetime array cache tests/models/user/user.php stands in with.
-    $GLOBALS['__user_test_cache'] = array();
-    function osc_cache_get($key, &$found = null)
-    {
-        $found = array_key_exists($key, $GLOBALS['__user_test_cache']);
-
-        return $found ? $GLOBALS['__user_test_cache'][$key] : false;
-    }
-    function osc_cache_set($key, $value, $ttl = 0)
-    {
-        $GLOBALS['__user_test_cache'][$key] = $value;
-
-        return true;
-    }
-    function osc_cache_delete($key)
-    {
-        unset($GLOBALS['__user_test_cache'][$key]);
-
-        return true;
-    }
-}
-if (!defined('OSC_CACHE_TTL')) {
-    define('OSC_CACHE_TTL', 0);
-}
-
-require_once __DIR__ . '/../../lib/scratchdb.php';
+require_once __DIR__ . '/../../lib/boot.php';
+require_once __DIR__ . '/../../lib/seeds.php';
 require_once __DIR__ . '/../../lib/harness.php';
 
 $admin  = scratchdb_session('osc_models_cleanup');
@@ -64,22 +27,9 @@ $engine = Cleanup::getInstance();
 
 $dir = 'oc-content/uploads/tmp-cleanup-' . getmypid() . '/';
 @mkdir(ABS_PATH . $dir, 0777, true);
-// Removed at shutdown, so a failed or fatal run leaves no folder behind.
-register_shutdown_function(static function () use ($dir): void {
-    foreach (glob(ABS_PATH . $dir . '*') ?: array() as $file) {
-        @unlink($file);
-    }
-    @rmdir(ABS_PATH . $dir);
-});
 
 $seedResource = static function (string $type, int $owner, string $created) use ($admin, $prefix, $dir): int {
-    $id = seed_exec(
-        $admin,
-        "INSERT INTO {$prefix}t_resource (s_owner_type, i_owner_id, s_name, s_extension, s_path, s_storage, dt_created)
-         VALUES (?, ?, 'avatar', 'jpg', ?, 'local', ?)",
-        'siss',
-        array($type, $owner, $dir, $created)
-    );
+    $id = seed_resource($admin, $type, $owner, array('s_name' => 'avatar', 's_path' => $dir, 'dt_created' => $created));
     file_put_contents(ABS_PATH . $dir . $id . '.jpg', 'x');
 
     return $id;

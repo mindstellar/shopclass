@@ -20,11 +20,9 @@
 
 declare(strict_types=1);
 
-define('ABS_PATH', dirname(__DIR__, 3) . '/');
-
-require ABS_PATH . 'oc-includes/vendor/autoload.php';
+require_once __DIR__ . '/../../lib/boot.php';
 require_once __DIR__ . '/../../lib/harness.php';
-require_once __DIR__ . '/../../lib/stubs.php';
+require_once __DIR__ . '/../../lib/image-engine.php';
 
 use mindstellar\container\Container;
 use mindstellar\image\Engine;
@@ -33,24 +31,7 @@ use mindstellar\image\Image;
 use mindstellar\image\ImagickEngine;
 use mindstellar\image\Processor;
 
-$GLOBALS['imagick'] = false;
-function osc_use_imagick()
-{
-    return $GLOBALS['imagick'];
-}
-
-function osc_force_aspect_image()
-{
-    return false;
-}
-
-if (!function_exists('osc_get_preference')) {
-    function osc_get_preference($key, $section = 'osclass')
-    {
-        return '';
-    }
-}
-
+test_image_engine(false);
 $dir = sys_get_temp_dir() . '/osc-engine-parity-' . getmypid();
 @mkdir($dir);
 
@@ -291,12 +272,12 @@ if (count($shade) === 2) {
 
 harness_section('Container');
 
-$GLOBALS['imagick'] = false;
+test_image_engine(false);
 harness_reset_container();
 pin('the engine is GD while ImageMagick is off', GdEngine::class, get_class(Container::root()->get(Engine::class)));
 pin('the processor uses that engine', GdEngine::class, get_class(Container::root()->get(Processor::class)->engine()));
 if (extension_loaded('imagick')) {
-    $GLOBALS['imagick'] = true;
+    test_image_engine(true);
     harness_reset_container();
     pin('the engine is ImageMagick when it is on', ImagickEngine::class, get_class(Container::root()->get(Engine::class)));
 }

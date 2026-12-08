@@ -15,38 +15,12 @@
  * Usage: php tests/unit/form/item-meta-escape.php
  */
 
-define('ABS_PATH', dirname(__DIR__, 3) . '/');
-
+require_once __DIR__ . '/../../lib/boot.php';
 require_once __DIR__ . '/../../lib/harness.php';
 
-function osc_apply_filter($name, $value)
-{
-    return $value;
-}
-function __($text)
-{
-    return $text;
-}
-function osc_esc_html($text)
-{
-    return htmlspecialchars((string) $text, ENT_QUOTES, 'UTF-8');
-}
-function osc_field($row, $key, $default)
-{
-    return $row[$key] ?? $default;
-}
-function osc_item_meta()
-{
-    return $GLOBALS['testMeta'];
-}
-
-// Load only osc_item_meta_value() so the rest of the helper file needs no stand-ins.
-$source = file_get_contents(ABS_PATH . 'oc-includes/osclass/helpers/hItems.php');
-preg_match('~function osc_item_meta_value\(\).*?\n}\n~s', $source, $match);
-eval($match[0]);
-
 $render = static function (string $type, string $value): string {
-    $GLOBALS['testMeta'] = array('e_type' => $type, 's_value' => $value);
+    test_instance(View::class, null);
+    View::getInstance()->_exportVariableToView('metafields', array(array('e_type' => $type, 's_value' => $value)));
 
     return osc_item_meta_value();
 };

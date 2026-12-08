@@ -14,6 +14,7 @@
  * Usage: php tests/models/form/form-preview.php
  */
 
+require_once __DIR__ . '/../../lib/boot.php';
 require_once __DIR__ . '/../../lib/harness.php';
 require_once __DIR__ . '/../../lib/api-admin-kit.php';
 
@@ -28,35 +29,14 @@ use mindstellar\form\builder\FormService;
 use mindstellar\form\FormSettings;
 
 $admin = api_admin_boot('osc_models_form_preview');
-foreach (array('hSettings', 'hAdminUi', 'hPlugins', 'hWidgets', 'hFields', 'hForms', 'hItems') as $helper) {
-    require_once ABS_PATH . 'oc-includes/osclass/helpers/' . $helper . '.php';
-}
 $p  = DB_TABLE_PREFIX;
 $en = seed_locale($admin);
 Preference::getInstance()->set('language', $en);
 scratchdb_forget_cache();
 osc_reset_preferences();
 osc_set_preference('admin_language', 'en_US');
+osc_set_preference('admin_theme', 'modern');
 \mindstellar\listing\form\ListingForm::declare();
-
-if (!function_exists('osc_admin_base_url')) {
-    function osc_admin_base_url($index = false)
-    {
-        return 'http://test.example/oc-admin/' . ($index ? 'index.php' : '');
-    }
-}
-if (!function_exists('osc_current_admin_theme_path')) {
-    function osc_current_admin_theme_path($file = '')
-    {
-        require_once ABS_PATH . 'oc-admin/themes/modern/' . $file;
-    }
-}
-if (!function_exists('_n')) {
-    function _n($one, $many, $count)
-    {
-        return $count == 1 ? $one : $many;
-    }
-}
 
 /** A controller with no request behind it. */
 final class FormPreviewController extends CAdminAjax

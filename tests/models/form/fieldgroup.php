@@ -48,14 +48,9 @@
  *         php tests/run-models.php fieldgroup      (as part of the suite)
  */
 
+require_once __DIR__ . '/../../lib/boot.php';
 require_once __DIR__ . '/../../lib/scratchdb.php';
 require_once __DIR__ . '/../../lib/harness.php';
-// findByCategory() reaches Field::getInstance(), whose constructor resolves the
-// current locale through osc_current_user_locale() -> osc_language(). These are
-// the real helpers, not stand-ins: with no session and no preferences seeded
-// they resolve to the empty locale code, which is all this model needs.
-require_once __DIR__ . '/../../../oc-includes/osclass/helpers/hLocale.php';
-require_once __DIR__ . '/../../../oc-includes/osclass/helpers/hPreference.php';
 
 $admin = scratchdb_session('osc_models_fieldgroup');
 

@@ -21,13 +21,11 @@
 
 error_reporting(E_ALL & ~E_DEPRECATED);
 
-define('ABS_PATH', dirname(__DIR__, 3) . '/');
+define('OC_ADMIN', true);
 
+require_once __DIR__ . '/../../lib/boot.php';
 require_once __DIR__ . '/../../lib/harness.php';
-require_once ABS_PATH . 'oc-includes/classes/location/CountryCode.php';
-require_once ABS_PATH . 'oc-includes/classes/location/LocationAdminView.php';
-require_once ABS_PATH . 'oc-includes/classes/admin/ui/Field.php';
-require_once ABS_PATH . 'oc-includes/classes/admin/ui/Form.php';
+require_once __DIR__ . '/../../lib/admin-shell.php';
 
 use mindstellar\location\LocationAdminView;
 
@@ -194,127 +192,33 @@ pin('recalc: an empty queue is complete', 100, LocationAdminView::recalcProgress
 pin('recalc: a stale total never goes below what is left', array('pending' => 500, 'total' => 500, 'done' => 0, 'percent' => 0), LocationAdminView::recalcProgress(500, 20));
 
 // ---- The views, rendered ------------------------------------------------------
-// The theme helpers are stubbed to plain markup, so the partials run without a request.
-define('OC_ADMIN', true);
-$GLOBALS['viewVars'] = array();
-$GLOBALS['hooks']    = array();
-$GLOBALS['filters']  = array();
-function __get($key)
-{
-    return $GLOBALS['viewVars'][$key] ?? null;
-}
-require_once __DIR__ . '/../../lib/stubs.php';
-function _e($s)
-{
-    echo $s;
-}
-function _n($one, $many, $n)
-{
-    return (int) $n === 1 ? $one : $many;
-}
-function osc_mode_text(string $classifieds, string $shop): string
-{
-    return $classifieds;
-}
-function osc_run_hook($name, ...$args)
-{
-    $GLOBALS['hooks'][] = array($name, $args);
+// The partials are drawn by the real helpers, without a request.
+$GLOBALS['hooks']   = array();
+$GLOBALS['filters'] = array();
+osc_add_hook('admin_locations_drawer_fields', static function (...$args) {
+    $GLOBALS['hooks'][] = array('admin_locations_drawer_fields', $args);
     if (!empty($GLOBALS['hookMarker'])) {
-        echo '<i data-hook="' . $name . '"></i>';
+        echo '<i data-hook="admin_locations_drawer_fields"></i>';
     }
-}
-function osc_apply_filter($name, $content, ...$args)
-{
-    return isset($GLOBALS['filters'][$name]) ? $GLOBALS['filters'][$name]($content, ...$args) : $content;
-}
-function osc_admin_section(string $title, array $o = array())
-{
-    echo '<section class="' . osc_esc_html($o['class'] ?? '') . '"><h3>' . osc_esc_html($title) . '</h3><div>';
-}
-function osc_admin_section_close()
-{
-    echo '</div></section>';
-}
-function osc_admin_toolbar_open(array $o = array())
-{
-    echo '<div class="' . osc_esc_html($o['class'] ?? '') . '">';
-}
-function osc_admin_toolbar_close()
-{
-    echo '</div>';
-}
-function osc_admin_table(array $columns, array $rows, array $opts = array()): void
-{
-    \mindstellar\admin\ui\Form::table($columns, $rows, $opts);
-}
-function osc_admin_form_open(array $o)
-{
-    echo '<form class="' . osc_esc_html($o['class'] ?? '') . '">';
-}
-function osc_admin_form_close($a = null, array $o = array())
-{
-    echo '</form>';
-}
-function osc_admin_count(int $count, string $id = ''): string
-{
-    return ' <span class="osc-count">' . number_format($count) . '</span>';
-}
-function osc_admin_status($state, $word)
-{
-    echo '<span class="osc-status status-' . $state . '">' . $word . '</span>';
-}
-function osc_admin_definition(array $rows)
-{
-    foreach ($rows as $r) {
-        echo '<dt>' . osc_esc_html($r['label']) . '</dt><dd>' . (empty($r['html']) ? osc_esc_html($r['value']) : $r['value']) . '</dd>';
-    }
-}
-function osc_admin_action_button(array $a)
-{
-    echo '<a class="btn" href="' . osc_esc_html($a['url'] ?? '') . '">' . osc_esc_html($a['label']) . '</a>';
-}
-function osc_admin_empty(array $o)
-{
-    echo '<div class="osc-empty">' . osc_esc_html($o['title'] ?? '') . '</div>';
-}
-function osc_admin_table_empty($colspan, array $o)
-{
-    echo '<tr><td>';
-    osc_admin_empty($o);
-    echo '</td></tr>';
-}
-function osc_admin_bulk_actions(array $o)
-{
-    echo '<div id="bulk-actions">';
-    if (!empty($o['options_html'])) {
-        ($o['options_html'])();
-    }
-    echo '</div>';
-}
-function osc_admin_pager(array $o)
-{
-}
+});
+osc_add_filter('admin_locations_row_actions', static function ($actions, ...$args) {
+    $filter = $GLOBALS['filters']['admin_locations_row_actions'] ?? null;
 
-function osc_admin_base_url($withIndex = false)
+    return $filter === null ? $actions : $filter($actions, ...$args);
+});
+
+/** The variables the next partial reads, and nothing else. */
+function view_vars(array $vars): void
 {
-    return 'index.php';
-}
-function osc_admin_date($date, $dateOnly = false)
-{
-    return '<time datetime="' . $date . '">' . $date . '</time>';
-}
-function osc_csrf_token_form()
-{
-    return '<input type="hidden" name="CSRFName" value="t"/>';
-}
-function osc_current_admin_theme_path($file)
-{
-    include ABS_PATH . 'oc-admin/themes/modern/' . $file;
+    test_instance(View::class, null);
+    foreach ($vars as $key => $value) {
+        View::getInstance()->_exportVariableToView($key, $value);
+    }
 }
 
 $render = static function (string $partial, array $vars): DOMXPath {
-    $GLOBALS['viewVars'] = $vars;
-    $GLOBALS['hooks']    = array();
+    view_vars($vars);
+    $GLOBALS['hooks'] = array();
     ob_start();
     include ABS_PATH . 'oc-admin/themes/modern/settings/locations/' . $partial . '.php';
     $doc = new DOMDocument();
@@ -344,6 +248,19 @@ check('the confirm is required', $input !== null && $input->hasAttribute('requir
 
 $x = $render('form', array('locations' => $list(), 'locationForm' => $deleteForm(0, 'Omega')));
 pin('delete without listings has no typed confirm', 0, $x->query('//input[@data-loc-confirm]')->length);
+
+$one = $deleteForm(1, 'Omega');
+$one['impact']['listings'] = '1';
+$one['impact']['users']    = '1';
+$x = $render('form', array('locations' => $list(), 'locationForm' => $one));
+pin(
+    'counts from the table are strings, and "1" is singular',
+    array(1, 1),
+    array(
+        $x->query('//*[contains(text(), "1 listing placed there is deleted.")]')->length,
+        $x->query('//*[contains(text(), "1 user keeps their account but loses their location.")]')->length,
+    )
+);
 
 $x     = $render('form', array('locations' => $list(), 'locationForm' => $deleteForm(3481, null, 3)));
 $input = $x->query('//input[@data-loc-confirm]')->item(0);
@@ -375,8 +292,8 @@ pin('names: label is the language name', 'Deutsch', $fields[2]['label']);
 pin('names: one language shows no section', array(), LocationAdminView::nameFields(array($locales[1]), array('de_DE' => 'Bayern'), 'de_DE'));
 
 $renderRaw = static function (array $form) use ($list): string {
-    $GLOBALS['viewVars'] = array('locations' => $list(), 'locationForm' => $form);
-    $GLOBALS['hooks']    = array();
+    view_vars(array('locations' => $list(), 'locationForm' => $form));
+    $GLOBALS['hooks'] = array();
     ob_start();
     include ABS_PATH . 'oc-admin/themes/modern/settings/locations/form.php';
 

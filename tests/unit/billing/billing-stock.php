@@ -18,9 +18,11 @@
  * Usage: php tests/unit/billing/billing-stock.php
  */
 
+require_once __DIR__ . '/../../lib/boot.php';
 require_once __DIR__ . '/../../lib/harness.php';
 require_once __DIR__ . '/../../lib/api-admin-kit.php';
 require_once __DIR__ . '/../../lib/race.php';
+require_once __DIR__ . '/../../lib/mail-recorder.php';
 
 use mindstellar\billing\Billing;
 use mindstellar\billing\CallbackResult;
@@ -40,6 +42,7 @@ use mindstellar\listing\ProductAlerts;
 use mindstellar\listing\VariantStore;
 
 $admin = api_admin_boot('osc_billing_stock');
+test_record_mail();
 $p     = DB_TABLE_PREFIX;
 
 $locale = seed_locale($admin);

@@ -15,23 +15,10 @@
  * DB-free.  Usage: php tests/unit/user/login-return-helpers.php
  */
 
-error_reporting(E_ALL & ~E_DEPRECATED);
-
-define('ABS_PATH', dirname(__DIR__, 3) . '/');
 define('WEB_PATH', 'https://shop.example/sub/');
+define('REL_WEB_URL', '/sub/');
 
-function osc_apply_filter($name, $value, ...$args)
-{
-    return $value;
-}
-
-function osc_esc_html($str = '')
-{
-    return htmlspecialchars((string) $str, ENT_QUOTES);
-}
-
-require ABS_PATH . 'oc-includes/vendor/autoload.php';
-require_once ABS_PATH . 'oc-includes/osclass/helpers/hDefines.php';
+require_once __DIR__ . '/../../lib/boot.php';
 require_once __DIR__ . '/../../lib/harness.php';
 
 use mindstellar\auth\SignIn;

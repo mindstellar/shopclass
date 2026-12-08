@@ -15,6 +15,7 @@
  * Usage:  php tests/lib/message-start-child.php <database> <buyer id> <listing id>
  */
 
+require_once __DIR__ . '/boot.php';
 require_once __DIR__ . '/scratchdb.php';
 require_once __DIR__ . '/api-admin-kit.php';
 
@@ -22,8 +23,6 @@ require_once __DIR__ . '/api-admin-kit.php';
 $admin = scratchdb_bootstrap($database);
 $admin->select_db($database);
 api_admin_env();
-require_once ABS_PATH . 'oc-includes/osclass/helpers/hSecurity.php';
-require_once ABS_PATH . 'oc-includes/osclass/helpers/hUsers.php';
 
 $c = \mindstellar\container\Container::root();
 $c->get(\mindstellar\event\DispatcherInterface::class)->remove(

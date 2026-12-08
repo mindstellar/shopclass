@@ -18,105 +18,21 @@
 
 error_reporting(E_ALL & ~E_DEPRECATED);
 
-define('ABS_PATH', dirname(__DIR__, 3) . '/');
-
-require_once ABS_PATH . 'oc-includes/vendor/autoload.php';
+require_once __DIR__ . '/../../lib/boot.php';
 require_once __DIR__ . '/../../lib/harness.php';
-require_once ABS_PATH . 'oc-includes/osclass/helpers/hSanitize.php';
-require_once __DIR__ . '/../../lib/stubs.php';
-require_once ABS_PATH . 'oc-includes/osclass/helpers/hFields.php';
 require_once __DIR__ . '/../../lib/listing-form-stubs.php';
 
-$GLOBALS['words']  = array();
-$GLOBALS['modes']  = array();
-$GLOBALS['errors'] = array();
+osc_set_preference('title_character_length', '80');
+osc_set_preference('maxSizeKb', '1024');
+osc_set_preference('allowedExt', 'jpg,png');
+listing_form_setting();
+View::getInstance()->_exportVariableToView('item', array('s_contact_name' => 'Ann', 's_contact_email' => 'ann@example.test', 's_contact_phone' => '555', 'i_price' => null));
+View::getInstance()->_exportVariableToView('resources', array());
 
-function osc_form_error(string $pointer): string
+/** The refusal lines the form shows, by pointer. */
+function set_errors(array $errors): void
 {
-    return $GLOBALS['errors'][$pointer] ?? '';
-}
-function osc_item(): array
-{
-    return array('s_contact_name' => 'Ann', 's_contact_email' => 'ann@example.test', 's_contact_phone' => '555', 'i_price' => null);
-}
-function osc_max_characters_per_title(): int
-{
-    return 80;
-}
-function osc_is_edit_page(): bool
-{
-    return false;
-}
-function osc_current_user_locale(): string
-{
-    return 'en_US';
-}
-function osc_is_web_user_logged_in(): bool
-{
-    return false;
-}
-function osc_prepare_price($price, $currency = null)
-{
-    return $price;
-}
-function osc_get_locales(): array
-{
-    return array(array('pk_c_code' => 'en_US', 's_name' => 'English'));
-}
-class Session
-{
-    public static function getInstance(): self
-    {
-        return new self();
-    }
-
-    public function _getForm($key)
-    {
-        return '';
-    }
-}
-
-function _e($text)
-{
-    echo $text;
-}
-function osc_keep_original_image(): bool
-{
-    return false;
-}
-function osc_normal_dimensions(): string
-{
-    return '640x480';
-}
-function osc_enqueue_script($name)
-{
-}
-function osc_enqueue_style($name)
-{
-}
-function osc_get_item_resources(): array
-{
-    return array();
-}
-function osc_allowed_extension(): string
-{
-    return 'jpg,png';
-}
-function osc_max_size_kb(): int
-{
-    return 1024;
-}
-function osc_item_user_id()
-{
-    return 0;
-}
-function osc_max_images_for_user($id): int
-{
-    return 5;
-}
-function osc_base_url($raw = false)
-{
-    return 'https://example.test/';
+    Session::getInstance()->_setForm('form_errors', $errors);
 }
 
 $capture = static function (callable $fn): string {
@@ -160,7 +76,7 @@ foreach (array(
     'contact_email' => array('contactEmail', $capture($forms['contact_email'])),
     'contact_phone' => array('contactPhone', $capture($forms['contact_phone'])),
 ) as $field => [$id]) {
-    $GLOBALS['words'] = array($field => array('help' => 'Help ' . $evil, 'placeholder' => 'Hint ' . $evil));
+    listing_form_setting(array(), array($field => array('help' => 'Help ' . $evil, 'placeholder' => 'Hint ' . $evil)));
     $out = $capture($forms[$field]);
     check($field . ': placeholder printed, escaped', str_contains($out, 'placeholder="Hint &lt;script&gt;alert(1)&lt;/script&gt;"'));
     check($field . ': help line follows the control and is escaped', str_contains($out, '<p class="form-text osc-field-help" id="' . $id . '-help">Help &lt;script&gt;alert(1)&lt;/script&gt;</p>'));
@@ -168,32 +84,30 @@ foreach (array(
     check($field . ': no raw script', !str_contains($out, '<script'));
 }
 
-$GLOBALS['modes']['contact_name'] = 'required';
-$GLOBALS['words']        = array('contact_name' => array('help' => 'Your full name', 'placeholder' => 'Ann Lee'));
-$out                     = $capture($forms['contact_name']);
+listing_form_setting(array('contact_name' => 'required'), array('contact_name' => array('help' => 'Your full name', 'placeholder' => 'Ann Lee')));
+$out = $capture($forms['contact_name']);
 check('a required name gets its placeholder, help line and link', str_contains($out, 'required="required" minlength="3" maxlength="35"') && str_contains($out, 'placeholder="Ann Lee"')
     && str_contains($out, 'id="contactName-help">Your full name</p>') && str_contains($out, 'aria-describedby="contactName-help"'));
-unset($GLOBALS['modes']['contact_name']);
 
 harness_section('help and a refused submit');
-$GLOBALS['words'] = array('title' => array('help' => 'Short and plain'));
-$GLOBALS['errors']['/title/en_US'] = 'Too short';
+listing_form_setting(array(), array('title' => array('help' => 'Short and plain')));
+set_errors(array('/title/en_US' => 'Too short'));
 $out = $capture($forms['title']);
 check('both ids are listed', str_contains($out, 'aria-describedby="titleen_US-help titleen_US-error"'));
 check('the error line is still printed before the help', strpos($out, 'id="titleen_US-error"') < strpos($out, 'id="titleen_US-help"'));
 
 harness_section('the combined title and description form');
-$GLOBALS['errors'] = array();
-$GLOBALS['words']  = array('description' => array('help' => 'Say what it is'), 'title' => array('placeholder' => 'Red bike'));
+set_errors(array());
+listing_form_setting(array(), array('description' => array('help' => 'Say what it is'), 'title' => array('placeholder' => 'Red bike')));
 $out = $capture($forms['title_description']);
 check('title placeholder reaches the legacy markup', str_contains($out, 'placeholder="Red bike"'));
 check('description help reaches the legacy markup', str_contains($out, 'id="descriptionen_US-help">Say what it is</p>'));
 
 harness_section('photos');
-$GLOBALS['words'] = array();
+listing_form_setting();
 $bare             = $capture(static fn () => ItemForm::ajax_photos());
 check('no help, no help line and no link', !str_contains($bare, 'osc-uploader-help') && !str_contains($bare, 'aria-describedby'));
-$GLOBALS['words'] = array('photos' => array('help' => 'First photo is the cover ' . $evil));
+listing_form_setting(array(), array('photos' => array('help' => 'First photo is the cover ' . $evil)));
 $out              = $capture(static fn () => ItemForm::ajax_photos());
 check('help prints after the uploader, escaped', str_contains($out, '<p class="form-text osc-field-help" id="osc-uploader-help">First photo is the cover &lt;script&gt;alert(1)&lt;/script&gt;</p>')
     && strpos($out, 'osc-uploader-errors') < strpos($out, 'id="osc-uploader-help"'));

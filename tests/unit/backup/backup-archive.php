@@ -19,13 +19,11 @@
 
 error_reporting(E_ALL & ~E_DEPRECATED);
 
-define('ABS_PATH', dirname(__DIR__, 3) . '/');
 define('OSCLASS_VERSION', '6.4.0');
 define('DB_TABLE_PREFIX', 'oc_');
 
+require_once __DIR__ . '/../../lib/boot.php';
 require_once __DIR__ . '/../../lib/harness.php';
-require_once __DIR__ . '/../../lib/stubs.php';
-require_once ABS_PATH . 'oc-includes/vendor/autoload.php';
 
 use mindstellar\backup\BackupArchive;
 use mindstellar\backup\FileWalker;

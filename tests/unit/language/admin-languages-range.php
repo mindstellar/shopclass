@@ -15,30 +15,10 @@
  * DB-free.  Usage: php tests/unit/language/admin-languages-range.php
  */
 
-error_reporting(E_ALL & ~E_DEPRECATED);
-
-define('ABS_PATH', dirname(__DIR__, 3) . '/');
 define('OC_ADMIN', true);
 
-require ABS_PATH . 'oc-includes/vendor/autoload.php';
+require_once __DIR__ . '/../../lib/boot.php';
 require_once __DIR__ . '/../../lib/harness.php';
-
-function __($text, $domain = '')
-{
-    return $text;
-}
-function _e($text, $domain = '')
-{
-    echo $text;
-}
-function osc_run_hook($hook, ...$args)
-{
-}
-function osc_esc_html($text)
-{
-    return htmlspecialchars((string) $text, ENT_QUOTES);
-}
-require_once ABS_PATH . 'oc-includes/osclass/helpers/hPagination.php';
 
 /** The range line for $count languages on $page, $limit to a page. */
 $range = static function (int $count, int $page, int $limit = 10): string {

@@ -9,6 +9,8 @@
  */
 
 /**
+ * For theme and plugin repos; core tests load boot.php.
+ *
  * Shared no-op/passthrough stand-ins repeated across the DB-free characterization tests.
  *
  * Opt-in: a test requires this file only where the real helper (hTranslations.php,

@@ -16,9 +16,11 @@
  * Usage: php tests/unit/billing/billing-partial-refund-race.php
  */
 
+require_once __DIR__ . '/../../lib/boot.php';
 require_once __DIR__ . '/../../lib/harness.php';
 require_once __DIR__ . '/../../lib/api-admin-kit.php';
 require_once __DIR__ . '/../../lib/race.php';
+require_once __DIR__ . '/../../lib/mail-recorder.php';
 
 use mindstellar\billing\Billing;
 use mindstellar\billing\DocumentStore;
@@ -28,6 +30,7 @@ use mindstellar\billing\OrderStore;
 use mindstellar\billing\Receipts;
 
 $admin = api_admin_boot('osc_billing_partial_refund_race');
+test_record_mail();
 $p     = DB_TABLE_PREFIX;
 
 seed_locale($admin);

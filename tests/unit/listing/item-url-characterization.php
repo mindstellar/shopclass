@@ -18,9 +18,8 @@
  * strings, quirks included (the '?' in a structure is stripped, not treated as a
  * query separator).
  *
- * The permalink structure and rewrite flag are inputs, so the preference / filter
- * / locale layer is stubbed to controlled values; the URL templating, base-URL
- * prefixing and osc_sanitizeString() slugging run for real. Structures containing
+ * The permalink structure and rewrite flag are inputs, set as settings; the URL
+ * templating, base-URL prefixing and osc_sanitizeString() slugging run for real. Structures containing
  * {CATEGORIES} are intentionally NOT covered here — that branch does a Category
  * DB lookup and belongs in the DB-backed lane.  Usage:
  *   php tests/unit/listing/item-url-characterization.php
@@ -29,28 +28,7 @@
 define('WEB_PATH', 'http://example.com/');
 define('OSC_DEBUG', false);
 
-$GLOBALS['__prefs'] = array();
-
-// Stubs for the controlled-input layer (defined before the real helpers load, and
-// absent from the required files, so there is no redeclaration).
-function osc_rewrite_enabled()
-{
-    return (bool)($GLOBALS['__prefs']['rewriteEnabled'] ?? false);
-}
-function osc_get_preference($key, $section = 'osclass')
-{
-    return $GLOBALS['__prefs'][$key] ?? '';
-}
-require_once __DIR__ . '/../../lib/stubs.php';
-function osc_current_user_locale()
-{
-    return 'en_US';
-}
-
-require_once __DIR__ . '/../../../oc-includes/vendor/autoload.php';
-require_once __DIR__ . '/../../../oc-includes/osclass/formatting.php';   // osc_sanitizeString, remove_accents
-require_once __DIR__ . '/../../../oc-includes/classes/core/routing/CoreRoutes.php'; // osc_core_url's table
-require_once __DIR__ . '/../../../oc-includes/osclass/helpers/hDefines.php'; // osc_item_url_from_item, osc_base_url
+require_once __DIR__ . '/../../lib/boot.php';
 require_once __DIR__ . '/../../lib/harness.php';
 
 $GLOBALS['okCount']    = 0;
@@ -67,7 +45,9 @@ $ITEM = array(
 /** Build a listing URL under a given structure/rewrite/locale. */
 function item_url(array $prefs, array $item, string $locale = ''): string
 {
-    $GLOBALS['__prefs'] = $prefs;
+    foreach ($prefs + array('rewriteEnabled' => '0', 'rewrite_item_url' => '') as $name => $value) {
+        osc_set_preference($name, $value);
+    }
 
     return osc_item_url_from_item($item, $locale);
 }

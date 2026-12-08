@@ -16,14 +16,8 @@
  * DB-free.  Usage:  php tests/unit/messaging/messages-typing-header.php
  */
 
-require_once __DIR__ . '/../../lib/harness.php';
-
 if (isset($_GET['run'])) {
-    require_once __DIR__ . '/../../../oc-includes/vendor/autoload.php';
-    function __($text)
-    {
-        return $text;
-    }
+    require_once __DIR__ . '/../../lib/boot.php';
     Params::init();
     $ajax = (new ReflectionClass('CWebAjax'))->newInstanceWithoutConstructor();
     $run  = new ReflectionMethod('CWebAjax', 'messagesTyping');
@@ -32,6 +26,8 @@ if (isset($_GET['run'])) {
 
     return;
 }
+
+require_once __DIR__ . '/../../lib/harness.php';
 
 $source = harness_method_source(__DIR__ . '/../../../oc-includes/osclass/classes/controller/CWebAjax.php', 'messagesTyping');
 check(

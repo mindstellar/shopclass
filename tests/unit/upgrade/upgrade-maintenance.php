@@ -15,30 +15,16 @@
  * Usage: php tests/unit/upgrade/upgrade-maintenance.php
  */
 
-$site = sys_get_temp_dir() . '/osc-upgrade-maint-site-' . bin2hex(random_bytes(4));
-define('ABS_PATH', $site . '/');
-define('CONTENT_PATH', $site . '/oc-content/');
 define('OSCLASS_VERSION', '7.1.0');
 
+require_once __DIR__ . '/../../lib/boot.php';
 require_once __DIR__ . '/../../lib/harness.php';
-require_once dirname(__DIR__, 3) . '/oc-includes/osclass/helpers/hMaintenance.php';
-require_once dirname(__DIR__, 3) . '/oc-includes/vendor/autoload.php';
 
 use mindstellar\upgrade\Upgrade;
 use mindstellar\upgrade\UpgradePackage;
 
-function __($s)
-{
-    return $s;
-}
-function osc_base_url()
-{
-    return 'http://127.0.0.1/';
-}
-function osc_purge_page_cache($why)
-{
-}
-
+// The files that are updated; not the temporary site, as that has links into the checkout.
+$site = rtrim(test_temp_dir('upgrade'), '/');
 $serve = sys_get_temp_dir() . '/osc-upgrade-maint-serve-' . bin2hex(random_bytes(4));
 mkdir($serve . '/shopclass', 0755, true);
 file_put_contents($serve . '/shopclass/index.php', 'new');
@@ -53,8 +39,7 @@ for ($i = 0; $i < 50 && !@fsockopen('127.0.0.1', $port); $i++) {
     usleep(100000);
 }
 
-mkdir($site . '/oc-content', 0755, true);
-$flag = $site . '/.maintenance';
+$flag = ABS_PATH . '.maintenance';
 
 // Runs one update; $fail makes the last step throw. Returns what .maintenance held mid-update.
 function upgrade_maintenance_run(bool $fail, int $port, string $site): array
@@ -129,6 +114,5 @@ pin('is cleared, not put back', false, file_exists($flag));
 
 proc_terminate($server);
 (new mindstellar\utility\FileSystem())->remove($serve);
-(new mindstellar\utility\FileSystem())->remove($site);
 
 exit(harness_result());

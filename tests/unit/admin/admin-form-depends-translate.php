@@ -30,211 +30,31 @@
  * wrong key silently drops what was typed, and a single-locale install growing a tab strip
  * puts a fake choice in front of the only option there is.
  *
- * DB-free: the locale list is stubbed, the same way the preference store is.
+ * DB-free: the languages and the settings are in memory.
  *
  * Usage: php tests/unit/admin/admin-form-depends-translate.php
  */
 
-if (!defined('ABS_PATH')) {
-    define('ABS_PATH', dirname(__DIR__, 3) . DIRECTORY_SEPARATOR);
-}
-if (!defined('OC_ADMIN')) {
-    define('OC_ADMIN', true);
-}
+define('OC_ADMIN', true);
 
+require_once __DIR__ . '/../../lib/boot.php';
 require_once __DIR__ . '/../../lib/harness.php';
-require_once ABS_PATH . 'oc-includes/vendor/autoload.php';
-require_once ABS_PATH . 'oc-includes/osclass/helpers/hSanitize.php';
-require_once ABS_PATH . 'oc-includes/classes/core/utility/Sanitize.php';
-require_once ABS_PATH . 'oc-includes/classes/core/base/Registry.php';
-require_once ABS_PATH . 'oc-includes/classes/core/settings/SettingsPageRegistry.php';
-require_once ABS_PATH . 'oc-includes/classes/admin/form/store/Store.php';
-require_once ABS_PATH . 'oc-includes/classes/admin/form/store/PreferenceStore.php';
-require_once ABS_PATH . 'oc-includes/classes/admin/form/store/TableStore.php';
-require_once ABS_PATH . 'oc-includes/classes/admin/form/store/StoreFactory.php';
-require_once ABS_PATH . 'oc-includes/classes/core/utility/Validate.php';
+require_once __DIR__ . '/../../lib/admin-shell.php';
+require_once __DIR__ . '/../../lib/settings-kit.php';
 
 use mindstellar\settings\SettingsPageRegistry;
 use mindstellar\utility\Validate;
 
-// --- the slice of core the helpers lean on -----------------------------------------
-$GLOBALS['filters']     = array();
-$GLOBALS['params']      = array();
-$GLOBALS['preferences'] = array();
-$GLOBALS['viewVars']    = array();
-$GLOBALS['locales']     = array(
-    array('pk_c_code' => 'en_US', 's_name' => 'English'),
-    array('pk_c_code' => 'es_ES', 's_name' => 'Español'),
-);
+$locales = array('en_US', array('pk_c_code' => 'es_ES', 's_name' => 'Español'));
+test_locales($locales);
+// The folder is there, but the language is not switched on.
+mkdir(osc_translations_path() . 'de_DE');
 
-class Params
+/** The site's default language, and the signed-in admin's own. */
+function speaks(string $site, string $admin): void
 {
-    public static function getParam($key, $a = false, $b = true)
-    {
-        return $GLOBALS['params'][$key] ?? '';
-    }
-
-    // The save path purifies declared text through this. Left as a pass-through: what it
-    // strips is pinned against the real one in tests/unit/admin/admin-form-text-purify.php, and these
-    // tests are about what reaches it.
-    public static function purifyText($value)
-    {
-        return $value;
-    }
-}
-
-class Preference
-{
-    public static function getInstance()
-    {
-        return new self();
-    }
-
-    public static function newInstance()
-    {
-        return self::getInstance();
-    }
-
-    public function get($key, $section = 'osclass')
-    {
-        return $GLOBALS['preferences'][$section . '/' . $key] ?? null;
-    }
-
-    /** Mirrors the real Preference: the whole section, keyed by name. */
-    public function getSection($section = 'osclass')
-    {
-        $out    = array();
-        $prefix = $section . '/';
-        foreach (($GLOBALS['preferences'] ?? array()) as $k => $v) {
-            if (strpos($k, $prefix) === 0) {
-                $out[substr($k, strlen($prefix))] = $v;
-            }
-        }
-
-        return $out;
-    }
-}
-
-/** Read at call time, so a test can change which locales are enabled. */
-class OSCLocale
-{
-    public static function getInstance()
-    {
-        return new self();
-    }
-
-    public static function newInstance()
-    {
-        return self::getInstance();
-    }
-
-    public function listAllEnabled($isBo = false, $indexedByPk = false)
-    {
-        return $GLOBALS['locales'];
-    }
-}
-
-function osc_set_preference($key, $value = '', $section = 'osclass', $type = 'STRING')
-{
-    $k   = $section . '/' . $key;
-    $was = $GLOBALS['preferences'][$k] ?? null;
-    $GLOBALS['preferences'][$k] = $value;
-
-    return (int)((string)$was !== (string)$value);
-}
-
-require_once __DIR__ . '/../../lib/admin-ui-stubs.php';
-
-/** The real filter runner in miniature: listeners chain and the last return wins. */
-function osc_apply_filter($hook, $content = '', ...$args)
-{
-    foreach ($GLOBALS['filters'][$hook] ?? array() as $fn) {
-        $content = $fn($content, ...$args);
-    }
-
-    return $content;
-}
-
-/** The admin's own language, which a locale strip opens on. */
-function osc_current_admin_locale()
-{
-    return $GLOBALS['__adminLocale'] ?? 'en_US';
-}
-require_once __DIR__ . '/../../lib/stubs.php';
-
-/** Register a filter listener for the duration of one assertion, and drop it after. */
-function listen(string $hook, callable $fn): void
-{
-    $GLOBALS['filters'][$hook][] = $fn;
-}
-
-function unlisten(): void
-{
-    $GLOBALS['filters'] = array();
-}
-
-/** The site's default language; a test sets $GLOBALS['__siteLocale']. */
-function osc_language()
-{
-    return $GLOBALS['__siteLocale'] ?? '';
-}
-
-/** Languages on for oc-admin only: fewer than the website has. */
-function osc_get_admin_locales()
-{
-    return array(array('pk_c_code' => 'en_US', 's_name' => 'English'));
-}
-
-/** Validate::localeCode() checks membership of the enabled list, not only its width. */
-function osc_get_locales()
-{
-    return $GLOBALS['locales'];
-}
-
-function __get($key)
-{
-    return $GLOBALS['viewVars'][$key] ?? null;
-}
-
-function osc_admin_page(array $opts = array())
-{
-}
-
-function osc_current_admin_theme_path($path)
-{
-}
-
-function osc_add_admin_submenu_page($menu, $title, $url, $id, $capability = 'administrator')
-{
-}
-
-function osc_validate_email($email, $required = true)
-{
-    return (bool)filter_var($email, FILTER_VALIDATE_EMAIL);
-}
-
-function osc_validate_url($value, $required = false, $headers = false)
-{
-    return (bool)filter_var($value, FILTER_VALIDATE_URL);
-}
-
-require_once ABS_PATH . 'oc-includes/osclass/helpers/hSettings.php';
-require_once ABS_PATH . 'oc-includes/classes/admin/ui/Field.php';
-require_once ABS_PATH . 'oc-includes/classes/admin/ui/Form.php';
-require_once ABS_PATH . 'oc-includes/classes/admin/ui/SettingsForm.php';
-require_once ABS_PATH . 'oc-includes/osclass/helpers/hAdminUi.php';
-
-/** Draw a declared page through the view core owns, and hand back the markup. */
-function render_settings_page(string $pageId): string
-{
-    $GLOBALS['viewVars'] = array(
-        'settings_page'   => osc_settings_page($pageId),
-        'settings_values' => osc_settings_values($pageId),
-    );
-    ob_start();
-    require ABS_PATH . 'oc-includes/osclass/gui/admin/settings-page.php';
-
-    return (string)ob_get_clean();
+    osc_set_preference('language', $site);
+    Session::getInstance()->_setEphemeral('adminLocale', $admin);
 }
 
 /** Assert $needle appears in $html, reporting the markup when it does not. */
@@ -269,7 +89,7 @@ function translate_widgets(string $html): array
 /** Change which locales are enabled, dropping the list the helpers cache per request. */
 function set_locales(array $locales): void
 {
-    $GLOBALS['locales'] = $locales;
+    test_locales($locales);
     osc_settings_locales(true);
 }
 
@@ -313,7 +133,7 @@ function drive_page(string $chrome, string $body, string $driver): ?array
 /** Submit $params to a declared page and hand back the save result. */
 function submit(string $pageId, array $params): array
 {
-    $GLOBALS['params'] = $params;
+    settings_request($params);
 
     return osc_settings_save($pageId);
 }
@@ -321,12 +141,7 @@ function submit(string $pageId, array $params): array
 /** The preference keys a page's section holds, sorted so a comparison is stable. */
 function stored(string $section): array
 {
-    $keys = array();
-    foreach ($GLOBALS['preferences'] as $key => $value) {
-        if (strpos($key, $section . '/') === 0) {
-            $keys[] = substr($key, strlen($section) + 1);
-        }
-    }
+    $keys = array_keys(settings_stored($section));
     sort($keys);
 
     return $keys;
@@ -343,14 +158,14 @@ SettingsPageRegistry::getInstance()->register('cond', array(
 
 harness_section('a dependent field whose master is off');
 
-$GLOBALS['preferences'] = array();
+settings_clear();
 $result = submit('cond', array('s_key' => 'sk-live-9f2a', 's_always' => 'kept'));
 // The row was hidden, so the browser should not have sent this at all -- but a request is
 // whatever the sender says it is, and the client script is not what decides.
 check(
     'its posted value is not stored',
-    !array_key_exists('cond/s_key', $GLOBALS['preferences']),
-    var_export($GLOBALS['preferences'], true)
+    !array_key_exists('s_key', settings_stored('cond')),
+    var_export(settings_stored('cond'), true)
 );
 pin('and nothing else is stored in its place', array('b_enabled', 's_always'), stored('cond'));
 pin('the submission is not rejected for having discarded it', 0, count($result['errors']));
@@ -359,24 +174,24 @@ check(
     !array_key_exists('s_key', $result['values']),
     var_export(array_keys($result['values']), true)
 );
-pin('a field with no depends at all is untouched by any of this', 'kept', $GLOBALS['preferences']['cond/s_always'] ?? null);
+pin('a field with no depends at all is untouched by any of this', 'kept', settings_stored('cond')['s_always'] ?? null);
 
 // The field is declared required. Left empty while its master is off it still has to
 // save: otherwise the administrator is told to fill in a field that is not on screen,
 // and the page cannot be saved at all until the master is switched on.
-$GLOBALS['preferences'] = array();
+settings_clear();
 $result = submit('cond', array('s_key' => '', 's_always' => 'kept'));
 pin('an empty required field is not required while its master is off', 0, count($result['errors']));
-check('so the rest of the page still saves', array_key_exists('cond/s_always', $GLOBALS['preferences']));
+check('so the rest of the page still saves', array_key_exists('s_always', settings_stored('cond')));
 
 harness_section('a dependent field whose master is on');
 
-$GLOBALS['preferences'] = array();
+settings_clear();
 $result = submit('cond', array('b_enabled' => '1', 's_key' => 'sk-live-9f2a', 's_always' => 'kept'));
 pin('the save succeeds with the dependency met', 0, count($result['errors']));
-pin('and the value is stored', 'sk-live-9f2a', $GLOBALS['preferences']['cond/s_key'] ?? null);
+pin('and the value is stored', 'sk-live-9f2a', settings_stored('cond')['s_key'] ?? null);
 
-$GLOBALS['preferences'] = array();
+settings_clear();
 $result = submit('cond', array('b_enabled' => '1', 's_key' => '', 's_always' => 'kept'));
 pin('an empty value is now rejected, because the field is required again', 1, count($result['errors']));
 pin('and the error names the field', 'Key cannot be left empty', $result['errors'][0] ?? '');
@@ -415,19 +230,19 @@ SettingsPageRegistry::getInstance()->register('masters', array(
 // A checkbox is read by presence, so its master value is already a bool. Everything else
 // arrives as a string, and '0' is the string an off/on select stores -- read as "not
 // empty, therefore on", a switch turned off would keep feeding its dependent field.
-$GLOBALS['preferences'] = array();
+settings_clear();
 submit('masters', array('mode' => '0', 's_word' => '', 's_by_mode' => 'x', 's_by_word' => 'y'));
-check('a select master submitting "0" is off', !array_key_exists('masters/s_by_mode', $GLOBALS['preferences']));
-check('a text master left empty is off', !array_key_exists('masters/s_by_word', $GLOBALS['preferences']));
-$GLOBALS['preferences'] = array();
+check('a select master submitting "0" is off', !array_key_exists('s_by_mode', settings_stored('masters')));
+check('a text master left empty is off', !array_key_exists('s_by_word', settings_stored('masters')));
+settings_clear();
 submit('masters', array('mode' => '0', 's_word' => '   ', 's_by_mode' => 'x', 's_by_word' => 'y'));
 // Whitespace is sanitised away before the rule is reached, so what this pins is the rule
 // applied to what actually arrives: an empty string is off.
-check('a text master sanitised down to nothing is off', !array_key_exists('masters/s_by_word', $GLOBALS['preferences']));
-$GLOBALS['preferences'] = array();
+check('a text master sanitised down to nothing is off', !array_key_exists('s_by_word', settings_stored('masters')));
+settings_clear();
 submit('masters', array('mode' => '1', 's_word' => 'set', 's_by_mode' => 'x', 's_by_word' => 'y'));
-pin('a select master on any other option is on', 'x', $GLOBALS['preferences']['masters/s_by_mode'] ?? null);
-pin('and a text master with anything in it', 'y', $GLOBALS['preferences']['masters/s_by_word'] ?? null);
+pin('a select master on any other option is on', 'x', settings_stored('masters')['s_by_mode'] ?? null);
+pin('and a text master with anything in it', 'y', settings_stored('masters')['s_by_word'] ?? null);
 
 harness_section('a chain of dependencies');
 
@@ -440,20 +255,20 @@ SettingsPageRegistry::getInstance()->register('chain', array(
     ),
 ));
 
-$GLOBALS['preferences'] = array();
+settings_clear();
 submit('chain', array('b_one' => '1', 'b_two' => '1', 's_three' => 'deep'));
-pin('everything is stored while the whole chain is on', 'deep', $GLOBALS['preferences']['chain/s_three'] ?? null);
+pin('everything is stored while the whole chain is on', 'deep', settings_stored('chain')['s_three'] ?? null);
 
-$GLOBALS['preferences'] = array();
+settings_clear();
 submit('chain', array('b_two' => '1', 's_three' => 'deep'));
 // The middle field is hidden and its own posted value is discarded, so taking that value
 // at face value would leave the grandchild alive under a master that is off.
 check(
     'a grandchild is discarded when the grandparent is off',
-    !array_key_exists('chain/s_three', $GLOBALS['preferences']),
-    var_export($GLOBALS['preferences'], true)
+    !array_key_exists('s_three', settings_stored('chain')),
+    var_export(settings_stored('chain'), true)
 );
-check('and so is the middle field it depends on', !array_key_exists('chain/b_two', $GLOBALS['preferences']));
+check('and so is the middle field it depends on', !array_key_exists('b_two', settings_stored('chain')));
 pin('while the master itself is still written', array('b_one'), stored('chain'));
 
 // The same chain, declared bottom-up. Every answer has to be worked out against the
@@ -468,7 +283,7 @@ SettingsPageRegistry::getInstance()->register('chainup', array(
         array('type' => 'checkbox', 'name' => 'b_one', 'label' => 'One'),
     ),
 ));
-$GLOBALS['preferences'] = array();
+settings_clear();
 submit('chainup', array('b_two' => '1', 's_three' => 'deep'));
 pin('declaration order does not change what is discarded', array('b_one'), stored('chainup'));
 
@@ -571,7 +386,7 @@ foreach (array(
         array(),
     ),
 ) as $label => [$params, $errorCount, $keys]) {
-    $GLOBALS['preferences'] = array();
+    settings_clear();
     $result = submit('byvalue', $params + $posted);
     pin($label . ': errors', $errorCount, count($result['errors']));
     pin($label . ': what is stored', $keys, stored('byvalue'));
@@ -586,7 +401,7 @@ check('a missing master matches no value', osc_settings_depends_met($byValueFiel
 
 harness_section('the relationship reaches the markup');
 
-$html = render_settings_page('cond');
+$html = settings_page_html('cond');
 // One shared script reads this. A page that has to ship its own JavaScript to hide a row
 // is exactly what this replaces.
 emits('the dependent row carries the master it follows', $html, 'data-osc-depends="b_enabled"');
@@ -595,10 +410,11 @@ emits('the row is still a form-row', $html, '<div class="form-row" data-osc-depe
 emits('and the control itself is unchanged', $html, 'id="field-s_key"');
 check('a row with no value to match carries no value list', strpos($html, 'data-osc-depends-value') === false, $html);
 
-$GLOBALS['preferences'] = array(
-    'byvalue/b_wm' => true, 'byvalue/wm_type' => 'none', 'byvalue/r_plan' => 'free', 'byvalue/s_wm_text' => '(c) me',
-);
-$byValueHtml = render_settings_page('byvalue');
+settings_clear();
+foreach (array('b_wm' => true, 'wm_type' => 'none', 'r_plan' => 'free', 's_wm_text' => '(c) me') as $name => $value) {
+    osc_set_preference($name, $value, 'byvalue');
+}
+$byValueHtml = settings_page_html('byvalue');
 emits(
     'a value is emitted beside the master, as a JSON list',
     $byValueHtml,
@@ -636,7 +452,7 @@ if ($chrome === '' && (string)getenv('CI') !== '') {
 if ($chrome === '') {
     echo "  (skipped: no Chrome or Chromium on this machine)\n";
 } else {
-    $snaps = drive_page($chrome, render_settings_page('cond'), 'depends-driver.js');
+    $snaps = drive_page($chrome, settings_page_html('cond'), 'depends-driver.js');
     check('the depends browser run produced a reading', is_array($snaps) && count($snaps) === 4, var_export($snaps, true));
 
     $atLoad = $snaps[0] ?? array();
@@ -660,7 +476,7 @@ if ($chrome === '') {
 
     // The action row counts what has changed since the page loaded, so Save is quiet on a
     // form nobody has touched and says how much is pending on one somebody has.
-    $dirt = drive_page($chrome, render_settings_page('cond'), 'dirty-driver.js');
+    $dirt = drive_page($chrome, settings_page_html('cond'), 'dirty-driver.js');
     check('the dirty-bar browser run produced a reading', is_array($dirt) && count($dirt) === 4, var_export($dirt, true));
 
     $start = $dirt[0] ?? array();
@@ -733,21 +549,20 @@ harness_section('the locale code is fixed width, and the key spelling rests on i
 
 // A translated value is stored under the field name with the locale code appended, and
 // nothing separates the two -- so 'de' beside 'de_DE' would make the key ambiguous. The
-// stubs below stand in for real locales only while they are the same width as real ones.
+// languages here stand for any other only while they are the same width.
 foreach (osc_settings_locales(true) as $code => $localeName) {
-    pin('the stubbed locale "' . $code . '" is five characters, as every real one is', 5, strlen($code));
+    pin('the locale "' . $code . '" is five characters, as every real one is', 5, strlen($code));
 }
 $validate = new Validate();
 check('an enabled five-character code is a locale code', $validate->localeCode('en_US') === true);
 check('one that is not enabled is not', $validate->localeCode('fr_FR') === false);
 // Enabled and still refused: what rules a short code out is its width, not its absence
 // from the list, and only the width keeps 'de' from colliding with 'de_DE' in a key.
-$GLOBALS['locales'][] = array('pk_c_code' => 'de', 's_name' => 'Deutsch');
+set_locales(array_merge($locales, array('de')));
 check('a shorter code is refused even while it is enabled', $validate->localeCode('de') === false);
-$GLOBALS['locales'][count($GLOBALS['locales']) - 1] = array('pk_c_code' => 'en_USXX', 's_name' => 'Long');
+set_locales(array_merge($locales, array('en_USXX')));
 check('and so is a longer one', $validate->localeCode('en_USXX') === false);
-array_pop($GLOBALS['locales']);
-set_locales($GLOBALS['locales']);
+set_locales($locales);
 
 harness_section('a translated field, two enabled locales');
 
@@ -763,12 +578,12 @@ SettingsPageRegistry::getInstance()->register('multi', array(
 $fields = SettingsPageRegistry::getInstance()->fields('multi');
 pin(
     'a translated field expands over every enabled locale',
-    array('en_US' => 'English', 'es_ES' => 'Español'),
+    array('en_US' => 'English (US)', 'es_ES' => 'Español'),
     osc_settings_field_locales($fields['s_title'])
 );
 pin('a field that did not ask for it expands over none', array(), osc_settings_field_locales($fields['s_plain']));
 
-$GLOBALS['preferences'] = array();
+settings_clear();
 $result = submit('multi', array(
     's_titleen_US' => 'Hello',
     's_titlees_ES' => 'Hola',
@@ -784,8 +599,8 @@ pin(
     array('s_bodyen_US', 's_bodyes_ES', 's_plain', 's_titleen_US', 's_titlees_ES'),
     stored('multi')
 );
-pin('with the value that locale was given', 'Hola', $GLOBALS['preferences']['multi/s_titlees_ES'] ?? null);
-check('and nothing is stored under the bare field name', !array_key_exists('multi/s_title', $GLOBALS['preferences']));
+pin('with the value that locale was given', 'Hola', settings_stored('multi')['s_titlees_ES'] ?? null);
+check('and nothing is stored under the bare field name', !array_key_exists('s_title', settings_stored('multi')));
 pin(
     'reading back hands every locale over, keyed by code',
     array('en_US' => 'Hello', 'es_ES' => 'Hola'),
@@ -798,9 +613,9 @@ pin(
     osc_settings_values('multi')['s_body']
 );
 
-$html = render_settings_page('multi');
+$html = settings_page_html('multi');
 emits('the tab strip is the shared widget, not a private one', $html, '<div class="ui-osc-tabs osc-tab">');
-emits('one tab per locale: the first', $html, '>English <span class="visually-hidden">');
+emits('one tab per locale: the first', $html, '>English (US) <span class="visually-hidden">');
 emits('and the second', $html, '>Español</a>');
 emits('one control per locale: the first', $html, 'name="s_titleen_US"');
 emits('and the second', $html, 'name="s_titlees_ES"');
@@ -833,11 +648,12 @@ foreach ($widgets as $index => $widget) {
 }
 
 // The strip opens on the admin's own language, wherever it sits in the list, and marks it.
-$GLOBALS['__adminLocale'] = 'es_ES';
-$mine = render_settings_page('multi');
-$GLOBALS['__adminLocale'] = 'fr_FR';
-$other = render_settings_page('multi');
-unset($GLOBALS['__adminLocale']);
+// The site's own, which comes first, is one the field does not offer.
+speaks('de_DE', 'es_ES');
+$mine = settings_page_html('multi');
+speaks('de_DE', 'fr_FR');
+$other = settings_page_html('multi');
+speaks('en_US', 'en_US');
 foreach (translate_widgets($mine) as $index => $widget) {
     pin(
         'widget ' . $index . ': the admin\'s own language opens, not the first',
@@ -870,12 +686,11 @@ pin(
 
 // The site's default language opens and comes first; the admin's own is the fallback.
 $field = \mindstellar\admin\ui\Field::class;
-$GLOBALS['__adminLocale'] = 'es_ES';
-$GLOBALS['__siteLocale']  = 'en_US';
-$site = render_settings_page('multi');
-$GLOBALS['__siteLocale']  = 'es_ES';
-$siteEs = render_settings_page('multi');
-unset($GLOBALS['__adminLocale'], $GLOBALS['__siteLocale']);
+speaks('en_US', 'es_ES');
+$site = settings_page_html('multi');
+speaks('es_ES', 'es_ES');
+$siteEs = settings_page_html('multi');
+speaks('en_US', 'en_US');
 pin(
     'the site default opens even when the admin language is another',
     array(true, false),
@@ -891,19 +706,18 @@ pin(
     array('en_US', 'es_ES', 'fr_FR'),
     (static function () use ($field) {
         $list = array('fr_FR' => 'F', 'es_ES' => 'E', 'en_US' => 'N');
-        $GLOBALS['__siteLocale']  = 'en_US';
-        $GLOBALS['__adminLocale'] = 'es_ES';
+        speaks('en_US', 'es_ES');
         $a = $field::openLocale($list);
-        $GLOBALS['__siteLocale'] = 'de_DE';
+        speaks('de_DE', 'es_ES');
         $b = $field::openLocale($list);
-        $GLOBALS['__adminLocale'] = 'pt_PT';
+        speaks('de_DE', 'pt_PT');
         $c = $field::openLocale($list);
-        unset($GLOBALS['__adminLocale'], $GLOBALS['__siteLocale']);
+        speaks('en_US', 'en_US');
 
         return array($a, $b, $c);
     })()
 );
-$GLOBALS['__siteLocale'] = 'es_ES';
+speaks('es_ES', 'en_US');
 pin(
     'siteFirst orders a code map and a list of rows, keeping the rest in order',
     array(array('es_ES', 'en_US', 'fr_FR'), array('es_ES', 'en_US', 'fr_FR')),
@@ -915,19 +729,17 @@ pin(
     )
 );
 
-require_once ABS_PATH . 'oc-includes/vendor/autoload.php';
 // Pages, custom fields and e-mail templates hold site content: a language that is on for
 // the website but not for oc-admin still gets a tab.
-$GLOBALS['locales'][] = array('pk_c_code' => 'fr_FR', 's_name' => 'Français');
-$GLOBALS['__siteLocale'] = 'en_US';
+speaks('en_US', 'en_US');
+set_locales(array_merge($locales, array(array('pk_c_code' => 'fr_FR', 's_name' => 'Français', 'b_enabled_bo' => '0'))));
 ob_start();
 PageForm::printMultiLangTab();
 $pageTabs = (string)ob_get_clean();
 ob_start();
 FieldForm::multiLangTitle(null);
 $fieldTabs = (string)ob_get_clean();
-unset($GLOBALS['__siteLocale']);
-array_pop($GLOBALS['locales']);
+set_locales($locales);
 emits('a site-only language gets a tab on a page', $pageTabs, 'href="#fr_FR"');
 emits('a site-only language gets a tab on a custom field', $fieldTabs, 'href="#meta_fr_FR"');
 pin(
@@ -958,7 +770,7 @@ harness_section('the tab strip, driven in a browser');
 if ($chrome === '') {
     echo "  (skipped: no Chrome or Chromium on this machine)\n";
 } else {
-    $tabbed = drive_page($chrome, render_settings_page('multi'), 'translate-driver.js');
+    $tabbed = drive_page($chrome, settings_page_html('multi'), 'translate-driver.js');
     check('the locale-tab browser run produced a reading', is_array($tabbed) && count($tabbed) === 3, var_export($tabbed, true));
     pin('two translated fields, two locales each', 4, $tabbed['tabCount'] ?? null);
     pin(
@@ -983,7 +795,7 @@ SettingsPageRegistry::getInstance()->register('transdefault', array(
     ),
 ));
 
-$GLOBALS['preferences'] = array();
+settings_clear();
 // A default belongs to the field, not to one locale: a fresh install has nothing stored
 // under any of the per-locale keys.
 pin(
@@ -991,13 +803,13 @@ pin(
     array('en_US' => 'Nothing yet', 'es_ES' => 'Nothing yet'),
     osc_settings_value('transdefault', 's_motto')
 );
-$GLOBALS['preferences']['transdefault/s_mottoes_ES'] = 'Hola';
+osc_set_preference('s_mottoes_ES', 'Hola', 'transdefault');
 pin(
     'and only the locales that still have nothing',
     array('en_US' => 'Nothing yet', 'es_ES' => 'Hola'),
     osc_settings_value('transdefault', 's_motto')
 );
-$html = render_settings_page('transdefault');
+$html = settings_page_html('transdefault');
 emits('the empty locale draws the default', $html, 'name="s_mottoen_US" class="input-text field-text" value="Nothing yet"');
 emits('the other draws what it holds', $html, 'name="s_mottoes_ES" class="input-text field-text" value="Hola"');
 
@@ -1007,12 +819,13 @@ harness_section('a before_save listener that hands back the wrong shape');
 // store sees. A translated field is one value per locale; a scalar has nothing to spread
 // over them, and the bare name is a key this page never reads back -- so the field is
 // left alone rather than half-written under keys nothing will find again.
-$GLOBALS['preferences'] = array();
-listen('admin_form_before_save', static function (array $values) {
+settings_clear();
+$flatten = static function (array $values) {
     $values['s_title'] = 'one value for every language';
 
     return $values;
-});
+};
+osc_add_filter('admin_form_before_save', $flatten);
 $result = submit('multi', array(
     's_titleen_US' => 'Hello',
     's_titlees_ES' => 'Hola',
@@ -1020,7 +833,7 @@ $result = submit('multi', array(
     's_bodyes_ES'  => 'Cuerpo',
     's_plain'      => 'one',
 ));
-unlisten();
+osc_remove_filter('admin_form_before_save', $flatten);
 pin('the save still succeeds', 0, count($result['errors']));
 pin(
     'the flattened field is not written at all',
@@ -1029,30 +842,27 @@ pin(
 );
 check(
     'least of all under the bare name',
-    !array_key_exists('multi/s_title', $GLOBALS['preferences']),
-    var_export($GLOBALS['preferences'], true)
+    !array_key_exists('s_title', settings_stored('multi')),
+    var_export(settings_stored('multi'), true)
 );
 
 harness_section('a translated field, one enabled locale');
 
-set_locales(array(array('pk_c_code' => 'en_US', 's_name' => 'English')));
-$GLOBALS['preferences'] = array();
+set_locales(array('en_US'));
+settings_clear();
 submit('multi', array('s_titleen_US' => 'Hello', 's_bodyen_US' => 'Body', 's_plain' => 'one'));
 // Still the per-locale key: were it stored bare, enabling a second locale later would
 // strand everything already written.
-pin('the one locale still stores under its own key', 'Hello', $GLOBALS['preferences']['multi/s_titleen_US'] ?? null);
+pin('the one locale still stores under its own key', 'Hello', settings_stored('multi')['s_titleen_US'] ?? null);
 
-$html = render_settings_page('multi');
+$html = settings_page_html('multi');
 emits('the control is there', $html, 'name="s_titleen_US"');
 // A single tab is a label pretending to be a choice.
 check('but a single locale sprouts no tab strip', strpos($html, 'osc-tab') === false, $html);
 check('and no panels either', strpos($html, 'field-translate-panel') === false, $html);
 emits('the row label still points at the control', $html, '<label for="field-s_titleen_US">Title</label>');
 
-set_locales(array(
-    array('pk_c_code' => 'en_US', 's_name' => 'English'),
-    array('pk_c_code' => 'es_ES', 's_name' => 'Español'),
-));
+set_locales($locales);
 
 harness_section('translated and required');
 
@@ -1063,7 +873,7 @@ SettingsPageRegistry::getInstance()->register('reqtrans', array(
     ),
 ));
 
-$GLOBALS['preferences'] = array();
+settings_clear();
 $result = submit('reqtrans', array('s_nameen_US' => 'Hello', 's_namees_ES' => ''));
 pin('an empty locale is rejected', 1, count($result['errors']));
 // "Name cannot be left empty" on a page with two tabs does not say which tab to open.
@@ -1084,10 +894,10 @@ SettingsPageRegistry::getInstance()->register('both', array(
     ),
 ));
 
-$GLOBALS['preferences'] = array();
+settings_clear();
 submit('both', array('s_tagen_US' => 'Hello', 's_tages_ES' => 'Hola'));
 pin('a hidden translated field stores no locale at all', array('b_on'), stored('both'));
-$GLOBALS['preferences'] = array();
+settings_clear();
 submit('both', array('b_on' => '1', 's_tagen_US' => 'Hello', 's_tages_ES' => 'Hola'));
 pin('and every locale once the master is on', array('b_on', 's_tagen_US', 's_tages_ES'), stored('both'));
 

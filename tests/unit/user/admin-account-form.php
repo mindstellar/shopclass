@@ -49,196 +49,21 @@
  * Env:    DRIFT_DB_HOST DRIFT_DB_PORT DRIFT_DB_USER DRIFT_DB_PASS
  */
 
+define('OC_ADMIN', true);
+
+require_once __DIR__ . '/../../lib/boot.php';
 require_once __DIR__ . '/../../lib/scratchdb.php';
 require_once __DIR__ . '/../../lib/harness.php';
+require_once __DIR__ . '/../../lib/stops-at-redirect.php';
+require_once __DIR__ . '/../../lib/admin-shell.php';
 
 $admin = scratchdb_session('osc_admin_account_form');
-
-if (!defined('OC_ADMIN')) {
-    define('OC_ADMIN', true);
-}
-if (!defined('PLUGINS_PATH')) {
-    define('PLUGINS_PATH', ABS_PATH . 'oc-content/plugins/');
-}
-if (!function_exists('osc_plugins_path')) {
-    function osc_plugins_path()
-    {
-        return PLUGINS_PATH;
-    }
-}
-
-if (!function_exists('_m')) {
-    function _m($key)
-    {
-        return $key;
-    }
-}
-if (!function_exists('_e')) {
-    function _e($key, $domain = 'core')
-    {
-        echo $key;
-    }
-}
-if (!function_exists('osc_admin_base_url')) {
-    function osc_admin_base_url($index = false)
-    {
-        return 'https://example.test/oc-admin/index.php';
-    }
-}
-if (!function_exists('osc_add_admin_submenu_page')) {
-    function osc_add_admin_submenu_page($menu, $title, $url, $id, $capability = 'administrator')
-    {
-    }
-}
-
-/*
- * The password helpers, at a work factor a test can afford. Same algorithm and same
- * verification as hSecurity's -- that file cannot be loaded here because it declares
- * osc_csrf_check() unguarded, and this file has to record CSRF checks rather than run them.
- */
-if (!defined('BCRYPT_COST')) {
-    define('BCRYPT_COST', 4);
-}
-if (!function_exists('osc_hash_password')) {
-    function osc_hash_password($password)
-    {
-        return password_hash($password, PASSWORD_BCRYPT, array('cost' => BCRYPT_COST));
-    }
-}
-if (!function_exists('osc_verify_password')) {
-    function osc_verify_password($password, $hash)
-    {
-        return password_verify($password, $hash);
-    }
-}
-
-// Who is doing the saving. Every write on this screen is authorised against this account's
-// own password, so it is a fixture and not an implementation detail.
-$GLOBALS['loggedAdminId'] = 0;
-if (!function_exists('osc_logged_admin_id')) {
-    function osc_logged_admin_id()
-    {
-        return (int)$GLOBALS['loggedAdminId'];
-    }
-}
-
-// Recorded rather than enforced: whether the check runs at all, and on which actions, is
-// one of the things this file asserts.
-$GLOBALS['csrfChecks'] = array();
-if (!function_exists('osc_csrf_check')) {
-    function osc_csrf_check($die = true)
-    {
-        $GLOBALS['csrfChecks'][] = Params::getParam('action');
-
-        return true;
-    }
-}
-if (!function_exists('osc_add_flash_error_message')) {
-    function osc_add_flash_error_message($msg, $section = 'pubMessages')
-    {
-        $GLOBALS['flashes'][] = array('error', $msg);
-    }
-}
-if (!function_exists('osc_add_flash_ok_message')) {
-    function osc_add_flash_ok_message($msg, $section = 'pubMessages')
-    {
-        $GLOBALS['flashes'][] = array('ok', $msg);
-    }
-}
-if (!function_exists('osc_add_flash_warning_message')) {
-    function osc_add_flash_warning_message($msg, $section = 'pubMessages')
-    {
-        $GLOBALS['flashes'][] = array('warning', $msg);
-    }
-}
-
-// The page shell the theme draws around the form. Not stubbed: osc_admin_page() is what
-// carries the screen's title into the browser title, which is chrome the migration had to
-// keep.
-require_once ABS_PATH . 'oc-admin/themes/modern/parts/ui.php';
-if (!function_exists('osc_current_admin_theme_path')) {
-    function osc_current_admin_theme_path($file = '')
-    {
-    }
-}
-if (!function_exists('osc_current_admin_theme_url')) {
-    function osc_current_admin_theme_url($file = '')
-    {
-        return 'https://example.test/oc-admin/themes/modern/' . $file;
-    }
-}
-
-require_once ABS_PATH . 'oc-includes/osclass/helpers/hSanitize.php';
-// After hSanitize.php, so its real osc_esc_html() is not shadowed by stubs.php's.
-require_once __DIR__ . '/../../lib/stubs.php';
-require_once ABS_PATH . 'oc-includes/osclass/helpers/hValidate.php';
-require_once ABS_PATH . 'oc-includes/osclass/helpers/hSettings.php';
-require_once ABS_PATH . 'oc-includes/osclass/helpers/hAdminUi.php';
-
-/**
- * The controller's base class, stubbed: a redirect is recorded rather than taken (the real
- * one exits), and the section permission check has already happened by the time doModel()
- * runs.
- */
-class AdminSecBaseModel
-{
-    protected $action;
-
-    protected $page;
-
-    public function __construct()
-    {
-        $this->action = Params::getParam('action');
-        $this->page   = Params::getParam('page');
-    }
-
-    public function doModel()
-    {
-    }
-
-    public function isModerator()
-    {
-        return !empty($GLOBALS['isModerator']);
-    }
-
-    /** Mirrors the real guard: flashes, redirects, and says that it refused. */
-    protected function refuseOnDemo($redirectUrl = null)
-    {
-        if (!defined('DEMO')) {
-            return false;
-        }
-        osc_add_flash_warning_message('This action cannot be done because it is a demo site', 'admin');
-        $this->redirectTo($redirectUrl ?? osc_admin_base_url(true));
-
-        return true;
-    }
-
-    public function redirectTo($url, $code = null)
-    {
-        $GLOBALS['redirects'][] = $url;
-    }
-
-    public function _exportVariableToView($key, $value)
-    {
-        View::getInstance()->_exportVariableToView($key, $value);
-    }
-
-    /** The admin theme's view for this screen, drawn where the real one would draw it. */
-    public function doView($view)
-    {
-        include ABS_PATH . 'oc-admin/themes/modern/' . $view;
-    }
-}
-
-require_once ABS_PATH . 'oc-includes/osclass/classes/controller/admin/CAdminAdmins.php';
+osc_set_preference('version', OSCLASS_VERSION);
 
 use mindstellar\admin\form\AdminAccountForm;
 use mindstellar\settings\SettingsPageRegistry;
 
-$GLOBALS['effects']     = array();
-$GLOBALS['flashes']     = array();
-$GLOBALS['redirects']   = array();
-$GLOBALS['isModerator'] = false;
+$GLOBALS['effects'] = array();
 
 osc_add_hook('admin_form_after_save', static function ($pageId, $values, $id) {
     $GLOBALS['effects'][] = array($pageId, $id);
@@ -291,36 +116,30 @@ osc_add_hook('admin_form_save_failed', static function ($pageId, $errors, $value
  * Put a request in front of the real controller the way a browser would, and hand back
  * what it did with it.
  */
-function drive(string $action, array $fields = array(), array $query = array()): array
+function drive(string $action, array $fields = array(), array $query = array(), bool $token = true)
 {
-    $_GET  = $query + array('page' => 'admins', 'action' => $action);
-    $_POST = $fields;
-    Params::init();
-    $GLOBALS['effects']     = array();
-    $GLOBALS['flashes']     = array();
-    $GLOBALS['redirects']   = array();
-    $GLOBALS['csrfChecks']  = array();
-    $GLOBALS['attempts']    = array();
-    $GLOBALS['profileHook'] = array();
-    $GLOBALS['emails']      = array();
-    $GLOBALS['edited']      = array();
+    $GLOBALS['effects']      = array();
+    $GLOBALS['attempts']     = array();
+    $GLOBALS['profileHook']  = array();
+    $GLOBALS['emails']       = array();
+    $GLOBALS['edited']       = array();
     $GLOBALS['hookPayloads'] = array();
 
-    ob_start();
-    $controller = new CAdminAdmins();
-    $controller->doModel();
-    $drawn = (string)ob_get_clean();
+    $r = test_admin_request(static function (): void {
+        (new class () extends CAdminAdmins {
+            use StopsAtRedirect;
+        })->doModel();
+    }, 'admins', $action, $fields, $query, $token);
 
     return array(
-        'flashes'   => $GLOBALS['flashes'],
-        'redirects' => $GLOBALS['redirects'],
+        'flashes'   => array_map(static fn (string $m): array => explode(':', $m, 2), $r['messages']),
+        'redirects' => $r['redirect'] === '' ? array() : array($r['redirect']),
         'effects'   => $GLOBALS['effects'],
-        'csrf'      => $GLOBALS['csrfChecks'],
         'attempts'  => $GLOBALS['attempts'],
         'profile'   => $GLOBALS['profileHook'],
         'emails'    => $GLOBALS['emails'],
         'edited'    => $GLOBALS['edited'],
-        'drawn'     => $drawn,
+        'drawn'     => $r['html'],
     );
 }
 
@@ -421,7 +240,7 @@ function submission(array $extra = array()): array
 /* ------------------------------------------------------------------------- */
 
 $root                     = seed_admin($admin, 'root', 'root@example.test', 'topsecret');
-$GLOBALS['loggedAdminId'] = $root;
+test_sign_in_admin($root);
 
 harness_section('the screen is declared once for each of the three forms it is');
 
@@ -540,10 +359,11 @@ pin('one account more than there was', $before + 1, rows($admin));
 pin('the admin is told it was added', array(array('ok', 'The admin has been added')), $driven['flashes']);
 pin(
     'and an added account is sent back to the list',
-    array('https://example.test/oc-admin/index.php?page=admins'),
+    array('http://localhost/oc-admin/index.php?page=admins'),
     $driven['redirects']
 );
-pin('the CSRF check ran, for this action', array('add_post'), $driven['csrf']);
+$bare = drive('add_post', submission(array('s_username' => 'notoken')), array(), false);
+pin('the CSRF check ran, for this action: with no token nothing is written', array(array(array('error', 'Probable invalid request.')), $before + 1), array($bare['flashes'], rows($admin)));
 pin('nothing was drawn, because it redirected', '', $driven['drawn']);
 
 $new = (int)($driven['effects'][0][1] ?? 0);
@@ -859,7 +679,7 @@ pin('no second row: the edit updated one', $count, rows($admin));
 pin('the admin is told it updated', array(array('ok', 'The admin has been updated')), $driven['flashes']);
 pin(
     'and an edited account is sent back to the list',
-    array('https://example.test/oc-admin/index.php?page=admins'),
+    array('http://localhost/oc-admin/index.php?page=admins'),
     $driven['redirects']
 );
 pin('the effects name the row that was already there', array(array('core.admin_account.edit', $new)), $driven['effects']);
@@ -994,7 +814,7 @@ harness_section('nobody sets their own account type');
 
 // The screen has never offered it, and the reason is the column: a moderator who could
 // write b_moderator = 0 on their own row would be an administrator a moment later.
-$GLOBALS['loggedAdminId'] = $new;
+test_sign_in_admin($new);
 $was                      = row($admin, $new);
 $driven                   = drive('edit_post', array(
     's_name'       => 'Renamed Again',
@@ -1008,7 +828,7 @@ $driven                   = drive('edit_post', array(
 pin('the save is accepted', array(array('ok', 'The admin has been updated')), $driven['flashes']);
 pin('through the form that has no account type on it', array(array('core.admin_account.self', $new)), $driven['effects']);
 pin('and the account type is exactly what it was', $was['b_moderator'], row($admin, $new)['b_moderator']);
-$GLOBALS['loggedAdminId'] = $root;
+test_sign_in_admin($root);
 
 // And the same submission against somebody else's row does set it, so the assertion above
 // is about the row and not about the field being broken.
@@ -1070,7 +890,7 @@ foreach (array('', '0', '-1', 'abc', ' ' . $new . ' ', $new . 'abc', (string)$go
     );
     pin(
         'and sent back to the list for ' . key_label($key),
-        array('https://example.test/oc-admin/index.php?page=admins'),
+        array('http://localhost/oc-admin/index.php?page=admins'),
         $driven['redirects']
     );
     pin('no effect ran for ' . key_label($key), array(), $driven['effects']);
@@ -1111,7 +931,7 @@ harness_section('what the screen draws');
 
 $driven = drive('edit', array(), array('id' => (string)$new));
 $html   = $driven['drawn'];
-pin('the CSRF check does not run for a form that is only being drawn', array(), $driven['csrf']);
+check('a form that is only being drawn needs no token', strpos($driven['drawn'], '<form ') !== false && $driven['flashes'] === array());
 pin('the page draws exactly one form', 1, substr_count($html, '<form '));
 // The key the store addresses rows by is not something the page hands to the browser: the
 // route carries the row, and 'id' is the route.
@@ -1179,7 +999,7 @@ $form = form_of($html);
 $form = preg_replace('/\s*<script>.*?<\/script>\s*/s', '<script/>', $form);
 pin(
     'the add screen draws the markup it drew before the migration',
-    '<form action="https://example.test/oc-admin/index.php" method="post" name="admin_form">'
+    '<form action="http://localhost/oc-admin/index.php" method="post" name="admin_form">'
     . '<input type="hidden" name="page" value="admins"/>'
     . '<input type="hidden" name="action" value="add_post"/>'
     . '<fieldset><div class="form-horizontal osc-stack"><section class="osc-section"><div class="osc-section-body">'
@@ -1277,19 +1097,12 @@ harness_section('the guard: the migrated controller does not read the fields it 
 
 // Behavioural: the CSRF check runs on both saves and on neither of the two draws. A scan
 // sees the call and not whether the branch reaches it.
-pin('the add form posts through a CSRF check', array('add_post'), drive('add_post', submission(array(
-    's_username' => 'csrfprobe',
-    's_email'    => 'csrfprobe@example.test',
-)))['csrf']);
-pin('so does the edit form', array('edit_post'), drive('edit_post', submission(array(
-    's_username'  => 'someone',
-    's_email'     => 'someone@example.test',
-    's_password'  => '',
-    's_password2' => '',
-)), array('id' => (string)$new))['csrf']);
-pin('and neither draw asks for one', array(), array_merge(
-    drive('add')['csrf'],
-    drive('edit', array(), array('id' => (string)$new))['csrf']
+$tokenless = static fn (string $action, array $query = array()): array => drive($action, submission(array('s_username' => 'csrfprobe', 's_email' => 'csrfprobe@example.test')), $query, false)['flashes'];
+pin('the add form posts through a CSRF check', array(array('error', 'Probable invalid request.')), $tokenless('add_post'));
+pin('so does the edit form', array(array('error', 'Probable invalid request.')), $tokenless('edit_post', array('id' => (string)$new)));
+pin('and neither draw asks for one', array(array(), array()), array(
+    drive('add', array(), array(), false)['flashes'],
+    drive('edit', array(), array('id' => (string)$new), false)['flashes'],
 ));
 
 // Scan, and only a scan: the absence of a read cannot be observed from outside. The filter
@@ -1326,12 +1139,6 @@ check('scan: and verifies through osc_verify_password()', strpos($form, 'osc_ver
 
 harness_section('sign out of all devices says how many API keys it revokes');
 
-if (!function_exists('_n')) {
-    function _n($single, $plural, $n, $domain = 'core')
-    {
-        return $n === 1 ? $single : $plural;
-    }
-}
 $signOutPanel = static function () use ($root): string {
     drive('edit', array(), array('id' => (string)$root));
     ob_start();
@@ -1395,6 +1202,32 @@ pin('but this browser\'s session takes the new stamp, so it stays signed in', $r
 $session->_drop('adminId');
 $session->_drop('adminStamp');
 
+harness_section('a moderator is held to their own account');
+
+$mod      = seed_admin($admin, 'mod', 'mod@example.test', 'mod-password', 1);
+$accounts = static fn (): array => $admin->query('SELECT * FROM ' . DB_TABLE_PREFIX . 't_admin ORDER BY pk_i_id')->fetch_all(MYSQLI_ASSOC);
+$before   = $accounts();
+$takeover = submission(array('s_username' => 'takeover', 's_email' => 'takeover@example.test', 'old_password' => 'mod-password'));
+test_sign_in_admin($mod);
+foreach (array(
+    'the list'                             => array('', array(), array()),
+    'the form to add an admin'             => array('add', array(), array()),
+    'adding an admin'                      => array('add_post', $takeover, array()),
+    'deleting an admin'                    => array('delete', array(), array('id' => array((string)$new))),
+    "opening another admin's account"      => array('edit', array(), array('id' => (string)$new)),
+    "saving another admin's account"       => array('edit_post', $takeover, array('id' => (string)$new)),
+    "turning off another admin's two-step" => array('2fa_off', array(), array('id' => (string)$new)),
+) as $what => [$action, $fields, $query]) {
+    $driven = drive($action, $fields, $query);
+    pin($what . ' is refused', array(array(array('error', "You don't have enough permissions")), array('http://localhost/oc-admin/'), ''), array($driven['flashes'], $driven['redirects'], $driven['drawn']));
+    pin('...and no account changes', $before, $accounts());
+}
+check('their own form opens', strpos(drive('edit')['drawn'], 'value="mod@example.test"') !== false);
+$driven = drive('edit_post', array('s_name' => 'Mod Two', 's_username' => 'mod', 's_email' => 'mod@example.test', 'b_moderator' => '0', 's_password' => '', 's_password2' => '', 'old_password' => 'mod-password'), array('id' => (string)$mod));
+pin('their own save works and goes to the dashboard', array(array(array('ok', 'The admin has been updated')), array('http://localhost/oc-admin/index.php')), array($driven['flashes'], $driven['redirects']));
+pin('...with the new name, and still a moderator', array('Mod Two', '1'), array(row($admin, $mod)['s_name'], (string)row($admin, $mod)['b_moderator']));
+test_sign_in_admin($root);
+
 harness_section('a demo install saves none of it');
 
 // Defined last, because it cannot be undefined: every assertion above needs it absent.
@@ -1415,7 +1248,7 @@ foreach (array('add_post', 'edit_post') as $action) {
         array(array('warning', "This action cannot be done because it is a demo site")),
         $driven['flashes']
     );
-    pin('with no CSRF check, because there is nothing to check for ' . $action, array(), $driven['csrf']);
+    pin('with no CSRF check, because there is nothing to check for ' . $action, array(array('warning', "This action cannot be done because it is a demo site")), drive($action, submission(array('s_username' => 'demoprobe')), array('id' => (string)$new), false)['flashes']);
     pin('and the store never reached for ' . $action, array(), $driven['attempts']);
 }
 

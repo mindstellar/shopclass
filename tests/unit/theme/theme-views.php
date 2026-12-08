@@ -26,94 +26,26 @@
  * DB-free. Usage:  php tests/unit/theme/theme-views.php
  */
 
-if (!defined('ABS_PATH')) {
-    define('ABS_PATH', dirname(__DIR__, 3) . DIRECTORY_SEPARATOR);
-}
-
+require_once __DIR__ . '/../../lib/boot.php';
 require_once __DIR__ . '/../../lib/harness.php';
-require_once ABS_PATH . 'oc-includes/classes/core/base/SharedInstance.php';
-require_once ABS_PATH . 'oc-includes/classes/core/theme/ThemeSupports.php';
-require_once ABS_PATH . 'oc-includes/classes/core/theme/ThemeViews.php';
-require_once ABS_PATH . 'oc-includes/classes/core/base/Registry.php';
-require_once ABS_PATH . 'oc-includes/classes/content/widgets/WidgetRegistry.php';
-require_once ABS_PATH . 'oc-includes/classes/core/security/PluginAjaxFile.php';
 
-$themeRoot = sys_get_temp_dir() . '/osc-theme-views-' . getmypid() . '/';
-
-/** Stands in for WebThemes::getInstance()->getCurrentThemePath(). */
-class WebThemes
-{
-    public static string $path = '';
-    /** @var string[] what the theme's `Widgets:` line parses to */
-    public static array $headerLocations = array();
-    /** @var string the parent the fixture theme names, '' for none */
-    public static string $parent = '';
-    /** @var string[] what the parent's `Widgets:` line parses to */
-    public static array $parentLocations = array();
-
-    public static function getInstance(): self
-    {
-        return new self();
-    }
-
-    public static function newInstance(): self
-    {
-        return self::getInstance();
-    }
-
-    public function getCurrentThemePath(): string
-    {
-        return self::$path;
-    }
-
-    /**
-     * @param string $theme
-     *
-     * @return array
-     */
-    public function loadThemeInfo($theme)
-    {
-        return array('locations' => $theme === 'parent' ? self::$parentLocations : self::$headerLocations);
-    }
-
-    public function parentOf(string $theme): string
-    {
-        return $theme === 'fixture' ? self::$parent : '';
-    }
-}
-
-function osc_theme(): string
-{
-    return 'fixture';
-}
-
-$themesDir = sys_get_temp_dir() . '/osc-theme-routes-' . getmypid() . '/';
-
-function osc_themes_path(): string
-{
-    return $GLOBALS['themesDir'];
-}
-
-/** Minimal filter bus: only `widget_locations` is exercised here. */
-$GLOBALS['testFilter'] = null;
-
-function osc_apply_filter($hook, $content, ...$args)
-{
-    $fn = $GLOBALS['testFilter'];
-    if ($hook === 'widget_locations' && is_callable($fn)) {
-        return $fn($content, ...$args);
-    }
-
-    return $content;
-}
-
-require_once ABS_PATH . 'oc-includes/osclass/helpers/hTheme.php';
-require_once ABS_PATH . 'oc-includes/osclass/helpers/hWidgets.php';
-
-WebThemes::$path = $themeRoot;
-if (!is_dir($themeRoot)) {
-    mkdir($themeRoot, 0777, true);
-}
+$themesDir = osc_themes_path();
+osc_set_preference('theme', 'fixture');
+test_instance(WebThemes::class, null);
+WebThemes::getInstance()->setCurrentTheme('fixture');
+/** Write a theme's header: its `Widgets:` line and its parent. The clock moves on so the header is read again. */
+$header = static function (string $theme, array $locations, string $parent = '') use ($themesDir): void {
+    static $tick = 1700000000;
+    $dir = $themesDir . $theme . '/';
+    is_dir($dir) || mkdir($dir);
+    file_put_contents($dir . 'index.php', "<?php\n/*\nTheme Name: $theme\n"
+        . ($locations === array() ? '' : 'Widgets: ' . implode(', ', $locations) . "\n")
+        . ($parent === '' ? '' : "Parent Theme: $parent\n") . "*/\n");
+    touch($dir . 'index.php', $tick += 10);
+    clearstatcache();
+};
+$header('fixture', array());
+$header('parent', array());
 
 $supports = \mindstellar\theme\ThemeSupports::getInstance();
 
@@ -207,7 +139,7 @@ check('"Contact" is not', !in_array('Contact', osc_theme_view_names(), true));
 
 harness_section('widget zones: the `Widgets:` header answers when nothing is declared');
 $supports->reset();
-WebThemes::$headerLocations = array('header', 'footer');
+$header('fixture', array('header', 'footer'));
 pin(
     'every slug is its own label, in the order the header lists them',
     array(
@@ -234,12 +166,12 @@ pin(
 
 harness_section('widget zones: a theme with neither has none');
 $supports->reset();
-WebThemes::$headerLocations = array();
+$header('fixture', array());
 pin('no zones', array(), osc_widget_locations());
 
 harness_section('widget zones: a child theme with no `Widgets:` line takes its parent\'s');
-WebThemes::$parent = 'parent';
-WebThemes::$parentLocations = array('footer', 'item_sidebar');
+$header('fixture', array(), 'parent');
+$header('parent', array('footer', 'item_sidebar'));
 pin(
     'the parent header answers',
     array(
@@ -248,14 +180,12 @@ pin(
     ),
     osc_widget_locations()
 );
-WebThemes::$headerLocations = array('header');
+$header('fixture', array('header'), 'parent');
 pin('the child header wins', array('header' => array('label' => 'header', 'description' => '')), osc_widget_locations());
-WebThemes::$headerLocations = array();
-WebThemes::$parent = '';
-WebThemes::$parentLocations = array();
+$header('fixture', array());
+$header('parent', array());
 
 harness_section('widget zones: the shapes a declaration arrives in');
-WebThemes::$headerLocations = array();
 $shapes = array(
     'a bare list'       => array('header', 'footer'),
     'slug => label'     => array('header' => 'Masthead', 'footer' => 'Colophon'),
@@ -279,21 +209,25 @@ pin(
 
 harness_section('widget zones: a plugin adds one through the filter');
 $supports->reset();
-WebThemes::$headerLocations = array('header');
-$GLOBALS['testFilter'] = static function (array $locations): array {
+$header('fixture', array('header'));
+$addZone = static function (array $locations): array {
     $locations['sidebar'] = array('label' => 'Sidebar', 'description' => 'From a plugin.');
 
     return $locations;
 };
+osc_add_filter('widget_locations', $addZone);
 $out = osc_widget_locations();
 check("the theme's own zone survives", isset($out['header']));
 pin("the plugin's zone is added", array('label' => 'Sidebar', 'description' => 'From a plugin.'), $out['sidebar'] ?? array());
 
-$GLOBALS['testFilter'] = static fn (): string => 'not-a-map';
+osc_remove_filter('widget_locations', $addZone);
+$junk = static fn (): string => 'not-a-map';
+osc_add_filter('widget_locations', $junk);
 pin('a filter returning junk is ignored', array('header' => array('label' => 'header', 'description' => '')), osc_widget_locations());
-$GLOBALS['testFilter'] = null;
+osc_remove_filter('widget_locations', $junk);
 
 harness_section('route files: a child theme falls back to its parent');
+$header('fixture', array(), 'parent');
 foreach (array('fixture/plugins', 'parent/plugins', 'parent/cart') as $dir) {
     mkdir($themesDir . $dir, 0777, true);
 }
@@ -302,22 +236,11 @@ foreach ($routeFiles as $routeFile) {
     file_put_contents($themesDir . $routeFile, '<?php');
 }
 $real = static fn (string $path): string => (string) realpath($themesDir . $path);
-WebThemes::$parent = 'parent';
 pin("a parent's route file resolves", $real('parent/cart/checkout.php'), osc_theme_route_file('cart/checkout.php'));
 pin("a parent's plugins/ file resolves", $real('parent/plugins/box.php'), osc_theme_route_file('box.php', false));
 pin("the child's own copy wins", $real('fixture/both.php'), osc_theme_route_file('both.php'));
 pin('a theme-root file needs a route', null, osc_theme_route_file('cart/checkout.php', false));
 pin('a missing file is refused', null, osc_theme_route_file('nope.php'));
-WebThemes::$parent = '';
+$header('fixture', array());
 pin('no parent, no fallback', null, osc_theme_route_file('cart/checkout.php'));
-foreach ($routeFiles as $routeFile) {
-    unlink($themesDir . $routeFile);
-}
-foreach (array('fixture/plugins', 'parent/plugins', 'parent/cart', 'fixture', 'parent', '') as $dir) {
-    rmdir($themesDir . $dir);
-}
-
-@unlink($themeRoot . 'user-profile.php');
-@rmdir($themeRoot);
-
 exit(harness_result());

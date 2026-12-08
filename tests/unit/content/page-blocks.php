@@ -15,57 +15,15 @@
  * DB-free.  Usage:  php tests/unit/content/page-blocks.php
  */
 
-if (!defined('ABS_PATH')) {
-    define('ABS_PATH', dirname(__DIR__, 3) . DIRECTORY_SEPARATOR);
-}
-
-require_once ABS_PATH . 'oc-includes/vendor/autoload.php';
+require_once __DIR__ . '/../../lib/boot.php';
+require_once __DIR__ . '/../../lib/fake-key-value.php';
 require_once __DIR__ . '/../../lib/harness.php';
-require_once __DIR__ . '/../../lib/stubs.php';
-if (!function_exists('osc_autop')) {
-    function osc_autop($text)
-    {
-        return (string) $text;
-    }
-}
-if (!function_exists('osc_sanitize_html')) {
-    function osc_sanitize_html($value)
-    {
-        return (new \mindstellar\utility\Sanitize())->richHtml($value);
-    }
-}
-$GLOBALS['kv'] = array();
-if (!function_exists('osc_kv_get')) {
-    function osc_kv_get(string $group, string $key, $default = null)
-    {
-        return $GLOBALS['kv'][$group . '/' . $key] ?? $default;
-    }
-}
-if (!function_exists('osc_logged_admin_id')) {
-    function osc_logged_admin_id()
-    {
-        return 4;
-    }
-}
-if (!function_exists('osc_current_web_theme')) {
-    function osc_current_web_theme()
-    {
-        return 'aisle';
-    }
-}
-if (!function_exists('osc_static_page_id')) {
-    function osc_static_page_id()
-    {
-        return $GLOBALS['pageId'] ?? 0;
-    }
-}
-if (!function_exists('osc_static_page_text')) {
-    function osc_static_page_text()
-    {
-        return $GLOBALS['pageText'] ?? '';
-    }
-}
-require_once ABS_PATH . 'oc-includes/osclass/helpers/hWidgets.php';
+
+test_sign_in_admin(4);
+// The text of the page on the screen, as the page controller hands it to the view.
+$onPage = static function (int $id, string $text): void {
+    View::getInstance()->_exportVariableToView('page', array('pk_i_id' => (string) $id, 'locale' => array('en_US' => array('s_text' => $text))));
+};
 
 use mindstellar\widgets\WidgetConfig;
 use mindstellar\widgets\WidgetRegistry;
@@ -136,10 +94,13 @@ osc_render_widget(array('pk_i_id' => '11', 's_type' => 'core.heading', 's_config
 check('a row flagged _preview renders with no attribute', str_starts_with((string) ob_get_clean(), '<div class="osc-heading">'));
 
 harness_section('page draft preview');
-$pageDraft = static fn (array $rows, string $key = 'customiser/page.7:4'): array => array($key => array(
-    'theme' => 'page.7', 'locations' => array('page.7' => $rows), 'settings' => array(), 'base' => array(), 'updated_at' => 1,
-));
-$GLOBALS['kv'] = $pageDraft(array(
+$pageDraft = static function (array $rows, string $key = 'page.7:4'): void {
+    \mindstellar\model\KeyValue::$rows = array();
+    osc_kv_set('customiser', $key, array(
+        'theme' => 'page.7', 'locations' => array('page.7' => $rows), 'settings' => array(), 'base' => array(), 'updated_at' => 1,
+    ));
+};
+$pageDraft(array(
     array('id' => 11, 'key' => '', 'type' => 'core.heading', 'description' => 'Intro', 'config' => array('text' => 'Draft title')),
     array('id' => 0, 'key' => 'n1', 'type' => 'core.button', 'description' => '', 'config' => array('label' => 'Go', 'link' => '/go')),
     array('id' => 0, 'key' => 'n2', 'type' => 'no.such.type', 'description' => 'Gone', 'config' => array()),
@@ -166,7 +127,7 @@ ob_start();
 osc_render_widget(array('pk_i_id' => '11', 's_type' => 'core.heading', 's_config' => '{"text":"Live"}'));
 check('a block rendered outside the editor has no marker', !str_contains((string) ob_get_clean(), 'data-osc-block'));
 pin('the draft of another page is ignored', null, osc_customiser_preview_rows('page.8'));
-$GLOBALS['kv'] = $pageDraft(array(array('id' => 11, 'key' => '', 'type' => 'core.heading', 'description' => '', 'config' => array())), 'customiser/page.7:5');
+$pageDraft(array(array('id' => 11, 'key' => '', 'type' => 'core.heading', 'description' => '', 'config' => array())), 'page.7:5');
 pin('another admin\'s draft is ignored', null, osc_customiser_preview_rows('page.7'));
 pin('a theme location is not answered from a page draft', null, osc_customiser_preview_rows('home'));
 $live = _osc_customiser_mark_blocks(array(array('pk_i_id' => '12', 's_description' => 'About', 's_type' => 'core.heading', 's_config' => '{"text":"Live"}')));
@@ -174,27 +135,19 @@ pin('live rows are marked for the picker too', array('12', 'About'), array($live
 ob_start();
 osc_render_widget(array('pk_i_id' => '12', 's_type' => 'core.heading', 's_config' => '{"text":"x"}', '_block_ref' => 'a"b', '_block_name' => '<i>'));
 check('the marker is escaped', str_starts_with((string) ob_get_clean(), '<div data-osc-block="a&quot;b" data-osc-block-name="&lt;i&gt;"'));
-$GLOBALS['kv'] = array();
+\mindstellar\model\KeyValue::$rows = array();
 $GLOBALS['osc_customiser_preview'] = null;
 
 harness_section('frame script');
-$node = trim((string) shell_exec('command -v node 2>/dev/null'));
-if ($node !== '') {
-    exec(escapeshellarg($node) . ' ' . escapeshellarg(__DIR__ . '/../../js/customiser-preview-js.test.mjs') . ' 2>&1', $nodeOut, $nodeCode);
-    pin('customiser-preview.js passes its stub-DOM tests', 0, $nodeCode);
-    if ($nodeCode !== 0) {
-        fwrite(STDERR, implode("\n", $nodeOut) . "\n");
-    }
-}
+test_script('customiser-preview-js', 'customiser-preview.js passes its stub-DOM tests');
 
 harness_section('page text');
 
-$GLOBALS['pageId'] = 0;
+View::getInstance()->_erase('page');
 pin('outside a page the Page text block prints nothing', '', $render('core.page_text', array()));
-$GLOBALS['pageId']   = 7;
-$GLOBALS['pageText'] = '<p>Our story</p>';
+$onPage(7, '<p>Our story</p>');
 pin('on a page it prints the page text', '<div class="osc-rich-text osc-page-text"><p>Our story</p></div>', $render('core.page_text', array()));
-$GLOBALS['pageText'] = '<p> </p>';
+$onPage(7, '<p> </p>');
 pin('an empty page text prints nothing', '', $render('core.page_text', array()));
 pin('it is a builder-only block', true, !empty($registry->get('core.page_text')['builder']));
 
@@ -203,8 +156,7 @@ harness_section('text block width and position');
 pin('a rich text block is reading width by default', '<div class="osc-rich-text"><p>Hi</p></div>', $render('core.rich_text', array('text' => '<p>Hi</p>')));
 pin('...centred when asked', '<div class="osc-rich-text osc-rich-text--center"><p>Hi</p></div>', $render('core.rich_text', array('text' => '<p>Hi</p>', 'place' => 'center')));
 pin('...and full width ignores the position', '<div class="osc-rich-text osc-rich-text--wide"><p>Hi</p></div>', $render('core.rich_text', array('text' => '<p>Hi</p>', 'width' => 'full', 'place' => 'center')));
-$GLOBALS['pageId']   = 7;
-$GLOBALS['pageText'] = '<p>Our story</p>';
+$onPage(7, '<p>Our story</p>');
 pin('the Page text block takes the same choices', '<div class="osc-rich-text osc-rich-text--wide osc-page-text"><p>Our story</p></div>', $render('core.page_text', array('width' => 'full')));
 
 exit(harness_result());

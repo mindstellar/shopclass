@@ -29,192 +29,16 @@
  *         (default 127.0.0.1:33061 root/root -- the throwaway container)
  */
 
-require_once __DIR__ . '/../../lib/scratchdb.php';
+define('OC_ADMIN', true);
+
+require_once __DIR__ . '/../../lib/boot.php';
 require_once __DIR__ . '/../../lib/harness.php';
+require_once __DIR__ . '/../../lib/scratchdb.php';
+require_once __DIR__ . '/../../lib/seeds.php';
+require_once __DIR__ . '/../../lib/stops-at-redirect.php';
+require_once __DIR__ . '/../../lib/admin-shell.php';
 
 $admin = scratchdb_session('osc_admin_editor_save');
-
-if (!defined('OC_ADMIN')) {
-    define('OC_ADMIN', true);
-}
-if (!defined('WEB_PATH')) {
-    define('WEB_PATH', 'http://localhost/');
-}
-if (!defined('OSC_CACHE_TTL')) {
-    define('OSC_CACHE_TTL', 60);
-}
-if (!defined('OSC_DEBUG')) {
-    define('OSC_DEBUG', false);
-}
-if (!defined('PLUGINS_PATH')) {
-    define('PLUGINS_PATH', ABS_PATH . 'oc-content/plugins/');
-}
-if (!function_exists('osc_plugins_path')) {
-    function osc_plugins_path()
-    {
-        return PLUGINS_PATH;
-    }
-}
-if (!function_exists('osc_base_url')) {
-    function osc_base_url($with_index = false)
-    {
-        return WEB_PATH . ($with_index ? 'index.php' : '');
-    }
-}
-if (!function_exists('osc_admin_base_url')) {
-    function osc_admin_base_url($index = false)
-    {
-        return WEB_PATH . 'oc-admin/index.php';
-    }
-}
-if (!function_exists('_m')) {
-    function _m($key)
-    {
-        return $key;
-    }
-}
-if (!function_exists('osc_is_moderator')) {
-    function osc_is_moderator()
-    {
-        return false;
-    }
-}
-if (!function_exists('osc_register_render_target')) {
-    function osc_register_render_target($id, $path)
-    {
-    }
-}
-// The page editor refuses an internal name that would shadow a core route; the reserved
-// set itself belongs to the theme stack, which no part of this save path needs.
-if (!function_exists('osc_theme_view_names')) {
-    function osc_theme_view_names(): array
-    {
-        return array('item', 'search', 'contact', 'login');
-    }
-}
-if (!function_exists('osc_themes_path')) {
-    function osc_themes_path()
-    {
-        return ABS_PATH . 'oc-content/themes/';
-    }
-}
-// Recorded rather than enforced: which actions check the token is asserted below.
-$GLOBALS['csrfChecks'] = array();
-if (!function_exists('osc_csrf_check')) {
-    function osc_csrf_check($die = true)
-    {
-        $GLOBALS['csrfChecks'][] = Params::getParam('action');
-
-        return true;
-    }
-}
-// The rejected-save path draws the form again: the moderation links it puts above the
-// listing carry a token, and the page form offers the registered templates.
-if (!function_exists('osc_csrf_token_url')) {
-    function osc_csrf_token_url()
-    {
-        return 'CSRFName=t&CSRFToken=t';
-    }
-}
-if (!function_exists('osc_purge_page_cache')) {
-    function osc_purge_page_cache($what = '')
-    {
-    }
-}
-if (!function_exists('osc_page_templates')) {
-    function osc_page_templates()
-    {
-        return array();
-    }
-}
-if (!function_exists('osc_add_flash_ok_message')) {
-    function osc_add_flash_ok_message($msg, $section = 'pubMessages')
-    {
-        $GLOBALS['flashes'][] = array('ok', $msg);
-    }
-}
-if (!function_exists('osc_add_flash_error_message')) {
-    function osc_add_flash_error_message($msg, $section = 'pubMessages')
-    {
-        $GLOBALS['flashes'][] = array('error', $msg);
-    }
-}
-if (!function_exists('osc_add_flash_warning_message')) {
-    function osc_add_flash_warning_message($msg, $section = 'pubMessages')
-    {
-        $GLOBALS['flashes'][] = array('warning', $msg);
-    }
-}
-
-require_once ABS_PATH . 'oc-includes/osclass/helpers/hValidate.php';
-require_once ABS_PATH . 'oc-includes/osclass/helpers/hSanitize.php';
-// After hSanitize.php, so its real osc_esc_html() is not shadowed by stubs.php's.
-require_once __DIR__ . '/../../lib/stubs.php';
-require_once ABS_PATH . 'oc-includes/osclass/helpers/hLocale.php';
-require_once ABS_PATH . 'oc-includes/osclass/helpers/hCache.php';
-require_once ABS_PATH . 'oc-includes/osclass/helpers/hUsers.php';
-require_once ABS_PATH . 'oc-includes/osclass/helpers/hBilling.php';
-require_once ABS_PATH . 'oc-includes/osclass/formatting.php';
-// The page editor's save is a declared form, so the layer that runs one has to be here.
-require_once ABS_PATH . 'oc-includes/osclass/helpers/hSettings.php';
-require_once ABS_PATH . 'oc-includes/osclass/utils.php';
-
-/** Thrown in place of the exit() a real redirect ends the request with. */
-class HarnessRedirect extends RuntimeException
-{
-}
-
-/**
- * The controller base class, stubbed: a redirect is recorded and then ends the request the
- * way the real one does, and the section permission check has already happened by the time
- * doModel() runs.
- */
-class AdminSecBaseModel
-{
-    protected $action;
-
-    protected $page;
-
-    public function __construct()
-    {
-        $this->action = Params::getParam('action');
-        $this->page   = Params::getParam('page');
-    }
-
-    public function doModel()
-    {
-    }
-
-    public function isModerator()
-    {
-        return false;
-    }
-
-    public function redirectTo($url, $code = null)
-    {
-        $GLOBALS['redirects'][] = $url;
-
-        throw new HarnessRedirect($url);
-    }
-
-    public function _exportVariableToView($key, $value)
-    {
-        View::getInstance()->_exportVariableToView($key, $value);
-    }
-
-    public function doView($view)
-    {
-        $GLOBALS['views'][] = $view;
-    }
-
-    protected function refuseOnDemo($redirectUrl = null)
-    {
-        return false;
-    }
-}
-
-require_once ABS_PATH . 'oc-includes/osclass/classes/controller/admin/CAdminItems.php';
-require_once ABS_PATH . 'oc-includes/osclass/classes/controller/admin/CAdminPages.php';
 
 /* ----------------------------------------------------------------------------
  * Fixtures, seeded with raw SQL so they owe nothing to the code under test.
@@ -228,8 +52,10 @@ seed_country($admin, 'US', 'United States');
 seed_country($admin, 'ES', 'Spain');
 seed_currency($admin, 'USD', 'US Dollar');
 seed_currency($admin, 'EUR', 'Euro');
-seed_exec($admin, "INSERT INTO {$prefix}t_preference (s_section, s_name, s_value, e_type) VALUES ('osclass', ?, '1', 'BOOLEAN')", 's', array('enableField#f_price@items'));
-osc_reset_preferences();
+foreach (array('enableField#f_price@items' => '1', 'language' => 'en_US', 'admin_language' => 'en_US', 'admin_theme' => 'modern', 'version' => OSCLASS_VERSION) as $name => $value) {
+    osc_set_preference($name, $value);
+}
+test_sign_in_admin(seed_admin($admin));
 
 $regionId = seed_region($admin, 'US', 'California');
 $cityId   = seed_city($admin, $regionId, 'San Jose', 'US');
@@ -268,40 +94,29 @@ seed_exec(
  * Driving and reading back.
  * ------------------------------------------------------------------------- */
 
+/** A refused save draws the form again, and its template declares functions, so only once a process. */
+final class PagesNotDrawn extends CAdminPages
+{
+    public function doView($file)
+    {
+    }
+}
+
 /**
- * Put a request in front of a real controller the way a browser would.
+ * Put a request in front of a real controller the way a browser would, with a good token.
  *
  * @param string $controller Controller class name
  * @param array  $fields     The POST body
  * @param array  $query      The query string
+ * @param bool   $token      False to send none
  *
- * @return array{flashes: array, redirects: array, csrf: array}
+ * @return array{html: string, redirect: string, messages: list<string>}
  */
-function drive(string $controller, array $fields, array $query): array
+function drive(string $controller, array $fields, array $query, bool $token = true): array
 {
-    $_GET   = $query;
-    $_POST  = $fields;
     $_FILES = array();
-    Params::init();
 
-    $GLOBALS['flashes']    = array();
-    $GLOBALS['redirects']  = array();
-    $GLOBALS['views']      = array();
-    $GLOBALS['csrfChecks'] = array();
-
-    ob_start();
-    try {
-        (new $controller())->doModel();
-    } catch (HarnessRedirect $e) {
-        // The request ended, as it does in a browser.
-    }
-    ob_end_clean();
-
-    return array(
-        'flashes'   => $GLOBALS['flashes'],
-        'redirects' => $GLOBALS['redirects'],
-        'csrf'      => $GLOBALS['csrfChecks'],
-    );
+    return test_admin_request(static fn () => (new $controller())->doModel(), $query['page'], $query['action'], $fields, $query, $token);
 }
 
 /** One row by primary key, read with raw SQL. */
@@ -372,12 +187,13 @@ $itemPost = array(
     'update_expiration' => '',
 );
 
-$result = drive('CAdminItems', $itemPost, array('page' => 'items', 'action' => 'item_edit_post'));
-
 harness_section('the listing save is guarded and reports success');
 
-pin('the token is checked before anything is written', array('item_edit_post'), $result['csrf']);
-pin('the admin is told it saved', array(array('ok', 'Changes saved')), $result['flashes']);
+$stored = row($admin, 't_item', 'pk_i_id', $itemId);
+$result = drive('CAdminItems', $itemPost, array('page' => 'items', 'action' => 'item_edit_post'), false);
+pin('the token is checked before anything is written', array(array('error:Probable invalid request.'), $stored), array($result['messages'], row($admin, 't_item', 'pk_i_id', $itemId)));
+$result = drive('CAdminItems', $itemPost, array('page' => 'items', 'action' => 'item_edit_post'));
+pin('the admin is told it saved', array('ok:Changes saved'), $result['messages']);
 
 harness_section('the listing save writes the columns its fields feed');
 
@@ -490,13 +306,14 @@ $pagePost = array(
     'es_ES#s_text'    => '<p>El cuerpo editado.</p>',
 );
 
-$result = drive('CAdminPages', $pagePost, array('page' => 'pages', 'action' => 'edit_post'));
-
 harness_section('the page save is guarded and reports success');
 
-pin('the token is checked before anything is written', array('edit_post'), $result['csrf']);
-pin('the admin is told it saved', array(array('ok', 'The page has been updated')), $result['flashes']);
-pin('...and stays on the page', array(osc_admin_base_url(true) . '?page=pages&action=edit&id=' . $pageId), $result['redirects']);
+$stored = row($admin, 't_pages', 'pk_i_id', $pageId);
+$result = drive(PagesNotDrawn::class, $pagePost, array('page' => 'pages', 'action' => 'edit_post'), false);
+pin('the token is checked before anything is written', array(array('error:Probable invalid request.'), $stored), array($result['messages'], row($admin, 't_pages', 'pk_i_id', $pageId)));
+$result = drive(PagesNotDrawn::class, $pagePost, array('page' => 'pages', 'action' => 'edit_post'));
+pin('the admin is told it saved', array('ok:The page has been updated'), $result['messages']);
+pin('...and stays on the page', osc_admin_base_url(true) . '?page=pages&action=edit&id=' . $pageId, $result['redirect']);
 
 harness_section('the page save writes the columns its fields feed');
 
@@ -526,7 +343,7 @@ pin(
 harness_section('the page save reads the switch, not the record');
 
 $pagePost['b_link'] = '';
-drive('CAdminPages', $pagePost, array('page' => 'pages', 'action' => 'edit_post'));
+drive(PagesNotDrawn::class, $pagePost, array('page' => 'pages', 'action' => 'edit_post'));
 pin('an unticked footer switch clears b_link', '0', row($admin, 't_pages', 'pk_i_id', $pageId)['b_link']);
 
 harness_section('the page save refuses what it cannot store');
@@ -535,13 +352,13 @@ $noTitle                   = $pagePost;
 $noTitle['en_US#s_title']  = '';
 $noTitle['es_ES#s_title']  = '';
 $noTitle['en_US#s_text']   = '<p>Body with no title anywhere.</p>';
-$result                    = drive('CAdminPages', $noTitle, array('page' => 'pages', 'action' => 'edit_post'));
+$result                    = drive(PagesNotDrawn::class, $noTitle, array('page' => 'pages', 'action' => 'edit_post'));
 pin(
     'a page with no title in any locale is refused',
     "The page couldn't be updated, at least one title should not be empty",
     \mindstellar\admin\form\StaticPageForm::failure()['message'] ?? null
 );
-pin('and the editor shows it, not a flash', array(), $result['flashes']);
+pin('and the editor shows it, not a flash', array(), $result['messages']);
 pin(
     'and its body is not written',
     '<p>The edited English body.</p>',
@@ -550,7 +367,7 @@ pin(
 
 $noName                    = $pagePost;
 $noName['s_internal_name'] = '';
-$result                    = drive('CAdminPages', $noName, array('page' => 'pages', 'action' => 'edit_post'));
+$result                    = drive(PagesNotDrawn::class, $noName, array('page' => 'pages', 'action' => 'edit_post'));
 pin(
     'a page with no internal name is refused',
     'You have to set an internal name',
@@ -559,7 +376,7 @@ pin(
 
 $reserved                    = $pagePost;
 $reserved['s_internal_name'] = 'contact';
-$result                      = drive('CAdminPages', $reserved, array('page' => 'pages', 'action' => 'edit_post'));
+$result                      = drive(PagesNotDrawn::class, $reserved, array('page' => 'pages', 'action' => 'edit_post'));
 pin(
     'an internal name that would shadow a core route is refused',
     'You have to set a different internal name',
@@ -573,7 +390,7 @@ pin(
 
 $apiSlug                    = $pagePost;
 $apiSlug['s_internal_name'] = 'api';
-$result                     = drive('CAdminPages', $apiSlug, array('page' => 'pages', 'action' => 'edit_post'));
+$result                     = drive(PagesNotDrawn::class, $apiSlug, array('page' => 'pages', 'action' => 'edit_post'));
 pin(
     'the API\'s /api/ prefix is refused as an internal name',
     'A slug of "api", or one starting with "api/", is reserved for the site\'s API. Choose another.',
@@ -589,13 +406,13 @@ $newPage = array(
     'en_US#s_title' => 'Shipping & returns',
     'en_US#s_text'  => '<p>Posted in 3 days.</p>',
 );
-$result = drive('CAdminPages', $newPage, array('page' => 'pages', 'action' => 'add_post'));
-pin('it is saved and the admin goes back to the list', array(array('ok', 'The page has been added')), $result['flashes']);
+$result = drive(PagesNotDrawn::class, $newPage, array('page' => 'pages', 'action' => 'add_post'));
+pin('it is saved and the admin goes back to the list', array('ok:The page has been added'), $result['messages']);
 $created = $admin->query('SELECT s_internal_name FROM ' . DB_TABLE_PREFIX . "t_pages WHERE s_internal_name LIKE 'shipping%'")->fetch_all(MYSQLI_ASSOC);
 pin('the name comes from the title', array(array('s_internal_name' => osc_sanitizeString('Shipping & returns'))), $created);
 
-$result = drive('CAdminPages', $newPage, array('page' => 'pages', 'action' => 'add_post'));
-pin('a second page with the same title is saved with a different name', array(array('ok', 'The page has been added')), $result['flashes']);
+$result = drive(PagesNotDrawn::class, $newPage, array('page' => 'pages', 'action' => 'add_post'));
+pin('a second page with the same title is saved with a different name', array('ok:The page has been added'), $result['messages']);
 pin(
     'and the two names differ',
     2,
@@ -604,11 +421,11 @@ pin(
 
 $empty = $newPage;
 $empty['en_US#s_title'] = '';
-$result = drive('CAdminPages', $empty, array('page' => 'pages', 'action' => 'add_post'));
+$result = drive(PagesNotDrawn::class, $empty, array('page' => 'pages', 'action' => 'add_post'));
 pin(
     'no title and no name asks for the title',
     array("The page couldn't be added, at least one title should not be empty", array()),
-    array(\mindstellar\admin\form\StaticPageForm::failure()['message'] ?? null, $result['flashes'])
+    array(\mindstellar\admin\form\StaticPageForm::failure()['message'] ?? null, $result['messages'])
 );
 
 /* ----------------------------------------------------------------------------
@@ -644,8 +461,8 @@ harness_section('a page that switches to the Page builder');
 $admin->query('DELETE FROM ' . DB_TABLE_PREFIX . "t_widget WHERE s_location = 'page.$pageId'");
 $toBuilder         = $pagePost;
 $toBuilder['meta'] = array('template' => 'core.page_builder');
-$result            = drive('CAdminPages', $toBuilder, array('page' => 'pages', 'action' => 'edit_post'));
-pin('opens its blocks', array(osc_admin_base_url(true) . '?page=pages&action=blocks&id=' . $pageId), $result['redirects']);
+$result            = drive(PagesNotDrawn::class, $toBuilder, array('page' => 'pages', 'action' => 'edit_post'));
+pin('opens its blocks', osc_admin_base_url(true) . '?page=pages&action=blocks&id=' . $pageId, $result['redirect']);
 $seeded = $admin->query('SELECT s_type FROM ' . DB_TABLE_PREFIX . "t_widget WHERE s_location = 'page.$pageId'")->fetch_all();
 pin('...and keeps its text as a Page text block', array(array('core.page_text')), $seeded);
 $admin->query('DELETE FROM ' . DB_TABLE_PREFIX . "t_widget WHERE s_location = 'page.$pageId'");

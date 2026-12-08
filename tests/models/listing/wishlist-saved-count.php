@@ -21,6 +21,7 @@ use mindstellar\database\Connection;
 use mindstellar\listing\WishlistService;
 use mindstellar\listing\WishlistStore;
 
+require_once __DIR__ . '/../../lib/boot.php';
 require_once __DIR__ . '/../../lib/scratchdb.php';
 require_once __DIR__ . '/../../lib/harness.php';
 
@@ -85,7 +86,6 @@ pin('an unknown listing reads 0', 0, $wishlist->savedCount(999999));
 $rows = (new \mindstellar\listing\ListingQuery())->statsAndLocations(array($b));
 pin('the stats a loaded listing row is extended with carry the count', '1', $rows[0]['i_num_saved'] ?? null);
 
-require_once ABS_PATH . 'oc-includes/osclass/helpers/hItems.php';
 View::getInstance()->_exportVariableToView('item', array('pk_i_id' => (string) $b, 'i_num_saved' => '7'));
 pin('the helper reads the loaded row of the current item', 7, osc_item_saved_count());
 pin('and the table for another listing', 1, osc_item_saved_count($a));

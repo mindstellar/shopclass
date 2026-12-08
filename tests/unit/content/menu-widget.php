@@ -16,24 +16,10 @@
  * DB-backed. Usage: php tests/unit/content/menu-widget.php
  */
 
-require_once __DIR__ . '/../../lib/scratchdb.php';
 require_once __DIR__ . '/../../lib/api-boot.php';
-require_once __DIR__ . '/../../lib/stubs.php';
+require_once __DIR__ . '/../../lib/scratchdb.php';
 
 $admin = scratchdb_session('osc_menu_widget');
-function osc_current_user_locale()
-{
-    return 'en_US';
-}
-function osc_search_url($params = array())
-{
-    return '/c/' . (int) ($params['sCategory'] ?? 0);
-}
-function osc_core_url($name, $params = array())
-{
-    return '/page/' . (int) ($params['id'] ?? 0);
-}
-require_once ABS_PATH . 'oc-includes/osclass/helpers/hWidgets.php';
 
 use mindstellar\menu\MenuService;
 
@@ -51,7 +37,7 @@ $render = static function (array $config): string {
 };
 
 harness_section('osc_menu');
-pin('main with nothing saved: the top categories', [['label' => 'Motors', 'url' => '/c/' . $motors]], osc_menu('main'));
+pin('main with nothing saved: the top categories', [['label' => 'Motors', 'url' => 'http://localhost/index.php?page=search&sCategory=' . $motors]], osc_menu('main'));
 pin('an unknown menu is empty', [], osc_menu('nope'));
 
 MenuService::getInstance()->save('side', [
@@ -70,9 +56,9 @@ $support->reset();
 pin('the menu select offers the same ids', ['main', 'footer', 'side'], \mindstellar\widgets\WidgetConfig::selectAllowedValues(osc_widget_types()['core.menu']['fields'][0]['options']));
 
 pin('nested lists with a heading', '<nav class="osc-menu" aria-label="Browse"><h2 class="osc-menu-title">Browse</h2><ul>'
-    . '<li><a href="/c/' . $motors . '">Motors</a><ul><li><a href="/c/' . $cars . '">Cars</a></li></ul></li>'
+    . '<li><a href="http://localhost/index.php?page=search&amp;sCategory=' . $motors . '">Motors</a><ul><li><a href="http://localhost/index.php?page=search&amp;sCategory=' . $cars . '">Cars</a></li></ul></li>'
     . '<li><a href="https://example.test/?a=1&amp;b=2">Tom &amp; &quot;Jerry&quot;</a></li></ul></nav>', $render(['menu' => 'side', 'heading' => 'Browse']));
-pin('no heading: the menu name labels the nav', '<nav class="osc-menu" aria-label="Main menu"><ul><li><a href="/c/' . $motors . '">Motors</a></li></ul></nav>', $render(['menu' => 'main', 'heading' => '']));
+pin('no heading: the menu name labels the nav', '<nav class="osc-menu" aria-label="Main menu"><ul><li><a href="http://localhost/index.php?page=search&amp;sCategory=' . $motors . '">Motors</a></li></ul></nav>', $render(['menu' => 'main', 'heading' => '']));
 pin('an empty menu prints nothing', '', $render(['menu' => 'footer']));
 pin('an unknown menu prints nothing', '', $render(['menu' => 'gone']));
 

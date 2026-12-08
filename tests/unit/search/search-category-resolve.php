@@ -18,10 +18,11 @@
  * these assertions cover both spellings, and equally that an unknown value still
  * resolves to nothing so the caller keeps 404ing it.
  *
- * Category is stubbed: the lookups are the input here, not the thing under test.
+ * The Category model answers from the test: the lookups are the input here, not the thing under test.
  *   php tests/unit/search/search-category-resolve.php
  */
 
+require_once __DIR__ . '/../../lib/boot.php';
 require_once __DIR__ . '/../../lib/harness.php';
 
 $GLOBALS['okCount']    = 0;
@@ -32,17 +33,10 @@ $GLOBALS['bySlug'] = array();
 $GLOBALS['byId']   = array();
 $GLOBALS['calls']  = array();
 
-/** Stand-in for the Category model, recording which lookups were asked for. */
-class Category
-{
-    public static function getInstance()
+/** The Category model with the lookups answered from the test, recording which were asked for. */
+test_instance(Category::class, new class () extends Category {
+    public function __construct()
     {
-        return new self();
-    }
-
-    public static function newInstance()
-    {
-        return self::getInstance();
     }
 
     public function findBySlug($slug)
@@ -52,25 +46,16 @@ class Category
         return $GLOBALS['bySlug'][$slug] ?? array();
     }
 
-    public function findByPrimaryKey($id)
+    public function findByPrimaryKey($id, $locale = '')
     {
         $GLOBALS['calls'][] = "id:$id";
 
-        // The real model returns false — not an empty array — for a miss.
+        // The real model returns false, not an empty array, for a miss.
         return $GLOBALS['byId'][$id] ?? false;
     }
-}
+});
 
-// Lifted by name: CWebSearch extends BaseModel and pulls in the whole web
-// controller stack, but this method touches nothing except the model above.
-$src  = file_get_contents(__DIR__ . '/../../../oc-includes/osclass/classes/controller/CWebSearch.php');
-$from = strpos($src, 'public static function findCategory($value)');
-$to   = strpos($src, '/**', $from);
-if ($from === false || $to === false || $to <= $from) {
-    fwrite(STDERR, "CWebSearch::findCategory() not found\n");
-    exit(1);
-}
-eval('function find_category($value) ' . substr($src, strpos($src, '{', $from), $to - strpos($src, '{', $from)));
+$find_category = static fn ($value) => CWebSearch::findCategory($value);
 
 $CARS = array('pk_i_id' => '54', 's_slug' => 'cars', 's_name' => 'Cars');
 $GLOBALS['bySlug']['cars'] = $CARS;
@@ -78,18 +63,18 @@ $GLOBALS['byId']['54']     = $CARS;
 
 harness_section('both spellings of the same category resolve');
 
-pin('a slug resolves', $CARS, find_category('cars'));
-pin('an id resolves too — this is the case that used to 404', $CARS, find_category('54'));
+pin('a slug resolves', $CARS, $find_category('cars'));
+pin('an id resolves too — this is the case that used to 404', $CARS, $find_category('54'));
 
 harness_section('an unknown category still resolves to nothing, so the caller 404s');
 
-pin('an unknown slug', array(), find_category('no-such-category'));
-pin('an unknown id', array(), find_category('99999'));
-pin('an empty value', array(), find_category(''));
+pin('an unknown slug', array(), $find_category('no-such-category'));
+pin('an unknown id', array(), $find_category('99999'));
+pin('an empty value', array(), $find_category(''));
 
 harness_section('a miss returns an empty array, never the model\'s false');
 
-$out = find_category('99999');
+$out = $find_category('99999');
 check('empty(), not false — count() on false is fatal on PHP 8', $out === array(), describe($out));
 
 harness_section('the id lookup is a fallback, not a first move');
@@ -98,18 +83,18 @@ harness_section('the id lookup is a fallback, not a first move');
 // happens to be the same number.
 $GLOBALS['bySlug']['2024'] = array('pk_i_id' => '7', 's_slug' => '2024');
 $GLOBALS['byId']['2024']   = array('pk_i_id' => '2024', 's_slug' => 'something-else');
-pin('a numeric slug wins over the same number as an id', '7', find_category('2024')['pk_i_id']);
+pin('a numeric slug wins over the same number as an id', '7', $find_category('2024')['pk_i_id']);
 
 $GLOBALS['calls'] = array();
-find_category('cars');
+$find_category('cars');
 pin('a slug hit costs one lookup', array('slug:cars'), $GLOBALS['calls']);
 
 $GLOBALS['calls'] = array();
-find_category('54');
+$find_category('54');
 pin('an id hit falls through in order', array('slug:54', 'id:54'), $GLOBALS['calls']);
 
 $GLOBALS['calls'] = array();
-find_category('no-such-category');
+$find_category('no-such-category');
 pin('a non-numeric miss never asks for an id', array('slug:no-such-category'), $GLOBALS['calls']);
 
 exit(harness_result());

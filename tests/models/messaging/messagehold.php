@@ -16,105 +16,21 @@
  *         php tests/run-models.php messagehold      (as part of the suite)
  */
 
+require_once __DIR__ . '/../../lib/boot.php';
 require_once __DIR__ . '/../../lib/scratchdb.php';
 require_once __DIR__ . '/../../lib/harness.php';
+require_once __DIR__ . '/../../lib/mail-recorder.php';
 
 $admin = scratchdb_session('osc_models_messagehold');
 
-if (!defined('WEB_PATH')) {
-    define('WEB_PATH', 'http://localhost/');
-}
-if (!function_exists('osc_base_url')) {
-    function osc_base_url($with_index = false)
-    {
-        return WEB_PATH . ($with_index ? 'index.php' : '');
-    }
-}
-// Stand-ins for the request, mail and flash layers; what they were handed is what the pins read.
-$GLOBALS['held_mail']  = array();
-$GLOBALS['held_flash'] = array();
-foreach (array('_m', '__') as $fn) {
-    if (!function_exists($fn)) {
-        eval('function ' . $fn . '($key) { return $key; }');
-    }
-}
-if (!function_exists('osc_sendMail')) {
-    function osc_sendMail($params)
-    {
-        if (!empty($GLOBALS['held_mail_fail'])) {
-            return false;
-        }
-        $GLOBALS['held_mail'][] = $params;
-
-        return true;
-    }
-}
-if (!function_exists('_osc_from_email_aux')) {
-    function _osc_from_email_aux()
-    {
-        return 'noreply@example.test';
-    }
-}
-if (!function_exists('osc_add_flash_info_message')) {
-    function osc_add_flash_info_message($msg)
-    {
-        $GLOBALS['held_flash'][] = $msg;
-    }
-}
-if (!function_exists('osc_add_flash_error_message')) {
-    function osc_add_flash_error_message($msg)
-    {
-        $GLOBALS['held_flash'][] = $msg;
-    }
-}
-if (!function_exists('osc_is_web_user_logged_in')) {
-    function osc_is_web_user_logged_in()
-    {
-        return false;
-    }
-}
-if (!function_exists('osc_write_signed_redirect_cookie')) {
-    function osc_write_signed_redirect_cookie($name, $value, $expiry)
-    {
-    }
-}
-if (!defined('PLUGINS_PATH')) {
-    define('PLUGINS_PATH', ABS_PATH . 'oc-content/plugins/');
-}
-if (!function_exists('osc_plugins_path')) {
-    function osc_plugins_path()
-    {
-        return PLUGINS_PATH;
-    }
-}
-require_once ABS_PATH . 'oc-includes/osclass/helpers/hSanitize.php';
-if (!defined('OSC_CACHE_TTL')) {
-    define('OSC_CACHE_TTL', 60);
-}
-require_once ABS_PATH . 'oc-includes/osclass/helpers/hPlugins.php';
-require_once ABS_PATH . 'oc-includes/osclass/helpers/hPreference.php';
-require_once ABS_PATH . 'oc-includes/osclass/helpers/hLocale.php';
-require_once ABS_PATH . 'oc-includes/osclass/helpers/hCache.php'; // User::findByPrimaryKey() reads through the cache
-
-// When the real osc_sendMail() is loaded (as in the full suite), its init_send_mail filter
-// swaps in a mailer that records instead of sending.
-if (class_exists(\PHPMailer\PHPMailer\PHPMailer::class)) {
-    final class HoldTestMailer extends \PHPMailer\PHPMailer\PHPMailer
-    {
-        public function send()
-        {
-            if (!empty($GLOBALS['held_mail_fail'])) {
-                throw new \PHPMailer\PHPMailer\Exception('mail server down');
-            }
-            $GLOBALS['held_mail'][] = array('to' => $this->getToAddresses()[0][0] ?? '', 'body' => $this->Body);
-
-            return true;
-        }
-    }
-    osc_add_filter('init_send_mail', static function () {
-        return new HoldTestMailer(true);
-    });
-}
+$messages = static function (): array {
+    return array_column(Session::getInstance()->_getMessage('pubMessages') ?: array(), 'msg');
+};
+/** The mails with the confirm link, not those to the member. */
+$confirmMails = static function (): array {
+    return array_values(array_filter(TestMailer::$sent, static fn (array $mail): bool => str_contains($mail['body'], 'action=confirm')));
+};
+test_record_mail();
 
 use mindstellar\security\MessageHold;
 use mindstellar\security\SignedPayload;
@@ -152,15 +68,12 @@ harness_section('MessageHold: a guest message waits');
 pin('it is not sent', false, MessageHold::deliver('user_contact', 'Guest@Example.test', $args));
 pin('the member got nothing', array(), $sent);
 pin('one message waits in the queue', 1, $jobs());
-// Another suite file turns on demo mode, which sends no mail at all; the mail pins need mail.
-if (!defined('DEMO')) {
-    pin('one confirm mail went to the typed address', 'Guest@Example.test', $GLOBALS['held_mail'][0]['to'] ?? null);
-    check(
-        'the confirm mail carries the link and none of the typed text',
-        strpos((string) ($GLOBALS['held_mail'][0]['body'] ?? ''), 'action=confirm') !== false
-        && strpos((string) ($GLOBALS['held_mail'][0]['body'] ?? ''), 'still for sale') === false
-    );
-}
+pin('one confirm mail went to the typed address', 'Guest@Example.test', $confirmMails()[0]['to'] ?? null);
+check(
+    'the confirm mail carries the link and none of the typed text',
+    strpos((string) ($confirmMails()[0]['body'] ?? ''), 'action=confirm') !== false
+    && strpos((string) ($confirmMails()[0]['body'] ?? ''), 'still for sale') === false
+);
 
 $heldId = static function () use ($admin): int {
     return (int) $admin->query(
@@ -173,13 +86,11 @@ $tokenOf = static function (string $url): string {
     return (string) ($q['t'] ?? '');
 };
 $firstId = $heldId();
-if (!defined('DEMO')) {
-    pin(
-        'the first message says to check the inbox',
-        'Check your inbox at Guest@Example.test. A message is sent only when you click the link we e-mailed.',
-        end($GLOBALS['held_flash'])
-    );
-}
+pin(
+    'the first message says to check the inbox',
+    'Check your inbox at Guest@Example.test. A message is sent only when you click the link we e-mailed.',
+    $messages()[array_key_last($messages())]
+);
 
 harness_section('MessageHold: a second message from the same address');
 
@@ -191,27 +102,23 @@ pin(
     'Second try',
     MessageHold::preview($tokenOf(MessageHold::confirmUrl($firstId, 'guest@example.test')))['message'] ?? null
 );
-if (!defined('DEMO')) {
-    pin('within the cooldown no second confirm mail', 1, count($GLOBALS['held_mail']));
-    pin(
-        'and the notice says the earlier link still works',
-        'We already e-mailed a link to guest@example.test. That link still works and sends your latest message.',
-        end($GLOBALS['held_flash'])
-    );
-}
+pin('within the cooldown no second confirm mail', 1, count($confirmMails()));
+pin(
+    'and the notice says the earlier link still works',
+    'We already e-mailed a link to guest@example.test. That link still works and sends your latest message.',
+    $messages()[array_key_last($messages())]
+);
 
 // The cooldown has passed.
 $admin->query('DELETE FROM ' . DB_TABLE_PREFIX . "t_key_value WHERE s_group = '" . MessageHold::COOLDOWN_GROUP . "'");
 $args['message'] = 'Third try';
 MessageHold::deliver('user_contact', 'guest@example.test', $args);
 pin('a later message still keeps one job', 1, $jobs());
-if (!defined('DEMO')) {
-    pin('after the cooldown the link is mailed again', 2, count($GLOBALS['held_mail']));
-    check(
-        'and that mail carries the link',
-        strpos((string) ($GLOBALS['held_mail'][1]['body'] ?? ''), 'action=confirm') !== false
-    );
-}
+pin('after the cooldown the link is mailed again', 2, count($confirmMails()));
+check(
+    'and that mail carries the link',
+    strpos((string) ($confirmMails()[1]['body'] ?? ''), 'action=confirm') !== false
+);
 
 harness_section('MessageHold: the link sends it, once');
 
@@ -237,9 +144,7 @@ harness_section('MessageHold: a confirmed browser sends at once');
 pin('the address is now confirmed here', true, MessageHold::verified('GUEST@example.test'));
 pin('the next message goes straight out', true, MessageHold::deliver('user_contact', 'guest@example.test', $args));
 pin('the member got it', 2, count($sent));
-if (!defined('DEMO')) {
-    pin('no new confirm mail', 2, count($GLOBALS['held_mail']));
-}
+pin('no new confirm mail', 2, count($confirmMails()));
 
 harness_section('MessageHold: a message for a member who is gone');
 
@@ -263,43 +168,39 @@ pin('the link is used up', 'gone', MessageHold::confirm($planted));
 
 harness_section('MessageHold: a confirm mail that fails');
 
-if (!defined('DEMO')) {
-    unset($_COOKIE['osc_msg_trust']);
-    $GLOBALS['held_mail_fail'] = true;
-    set_error_handler(static fn () => true, E_USER_WARNING);
-    MessageHold::deliver('user_contact', 'down@example.test', $args);
-    restore_error_handler();
-    $GLOBALS['held_mail_fail'] = false;
-    pin(
-        'shows an error, not the inbox notice',
-        array('We could not send the confirmation e-mail. Please try again later.'),
-        array_slice($GLOBALS['held_flash'], -1)
-    );
-    $mails = count($GLOBALS['held_mail']);
-    MessageHold::deliver('user_contact', 'down@example.test', $args);
-    pin('a retry mails the link at once', $mails + 1, count($GLOBALS['held_mail']));
-}
+unset($_COOKIE['osc_msg_trust']);
+TestMailer::$down = true;
+set_error_handler(static fn () => true, E_USER_WARNING);
+MessageHold::deliver('user_contact', 'down@example.test', $args);
+restore_error_handler();
+TestMailer::$down = false;
+pin(
+    'shows an error, not the inbox notice',
+    array('We could not send the confirmation e-mail. Please try again later.'),
+    array_slice($messages(), -1)
+);
+$mails = count($confirmMails());
+MessageHold::deliver('user_contact', 'down@example.test', $args);
+pin('a retry mails the link at once', $mails + 1, count($confirmMails()));
 
 harness_section('MessageHold: guest confirmation switched off');
 
 unset($_COOKIE['osc_msg_trust']);
 $guestDefault = osc_guest_message_confirm();
 pin('confirmation is on until it is saved off', true, $guestDefault);
-$offBefore = array(count($sent), $jobs(), count($GLOBALS['held_mail']));
+$offBefore = array(count($sent), $jobs(), count($confirmMails()));
 osc_set_preference('guest_message_confirm', '0', 'osclass', 'BOOLEAN');
 osc_reset_preferences();
 pin('the helper reads off', false, osc_guest_message_confirm());
 pin('a guest user message is sent at once', true, MessageHold::deliver('user_contact', 'nobody@example.test', array('message' => 'Straight out') + $args));
 pin('the member got it', $offBefore[0] + 1, count($sent));
 pin('no job was held', $offBefore[1], $jobs());
-pin('no confirm mail went out', $offBefore[2], count($GLOBALS['held_mail']));
-if (!defined('DEMO')) {
-    pin(
-        'a guest message to the site is sent at once too',
-        true,
-        MessageHold::deliver('site_contact', 'nobody@example.test', array('params' => array('to' => 'owner@example.test', 'subject' => 'Hi', 'body' => 'Hello')))
-    );
-}
+pin('no confirm mail went out', $offBefore[2], count($confirmMails()));
+pin(
+    'a guest message to the site is sent at once too',
+    true,
+    MessageHold::deliver('site_contact', 'nobody@example.test', array('params' => array('to' => 'owner@example.test', 'subject' => 'Hi', 'body' => 'Hello')))
+);
 pin('and held nothing', $offBefore[1], $jobs());
 pin('a file from a guest is allowed', null, MessageHold::attachmentError('nobody@example.test', array('path' => '/x')));
 pin('a refused file is still refused', true, MessageHold::attachmentError('nobody@example.test', false) !== null);

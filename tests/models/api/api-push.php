@@ -17,6 +17,7 @@
  *         php tests/run-models.php api-push  (as part of the suite)
  */
 
+require_once __DIR__ . '/../../lib/boot.php';
 require_once __DIR__ . '/../../lib/harness.php';
 require_once __DIR__ . '/../../lib/api-admin-kit.php';
 
@@ -34,23 +35,11 @@ use mindstellar\push\PushSubscriptions;
 use mindstellar\security\AddressGuard;
 use mindstellar\utility\SystemClock;
 
-if (!function_exists('osc_base_url')) {
-    function osc_base_url($with_index = false)
-    {
-        return 'https://example.com/' . ($with_index ? 'index.php' : '');
-    }
-}
-
 $admin = api_admin_boot('osc_models_api_push');
-require_once ABS_PATH . 'oc-includes/osclass/helpers/hSecurity.php';
-require_once ABS_PATH . 'oc-includes/osclass/helpers/hUsers.php';
 $p = DB_TABLE_PREFIX;
 
-$set = static function (string $key, string $value) use ($admin, $p): void {
-    if ((int) $admin->query("SELECT COUNT(*) FROM {$p}t_preference WHERE s_section = 'osclass' AND s_name = '" . $admin->real_escape_string($key) . "'")->fetch_row()[0] === 0) {
-        seed_exec($admin, "INSERT INTO {$p}t_preference VALUES ('osclass', ?, ?, 'BOOLEAN')", 'ss', [$key, $value]);
-    }
-    Preference::getInstance()->replace($key, $value);
+$set = static function (string $key, string $value): void {
+    osc_set_preference($key, $value);
     scratchdb_forget_cache();
     osc_reset_preferences();
 };

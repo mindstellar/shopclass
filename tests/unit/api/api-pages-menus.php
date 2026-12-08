@@ -27,8 +27,6 @@ use mindstellar\pages\PageQuery;
 
 $admin = scratchdb_session('osc_api_pages_menus');
 
-require_once ABS_PATH . 'oc-includes/osclass/helpers/hUtils.php';
-
 seed_locale($admin, 'en_US', 'English');
 seed_locale($admin, 'de_DE', 'Deutsch');
 

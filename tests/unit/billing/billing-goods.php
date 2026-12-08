@@ -18,24 +18,25 @@
  * Usage: php tests/unit/billing/billing-goods.php
  */
 
+require_once __DIR__ . '/../../lib/boot.php';
 require_once __DIR__ . '/../../lib/harness.php';
 require_once __DIR__ . '/../../lib/api-admin-kit.php';
+require_once __DIR__ . '/../../lib/mail-recorder.php';
+require_once __DIR__ . '/../../lib/pay-gateway.php';
 
 use mindstellar\billing\Billing;
-use mindstellar\billing\CallbackResult;
 use mindstellar\billing\CartPricer;
-use mindstellar\billing\CheckoutIntent;
 use mindstellar\billing\GoodsCheckout;
 use mindstellar\billing\Order;
 use mindstellar\billing\OrderLineStore;
 use mindstellar\billing\OrderStore;
-use mindstellar\billing\PaymentGateway;
 use mindstellar\billing\PaymentGatewayRegistry;
 use mindstellar\billing\Receipts;
 use mindstellar\exception\InvalidException;
 use mindstellar\listing\VariantStore;
 
 $admin = api_admin_boot('osc_billing_goods');
+test_record_mail();
 $p     = DB_TABLE_PREFIX;
 
 $locale = seed_locale($admin);
@@ -51,47 +52,7 @@ foreach (['enabled_users' => '1', 'language' => 'en_US', 'currency' => 'USD', 'b
 scratchdb_forget_cache();
 osc_reset_preferences();
 
-final class GoodsFakeGateway implements PaymentGateway
-{
-    public bool $throws = false;
-    public int $calls   = 0;
-
-    public function getId(): string
-    {
-        return 'fake';
-    }
-
-    public function getName(): string
-    {
-        return 'Fake';
-    }
-
-    public function getSupportedCurrencies(): array
-    {
-        return ['USD'];
-    }
-
-    public function isConfigured(): bool
-    {
-        return true;
-    }
-
-    public function createCheckout(Order $order): CheckoutIntent
-    {
-        $this->calls++;
-        if ($this->throws) {
-            throw new RuntimeException('provider down');
-        }
-
-        return CheckoutIntent::redirect('https://pay.example.test/' . $order->getId());
-    }
-
-    public function handleCallback(array $request): CallbackResult
-    {
-        return CallbackResult::ignored('none');
-    }
-}
-$gateway = new GoodsFakeGateway();
+$gateway = new TestPayGateway();
 PaymentGatewayRegistry::getInstance()->register($gateway);
 
 $m      = static fn (float $units): int => (int) round($units * 1000000);

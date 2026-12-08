@@ -13,83 +13,19 @@
  * format JSON prints once, osc_address_text follows the country's order, and the form script is
  * wired to the markup it needs.
  *
- * DB-free; the view renders with stubbed helpers.  Usage: php tests/unit/user/address-form-view.php
+ * DB-backed (the countries); the view renders with the real helpers.  Usage: php tests/unit/user/address-form-view.php
  */
 
-define('ABS_PATH', dirname(__DIR__, 3) . '/');
-
-require ABS_PATH . 'oc-includes/vendor/autoload.php';
+require_once __DIR__ . '/../../lib/boot.php';
 require_once __DIR__ . '/../../lib/harness.php';
-require_once ABS_PATH . 'oc-includes/osclass/helpers/hSanitize.php';
-require_once ABS_PATH . 'oc-includes/osclass/helpers/hUtils.php';
+require_once __DIR__ . '/../../lib/scratchdb.php';
+require_once __DIR__ . '/../../lib/seeds.php';
 
-function _m($text)
-{
-    return $text;
+$admin = scratchdb_session('osc_address_form_view');
+foreach (array('US' => 'United States', 'GB' => 'United Kingdom', 'DE' => 'Germany', 'JP' => 'Japan', 'IE' => 'Ireland', 'ZZ' => 'Nowhere') as $code => $name) {
+    seed_country($admin, $code, $name);
 }
-function osc_get_countries()
-{
-    if (!empty($GLOBALS['one_country'])) {
-        return array(array('pk_c_code' => 'GB', 's_name' => 'United Kingdom'));
-    }
-
-    return array(
-        array('pk_c_code' => 'US', 's_name' => 'United States'),
-        array('pk_c_code' => 'GB', 's_name' => 'United Kingdom'),
-        array('pk_c_code' => 'DE', 's_name' => 'Germany'),
-        array('pk_c_code' => 'JP', 's_name' => 'Japan'),
-        array('pk_c_code' => 'IE', 's_name' => 'Ireland'),
-        array('pk_c_code' => 'ZZ', 's_name' => 'Nowhere'),
-    );
-}
-function osc_base_url($withIndex = false)
-{
-    return 'http://localhost/' . ($withIndex ? 'index.php' : '');
-}
-function osc_assets_url($file = '')
-{
-    return 'http://localhost/oc-includes/assets/' . $file;
-}
-function osc_asset_url_versioned($url)
-{
-    return $url . '?v=1';
-}
-function osc_user_addresses_url()
-{
-    return 'http://localhost/user/addresses';
-}
-function osc_csrf_token_form()
-{
-    return '';
-}
-function osc_show_flash_message()
-{
-}
-function osc_run_hook($hook, ...$args)
-{
-}
-function osc_apply_filter($filter, $value, ...$args)
-{
-    return $filter === 'user_menu_filter' ? array() : $value;
-}
-function osc_logged_user_id()
-{
-    return 1;
-}
-foreach (array('osc_user_dashboard_url', 'osc_user_list_items_url', 'osc_user_alerts_url', 'osc_user_public_profile_url', 'osc_user_profile_url', 'osc_change_user_email_url', 'osc_user_logout_url') as $fn) {
-    eval('function ' . $fn . '(...$a) { return "#"; }');
-}
-foreach (array('osc_is_user_dashboard', 'osc_is_list_items', 'osc_is_list_alerts', 'osc_is_messages_page', 'osc_is_user_profile', 'osc_is_current_page', 'osc_is_change_email_page', 'osc_is_change_password_page', 'osc_is_change_username_page', 'osc_get_osclass_location') as $fn) {
-    eval('function ' . $fn . '(...$a) { return false; }');
-}
-
-// The three address helpers sit together in hUsers.php, which needs the whole app to load.
-$helpers = (string) file_get_contents(ABS_PATH . 'oc-includes/osclass/helpers/hUsers.php');
-$start   = strpos($helpers, 'function osc_address_formats');
-$end     = strpos($helpers, 'function osc_address_picker');
-$start   = strrpos(substr($helpers, 0, (int) $start), '/**');
-$end     = strrpos(substr($helpers, 0, (int) $end), '/**');
-eval(substr($helpers, (int) $start, (int) $end - (int) $start));
+test_sign_in_user(array('pk_i_id' => '1'));
 require_once ABS_PATH . 'oc-includes/osclass/gui/page-fn.php';
 
 $render = static function (string $country): string {
@@ -154,7 +90,7 @@ osc_address_form_script();
 pin('a later call prints nothing', '', ob_get_clean());
 
 $formats = osc_address_formats();
-pin('the formats cover the site countries only', array('US', 'GB', 'DE', 'JP', 'IE', 'ZZ'), array_keys($formats));
+pin('the formats cover the site countries only, listed by country name', array('DE', 'IE', 'JP', 'ZZ', 'GB', 'US'), array_keys($formats));
 pin('a format has the fields the script reads', array('fields', 'required', 'state', 'postcode', 'pattern', 'example'), array_keys($formats['DE']));
 
 pin('osc_address_text puts the German postcode before the city', 'Hauptstr. 1, 10115 Berlin, Germany · +49 30 1234', osc_address_text(array(
@@ -184,19 +120,15 @@ pin('with several countries the form has a Country select', array(1, 0), array(
     substr_count($gb, '<select class="oe-input" id="oe-addr-country"'),
     substr_count($gb, 'type="hidden" name="country"'),
 ));
-$GLOBALS['one_country'] = true;
+$admin->query('DELETE FROM ' . DB_TABLE_PREFIX . "t_country WHERE pk_c_code <> 'GB'");
+osc_cache_flush();
 $one = $render('GB');
 pin('with one country the form sends it hidden and shows no Country box', array(0, 1, true), array(
     substr_count($one, 'id="oe-addr-country"'),
     substr_count($one, 'type="hidden" name="country" value="GB"'),
     str_contains($one, 'data-address-field="postcode"'),
 ));
-unset($GLOBALS['one_country']);
 
-$node = trim((string) shell_exec('command -v node 2>/dev/null'));
-if ($node !== '') {
-    exec(escapeshellarg($node) . ' ' . escapeshellarg(__DIR__ . '/../../js/address-form-js.test.mjs') . ' 2>&1', $nodeOut, $nodeCode);
-    pin('address-form.js passes its stub-DOM tests', 0, $nodeCode);
-}
+test_script('address-form-js', 'address-form.js passes its stub-DOM tests');
 
 exit(harness_result());

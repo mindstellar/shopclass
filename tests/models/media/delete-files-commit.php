@@ -16,31 +16,18 @@
  *         php tests/run-models.php delete-files-commit    (as part of the suite)
  */
 
+require_once __DIR__ . '/../../lib/boot.php';
 require_once __DIR__ . '/../../lib/harness.php';
 require_once __DIR__ . '/../../lib/api-admin-kit.php';
+require_once __DIR__ . '/../../lib/seeds.php';
 
 if (api_admin_isolated(__FILE__)) {
     return;
 }
 
-$dfRoot = sys_get_temp_dir() . '/osc-delete-files-' . getmypid() . '/';
-@mkdir($dfRoot . 'photos/', 0777, true);
-@mkdir($dfRoot . 'avatars/', 0777, true);
-register_shutdown_function(static function () use ($dfRoot): void {
-    foreach (array('photos/', 'avatars/') as $dir) {
-        array_map('unlink', glob($dfRoot . $dir . '*') ?: array());
-        @rmdir($dfRoot . $dir);
-    }
-    @rmdir($dfRoot);
-});
-// Photo paths are read relative to the site root, avatar paths through osc_base_path().
-chdir($dfRoot);
-if (!function_exists('osc_base_path')) {
-    function osc_base_path()
-    {
-        return $GLOBALS['dfRoot'];
-    }
-}
+$dfRoot = ABS_PATH . 'oc-content/uploads/';
+mkdir($dfRoot . 'photos');
+mkdir($dfRoot . 'avatars');
 
 $admin = api_admin_boot('osc_models_delete_files_commit');
 
@@ -63,7 +50,7 @@ Params::init();
 /** A listing with one photo whose four files exist on disk. */
 $listingWithPhoto = static function (?int $userId) use ($admin, $cars, $p, $dfRoot): array {
     $item  = seed_item($admin, $cars, $userId, 'Car');
-    $photo = seed_photo($admin, $item, array('s_name' => 'x', 's_path' => 'photos/'));
+    $photo = seed_photo($admin, $item, array('s_name' => 'x', 's_path' => 'oc-content/uploads/photos/'));
     foreach (array('', '_original', '_thumbnail', '_preview') as $variant) {
         file_put_contents($dfRoot . 'photos/' . $photo . $variant . '.jpg', 'jpg');
     }
@@ -72,7 +59,7 @@ $listingWithPhoto = static function (?int $userId) use ($admin, $cars, $p, $dfRo
 };
 /** An avatar row and its file for $userId. */
 $avatar = static function (int $userId) use ($admin, $p, $dfRoot): string {
-    $id = seed_exec($admin, "INSERT INTO {$p}t_resource (s_owner_type, i_owner_id, s_name, s_extension, s_content_type, s_path, dt_created) VALUES (?, ?, 'a', 'jpg', 'image/jpeg', 'avatars/', NOW())", 'si', array(\mindstellar\model\Resource::OWNER_USER, $userId));
+    $id = seed_resource($admin, \mindstellar\model\Resource::OWNER_USER, $userId, array('s_path' => 'oc-content/uploads/avatars/'));
     file_put_contents($dfRoot . 'avatars/' . $id . '.jpg', 'jpg');
 
     return $dfRoot . 'avatars/' . $id . '.jpg';

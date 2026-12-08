@@ -18,23 +18,11 @@
  *         php tests/run-models.php field-date-roundtrip (as part of the suite)
  */
 
+require_once __DIR__ . '/../../lib/boot.php';
 require_once __DIR__ . '/../../lib/scratchdb.php';
 require_once __DIR__ . '/../../lib/harness.php';
 
 $admin = scratchdb_session('osc_models_field_date_roundtrip');
-
-require_once __DIR__ . '/../../lib/action-standins.php';
-require_once ABS_PATH . 'oc-includes/osclass/helpers/hFields.php';
-if (!function_exists('osc_enqueue_script')) {
-    function osc_enqueue_script($id)
-    {
-    }
-}
-if (!function_exists('osc_enqueue_style')) {
-    function osc_enqueue_style($id)
-    {
-    }
-}
 
 $prefix = DB_TABLE_PREFIX;
 $catId  = seed_category($admin, 'Events');

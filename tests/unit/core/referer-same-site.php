@@ -18,65 +18,21 @@
 
 error_reporting(E_ALL & ~E_DEPRECATED);
 
-define('ABS_PATH', dirname(__DIR__, 3) . '/');
-
-final class Rewrite
-{
-    public static string $ref = '';
-
-    public static function getInstance(): self
-    {
-        return new self();
-    }
-
-    public static function newInstance(): self
-    {
-        return self::getInstance();
-    }
-
-    public function get_http_referer(): string
-    {
-        return self::$ref;
-    }
-}
-
-final class Session
-{
-    public static string $ref = '';
-
-    public static function getInstance(): self
-    {
-        return new self();
-    }
-
-    public static function newInstance(): self
-    {
-        return self::getInstance();
-    }
-
-    public function _getReferer(): string
-    {
-        return self::$ref;
-    }
-}
-
-function osc_base_url($withIndex = false)
-{
-    return 'https://shop.example/';
-}
-
-require ABS_PATH . 'oc-includes/vendor/autoload.php';
+define('WEB_PATH', 'https://shop.example/');
+require_once __DIR__ . '/../../lib/boot.php';
 require_once __DIR__ . '/../../lib/harness.php';
 
 use mindstellar\utility\Utils;
 
-$referer = static function (string $rewrite, string $session, string $header): string {
-    Rewrite::$ref = $rewrite;
-    Session::$ref = $session;
+$referer = static function (string $rewrite, string $session, string $header, string $get = Utils::class . '::getHttpReferer'): string {
+    // As Rewrite::init() reads it from the address of the request.
+    (new ReflectionMethod(Rewrite::class, 'captureHttpReferer'))->invoke(Rewrite::getInstance(), '/contact?http_referer=' . $rewrite);
+    $stored = new ReflectionProperty(Session::class, 'session');
+    $stored->setValue(Session::getInstance(), array('osc_http_referer' => $session));
     $_SERVER['HTTP_REFERER'] = $header;
     Params::init();
 
-    return Utils::getHttpReferer();
+    return $get();
 };
 
 harness_section('which URLs count as this site');
@@ -103,13 +59,7 @@ pin('an off-site Referer header is ignored', '', $referer('', '', 'https://evil.
 pin('a local stored referer is used', 'https://shop.example/s', $referer('', 'https://shop.example/s', ''));
 
 harness_section('osc_get_http_referer() uses the same rule');
-require_once ABS_PATH . 'oc-includes/osclass/helpers/hUtils.php';
-Rewrite::$ref = 'https://evil.example/phish';
-Session::$ref = '';
-$_SERVER['HTTP_REFERER'] = '';
-Params::init();
-pin('an off-site ?http_referer= is ignored', '', osc_get_http_referer());
-Rewrite::$ref = 'https://shop.example/a';
-pin('a local one is used', 'https://shop.example/a', osc_get_http_referer());
+pin('an off-site ?http_referer= is ignored', '', $referer('https://evil.example/phish', '', '', 'osc_get_http_referer'));
+pin('a local one is used', 'https://shop.example/a', $referer('https://shop.example/a', '', '', 'osc_get_http_referer'));
 
 exit(harness_result());

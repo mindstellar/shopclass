@@ -23,36 +23,18 @@
 
 error_reporting(E_ALL & ~E_DEPRECATED);
 
-define('ABS_PATH', dirname(__DIR__, 3) . '/');
-
+require_once __DIR__ . '/../../lib/boot.php';
 require_once __DIR__ . '/../../lib/harness.php';
-require_once __DIR__ . '/../../lib/stubs.php';
 require_once __DIR__ . '/../../lib/fake-s3.php';
-require_once ABS_PATH . 'oc-includes/vendor/autoload.php';
 
 use AsyncAws\S3\S3Client;
 use mindstellar\backup\BackupBucket;
 use mindstellar\backup\BackupStore;
+use mindstellar\database\Connection;
 use mindstellar\storage\S3Storage;
 use Symfony\Component\HttpClient\Exception\TimeoutException;
 use Symfony\Component\HttpClient\MockHttpClient;
 use Symfony\Component\HttpClient\Response\MockResponse;
-
-$GLOBALS['prefs'] = array();
-function osc_get_preference($key, $section = 'osclass')
-{
-    return $GLOBALS['prefs'][$key] ?? '';
-}
-function osc_set_preference($key, $value = '', $section = 'osclass', $type = 'STRING')
-{
-    $GLOBALS['prefs'][$key] = $value;
-
-    return true;
-}
-function osc_job_stats($type = null)
-{
-    return array('pending' => 0, 'running' => 0);
-}
 
 BackupBucket::useBase('https://www.example.com/');
 $ownFolder = 'www.example.com-2a0b0c8e';
@@ -347,13 +329,13 @@ foreach (array(403, 404, 301) as $code) {
 }
 $open = 200;
 
-$GLOBALS['prefs']['storage_s3_bucket'] = 'shop-backups';
+osc_set_preference('storage_s3_bucket', 'shop-backups');
 pin('the check flags this bucket when it answers', true, BackupBucket::checkPublic($vhost, 'k.zip'));
-pin('...by its label', BackupBucket::label(), $GLOBALS['prefs'][BackupBucket::PUBLIC_FLAG]);
+pin('...by its label', BackupBucket::label(), Preference::getInstance()->findValueByName(BackupBucket::PUBLIC_FLAG));
 pin('...so the page warns', true, BackupBucket::flaggedPublic());
-$GLOBALS['prefs']['storage_s3_bucket'] = 'other-bucket';
+osc_set_preference('storage_s3_bucket', 'other-bucket');
 pin('...but not once backups go to another bucket', false, BackupBucket::flaggedPublic());
-$GLOBALS['prefs']['storage_s3_bucket'] = 'shop-backups';
+osc_set_preference('storage_s3_bucket', 'shop-backups');
 $open = 403;
 pin('a later private answer clears the flag', false, BackupBucket::checkPublic($vhost, 'k.zip'));
 pin('...so the page does not warn', false, BackupBucket::flaggedPublic());
@@ -396,11 +378,22 @@ harness_section('The bucket needs a site address that is set, not taken from the
 
 $fake = new S3Storage(array('endpoint' => 'https://s3.example', 'bucket' => 'b', 'client' => new FakeS3Client()));
 BackupBucket::use($fake);
-BackupBucket::useBase(null);
+BackupBucket::useBase('');
 pin('with no WEB_PATH there is no bucket', null, BackupBucket::adapter());
 pin('...and the page and the command line say why', 'Set WEB_PATH in config.php or the environment to use the bucket.', BackupBucket::addressProblem());
+// No job waits in the queue.
+(new ReflectionProperty(Connection::class, 'shared'))->setValue(null, new class () extends Connection {
+    public function __construct()
+    {
+    }
+
+    public function select(string $sql, array $params = array()): array
+    {
+        return array();
+    }
+});
 pin('...as does a backup started for the bucket', BackupBucket::addressMessage(), \mindstellar\backup\BackupService::startBackup('database', 'bucket'));
-define('WEB_PATH', 'https://shop.example.com/');
+BackupBucket::useBase(null);
 pin('a WEB_PATH from config.php gives the bucket', $fake, BackupBucket::adapter());
 pin('...with nothing to complain about', '', BackupBucket::addressProblem());
 define('OSC_WEB_PATH_FROM_REQUEST', true);

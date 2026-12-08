@@ -17,17 +17,9 @@
  *         php tests/run-models.php usersignin  (as part of the suite)
  */
 
-if (!function_exists('_m')) {
-    function _m($text)
-    {
-        return $text;
-    }
-}
-
-require_once __DIR__ . '/../../lib/scratchdb.php';
+require_once __DIR__ . '/../../lib/boot.php';
+require_once __DIR__ . '/../../lib/seeds.php';
 require_once __DIR__ . '/../../lib/harness.php';
-require_once dirname(__DIR__, 3) . '/oc-includes/osclass/helpers/hSecurity.php';
-require_once dirname(__DIR__, 3) . '/oc-includes/osclass/helpers/hValidate.php';
 
 use mindstellar\auth\AdminPassword;
 use mindstellar\auth\AuthStamp;
@@ -38,16 +30,6 @@ use mindstellar\exception\InvalidException;
 use mindstellar\security\LoginThrottle;
 
 $admin = scratchdb_session('osc_models_usersignin');
-if (!defined('PLUGINS_PATH')) {
-    define('PLUGINS_PATH', ABS_PATH . 'oc-content/plugins/');
-}
-if (!function_exists('osc_plugins_path')) {
-    function osc_plugins_path()
-    {
-        return PLUGINS_PATH;
-    }
-}
-require_once ABS_PATH . 'oc-includes/osclass/helpers/hPlugins.php';
 $p     = DB_TABLE_PREFIX;
 
 $uma  = seed_user($admin, 'uma', 'uma@example.test');
@@ -142,7 +124,7 @@ pin('so is a suspended one', SignIn::DISABLED, SignIn::attempt('uma', 'right-pas
 $admin->query("UPDATE {$p}t_user SET b_enabled = 1 WHERE pk_i_id = $uma");
 scratchdb_forget_cache();
 
-$admin->query("INSERT INTO {$p}t_ban_rule (s_name, s_ip, s_email) VALUES ('test', '', 'uma@example.test')");
+seed_ban_rule($admin, 'test', '', 'uma@example.test');
 scratchdb_forget_cache();
 $fired  = [];
 $banned = SignIn::attempt('uma', 'right-password');
@@ -247,12 +229,6 @@ check('the reset form stores the password through AccountService::resetPassword(
     && !str_contains($login, 'osc_hash_password(') && !str_contains($login, 'SignOut::'));
 
 harness_section('asking for a reset link');
-if (!function_exists('osc_forgot_user_password_confirm_url')) {
-    function osc_forgot_user_password_confirm_url($id, $code)
-    {
-        return 'http://localhost/forgot/' . $id . '/' . $code;
-    }
-}
 $resetMails  = [];
 $resetListen = static function ($user, $url) use (&$resetMails): void {
     $resetMails[] = [(int) $user['pk_i_id'], $url];
@@ -261,7 +237,7 @@ osc_add_hook('hook_email_user_forgot_password', $resetListen);
 $accounts = new \mindstellar\user\AccountService();
 check('an enabled account is sent a link', $accounts->requestPasswordReset('uma@example.test'));
 pin('...once, to that account, with the link its new code makes', [1, $uma, true], [
-    count($resetMails), $resetMails[0][0] ?? null, $row()['s_pass_code'] !== null && str_starts_with((string) ($resetMails[0][1] ?? ''), 'http://localhost/forgot/' . $uma . '/'),
+    count($resetMails), $resetMails[0][0] ?? null, $row()['s_pass_code'] !== null && str_starts_with((string) ($resetMails[0][1] ?? ''), 'http://localhost/index.php?page=login&action=forgot&userId=' . $uma . '&code='),
 ]);
 $admin->query("UPDATE {$p}t_user SET b_enabled = 0 WHERE pk_i_id = $uma");
 scratchdb_forget_cache();
@@ -278,22 +254,6 @@ pin('a refused sign-up keeps the form, escaped and trimmed as before, and never 
 Session::getInstance()->_clearVariables();
 
 harness_section('an admin edit with a new password');
-if (!function_exists('osc_base_url')) {
-    function osc_base_url($withIndex = false)
-    {
-        return 'http://localhost/';
-    }
-}
-foreach (['OSC_CACHE_TTL' => 60, 'OC_ADMIN' => false] as $constName => $constValue) {
-    if (!defined($constName)) {
-        define($constName, $constValue);
-    }
-}
-require_once ABS_PATH . 'oc-includes/osclass/helpers/hSanitize.php';
-foreach (['hLocale', 'hCache', 'hUsers'] as $helper) {
-    require_once ABS_PATH . "oc-includes/osclass/helpers/$helper.php";
-}
-require_once ABS_PATH . 'oc-includes/osclass/utils.php';
 $edit = static function (array $params) use ($uma) {
     foreach (['s_name' => 'Uma', 's_email' => 'uma@example.test', 's_username' => 'uma'] + $params as $key => $value) {
         Params::setParam($key, $value);
@@ -327,7 +287,7 @@ $stamp = AuthStamp::of($row());
 pin('a user: the stamp goes up, then the action runs with the id', [true, $stamp + 1, [SignOut::USER_HOOK . ':' . $uma]], [SignOut::everywhereUser($uma), AuthStamp::of($row()), $fired]);
 $fired = [];
 pin('an unknown user is not signed out, and nothing runs', [false, []], [SignOut::everywhereUser(999999), $fired]);
-$admin->query("INSERT INTO {$p}t_admin (s_name, s_username, s_password, s_email) VALUES ('Boss', 'boss', 'x', 'boss@example.test')");
+seed_admin($admin, 'boss');
 $adminId = (int) $admin->insert_id;
 $fired   = [];
 pin('an admin the same, with its own action', [true, [SignOut::ADMIN_HOOK . ':' . $adminId]], [SignOut::everywhereAdmin($adminId), $fired]);

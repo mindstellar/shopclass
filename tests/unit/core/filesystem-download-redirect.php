@@ -18,16 +18,10 @@
 
 error_reporting(E_ALL & ~E_DEPRECATED);
 
-define('ABS_PATH', dirname(__DIR__, 3) . '/');
 define('OSCLASS_VERSION', '0');
 
-require ABS_PATH . 'oc-includes/vendor/autoload.php';
+require_once __DIR__ . '/../../lib/boot.php';
 require_once __DIR__ . '/../../lib/harness.php';
-
-function osc_base_url()
-{
-    return 'http://localhost/';
-}
 
 $dir = sys_get_temp_dir() . '/osc_dl_redirect_' . getmypid() . '/';
 @mkdir($dir, 0700, true);

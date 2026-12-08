@@ -31,42 +31,8 @@
  * Usage:  php tests/unit/admin/admin-editor-components.php
  */
 
-if (!defined('ABS_PATH')) {
-    define('ABS_PATH', dirname(__DIR__, 3) . DIRECTORY_SEPARATOR);
-}
-
-require_once dirname(__DIR__, 3) . '/oc-includes/vendor/autoload.php';
+require_once __DIR__ . '/../../lib/boot.php';
 require_once __DIR__ . '/../../lib/harness.php';
-require_once ABS_PATH . 'oc-includes/osclass/helpers/hSanitize.php';
-
-require_once __DIR__ . '/../../lib/stubs.php';
-
-if (!class_exists('Params')) {
-    class Params
-    {
-        public static function getParam($key, $a = false, $b = true)
-        {
-            return $GLOBALS['params'][$key] ?? '';
-        }
-    }
-}
-
-function osc_admin_base_url($index = false)
-{
-    return 'https://example.test/oc-admin/index.php';
-}
-
-function osc_base_url($index = false)
-{
-    return 'https://example.test/' . ($index ? 'index.php' : '');
-}
-
-require_once ABS_PATH . 'oc-includes/classes/admin/ui/Field.php';
-require_once ABS_PATH . 'oc-includes/classes/admin/ui/Form.php';
-require_once ABS_PATH . 'oc-includes/classes/admin/ui/Editor.php';
-require_once ABS_PATH . 'oc-includes/classes/admin/ui/Picker.php';
-require_once ABS_PATH . 'oc-includes/classes/admin/ui/PhotoGrid.php';
-require_once ABS_PATH . 'oc-includes/osclass/helpers/hAdminUi.php';
 
 /** Capture what a helper prints. */
 function render(callable $fn): string
@@ -115,11 +81,11 @@ $shell = render(static function () {
     echo '<p>rail</p>';
     osc_admin_editor_close(array(
         array('label' => 'Save changes', 'type' => 'submit', 'variant' => 'primary'),
-        array('label' => 'Back to pages', 'url' => 'https://example.test/back', 'variant' => 'dim'),
+        array('label' => 'Back to pages', 'url' => 'http://localhost/back', 'variant' => 'dim'),
     ));
 });
 
-emits('opens the form with its id and class', $shell, '<form action="https://example.test/oc-admin/index.php"'
+emits('opens the form with its id and class', $shell, '<form action="http://localhost/oc-admin/index.php"'
     . ' method="post" id="item-form" class="page-editor">');
 emits('posts the page it routes to', $shell, '<input type="hidden" name="page" value="pages"/>');
 emits('posts the action it routes to', $shell, '<input type="hidden" name="action" value="edit_post"/>');
@@ -143,7 +109,7 @@ emits('carries the live region the count is written into', $shell,
     '<p class="form-actions-status" role="status" aria-live="polite"></p>');
 emits('the primary is a submit', $shell, '<button type="submit" class="btn btn-sm btn-submit">Save changes</button>');
 emits('and the way out is a link, not history.go', $shell,
-    '<a class="btn btn-sm btn-dim" href="https://example.test/back">Back to pages</a>');
+    '<a class="btn btn-sm btn-dim" href="http://localhost/back">Back to pages</a>');
 
 $plain = render(static function () {
     osc_admin_editor_open(array('page' => 'pages', 'action' => 'edit_post'));
@@ -204,8 +170,8 @@ $panel = render(static function () {
             array('label' => 'Address', 'value' => '/page/about-us', 'mono' => true),
         ),
         'body_html' => '<div class="osc-publish-expiry">expiry</div>',
-        'actions'   => array(array('label' => 'Deactivate', 'url' => 'https://example.test/off')),
-        'danger'    => array(array('label' => 'Block', 'url' => 'https://example.test/block')),
+        'actions'   => array(array('label' => 'Deactivate', 'url' => 'http://localhost/off')),
+        'danger'    => array(array('label' => 'Block', 'url' => 'http://localhost/block')),
     ));
 });
 
@@ -223,12 +189,12 @@ emits('a mono row says so', $panel, '<dd class="osc-mono">/page/about-us</dd>');
 emits('the body slot lands between the rows and the actions', $panel,
     '</dl><div class="osc-publish-expiry">expiry</div><div class="osc-publish-actions">');
 emits('routine actions are secondary', $panel,
-    '<a class="btn btn-sm btn-secondary" href="https://example.test/off">Deactivate</a>');
+    '<a class="btn btn-sm btn-secondary" href="http://localhost/off">Deactivate</a>');
 emits('destructive ones sit apart, after the rule', $panel, '<div class="osc-publish-danger">');
 // Not Bootstrap's .btn-outline-danger: that class paints from a colour nothing re-points
 // per theme, and measures 2.86:1 on a dark card.
 emits('and are drawn on the theme\'s own danger colour', $panel,
-    '<a class="btn btn-sm osc-btn-danger" href="https://example.test/block">Block</a>');
+    '<a class="btn btn-sm osc-btn-danger" href="http://localhost/block">Block</a>');
 omits('the panel never carries a second Save', $panel, 'type="submit"');
 divs_balance('every div the panel opens is closed', $panel);
 
@@ -363,8 +329,8 @@ harness_section('the user picker');
 $userPick = render(static function () {
     osc_admin_user_picker(array(
         'user'   => array('name' => 'Ada Lovelace', 'email' => 'ada@example.test',
-                          'url' => 'https://example.test/u/3'),
-        'source' => 'https://example.test/oc-admin/index.php?page=ajax&action=userajax',
+                          'url' => 'http://localhost/u/3'),
+        'source' => 'http://localhost/oc-admin/index.php?page=ajax&action=userajax',
         'fields' => array('name' => 'contactName', 'email' => 'contactEmail'),
     ));
 });
@@ -373,18 +339,18 @@ emits('a matched account is a card', $userPick, '<div class="osc-user-card">');
 emits('naming the user', $userPick, '<span class="osc-user-card-name">Ada Lovelace</span>');
 emits('and the e-mail the save matches on', $userPick,
     '<span class="osc-user-card-mail">ada@example.test</span>');
-emits('with a way through to the account', $userPick, 'href="https://example.test/u/3"');
+emits('with a way through to the account', $userPick, 'href="http://localhost/u/3"');
 emits('the search is a field like the ones it fills', $userPick,
     '<input type="text" id="userPicker" class="input-text field-text osc-user-search"');
 emits('bound to the shared autocomplete', $userPick, 'data-osc-user-search="1"');
-emits('carrying its endpoint', $userPick, 'data-osc-user-source="https://example.test/oc-admin/index.php?page=ajax&amp;action=userajax"');
+emits('carrying its endpoint', $userPick, 'data-osc-user-source="http://localhost/oc-admin/index.php?page=ajax&amp;action=userajax"');
 emits('and the fields a pick fills', $userPick,
     'data-osc-user-fields="{&quot;name&quot;:&quot;contactName&quot;,&quot;email&quot;:&quot;contactEmail&quot;}"');
 omits('the search itself posts nothing', $userPick, 'name="userPicker"');
 divs_balance('every div the picker opens is closed', $userPick);
 
 $noUser = render(static function () {
-    osc_admin_user_picker(array('user' => null, 'source' => 'https://example.test/u'));
+    osc_admin_user_picker(array('user' => null, 'source' => 'http://localhost/u'));
 });
 omits('no matching account draws no card', $noUser, 'osc-user-card');
 emits('but still offers the search', $noUser, 'data-osc-user-search');
@@ -405,9 +371,9 @@ $photoOpts = array(
     'max'        => 4,
     'max_size'   => 2097152,
     'extensions' => 'gif,jpg,png',
-    'upload_url' => 'https://example.test/index.php?page=ajax&action=ajax_upload',
-    'delete_url' => 'https://example.test/index.php?page=ajax&action=delete_image',
-    'temp_url'   => 'https://example.test/oc-content/uploads/temp/',
+    'upload_url' => 'http://localhost/index.php?page=ajax&action=ajax_upload',
+    'delete_url' => 'http://localhost/index.php?page=ajax&action=delete_image',
+    'temp_url'   => 'http://localhost/oc-content/uploads/temp/',
     'secret'     => 'sekrit42',
     'cover'      => true,
 );
@@ -422,7 +388,7 @@ emits('one tile per attached photo, keyed by what the delete endpoint authorises
     '<div class="osc-photo" role="listitem" data-osc-photo data-id="101" data-item="42"'
     . ' data-code="abc123" data-secret="sekrit42" data-label="101.jpg">');
 emits('each tile shows the stored thumbnail', $photos,
-    'src="https://example.test/oc-content/uploads/0/101_thumbnail.jpg"');
+    'src="http://localhost/oc-content/uploads/0/101_thumbnail.jpg"');
 emits('the first photo is the cover', $photos, '<span class="osc-photo-cover">Cover</span>');
 pin('and only the first', 1, substr_count($photos, '<span class="osc-photo-cover">'));
 emits('every tile can be removed', $photos, 'class="osc-photo-remove" data-osc-photo-remove');
@@ -432,11 +398,11 @@ emits('the no-JavaScript upload keeps its posted name', $photos,
     '<input type="file" name="photos[]" accept=".gif,.jpg,.png" multiple />');
 emits('the count line says where the ceiling is', $photos, '>2 of 4 photos.</span>');
 emits('the endpoints and limits ride on the container, not in a script', $photos,
-    'data-upload-url="https://example.test/index.php?page=ajax&amp;action=ajax_upload"');
+    'data-upload-url="http://localhost/index.php?page=ajax&amp;action=ajax_upload"');
 emits('...including the delete endpoint', $photos,
-    'data-delete-url="https://example.test/index.php?page=ajax&amp;action=delete_image"');
+    'data-delete-url="http://localhost/index.php?page=ajax&amp;action=delete_image"');
 emits('...the folder a staged photo is served from', $photos,
-    'data-temp-url="https://example.test/oc-content/uploads/temp/"');
+    'data-temp-url="http://localhost/oc-content/uploads/temp/"');
 emits('...the size a file may not pass', $photos, 'data-max-size="2097152"');
 emits('...and the extensions it may have', $photos, 'data-extensions="gif,jpg,png"');
 divs_balance('every div the grid opens is closed', $photos);
@@ -459,7 +425,7 @@ $staged = render(static function () use ($photoOpts) {
 emits('carries the name the save reads it by', $staged,
     '<input type="hidden" name="ajax_photos[]" value="auto_qqfile_one.jpg" />');
 emits('and is drawn from the staging folder', $staged,
-    'src="https://example.test/oc-content/uploads/temp/auto_qqfile_one.jpg"');
+    'src="http://localhost/oc-content/uploads/temp/auto_qqfile_one.jpg"');
 emits('it is removed by that name, not by a row id', $staged, 'data-temp="auto_qqfile_one.jpg"');
 
 harness_section('choosing the cover');
@@ -594,7 +560,7 @@ $full = render(static function () {
     osc_admin_panel_open('Full', array(
         'subtitle'    => 's',
         'hint'        => array('h', array('text' => 'e', 'state' => 'error')),
-        'actions'     => array(array('label' => 'Go', 'url' => 'https://example.test/go')),
+        'actions'     => array(array('label' => 'Go', 'url' => 'http://localhost/go')),
         'collapsible' => true,
     ));
     osc_admin_panel_close();
@@ -630,7 +596,7 @@ $theme = (string)file_get_contents(ABS_PATH . 'oc-admin/themes/modern/parts/ui.p
 foreach (array('osc_admin_panel_open', 'osc_admin_panel_close', 'osc_admin_page_head') as $fn) {
     check($fn . ' is defined only in core', strpos($theme, 'function ' . $fn . '(') === false);
 }
-check('the stock theme renders its page head through the core copy', (new ReflectionFunction('osc_admin_page_head'))->getFileName() === ABS_PATH . 'oc-includes/osclass/helpers/hAdminUi.php');
+check('the stock theme renders its page head through the core copy', (new ReflectionFunction('osc_admin_page_head'))->getFileName() === realpath(ABS_PATH . 'oc-includes/osclass/helpers/hAdminUi.php'));
 
 exit(harness_result());
 

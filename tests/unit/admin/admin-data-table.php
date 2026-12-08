@@ -17,33 +17,20 @@
 
 declare(strict_types=1);
 
-if (!defined('ABS_PATH')) {
-    define('ABS_PATH', dirname(__DIR__, 3) . DIRECTORY_SEPARATOR);
-}
-if (!defined('OC_ADMIN')) {
-    define('OC_ADMIN', true);
-}
+define('OC_ADMIN', true);
 
-$GLOBALS['filter_calls'] = array();
-
-/** Records each call and adds the class a plugin would. */
-function osc_apply_filter($hook, $content = '', ...$args)
-{
-    if ($hook === 'datatable_user_class') {
-        $GLOBALS['filter_calls'][] = $args;
-        $content[]                 = 'status-border';
-    }
-
-    return $content;
-}
-
-require_once dirname(__DIR__, 3) . '/oc-includes/vendor/autoload.php';
+require_once __DIR__ . '/../../lib/boot.php';
 require_once __DIR__ . '/../../lib/harness.php';
-require_once __DIR__ . '/../../lib/admin-ui-stubs.php';
-require_once ABS_PATH . 'oc-includes/osclass/helpers/hSanitize.php';
-require_once __DIR__ . '/../../lib/stubs.php';
 require_once ABS_PATH . 'oc-admin/themes/modern/parts/ui.php';
-require_once ABS_PATH . 'oc-includes/osclass/helpers/hAdminUi.php';
+
+// Records each call and adds the class a plugin would.
+$filterCalls = array();
+osc_add_filter('datatable_user_class', static function ($classes, ...$args) use (&$filterCalls) {
+    $filterCalls[] = $args;
+    $classes[]     = 'status-border';
+
+    return $classes;
+});
 
 function data_table_html(array $aData, array $opts = array()): string
 {
@@ -134,8 +121,8 @@ $raw = array(array('fk_i_user_id' => 7));
 data_table_html($aData, array(
     'row_class' => static fn ($key, $row) => osc_apply_filter('datatable_user_class', array(), $raw[$key], $row),
 ));
-check('the filter fires once per row', count($GLOBALS['filter_calls']) === 1);
-check('the filter gets the raw row, then the row', $GLOBALS['filter_calls'][0] === array($raw[0], $aData['aRows'][0]));
+check('the filter fires once per row', count($filterCalls) === 1);
+check('the filter gets the raw row, then the row', $filterCalls[0] === array($raw[0], $aData['aRows'][0]));
 
 harness_section('wrapper');
 $html = squeeze(data_table_html($aData, array('wrap_id' => 'email-templates', 'class' => 'plugins-table')));

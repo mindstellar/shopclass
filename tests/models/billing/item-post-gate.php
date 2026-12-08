@@ -16,6 +16,7 @@
  *         php tests/run-models.php item-post-gate   (as part of the suite)
  */
 
+require_once __DIR__ . '/../../lib/boot.php';
 require_once __DIR__ . '/../../lib/harness.php';
 require_once __DIR__ . '/../../lib/api-admin-kit.php';
 
@@ -23,50 +24,9 @@ if (api_admin_isolated(__FILE__)) {
     return;
 }
 
-// URL helpers carry their arguments, so a redirect target can be pinned.
-if (!function_exists('osc_core_url')) {
-    function osc_core_url($name, $args = [])
-    {
-        return WEB_PATH . 'route/' . $name . ($args ? '?' . http_build_query($args) : '');
-    }
-}
-if (!function_exists('osc_locate_template')) {
-    function osc_locate_template($names, $fallback = '')
-    {
-        return $fallback;
-    }
-}
-if (!function_exists('osc_item_post_url')) {
-    function osc_item_post_url()
-    {
-        return osc_core_url('item_new');
-    }
-}
-if (!function_exists('osc_user_list_items_url')) {
-    function osc_user_list_items_url($page = '', $typeItem = '')
-    {
-        return osc_core_url('user_items');
-    }
-}
-if (!function_exists('osc_search_category_url')) {
-    function osc_search_category_url()
-    {
-        return osc_core_url('search_category');
-    }
-}
-
 $_SESSION = [];
 $admin = api_admin_boot('osc_models_item_post_gate');
 scratchdb_pin_site_mode($admin, 'classifieds');
-require_once ABS_PATH . 'oc-includes/osclass/helpers/hMessages.php';
-require_once ABS_PATH . 'oc-includes/osclass/helpers/hSecurity.php';
-require_once ABS_PATH . 'oc-includes/osclass/helpers/hUsers.php';
-if (!function_exists('_mn')) {
-    function _mn($single, $plural, $count)
-    {
-        return $count === 1 ? $single : $plural;
-    }
-}
 
 use mindstellar\billing\Billing;
 
@@ -143,9 +103,8 @@ $fields = static fn (array $extra = []): array => $extra + [
 
 /** One request to the post form; what it exported, where it redirected and what it flashed. */
 $drive = static function (string $action, array $post = []) use ($signIn): array {
-    $csrf  = new \mindstellar\security\Csrf();
     $_GET  = $_REQUEST = ['page' => 'item', 'action' => $action];
-    $_POST = $post === [] ? [] : $post + ['CSRFName' => $csrf->getCsrfTokenName(), 'CSRFToken' => $csrf->getCsrfTokenValue()];
+    $_POST = $post === [] ? [] : $post + test_csrf_fields();
     $_SERVER['REQUEST_METHOD'] = $post === [] ? 'GET' : 'POST';
     Params::init();
     View::getInstance()->_erase('listingPostQuote');
@@ -239,7 +198,7 @@ Session::getInstance()->_dropMessage('pubMessages');
 harness_section('posting within the limit');
 $signIn(seed_user($admin, 'bob', 'bob@example.test'));
 $within = $drive('item_add_post', $fields(['contactEmail' => 'bob@example.test']));
-pin('a seller in quota goes to the category page', osc_core_url('search_category'), $within['redirect']);
+pin('a seller in quota goes to the category page', osc_search_url(['sCategory' => $cat]), $within['redirect']);
 check('with the published notice', $flashed($within, 'Your listing has been published'));
 pin('item_post_redirect_url saw it once', 1, $redirects);
 

@@ -17,8 +17,8 @@
  * wrong" is worthless the moment it cries wolf, and the shapes below all look different while
  * meaning the same thing.
  *
- * Needs a database. Usage:
- *   DRIFT_DB_HOST=127.0.0.1 DRIFT_DB_USER=root DRIFT_DB_PASS=root php tests/unit/database/schema-doctor.php
+ * Needs the scratch database (see tests/lib/scratchdb.php).
+ * Usage: php tests/unit/database/schema-doctor.php
  */
 
 error_reporting(E_ALL & ~E_DEPRECATED);
@@ -35,21 +35,10 @@ use mindstellar\database\SchemaDoctor;
 $host = getenv('DRIFT_DB_HOST') ?: '127.0.0.1';
 $user = getenv('DRIFT_DB_USER') ?: 'root';
 $pass = getenv('DRIFT_DB_PASS') ?: 'root';
-$port = (int) (getenv('DRIFT_DB_PORT') ?: 3306);
+$port = (int) (getenv('DRIFT_DB_PORT') ?: 33061);
 $db   = 'shopclass_doctor_' . getmypid();
 
-// mysqli throws rather than setting connect_errno under the default error mode, so the
-// "no database here" case has to be caught, not tested for.
-try {
-    $root = @new mysqli($host, $user, $pass, '', $port);
-} catch (Throwable $e) {
-    fwrite(STDERR, 'SKIP: no database (' . $e->getMessage() . ")\n");
-    exit(0);
-}
-if ($root->connect_errno) {
-    fwrite(STDERR, "SKIP: no database ({$root->connect_error})\n");
-    exit(0);
-}
+$root = new mysqli($host, $user, $pass, '', $port);
 $root->query('DROP DATABASE IF EXISTS `' . $db . '`');
 $root->query('CREATE DATABASE `' . $db . '`');
 $root->select_db($db);

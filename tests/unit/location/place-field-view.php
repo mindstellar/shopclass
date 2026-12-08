@@ -12,29 +12,17 @@
  * The Location field: combobox wiring, ids derived from the id option, escaping, the refused-save
  * message, the hint by setting, and which place wins (refused form, listing, saved place).
  *
- * DB-free.  Usage: php tests/unit/location/place-field-view.php
+ * Usage: php tests/unit/location/place-field-view.php
  */
 
-define('ABS_PATH', dirname(__DIR__, 3) . '/');
-
-require ABS_PATH . 'oc-includes/vendor/autoload.php';
+require_once __DIR__ . '/../../lib/boot.php';
 require_once __DIR__ . '/../../lib/harness.php';
-require_once ABS_PATH . 'oc-includes/osclass/helpers/hSanitize.php';
-
-function __($text)
-{
-    return $text;
-}
-function _m($text)
-{
-    return $text;
-}
-function osc_location_name(string $type, $id, string $fallback = ''): string
-{
-    return $fallback;
-}
+require_once __DIR__ . '/../../lib/scratchdb.php';
 
 use mindstellar\location\PlaceField;
+
+scratchdb_session('osc_place_field_view');
+osc_set_preference('language', 'en_US');
 
 $empty = PlaceField::compose(array('cityId' => '', 'city' => '', 'regionId' => '', 'region' => '', 'countryId' => '', 'country' => ''), null, null);
 $kept  = static fn (array $over): array => $over + array('cityId' => '', 'city' => '', 'regionId' => '', 'region' => '', 'countryId' => '', 'country' => '');

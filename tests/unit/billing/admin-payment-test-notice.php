@@ -14,12 +14,12 @@
  * Usage: php tests/unit/billing/admin-payment-test-notice.php
  */
 
+require_once __DIR__ . '/../../lib/boot.php';
 require_once __DIR__ . '/../../lib/harness.php';
 require_once __DIR__ . '/../../lib/api-admin-kit.php';
 
 $admin = api_admin_boot('osc_admin_pay_test_notice');
 seed_locale($admin);
-require_once ABS_PATH . 'oc-includes/osclass/helpers/hBilling.php';
 
 $at = static fn (string $page, string $action = '', string $id = ''): string => osc_admin_payment_test_notice(array('page' => $page, 'action' => $action, 'id' => $id));
 

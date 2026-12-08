@@ -16,13 +16,7 @@
  *         php tests/run-models.php public-form-flows      (as part of the suite)
  */
 
-if (!function_exists('_m')) {
-    function _m($text)
-    {
-        return $text;
-    }
-}
-
+require_once __DIR__ . '/../../lib/boot.php';
 require_once __DIR__ . '/../../lib/scratchdb.php';
 require_once __DIR__ . '/../../lib/harness.php';
 
@@ -30,44 +24,6 @@ use mindstellar\exception\InvalidException;
 use mindstellar\listing\ListingMailService;
 
 $admin = scratchdb_session('osc_models_public_form_flows');
-require_once __DIR__ . '/../../lib/action-standins.php';
-foreach (array('hMessages', 'hUtils') as $helper) {
-    require_once ABS_PATH . 'oc-includes/osclass/helpers/' . $helper . '.php';
-}
-// hDefines.php cannot be required here, so the real return-path reader is lifted out of it.
-if (!function_exists('osc_login_return_path')) {
-    eval(harness_method_source(ABS_PATH . 'oc-includes/osclass/helpers/hDefines.php', 'osc_login_return_path'));
-}
-if (!function_exists('osc_user_login_url')) {
-    function osc_user_login_url($return = '')
-    {
-        return \mindstellar\auth\SignIn::linkWithReturn(osc_base_url() . 'index.php?page=login', (string) $return);
-    }
-}
-if (!function_exists('osc_register_account_url')) {
-    function osc_register_account_url($return = '')
-    {
-        return \mindstellar\auth\SignIn::linkWithReturn(osc_base_url() . 'index.php?page=register', (string) $return);
-    }
-}
-if (!function_exists('osc_user_profile_url')) {
-    function osc_user_profile_url()
-    {
-        return osc_base_url() . 'index.php?page=user&action=profile';
-    }
-}
-if (!function_exists('osc_change_user_email_confirm_url')) {
-    function osc_change_user_email_confirm_url($userId, $code)
-    {
-        return osc_base_url() . 'index.php?page=user&action=change_email_confirm&userId=' . (int) $userId . '&code=' . $code;
-    }
-}
-if (!function_exists('osc_change_user_email_url')) {
-    function osc_change_user_email_url()
-    {
-        return osc_base_url() . 'index.php?page=user&action=change_email';
-    }
-}
 
 harness_section('contact form errors');
 try {
@@ -102,7 +58,6 @@ UserForm::email_login_text();
 check('and is empty with nothing kept', !str_contains((string) ob_get_clean(), 'kept@example.test'));
 
 $dir = dirname(__DIR__, 3) . '/oc-includes/osclass/classes/controller/';
-defined('OSC_DEBUG') || define('OSC_DEBUG', false);
 $login = new class () extends CWebLogin {
     public array $sent = array();
 
@@ -158,11 +113,10 @@ final class ChangeEmailProbe extends CWebUser
     }
 }
 $asVisitor = static function (array $params): void {
-    $csrf = new \mindstellar\security\Csrf();
     foreach (array('return', 'new_email', 's_email', 's_name', 's_username', 's_password', 's_password2', 'action') as $key) {
         Params::unsetParam($key);
     }
-    foreach ($params + array('CSRFName' => $csrf->getCsrfTokenName(), 'CSRFToken' => $csrf->getCsrfTokenValue()) as $key => $value) {
+    foreach ($params + test_csrf_fields() as $key => $value) {
         Params::setParam($key, $value);
     }
 };

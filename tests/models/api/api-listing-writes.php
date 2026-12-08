@@ -13,110 +13,23 @@
  * Usage: php tests/models/api/api-listing-writes.php
  */
 
+require_once __DIR__ . '/../../lib/boot.php';
 require_once __DIR__ . '/../../lib/harness.php';
+require_once __DIR__ . '/../../lib/api-admin-kit.php';
+require_once __DIR__ . '/../../lib/mail-recorder.php';
 require_once __DIR__ . '/../../lib/api-doubles.php';
 
-// This file loads page helpers that earlier files in the suite stub, so under the runner it
-// runs in a process of its own.
-if (defined('MODELS_RUNNER')) {
-    $lwOut = array();
-    exec(escapeshellarg(PHP_BINARY) . ' ' . escapeshellarg(__FILE__) . ' 2>&1', $lwOut, $lwCode);
-    $lwOut = implode("\n", $lwOut);
-    echo $lwOut, "\n";
-    $lwFound = preg_match('/RESULT: (\d+) passed, (\d+) failed/', $lwOut, $lwM) === 1;
-    $lwFail  = $lwFound ? (int)$lwM[2] : 0;
-    if (!$lwFound || ($lwCode !== 0 && $lwFail === 0)) {
-        $lwFail = max(1, $lwFail);
-    }
-    $GLOBALS['okCount']   += $lwFound ? (int)$lwM[1] : 0;
-    $GLOBALS['failCount'] += $lwFail;
-    if ($lwFail > 0) {
-        $GLOBALS['failLabels'][] = 'api-listing-writes: ' . $lwFail . ' failed (exit ' . $lwCode . ')';
-    }
-
+if (api_admin_isolated(__FILE__)) {
     return;
 }
 
-$lwRoot = sys_get_temp_dir() . '/osc-api-writes-' . getmypid() . '/';
-@mkdir($lwRoot . 'uploads/', 0777, true);
-@mkdir($lwRoot . 'stage/', 0777, true);
-define('UPLOADS_PATH', $lwRoot . 'uploads/');
-register_shutdown_function(static function () use ($lwRoot): void {
-    $it = new RecursiveIteratorIterator(new RecursiveDirectoryIterator($lwRoot, FilesystemIterator::SKIP_DOTS), RecursiveIteratorIterator::CHILD_FIRST);
-    foreach ($it as $f) {
-        $f->isDir() ? @rmdir($f->getPathname()) : @unlink($f->getPathname());
-    }
-    @rmdir($lwRoot);
-});
+$lwRoot = test_temp_dir('api-writes');
+mkdir($lwRoot . 'stage');
 
-require_once __DIR__ . '/../../lib/scratchdb.php';
+require_once __DIR__ . '/../../lib/seeds.php';
 
 $admin = scratchdb_session('osc_models_api_listing_writes');
 scratchdb_pin_site_mode($admin, 'classifieds');
-
-foreach (array(
-    'OSC_CACHE_TTL'   => 60,
-    'WEB_PATH'        => 'http://localhost/',
-    'REL_WEB_URL'     => '/',
-    'PLUGINS_PATH'    => ABS_PATH . 'oc-content/plugins/',
-    'OC_ADMIN'        => false,
-    'OSC_DEBUG'       => false,
-    'OSC_CSRF_SECRET' => 'api-writes-test-secret',
-    'BCRYPT_COST'     => 4,
-) as $const => $value) {
-    if (!defined($const)) {
-        define($const, $value);
-    }
-}
-if (!function_exists('osc_base_url')) {
-    function osc_base_url($with_index = false)
-    {
-        return WEB_PATH . ($with_index ? 'index.php' : '');
-    }
-}
-if (!function_exists('osc_base_path')) {
-    function osc_base_path()
-    {
-        return $GLOBALS['lwRoot'];
-    }
-}
-if (!function_exists('osc_plugins_path')) {
-    function osc_plugins_path()
-    {
-        return PLUGINS_PATH;
-    }
-}
-if (!function_exists('_m')) {
-    function _m($text)
-    {
-        return $text;
-    }
-}
-if (!function_exists('osc_item_url')) {
-    function osc_item_url($locale = '')
-    {
-        return WEB_PATH . 'item';
-    }
-}
-if (!function_exists('osc_core_url')) {
-    function osc_core_url($name, $args = array())
-    {
-        return WEB_PATH . 'route/' . $name;
-    }
-}
-if (!function_exists('osc_register_render_target')) {
-    function osc_register_render_target($id, $path)
-    {
-    }
-}
-require_once ABS_PATH . 'oc-includes/osclass/helpers/hPlugins.php';
-require_once ABS_PATH . 'oc-includes/osclass/helpers/hPreference.php';
-require_once __DIR__ . '/../../lib/action-standins.php';
-require_once ABS_PATH . 'oc-includes/osclass/helpers/hHttpCache.php';
-require_once ABS_PATH . 'oc-includes/osclass/helpers/hBilling.php';
-require_once ABS_PATH . 'oc-includes/osclass/helpers/hFields.php';
-require_once ABS_PATH . 'oc-includes/osclass/helpers/hSearch.php';
-require_once ABS_PATH . 'oc-includes/osclass/helpers/hApi.php';
 
 use mindstellar\api\ApiServices;
 use mindstellar\api\auth\UserRows;
@@ -129,7 +42,6 @@ use mindstellar\api\Request;
 use mindstellar\api\Response;
 use mindstellar\api\schema\Schema;
 use mindstellar\api\schema\Validator;
-use mindstellar\api\serializer\Links;
 use mindstellar\api\write\ImageFetcher;
 use mindstellar\api\write\PhotoFile;
 use mindstellar\api\write\PhotoStage;
@@ -142,54 +54,6 @@ use mindstellar\billing\Billing;
 use mindstellar\model\ApiCredential;
 use mindstellar\security\AddressGuard;
 use mindstellar\utility\SystemClock;
-
-/** A mailer that records what it would send. */
-final class HeldMailer extends PHPMailer\PHPMailer\PHPMailer
-{
-    /** @var string[] subjects sent */
-    public static array $sent = array();
-
-    public function send()
-    {
-        self::$sent[] = $this->Subject;
-
-        return true;
-    }
-}
-
-/** Links without the theme helpers. */
-final class WriteLinks implements Links
-{
-    public function listing(array $item): string
-    {
-        return 'http://localhost/item/' . $item['pk_i_id'];
-    }
-
-    public function photo(array $resource, string $variant): string
-    {
-        return 'http://localhost/' . $resource['s_path'] . $resource['pk_i_id'] . ($variant === '' ? '' : '_' . $variant) . '.' . $resource['s_extension'];
-    }
-
-    public function user(int $id, string $username): string
-    {
-        return 'http://localhost/user/' . $id;
-    }
-
-    public function avatar(int $userId): string
-    {
-        return 'http://localhost/avatar/' . $userId;
-    }
-
-    public function api(string $path, ?string $version = null): string
-    {
-        return 'http://localhost/api/' . ($version ?? 'v1') . '/' . $path;
-    }
-
-    public function price(?int $micros, string $symbol, ?string $code = null): string
-    {
-        return '';
-    }
-}
 
 /* ----------------------------------------------------------------------------
  * Fixture: Vehicles > Cars with a required custom field, a region and city, two sellers
@@ -291,7 +155,7 @@ $call = static function (string $method, string $path, ?array $body = null, ?str
         new SystemClock(),
         $GLOBALS['lw_limiter'] ?? api_test_limiter(static fn () => 1),
         $facts,
-        new WriteLinks(),
+        new TestLinks(),
         new PhotoStage($lwRoot . 'stage/', new SystemClock()),
         new ImageFetcher($guard, $transport),
         2048 * 1024
@@ -435,7 +299,6 @@ $r = $call('POST', 'listings', $listing(array('title' => 'Over the limit two')),
 pin('past the listing limit it is 422 listing_limit', '422 listing_limit', $code($r));
 
 harness_section('a listing held for payment');
-require_once ABS_PATH . 'oc-includes/osclass/helpers/hJobs.php';
 osc_set_preference('billing_slot_enabled', '1', 'osclass', 'BOOLEAN');
 osc_set_preference('billing_slot_credits', '3', 'osclass', 'INTEGER');
 osc_set_preference('billing_slot_quantity', '1', 'osclass', 'INTEGER');
@@ -628,12 +491,12 @@ $plain = $direct($cars, array($colour => '<i>blue</i>', $hull => 'oak'));
 pin('prepareDataFrom(): only the category\'s fields, purified as the form\'s', array((string) $colour => 'blue'), array_column($admin->query("SELECT fk_i_field_id, s_value FROM {$p}t_item_meta WHERE fk_i_item_id = $plain")->fetch_all(MYSQLI_ASSOC), 's_value', 'fk_i_field_id'));
 
 harness_section('bans and hourly caps');
-$admin->query("INSERT INTO {$p}t_ban_rule (s_name, s_email) VALUES ('test', 'sue@example.test')");
+seed_ban_rule($admin, 'test', '', 'sue@example.test');
 \mindstellar\security\BanRuleStore::forget();
 pin('a banned e-mail cannot post a listing', '403 banned', $code($call('POST', 'listings', $listing(array('title' => 'Banned car')), $sueToken)));
 $admin->query("DELETE FROM {$p}t_ban_rule");
 \mindstellar\security\BanRuleStore::forget();
-$admin->query("INSERT INTO {$p}t_ban_rule (s_name, s_ip) VALUES ('test', '192.0.2.60')");
+seed_ban_rule($admin, 'test', '192.0.2.60');
 \mindstellar\security\BanRuleStore::forget();
 pin('nor a banned address', '403 banned', $code($call('POST', 'listings', $listing(array('title' => 'Banned car')), $sueToken)));
 $admin->query("DELETE FROM {$p}t_ban_rule");
@@ -704,13 +567,10 @@ pin('a failure part way through rolls the listing back', array(true, 0, 0), arra
 ));
 
 harness_section('a save rolled back sends no e-mail and leaves no photo behind');
-osc_add_filter('init_send_mail', static fn ($mail) => new HeldMailer(true));
-osc_add_hook('hook_email_item_validation', static function ($item): void {
-    osc_sendMail(array('to' => 'sue@example.test', 'to_name' => 'Sue', 'subject' => 'Activate your listing', 'body' => 'Click.', 'layout' => false));
-});
-$uploads = static function () use ($lwRoot): int {
+test_record_mail();
+$uploads = static function (): int {
     $n = 0;
-    foreach (new RecursiveIteratorIterator(new RecursiveDirectoryIterator($lwRoot . 'uploads/', FilesystemIterator::SKIP_DOTS)) as $f) {
+    foreach (new RecursiveIteratorIterator(new RecursiveDirectoryIterator(UPLOADS_PATH, FilesystemIterator::SKIP_DOTS)) as $f) {
         $n += $f->isFile() ? 1 : 0;
     }
 
@@ -728,11 +588,11 @@ try {
 } catch (RuntimeException $e) {
 }
 unset($GLOBALS['lw_fail_posted']);
-pin('the e-mail was written but not sent', array(1, 1, array()), array($fired['hook_email_item_validation'] ?? 0, $fired['uploaded_file'] ?? 0, HeldMailer::$sent));
+pin('the e-mail was written but not sent', array(1, 1, array()), array($fired['hook_email_item_validation'] ?? 0, $fired['uploaded_file'] ?? 0, TestMailer::$sent));
 pin('the photo\'s copies in the uploads folder are removed', $before, $uploads());
 $r = $call('POST', 'listings', $listing(array('title' => 'Saved with a photo', 'photo_tokens' => array($token))), $sueToken);
 pin('the staged photo is still there, so its token works again', array(201, 1), array($r->status(), count($r->body()['data']['photos'] ?? array())));
-pin('the e-mail goes out once the save is committed', array('Activate your listing'), HeldMailer::$sent);
+pin('the e-mail goes out once the save is committed', array(array('sue@example.test', ' - Validate your listing')), array_map(static fn (array $mail): array => array($mail['to'], $mail['subject']), TestMailer::$sent));
 Preference::getInstance()->set('moderate_items', '-1');
 osc_reset_preferences();
 
@@ -1047,7 +907,7 @@ pin('0 means no limit', 201, $saveAlert('five')->status());
 harness_section('the account\'s API access page');
 $pageFor = static function (ApiSettings $settings) use ($facts): AccountAccess {
 
-    return (new ApiServices($settings, new Scopes(), new ApiCredential(), new UserRows(), new SystemClock(), RateLimiter::fromSite(new SystemClock()), $facts, new WriteLinks()))->access()->accountAccess();
+    return (new ApiServices($settings, new Scopes(), new ApiCredential(), new UserRows(), new SystemClock(), RateLimiter::fromSite(new SystemClock()), $facts, new TestLinks()))->access()->accountAccess();
 };
 $page     = $pageFor($settings);
 $sessions = $page->sessions($sue);

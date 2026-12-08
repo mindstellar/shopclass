@@ -15,62 +15,14 @@
  */
 
 define('WEB_PATH', 'http://seo.test/');
-define('REL_WEB_URL', '/');
-define('OC_ADMIN', false);
-define('OSC_CSRF_SECRET', 'api-seo-test-secret');
 
-require_once __DIR__ . '/../../lib/scratchdb.php';
+require_once __DIR__ . '/../../lib/boot.php';
 require_once __DIR__ . '/../../lib/harness.php';
+require_once __DIR__ . '/../../lib/scratchdb.php';
 
 use mindstellar\api\InternalClient;
 
 $admin = scratchdb_session('osc_api_seo');
-
-foreach (['hLocale', 'hItems', 'hCategories', 'hApi'] as $helper) {
-    if (is_file(ABS_PATH . 'oc-includes/osclass/helpers/' . $helper . '.php')) {
-        require_once ABS_PATH . 'oc-includes/osclass/helpers/' . $helper . '.php';
-    }
-}
-
-function __($text, $domain = 'core')
-{
-    return $text;
-}
-
-function osc_plugins_path()
-{
-    return ABS_PATH . 'oc-content/plugins/';
-}
-
-function osc_is_web_user_logged_in()
-{
-    return false;
-}
-
-// hDefines.php cannot load beside the scratch stubs, so the URL helpers the answer uses are small stand-ins.
-function osc_base_url($withIndex = false)
-{
-    return WEB_PATH . ($withIndex ? 'index.php' : '');
-}
-
-function osc_core_url($name, $args = [])
-{
-    return \mindstellar\routing\CoreRoutes::url($name, $args);
-}
-
-function osc_item_url_from_item($item, $locale = '')
-{
-    return osc_rewrite_enabled()
-        ? WEB_PATH . ($locale !== '' ? $locale . '/' : '') . 'item/' . $item['pk_i_id']
-        : osc_core_url('item', ['id' => $item['pk_i_id'], 'lang' => $locale]);
-}
-
-function osc_search_url($params = null)
-{
-    return WEB_PATH . 'search?' . http_build_query((array) $params);
-}
-
-require_once ABS_PATH . 'oc-includes/osclass/helpers/hUtils.php';
 
 seed_locale($admin, 'en_US', 'English');
 seed_locale($admin, 'de_DE', 'Deutsch');
@@ -82,8 +34,8 @@ $hidden  = seed_item($admin, $cars, null, 'Hidden car', 19.5, 1, 0);
 $about   = seed_page($admin, 'about', 'About us');
 $german  = seed_page($admin, 'imprint', 'Imprint', 1, 0, 'de_DE');
 $system  = seed_page($admin, 'email_test', 'System mail', 0, 1);
-Preference::newInstance()->replace('pageTitle', 'The Shop');
-Preference::newInstance()->replace('language', 'en_US');
+osc_set_preference('pageTitle', 'The Shop');
+osc_set_preference('language', 'en_US');
 
 $client = InternalClient::site();
 $get    = static fn (array $query): array => $client->call('GET', 'seo', $query);
@@ -126,9 +78,16 @@ pin('a German page keeps its language in the canonical', true, str_contains((str
 $plain = $page['body']['data']['canonical'] ?? '';
 check('without friendly URLs the page canonical is a query URL with the id', str_contains($plain, '?') && str_contains($plain, 'id=' . $about));
 
-Preference::newInstance()->replace('rewriteEnabled', '1');
+$query = [$listing['body']['data']['canonical'] ?? null, $category['body']['data']['canonical'] ?? null];
+pin('a listing and a category have their own query URL', ['http://seo.test/index.php?page=item&id=' . $live, 'http://seo.test/index.php?page=search&sCategory=cars'], $query);
+
+foreach (['rewriteEnabled' => '1', 'rewrite_item_url' => '{CATEGORIES}/{ITEM_TITLE}_i{ITEM_ID}', 'rewrite_page_url' => '{PAGE_SLUG}-p{PAGE_ID}', 'rewrite_cat_url' => '{CATEGORIES}', 'rewrite_search_url' => 'search', 'rewrite_search_pattern' => 'pattern'] as $name => $value) {
+    osc_set_preference($name, $value);
+}
 $friendly = $get(['for' => 'page', 'id' => 'about'])['body']['data']['canonical'] ?? '';
 check('with friendly URLs the page canonical has no query string', $friendly !== '' && !str_contains($friendly, '?'));
+pin('and a listing has its friendly URL', 'http://seo.test/motors/cars/red-car_i' . $live, $get(['for' => 'listing', 'id' => (string) $live])['body']['data']['canonical'] ?? null);
+pin('a slash in a search word does not cut the address', 'http://seo.test/search/pattern,a+c+car', $get(['for' => 'search', 'q' => 'a/c car'])['body']['data']['canonical'] ?? null);
 check('both canonicals point at the same host', parse_url($friendly, PHP_URL_HOST) === parse_url($plain, PHP_URL_HOST));
 
 exit(harness_result());

@@ -18,6 +18,7 @@
  *         php tests/run-models.php geo-search
  */
 
+require_once __DIR__ . '/../../lib/boot.php';
 require_once __DIR__ . '/../../lib/scratchdb.php';
 require_once __DIR__ . '/../../lib/harness.php';
 
@@ -30,43 +31,14 @@ use mindstellar\search\SearchBuilder;
 use mindstellar\search\SearchCriteria;
 
 $admin = scratchdb_session('osc_models_geo_search');
-foreach (array('OSC_CACHE_TTL' => 60, 'WEB_PATH' => 'http://localhost/', 'OC_ADMIN' => false, 'DEMO' => true) as $name => $value) {
-    if (!defined($name)) {
-        define($name, $value);
-    }
-}
-if (!defined('PLUGINS_PATH')) {
-    define('PLUGINS_PATH', ABS_PATH . 'oc-content/plugins/');
-}
-if (!function_exists('osc_base_url')) {
-    function osc_base_url($with_index = false)
-    {
-        return WEB_PATH . ($with_index ? 'index.php' : '');
-    }
-}
-if (!function_exists('osc_plugins_path')) {
-    function osc_plugins_path()
-    {
-        return PLUGINS_PATH;
-    }
-}
-require_once ABS_PATH . 'oc-includes/osclass/helpers/hPlugins.php';
-require_once __DIR__ . '/../../lib/stubs.php';
-require_once ABS_PATH . 'oc-includes/osclass/helpers/hPreference.php';
-require_once ABS_PATH . 'oc-includes/osclass/helpers/hLocale.php';
-require_once ABS_PATH . 'oc-includes/osclass/helpers/hCache.php';
-require_once ABS_PATH . 'oc-includes/osclass/utils.php';
 
 $p    = DB_TABLE_PREFIX;
 $conn = Connection::getInstance();
 
-$setPref = static function (string $name, string $value) use ($admin, $p): void {
-    $admin->query("DELETE FROM {$p}t_preference WHERE s_section = 'osclass' AND s_name = '" . $admin->real_escape_string($name) . "'");
-    seed_exec($admin, "INSERT INTO {$p}t_preference (s_section, s_name, s_value, e_type) VALUES ('osclass', ?, ?, 'STRING')", 'ss', array($name, $value));
+$setPref = static function (string $name, string $value): void {
+    osc_set_preference($name, $value);
     osc_reset_preferences();
-    if (class_exists('mindstellar\\cache\\CacheManager')) {
-        \mindstellar\cache\CacheManager::getInstance()->flush();
-    }
+    scratchdb_forget_cache();
 };
 
 $locale  = seed_locale($admin);

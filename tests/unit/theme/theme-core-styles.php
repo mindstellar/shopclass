@@ -18,132 +18,37 @@
  * DB-free. Usage:  php tests/unit/theme/theme-core-styles.php
  */
 
+require_once __DIR__ . '/../../lib/boot.php';
+
 if (($argv[1] ?? '') === '--case') {
-    $root = (string) $argv[2];
-    $case = (string) $argv[3];
-    define('ABS_PATH', $root);
-    require_once $root . 'oc-includes/classes/core/base/SharedInstance.php';
-    require_once $root . 'oc-includes/classes/core/utility/Validate.php';
-    require_once $root . 'oc-includes/classes/core/theme/ThemeSupports.php';
-
-    /** Stands in for the active theme. */
-    class WebThemes
-    {
-        public static string $path = '';
-
-        public static function getInstance(): self
-        {
-            return new self();
-        }
-
-        public function getCurrentThemePath(): string
-        {
-            return self::$path;
-        }
-
-        public function getCurrentTheme(): string
-        {
-            return 'fixture';
-        }
-
-        /** @return array<string,string> */
-        public function loadThemeInfo($theme): array
-        {
-            return array('template' => '');
-        }
+    [$theme, $optOut, $what] = explode(':', (string) $argv[2]);
+    // Two themes in the temporary site: one with page chrome, one with none.
+    foreach (array('chrome', 'bare') as $name) {
+        mkdir(osc_themes_path() . $name);
+        file_put_contents(osc_themes_path() . $name . '/index.php', "<?php\n/*\nTheme Name: $name\n*/\n");
     }
-
-    $GLOBALS['hooks'] = array();
-    function osc_themes_path(): string
-    {
-        return ABS_PATH . 'themes/';
-    }
-    function osc_add_hook($hook, $fn): void
-    {
-        $GLOBALS['hooks'][$hook][] = $fn;
-    }
-    function osc_run_hook($hook): void
-    {
-        foreach ($GLOBALS['hooks'][$hook] ?? array() as $fn) {
-            $fn();
-        }
-    }
-    function osc_esc_html($s): string
-    {
-        return htmlspecialchars((string) $s, ENT_QUOTES, 'UTF-8');
-    }
-    function osc_current_user_locale(): string
-    {
-        return 'en_US';
-    }
-    function osc_page_title(): string
-    {
-        return 'Site';
-    }
-    function osc_base_url(): string
-    {
-        return 'http://example.test/';
-    }
-    function osc_comments_enabled(): bool
-    {
-        return true;
-    }
-
-    require_once $root . 'oc-includes/osclass/helpers/hTheme.php';
-    require_once $root . 'oc-includes/osclass/helpers/hItems.php';
-
-    [$theme, $optOut, $what] = explode(':', $case);
-    WebThemes::$path = ABS_PATH . 'themes/' . $theme . '/';
+    file_put_contents(osc_themes_path() . 'chrome/header.php', '<head><?php osc_run_hook("header"); ?></head><body>');
+    file_put_contents(osc_themes_path() . 'chrome/footer.php', '</body>');
+    file_put_contents(ABS_PATH . 'partial.php', '<p>partial</p>');
+    test_instance(WebThemes::class, null);
+    WebThemes::getInstance()->setCurrentTheme($theme);
     if ($optOut === 'out') {
         osc_add_theme_support('core-styles', false);
     }
     if ($what === 'page') {
         osc_gui_view('', ABS_PATH . 'partial.php', array('heading' => 'Alerts'));
     } else {
+        osc_set_preference('enabled_comments', '1');
+        View::getInstance()->_exportVariableToView('comments', array());
         osc_show_item_comments();
     }
     exit(0);
 }
 
-if (!defined('ABS_PATH')) {
-    define('ABS_PATH', dirname(__DIR__, 3) . DIRECTORY_SEPARATOR);
-}
-
 require_once __DIR__ . '/../../lib/harness.php';
 
-// A scratch root: real core files linked in, fixtures for the content partials.
-$scratch = sys_get_temp_dir() . '/osc-core-styles-' . getmypid() . '/';
-$link    = static function (string $rel) use ($scratch): void {
-    if (!is_dir(dirname($scratch . $rel))) {
-        mkdir(dirname($scratch . $rel), 0777, true);
-    }
-    symlink(ABS_PATH . $rel, $scratch . $rel);
-};
-foreach (array(
-    'oc-includes/classes/core/base/SharedInstance.php',
-    'oc-includes/classes/core/utility/Validate.php',
-    'oc-includes/classes/core/theme/ThemeSupports.php',
-    'oc-includes/osclass/helpers/hTheme.php',
-    'oc-includes/osclass/helpers/hItems.php',
-    'oc-includes/osclass/gui/page.php',
-    'oc-includes/osclass/gui/page-fn.php',
-    'oc-includes/osclass/gui/page-style.php',
-    'oc-includes/osclass/gui/item-comments-style.php',
-) as $rel) {
-    $link($rel);
-}
-file_put_contents($scratch . 'oc-includes/osclass/gui/item-comments-content.php', '<section class="oe-comments"></section>');
-file_put_contents($scratch . 'partial.php', '<p>partial</p>');
-mkdir($scratch . 'themes/chrome', 0777, true);
-mkdir($scratch . 'themes/bare', 0777, true);
-file_put_contents($scratch . 'themes/chrome/header.php', '<head><?php osc_run_hook("header"); ?></head><body>');
-file_put_contents($scratch . 'themes/chrome/footer.php', '</body>');
-
-$run = static function (string $case) use ($scratch): string {
-    return (string) shell_exec(
-        escapeshellarg(PHP_BINARY) . ' ' . escapeshellarg(__FILE__) . ' --case '
-        . escapeshellarg($scratch) . ' ' . escapeshellarg($case) . ' 2>&1'
-    );
+$run = static function (string $case): string {
+    return (string) shell_exec(escapeshellarg(PHP_BINARY) . ' ' . escapeshellarg(__FILE__) . ' --case ' . escapeshellarg($case) . ' 2>&1');
 };
 $pageSheet     = '@layer shopclass';
 $commentsSheet = ':where(.oe-comments)';
@@ -170,18 +75,14 @@ check('a theme with no chrome gets core\'s own page', str_contains($out, '<!doct
 check('styled even though the theme opted out', str_contains($out, $pageSheet));
 
 harness_section('ThemeSupports::has()');
-require_once ABS_PATH . 'oc-includes/classes/core/base/SharedInstance.php';
-require_once ABS_PATH . 'oc-includes/classes/core/theme/ThemeSupports.php';
 $supports = \mindstellar\theme\ThemeSupports::getInstance();
 check('false for an undeclared feature', !$supports->has('core-styles'));
 $supports->add('core-styles', false);
 check('true for a feature declared false, which get() cannot tell apart', $supports->has('core-styles'));
 $supports->reset();
 
-exec('rm -rf ' . escapeshellarg($scratch));
-
 harness_section('Old billing class names keep their style');
-$fallbackSheet = (string) file_get_contents(ABS_PATH . 'oc-includes/osclass/gui/page-style.php');
+$fallbackSheet = (string) file_get_contents(dirname(__DIR__, 3) . '/oc-includes/osclass/gui/page-style.php');
 foreach (array('oe-panel' => 'oe-bill-card', 'oe-btn--primary' => 'oe-bill-btn', 'oe-empty' => 'oe-bill-empty', 'oe-pager' => 'oe-bill-pager', 'oe-num' => 'oe-bill-num') as $shared => $old) {
     check(".{$old} sits beside .{$shared} in core's fallback sheet", preg_match('/\\.' . preg_quote($shared, '/') . '\\b[^{]*\\.' . preg_quote($old, '/') . '\\b[^{]*\\{/', $fallbackSheet) === 1);
 }

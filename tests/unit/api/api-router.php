@@ -14,20 +14,6 @@
  */
 
 require_once __DIR__ . '/../../lib/api-boot.php';
-require_once ABS_PATH . 'oc-includes/osclass/helpers/hApi.php';
-
-if (!function_exists('osc_base_url')) {
-    function osc_base_url()
-    {
-        return 'https://shop.test/';
-    }
-}
-if (!function_exists('osc_rewrite_enabled')) {
-    function osc_rewrite_enabled()
-    {
-        return $GLOBALS['rewrite'] ?? true;
-    }
-}
 
 use mindstellar\api\ApiCall;
 use mindstellar\api\ApiServices;
@@ -46,6 +32,8 @@ use mindstellar\apikey\Scopes;
 use mindstellar\apikey\StoredKey;
 use mindstellar\model\ApiCredential;
 use mindstellar\utility\SystemClock;
+
+osc_set_preference('rewriteEnabled', '1');
 
 $validator = new Validator(['Thing' => ['type' => 'object']]);
 $logged    = [];
@@ -538,11 +526,11 @@ check('a plugin route that names no version stays on v1', $v2->addPlugin('GET', 
 check('a plugin route may opt in to v2', $v2->addPlugin('GET', 'ext/pinned/both', ['plugin' => 'pinned'] + $none + ['versions' => ['v1', 'v2']])
     && $v2->match('GET', 'ext/pinned/both', 'v2') !== null);
 pin('a context built without a request, as a webhook payload is, keeps the pinned version', 'v1', (new \mindstellar\api\serializer\ViewContext(Credential::anonymous(), 'en_US'))->version());
-pin('osc_api_url() points at the pinned version unless told otherwise', ['https://shop.test/api/v1/ext/a', 'https://shop.test/api/v2'], [osc_api_url('ext/a'), osc_api_url('', 'v2')]);
-$GLOBALS['rewrite'] = false;
-pin('without friendly URLs a page number goes before page=api, which routes the call', 'https://shop.test/index.php?path=v1/listings&page=2&page=api', osc_api_url('listings?page=2'));
-pin('without friendly URLs and no page number the URL is unchanged', 'https://shop.test/index.php?page=api&path=v1/listings&limit=2', osc_api_url('listings?limit=2'));
-unset($GLOBALS['rewrite']);
+pin('osc_api_url() points at the pinned version unless told otherwise', ['http://localhost/api/v1/ext/a', 'http://localhost/api/v2'], [osc_api_url('ext/a'), osc_api_url('', 'v2')]);
+osc_set_preference('rewriteEnabled', '0');
+pin('without friendly URLs a page number goes before page=api, which routes the call', 'http://localhost/index.php?path=v1/listings&page=2&page=api', osc_api_url('listings?page=2'));
+pin('without friendly URLs and no page number the URL is unchanged', 'http://localhost/index.php?page=api&path=v1/listings&limit=2', osc_api_url('listings?limit=2'));
+osc_set_preference('rewriteEnabled', '1');
 pin('an unknown version is refused', 'GET x: unknown API version v9.', (static function () use ($none): string {
     try {
         new RouteSpec('GET', 'x', $none + ['versions' => ['v9']]);

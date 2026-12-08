@@ -21,34 +21,16 @@
  * DB-free.  Usage:  php tests/unit/mail/mail-placeholder-injection.php
  */
 
-if (!defined('ABS_PATH')) {
-    define('ABS_PATH', dirname(__DIR__, 3) . DIRECTORY_SEPARATOR);
-}
+define('WEB_PATH', 'https://example.com/');
 
-require_once __DIR__ . '/../../../oc-includes/vendor/autoload.php';
+require_once __DIR__ . '/../../lib/boot.php';
 require_once __DIR__ . '/../../lib/harness.php';
 
 use mindstellar\mail\Mailer;
 
-function osc_base_url()
-{
-    return 'https://example.com/';
-}
-
-function osc_page_title()
-{
-    return 'Example';
-}
-
-function osc_date_format()
-{
-    return 'Y-m-d';
-}
-
-function osc_time_format()
-{
-    return 'H:i';
-}
+osc_set_preference('pageTitle', 'Example');
+osc_set_preference('dateFormat', 'Y-m-d');
+osc_set_preference('timeFormat', 'H:i');
 
 harness_section('the template is still filled in');
 pin(

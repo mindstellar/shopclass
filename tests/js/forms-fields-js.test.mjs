@@ -50,6 +50,12 @@ const create = async (page, name = 'Roof') => {
 };
 const popOpen = (page) => page.$eval('.fb-pop', (p) => !p.hidden);
 const focusIsAdd = (page) => page.evaluate(() => document.activeElement.hasAttribute('data-fb-add'));
+// The token the page was drawn with; a page without one fails here.
+const pageToken = async (page) => {
+  const token = await page.$eval('#fb-config', (c) => new URLSearchParams(JSON.parse(c.textContent).csrf).get('CSRFToken'));
+  assert.match(String(token), /^[0-9a-f]{64}$/);
+  return token;
+};
 
 try {
   await test('Show "In no form" leaves the field that is in no form', async (page) => {
@@ -148,7 +154,7 @@ try {
     await reply(page, roof);
     await create(page);
     await page.waitForSelector('form[data-fb-editor="field"]');
-    assert.deepEqual(await page.evaluate(() => window.__posts), [{ action: 'add_field', body: 's_name=Roof&field_type=NUMBER', csrf: 't' }]);
+    assert.deepEqual(await page.evaluate(() => window.__posts), [{ action: 'add_field', body: 's_name=Roof&field_type=NUMBER', csrf: await pageToken(page) }]);
     assert.equal(await popOpen(page), false);
     assert.equal(await page.$eval('#fb-pane-title', (h) => h.textContent), 'Roof');
     assert.equal(await page.evaluate(() => location.hash), '#field-40');

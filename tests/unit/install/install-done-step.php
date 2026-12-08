@@ -14,34 +14,16 @@
  * DB-free.  Usage: php tests/unit/install/install-done-step.php
  */
 
-define('ABS_PATH', dirname(__DIR__, 3) . '/');
-define('LIB_PATH', ABS_PATH . 'oc-includes/');
-
-$GLOBALS['stub_title'] = 'Riverside Market';
-
-function __($text)
-{
-    return $text;
-}
-
-function _e($text)
-{
-    echo $text;
-}
-
-function osc_page_title()
-{
-    return $GLOBALS['stub_title'];
-}
-
-function get_absolute_url()
-{
-    return 'https://example.test/shop/';
-}
-
-require_once LIB_PATH . 'vendor/autoload.php';
-require_once LIB_PATH . 'osclass/helpers/hSanitize.php';
+require_once __DIR__ . '/../../lib/boot.php';
 require_once __DIR__ . '/../../lib/harness.php';
+require_once LIB_PATH . 'osclass/helpers/hErrors.php';
+require_once LIB_PATH . 'osclass/install-functions.php';
+
+osc_set_preference('pageTitle', 'Riverside Market');
+$_SERVER['HTTPS']       = 'on';
+$_SERVER['HTTP_HOST']   = 'example.test';
+$_SERVER['REQUEST_URI'] = '/shop/oc-includes/osclass/install.php?step=5';
+Params::init();
 
 $partial = ABS_PATH . 'oc-includes/osclass/installer/gui/install-finish.php';
 
@@ -69,9 +51,9 @@ check('username and admin address have copy buttons', str_contains($html, 'data-
 
 harness_section('heading and buttons');
 check('heading uses the site name, marked for the accent', str_contains($html, '<span class="ins-site-name">Riverside Market</span> is ready'));
-$GLOBALS['stub_title'] = '';
+osc_set_preference('pageTitle', '');
 check('heading falls back with no site name', str_contains($render(array()), 'Your site is ready.'));
-$GLOBALS['stub_title'] = 'Riverside Market';
+osc_set_preference('pageTitle', 'Riverside Market');
 check('view site and admin buttons', str_contains($html, 'View your site') && str_contains($html, 'Open your admin panel'));
 check('seal and done head', str_contains($html, 'ins-done-seal') && str_contains($html, 'ins-done-head'));
 

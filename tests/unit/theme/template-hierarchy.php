@@ -25,117 +25,42 @@
  * DB-free. Usage:  php tests/unit/theme/template-hierarchy.php
  */
 
-if (!defined('ABS_PATH')) {
-    define('ABS_PATH', dirname(__DIR__, 3) . DIRECTORY_SEPARATOR);
-}
-
+require_once __DIR__ . '/../../lib/boot.php';
 require_once __DIR__ . '/../../lib/harness.php';
-require_once ABS_PATH . 'oc-includes/classes/core/base/SharedInstance.php';
-require_once ABS_PATH . 'oc-includes/classes/core/utility/Validate.php';
-require_once ABS_PATH . 'oc-includes/classes/core/theme/ThemeSupports.php';
-require_once ABS_PATH . 'oc-includes/classes/core/theme/ThemeViews.php';
 
-$content = sys_get_temp_dir() . '/osc-template-hierarchy-' . getmypid() . '/';
-
-/** Stands in for the WebThemes singleton: active theme name, path, parent info. */
-class WebThemes
-{
-    public static string $root  = '';
-    public static string $theme = '';
-    /** @var array<string,string> theme name => parent theme name */
-    public static array $parents = array();
-
-    public static function getInstance(): self
-    {
-        return new self();
-    }
-
-    public static function newInstance(): self
-    {
-        return self::getInstance();
-    }
-
-    public function getCurrentTheme(): string
-    {
-        return self::$theme;
-    }
-
-    public function getCurrentThemePath(): string
-    {
-        return self::$root . 'themes/' . self::$theme . '/';
-    }
-
-    /**
-     * @param string $theme
-     *
-     * @return array
-     */
-    public function loadThemeInfo($theme)
-    {
-        return array('template' => self::$parents[$theme] ?? '');
-    }
-
-    public function parentOf(string $theme): string
-    {
-        $info   = $this->loadThemeInfo($theme);
-        $parent = is_array($info) ? (string) ($info['template'] ?? '') : '';
-
-        return $parent !== $theme && \mindstellar\utility\Validate::packageName($parent) ? $parent : '';
-    }
-}
-
-function osc_themes_path(): string
-{
-    return WebThemes::$root . 'themes/';
-}
-
-function osc_content_path(): string
-{
-    return WebThemes::$root;
-}
-
-/** Minimal filter bus: only `template_candidates` is exercised here. */
-$GLOBALS['testFilter'] = null;
-
-function osc_apply_filter($hook, $content, ...$args)
-{
-    $fn = $GLOBALS['testFilter'];
-    if ($hook === 'template_candidates' && is_callable($fn)) {
-        return $fn($content, ...$args);
-    }
-
-    return $content;
-}
-
-require_once ABS_PATH . 'oc-includes/osclass/helpers/hTheme.php';
-
-WebThemes::$root = $content;
+$content = CONTENT_PATH;
 
 /**
- * Create a theme directory holding exactly $views.
+ * Create a theme directory holding exactly $views; its index.php names $parent, and is written once.
  *
  * @param string[] $views
  */
-$makeTheme = static function (string $theme, array $views) use ($content) {
+$makeTheme = static function (string $theme, array $views, string $parent = '') use ($content) {
     $dir = $content . 'themes/' . $theme . '/';
     if (is_dir($dir)) {
         foreach ((array) glob($dir . '*.php') as $f) {
-            unlink($f);
+            if (basename($f) !== 'index.php') {
+                unlink($f);
+            }
         }
     } else {
         mkdir($dir, 0777, true);
+        file_put_contents($dir . 'index.php', "<?php\n/*\nTheme Name: $theme\n" . ($parent === '' ? '' : "Parent Theme: $parent\n") . "*/\n");
     }
     foreach ($views as $view) {
         file_put_contents($dir . $view, '<?php /* fixture */');
     }
 };
+/** Show a theme as the one on screen. */
+$show = static function (string $theme): void {
+    WebThemes::getInstance()->setCurrentTheme($theme);
+};
 
 harness_section('the stack: active theme, its parent, core\'s fallback theme');
 $makeTheme('storefront', array());
 $makeTheme('parenttheme', array());
-$makeTheme('childtheme', array());
-WebThemes::$parents = array('childtheme' => 'parenttheme');
-WebThemes::$theme   = 'childtheme';
+$makeTheme('childtheme', array(), 'parenttheme');
+$show('childtheme');
 $stack              = array_map(
     static fn (string $p): string => trim(str_replace($content . 'themes/', '', $p), '/'),
     osc_theme_template_paths()
@@ -189,7 +114,7 @@ pin(
 harness_section('a theme with no parent');
 $makeTheme('lonelytheme', array('main.php'));
 $makeTheme('storefront', array('main.php'));
-WebThemes::$theme = 'lonelytheme';
+$show('lonelytheme');
 $stack            = array_map(
     static fn (string $p): string => trim(str_replace($content . 'themes/', '', $p), '/'),
     osc_theme_template_paths()
@@ -199,7 +124,7 @@ pin('and it answers for itself', 'main.php', osc_locate_template(array('main.php
 
 harness_section('a candidate cannot escape the theme directory');
 $makeTheme('escapetheme', array('main.php'));
-WebThemes::$theme = 'escapetheme';
+$show('escapetheme');
 pin(
     'a traversing candidate is dropped',
     'main.php',
@@ -216,31 +141,24 @@ pin('a bare string is one candidate', 'main.php', osc_locate_template('main.php'
 
 harness_section('the template_candidates filter');
 $makeTheme('filtertheme', array('main.php', 'main-custom.php'));
-WebThemes::$theme = 'filtertheme';
+$show('filtertheme');
 
-$GLOBALS['testFilter'] = static function (array $candidates, string $context): array {
+$addView = static function (array $candidates, string $context): array {
     if ($context === 'home') {
         array_unshift($candidates, 'main-custom.php');
     }
 
     return $candidates;
 };
+osc_add_filter('template_candidates', $addView);
 pin('a theme adds a view without a core patch', 'main-custom.php', osc_locate_template(array('main.php'), 'home'));
 pin('and only for the context it asked for', 'main.php', osc_locate_template(array('main.php'), 'search'));
 
-$GLOBALS['testFilter'] = static fn (): string => 'not-a-list';
+osc_remove_filter('template_candidates', $addView);
+$junk = static fn (): string => 'not-a-list';
+osc_add_filter('template_candidates', $junk);
 pin('a filter returning junk is ignored', 'main.php', osc_locate_template(array('main.php'), 'home'));
-$GLOBALS['testFilter'] = null;
-
-// Clean up.
-foreach ((array) glob($content . 'themes/*') as $dir) {
-    foreach ((array) glob($dir . '/*.php') as $f) {
-        unlink($f);
-    }
-    @rmdir($dir);
-}
-@rmdir($content . 'themes');
-@rmdir($content);
+osc_remove_filter('template_candidates', $junk);
 
 harness_section('editing falls back to the publishing form');
 // The two forms are the same fields; core offers item-post.php as the second

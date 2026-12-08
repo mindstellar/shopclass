@@ -14,39 +14,22 @@
  * already sitting in a cached page survives the upgrade.  Usage: php tests/unit/search/alert-token-crypto.php
  */
 
+define('OSC_CSRF_SECRET', str_repeat('s', 64));
+require_once __DIR__ . '/../../lib/boot.php';
 require_once __DIR__ . '/../../lib/harness.php';
-require_once __DIR__ . '/../../../oc-includes/vendor/autoload.php';
 
 $GLOBALS['okCount']    = 0;
 $GLOBALS['failCount']  = 0;
 $GLOBALS['failLabels'] = array();
 
-define('OSC_CSRF_SECRET', str_repeat('s', 64));
-
-// The helpers read the old alert key from preferences; stub that store.
-$GLOBALS['__prefs'] = array('alert_private_key' => str_repeat('k', 40));
-function osc_get_preference($key, $section = 'osclass')
-{
-    return $GLOBALS['__prefs'][$key] ?? '';
-}
-function osc_get_alert_private_key()
-{
-    return $GLOBALS['__prefs']['alert_private_key'];
-}
-
-// Pull in just the token functions, not the whole helper file (which needs a booted application).
-$src = file_get_contents(__DIR__ . '/../../../oc-includes/osclass/helpers/hSecurity.php');
-foreach (array('osc_encrypt_alert', 'osc_decrypt_alert', 'osc_decrypt_alert_legacy', 'osc_alert_cipher_key', 'osc_random_string') as $fn) {
-    if (preg_match('/\nfunction ' . $fn . '\(.*?\n\}\n/s', $src, $m)) {
-        eval('use mindstellar\\security\\SecretBox;' . $m[0]);
-    }
-}
+// The old alert key is a setting.
+osc_set_preference('alert_private_key', str_repeat('k', 40));
 
 /** A token as 6.x minted it: 12-byte nonce, tag, then AES-256-GCM ciphertext under the alert key. */
 $mintOld = static function (string $plain): string {
     $iv  = random_bytes(12);
     $tag = '';
-    $key = hash_hmac('sha256', 'shopclass-alert-token-v1', $GLOBALS['__prefs']['alert_private_key'], true);
+    $key = hash_hmac('sha256', 'shopclass-alert-token-v1', osc_get_preference('alert_private_key'), true);
     $ct  = openssl_encrypt($plain, 'aes-256-gcm', $key, OPENSSL_RAW_DATA, $iv, $tag, '', 16);
 
     return $iv . $tag . $ct;
@@ -71,9 +54,9 @@ pin('an old raw GCM token decrypts', $payload, osc_decrypt_alert($old));
 $oldFlipped     = $old;
 $oldFlipped[30] = ($oldFlipped[30] === "\x00") ? "\x01" : "\x00";
 pin('an edited old token is refused', '', osc_decrypt_alert($oldFlipped));
-$GLOBALS['__prefs']['alert_private_key'] = '';
+osc_set_preference('alert_private_key', '');
 pin('with no old key stored, an old-format token is refused', '', osc_decrypt_alert($old));
-$GLOBALS['__prefs']['alert_private_key'] = str_repeat('k', 40);
+osc_set_preference('alert_private_key', str_repeat('k', 40));
 
 harness_section('rejects tampering');
 $raw     = base64_decode(substr($token, 5));
@@ -114,12 +97,6 @@ pin('so an edited legacy token is refused', '', osc_decrypt_alert($forged));
 
 harness_section('a v2 envelope survives the round trip');
 // The subscribe endpoint only accepts a token whose plaintext is a valid v2 envelope.
-if (!function_exists('osc_apply_filter')) {
-    function osc_apply_filter($hook, $content = '', ...$args)
-    {
-        return $content;
-    }
-}
 $v2      = '{"v":2,"params":{"meta":{"4":"red"},"sCategory":[12,13],"sPattern":"road bike é","sRegion":["Kent"]}}';
 $v2Token = osc_encrypt_alert($v2);
 pin('decrypts to the envelope', $v2, osc_decrypt_alert($v2Token));
@@ -140,7 +117,7 @@ pin('from A-Z, a-z, 0-9, "." and "/"', 1, preg_match('#^[A-Za-z0-9./]{200}$#', o
 pin('and differs each call', false, osc_random_string(32) === osc_random_string(32));
 
 harness_section('a wrong key never yields the payload');
-$GLOBALS['__prefs']['alert_private_key'] = str_repeat('z', 40);
+osc_set_preference('alert_private_key', str_repeat('z', 40));
 pin('old token under the wrong alert key', '', osc_decrypt_alert($old));
 pin('legacy token under wrong key', false, osc_decrypt_alert($legacyToken) === $payload);
 pin('another purpose cannot open a new token', null, \mindstellar\security\SecretBox::open('other', $token));

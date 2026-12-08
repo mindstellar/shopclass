@@ -16,72 +16,17 @@
  *         php tests/run-models.php location-search
  */
 
+require_once __DIR__ . '/../../lib/boot.php';
 require_once __DIR__ . '/../../lib/harness.php';
+require_once __DIR__ . '/../../lib/api-admin-kit.php';
 
-// It stubs page helpers other model files load for real, so under the runner it runs alone.
-if (defined('MODELS_RUNNER')) {
-    $lsOut = array();
-    exec(escapeshellarg(PHP_BINARY) . ' ' . escapeshellarg(__FILE__) . ' 2>&1', $lsOut, $lsCode);
-    $lsOut = implode("\n", $lsOut);
-    echo $lsOut, "\n";
-    $lsFound = preg_match('/RESULT: (\d+) passed, (\d+) failed/', $lsOut, $lsM) === 1;
-    $lsFail  = $lsFound ? (int) $lsM[2] : 0;
-    if (!$lsFound || ($lsCode !== 0 && $lsFail === 0)) {
-        $lsFail = max(1, $lsFail);
-    }
-    $GLOBALS['okCount']   += $lsFound ? (int) $lsM[1] : 0;
-    $GLOBALS['failCount'] += $lsFail;
-    if ($lsFail > 0) {
-        $GLOBALS['failLabels'][] = 'location-search: ' . $lsFail . ' failed (exit ' . $lsCode . ')';
-    }
-
+if (api_admin_isolated(__FILE__)) {
     return;
 }
 
 require_once __DIR__ . '/../../lib/scratchdb.php';
 
 $admin = scratchdb_session('osc_models_location_search');
-
-foreach (array(
-    'OSC_CACHE_TTL' => 60,
-    'WEB_PATH'      => 'http://localhost/',
-    'REL_WEB_URL'   => '/',
-    'PLUGINS_PATH'  => ABS_PATH . 'oc-content/plugins/',
-    'OC_ADMIN'      => false,
-    'OSC_DEBUG'     => false,
-) as $const => $value) {
-    if (!defined($const)) {
-        define($const, $value);
-    }
-}
-if (!function_exists('osc_base_url')) {
-    function osc_base_url($with_index = false)
-    {
-        return WEB_PATH . ($with_index ? 'index.php' : '');
-    }
-}
-if (!function_exists('osc_plugins_path')) {
-    function osc_plugins_path()
-    {
-        return PLUGINS_PATH;
-    }
-}
-if (!function_exists('osc_prime_item_upgrades')) {
-    function osc_prime_item_upgrades(array $items)
-    {
-    }
-}
-require_once ABS_PATH . 'oc-includes/osclass/helpers/hPlugins.php';
-require_once ABS_PATH . 'oc-includes/osclass/helpers/hSanitize.php';
-require_once __DIR__ . '/../../lib/stubs.php';
-require_once ABS_PATH . 'oc-includes/osclass/helpers/hPreference.php';
-require_once ABS_PATH . 'oc-includes/osclass/helpers/hLocale.php';
-require_once ABS_PATH . 'oc-includes/osclass/helpers/hCache.php';
-require_once ABS_PATH . 'oc-includes/osclass/helpers/hUsers.php';
-require_once ABS_PATH . 'oc-includes/osclass/helpers/hItems.php';
-require_once ABS_PATH . 'oc-includes/osclass/utils.php';
-require_once ABS_PATH . 'oc-includes/osclass/helpers/hSearch.php';
-require_once ABS_PATH . 'oc-includes/osclass/helpers/hLocation.php';
 
 use mindstellar\location\LocationAutocompleteQuery;
 use mindstellar\location\LocationNames;

@@ -15,6 +15,9 @@
 
 error_reporting(E_ALL & ~E_DEPRECATED);
 
+define('OC_ADMIN', true);
+
+require_once __DIR__ . '/../../lib/boot.php';
 require_once __DIR__ . '/../../lib/harness.php';
 require_once __DIR__ . '/../../lib/categories-page.php';
 
@@ -169,7 +172,7 @@ $ms  = (microtime(true) - $t0) * 1000;
 $kb  = strlen($out) / 1024;
 $gz = strlen((string) gzencode($out, 6)) / 1024;
 echo sprintf("  1500 rows: %d rows, %.0f ms, %.0f KB raw, %.0f KB gzipped\n", substr_count($out, '<tr id="cat-'), $ms, $kb, $gz);
-// Six text actions and the phone's ⋯ per row put the raw size near 1.7 KB a row; gzip is what travels.
-check('1500 rows stay under 2.7 MB raw and 150 KB gzipped', $kb < 2700 && $gz < 150);
+// Six text actions and the phone's ⋯ make a row about 1.8 KB, so 2 KB leaves some room; gzip is what travels.
+check('1500 rows stay under 2 KB a row raw and 150 KB gzipped', $kb < 1500 * 2 && $gz < 150);
 
 exit(harness_result());

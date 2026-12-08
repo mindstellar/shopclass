@@ -14,22 +14,23 @@
  * Usage: php tests/unit/billing/item-variant-price.php
  */
 
+require_once __DIR__ . '/../../lib/boot.php';
 require_once __DIR__ . '/../../lib/harness.php';
 require_once __DIR__ . '/../../lib/api-admin-kit.php';
 
 use mindstellar\listing\VariantStore;
 
 $admin = api_admin_boot('osc_item_variant_price');
-require_once ABS_PATH . 'oc-includes/osclass/helpers/hItems.php';
 
 $locale = seed_locale($admin);
 seed_currency($admin);
 seed_country($admin, 'US', 'United States');
 $cat = seed_category($admin, 'Tees', null, $locale);
 $sue = seed_user($admin, 'sue', 'sue@example.test');
-foreach (['language' => 'en_US', 'currency' => 'USD', 'site_mode' => 'shop'] as $k => $v) {
+foreach (['language' => 'en_US', 'currency' => 'USD'] as $k => $v) {
     Preference::getInstance()->set($k, $v);
 }
+scratchdb_pin_site_mode($admin, 'shop');
 scratchdb_forget_cache();
 osc_reset_preferences();
 
@@ -51,7 +52,9 @@ pin('differing variant prices show From the lowest', 'From 15 US Dollar', $show(
 pin('a price alert on one variant shows that variant', '26 US Dollar', $show($tee, $l));
 pin('equal variant prices show one price', '15 US Dollar', $show($same));
 pin('no variants shows the listing price', '20 US Dollar', $show($plain));
-Preference::getInstance()->set('site_mode', 'classifieds');
+scratchdb_pin_site_mode($admin, 'classifieds');
 scratchdb_forget_cache();
 osc_reset_preferences();
 pin('classifieds mode shows the listing price', '20 US Dollar', $show($tee));
+
+exit(harness_result());

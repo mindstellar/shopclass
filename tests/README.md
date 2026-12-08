@@ -62,10 +62,10 @@ A unit test:
  * DB-free.  Usage: php tests/unit/<folder>/<name>.php
  */
 
-define('ABS_PATH', dirname(__DIR__, 3) . '/');
-
-require ABS_PATH . 'oc-includes/vendor/autoload.php';
+require_once __DIR__ . '/../../lib/boot.php';
 require_once __DIR__ . '/../../lib/harness.php';
+
+use mindstellar\currency\CurrencyCode;
 
 harness_section('What the next checks are about');
 pin('normalize trims and upper-cases', 'EUR', CurrencyCode::normalize(' eur '));
@@ -74,11 +74,35 @@ check('lower case is not valid as stored', !CurrencyCode::valid('usd'));
 exit(harness_result());
 ```
 
+New core classes have a namespace, so a test needs a `use` line for each.
+
 - `pin($label, $expected, $actual)` passes when the two are identical (`===`).
 - `check($label, $ok, $detail)` passes when `$ok` is true.
 - `harness_section($title)` groups the output.
-- `harness_result()` prints the totals and returns the exit code.
+- `harness_result()` prints the totals and returns the exit code. A test that stops before it fails.
 - `harness_query_count($fn)` counts the queries `$fn` sends. Use it to pin a query budget.
+
+`lib/boot.php` loads core's real helpers, services and request values with no database, in a
+temporary site folder. A test runs the real code and sets state with the product's own calls:
+
+| To set | Use |
+|---|---|
+| a setting, a hook, a filter | `osc_set_preference()`, `osc_add_hook()`, `osc_add_filter()` |
+| request values | `$_GET = [...]; Params::init();` |
+| the page the visitor is on | `test_visit(['page' => 'search'])` |
+| installed languages | `test_locales(['en_US', 'fr_FR'])` |
+| signed-in user or admin | `test_sign_in_user($row)`, `test_sign_in_admin($id)` |
+| one request to an admin screen | `test_admin_request()` in `lib/stops-at-redirect.php`; its last argument leaves the CSRF token out |
+| one answer from a model | `test_instance(Currency::class, new class extends Currency { ... })` |
+| e-mails | read `TestMailer::$sent`, empty it with `test_record_mail()`, make sending fail with `TestMailer::$down = true` |
+| a scratch folder | `test_temp_dir($name)`, removed when the test ends |
+
+"Undefined constant DB_HOST" means the test read a table without a database: add
+`lib/scratchdb.php` and a `scratchdb_session()`.
+
+Define a constant such as `OC_ADMIN` above the require to change a default. A test that must run
+without the boot (the installer, an old site) may fake a core function in one form only: a
+comment starting `Local fake:` that says why, the real parameters, no `function_exists`, no `eval()`.
 
 The docblock at the top is required. `php tests/run-unit.php --check` fails a file
 without one, and CI runs that check.
@@ -98,8 +122,9 @@ if (!defined('MODELS_RUNNER')) {
 }
 ```
 
-The `seed_*()` helpers in `tests/lib/scratchdb.php` write rows directly. `tests/lib/`
-also holds stubs and test doubles (`stubs.php`, `api-doubles.php`, `test-clock.php`).
+The `seed_*()` helpers in `tests/lib/scratchdb.php` and `tests/lib/seeds.php` write rows directly
+(`seed_order()` goes through the real stores). `tests/lib/` also holds test doubles
+(`api-doubles.php`, `test-clock.php`). `stubs.php` is for theme and plugin repos.
 
 ## Make sure a test can fail
 
@@ -159,6 +184,7 @@ diff and commit the new list with your change:
 | `unit/rules/strict-types.php` | files still without `declare(strict_types=1)` (may only shrink) |
 | `unit/rules/controller-method-size.php` | controller methods over 100 lines (may only shrink) |
 | `unit/rules/db-errors-not-swallowed.php` | catches that hide a database error, per file (may only shrink) |
+| `unit/rules/no-core-fakes.php` | tests that fake a core function or class, per file (may only shrink) |
 | `unit/rules/classes-folder-map.php` | every class folder has a line in the architecture page's folder map |
 
 ## What else CI checks

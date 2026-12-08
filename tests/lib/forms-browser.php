@@ -12,58 +12,15 @@ declare(strict_types=1);
 
 /**
  * Runs the Forms > Manage forms screen in headless Chrome: the real page and editor templates with
- * stubbed data, the built main.css, the real forms.js and a fake fetch (forms-fake-env.js). A driver
+ * made-up data, the built main.css, the real forms.js and a fake fetch (forms-fake-env.js). A driver
  * defines window.fbDriver(t) and returns a reading; forms_browser_run() hands it back.
- * Needs tests/lib/harness.php and tests/lib/stubs.php loaded first.
+ * Needs tests/lib/boot.php and tests/lib/harness.php loaded first, and OC_ADMIN defined as true.
  */
 
-require_once __DIR__ . '/admin-ui-stubs.php';
-
-$GLOBALS['prefs'] = array();
-$GLOBALS['view']  = array();
-foreach (array(
-    '__get'                          => array('$k', 'return $GLOBALS["view"][$k] ?? null;'),
-    'osc_get_preference'             => array('$k, $s = ""', 'return $GLOBALS["prefs"][$k] ?? "";'),
-    'osc_language'                   => array('', 'return "en_US";'),
-    'osc_current_admin_locale'       => array('', 'return "en_US";'),
-    'osc_csrf_token_url'             => array('', 'return "CSRFName=n&CSRFToken=t";'),
-    'osc_enqueue_script'             => array('...$a', ''),
-    'osc_register_script'            => array('...$a', ''),
-    'osc_asset_url_versioned'        => array('$u', 'return $u;'),
-    'osc_current_admin_theme_js_url' => array('$f', 'return "js/" . $f;'),
-    'osc_admin_page'                 => array('...$a', ''),
-    'osc_current_admin_theme_path'   => array('...$a', ''),
-    'osc_get_locales'                => array('', 'return array(array("pk_c_code" => "en_US", "s_name" => "English"), array("pk_c_code" => "fr_FR", "s_name" => "French"));'),
-) as $fn => $def) {
-    if (!function_exists($fn)) {
-        eval('function ' . $fn . '(' . $def[0] . ') { ' . $def[1] . ' }');
-    }
-}
-if (!class_exists('View', false)) {
-    class View
-    {
-        public static function getInstance(): self
-        {
-            return new self();
-        }
-
-        public function _exportVariableToView($k, $v): void
-        {
-            $GLOBALS['view'][$k] = $v;
-        }
-    }
-}
-foreach (array('hAdminUi', 'hFields') as $helper) {
-    require_once ABS_PATH . 'oc-includes/osclass/helpers/' . $helper . '.php';
-}
-if (!function_exists('_e')) {
-    function _e($key, $domain = 'core')
-    {
-        echo $key;
-    }
-}
-require_once ABS_PATH . 'oc-includes/classes/admin/ui/Field.php';
+require_once __DIR__ . '/admin-shell.php';
 require_once ABS_PATH . 'oc-admin/themes/modern/parts/ui.php';
+
+test_locales(array('en_US', 'fr_FR'));
 
 /** Two built-in forms, so nothing on the screen can depend on there being only one. */
 function forms_browser_register_builtins(): void
@@ -105,7 +62,10 @@ function forms_browser_data(): array
 /** What a view file prints with the given view variables. */
 function forms_browser_view(string $file, array $vars): string
 {
-    $GLOBALS['view'] = $vars;
+    test_instance(View::class, null);
+    foreach ($vars as $name => $value) {
+        View::getInstance()->_exportVariableToView($name, $value);
+    }
     ob_start();
     include ABS_PATH . 'oc-admin/themes/modern/fields/' . $file;
 
@@ -169,8 +129,9 @@ function forms_browser_render(bool $allFields = false, bool $empty = false): arr
 function forms_browser_page(array $opts = array()): string
 {
     $rendered = forms_browser_render(!empty($opts['fields']), !empty($opts['empty']));
-    $theme    = ABS_PATH . 'oc-admin/themes/modern/';
-    $assets   = ABS_PATH . 'oc-includes/assets/';
+    // The browser may open the page after the temporary site is gone.
+    $theme    = dirname(__DIR__, 2) . '/oc-admin/themes/modern/';
+    $assets   = dirname(__DIR__, 2) . '/oc-includes/assets/';
     $json     = static fn ($v): string => (string) json_encode($v, JSON_HEX_TAG | JSON_HEX_AMP | JSON_UNESCAPED_UNICODE);
     $driver   = isset($opts['driver']) ? (string) file_get_contents((string) $opts['driver']) : '';
 

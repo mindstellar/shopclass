@@ -23,7 +23,9 @@ error_reporting(E_ALL & ~E_DEPRECATED);
 define('ABS_PATH', dirname(__DIR__, 3) . '/');
 
 require_once ABS_PATH . 'oc-includes/vendor/autoload.php';
-require_once ABS_PATH . 'oc-includes/osclass/classes/Plugins.php';
+// Not boot.php: it starts the services, and this is about hooks added before that.
+define('PLUGINS_PATH', ABS_PATH . 'oc-content/plugins/');
+require_once ABS_PATH . 'oc-includes/osclass/helpers/hDefines.php';
 require_once __DIR__ . '/../../lib/harness.php';
 
 use mindstellar\billing\event\CartShipping;
@@ -36,13 +38,6 @@ use mindstellar\event\Dispatcher;
 use mindstellar\event\HookBridge;
 use mindstellar\mail\event\MailComposing;
 use mindstellar\messaging\event\MessageRead;
-
-if (!function_exists('osc_plugins_path')) {
-    function osc_plugins_path()
-    {
-        return ABS_PATH . 'oc-content/plugins/';
-    }
-}
 
 // Declared on first use only, so the test can tell whether start-up reflected on it.
 spl_autoload_register(static function (string $class): void {

@@ -19,14 +19,18 @@
 
 ob_start();
 
-require_once __DIR__ . '/../../lib/scratchdb.php';
+define('OC_ADMIN', true);
+
+require_once __DIR__ . '/../../lib/boot.php';
 require_once __DIR__ . '/../../lib/harness.php';
+require_once __DIR__ . '/../../lib/scratchdb.php';
+require_once __DIR__ . '/../../lib/seeds.php';
+require_once __DIR__ . '/../../lib/stops-at-redirect.php';
+require_once __DIR__ . '/../../lib/admin-shell.php';
 
 const SCRATCH = 'osc_widgets_translated';
 
 $admin = scratchdb_session(SCRATCH);
-harness_reset_container();
-define('OC_ADMIN', true);
 require_once __DIR__ . '/../../lib/customiser-kit.php';
 
 const DECLARE_BANNER = array('locations' => array('home' => array('label' => 'Home page', 'types' => array('aisle.banner', 'aisle.hero'), 'preview' => WEB_PATH)));
@@ -38,94 +42,33 @@ use mindstellar\widgets\WidgetConfig;
 use mindstellar\widgets\WidgetRegistry;
 use mindstellar\widgets\WidgetStore;
 
-// Stubbed: the real path, URL and CSRF helpers redeclare the ones customiser-kit already installs.
-foreach (array(
-    'osc_themes_path'                => 'return sys_get_temp_dir() . "/";',
-    'osc_current_admin_theme_path'   => 'return null;',
-    'osc_current_admin_theme_js_url' => 'return "https://admin.shop.test/js/" . func_get_arg(0);',
-    'osc_csrf_token_url'             => 'return "octoken=t";',
-    'osc_asset_url_versioned'        => 'return func_get_arg(0);',
-) as $fn => $body) {
-    if (!function_exists($fn)) {
-        eval('function ' . $fn . '(...$args) { ' . $body . ' }');
-    }
-}
-require_once ABS_PATH . 'oc-includes/osclass/helpers/hUtils.php';
-require_once ABS_PATH . 'oc-admin/themes/modern/parts/ui.php';
-require_once ABS_PATH . 'oc-admin/themes/modern/functions.php';
-require_once ABS_PATH . 'oc-includes/osclass/helpers/hAdminUi.php';
-
-/** The base controller is stubbed: the real one needs a full admin request. */
-class AdminSecBaseModel
-{
-    protected $action;
-
-    public function __construct()
-    {
-        $this->action = Params::getParam('action');
-    }
-
-    public function doModel()
-    {
-    }
-
-    public function redirectTo($url, $code = null)
-    {
-    }
-
-    public function _exportVariableToView($key, $value)
-    {
-        View::getInstance()->_exportVariableToView($key, $value);
-    }
-
-    public function doView($view)
-    {
-        $GLOBALS['views'][] = $view;
-    }
-
-    protected function refuseOnDemo($redirectUrl = null)
-    {
-        return false;
-    }
-}
-require_once ABS_PATH . 'oc-includes/osclass/classes/controller/admin/CAdminAppearance.php';
-
 if ((int) $admin->query('SELECT COUNT(*) FROM ' . DB_TABLE_PREFIX . "t_locale WHERE pk_c_code = 'en_US'")->fetch_row()[0] === 0) {
     seed_locale($admin);
 }
 seed_locale($admin, 'hi_IN', 'Hindi');
 osc_settings_locales(true);
-Preference::getInstance()->replace('language', 'en_US', 'osclass', 'STRING');
-Preference::getInstance()->replace('theme', 'aisle', 'osclass', 'STRING');
-$GLOBALS['adminId'] = seed_exec($admin, 'INSERT INTO ' . DB_TABLE_PREFIX . "t_admin (s_name, s_username, s_password, s_email, b_moderator) VALUES ('A', 'a', 'x', 'a@x.test', 0)", '', array());
+osc_set_preference('version', OSCLASS_VERSION);
+osc_set_preference('language', 'en_US');
+osc_set_preference('theme', 'aisle');
+$adminA = seed_admin($admin, 'ada');
+test_sign_in_admin($adminA);
 
 /** One admin request to the appearance controller: status, JSON and the HTML of a screen. */
 function drive(string $action, array $post = array(), array $get = array()): array
 {
-    $_GET  = array('page' => 'appearance', 'action' => $action) + $get;
-    $_POST = $post;
-    Params::init();
-    $GLOBALS['views'] = array();
-    http_response_code(200);
-    ob_start();
-    (new CAdminAppearance())->doModel();
-    $out  = (string) ob_get_clean();
-    $html = '';
-    foreach (array('appearance/customise.php', 'appearance/add_widget.php') as $view) {
-        if ($GLOBALS['views'] === array($view)) {
-            ob_start();
-            require ABS_PATH . 'oc-admin/themes/modern/' . $view;
-            $html = (string) ob_get_clean();
-        }
-    }
+    $r = test_admin_request(static function (): void {
+        (new class () extends CAdminAppearance {
+            use StopsAtRedirect;
+        })->doModel();
+    }, 'appearance', $action, $post, $get);
 
-    return array('status' => http_response_code(), 'json' => json_decode($out, true), 'html' => $html);
+    return array('status' => $r['status'], 'json' => json_decode($r['html'], true), 'html' => $r['html'], 'redirect' => $r['redirect']);
 }
 
 /** The home rows a public request renders in one locale, in its own process. */
 function publicPage(string $locale, bool $preview = false): string
 {
-    $args = array('get' => $preview ? array('osc_preview' => '1') : array(), 'adminId' => $GLOBALS['adminId'], 'declare' => DECLARE_BANNER, 'locale' => $locale);
+    $args = array('get' => $preview ? array('osc_preview' => '1') : array(), 'adminId' => osc_logged_admin_id(), 'declare' => DECLARE_BANNER, 'locale' => $locale);
     $cmd  = escapeshellarg(PHP_BINARY) . ' ' . escapeshellarg(__DIR__ . '/../../lib/customiser-preview-child.php') . ' '
         . escapeshellarg(SCRATCH) . ' ' . escapeshellarg((string) json_encode($args));
     $out = (string) shell_exec($cmd . ' 2>&1');
@@ -188,17 +131,7 @@ harness_section('the widgets screen');
 pin('an old single value opens in the default language', array('button_url' => '/sale', 'headingen_US' => 'Old'), WidgetConfig::forEditor($banner, array('heading' => 'Old', 'button_url' => '/sale')));
 pin('...and a saved locale is not overwritten by it', array('headingen_US' => ''), WidgetConfig::forEditor($banner, array('heading' => 'Old', 'headingen_US' => '')));
 
-View::getInstance()->_exportVariableToView('widget', WidgetStore::find($old));
 $html = drive('edit_widget', array(), array('id' => (string) $old, 'location' => 'home'))['html'];
-if ($html === '') {
-    ob_start();
-    $widget = WidgetStore::find($old);
-    $_GET['action'] = 'edit_widget';
-    $_GET['location'] = 'home';
-    Params::init();
-    require ABS_PATH . 'oc-admin/themes/modern/appearance/add_widget.php';
-    $html = (string) ob_get_clean();
-}
 pin('the edit form has one heading input per locale', 2, preg_match_all('#<input[^>]+name="config\[heading(en_US|hi_IN)\]"#', $html));
 check('...the default one holding the old value', (bool) preg_match('#name="config\[headingen_US\]"[^>]*value="Old"#', $html));
 check('...the other one empty', (bool) preg_match('#name="config\[headinghi_IN\]"[^>]*value=""#', $html));
@@ -225,7 +158,7 @@ $r = drive('customise_draft_post', array('locations' => array('home' => array(
     array('id' => (string) $old, 'type' => 'aisle.banner', 'config' => array('headingen_US' => 'Hello', 'headinghi_IN' => 'Namaste <b>sab</b>')),
 ))));
 pin('a draft with two locales', 200, $r['status']);
-$drafted = (new CustomiserDraft('aisle', $GLOBALS['adminId']))->read()['locations']['home'][0]['config'] ?? array();
+$drafted = (new CustomiserDraft('aisle', $adminA))->read()['locations']['home'][0]['config'] ?? array();
 pin('...keeps each locale, purified', array('Hello', 'Namaste sab'), array($drafted['headingen_US'] ?? null, $drafted['headinghi_IN'] ?? null));
 pin('...and leaves the live row alone', array('heading' => 'Old'), $liveConfig($old));
 pin('the preview shows the drafted Hindi', '<banner>Namaste sab|</banner>', publicPage('hi_IN', true));

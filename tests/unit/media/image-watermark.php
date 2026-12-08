@@ -17,117 +17,31 @@
  * Usage: php tests/unit/media/image-watermark.php
  */
 
-define('ABS_PATH', dirname(__DIR__, 3) . '/');
-define('LIB_PATH', ABS_PATH . 'oc-includes/');
+$dir = sys_get_temp_dir() . '/osc-watermark-' . getmypid();
+@mkdir($dir);
+define('UPLOADS_PATH', $dir . '/');
 
-require ABS_PATH . 'oc-includes/vendor/autoload.php';
+require_once __DIR__ . '/../../lib/boot.php';
 require_once __DIR__ . '/../../lib/harness.php';
-require_once __DIR__ . '/../../lib/stubs.php';
+require_once __DIR__ . '/../../lib/image-engine.php';
 
 use mindstellar\image\Processor;
 use mindstellar\image\WatermarkText;
 use mindstellar\storage\ResourceUploader;
 
-$dir = sys_get_temp_dir() . '/osc-watermark-' . getmypid();
-@mkdir($dir);
-
-$GLOBALS['imagick'] = false;
-$GLOBALS['place']   = 'br';
-$GLOBALS['opacity'] = 100;
-$GLOBALS['text']    = '';
-function osc_use_imagick()
-{
-    return $GLOBALS['imagick'];
-}
-function osc_force_aspect_image()
-{
-    return false;
-}
-function osc_get_preference($key, $section = 'osclass')
-{
-    return '';
-}
-function osc_uploads_path()
-{
-    return $GLOBALS['dir'] . '/';
-}
-function osc_is_watermark_text()
-{
-    return $GLOBALS['text'] !== '';
-}
-function osc_is_watermark_image()
-{
-    return $GLOBALS['text'] === '';
-}
-function osc_watermark_text()
-{
-    return $GLOBALS['text'];
-}
-function osc_watermark_text_color()
-{
-    return '#ffffff';
-}
-function osc_watermark_opacity()
-{
-    return $GLOBALS['opacity'];
-}
-function osc_watermark_place()
-{
-    return $GLOBALS['place'];
-}
-function osc_keep_original_image()
-{
-    return false;
-}
-function osc_normal_dimensions()
-{
-    return '640x480';
-}
-function osc_preview_dimensions()
-{
-    return '480x360';
-}
-function osc_thumbnail_dimensions()
-{
-    return '240x180';
-}
-
-// The text options and the drawn text's file name, kept in memory instead of the database.
-class Preference
-{
-    private static ?Preference $instance = null;
-    /** @var array<string,string> */
-    private array $values = array('watermark_text_options' => '{"background_color":"#000000"}');
-
-    public static function getInstance(): self
-    {
-        return self::$instance ??= new self();
-    }
-
-    public function get($key)
-    {
-        return $this->values[$key] ?? '';
-    }
-
-    public function replace($key, $value)
-    {
-        $this->values[$key] = (string)$value;
-    }
-
-    public function toArray()
-    {
-        return $this->values;
-    }
-}
-
-if (!class_exists('Plugins')) {
-    class Plugins
-    {
-        public static function applyFilter($name, $value)
-        {
-            return $value;
-        }
-    }
+// The sizes, and the drawn text's options, as a site has them; the mark is the image in the uploads folder.
+foreach (array(
+    'dimNormal'              => '640x480',
+    'dimPreview'             => '480x360',
+    'dimThumbnail'           => '240x180',
+    'watermark_text_color'   => '#ffffff',
+    'watermark_text_options' => '{"background_color":"#000000"}',
+    'watermark_image'        => 'watermark.png',
+    'watermark_text'         => '',
+    'watermark_place'        => 'br',
+    'watermark_opacity'      => '100',
+) as $name => $value) {
+    osc_set_preference($name, $value);
 }
 
 $photo = static function (int $w, int $h) use ($dir): string {
@@ -213,8 +127,8 @@ if (extension_loaded('imagick')) {
 }
 
 foreach ($engines as $engine => $imagick) {
-    $GLOBALS['imagick'] = $imagick;
-    $GLOBALS['place']   = 'br';
+    test_image_engine($imagick);
+    osc_set_preference('watermark_place', 'br');
 
     harness_section($engine . ': size');
 
@@ -248,47 +162,49 @@ foreach ($engines as $engine => $imagick) {
     harness_section($engine . ': place');
 
     $mark(200, 30);
-    $GLOBALS['place'] = 'tl';
+    osc_set_preference('watermark_place', 'tl');
     pin('top left keeps the gap', '200x30@10,10', $stamp(640, 480));
-    $GLOBALS['place'] = 'tr';
+    osc_set_preference('watermark_place', 'tr');
     pin('top right keeps the gap', '200x30@430,10', $stamp(640, 480));
-    $GLOBALS['place'] = 'bl';
+    osc_set_preference('watermark_place', 'bl');
     pin('bottom left keeps the gap', '200x30@10,440', $stamp(640, 480));
-    $GLOBALS['place'] = 'centre';
+    osc_set_preference('watermark_place', 'centre');
     pin('centre has no gap', '200x30@220,225', $stamp(640, 480));
-    $GLOBALS['place'] = 'tc';
+    osc_set_preference('watermark_place', 'tc');
     pin('top centre', '200x30@220,10', $stamp(640, 480));
-    $GLOBALS['place'] = 'bc';
+    osc_set_preference('watermark_place', 'bc');
     pin('bottom centre', '200x30@220,440', $stamp(640, 480));
-    $GLOBALS['place'] = 'ml';
+    osc_set_preference('watermark_place', 'ml');
     pin('middle left', '200x30@10,225', $stamp(640, 480));
-    $GLOBALS['place'] = 'mr';
+    osc_set_preference('watermark_place', 'mr');
     pin('middle right', '200x30@430,225', $stamp(640, 480));
 
-    $GLOBALS['place'] = 'tile';
+    osc_set_preference('watermark_place', 'tile');
     $stamp(640, 480);
     $tiles = $box($dir . '/out.png');
     check('a tiled mark reaches across the photo: ' . $tiles, (bool)preg_match('/^(6[0-3]\d|640)x(4[0-7]\d|480)@/', $tiles));
     $share = $filled($dir . '/out.png');
     check('but leaves most of it clear: ' . round($share, 2), $share > 0.05 && $share < 0.5);
-    $GLOBALS['place'] = 'br';
+    osc_set_preference('watermark_place', 'br');
 
     harness_section($engine . ': opacity and text');
 
-    $GLOBALS['opacity'] = 50;
+    osc_set_preference('watermark_opacity', '50');
     $stamp(640, 480);
     $half = $red($dir . '/out.png', 530, 455);
     check('a mark at 50% opacity lets half the photo through: ' . $half, $half >= 118 && $half <= 138);
-    $GLOBALS['opacity'] = 100;
+    osc_set_preference('watermark_opacity', '100');
     $stamp(640, 480);
     pin('at 100% it is solid', 0, $red($dir . '/out.png', 530, 455));
 
-    $GLOBALS['text'] = 'I I';
+    osc_set_preference('watermark_text', 'I I');
+    osc_set_preference('watermark_image', '');
     $stamp(640, 480);
     $text = $filled($dir . '/out.png');
     check('white text is drawn with a dark outline: ' . $box($dir . '/out.png'), $text > 0);
     check('and no solid box behind it: ' . round($text, 2), $text < 0.8);
-    $GLOBALS['text'] = '';
+    osc_set_preference('watermark_text', '');
+    osc_set_preference('watermark_image', 'watermark.png');
 
     harness_section($engine . ': every size');
 
@@ -297,7 +213,7 @@ foreach ($engines as $engine => $imagick) {
     $copy->doSiteWatermark()->saveToFile($dir . '/copy.png', 'png');
     $normal->saveToFile($dir . '/clean.png', 'png');
     pin('stamping a copy leaves the original clean', 'none', $box($dir . '/clean.png'));
-    $GLOBALS['place'] = 'br';
+    osc_set_preference('watermark_place', 'br');
 
     $files = array('' => $dir . '/n.png', '_preview' => $dir . '/p.png', '_thumbnail' => $dir . '/t.png');
     $sizes = array($files['_preview'] => '480x360', $files['_thumbnail'] => '240x180');
@@ -318,7 +234,7 @@ foreach ($engines as $engine => $imagick) {
     // A listing photo upload, as PhotoService processes it: the thumbnail stays clean.
     $process = new ReflectionMethod(\mindstellar\listing\PhotoService::class, 'process');
     $process->setAccessible(true);
-    $upload = $dir . '/upload-' . ($GLOBALS['imagick'] ? 'imagick' : 'gd');
+    $upload = $dir . '/upload-' . strtolower($engine);
     copy($photo(640, 480), $upload);
     $made = $process->invoke(null, $upload)['files'];
     pin('a listing photo upload marks the normal and preview sizes but not the thumbnail', '200x30@430,440|150x23@323,330|none', implode('|', array_map($box, $made)));

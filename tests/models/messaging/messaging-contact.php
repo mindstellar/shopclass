@@ -16,6 +16,7 @@
  *         php tests/run-models.php messaging-contact  (as part of the suite)
  */
 
+require_once __DIR__ . '/../../lib/boot.php';
 require_once __DIR__ . '/../../lib/harness.php';
 require_once __DIR__ . '/../../lib/api-admin-kit.php';
 
@@ -29,8 +30,6 @@ use mindstellar\messaging\MessagingService;
 
 $admin = api_admin_boot('osc_models_messaging_contact');
 scratchdb_pin_site_mode($admin, 'classifieds');
-require_once ABS_PATH . 'oc-includes/osclass/helpers/hUsers.php';
-require_once ABS_PATH . 'oc-includes/osclass/helpers/hItems.php';
 
 $set = static function (string $key, string $value): void {
     Preference::getInstance()->replace($key, $value);
@@ -75,13 +74,6 @@ $show($guest);
 pin('a listing with no seller account', false, osc_item_uses_messaging());
 
 harness_section('the send-limit wording');
-require_once ABS_PATH . 'oc-includes/osclass/helpers/hSecurity.php';
-if (!function_exists('_mn')) {
-    function _mn($single, $plural, $n)
-    {
-        return $n == 1 ? $single : $plural;
-    }
-}
 pin('under a minute reads 1 minute', 'You are sending messages too fast. Try again in 1 minute.', osc_message_throttle_message(30));
 pin('0 seconds still reads 1 minute', 'You are sending messages too fast. Try again in 1 minute.', osc_message_throttle_message(0));
 pin('61 seconds reads 2 minutes', 'You are sending messages too fast. Try again in 2 minutes.', osc_message_throttle_message(61));

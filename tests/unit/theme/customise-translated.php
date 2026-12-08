@@ -19,14 +19,18 @@
 
 ob_start();
 
-require_once __DIR__ . '/../../lib/scratchdb.php';
+define('OC_ADMIN', true);
+
+require_once __DIR__ . '/../../lib/boot.php';
 require_once __DIR__ . '/../../lib/harness.php';
+require_once __DIR__ . '/../../lib/scratchdb.php';
+require_once __DIR__ . '/../../lib/seeds.php';
+require_once __DIR__ . '/../../lib/stops-at-redirect.php';
+require_once __DIR__ . '/../../lib/admin-shell.php';
 
 const SCRATCH = 'osc_customise_translated';
 
 $admin = scratchdb_session(SCRATCH);
-harness_reset_container();
-define('OC_ADMIN', true);
 require_once __DIR__ . '/../../lib/customiser-kit.php';
 
 const DECLARE_LOOK = array('settings' => array('page' => 'aisle', 'fields' => array('brand', 'announcement')));
@@ -35,88 +39,28 @@ customiser_kit_declare(DECLARE_LOOK);
 use mindstellar\widgets\CustomiserDraft;
 use mindstellar\widgets\CustomiserScreen;
 
-// Stubbed: the real path, URL and CSRF helpers redeclare the ones customiser-kit already installs.
-foreach (array(
-    'osc_themes_path'                => 'return sys_get_temp_dir() . "/";',
-    'osc_current_admin_theme_path'   => 'return null;',
-    'osc_current_admin_theme_js_url' => 'return "https://admin.shop.test/js/" . func_get_arg(0);',
-    'osc_csrf_token_url'             => 'return "octoken=t";',
-    'osc_asset_url_versioned'        => 'return func_get_arg(0);',
-) as $fn => $body) {
-    if (!function_exists($fn)) {
-        eval('function ' . $fn . '(...$args) { ' . $body . ' }');
-    }
-}
-require_once ABS_PATH . 'oc-includes/osclass/helpers/hUtils.php';
-require_once ABS_PATH . 'oc-admin/themes/modern/parts/ui.php';
-require_once ABS_PATH . 'oc-admin/themes/modern/functions.php';
-require_once ABS_PATH . 'oc-includes/osclass/helpers/hAdminUi.php';
-
-/** The base controller is stubbed: the real one needs a full admin request. */
-class AdminSecBaseModel
-{
-    protected $action;
-
-    public function __construct()
-    {
-        $this->action = Params::getParam('action');
-    }
-
-    public function doModel()
-    {
-    }
-
-    public function redirectTo($url, $code = null)
-    {
-    }
-
-    public function _exportVariableToView($key, $value)
-    {
-        View::getInstance()->_exportVariableToView($key, $value);
-    }
-
-    public function doView($view)
-    {
-        $GLOBALS['views'][] = $view;
-    }
-
-    protected function refuseOnDemo($redirectUrl = null)
-    {
-        return false;
-    }
-}
-require_once ABS_PATH . 'oc-includes/osclass/classes/controller/admin/CAdminAppearance.php';
-
 if ((int) $admin->query('SELECT COUNT(*) FROM ' . DB_TABLE_PREFIX . "t_locale WHERE pk_c_code = 'en_US'")->fetch_row()[0] === 0) {
     seed_locale($admin);
 }
 seed_locale($admin, 'hi_IN', 'Hindi');
 osc_settings_locales(true);
 
-$adminId = seed_exec($admin, 'INSERT INTO ' . DB_TABLE_PREFIX . "t_admin (s_name, s_username, s_password, s_email, b_moderator) VALUES ('A', 'a', 'x', 'a@x.test', 0)", '', array());
-$GLOBALS['adminId'] = $adminId;
-Preference::getInstance()->replace('theme', 'aisle', 'osclass', 'STRING');
-Preference::getInstance()->replace('announcementen_US', 'Hello', 'aisle', 'STRING');
+osc_set_preference('version', OSCLASS_VERSION);
+osc_set_preference('theme', 'aisle');
+osc_set_preference('announcementen_US', 'Hello', 'aisle');
+$adminId = seed_admin($admin, 'ada');
+test_sign_in_admin($adminId);
 
 /** One admin request to the appearance controller: status, JSON and the HTML of a screen. */
 function drive(string $action, array $post = array()): array
 {
-    $_GET  = array('page' => 'appearance', 'action' => $action);
-    $_POST = $post;
-    Params::init();
-    $GLOBALS['views'] = array();
-    http_response_code(200);
-    ob_start();
-    (new CAdminAppearance())->doModel();
-    $out  = (string) ob_get_clean();
-    $html = '';
-    if ($GLOBALS['views'] === array('appearance/customise.php')) {
-        ob_start();
-        require ABS_PATH . 'oc-admin/themes/modern/appearance/customise.php';
-        $html = (string) ob_get_clean();
-    }
+    $r = test_admin_request(static function (): void {
+        (new class () extends CAdminAppearance {
+            use StopsAtRedirect;
+        })->doModel();
+    }, 'appearance', $action, $post);
 
-    return array('status' => http_response_code(), 'json' => json_decode($out, true), 'html' => $html);
+    return array('status' => $r['status'], 'json' => json_decode($r['html'], true), 'html' => $r['html']);
 }
 
 /** The drafted value the preview of one locale reads, from a public request in its own process. */
@@ -124,7 +68,7 @@ function previewValue(string $locale, ?string $asked = null): array
 {
     $args = array(
         'get'        => array('osc_preview' => '1'),
-        'adminId'    => $GLOBALS['adminId'],
+        'adminId'    => osc_logged_admin_id(),
         'declare'    => DECLARE_LOOK,
         'locale'     => $locale,
         'draftValue' => $asked === null ? array('aisle', 'announcement') : array('aisle', 'announcement', $asked),
@@ -147,7 +91,7 @@ $stored = static function (string $code) use ($admin): ?string {
 
     return $row === null ? null : (string) $row[0];
 };
-$draft = static fn (): ?array => (new CustomiserDraft('aisle', $GLOBALS['adminId']))->read();
+$draft = static fn (): ?array => (new CustomiserDraft('aisle', $adminId))->read();
 
 harness_section('the screen');
 

@@ -49,157 +49,23 @@
  * Env:    DRIFT_DB_HOST DRIFT_DB_PORT DRIFT_DB_USER DRIFT_DB_PASS
  */
 
+define('OC_ADMIN', true);
+
+require_once __DIR__ . '/../../lib/boot.php';
 require_once __DIR__ . '/../../lib/scratchdb.php';
 require_once __DIR__ . '/../../lib/harness.php';
+require_once __DIR__ . '/../../lib/seeds.php';
+require_once __DIR__ . '/../../lib/stops-at-redirect.php';
+require_once __DIR__ . '/../../lib/admin-shell.php';
 
 $admin = scratchdb_session('osc_ban_rule_form');
-
-if (!defined('OC_ADMIN')) {
-    define('OC_ADMIN', true);
-}
-if (!defined('PLUGINS_PATH')) {
-    define('PLUGINS_PATH', ABS_PATH . 'oc-content/plugins/');
-}
-if (!function_exists('osc_plugins_path')) {
-    function osc_plugins_path()
-    {
-        return PLUGINS_PATH;
-    }
-}
-
-if (!function_exists('_m')) {
-    function _m($key)
-    {
-        return $key;
-    }
-}
-if (!function_exists('osc_admin_base_url')) {
-    function osc_admin_base_url($index = false)
-    {
-        return 'https://example.test/oc-admin/index.php';
-    }
-}
-if (!function_exists('osc_add_admin_submenu_page')) {
-    function osc_add_admin_submenu_page($menu, $title, $url, $id, $capability = 'administrator')
-    {
-    }
-}
-
-// Recorded rather than enforced: whether the check runs at all, and on which actions, is
-// one of the things this file asserts.
-$GLOBALS['csrfChecks'] = array();
-if (!function_exists('osc_csrf_check')) {
-    function osc_csrf_check($die = true)
-    {
-        $GLOBALS['csrfChecks'][] = Params::getParam('action');
-
-        return true;
-    }
-}
-if (!function_exists('osc_add_flash_error_message')) {
-    function osc_add_flash_error_message($msg, $section = 'pubMessages')
-    {
-        $GLOBALS['flashes'][] = array('error', $msg);
-    }
-}
-if (!function_exists('osc_add_flash_ok_message')) {
-    function osc_add_flash_ok_message($msg, $section = 'pubMessages')
-    {
-        $GLOBALS['flashes'][] = array('ok', $msg);
-    }
-}
-if (!function_exists('osc_add_flash_warning_message')) {
-    function osc_add_flash_warning_message($msg, $section = 'pubMessages')
-    {
-        $GLOBALS['flashes'][] = array('warning', $msg);
-    }
-}
-// The page shell the theme draws around the form. Not stubbed: osc_admin_page() is what
-// carries the screen's title into the browser title, which is chrome the migration had to
-// keep.
-require_once ABS_PATH . 'oc-admin/themes/modern/parts/ui.php';
-if (!function_exists('osc_current_admin_theme_path')) {
-    function osc_current_admin_theme_path($file = '')
-    {
-    }
-}
-if (!function_exists('osc_current_admin_theme_url')) {
-    function osc_current_admin_theme_url($file = '')
-    {
-        return 'https://example.test/oc-admin/themes/modern/' . $file;
-    }
-}
-
-require_once ABS_PATH . 'oc-includes/osclass/helpers/hSanitize.php';
-// After hSanitize.php, so its real osc_esc_html() is not shadowed by stubs.php's.
-require_once __DIR__ . '/../../lib/stubs.php';
-require_once ABS_PATH . 'oc-includes/osclass/helpers/hValidate.php';
-require_once ABS_PATH . 'oc-includes/osclass/helpers/hSettings.php';
-require_once ABS_PATH . 'oc-includes/osclass/helpers/hAdminUi.php';
-
-/**
- * The controller's base class, stubbed: a redirect is recorded rather than taken (the real
- * one exits), and the section permission check has already happened by the time doModel()
- * runs.
- */
-class AdminSecBaseModel
-{
-    protected $action;
-
-    protected $page;
-
-    public function __construct()
-    {
-        $this->action = Params::getParam('action');
-        $this->page   = Params::getParam('page');
-    }
-
-    public function doModel()
-    {
-    }
-
-    public function isModerator()
-    {
-        return false;
-    }
-
-    public function redirectTo($url, $code = null)
-    {
-        $GLOBALS['redirects'][] = $url;
-    }
-
-    public function _exportVariableToView($key, $value)
-    {
-        View::getInstance()->_exportVariableToView($key, $value);
-    }
-
-    /** The admin theme's view for this screen, drawn where the real one would draw it. */
-    public function doView($view)
-    {
-        include ABS_PATH . 'oc-admin/themes/modern/' . $view;
-    }
-
-    /** Mirrors the real guard: flashes, redirects, and says that it refused. */
-    protected function refuseOnDemo($redirectUrl = null)
-    {
-        if (!defined('DEMO')) {
-            return false;
-        }
-        osc_add_flash_warning_message('This action cannot be done because it is a demo site', 'admin');
-        $this->redirectTo($redirectUrl ?? osc_admin_base_url(true));
-
-        return true;
-    }
-}
-
-require_once ABS_PATH . 'oc-includes/osclass/classes/controller/admin/CAdminUsers.php';
+osc_set_preference('version', OSCLASS_VERSION);
+test_sign_in_admin(seed_admin($admin, 'ada'));
 
 use mindstellar\admin\form\BanRuleForm;
 use mindstellar\settings\SettingsPageRegistry;
 
-$GLOBALS['effects']   = array();
-$GLOBALS['flashes']   = array();
-$GLOBALS['redirects'] = array();
+$GLOBALS['effects'] = array();
 
 osc_add_hook('admin_form_after_save', static function ($pageId, $values, $id) {
     $GLOBALS['effects'][] = array($pageId, $id);
@@ -220,29 +86,23 @@ osc_add_filter('admin_form_before_save', static function ($values, $pageId) {
  * Put a request in front of the real controller the way a browser would, and hand back
  * what it did with it.
  */
-function drive(string $action, array $fields = array(), array $query = array()): array
+function drive(string $action, array $fields = array(), array $query = array(), bool $token = true): array
 {
-    $_GET  = $query + array('page' => 'users', 'action' => $action);
-    $_POST = $fields;
-    Params::init();
-    $GLOBALS['effects']    = array();
-    $GLOBALS['flashes']    = array();
-    $GLOBALS['redirects']  = array();
-    $GLOBALS['csrfChecks'] = array();
-    $GLOBALS['attempts']   = array();
+    $GLOBALS['effects']  = array();
+    $GLOBALS['attempts'] = array();
 
-    ob_start();
-    $controller = new CAdminUsers();
-    $controller->doModel();
-    $drawn = (string)ob_get_clean();
+    $r = test_admin_request(static function (): void {
+        (new class () extends CAdminUsers {
+            use StopsAtRedirect;
+        })->doModel();
+    }, 'users', $action, $fields, $query, $token);
 
     return array(
-        'flashes'   => $GLOBALS['flashes'],
-        'redirects' => $GLOBALS['redirects'],
+        'flashes'   => array_map(static fn (string $m): array => explode(':', $m, 2), $r['messages']),
+        'redirects' => $r['redirect'] === '' ? array() : array($r['redirect']),
         'effects'   => $GLOBALS['effects'],
-        'csrf'      => $GLOBALS['csrfChecks'],
         'attempts'  => $GLOBALS['attempts'],
-        'drawn'     => $drawn,
+        'drawn'     => $r['html'],
     );
 }
 
@@ -369,10 +229,11 @@ pin('one rule more than there was', $before + 1, rows($admin));
 pin('the admin is told it saved', array(array('ok', 'Rule saved')), $driven['flashes']);
 pin(
     'and an added rule is sent back to the list',
-    array('https://example.test/oc-admin/index.php?page=users&action=ban'),
+    array('http://localhost/oc-admin/index.php?page=users&action=ban'),
     $driven['redirects']
 );
-pin('the CSRF check ran, for this action', array('create_ban_rule_post'), $driven['csrf']);
+$bare = drive('create_ban_rule_post', array('s_name' => 'No token', 's_ip' => '10.8.8.8', 's_email' => ''), array(), false);
+pin('the CSRF check ran, for this action: with no token nothing is written', array(array(array('error', 'Probable invalid request.')), $before + 1), array($bare['flashes'], rows($admin)));
 pin('nothing was drawn, because it redirected', '', $driven['drawn']);
 
 $new = (int)($driven['effects'][0][1] ?? 0);
@@ -498,7 +359,7 @@ pin('no second row: the edit updated one', $count, rows($admin));
 pin('the admin is told it updated', array(array('ok', 'Rule updated')), $driven['flashes']);
 pin(
     'and an edited rule is sent back to the list',
-    array('https://example.test/oc-admin/index.php?page=users&action=ban'),
+    array('http://localhost/oc-admin/index.php?page=users&action=ban'),
     $driven['redirects']
 );
 pin('the effects name the row that was already there', array(array('core.ban_rule', $new)), $driven['effects']);
@@ -569,7 +430,7 @@ foreach (array('', '0', '-1', 'abc', ' ' . $new . ' ', $new . 'abc', (string)$go
     );
     pin(
         'and sent back to the list for ' . key_label($key),
-        array('https://example.test/oc-admin/index.php?page=users&action=ban'),
+        array('http://localhost/oc-admin/index.php?page=users&action=ban'),
         $driven['redirects']
     );
     pin('no effect ran for ' . key_label($key), array(), $driven['effects']);
@@ -601,7 +462,7 @@ pin(
 );
 pin(
     'and a submission for a missing row is sent back to the list',
-    array('https://example.test/oc-admin/index.php?page=users&action=ban'),
+    array('http://localhost/oc-admin/index.php?page=users&action=ban'),
     $driven['redirects']
 );
 pin('nothing was saved', array(), $driven['effects']);
@@ -621,7 +482,7 @@ pin(
 );
 pin(
     'and a draw for a missing row is sent back to the list',
-    array('https://example.test/oc-admin/index.php?page=users&action=ban'),
+    array('http://localhost/oc-admin/index.php?page=users&action=ban'),
     $driven['redirects']
 );
 
@@ -755,7 +616,7 @@ harness_section('what the screen draws');
 
 $driven = drive('edit_ban_rule', array(), array('id' => (string)$new));
 $html   = $driven['drawn'];
-pin('the CSRF check does not run for a form that is only being drawn', array(), $driven['csrf']);
+check('a form that is only being drawn needs no token', strpos($driven['drawn'], '<form ') !== false && $driven['flashes'] === array());
 pin('the page draws exactly one form', 1, substr_count($html, '<form '));
 // The key the store addresses rows by is not something the page hands to the browser: the
 // route carries the row, and 'id' is the route.
@@ -799,7 +660,7 @@ $html   = $driven['drawn'];
 $form = substr($html, strpos($html, '<form '), strpos($html, '</form>') + 7 - strpos($html, '<form '));
 pin(
     'the add screen draws the markup it drew before the migration',
-    '<form action="https://example.test/oc-admin/index.php" method="post" name="register">'
+    '<form action="http://localhost/oc-admin/index.php" method="post" name="register">'
     . '<input type="hidden" name="page" value="users"/>'
     . '<input type="hidden" name="action" value="create_ban_rule_post"/>'
     . '<fieldset><div class="form-horizontal osc-stack"><section class="osc-section"><div class="osc-section-body">'
@@ -879,19 +740,12 @@ harness_section('the guard: the migrated controller does not read the fields it 
 
 // Behavioural: the CSRF check runs on both saves and on neither of the two draws. A scan
 // sees the call and not whether the branch reaches it.
-pin('the add form posts through a CSRF check', array('create_ban_rule_post'), drive('create_ban_rule_post', array(
-    's_name'  => 'CSRF probe',
-    's_ip'    => '10.9.9.9',
-    's_email' => '',
-))['csrf']);
-pin('so does the edit form', array('edit_ban_rule_post'), drive('edit_ban_rule_post', array(
-    's_name'  => 'CSRF probe',
-    's_ip'    => '10.9.9.9',
-    's_email' => '',
-), array('id' => (string)$new))['csrf']);
-pin('and neither draw asks for one', array(), array_merge(
-    drive('create_ban_rule')['csrf'],
-    drive('edit_ban_rule', array(), array('id' => (string)$new))['csrf']
+$tokenless = static fn (string $action, array $query = array()): array => drive($action, array('s_name' => 'CSRF probe', 's_ip' => '10.9.9.9', 's_email' => ''), $query, false)['flashes'];
+pin('the add form posts through a CSRF check', array(array('error', 'Probable invalid request.')), $tokenless('create_ban_rule_post'));
+pin('so does the edit form', array(array('error', 'Probable invalid request.')), $tokenless('edit_ban_rule_post', array('id' => (string)$new)));
+pin('and neither draw asks for one', array(array(), array()), array(
+    drive('create_ban_rule', array(), array(), false)['flashes'],
+    drive('edit_ban_rule', array(), array('id' => (string)$new), false)['flashes'],
 ));
 
 // Scan, and only a scan: the absence of a read cannot be observed from outside. The

@@ -15,20 +15,18 @@
  * Usage: php tests/unit/billing/billing-shipment-mails.php
  */
 
+require_once __DIR__ . '/../../lib/boot.php';
 require_once __DIR__ . '/../../lib/harness.php';
 require_once __DIR__ . '/../../lib/api-admin-kit.php';
+require_once __DIR__ . '/../../lib/pay-gateway.php';
 
 use mindstellar\billing\Billing;
-use mindstellar\billing\CallbackResult;
-use mindstellar\billing\CheckoutIntent;
 use mindstellar\billing\Order;
 use mindstellar\billing\OrderLineStore;
 use mindstellar\billing\OrderStore;
-use mindstellar\billing\PaymentGateway;
 use mindstellar\billing\PaymentGatewayRegistry;
 use mindstellar\billing\Receipts;
 use mindstellar\boot\CoreServices;
-use PHPMailer\PHPMailer\PHPMailer;
 
 $admin = api_admin_boot('osc_billing_shipment_mails');
 $p     = DB_TABLE_PREFIX;
@@ -44,88 +42,8 @@ foreach (['enabled_users' => '1', 'language' => 'en_US', 'currency' => 'USD', 'b
 }
 scratchdb_forget_cache();
 osc_reset_preferences();
-require_once ABS_PATH . 'oc-includes/osclass/emails.php';
 
-foreach (['osc_get_domain' => 'shop.test', 'osc_mailserver_name_from' => '', 'osc_mailserver_mail_from' => 'noreply@shop.test', 'osc_themes_path' => ABS_PATH . 'oc-content/themes/', 'osc_theme' => ''] as $fn => $value) {
-    if (!function_exists($fn)) {
-        eval('function ' . $fn . '() { return ' . var_export($value, true) . '; }');
-    }
-}
-
-if (!function_exists('osc_item_url_ns')) {
-    function osc_item_url_ns($id, $locale = '')
-    {
-        return 'https://shop.test/item/' . (int) $id;
-    }
-}
-
-if (!function_exists('osc_admin_base_url')) {
-    function osc_admin_base_url($withIndex = false)
-    {
-        return 'https://shop.test/oc-admin/' . ($withIndex ? 'index.php' : '');
-    }
-}
-
-/** A mailer that keeps what it would have sent, and fails on demand. */
-final class MailsRecorder extends PHPMailer
-{
-    /** @var array<int,array<string,string>> */
-    public static array $sent = [];
-    public static bool $fail  = false;
-    /** Runs once while the next mail is being sent, as a second sender would. */
-    public static ?Closure $during = null;
-
-    public function send()
-    {
-        if (self::$during !== null) {
-            $during       = self::$during;
-            self::$during = null;
-            $during();
-        }
-        if (self::$fail) {
-            throw new \PHPMailer\PHPMailer\Exception('SMTP Error: could not connect');
-        }
-        $to = $this->getToAddresses();
-        self::$sent[] = ['to' => (string) ($to[0][0] ?? ''), 'subject' => $this->Subject, 'body' => $this->Body, 'text' => $this->AltBody];
-
-        return true;
-    }
-}
-osc_add_filter('init_send_mail', static fn ($mail) => new MailsRecorder(true));
-
-final class MailsGateway implements PaymentGateway
-{
-    public function getId(): string
-    {
-        return 'fake';
-    }
-
-    public function getName(): string
-    {
-        return 'Fake';
-    }
-
-    public function getSupportedCurrencies(): array
-    {
-        return ['USD'];
-    }
-
-    public function isConfigured(): bool
-    {
-        return true;
-    }
-
-    public function createCheckout(Order $order): CheckoutIntent
-    {
-        return CheckoutIntent::redirect('https://pay.example.test/' . $order->getId());
-    }
-
-    public function handleCallback(array $request): CallbackResult
-    {
-        return CallbackResult::ignored('none');
-    }
-}
-PaymentGatewayRegistry::getInstance()->register(new MailsGateway());
+PaymentGatewayRegistry::getInstance()->register(new TestPayGateway());
 
 $m = static fn (float $units): int => (int) round($units * 1000000);
 $address = ['name' => 'Tom', 'phone' => '5550100', 'line1' => '1 Main St', 'line2' => '', 'city' => 'Austin', 'state' => 'TX', 'postcode' => '73301', 'country' => 'US'];
@@ -147,8 +65,8 @@ $make = static function (string $gateway, string $title = 'Tee') use ($m, $tom, 
     return $order;
 };
 $mails = static function (): array {
-    $out = MailsRecorder::$sent;
-    MailsRecorder::$sent = [];
+    $out = TestMailer::$sent;
+    TestMailer::$sent = [];
 
     return $out;
 };
@@ -221,10 +139,10 @@ harness_section('a failed send is retried once');
 $order = $paid();
 $tee   = $itemLine($order->getId(), 'Tee');
 $parcel($order->getId(), 1, [['line' => $tee, 'qty' => 2]], 'R1');
-MailsRecorder::$fail = true;
+TestMailer::$down = true;
 CoreServices::dispatcher()->dispatch(new ShipmentAdded($order->getId(), $tom, 1));
 Receipts::afterShipmentAdded($order->getId(), $tom, 1);
-MailsRecorder::$fail = false;
+TestMailer::$down = false;
 pin('queued once under the parcel key, not marked', [1, true], [
     (int) $admin->query("SELECT COUNT(*) FROM {$p}t_job_queue WHERE s_unique = 'order:" . $order->getId() . ":shipment:1'")->fetch_row()[0],
     empty(OrderStore::find($order->getId())->shipments()[0]['mailed']),
@@ -239,7 +157,7 @@ $order = $paid();
 $tee   = $itemLine($order->getId(), 'Tee');
 $parcel($order->getId(), 1, [['line' => $tee, 'qty' => 1]], 'S1');
 $inner = null;
-MailsRecorder::$during = static function () use ($order, &$inner): void {
+TestMailer::$during = static function () use ($order, &$inner): void {
     $inner = Receipts::sendPartShipped($order->getId(), 1);
 };
 pin('the first sender mails', true, Receipts::sendPartShipped($order->getId(), 1));

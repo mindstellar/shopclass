@@ -19,65 +19,42 @@
  * description, no canonical, no robots meta, on every theme. The blocks now go
  * through the theme's page.php, which the contract does guarantee.
  *
- * The theme layer is stubbed to record which view was asked for.
+ * The themes are small folders in the temporary site, whose views note that they ran.
  *   php tests/unit/content/page-builder-render.php
  */
 
-$GLOBALS['rendered'] = array();
-$GLOBALS['filters']  = array();
-$GLOBALS['widgets']  = 'BLOCKS';
-
-function osc_current_web_theme_path($file)
-{
-    $GLOBALS['rendered'][] = $file;
-}
-function osc_add_filter($hook, $fn, $priority = 5, $args = 1)
-{
-    $GLOBALS['filters'][$hook] = $fn;
-}
-function osc_apply_filter($hook, $content, ...$rest)
-{
-    return isset($GLOBALS['filters'][$hook]) ? ($GLOBALS['filters'][$hook])($content) : $content;
-}
-function osc_show_widgets($location)
-{
-    echo $GLOBALS['widgets'];
-}
-$GLOBALS['styles'] = array();
-function osc_enqueue_style($id, $url = null)
-{
-    $GLOBALS['styles'][] = $id;
-}
-function osc_static_page_id()
-{
-    return 42;
-}
-function osc_static_page_title()
-{
-    return 'Example page';
-}
-require_once __DIR__ . '/../../lib/stubs.php';
-// Re-pointable, so one run can cover a theme with a canvas and one without.
-$GLOBALS['themesPath'] = sys_get_temp_dir() . '/sc-pb-' . getmypid() . '/';
-$GLOBALS['themeName']  = 'nonexistent-theme-' . getmypid();
-function osc_themes_path()
-{
-    return $GLOBALS['themesPath'];
-}
-function osc_theme()
-{
-    return $GLOBALS['themeName'];
-}
-
-require_once __DIR__ . '/../../../oc-includes/vendor/autoload.php';
-require_once __DIR__ . '/../../../oc-includes/classes/core/base/Registry.php';
-require_once __DIR__ . '/../../../oc-includes/classes/content/pages/PageTemplateRegistry.php';
-require_once __DIR__ . '/../../../oc-includes/osclass/helpers/hPageTemplates.php';
+require_once __DIR__ . '/../../lib/boot.php';
 require_once __DIR__ . '/../../lib/harness.php';
 
-$GLOBALS['okCount']    = 0;
-$GLOBALS['failCount']  = 0;
-$GLOBALS['failLabels'] = array();
+// Themes in the temporary site: one with no canvas whose views note that they ran, one with a canvas, and a child of it.
+$themes = osc_themes_path();
+foreach (array('plain', 'withcanvas', 'withcanvas-child') as $name) {
+    mkdir($themes . $name);
+}
+foreach (array('page.php', 'header.php', 'footer.php') as $view) {
+    file_put_contents($themes . 'plain/' . $view, "<?php \$GLOBALS['rendered'][] = '$view';\n");
+}
+file_put_contents($themes . 'plain/index.php', "<?php\n/*\nTheme Name: plain\n*/\n");
+file_put_contents($themes . 'withcanvas/index.php', "<?php\n/*\nTheme Name: withcanvas\n*/\n");
+file_put_contents($themes . 'withcanvas/template-widgets.php', "<?php \$GLOBALS['ownCanvas'] = true;\n");
+file_put_contents($themes . 'withcanvas-child/index.php', "<?php\n/*\nTheme Name: Child\nParent Theme: withcanvas\n*/\n");
+/** Show a theme as the one on screen. */
+$showTheme = static function (string $name): void {
+    test_instance(WebThemes::class, null);
+    WebThemes::getInstance()->setCurrentTheme($name);
+};
+$showTheme('plain');
+// The page's blocks: one heading whose text the page output must carry.
+test_instance(Widget::class, new class () extends Widget {
+    public function findByLocation($location)
+    {
+        return array(array('pk_i_id' => '1', 's_location' => $location, 's_type' => 'core.heading', 's_config' => '{"text":"BLOCKS"}', 's_content' => '', 's_description' => '', 'e_kind' => 'html', 'i_order' => '0'));
+    }
+});
+View::getInstance()->_exportVariableToView('page', array('pk_i_id' => '42'));
+Styles::getInstance()->addStyle('osc-page-blocks', 'https://assets.test/page-blocks.css');
+Styles::getInstance()->removeFromQueue('osc-page-blocks');
+$GLOBALS['rendered'] = array();
 
 $spec = osc_page_template('core.page_builder');
 
@@ -89,7 +66,6 @@ check('it is marked as a builder', !empty($spec['builder']));
 harness_section('with no theme canvas, the blocks go through the theme page view');
 
 $GLOBALS['rendered'] = array();
-$GLOBALS['filters']  = array();
 ($spec['render'])(array('pk_i_id' => 42));
 
 pin('page.php is the view rendered', array('page.php'), $GLOBALS['rendered']);
@@ -102,8 +78,8 @@ check(
 
 harness_section('the blocks reach the view as the page text');
 
-pin('the block layout stylesheet is queued', array('osc-page-blocks'), $GLOBALS['styles']);
-check('a static_page_text filter is registered', isset($GLOBALS['filters']['static_page_text']));
+pin('the block layout stylesheet is queued', array('https://assets.test/page-blocks.css'), Styles::getInstance()->getStyles());
+check('a static_page_text filter is registered', osc_apply_filter('static_page_text', 'ORIGINAL', '') !== 'ORIGINAL');
 $text = osc_apply_filter('static_page_text', 'ORIGINAL', '');
 check('the canvas replaces the editor text', strpos($text, 'BLOCKS') !== false, $text);
 check('wrapped for styling', strpos($text, '<div class="page-builder">') === 0, $text);
@@ -115,35 +91,22 @@ check(
 
 harness_section('a theme that ships its own canvas still owns the page');
 
-$themeDir = sys_get_temp_dir() . '/sc-pb-' . getmypid();
-@mkdir($themeDir . '/withcanvas', 0777, true);
-file_put_contents($themeDir . '/withcanvas/template-widgets.php', "<?php \$GLOBALS['ownCanvas'] = true;\n");
 $GLOBALS['rendered']  = array();
 $GLOBALS['ownCanvas'] = false;
 
-// Re-point the stubs at a theme that does ship a canvas.
-$GLOBALS['themesPath'] = $themeDir . '/';
-$GLOBALS['themeName']  = 'withcanvas';
+$showTheme('withcanvas');
 ($spec['render'])(array('pk_i_id' => 42));
 check('the theme file is required instead', $GLOBALS['ownCanvas'] === true);
 pin('and no core view is rendered', array(), $GLOBALS['rendered']);
 
 harness_section('a child theme uses its parent\'s canvas');
 
-@mkdir($themeDir . '/withcanvas-child', 0777, true);
-file_put_contents($themeDir . '/withcanvas-child/index.php', "<?php\n/*\nTheme Name: Child\nParent Theme: withcanvas\n*/\n");
 $GLOBALS['rendered']  = array();
 $GLOBALS['ownCanvas'] = false;
-$GLOBALS['themeName'] = 'withcanvas-child';
+$showTheme('withcanvas-child');
 ($spec['render'])(array('pk_i_id' => 42));
 check('the parent\'s template-widgets.php is required', $GLOBALS['ownCanvas'] === true);
 pin('and no core view is rendered', array(), $GLOBALS['rendered']);
-
-@unlink($themeDir . '/withcanvas-child/index.php');
-@rmdir($themeDir . '/withcanvas-child');
-@unlink($themeDir . '/withcanvas/template-widgets.php');
-@rmdir($themeDir . '/withcanvas');
-@rmdir($themeDir);
 
 exit(harness_result());
 

@@ -16,112 +16,66 @@
  * uploads; an oversize file flashes in the caller's scope and stores nothing; a
  * valid file replaces the old avatar. Both controllers must delegate here.
  *
- * DB-free. The uploader, image check and helpers are stubbed. Usage:  php tests/unit/media/avatar-upload.php
+ * Real uploader and image check on a scratch database. Usage:  php tests/unit/media/avatar-upload.php
  */
 
 namespace mindstellar\storage {
-
-    /** Records calls instead of touching storage. */
-    final class ResourceUploader
-    {
-        public static array $calls = array();
-
-        public function deleteByOwner(string $ownerType, int $ownerId): void
-        {
-            self::$calls[] = array('delete', $ownerType, $ownerId);
-        }
-
-        public static bool $fail = false;
-
-        public function upload(string $ownerType, int $ownerId, string $tmpFile, array $options = array()): array|false
-        {
-            self::$calls[] = array('upload', $ownerType, $ownerId, $tmpFile, $options);
-
-            return array();
-        }
-
-        public function replaceOwned(string $ownerType, int $ownerId, string $tmpFile, array $options = array()): array|false
-        {
-            self::$calls[] = array('replace', $ownerType, $ownerId, $tmpFile, $options);
-
-            return self::$fail ? false : array();
-        }
-    }
-
-    // CLI has no real uploads; the handler calls this unqualified, so the namespaced stub wins.
+    // CLI has no real uploads; the handler calls this unqualified, so the namespaced function wins.
     function is_uploaded_file($file): bool
     {
         return $file !== '';
     }
 }
 
-namespace mindstellar\image {
-
-    /** The image check: a path naming not-an-image does not open. */
-    final class Processor
-    {
-        public static function site(): self
-        {
-            return new self();
-        }
-
-        public function opens(string $path): bool
-        {
-            return strpos($path, 'not-an-image') === false;
-        }
-    }
-}
-
 namespace {
 
-    if (!defined('ABS_PATH')) {
-        define('ABS_PATH', dirname(__DIR__, 3) . DIRECTORY_SEPARATOR);
-    }
-
-    $GLOBALS['prefs']   = array();
-    $GLOBALS['flashes'] = array();
-
-    function osc_get_preference($key, $section = 'osclass')
-    {
-        return $GLOBALS['prefs'][$key] ?? '';
-    }
-
-    function osc_uploads_path()
-    {
-        $dir = sys_get_temp_dir() . '/avatar-test-' . getmypid() . '/';
-        is_dir($dir . 'temp') || mkdir($dir . 'temp', 0777, true);
-
-        return $dir;
-    }
-
-    function osc_max_size_kb()
-    {
-        return 100;
-    }
-
-    function osc_add_flash_error_message($msg, $section = 'pubMessages')
-    {
-        $GLOBALS['flashes'][] = array($section, $msg);
-    }
-
-    function _m($s)
-    {
-        return $s;
-    }
-
-    require_once __DIR__ . '/../../../oc-includes/vendor/autoload.php';
-    require_once __DIR__ . '/../../../oc-includes/osclass/classes/Params.php';
+    require_once __DIR__ . '/../../lib/boot.php';
     require_once __DIR__ . '/../../lib/harness.php';
+    require_once __DIR__ . '/../../lib/scratchdb.php';
 
+    use mindstellar\model\Resource;
     use mindstellar\storage\AvatarUpload;
-    use mindstellar\storage\ResourceUploader;
 
     $GLOBALS['okCount']    = 0;
     $GLOBALS['failCount']  = 0;
     $GLOBALS['failLabels'] = array();
 
+    $db = scratchdb_session('osc_avatar_upload');
+    osc_set_preference('maxSizeKb', '100');
+    osc_set_preference('dimNormal', '640x480');
+
+    $dir = sys_get_temp_dir() . '/avatar-test-' . getmypid() . '/';
+    mkdir($dir);
+    $jpg = $dir . 'ok.jpg';
+    imagejpeg(imagecreatetruecolor(300, 200), $jpg, 90);
+    $notImage = $dir . 'not-an-image.jpg';
+    file_put_contents($notImage, 'x');
+
+    /** The avatar rows of a user, as [id, 'normal and thumbnail file sizes']. */
+    $avatars = static function (int $user = 7) use ($db): array {
+        $rows = array();
+        foreach ($db->query('SELECT * FROM ' . DB_TABLE_PREFIX . "t_resource WHERE s_owner_type = 'user' AND i_owner_id = $user ORDER BY pk_i_id")->fetch_all(MYSQLI_ASSOC) as $row) {
+            $file = osc_base_path() . $row['s_path'] . $row['pk_i_id'];
+            $size = static fn (string $f): string => is_file($f) ? implode('x', array_slice(getimagesize($f), 0, 2)) : 'missing';
+            $rows[] = array((int) $row['pk_i_id'], $size($file . '.jpg') . ' ' . $size($file . '_thumbnail.jpg'));
+        }
+
+        return $rows;
+    };
+    /** The flash messages of a scope, as [scope, text]. */
+    $flashes = static function (string ...$scopes): array {
+        $out = array();
+        foreach ($scopes as $scope) {
+            foreach (Session::getInstance()->_getMessage($scope) ?: array() as $message) {
+                $out[] = array($scope, $message['msg']);
+            }
+        }
+
+        return $out;
+    };
+
     /**
-     * Reset request, preferences and recorders for one scenario.
+     * One scenario: the request, the feature switch, and no flash messages left over.
      */
     function avatar_scenario(array $post, array $files, bool $enabled): void
     {
@@ -130,9 +84,11 @@ namespace {
         $_POST   = $post;
         $_FILES  = $files;
         Params::init();
-        $GLOBALS['prefs']   = array('enabled_user_avatars' => $enabled ? '1' : '', 'avatar_dimensions' => '');
-        $GLOBALS['flashes'] = array();
-        ResourceUploader::$calls = array();
+        osc_set_preference('enabled_user_avatars', $enabled ? '1' : '');
+        osc_set_preference('avatar_dimensions', '');
+        foreach (array('pubMessages', 'admin') as $scope) {
+            Session::getInstance()->_dropMessage($scope);
+        }
     }
 
     function avatar_file(string $tmp, int $size): array
@@ -145,100 +101,119 @@ namespace {
         ));
     }
 
+    /** A real avatar for user 7 to start from; the upload consumes its file, so it gets a copy. */
+    $start = static function () use ($jpg, $dir): void {
+        copy($jpg, $dir . 'start.jpg');
+        avatar_scenario(array(), array(), true);
+        AvatarUpload::store(7, $dir . 'start.jpg');
+    };
+
     harness_section('remove_avatar');
+    $start();
+    $first = $avatars();
+    pin('the avatar is there before', 1, count($first));
     avatar_scenario(array('remove_avatar' => '1'), array(), false);
     AvatarUpload::handle(7, 'admin');
-    pin('deletes with the feature off', array(array('delete', 'user', 7)), ResourceUploader::$calls);
+    pin('deletes with the feature off', array(), $avatars());
 
-    avatar_scenario(array('remove_avatar' => '1'), avatar_file('/tmp/ok.jpg', 10), true);
+    $start();
+    copy($jpg, $dir . 'again.jpg');
+    avatar_scenario(array('remove_avatar' => '1'), avatar_file($dir . 'again.jpg', 10), true);
     AvatarUpload::handle(7);
-    pin('removal skips the upload', array(array('delete', 'user', 7)), ResourceUploader::$calls);
+    pin('removal skips the upload', array(), $avatars());
 
+    $start();
+    $before = $avatars();
     avatar_scenario(array('remove_avatar' => '1'), array(), true);
     AvatarUpload::handle(0);
-    pin('no user id does nothing', array(), ResourceUploader::$calls);
+    pin('no user id does nothing', $before, $avatars());
+    avatar_scenario(array('remove_avatar' => '1'), array(), true);
+    AvatarUpload::handle(7);
 
     harness_section('feature switch');
-    avatar_scenario(array(), avatar_file('/tmp/ok.jpg', 10), false);
+    copy($jpg, $dir . 'off.jpg');
+    avatar_scenario(array(), avatar_file($dir . 'off.jpg', 10), false);
     AvatarUpload::handle(7);
-    pin('disabled feature stores nothing', array(), ResourceUploader::$calls);
-    pin('disabled feature flashes nothing', array(), $GLOBALS['flashes']);
+    pin('disabled feature stores nothing', array(), $avatars());
+    pin('disabled feature flashes nothing', array(), $flashes('pubMessages', 'admin'));
 
     harness_section('rejected files');
     $tooBig = 100 * 1024 + 1;
-    avatar_scenario(array(), avatar_file('/tmp/ok.jpg', $tooBig), true);
+    avatar_scenario(array(), avatar_file($jpg, $tooBig), true);
     AvatarUpload::handle(7, 'admin');
-    pin('oversize stores nothing', array(), ResourceUploader::$calls);
+    pin('oversize stores nothing', array(), $avatars());
     pin(
         'oversize flashes in the admin scope',
         array(array('admin', 'The avatar you tried to upload exceeds the maximum size')),
-        $GLOBALS['flashes']
+        $flashes('pubMessages', 'admin')
     );
 
-    avatar_scenario(array(), avatar_file('/tmp/ok.jpg', $tooBig), true);
+    avatar_scenario(array(), avatar_file($jpg, $tooBig), true);
     AvatarUpload::handle(7);
     pin(
         'oversize flashes in the public scope by default',
         array(array('pubMessages', 'The avatar you tried to upload exceeds the maximum size')),
-        $GLOBALS['flashes']
+        $flashes('pubMessages', 'admin')
     );
 
-    avatar_scenario(array(), avatar_file('/tmp/not-an-image.jpg', 10), true);
+    avatar_scenario(array(), avatar_file($notImage, 10), true);
     AvatarUpload::handle(7, 'admin');
-    pin('invalid image stores nothing', array(), ResourceUploader::$calls);
+    pin('invalid image stores nothing', array(), $avatars());
     pin(
         'invalid image flashes in the passed scope',
         array(array('admin', 'The avatar you tried to upload is not a valid image')),
-        $GLOBALS['flashes']
+        $flashes('pubMessages', 'admin')
     );
 
-    avatar_scenario(array(), array('avatar' => array('tmp_name' => '/tmp/ok.jpg', 'size' => 10, 'error' => UPLOAD_ERR_NO_FILE)), true);
+    avatar_scenario(array(), array('avatar' => array('tmp_name' => $jpg, 'size' => 10, 'error' => UPLOAD_ERR_NO_FILE)), true);
     AvatarUpload::handle(7);
-    pin('upload error stores nothing', array(), ResourceUploader::$calls);
+    pin('upload error stores nothing', array(), $avatars());
 
     harness_section('valid upload');
-    avatar_scenario(array(), avatar_file('/tmp/ok.jpg', 10), true);
+    copy($jpg, $dir . 'valid.jpg');
+    avatar_scenario(array(), avatar_file($dir . 'valid.jpg', 10), true);
     AvatarUpload::handle(7, 'admin');
     pin(
         'replaces the old avatar and uploads with default variants',
-        array(
-            array('replace', 'user', 7, '/tmp/ok.jpg', array('variants' => array('normal' => '200x200', 'thumbnail' => '64x64'))),
-        ),
-        ResourceUploader::$calls
+        array('200x200 64x64'),
+        array_column($avatars(), 1)
     );
-    pin('valid upload flashes nothing', array(), $GLOBALS['flashes']);
+    pin('valid upload flashes nothing', array(), $flashes('pubMessages', 'admin'));
+    $old = $avatars()[0][0];
+    copy($jpg, $dir . 'valid2.jpg');
+    avatar_scenario(array(), avatar_file($dir . 'valid2.jpg', 10), true);
+    AvatarUpload::handle(7, 'admin');
+    pin('a second upload replaces the first', array(1, true), array(count($avatars()), $avatars()[0][0] > $old));
 
     harness_section('store() from a file on disk');
-    $ok = tempnam(sys_get_temp_dir(), 'av');
-    $bad = sys_get_temp_dir() . '/not-an-image-' . getmypid();
-    file_put_contents($bad, 'x');
-
+    $ok  = $dir . 'disk.jpg';
+    copy($jpg, $ok);
     avatar_scenario(array(), array(), true);
     pin('stores and returns true', true, AvatarUpload::store(7, $ok));
-    pin(
-        'replaces the old avatar from a copy in the temp folder, same sizes as an upload',
-        array(array('replace', 'user', 7, true, array('variants' => array('normal' => '200x200', 'thumbnail' => '64x64')))),
-        array_map(static fn (array $c): array => array($c[0], $c[1], $c[2], str_starts_with($c[3], osc_uploads_path() . 'temp/avatar_'), $c[4]), ResourceUploader::$calls)
-    );
+    pin('replaces the old avatar, same sizes as an upload', array('200x200 64x64'), array_column($avatars(), 1));
     check('the file it was given is left alone', is_file($ok));
-    check('and the copy is gone', !is_file(ResourceUploader::$calls[0][3]));
+    check('and no copy is left in the temp folder', glob(osc_uploads_path() . 'temp/avatar_*') === array());
 
+    $kept = $avatars();
+    // User 700 keeps their pictures in a folder of their own, which is blocked here by a file.
+    $row = (new Resource())->insertResource('user', 700, array('s_path' => 'oc-content/uploads/user/7/', 's_name' => 'old', 's_extension' => 'jpg', 's_content_type' => 'image/jpeg', 's_storage' => 'local', 'dt_created' => date('Y-m-d H:i:s')));
+    $blocker = osc_uploads_path() . 'user/7';
+    file_put_contents($blocker, 'x');
     avatar_scenario(array(), array(), true);
-    ResourceUploader::$fail = true;
-    pin('a failed store returns false', false, AvatarUpload::store(7, $ok));
-    ResourceUploader::$fail = false;
+    pin('a failed store returns false', false, AvatarUpload::store(700, $ok));
+    unlink($blocker);
+    pin('a failed store keeps the old avatar', array((int) $row), array_column($avatars(700), 0));
+    check('and leaves no copy in the temp folder', glob(osc_uploads_path() . 'temp/avatar_*') === array());
 
     avatar_scenario(array(), array(), false);
     pin('feature off returns false', false, AvatarUpload::store(7, $ok));
-    pin('feature off stores nothing', array(), ResourceUploader::$calls);
+    pin('feature off keeps the avatar', $kept, $avatars());
 
     avatar_scenario(array(), array(), true);
-    pin('not an image returns false', false, AvatarUpload::store(7, $bad));
-    pin('not an image keeps the old avatar', array(), ResourceUploader::$calls);
+    pin('not an image returns false', false, AvatarUpload::store(7, $notImage));
+    pin('not an image keeps the old avatar', $kept, $avatars());
     pin('missing file returns false', false, AvatarUpload::store(7, $ok . '-gone'));
     pin('no user returns false', false, AvatarUpload::store(0, $ok));
-    unlink($ok);
-    unlink($bad);
 
     harness_section('controllers delegate');
     $web   = file_get_contents(__DIR__ . '/../../../oc-includes/osclass/classes/controller/CWebUser.php');
@@ -247,6 +222,9 @@ namespace {
     check('CAdminUsers calls the shared handler', strpos($admin, "AvatarUpload::handle((int)\$userId, 'admin')") !== false);
     check('CWebUser keeps no copy', strpos($web, 'is_uploaded_file') === false && strpos($web, 'deleteByOwner') === false);
     check('CAdminUsers keeps no copy', strpos($admin, 'is_uploaded_file') === false && strpos($admin, 'deleteByOwner') === false);
+
+    array_map('unlink', glob($dir . '*'));
+    rmdir($dir);
 
     exit(harness_result());
 }

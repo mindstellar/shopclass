@@ -22,13 +22,8 @@
  * validates an address any other way.  Usage:  php tests/unit/core/validate-email.php
  */
 
-require_once __DIR__ . '/../../../oc-includes/vendor/autoload.php';
-require_once __DIR__ . '/../../../oc-includes/osclass/helpers/hValidate.php';
+require_once __DIR__ . '/../../lib/boot.php';
 require_once __DIR__ . '/../../lib/harness.php';
-
-$GLOBALS['okCount']    = 0;
-$GLOBALS['failCount']  = 0;
-$GLOBALS['failLabels'] = array();
 
 harness_section('addresses a visitor may actually have');
 
@@ -142,20 +137,9 @@ check('...so empty input is refused', !osc_validate_email(''));
 pin('min', array($v->min('abc', 5), $v->min('abcde')), array(osc_validate_min('abc', 5), osc_validate_min('abcde')));
 check('...too short is refused, at the 6 default too', !osc_validate_min('abc', 5) && !osc_validate_min('abcde') && osc_validate_min('abcdef'));
 
-if (!function_exists('osc_get_locales')) {
-    function osc_get_locales()
-    {
-        return array(array('pk_c_code' => 'en_US'));
-    }
-}
-if (!function_exists('osc_get_admin_locales')) {
-    function osc_get_admin_locales()
-    {
-        return array(array('pk_c_code' => 'de_DE'));
-    }
-}
+test_locales(array(array('pk_c_code' => 'en_US', 'b_enabled_bo' => '0'), array('pk_c_code' => 'de_DE', 'b_enabled' => '0')));
 pin('locale, public and admin', array($v->localeCode('en_US'), $v->localeCode('de_DE', true), $v->localeCode('de_DE')), array(osc_validate_locale('en_US'), osc_validate_locale('de_DE', true), osc_validate_locale('de_DE')));
-check('...a public locale checks the public list by default', osc_validate_locale('en_US') && !osc_validate_locale('de_DE'));
+check('...a public locale checks the public list by default', osc_validate_locale('en_US') && !osc_validate_locale('de_DE') && osc_validate_locale('de_DE', true));
 
 /** Puts $double in place of the shared instance of $class. */
 $swap = static function (string $class, object $double): void {
@@ -193,24 +177,7 @@ class CityDouble extends City
         return array('b_active' => '1', 'fk_i_region_id' => '3', 'fk_c_country_code' => 'US');
     }
 }
-if (!function_exists('osc_selectable_parent_categories')) {
-    function osc_selectable_parent_categories()
-    {
-        return false;
-    }
-}
-if (!function_exists('osc_item_spam_delay')) {
-    function osc_item_spam_delay()
-    {
-        return 60;
-    }
-}
-if (!function_exists('osc_comment_spam_delay')) {
-    function osc_comment_spam_delay()
-    {
-        return 60;
-    }
-}
+
 $swap('Category', $make(CategoryDouble::class));
 $swap('Country', $make(CountryDouble::class));
 $swap('Region', $make(RegionDouble::class));

@@ -34,6 +34,12 @@ const open = (page, name) => page.evaluate((n) => {
   row.querySelector('.fb-open').click();
 }, name).then(() => page.waitForSelector('form.fb-form'));
 const expanded = (page) => page.$$eval('.fb-open[aria-expanded="true"]', (els) => els.map((e) => e.closest('.fb-row').querySelector('.fb-name b').textContent));
+// The token the page was drawn with; a page without one fails here.
+const pageToken = async (page) => {
+  const token = await page.$eval('#fb-config', (c) => new URLSearchParams(JSON.parse(c.textContent).csrf).get('CSRFToken'));
+  assert.match(String(token), /^[0-9a-f]{64}$/);
+  return token;
+};
 
 try {
   await test('opening a row loads its editor, marks the row and sets the hash', async (page) => {
@@ -168,7 +174,7 @@ try {
     await page.waitForFunction(() => window.__posts.length === 1);
     const post = await page.evaluate(() => window.__posts[0]);
     assert.equal(post.action, 'form_builtin_field_post');
-    assert.equal(post.csrf, 't');
+    assert.equal(post.csrf, await pageToken(page));
     const body = new URLSearchParams(post.body);
     assert.equal(body.get('builtin'), 'alpha');
     assert.equal(body.get('field'), 'note');

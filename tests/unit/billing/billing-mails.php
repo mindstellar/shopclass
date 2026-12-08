@@ -17,24 +17,22 @@
  * Usage: php tests/unit/billing/billing-mails.php
  */
 
+require_once __DIR__ . '/../../lib/boot.php';
 require_once __DIR__ . '/../../lib/harness.php';
 require_once __DIR__ . '/../../lib/api-admin-kit.php';
+require_once __DIR__ . '/../../lib/pay-gateway.php';
 
 use mindstellar\billing\Billing;
-use mindstellar\billing\CallbackResult;
-use mindstellar\billing\CheckoutIntent;
 use mindstellar\billing\event\OrderPlaced;
 use mindstellar\billing\GoodsCheckout;
 use mindstellar\billing\Order;
 use mindstellar\billing\OrderLineStore;
 use mindstellar\billing\OrderStore;
-use mindstellar\billing\PaymentGateway;
 use mindstellar\billing\PaymentGatewayRegistry;
 use mindstellar\billing\Receipts;
 use mindstellar\boot\CoreServices;
 use mindstellar\mail\event\MailComposing;
 use mindstellar\mail\event\MailSent;
-use PHPMailer\PHPMailer\PHPMailer;
 
 $admin = api_admin_boot('osc_billing_mails');
 $p     = DB_TABLE_PREFIX;
@@ -50,81 +48,8 @@ foreach (['enabled_users' => '1', 'language' => 'en_US', 'currency' => 'USD', 'b
 }
 scratchdb_forget_cache();
 osc_reset_preferences();
-require_once ABS_PATH . 'oc-includes/osclass/emails.php';
 
-foreach (['osc_get_domain' => 'shop.test', 'osc_mailserver_name_from' => '', 'osc_mailserver_mail_from' => 'noreply@shop.test', 'osc_themes_path' => ABS_PATH . 'oc-content/themes/', 'osc_theme' => ''] as $fn => $value) {
-    if (!function_exists($fn)) {
-        eval('function ' . $fn . '() { return ' . var_export($value, true) . '; }');
-    }
-}
-
-if (!function_exists('osc_item_url_ns')) {
-    function osc_item_url_ns($id, $locale = '')
-    {
-        return 'https://shop.test/item/' . (int) $id;
-    }
-}
-
-if (!function_exists('osc_admin_base_url')) {
-    function osc_admin_base_url($withIndex = false)
-    {
-        return 'https://shop.test/oc-admin/' . ($withIndex ? 'index.php' : '');
-    }
-}
-
-/** A mailer that keeps what it would have sent, and fails on demand. */
-final class MailsRecorder extends PHPMailer
-{
-    /** @var array<int,array<string,string>> */
-    public static array $sent = [];
-    public static bool $fail  = false;
-
-    public function send()
-    {
-        if (self::$fail) {
-            throw new \PHPMailer\PHPMailer\Exception('SMTP Error: could not connect');
-        }
-        $to = $this->getToAddresses();
-        self::$sent[] = ['to' => (string) ($to[0][0] ?? ''), 'subject' => $this->Subject, 'body' => $this->Body, 'text' => $this->AltBody];
-
-        return true;
-    }
-}
-osc_add_filter('init_send_mail', static fn ($mail) => new MailsRecorder(true));
-
-final class MailsGateway implements PaymentGateway
-{
-    public function getId(): string
-    {
-        return 'fake';
-    }
-
-    public function getName(): string
-    {
-        return 'Fake';
-    }
-
-    public function getSupportedCurrencies(): array
-    {
-        return ['USD'];
-    }
-
-    public function isConfigured(): bool
-    {
-        return true;
-    }
-
-    public function createCheckout(Order $order): CheckoutIntent
-    {
-        return CheckoutIntent::redirect('https://pay.example.test/' . $order->getId());
-    }
-
-    public function handleCallback(array $request): CallbackResult
-    {
-        return CallbackResult::ignored('none');
-    }
-}
-PaymentGatewayRegistry::getInstance()->register(new MailsGateway());
+PaymentGatewayRegistry::getInstance()->register(new TestPayGateway());
 
 $m = static fn (float $units): int => (int) round($units * 1000000);
 $address = ['name' => 'Tom', 'phone' => '5550100', 'line1' => '1 Main St', 'line2' => '', 'city' => 'Austin', 'state' => 'TX', 'postcode' => '73301', 'country' => 'US'];
@@ -146,8 +71,8 @@ $make = static function (string $gateway, string $title = 'Tee') use ($m, $tom, 
     return $order;
 };
 $mails = static function (): array {
-    $out = MailsRecorder::$sent;
-    MailsRecorder::$sent = [];
+    $out = TestMailer::$sent;
+    TestMailer::$sent = [];
 
     return $out;
 };
@@ -165,7 +90,12 @@ foreach (['2', 'M', 'TEE-M', 'Standard delivery', '1 Main St', 'Austin', 'TX'] a
     check("the confirmation shows $word", str_contains($confirm['body'], $word));
 }
 check('a seller title is escaped', str_contains($confirm['body'], 'Tee &lt;b&gt;&amp; &quot;Co&quot;&lt;/b&gt;') && !str_contains($confirm['body'], '<b>&'));
-check('it links the receipt', str_contains($confirm['body'], Receipts::url($online->getId())));
+check('a title with an entity is not escaped twice', (static function () use ($make): bool {
+    $body = Receipts::emailBody(Receipts::vars($make('fake', 'Salt &amp; Pepper')));
+
+    return str_contains($body, 'Salt &amp; Pepper') && !str_contains($body, '&amp;amp;');
+})());
+check('it links the receipt', str_contains($confirm['body'], 'href="http://localhost/index.php?page=billing&amp;action=receipt&amp;id=' . $online->getId() . '"'));
 check('it links the order page', str_contains($confirm['body'], 'href="' . osc_esc_html(osc_billing_order_url($online->getId())) . '"'));
 check('it says a shipping mail follows', str_contains($confirm['body'], 'when your order ships'));
 $admin->query("UPDATE {$p}t_billing_order SET s_status = 'delivered' WHERE pk_i_id = {$online->getId()}");
@@ -294,27 +224,27 @@ check('a mail for the wrong status is nothing to send', Receipts::sendNotice(Rec
 
 harness_section('a failed send is queued and tried again');
 $retry = $make('fake');
-MailsRecorder::$fail = true;
+TestMailer::$down = true;
 Billing::markPaid($retry, 'ext-4');
 pin('both the owner mail and the receipt are queued', [1, 1], [$queued(), (int) $admin->query("SELECT COUNT(*) FROM {$p}t_job_queue WHERE s_type = 'billing.receipt'")->fetch_row()[0]]);
 check('nothing is marked sent', OrderStore::find($retry->getId())->meta('_mail_admin') === null && OrderStore::find($retry->getId())->meta('_receipt_sent') === null);
-MailsRecorder::$fail = false;
+TestMailer::$down = false;
 pin('the retry sends it', true, Receipts::sendNotice(Receipts::MAIL_ADMIN, $retry->getId()));
 pin('to the owner', ['owner@shop.test'], array_column($mails(), 'to'));
 pin('and once only', [true, []], [Receipts::sendNotice(Receipts::MAIL_ADMIN, $retry->getId()), $mails()]);
 $late = $make('fake');
 Billing::markPaid($late, 'ext-5');
-MailsRecorder::$fail = true;
+TestMailer::$down = true;
 OrderStore::ship($late->getId(), 'DHL', '1', '');
 $first = Receipts::sendNotice(Receipts::MAIL_SHIPPED, $late->getId());
-MailsRecorder::$fail = false;
+TestMailer::$down = false;
 $gone2 = $make('fake');
 Billing::markPaid($gone2, 'ext-8');
 $mails();
-MailsRecorder::$fail = true;
+TestMailer::$down = true;
 Billing::refund(OrderStore::find($gone2->getId()));
 Receipts::afterRefunded($gone2->getId(), 0, 0);
-MailsRecorder::$fail = false;
+TestMailer::$down = false;
 pin('a failed refund mail is queued once, even when the hook runs again', 1, (int) $admin->query("SELECT COUNT(*) FROM {$p}t_job_queue WHERE s_unique = 'order:" . $gone2->getId() . ":refunded'")->fetch_row()[0]);
 pin('and the retry sends it', true, Receipts::sendNotice(Receipts::MAIL_REFUNDED, $gone2->getId()));
 $mails();
@@ -399,19 +329,18 @@ pin('a suppressed mail is not sent and is not a failure', [true, [], []], [Recei
 osc_remove_hook('email_order_placed_description', $suppress);
 
 $held4 = $make('offline');
-MailsRecorder::$fail = true;
+TestMailer::$down = true;
 $sentEvents = [];
 pin('a failed send is retried, and MailSent says it failed', [false, false], [Receipts::sendNotice(Receipts::MAIL_PLACED, $held4->getId()), $sentEvents[0][2] ?? true]);
-MailsRecorder::$fail = false;
+TestMailer::$down = false;
 $mails();
 $events->remove(MailSent::class, $listener);
 
 harness_section('order link from the theme');
-// The active theme is '' here, so THEMES_PATH itself is the theme folder.
-$theme = sys_get_temp_dir() . '/osc-mails-theme-' . getmypid() . '/';
-@mkdir($theme, 0777, true);
+$theme = osc_themes_path() . 'mails/';
+mkdir($theme);
+osc_set_preference('theme', 'mails');
 file_put_contents($theme . 'shopclass.json', json_encode(['order_url' => 'index.php?page=custom&route=order&id={id}', 'order_url_friendly' => 'my-orders/{id}']));
-defined('THEMES_PATH') || define('THEMES_PATH', $theme);
 $linked = static function (bool $rewrite) use ($make, $mails, $tom): array {
     Preference::getInstance()->set('rewriteEnabled', $rewrite ? '1' : '0');
     $order = $make('offline');
@@ -425,7 +354,5 @@ $linked = static function (bool $rewrite) use ($make, $mails, $tom): array {
 check('with friendly URLs on, the mail links the theme\'s friendly order page', str_contains($body, 'my-orders/' . $id . '"'), $body);
 [$id, $body] = $linked(false);
 check('with them off, its plain pattern', str_contains($body, osc_esc_html('index.php?page=custom&route=order&id=' . $id) . '"') && !str_contains($body, 'my-orders/'), $body);
-@unlink($theme . 'shopclass.json');
-@rmdir($theme);
 
 exit(harness_result());

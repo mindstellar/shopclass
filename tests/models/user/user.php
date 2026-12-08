@@ -20,103 +20,13 @@
  * tests/unit/user/security-secret-coercion.php; those two are NOT expected to reproduce the
  * old coercion.
  *
- * findByPrimaryKey memoizes through osc_cache_*. The bootstrap does not load the
- * real cache helpers, so a request-scoped array stand-in is defined below — the
- * same shape the default object cache has (a per-request PHP array), which is
- * what C9 is pinned against.
- *
  * Usage:  php tests/models/user/user.php          (standalone, own scratch database)
  *         php tests/run-models.php user      (as part of the suite)
  */
 
-if (!function_exists('osc_base_url')) {
-    function osc_base_url($dummy = false)
-    {
-        return 'http://localhost/';
-    }
-}
-if (!defined('OSC_CACHE_TTL')) {
-    define('OSC_CACHE_TTL', 0);
-}
-if (!function_exists('osc_cache_get')) {
-    // A request-lifetime array cache, matching the default object cache's shape.
-    $GLOBALS['__user_test_cache'] = array();
-    function osc_cache_get($key, &$found = null)
-    {
-        if (array_key_exists($key, $GLOBALS['__user_test_cache'])) {
-            $found = true;
-
-            return $GLOBALS['__user_test_cache'][$key];
-        }
-        $found = false;
-
-        return false;
-    }
-    function osc_cache_set($key, $value, $ttl = 0)
-    {
-        $GLOBALS['__user_test_cache'][$key] = $value;
-
-        return true;
-    }
-    function osc_cache_delete($key)
-    {
-        unset($GLOBALS['__user_test_cache'][$key]);
-
-        return true;
-    }
-}
-
-/*
- * Flush whichever cache is live. Standalone the array stand-in above is used;
- * under the suite runner an earlier file has already loaded the real hCache, so
- * the guard above is skipped and the real object cache is in play — flush that
- * too. Defined outside the guard so it always exists.
- */
-if (!function_exists('osc_test_cache_flush')) {
-    function osc_test_cache_flush()
-    {
-        $GLOBALS['__user_test_cache'] = array();
-        if (class_exists('mindstellar\\cache\\CacheManager')) {
-            \mindstellar\cache\CacheManager::getInstance()->flush();
-        }
-    }
-}
-
-if (!function_exists('osc_invalidate_user_cache')) {
-    // Stands in for the hCache helper, which the standalone bootstrap does not load.
-    // Counts its calls so the pins below prove update() reaches it, not just that a
-    // re-read happened to be fresh.
-    $GLOBALS['__user_cache_busts'] = 0;
-    function osc_invalidate_user_cache($userId)
-    {
-        $GLOBALS['__user_cache_busts']++;
-        unset($GLOBALS['__user_test_cache'][md5(osc_base_url() . 'User:findByPrimaryKey:' . (int)$userId)]);
-    }
-}
-
-if (!function_exists('osc_verify_password')) {
-    // findByCredentials verifies the hash; the fixtures never store a real one,
-    // so a stand-in that only accepts a known sentinel is enough to exercise the
-    // wrong-password path deterministically.
-    function osc_verify_password($password, $hash)
-    {
-        return $hash === 'KNOWN-GOOD-HASH' && $password === 'the-password';
-    }
-}
-
-if (!function_exists('osc_base_path')) {
-    // ResourceLocator builds local file paths from it.
-    function osc_base_path()
-    {
-        return ABS_PATH;
-    }
-}
-
-require_once __DIR__ . '/../../lib/scratchdb.php';
+require_once __DIR__ . '/../../lib/boot.php';
+require_once __DIR__ . '/../../lib/seeds.php';
 require_once __DIR__ . '/../../lib/harness.php';
-// deleteUser fires delete_user / after_delete_user hooks unconditionally; load
-// the real hook helper rather than stubbing it (amendment L).
-require_once dirname(__DIR__, 3) . '/oc-includes/osclass/helpers/hPlugins.php';
 
 $admin = scratchdb_session('osc_models_user');
 
@@ -148,9 +58,7 @@ $seedDescription($victim, 'en_US', 'About the victim');
 
 $other = seed_user($admin, 'other', 'other@example.test', 1, 1);
 
-if (function_exists('osc_test_cache_flush')) {
-    osc_test_cache_flush();
-}
+scratchdb_forget_cache();
 
 /* ----------------------------------------------------------------------------
  * Surface (C2).
@@ -170,7 +78,7 @@ pin('countUsers keeps its raw-condition default', "public countUsers(\$condition
  * ------------------------------------------------------------------------- */
 harness_section('User::findByPrimaryKey — lookup and cache');
 
-osc_test_cache_flush();
+scratchdb_forget_cache();
 $row = $model->findByPrimaryKey($victim);
 check('a match returns the user', is_array($row) && ($row['pk_i_id'] ?? null) == $victim);
 pin('the id round-trips as a string (C4)', (string)$victim, $row['pk_i_id']);
@@ -178,7 +86,7 @@ check('the description is attached under locale', isset($row['locale']['en_US'][
 pin('the description text is present', 'About the victim', $row['locale']['en_US']['s_info']);
 pin('a missing id returns an empty array', array(), $model->findByPrimaryKey(999999));
 
-osc_test_cache_flush();
+scratchdb_forget_cache();
 $cold = harness_query_count(static function () use ($model, $victim) {
     $model->findByPrimaryKey($victim);
 });
@@ -190,10 +98,9 @@ pin('a warm lookup is served from cache at zero queries', 0, $warm);
 
 /* A write has to drop the cached row, or the change is invisible for the whole TTL:
  * an account just activated cannot sign in, and a banned one keeps working. */
-osc_test_cache_flush();
+scratchdb_forget_cache();
 $model->findByPrimaryKey($victim);
 
-$busts = $GLOBALS['__user_cache_busts'] ?? null;
 $model->update(array('b_active' => 0), array('pk_i_id' => $victim));
 pin('deactivating is visible at once', '0', $model->findByPrimaryKey($victim)['b_active']);
 
@@ -204,12 +111,20 @@ $model->update(array('b_enabled' => 0), array('pk_i_id' => $victim));
 pin('banning takes effect at once', '0', $model->findByPrimaryKey($victim)['b_enabled']);
 
 $model->update(array('b_enabled' => 1), array('pk_i_id' => $victim));
-if ($busts !== null) {
-    pin('every pk-targeted write busts the cache', 4, $GLOBALS['__user_cache_busts'] - $busts);
+pin('...and so does lifting the ban', '1', $model->findByPrimaryKey($victim)['b_enabled']);
+
+// The cached row holds the password hash, so every language's copy has to go.
+$userKey = static fn (string $locale): string => md5(osc_base_url() . 'User:findByPrimaryKey:' . $victim) . $locale;
+$cache   = \mindstellar\cache\CacheManager::getInstance();
+foreach (array('en_US', 'fr_FR') as $code) {
+    $cache->set($userKey($code), array('b_active' => '0'));
 }
+check('both languages are cached', is_array($cache->get($userKey('en_US'))) && is_array($cache->get($userKey('fr_FR'))));
+$model->update(array('b_active' => 1), array('pk_i_id' => $victim));
+pin('a write drops the row in every language', array(false, false), array($cache->get($userKey('en_US')), $cache->get($userKey('fr_FR'))));
 
 // The profile text lives in the cached row too.
-osc_test_cache_flush();
+scratchdb_forget_cache();
 $model->findByPrimaryKey($victim);
 $model->updateDescription($victim, 'en_US', 'Bio changed');
 pin('a changed bio is visible at once', 'Bio changed', $model->findByPrimaryKey($victim)['locale']['en_US']['s_info']);
@@ -379,15 +294,7 @@ seed_exec(
  * local files are unlinked after the delete commits. */
 $avatarDir = 'oc-content/uploads/tmp-avatar-' . getmypid() . '/';
 @mkdir(ABS_PATH . $avatarDir, 0777, true);
-$seedAvatar = static function (int $uid) use ($admin, $prefix, $avatarDir): int {
-    return seed_exec(
-        $admin,
-        "INSERT INTO {$prefix}t_resource (s_owner_type, i_owner_id, s_name, s_extension, s_path, s_storage, dt_created)
-         VALUES ('user', ?, 'avatar', 'jpg', ?, 'local', NOW())",
-        'is',
-        array($uid, $avatarDir)
-    );
-};
+$seedAvatar = static fn (int $uid): int => seed_resource($admin, 'user', $uid, array('s_name' => 'avatar', 's_path' => $avatarDir));
 $doomedAvatar = $seedAvatar($doomed);
 $victimAvatar = $seedAvatar($victim);
 $doomedFile   = ABS_PATH . $avatarDir . $doomedAvatar . '.jpg';

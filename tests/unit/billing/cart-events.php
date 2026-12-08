@@ -18,12 +18,7 @@
 
 declare(strict_types=1);
 
-error_reporting(E_ALL & ~E_DEPRECATED);
-
-define('ABS_PATH', dirname(__DIR__, 3) . '/');
-
-require_once ABS_PATH . 'oc-includes/vendor/autoload.php';
-require_once ABS_PATH . 'oc-includes/osclass/classes/Plugins.php';
+require_once __DIR__ . '/../../lib/boot.php';
 require_once __DIR__ . '/../../lib/harness.php';
 
 use mindstellar\billing\event\CartDiscountLines;
@@ -40,13 +35,6 @@ use mindstellar\billing\event\Line;
 use mindstellar\billing\LineTax;
 use mindstellar\container\Container;
 use mindstellar\event\Dispatcher;
-
-if (!function_exists('osc_plugins_path')) {
-    function osc_plugins_path()
-    {
-        return ABS_PATH . 'oc-content/plugins/';
-    }
-}
 
 $cart = ['currency' => 'USD', 'subtotal' => 40000000, 'user_id' => 3, 'gateway' => 'cod', 'coupon' => 'SAVE', 'lines' => [['variant' => 1]]];
 

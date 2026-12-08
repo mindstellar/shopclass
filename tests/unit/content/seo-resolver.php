@@ -20,36 +20,6 @@ use mindstellar\api\schema\Schema;
 use mindstellar\api\schema\Validator;
 use mindstellar\seo\SeoResolver;
 
-if (!function_exists('__')) {
-    function __($text)
-    {
-        return $text;
-    }
-}
-
-if (!class_exists('Preference', false)) {
-    class Preference
-    {
-        public static function getInstance()
-        {
-            return new self();
-        }
-
-        public function get($key, $section = 'osclass')
-        {
-            return $key === 'language' ? 'en_US' : '';
-        }
-
-        public static function revision(): int
-        {
-            return 0;
-        }
-    }
-}
-if (!function_exists('osc_language')) {
-    require_once ABS_PATH . 'oc-includes/osclass/helpers/hPreference.php';
-}
-
 $url = static function (string $kind, array $args, string $locale): string {
     $lang = $locale !== '' ? $locale . '/' : '';
 

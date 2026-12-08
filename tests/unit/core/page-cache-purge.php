@@ -16,53 +16,26 @@
  * DB-free.  Usage:  php tests/unit/core/page-cache-purge.php
  */
 
-define('ABS_PATH', dirname(__DIR__, 3) . '/');
+define('WEB_PATH', 'https://shop.example.test/');
 
-$GLOBALS['hooks']   = array();
-$GLOBALS['fired']   = array();
-$GLOBALS['enabled'] = true;
-
-function osc_add_hook($hook, $callback = null, $priority = 5)
-{
-    $GLOBALS['hooks'][$hook][] = $callback;
-}
-function osc_add_filter($hook, $callback = null, $priority = 5)
-{
-    osc_add_hook($hook, $callback, $priority);
-}
-function osc_run_hook($hook, ...$args)
-{
-    $GLOBALS['fired'][] = array('hook' => $hook, 'args' => $args);
-    foreach ($GLOBALS['hooks'][$hook] ?? array() as $callback) {
-        $callback(...$args);
-    }
-}
-function osc_apply_filter($hook, $content = '', ...$args)
-{
-    return $hook === 'page_cache_purge_enabled' ? $GLOBALS['enabled'] : $content;
-}
-function osc_base_url($withIndex = false)
-{
-    return 'https://shop.example.test/';
-}
-function osc_settings_save($pageId)
-{
-    return $GLOBALS['save_result'];
-}
-function osc_add_flash_warning_message($msg, $section = 'pubMessages')
-{
-}
-
-require_once ABS_PATH . 'oc-includes/vendor/autoload.php';
-require_once ABS_PATH . 'oc-includes/osclass/helpers/hHttpCache.php';
+require_once __DIR__ . '/../../lib/boot.php';
 require_once __DIR__ . '/../../lib/harness.php';
 
 use Symfony\Component\HttpClient\MockHttpClient;
 use Symfony\Component\HttpClient\Response\MockResponse;
 
-$GLOBALS['okCount']    = 0;
-$GLOBALS['failCount']  = 0;
-$GLOBALS['failLabels'] = array();
+$GLOBALS['fired']     = array();
+$GLOBALS['listeners'] = array();
+osc_add_hook('page_cache_purge', static function ($reasons): void {
+    $GLOBALS['fired'][] = $reasons;
+}, 1);
+
+/** Add a listener that fresh() removes again. */
+function listen(string $hook, callable $listener): void
+{
+    $GLOBALS['listeners'][] = array($hook, $listener);
+    osc_add_hook($hook, $listener);
+}
 
 $log = tempnam(sys_get_temp_dir(), 'purge-log');
 ini_set('log_errors', '1');
@@ -72,20 +45,20 @@ ini_set('error_log', $log);
 function fresh(): void
 {
     unset($GLOBALS['osc_page_cache_purge'], $GLOBALS['osc_page_cache_purge_running']);
-    $GLOBALS['fired']   = array();
-    $GLOBALS['enabled'] = true;
-    unset($GLOBALS['hooks']['page_cache_purge']);
+    $GLOBALS['fired'] = array();
+    foreach ($GLOBALS['listeners'] as [$hook, $listener]) {
+        osc_remove_hook($hook, $listener);
+    }
+    $GLOBALS['listeners'] = array();
     putenv('OSC_PAGE_CACHE_PURGE_URL');
     putenv('OSC_MICROCACHE');
     file_put_contents($GLOBALS['log'], '');
 }
 
-/** @return array<int,array> the page_cache_purge firings */
+/** @return array<int,array> the reasons of each page_cache_purge */
 function purges(): array
 {
-    return array_values(array_filter($GLOBALS['fired'], static function ($f) {
-        return $f['hook'] === 'page_cache_purge';
-    }));
+    return $GLOBALS['fired'];
 }
 
 /** A mock client that records every request and answers $status. */
@@ -115,7 +88,7 @@ pin('nothing fires before the request ends', 0, count(purges()));
 osc_page_cache_purge_flush();
 $p = purges();
 pin('one call fires one hook', 1, count($p));
-pin('...carrying its reason', array('theme'), $p[0]['args'][0] ?? null);
+pin('...carrying its reason', array('theme'), $p[0] ?? null);
 check('...and nothing is pending after', !osc_page_cache_purge_pending());
 osc_page_cache_purge_flush();
 pin('a second flush fires nothing', 1, count(purges()));
@@ -124,12 +97,12 @@ check('a call after the flush is not dropped', osc_page_cache_purge_pending());
 osc_page_cache_purge_flush();
 $p = purges();
 pin('...it fires a flush of its own', 2, count($p));
-pin('...with only its own reason', array('restore'), $p[1]['args'][0] ?? null);
+pin('...with only its own reason', array('restore'), $p[1] ?? null);
 
 fresh();
-$GLOBALS['hooks']['page_cache_purge'][] = static function () {
+listen('page_cache_purge', static function () {
     osc_purge_page_cache('again');
-};
+});
 osc_purge_page_cache('theme');
 osc_page_cache_purge_flush();
 osc_page_cache_purge_flush();
@@ -143,7 +116,7 @@ foreach (array('settings', 'plugin', 'settings', '', ' plugin ', 'theme') as $r)
 osc_page_cache_purge_flush();
 $p = purges();
 pin('many calls fire one hook', 1, count($p));
-pin('...with each reason once', array('settings', 'plugin', 'theme'), $p[0]['args'][0] ?? null);
+pin('...with each reason once', array('settings', 'plugin', 'theme'), $p[0] ?? null);
 
 fresh();
 osc_page_cache_purge_flush();
@@ -152,10 +125,10 @@ pin('nothing pending fires nothing', 0, count(purges()));
 fresh();
 osc_purge_page_cache();
 osc_page_cache_purge_flush();
-pin('a call with no reason still fires, with an empty list', array(), purges()[0]['args'][0] ?? null);
+pin('a call with no reason still fires, with an empty list', array(), purges()[0] ?? null);
 
 fresh();
-$GLOBALS['enabled'] = false;
+listen('page_cache_purge_enabled', static fn (): bool => false);
 osc_purge_page_cache('theme');
 osc_page_cache_purge_flush();
 pin('page_cache_purge_enabled = false fires nothing', 0, count(purges()));
@@ -166,16 +139,11 @@ harness_section('the flush runs last, with the session released');
 // process runs one.
 $script = tempnam(sys_get_temp_dir(), 'purge-order');
 file_put_contents($script, '<?php
-function osc_add_hook($h, $c = null, $p = 5) {}
-function osc_add_filter($h, $c = null, $p = 5) {}
-function osc_apply_filter($h, $c = "", ...$a) { return $c; }
-function osc_run_hook($hook, ...$a) {
-    if ($hook === "page_cache_purge") {
-        echo "purge:" . implode(",", $a[0]) . ":"
-            . (session_status() === PHP_SESSION_ACTIVE ? "locked" : "released") . "\n";
-    }
-}
-require ' . var_export(ABS_PATH . 'oc-includes/osclass/helpers/hHttpCache.php', true) . ';
+require ' . var_export(dirname(__DIR__, 2) . '/lib/boot.php', true) . ';
+osc_add_hook("page_cache_purge", function ($reasons) {
+    echo "purge:" . implode(",", $reasons) . ":"
+        . (session_status() === PHP_SESSION_ACTIVE ? "locked" : "released") . "\n";
+});
 register_shutdown_function(function () { echo "page\n"; });
 ini_set("session.save_path", sys_get_temp_dir());
 ini_set("session.use_cookies", "0");
@@ -194,9 +162,9 @@ pin(
 harness_section('a failing listener');
 
 fresh();
-$GLOBALS['hooks']['page_cache_purge'][] = static function () {
+listen('page_cache_purge', static function () {
     throw new RuntimeException('listener broke');
-};
+});
 osc_purge_page_cache('theme');
 $threw = false;
 try {
@@ -233,9 +201,9 @@ pin('...and nothing logged on 200', '', (string)file_get_contents($log));
 
 fresh();
 putenv('OSC_PAGE_CACHE_PURGE_URL=http://127.0.0.1/index.php');
-$GLOBALS['hooks']['page_cache_purge'][] = static function () {
+listen('page_cache_purge', static function () {
     throw new RuntimeException('listener broke');
-};
+});
 $requests = array();
 osc_purge_page_cache('theme');
 osc_page_cache_purge_flush(recorder($requests, 200));
@@ -308,23 +276,28 @@ foreach ($wired as $hook => $reason) {
     pin("$hook asks for one", array($reason), $GLOBALS['osc_page_cache_purge'] ?? null);
 }
 foreach (array('admin_form_after_save', 'after_rewrite_rules') as $hook) {
-    check("$hook is not wired", empty($GLOBALS['hooks'][$hook]));
+    fresh();
+    osc_run_hook($hook, 1, 0);
+    check("$hook is not wired", !osc_page_cache_purge_pending());
 }
 
-fresh();
-$GLOBALS['save_result'] = array('errors' => array(), 'updated' => 2, 'values' => array(), 'id' => null);
-\mindstellar\admin\form\CoreSettings::attempt('settings_main');
-check('a settings save that changed something asks for one', osc_page_cache_purge_pending());
+osc_register_settings_page('purge-demo', array(
+    'title'  => 'Demo',
+    'menu'   => 'appearance',
+    'fields' => array(array('name' => 'color', 'label' => 'Colour', 'required' => true)),
+));
+/** Save the page with this colour; returns how many settings changed, or -1 when it was refused. */
+$save = static function (string $color): int {
+    $_POST = array('color' => $color);
+    Params::init();
+    fresh();
+    $result = \mindstellar\admin\form\CoreSettings::attempt('purge-demo');
 
-fresh();
-$GLOBALS['save_result'] = array('errors' => array(), 'updated' => 0, 'values' => array(), 'id' => null);
-\mindstellar\admin\form\CoreSettings::attempt('settings_main');
-check('...one that changed nothing does not', !osc_page_cache_purge_pending());
-
-fresh();
-$GLOBALS['save_result'] = array('errors' => array('bad'), 'updated' => 1, 'values' => array(), 'id' => null);
-\mindstellar\admin\form\CoreSettings::attempt('settings_main');
-check('...nor one that was refused', !osc_page_cache_purge_pending());
+    return $result['errors'] === array() ? (int) $result['updated'] : -1;
+};
+check('a settings save that changed something asks for one', $save('red') === 1 && osc_page_cache_purge_pending());
+check('...one that changed nothing does not', $save('red') === 0 && !osc_page_cache_purge_pending());
+check('...nor one that was refused', $save('') === -1 && !osc_page_cache_purge_pending());
 
 // Controllers need the whole app to run, so their calls are pinned by source.
 $direct = array(

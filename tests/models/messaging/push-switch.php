@@ -13,6 +13,7 @@
  * Usage: php tests/models/messaging/push-switch.php
  */
 
+require_once __DIR__ . '/../../lib/boot.php';
 require_once __DIR__ . '/../../lib/harness.php';
 require_once __DIR__ . '/../../lib/api-admin-kit.php';
 
@@ -25,8 +26,6 @@ use mindstellar\database\Connection;
 use mindstellar\settings\SettingsPageRegistry;
 
 $admin = api_admin_boot('osc_models_push_switch');
-require_once ABS_PATH . 'oc-includes/osclass/helpers/hSettings.php';
-require_once ABS_PATH . 'oc-includes/osclass/helpers/hAdminUi.php';
 $conn  = Connection::getInstance();
 $p     = DB_TABLE_PREFIX;
 

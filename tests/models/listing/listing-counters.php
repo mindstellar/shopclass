@@ -17,6 +17,7 @@
 
 use mindstellar\listing\ListingCounters;
 
+require_once __DIR__ . '/../../lib/boot.php';
 require_once __DIR__ . '/../../lib/scratchdb.php';
 require_once __DIR__ . '/../../lib/harness.php';
 
@@ -86,17 +87,10 @@ pin('and its counters', 2, $row($itemB)['i_num_spam']);
 
 harness_section('views with a Redis-protocol cache');
 
-require_once __DIR__ . '/../../lib/cache-swap.php';
 $lcCache = test_redis_cache();
 if ($lcCache === null) {
     echo "  (no OSC_TEST_REDIS server: the Redis checks were not run)\n";
 } else {
-    if (!function_exists('osc_job_enqueue')) {
-        function osc_job_enqueue(string $type, array $payload = array(), array $options = array()): int
-        {
-            return \mindstellar\job\JobQueue::getInstance()->enqueue($type, $payload, $options);
-        }
-    }
     $lcBefore  = test_cache_swap($lcCache);
     $lcJobs    = DB_TABLE_PREFIX . 't_job_queue';
     $lcFlushes = static fn (): int => (int) $admin->query("SELECT COUNT(*) FROM $lcJobs WHERE s_type = '" . ListingCounters::FLUSH_JOB . "'")->fetch_row()[0];

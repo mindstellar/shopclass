@@ -16,7 +16,8 @@
  *         php tests/run-models.php user-store-writes      (as part of the suite)
  */
 
-require_once __DIR__ . '/../../lib/scratchdb.php';
+require_once __DIR__ . '/../../lib/boot.php';
+require_once __DIR__ . '/../../lib/seeds.php';
 require_once __DIR__ . '/../../lib/harness.php';
 
 use mindstellar\search\AlertEnvelope;
@@ -26,18 +27,13 @@ use mindstellar\security\BanRuleStore;
 use mindstellar\user\UserStore;
 
 $admin  = scratchdb_session('osc_models_user_store_writes');
-require_once __DIR__ . '/../../lib/action-standins.php';
 $prefix = DB_TABLE_PREFIX;
 
-$seedAlert = static function (string $email, ?int $userId, string $search, string $secret, int $active = 0) use ($admin, $prefix): int {
-    return seed_exec(
-        $admin,
-        "INSERT INTO {$prefix}t_alerts (s_email, fk_i_user_id, s_search, s_secret, b_active, e_type, dt_date)"
-        . " VALUES (?, ?, ?, ?, ?, 'DAILY', NOW())",
-        'sissi',
-        array($email, $userId, $search, $secret, $active)
-    );
-};
+$seedAlert = static fn (string $email, ?int $userId, string $search, string $secret, int $active = 0): int => seed_alert(
+    $admin,
+    $email,
+    array('fk_i_user_id' => $userId, 's_search' => $search, 's_secret' => $secret, 'b_active' => $active)
+);
 $alertRow = static function (int $id) use ($admin, $prefix): ?array {
     return $admin->query("SELECT * FROM {$prefix}t_alerts WHERE pk_i_id = $id")->fetch_assoc();
 };
@@ -104,7 +100,7 @@ Params::init();
 
 harness_section('BanRuleStore::delete');
 
-$rule  = seed_exec($admin, "INSERT INTO {$prefix}t_ban_rule (s_name, s_ip, s_email) VALUES (?, ?, ?)", 'sss', array('r', '1.2.3.4', ''));
+$rule  = seed_ban_rule($admin, 'r', '1.2.3.4');
 $ids   = static fn (): array => array_map(static fn ($r) => (int) $r['pk_i_id'], BanRuleStore::cached());
 check('the rule is listed (and cached)', in_array($rule, $ids(), true));
 pin('delete removes one rule', 1, BanRuleStore::delete($rule));

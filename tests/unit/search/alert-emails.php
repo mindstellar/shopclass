@@ -17,115 +17,68 @@
  * digest through them -- so the names, their order, and what each is handed are
  * asserted, not just the finished mail.
  *
- * DB-free: Page and User are stand-ins, and osc_sendMail() records instead of
- * sending.  Usage:  php tests/unit/search/alert-emails.php
+ * DB-free: Page and User answer from the test, and the mail is recorded instead of sent.
+ * Usage:  php tests/unit/search/alert-emails.php
  */
 
-define('ABS_PATH', __DIR__ . '/../../../');
 define('WEB_PATH', 'http://example.com/');
-
-$GLOBALS['__filters'] = array();
-$GLOBALS['__sent']    = array();
-
-function osc_apply_filter($name, $content = '', ...$args)
-{
-    // Which row a filter was handed matters as much as that it fired: the title and
-    // description filters see the alert, the _after ones see the account behind it.
-    $GLOBALS['__filters'][] = array(
-        'name' => $name,
-        'in'   => $content,
-        'args' => count($args),
-        'who'  => isset($args[0]['s_email']) ? $args[0]['s_email'] : null,
-    );
-
-    return $content;
-}
-function osc_run_hook($name, ...$args)
-{
-}
-function __($text, $domain = 'core')
-{
-    return $text;
-}
-function osc_language()
-{
-    return 'en_US';
-}
-function osc_mailBeauty($text, $words)
-{
-    return str_replace($words[0], $words[1], $text);
-}
-function osc_mailserver_mail_from()
-{
-    return 'site@example.com';
-}
-function osc_add_hook($hook, $callback, $priority = 10, $args = 1)
-{
-}
-function osc_sendMail($params)
-{
-    $GLOBALS['__sent'][] = $params;
-
-    return true;
-}
-function osc_item_url_ns($id, $locale = '')
-{
-    return WEB_PATH . 'index.php?page=item&id=' . $id;
-}
-function osc_user_unsubscribe_alert_url($id = '', $email = '', $secret = '')
-{
-    return WEB_PATH . 'unsub?id=' . $id . '&email=' . urlencode($email) . '&secret=' . $secret;
-}
-
-class Page
-{
-    public static function getInstance()
-    {
-        return new self();
-    }
-
-    public static function newInstance()
-    {
-        return self::getInstance();
-    }
-
-    public function findByInternalName($name)
-    {
-        return array('locale' => array('en_US' => array(
-            's_title' => ucfirst($name) . ' for {USER_NAME}',
-            's_text'  => 'Hello {USER_NAME} ({USER_EMAIL}){ADS}{UNSUB_LINK}',
-        )));
-    }
-}
-
-class User
-{
-    public static function getInstance()
-    {
-        return new self();
-    }
-
-    public static function newInstance()
-    {
-        return self::getInstance();
-    }
-
-    public function findByPrimaryKey($id)
-    {
-        return array('pk_i_id' => $id, 's_name' => 'Jo', 's_email' => 'jo@example.com');
-    }
-}
-
-require_once __DIR__ . '/../../../oc-includes/osclass/helpers/hSanitize.php'; // the real osc_esc_html(), ahead of any stand-in
-require_once __DIR__ . '/../../lib/stubs.php';
-require_once __DIR__ . '/../../../oc-includes/vendor/autoload.php';
-require_once __DIR__ . '/../../../oc-includes/osclass/emails.php';
-require_once __DIR__ . '/../../../oc-includes/osclass/alerts.php';
+require_once __DIR__ . '/../../lib/boot.php';
 require_once __DIR__ . '/../../lib/harness.php';
+require_once ABS_PATH . 'oc-includes/osclass/emails.php';
 
 $GLOBALS['okCount']    = 0;
 $GLOBALS['failCount']  = 0;
 $GLOBALS['failLabels'] = array();
+
+osc_set_preference('mailserver_mail_from', 'site@example.com');
+
+$GLOBALS['__filters'] = array();
+
+// Which row a filter was handed matters as much as that it fired: the title and
+// description filters see the alert, the _after ones see the account behind it.
+$names = array('email_title', 'email_description');
+foreach (array('hourly', 'daily', 'weekly') as $period) {
+    foreach (array('title', 'description', 'title_after', 'description_after') as $part) {
+        $names[] = 'alert_email_' . $period . '_' . $part;
+    }
+}
+foreach ($names as $name) {
+    osc_add_filter($name, static function ($content, ...$args) use ($name) {
+        $GLOBALS['__filters'][] = array(
+            'name' => $name,
+            'in'   => $content,
+            'args' => count($args),
+            'who'  => isset($args[0]['s_email']) ? $args[0]['s_email'] : null,
+        );
+
+        return $content;
+    });
+}
+
+/** The page a digest is written from, and the account behind an alert. */
+test_instance(Page::class, new class () extends Page {
+    public function __construct()
+    {
+    }
+
+    public function findByInternalName($internalName, $locale = null)
+    {
+        return array('locale' => array('en_US' => array(
+            's_title' => ucfirst($internalName) . ' for {USER_NAME}',
+            's_text'  => 'Hello {USER_NAME} ({USER_EMAIL}){ADS}{UNSUB_LINK}',
+        )));
+    }
+});
+test_instance(User::class, new class () extends User {
+    public function __construct()
+    {
+    }
+
+    public function findByPrimaryKey($id, $locale = null)
+    {
+        return array('pk_i_id' => $id, 's_name' => 'Jo', 's_email' => 'jo@example.com');
+    }
+});
 
 $SEARCH = array('pk_i_id' => 12, 's_secret' => 'SEC');
 
@@ -134,10 +87,10 @@ function digest(callable $fn, array $user)
 {
     global $SEARCH;
     $GLOBALS['__filters'] = array();
-    $GLOBALS['__sent']    = array();
+    TestMailer::$sent     = array();
     $fn($user, '<ul>ads</ul>', $SEARCH, 3, 9);
 
-    return array('filters' => $GLOBALS['__filters'], 'sent' => $GLOBALS['__sent']);
+    return array('filters' => $GLOBALS['__filters'], 'sent' => TestMailer::$sent);
 }
 
 // What osc_runAlert() hands a digest. It has already looked the account up, so a
@@ -169,7 +122,7 @@ foreach (array('hourly', 'daily', 'weekly') as $period) {
     pin('one mail is sent', 1, count($out['sent']));
     pin('it goes to their address', 'michael@example.com', $out['sent'][0]['to']);
     pin('addressed by their name, not their address', 'Michael Reed', $out['sent'][0]['to_name']);
-    pin('from the site address', 'site@example.com', $out['sent'][0]['from']);
+    pin('from the site address', 'site@example.com', TestMailer::$last?->From);
     pin(
         'the subject greets them by name',
         'Alert_email_' . $period . ' for Michael Reed',
@@ -177,11 +130,14 @@ foreach (array('hourly', 'daily', 'weekly') as $period) {
     );
     pin(
         'the body greets them by name and carries the listings and an unsubscribe link',
-        'Hello Michael Reed (michael@example.com)<ul>ads</ul>'
-        . '<a href="http://example.com/unsub?id=12&email=michael%40example.com&secret=SEC">unsubscribe alert</a>',
-        $out['sent'][0]['body']
+        true,
+        str_contains(
+            $out['sent'][0]['body'],
+            'Hello Michael Reed (michael@example.com)<ul>ads</ul>'
+            . '<a href="http://example.com/index.php?page=user&action=unsub_alert&email=michael%40example.com&secret=SEC&id=12">unsubscribe alert</a>'
+        )
     );
-    pin('no plain copy is handed over, so osc_sendMail() makes one', false, isset($out['sent'][0]['alt_body']));
+    pin('osc_sendMail() makes the plain copy', true, str_starts_with($out['sent'][0]['text'], 'Hello Michael Reed (michael@example.com)ads'));
 
     harness_section('the ' . $period . ' digest, to someone with no account');
 
@@ -223,8 +179,8 @@ foreach (array('hourly', 'daily', 'weekly') as $period) {
     );
     pin(
         'the body is HTML, so the name is escaped there',
-        'Hello Jo &lt;b&gt; &amp; Co (jo@example.com)',
-        substr($out['sent'][0]['body'], 0, strlen('Hello Jo &lt;b&gt; &amp; Co (jo@example.com)'))
+        true,
+        str_contains($out['sent'][0]['body'], 'Hello Jo &lt;b&gt; &amp; Co (jo@example.com)')
     );
 }
 

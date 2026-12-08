@@ -16,6 +16,7 @@
  *         php tests/run-models.php category-path
  */
 
+require_once __DIR__ . '/../../lib/boot.php';
 require_once __DIR__ . '/../../lib/scratchdb.php';
 require_once __DIR__ . '/../../lib/harness.php';
 
@@ -23,22 +24,6 @@ use mindstellar\cache\CacheGroup;
 use mindstellar\routing\CoreRoutes;
 
 $admin = scratchdb_session('osc_models_category_path');
-foreach (array('OSC_CACHE_TTL' => 60, 'WEB_PATH' => 'http://localhost/', 'OC_ADMIN' => false) as $name => $value) {
-    if (!defined($name)) {
-        define($name, $value);
-    }
-}
-if (!function_exists('osc_plugins_path')) {
-    function osc_plugins_path()
-    {
-        return ABS_PATH . 'oc-content/plugins/';
-    }
-}
-require_once ABS_PATH . 'oc-includes/osclass/helpers/hPlugins.php';
-require_once __DIR__ . '/../../lib/stubs.php';
-require_once ABS_PATH . 'oc-includes/osclass/helpers/hPreference.php';
-require_once ABS_PATH . 'oc-includes/osclass/helpers/hLocale.php';
-require_once ABS_PATH . 'oc-includes/osclass/helpers/hCache.php';
 
 $p      = DB_TABLE_PREFIX;
 $locale = seed_locale($admin);
@@ -81,7 +66,6 @@ pin('nothing set is off', '', \mindstellar\category\CategoryModes::modeFor('{}',
 pin('a category with its own mode uses it', 'slots', \mindstellar\category\CategoryModes::modeFor(array($parent => 'nights', $grandchild => 'slots'), $grandchild));
 
 harness_section('category card pickers');
-require_once ABS_PATH . 'oc-includes/classes/admin/ui/Picker.php';
 $admin->query("UPDATE {$p}t_category_description SET s_name = 'Cars <b>' WHERE fk_i_category_id = $child");
 $tree = array(array('pk_i_id' => $parent, 's_name' => 'Vehicles', 'categories' => array(
     array('pk_i_id' => $child, 's_name' => 'Cars <b>', 'categories' => array(

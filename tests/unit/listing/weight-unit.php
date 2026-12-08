@@ -14,29 +14,8 @@
  * Usage: php tests/unit/listing/weight-unit.php
  */
 
-define('ABS_PATH', dirname(__DIR__, 3) . '/');
-
-require ABS_PATH . 'oc-includes/vendor/autoload.php';
+require_once __DIR__ . '/../../lib/boot.php';
 require_once __DIR__ . '/../../lib/harness.php';
-
-$GLOBALS['weightUnit'] = '';
-class Preference
-{
-    public static function getInstance()
-    {
-        return new self();
-    }
-
-    public function get($key, $section = 'osclass')
-    {
-        return $key === 'weight_unit' ? $GLOBALS['weightUnit'] : '';
-    }
-}
-function __($key, $domain = 'core')
-{
-    return $key;
-}
-require_once ABS_PATH . 'oc-includes/osclass/helpers/hPreference.php';
 
 $variantFields = static function (array $raw, bool $formUnit = true): array {
     $method = new ReflectionMethod(mindstellar\listing\ListingInput::class, 'variantFields');
@@ -63,7 +42,7 @@ check('the edit form shows grams', $shownWeight(454) === '454');
 check('2001 g is 3 started kilos', osc_weight_started(2001) === 3);
 
 harness_section('imperial');
-$GLOBALS['weightUnit'] = 'imperial';
+osc_set_preference('weight_unit', 'imperial');
 check('imperial preference', osc_weight_unit() === 'imperial');
 check('8.01 oz', osc_weight_display(227) === '8.01 oz');
 check('454 g is 1 lb', osc_weight_display(454) === '1 lb');

@@ -342,11 +342,11 @@
             }}};
         };
         w = workerEnv({scriptUrl: workerUrl, scope: scope, route: check(json(200, {}))});
-        await w.fire('notificationclick', clickEvent('https://example.test/sub/user/messages'));
+        await w.fire('notificationclick', clickEvent('https://example.test/sub/index.php?page=messages'));
         out.clickNone = {opened: w.opened, focused: w.focused, matchOpts: w.matchOpts, closed: closed};
 
-        w = workerEnv({scriptUrl: workerUrl, scope: scope, clients: ['https://example.test/sub/item/5', 'https://example.test/sub/user/messages'], route: check(json(200, {}))});
-        await w.fire('notificationclick', clickEvent('https://example.test/sub/user/messages'));
+        w = workerEnv({scriptUrl: workerUrl, scope: scope, clients: ['https://example.test/sub/item/5', 'https://example.test/sub/index.php?page=messages'], route: check(json(200, {}))});
+        await w.fire('notificationclick', clickEvent('https://example.test/sub/index.php?page=messages'));
         out.clickOpen = {opened: w.opened, focused: w.focused};
 
         var oldKey = new Uint8Array([4, 9, 8, 7]).buffer;

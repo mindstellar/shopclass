@@ -15,12 +15,10 @@
  * Usage: php tests/unit/market/market-browse-modes.php
  */
 
-define('ABS_PATH', dirname(__DIR__, 3) . '/');
 define('OSCLASS_VERSION', '7.1.0');
 
-require ABS_PATH . 'oc-includes/vendor/autoload.php';
+require_once __DIR__ . '/../../lib/boot.php';
 require_once __DIR__ . '/../../lib/harness.php';
-require_once __DIR__ . '/../../lib/stubs.php';
 
 use mindstellar\market\Catalog;
 use mindstellar\market\PackageIndex;

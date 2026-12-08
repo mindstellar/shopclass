@@ -20,12 +20,8 @@
  * Usage: php tests/unit/form/custom-field-range-values.php
  */
 
-define('ABS_PATH', dirname(__DIR__, 3) . '/');
-
-require ABS_PATH . 'oc-includes/vendor/autoload.php';
-require_once ABS_PATH . 'oc-includes/osclass/classes/Params.php';
+require_once __DIR__ . '/../../lib/boot.php';
 require_once __DIR__ . '/../../lib/harness.php';
-require_once __DIR__ . '/../../lib/stubs.php';
 
 // FieldForm pulls in the whole form stack; the resolver under test is static and needs none
 // of it, so the class is loaded without executing a render.

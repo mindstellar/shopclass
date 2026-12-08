@@ -26,6 +26,7 @@
  * Env:    DRIFT_DB_HOST DRIFT_DB_PORT DRIFT_DB_USER DRIFT_DB_PASS
  */
 
+require_once __DIR__ . '/../../lib/boot.php';
 require_once __DIR__ . '/../../lib/scratchdb.php';
 require_once __DIR__ . '/../../lib/harness.php';
 
@@ -461,37 +462,10 @@ harness_section('impact() against the model deletes');
 if (!defined('OSC_CACHE_TTL')) {
     define('OSC_CACHE_TTL', 60);
 }
-if (!defined('WEB_PATH')) {
-    define('WEB_PATH', 'http://localhost/');
-}
-if (!defined('PLUGINS_PATH')) {
-    define('PLUGINS_PATH', ABS_PATH . 'oc-content/plugins/');
-}
-if (!defined('OC_ADMIN')) {
-    define('OC_ADMIN', false);
-}
 if (!defined('DEMO')) {
     // Keeps the item cascade off the filesystem; every database delete still runs.
     define('DEMO', true);
 }
-if (!function_exists('osc_base_url')) {
-    function osc_base_url($with_index = false)
-    {
-        return WEB_PATH . ($with_index ? 'index.php' : '');
-    }
-}
-if (!function_exists('osc_plugins_path')) {
-    function osc_plugins_path()
-    {
-        return PLUGINS_PATH;
-    }
-}
-require_once __DIR__ . '/../../lib/stubs.php';
-require_once ABS_PATH . 'oc-includes/osclass/helpers/hLocale.php';
-require_once ABS_PATH . 'oc-includes/osclass/helpers/hCache.php';
-require_once ABS_PATH . 'oc-includes/osclass/helpers/hUsers.php';
-require_once ABS_PATH . 'oc-includes/osclass/utils.php';
-
 seed_country($admin, 'DD', 'Deltaland');
 $d1  = seed_region($admin, 'DD', 'Delta One');
 $d2  = seed_region($admin, 'DD', 'Delta Two');

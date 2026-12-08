@@ -15,76 +15,15 @@
  * Usage: php tests/unit/admin/admin-tabs.php
  */
 
-if (!defined('ABS_PATH')) {
-    define('ABS_PATH', dirname(__DIR__, 3) . DIRECTORY_SEPARATOR);
-}
-if (!defined('OC_ADMIN')) {
-    define('OC_ADMIN', true);
-}
+define('OC_ADMIN', true);
 
+require_once __DIR__ . '/../../lib/boot.php';
 require_once __DIR__ . '/../../lib/harness.php';
-require_once ABS_PATH . 'oc-includes/vendor/autoload.php';
-require_once ABS_PATH . 'oc-includes/osclass/helpers/hSanitize.php';
 
-$GLOBALS['locales'] = array(
-    array('pk_c_code' => 'en_US', 's_name' => 'English'),
-    array('pk_c_code' => 'es_ES', 's_name' => 'Español'),
-);
+test_locales(array('en_US', array('pk_c_code' => 'es_ES', 's_name' => 'Español')));
 
-class Params
-{
-    public static function getParam($key, $a = false, $b = true)
-    {
-        return '';
-    }
-}
-
-class OSCLocale
-{
-    public static function getInstance()
-    {
-        return new self();
-    }
-
-    public static function newInstance()
-    {
-        return self::getInstance();
-    }
-
-    public function listAllEnabled($isBo = false, $indexedByPk = false)
-    {
-        return $GLOBALS['locales'];
-    }
-}
-
-function osc_add_hook($hook, $fn, $priority = 5)
-{
-}
-
-function osc_apply_filter($hook, $content = '', ...$args)
-{
-    return $content;
-}
-
-function osc_current_admin_locale()
-{
-    return 'en_US';
-}
-
-function osc_language()
-{
-    return 'en_US';
-}
-
-function osc_get_locales()
-{
-    return $GLOBALS['locales'];
-}
-
-require_once __DIR__ . '/../../lib/stubs.php';
-
-$field = \mindstellar\admin\ui\Field::class;
-$root  = dirname(__DIR__, 3);
+$field   = \mindstellar\admin\ui\Field::class;
+$locales = osc_get_locales();
 
 harness_section('language strips print the markup the forms printed by hand');
 
@@ -92,7 +31,6 @@ $old = static function (array $tabs, string $class, string $panels = '') {
     return '<div id="language-tab" class="' . $class . '"><ul>' . implode('', $tabs) . '</ul>' . $panels . '</div>';
 };
 
-$locales = array_map(static fn ($l) => $l, $GLOBALS['locales']);
 $tabsFor = static function (string $prefix) use ($field, $locales) {
     return array_map(
         static fn ($l) => $field::localeTab($prefix . $l['pk_c_code'], $l['s_name'], $l['pk_c_code'], 'en_US'),

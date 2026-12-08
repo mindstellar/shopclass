@@ -17,6 +17,7 @@
  * Usage: php tests/models/admin/admin-ip-gate.php
  */
 
+require_once __DIR__ . '/../../lib/boot.php';
 require_once __DIR__ . '/../../lib/harness.php';
 require_once __DIR__ . '/../../lib/api-admin-kit.php';
 
@@ -36,10 +37,7 @@ foreach ([
     ['osclass', 'osclass_installed', '1'],
     ['osclass', 'csrf_secret', OSC_CSRF_SECRET],
 ] as [$section, $name, $value]) {
-    $db->query("UPDATE {$p}t_preference SET s_value = '$value' WHERE s_section = '$section' AND s_name = '$name'");
-    if ($db->affected_rows === 0) {
-        seed_exec($db, "INSERT INTO {$p}t_preference VALUES (?, ?, ?, 'STRING')", 'sss', [$section, $name, $value]);
-    }
+    osc_set_preference($name, $value, $section);
 }
 $ledger = \mindstellar\migration\MigrationRunner::forCore();
 $ledger->ensureLedger();
@@ -71,6 +69,7 @@ $env  = [
     'DB_TABLE_PREFIX'        => $p,
 ];
 file_put_contents($dir . 'router.php', '<?php
+define("UPLOADS_PATH", ' . var_export(UPLOADS_PATH, true) . ');
 if (isset($_SERVER["HTTP_X_TEST_LOCKED_BUFFER"])) {
     ob_start(null, 0, PHP_OUTPUT_HANDLER_STDFLAGS & ~PHP_OUTPUT_HANDLER_REMOVABLE);
 }

@@ -17,15 +17,19 @@
  * DB-free.  Usage: php tests/unit/market/market-plugin-dependencies.php
  */
 
-define('ABS_PATH', dirname(__DIR__, 3) . '/');
 define('OSCLASS_VERSION', '7.0.0');
 
 // The harness prints as it goes, so AjaxResponse's headers-already-sent notice is expected.
 error_reporting(E_ALL & ~E_USER_NOTICE);
 
-$pluginsDir = sys_get_temp_dir() . '/osc-deps-plugins-' . bin2hex(random_bytes(4)) . '/';
+require_once __DIR__ . '/../../lib/boot.php';
+require_once __DIR__ . '/../../lib/harness.php';
+require_once __DIR__ . '/../../lib/fake-key-value.php';
+
+$pluginsDir = osc_plugins_path();
+$themesDir  = osc_themes_path();
 foreach (array('fresh', 'off', 'needy', 'toonew', 'phptoonew', 'lowreq') as $dir) {
-    mkdir($pluginsDir . $dir, 0777, true);
+    mkdir($pluginsDir . $dir);
     file_put_contents($pluginsDir . $dir . '/index.php', '<?php');
 }
 file_put_contents($pluginsDir . 'off/index.php', "<?php\n/*\nPlugin Name: Off Plugin\nVersion: 0.1.0\n*/\n");
@@ -33,76 +37,19 @@ file_put_contents($pluginsDir . 'needy/shopclass.json', '{"plugins":{"required":
 file_put_contents($pluginsDir . 'toonew/index.php', "<?php\n/*\nPlugin Name: Too New\nVersion: 1.0.0\nRequires Shopclass: 99.0.0\n*/\n");
 file_put_contents($pluginsDir . 'phptoonew/index.php', "<?php\n/*\nPlugin Name: Php Too New\nVersion: 1.0.0\nRequires PHP: 99.0\n*/\n");
 file_put_contents($pluginsDir . 'lowreq/index.php', "<?php\n/*\nPlugin Name: Low Req\nVersion: 1.0.0\nRequires Shopclass: 6.0.0\nRequires PHP: 8.0\n*/\n");
-define('PLUGINS_PATH', $pluginsDir);
 
-$GLOBALS['prefs']       = array();
-$GLOBALS['fired']       = array();
-$GLOBALS['pluginPrefs'] = array('installed_plugins' => serialize(array('off/index.php')), 'active_plugins' => serialize(array()));
-$GLOBALS['installsOff'] = false;
-
-function osc_site_mode(): string
-{
-    return $GLOBALS['siteMode'] ?? 'classifieds';
-}
-
-function osc_set_preference($key, $value)
-{
-    $GLOBALS['prefs'][]          = array($key, $value);
-    $GLOBALS['pluginPrefs'][$key] = $value;
-}
-
-function osc_installed_plugins()
-{
-    return $GLOBALS['pluginPrefs']['installed_plugins'];
-}
-
-function osc_active_plugins()
-{
-    return $GLOBALS['pluginPrefs']['active_plugins'];
-}
-
-function osc_reset_preferences()
-{
-}
-
-function osc_plugins_path()
-{
-    return PLUGINS_PATH;
-}
-
+osc_set_preference('installed_plugins', serialize(array('off/index.php')));
 // A cached catalog that names one plugin, so no test reaches the network.
-function osc_kv_get(string $group, string $key, $default = null)
-{
-    if ($key === 'market_plugins_index_json') {
-        return '{"off":{"name":"Off Plugin"}}';
-    }
-
-    return str_ends_with($key, '_json') ? '{}' : $default;
+foreach (array('plugins' => '{"off":{"name":"Off Plugin"}}', 'themes' => '{}') as $type => $known) {
+    osc_kv_set('market', 'market_' . $type . '_index_json', $known);
+    osc_kv_set('market', 'market_' . $type . '_updates_json', '{}');
 }
-
-function _m($text)
-{
-    return $text;
-}
-
-function osc_run_hook($hook, ...$args)
-{
-    $GLOBALS['fired'][] = array($hook, $args);
-}
-
-function osc_package_installs_disabled()
-{
-    return $GLOBALS['installsOff'];
-}
-
-function osc_themes_path()
-{
-    return $GLOBALS['themesDir'];
-}
-
-require ABS_PATH . 'oc-includes/vendor/autoload.php';
-require_once __DIR__ . '/../../lib/harness.php';
-require_once __DIR__ . '/../../lib/stubs.php';
+$fired = array();
+osc_add_hook('theme_activate', static function (string $theme) use (&$fired): void {
+    $fired[] = $theme;
+});
+/** The plugins in one of the two stored lists. */
+$stored = static fn (string $list): array => (array) unserialize(osc_get_preference($list));
 
 use mindstellar\admin\ajax\MarketAjax;
 use mindstellar\market\PluginDependencies as Deps;
@@ -178,13 +125,13 @@ pin('resolve splits required and recommended', array(array('stripe', 'digital-go
 harness_section('activation is held, then goes live');
 $needs = array('required' => array('digital-goods' => '>=2.0'), 'recommended' => array());
 pin('held while a required plugin is missing', 'held', $deps->activateTheme('aisle', $needs, true));
-pin('...no preference written', array(), $GLOBALS['prefs']);
-pin('...no theme_activate', array(), $GLOBALS['fired']);
+pin('...the theme stays', 'storefront', osc_theme());
+pin('...no theme_activate', array(), $fired);
 
 $after = new Deps($installed + array('digital-goods' => array('name' => 'Digital Goods', 'version' => '2.2.0', 'enabled' => true)), $versions, $index);
 pin('live once it is active', 'live', $after->activateTheme('aisle', $needs, false));
-pin('...the theme preference is set', array(array('theme', 'aisle')), $GLOBALS['prefs']);
-pin('theme_activate fires once, with the theme', array(array('theme_activate', array('aisle'))), $GLOBALS['fired']);
+pin('...the theme preference is set', 'aisle', osc_theme());
+pin('theme_activate fires once, with the theme', array('aisle'), $fired);
 
 harness_section('recommended plugins');
 $soft = array('required' => array('stripe' => ''), 'recommended' => array('tax' => ''));
@@ -231,37 +178,37 @@ $calls = array();
 $live->ensure(array('required' => array('shipping' => '>=1.0')), 'shipping');
 pin('a plugin too old is fetched as an update', array(array('fetch', 'update', 'shipping', '1.1.0'), array('switch', 'shipping')), $calls);
 
-$calls                  = array();
-$GLOBALS['installsOff'] = true;
-$r                      = $live->ensure($manifest, 'digital-goods');
-$GLOBALS['installsOff'] = false;
+$calls = array();
+putenv('OSC_DISABLE_PACKAGE_INSTALLS=1');
+$r = $live->ensure($manifest, 'digital-goods');
+putenv('OSC_DISABLE_PACKAGE_INSTALLS');
 pin('with package installs off nothing is fetched', array(false, array()), array($r['ok'], $calls));
 
 harness_section('switching a plugin on');
-pin('an installed plugin that is off is activated', array(null, array('off/index.php')), array(Deps::switchOn('off'), unserialize($GLOBALS['pluginPrefs']['active_plugins'])));
+pin('an installed plugin that is off is activated', array(null, array('off/index.php')), array(Deps::switchOn('off'), $stored('active_plugins')));
 pin('a plugin only on disk is installed and on', null, Deps::switchOn('fresh'));
 pin('...in both lists', array(true, true), array(
-    in_array('fresh/index.php', unserialize($GLOBALS['pluginPrefs']['installed_plugins']), true),
-    in_array('fresh/index.php', unserialize($GLOBALS['pluginPrefs']['active_plugins']), true),
+    in_array('fresh/index.php', $stored('installed_plugins'), true),
+    in_array('fresh/index.php', $stored('active_plugins'), true),
 ));
 check('a plugin with no files says so', str_contains((string) Deps::switchOn('gone'), 'files are missing'));
 
 harness_section('a plugin that needs other plugins');
 pin('requirements come from its shopclass.json', array('required' => array('absent' => '^0.2.0', 'off' => '^0.1.0'), 'recommended' => array()), Deps::pluginRequirements('needy/index.php'));
 pin('a path outside the plugins folder has none', array('required' => array(), 'recommended' => array()), Deps::pluginRequirements('../needy/index.php'));
-$GLOBALS['pluginPrefs']['active_plugins'] = serialize(array());
+osc_set_preference('active_plugins', serialize(array()));
 $blocked = (string) Deps::switchOn('needy');
 check('switching it on is refused, naming each plugin and version', str_contains($blocked, 'absent version ^0.2.0') && str_contains($blocked, 'Off Plugin version ^0.1.0'), $blocked);
 pin('...and it stays off and not installed', array(false, false), array(
-    in_array('needy/index.php', unserialize($GLOBALS['pluginPrefs']['active_plugins']), true),
-    in_array('needy/index.php', unserialize($GLOBALS['pluginPrefs']['installed_plugins']), true),
+    in_array('needy/index.php', $stored('active_plugins'), true),
+    in_array('needy/index.php', $stored('installed_plugins'), true),
 ));
 pin('a plugin with no requirements is not held', null, Deps::refuseActivation('fresh/index.php'));
 check('a plugin that needs a newer Shopclass is refused', str_contains((string) Deps::refuseActivation('toonew/index.php'), 'Requires Shopclass 99.0.0 or newer (you have 7.0.0)'), (string) Deps::refuseActivation('toonew/index.php'));
 check('a plugin that needs a newer PHP is refused', str_contains((string) Deps::refuseActivation('phptoonew/index.php'), 'Requires PHP 99.0'), (string) Deps::refuseActivation('phptoonew/index.php'));
 pin('a plugin whose Requires lines are met is allowed', null, Deps::refuseActivation('lowreq/index.php'));
-$GLOBALS['pluginPrefs']['active_plugins'] = serialize(array());
-check('switchOn refuses a too-new plugin and leaves it off', str_contains((string) Deps::switchOn('toonew'), 'Requires Shopclass 99.0.0') && !in_array('toonew/index.php', unserialize($GLOBALS['pluginPrefs']['installed_plugins']), true));
+osc_set_preference('active_plugins', serialize(array()));
+check('switchOn refuses a too-new plugin and leaves it off', str_contains((string) Deps::switchOn('toonew'), 'Requires Shopclass 99.0.0') && !in_array('toonew/index.php', $stored('installed_plugins'), true));
 pin('switchOn lets a compatible plugin on', null, Deps::switchOn('lowreq'));
 pin('met requirements do not block', null, $deps->activationBlocker(array('required' => array('stripe' => '>=1.2'))));
 $newer = static fn (bool $on): ?string => (new Deps(array('tax' => array('name' => 'Tax', 'version' => '0.3.0', 'enabled' => $on)), array(), array()))->activationBlocker(array('required' => array('tax' => '^0.2.0')));
@@ -269,28 +216,26 @@ pin('a newer required plugin that is on does not block, so updating it locks not
 check('a newer one that is off still blocks', str_contains((string) $newer(false), 'Tax version ^0.2.0'), (string) $newer(false));
 
 harness_section('theme manifest');
-$GLOBALS['themesDir'] = sys_get_temp_dir() . '/osc-deps-' . bin2hex(random_bytes(4)) . '/';
-mkdir($GLOBALS['themesDir'] . 'aisle', 0777, true);
-file_put_contents($GLOBALS['themesDir'] . 'aisle/index.php', "<?php\n/*\nTheme Name: Aisle\nVersion: 1.0\n*/\n");
-file_put_contents($GLOBALS['themesDir'] . 'aisle/shopclass.json', '{"plugins":{"required":{"stripe":">=1.2"},"recommended":{"tax":""}}}');
+osc_set_preference('site_mode', 'classifieds');
+mkdir($themesDir . 'aisle');
+file_put_contents($themesDir . 'aisle/index.php', "<?php\n/*\nTheme Name: Aisle\nVersion: 1.0\n*/\n");
+file_put_contents($themesDir . 'aisle/shopclass.json', '{"plugins":{"required":{"stripe":">=1.2"},"recommended":{"tax":""}}}');
 pin('an installed theme lists its plugins', array('required' => array('stripe' => '>=1.2'), 'recommended' => array('tax' => '')), Deps::themeRequirements('aisle'));
-mkdir($GLOBALS['themesDir'] . 'toonew', 0777, true);
-file_put_contents($GLOBALS['themesDir'] . 'toonew/index.php', "<?php\n/*\nTheme Name: Too New\nVersion: 1.0\nRequires Shopclass: 99.0.0\n*/\n");
+mkdir($themesDir . 'toonew');
+file_put_contents($themesDir . 'toonew/index.php', "<?php\n/*\nTheme Name: Too New\nVersion: 1.0\nRequires Shopclass: 99.0.0\n*/\n");
 check('a theme that needs a newer Shopclass is refused', str_contains((string) Deps::refuseTheme('toonew'), 'Requires Shopclass 99.0.0'), (string) Deps::refuseTheme('toonew'));
 pin('a theme with no Requires line is allowed', null, Deps::refuseTheme('aisle'));
-unlink($GLOBALS['themesDir'] . 'toonew/index.php');
-rmdir($GLOBALS['themesDir'] . 'toonew');
 pin('a theme that is not installed is null', null, Deps::themeRequirements('../aisle'));
 $shopOnly = (new WebThemes())->loadThemeInfo('aisle');
 pin('a classifieds theme has no mode problem on a classifieds site', null, Deps::themeModeProblem($shopOnly));
-file_put_contents($GLOBALS['themesDir'] . 'aisle/shopclass.json', '{"modes":["shop"]}');
+file_put_contents($themesDir . 'aisle/shopclass.json', '{"modes":["shop"]}');
 $shopOnly = (new WebThemes())->loadThemeInfo('aisle');
 pin('a shop-only theme on a classifieds site is installed but made for shop sites', 'Aisle is installed but made for shop sites.', Deps::themeModeProblem($shopOnly));
-$GLOBALS['siteMode'] = 'shop';
+osc_set_preference('site_mode', 'shop');
 pin('...and is fine on a shop site', null, Deps::themeModeProblem($shopOnly));
 pin('a classifieds-only theme on a shop site says classifieds sites', 'Aisle is installed but made for classifieds sites.', Deps::themeModeProblem(array('name' => 'aisle', 'modes' => array('classifieds'))));
 pin('the theme name is escaped', '&lt;b&gt; is installed but made for classifieds sites.', Deps::themeModeProblem(array('name' => '<b>', 'modes' => array('classifieds'))));
-unset($GLOBALS['siteMode']);
+osc_set_preference('site_mode', 'classifieds');
 
 $ajax = (new ReflectionClass(MarketAjax::class))->newInstanceWithoutConstructor();
 $send = static function (string $theme, string $slug) use ($ajax): array {
@@ -311,40 +256,22 @@ pin('an installed plugin: from its manifest, named from the catalog', array(arra
 pin('an installed theme: from its manifest', array(array('name' => 'stripe', 'constraint' => '>=1.2')), $needs('theme', 'aisle'));
 pin('not installed: from the catalog entry, dropping a bad slug', array(array('name' => 'Off Plugin', 'constraint' => '')), $needs('plugin', 'remote', array('plugins' => array('required' => array('off', '../evil')))));
 pin('none', array(), $needs('plugin', 'fresh'));
-if (!function_exists('osc_base_url')) {
-    function osc_base_url()
-    {
-        return 'https://example.test/';
-    }
-}
-mkdir(PLUGINS_PATH . 'hand_made');
-file_put_contents(PLUGINS_PATH . 'hand_made/index.php', "<?php\n/*\nPlugin Name: Hand Made\nVersion: 1.0.0\n*/\n");
-file_put_contents(PLUGINS_PATH . 'hand_made/shopclass.json', '{"plugins":{"required":{"off":"^0.1.0"}}}');
+
+mkdir($pluginsDir . 'hand_made');
+file_put_contents($pluginsDir . 'hand_made/index.php', "<?php\n/*\nPlugin Name: Hand Made\nVersion: 1.0.0\n*/\n");
+file_put_contents($pluginsDir . 'hand_made/shopclass.json', '{"plugins":{"required":{"off":"^0.1.0"}}}');
 Params::setParam('type', 'plugin');
 Params::setParam('slug', 'hand_made');
 ob_start();
 $ajax->detail();
 $r = (array) json_decode((string) ob_get_clean(), true);
 pin('ajax: the detail of a package off the catalog carries them', array(array('name' => 'Off Plugin', 'constraint' => '^0.1.0')), $r['detail']['requires_plugins'] ?? $r);
-array_map('unlink', glob(PLUGINS_PATH . 'hand_made/*'));
-rmdir(PLUGINS_PATH . 'hand_made');
-
-array_map('unlink', glob($GLOBALS['themesDir'] . 'aisle/*'));
-rmdir($GLOBALS['themesDir'] . 'aisle');
-rmdir($GLOBALS['themesDir']);
 
 harness_section('demo site');
 define('DEMO', true);
 $calls = array();
 $r     = $live->ensure($manifest, 'digital-goods');
 pin('a demo site fetches nothing', array(false, array()), array($r['ok'], $calls));
-
-unlink($pluginsDir . 'needy/shopclass.json');
-foreach (array('fresh', 'off', 'needy', 'toonew', 'phptoonew', 'lowreq') as $dir) {
-    unlink($pluginsDir . $dir . '/index.php');
-    rmdir($pluginsDir . $dir);
-}
-rmdir($pluginsDir);
 
 harness_section('the theme plugins page');
 $view = (string) file_get_contents(ABS_PATH . 'oc-admin/themes/modern/appearance/dependencies.php');

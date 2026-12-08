@@ -15,32 +15,14 @@
  * DB-free.  Usage: php tests/unit/install/install-shell-a11y.php
  */
 
-define('ABS_PATH', dirname(__DIR__, 3) . '/');
-define('LIB_PATH', ABS_PATH . 'oc-includes/');
-
-function __($text)
-{
-    return $text;
-}
-
-function _e($text)
-{
-    echo $text;
-}
-
-function _n($single, $plural, $count)
-{
-    return (int) $count === 1 ? $single : $plural;
-}
-
-function get_absolute_url()
-{
-    return 'https://example.test/shop/';
-}
-
-require_once LIB_PATH . 'vendor/autoload.php';
-require_once LIB_PATH . 'osclass/helpers/hSanitize.php';
+require_once __DIR__ . '/../../lib/boot.php';
 require_once __DIR__ . '/../../lib/harness.php';
+require_once LIB_PATH . 'osclass/helpers/hErrors.php';
+require_once LIB_PATH . 'osclass/install-functions.php';
+
+$_SERVER['HTTP_HOST']   = 'example.test';
+$_SERVER['REQUEST_URI'] = '/oc-includes/osclass/install.php';
+Params::init();
 
 $gui = ABS_PATH . 'oc-includes/osclass/installer/gui/install.php';
 

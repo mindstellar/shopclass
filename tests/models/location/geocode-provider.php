@@ -16,6 +16,7 @@
  *         php tests/run-models.php geocode-provider   (as part of the suite)
  */
 
+require_once __DIR__ . '/../../lib/boot.php';
 require_once __DIR__ . '/../../lib/harness.php';
 require_once __DIR__ . '/../../lib/api-admin-kit.php';
 
@@ -33,12 +34,6 @@ use mindstellar\location\GeocodeProviderRegistry;
 use mindstellar\location\Geocoder;
 
 $admin = api_admin_boot('osc_models_geocode_provider');
-if (!function_exists('osc_item_map_type')) {
-    require_once ABS_PATH . 'oc-includes/osclass/helpers/hItems.php';
-}
-if (!function_exists('osc_geocode')) {
-    require_once ABS_PATH . 'oc-includes/osclass/helpers/hLocation.php';
-}
 
 class FakeGeocoder implements GeocodeProvider
 {
@@ -291,7 +286,6 @@ pin('a new provider queues them on a settings save', true, ListingGeocode::queue
 pin('saving again with the same provider queues nothing', false, ListingGeocode::queueForNewProvider());
 $admin->query("DELETE FROM {$p}t_job_queue WHERE s_type = '" . ListingGeocode::BACKFILL . "'");
 osc_kv_delete('geocode', 'backfill_provider');
-require_once ABS_PATH . 'oc-includes/osclass/helpers/hSettings.php';
 \mindstellar\admin\form\MainSettingsScreen::register();
 call_user_func(osc_settings_page(\mindstellar\admin\form\MainSettingsScreen::PAGE_ID)['after_save'], [], null);
 pin('saving General Settings queues them', 1, (int) $admin->query("SELECT COUNT(*) FROM {$p}t_job_queue WHERE s_type = '" . ListingGeocode::BACKFILL . "'")->fetch_row()[0]);

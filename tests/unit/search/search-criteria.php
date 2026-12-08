@@ -15,14 +15,12 @@
  * the `search_pattern` filter, bPic/bPremium loose-== 1), plus the sort, paging, show-as
  * and feed options checked against the limits passed in.
  *
- * Runs the real class (via the composer autoloader), not a copy. Only osc_apply_filter()
- * is stubbed; it is the one helper the class calls, and the stub here can switch into a
- * non-identity mode to prove the `search_pattern` filter actually runs rather than
- * being silently skipped.
+ * Runs the real class. A filter on `search_pattern` proves it runs rather than being
+ * silently skipped.
  *   php tests/unit/search/search-criteria.php
  */
 
-require_once __DIR__ . '/../../../oc-includes/vendor/autoload.php';
+require_once __DIR__ . '/../../lib/boot.php';
 require_once __DIR__ . '/../../lib/harness.php';
 
 use mindstellar\search\SearchCriteria;
@@ -30,20 +28,6 @@ use mindstellar\search\SearchCriteria;
 $GLOBALS['okCount']    = 0;
 $GLOBALS['failCount']  = 0;
 $GLOBALS['failLabels'] = array();
-
-// Identity by default -- same as an install with nothing hooked on 'search_pattern'.
-// A test flips this to 'wrap' to prove fromRequest() actually calls the filter and
-// stores its return value, not the pre-filter trimmed string.
-$GLOBALS['__filterMode'] = 'identity';
-
-function osc_apply_filter($hook, $content = '', ...$args)
-{
-    if ($hook === 'search_pattern' && $GLOBALS['__filterMode'] === 'wrap') {
-        return '<<' . $content . '>>';
-    }
-
-    return $content;
-}
 
 harness_section('sCategory -- array kept, scalar comma-split, empty is []');
 
@@ -122,7 +106,7 @@ pin('literal \'0\' preserved', '0', SearchCriteria::fromRequest(array('sPattern'
 pin('braces dropped, for the web and the API', 'query', SearchCriteria::fromRequest(array('sPattern' => ' {query} '))->pattern());
 pin('a keyword sent as a list is empty', '', SearchCriteria::cleanPattern(array('{a}')));
 
-$GLOBALS['__filterMode'] = 'wrap';
+osc_add_filter('search_pattern', $wrap = static fn ($content) => '<<' . $content . '>>');
 pin(
     'the search_pattern filter runs and its return value is what is stored',
     '<<hi>>',
@@ -137,7 +121,7 @@ pin(
     'hi',
     SearchCriteria::fromRequest(array('sPattern' => '  <i>hi</i>  '))->rawPattern()
 );
-$GLOBALS['__filterMode'] = 'identity';
+osc_remove_filter('search_pattern', $wrap);
 
 pin('an array-valued sPattern is dropped instead of crashing strip_tags()', '',
     SearchCriteria::fromRequest(array('sPattern' => array('x')))->pattern());

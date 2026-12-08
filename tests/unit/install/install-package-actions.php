@@ -16,45 +16,11 @@
  * DB-free, with a fake fetcher.  Usage: php tests/unit/install/install-package-actions.php
  */
 
-define('ABS_PATH', dirname(__DIR__, 3) . '/');
-define('LIB_PATH', ABS_PATH . 'oc-includes/');
 define('OSCLASS_VERSION', '7.1.0');
 
-$GLOBALS['installsOff'] = false;
-$GLOBALS['prefs']       = array();
-
-function osc_market_changes_blocked()
-{
-    return $GLOBALS['installsOff'];
-}
-
-function osc_package_installs_disabled()
-{
-    return $GLOBALS['installsOff'];
-}
-
-function osc_set_preference($key, $value)
-{
-    $GLOBALS['prefs'][] = array($key, $value);
-}
-
-function osc_run_hook($hook, ...$args)
-{
-}
-
-function __($text)
-{
-    return $text;
-}
-
-function _m($text)
-{
-    return $text;
-}
-
-require_once LIB_PATH . 'vendor/autoload.php';
-require_once LIB_PATH . 'osclass/install-functions.php';
+require_once __DIR__ . '/../../lib/boot.php';
 require_once __DIR__ . '/../../lib/harness.php';
+require_once LIB_PATH . 'osclass/install-functions.php';
 
 use mindstellar\install\ShopSetup;
 
@@ -102,7 +68,13 @@ $choose  = static function (string $type, array $plugins) use ($session): void {
     $session->_set('install_site_type', $type);
     $session->_set('install_shop_plugins', $plugins);
 };
-$prefSet = static fn (string $key): array => array_values(array_filter($GLOBALS['prefs'], static fn ($p) => $p[0] === $key));
+/** The theme and mode that were stored, in that order; $forget drops them first, as before the install stores any. */
+$stored = static fn (): array => array_intersect_key(array_column(Preference::getInstance()->findBySection('osclass'), 's_value', 's_name'), array('theme' => 1, 'site_mode' => 1));
+$forget = static function (): void {
+    Preference::getInstance()->delete(array('s_section' => 'osclass', 's_name' => 'theme'));
+    Preference::getInstance()->delete(array('s_section' => 'osclass', 's_name' => 'site_mode'));
+};
+$forget();
 
 harness_section('the request guard');
 Params::setParam('install_nonce', '');
@@ -147,18 +119,18 @@ check('a slug outside the offered plugins is still refused', $setup->installPlug
 $choose('classifieds', array('shipping'));
 check('on a classifieds site even Aisle is refused', install_shop_step('install_package', 'theme', 'aisle', $setup)['ok'] === false);
 check('and so is turning shop mode on', install_shop_step('activate_theme', '', '', $setup)['ok'] === false);
-check('still nothing fetched or set', $log['fetched'] === array() && $GLOBALS['prefs'] === array());
+check('still nothing fetched or set', $log['fetched'] === array() && $stored() === array());
 
 harness_section('the theme fails');
 [$setup, $log] = $make(false);
 $choose('shop', array('shipping'));
-$GLOBALS['prefs'] = array();
+$forget();
 check('the theme step reports the failure', install_shop_step('install_package', 'theme', 'aisle', $setup)['ok'] === false);
 check('a plugin is skipped', install_shop_step('install_package', 'plugin', 'shipping', $setup)['ok'] === false);
 check('only the theme was fetched', $log['fetched'] === array('theme:aisle@1.0.0'));
 check('turning shop mode on fails', install_shop_step('activate_theme', '', '', $setup)['ok'] === false);
-check('site_mode stays classifieds', $prefSet('site_mode') === array());
-check('the theme is not changed', $prefSet('theme') === array());
+check('site_mode stays classifieds', !isset($stored()['site_mode']));
+check('the theme is not changed', !isset($stored()['theme']));
 $failed = $session->_get('install_shop_failed');
 check('the finish page gets both failures', isset($failed['aisle'], $failed['shipping']) && $failed['shipping']['type'] === 'plugin');
 $notice = install_shop_notice('classifieds');
@@ -168,10 +140,10 @@ check('and that the site stays classifieds with shop categories', strpos($notice
 harness_section('Aisle installs but shop mode cannot turn on');
 [$setup, $log] = $make(true, array('stripe' => '>=1.0.0'));
 $choose('shop', array());
-$GLOBALS['prefs'] = array();
+$forget();
 check('the theme installs', install_shop_step('install_package', 'theme', 'aisle', $setup)['ok'] === true);
 check('turning shop mode on fails', install_shop_step('activate_theme', '', '', $setup)['ok'] === false);
-check('site_mode stays classifieds', $prefSet('site_mode') === array());
+check('site_mode stays classifieds', !isset($stored()['site_mode']));
 $notice = install_shop_notice('classifieds');
 check('the finish page does not say Aisle failed to install', strpos($notice['text'], 'could not be installed') === false);
 check('it says shop mode could not be turned on, and why', strpos($notice['text'], 'shop mode could not be turned on: A plugin the Aisle theme needs') !== false);
@@ -193,16 +165,15 @@ check('a classifieds install gets no shop notice', install_shop_notice('classifi
 harness_section('the shop installs');
 [$setup, $log] = $make();
 $choose('shop', array('shipping'));
-$GLOBALS['prefs'] = array();
+$forget();
 check('the theme installs', install_shop_step('install_package', 'theme', 'aisle', $setup)['ok'] === true);
 check('the newest release this core can run was fetched', $log['fetched'] === array('theme:aisle@1.0.0'));
 check('the ticked plugin installs', install_shop_step('install_package', 'plugin', 'shipping', $setup)['ok'] === true);
 check('and is switched on', $log['switched'] === array('shipping'));
 check('shop mode turns on', install_shop_step('activate_theme', '', '', $setup)['ok'] === true);
-check('Aisle becomes the theme', $prefSet('theme') === array(array('theme', 'aisle')));
-check('site_mode is shop', $prefSet('site_mode') === array(array('site_mode', 'shop')));
-$keys = array_column($GLOBALS['prefs'], 0);
-check('site_mode is set after the theme', array_search('theme', $keys, true) < array_search('site_mode', $keys, true));
+check('Aisle becomes the theme', ($stored()['theme'] ?? '') === 'aisle');
+check('site_mode is shop', ($stored()['site_mode'] ?? '') === 'shop');
+check('site_mode is set after the theme', array_keys($stored()) === array('theme', 'site_mode'));
 check('no failures are left for the finish page', $session->_get('install_shop_failed') === array());
 
 harness_section('Aisle ships in the zip');
@@ -227,9 +198,9 @@ $bundled = static function (string $requires) use ($release): array {
     return array($setup, $log);
 };
 [$setup, $log] = $bundled('7.1.0');
-$GLOBALS['installsOff'] = true;
+putenv('OSC_DISABLE_PACKAGE_INSTALLS=1');
 check('a copy this core runs is used without a download, even with package installs off', $setup->installTheme()['ok'] === true && $log['fetched'] === array());
-$GLOBALS['installsOff'] = false;
+putenv('OSC_DISABLE_PACKAGE_INSTALLS');
 [$setup, $log] = $bundled('99.0.0');
 $res = $setup->installTheme();
 check('a copy that needs a newer core is not used', $res['ok'] === false);
@@ -256,9 +227,9 @@ check('or past the host limit when it cannot be raised', $hostLimit('-d disable_
 
 harness_section('package installs turned off');
 [$setup, $log] = $make();
-$GLOBALS['installsOff'] = true;
+putenv('OSC_DISABLE_PACKAGE_INSTALLS=1');
 check('the theme is refused', $setup->installTheme()['ok'] === false);
 check('without a fetch', $log['fetched'] === array());
-$GLOBALS['installsOff'] = false;
+putenv('OSC_DISABLE_PACKAGE_INSTALLS');
 
 exit(harness_result());

@@ -14,6 +14,7 @@
  * Usage: php tests/models/form/form-builder-add-group.php
  */
 
+require_once __DIR__ . '/../../lib/boot.php';
 require_once __DIR__ . '/../../lib/harness.php';
 require_once __DIR__ . '/../../lib/api-admin-kit.php';
 
@@ -31,11 +32,6 @@ foreach (array('language' => $locale) as $k => $v) {
 }
 scratchdb_forget_cache();
 osc_reset_preferences();
-if (!function_exists('osc_add_flash_ok_message')) {
-    function osc_add_flash_ok_message($msg, $section = 'pubMessages')
-    {
-    }
-}
 $cars  = seed_category($admin, 'Cars', null, $locale);
 $boats = seed_category($admin, 'Boats', null, $locale);
 $vans  = seed_category($admin, 'Vans', null, $locale);
@@ -89,15 +85,6 @@ $r = $call('groupPost', array('id' => (string) $id, 'group_name' => 'Boat detail
 pin('none ticked clears them', array(), $cats($id));
 
 harness_section('one tree for the dialog and the editor');
-foreach (array('hSettings', 'hAdminUi', 'hPlugins', 'hWidgets', 'hFields', 'hForms', 'hItems') as $helper) {
-    require_once ABS_PATH . 'oc-includes/osclass/helpers/' . $helper . '.php';
-}
-if (!function_exists('osc_admin_base_url')) {
-    function osc_admin_base_url($index = false)
-    {
-        return 'http://test.example/oc-admin/' . ($index ? 'index.php' : '');
-    }
-}
 require_once ABS_PATH . 'oc-admin/themes/modern/fields/ui.php';
 $tree = array(
     array('pk_i_id' => 5, 's_name' => 'Cars <b>', 'categories' => array(array('pk_i_id' => 7, 's_name' => 'Vans', 'categories' => array()))),

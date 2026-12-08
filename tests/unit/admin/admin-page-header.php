@@ -19,87 +19,18 @@
 
 declare(strict_types=1);
 
-if (!defined('ABS_PATH')) {
-    define('ABS_PATH', dirname(__DIR__, 3) . DIRECTORY_SEPARATOR);
-}
-if (!defined('OC_ADMIN')) {
-    define('OC_ADMIN', true);
-}
+define('OC_ADMIN', true);
 
-$GLOBALS['hooks'] = array();
-function osc_add_hook($hook, $fn, $priority = 5)
-{
-    $GLOBALS['hooks'][$hook][] = $fn;
-}
-function osc_run_hook($hook, ...$args)
-{
-    foreach ($GLOBALS['hooks'][$hook] ?? array() as $fn) {
-        $fn(...$args);
-    }
-}
-function osc_add_filter($hook, $fn, $priority = 5)
-{
-}
-
-require_once dirname(__DIR__, 3) . '/oc-includes/vendor/autoload.php';
+require_once __DIR__ . '/../../lib/boot.php';
 require_once __DIR__ . '/../../lib/harness.php';
-require_once ABS_PATH . 'oc-includes/osclass/helpers/hSanitize.php';
-require_once __DIR__ . '/../../lib/stubs.php';
-
-class Params
-{
-    public static function getParam($key, $a = false, $b = true)
-    {
-        return '';
-    }
-
-    public static function getParamString(string $key): string
-    {
-        return '';
-    }
-}
-
-class AdminMenu
-{
-    public static function getInstance(): self
-    {
-        return new self();
-    }
-
-    public function currentIds(): array
-    {
-        return array('pages', 'pages_manage');
-    }
-
-    public function get_array_menu(): array
-    {
-        return array('pages' => array('Pages', 'https://example.test/oc-admin/index.php?page=pages', 'pages'));
-    }
-
-    public function pluginCrumb(): ?array
-    {
-        return null;
-    }
-
-    public function settingsGroupTabs($entry, $moderator): array
-    {
-        return array();
-    }
-}
-
-function osc_is_moderator()
-{
-    return false;
-}
-
-function osc_admin_base_url($index = false)
-{
-    return 'https://example.test/oc-admin/index.php';
-}
-
 require_once ABS_PATH . 'oc-admin/themes/modern/parts/ui.php';
-require_once ABS_PATH . 'oc-includes/classes/admin/ui/Field.php';
-require_once ABS_PATH . 'oc-includes/osclass/helpers/hAdminUi.php';
+
+test_sign_in_admin(1);
+$_SERVER['QUERY_STRING'] = 'page=pages';
+$_GET                    = array('page' => 'pages');
+Params::init();
+AdminMenu::getInstance()->add_menu('Pages', osc_admin_base_url(true) . '?page=pages', 'pages', 'administrator');
+AdminMenu::getInstance()->add_submenu('pages', 'Manage pages', osc_admin_base_url(true) . '?page=pages', 'pages_manage', 'administrator');
 
 function render(callable $fn): string
 {
@@ -109,7 +40,7 @@ function render(callable $fn): string
     return (string)ob_get_clean();
 }
 
-$add = array('icon' => 'bi-plus-circle-fill', 'url' => 'https://example.test/add', 'title' => 'Create page');
+$add = array('icon' => 'bi-plus-circle-fill', 'url' => 'http://localhost/add', 'title' => 'Create page');
 
 // The header title is recorded once per request, so the screen with no heading goes first.
 harness_section('no heading');
@@ -121,14 +52,17 @@ check('a level-2 page head still draws the page title', str_contains(render(stat
 
 osc_admin_page(array('section' => 'Pages'));
 $crumb = render(static fn () => osc_admin_breadcrumb());
-check('with no heading the path is only the section', str_contains($crumb, '<a href="https://example.test/oc-admin/index.php?page=pages">Pages</a>') && !str_contains($crumb, 'aria-current'), $crumb);
+check('with no heading the path is only the section', str_contains($crumb, '<a href="http://localhost/oc-admin/index.php?page=pages">Pages</a>') && !str_contains($crumb, 'aria-current'), $crumb);
 
 harness_section('declared heading');
-$GLOBALS['hooks'] = array();
+// The next screen is another request: forget what the first one hooked.
+foreach (Plugins::callbacks('admin_page_header') as $callback) {
+    osc_remove_hook('admin_page_header', $callback);
+}
 osc_admin_page(array(
     'section'      => 'Pages',
     'heading'      => static fn () => 'Manage pages',
-    'buttons'      => array(array('label' => 'Export', 'url' => 'https://example.test/export')),
+    'buttons'      => array(array('label' => 'Export', 'url' => 'http://localhost/export')),
     'buttons_html' => static function () {
         echo '<span class="seg">Toggle</span>';
     },
@@ -146,7 +80,7 @@ check('the header recorded the title', osc_admin_header_title() === 'Manage page
 
 $crumb = render(static fn () => osc_admin_breadcrumb());
 check('the path is a breadcrumb nav with an ordered list', str_contains($crumb, '<nav class="admin-breadcrumb" aria-label="Breadcrumb"><ol>'), $crumb);
-check('...the section links to its main screen', str_contains($crumb, '<li class="admin-breadcrumb-section"><a href="https://example.test/oc-admin/index.php?page=pages">Pages</a></li>'), $crumb);
+check('...the section links to its main screen', str_contains($crumb, '<li class="admin-breadcrumb-section"><a href="http://localhost/oc-admin/index.php?page=pages">Pages</a></li>'), $crumb);
 check('...and the page is plain text marked current', str_contains($crumb, '<li class="admin-breadcrumb-page" aria-current="page">Manage pages</li>'), $crumb);
 
 harness_section('no second title');

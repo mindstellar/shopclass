@@ -20,27 +20,8 @@
  * DB-free.  Usage: php tests/unit/admin/admin-bulk-apply.php
  */
 
-error_reporting(E_ALL & ~E_DEPRECATED);
-
-define('ABS_PATH', dirname(__DIR__, 3) . '/');
-define('OSC_DEBUG', false);
-
-require ABS_PATH . 'oc-includes/vendor/autoload.php';
+require_once __DIR__ . '/../../lib/boot.php';
 require_once __DIR__ . '/../../lib/harness.php';
-
-/** Collects what the screen would have flashed. */
-$GLOBALS['flashes'] = array();
-
-function osc_add_flash_ok_message($msg, $section = 'pubMessages')
-{
-    $GLOBALS['flashes'][] = $msg;
-}
-
-/** Core's plural picker, reduced to the rule the messages rely on. */
-function _mn($one, $many, $n)
-{
-    return $n === 1 ? $one : $many;
-}
 
 use mindstellar\admin\BulkAction;
 
@@ -52,13 +33,13 @@ $select = static function (array $params): void {
     Params::init();
 };
 
-/** Run one bulk action and return [changed, flash]. */
+/** Run one bulk action and return [changed, the texts the screen would show]. */
 $run = static function (array $params, callable $action, $one = '%d thing', $many = '%d things') use ($select) {
     $select($params);
-    $GLOBALS['flashes'] = array();
-    $changed            = BulkAction::apply($action, $one, $many);
+    Session::getInstance()->_dropMessage('admin');
+    $changed = BulkAction::apply($action, $one, $many);
 
-    return array($changed, $GLOBALS['flashes']);
+    return array($changed, array_column(Session::getInstance()->_getMessage('admin') ?: array(), 'msg'));
 };
 
 /** Succeeds for every id. */
@@ -96,6 +77,7 @@ pin('one row takes the singular', array('1 listing has been enabled'), $f);
 
 [$n, $f] = $run(array('id' => array('1', '2')), $always, '%d listing has been enabled', '%d listings have been enabled');
 pin('two take the plural', array('2 listings have been enabled'), $f);
+pin('a count read from the database is text, and "1" is singular too', array('one', 'many', 'one', 'many'), array(_mn('one', 'many', '1'), _mn('one', 'many', '2'), _n('one', 'many', '1'), _n('one', 'many', '0')));
 
 [$n, $f] = $run(array('id' => array('1')), static function ($id) {
     return false;

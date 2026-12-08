@@ -15,22 +15,11 @@
  * Usage: php tests/unit/content/sitemap-robots.php
  */
 
-define('ABS_PATH', dirname(__DIR__, 3) . '/');
+require_once __DIR__ . '/../../lib/boot.php';
+require_once __DIR__ . '/../../lib/harness.php';
 
 $GLOBALS['robots_base'] = 'http://example.com/';
-
-define('WEB_PATH', 'http://example.com/');
-
-function osc_apply_filter($hook, $content = '', ...$args)
-{
-    return $hook === 'base_url' ? $GLOBALS['robots_base'] : $content;
-}
-
-require ABS_PATH . 'oc-includes/vendor/autoload.php';
-require_once __DIR__ . '/../../lib/harness.php';
-require_once __DIR__ . '/../../lib/stubs.php';
-require_once ABS_PATH . 'oc-includes/osclass/helpers/hDefines.php';
-require_once ABS_PATH . 'oc-includes/osclass/helpers/hSitemap.php';
+osc_add_filter('base_url', static fn (): string => $GLOBALS['robots_base']);
 
 harness_section('default robots.txt');
 

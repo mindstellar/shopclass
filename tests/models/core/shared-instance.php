@@ -16,41 +16,11 @@
  *         php tests/run-models.php shared-instance    (as part of the suite)
  */
 
+require_once __DIR__ . '/../../lib/boot.php';
 require_once __DIR__ . '/../../lib/scratchdb.php';
 require_once __DIR__ . '/../../lib/harness.php';
 
 $admin = scratchdb_session('osc_models_shared_instance');
-
-if (!defined('OSC_CACHE_TTL')) {
-    define('OSC_CACHE_TTL', 60);
-}
-if (!defined('OC_ADMIN')) {
-    define('OC_ADMIN', false);
-}
-if (!defined('WEB_PATH')) {
-    define('WEB_PATH', 'http://localhost/');
-}
-if (!defined('PLUGINS_PATH')) {
-    define('PLUGINS_PATH', ABS_PATH . 'oc-content/plugins/');
-}
-if (!function_exists('osc_base_url')) {
-    function osc_base_url($with_index = false)
-    {
-        return WEB_PATH . ($with_index ? 'index.php' : '');
-    }
-}
-if (!function_exists('osc_plugins_path')) {
-    function osc_plugins_path()
-    {
-        return PLUGINS_PATH;
-    }
-}
-require_once ABS_PATH . 'oc-includes/osclass/helpers/hPlugins.php';
-require_once __DIR__ . '/../../lib/stubs.php';
-require_once ABS_PATH . 'oc-includes/osclass/helpers/hPreference.php';
-require_once ABS_PATH . 'oc-includes/osclass/helpers/hLocale.php';
-require_once ABS_PATH . 'oc-includes/osclass/helpers/hCache.php';
-require_once ABS_PATH . 'oc-includes/osclass/formatting.php';
 
 harness_section('deprecated accessors answer the shared instance');
 
@@ -77,7 +47,6 @@ foreach ($classes as $class) {
     try {
         $shared = $class::getInstance();
     } catch (\Throwable $e) {
-        // Needs a web request or files this test does not set up; listed below.
         $skipped[] = $class;
         continue;
     }
@@ -87,8 +56,7 @@ foreach ($classes as $class) {
         }
     }
 }
-// These need a theme, a locale or a live connection set up by the request.
-pin('only the known classes cannot start here', array('AdminThemes', 'Translation', 'WebThemes'), $skipped);
+pin('every one of them can start', array(), $skipped);
 
 if (!defined('MODELS_RUNNER')) {
     exit(harness_result());

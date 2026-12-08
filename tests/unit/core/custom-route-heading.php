@@ -14,41 +14,13 @@
  * Usage: php tests/unit/core/custom-route-heading.php
  */
 
-if (!defined('ABS_PATH')) {
-    define('ABS_PATH', dirname(__DIR__, 3) . DIRECTORY_SEPARATOR);
-}
-
-require_once ABS_PATH . 'oc-includes/vendor/autoload.php';
+require_once __DIR__ . '/../../lib/boot.php';
 require_once __DIR__ . '/../../lib/harness.php';
 
-function _m($text)
-{
-    return $text;
-}
-
-/** Stands in for Rewrite: a query-form request matched no friendly route, so it has no title. */
-class Rewrite
-{
-    public static function getInstance(): self
-    {
-        return new self();
-    }
-
-    public function get_title(): string
-    {
-        return '';
-    }
-
-    public function getRoutes(): array
-    {
-        return array(
-            'heading-test'     => array('title' => 'Downloads'),
-            'heading-untitled' => array('title' => 'Custom'),
-        );
-    }
-}
-
-require_once ABS_PATH . 'oc-includes/osclass/helpers/hTheme.php';
+// A query-form request matches no friendly route, so Rewrite has no title of its own.
+$rewrite = Rewrite::getInstance();
+$rewrite->addRoute('heading-test', 'heading-test', 'heading-test', 'demo/page.php', false, 'custom', 'custom', 'Downloads');
+$rewrite->addRoute('heading-untitled', 'heading-untitled', 'heading-untitled', 'demo/page.php');
 
 $_GET = array('page' => 'custom', 'route' => 'heading-test');
 Params::init();

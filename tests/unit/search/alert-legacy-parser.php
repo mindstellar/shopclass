@@ -16,7 +16,7 @@
  *   php tests/unit/search/alert-legacy-parser.php
  */
 
-require_once __DIR__ . '/../../../oc-includes/vendor/autoload.php';
+require_once __DIR__ . '/../../lib/boot.php';
 require_once __DIR__ . '/../../lib/harness.php';
 
 use mindstellar\search\AlertEnvelope;
@@ -26,16 +26,10 @@ $GLOBALS['okCount']    = 0;
 $GLOBALS['failCount']  = 0;
 $GLOBALS['failLabels'] = array();
 
-function osc_apply_filter($hook, $content = '', ...$args)
-{
-    return $content;
-}
-
 // A zone with daylight saving, so a day start is not a multiple of 86400.
 date_default_timezone_set('Europe/Madrid');
 
 // convert() reads the fragments against the install's own prefix.
-define('DB_TABLE_PREFIX', 'oc_');
 $prefix = DB_TABLE_PREFIX;
 $meta   = $prefix . 't_item_meta';
 

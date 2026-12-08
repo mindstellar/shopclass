@@ -23,14 +23,17 @@
 // Buffered from the start, so the JSON answers can still set their status code.
 ob_start();
 
-require_once __DIR__ . '/../../lib/scratchdb.php';
+define('OC_ADMIN', true);
+
+require_once __DIR__ . '/../../lib/boot.php';
 require_once __DIR__ . '/../../lib/harness.php';
+require_once __DIR__ . '/../../lib/scratchdb.php';
+require_once __DIR__ . '/../../lib/seeds.php';
+require_once __DIR__ . '/../../lib/stops-at-redirect.php';
 
 const SCRATCH = 'osc_widgets_customiser';
 
 $admin = scratchdb_session(SCRATCH);
-harness_reset_container();
-define('OC_ADMIN', true);
 require_once __DIR__ . '/../../lib/customiser-kit.php';
 customiser_kit_declare();
 
@@ -38,60 +41,27 @@ use mindstellar\widgets\CustomiserDraft;
 use mindstellar\widgets\PageBlocks;
 use mindstellar\widgets\WidgetStore;
 
-/** The base controller, stubbed: redirects are recorded and nothing is drawn. */
-class AdminSecBaseModel
-{
-    protected $action;
-
-    public function __construct()
-    {
-        $this->action = Params::getParam('action');
-    }
-
-    public function doModel()
-    {
-    }
-
-    public function redirectTo($url, $code = null)
-    {
-        $GLOBALS['redirects'][] = $url;
-    }
-
-    public function _exportVariableToView($key, $value)
-    {
-    }
-
-    public function doView($view)
-    {
-    }
-
-    protected function refuseOnDemo($redirectUrl = null)
-    {
-        return false;
-    }
-}
-require_once ABS_PATH . 'oc-includes/osclass/classes/controller/admin/CAdminAppearance.php';
-
-$table = DB_TABLE_PREFIX . 't_widget';
-$adminA = seed_exec($admin, 'INSERT INTO ' . DB_TABLE_PREFIX . "t_admin (s_name, s_username, s_password, s_email, b_moderator) VALUES ('A', 'a', 'x', 'a@x.test', 0)", '', array());
-$GLOBALS['adminId'] = $adminA;
-Preference::getInstance()->replace('theme', 'aisle', 'osclass', 'STRING');
+$table  = DB_TABLE_PREFIX . 't_widget';
+$adminA = seed_admin($admin, 'ada');
+$moderator = seed_admin($admin, 'mo', array('b_moderator' => 1));
+osc_set_preference('version', OSCLASS_VERSION);
+osc_set_preference('theme', 'aisle');
+test_sign_in_admin($adminA);
+// A moderator reaches the appearance screen only when a plugin opens it to them.
+osc_add_filter('moderator_access', static fn (array $pages): array => array_merge($pages, array('appearance')));
 
 /** One admin request to the appearance controller; the JSON it answered and its status. */
 function drive(string $action, array $post = array(), array $files = array()): array
 {
-    $_GET   = array('page' => 'appearance', 'action' => $action);
-    $_POST  = $post;
     $_FILES = $files;
-    Params::init();
-    $GLOBALS['redirects'] = array();
     unset($GLOBALS['osc_page_cache_purge']);
-    http_response_code(200);
-    ob_start();
-    (new CAdminAppearance())->doModel();
-    $out = (string) ob_get_clean();
+    $r = test_admin_request(static function (): void {
+        (new class () extends CAdminAppearance {
+            use StopsAtRedirect;
+        })->doModel();
+    }, 'appearance', $action, $post);
 
-    return array('status' => http_response_code(), 'json' => json_decode($out, true), 'redirects' => $GLOBALS['redirects'], 'purges' => $GLOBALS['osc_page_cache_purge'] ?? array());
+    return array('status' => $r['status'], 'json' => json_decode($r['html'], true), 'redirect' => $r['redirect'], 'messages' => $r['messages'], 'purges' => $GLOBALS['osc_page_cache_purge'] ?? array());
 }
 
 /** A public request in its own process. */
@@ -182,7 +152,7 @@ harness_section('the draft refuses what the spec does not allow');
 
 $admin->query("DELETE FROM $table");
 $hero = WidgetStore::add(array('s_location' => 'home', 'e_kind' => 'html', 's_description' => 'Hero', 's_content' => '', 's_type' => 'aisle.hero', 's_config' => '{"title":"Live"}', 'i_order' => 0));
-$draftKv = static fn (): ?array => (new CustomiserDraft('aisle', $GLOBALS['adminId']))->read();
+$draftKv = static fn (): ?array => (new CustomiserDraft('aisle', osc_logged_admin_id()))->read();
 
 $r = drive('customise_draft_post', array('locations' => array('home' => array(array('type' => 'other.thing')))));
 pin('a type outside the location\'s types is 422', 422, $r['status']);
@@ -199,11 +169,11 @@ $r = drive('customise_draft_post', array('locations' => array('home' => array(ar
 pin('a 300 KB draft is 422', 422, $r['status']);
 pin('...and stores nothing', null, $draftKv());
 
-$GLOBALS['moderator'] = true;
+test_sign_in_admin($moderator, moderator: true);
 foreach (array('customise_draft_post', 'customise_publish_post', 'customise_discard_post') as $action) {
     pin('a moderator gets 403 from ' . $action, 403, drive($action, array('settings' => array('brand' => 'ocean')))['status']);
 }
-$GLOBALS['moderator'] = false;
+test_sign_in_admin($adminA);
 pin('...and nothing was drafted', null, $draftKv());
 
 harness_section('a good draft');
@@ -252,16 +222,17 @@ $plain = preview(array('osc_preview' => '1'), 0);
 pin('without an admin session ?osc_preview=1 renders the published rows', '<hero ' . $hero . '>Live</hero>', $plain['page'] ?? null);
 check('...is no preview', ($plain['preview'] ?? true) === false && array_key_exists('brand', $plain) && $plain['brand'] === null);
 check('...sends no preview headers and stays cacheable', ($plain['headers'] ?? null) === array() && ($plain['cacheable'] ?? false) === true);
-pin('...and prints no customiser meta', '', $plain['head'] ?? null);
+pin('...and prints no customiser meta', '<meta name="generator" content="Shopclass" />', $plain['head'] ?? null);
 check('...and loads no frame script or style', !str_contains((string) ($plain['assets'] ?? 'x'), 'customiser-preview'));
 
-$live = preview(array('osc_preview' => '1'), $adminA);
+// The admin on a host and port of its own, so its origin is not the site's.
+$live = preview(array('osc_preview' => '1'), $adminA, false, array('adminUrl' => 'https://admin.shop.test:8443/oc-admin/'));
 pin('with the admin session and a draft it renders the draft rows', '<hero ' . $hero . '>Draft title</hero><promise>Free returns</promise>', $live['page'] ?? null);
 pin('osc_customiser_draft_value is the drafted value', 'ocean', $live['brand'] ?? null);
 check('...and null for another settings page', array_key_exists('other', $live) && $live['other'] === null);
 pin('the response is noindex', array('X-Robots-Tag: noindex'), $live['headers'] ?? null);
 pin('...and uncacheable', false, $live['cacheable'] ?? true);
-pin('osc_head prints the admin origin', '<meta name="osc-customiser" content="https://admin.shop.test">', $live['head'] ?? null);
+pin('osc_head prints the admin origin', '<meta name="osc-customiser" content="https://admin.shop.test:8443">' . "\n" . '<meta name="generator" content="Shopclass" />', $live['head'] ?? null);
 pin('...and a theme-mode preview loads no core frame script', 0, substr_count((string) ($live['assets'] ?? ''), 'osclass/customiser-preview.'));
 pin('...while a page-mode one (osc_blocks=1) loads script and style', 2, substr_count((string) (preview(array('osc_preview' => '1', 'osc_blocks' => '1'), $adminA)['assets'] ?? ''), 'osclass/customiser-preview.'));
 
@@ -269,7 +240,7 @@ $noFlag = preview(array(), $adminA);
 pin('without osc_preview the admin sees the published page', '<hero ' . $hero . '>Live</hero>', $noFlag['page'] ?? null);
 check('...with no frame script or style', !str_contains((string) ($noFlag['assets'] ?? 'x'), 'customiser-preview'));
 pin('an API request ignores it', '<hero ' . $hero . '>Live</hero>', preview(array('osc_preview' => '1'), $adminA, true)['page'] ?? null);
-$adminB = seed_exec($admin, 'INSERT INTO ' . DB_TABLE_PREFIX . "t_admin (s_name, s_username, s_password, s_email, b_moderator) VALUES ('B', 'b', 'x', 'b@x.test', 0)", '', array());
+$adminB = seed_admin($admin, 'bob');
 $noDraft = preview(array('osc_preview' => '1'), $adminB);
 pin('another admin with no draft sees the published rows', '<hero ' . $hero . '>Live</hero>', $noDraft['page'] ?? null);
 check('...still as a preview, so the frame answers the customiser', ($noDraft['preview'] ?? false) === true && array_key_exists('brand', $noDraft) && $noDraft['brand'] === null);
@@ -333,10 +304,13 @@ pin('a change made before the draft began does not refuse it', 200, drive('custo
 
 harness_section('settings images');
 
-$png = tempnam(sys_get_temp_dir(), 'osccust');
-$im  = imagecreatetruecolor(4, 4);
-imagepng($im, $png);
-$file = static fn (): array => array('logo' => array('name' => 'logo.png', 'type' => 'image/png', 'tmp_name' => $png, 'error' => UPLOAD_ERR_OK, 'size' => filesize($png)));
+/** The real uploader takes the file it is given, so every post brings a new one. */
+$file = static function (): array {
+    $png = tempnam(sys_get_temp_dir(), 'osccust');
+    imagepng(imagecreatetruecolor(4, 4), $png);
+
+    return array('logo' => array('name' => 'logo.png', 'type' => 'image/png', 'tmp_name' => $png, 'error' => UPLOAD_ERR_OK, 'size' => filesize($png)));
+};
 
 pin('an image posted with the draft is 200', 200, drive('customise_draft_post', array(), $file())['status']);
 $first = (int) $draftKv()['settings']['logo'];
@@ -359,7 +333,6 @@ drive('customise_draft_post', array(), $file());
 $replacement = (int) $draftKv()['settings']['logo'];
 drive('customise_publish_post');
 check('publishing a new image deletes the old published one', $resourceCount($published) === 0 && $resourceCount($replacement) === 1);
-@unlink($png);
 
 harness_section('the widgets screen keeps a hidden row hidden');
 
@@ -395,7 +368,7 @@ $wt   = DB_TABLE_PREFIX . 't_widget';
 $admin->query("RENAME TABLE $wt TO {$wt}_away");
 $threw = false;
 try {
-    (new \mindstellar\widgets\Customiser(osc_customiser_spec(), new CustomiserDraft('aisle', $GLOBALS['adminId'])))
+    (new \mindstellar\widgets\Customiser(osc_customiser_spec(), new CustomiserDraft('aisle', osc_logged_admin_id())))
         ->saveDraft(array('home' => array(array('id' => (string) $away, 'type' => 'aisle.promise', 'config' => array()))), array(), array());
 } catch (\Throwable $e) {
     $threw = true;
@@ -406,11 +379,8 @@ drive('customise_discard_post');
 
 harness_section('the orphan sweep and settings images');
 
-require_once ABS_PATH . 'oc-includes/osclass/helpers/hResources.php';
 $rt     = DB_TABLE_PREFIX . 't_resource';
-$png2   = tempnam(sys_get_temp_dir(), 'osccust');
-imagepng(imagecreatetruecolor(4, 4), $png2);
-$upload = static fn (): array => array('logo' => array('name' => 'logo.png', 'type' => 'image/png', 'tmp_name' => $png2, 'error' => UPLOAD_ERR_OK, 'size' => filesize($png2)));
+$upload = $file;
 $old    = static function (int $id) use ($admin, $rt): void {
     $admin->query("UPDATE $rt SET dt_created = '2020-01-01 00:00:00' WHERE pk_i_id = $id");
 };
@@ -434,7 +404,6 @@ drive('customise_publish_post');
 $old($kept);
 $sweep();
 pin('a settings image a preference points to is kept', 1, $resourceCount($kept));
-@unlink($png2);
 
 harness_section('a widget type that names the sections it fits');
 
@@ -467,7 +436,7 @@ $admin->query("DELETE FROM $table");
 $post = array('location' => 'footer', 's_type' => 'only.home', 'description' => 'Hero');
 $r    = drive('add_widget_post', $post);
 pin('add: a type in a section it does not fit adds nothing', array(), $rowsAt('footer'));
-check('...and flashes an error', in_array('error:Home only cannot be placed in this section.', $GLOBALS['flashes'] ?? array(), true));
+check('...and flashes an error', in_array('error:Home only cannot be placed in this section.', $r['messages'], true));
 $r = drive('add_widget_post', array('location' => 'home') + $post);
 pin('add: the right section still works', 1, count($rowsAt('home')));
 
@@ -490,20 +459,18 @@ $r = drive('widget_move_post', array('location' => 'footer', 'id' => $legacy, 'i
 pin('move: a legacy HTML widget is never limited', 0, $r['json']['error'] ?? null);
 
 $heroAt = WidgetStore::add(array('s_location' => 'footer', 'e_kind' => 'html', 's_description' => 'Hero', 's_content' => '', 's_type' => 'aisle.hero', 's_config' => '{}', 'i_order' => 9));
-$GLOBALS['flashes'] = array();
 $r = drive('edit_widget_post', array('id' => $heroAt, 's_type' => 'only.home', 'description' => 'Hero'));
 pin('edit: a type that does not fit the stored section is refused', 'aisle.hero', $admin->query("SELECT s_type FROM $table WHERE pk_i_id = $heroAt")->fetch_row()[0]);
-check('...and flashes an error', in_array('error:Home only cannot be placed in this section.', $GLOBALS['flashes'] ?? array(), true));
+check('...and flashes an error', in_array('error:Home only cannot be placed in this section.', $r['messages'], true));
 $r = drive('edit_widget_post', array('id' => $heroAt, 's_type' => 'only.footer', 'description' => 'Hero'));
 pin('edit: a type that fits is saved', 'only.footer', $admin->query("SELECT s_type FROM $table WHERE pk_i_id = $heroAt")->fetch_row()[0]);
 
 harness_section('Widget actions return to the Widgets screen, even with page_builder_id');
 $widgetsUrl = osc_admin_base_url(true) . '?page=appearance&action=widgets';
 $returns    = static function (string $action, array $post, string $flash) use ($widgetsUrl): void {
-    $GLOBALS['flashes'] = array();
-    $r = drive($action, $post + array('page_builder_id' => '7'));
-    pin("$action returns to the Widgets screen", array($widgetsUrl), $r['redirects']);
-    pin("...and flashes \"$flash\"", array('ok:' . $flash), $GLOBALS['flashes']);
+        $r = drive($action, $post + array('page_builder_id' => '7'));
+    pin("$action returns to the Widgets screen", $widgetsUrl, $r['redirect']);
+    pin("...and flashes \"$flash\"", array('ok:' . $flash), $r['messages']);
 };
 $returns('add_widget_post', array('location' => 'home', 'description' => 'Plain', 'content' => '<p>a</p>'), 'Widget added');
 $plain = (int) $admin->query("SELECT MAX(pk_i_id) FROM $table")->fetch_row()[0];
@@ -530,13 +497,6 @@ harness_section('page mode: the page spec');
 
 use mindstellar\widgets\Customiser;
 
-require_once ABS_PATH . 'oc-includes/osclass/helpers/hPageTemplates.php';
-if (!function_exists('osc_core_url')) {
-    function osc_core_url($name, $args = array())
-    {
-        return \mindstellar\routing\CoreRoutes::url($name, $args);
-    }
-}
 $pagesT  = DB_TABLE_PREFIX . 't_pages';
 $builder = static function (int $id) use ($admin, $pagesT): void {
     $admin->query("UPDATE $pagesT SET s_meta = '{\"template\":\"core.page_builder\"}' WHERE pk_i_id = $id");
@@ -580,7 +540,7 @@ customiser_kit_declare();
 
 harness_section('page mode: drafts are per page');
 
-$GLOBALS['moderator'] = false;
+test_sign_in_admin($adminA);
 drive('customise_draft_post', array('settings' => array('brand' => 'ocean')));
 $themeDraft = $draftKv();
 $c7 = Customiser::forPage($p7);
@@ -636,7 +596,7 @@ $head = WidgetStore::add(array('s_location' => $l7, 'e_kind' => 'html', 's_descr
 $lockedCols = static fn (): array => $admin->query("SELECT s_description, s_content, s_type, s_config FROM $table WHERE pk_i_id IN ($cc, $raw) ORDER BY pk_i_id")->fetch_all(MYSQLI_ASSOC);
 $liveBefore = $lockedCols();
 
-$GLOBALS['moderator'] = true;
+test_sign_in_admin($moderator, moderator: true);
 $m7  = Customiser::forPage($p7);
 $all = static fn (array $over = array()): array => array_values(array_filter(array_replace(array(
     'head' => array('id' => (string) $head, 'type' => 'core.heading', 'config' => array('text' => 'Moved')),
@@ -669,7 +629,7 @@ $m7->draft()->save($draft);
 pin('moderator: a forced publish of a draft without a live Custom Code row is 422', 422, $m7->publish(true)['status']);
 check('...and the row is still there', WidgetStore::find($cc) !== null);
 $m7->discard();
-$GLOBALS['moderator'] = false;
+test_sign_in_admin($adminA);
 
 $a7 = Customiser::forPage($p7);
 $r  = $a7->saveDraft(array($l7 => array(

@@ -17,6 +17,7 @@
  */
 
 require_once __DIR__ . '/../../lib/api-boot.php';
+require_once __DIR__ . '/../../lib/api-doubles.php';
 
 use mindstellar\api\ApiCall;
 use mindstellar\api\ApiServices;
@@ -25,46 +26,13 @@ use mindstellar\api\read\Cursor;
 use mindstellar\api\read\ListingSort;
 use mindstellar\api\read\Pager;
 use mindstellar\api\Request;
-use mindstellar\api\serializer\Links;
 use mindstellar\apikey\ApiSettings;
 use mindstellar\apikey\Credential;
 use mindstellar\apikey\Scopes;
 use mindstellar\model\ApiCredential;
 use mindstellar\utility\SystemClock;
 
-define('OSC_CSRF_SECRET', 'api-created-pager-test-secret');
-
-$links = new class () implements Links {
-    public function listing(array $item): string
-    {
-        return '';
-    }
-
-    public function photo(array $resource, string $variant): string
-    {
-        return '';
-    }
-
-    public function user(int $id, string $username): string
-    {
-        return '';
-    }
-
-    public function avatar(int $userId): string
-    {
-        return '';
-    }
-
-    public function api(string $path, ?string $version = null): string
-    {
-        return 'https://site.test/api/' . ($version ?? 'v1') . '/' . $path;
-    }
-
-    public function price(?int $micros, string $symbol, ?string $code = null): string
-    {
-        return '';
-    }
-};
+$links = new TestLinks('https://site.test');
 
 harness_section('ApiServices::created');
 $services = new ApiServices(new ApiSettings(true), new Scopes(), new ApiCredential(), api_test_users(), new SystemClock(), api_test_limiter(), links: $links);

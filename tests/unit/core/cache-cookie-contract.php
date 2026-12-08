@@ -22,11 +22,8 @@
  * DB-free. Usage:  php tests/unit/core/cache-cookie-contract.php
  */
 
+require_once __DIR__ . '/../../lib/boot.php';
 require_once __DIR__ . '/../../lib/harness.php';
-
-// hHttpCache is a pure helper; osc_apply_filter is the only core function it reaches for.
-require_once __DIR__ . '/../../lib/stubs.php';
-require_once __DIR__ . '/../../../oc-includes/osclass/helpers/hHttpCache.php';
 
 $root     = dirname(__DIR__, 3);
 $cookies  = osc_cache_relevant_cookies();
@@ -90,18 +87,6 @@ foreach ($proxyFiles as $rel) {
 }
 
 harness_section('maintenance banner pages are never shared-cached');
-if (!function_exists('osc_is_web_user_logged_in')) {
-    function osc_is_web_user_logged_in()
-    {
-        return false;
-    }
-}
-if (!function_exists('osc_is_admin_user_logged_in')) {
-    function osc_is_admin_user_logged_in()
-    {
-        return false;
-    }
-}
 $GLOBALS['osc_response_cacheable'] = true;
 $_SERVER['REQUEST_METHOD']         = 'GET';
 $_COOKIE                           = array();
@@ -113,8 +98,4 @@ check(
     'a stored page would keep showing the banner after the admin changes or removes it'
 );
 
-$fail = $GLOBALS['failCount'];
-echo "\n" . ($fail === 0
-        ? "ALL PASS ({$GLOBALS['okCount']})\n"
-        : "FAILED: $fail (" . implode(', ', $GLOBALS['failLabels']) . ")\n");
-exit($fail === 0 ? 0 : 1);
+exit(harness_result());

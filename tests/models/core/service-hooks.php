@@ -16,8 +16,10 @@
  *         php tests/run-models.php service-hooks    (as part of the suite)
  */
 
+require_once __DIR__ . '/../../lib/boot.php';
 require_once __DIR__ . '/../../lib/harness.php';
 require_once __DIR__ . '/../../lib/api-admin-kit.php';
+require_once __DIR__ . '/../../lib/seeds.php';
 
 if (api_admin_isolated(__FILE__)) {
     return;
@@ -25,12 +27,6 @@ if (api_admin_isolated(__FILE__)) {
 
 $admin = api_admin_boot('osc_models_service_hooks');
 scratchdb_pin_site_mode($admin, 'classifieds');
-if (!function_exists('osc_change_user_email_confirm_url')) {
-    function osc_change_user_email_confirm_url($userId, $code)
-    {
-        return WEB_PATH . 'email/' . $userId . '/' . $code;
-    }
-}
 
 /* ----------------------------------------------------------------------------
  * Fixture: two users with passwords and listings, an admin with a key.
@@ -70,11 +66,11 @@ $boss   = api_admin_key($bossId);
 $call   = api_admin_caller();
 $login  = static fn (string $email): string => (string) ($call('POST', 'auth/token', ['grant_type' => 'password', 'username' => $email, 'password' => 'open sesame'])->body()['access_token'] ?? '');
 
-/** Every core hook and filter, recorded in the order it runs. */
+/** Every core hook and filter, recorded in the order it runs; not the ones of each text, address and e-mail body. */
 $trace = null;
 foreach (file(dirname(__DIR__, 2) . '/fixtures/hook-names.txt', FILE_IGNORE_NEW_LINES | FILE_SKIP_EMPTY_LINES) as $line) {
     $name = (string) substr($line, (int) strpos($line, ' ') + 1);
-    if (str_starts_with($name, 'api_') || str_starts_with($name, 'image_') || in_array($name, ['init', 'before_html', 'after_html'], true)) {
+    if (str_starts_with($name, 'api_') || str_starts_with($name, 'image_') || str_starts_with($name, 'mo_') || str_starts_with($name, 'email_') || str_starts_with($name, 'mail_') || in_array($name, ['init', 'before_html', 'after_html', 'gettext', 'base_url', 'theme', 'translation_load_after', 'init_send_mail', 'pre_send_mail', 'phpmailer_smtp_timeout'], true)) {
         continue;
     }
     osc_add_hook($name, static function (...$args) use (&$trace, $name) {
@@ -231,11 +227,12 @@ $apiDelete = $record(static fn () => $call('DELETE', 'comments/' . $rows[1]['pk_
 pin('the web delete fires these, in order', ['pre_item_delete_comment_post', 'delete_comment'], $webDelete);
 pin('the API delete fires the same, in the same order', $webDelete, $apiDelete);
 pin('both rows are gone', [], $comments($sueCar));
-$other = seed_exec($admin, "INSERT INTO {$p}t_item_comment (fk_i_item_id, dt_pub_date, s_title, s_author_name, s_author_email, s_body, b_enabled, b_active, b_spam, fk_i_user_id) VALUES (?, NOW(), '', 'Tom', 'tom@example.test', 'Mine', 1, 1, 0, ?)", 'ii', [$sueCar, $tom]);
+$byTom = ['s_title' => '', 's_author_name' => 'Tom', 's_author_email' => 'tom@example.test', 'fk_i_user_id' => $tom];
+$other = seed_comment($admin, $sueCar, ['s_body' => 'Mine'] + $byTom);
 pin('someone else\'s comment is not deleted on either side', [false, '403 not_owner', 1], [
     $web['deleteComment']($sue, $sueCar, $other), api_admin_code($call('DELETE', 'comments/' . $other, null, $sueToken)), count($comments($sueCar)),
 ]);
-$pendingOwn = static fn (): int => seed_exec($admin, "INSERT INTO {$p}t_item_comment (fk_i_item_id, dt_pub_date, s_title, s_author_name, s_author_email, s_body, b_enabled, b_active, b_spam, fk_i_user_id) VALUES (?, NOW(), '', 'Tom', 'tom@example.test', 'Waiting', 1, 0, 0, ?)", 'ii', [$sueCar, $tom]);
+$pendingOwn = static fn (): int => seed_comment($admin, $sueCar, ['s_body' => 'Waiting', 'b_active' => 0] + $byTom);
 pin('the author\'s comment still waiting for approval is kept on both sides', [false, '409 conflict'], [
     $web['deleteComment']($tom, $sueCar, $pendingOwn()), api_admin_code($call('DELETE', 'comments/' . $pendingOwn(), null, $tomToken)),
 ]);
@@ -263,7 +260,7 @@ osc_reset_preferences();
 pin('comments off: 7', [7, false], $legacy(['id' => (string) $sueCar, 'body' => 'Off']));
 Preference::getInstance()->set('enabled_comments', '1');
 osc_reset_preferences();
-$admin->query("INSERT INTO {$p}t_ban_rule (s_name, s_ip) VALUES ('test', '192.0.2.70')");
+seed_ban_rule($admin, 'test', '192.0.2.70');
 \mindstellar\security\BanRuleStore::forget();
 osc_reset_preferences();
 pin('a banned address: 5, on the web as in the API', [[5, false], '403 banned'], [$legacy(['id' => (string) $sueCar, 'body' => 'Banned']), api_admin_code($call('POST', 'listings/' . $sueCar . '/comments', ['body' => 'Banned'], $tomToken))]);
@@ -372,7 +369,7 @@ $self = static function (string $password) use ($cat): string {
 pin('a user deletes their own account with their password only', ['required', 'mismatch', 'deleted', 0], [$self(''), $self('wrong'), $self('open sesame'), (int) $admin->query("SELECT COUNT(*) FROM {$p}t_user WHERE pk_i_id IN ($ann, $bob, $cat)")->fetch_row()[0]]);
 
 harness_section('the admin moderates comments');
-$seedComment = static fn (int $active = 0): int => seed_exec($admin, "INSERT INTO {$p}t_item_comment (fk_i_item_id, dt_pub_date, s_title, s_author_name, s_author_email, s_body, b_enabled, b_active, b_spam, fk_i_user_id) VALUES (?, NOW(), '', 'Tom', 'tom@example.test', 'Pending', 1, ?, 0, ?)", 'iii', [$sueCar, $active, $tom]);
+$seedComment = static fn (int $active = 0): int => seed_comment($admin, $sueCar, ['s_body' => 'Pending', 'b_active' => $active] + $byTom);
 $a = $seedComment();
 $b = $seedComment();
 foreach (['activate', 'deactivate', 'disable', 'enable'] as $action) {
@@ -385,7 +382,7 @@ $webEditComment = $record(static fn () => $web['editComment']($a, 'Edited', 'tom
 $apiEditComment = $record(static fn () => $call('PATCH', 'admin/comments/' . $b, ['body' => 'Edited'], $boss));
 pin('an edit fires edit_comment on both sides', [['edit_comment'], ['edit_comment']], [$webEditComment, $apiEditComment]);
 pin('a bad author e-mail is refused on both sides', [false, 422], [$web['editComment']($a, 'Edited', 'not an address'), $call('PATCH', 'admin/comments/' . $b, ['author_email' => 'not an address'], $boss)->status()]);
-$rated = seed_exec($admin, "INSERT INTO {$p}t_item_comment (fk_i_item_id, dt_pub_date, s_title, s_author_name, s_author_email, s_body, b_enabled, b_active, b_spam, fk_i_user_id, i_rating) VALUES (?, NOW(), '', 'Tom', 'tom@example.test', 'Good', 1, 1, 0, ?, 4)", 'ii', [$sueCar, $tom]);
+$rated = seed_comment($admin, $sueCar, ['s_body' => 'Good', 'i_rating' => 4] + $byTom);
 pin('a rated comment may lose its text on both sides', [true, 200], [$web['editComment']($rated, '', 'tom@example.test'), $call('PATCH', 'admin/comments/' . $rated, ['body' => ''], $boss)->status()]);
 pin('a comment without a rating still needs text on both sides', [false, 422], [$web['editComment']($a, ' ', 'tom@example.test'), $call('PATCH', 'admin/comments/' . $b, ['body' => ''], $boss)->status()]);
 $webDrop = $record(static fn () => $web['moderate']('delete', $a));
@@ -411,12 +408,6 @@ $webCategory = $record(static fn () => $web['category']($cars, 'Autos'));
 $apiCategory = $record(static fn () => $call('PATCH', 'admin/categories/' . $cars, ['translations' => ['en_US' => ['name' => 'Motors']]], $boss));
 pin('a category edit fires edited_category on both sides', [['slug', 'edited_category'], ['slug', 'edited_category']], [$webCategory, $apiCategory]);
 pin('the name is saved', 'Motors', $admin->query("SELECT s_name FROM {$p}t_category_description WHERE fk_i_category_id = $cars")->fetch_row()[0]);
-if (!function_exists('osc_theme_supports')) {
-    function osc_theme_supports(string $feature)
-    {
-        return false;
-    }
-}
 $categoryArgs = [];
 foreach (['add_category', 'edited_category', 'edited_category_order'] as $hook) {
     osc_add_hook($hook, static function (...$args) use (&$categoryArgs, $hook): void {
@@ -480,7 +471,7 @@ pin('a taken username is refused on both sides', ['Username is already taken' . 
     (int) $admin->query("SELECT COUNT(*) FROM {$p}t_user WHERE s_email IN ('ida@example.test', 'jon@example.test')")->fetch_row()[0],
 ]);
 pin('a blank name and a bad e-mail: both messages', 'The name cannot be empty' . PHP_EOL . 'The email is not valid' . PHP_EOL, $webRegister($form('', 'nope')));
-$admin->query("INSERT INTO {$p}t_ban_rule (s_name, s_email) VALUES ('test', 'pat@example.test')");
+seed_ban_rule($admin, 'test', '', 'pat@example.test');
 \mindstellar\security\BanRuleStore::forget();
 pin('the old add() answers a ban with its message, as before, not an exception', 'Your current email is not allowed', $webRegister($form('Pat', 'pat@example.test')));
 $admin->query("DELETE FROM {$p}t_ban_rule");
@@ -553,7 +544,7 @@ pin('signed-in only: a guest\'s listing and comment need a sign-in', ['sign_in',
 pin('a guest deleting a comment needs a sign-in', 'sign_in', $reason(static fn () => $comments->delete(1, $guestAct)));
 Preference::getInstance()->set('reg_user_post', '0');
 Preference::getInstance()->set('reg_user_post_comments', '0');
-$admin->query("INSERT INTO {$p}t_ban_rule (s_name, s_email) VALUES ('test', 'banned@example.test')");
+seed_ban_rule($admin, 'test', '', 'banned@example.test');
 \mindstellar\security\BanRuleStore::forget();
 osc_reset_preferences();
 pin('a banned e-mail: the listing and the comment are refused as banned', ['banned', 'banned'], [

@@ -18,19 +18,8 @@
 
 error_reporting(E_ALL & ~E_DEPRECATED);
 
-define('ABS_PATH', dirname(__DIR__, 3) . '/');
-
+require_once __DIR__ . '/../../lib/boot.php';
 require_once __DIR__ . '/../../lib/harness.php';
-require_once __DIR__ . '/../../lib/stubs.php';
-require_once ABS_PATH . 'oc-includes/vendor/autoload.php';
-
-if (!function_exists('_n')) {
-    function _n($one, $many, $n)
-    {
-        return (int) $n === 1 ? $one : $many;
-    }
-}
-require_once ABS_PATH . 'oc-includes/osclass/helpers/hAdminUi.php';
 
 use mindstellar\admin\SystemChecks;
 use mindstellar\database\SchemaDoctor;

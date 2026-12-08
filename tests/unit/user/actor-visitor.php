@@ -15,45 +15,22 @@
  * DB-free.  Usage: php tests/unit/user/actor-visitor.php
  */
 
-define('ABS_PATH', dirname(__DIR__, 3) . '/');
-
-require ABS_PATH . 'oc-includes/vendor/autoload.php';
+require_once __DIR__ . '/../../lib/boot.php';
 require_once __DIR__ . '/../../lib/harness.php';
 
 use mindstellar\auth\Actor;
 
-$GLOBALS['session'] = array('user' => 0, 'admin' => 0);
-
-if (!function_exists('osc_is_web_user_logged_in')) {
-    function osc_is_web_user_logged_in(): bool
-    {
-        return $GLOBALS['session']['user'] > 0;
-    }
-}
-if (!function_exists('osc_logged_user_id')) {
-    function osc_logged_user_id(): int
-    {
-        return $GLOBALS['session']['user'];
-    }
-}
-if (!function_exists('osc_is_admin_user_logged_in')) {
-    function osc_is_admin_user_logged_in(): bool
-    {
-        return $GLOBALS['session']['admin'] > 0;
-    }
-}
-if (!function_exists('osc_logged_admin_id')) {
-    function osc_logged_admin_id(): int
-    {
-        return $GLOBALS['session']['admin'];
-    }
-}
+/** Sign the user and the admin in; 0 is nobody. */
+$signIn = static function (int $user, int $admin): void {
+    test_sign_in_user($user > 0 ? array('pk_i_id' => (string) $user) : null);
+    test_sign_in_admin($admin);
+};
 
 $_SERVER['REMOTE_ADDR'] = '203.0.113.7';
 Params::init();
 
 harness_section('User and admin both signed in');
-$GLOBALS['session'] = array('user' => 12, 'admin' => 3);
+$signIn(12, 3);
 
 $visitor = Actor::visitor('s3cret');
 pin('visitor() carries the user', 12, $visitor->userId());
@@ -69,7 +46,7 @@ pin('visitorOrAdmin() carries the address', '203.0.113.7', $either->ip());
 pin('visitorOrAdmin() carries the secret', 's3cret', $either->secret());
 
 harness_section('Guest');
-$GLOBALS['session'] = array('user' => 0, 'admin' => 0);
+$signIn(0, 0);
 $guest = Actor::visitorOrAdmin('k');
 pin('no user', null, $guest->userId());
 pin('no admin', null, $guest->adminId());
@@ -77,7 +54,7 @@ check('is a guest', $guest->isGuest());
 pin('still carries the secret', 'k', $guest->secret());
 
 harness_section('fromSession');
-$GLOBALS['session'] = array('user' => 12, 'admin' => 3);
+$signIn(12, 3);
 $asAdmin = Actor::fromSession(true);
 pin('admin: admin id', 3, $asAdmin->adminId());
 pin('admin: no user', null, $asAdmin->userId());
@@ -89,17 +66,17 @@ pin('user: address', '203.0.113.7', $asUser->ip());
 
 harness_section('admin rights with no admin signed in');
 $sapi = new ReflectionProperty(Actor::class, 'sapi');
-$GLOBALS['session'] = array('user' => 0, 'admin' => 0);
+$signIn(0, 0);
 check('on the command line, admin 0 keeps admin rights', Actor::fromSession(true)->isAdmin());
 $sapi->setValue(null, 'fpm-fcgi');
 $web = Actor::fromSession(true);
 check('on a public page, a guest asking for admin rights stays a guest', $web->isGuest() && !$web->isAdmin());
-$GLOBALS['session'] = array('user' => 12, 'admin' => 0);
+$signIn(12, 0);
 pin('and a signed-in user stays that user', array(12, null), array(Actor::fromSession(true)->userId(), Actor::fromSession(true)->adminId()));
-$GLOBALS['session'] = array('user' => 0, 'admin' => 0);
+$signIn(0, 0);
 check('a scheduled job or cron task keeps admin rights', Actor::runAsSystem(static fn (): bool => Actor::fromSession(true)->isAdmin()));
 check('and gives them back when it ends', !Actor::fromSession(true)->isAdmin());
-$GLOBALS['session'] = array('user' => 0, 'admin' => 3);
+$signIn(0, 3);
 pin('a signed-in admin is that admin on any page', 3, Actor::fromSession(true)->adminId());
 $sapi->setValue(null, PHP_SAPI);
 

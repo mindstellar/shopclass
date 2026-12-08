@@ -141,6 +141,10 @@ if (!function_exists('scratchdb_bootstrap')) {
             fwrite(STDERR, "Is the test database up? Start it with: npm run test:db (see tests/README.md)\n");
             exit(2);
         }
+        // boot.php ran first: from here the settings, languages and admins come from the tables.
+        if (function_exists('test_use_database')) {
+            test_use_database();
+        }
 
         return $admin;
     }

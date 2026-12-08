@@ -16,6 +16,7 @@
  *         php tests/run-models.php required-location   (as part of the suite)
  */
 
+require_once __DIR__ . '/../../lib/boot.php';
 require_once __DIR__ . '/../../lib/harness.php';
 require_once __DIR__ . '/../../lib/api-admin-kit.php';
 
@@ -23,22 +24,7 @@ if (api_admin_isolated(__FILE__)) {
     return;
 }
 
-$rlRoot = sys_get_temp_dir() . '/osc-required-fields-' . getmypid() . '/';
-@mkdir($rlRoot . 'uploads/', 0777, true);
-define('UPLOADS_PATH', $rlRoot . 'uploads/');
-if (!function_exists('osc_base_path')) {
-    function osc_base_path()
-    {
-        return $GLOBALS['rlRoot'];
-    }
-}
-register_shutdown_function(static function () use ($rlRoot): void {
-    $it = new RecursiveIteratorIterator(new RecursiveDirectoryIterator($rlRoot, FilesystemIterator::SKIP_DOTS), RecursiveIteratorIterator::CHILD_FIRST);
-    foreach ($it as $f) {
-        $f->isDir() ? @rmdir($f->getPathname()) : @unlink($f->getPathname());
-    }
-    @rmdir($rlRoot);
-});
+$rlRoot = test_temp_dir('required-fields');
 
 use mindstellar\auth\Actor;
 use mindstellar\exception\InvalidException;
@@ -47,13 +33,6 @@ use mindstellar\listing\ListingService;
 
 $admin = api_admin_boot('osc_models_required_location');
 scratchdb_pin_site_mode($admin, 'classifieds');
-require_once ABS_PATH . 'oc-includes/osclass/helpers/hSettings.php';
-require_once ABS_PATH . 'oc-includes/osclass/helpers/hAdminUi.php';
-require_once ABS_PATH . 'oc-includes/osclass/helpers/hPlugins.php';
-require_once __DIR__ . '/../../lib/action-standins.php';
-require_once ABS_PATH . 'oc-includes/osclass/helpers/hHttpCache.php';
-require_once ABS_PATH . 'oc-includes/osclass/helpers/hBilling.php';
-require_once ABS_PATH . 'oc-includes/osclass/helpers/hFields.php';
 
 $p   = DB_TABLE_PREFIX;
 $en  = seed_locale($admin);

@@ -15,6 +15,7 @@
  *         php tests/run-models.php location-lists
  */
 
+require_once __DIR__ . '/../../lib/boot.php';
 require_once __DIR__ . '/../../lib/scratchdb.php';
 require_once __DIR__ . '/../../lib/harness.php';
 
@@ -34,36 +35,8 @@ for ($i = 1; $i <= 20; $i++) {
     $cities[$i] = seed_city($admin, $alpine, sprintf('City %02d', $i), $country);
 }
 
-if (!defined('OC_ADMIN')) {
-    define('OC_ADMIN', false);
-}
-$GLOBALS['__lists_locale'] = 'en_US';
-if (!function_exists('osc_current_user_locale')) {
-    function osc_current_user_locale()
-    {
-        return $GLOBALS['__lists_locale'];
-    }
-}
-if (!function_exists('osc_current_ui_locale')) {
-    function osc_current_ui_locale(): string
-    {
-        return $GLOBALS['__lists_locale'];
-    }
-}
-foreach (['osc_base_url' => 'http://lists.test/', 'osc_cache_get' => false, 'osc_cache_set' => true] as $stub => $value) {
-    if (!function_exists($stub)) {
-        eval("function $stub() { return " . var_export($value, true) . '; }');
-    }
-}
-defined('OSC_CACHE_TTL') || define('OSC_CACHE_TTL', 60);
-require_once ABS_PATH . 'oc-includes/osclass/helpers/hLocation.php';
-// hDefines redeclares functions the scratch harness already defines, so only the list getters are loaded.
-preg_match_all('/^function osc_get_(?:countries|regions|cities)\(.*?^}\n/ms', (string) file_get_contents(ABS_PATH . 'oc-includes/osclass/helpers/hDefines.php'), $getters);
-pin('the three list getters were found', 3, count($getters[0]));
-eval(implode("\n", $getters[0]));
-
 harness_reset_container();
-View::newInstance()->_erase('locales'); // an earlier model file may have cached an empty locale list
+View::newInstance()->_erase('locales');
 $store = new LocationNameStore();
 $store->set('region', $zurich, 'de_DE', 'Aachen');
 $store->set('country', 'US', 'de_DE', 'Vereinigte Staaten');
@@ -72,8 +45,7 @@ $fresh = static function () use ($store): void {
     Container::root()->set(LocationNames::class, static fn () => new LocationNames($store));
 };
 $locale = static function (string $code): void {
-    $GLOBALS['__lists_locale'] = $code;
-    $_COOKIE['oc_userLocale']  = $code;
+    $_COOKIE['oc_userLocale'] = $code;
 };
 $shown = static fn (array $rows, string $key): array => array_column($rows, $key);
 
@@ -82,6 +54,7 @@ $locale('en_US');
 $fresh();
 $plain = Region::getInstance()->findByCountry('US');
 pin('en_US rows are the DAO rows, byte for byte', $plain, osc_get_regions('US'));
+pin('a country keeps its stored name', 'United States', osc_get_countries()[0]['s_name']);
 $locale('de_DE');
 $fresh();
 pin('de_DE puts the German name first', ['Aachen', 'Alpine'], $shown(osc_get_regions('US'), 's_name'));

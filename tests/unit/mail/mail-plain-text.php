@@ -17,186 +17,50 @@
  * now made from the HTML, and it keeps link addresses -- an unsubscribe link that
  * loses its address is no link at all.
  *
- * DB-free: the mailer is swapped for one that records instead of sending, through
- * the same init_send_mail filter a plugin would use.  Usage:  php tests/unit/mail/mail-plain-text.php
+ * DB-free.  Usage:  php tests/unit/mail/mail-plain-text.php
  */
 
-if (!defined('ABS_PATH')) {
-    define('ABS_PATH', dirname(__DIR__, 3) . DIRECTORY_SEPARATOR);
-}
-if (!defined('LIB_PATH')) {
-    define('LIB_PATH', ABS_PATH . 'oc-includes/');
-}
-if (!defined('OSCLASS_VERSION')) {
-    define('OSCLASS_VERSION', '0');
-}
+define('WEB_PATH', 'https://example.com/');
 
-require_once __DIR__ . '/../../../oc-includes/vendor/autoload.php';
+require_once __DIR__ . '/../../lib/boot.php';
 require_once __DIR__ . '/../../lib/harness.php';
-
-use PHPMailer\PHPMailer\PHPMailer;
-
-/** A mailer that keeps what it would have sent. */
-class RecordingMailer extends PHPMailer
-{
-    public static $last;
-
-    public function send()
-    {
-        self::$last = array(
-            'Body'       => $this->Body,
-            'AltBody'    => $this->AltBody,
-            'Subject'    => $this->Subject,
-            'SMTPSecure' => $this->SMTPSecure,
-            'Username'   => $this->Username,
-            'Password'   => $this->Password,
-            'Host'       => $this->Host,
-            'Port'       => $this->Port,
-        );
-
-        return true;
-    }
-}
 
 $GLOBALS['__altOverride'] = null;
 $GLOBALS['__initAlt']     = null;
 
-function osc_apply_filter($tag, $value, ...$args)
-{
-    if ($tag === 'mail_layout_vars' && isset($GLOBALS['__accent'])) {
-        $value['accent'] = $GLOBALS['__accent'];
-    }
-    if ($tag === 'init_send_mail') {
-        $mail = new RecordingMailer(true);
-        if ($GLOBALS['__initAlt'] !== null) {
-            $mail->AltBody = $GLOBALS['__initAlt'];
-        }
-
-        return $mail;
-    }
-    if ($tag === 'pre_send_mail' && $GLOBALS['__altOverride'] !== null) {
-        $value->AltBody = $GLOBALS['__altOverride'];
+// A plugin's two filters: one sets the mailer up, one changes the e-mail before it goes.
+osc_add_filter('init_send_mail', static function ($mail) {
+    if ($GLOBALS['__initAlt'] !== null) {
+        $mail->AltBody = $GLOBALS['__initAlt'];
     }
 
-    return $value;
-}
-function osc_mailserver_pop()
-{
-    return $GLOBALS['__pop'] ?? false;
-}
-function osc_mailserver_auth()
-{
-    return false;
-}
-function osc_mailserver_ssl()
-{
-    return $GLOBALS['__server']['ssl'] ?? '';
-}
-function osc_mailserver_username()
-{
-    return $GLOBALS['__server']['username'] ?? '';
-}
-function osc_mailserver_password()
-{
-    return $GLOBALS['__server']['password'] ?? '';
-}
-function osc_mailserver_host()
-{
-    return $GLOBALS['__server']['host'] ?? '';
-}
-function osc_mailserver_port()
-{
-    return $GLOBALS['__server']['port'] ?? '';
-}
-function osc_mailserver_mail_from()
-{
-    return 'site@example.com';
-}
-function osc_mailserver_name_from()
-{
-    return 'Example';
-}
-function osc_get_domain()
-{
-    return 'example.com';
-}
-function osc_page_title()
-{
-    return 'Example';
-}
-
-function osc_base_url()
-{
-    return 'https://example.com/';
-}
-function __($text)
-{
-    return $text;
-}
-function osc_esc_html($text)
-{
-    return htmlspecialchars((string) $text, ENT_QUOTES, 'UTF-8');
-}
-function osc_current_user_locale()
-{
-    return 'en_US';
-}
-function osc_themes_path()
-{
-    return sys_get_temp_dir() . '/';
-}
-function osc_date_format()
-{
-    return 'Y-m-d';
-}
-function osc_time_format()
-{
-    return 'H:i';
-}
-function osc_theme()
-{
-    return $GLOBALS['__siteTheme'] ?? '';
-}
-/** The site's theme, as far as the e-mail layout asks: a folder that can be swapped. */
-class WebThemes
-{
-    public static $path = '';
-
-    public static function getInstance()
-    {
-        return new self();
+    return $mail;
+});
+osc_add_filter('pre_send_mail', static function ($mail) {
+    if ($GLOBALS['__altOverride'] !== null) {
+        $mail->AltBody = $GLOBALS['__altOverride'];
     }
 
-    public static function newInstance()
-    {
-        return self::getInstance();
+    return $mail;
+});
+osc_add_filter('mail_layout_vars', static function (array $vars): array {
+    if (isset($GLOBALS['__accent'])) {
+        $vars['accent'] = $GLOBALS['__accent'];
     }
 
-    public function getCurrentThemePath()
-    {
-        return self::$path;
+    return $vars;
+});
+osc_set_preference('mailserver_mail_from', 'site@example.com');
+osc_set_preference('mailserver_name_from', 'Example');
+osc_set_preference('pageTitle', 'Example');
+osc_set_preference('dateFormat', 'Y-m-d');
+osc_set_preference('timeFormat', 'H:i');
+/** Set the mail server the site has. */
+$server = static function (array $settings): void {
+    foreach (array('ssl', 'username', 'password', 'host', 'port') as $name) {
+        osc_set_preference('mailserver_' . $name, (string) ($settings[$name] ?? ''));
     }
-
-    public function setCurrentTheme($theme)
-    {
-        self::$theme = $theme;
-        self::$path  = osc_themes_path() . $theme . '/';
-    }
-
-    public static $theme = 'test';
-
-    public function getCurrentTheme()
-    {
-        return self::$theme;
-    }
-
-    public function loadThemeInfo($theme)
-    {
-        return array();
-    }
-}
-
-require_once __DIR__ . '/../../../oc-includes/osclass/utils.php';
+};
 
 $GLOBALS['okCount']    = 0;
 $GLOBALS['failCount']  = 0;
@@ -343,57 +207,57 @@ harness_section('what osc_sendMail() sends');
 $html = '<p>Hi Jo,</p><p>See <a href="https://example.com/i42">Blue bike</a>.</p>';
 $base = array('to' => 'jo@example.com', 'subject' => 'Hi', 'body' => $html, 'layout' => false);
 
-RecordingMailer::$last = null;
+TestMailer::$last = null;
 pin('it sends', true, osc_sendMail($base + array('alt_body' => $html)));
-pin('the HTML body is untouched', $html, RecordingMailer::$last['Body']);
+pin('the HTML body is untouched', $html, TestMailer::$last?->Body);
 pin(
     'the plain copy is made from it when a builder hands back the HTML',
     "Hi Jo,\n\nSee Blue bike (https://example.com/i42).",
-    RecordingMailer::$last['AltBody']
+    TestMailer::$last?->AltBody
 );
 
 // A stored listing title is HTML-escaped; the subject is plain text, so it is decoded.
-RecordingMailer::$last = null;
+TestMailer::$last = null;
 osc_sendMail(array('subject' => 'Edit Tom &amp; Jerry &quot;q&quot; it&#039;s &lt; 5') + $base);
-pin('the subject is sent as plain text, without HTML entities', 'Edit Tom & Jerry "q" it\'s < 5', RecordingMailer::$last['Subject']);
+pin('the subject is sent as plain text, without HTML entities', 'Edit Tom & Jerry "q" it\'s < 5', TestMailer::$last?->Subject);
 
-RecordingMailer::$last = null;
+TestMailer::$last = null;
 osc_sendMail($base);
 pin(
     'and when a builder hands over no plain copy at all',
     "Hi Jo,\n\nSee Blue bike (https://example.com/i42).",
-    RecordingMailer::$last['AltBody']
+    TestMailer::$last?->AltBody
 );
 
-RecordingMailer::$last = null;
+TestMailer::$last = null;
 $own = "Hi Jo,\n\n    A plain copy written by hand, indented on purpose.";
 osc_sendMail($base + array('alt_body' => $own));
-pin('a plain copy written by hand is sent as written', $own, RecordingMailer::$last['AltBody']);
+pin('a plain copy written by hand is sent as written', $own, TestMailer::$last?->AltBody);
 
-RecordingMailer::$last = null;
+TestMailer::$last = null;
 osc_sendMail($base + array('alt_body' => '<p>Different HTML</p>'));
 pin(
     'a plain copy that is itself HTML is converted, not sent as markup',
     'Different HTML',
-    RecordingMailer::$last['AltBody']
+    TestMailer::$last?->AltBody
 );
 
-RecordingMailer::$last            = null;
+TestMailer::$last = null;
 $GLOBALS['__altOverride']         = 'Set by a plugin';
 osc_sendMail($base);
 $GLOBALS['__altOverride']         = null;
-pin('a plugin can still replace it in pre_send_mail', 'Set by a plugin', RecordingMailer::$last['AltBody']);
+pin('a plugin can still replace it in pre_send_mail', 'Set by a plugin', TestMailer::$last?->AltBody);
 
 // init_send_mail is where a plugin sets its mailer up, and before this copy existed
 // nothing touched AltBody, so one set there always went out. It still does.
-RecordingMailer::$last = null;
+TestMailer::$last = null;
 $GLOBALS['__initAlt']  = 'Set up by a plugin in init_send_mail';
 osc_sendMail($base);
 $GLOBALS['__initAlt']  = null;
 pin(
     'a plain copy a plugin set in init_send_mail is kept',
     'Set up by a plugin in init_send_mail',
-    RecordingMailer::$last['AltBody']
+    TestMailer::$last?->AltBody
 );
 
 harness_section('the e-mail layout');
@@ -407,44 +271,42 @@ pin("'layout' => false sends the body as it is", $html, osc_mail_layout($html, a
 
 unset($base['layout']);
 osc_sendMail($base);
-check('osc_sendMail() sends the body in the layout', stripos(RecordingMailer::$last['Body'], '<!DOCTYPE html>') !== false);
-pin('while the plain copy is the message alone', "Hi Jo,\n\nSee Blue bike (https://example.com/i42).", RecordingMailer::$last['AltBody']);
+check('osc_sendMail() sends the body in the layout', stripos(TestMailer::$last?->Body, '<!DOCTYPE html>') !== false);
+pin('while the plain copy is the message alone', "Hi Jo,\n\nSee Blue bike (https://example.com/i42).", TestMailer::$last?->AltBody);
 
-$theme = sys_get_temp_dir() . '/mail-layout-theme-' . getmypid() . '/';
-@mkdir($theme . 'templates', 0777, true);
+// A theme in the temporary site that carries its own layout.
+$theme = osc_themes_path() . 'maillayout/';
+mkdir($theme . 'templates', 0777, true);
+file_put_contents($theme . 'index.php', "<?php\n/*\nTheme Name: maillayout\n*/\n");
 file_put_contents($theme . 'templates/email-layout.php', '<?php echo "THEME:" . $mail["body"];');
-WebThemes::$path = $theme;
+WebThemes::getInstance()->setCurrentTheme('maillayout');
 pin("a theme's templates/email-layout.php wins over core's", $theme . 'templates/email-layout.php', osc_mail_layout_file());
 pin('and renders the mail', 'THEME:' . $html, osc_mail_layout($html));
 unlink($theme . 'templates/email-layout.php');
-rmdir($theme . 'templates');
-rmdir($theme);
-WebThemes::$path = '';
+test_instance(WebThemes::class, null);
 check('without one, core\'s layout is used', str_ends_with(osc_mail_layout_file(), 'osclass/gui/templates/email-layout.php'));
 
-$broken = sys_get_temp_dir() . '/mail-layout-broken-' . getmypid() . '/';
-@mkdir($broken . 'templates', 0777, true);
+$broken = osc_themes_path() . 'brokenlayout/';
+mkdir($broken . 'templates', 0777, true);
+file_put_contents($broken . 'index.php', "<?php\n/*\nTheme Name: brokenlayout\n*/\n");
 file_put_contents($broken . 'templates/email-layout.php', '<?php echo "half"; throw new RuntimeException("bad layout");');
-WebThemes::$path = $broken;
+WebThemes::getInstance()->setCurrentTheme('brokenlayout');
+$levels = ob_get_level();
 pin('a layout that throws sends the mail bare', $html, @osc_mail_layout($html));
-pin('and leaves no output buffer open', ob_get_level(), ob_get_level());
+pin('and leaves no output buffer open', $levels, ob_get_level());
 unlink($broken . 'templates/email-layout.php');
-WebThemes::$path = '';
+test_instance(WebThemes::class, null);
 
 // Cron and the admin never load the public theme, so the setting names it.
-$named = sys_get_temp_dir() . '/mail-layout-named-' . getmypid() . '/';
-@mkdir($named . 'templates', 0777, true);
+$named = osc_themes_path() . 'namedlayout/';
+mkdir($named . 'templates', 0777, true);
 file_put_contents($named . 'templates/email-layout.php', '<?php echo "NAMED";');
-WebThemes::$theme = '';
-$GLOBALS['__siteTheme'] = basename($named);
+osc_set_preference('theme', 'namedlayout');
+osc_reset_preferences();
 pin('without a loaded theme, the site\'s theme setting is used', $named . 'templates/email-layout.php', osc_mail_layout_file());
-unlink($named . 'templates/email-layout.php');
-rmdir($named . 'templates');
-rmdir($named);
-@rmdir($broken . 'templates');
-@rmdir($broken);
-$GLOBALS['__siteTheme'] = '';
-WebThemes::$theme = 'test';
+osc_set_preference('theme', 'storefront');
+test_instance(WebThemes::class, null);
+osc_reset_preferences();
 
 $accentFor = static function (string $accent) use ($html): bool {
     $GLOBALS['__accent'] = $accent;
@@ -458,26 +320,25 @@ check('a five-digit one is not', !$accentFor('#c2410'));
 
 harness_section('mail server settings a caller overrides');
 
-$GLOBALS['__server'] = array('ssl' => 'tls', 'username' => 'site', 'password' => 'stored', 'host' => 'smtp.example.com', 'port' => '587');
+$server(array('ssl' => 'tls', 'username' => 'site', 'password' => 'stored', 'host' => 'smtp.example.com', 'port' => '587'));
 $base = array('to' => 'jo@example.com', 'subject' => 'Hi', 'body' => '<p>Hi</p>', 'layout' => false);
+$used = static fn (): array => array(TestMailer::$last?->SMTPSecure, TestMailer::$last?->Username, TestMailer::$last?->Password, TestMailer::$last?->Host, TestMailer::$last?->Port);
 
 osc_sendMail($base);
-pin('stored settings are used', array('tls', 'site', 'stored', 'smtp.example.com', '587'), array_values(array_slice(RecordingMailer::$last, 3)));
+pin('stored settings are used', array('tls', 'site', 'stored', 'smtp.example.com', 587), $used());
 
 osc_sendMail($base + array('password' => 'given'));
-pin('a password alone keeps the stored ssl', array('tls', 'site', 'given'), array_values(array_slice(RecordingMailer::$last, 3, 3)));
+pin('a password alone keeps the stored ssl', array('tls', 'site', 'given'), array_slice($used(), 0, 3));
 
 osc_sendMail($base + array('ssl' => 'ssl', 'username' => 'u', 'host' => 'mx.example.org', 'port' => '465'));
-pin('each key overrides its own setting', array('ssl', 'u', 'stored', 'mx.example.org', '465'), array_values(array_slice(RecordingMailer::$last, 3)));
-unset($GLOBALS['__server']);
+pin('each key overrides its own setting', array('ssl', 'u', 'stored', 'mx.example.org', '465'), $used());
 
 harness_section('an empty mail server setting leaves the mailer default');
 
-$GLOBALS['__server'] = array('ssl' => '', 'username' => '', 'password' => '', 'host' => '', 'port' => '');
-$defaults = new RecordingMailer(true);
+$server(array());
+$defaults = new TestMailer(true);
 osc_sendMail($base);
-pin('empty host and port keep PHPMailer\'s own', array($defaults->Host, $defaults->Port), array(RecordingMailer::$last['Host'], RecordingMailer::$last['Port']));
-unset($GLOBALS['__server']);
+pin('empty host and port keep PHPMailer\'s own', array($defaults->Host, $defaults->Port), array(TestMailer::$last?->Host, TestMailer::$last?->Port));
 
 harness_section('POP-before-SMTP signs in with the same settings');
 
@@ -500,13 +361,13 @@ $pop = proc_open(
     $popPipes
 );
 $popPort = (int) fgets($popPipes[1]);
-$GLOBALS['__pop']    = true;
-$GLOBALS['__server'] = array('ssl' => '', 'username' => 'stored-user', 'password' => 'stored-pass', 'host' => '127.0.0.1', 'port' => '1');
+osc_set_preference('mailserver_pop', '1');
+$server(array('username' => 'stored-user', 'password' => 'stored-pass', 'host' => '127.0.0.1', 'port' => '1'));
 osc_sendMail($base + array('host' => '127.0.0.1', 'port' => (string) $popPort, 'username' => 'given-user', 'password' => 'given-pass'));
 $popSaw = trim((string) stream_get_contents($popPipes[1]));
 proc_close($pop);
 pin('it signs in to the given host and port, with the given account', "USER given-user\nPASS given-pass\nQUIT", $popSaw);
-unset($GLOBALS['__server'], $GLOBALS['__pop']);
+osc_set_preference('mailserver_pop', '0');
 
 harness_section('placeholders in a mail');
 $_SERVER['REMOTE_ADDR'] = '203.0.113.9';

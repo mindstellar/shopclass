@@ -14,21 +14,6 @@
  */
 
 require_once __DIR__ . '/../../lib/api-boot.php';
-require_once ABS_PATH . 'oc-includes/osclass/helpers/hApi.php';
-
-define('OSCLASS_VERSION', '7.0.0-test');
-function osc_base_url()
-{
-    return 'https://shop.test/';
-}
-function osc_rewrite_enabled()
-{
-    return true;
-}
-function osc_active_plugins()
-{
-    return serialize([]);
-}
 
 use mindstellar\api\Kernel;
 use mindstellar\api\Request;
@@ -49,6 +34,8 @@ use mindstellar\apikey\KeyOwner;
 use mindstellar\apikey\Scopes;
 use mindstellar\apikey\StoredKey;
 use mindstellar\utility\SystemClock;
+
+osc_set_preference('rewriteEnabled', '1');
 
 /**
  * Structural problems in an OpenAPI 3.1 document, as short sentences. Empty when sound.
@@ -309,7 +296,7 @@ $r = $kernel->handle(new Request('GET', 'v1/openapi.json', [], ['Authorization' 
 pin('GET /api/v1/openapi.json answers a public key', [200, '3.1.0'], [$r->status(), $r->body()['openapi'] ?? null]);
 $anon = $kernel->handle(new Request('GET', 'v1/openapi.json', [], [], '127.0.0.1'));
 pin('and a call with no credential, counted per address', [200, true], [$anon->status(), $anon->header('RateLimit') !== null]);
-pin('with the document revision and its own URL', ['1.0', 'https://shop.test/api/v1'], [$r->body()['info']['version'], $r->body()['servers'][0]['url']]);
+pin('with the document revision and its own URL', ['1.0', 'http://localhost/api/v1'], [$r->body()['info']['version'], $r->body()['servers'][0]['url']]);
 pin('the OpenAPI document stays out of shared caches, as it lists the site\'s plugin endpoints, and gets an ETag', ['private, no-cache', true], [$r->header('Cache-Control'), isset($r->prepare('GET')['headers']['ETag'])]);
 pin('the live document is sound', [], openapi_problems($r->body()));
 $r = $kernel->handle(new Request('GET', 'v1/old', [], [], '127.0.0.1'));

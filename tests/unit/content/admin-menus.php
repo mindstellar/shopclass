@@ -20,108 +20,53 @@
 // Buffered from the start, so the screen can still set its status code.
 ob_start();
 
-require_once __DIR__ . '/../../lib/scratchdb.php';
-require_once __DIR__ . '/../../lib/harness.php';
-
-$admin = scratchdb_session('osc_admin_menus');
-harness_reset_container();
 define('OC_ADMIN', true);
 
-foreach (array(
-    'osc_admin_base_url'       => 'return "https://shop.test/oc-admin/index.php";',
-    'osc_is_moderator'         => 'return !empty($GLOBALS["moderator"]);',
-    'osc_csrf_check'           => 'if (!empty($GLOBALS["badCsrf"])) { throw new RuntimeException("csrf"); } return true;',
-    'osc_current_admin_locale' => 'return "en_US";',
-    'osc_current_user_locale'  => 'return "en_US";',
-    'osc_search_url'           => 'return "/c/" . (int) (func_get_arg(0)["sCategory"] ?? 0);',
-    'osc_core_url'             => 'return "/page/" . (int) (func_get_arg(1)["id"] ?? 0);',
-    'osc_autop'                => 'return (string) func_get_arg(0);',
-    'osc_plugins_path'         => 'return ABS_PATH . "oc-content/plugins/";',
-    'osc_base_url'                  => 'return "https://shop.test/";',
-    'osc_contact_url'               => 'return "https://shop.test/contact";',
-    'osc_item_post_url_in_category' => 'return "https://shop.test/item/new";',
-    'osc_user_login_url'            => 'return "https://shop.test/user/login";',
-    'osc_register_account_url'      => 'return "https://shop.test/user/register";',
-    'osc_users_enabled'             => 'return false;',
-    'osc_reg_user_post'             => 'return true;',
-    'osc_user_registration_enabled' => 'return false;',
-    'osc_is_shop_mode'              => 'return false;',
-    'osc_billing_credits_enabled'   => 'return false;',
-) as $fn => $body) {
-    if (!function_exists($fn)) {
-        eval('function ' . $fn . '(...$args) { ' . $body . ' }');
-    }
-}
-foreach (array('_m' => 'return $key;', '_e' => 'echo $key;') as $fn => $body) {
-    eval('function ' . $fn . '($key, $domain = "core") { ' . $body . ' }');
-}
-foreach (array('error', 'ok', 'warning', 'info') as $kind) {
-    eval('function osc_add_flash_' . $kind . '_message($msg, $section = "pubMessages") { $GLOBALS["flashes"][] = "' . $kind . ':" . $msg; }');
-}
-require_once __DIR__ . '/../../lib/stubs.php';
-require_once ABS_PATH . 'oc-includes/osclass/helpers/hHttpCache.php';
-require_once ABS_PATH . 'oc-includes/osclass/helpers/hWidgets.php';
-osc_add_filter('page_cache_purge_enabled', static fn () => false);
+require_once __DIR__ . '/../../lib/boot.php';
+require_once __DIR__ . '/../../lib/harness.php';
+require_once __DIR__ . '/../../lib/scratchdb.php';
+require_once __DIR__ . '/../../lib/seeds.php';
+require_once __DIR__ . '/../../lib/stops-at-redirect.php';
+require_once __DIR__ . '/../../lib/admin-shell.php';
 
-/** The base controller, stubbed: redirects and the view's variables are recorded. */
-class AdminSecBaseModel
+$admin = scratchdb_session('osc_admin_menus');
+
+/** The real controller; the page it would draw is only named, and what it hands to it stays in the view. */
+final class MenusScreen extends CAdminAppearance
 {
-    protected $action;
+    use StopsAtRedirect;
 
-    public function __construct()
+    public function doView($file)
     {
-        $this->action = Params::getParam('action');
-    }
-
-    public function doModel()
-    {
-    }
-
-    public function redirectTo($url, $code = null)
-    {
-        $GLOBALS['redirects'][] = $url;
-    }
-
-    public function _exportVariableToView($key, $value)
-    {
-        $GLOBALS['view'][$key] = $value;
-    }
-
-    public function doView($view)
-    {
-    }
-
-    protected function refuseOnDemo($redirectUrl = null)
-    {
-        return false;
     }
 }
-require_once ABS_PATH . 'oc-includes/osclass/classes/controller/admin/CAdminAppearance.php';
 
 use mindstellar\menu\MenuService;
 
 seed_locale($admin, 'en_US', 'English');
-Preference::getInstance()->replace('language', 'en_US');
+osc_set_preference('version', OSCLASS_VERSION);
+osc_set_preference('language', 'en_US');
+$adminId   = seed_admin($admin, 'ada');
+$moderator = seed_admin($admin, 'mo', array('b_moderator' => 1));
+test_sign_in_admin($adminId);
+// A moderator reaches the appearance screen only when a plugin opens it to them.
+osc_add_filter('moderator_access', static fn (array $pages): array => array_merge($pages, array('appearance')));
 $motors = seed_category($admin, 'Motors');
 $about  = seed_page($admin, 'about', 'About us');
 
-function drive(string $action, array $post = array()): array
+/** One admin request to the Menus screen; $token false leaves the CSRF token out. */
+function drive(string $action, array $post = array(), bool $token = true): array
 {
-    $_GET  = array('page' => 'appearance', 'action' => $action);
-    $_POST = $post;
-    Params::init();
-    $GLOBALS['redirects'] = array();
-    $GLOBALS['flashes']   = array();
-    $GLOBALS['view']      = array();
-    http_response_code(200);
-    $threw = false;
-    try {
-        (new CAdminAppearance())->doModel();
-    } catch (RuntimeException $e) {
-        $threw = $e->getMessage() === 'csrf';
-    }
+    View::getInstance()->_erase('menuEditor');
+    $r = test_admin_request(static fn () => (new MenusScreen())->doModel(), 'appearance', $action, $post, array(), $token);
+    $editor = View::getInstance()->_get('menuEditor');
 
-    return array('status' => http_response_code(), 'redirects' => $GLOBALS['redirects'], 'flashes' => $GLOBALS['flashes'], 'view' => $GLOBALS['view'], 'csrf' => $threw);
+    return array(
+        'status'    => $r['status'],
+        'redirects' => $r['redirect'] === '' ? array() : array($r['redirect']),
+        'flashes'   => $r['messages'],
+        'view'      => $editor === '' ? array() : array('menuEditor' => $editor),
+    );
 }
 
 $service = MenuService::getInstance();
@@ -143,27 +88,8 @@ pin('a declared unsaved menu opens', 'strip', drive('menus', array('menu' => 'st
 pin('an unknown menu opens main', 'main', drive('menus', array('menu' => 'nope'))['view']['menuEditor']['id']);
 
 harness_section('a theme without menu places');
-foreach (array(
-    'osc_admin_page'                 => '',
-    'osc_register_script'            => '',
-    'osc_enqueue_script'             => '',
-    'osc_asset_url_versioned'        => 'return (string) func_get_arg(0);',
-    'osc_current_admin_theme_js_url' => 'return (string) func_get_arg(0);',
-    'osc_current_admin_theme_path'   => '',
-    'osc_admin_page_head'            => '',
-    'osc_admin_confirm_dialog'       => '',
-    'osc_admin_body_open'            => '',
-    'osc_admin_body_close'           => '',
-    'osc_admin_section'            => '',
-    'osc_admin_section_close'      => '',
-) as $fn => $body) {
-    if (!function_exists($fn)) {
-        eval('function ' . $fn . '(...$args) { ' . $body . ' }');
-    }
-}
 $screen = static function (string $action = 'menus', array $post = array()): string {
-    $view = drive($action, $post)['view'];
-    View::newInstance()->_exportVariableToView('menuEditor', $view['menuEditor']);
+    drive($action, $post);
     ob_start();
     require ABS_PATH . 'oc-admin/themes/modern/appearance/menus.php';
 
@@ -221,25 +147,25 @@ $sidebar->init();
 pin('Appearance > Menus stays lit', array('appearance', 'appearance_menus'), $sidebar->currentIds());
 
 harness_section('csrf');
-$GLOBALS['badCsrf'] = true;
-check('save checks the token before anything', drive('menu_save_post', array('menu' => 'main', 'items' => $items))['csrf']);
+$r = drive('menu_save_post', array('menu' => 'main', 'items' => $items), false);
+check('save checks the token before anything', $r['flashes'] === array('error:Probable invalid request.'));
 check('...and nothing is stored', $service->load('main') === null);
-check('delete checks the token', drive('menu_delete_post', array('menu' => 'main'))['csrf']);
-$GLOBALS['badCsrf'] = false;
+$r = drive('menu_delete_post', array('menu' => 'main'), false);
+check('delete checks the token', $r['flashes'] === array('error:Probable invalid request.'));
 
 harness_section('moderator');
-$GLOBALS['moderator'] = true;
+test_sign_in_admin($moderator, moderator: true);
 pin('a moderator gets 403 on the screen', 403, drive('menus')['status']);
 $r = drive('menu_save_post', array('menu' => 'main', 'items' => $items));
 check('a moderator cannot save', $service->load('main') === null && in_array('error:Only an administrator can edit the menus.', $r['flashes'], true));
-$GLOBALS['moderator'] = false;
+test_sign_in_admin($adminId);
 
 harness_section('save');
 $r = drive('menu_save_post', array('menu' => 'main', 'items' => $items));
 pin('saved', array('ok:Menu saved.'), $r['flashes']);
-pin('back to the same menu', array('https://shop.test/oc-admin/index.php?page=appearance&action=menus&menu=main'), $r['redirects']);
+pin('back to the same menu', array('http://localhost/oc-admin/index.php?page=appearance&action=menus&menu=main'), $r['redirects']);
 pin('the nested menu is stored', array('Sale', 'Motors'), array_column(osc_menu('main'), 'label'));
-pin('...with its child', array(array('label' => 'About us', 'url' => '/page/' . $about)), osc_menu('main')[1]['children']);
+pin('...with its child', array(array('label' => 'About us', 'url' => 'http://localhost/index.php?page=page&id=' . $about)), osc_menu('main')[1]['children']);
 
 $r = drive('menu_save_post', array('menu' => 'main', 'items' => json_encode(array(array('type' => 'link', 'url' => 'javascript:alert(1)', 'label' => array('en_US' => 'x')), array('type' => 'tag')))));
 pin('validation errors are flashed, one each, and name the link', array('error:The link &quot;x&quot; needs an address that starts with http://, https:// or /.', 'error:A menu item has an unknown type.'), $r['flashes']);
@@ -260,7 +186,7 @@ pin('bad JSON is refused', array('error:The menu could not be read.'), $r['flash
 harness_section('create and delete');
 $r = drive('menu_save_post', array('menu' => 'side', 'label' => 'Side <b>links</b>', 'create' => '1'));
 pin('a new menu is created empty', array('label' => 'Side links', 'items' => array()), $service->load('side'));
-pin('...and opened', array('https://shop.test/oc-admin/index.php?page=appearance&action=menus&menu=side'), $r['redirects']);
+pin('...and opened', array('http://localhost/oc-admin/index.php?page=appearance&action=menus&menu=side'), $r['redirects']);
 $r = drive('menu_save_post', array('menu' => 'side', 'label' => 'Again', 'create' => '1'));
 pin('creating it twice is refused', array('error:A menu with that id already exists.'), $r['flashes']);
 pin('...and its name kept', 'Side links', $service->load('side')['label']);

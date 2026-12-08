@@ -15,8 +15,9 @@
  * Usage: php tests/unit/category/categories-table-ui.php
  */
 
-define('ABS_PATH', dirname(__DIR__, 3) . '/');
+define('OC_ADMIN', true);
 
+require_once __DIR__ . '/../../lib/boot.php';
 require_once __DIR__ . '/../../lib/harness.php';
 require_once __DIR__ . '/../../lib/categories-browser.php';
 

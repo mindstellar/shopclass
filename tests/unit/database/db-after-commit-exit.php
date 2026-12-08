@@ -15,6 +15,7 @@
  */
 
 if (($argv[1] ?? '') === 'child') {
+    require_once __DIR__ . '/../../lib/boot.php';
     require_once __DIR__ . '/../../lib/harness.php';
     require_once __DIR__ . '/../../lib/api-admin-kit.php';
     api_admin_boot('osc_db_after_commit_exit');

@@ -11,58 +11,21 @@
 /**
  * Pins for osc_item_adjacent_id()/osc_item_adjacent_url() and Item::findAdjacentLive()/findAdjacentLiveBoth().
  *
- * The URL builder lives in hDefines.php, which a model test cannot load, so it is
- * stood in for by one that prints every field the real builder reads. Equal stand-in
- * output therefore means equal real URLs.
+ * The item URL has every part a site can put in it, so a neighbour row that lacks one
+ * gives another address than the full row.
  *
  * Usage:  php tests/models/listing/itemadjacent.php
  *         php tests/run-models.php itemadjacent
  */
 
+require_once __DIR__ . '/../../lib/boot.php';
 require_once __DIR__ . '/../../lib/scratchdb.php';
 require_once __DIR__ . '/../../lib/harness.php';
 
 $admin = scratchdb_session('osc_models_itemadjacent');
 
-if (!defined('OSC_CACHE_TTL')) {
-    define('OSC_CACHE_TTL', 60);
-}
-if (!defined('WEB_PATH')) {
-    define('WEB_PATH', 'http://localhost/');
-}
-if (!defined('PLUGINS_PATH')) {
-    define('PLUGINS_PATH', ABS_PATH . 'oc-content/plugins/');
-}
-if (!defined('OC_ADMIN')) {
-    define('OC_ADMIN', false);
-}
-if (!function_exists('osc_base_url')) {
-    function osc_base_url($with_index = false)
-    {
-        return WEB_PATH . ($with_index ? 'index.php' : '');
-    }
-}
-if (!function_exists('osc_plugins_path')) {
-    function osc_plugins_path()
-    {
-        return PLUGINS_PATH;
-    }
-}
-if (!function_exists('osc_item_url_from_item')) {
-    function osc_item_url_from_item($item, $locale = '')
-    {
-        return 'url:' . $item['pk_i_id'] . '|' . $item['fk_i_category_id'] . '|'
-            . ($item['s_city'] ?? '') . '|' . $item['s_title'] . '|' . $locale;
-    }
-}
-require_once ABS_PATH . 'oc-includes/osclass/helpers/hPlugins.php';
-require_once __DIR__ . '/../../lib/stubs.php';
-require_once ABS_PATH . 'oc-includes/osclass/helpers/hPreference.php';
-require_once ABS_PATH . 'oc-includes/osclass/helpers/hLocale.php';
-require_once ABS_PATH . 'oc-includes/osclass/helpers/hCache.php';
-require_once ABS_PATH . 'oc-includes/osclass/helpers/hItems.php';
-
-Preference::getInstance(); // warm the preference map so no lookup is charged to a count pin
+osc_set_preference('rewriteEnabled', '1');
+osc_set_preference('rewrite_item_url', '{CATEGORIES}/{ITEM_CITY}/{ITEM_TITLE}_i{ITEM_ID}');
 
 $cache     = \mindstellar\cache\CacheManager::getInstance();
 $itemTable = DB_TABLE_PREFIX . 't_item';
@@ -119,7 +82,7 @@ $cache->flush();
 pin('city and current-locale title', $full($b), osc_item_adjacent_url('next', $premium));
 pin('fallback to the only title there is', $full($c), osc_item_adjacent_url('next', $b));
 pin('plain listing', $full($a), osc_item_adjacent_url('prev', $premium));
-pin('the stand-in carries the city', true, strpos(osc_item_adjacent_url('next', $premium), 'San José') !== false);
+pin('with the category, the city, the title and the id in it', 'http://localhost/motors/san-jose/second-live_i' . $b, osc_item_adjacent_url('next', $premium));
 
 harness_section('Model row');
 $row = Item::getInstance()->findAdjacentLive($premium, true, 'fr_FR');

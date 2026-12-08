@@ -29,59 +29,11 @@
  *         php tests/run-models.php usersearch      (as part of the suite)
  */
 
-if (!function_exists('osc_base_url')) {
-    function osc_base_url($dummy = false)
-    {
-        return 'http://localhost/';
-    }
-}
-if (!defined('OSC_CACHE_TTL')) {
-    define('OSC_CACHE_TTL', 0);
-}
-if (!function_exists('osc_cache_get')) {
-    $GLOBALS['__usersearch_cache'] = array();
-    function osc_cache_get($key, &$found = null)
-    {
-        if (array_key_exists($key, $GLOBALS['__usersearch_cache'])) {
-            $found = true;
-
-            return $GLOBALS['__usersearch_cache'][$key];
-        }
-        $found = false;
-
-        return false;
-    }
-
-    function osc_cache_set($key, $value, $ttl = 0)
-    {
-        $GLOBALS['__usersearch_cache'][$key] = $value;
-
-        return true;
-    }
-
-    function osc_cache_delete($key)
-    {
-        unset($GLOBALS['__usersearch_cache'][$key]);
-
-        return true;
-    }
-}
-
+require_once __DIR__ . '/../../lib/boot.php';
 require_once __DIR__ . '/../../lib/scratchdb.php';
 require_once __DIR__ . '/../../lib/harness.php';
-// The datatable registers its column filter in its constructor, so the real hook helper
-// is loaded rather than stubbed -- and addHook() strips the plugins path off a hook name.
-require_once dirname(__DIR__, 3) . '/oc-includes/osclass/helpers/hPlugins.php';
-if (!function_exists('osc_plugins_path')) {
-    function osc_plugins_path()
-    {
-        return dirname(__DIR__, 3) . '/oc-content/plugins/';
-    }
-}
 
 $admin = scratchdb_session('osc_models_usersearch');
-
-require_once dirname(__DIR__, 3) . '/oc-includes/osclass/classes/datatables/UsersDataTable.php';
 
 seed_user($admin, 'sarahcollins', 'sarah.collins@example.com');
 seed_user($admin, 'michaelreed', 'michael.reed@example.com');

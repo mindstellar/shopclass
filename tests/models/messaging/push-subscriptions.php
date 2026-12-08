@@ -18,6 +18,7 @@
  *         php tests/run-models.php push-subscriptions  (as part of the suite)
  */
 
+require_once __DIR__ . '/../../lib/boot.php';
 require_once __DIR__ . '/../../lib/harness.php';
 require_once __DIR__ . '/../../lib/api-admin-kit.php';
 
@@ -36,18 +37,9 @@ use mindstellar\security\AddressGuard;
 use mindstellar\utility\Clock;
 
 $GLOBALS['psBase'] = 'http://localhost/';
-
-/** The site address, changed per section. */
-if (!function_exists('osc_base_url')) {
-    function osc_base_url($with_index = false)
-    {
-        return $GLOBALS['psBase'] . ($with_index ? 'index.php' : '');
-    }
-}
+osc_add_filter('base_url', static fn (string $url): string => $GLOBALS['psBase'] . substr($url, strlen(WEB_PATH)));
 
 $admin = api_admin_boot('osc_models_push_subscriptions');
-require_once ABS_PATH . 'oc-includes/osclass/helpers/hSecurity.php';
-require_once ABS_PATH . 'oc-includes/osclass/helpers/hUsers.php';
 $p = DB_TABLE_PREFIX;
 
 final class PsClock implements Clock

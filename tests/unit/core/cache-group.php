@@ -15,10 +15,8 @@
  * DB-free. Usage:  php tests/unit/core/cache-group.php
  */
 
+require_once __DIR__ . '/../../lib/boot.php';
 require_once __DIR__ . '/../../lib/harness.php';
-
-define('ABS_PATH', dirname(__DIR__, 3) . '/');
-require_once ABS_PATH . 'oc-includes/vendor/autoload.php';
 
 use mindstellar\cache\CacheGroup;
 
@@ -309,22 +307,21 @@ CacheGroup::changed('grp');
 pin('outside a transaction it is dropped once', $start + 3, CacheGroup::generation('grp'));
 
 harness_section('osc_cache_remember');
-$GLOBALS['__locale'] = 'en_US';
-function osc_add_hook()
-{
-}
-function osc_current_user_locale()
-{
-    return $GLOBALS['__locale'];
-}
-require_once ABS_PATH . 'oc-includes/osclass/helpers/hCache.php';
+test_locales(['en_US', 'es_ES']);
 $swap($cache = new KeepAllCache());
 $loads = 0;
 osc_cache_remember('category', 'name:7', $load('Cars'), 600);
 pin('a stored value is a hit', ['Cars', 1], [osc_cache_remember('category', 'name:7', $load('other')), $loads]);
 pin('...kept for the given seconds', [600], array_values(array_filter($cache->ttl, static fn ($t) => $t === 600)));
-$GLOBALS['__locale'] = 'es_ES';
+$_COOKIE['oc_userLocale'] = 'es_ES';
 pin('each locale has its own copy', 'Coches', osc_cache_remember('category', 'name:7', $load('Coches')));
+osc_cache_set('greeting', 'Hola');
+$_COOKIE['oc_userLocale'] = 'en_US';
+$found = null;
+osc_cache_get('greeting', $found);
+pin('osc_cache_get() does not answer in another language', false, $found);
+$_COOKIE['oc_userLocale'] = 'es_ES';
+pin('...but does in its own', ['Hola', true], [osc_cache_get('greeting', $found), $found]);
 CacheGroup::invalidate('category');
 pin('dropping the group loads again', 'Autos', osc_cache_remember('category', 'name:7', $load('Autos')));
 

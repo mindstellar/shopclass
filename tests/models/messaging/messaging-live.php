@@ -18,6 +18,7 @@
  *         php tests/run-models.php messaging-live  (as part of the suite)
  */
 
+require_once __DIR__ . '/../../lib/boot.php';
 require_once __DIR__ . '/../../lib/harness.php';
 require_once __DIR__ . '/../../lib/api-admin-kit.php';
 
@@ -42,9 +43,6 @@ use Symfony\Component\HttpClient\MockHttpClient;
 use Symfony\Component\HttpClient\Response\MockResponse;
 
 $admin = api_admin_boot('osc_models_messaging_live');
-require_once ABS_PATH . 'oc-includes/osclass/helpers/hSecurity.php';
-require_once ABS_PATH . 'oc-includes/osclass/helpers/hUsers.php';
-require_once ABS_PATH . 'oc-includes/osclass/helpers/hMessages.php';
 $p = DB_TABLE_PREFIX;
 
 /** Records every publish and whether a transaction was open. */

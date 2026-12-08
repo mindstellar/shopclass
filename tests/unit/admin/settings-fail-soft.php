@@ -15,52 +15,15 @@
  * Usage:  php tests/unit/admin/settings-fail-soft.php
  */
 
-if (!defined('ABS_PATH')) {
-    define('ABS_PATH', dirname(__DIR__, 3) . DIRECTORY_SEPARATOR);
-}
+define('OC_ADMIN', true);
 
-$root = sys_get_temp_dir() . '/osc-fail-soft-' . getmypid();
-define('PLUGINS_PATH', $root . '/oc-content/plugins/');
-define('THEMES_PATH', $root . '/oc-content/themes/');
-
-require_once ABS_PATH . 'oc-includes/vendor/autoload.php';
+require_once __DIR__ . '/../../lib/boot.php';
 require_once __DIR__ . '/../../lib/harness.php';
-require_once ABS_PATH . 'oc-includes/classes/core/base/Registry.php';
-require_once ABS_PATH . 'oc-includes/classes/listing/category/CategoryModes.php';
-require_once ABS_PATH . 'oc-includes/classes/core/settings/SettingsPageRegistry.php';
-require_once ABS_PATH . 'oc-includes/classes/admin/form/store/Store.php';
-require_once ABS_PATH . 'oc-includes/classes/admin/form/store/PreferenceStore.php';
-require_once ABS_PATH . 'oc-includes/classes/admin/form/store/TableStore.php';
-require_once ABS_PATH . 'oc-includes/classes/admin/form/store/StoreFactory.php';
-require_once ABS_PATH . 'oc-includes/classes/admin/ui/FormSpec.php';
 
 use mindstellar\settings\SettingsPageRegistry;
 
-$GLOBALS['flash'] = array();
-
-require_once __DIR__ . '/../../lib/stubs.php';
-
-function osc_plugins_path()
-{
-    return PLUGINS_PATH;
-}
-
-function osc_active_plugins()
-{
-    return serialize(array('linked/index.php'));
-}
-
-function osc_add_hook($hook, $fn, $priority = 5)
-{
-    Plugins::addHook($hook, $fn, $priority);
-}
-
-function osc_admin_callout($tone, $text, array $opts = array())
-{
-    $GLOBALS['flash'][] = array($tone, $text);
-}
-
-require_once ABS_PATH . 'oc-includes/osclass/helpers/hSettings.php';
+$root = rtrim(ABS_PATH, '/');
+osc_set_preference('active_plugins', serialize(array('linked/index.php')));
 
 $bad  = "array('title' => 'Bad', 'fields' => array(array('type' => 'url', 'name' => 'site', 'purify' => false)))";
 $good = "array('title' => 'Good', 'fields' => array(array('type' => 'url', 'name' => 'site')))";
@@ -162,16 +125,17 @@ pin('...and nothing is recorded for them', array(), array_filter(array_keys($reg
 
 harness_section('The admin notice');
 check('core hooks it on admin_page_header, for every admin theme', in_array('osc_settings_refused_notices', Plugins::callbacks('admin_page_header'), true));
-Params::setParam('page', 'items');
-osc_settings_refused_notices();
-pin('no callout on other screens, so it does not repeat on every page', 0, count($GLOBALS['flash']));
-Params::setParam('page', 'plugins');
-osc_settings_refused_notices();
-pin('one callout per refused page, on Plugins', 6, count($GLOBALS['flash']));
-pin('it is a warning', 'warning', $GLOBALS['flash'][0][0] ?? null);
-check('it names the plugin and the error', str_contains($GLOBALS['flash'][0][1] ?? '', 'bad-plugin plugin') && str_contains($GLOBALS['flash'][0][1] ?? '', 'purify'), $GLOBALS['flash'][0][1] ?? '');
-check('a theme gets the theme wording', (bool)array_filter($GLOBALS['flash'], static fn ($f) => str_contains($f[1], 'bad-theme theme')));
+$notices = static function (string $page): array {
+    Params::setParam('page', $page);
+    preg_match_all('~<div class="callout-.*?</div>~s', html_of('osc_settings_refused_notices'), $m);
 
-exec('rm -rf ' . escapeshellarg($root));
+    return $m[0];
+};
+pin('no callout on other screens, so it does not repeat on every page', 0, count($notices('items')));
+$callouts = $notices('plugins');
+pin('one callout per refused page, on Plugins', 6, count($callouts));
+check('it is a warning', str_contains($callouts[0] ?? '', 'callout-warning'), $callouts[0] ?? '');
+check('it names the plugin and the error', str_contains($callouts[0] ?? '', 'bad-plugin plugin') && str_contains($callouts[0] ?? '', 'purify'), $callouts[0] ?? '');
+check('a theme gets the theme wording', (bool) array_filter($callouts, static fn (string $html): bool => str_contains($html, 'bad-theme theme')));
 
 exit(harness_result());

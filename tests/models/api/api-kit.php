@@ -14,27 +14,12 @@
  * Usage: php tests/models/api/api-kit.php
  */
 
+require_once __DIR__ . '/../../lib/boot.php';
 require_once __DIR__ . '/../../lib/harness.php';
+require_once __DIR__ . '/../../lib/api-admin-kit.php';
 require_once __DIR__ . '/../../lib/api-doubles.php';
 
-// This file loads page helpers that earlier files in the suite stub, so under the runner it
-// runs in a process of its own.
-if (defined('MODELS_RUNNER')) {
-    $akOut = array();
-    exec(escapeshellarg(PHP_BINARY) . ' ' . escapeshellarg(__FILE__) . ' 2>&1', $akOut, $akCode);
-    $akOut = implode("\n", $akOut);
-    echo $akOut, "\n";
-    $akFound = preg_match('/RESULT: (\d+) passed, (\d+) failed/', $akOut, $akM) === 1;
-    $akFail  = $akFound ? (int)$akM[2] : 0;
-    if (!$akFound || ($akCode !== 0 && $akFail === 0)) {
-        $akFail = max(1, $akFail);
-    }
-    $GLOBALS['okCount']   += $akFound ? (int)$akM[1] : 0;
-    $GLOBALS['failCount'] += $akFail;
-    if ($akFail > 0) {
-        $GLOBALS['failLabels'][] = 'api-kit: ' . $akFail . ' failed (exit ' . $akCode . ')';
-    }
-
+if (api_admin_isolated(__FILE__)) {
     return;
 }
 
@@ -42,116 +27,18 @@ require_once __DIR__ . '/../../lib/scratchdb.php';
 
 $admin = scratchdb_session('osc_models_api_kit');
 
-foreach (array(
-    'OSC_CACHE_TTL' => 60,
-    'WEB_PATH'      => 'http://localhost/',
-    'REL_WEB_URL'   => '/',
-    'PLUGINS_PATH'  => ABS_PATH . 'oc-content/plugins/',
-    'OC_ADMIN'      => false,
-    'OSC_DEBUG'     => false,
-) as $const => $value) {
-    if (!defined($const)) {
-        define($const, $value);
-    }
-}
-if (!function_exists('osc_base_url')) {
-    function osc_base_url($with_index = false)
-    {
-        return WEB_PATH . ($with_index ? 'index.php' : '');
-    }
-}
-if (!function_exists('osc_plugins_path')) {
-    function osc_plugins_path()
-    {
-        return PLUGINS_PATH;
-    }
-}
-require_once ABS_PATH . 'oc-includes/osclass/helpers/hPlugins.php';
-require_once ABS_PATH . 'oc-includes/osclass/helpers/hSanitize.php';
-require_once __DIR__ . '/../../lib/stubs.php';
-require_once ABS_PATH . 'oc-includes/osclass/helpers/hPreference.php';
-require_once ABS_PATH . 'oc-includes/osclass/helpers/hLocale.php';
-require_once ABS_PATH . 'oc-includes/osclass/helpers/hCache.php';
-require_once ABS_PATH . 'oc-includes/osclass/helpers/hUsers.php';
-require_once ABS_PATH . 'oc-includes/osclass/helpers/hSecurity.php';
-require_once ABS_PATH . 'oc-includes/osclass/helpers/hItems.php';
-require_once ABS_PATH . 'oc-includes/osclass/helpers/hHttpCache.php';
-require_once ABS_PATH . 'oc-includes/osclass/utils.php';
-require_once ABS_PATH . 'oc-includes/osclass/formatting.php';
-require_once ABS_PATH . 'oc-includes/osclass/helpers/hSearch.php';
-require_once ABS_PATH . 'oc-includes/osclass/helpers/hApi.php';
-
-if (!function_exists('osc_prime_item_upgrades')) {
-    function osc_prime_item_upgrades(array $items)
-    {
-    }
-}
-if (!function_exists('osc_remove_slash')) {
-    function osc_remove_slash($var)
-    {
-        return is_string($var) ? stripslashes($var) : $var;
-    }
-}
-if (!function_exists('osc_prune_array')) {
-    function osc_prune_array(&$input)
-    {
-        \mindstellar\utility\Utils::pruneArray($input);
-    }
-}
-if (!function_exists('osc_is_ssl')) {
-    function osc_is_ssl()
-    {
-        return false;
-    }
-}
-
 use mindstellar\api\ApiCall;
 use mindstellar\api\ApiKit;
 use mindstellar\api\ApiServices;
 use mindstellar\api\auth\UserRows;
 use mindstellar\api\read\SiteFacts;
 use mindstellar\api\Request;
-use mindstellar\api\serializer\Links;
 use mindstellar\apikey\ApiSettings;
 use mindstellar\apikey\Credential;
 use mindstellar\apikey\CredentialKind;
 use mindstellar\apikey\Scopes;
 use mindstellar\model\ApiCredential;
 use mindstellar\utility\SystemClock;
-
-/** Links without the theme helpers. */
-final class KitTestLinks implements Links
-{
-    public function listing(array $item): string
-    {
-        return 'http://localhost/item/' . $item['pk_i_id'];
-    }
-
-    public function photo(array $resource, string $variant): string
-    {
-        return 'http://localhost/' . $resource['s_path'] . $resource['pk_i_id'] . '.' . $resource['s_extension'];
-    }
-
-    public function user(int $id, string $username): string
-    {
-        return 'http://localhost/user/' . $id;
-    }
-
-    public function avatar(int $userId): string
-    {
-        return 'http://localhost/avatar/' . $userId;
-    }
-
-    public function api(string $path, ?string $version = null): string
-    {
-        return 'http://localhost/api/' . ($version ?? 'v1') . '/' . $path;
-    }
-
-    public function price(?int $micros, string $symbol, ?string $code = null): string
-    {
-        return number_format((int) $micros / 1000000, 2) . ' ' . $symbol;
-    }
-}
 
 $p       = DB_TABLE_PREFIX;
 $locale  = seed_locale($admin);
@@ -170,7 +57,7 @@ scratchdb_forget_cache();
 $_COOKIE['oc_userLocale'] = 'en_US';
 
 $facts    = new SiteFacts('en_US', array('en_US' => array('name' => 'English', 'direction' => 'ltr')), true, true, 10, 12, 50, false, false);
-$services = new ApiServices(new ApiSettings(true), new Scopes(), new ApiCredential(), new UserRows(), new SystemClock(), api_test_limiter(), $facts, new KitTestLinks());
+$services = new ApiServices(new ApiSettings(true), new Scopes(), new ApiCredential(), new UserRows(), new SystemClock(), api_test_limiter(), $facts, new TestLinks());
 $kit      = new ApiKit($services);
 $ids      = static function (Credential $credential, array $wanted) use ($kit): array {
     $call    = new ApiCall(new Request('GET', 'v1/ext/acme/x', array(), array(), '127.0.0.1'), $credential);

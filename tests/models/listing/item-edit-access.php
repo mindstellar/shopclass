@@ -16,13 +16,11 @@
  *         php tests/run-models.php item-edit-access      (as part of the suite)
  */
 
+require_once __DIR__ . '/../../lib/boot.php';
 require_once __DIR__ . '/../../lib/scratchdb.php';
 require_once __DIR__ . '/../../lib/harness.php';
 
 $admin = scratchdb_session('osc_models_item_edit_access');
-
-require_once __DIR__ . '/../../lib/action-standins.php';
-require_once ABS_PATH . 'oc-includes/classes/core/security/ItemAccess.php';
 
 use mindstellar\auth\Actor;
 use mindstellar\listing\ListingPolicy;
@@ -116,22 +114,6 @@ class TestWebItem extends CWebItem
     public function redirectTo($url, $code = null)
     {
         throw new EditRedirect((string) $url);
-    }
-}
-if (!defined('OSC_DEBUG')) {
-    define('OSC_DEBUG', false);
-}
-require_once ABS_PATH . 'oc-includes/osclass/helpers/hMessages.php';
-if (!function_exists('_m')) {
-    function _m($text)
-    {
-        return $text;
-    }
-}
-if (!function_exists('osc_locate_template')) {
-    function osc_locate_template($names, $fallback = '')
-    {
-        return $fallback;
     }
 }
 

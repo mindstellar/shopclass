@@ -13,99 +13,19 @@
  * Usage: php tests/models/api/api-listings.php
  */
 
+require_once __DIR__ . '/../../lib/boot.php';
 require_once __DIR__ . '/../../lib/harness.php';
+require_once __DIR__ . '/../../lib/api-admin-kit.php';
 require_once __DIR__ . '/../../lib/api-doubles.php';
 
-// This file loads page helpers that earlier files in the suite stub, so under the runner it
-// runs in a process of its own.
-if (defined('MODELS_RUNNER')) {
-    $alOut = array();
-    exec(escapeshellarg(PHP_BINARY) . ' ' . escapeshellarg(__FILE__) . ' 2>&1', $alOut, $alCode);
-    $alOut = implode("\n", $alOut);
-    echo $alOut, "\n";
-    $alFound = preg_match('/RESULT: (\d+) passed, (\d+) failed/', $alOut, $alM) === 1;
-    $alFail  = $alFound ? (int)$alM[2] : 0;
-    if (!$alFound || ($alCode !== 0 && $alFail === 0)) {
-        $alFail = max(1, $alFail);
-    }
-    $GLOBALS['okCount']   += $alFound ? (int)$alM[1] : 0;
-    $GLOBALS['failCount'] += $alFail;
-    if ($alFail > 0) {
-        $GLOBALS['failLabels'][] = 'api-listings: ' . $alFail . ' failed (exit ' . $alCode . ')';
-    }
-
+if (api_admin_isolated(__FILE__)) {
     return;
 }
 
-require_once __DIR__ . '/../../lib/scratchdb.php';
+require_once __DIR__ . '/../../lib/seeds.php';
 
 $admin = scratchdb_session('osc_models_api_listings');
 scratchdb_pin_site_mode($admin, 'classifieds');
-
-foreach (array(
-    'OSC_CACHE_TTL' => 60,
-    'WEB_PATH'      => 'http://localhost/',
-    'REL_WEB_URL'   => '/',
-    'PLUGINS_PATH'  => ABS_PATH . 'oc-content/plugins/',
-    'OC_ADMIN'      => false,
-    'OSC_DEBUG'     => false,
-) as $const => $value) {
-    if (!defined($const)) {
-        define($const, $value);
-    }
-}
-if (!function_exists('osc_base_url')) {
-    function osc_base_url($with_index = false)
-    {
-        return WEB_PATH . ($with_index ? 'index.php' : '');
-    }
-}
-if (!function_exists('osc_plugins_path')) {
-    function osc_plugins_path()
-    {
-        return PLUGINS_PATH;
-    }
-}
-require_once ABS_PATH . 'oc-includes/osclass/helpers/hPlugins.php';
-require_once ABS_PATH . 'oc-includes/osclass/helpers/hSanitize.php';
-require_once __DIR__ . '/../../lib/stubs.php';
-require_once ABS_PATH . 'oc-includes/osclass/helpers/hPreference.php';
-require_once ABS_PATH . 'oc-includes/osclass/helpers/hLocale.php';
-require_once ABS_PATH . 'oc-includes/osclass/helpers/hCache.php';
-require_once ABS_PATH . 'oc-includes/osclass/helpers/hUsers.php';
-require_once ABS_PATH . 'oc-includes/osclass/helpers/hSecurity.php';
-require_once ABS_PATH . 'oc-includes/osclass/helpers/hItems.php';
-require_once ABS_PATH . 'oc-includes/osclass/helpers/hHttpCache.php';
-require_once ABS_PATH . 'oc-includes/osclass/utils.php';
-require_once ABS_PATH . 'oc-includes/osclass/formatting.php';
-require_once ABS_PATH . 'oc-includes/osclass/helpers/hSearch.php';
-require_once ABS_PATH . 'oc-includes/osclass/helpers/hApi.php';
-
-$GLOBALS['al_upgrades'] = 0;
-if (!function_exists('osc_prime_item_upgrades')) {
-    function osc_prime_item_upgrades(array $items)
-    {
-        $GLOBALS['al_upgrades']++;
-    }
-}
-if (!function_exists('osc_remove_slash')) {
-    function osc_remove_slash($var)
-    {
-        return is_string($var) ? stripslashes($var) : $var;
-    }
-}
-if (!function_exists('osc_prune_array')) {
-    function osc_prune_array(&$input)
-    {
-        \mindstellar\utility\Utils::pruneArray($input);
-    }
-}
-if (!function_exists('osc_is_ssl')) {
-    function osc_is_ssl()
-    {
-        return false;
-    }
-}
 
 use mindstellar\api\ApiServices;
 use mindstellar\api\auth\UserRows;
@@ -117,7 +37,6 @@ use mindstellar\api\routing\Router;
 use mindstellar\api\schema\Definitions;
 use mindstellar\api\schema\Schema;
 use mindstellar\api\schema\Validator;
-use mindstellar\api\serializer\Links;
 use mindstellar\apikey\ApiKeys;
 use mindstellar\apikey\ApiSettings;
 use mindstellar\apikey\CredentialKind;
@@ -126,40 +45,6 @@ use mindstellar\apikey\Scopes;
 use mindstellar\listing\ListingStore;
 use mindstellar\model\ApiCredential;
 use mindstellar\utility\SystemClock;
-
-/** Links without the theme helpers. */
-final class TestLinks implements Links
-{
-    public function listing(array $item): string
-    {
-        return 'http://localhost/item/' . $item['pk_i_id'];
-    }
-
-    public function photo(array $resource, string $variant): string
-    {
-        return 'http://localhost/' . $resource['s_path'] . $resource['pk_i_id'] . ($variant === '' ? '' : '_' . $variant) . '.' . $resource['s_extension'];
-    }
-
-    public function user(int $id, string $username): string
-    {
-        return 'http://localhost/user/' . $id;
-    }
-
-    public function avatar(int $userId): string
-    {
-        return 'http://localhost/avatar/' . $userId;
-    }
-
-    public function api(string $path, ?string $version = null): string
-    {
-        return 'http://localhost/api/' . ($version ?? 'v1') . '/' . $path;
-    }
-
-    public function price(?int $micros, string $symbol, ?string $code = null): string
-    {
-        return number_format((int) $micros / 1000000, 2) . ' ' . $symbol;
-    }
-}
 
 /* ----------------------------------------------------------------------------
  * Fixture: Vehicles > Cars (with a custom field), Bikes, Boats (empty); one region and city;
@@ -172,7 +57,7 @@ seed_currency($admin);
 $country  = seed_country($admin, 'US', 'United States');
 $region   = seed_region($admin, $country, 'Alpha');
 $city     = seed_city($admin, $region, 'Aville', $country);
-$area     = seed_exec($admin, "INSERT INTO {$p}t_city_area (fk_i_city_id, s_name) VALUES (?, 'Downtown')", 'i', array($city));
+$area     = seed_city_area($admin, $city);
 $vehicles = seed_category($admin, 'Vehicles', null, $locale);
 $cars     = seed_category($admin, 'Cars', $vehicles, $locale);
 $bikes    = seed_category($admin, 'Bikes', $vehicles, $locale);
@@ -180,7 +65,7 @@ seed_category($admin, 'Boats', null, $locale);
 $seller   = seed_user($admin, 'seller', 'seller@example.test');
 $other    = seed_user($admin, 'other', 'other@example.test');
 $blocked  = seed_user($admin, 'blocked', 'blocked@example.test', 1, 0);
-$adminId  = seed_exec($admin, "INSERT INTO {$p}t_admin (s_name, s_username, s_password, s_email, b_moderator) VALUES ('A', 'a', ?, 'a@x.test', 0)", 's', array(str_repeat('x', 60)));
+$adminId  = seed_admin($admin);
 
 $fieldId = seed_exec($admin, "INSERT INTO {$p}t_meta_fields (s_name, s_slug, e_type, b_required, b_searchable, i_position) VALUES ('Colour', 'colour', 'TEXT', 0, 1, 1)", '', array());
 seed_exec($admin, "INSERT INTO {$p}t_meta_categories (fk_i_category_id, fk_i_field_id) VALUES (?, ?)", 'ii', array($cars, $fieldId));
@@ -193,7 +78,7 @@ for ($i = 0; $i < 25; $i++) {
     $admin->query("UPDATE {$p}t_item SET dt_pub_date = DATE_SUB('2026-10-01 12:00:00', INTERVAL $minutes MINUTE) WHERE pk_i_id = $id");
     $admin->query("UPDATE {$p}t_item_location SET fk_i_region_id = $region, s_region = 'Alpha', fk_i_city_id = $city, s_city = 'Aville' WHERE fk_i_item_id = $id");
     seed_photo($admin, $id, array('s_name' => 'p'));
-    seed_exec($admin, "INSERT INTO {$p}t_item_meta (fk_i_item_id, fk_i_field_id, s_value) VALUES (?, ?, ?)", 'iis', array($id, $fieldId, $i % 2 ? 'red' : 'blue'));
+    seed_item_meta($admin, $id, $fieldId, $i % 2 ? 'red' : 'blue');
     $live[] = $id;
 }
 $bike     = seed_item($admin, $bikes, $other, 'Racing bike', 800.0, 1, 1, $locale, $country);
@@ -208,12 +93,7 @@ $admin->query("UPDATE {$p}t_item SET dt_expiration = '2020-01-01 00:00:00' WHERE
 $admin->query("UPDATE {$p}t_item SET s_contact_phone = '555-0100', b_show_email = 0 WHERE pk_i_id = {$live[0]}");
 $admin->query("UPDATE {$p}t_user SET i_items = 30 WHERE pk_i_id = $seller");
 foreach (array(array(1, 1, 0), array(1, 1, 0), array(1, 1, 0), array(0, 1, 0), array(1, 1, 1)) as $n => [$active, $enabled, $isSpam]) {
-    seed_exec(
-        $admin,
-        "INSERT INTO {$p}t_item_comment (fk_i_item_id, dt_pub_date, s_title, s_author_name, s_author_email, s_body, b_enabled, b_active, b_spam) VALUES (?, NOW(), ?, 'Bo', 'bo@example.test', 'Hello', ?, ?, ?)",
-        'isiii',
-        array($live[0], 'Comment ' . $n, $enabled, $active, $isSpam)
-    );
+    seed_comment($admin, $live[0], array('s_title' => 'Comment ' . $n, 'b_enabled' => $enabled, 'b_active' => $active, 'b_spam' => $isSpam));
 }
 // Live cars, newest first, the id breaking ties: the order every created/desc page follows.
 $expectedOrder = array_map('intval', array_column(

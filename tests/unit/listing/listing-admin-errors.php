@@ -16,22 +16,10 @@
  * DB-free.  Usage: php tests/unit/listing/listing-admin-errors.php
  */
 
-define('ABS_PATH', dirname(__DIR__, 3) . '/');
-
 define('OSC_DEBUG', false); // the controller's destructor reads it
 
-require ABS_PATH . 'oc-includes/vendor/autoload.php';
+require_once __DIR__ . '/../../lib/boot.php';
 require_once __DIR__ . '/../../lib/harness.php';
-require_once __DIR__ . '/../../lib/stubs.php';
-
-function _m($text)
-{
-    return $text;
-}
-
-foreach (array('hLocale', 'hValidate') as $helper) {
-    require_once ABS_PATH . 'oc-includes/osclass/helpers/' . $helper . '.php';
-}
 
 use mindstellar\listing\ListingValidator;
 

@@ -13,9 +13,11 @@
  * Usage: php tests/models/api/api-webhooks.php
  */
 
+require_once __DIR__ . '/../../lib/boot.php';
 require_once __DIR__ . '/../../lib/harness.php';
 require_once __DIR__ . '/../../lib/api-doubles.php';
 require_once __DIR__ . '/../../lib/api-admin-kit.php';
+require_once __DIR__ . '/../../lib/seeds.php';
 
 if (api_admin_isolated(__FILE__)) {
     return;
@@ -412,12 +414,7 @@ foreach ($notLive as $label => $set) {
     $admin->query("UPDATE {$p}t_item SET $set WHERE pk_i_id = $hidden");
     pin('a ' . $label . ' listing sends its id and url only, marked not live', ['id' => $hidden, 'url' => 'http://localhost/item/' . $hidden, 'live' => false], $eventData($kit)->listing($hidden));
 }
-$commentRow = static function (int $active, int $enabled, int $spam) use ($admin, $p, $item): int {
-    $admin->query("INSERT INTO {$p}t_item_comment (fk_i_item_id, dt_pub_date, s_title, s_author_name, s_author_email, s_body, b_enabled, b_active, b_spam)
-        VALUES ($item, NOW(), 'Hi', 'Ann', 'ann@example.com', 'Pending text', $enabled, $active, $spam)");
-
-    return (int) $admin->insert_id;
-};
+$commentRow = static fn (int $active, int $enabled, int $spam): int => seed_comment($admin, $item, ['s_body' => 'Pending text', 'b_enabled' => $enabled, 'b_active' => $active, 'b_spam' => $spam]);
 $live = $commentRow(1, 1, 0);
 pin('a live comment sends the public comment', [$live, 'Pending text'], [$eventData($kit)->comment($live)['id'] ?? null, $eventData($kit)->comment($live)['body'] ?? null]);
 foreach (['pending' => [0, 1, 0], 'disabled' => [1, 0, 0], 'spam' => [1, 1, 1]] as $label => [$a, $e, $sp]) {
@@ -523,18 +520,6 @@ View::getInstance()->_erase('locales');
 $_SERVER['REMOTE_ADDR'] = '192.0.2.71';
 $heldParent = seed_category($admin, 'Vehicles', null, $locale);
 $heldCat    = seed_category($admin, 'Bikes', $heldParent, $locale);
-if (!function_exists('osc_item_url_from_item')) {
-    function osc_item_url_from_item($item = null, $locale = '')
-    {
-        return 'http://localhost/item/' . (int) (is_array($item) ? $item['pk_i_id'] : $item);
-    }
-}
-if (!function_exists('osc_format_price')) {
-    function osc_format_price($price, $symbol = null)
-    {
-        return (string) $price;
-    }
-}
 $seller  = seed_user($admin, 'heldseller', 'heldseller@example.test');
 $sActor  = Actor::user($seller, '192.0.2.71');
 $service = new ListingService();

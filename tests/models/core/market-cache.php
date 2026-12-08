@@ -16,13 +16,13 @@
  *         php tests/run-models.php market-cache    (as part of the suite)
  */
 
+require_once __DIR__ . '/../../lib/boot.php';
 require_once __DIR__ . '/../../lib/scratchdb.php';
 require_once __DIR__ . '/../../lib/harness.php';
 
 use mindstellar\database\Connection;
 
 $admin = scratchdb_session('osc_models_market_cache');
-require_once ABS_PATH . 'oc-includes/osclass/helpers/hKv.php';
 $prefs = DB_TABLE_PREFIX . 't_preference';
 $kv    = DB_TABLE_PREFIX . 't_key_value';
 $conn  = Connection::getInstance();

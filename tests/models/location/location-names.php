@@ -15,6 +15,7 @@
  *         php tests/run-models.php location-names
  */
 
+require_once __DIR__ . '/../../lib/boot.php';
 require_once __DIR__ . '/../../lib/scratchdb.php';
 require_once __DIR__ . '/../../lib/harness.php';
 
@@ -111,24 +112,8 @@ $sorted = $names2->translateList($list, 'city', 'city_id', 'city_name', 'de_DE')
 pin('a translated list is sorted by the shown name', ['Bonn', 'Köln'], array_column($sorted, 'city_name'));
 
 harness_section('Helper');
-if (!defined('OC_ADMIN')) {
-    define('OC_ADMIN', false);
-}
-if (!function_exists('osc_current_user_locale')) {
-    function osc_current_user_locale()
-    {
-        return 'de_DE';
-    }
-}
-if (!function_exists('osc_current_ui_locale')) {
-    function osc_current_ui_locale(): string
-    {
-        return osc_current_user_locale();
-    }
-}
 $currentLocale = osc_current_user_locale();
 $store->set('city', $cologne, $currentLocale, 'Köln');
-require_once ABS_PATH . 'oc-includes/osclass/helpers/hLocation.php';
 Container::root()->set(LocationNames::class, static fn () => new LocationNames($store));
 pin('osc_location_name() gives the current locale name', 'Köln', osc_location_name('city', $cologne, 'Cologne'));
 pin('osc_location_name() falls back for a place with no name', 'Nowhere', osc_location_name('city', 999999, 'Nowhere'));

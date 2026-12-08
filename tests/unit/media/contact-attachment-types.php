@@ -14,26 +14,10 @@
  * DB-free.  Usage: php tests/unit/media/contact-attachment-types.php
  */
 
-require_once __DIR__ . '/../../../oc-includes/vendor/autoload.php';
+require_once __DIR__ . '/../../lib/boot.php';
 require_once __DIR__ . '/../../lib/harness.php';
 
 use mindstellar\storage\UploadMimes;
-
-$GLOBALS['prefs'] = array();
-// Stands in for the preference table, so the real osc_get_int_preference() reads it.
-class Preference
-{
-    public static function getInstance(): self
-    {
-        return new self();
-    }
-
-    public function get($key, $section = 'osclass')
-    {
-        return $GLOBALS['prefs'][$key] ?? '';
-    }
-}
-require_once __DIR__ . '/../../../oc-includes/osclass/helpers/hPreference.php';
 
 $dir = sys_get_temp_dir() . '/osc-contact-attachment-' . getmypid();
 @mkdir($dir);
@@ -67,11 +51,11 @@ check('a file that is not there', !UploadMimes::isAllowedAttachment($dir . '/mis
 
 harness_section('the size limit');
 pin('the limit is 5 MB until the owner sets one', 5, UploadMimes::attachmentMaxMb());
-$GLOBALS['prefs']['attachment_max_mb'] = '0';
+osc_set_preference('attachment_max_mb', '0');
 pin('a zero limit is read as 1 MB, never as no attachments', 1, UploadMimes::attachmentMaxMb());
 $big = $file('big.txt', str_repeat("a line of text\n", 75000));
 check('a file over the limit is refused', !UploadMimes::isAllowedAttachment($big, 'big.txt'));
-$GLOBALS['prefs']['attachment_max_mb'] = '2';
+osc_set_preference('attachment_max_mb', '2');
 check('and taken once the limit is raised', UploadMimes::isAllowedAttachment($big, 'big.txt'));
 
 pin(

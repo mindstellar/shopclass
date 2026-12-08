@@ -14,28 +14,23 @@
  * told "validated" and then "hasn't been validated". It has to mark the listing validated
  * whether or not the admin has enabled it yet.
  *
- * DB-free.  Usage: php tests/unit/listing/item-activate-moderation.php
+ * Usage: php tests/unit/listing/item-activate-moderation.php
  */
 
 error_reporting(E_ALL & ~E_DEPRECATED);
 
-define('ABS_PATH', dirname(__DIR__, 3) . '/');
 define('OSC_DEBUG', false);
 
-require ABS_PATH . 'oc-includes/vendor/autoload.php';
+require_once __DIR__ . '/../../lib/boot.php';
 require_once __DIR__ . '/../../lib/harness.php';
+require_once __DIR__ . '/../../lib/scratchdb.php';
+
+scratchdb_session('osc_item_activate_moderation');
 
 $GLOBALS['hooks'] = array();
-
-function osc_run_hook($name)
-{
-    $GLOBALS['hooks'][] = $name;
-}
-
-function osc_item_is_counted(array $item): bool
-{
-    return false;
-}
+osc_add_hook('activate_item', static function () {
+    $GLOBALS['hooks'][] = 'activate_item';
+});
 
 /** An Item stand-in that records what activate() writes. */
 class FakeItemModel extends \Item

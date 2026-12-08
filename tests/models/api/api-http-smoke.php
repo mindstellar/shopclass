@@ -14,6 +14,7 @@
  * Usage: php tests/models/api/api-http-smoke.php
  */
 
+require_once __DIR__ . '/../../lib/boot.php';
 require_once __DIR__ . '/../../lib/harness.php';
 require_once __DIR__ . '/../../lib/api-admin-kit.php';
 
@@ -59,10 +60,7 @@ if (!Curl::available()) {
         ['api', 'api_cors_origins', 'https://app.example'],
         ['api', 'api_user_keys', '1'],
     ] as [$section, $name, $value]) {
-        $db->query("UPDATE {$p}t_preference SET s_value = '$value' WHERE s_section = '$section' AND s_name = '$name'");
-        if ($db->affected_rows === 0) {
-            seed_exec($db, "INSERT INTO {$p}t_preference VALUES (?, ?, ?, 'BOOLEAN')", 'sss', [$section, $name, $value]);
-        }
+        osc_set_preference($name, $value, $section, 'BOOLEAN');
     }
     // As the installer does: every migration counts as applied, so the site is not mid-upgrade.
     $ledger = \mindstellar\migration\MigrationRunner::forCore();
@@ -86,6 +84,7 @@ if (!Curl::available()) {
     });
     $root = rtrim(ABS_PATH, '/');
     file_put_contents($dir . 'router.php', '<?php
+define("UPLOADS_PATH", ' . var_export(UPLOADS_PATH, true) . ');
 $path = (string) parse_url($_SERVER["REQUEST_URI"], PHP_URL_PATH);
 if ($path !== "/" && is_file(' . var_export($root, true) . ' . $path)) {
     return false;
@@ -202,23 +201,25 @@ require ' . var_export($root . '/index.php', true) . ';
     $userKey = (new ApiKeys(new ApiCredential(), new Scopes(), new SystemClock()))
         ->create('key', 'smoke user', ['conversations:read'], KeyOwner::user($sue))->token();
     $mine    = ['Authorization: Bearer ' . $userKey];
-    $setPref = static function (string $name, string $value) use ($db, $p): void {
-        $db->query("UPDATE {$p}t_preference SET s_value = '$value' WHERE s_section = 'osclass' AND s_name = '$name'");
-        if ($db->affected_rows === 0 && (int) $db->query("SELECT COUNT(*) FROM {$p}t_preference WHERE s_section = 'osclass' AND s_name = '$name'")->fetch_row()[0] === 0) {
-            seed_exec($db, "INSERT INTO {$p}t_preference VALUES ('osclass', ?, ?, 'BOOLEAN')", 'ss', [$name, $value]);
-        }
-    };
-    $setPref('enabled_users', '1');
-    $setPref('enabled_messaging', '1');
+    osc_set_preference('enabled_users', '1');
+    osc_set_preference('enabled_messaging', '1');
     [$code, $head, $body] = $call('GET', '/api/v1/account/conversations', $mine);
     $json = json_decode($body, true);
     pin('messages on: 200 with an empty list and no unread', [200, [], 0], [$code, $json['data'] ?? null, $json['meta']['unread'] ?? null]);
     check('...as clean JSON', $clean($body), substr($body, 0, 300));
-    $setPref('enabled_messaging', '0');
+    osc_set_preference('enabled_messaging', '0');
     [$code, $head, $body] = $call('GET', '/api/v1/account/conversations', $mine);
     $json = json_decode($body, true);
     pin('messages off: 403 problem JSON feature_disabled', [403, 'application/problem+json', 'feature_disabled', true], [$code, explode(';', $head['content-type'] ?? '')[0], $json['code'] ?? null, str_contains((string) ($json['detail'] ?? ''), 'Messages')]);
     check('...with a clean body', $clean($body), substr($body, 0, 300));
+
+    harness_section('settings: the API loads no admin UI helpers');
+    $bossKey = ['Authorization: Bearer ' . api_admin_key($adminId)];
+    [$code, , $body] = $call('GET', '/api/v1/admin/settings', $bossKey);
+    $title           = json_decode($body, true)['data']['site_title'] ?? null;
+    pin('every settings screen it serves declares its fields', [200, true, true], [$code, is_string($title), $clean($body)]);
+    [$code, , $body] = $call('PATCH', '/api/v1/admin/settings', array_merge($bossKey, ['Content-Type: application/merge-patch+json']), '{"comments_per_page":7}');
+    pin('...and is saved', [200, 7], [$code, json_decode($body, true)['data']['comments_per_page'] ?? substr($body, 0, 300)]);
 
     $log = (string) @file_get_contents($dir . 'server.log');
     check('the server logged no PHP error', preg_match('/PHP (Warning|Notice|Deprecated|Fatal|Parse)/', $log) !== 1, $log);

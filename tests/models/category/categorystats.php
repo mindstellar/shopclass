@@ -37,56 +37,15 @@
  *    The cold/warm pair below is exercised exactly once, deliberately placed
  *    last, using its own dedicated fixture untouched by anything earlier.
  *
- * This model reaches Category::findByPrimaryKey()/findRootCategories()/
- * findSubcategories(), which in turn reach osc_cache_get()/osc_cache_set()
- * and osc_current_user_locale(). The cache helpers are real (hCache.php
- * below) because Category's own tree cache is part of what makes the query
- * costs pinned here deterministic; osc_base_url() and osc_plugins_path() are
- * stood in for, following the same reasoning tests/models/media/itemresource.php
- * already established: hDefines.php cannot be required here (it declares
- * osc_uploads_path() with no function_exists guard, and the shared
- * scratch-db bootstrap has always defined a stand-in for it before any model
- * test file loads), so both stand-ins are local, guarded, and return exactly
- * what the real helpers return in a test process (no filters, no plugins).
- *
  * Usage:  php tests/models/category/categorystats.php          (standalone, own scratch database)
  *         php tests/run-models.php categorystats      (as part of the suite)
  */
 
+require_once __DIR__ . '/../../lib/boot.php';
 require_once __DIR__ . '/../../lib/scratchdb.php';
 require_once __DIR__ . '/../../lib/harness.php';
 
 $admin = scratchdb_session('osc_models_categorystats');
-
-if (!defined('OSC_CACHE_TTL')) {
-    define('OSC_CACHE_TTL', 60);
-}
-if (!defined('WEB_PATH')) {
-    define('WEB_PATH', 'http://localhost/');
-}
-if (!defined('PLUGINS_PATH')) {
-    define('PLUGINS_PATH', ABS_PATH . 'oc-content/plugins/');
-}
-if (!defined('OC_ADMIN')) {
-    define('OC_ADMIN', false);
-}
-if (!function_exists('osc_base_url')) {
-    function osc_base_url($with_index = false)
-    {
-        return WEB_PATH . ($with_index ? 'index.php' : '');
-    }
-}
-if (!function_exists('osc_plugins_path')) {
-    function osc_plugins_path()
-    {
-        return PLUGINS_PATH;
-    }
-}
-
-require_once ABS_PATH . 'oc-includes/osclass/helpers/hPlugins.php';   // osc_add_hook, used by hCache at load
-require_once ABS_PATH . 'oc-includes/osclass/helpers/hPreference.php'; // osc_language
-require_once ABS_PATH . 'oc-includes/osclass/helpers/hLocale.php';     // osc_current_user_locale
-require_once ABS_PATH . 'oc-includes/osclass/helpers/hCache.php';
 
 $table = DB_TABLE_PREFIX . 't_category';
 

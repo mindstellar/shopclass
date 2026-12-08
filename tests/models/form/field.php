@@ -55,61 +55,11 @@
  *         php tests/run-models.php field       (as part of the suite)
  */
 
+require_once __DIR__ . '/../../lib/boot.php';
 require_once __DIR__ . '/../../lib/scratchdb.php';
 require_once __DIR__ . '/../../lib/harness.php';
-// Field's constructor resolves the current locale through
-// osc_current_user_locale() -> osc_language(); with no session and no
-// preferences seeded these resolve to the empty locale code, which is all this
-// model needs. These are the real helpers, not stand-ins.
-require_once __DIR__ . '/../../../oc-includes/osclass/helpers/hLocale.php';
-require_once __DIR__ . '/../../../oc-includes/osclass/helpers/hPreference.php';
 
 $admin = scratchdb_session('osc_models_field');
-
-// findIDSearchableByCategories() constructs Category::getInstance()
-// unconditionally (even for numeric ids), and Category's constructor builds its
-// tree cache through hDefines/hCache helpers the harness cannot load
-// (hDefines.php redeclares osc_uploads_path() unguarded, per amendment R). Guard
-// a local stand-in for each: osc_base_url() only feeds a cache key, and forcing
-// every cache lookup to miss makes Category re-query t_category, which is exactly
-// the behaviour a characterization fixture wants.
-if (!function_exists('osc_base_url')) {
-    function osc_base_url($add_index = false)
-    {
-        return 'http://localhost/';
-    }
-}
-if (!function_exists('osc_cache_get')) {
-    function osc_cache_get($key, &$found = null)
-    {
-        $found = false;
-
-        return false;
-    }
-}
-if (!function_exists('osc_cache_category_generation')) {
-    function osc_cache_category_generation()
-    {
-        return 0;
-    }
-}
-if (!function_exists('osc_cache_set')) {
-    function osc_cache_set($key, $value, $expiration = 0)
-    {
-        return false;
-    }
-}
-
-// Category::__construct() reads OC_ADMIN unguarded (Field's own constructor
-// guards it with defined()). findIDSearchableByCategories() resolves non-numeric
-// ids through Category::getInstance(), so the constant has to exist. false is the
-// non-admin (public) context, matching this harness's locale resolution.
-if (!defined('OC_ADMIN')) {
-    define('OC_ADMIN', false);
-}
-if (!defined('OSC_CACHE_TTL')) {
-    define('OSC_CACHE_TTL', 0);
-}
 
 $fieldsTbl = DB_TABLE_PREFIX . 't_meta_fields';
 $metaCat   = DB_TABLE_PREFIX . 't_meta_categories';

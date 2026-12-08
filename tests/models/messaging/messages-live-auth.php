@@ -18,6 +18,7 @@
  *         php tests/run-models.php messages-live-auth  (as part of the suite)
  */
 
+require_once __DIR__ . '/../../lib/boot.php';
 require_once __DIR__ . '/../../lib/harness.php';
 require_once __DIR__ . '/../../lib/api-admin-kit.php';
 
@@ -31,9 +32,6 @@ use mindstellar\live\LivePublisher;
 use mindstellar\live\NullPublisher;
 
 $admin = api_admin_boot('osc_models_messages_live_auth');
-require_once ABS_PATH . 'oc-includes/osclass/helpers/hSecurity.php';
-require_once ABS_PATH . 'oc-includes/osclass/helpers/hUsers.php';
-require_once ABS_PATH . 'oc-includes/classes/core/utility/AjaxResponse.php';
 
 $set = static function (string $key, string $value): void {
     Preference::getInstance()->replace($key, $value);
@@ -60,19 +58,6 @@ final class LaNchan implements LivePublisher
     }
 }
 
-/** The front base controller, stubbed: the action is called directly. */
-class BaseModel
-{
-    protected $ajax = false;
-
-    protected function isXhrRequest(): bool
-    {
-        return strtolower((string) Params::getServerParam('HTTP_X_REQUESTED_WITH')) === 'xmlhttprequest';
-    }
-}
-
-require_once ABS_PATH . 'oc-includes/osclass/classes/controller/CWebAjax.php';
-
 /** Sign a user in for this request, or sign out with null. */
 function la_sign_in(?int $userId): void
 {
@@ -88,7 +73,7 @@ function la_auth(?string $channel, array $get = array()): array
     $_GET     = array('page' => 'ajax', 'action' => 'messages_live_auth') + $get;
     $_POST    = array();
     $_REQUEST = $_GET;
-    $server   = array('REQUEST_METHOD' => 'GET', 'REMOTE_ADDR' => '127.0.0.1');
+    $server   = array('REQUEST_METHOD' => 'GET', 'REMOTE_ADDR' => '127.0.0.1', 'HTTP_HOST' => 'localhost');
     unset($_SERVER['HTTP_X_CHANNEL_ID']);
     if ($channel !== null) {
         $server['HTTP_X_CHANNEL_ID'] = $channel;
@@ -96,11 +81,8 @@ function la_auth(?string $channel, array $get = array()): array
     $_SERVER = $server + $_SERVER;
     Params::init();
     http_response_code(200);
-    $ajax = (new ReflectionClass('CWebAjax'))->newInstanceWithoutConstructor();
-    $run  = new ReflectionMethod('CWebAjax', 'messagesLiveAuth');
-    $run->setAccessible(true);
     ob_start();
-    $run->invoke($ajax);
+    (new CWebAjax())->doModel();
     $body = (string) ob_get_clean();
 
     return array((int) http_response_code(), $body);

@@ -18,7 +18,6 @@
 
 declare(strict_types=1);
 
-define('ABS_PATH', dirname(__DIR__, 3) . '/');
 define('OC_ADMIN', true);
 
 require_once __DIR__ . '/../../lib/harness.php';

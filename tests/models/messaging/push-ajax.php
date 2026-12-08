@@ -18,6 +18,7 @@
  *         php tests/run-models.php push-ajax  (as part of the suite)
  */
 
+require_once __DIR__ . '/../../lib/boot.php';
 require_once __DIR__ . '/../../lib/harness.php';
 require_once __DIR__ . '/../../lib/api-admin-kit.php';
 
@@ -34,15 +35,9 @@ use mindstellar\security\AddressGuard;
 use mindstellar\utility\Clock;
 use mindstellar\utility\Curl;
 
-$GLOBALS['paBase'] = 'https://example.com/';
-
-/** The site address the in-process requests see. */
-if (!function_exists('osc_base_url')) {
-    function osc_base_url($with_index = false)
-    {
-        return $GLOBALS['paBase'] . ($with_index ? 'index.php' : '');
-    }
-}
+$GLOBALS['paBase']    = 'https://example.com/';
+$_SERVER['HTTP_HOST'] = 'example.com';
+osc_add_filter('base_url', static fn (string $url): string => $GLOBALS['paBase'] . substr($url, strlen(WEB_PATH)));
 
 // Registered before the scratch database's own clean-up, so the CSRF section can still read it.
 register_shutdown_function(static function (): void {
@@ -51,9 +46,6 @@ register_shutdown_function(static function (): void {
     }
 });
 $admin = api_admin_boot('osc_models_push_ajax');
-require_once ABS_PATH . 'oc-includes/osclass/helpers/hSecurity.php';
-require_once ABS_PATH . 'oc-includes/osclass/helpers/hUsers.php';
-require_once ABS_PATH . 'oc-includes/classes/core/utility/AjaxResponse.php';
 $p = DB_TABLE_PREFIX;
 
 // An installed site, so the HTTP section can serve real requests from the same database.
@@ -75,24 +67,8 @@ final class PaClock implements Clock
     }
 }
 
-/** The front base controller, stubbed: each action is called directly. */
-class BaseModel
-{
-    protected $ajax = false;
-
-    protected function isXhrRequest(): bool
-    {
-        return strtolower((string) Params::getServerParam('HTTP_X_REQUESTED_WITH')) === 'xmlhttprequest';
-    }
-}
-
-require_once ABS_PATH . 'oc-includes/osclass/classes/controller/CWebAjax.php';
-
-$set = static function (string $key, string $value) use ($admin, $p): void {
-    if ((int) $admin->query("SELECT COUNT(*) FROM {$p}t_preference WHERE s_section = 'osclass' AND s_name = '" . $admin->real_escape_string($key) . "'")->fetch_row()[0] === 0) {
-        seed_exec($admin, "INSERT INTO {$p}t_preference VALUES ('osclass', ?, ?, 'BOOLEAN')", 'ss', [$key, $value]);
-    }
-    Preference::getInstance()->replace($key, $value);
+$set = static function (string $key, string $value): void {
+    osc_set_preference($key, $value);
     scratchdb_forget_cache();
     osc_reset_preferences();
 };
@@ -106,29 +82,17 @@ function pa_sign_in(?int $userId): void
     osc_is_web_user_logged_in();
 }
 
-/** The CSRF fields the opt-in form posts, for whoever is signed in now. */
-function pa_csrf(): array
-{
-    $csrf = new \mindstellar\security\Csrf();
-
-    return array('CSRFName' => $csrf->getCsrfTokenName(), 'CSRFToken' => $csrf->getCsrfTokenValue());
-}
-
 /** One push action: [status, decoded JSON or the raw body]. */
 function pa_call(string $action, string $method, array $fields = array()): array
 {
-    $map = array('push_worker' => 'pushWorker', 'push_subscribe' => 'pushSubscribe', 'push_unsubscribe' => 'pushUnsubscribe', 'push_status' => 'pushStatus');
     $_GET     = array('page' => 'ajax', 'action' => $action) + ($method === 'GET' ? $fields : array());
     $_POST    = $method === 'POST' ? $fields : array();
     $_REQUEST = $_GET + $_POST;
     $_SERVER  = array('REQUEST_METHOD' => $method, 'REMOTE_ADDR' => '10.0.0.9', 'HTTP_USER_AGENT' => 'Mozilla/5.0 Chrome/130.0 Safari/537.36', 'HTTP_X_REQUESTED_WITH' => $GLOBALS['pa_xhr'] ?? 'XMLHttpRequest') + $_SERVER;
     Params::init();
     http_response_code(200);
-    $ajax = (new ReflectionClass('CWebAjax'))->newInstanceWithoutConstructor();
-    $run  = new ReflectionMethod('CWebAjax', $map[$action]);
-    $run->setAccessible(true);
     ob_start();
-    $run->invoke($ajax);
+    (new CWebAjax())->doModel();
     $body = (string) ob_get_clean();
     $json = json_decode($body, true);
 
@@ -154,7 +118,7 @@ $worker = (string) file_get_contents(ABS_PATH . 'oc-includes/assets/osclass/push
 harness_section('push off: 404');
 pa_sign_in($me);
 foreach (array('push_worker' => 'GET', 'push_subscribe' => 'POST', 'push_unsubscribe' => 'POST', 'push_status' => 'GET') as $action => $method) {
-    pin("$action signed in is 404", 404, $status(pa_call($action, $method, array('endpoint' => $ep) + pa_csrf())));
+    pin("$action signed in is 404", 404, $status(pa_call($action, $method, array('endpoint' => $ep) + test_csrf_fields())));
 }
 pa_sign_in(null);
 pin('the worker for a guest is 404 too', array(404, ''), pa_call('push_worker', 'GET'));
@@ -185,11 +149,11 @@ $GLOBALS['paBase'] = 'https://example.com/';
 
 harness_section('subscribe');
 foreach (array('http://' => 'http://fcm.googleapis.com/fcm/send/abc', 'loopback' => 'https://127.0.0.1/x', 'empty' => '') as $label => $bad) {
-    $r = pa_call('push_subscribe', 'POST', array('endpoint' => $bad) + pa_csrf());
+    $r = pa_call('push_subscribe', 'POST', array('endpoint' => $bad) + test_csrf_fields());
     pin("$label is 422 invalid", array(422, 'invalid', true), array($r[0], $r[1]['error'] ?? null, ($r[1]['msg'] ?? '') !== ''));
 }
 pin('no row for a refused endpoint', 0, $rows());
-$r = pa_call('push_subscribe', 'POST', array('endpoint' => $ep) + pa_csrf());
+$r = pa_call('push_subscribe', 'POST', array('endpoint' => $ep) + test_csrf_fields());
 pin('a valid endpoint: ok and the browser id', array(200, array('ok' => true, 'id' => PushSubscriptions::browserId($ep))), $r);
 pin('one row, under the user and browser', 1, $rows());
 $row = $kv->get('push', $me . ':' . PushSubscriptions::browserId($ep));
@@ -206,12 +170,12 @@ pin('and the expiry moved on', $before + 3600, (int) $kv->get('push', $me . ':' 
 pin('another endpoint is not active', array(200, array('active' => false)), pa_call('push_status', 'GET', array('endpoint' => $ep . 'x')));
 pa_sign_in($other);
 pin('another user with the same endpoint: not active (rows are per user)', array(200, array('active' => false)), pa_call('push_status', 'GET', array('endpoint' => $ep)));
-pa_call('push_unsubscribe', 'POST', array('endpoint' => $ep) + pa_csrf());
+pa_call('push_unsubscribe', 'POST', array('endpoint' => $ep) + test_csrf_fields());
 pin('their unsubscribe leaves the first user\'s row', 1, $rows());
 
 harness_section('unsubscribe');
 pa_sign_in($me);
-pin('ok', array(200, array('ok' => true)), pa_call('push_unsubscribe', 'POST', array('endpoint' => $ep) + pa_csrf()));
+pin('ok', array(200, array('ok' => true)), pa_call('push_unsubscribe', 'POST', array('endpoint' => $ep) + test_csrf_fields()));
 pin('the row is gone', 0, $rows());
 pin('status is now off', array(200, array('active' => false)), pa_call('push_status', 'GET', array('endpoint' => $ep)));
 
@@ -246,6 +210,7 @@ if (!Curl::available() || $port === 0) {
     });
     $root = rtrim(ABS_PATH, '/');
     file_put_contents($dir . 'router.php', '<?php
+define("UPLOADS_PATH", ' . var_export(UPLOADS_PATH, true) . ');
 $_SERVER["SCRIPT_NAME"] = $_SERVER["PHP_SELF"] = "/index.php";
 $_SERVER["SCRIPT_FILENAME"] = ' . var_export($root . '/index.php', true) . ';
 chdir(' . var_export($root, true) . ');

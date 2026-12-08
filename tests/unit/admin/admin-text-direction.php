@@ -17,63 +17,14 @@
 
 declare(strict_types=1);
 
-define('ABS_PATH', dirname(__DIR__, 3) . '/');
 define('OC_ADMIN', true);
-require_once ABS_PATH . 'oc-includes/vendor/autoload.php';
+
+require_once __DIR__ . '/../../lib/boot.php';
 require_once __DIR__ . '/../../lib/harness.php';
-require_once ABS_PATH . 'oc-includes/osclass/helpers/hLocale.php';
 
-function osc_admin_language()
-{
-    return 'en_US';
-}
-function osc_get_preference($key, $section = 'osclass')
-{
-    return '';
-}
-function osc_logged_admin_id()
-{
-    return 1;
-}
-function osc_esc_html($s)
-{
-    return htmlspecialchars((string) $s, ENT_QUOTES);
-}
-
-// What the shells call besides the locale helpers; their output does not matter here.
-foreach (array('osc_admin_base_url', 'osc_admin_breadcrumb', 'osc_api_admin_session_meta', 'osc_asset_url_versioned', 'osc_assets_url', 'osc_base_url', 'osc_csrf_token_url', 'osc_current_admin_theme_js_url', 'osc_current_admin_theme_styles_url', 'osc_draw_admin_menu', 'osc_logged_admin_email', 'osc_logged_admin_name', 'osc_logged_admin_username', 'osc_page_title', 'osc_run_hook', 'osc_show_flash_message') as $fn) {
-    if (!function_exists($fn)) {
-        eval('function ' . $fn . '() { return ""; }');
-    }
-}
-function osc_admin_base_path()
-{
-    return __DIR__ . '/../../lib/';
-}
-function __($s)
-{
-    return $s;
-}
-function _e($s)
-{
-    echo $s;
-}
-function osc_apply_filter($hook, $value = '')
-{
-    return $value;
-}
-function osc_is_moderator()
-{
-    return true;
-}
-if (!defined('OSCLASS_VERSION')) {
-    define('OSCLASS_VERSION', '7.1.0');
-}
-
-$row = static fn (string $code, string $dir): array => array('pk_c_code' => $code, 's_direction' => $dir);
-View::getInstance()->_exportVariableToView('login_admin_form', 'empty-template.php');
-View::getInstance()->_exportVariableToView('adminLocales', array($row('ar_SA', 'rtl'), $row('en_US', 'ltr')));
-View::getInstance()->_exportVariableToView('locales', array($row('ar_SA', 'rtl'), $row('en_US', 'ltr')));
+test_sign_in_admin(1);
+test_locales(array('en_US', array('pk_c_code' => 'ar_SA', 's_direction' => 'rtl')));
+View::getInstance()->_exportVariableToView('login_admin_form', 'gui/login.php');
 
 /** The <html> tag a shell prints, from the real template. The page below <head> needs the whole admin, so its first error ends the render. */
 function html_tag(string $file): string

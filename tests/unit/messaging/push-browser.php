@@ -16,8 +16,6 @@
  * Usage: php tests/unit/messaging/push-browser.php
  */
 
-define('ABS_PATH', dirname(__DIR__, 3) . '/');
-
 require_once __DIR__ . '/../../lib/harness.php';
 require_once __DIR__ . '/../../lib/push-optin-render.php';
 
@@ -67,10 +65,10 @@ $r = is_array($r) ? $r : array();
 preg_match('/data-worker-url="([^"]*)"/', $stage, $wm);
 $workerUrl = html_entity_decode($wm[1] ?? '', ENT_QUOTES);
 $scope     = 'https://example.test/sub/';
-$inbox     = 'https://example.test/sub/user/messages';
+$inbox     = 'https://example.test/sub/index.php?page=messages';
 $on        = 'Stop notifying this device';
 $off       = 'Notify me on this device';
-$csrf      = array('CSRFName' => 'test-name', 'CSRFToken' => 'test-token');
+$csrf      = test_csrf_fields();
 
 harness_section('the page script');
 pin('an unsupported browser keeps the form hidden and asks nothing', array('hidden' => true, 'fetches' => 0),

@@ -13,17 +13,14 @@
  * Usage: php tests/models/api/api-row-versions.php
  */
 
-require_once __DIR__ . '/../../lib/scratchdb.php';
+require_once __DIR__ . '/../../lib/boot.php';
+require_once __DIR__ . '/../../lib/seeds.php';
 require_once __DIR__ . '/../../lib/harness.php';
 
 use mindstellar\api\http\RowVersions;
 use mindstellar\apikey\Credential;
 use mindstellar\apikey\CredentialKind;
 use mindstellar\database\Connection;
-
-if (!defined('OSC_CSRF_SECRET')) {
-    define('OSC_CSRF_SECRET', 'row-versions-test-secret');
-}
 
 $admin    = scratchdb_session('osc_models_api_row_versions');
 $p        = DB_TABLE_PREFIX;
@@ -61,7 +58,7 @@ pin('a listing\'s version is one query, not one per table', 1, harness_query_cou
 pin('the account\'s too', 1, harness_query_count(static fn () => $versions->version('account', [], $owner)));
 pin('an owner check still refuses another user\'s listing', null, $versions->version('listings/{id}', ['id' => (string) $item], new Credential(CredentialKind::KEY, [], $user + 1), false, true));
 check('an owner check lets the owner through', $versions->version('listings/{id}', ['id' => (string) $item], $owner, false, true) !== null);
-$admin->query("INSERT INTO {$p}t_alerts (s_email, fk_i_user_id, s_search, b_active, e_type, dt_date) VALUES ('tester@example.test', $user, 'x', 1, 'DAILY', NOW())");
+seed_alert($admin, 'tester@example.test', array('fk_i_user_id' => $user));
 $alert = (int) $admin->insert_id;
 $admin->query("INSERT INTO {$p}t_api_credential (e_kind, s_token_id, s_secret_hash, s_name, s_scopes, fk_i_user_id, dt_created) VALUES ('key', 'rowversionstest1', '" . str_repeat('a', 64) . "', 'Row versions', 'account:write', $user, NOW())");
 $apiKey   = (int) $admin->insert_id;
@@ -84,7 +81,7 @@ foreach (RowVersions::COLUMNS as $table => $columns) {
 
 harness_section('every member change');
 $admin->query('SET FOREIGN_KEY_CHECKS = 0');
-$admin->query("INSERT INTO {$p}t_item_meta (fk_i_item_id, fk_i_field_id, s_value, s_multi) VALUES ($item, 1, 'red', '')");
+seed_item_meta($admin, $item, 1, 'red');
 $admin->query("INSERT INTO {$p}t_user_description (fk_i_user_id, fk_c_locale_code, s_info) VALUES ($user, 'en_US', 'About me')");
 $photoA = seed_photo($admin, $item, ['s_name' => 'a']);
 $sweep = static function (string $table, string $where, string $join, callable $read) use ($admin, $p): array {
@@ -139,7 +136,7 @@ pin('a row of another owner type with the same id does not', [$before, $before],
 pin('every hashed t_user column changes the account\'s version', [], $sweep('t_user', "pk_i_id = $user", 'pk_i_id', $accountVersion));
 pin('every t_user_description column does', [], $sweep('t_user_description', "fk_i_user_id = $user", 'fk_i_user_id', $accountVersion));
 $before = $listingVersion();
-$admin->query("INSERT INTO {$p}t_item_meta (fk_i_item_id, fk_i_field_id, s_value, s_multi) VALUES ($item, 2, 'blue', '')");
+seed_item_meta($admin, $item, 2, 'blue');
 $added = $listingVersion();
 $admin->query("DELETE FROM {$p}t_item_meta WHERE fk_i_item_id = $item AND fk_i_field_id = 2");
 pin('adding a child row changes it, removing it changes it back', [true, $before], [$added !== $before, $listingVersion()]);

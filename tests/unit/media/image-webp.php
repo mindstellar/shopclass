@@ -16,37 +16,11 @@
  * Usage: php tests/unit/media/image-webp.php
  */
 
-define('ABS_PATH', dirname(__DIR__, 3) . '/');
-
-require ABS_PATH . 'oc-includes/vendor/autoload.php';
+require_once __DIR__ . '/../../lib/boot.php';
 require_once __DIR__ . '/../../lib/harness.php';
-require_once __DIR__ . '/../../lib/stubs.php';
+require_once __DIR__ . '/../../lib/image-engine.php';
 
-$GLOBALS['imagick'] = false;
-function osc_use_imagick()
-{
-    return $GLOBALS['imagick'];
-}
-
-function osc_force_aspect_image()
-{
-    return false;
-}
-
-function osc_get_preference($key, $section = 'osclass')
-{
-    return '';
-}
-
-if (!class_exists('Plugins')) {
-    class Plugins
-    {
-        public static function applyFilter($name, $value)
-        {
-            return $value;
-        }
-    }
-}
+test_image_engine(false);
 
 $dir = sys_get_temp_dir() . '/osc-image-webp-' . getmypid();
 @mkdir($dir);
@@ -80,7 +54,7 @@ if ($engines === array()) {
 }
 
 foreach ($engines as $engine => $imagick) {
-    $GLOBALS['imagick'] = $imagick;
+    test_image_engine($imagick);
     harness_section($engine);
 
     $webp = ImageProcessing::fromFile($dir . '/alpha.webp');

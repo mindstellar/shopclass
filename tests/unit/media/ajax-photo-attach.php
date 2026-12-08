@@ -20,62 +20,28 @@
  * Two things now have to hold: the name is a bare filename, and it was staged under this
  * form's own upload token.
  *
- * DB-free: the staging table is stood in.  Usage: php tests/unit/media/ajax-photo-attach.php
+ * The staging table is a scratch database.  Usage: php tests/unit/media/ajax-photo-attach.php
  */
 
 error_reporting(E_ALL & ~E_DEPRECATED);
 
-define('ABS_PATH', dirname(__DIR__, 3) . '/');
+$_COOKIE['oc_upload'] = md5('this-form');
 
-require ABS_PATH . 'oc-includes/vendor/autoload.php';
+require_once __DIR__ . '/../../lib/boot.php';
 require_once __DIR__ . '/../../lib/harness.php';
+require_once __DIR__ . '/../../lib/scratchdb.php';
 
-$tmpDir = sys_get_temp_dir() . '/ajax-attach-' . getmypid() . '/';
+use mindstellar\auth\Actor;
+use mindstellar\listing\ListingInput;
+use mindstellar\listing\UploadTmpStore;
+
+scratchdb_session('osc_ajax_photo_attach');
+$tmpDir = osc_content_path();
 @mkdir($tmpDir . 'uploads/temp/', 0777, true);
-
-function osc_content_path()
-{
-    return $GLOBALS['contentPath'];
-}
-
-function osc_upload_token()
-{
-    return $GLOBALS['token'];
-}
-
-function osc_max_images_per_item()
-{
-    return $GLOBALS['maxImages'] ?? 4;
-}
-
-$GLOBALS['contentPath'] = $tmpDir;
-$GLOBALS['token']       = 'this-form';
-$GLOBALS['maxImages']   = 4;
-
-/** Stands in for the staging table: file => the token it was uploaded under. */
-class ItemTmpUpload
-{
-    public static array $staged = array();
-
-    public static function getInstance(): self
-    {
-        return new self();
-    }
-
-    public static function newInstance(): self
-    {
-        return self::getInstance();
-    }
-
-    public function belongsToToken($token, $file)
-    {
-        return ((string)$token !== '' && (string)$file !== '')
-            && (self::$staged[(string)$file] ?? null) === (string)$token;
-    }
-}
+osc_set_preference('numImages@items', '4');
 
 /**
- * The guard as ListingInput applies it, reading the same source so the two cannot drift.
+ * The names a post would attach, from the real request reader.
  *
  * @param array $ajaxPhotos
  *
@@ -83,25 +49,17 @@ class ItemTmpUpload
  */
 function attach(array $ajaxPhotos): array
 {
-    $photos = array('name' => array(), 'type' => array(), 'tmp_name' => array(), 'error' => array(), 'size' => array());
-    $aItem  = array('photos' => $photos);
+    $build = new ReflectionMethod(ListingInput::class, 'build');
+    $item  = $build->invoke(null, array('ajax_photos' => $ajaxPhotos), Actor::guest('192.0.2.1'), true, array());
 
-    $src = file_get_contents(ABS_PATH . 'oc-includes/classes/listing/ListingInput.php');
-    if (!preg_match('/\n        if \(is_array\(\$ajax_photos\).*?\n        \}\n/s', $src, $m)) {
-        fwrite(STDERR, "Could not find the attach block in ListingInput.php\n");
-        exit(1);
-    }
-    $ajax_photos = $ajaxPhotos;
-    eval($m[0]);
-
-    return $aItem['photos']['name'];
+    return $item['photos']['name'] ?? array();
 }
 
 /** Put a file in uploads/temp/ and say who staged it. */
 $stage = static function (string $name, ?string $token) use ($tmpDir): void {
     file_put_contents($tmpDir . 'uploads/temp/' . $name, 'x');
     if ($token !== null) {
-        ItemTmpUpload::$staged[$name] = $token;
+        UploadTmpStore::stage(md5($token), md5($name), $name, time());
     }
 };
 
@@ -147,10 +105,10 @@ pin(
 
 // Zero is the setting's word for unlimited, and it used to clamp to one -- so a site that
 // had turned the cap off attached the first photo and dropped the rest without saying so.
-$GLOBALS['maxImages'] = 0;
+osc_set_preference('numImages@items', '0');
 check('a zero cap attaches more than one', count(attach(array_fill(0, 12, 'mine.jpg'))) === 12);
 check('and is still bounded', count(attach(array_fill(0, 500, 'mine.jpg'))) === 100);
-$GLOBALS['maxImages'] = 4;
+osc_set_preference('numImages@items', '4');
 
 harness_section('The order chooses the cover');
 
@@ -184,8 +142,5 @@ pin(
 
 array_map('unlink', glob($tmpDir . 'uploads/temp/*'));
 @unlink($tmpDir . 'outside.jpg');
-@rmdir($tmpDir . 'uploads/temp');
-@rmdir($tmpDir . 'uploads');
-@rmdir($tmpDir);
 
 exit(harness_result());

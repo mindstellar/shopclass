@@ -14,14 +14,8 @@
  * Usage:  php tests/unit/install/install-category-data.php
  */
 
+require_once __DIR__ . '/../../lib/boot.php';
 require_once __DIR__ . '/../../lib/harness.php';
-
-if (!function_exists('__')) {
-    function __($s)
-    {
-        return $s;
-    }
-}
 
 $dir = __DIR__ . '/../../../oc-includes/osclass/installer/data/';
 $expect = array('classifieds' => array(13, 90), 'shop' => array(10, 40));

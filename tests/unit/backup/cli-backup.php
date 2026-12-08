@@ -18,15 +18,14 @@
  * Needs a database (the scratch container by default). Usage:  php tests/unit/backup/cli-backup.php
  */
 
+require_once __DIR__ . '/../../lib/boot.php';
 require_once __DIR__ . '/../../lib/scratchdb.php';
 require_once __DIR__ . '/../../lib/harness.php';
 
 $scratch = 'osc_cli_backup_' . getmypid();
 $admin   = scratchdb_session($scratch);
 
-require_once __DIR__ . '/../../lib/stubs.php';
 require_once __DIR__ . '/../../lib/fake-s3.php';
-require_once ABS_PATH . 'oc-includes/osclass/helpers/hMaintenance.php';
 
 use mindstellar\backup\BackupBucket;
 use mindstellar\backup\BackupStore;
@@ -247,6 +246,7 @@ $bucket = new S3Storage(array(
     'http'       => new MockHttpClient(new MockResponse('', array('http_code' => 403))),
 ));
 BackupBucket::use($bucket);
+BackupBucket::useBase('');
 
 list($code, , $err) = backup_cli('create', array('what' => 'database', 'to' => 's3'));
 pin('with no site address set, --to=s3 is refused', 1, $code);

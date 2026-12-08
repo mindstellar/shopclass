@@ -16,34 +16,11 @@
  * DB-free. Usage:  php tests/unit/mail/phpmailer-smtp-timeout.php
  */
 
-if (!defined('ABS_PATH')) {
-    define('ABS_PATH', dirname(__DIR__, 3) . DIRECTORY_SEPARATOR);
-}
-if (!defined('OSCLASS_VERSION')) {
-    define('OSCLASS_VERSION', '0');
-}
-
-require_once __DIR__ . '/../../../oc-includes/vendor/autoload.php';
+require_once __DIR__ . '/../../lib/boot.php';
 require_once __DIR__ . '/../../lib/harness.php';
 
-if (!function_exists('osc_apply_filter')) {
-    /**
-     * @param string $tag
-     * @param mixed  $value
-     *
-     * @return mixed
-     */
-    function osc_apply_filter($tag, $value)
-    {
-        if ($tag === 'phpmailer_smtp_timeout' && isset($GLOBALS['osc_test_smtp_timeout'])) {
-            return $GLOBALS['osc_test_smtp_timeout'];
-        }
-
-        return $value;
-    }
-}
-
-require_once __DIR__ . '/../../../oc-includes/osclass/utils.php';
+// A filter that answers with whatever the test has set, as a plugin would.
+osc_add_filter('phpmailer_smtp_timeout', static fn ($value) => $GLOBALS['osc_test_smtp_timeout'] ?? $value);
 
 use PHPMailer\PHPMailer\PHPMailer;
 

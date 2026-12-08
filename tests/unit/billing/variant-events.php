@@ -18,12 +18,7 @@
 
 declare(strict_types=1);
 
-error_reporting(E_ALL & ~E_DEPRECATED);
-
-define('ABS_PATH', dirname(__DIR__, 3) . '/');
-
-require_once ABS_PATH . 'oc-includes/vendor/autoload.php';
-require_once ABS_PATH . 'oc-includes/osclass/classes/Plugins.php';
+require_once __DIR__ . '/../../lib/boot.php';
 require_once __DIR__ . '/../../lib/harness.php';
 
 use mindstellar\container\Container;
@@ -32,13 +27,6 @@ use mindstellar\listing\event\VariantPriceChanged;
 use mindstellar\listing\event\VariantStockChanged;
 use mindstellar\widgets\event\CustomiserPublished;
 use mindstellar\widgets\WidgetRegistry;
-
-if (!function_exists('osc_plugins_path')) {
-    function osc_plugins_path()
-    {
-        return '/plugins/';
-    }
-}
 
 harness_reset_container();
 

@@ -15,17 +15,12 @@
  * DB-free.  Usage:  php tests/unit/theme/theme-info.php
  */
 
-require_once __DIR__ . '/../../../oc-includes/vendor/autoload.php';
+require_once __DIR__ . '/../../lib/boot.php';
 require_once __DIR__ . '/../../lib/harness.php';
 
-function osc_themes_path()
-{
-    return $GLOBALS['themesDir'];
-}
-
-$GLOBALS['themesDir'] = sys_get_temp_dir() . '/osc-theme-info-' . bin2hex(random_bytes(4)) . '/';
-mkdir($GLOBALS['themesDir'] . 'demo', 0777, true);
-$index = $GLOBALS['themesDir'] . 'demo/index.php';
+$themesDir = osc_themes_path();
+mkdir($themesDir . 'demo');
+$index = $themesDir . 'demo/index.php';
 file_put_contents($index, "<?php\n/*\nTheme Name: Demo\nVersion: 1.0\n*/\n");
 // A fixed mtime, so a clock tick between the two writes cannot change the cache key.
 $mtime = 1700000000;
@@ -46,16 +41,12 @@ pin('a missing theme is false', false, $themes->loadThemeInfo('nope'));
 
 harness_section('manifest fields');
 pin('modes default', array('classifieds'), $themes->loadThemeInfo('demo')['modes']);
-file_put_contents($GLOBALS['themesDir'] . 'demo/shopclass.json', '{"modes":["shop"],"plugins":{"required":{"stripe":">=1.0"}}}');
+file_put_contents($themesDir . 'demo/shopclass.json', '{"modes":["shop"],"plugins":{"required":{"stripe":">=1.0"}}}');
 $themes2 = new WebThemes();
 $mi = $themes2->loadThemeInfo('demo');
 pin('modes from JSON', array('shop'), $mi['modes']);
 pin('required plugins from JSON', array('stripe' => '>=1.0'), $mi['requires_plugins']['required']);
-unlink($GLOBALS['themesDir'] . 'demo/shopclass.json');
-
-unlink($index);
-rmdir($GLOBALS['themesDir'] . 'demo');
-rmdir($GLOBALS['themesDir']);
+unlink($themesDir . 'demo/shopclass.json');
 
 exit(harness_result());
 

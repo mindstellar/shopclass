@@ -17,6 +17,7 @@
  *         php tests/run-models.php messaging-service  (as part of the suite)
  */
 
+require_once __DIR__ . '/../../lib/boot.php';
 require_once __DIR__ . '/../../lib/harness.php';
 require_once __DIR__ . '/../../lib/api-admin-kit.php';
 require_once __DIR__ . '/../../lib/race.php';
@@ -41,8 +42,6 @@ use mindstellar\messaging\MessagingService;
 use mindstellar\security\BanRuleStore;
 
 $admin = api_admin_boot('osc_models_messaging_service');
-require_once ABS_PATH . 'oc-includes/osclass/helpers/hSecurity.php';
-require_once ABS_PATH . 'oc-includes/osclass/helpers/hUsers.php';
 $p      = DB_TABLE_PREFIX;
 $dbName = (string) $admin->query('SELECT DATABASE()')->fetch_row()[0];
 

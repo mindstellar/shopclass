@@ -29,47 +29,11 @@
  *         php tests/run-models.php formservice-migrate (as part of the suite)
  */
 
+require_once __DIR__ . '/../../lib/boot.php';
 require_once __DIR__ . '/../../lib/scratchdb.php';
 require_once __DIR__ . '/../../lib/harness.php';
-require_once __DIR__ . '/../../../oc-includes/osclass/helpers/hLocale.php';
-require_once __DIR__ . '/../../../oc-includes/osclass/helpers/hPreference.php';
 
 $admin = scratchdb_session('osc_models_formservice_migrate');
-
-// FormService names its generated forms through __(); the scratch session above already
-// loaded the real hPlugins.php, so only __() (hTranslations.php is never loaded here) is
-// left for stubs.php to fill in.
-require_once __DIR__ . '/../../lib/stubs.php';
-
-// Field / Category construction stand-ins, matching tests/models/form/field.php:
-// osc_base_url only feeds a cache key, and forcing every cache lookup to miss
-// makes Category re-query t_category — exactly what a fixture wants.
-if (!function_exists('osc_base_url')) {
-    function osc_base_url($add_index = false)
-    {
-        return 'http://localhost/';
-    }
-}
-if (!function_exists('osc_cache_get')) {
-    function osc_cache_get($key, &$found = null)
-    {
-        $found = false;
-
-        return false;
-    }
-}
-if (!function_exists('osc_cache_set')) {
-    function osc_cache_set($key, $value, $expiration = 0)
-    {
-        return false;
-    }
-}
-if (!defined('OC_ADMIN')) {
-    define('OC_ADMIN', false);
-}
-if (!defined('OSC_CACHE_TTL')) {
-    define('OSC_CACHE_TTL', 0);
-}
 
 $fieldsTbl = DB_TABLE_PREFIX . 't_meta_fields';
 $metaCat   = DB_TABLE_PREFIX . 't_meta_categories';

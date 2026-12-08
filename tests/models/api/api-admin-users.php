@@ -13,8 +13,10 @@
  * Usage: php tests/models/api/api-admin-users.php
  */
 
+require_once __DIR__ . '/../../lib/boot.php';
 require_once __DIR__ . '/../../lib/harness.php';
 require_once __DIR__ . '/../../lib/api-admin-kit.php';
+require_once __DIR__ . '/../../lib/seeds.php';
 
 if (api_admin_isolated(__FILE__)) {
     return;
@@ -45,19 +47,17 @@ $hash     = password_hash('open sesame', PASSWORD_BCRYPT, ['cost' => BCRYPT_COST
 $admin->query("UPDATE {$p}t_user SET s_password = '" . $admin->real_escape_string($hash) . "'");
 $sueCar   = seed_item($admin, $cars, $sue, 'Sue car', 100.0);
 $tomCar   = seed_item($admin, $cars, $tom, 'Tom car', 200.0);
-$comment  = static fn (int $item, int $user, string $body, int $active = 1, int $enabled = 1, int $spam = 0): int => seed_exec(
+$comment  = static fn (int $item, int $user, string $body, int $active = 1, int $enabled = 1, int $spam = 0): int => seed_comment(
     $admin,
-    "INSERT INTO {$p}t_item_comment (fk_i_item_id, dt_pub_date, s_title, s_author_name, s_author_email, s_body, b_enabled, b_active, b_spam, fk_i_user_id)"
-    . " VALUES (?, NOW(), 'Hi', 'Author', 'author@example.test', ?, ?, ?, ?, ?)",
-    'isiiii',
-    [$item, $body, $enabled, $active, $spam, $user]
+    $item,
+    ['s_title' => 'Hi', 's_author_name' => 'Author', 's_author_email' => 'author@example.test', 's_body' => $body, 'b_enabled' => $enabled, 'b_active' => $active, 'b_spam' => $spam, 'fk_i_user_id' => $user]
 );
 $liveComment    = $comment($sueCar, $tom, 'Still for sale?');
 $pendingComment = $comment($sueCar, $tom, 'Price?', 0);
 $blockedComment = $comment($tomCar, $sue, 'Rude', 1, 0);
 $spamComment    = $comment($tomCar, $sue, 'Buy pills', 1, 1, 1);
 $tomComment     = $comment($sueCar, $tom, 'Any rust?');
-seed_exec($admin, "INSERT INTO {$p}t_alerts (s_email, fk_i_user_id, s_search, s_secret, b_active, e_type, dt_date) VALUES ('tom@example.test', ?, '{}', 'x', 1, 'DAILY', NOW())", 'i', [$tom]);
+seed_alert($admin, 'tom@example.test', ['fk_i_user_id' => $tom]);
 seed_exec($admin, "INSERT INTO {$p}t_user_description (fk_i_user_id, fk_c_locale_code, s_info) VALUES (?, 'en_US', 'About Tom')", 'i', [$tom]);
 foreach (['enabled_users' => '1', 'enabled_comments' => '1', 'language' => 'en_US', 'logs_admin' => '1'] as $k => $v) {
     Preference::getInstance()->set($k, $v);

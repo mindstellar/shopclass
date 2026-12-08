@@ -26,67 +26,10 @@
  * Usage:  php tests/unit/billing/test-gateway.php   (own scratch database, dropped on exit)
  */
 
-require_once __DIR__ . '/../../lib/scratchdb.php';
+require_once __DIR__ . '/../../lib/boot.php';
 require_once __DIR__ . '/../../lib/harness.php';
-
-$admin = scratchdb_session('osc_test_gateway');
-
-// The same stand-ins tests/models/billing/billing.php uses for hBilling.php.
-if (!defined('PLUGINS_PATH')) {
-    define('PLUGINS_PATH', ABS_PATH . 'oc-content/plugins/');
-}
-if (!defined('WEB_PATH')) {
-    define('WEB_PATH', 'http://localhost/');
-}
-function osc_plugins_path()
-{
-    return PLUGINS_PATH;
-}
-function osc_register_render_target($id, $path)
-{
-}
-function osc_base_url($with_index = false)
-{
-    return WEB_PATH . ($with_index ? 'index.php' : '');
-}
-function _m($key)
-{
-    return $key;
-}
-require_once __DIR__ . '/../../lib/stubs.php';
-function osc_route_url($id, $args = array())
-{
-    return WEB_PATH . 'index.php?page=route&route=' . $id . '&' . http_build_query($args);
-}
-// The billing URL helpers build from the core route table; hDefines.php, where
-// osc_core_url() lives, pulls in far more than this file needs.
-function osc_core_url($name, $args = array())
-{
-    return \mindstellar\routing\CoreRoutes::url($name, $args);
-}
-$GLOBALS['flash'] = array();
-function osc_add_flash_ok_message($msg, $section = 'pubMessages')
-{
-    $GLOBALS['flash'][]     = 'ok';
-    $GLOBALS['flashText'][] = $msg;
-}
-function osc_add_flash_error_message($msg, $section = 'pubMessages')
-{
-    $GLOBALS['flash'][] = 'error';
-}
-function osc_add_flash_info_message($msg, $section = 'pubMessages')
-{
-    $GLOBALS['flash'][]     = 'info';
-    $GLOBALS['flashText'][] = $msg;
-}
-function osc_add_flash_warning_message($msg, $section = 'pubMessages')
-{
-    $GLOBALS['flash'][] = 'warning';
-}
-
-require_once ABS_PATH . 'oc-includes/osclass/helpers/hBilling.php';
-require_once ABS_PATH . 'oc-includes/osclass/helpers/hSettings.php';
-require_once PLUGINS_PATH . 'test-gateway/TestGateway.php';
+require_once __DIR__ . '/../../lib/scratchdb.php';
+require_once __DIR__ . '/../../lib/mail-recorder.php';
 
 use mindstellar\billing\Billing;
 use mindstellar\billing\CallbackResult;
@@ -97,6 +40,25 @@ use mindstellar\billing\PaymentGatewayRegistry;
 use mindstellar\billing\Wallet;
 use mindstellar\settings\SettingsPageRegistry;
 use mindstellar\testgateway\TestGateway;
+
+$admin = scratchdb_session('osc_test_gateway');
+test_record_mail();
+seed_locale($admin);
+seed_currency($admin);
+
+// The site has its own plugins folder, so the plugin is copied there.
+mkdir(osc_plugins_path() . 'test-gateway');
+foreach (glob(dirname(__DIR__, 3) . '/oc-content/plugins/test-gateway/*.php') as $file) {
+    copy($file, osc_plugins_path() . 'test-gateway/' . basename($file));
+}
+
+/** @return list<array{type:string, msg:string}> the messages since the last call */
+$flashes = static function (): array {
+    $all = Session::getInstance()->_getMessage('pubMessages') ?: array();
+    Session::getInstance()->_dropMessage('pubMessages');
+
+    return $all;
+};
 
 $setting = static function (string $name, string $value, string $type = 'STRING'): void {
     osc_set_preference($name, $value, TestGateway::PAGE, $type);
@@ -119,7 +81,7 @@ harness_section('Settings page declaration');
 
 $threw = null;
 try {
-    osc_register_settings_page(TestGateway::PAGE, require PLUGINS_PATH . 'test-gateway/settings.php');
+    require osc_plugins_path() . 'test-gateway/index.php';
 } catch (InvalidArgumentException $e) {
     $threw = $e->getMessage();
 }
@@ -137,14 +99,13 @@ check('a malformed currency list is refused', osc_settings_validate($fields['cur
 pin('a well-formed currency list passes', null, osc_settings_validate($fields['currencies'], 'USD, EUR'));
 
 /* ----------------------------------------------------------------------------
- * Fixtures: billing on, the gateway registered, one buyer.
+ * Fixtures: billing on and one buyer. The plugin's own hook registers the gateway.
  * ------------------------------------------------------------------------- */
 osc_set_preference(Billing::PREF_ENABLED, '1', Billing::PREF_GROUP, 'BOOLEAN');
 osc_set_preference(\mindstellar\billing\Receipts::PREF_EMAIL, '0', Billing::PREF_GROUP, 'BOOLEAN');
 osc_reset_preferences();
 
-$gateway = new TestGateway();
-PaymentGatewayRegistry::getInstance()->register($gateway);
+$gateway = PaymentGatewayRegistry::getInstance()->get(TestGateway::ID);
 
 $buyer = seed_user($admin, 'buyer', 'buyer@example.test');
 $newOrder = static function (int $credits = 100) use ($buyer): Order {
@@ -276,13 +237,12 @@ Billing::handleCallback(TestGateway::ID, TestGateway::payload($declined, 'declin
 pin('a decline fails the order', Order::STATUS_FAILED, $status($declined));
 
 /* A second press, or a second tab, must not report a success that already happened. */
-$GLOBALS['flash'] = array();
+$flashes();
 TestGateway::flashOutcome($declined->getId(), 'declined', Order::STATUS_PENDING);
 TestGateway::flashOutcome($declined->getId(), 'declined', Order::STATUS_FAILED);
-pin('only the press that changed the order reports it', array('error', 'warning'), $GLOBALS['flash']);
+pin('only the press that changed the order reports it', array('error', 'warning'), array_column($flashes(), 'type'));
 
 /* Only a credit pack adds credits, so only its notice says so. */
-$GLOBALS['flashText'] = array();
 $other = seed_user($admin, 'shopper', 'shopper@example.test');
 $pack  = OrderStore::create($other, TestGateway::ID, 9_990_000, 'USD', 10);
 $goods = OrderStore::create($other, TestGateway::ID, 9_990_000, 'USD', 0, array('_kind' => Order::KIND_GOODS));
@@ -296,7 +256,7 @@ pin('a credit pack says credits were added; a goods order says it is paid, then 
     sprintf('Test payment for order #%d succeeded. Credits added.', $pack->getId()),
     sprintf('Test payment for order #%d succeeded. The order is paid.', $goods->getId()),
     sprintf('Order #%d was refunded.', $goods->getId()),
-), $GLOBALS['flashText']);
+), array_column($flashes(), 'msg'));
 
 /* ----------------------------------------------------------------------------
  * Checkout and currencies.
@@ -331,27 +291,10 @@ pin('listed codes are used and a bad one is skipped', array('EUR', 'GBP'), $gate
 $checkoutPage = static function (Order $order): string {
     View::getInstance()->_exportVariableToView('testGatewayOrder', $order);
     ob_start();
-    include ABS_PATH . 'oc-content/plugins/test-gateway/checkout.php';
+    include osc_plugins_path() . 'test-gateway/checkout.php';
 
     return (string) ob_get_clean();
 };
-foreach (array('osc_locale_dec_point' => '.', 'osc_locale_thousands_sep' => ',', 'osc_locale_currency_format' => '{CURRENCY}{NUMBER}') as $fn => $value) {
-    if (!function_exists($fn)) {
-        eval('function ' . $fn . '() { return ' . var_export($value, true) . '; }');
-    }
-}
-if (!function_exists('osc_csrf_token_form')) {
-    function osc_csrf_token_form()
-    {
-        return '';
-    }
-}
-if (!function_exists('osc_billing_orders_url')) {
-    function osc_billing_orders_url(): string
-    {
-        return WEB_PATH . 'orders';
-    }
-}
 check('a credits order shows its Credits row', strpos($checkoutPage($newOrder(25)), 'Credits') !== false);
 $goodsOrder = OrderStore::create($buyer, TestGateway::ID, 25_000_000, 'USD', 0, array('_kind' => Order::KIND_GOODS));
 check('a goods order shows no Credits row', strpos($checkoutPage($goodsOrder), 'Credits') === false);

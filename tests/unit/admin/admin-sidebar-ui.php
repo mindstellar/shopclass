@@ -17,8 +17,6 @@
 
 declare(strict_types=1);
 
-define('ABS_PATH', dirname(__DIR__, 3) . '/');
-
 require_once __DIR__ . '/../../lib/sidebar-browser.php';
 
 harness_section('markup and styles');

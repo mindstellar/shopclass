@@ -11,48 +11,16 @@
 /**
  * Web push keys and sender: the VAPID key pair, the signed header (checked with openssl against
  * the public point), the DER-to-raw signature step, and the one empty POST the sender makes and
- * how it reads the answer. The key-value table and preferences are in-memory stand-ins.
+ * how it reads the answer. The key-value table is kept in memory.
  *
  * DB-free.  Usage: php tests/unit/messaging/push-vapid.php
  */
 
 declare(strict_types=1);
 
-namespace mindstellar\model {
-    /** An in-memory stand-in for the key-value table: only what Vapid uses. */
-    class KeyValue
-    {
-        /** @var array<string,array{value:?string, expires:?int}> */
-        public array $rows = [];
-
-        public function claim(string $group, string $key, int $expiresAt, string $state = 'locked', ?string $value = null, ?int $now = null): bool
-        {
-            $id = $group . '|' . $key;
-            if (isset($this->rows[$id]) && ($this->rows[$id]['expires'] ?? PHP_INT_MAX) > ($now ?? time())) {
-                return false;
-            }
-            $this->rows[$id] = ['value' => $value, 'expires' => $expiresAt];
-
-            return true;
-        }
-
-        public function delete(string $group, string $key): int
-        {
-            $id = $group . '|' . $key;
-            $had = isset($this->rows[$id]);
-            unset($this->rows[$id]);
-
-            return $had ? 1 : 0;
-        }
-    }
-}
-
 namespace {
-    error_reporting(E_ALL & ~E_DEPRECATED);
-
-    define('ABS_PATH', dirname(__DIR__, 3) . '/');
-
-    require_once ABS_PATH . 'oc-includes/vendor/autoload.php';
+    require_once __DIR__ . '/../../lib/boot.php';
+    require_once __DIR__ . '/../../lib/fake-key-value.php';
     require_once __DIR__ . '/../../lib/harness.php';
 
     use mindstellar\http\HttpClient;
@@ -65,29 +33,7 @@ namespace {
     use mindstellar\security\AddressGuard;
     use mindstellar\utility\Clock;
 
-    $GLOBALS['prefs'] = [];
-
-    function osc_get_preference($key, $section = 'osclass')
-    {
-        return $GLOBALS['prefs'][$key] ?? '';
-    }
-
-    function osc_set_preference($key, $value = '', $section = 'osclass', $type = 'STRING')
-    {
-        $GLOBALS['prefs'][$key] = $value;
-
-        return true;
-    }
-
-    function osc_reset_preferences()
-    {
-        return true;
-    }
-
-    function osc_contact_email()
-    {
-        return 'admin@example.test';
-    }
+    osc_set_preference('contactEmail', 'admin@example.test');
 
     final class PvClock implements Clock
     {
@@ -175,8 +121,8 @@ namespace {
     pin('public key is base64url, no padding', 1, preg_match('/^[A-Za-z0-9_-]+$/', $public));
     pin('a 65-byte point', 65, strlen($point));
     pin('uncompressed (0x04 first)', "\x04", $point[0]);
-    pin('both preferences written', [Vapid::PUBLIC_PREF, Vapid::PRIVATE_PREF], array_values(array_intersect([Vapid::PUBLIC_PREF, Vapid::PRIVATE_PREF], array_keys($GLOBALS['prefs']))));
-    pin('the lock is let go', [], $kv->rows);
+    pin('both preferences written', [Vapid::PUBLIC_PREF, Vapid::PRIVATE_PREF], array_values(array_filter([Vapid::PUBLIC_PREF, Vapid::PRIVATE_PREF], static fn (string $name): bool => osc_get_preference($name) !== '')));
+    pin('the lock is let go', [], array_filter(KeyValue::$rows));
     pin('a second instance reads the same pair', $public, (new Vapid($kv, $clock))->publicKey());
     $details = openssl_pkey_get_details(openssl_pkey_get_private($vapid->privatePem()));
     pin('the private PEM belongs to the public point', $point, "\x04" . str_pad($details['ec']['x'], 32, "\x00", STR_PAD_LEFT) . str_pad($details['ec']['y'], 32, "\x00", STR_PAD_LEFT));

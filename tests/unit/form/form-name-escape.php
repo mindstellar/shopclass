@@ -13,80 +13,15 @@
  * them, and a name stored HTML-encoded (as Params stores "&") prints as it did, not
  * encoded twice.
  *
- * DB-free.  Usage:  php tests/unit/form/form-name-escape.php
+ * Usage:  php tests/unit/form/form-name-escape.php
  */
 
-if (!defined('ABS_PATH')) {
-    define('ABS_PATH', dirname(__DIR__, 3) . DIRECTORY_SEPARATOR);
-}
-
+require_once __DIR__ . '/../../lib/boot.php';
 require_once __DIR__ . '/../../lib/harness.php';
-require_once ABS_PATH . 'oc-includes/vendor/autoload.php';
-require_once ABS_PATH . 'oc-includes/osclass/helpers/hSanitize.php';
-require_once __DIR__ . '/../../lib/stubs.php';
-require_once ABS_PATH . 'oc-includes/osclass/helpers/hFields.php';
 
-function osc_form_error(string $pointer): string
-{
-    return '';
-}
-
-class Params
-{
-    public static function getParam($key, $a = false, $b = true)
-    {
-        return '';
-    }
-
-    public static function getParamString($key, $a = false, $b = true)
-    {
-        return '';
-    }
-}
-
-class Session
-{
-    public static function getInstance(): self
-    {
-        return new self();
-    }
-
-    public static function newInstance(): self
-    {
-        return self::getInstance();
-    }
-
-    public function _getForm($key)
-    {
-        return '';
-    }
-}
-
-function osc_get_admin_locales()
-{
-    return [];
-}
-
-function osc_current_admin_locale()
-{
-    return 'en_US';
-}
-
-function osc_get_locales()
-{
-    return [];
-}
-
-function osc_current_user_locale()
-{
-    return 'en_US';
-}
-
-$GLOBALS['selectableParents'] = false;
-function osc_selectable_parent_categories()
-{
-    return $GLOBALS['selectableParents'];
-}
+// A shop always lets a parent category be picked; this test is about the classifieds setting.
+osc_set_preference('site_mode', 'classifieds');
+osc_set_preference('selectable_parent_categories', '0');
 
 $evil = '<img src=x onerror=alert(1)>';
 $tree = [[
@@ -107,7 +42,7 @@ $out = $capture(static fn () => ItemForm::category_select($two, ['fk_i_category_
 check('no tag gets through', !str_contains($out, '<img'));
 check('the optgroup label is escaped, and a stored & is not encoded twice', str_contains($out, '<optgroup label="Cars &amp; Vans &lt;img src=x onerror=alert(1)&gt;">'));
 check('a subcategory option is escaped', str_contains($out, '>&nbsp;&nbsp;Small &lt;img src=x onerror=alert(1)&gt;</option>'));
-$GLOBALS['selectableParents'] = true;
+osc_set_preference('selectable_parent_categories', '1');
 $out = $capture(static fn () => ItemForm::category_select($tree, ['fk_i_category_id' => 0], 'Pick'));
 check('a selectable parent\'s option is escaped', str_contains($out, '>Cars &amp; Vans &lt;img src=x onerror=alert(1)&gt;</option>'));
 $plain = $capture(static fn () => ItemForm::category_select([['pk_i_id' => 3, 's_name' => 'Boats', 'categories' => []]], ['fk_i_category_id' => 0], 'Pick'));

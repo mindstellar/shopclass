@@ -57,57 +57,15 @@
  *    t_item via a JOIN/DATE_ADD; its description branch updates-or-inserts each
  *    locale with a uniquified slug. All pinned by effect.
  *
- * The cache helpers are REAL (hCache.php below) because the tree cache IS the
- * contract; osc_base_url()/osc_plugins_path() are stood in for and __() is
- * stubbed to the identity the real helper produces with no translation loaded —
- * hDefines.php and hTranslations.php cannot be required from a model test (the
- * former redeclares the bootstrap's osc_uploads_path(), the latter drags in
- * Translation -> osc_translations_path()). This mirrors what
- * tests/models/category/categorystats.php and tests/models/media/itemresource.php already do.
- *
  * Usage:  php tests/models/category/category.php          (standalone, own scratch database)
  *         php tests/run-models.php category      (as part of the suite)
  */
 
+require_once __DIR__ . '/../../lib/boot.php';
 require_once __DIR__ . '/../../lib/scratchdb.php';
 require_once __DIR__ . '/../../lib/harness.php';
 
 $admin = scratchdb_session('osc_models_category');
-
-if (!defined('OSC_CACHE_TTL')) {
-    define('OSC_CACHE_TTL', 60);
-}
-if (!defined('WEB_PATH')) {
-    define('WEB_PATH', 'http://localhost/');
-}
-if (!defined('PLUGINS_PATH')) {
-    define('PLUGINS_PATH', ABS_PATH . 'oc-content/plugins/');
-}
-if (!defined('OC_ADMIN')) {
-    define('OC_ADMIN', false);
-}
-if (!function_exists('osc_base_url')) {
-    function osc_base_url($with_index = false)
-    {
-        return WEB_PATH . ($with_index ? 'index.php' : '');
-    }
-}
-if (!function_exists('osc_plugins_path')) {
-    function osc_plugins_path()
-    {
-        return PLUGINS_PATH;
-    }
-}
-require_once ABS_PATH . 'oc-includes/osclass/helpers/hPlugins.php';    // osc_run_hook/osc_apply_filter/osc_add_hook (hCache uses osc_add_hook at load)
-// After hPlugins.php, so stubs.php's guarded osc_run_hook()/osc_apply_filter() stand-ins
-// stay out of the way and only __() (hTranslations.php is never loaded here) is filled in.
-require_once __DIR__ . '/../../lib/stubs.php';
-require_once ABS_PATH . 'oc-includes/osclass/helpers/hPreference.php'; // osc_language
-require_once ABS_PATH . 'oc-includes/osclass/helpers/hLocale.php';     // osc_current_user_locale
-require_once ABS_PATH . 'oc-includes/osclass/helpers/hCache.php';
-require_once ABS_PATH . 'oc-includes/osclass/helpers/hHttpCache.php';
-require_once ABS_PATH . 'oc-includes/osclass/helpers/hKv.php';
-require_once ABS_PATH . 'oc-includes/osclass/formatting.php';          // osc_sanitizeString (slug generation in insert/updateByPrimaryKey)
 
 Preference::getInstance(); // osc_current_user_locale() -> osc_language() reads a preference; warm it so it is never charged to a query-count pin
 
@@ -625,33 +583,16 @@ pin('a colliding slug is uniquified with a numeric suffix', 'boats_1', $dupSlug)
 
 harness_section('Utils::translateCategories — a translated slug skips the reserved prefix');
 
-if (!function_exists('osc_translations_path')) {
-    function osc_translations_path()
-    {
-        return dirname(__DIR__) . '/no-translations/';
-    }
-}
 $m     = $freshCategory();
 $apiId = $m->insert(
     array('fk_i_parent_id' => null, 'i_expiration_days' => 0, 'i_position' => 0, 'b_enabled' => 1, 'b_price_enabled' => 1),
     array($locale => array('s_name' => 'API'))
 );
 seed_exec($admin, "UPDATE $descTable SET s_slug = 'api-old' WHERE fk_i_category_id = ?", 'i', array($apiId));
-// No catalogue to load: an unconstructed Translation answers a missing .mo with false.
-$translationProp = new ReflectionProperty('Translation', 'instance');
-if (PHP_VERSION_ID < 80100) {
-    $translationProp->setAccessible(true);
-}
-$translationProp->setValue(null, (new ReflectionClass('Translation'))->newInstanceWithoutConstructor());
 $_SESSION = array();
 @Session::getInstance()->_set('adminLocale', $locale);
 \mindstellar\utility\Utils::translateCategories('es_ES');
-$translationProp->setValue(null, null);
-$sessionProp = new ReflectionProperty('Session', 'instance');
-if (PHP_VERSION_ID < 80100) {
-    $sessionProp->setAccessible(true);
-}
-$sessionProp->setValue(null, null);
+test_instance(Session::class, null);
 unset($_SESSION);
 $apiSlug = (static function () use ($admin, $descTable, $apiId) {
     $stmt = $admin->prepare("SELECT s_slug FROM $descTable WHERE fk_i_category_id = ? AND fk_c_locale_code = 'es_ES'");
@@ -710,13 +651,9 @@ $nullCache = new class () implements \mindstellar\cache\CacheDriver {
     {
     }
 };
-$factoryProp = new ReflectionProperty('mindstellar\\cache\\CacheManager', 'instance');
-if (PHP_VERSION_ID < 80100) {
-    $factoryProp->setAccessible(true);
-}
-$factoryProp->setValue(null, $nullCache);
+test_cache_swap($nullCache);
 pin('toTree() over a driver that answers null rebuilds the same tree', $treeIds, array_column($m->toTree(), 'pk_i_id'));
-$factoryProp->setValue(null, $cache);
+test_cache_swap($cache);
 $freshCategory();
 
 /* ----------------------------------------------------------------------------

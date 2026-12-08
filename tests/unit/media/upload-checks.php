@@ -19,40 +19,12 @@
  * Usage: php tests/unit/media/upload-checks.php
  */
 
-define('ABS_PATH', dirname(__DIR__, 3) . '/');
-define('LIB_PATH', ABS_PATH . 'oc-includes/');
-
-require ABS_PATH . 'oc-includes/vendor/autoload.php';
+require_once __DIR__ . '/../../lib/boot.php';
 require_once __DIR__ . '/../../lib/harness.php';
-require_once __DIR__ . '/../../lib/stubs.php';
+require_once __DIR__ . '/../../lib/image-engine.php';
 
-function osc_allowed_extension()
-{
-    return 'png, gif,jpg,jpeg,webp,pdf';
-}
-
-function osc_plugins_path()
-{
-    return ABS_PATH . 'oc-content/plugins/';
-}
-
-$GLOBALS['imagick'] = false;
-function osc_use_imagick()
-{
-    return $GLOBALS['imagick'];
-}
-
-function _m($s)
-{
-    return $s;
-}
-
-$GLOBALS['flashes'] = array();
-function osc_add_flash_error_message($msg, $section = 'pubMessages')
-{
-    $GLOBALS['flashes'][] = $msg;
-}
-
+osc_set_preference('allowedExt', 'png, gif,jpg,jpeg,webp,pdf');
+test_image_engine(false);
 $tmpDir = sys_get_temp_dir() . '/osc-upload-checks-' . getmypid();
 @mkdir($tmpDir);
 
@@ -204,7 +176,7 @@ if (extension_loaded('imagick')) {
     $bytes = substr_replace($bytes, pack('vv', 1, 1), 6, 4);
     file_put_contents($tmpDir . '/liar.gif', $bytes);
     Plugins::addHook('image_max_pixels', static fn () => 1000000);
-    $GLOBALS['imagick'] = true;
+    test_image_engine(true);
     check('with ImageMagick on, a GIF frame larger than its header is caught', UploadMimes::tooManyPixels($tmpDir . '/liar.gif'));
     $threw = false;
     try {
@@ -213,7 +185,7 @@ if (extension_loaded('imagick')) {
         $threw = true;
     }
     check('and the image class will not open it', $threw);
-    $GLOBALS['imagick'] = false;
+    test_image_engine(false);
     check('with GD the header size is what counts', !UploadMimes::tooManyPixels($tmpDir . '/liar.gif'));
 }
 file_put_contents($tmpDir . '/drawing.svg', '<svg xmlns="http://www.w3.org/2000/svg" width="9000" height="9000"/>');

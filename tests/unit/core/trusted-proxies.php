@@ -111,3 +111,5 @@ pin('a resolved client raises no proxy warning', null, ProxyIpMismatch::detect(U
 $request(array('REMOTE_ADDR' => '10.0.0.5', 'HTTP_X_FORWARDED_FOR' => '198.51.100.7, 192.0.2.50', 'HTTP_CF_CONNECTING_IP' => '198.51.100.7'));
 pin('an unlisted proxy behind a listed one still warns', array('header' => 'CF-Connecting-IP', 'proxy' => '192.0.2.50'), ProxyIpMismatch::detect(Utils::getClientIp(), Params::getServerParamsAsArray()));
 check('bad config entries are logged only with OSC_DEBUG', strpos((string) file_get_contents($log), 'OSC_TRUSTED_PROXIES') === false);
+
+exit(harness_result());

@@ -16,6 +16,7 @@
  *         php tests/run-models.php listing-checkout   (as part of the suite)
  */
 
+require_once __DIR__ . '/../../lib/boot.php';
 require_once __DIR__ . '/../../lib/harness.php';
 require_once __DIR__ . '/../../lib/api-admin-kit.php';
 
@@ -25,13 +26,6 @@ if (api_admin_isolated(__FILE__)) {
 
 $admin = api_admin_boot('osc_models_listing_checkout');
 require_once __DIR__ . '/../../lib/listing-order-gateway.php';
-
-if (!function_exists('_m')) {
-    function _m($key)
-    {
-        return $key;
-    }
-}
 
 use mindstellar\auth\Actor;
 use mindstellar\billing\Billing;
@@ -496,6 +490,7 @@ pin('...and the bell notice is gone', null, (new \mindstellar\model\KeyValue())-
 
 [$uid, , $held] = $seller(0);
 $order = ListingCheckout::startOrder($held, $uid, $pkg, 'lcgw')['order'];
+$orderItem = $held;
 Billing::markPaid($order);
 Billing::markPaid($order);
 ListingCheckout::onOrderPaid(new \mindstellar\billing\event\OrderPaid($order->getId(), $uid, 5));
@@ -524,7 +519,7 @@ pin('validation and moderation are the pending landings', [false, false, true, t
 
 harness_section('Listing order: return URL');
 
-pin('a listing order returns to its pay step', osc_billing_publish_url($held), osc_billing_order_return_url($order->getId()));
+pin('a listing order returns to its pay step', osc_billing_publish_url($orderItem), osc_billing_order_return_url($order->getId()));
 $creditsOrder = OrderStore::create($uid, 'lcgw', 1_000_000, 'USD', 5);
 pin('a credits order returns to the orders page', osc_billing_orders_url(), osc_billing_order_return_url($creditsOrder->getId()));
 
@@ -591,7 +586,7 @@ pin('a delete that rolls back keeps them', 2, $holdJobs($held));
 
 harness_section('Pay step: URL');
 
-pin('the pay-step URL is the billing_publish route', true, str_contains(osc_billing_publish_url(9), 'billing_publish'));
+pin('the pay-step URL is the billing_publish route', 'http://localhost/index.php?page=billing&action=publish&itemId=9', osc_billing_publish_url(9));
 
 if (!defined('MODELS_RUNNER')) {
     exit(harness_result());

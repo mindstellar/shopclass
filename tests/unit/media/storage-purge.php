@@ -15,36 +15,34 @@
  * Usage:  php tests/unit/media/storage-purge.php
  */
 
-define('ABS_PATH', dirname(__DIR__, 3) . '/');
-
+require_once __DIR__ . '/../../lib/boot.php';
 require_once __DIR__ . '/../../lib/harness.php';
-require_once __DIR__ . '/../../lib/stubs.php';
-require_once ABS_PATH . 'oc-includes/vendor/autoload.php';
+require_once __DIR__ . '/../../lib/scratchdb.php';
 
 use mindstellar\job\Job;
 use mindstellar\storage\StorageAdapter;
 use mindstellar\storage\StorageJobs;
 use mindstellar\storage\StorageManager;
 
-$GLOBALS['purge_pref'] = 'local';
-$GLOBALS['purge_jobs'] = array();
-$GLOBALS['purge_root'] = sys_get_temp_dir() . '/osc-purge-' . getmypid() . '/';
+$GLOBALS['purge_db']   = scratchdb_session('osc_storage_purge');
+$GLOBALS['purge_root'] = ABS_PATH;
+osc_set_preference('storage_active', 'local');
 
-function osc_get_preference($key, $section = 'osclass')
+/** The jobs queued so far, as [type, payload]. */
+function purge_jobs(): array
 {
-    return $key === 'storage_active' ? $GLOBALS['purge_pref'] : '';
+    $jobs = array();
+    foreach ($GLOBALS['purge_db']->query('SELECT s_type, s_payload FROM ' . DB_TABLE_PREFIX . 't_job_queue ORDER BY pk_i_id')->fetch_all(MYSQLI_ASSOC) as $row) {
+        $jobs[] = array($row['s_type'], json_decode($row['s_payload'], true));
+    }
+
+    return $jobs;
 }
 
-function osc_base_path()
+/** Forget the queued jobs. */
+function purge_jobs_clear(): void
 {
-    return $GLOBALS['purge_root'];
-}
-
-function osc_job_enqueue(string $type, array $payload = array(), array $options = array()): int
-{
-    $GLOBALS['purge_jobs'][] = array($type, $payload);
-
-    return count($GLOBALS['purge_jobs']);
+    $GLOBALS['purge_db']->query('DELETE FROM ' . DB_TABLE_PREFIX . 't_job_queue');
 }
 
 final class PurgeFakeRemote implements StorageAdapter
@@ -117,27 +115,27 @@ function purge_files_left(): int
 
 harness_section('a site with no remote storage');
 StorageJobs::purgeAfterCommit(array(purge_row(1), purge_row(2)));
-pin('the files go at once and nothing is queued', array(0, array()), array(purge_files_left(), $GLOBALS['purge_jobs']));
+pin('the files go at once and nothing is queued', array(0, array()), array(purge_files_left(), purge_jobs()));
 
 harness_section('a site with remote storage');
 $remote = new PurgeFakeRemote();
 StorageManager::getInstance()->register($remote);
-$GLOBALS['purge_pref'] = 'fake';
+osc_set_preference('storage_active', 'fake');
 StorageJobs::purgeAfterCommit(array(purge_row(3, 'fake'), purge_row(4, 'fake'), purge_row(5)));
 pin('one job carries every row, without the delete code', array(1, 'storage.purge', array(3, 4, 5), false), array(
-    count($GLOBALS['purge_jobs']),
-    $GLOBALS['purge_jobs'][0][0],
-    array_column($GLOBALS['purge_jobs'][0][1]['rows'], 'pk_i_id'),
-    isset($GLOBALS['purge_jobs'][0][1]['rows'][0]['s_name']),
+    count($queued = purge_jobs()),
+    $queued[0][0],
+    array_column($queued[0][1]['rows'], 'pk_i_id'),
+    isset($queued[0][1]['rows'][0]['s_name']),
 ));
 pin('the files stay until the job runs', 12, purge_files_left());
 
 $purge = new ReflectionMethod(StorageJobs::class, 'purge');
 $purge->setAccessible(true);
-$purge->invoke(null, new Job(array('s_type' => 'storage.purge'), $GLOBALS['purge_jobs'][0][1]));
+$purge->invoke(null, new Job(array('s_type' => 'storage.purge'), $queued[0][1]));
 pin('the job removes every variant from remote storage and from this server', array(8, 0), array(count($remote->deleted), purge_files_left()));
 pin('a row on this server is not sent to remote storage', array(), preg_grep('/^0\/5/', $remote->deleted));
-$purge->invoke(null, new Job(array('s_type' => 'storage.purge'), $GLOBALS['purge_jobs'][0][1]));
+$purge->invoke(null, new Job(array('s_type' => 'storage.purge'), $queued[0][1]));
 pin('running it twice is not an error', 0, purge_files_left());
 
 harness_section('unsafe rows');
@@ -152,7 +150,7 @@ pin('a job never deletes outside the site folder', true, is_file($GLOBALS['purge
 @unlink($GLOBALS['purge_root'] . 'outside/9.jpg');
 @rmdir($GLOBALS['purge_root'] . 'outside');
 
-$GLOBALS['purge_pref'] = 'local';
+osc_set_preference('storage_active', 'local');
 $stuck = purge_row(10);
 @mkdir($GLOBALS['purge_root'] . 'oc-content/uploads/locked/', 0777, true);
 $locked = array_merge($stuck, array('pk_i_id' => 11, 's_path' => 'oc-content/uploads/locked/'));
@@ -165,20 +163,17 @@ chmod($GLOBALS['purge_root'] . 'oc-content/uploads/locked/', 0777);
 pin('a file that cannot be removed does not keep the next row\'s files', 0, purge_files_left());
 @unlink($GLOBALS['purge_root'] . 'oc-content/uploads/locked/11.jpg');
 @rmdir($GLOBALS['purge_root'] . 'oc-content/uploads/locked');
-$GLOBALS['purge_pref'] = 'fake';
+osc_set_preference('storage_active', 'fake');
 
 harness_section('many rows');
-$GLOBALS['purge_jobs'] = array();
+purge_jobs_clear();
 StorageJobs::purgeAfterCommit(array_map(static fn (int $id): array => array('pk_i_id' => $id, 's_storage' => 'fake'), range(1, StorageJobs::PURGE_BATCH * 2 + 1)));
 pin('rows are split into batches', array(StorageJobs::PURGE_BATCH, StorageJobs::PURGE_BATCH, 1), array_map(
     static fn (array $job): int => count($job[1]['rows']),
-    $GLOBALS['purge_jobs']
+    purge_jobs()
 ));
 
 @array_map('unlink', glob($GLOBALS['purge_root'] . 'oc-content/uploads/0/*') ?: array());
 @rmdir($GLOBALS['purge_root'] . 'oc-content/uploads/0');
-@rmdir($GLOBALS['purge_root'] . 'oc-content/uploads');
-@rmdir($GLOBALS['purge_root'] . 'oc-content');
-@rmdir($GLOBALS['purge_root']);
 
 exit(harness_result());

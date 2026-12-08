@@ -15,19 +15,10 @@
  * DB-free.  Usage: php tests/unit/admin/bulk-action-options.php
  */
 
-define('ABS_PATH', dirname(__DIR__, 3) . '/');
-
-require ABS_PATH . 'oc-includes/vendor/autoload.php';
+require_once __DIR__ . '/../../lib/boot.php';
 require_once __DIR__ . '/../../lib/harness.php';
 
 use mindstellar\admin\BulkAction;
-
-if (!function_exists('__')) {
-    function __(string $s): string
-    {
-        return $s;
-    }
-}
 
 $options = BulkAction::options(
     array(

@@ -17,29 +17,13 @@
  * view was never needed for it — the raw HTML went through the ordinary form POST.
  *
  * These pin both halves: the formatting a toolbar produces survives, and everything that
- * can execute does not. Pure function, so no database and no bootstrap.
+ * can execute does not. Pure function, so no database.
  * Usage:  php tests/unit/core/sanitize-html.php
  */
 
-require_once __DIR__ . '/../../../oc-includes/vendor/autoload.php';
-
-require_once __DIR__ . '/../../../oc-includes/osclass/helpers/hSanitize.php';
-// After hSanitize.php, so its real osc_esc_html() is not shadowed by stubs.php's.
-require_once __DIR__ . '/../../lib/stubs.php';
+define('WEB_PATH', 'https://example.test/');
+require_once __DIR__ . '/../../lib/boot.php';
 require_once __DIR__ . '/../../lib/harness.php';
-
-// Defined before the first purify() call: the purifier is built once and keeps whichever
-// host it was given, which is what decides an outbound link from an inbound one.
-if (!function_exists('osc_base_url')) {
-    function osc_base_url($with_index = false)
-    {
-        return 'https://example.test/';
-    }
-}
-
-$GLOBALS['okCount']    = 0;
-$GLOBALS['failCount']  = 0;
-$GLOBALS['failLabels'] = array();
 
 /* ----------------------------------------------------------------------------
  * What must not survive. Each of these is a way to run script in a visitor's
@@ -172,7 +156,6 @@ check('a non-string is handed back as-is', osc_sanitize_html(null) === null);
  * ------------------------------------------------------------------------- */
 harness_section('the public editor offers no source view');
 
-require_once __DIR__ . '/../../../oc-includes/osclass/helpers/hUtils.php';
 $basic = json_decode(osc_tinymce_config('basic'), true);
 check('the basic preset loads no code plugin', strpos($basic['plugins'], 'code') === false, $basic['plugins']);
 check('...and shows no code button', strpos($basic['toolbar'], 'code') === false, $basic['toolbar']);

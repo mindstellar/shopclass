@@ -17,26 +17,16 @@
  * uploads still translates.  Usage: php tests/unit/language/translation-cache.php
  */
 
-define('ABS_PATH', __DIR__ . '/../../../');
-
-require_once __DIR__ . '/../../../oc-includes/vendor/autoload.php';
+require_once __DIR__ . '/../../lib/boot.php';
 require_once __DIR__ . '/../../lib/harness.php';
 
 $GLOBALS['okCount']    = 0;
 $GLOBALS['failCount']  = 0;
 $GLOBALS['failLabels'] = array();
 
-$tmp = sys_get_temp_dir() . '/osc-tcache-' . getmypid();
-@mkdir($tmp . '/uploads', 0777, true);
-
-// Translation::_load() writes beside osc_uploads_path(); point that at the scratch dir.
-$GLOBALS['__uploads'] = $tmp . '/uploads/';
-function osc_uploads_path()
-{
-    return $GLOBALS['__uploads'];
-}
-
-require_once __DIR__ . '/../../../oc-includes/osclass/classes/Translation.php';
+// Translation::_load() writes its compiled copies beside osc_uploads_path(), in the temporary site.
+$tmp = test_temp_dir('tcache') . 'work';
+mkdir($tmp);
 
 /** Compile a .po to .mo through the same library the language build uses. */
 function make_mo($poBody, $path)
@@ -80,7 +70,7 @@ function fresh_translation($translator = null)
 
 function cache_files($tmp)
 {
-    return glob($tmp . '/uploads/translations-cache/*.cache') ?: array();
+    return glob(osc_uploads_path() . 'translations-cache/*.cache') ?: array();
 }
 
 harness_section('first load compiles, second load reads the compiled copy');
@@ -139,11 +129,15 @@ $t7->_load($mo, 'core');
 pin('truncated entry falls back too', 'Apfel', $t7->_get()->dgettext('core', 'Apple'));
 
 harness_section('an install that cannot cache still translates');
-$GLOBALS['__uploads'] = '';           // no uploads path resolved yet
+// A plain file where the cache folder belongs, so the folder cannot be made.
+$cacheDir = osc_uploads_path() . 'translations-cache';
+rename($cacheDir, $cacheDir . '.off');
+file_put_contents($cacheDir, 'not a folder');
 $t6 = fresh_translation();
 $t6->_load($mo, 'core');
 pin('translates with caching unavailable', 'Apfel', $t6->_get()->dgettext('core', 'Apple'));
-$GLOBALS['__uploads'] = $tmp . '/uploads/';
+unlink($cacheDir);
+rename($cacheDir . '.off', $cacheDir);
 
 harness_section('a missing catalogue is still reported');
 pin('missing file returns false', false, fresh_translation()->_load($tmp . '/nope.mo', 'core'));

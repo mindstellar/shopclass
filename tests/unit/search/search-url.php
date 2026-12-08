@@ -23,91 +23,33 @@
  */
 
 define('WEB_PATH', 'http://example.com/');
-define('REL_WEB_URL', '/');
-define('OSC_DEBUG', false);
+require_once __DIR__ . '/../../lib/boot.php';
+require_once __DIR__ . '/../../lib/harness.php';
 
-$GLOBALS['__prefs']  = array();
-$GLOBALS['__rw']     = false;
-$GLOBALS['__subType'] = '';
-$GLOBALS['__isSub']  = false;
-$GLOBALS['__request'] = array();
-$GLOBALS['__view']   = array();
+$GLOBALS['okCount']    = 0;
+$GLOBALS['failCount']  = 0;
+$GLOBALS['failLabels'] = array();
 
-function osc_get_preference($key, $section = 'osclass')
-{
-    return $GLOBALS['__prefs'][$key] ?? '';
-}
-function osc_rewrite_enabled()
-{
-    return (bool)$GLOBALS['__rw'];
-}
-function osc_is_ssl()
-{
-    return false;
-}
-function osc_subdomain_type()
-{
-    return $GLOBALS['__subType'];
-}
-function osc_subdomain_host()
-{
-    return 'example.com';
-}
-function osc_is_subdomain()
-{
-    return (bool)$GLOBALS['__isSub'];
-}
-function osc_category_id()
-{
-    return View::getInstance()->_get('category_id') ?: 0;
-}
-function osc_category_slug()
-{
-    return View::getInstance()->_get('category_slug');
-}
-function osc_field($item, $field, $locale)
-{
-    return ($item !== null && isset($item[$field])) ? $item[$field] : '';
-}
-function osc_base_url($with_index = false)
-{
-    return WEB_PATH . ($with_index ? 'index.php' : '');
-}
+$GLOBALS['__finds'] = array();
+$GLOBALS['__loads'] = array();
 
-/** Stand-in for the request: what the current page was already filtered by. */
-class Params
+/** One fixed catalogue for the five lookups: a row by id, and by the other field the URL asks by. */
+trait Catalogue
 {
-    public static function getParam($key, $html = false, $xss = true, $quotes = true)
+    public function __construct()
     {
-        return $GLOBALS['__request'][$key] ?? '';
-    }
-}
-
-/** One fixed catalogue, shared by the five model stand-ins. */
-abstract class FakeModel
-{
-    protected static $rows = array();
-
-    public static function getInstance()
-    {
-        return new static();
     }
 
-    public static function newInstance()
+    private function row(string $name, array $rows, $id)
     {
-        return self::getInstance();
+        $GLOBALS['__finds'][] = $name . ':' . $id;
+
+        return $rows[(int) $id] ?? null;
     }
 
-    public function findByPrimaryKey($id)
+    private function by(array $rows, string $field, $value)
     {
-        $GLOBALS['__finds'][] = static::class . ':' . $id;
-
-        return static::$rows[(int)$id] ?? null;
-    }
-
-    protected function findByField($field, $value)
-    {
-        foreach (static::$rows as $row) {
+        foreach ($rows as $row) {
             if (isset($row[$field]) && $row[$field] === $value) {
                 return $row;
             }
@@ -117,28 +59,37 @@ abstract class FakeModel
     }
 }
 
-class Category extends FakeModel
-{
-    // 3 and 4 are roots. 20 > 21 > 22 is a three-level branch, so {CATEGORIES} has a
-    // real path to walk and a reversed walk shows up.
-    protected static $rows = array(
-        3  => array('pk_i_id' => 3, 's_slug' => 'cars', 'fk_i_parent_id' => null),
-        4  => array('pk_i_id' => 4, 's_slug' => 'bikes', 'fk_i_parent_id' => null),
-        20 => array('pk_i_id' => 20, 's_slug' => 'vehicles', 'fk_i_parent_id' => null),
-        21 => array('pk_i_id' => 21, 's_slug' => 'trucks', 'fk_i_parent_id' => 20),
-        22 => array('pk_i_id' => 22, 's_slug' => 'pickups', 'fk_i_parent_id' => 21),
-    );
+// 3 and 4 are roots. 20 > 21 > 22 is a three-level branch, so {CATEGORIES} has a
+// real path to walk and a reversed walk shows up.
+$categories = array(
+    3  => array('pk_i_id' => 3, 's_slug' => 'cars', 'fk_i_parent_id' => null),
+    4  => array('pk_i_id' => 4, 's_slug' => 'bikes', 'fk_i_parent_id' => null),
+    20 => array('pk_i_id' => 20, 's_slug' => 'vehicles', 'fk_i_parent_id' => null),
+    21 => array('pk_i_id' => 21, 's_slug' => 'trucks', 'fk_i_parent_id' => 20),
+    22 => array('pk_i_id' => 22, 's_slug' => 'pickups', 'fk_i_parent_id' => 21),
+);
+test_instance(Category::class, new class ($categories) extends Category {
+    use Catalogue;
+
+    public function __construct(private array $rows)
+    {
+    }
+
+    public function findByPrimaryKey($categoryID, $locale = '')
+    {
+        return $this->row('Category', $this->rows, $categoryID);
+    }
 
     public function findBySlug($slug)
     {
-        return $this->findByField('s_slug', $slug);
+        return $this->by($this->rows, 's_slug', $slug);
     }
 
     /** Leaf first, up to the root -- the order the real one hands back. */
-    public function hierarchy($id)
+    public function hierarchy($category_id)
     {
         $chain = array();
-        $row   = $this->findByPrimaryKey($id);
+        $row   = $this->findByPrimaryKey($category_id);
         while ($row !== null) {
             $chain[] = $row;
             $row     = $row['fk_i_parent_id'] !== null ? $this->findByPrimaryKey($row['fk_i_parent_id']) : null;
@@ -146,80 +97,75 @@ class Category extends FakeModel
 
         return $chain;
     }
-}
+});
+test_instance(Country::class, new class () extends Country {
+    use Catalogue;
 
-class Country extends FakeModel
-{
-    protected static $rows = array(
-        1 => array('pk_i_id' => 1, 's_slug' => 'india', 's_code' => 'IN'),
-    );
+    private array $rows = array(1 => array('pk_i_id' => 1, 's_slug' => 'india', 's_code' => 'IN'));
+
+    public function findByPrimaryKey($value)
+    {
+        return $this->row('Country', $this->rows, $value);
+    }
 
     public function findByCode($code)
     {
-        return $this->findByField('s_code', $code);
+        return $this->by($this->rows, 's_code', $code);
     }
-}
+});
+test_instance(Region::class, new class () extends Region {
+    use Catalogue;
 
-class Region extends FakeModel
-{
-    protected static $rows = array(
-        7 => array('pk_i_id' => 7, 's_slug' => 'gujarat', 's_name' => 'Gujarat'),
-    );
+    private array $rows = array(7 => array('pk_i_id' => 7, 's_slug' => 'gujarat', 's_name' => 'Gujarat'));
 
-    public function findByName($name)
+    public function findByPrimaryKey($value)
     {
-        return $this->findByField('s_name', $name);
+        return $this->row('Region', $this->rows, $value);
     }
-}
 
-class City extends FakeModel
-{
-    protected static $rows = array(
-        11 => array('pk_i_id' => 11, 's_slug' => 'surat', 's_name' => 'Surat'),
-    );
-
-    public function findByName($name)
+    public function findByName($name, $country = null)
     {
-        return $this->findByField('s_name', $name);
+        return $this->by($this->rows, 's_name', $name);
     }
-}
+});
+test_instance(City::class, new class () extends City {
+    use Catalogue;
 
-class User extends FakeModel
-{
-    protected static $rows = array(
-        5 => array('pk_i_id' => 5, 's_username' => 'jo'),
-    );
+    private array $rows = array(11 => array('pk_i_id' => 11, 's_slug' => 'surat', 's_name' => 'Surat'));
 
-    public function findByUsername($name)
+    public function findByPrimaryKey($value)
     {
-        return $this->findByField('s_username', $name);
+        return $this->row('City', $this->rows, $value);
     }
-}
 
-// The real View: it is standalone, and its cursor behaviour is exactly what the
-// place-list helpers lean on.
-require_once __DIR__ . '/../../../oc-includes/classes/core/base/SharedInstance.php';
-require_once __DIR__ . '/../../../oc-includes/osclass/classes/View.php';
+    public function findByName($cityName, $regionId = null)
+    {
+        return $this->by($this->rows, 's_name', $cityName);
+    }
+});
+test_instance(User::class, new class () extends User {
+    use Catalogue;
+
+    private array $rows = array(5 => array('pk_i_id' => 5, 's_username' => 'jo'));
+
+    public function findByPrimaryKey($id, $locale = null)
+    {
+        return $this->row('User', $this->rows, $id);
+    }
+
+    public function findByUsername($username, $locale = null)
+    {
+        return $this->by($this->rows, 's_username', $username);
+    }
+});
 
 /** Counts of what each list loader was asked for, so a second load would show up. */
-$GLOBALS['__loads'] = array();
-
-abstract class FakeStats
-{
-    public static function getInstance()
+test_instance(CountryStats::class, new class () extends CountryStats {
+    public function __construct()
     {
-        return new static();
     }
 
-    public static function newInstance()
-    {
-        return self::getInstance();
-    }
-}
-
-class CountryStats extends FakeStats
-{
-    public function listCountries()
+    public function listCountries($zero = '>', $order = 'country_name ASC')
     {
         $GLOBALS['__loads'][] = 'countries';
 
@@ -228,11 +174,13 @@ class CountryStats extends FakeStats
             array('country_name' => 'Nepal', 'country_code' => 'NP', 'items' => 2),
         );
     }
-}
+});
+test_instance(RegionStats::class, new class () extends RegionStats {
+    public function __construct()
+    {
+    }
 
-class RegionStats extends FakeStats
-{
-    public function listRegions($country = '%%%%')
+    public function listRegions($country = '%%%%', $zero = '>', $order = 'region_name ASC')
     {
         $GLOBALS['__loads'][] = 'regions:' . $country;
 
@@ -240,11 +188,13 @@ class RegionStats extends FakeStats
             array('region_name' => 'Gujarat', 'region_slug' => 'gujarat', 'region_id' => 7, 'items' => 4),
         );
     }
-}
+});
+test_instance(CityStats::class, new class () extends CityStats {
+    public function __construct()
+    {
+    }
 
-class CityStats extends FakeStats
-{
-    public function listCities($region = '%%%%')
+    public function listCities($region = null, $zero = '>', $order = 'city_name ASC')
     {
         $GLOBALS['__loads'][] = 'cities:' . $region;
 
@@ -253,29 +203,9 @@ class CityStats extends FakeStats
             array('city_name' => 'Rajkot', 'city_slug' => 'rajkot', 'city_id' => 12, 'items' => 1),
         );
     }
-}
+});
 
-require_once __DIR__ . '/../../lib/stubs.php';
-require_once __DIR__ . '/../../../oc-includes/vendor/autoload.php';
-require_once __DIR__ . '/../../../oc-includes/osclass/formatting.php';   // osc_sanitizeString
-require_once __DIR__ . '/../../../oc-includes/classes/core/utility/Utils.php';
-require_once __DIR__ . '/../../lib/harness.php';
-
-if (!function_exists('osc_prune_array')) {
-    function osc_prune_array(&$input)
-    {
-        \mindstellar\utility\Utils::pruneArray($input);
-    }
-}
-
-// hSearch.php is loaded last: everything it leans on is already defined above.
-require_once __DIR__ . '/../../../oc-includes/osclass/helpers/hSearch.php';
-
-$GLOBALS['okCount']    = 0;
-$GLOBALS['failCount']  = 0;
-$GLOBALS['failLabels'] = array();
-
-$GLOBALS['__prefs'] = array(
+$searchNames = array(
     'rewrite_search_url'          => 'search',
     'rewrite_search_country'      => 'country',
     'rewrite_search_region'       => 'region',
@@ -287,41 +217,42 @@ $GLOBALS['__prefs'] = array(
     'rewrite_cat_url'             => '{CATEGORIES}',
     'seo_url_search_prefix'       => '',
 );
+foreach ($searchNames as $k => $v) {
+    osc_set_preference($k, $v);
+}
+osc_set_preference('subdomain_host', 'example.com');
 
 /** Throw the shared View away, so each case starts with nothing exported. */
 function viewReset()
 {
-    $ref  = new ReflectionClass('View');
-    $prop = $ref->getProperty('instance');
-    if (PHP_VERSION_ID < 80100) {
-        $prop->setAccessible(true);
-    }
-    $prop->setValue(null, null);
+    test_instance(View::class, null);
     $GLOBALS['__loads'] = array();
 }
 
 /** Build a search URL under a controlled request/view/subdomain state. */
 function searchUrl($params, array $state = array())
 {
-    $GLOBALS['__rw']      = $state['rewrite'] ?? false;
-    $GLOBALS['__subType'] = $state['subdomain'] ?? '';
-    $GLOBALS['__isSub']   = $state['onSubdomain'] ?? false;
-    $GLOBALS['__request'] = $state['request'] ?? array();
+    global $searchNames;
+    osc_set_preference('rewriteEnabled', ($state['rewrite'] ?? false) ? '1' : '0');
+    osc_set_preference('subdomain_type', $state['subdomain'] ?? '');
+    $_GET = $state['request'] ?? array();
+    Params::init();
     viewReset();
     foreach (($state['view'] ?? array()) as $key => $value) {
         View::getInstance()->_exportVariableToView($key, $value);
     }
-    if (isset($state['prefs'])) {
-        foreach ($state['prefs'] as $k => $v) {
-            $GLOBALS['__prefs'][$k] = $v;
-        }
+    if ($state['onSubdomain'] ?? false) {
+        View::getInstance()->_exportVariableToView('subdomain_slug', 'x');
+    }
+    foreach (($state['prefs'] ?? array()) as $k => $v) {
+        osc_set_preference($k, $v);
     }
     $out = osc_search_url($params);
     if (isset($state['prefs'])) {
         foreach (array_keys($state['prefs']) as $k) {
-            $GLOBALS['__prefs'][$k] = $k === 'rewrite_cat_url' ? '{CATEGORIES}' : '';
+            osc_set_preference($k, $k === 'rewrite_cat_url' ? '{CATEGORIES}' : '');
         }
-        $GLOBALS['__prefs']['rewrite_search_url'] = 'search';
+        osc_set_preference('rewrite_search_url', 'search');
     }
 
     return $out;

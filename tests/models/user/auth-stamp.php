@@ -20,58 +20,20 @@
  *         php tests/run-models.php auth-stamp    (as part of the suite)
  */
 
-// This file loads the user helpers and starts sessions, so under the runner it runs in a
-// process of its own.
-if (defined('MODELS_RUNNER')) {
-    $asOut = array();
-    exec(escapeshellarg(PHP_BINARY) . ' ' . escapeshellarg(__FILE__) . ' 2>&1', $asOut, $asCode);
-    $asOut = implode("\n", $asOut);
-    echo $asOut, "\n";
-    $asFound = preg_match('/RESULT: (\d+) passed, (\d+) failed/', $asOut, $asM) === 1;
-    $asFail  = $asFound ? (int)$asM[2] : 0;
-    if (!$asFound || ($asCode !== 0 && $asFail === 0)) {
-        $asFail = max(1, $asFail);
-    }
-    $GLOBALS['okCount']   += $asFound ? (int)$asM[1] : 0;
-    $GLOBALS['failCount'] += $asFail;
-    if ($asFail > 0) {
-        $GLOBALS['failLabels'][] = 'auth-stamp: ' . $asFail . ' failed (exit ' . $asCode . ')';
-    }
+require_once __DIR__ . '/../../lib/boot.php';
+require_once __DIR__ . '/../../lib/harness.php';
+require_once __DIR__ . '/../../lib/api-admin-kit.php';
 
+if (api_admin_isolated(__FILE__)) {
     return;
 }
 
 // Held until the end, so the sessions this test starts are not refused for output already sent.
 ob_start();
 
-require_once __DIR__ . '/../../lib/harness.php';
 require_once __DIR__ . '/../../lib/scratchdb.php';
 
 $admin = scratchdb_session('osc_models_auth_stamp');
-
-foreach (array(
-    'OSC_CACHE_TTL'   => 60,
-    'WEB_PATH'        => 'http://localhost/',
-    'REL_WEB_URL'     => '/',
-    'PLUGINS_PATH'    => ABS_PATH . 'oc-content/plugins/',
-    'OC_ADMIN'        => false,
-    'OSC_DEBUG'       => false,
-    'OSC_CSRF_SECRET' => 'auth-stamp-test-secret',
-    'BCRYPT_COST'     => 4,
-) as $const => $value) {
-    if (!defined($const)) {
-        define($const, $value);
-    }
-}
-if (!function_exists('_m')) {
-    function _m($text)
-    {
-        return $text;
-    }
-}
-require_once ABS_PATH . 'oc-includes/osclass/helpers/hPlugins.php';
-require_once ABS_PATH . 'oc-includes/osclass/helpers/hPreference.php';
-require_once __DIR__ . '/../../lib/action-standins.php';
 
 use mindstellar\auth\AuthStamp;
 use mindstellar\auth\SignOut;
@@ -142,6 +104,7 @@ $webUser((string) $uma, $mine);
 })->logout();
 pin('a normal sign-out in one browser leaves the copy working', $uma, $webUser((string) $uma, $copied));
 scratchdb_forget_cache();
+osc_language(); // every page has read it by now
 $queries = harness_query_count(static fn () => $webUser((string) $uma, $copied));
 pin('reading the stamp costs no query: the user row and its descriptions, as before', 2, $queries);
 $request();

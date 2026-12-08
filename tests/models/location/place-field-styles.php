@@ -17,29 +17,13 @@
  *         php tests/run-models.php place-field-styles   (as part of the suite)
  */
 
+require_once __DIR__ . '/../../lib/boot.php';
 require_once __DIR__ . '/../../lib/harness.php';
 require_once __DIR__ . '/../../lib/api-admin-kit.php';
 
 if (api_admin_isolated(__FILE__)) {
     return;
 }
-
-$psRoot = sys_get_temp_dir() . '/osc-place-field-styles-' . getmypid() . '/';
-@mkdir($psRoot . 'uploads/', 0777, true);
-define('UPLOADS_PATH', $psRoot . 'uploads/');
-if (!function_exists('osc_base_path')) {
-    function osc_base_path()
-    {
-        return $GLOBALS['psRoot'];
-    }
-}
-register_shutdown_function(static function () use ($psRoot): void {
-    $it = new RecursiveIteratorIterator(new RecursiveDirectoryIterator($psRoot, FilesystemIterator::SKIP_DOTS), RecursiveIteratorIterator::CHILD_FIRST);
-    foreach ($it as $f) {
-        $f->isDir() ? @rmdir($f->getPathname()) : @unlink($f->getPathname());
-    }
-    @rmdir($psRoot);
-});
 
 use mindstellar\auth\Actor;
 use mindstellar\exception\InvalidException;
@@ -48,11 +32,6 @@ use mindstellar\listing\ListingService;
 
 $admin = api_admin_boot('osc_models_place_field_styles');
 scratchdb_pin_site_mode($admin, 'classifieds');
-require_once ABS_PATH . 'oc-includes/osclass/helpers/hPlugins.php';
-require_once __DIR__ . '/../../lib/action-standins.php';
-require_once ABS_PATH . 'oc-includes/osclass/helpers/hHttpCache.php';
-require_once ABS_PATH . 'oc-includes/osclass/helpers/hBilling.php';
-require_once ABS_PATH . 'oc-includes/osclass/helpers/hFields.php';
 
 $p  = DB_TABLE_PREFIX;
 $en = seed_locale($admin);

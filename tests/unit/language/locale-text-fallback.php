@@ -14,6 +14,7 @@
  * Usage: php tests/unit/language/locale-text-fallback.php
  */
 
+require_once __DIR__ . '/../../lib/boot.php';
 require_once __DIR__ . '/../../lib/harness.php';
 require_once __DIR__ . '/../../lib/api-admin-kit.php';
 
@@ -63,12 +64,6 @@ Preference::getInstance()->set('language', 'de_DE');
 pin('a change in the request shows at once', 'de_DE', osc_language());
 
 harness_section('a language switched in the request');
-if (!function_exists('osc_translations_path')) {
-    function osc_translations_path()
-    {
-        return sys_get_temp_dir() . '/osc-no-translations/';
-    }
-}
 $locales = OSCLocale::getInstance();
 foreach (array('xx_XX', 'en_US') as $code) {
     if (!$locales->findByCode($code)) {

@@ -100,7 +100,7 @@ function raw_access(string $code): array
 harness_section('The patterns');
 
 check('catches a builder call', raw_access("<?php osc_db_table(\$t);") !== array() && raw_access("<?php Db::table(\$t);") !== array());
-check('ignores the helper definition', raw_access("<?php function osc_db_table(string \$t) {}") === array());
+check('ignores the helper definition', raw_access("<?php function osc_db_table(string \$t): string") === array());
 check('catches a prefixed name', raw_access("<?php \$t = DB_TABLE_PREFIX . 't_item';") !== array());
 check('catches a prefix ending a line', raw_access("<?php \$s = 'FROM ' . DB_TABLE_PREFIX\n . 't_item';") !== array());
 check('catches a joined literal', raw_access("<?php \$s = 'FROM ' . \$p . 't_item i';") !== array());
@@ -109,7 +109,7 @@ check('catches a sprintf prefix', raw_access("<?php sprintf('%st_item.b_active',
 check('lets the prefix pass as a value', raw_access("<?php size(\$c, DB_TABLE_PREFIX); \$a = DB_TABLE_PREFIX;") === array());
 check('ignores comments', raw_access(harness_code_only("<?php // osc_db_table(DB_TABLE_PREFIX . 't_x')\n/** FROM {\$p}t_x */")) === array());
 check('a Store file owns its table', table_owner('oc-includes/classes/user/UserStore.php', ''));
-check('a DAO subclass owns its table', table_owner('oc-includes/osclass/classes/Sitemap.php', 'class Sitemap extends DAO {'));
+check('a DAO subclass owns its table', table_owner('oc-includes/osclass/classes/Sample.php', 'class Sample extends DAO {'));
 check('a base Model subclass owns its table', table_owner('x.php', "use mindstellar\\base\\Model;\nfinal class X extends Model {"));
 check('a service does not', !table_owner('oc-includes/classes/user/AccountService.php', 'final class AccountService {'));
 

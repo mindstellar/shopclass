@@ -12,15 +12,13 @@
  * The address form marks a refused field through the shared Form helper, not hand-written
  * markup, and the uploader only hides its file input once the script has taken over.
  *
- * DB-free; the view renders with stubbed helpers.  Usage: php tests/unit/user/address-form-errors.php
+ * DB-backed (the countries); the view renders with the real helpers.  Usage: php tests/unit/user/address-form-errors.php
  */
 
-define('ABS_PATH', dirname(__DIR__, 3) . '/');
-
-require ABS_PATH . 'oc-includes/vendor/autoload.php';
+require_once __DIR__ . '/../../lib/boot.php';
 require_once __DIR__ . '/../../lib/harness.php';
-require_once ABS_PATH . 'oc-includes/osclass/helpers/hSanitize.php';
-require_once ABS_PATH . 'oc-includes/osclass/helpers/hUtils.php';
+require_once __DIR__ . '/../../lib/scratchdb.php';
+require_once __DIR__ . '/../../lib/seeds.php';
 
 $attrs = Form::markInvalidWith('phone', 'Enter a phone.', array('id' => 'oe-addr-phone'));
 pin('a refused field gets aria-invalid', 'true', $attrs['aria-invalid'] ?? '');
@@ -33,50 +31,11 @@ pin(
 );
 pin('a fine field has no error line', '', Form::errorLineWith('phone', '', $attrs));
 
-// The address view, rendered with stubbed helpers.
-function _m($text)
-{
-    return $text;
-}
-function osc_get_countries()
-{
-    return array(array('pk_c_code' => 'US', 's_name' => 'United States'), array('pk_c_code' => 'IN', 's_name' => 'India'));
-}
-function osc_base_url($withIndex = false)
-{
-    return 'http://localhost/' . ($withIndex ? 'index.php' : '');
-}
-function osc_user_addresses_url()
-{
-    return 'http://localhost/user/addresses';
-}
-function osc_csrf_token_form()
-{
-    return '';
-}
-function osc_show_flash_message()
-{
-}
-function osc_address_form_script()
-{
-}
-function osc_run_hook($hook, ...$args)
-{
-}
-function osc_apply_filter($filter, $value, ...$args)
-{
-    return $filter === 'user_menu_filter' ? array() : $value;
-}
-function osc_logged_user_id()
-{
-    return 1;
-}
-foreach (array('osc_user_dashboard_url', 'osc_user_list_items_url', 'osc_user_alerts_url', 'osc_user_public_profile_url', 'osc_user_profile_url', 'osc_change_user_email_url', 'osc_user_logout_url') as $fn) {
-    eval('function ' . $fn . '(...$a) { return "#"; }');
-}
-foreach (array('osc_is_user_dashboard', 'osc_is_list_items', 'osc_is_list_alerts', 'osc_is_messages_page', 'osc_is_user_profile', 'osc_is_current_page', 'osc_is_change_email_page', 'osc_is_change_password_page', 'osc_is_change_username_page', 'osc_get_osclass_location') as $fn) {
-    eval('function ' . $fn . '(...$a) { return false; }');
-}
+// The address view, rendered with the real helpers for a signed-in user.
+$admin = scratchdb_session('osc_address_form_errors');
+seed_country($admin, 'US', 'United States');
+seed_country($admin, 'IN', 'India');
+test_sign_in_user(array('pk_i_id' => '1'));
 require_once ABS_PATH . 'oc-includes/osclass/gui/page-fn.php';
 $renderAddresses = static function (array $errors): string {
     foreach (array('addresses' => array(), 'address_form' => array('phone' => '12', 'country' => 'IN'), 'address_errors' => $errors) as $key => $value) {

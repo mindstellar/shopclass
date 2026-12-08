@@ -38,15 +38,16 @@
  *         php tests/run-models.php itemcomment      (as part of the suite)
  */
 
+require_once __DIR__ . '/../../lib/boot.php';
 require_once __DIR__ . '/../../lib/scratchdb.php';
 require_once __DIR__ . '/../../lib/harness.php';
-require_once __DIR__ . '/../../../oc-includes/osclass/helpers/hLocale.php';
-require_once __DIR__ . '/../../../oc-includes/osclass/helpers/hPreference.php';
-require_once __DIR__ . '/../../../oc-includes/osclass/helpers/hItems.php';
 
 $admin = scratchdb_session('osc_models_itemcomment');
 
 Params::init(); // empty $_GET/$_POST snapshot: osc_item_comments_page()/osc_comments_per_page() resolve to 0
+// With its language set and installed, a site reads no table to know it, as the query counts expect.
+osc_set_preference('language', 'en_US');
+is_dir(osc_translations_path() . 'en_US') || mkdir(osc_translations_path() . 'en_US');
 
 $model = ItemComment::getInstance();
 $table = DB_TABLE_PREFIX . 't_item_comment';

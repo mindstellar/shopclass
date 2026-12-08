@@ -17,23 +17,13 @@
  *         php tests/run-models.php actionthrottle  (as part of the suite)
  */
 
+require_once __DIR__ . '/../../lib/boot.php';
 require_once __DIR__ . '/../../lib/scratchdb.php';
 require_once __DIR__ . '/../../lib/harness.php';
 
 use mindstellar\security\ActionThrottle;
 
 $admin = scratchdb_session('osc_models_actionthrottle');
-// exceededFor() reads its limits through the filter API.
-if (!defined('PLUGINS_PATH')) {
-    define('PLUGINS_PATH', ABS_PATH . 'oc-content/plugins/');
-}
-if (!function_exists('osc_plugins_path')) {
-    function osc_plugins_path()
-    {
-        return PLUGINS_PATH;
-    }
-}
-require_once ABS_PATH . 'oc-includes/osclass/helpers/hPlugins.php';
 $table  = DB_TABLE_PREFIX . 't_rate_counter';
 $ledger = DB_TABLE_PREFIX . 't_login_attempt';
 

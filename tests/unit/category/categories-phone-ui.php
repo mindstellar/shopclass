@@ -15,21 +15,10 @@
  * Usage: php tests/unit/category/categories-phone-ui.php
  */
 
-define('ABS_PATH', dirname(__DIR__, 3) . '/');
+define('OC_ADMIN', true);
 
+require_once __DIR__ . '/../../lib/boot.php';
 require_once __DIR__ . '/../../lib/harness.php';
-require_once ABS_PATH . 'oc-includes/vendor/autoload.php';
-require_once __DIR__ . '/../../lib/stubs.php';
-if (!function_exists('osc_esc_html')) {
-    require_once ABS_PATH . 'oc-includes/osclass/helpers/hUtils.php';
-}
-if (!function_exists('osc_admin_locale_text_direction')) {
-    function osc_admin_locale_text_direction(): string
-    {
-        return $GLOBALS['phone_ui_dir'] ?? 'ltr';
-    }
-}
-class_exists('CategoryForm');
 require_once __DIR__ . '/../../lib/categories-browser.php';
 
 /**

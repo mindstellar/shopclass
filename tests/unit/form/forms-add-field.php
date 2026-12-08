@@ -17,13 +17,11 @@
 
 declare(strict_types=1);
 
-define('ABS_PATH', dirname(__DIR__, 3) . '/');
 define('OC_ADMIN', true);
 error_reporting(E_ALL & ~E_DEPRECATED);
 
-require_once ABS_PATH . 'oc-includes/vendor/autoload.php';
+require_once __DIR__ . '/../../lib/boot.php';
 require_once __DIR__ . '/../../lib/harness.php';
-require_once __DIR__ . '/../../lib/stubs.php';
 require_once __DIR__ . '/../../lib/forms-browser.php';
 
 /** Runs a driver body on the page with forms-list.js loaded; r is the reading. */
@@ -116,7 +114,7 @@ await t.wait(700);
 r.reusePosts = window.__posts.map(function (p) { return [p.action, p.body]; });
 JS);
 $post = (array) (($r['posts'] ?? array())[0] ?? array());
-pin('create posts add_field with the name and type, with the CSRF token', array('add_field', 's_name=Engine+size&field_type=NUMBER', 't'), array($post[0] ?? null, $post[1] ?? null, $post[2] ?? null));
+pin('create posts add_field with the name and type, with the CSRF token', array('add_field', 's_name=Engine+size&field_type=NUMBER', (new \mindstellar\security\Csrf())->getCsrfTokenValue()), array($post[0] ?? null, $post[1] ?? null, $post[2] ?? null));
 pin('then it saves the form with the new field last', array('form_set_fields', 'form_id=10&fields=' . rawurlencode('["1","2","40"]')), array(($r['posts'][1][0] ?? null), ($r['posts'][1][1] ?? null)));
 pin('the new row is in the form, its editor is open and the popover is closed', array('Engine size', true), array($r['last'] ?? null, $r['closed'] ?? null));
 pin('a field just added to the form is no longer offered', array('Spare'), $r['reuseNow'] ?? null);

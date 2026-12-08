@@ -39,11 +39,8 @@ eval('namespace mindstellar\mail;
 final class CoreEmails { public static function __callStatic($m, $a) { $GLOBALS["mail_calls"][] = array("CoreEmails::" . $m, $a); return $GLOBALS["mail_return"]; } }
 final class Mailer { public static function __callStatic($m, $a) { $GLOBALS["mail_calls"][] = array("Mailer::" . $m, $a); return $GLOBALS["mail_return"]; } }');
 
-function osc_add_hook($hook, $callback)
-{
-    $GLOBALS['mail_hooks'][$hook] = $callback;
-}
-
+require_once ABS_PATH . 'oc-includes/vendor/autoload.php';
+require_once ABS_PATH . 'oc-includes/osclass/helpers/hPlugins.php';
 $before = get_defined_functions()['user'];
 require_once __DIR__ . '/../../../oc-includes/osclass/emails.php';
 require_once __DIR__ . '/../../../oc-includes/osclass/utils.php';
@@ -81,8 +78,9 @@ foreach ($added as $name) {
 pin('shims found', 38, $shims);
 
 harness_section('the hooks still name the old functions');
-pin('hooks registered', 29, count($GLOBALS['mail_hooks']));
-pin('item inquiry hook', 'fn_email_item_inquiry', $GLOBALS['mail_hooks']['hook_email_item_inquiry']);
-pin('auto upgrade hook', 'fn_email_auto_upgrade', $GLOBALS['mail_hooks']['after_auto_upgrade']);
+$hooks = array_map(static fn (array $byPriority): array => array_merge(...$byPriority), (new ReflectionProperty(Plugins::class, 'hooks'))->getValue());
+pin('hooks registered', 29, count($hooks));
+pin('item inquiry hook', array('fn_email_item_inquiry'), $hooks['hook_email_item_inquiry'] ?? null);
+pin('auto upgrade hook', array('fn_email_auto_upgrade'), $hooks['after_auto_upgrade'] ?? null);
 
 exit(harness_result());

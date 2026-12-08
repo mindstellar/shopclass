@@ -13,6 +13,7 @@
  * the same name as a core one still runs, and forget() clears only that plugin's rows.
  */
 
+require_once __DIR__ . '/../../lib/boot.php';
 require_once __DIR__ . '/../../lib/scratchdb.php';
 require_once __DIR__ . '/../../lib/harness.php';
 

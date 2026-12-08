@@ -17,54 +17,17 @@
  *         php tests/run-models.php shopper-account   (as part of the suite)
  */
 
+require_once __DIR__ . '/../../lib/boot.php';
 require_once __DIR__ . '/../../lib/harness.php';
 require_once __DIR__ . '/../../lib/api-admin-kit.php';
+require_once __DIR__ . '/../../lib/seeds.php';
 
 if (api_admin_isolated(__FILE__)) {
     return;
 }
 
-// URL helpers carry their arguments, so a redirect target or a receipt link can be pinned.
-if (!function_exists('osc_core_url')) {
-    function osc_core_url($name, $args = [])
-    {
-        return WEB_PATH . 'route/' . $name . ($args ? '?' . http_build_query($args) : '');
-    }
-}
-if (!function_exists('osc_locate_template')) {
-    function osc_locate_template($names, $fallback = '')
-    {
-        return $fallback;
-    }
-}
-
 $_SESSION = [];
 $admin    = api_admin_boot('osc_models_shopper_account');
-require_once ABS_PATH . 'oc-includes/osclass/helpers/hMessages.php';
-
-// The account nav's links and page tests, from helpers a model test does not load.
-foreach (['osc_user_dashboard_url' => 'user_dashboard', 'osc_user_list_items_url' => 'user_items', 'osc_user_alerts_url' => 'user_alerts', 'osc_user_profile_url' => 'user_profile', 'osc_change_user_email_url' => 'user_change_email', 'osc_user_logout_url' => 'user_logout', 'osc_item_post_url_in_category' => 'item_add'] as $fn => $route) {
-    if (!function_exists($fn)) {
-        eval('function ' . $fn . '(...$a) { return osc_core_url("' . $route . '"); }');
-    }
-}
-foreach (['osc_is_user_dashboard', 'osc_is_list_items', 'osc_is_list_alerts', 'osc_is_user_profile', 'osc_is_change_email_page', 'osc_is_change_password_page', 'osc_is_change_username_page', 'osc_is_messages_page', 'osc_is_current_page', 'osc_get_osclass_location', 'osc_show_flash_message', 'osc_gui_listing_list'] as $fn) {
-    if (!function_exists($fn)) {
-        eval('function ' . $fn . '(...$a) { return false; }');
-    }
-}
-if (!function_exists('osc_count_items')) {
-    function osc_count_items()
-    {
-        return count((array) View::getInstance()->_get('items'));
-    }
-}
-if (!function_exists('_mn')) {
-    function _mn($single, $plural, $count)
-    {
-        return $count === 1 ? $single : $plural;
-    }
-}
 
 use mindstellar\billing\Billing;
 use mindstellar\billing\OrderStore;
@@ -159,8 +122,7 @@ $drive = static function (string $class, string $page, string $action, array $ge
     $_GET = $_REQUEST = ['page' => $page, 'action' => $action] + $get;
     $_POST = [];
     if ($post) {
-        $csrf  = new \mindstellar\security\Csrf();
-        $_POST = ['CSRFName' => $csrf->getCsrfTokenName(), 'CSRFToken' => $csrf->getCsrfTokenValue()];
+        $_POST = test_csrf_fields();
     }
     $_SERVER['REQUEST_METHOD'] = $post ? 'POST' : 'GET';
     Params::init();
@@ -230,17 +192,16 @@ $doc     = $drive('TestShopperBilling', 'billing', 'document', ['id' => (string)
 check('her invoice renders', $invoice !== null && $doc['redirect'] === null && str_contains($doc['drawn'], $invoice->number));
 
 $product = \mindstellar\search\AlertEnvelope::product($held, null, 'stock');
-$admin->query("INSERT INTO {$p}t_alerts (s_email, fk_i_user_id, s_search, s_secret, b_active, e_type, dt_date) VALUES
-    ('amy@example.test', {$amy}, '" . $admin->real_escape_string($product) . "', 'a1', 1, 'INSTANT', NOW()),
-    ('amy@example.test', {$amy}, '{\"v\":2,\"params\":{}}', 'a2', 1, 'DAILY', NOW())");
+seed_alert($admin, 'amy@example.test', ['fk_i_user_id' => $amy, 's_search' => $product, 'e_type' => 'INSTANT']);
+seed_alert($admin, 'amy@example.test', ['fk_i_user_id' => $amy, 's_search' => '{"v":2,"params":{}}']);
 $alerts = $drive('TestShopperUser', 'user', 'alerts');
-pin('her alerts page renders', [null, 'user-alerts'], [$alerts['redirect'], $alerts['view']]);
+pin('her alerts page renders', [null, 'user-alerts.php'], [$alerts['redirect'], $alerts['view']]);
 $exported = View::getInstance()->_get('alerts');
 pin('with only the product she follows, and no product card while it is not live', [[$product], [[]]], [array_column((array) $exported, 's_search'), array_column((array) $exported, 'items')]);
 $admin->query("DELETE FROM {$p}t_alerts WHERE fk_i_user_id = {$amy}");
 
 $dash = $drive('TestShopperUser', 'user', 'dashboard');
-pin('the dashboard renders', [null, 'user-dashboard'], [$dash['redirect'], $dash['view']]);
+pin('the dashboard renders', [null, 'user-dashboard.php'], [$dash['redirect'], $dash['view']]);
 $exported = View::getInstance()->_get('orders');
 $ids      = array_map(static fn ($o) => $o->getId(), is_array($exported) ? $exported : []);
 sort($ids);
@@ -265,7 +226,7 @@ harness_section('shop mode, with an admin session');
 $signIn($amy, $adm);
 check('Amy with an admin session is no shopper', !osc_is_shopper());
 $r = $drive('TestShopperUser', 'user', 'items');
-pin('items renders', [null, 'user-items'], [$r['redirect'], $r['view']]);
+pin('items renders', [null, 'user-items.php'], [$r['redirect'], $r['view']]);
 $r = $drive('TestShopperPublic', 'user', 'pub_profile', ['id' => (string) $amy]);
 pin('pub_profile is 404 for a shopper with an admin session', '404', $r['redirect']);
 $signIn(null, $adm);
@@ -283,13 +244,13 @@ foreach ($views as $name => $view) {
     pin("$name renders", [null, $view], [$r['redirect'], $r['view']]);
 }
 $r = $drive('TestShopperUser', 'user', 'alerts');
-pin('alerts renders', [null, 'user-alerts'], [$r['redirect'], $r['view']]);
+pin('alerts renders', [null, 'user-alerts.php'], [$r['redirect'], $r['view']]);
 $dash = $drive('TestShopperUser', 'user', 'dashboard');
-pin('the dashboard renders', [null, 'user-dashboard'], [$dash['redirect'], $dash['view']]);
+pin('the dashboard renders', [null, 'user-dashboard.php'], [$dash['redirect'], $dash['view']]);
 pin('it exports her listings, no orders', [1, false], [count((array) View::getInstance()->_get('items')), View::getInstance()->_exists('orders')]);
 $signIn(null);
 $r = $drive('TestShopperPublic', 'user', 'pub_profile', ['id' => (string) $amy]);
-pin('a guest sees the public profile', [null, 'user-public-profile'], [$r['redirect'], $r['view']]);
+pin('a guest sees the public profile', [null, 'user-public-profile.php'], [$r['redirect'], $r['view']]);
 
 harness_section('one list of seller pages');
 $listed = [];

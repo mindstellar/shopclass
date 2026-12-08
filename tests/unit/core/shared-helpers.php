@@ -17,31 +17,8 @@
 
 error_reporting(E_ALL & ~E_DEPRECATED);
 
-define('ABS_PATH', dirname(__DIR__, 3) . '/');
-
+require_once __DIR__ . '/../../lib/boot.php';
 require_once __DIR__ . '/../../lib/harness.php';
-require_once __DIR__ . '/../../lib/stubs.php';
-require_once ABS_PATH . 'oc-includes/vendor/autoload.php';
-
-$flashed = array();
-if (!function_exists('osc_add_flash_error_message')) {
-    function osc_add_flash_error_message($msg, $section = 'pubMessages')
-    {
-        $GLOBALS['flashed'][] = array($section, $msg);
-    }
-}
-if (!function_exists('osc_logged_admin_id')) {
-    function osc_logged_admin_id()
-    {
-        return 7;
-    }
-}
-if (!function_exists('osc_logged_user_id')) {
-    function osc_logged_user_id()
-    {
-        return 9;
-    }
-}
 
 use mindstellar\admin\SystemChecks;
 use mindstellar\auth\Actor;
@@ -49,7 +26,11 @@ use mindstellar\listing\ListingNotices;
 
 ListingNotices::flash(array('a', 'b'), true);
 ListingNotices::flash(array('c'), false);
-pin('notices go to the admin and the public channel', array(array('admin', 'a'), array('admin', 'b'), array('pubMessages', 'c')), $flashed);
+$flashed = array_map(static fn (string $section): array => array_column(Session::getInstance()->_getMessage($section), 'msg'), array('admin', 'pubMessages'));
+pin('notices go to the admin and the public channel', array(array('a', 'b'), array('c')), $flashed);
+
+test_sign_in_admin(7);
+test_sign_in_user(array('pk_i_id' => '9'));
 
 $admin = Actor::fromSession(true);
 check('the admin actor is the signed-in admin', $admin->isAdmin() && $admin->adminId() === 7 && $admin->userId() === null);

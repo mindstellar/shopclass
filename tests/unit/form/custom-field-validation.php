@@ -15,18 +15,8 @@
  * Usage: php tests/unit/form/custom-field-validation.php
  */
 
-define('ABS_PATH', dirname(__DIR__, 3) . '/');
-
-require ABS_PATH . 'oc-includes/vendor/autoload.php';
+require_once __DIR__ . '/../../lib/boot.php';
 require_once __DIR__ . '/../../lib/harness.php';
-require_once __DIR__ . '/../../lib/stubs.php';
-
-function _m($key)
-{
-    return $key;
-}
-
-require_once ABS_PATH . 'oc-includes/osclass/helpers/hFields.php';
 
 use mindstellar\form\builder\FieldValidator;
 use mindstellar\listing\ListingValidator;
@@ -83,6 +73,10 @@ foreach (array('javascript://comment%0Aalert(1)', 'data://text/html,x', 'http-x:
 }
 $r = FieldValidator::check(array($field(3, 'site', 'URL')), array(3 => 'https://example.com/a'));
 pin('an https address passes', array(), $r['errors']);
+
+$r = FieldValidator::check(array($field(3, 'site', 'URL')), array(3 => ''));
+pin('an empty optional address passes', array(), $r['errors']);
+pin('...and osc_validate_url() agrees unless it is required', array(true, false), array(osc_validate_url(''), osc_validate_url('', true)));
 
 foreach (array('https://a.com/,https://b.com', 'https://a.com/, www.b.com', 'https://a.com/ https://b.com', 'https://a.com/;https://b.com') as $url) {
     $r = FieldValidator::check(array($field(3, 'site', 'URL')), array(3 => $url));

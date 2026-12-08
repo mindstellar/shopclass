@@ -20,12 +20,8 @@
  * DB-free. Usage:  php tests/unit/media/ajax-upload-no-file.php
  */
 
-define('ABS_PATH', dirname(__DIR__, 3) . '/');
-define('LIB_PATH', ABS_PATH . 'oc-includes/');
-
-require ABS_PATH . 'oc-includes/vendor/autoload.php';
+require_once __DIR__ . '/../../lib/boot.php';
 require_once __DIR__ . '/../../lib/harness.php';
-require_once __DIR__ . '/../../lib/stubs.php';
 
 $tmpDir = sys_get_temp_dir() . '/osc-upload-no-file-' . getmypid();
 @mkdir($tmpDir);

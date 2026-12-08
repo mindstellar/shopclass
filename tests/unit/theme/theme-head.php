@@ -26,210 +26,67 @@
  * DB-free. Usage:  php tests/unit/theme/theme-head.php
  */
 
-if (!defined('ABS_PATH')) {
-    define('ABS_PATH', dirname(__DIR__, 3) . DIRECTORY_SEPARATOR);
-}
-
+require_once __DIR__ . '/../../lib/boot.php';
 require_once __DIR__ . '/../../lib/harness.php';
-require_once ABS_PATH . 'oc-includes/classes/core/base/SharedInstance.php';
-require_once ABS_PATH . 'oc-includes/classes/core/theme/ThemeSupports.php';
-require_once ABS_PATH . 'oc-includes/classes/core/theme/ThemeViews.php';
 
-/** The request the stubs describe: which page, who is looking at it. */
-$GLOBALS['page']       = 'home';
-$GLOBALS['loggedIn']   = false;
-$GLOBALS['locale']     = 'en_US';
-$GLOBALS['direction']  = 'ltr';
-$GLOBALS['pageSlug']   = '';
-$GLOBALS['hookRuns']   = 0;
-$GLOBALS['bodyFilter'] = null;
+mkdir(osc_themes_path() . 'fixture');
+file_put_contents(osc_themes_path() . 'fixture/index.php', "<?php\n/*\nTheme Name: Fixture\nVersion: 1.0.0\n*/\n");
+osc_set_preference('theme', 'fixture');
+osc_set_preference('pageTitle', 'Example Site');
+WebThemes::init();
+test_locales(array('en_US', array('pk_c_code' => 'ar_SA', 's_direction' => 'rtl')));
 
-/** Stands in for the WebThemes singleton; nothing here reads a theme directory. */
-class WebThemes
-{
-    public static function getInstance(): self
+// No search here names a category, and the real one reads them all when it is made.
+test_instance(Category::class, new class () extends Category {
+    public function __construct()
     {
-        return new self();
     }
+});
 
-    public static function newInstance(): self
-    {
-        return self::getInstance();
+$GLOBALS['hookRuns'] = 0;
+osc_add_hook('header', static function (): void {
+    $GLOBALS['hookRuns']++;
+});
+
+/** The address query of each page a test names. */
+const PAGES = array(
+    'home'            => array(),
+    'search'          => array('page' => 'search'),
+    'item'            => array('page' => 'item', 'id' => '7'),
+    'item-post'       => array('page' => 'item', 'action' => 'item_add'),
+    'contact'         => array('page' => 'contact'),
+    'login'           => array('page' => 'login'),
+    'register'        => array('page' => 'register', 'action' => 'register'),
+    'public-profile'  => array('page' => 'user', 'action' => 'pub_profile', 'id' => '5'),
+    'dashboard'       => array('page' => 'user', 'action' => 'dashboard'),
+    'profile'         => array('page' => 'user', 'action' => 'profile'),
+    'items'           => array('page' => 'user', 'action' => 'items'),
+    'alerts'          => array('page' => 'user', 'action' => 'alerts'),
+    'change-email'    => array('page' => 'user', 'action' => 'change_email'),
+    'change-password' => array('page' => 'user', 'action' => 'change_password'),
+    'change-username' => array('page' => 'user', 'action' => 'change_username'),
+    'messages'        => array('page' => 'messages'),
+    'static-page'     => array('page' => 'page', 'id' => '4'),
+);
+
+/** Open a page, with more of the address. */
+$open = static function (string $page, array $query = array()): void {
+    test_visit((PAGES[$page] ?? array()) + $query);
+    if ($page === '404') {
+        Rewrite::getInstance()->set_location('error');
     }
-
-    public function getCurrentThemePath(): string
-    {
-        return sys_get_temp_dir() . '/osc-theme-head-none/';
+};
+/** What a controller hands the page. */
+$give = static function (array $values): void {
+    foreach ($values as $name => $value) {
+        View::getInstance()->_exportVariableToView($name, $value);
     }
-
-    public function getCurrentTheme(): string
-    {
-        return 'fixture';
-    }
-
-    /**
-     * @param string $theme
-     *
-     * @return array
-     */
-    public function loadThemeInfo($theme)
-    {
-        return array('template' => '', 'locations' => array());
-    }
-}
-
-function osc_esc_html($s)
-{
-    return htmlspecialchars((string) $s, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
-}
-
-function osc_apply_filter($hook, $content, ...$args)
-{
-    if ($hook === 'body_class' && is_callable($GLOBALS['bodyFilter'])) {
-        return ($GLOBALS['bodyFilter'])($content, ...$args);
-    }
-
-    return $content;
-}
-
-function osc_run_hook($hook)
-{
-    if ($hook === 'header') {
-        $GLOBALS['hookRuns']++;
-        echo '<!--header-hook-->' . PHP_EOL;
-    }
-}
-
-function osc_current_user_locale()
-{
-    return $GLOBALS['locale'];
-}
-
-function osc_locale_text_direction()
-{
-    return $GLOBALS['direction'];
-}
-
-function osc_theme()
-{
-    return 'fixture';
-}
-
-function osc_current_web_theme()
-{
-    return $GLOBALS['currentTheme'] ?? 'fixture';
-}
-
-function osc_is_web_user_logged_in()
-{
-    return $GLOBALS['loggedIn'];
-}
-
-function osc_static_page_field($field, $locale = '')
-{
-    return $field === 's_internal_name' ? $GLOBALS['pageSlug'] : '';
-}
-
-function meta_title()
-{
-    return 'A listing "quoted" & sold';
-}
-
-function meta_description()
-{
-    return $GLOBALS['page'] === 'item' ? 'A description.' : '';
-}
-
-function meta_keywords()
-{
-    return $GLOBALS['page'] === 'search' ? 'cars, bikes' : '';
-}
-
-function osc_get_canonical()
-{
-    return 'https://example.test/here';
-}
-
-function osc_page_title()
-{
-    return 'Example Site';
-}
-
-function osc_search_url($params = array())
-{
-    return 'https://example.test/search/sFeed,rss';
-}
-
-function osc_update_search_url($params = array())
-{
-    // Echoes the page it was asked for, so a pin can tell rel=prev from rel=next.
-    if (isset($params['iPage']) && $params['iPage'] !== '') {
-        return 'https://example.test/search/cars/p' . (int)$params['iPage'];
-    }
-    if (isset($params['iPage'])) {
-        return 'https://example.test/search/cars';
-    }
-
-    return 'https://example.test/search/cars/sFeed,rss';
-}
-
-function osc_api_session_meta()
-{
-    return '<meta name="shopclass-api" content="{}">' . PHP_EOL;
-}
-
-function osc_search_page()
-{
-    return $GLOBALS['searchPage'] ?? 0;
-}
-
-function osc_search_total_pages()
-{
-    return $GLOBALS['searchTotal'] ?? 0;
-}
-
-// Every page predicate answers off one global, so a test names a page once.
-foreach (array(
-    'osc_is_home_page'            => 'home',
-    'osc_is_search_page'          => 'search',
-    'osc_is_search_category_page' => 'search-category',
-    'osc_is_ad_page'              => 'item',
-    'osc_is_publish_page'         => 'item-post',
-    'osc_is_edit_page'            => 'item-edit',
-    'osc_is_item_contact_page'    => 'item-contact',
-    'osc_is_contact_page'         => 'contact',
-    'osc_is_custom_page'          => 'custom',
-    'osc_is_login_page'           => 'login',
-    'osc_is_register_page'        => 'register',
-    'osc_is_recover_page'         => 'recover',
-    'osc_is_forgot_page'          => 'forgot',
-    'osc_is_public_profile'       => 'public-profile',
-    'osc_is_404'                  => '404',
-    'osc_is_user_dashboard'       => 'dashboard',
-    'osc_is_user_profile'         => 'profile',
-    'osc_is_list_items'           => 'items',
-    'osc_is_list_alerts'          => 'alerts',
-    'osc_is_change_email_page'    => 'change-email',
-    'osc_is_change_password_page' => 'change-password',
-    'osc_is_change_username_page' => 'change-username',
-    'osc_is_static_page'          => 'static-page',
-    'osc_is_messages_page'        => 'messages',
-) as $fn => $page) {
-    eval('function ' . $fn . '() { return $GLOBALS["page"] === ' . var_export($page, true) . '; }');
-}
-
-if (!class_exists('Params')) {
-    // The one read the body class makes: the conversation id in the request.
-    class Params
-    {
-        public static function getParamInt($key)
-        {
-            return (int) ($GLOBALS['paramId'] ?? 0);
-        }
-    }
-}
-
-require_once ABS_PATH . 'oc-includes/osclass/helpers/hTheme.php';
+};
+$give(array(
+    'canonical' => 'https://example.test/here',
+    'items'     => array(),
+    'item'      => array('pk_i_id' => '7', 's_category_name' => 'Bikes', 's_city' => '', 's_region' => '', 'locale' => array('en_US' => array('s_title' => 'A listing "quoted" & sold', 's_description' => 'A description.'))),
+));
 
 $supports = \mindstellar\theme\ThemeSupports::getInstance();
 
@@ -243,9 +100,12 @@ $head = static function (): string {
 };
 
 harness_section('osc_head(): a theme that declares nothing gets everything');
+$open('item');
+// The API tag is printed once a request, so the page that declines it has to come first.
+osc_add_theme_support('head', array('api' => false));
+$withoutApi = $head();
 $supports->reset();
-$GLOBALS['page'] = 'item';
-$out             = $head();
+$out = $head();
 check('charset', strpos($out, '<meta charset="utf-8">') !== false);
 check('viewport', strpos($out, 'name="viewport"') !== false);
 check('title', strpos($out, '<title>') !== false);
@@ -259,21 +119,21 @@ harness_section('osc_head(): the title is escaped');
 // meta_title() returns whatever an item was named, unescaped.
 check(
     'quotes and ampersands do not reach the markup raw',
-    strpos($head(), '<title>A listing &quot;quoted&quot; &amp; sold</title>') !== false
+    strpos($head(), '<title>A listing &quot;quoted&quot; &amp; sold - Example Site</title>') !== false
 );
 
 harness_section('osc_head(): an empty part prints nothing rather than an empty tag');
-$GLOBALS['page'] = 'home';
-$out             = $head();
+$open('home');
+$out = $head();
 check('no empty description', strpos($out, 'name="description"') === false);
 check('no empty keywords', strpos($out, 'name="keywords"') === false);
 
 harness_section('osc_head(): parts are opt-out, one at a time');
-$GLOBALS['page'] = 'item';
+$open('item');
 foreach (array('charset', 'viewport', 'title', 'description', 'canonical', 'feed', 'api') as $part) {
     $supports->reset();
     osc_add_theme_support('head', array($part => false));
-    $out    = $head();
+    $out    = $part === 'api' ? $withoutApi : $head();
     $marker = array(
         'charset'     => '<meta charset',
         'viewport'    => 'name="viewport"',
@@ -294,59 +154,57 @@ check('title survives a bare true', strpos($head(), '<title>') !== false);
 
 harness_section('osc_head(): the search feed points at the current search');
 $supports->reset();
-$GLOBALS['page'] = 'search';
-check('results page feeds the search', strpos($head(), 'search/cars/sFeed,rss') !== false);
-$GLOBALS['page'] = 'item';
-check('everywhere else feeds the site', strpos($head(), 'example.test/search/sFeed,rss') !== false);
+$open('search', array('sPattern' => 'cars'));
+check('results page feeds the search', strpos($head(), 'href="http://localhost/index.php?page=search&amp;sPattern=cars&amp;sFeed=rss"') !== false);
+$open('item');
+check('everywhere else feeds the site', strpos($head(), 'href="http://localhost/index.php?page=search&amp;sFeed=rss"') !== false);
 
 harness_section('osc_head(): rel=prev / rel=next on a paged results page');
 $supports->reset();
-$GLOBALS['page'] = 'search';
+/** A results page: $page counts from 0, the iPage in the address from 1. */
+$results = static function (int $page, int $total) use ($open, $give): void {
+    $open('search', array('sPattern' => 'cars') + ($page > 0 ? array('iPage' => (string) ($page + 1)) : array()));
+    $give(array('search_page' => $page, 'search_total_pages' => $total));
+};
 
 // Page 0 is the first page, so it has no predecessor.
-$GLOBALS['searchPage']  = 0;
-$GLOBALS['searchTotal'] = 3;
-$h                      = $head();
+$results(0, 3);
+$h = $head();
 check('the first page has no rel=prev', strpos($h, 'rel="prev"') === false);
-check('...but does have rel=next, to page 2', strpos($h, '<link rel="next" href="https://example.test/search/cars/p2">') !== false);
+check('...but does have rel=next, to page 2', strpos($h, '<link rel="next" href="http://localhost/index.php?page=search&amp;sPattern=cars&amp;iPage=2">') !== false);
 
-$GLOBALS['searchPage'] = 1;
-$h                     = $head();
-check('page 2 points back to page 1, which has no page number', strpos($h, '<link rel="prev" href="https://example.test/search/cars">') !== false);
-check('...and forward to page 3', strpos($h, '<link rel="next" href="https://example.test/search/cars/p3">') !== false);
+$results(1, 3);
+$h = $head();
+check('page 2 points back to page 1, which has no page number', strpos($h, '<link rel="prev" href="http://localhost/index.php?page=search&amp;sPattern=cars">') !== false);
+check('...and forward to page 3', strpos($h, '<link rel="next" href="http://localhost/index.php?page=search&amp;sPattern=cars&amp;iPage=3">') !== false);
 
-$GLOBALS['searchPage'] = 2;
-$h                     = $head();
-check('the last page points back to page 2', strpos($h, '<link rel="prev" href="https://example.test/search/cars/p2">') !== false);
+$results(2, 3);
+$h = $head();
+check('the last page points back to page 2', strpos($h, '<link rel="prev" href="http://localhost/index.php?page=search&amp;sPattern=cars&amp;iPage=2">') !== false);
 check('...and nowhere forward', strpos($h, 'rel="next"') === false);
 
 // One page of results is not a sequence.
-$GLOBALS['searchTotal'] = 1;
-$GLOBALS['searchPage']  = 0;
-$h                      = $head();
+$results(0, 1);
+$h = $head();
 check('a single page of results gets neither', strpos($h, 'rel="next"') === false && strpos($h, 'rel="prev"') === false);
 
-$GLOBALS['page']        = 'item';
-$GLOBALS['searchPage']  = 1;
-$GLOBALS['searchTotal'] = 3;
+$open('item');
+$give(array('search_page' => 1, 'search_total_pages' => 3));
 check('a listing page gets neither', strpos($head(), 'rel="next"') === false);
 
-$GLOBALS['page'] = 'search';
+$results(1, 3);
+check('...while the same values on a results page give one', strpos($head(), 'rel="next"') !== false);
 $supports->reset();
 osc_add_theme_support('head', array('pagination' => false));
 check('a theme can opt out', strpos($head(), 'rel="next"') === false);
 $supports->reset();
-$GLOBALS['page'] = 'item';
+$open('item');
 
 harness_section('osc_language_attributes()');
-$GLOBALS['locale']    = 'en_US';
-$GLOBALS['direction'] = 'ltr';
 pin('an underscore locale is written with a hyphen', 'lang="en-US" dir="ltr"', osc_language_attributes(false));
-$GLOBALS['locale']    = 'ar_SA';
-$GLOBALS['direction'] = 'rtl';
+$_COOKIE['oc_userLocale'] = 'ar_SA';
 pin('and a right-to-left locale says so', 'lang="ar-SA" dir="rtl"', osc_language_attributes(false));
-$GLOBALS['locale']    = 'en_US';
-$GLOBALS['direction'] = 'ltr';
+unset($_COOKIE['oc_userLocale']);
 
 harness_section('osc_body_class(): one class per page');
 $expected = array(
@@ -362,79 +220,78 @@ $expected = array(
 );
 foreach ($expected as $page => $class) {
     // '404' is a numeric key, which PHP stores as an int.
-    $GLOBALS['page'] = (string) $page;
+    $open((string) $page);
     check($page . ' -> ' . $class, in_array($class, osc_body_class_list(), true));
 }
 
 harness_section('osc_body_class(): every account view also carries "user"');
 foreach (array('dashboard', 'profile', 'items', 'alerts', 'change-email', 'change-password',
                'change-username') as $page) {
-    $GLOBALS['page'] = $page;
+    $open($page);
     check($page . ' is inside the account area', in_array('user', osc_body_class_list(), true));
 }
-$GLOBALS['page'] = 'item';
+$open('item');
 check('a listing is not', !in_array('user', osc_body_class_list(), true));
 
 harness_section('osc_body_class(): the messages pages');
-$GLOBALS['page']    = 'messages';
-$GLOBALS['paramId'] = 0;
-$classes            = osc_body_class_list();
+$open('messages');
+$classes = osc_body_class_list();
 check('the inbox is in the account area and tagged messages', in_array('user', $classes, true) && in_array('messages', $classes, true));
 check('the inbox is not a chat', !in_array('messages-chat', $classes, true));
-$GLOBALS['paramId'] = 7;
+$open('messages', array('action' => 'thread', 'id' => '7'));
 check('a conversation is also messages-chat', in_array('messages-chat', osc_body_class_list(), true));
-$GLOBALS['paramId'] = 0;
-$GLOBALS['page']    = 'item';
+$open('item');
 check('other pages carry neither', array_intersect(array('messages', 'messages-chat'), osc_body_class_list()) === array());
 
 harness_section('osc_body_class(): a static page carries its slug');
-$GLOBALS['page']     = 'static-page';
-$GLOBALS['pageSlug'] = 'about-us';
-$classes             = osc_body_class_list();
+$open('static-page');
+$give(array('page' => array('pk_i_id' => '4', 's_internal_name' => 'about-us')));
+$classes = osc_body_class_list();
 check('page', in_array('page', $classes, true));
 check('page-about-us', in_array('page-about-us', $classes, true));
 // The slug is typed by an admin and lands in a class attribute.
-$GLOBALS['pageSlug'] = 'About Us" onload="x';
+$give(array('page' => array('pk_i_id' => '4', 's_internal_name' => 'About Us" onload="x')));
 check(
     'a slug that could break out of the attribute is flattened',
     in_array('page-about-us--onload--x', osc_body_class_list(), true)
 );
-$GLOBALS['pageSlug'] = '';
 
 harness_section('osc_body_class(): who is looking');
-$GLOBALS['page']     = 'home';
-$GLOBALS['loggedIn'] = false;
+$open('home');
 check('logged-out', in_array('logged-out', osc_body_class_list(), true));
-$GLOBALS['loggedIn'] = true;
-$classes             = osc_body_class_list();
+test_sign_in_user(array());
+$classes = osc_body_class_list();
 check('logged-in', in_array('logged-in', $classes, true));
 check('and not both', !in_array('logged-out', $classes, true));
 check('locale', in_array('lang-en-us', $classes, true));
 check('theme', in_array('theme-fixture', $classes, true));
-$GLOBALS['currentTheme'] = 'previewed';
+WebThemes::getInstance()->setCurrentTheme('previewed');
 check('a theme preview names the previewed theme', in_array('theme-previewed', osc_body_class_list(), true));
-unset($GLOBALS['currentTheme']);
+WebThemes::getInstance()->setCurrentTheme('fixture');
 check('no rtl on a left-to-right locale', !in_array('rtl', $classes, true));
-$GLOBALS['direction'] = 'rtl';
+$_COOKIE['oc_userLocale'] = 'ar_SA';
 check('rtl', in_array('rtl', osc_body_class_list(), true));
-$GLOBALS['direction'] = 'ltr';
+unset($_COOKIE['oc_userLocale']);
 
 harness_section('osc_body_class(): extras and the filter');
 check('a caller string is added', in_array('mine', osc_body_class_list('mine'), true));
 check('several are', in_array('two', osc_body_class_list('one two'), true));
-$GLOBALS['bodyFilter'] = static function (array $classes): array {
+$plugin = static function (array $classes): array {
     $classes[] = 'from-a-plugin';
 
     return $classes;
 };
+osc_add_filter('body_class', $plugin);
 check('a plugin adds one', in_array('from-a-plugin', osc_body_class_list(), true));
-$GLOBALS['bodyFilter'] = static fn (): string => 'not-a-list';
+osc_remove_filter('body_class', $plugin);
+$plugin = static fn (): string => 'not-a-list';
+osc_add_filter('body_class', $plugin);
 check('a filter returning junk is ignored', in_array('home', osc_body_class_list(), true));
-$GLOBALS['bodyFilter'] = null;
+osc_remove_filter('body_class', $plugin);
 
 harness_section('osc_body_class(): the attribute, not just the value');
-$GLOBALS['page'] = 'home';
-$attr            = osc_body_class('', false);
+$open('home');
+$attr = osc_body_class('', false);
 check('prints class="..."', strpos($attr, 'class="home ') === 0);
 
 exit(harness_result());

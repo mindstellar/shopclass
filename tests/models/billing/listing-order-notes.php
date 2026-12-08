@@ -16,6 +16,7 @@
  *         php tests/run-models.php listing-order-notes   (as part of the suite)
  */
 
+require_once __DIR__ . '/../../lib/boot.php';
 require_once __DIR__ . '/../../lib/harness.php';
 require_once __DIR__ . '/../../lib/api-admin-kit.php';
 
@@ -24,13 +25,6 @@ if (api_admin_isolated(__FILE__)) {
 }
 
 $admin = api_admin_boot('osc_models_listing_order_notes');
-
-if (!function_exists('_m')) {
-    function _m($key)
-    {
-        return $key;
-    }
-}
 
 use mindstellar\billing\Order;
 use mindstellar\billing\OrderStore;

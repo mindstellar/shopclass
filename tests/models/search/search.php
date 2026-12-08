@@ -18,56 +18,15 @@
  * filters, the total counts, the sort orders, and the serialized-alert
  * round-trip that lets an old t_alerts row keep working.
  *
- * The bootstrap mirrors tests/models/listing/item.php: doSearch reaches
- * Item::extendData, which pulls in the cache, locale and hook helpers, so the
- * real helper files are required (idempotent) with guarded stand-ins for the
- * hDefines helpers that a model test cannot load.
- *
  * Usage:  php tests/models/search/search.php          (standalone, own scratch database)
  *         php tests/run-models.php search      (as part of the suite)
  */
 
-require_once __DIR__ . '/../../lib/scratchdb.php';
+require_once __DIR__ . '/../../lib/boot.php';
+require_once __DIR__ . '/../../lib/seeds.php';
 require_once __DIR__ . '/../../lib/harness.php';
 
 $admin = scratchdb_session('osc_models_search');
-
-if (!defined('OSC_CACHE_TTL')) {
-    define('OSC_CACHE_TTL', 60);
-}
-if (!defined('WEB_PATH')) {
-    define('WEB_PATH', 'http://localhost/');
-}
-if (!defined('PLUGINS_PATH')) {
-    define('PLUGINS_PATH', ABS_PATH . 'oc-content/plugins/');
-}
-if (!defined('OC_ADMIN')) {
-    define('OC_ADMIN', false);
-}
-if (!defined('DEMO')) {
-    define('DEMO', true);
-}
-if (!function_exists('osc_base_url')) {
-    function osc_base_url($with_index = false)
-    {
-        return WEB_PATH . ($with_index ? 'index.php' : '');
-    }
-}
-if (!function_exists('osc_plugins_path')) {
-    function osc_plugins_path()
-    {
-        return PLUGINS_PATH;
-    }
-}
-require_once ABS_PATH . 'oc-includes/osclass/helpers/hPlugins.php';
-// After hPlugins.php, so stubs.php's guarded osc_run_hook()/osc_apply_filter() stand-ins
-// stay out of the way and only __() (hTranslations.php is never loaded here) is filled in.
-require_once __DIR__ . '/../../lib/stubs.php';
-require_once ABS_PATH . 'oc-includes/osclass/helpers/hPreference.php';
-require_once ABS_PATH . 'oc-includes/osclass/helpers/hLocale.php';
-require_once ABS_PATH . 'oc-includes/osclass/helpers/hCache.php';
-require_once ABS_PATH . 'oc-includes/osclass/helpers/hUsers.php';
-require_once ABS_PATH . 'oc-includes/osclass/utils.php';
 
 $prefix = DB_TABLE_PREFIX;
 
@@ -126,12 +85,7 @@ $mkItem = static function (
         'isisss',
         array($id, $country, $regionId, $regionName, $cityId, $cityName)
     );
-    seed_exec(
-        $admin,
-        "INSERT INTO {$prefix}t_item_stats (fk_i_item_id, dt_date) VALUES (?, CURDATE())",
-        'i',
-        array($id)
-    );
+    seed_item_stats($admin, $id);
 
     return $id;
 };
@@ -292,7 +246,7 @@ seed_photo($admin, $car1, array('s_name' => 'b', 's_path' => '/b.jpg'));
 seed_photo($admin, $car3, array('s_name' => 'c', 's_extension' => 'png', 's_content_type' => 'image/png', 's_path' => '/c.png'));
 seed_photo($admin, $bike1, array('s_name' => 'd', 's_extension' => 'pdf', 's_content_type' => 'application/pdf', 's_path' => '/d.pdf'));
 // An image of another owner type whose id matches a listing without photos.
-$admin->query("INSERT INTO {$prefix}t_resource (s_owner_type, i_owner_id, s_name, s_extension, s_content_type, s_path, dt_created) VALUES ('user', $car2, 'u', 'jpg', 'image/jpeg', '/u.jpg', NOW())");
+seed_resource($admin, 'user', $car2);
 $s = new Search();
 $s->withPicture(true);
 pin('only listings with an image, each once', array($car1, $car3), $sorted($ids($s->doSearch())));
@@ -881,14 +835,6 @@ pin('and survives a stored search', 1, (int)$copy->count());
 $admin->query("UPDATE {$prefix}t_item SET b_spam = 0 WHERE pk_i_id = {$spamId}");
 
 harness_section('the admin Listings table asks a search backend first');
-if (!function_exists('osc_admin_base_url')) {
-    function osc_admin_base_url($index = false)
-    {
-        return 'http://localhost/oc-admin/' . ($index ? 'index.php' : '');
-    }
-}
-require_once ABS_PATH . 'oc-includes/osclass/helpers/hSecurity.php';
-require_once ABS_PATH . 'oc-includes/osclass/helpers/hAdminUi.php';
 $asked = array();
 osc_add_filter('search_results', $adminBackend = static function ($answer, $search, $params, $context, $bare) use (&$asked) {
     $asked[] = array($context, $bare, $search->filters()->flags);

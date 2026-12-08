@@ -16,104 +16,18 @@
  * DB-free.  Usage: php tests/unit/core/public-form-errors.php
  */
 
-define('ABS_PATH', dirname(__DIR__, 3) . '/');
-
-require ABS_PATH . 'oc-includes/vendor/autoload.php';
+require_once __DIR__ . '/../../lib/boot.php';
 require_once __DIR__ . '/../../lib/harness.php';
-require_once ABS_PATH . 'oc-includes/osclass/helpers/hSanitize.php';
-require_once ABS_PATH . 'oc-includes/osclass/helpers/hUtils.php';
-require_once ABS_PATH . 'oc-includes/osclass/helpers/hValidate.php';
-require_once ABS_PATH . 'oc-includes/osclass/helpers/hLocale.php';
 
 use mindstellar\exception\InvalidException;
 use mindstellar\listing\ListingValidator;
 
-if (!function_exists('_m')) {
-    function _m($key)
-    {
-        return $key;
-    }
-}
-if (!function_exists('osc_add_flash_error_message')) {
-    function osc_add_flash_error_message($msg)
-    {
-        $GLOBALS['flashed'][] = $msg;
-    }
-}
-if (!function_exists('osc_logged_user_name')) {
-    function osc_logged_user_name()
-    {
-        return '';
-    }
-}
-if (!function_exists('osc_logged_user_email')) {
-    function osc_logged_user_email()
-    {
-        return '';
-    }
-}
-if (!function_exists('osc_item_price_required')) {
-    function osc_item_price_required(): bool
-    {
-        return false;
-    }
-}
-if (!function_exists('osc_item_photos_min')) {
-    function osc_item_photos_min(): int
-    {
-        return 0;
-    }
-}
-if (!function_exists('osc_item_required_location')) {
-    function osc_item_required_location(): string
-    {
-        return 'none';
-    }
-}
-require_once __DIR__ . '/../../lib/listing-form-stubs.php';
-if (!function_exists('osc_item_place_from_list')) {
-    function osc_item_place_from_list(): bool
-    {
-        return (bool) ($GLOBALS['placeFromList'] ?? false);
-    }
-}
-if (!function_exists('osc_max_characters_per_title')) {
-    function osc_max_characters_per_title()
-    {
-        return 100;
-    }
-}
+// A new site: price and photos are asked for, and no place has a translated name.
+osc_set_preference('enableField#f_price@items', '1');
+osc_set_preference('enableField#images@items', '1');
+osc_set_preference('location_names', '0@' . time());
+osc_set_preference('selectable_parent_categories', '1');
 
-if (!function_exists('osc_max_characters_per_description')) {
-    function osc_max_characters_per_description()
-    {
-        return 5000;
-    }
-}
-if (!function_exists('osc_max_size_kb')) {
-    function osc_max_size_kb()
-    {
-        return 2048;
-    }
-}
-if (!function_exists('__')) {
-    function __($key)
-    {
-        return $key;
-    }
-}
-if (!function_exists('osc_selectable_parent_categories')) {
-    function osc_selectable_parent_categories()
-    {
-        return true;
-    }
-}
-if (!function_exists('_osc_location_list')) {
-    function _osc_location_list($rows, $type)
-    {
-        return $rows;
-    }
-}
 harness_section('the helpers exist');
 $missing = array_filter(array('osc_keep_form', 'osc_form_error', 'osc_form_errors', 'osc_form_error_line'), static fn (string $fn): bool => !function_exists($fn));
 foreach (array('osc_keep_form', 'osc_form_error', 'osc_form_errors', 'osc_form_error_line') as $fn) {
@@ -136,11 +50,10 @@ pin('nothing kept, nothing marked', array('', array()), array(osc_form_error('/y
 $html = $render(static fn () => ContactForm::your_name());
 pin('a fine field has no aria-invalid and no line', 0, substr_count($html, 'aria-invalid') + substr_count($html, 'oe-field-error'));
 
-$GLOBALS['flashed'] = array();
 osc_keep_form(array('yourName' => ''), 'Check the fields marked below.', array('/yourName' => 'Enter your name', '/yourEmail' => 'Enter a valid e-mail address'));
 pin('the message is by pointer', 'Enter your name', osc_form_error('/yourName'));
 pin('all of them', array('/yourName', '/yourEmail'), array_keys(osc_form_errors()));
-pin('one flash line', array('Check the fields marked below.'), $GLOBALS['flashed']);
+pin('one flash line', array('Check the fields marked below.'), array_column($session->_getMessage('pubMessages'), 'msg'));
 
 harness_section('the form classes mark the field');
 $html = $render(static fn () => ContactForm::your_name());
@@ -227,7 +140,6 @@ harness_section('the listing controller keeps the refused fields');
 $session->_setForm('form_errors', array());
 $refusalLine = new ReflectionMethod('CWebItem', 'refusalLine');
 $refusalLine->setAccessible(true);
-defined('OSC_DEBUG') || define('OSC_DEBUG', false);
 $controller = (new ReflectionClass('CWebItem'))->newInstanceWithoutConstructor();
 $line       = $refusalLine->invoke($controller, InvalidException::all(array(
     ListingValidator::entry('/title', 'required', 'Add a title.'),
@@ -293,9 +205,9 @@ $placeErrors = static function (array $place, bool $checkPlace = true) use ($pla
     return $found;
 };
 $typedCity = array('countryId' => 'ES', 'countryName' => 'Spain', 'regionId' => 4, 'regionName' => 'Madrid', 'cityName' => 'Smalltown');
-$GLOBALS['placeFromList'] = false;
+osc_set_preference('item_place_from_list', '0');
 pin('off: a typed city is taken', array(), $placeErrors($typedCity));
-$GLOBALS['placeFromList'] = true;
+osc_set_preference('item_place_from_list', '1');
 pin('on: a typed city is refused once, on /city', array(array('/city', 'not_listed', 'Pick your location from the list.')), $placeErrors($typedCity));
 pin('a typed city alone points at the city', array(array('/city', 'not_listed', 'Pick your location from the list.')), $placeErrors(array('cityName' => 'Smalltown')));
 pin('a typed region with no city points at the region', array(array('/region', 'not_listed', 'Pick your location from the list.')), $placeErrors(array('countryId' => 'ES', 'countryName' => 'Spain', 'regionName' => 'Nowhere')));
@@ -312,6 +224,5 @@ $both = static fn (array $place, string $level): array => array_map(
 );
 pin('a required city left empty asks for a city only', array(array('/city', 'required', 'Choose a city.')), $both(array('countryId' => 'ES', 'regionId' => 4), 'city'));
 pin('an empty region above a typed city counts as the city', array(array('/city', 'not_listed', 'Pick your location from the list.')), $both(array('countryId' => 'ES', 'cityName' => 'Smalltown'), 'country'));
-$GLOBALS['placeFromList'] = false;
 
 exit(harness_result());

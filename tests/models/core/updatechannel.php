@@ -13,6 +13,7 @@
  * the automatic update claim lets exactly one run through per version.
  */
 
+require_once __DIR__ . '/../../lib/boot.php';
 require_once __DIR__ . '/../../lib/scratchdb.php';
 require_once __DIR__ . '/../../lib/harness.php';
 

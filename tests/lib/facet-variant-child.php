@@ -17,6 +17,7 @@
  */
 
 [, $database, $mode, $itemId] = $argv;
+require_once __DIR__ . '/boot.php';
 require_once __DIR__ . '/scratchdb.php';
 require_once __DIR__ . '/api-admin-kit.php';
 

@@ -15,6 +15,7 @@
  *         php tests/run-models.php custom-field-width (as part of the suite)
  */
 
+require_once __DIR__ . '/../../lib/boot.php';
 require_once __DIR__ . '/../../lib/harness.php';
 require_once __DIR__ . '/../../lib/api-admin-kit.php';
 
@@ -27,28 +28,11 @@ use mindstellar\admin\ajax\FieldAjax;
 $admin = api_admin_boot('osc_models_custom_field_width');
 $p     = DB_TABLE_PREFIX;
 
-require_once ABS_PATH . 'oc-includes/osclass/helpers/hFields.php';
-
 $locale = seed_locale($admin);
 Preference::getInstance()->set('language', $locale);
 scratchdb_forget_cache();
 osc_reset_preferences();
-if (!function_exists('osc_current_admin_theme_path')) {
-    function osc_current_admin_theme_path($file = '')
-    {
-        require_once ABS_PATH . 'oc-admin/themes/modern/' . $file;
-    }
-}
-if (!function_exists('osc_enqueue_script')) {
-    function osc_enqueue_script($id)
-    {
-    }
-}
-if (!function_exists('osc_enqueue_style')) {
-    function osc_enqueue_style($id)
-    {
-    }
-}
+osc_set_preference('admin_theme', 'modern');
 
 $catId  = seed_category($admin, 'Tools');
 $itemId = seed_item($admin, $catId);

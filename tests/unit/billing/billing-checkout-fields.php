@@ -15,23 +15,23 @@
  * Usage: php tests/unit/billing/billing-checkout-fields.php
  */
 
+require_once __DIR__ . '/../../lib/boot.php';
 require_once __DIR__ . '/../../lib/harness.php';
 require_once __DIR__ . '/../../lib/api-admin-kit.php';
+require_once __DIR__ . '/../../lib/mail-recorder.php';
+require_once __DIR__ . '/../../lib/pay-gateway.php';
 
-use mindstellar\billing\CallbackResult;
 use mindstellar\billing\CartPricer;
-use mindstellar\billing\CheckoutIntent;
 use mindstellar\billing\event\CheckoutFields;
 use mindstellar\billing\event\CheckoutStarting;
 use mindstellar\billing\GoodsCheckout;
-use mindstellar\billing\Order;
 use mindstellar\billing\OrderStore;
-use mindstellar\billing\PaymentGateway;
 use mindstellar\billing\PaymentGatewayRegistry;
 use mindstellar\exception\InvalidException;
 use mindstellar\listing\VariantStore;
 
 $admin = api_admin_boot('osc_billing_checkout_fields');
+test_record_mail();
 $p     = DB_TABLE_PREFIX;
 
 $locale = seed_locale($admin);
@@ -47,39 +47,7 @@ foreach (['enabled_users' => '1', 'language' => 'en_US', 'currency' => 'USD', 'b
 scratchdb_forget_cache();
 osc_reset_preferences();
 
-final class FieldsFakeGateway implements PaymentGateway
-{
-    public function getId(): string
-    {
-        return 'fake';
-    }
-
-    public function getName(): string
-    {
-        return 'Fake';
-    }
-
-    public function getSupportedCurrencies(): array
-    {
-        return ['USD'];
-    }
-
-    public function isConfigured(): bool
-    {
-        return true;
-    }
-
-    public function createCheckout(Order $order): CheckoutIntent
-    {
-        return CheckoutIntent::redirect('https://pay.example.test/' . $order->getId());
-    }
-
-    public function handleCallback(array $request): CallbackResult
-    {
-        return CallbackResult::ignored('none');
-    }
-}
-PaymentGatewayRegistry::getInstance()->register(new FieldsFakeGateway());
+PaymentGatewayRegistry::getInstance()->register(new TestPayGateway());
 
 $tee  = VariantStore::saveDefault(seed_item($admin, $cat, $sue, 'Tee', 100.0), ['i_price' => $m(100), 'i_stock' => null]);
 $cart = [['variant' => $tee, 'qty' => 1]];

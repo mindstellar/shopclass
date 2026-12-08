@@ -16,6 +16,7 @@
  *         php tests/run-models.php messaging-ajax  (as part of the suite)
  */
 
+require_once __DIR__ . '/../../lib/boot.php';
 require_once __DIR__ . '/../../lib/harness.php';
 require_once __DIR__ . '/../../lib/api-admin-kit.php';
 
@@ -35,8 +36,6 @@ use mindstellar\messaging\event\MessageSending;
 use mindstellar\messaging\MessagingService;
 
 $admin = api_admin_boot('osc_models_messaging_ajax');
-require_once ABS_PATH . 'oc-includes/osclass/helpers/hSecurity.php';
-require_once ABS_PATH . 'oc-includes/osclass/helpers/hUsers.php';
 $p = DB_TABLE_PREFIX;
 
 $set = static function (string $key, string $value): void {
@@ -141,7 +140,6 @@ pin('off, activity is empty', array('unread' => 0, 'latest' => null), $svc->acti
 $set('enabled_messaging', '1');
 
 harness_section('how the controller answers a refusal');
-require_once ABS_PATH . 'oc-includes/classes/core/utility/AjaxResponse.php';
 $ajax    = (new ReflectionClass('CWebAjax'))->newInstanceWithoutConstructor();
 $refusal = new ReflectionMethod('CWebAjax', 'messagingRefusal');
 $refusal->setAccessible(true);

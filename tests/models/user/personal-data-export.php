@@ -16,6 +16,7 @@
  *         php tests/run-models.php personal-data-export   (as part of the suite)
  */
 
+require_once __DIR__ . '/../../lib/boot.php';
 require_once __DIR__ . '/../../lib/harness.php';
 require_once __DIR__ . '/../../lib/api-admin-kit.php';
 
@@ -61,18 +62,7 @@ ini_set('error_log', (string) $logged);
 osc_remove_filter('personal_data_export', $broken);
 
 harness_section('messaging threads');
-// functions.php needs the full boot, so the real function is lifted out of it and registered here.
-$fn = file_get_contents(__DIR__ . '/../../../oc-includes/osclass/functions.php');
-preg_match('/^function osc_messaging_personal_data\(.*?^}\n/ms', $fn, $lift);
-check('the export function is in functions.php', isset($lift[0]));
-eval($lift[0]);
-osc_add_filter('personal_data_export', 'osc_messaging_personal_data');
-if (!function_exists('osc_item_url_from_item')) {
-    function osc_item_url_from_item($item, $locale = '')
-    {
-        return WEB_PATH . 'item/' . $item['pk_i_id'];
-    }
-}
+pin('an account without messages has the section, empty', array(array(), array()), array_values(PersonalData::export($sue)['data']['messaging']['rows'] ?? array()));
 $bea = seed_user($admin, 'bea', 'bea@example.test');
 $sam = seed_user($admin, 'sam', 'sam@example.test');
 $cat = seed_category($admin);

@@ -17,58 +17,15 @@
 
 declare(strict_types=1);
 
-if (!defined('ABS_PATH')) {
-    define('ABS_PATH', dirname(__DIR__, 3) . DIRECTORY_SEPARATOR);
-}
-if (!defined('OC_ADMIN')) {
-    define('OC_ADMIN', true);
-}
+define('OC_ADMIN', true);
 
-foreach (['__' => 'return $s;', '_n' => 'return $n === 1 ? $s : $p;'] as $fn => $body) {
-    if (!function_exists($fn)) {
-        eval('function ' . $fn . '($s, $p = "", $n = 0) { ' . $body . ' }');
-    }
-}
-if (!function_exists('_e')) {
-    function _e($s)
-    {
-        echo $s;
-    }
-}
-if (!function_exists('osc_admin_date')) {
-    function osc_admin_date($date, $dateOnly = false)
-    {
-        return '<time>' . substr((string) $date, 0, 10) . '</time>';
-    }
-}
-function osc_admin_page(array $opts): void
-{
-    $GLOBALS['page_opts'] = $opts;
-}
-function osc_current_admin_theme_path(string $file): void
-{
-}
-function __get(string $key)
-{
-    return $GLOBALS['view'][$key] ?? null;
-}
-
-require_once dirname(__DIR__, 3) . '/oc-includes/vendor/autoload.php';
+require_once __DIR__ . '/../../lib/boot.php';
 require_once __DIR__ . '/../../lib/harness.php';
-require_once __DIR__ . '/../../lib/admin-ui-stubs.php';
-require_once ABS_PATH . 'oc-includes/osclass/helpers/hSanitize.php';
-require_once __DIR__ . '/../../lib/stubs.php';
-require_once ABS_PATH . 'oc-admin/themes/modern/parts/ui.php';
-require_once ABS_PATH . 'oc-includes/osclass/helpers/hAdminUi.php';
-require_once ABS_PATH . 'oc-includes/classes/core/base/SharedInstance.php';
-require_once ABS_PATH . 'oc-includes/osclass/classes/AdminMenu.php';
+require_once __DIR__ . '/../../lib/admin-shell.php';
 
 use mindstellar\admin\AdminNotice;
 use mindstellar\admin\ModeratorAccess;
 use mindstellar\routing\PageRoutes;
-
-$root       = ABS_PATH;
-$template   = $root . 'oc-admin/themes/modern/notices/index.php';
 
 harness_section('route and access');
 pin('the page is routed', 'CAdminNotices', PageRoutes::admin()['notices'] ?? null);
@@ -77,18 +34,17 @@ check('moderators may open it', in_array('notices', ModeratorAccess::DEFAULT_PAG
 harness_section('template');
 
 $now    = 1_800_000_000;
-$action = new AdminNotice('backups_open', 'error', 'Backups are open to the web.', 'Anyone can download them.', 'https://example.test/oc-admin/?page=tools', 'Fix it', 'tools', 'tools_backup', 'System info', false, $now - 86400);
+$action = new AdminNotice('backups_open', 'error', 'Backups are open to the web.', 'Anyone can download them.', 'http://localhost/oc-admin/?page=tools', 'Fix it', 'tools', 'tools_backup', 'System info', false, $now - 86400);
 $head   = new AdminNotice('x:test', 'warning', '<b>Stripe</b> is in test mode.', '', '', '', 'plugins', '', 'Stripe', false, $now - 3600);
-$snoozed = new AdminNotice('jobs_failed', 'error', 'Jobs stopped.', '', 'https://example.test/jobs', 'Open jobs', 'tools', '', 'System info', false, $now - 7200, $now + 5 * 86400);
+$snoozed = new AdminNotice('jobs_failed', 'error', 'Jobs stopped.', '', 'http://localhost/jobs', 'Open jobs', 'tools', '', 'System info', false, $now - 7200, $now + 5 * 86400);
 
 function screen(string $tab, array $active, array $hidden): string
 {
-    global $template;
-    $GLOBALS['view'] = ['tab' => $tab, 'active' => $active, 'hidden' => $hidden];
-    ob_start();
-    include $template;
+    foreach (['tab' => $tab, 'active' => $active, 'hidden' => $hidden] as $key => $value) {
+        View::getInstance()->_exportVariableToView($key, $value);
+    }
 
-    return squeeze((string) ob_get_clean());
+    return squeeze(html_of(static fn () => osc_current_admin_theme_path('notices/index.php')));
 }
 
 harness_section('Active tab');
@@ -101,7 +57,7 @@ check('the action row has a Needs action badge', strpos($out, 'status-notice-act
 check('the warning row has a Heads-up badge', strpos($out, 'status-notice-headsup') !== false);
 check('the detail is shown', strpos($out, 'Anyone can download them.') !== false);
 check('the action link is used', strpos($out, '>Fix it</a>') !== false);
-check('a row with no link has no link, only Hide', substr_count($out, '<a href="https://example.test/oc-admin/?page=tools">') === 1 && substr_count($out, 'data-osc-notice-hide=') === 2);
+check('a row with no link has no link, only Hide', substr_count($out, '<a href="http://localhost/oc-admin/?page=tools">') === 1 && substr_count($out, 'data-osc-notice-hide=') === 2);
 check('Hide button carries the id and the text in its name', strpos($out, 'data-osc-notice-hide="backups_open"') !== false && strpos($out, 'aria-label="Hide for 7 days: Backups are open to the web."') !== false);
 check('the hidden row is not on this tab', strpos($out, 'Jobs stopped.') === false);
 check('the Since column is used', strpos($out, '>Since<') !== false && strpos($out, 'Comes back') === false);
@@ -119,7 +75,7 @@ check('hostile text is escaped', strpos($out, '&lt;b&gt;Stripe&lt;/b&gt;') !== f
 
 harness_section('Hidden tab');
 $out = screen('hidden', [$action, $head], [$snoozed]);
-check('the hidden row shows with its return date', strpos($out, 'Jobs stopped.') !== false && strpos($out, '<time>' . date('Y-m-d', $now + 5 * 86400) . '</time>') !== false);
+check('the hidden row shows with its return date', strpos($out, 'Jobs stopped.') !== false && strpos($out, '>' . date('Y-m-d', $now + 5 * 86400) . '</time>') !== false);
 check('the column is Comes back', strpos($out, '>Comes back<') !== false);
 check('Show again replaces Hide', strpos($out, 'data-osc-notice-show="jobs_failed"') !== false && strpos($out, 'data-osc-notice-hide') === false);
 check('the badge says Hidden', strpos($out, 'status-notice-hidden') !== false);

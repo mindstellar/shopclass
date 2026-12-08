@@ -15,16 +15,7 @@
  * DB-free.  Usage: php tests/unit/install/install-field-partial.php
  */
 
-function __($text)
-{
-    return $text;
-}
-
-function osc_esc_html($s)
-{
-    return htmlspecialchars((string) $s, ENT_QUOTES, 'UTF-8');
-}
-
+require_once __DIR__ . '/../../lib/boot.php';
 require_once __DIR__ . '/../../lib/harness.php';
 
 $helper = __DIR__ . '/../../../oc-includes/osclass/installer/gui/fields.php';
@@ -65,6 +56,8 @@ check('no help line without help text', !str_contains($html, 'ins-help'));
 harness_section('Escaping and select');
 $html = $out(static fn () => install_field(array('id' => 'webtitle', 'label' => 'Name', 'value' => '"><script>')));
 check('value is escaped', !str_contains($html, '<script>') && str_contains($html, '&quot;&gt;&lt;script&gt;'));
+$html = $out(static fn () => install_field(array('id' => 'webtitle', 'label' => 'Name &amp; title')));
+check('a label that is escaped already is not escaped twice', str_contains($html, 'Name &amp; title') && !str_contains($html, '&amp;amp;'));
 $html = $out(static fn () => install_field(array('id' => 'country', 'type' => 'select', 'label' => 'Country', 'value' => 'b', 'opt' => '(for locations)', 'options' => array('a' => 'A', 'b' => 'B'))));
 check('chosen option is selected', str_contains($html, '<option value="b" selected>') && !str_contains($html, '<option value="a" selected>'));
 check('opt suffix is shown', str_contains($html, '<span class="ins-opt">(for locations)</span>'));

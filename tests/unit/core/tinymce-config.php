@@ -17,26 +17,12 @@
  * suite could have noticed. Two things are pinned here: the helper's own contract, and
  * that no init() anywhere hand-rolls its config again.
  *
- * No database and no bootstrap: the helper is pure, and the call-site rule is a scan.
+ * No database: the helper is pure, and the call-site rule is a scan.
  * Usage:  php tests/unit/core/tinymce-config.php
  */
 
-// Defined before hForms.php loads, so there is no redeclaration. The filter hook is the
-// only thing the helper reaches outside itself. hUtils.php is a plain function library
-// with no load-time registration, which is why the helper lives there and not beside the
-// form contexts in hForms.php -- those register widgets as they load.
-function osc_apply_filter($hook, $content, ...$args)
-{
-    return isset($GLOBALS['__filter']) ? ($GLOBALS['__filter'])($content, ...$args) : $content;
-}
-
-require_once __DIR__ . '/../../../oc-includes/vendor/autoload.php';
-require_once __DIR__ . '/../../../oc-includes/osclass/helpers/hUtils.php';
+require_once __DIR__ . '/../../lib/boot.php';
 require_once __DIR__ . '/../../lib/harness.php';
-
-$GLOBALS['okCount']    = 0;
-$GLOBALS['failCount']  = 0;
-$GLOBALS['failLabels'] = array();
 
 /** Decoded config for a preset + overrides. */
 function cfg($preset = 'basic', array $overrides = array())
@@ -115,16 +101,17 @@ pin(
     cfg('basic', array('menubar' => true))['menubar']
 );
 
-$GLOBALS['__filter'] = static function ($config, $preset) {
+$filter = static function ($config, $preset) {
     $config['height'] = 999;
     $config['seen']   = $preset;
 
     return $config;
 };
+osc_add_filter('tinymce_config', $filter);
 $filtered = cfg('full', array('height' => 460));
 pin('tinymce_config lets a plugin reach these editors', 999, $filtered['height']);
 pin('...and is told which preset it is amending', 'full', $filtered['seen']);
-unset($GLOBALS['__filter']);
+osc_remove_hook('tinymce_config', $filter);
 
 check('the helper returns embeddable JSON', is_string(osc_tinymce_config('basic')));
 check(
@@ -170,13 +157,6 @@ check('the scan found the editors it is meant to police', $editors >= 4);
 pin('no editor hand-rolls its own config', '', implode(', ', $offend));
 
 harness_section('media picker script');
-$node = trim((string) shell_exec('command -v node 2>/dev/null'));
-if ($node !== '') {
-    exec(escapeshellarg($node) . ' ' . escapeshellarg(__DIR__ . '/../../js/media-picker-js.test.mjs') . ' 2>&1', $nodeOut, $nodeCode);
-    pin('media-picker.js passes its stub-DOM tests', 0, $nodeCode);
-    if ($nodeCode !== 0) {
-        fwrite(STDERR, implode("\n", $nodeOut) . "\n");
-    }
-}
+test_script('media-picker-js', 'media-picker.js passes its stub-DOM tests');
 
 exit(harness_result());

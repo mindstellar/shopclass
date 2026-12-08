@@ -17,35 +17,11 @@
  *         php tests/run-models.php form-submit-public (as part of the suite)
  */
 
-if (!function_exists('_m')) {
-    function _m($text)
-    {
-        return $text;
-    }
-}
-
-require_once __DIR__ . '/../../lib/scratchdb.php';
+require_once __DIR__ . '/../../lib/boot.php';
+require_once __DIR__ . '/../../lib/seeds.php';
 require_once __DIR__ . '/../../lib/harness.php';
 
 $admin = scratchdb_session('osc_models_form_submit_public');
-
-require_once __DIR__ . '/../../lib/action-standins.php';
-if (!function_exists('osc_register_render_target')) {
-    function osc_register_render_target($id, $path)
-    {
-    }
-}
-if (!function_exists('osc_register_widget')) {
-    function osc_register_widget($id, $spec)
-    {
-    }
-}
-foreach (array('hMessages', 'hForms', 'hFields', 'hSecurity') as $helper) {
-    require_once ABS_PATH . 'oc-includes/osclass/helpers/' . $helper . '.php';
-}
-if (!defined('OSC_DEBUG')) {
-    define('OSC_DEBUG', false);
-}
 
 /** Thrown in place of the exit() a real redirect ends the request with. */
 class FormRedirect extends RuntimeException
@@ -66,8 +42,7 @@ $catId  = seed_category($admin, 'Bicycles');
 
 /** A group with one optional text field; returns its id. */
 $group = static function (string $name, ?string $meta, bool $bound) use ($admin, $prefix, $catId): int {
-    seed_exec($admin, "INSERT INTO {$prefix}t_meta_group (s_name, s_slug, s_meta) VALUES (?, ?, ?)", 'sss', array($name, $name, $meta));
-    $id = (int) $admin->insert_id;
+    $id = seed_meta_group($admin, $name, array('slug' => $name, 'meta' => $meta));
     seed_exec(
         $admin,
         "INSERT INTO {$prefix}t_meta_fields (s_name, s_slug, e_type, fk_i_group_id) VALUES (?, ?, 'TEXT', ?)",
@@ -95,11 +70,9 @@ View::getInstance()->_erase('_loggedUser');
 
 /** Post the form and return the flash message the visitor is sent back with. */
 $submit = static function (int $formId): string {
-    $csrf = new \mindstellar\security\Csrf();
     $_POST = $_REQUEST = array(
         'page' => 'form', 'action' => 'submit', 'osc_form_id' => (string) $formId,
-        'CSRFName' => $csrf->getCsrfTokenName(), 'CSRFToken' => $csrf->getCsrfTokenValue(),
-    );
+    ) + test_csrf_fields();
     Params::init();
     Session::getInstance()->_dropMessage('pubMessages');
     $form   = (new ReflectionClass('TestWebForm'))->newInstanceWithoutConstructor();

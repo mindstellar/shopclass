@@ -15,8 +15,12 @@
  * Usage: php tests/unit/listing/admin-items-held.php
  */
 
+define('OC_ADMIN', true);
+
+require_once __DIR__ . '/../../lib/boot.php';
 require_once __DIR__ . '/../../lib/harness.php';
 require_once __DIR__ . '/../../lib/api-admin-kit.php';
+require_once __DIR__ . '/../../lib/stops-at-redirect.php';
 
 use mindstellar\listing\ListingHoldJobs;
 
@@ -29,104 +33,34 @@ seed_country($admin, 'US', 'United States');
 $cat = seed_category($admin, 'Cars', null, 'en_US', 1, 30);
 $tom = seed_user($admin, 'tom', 'tom@example.test');
 $adminId = api_admin_seed_admin($admin, 'boss');
-foreach (['enabled_users' => '1', 'language' => 'en_US', 'currency' => 'USD', 'moderate_items' => '-1'] as $k => $v) {
-    Preference::getInstance()->set($k, $v);
+foreach (['version' => OSCLASS_VERSION, 'admin_theme' => 'modern', 'enabled_users' => '1', 'language' => 'en_US', 'currency' => 'USD', 'moderate_items' => '-1'] as $k => $v) {
+    osc_set_preference($k, $v);
 }
 scratchdb_forget_cache();
 osc_reset_preferences();
 
-if (!defined('OC_ADMIN')) {
-    define('OC_ADMIN', true);
-}
-foreach (['_e' => 'echo $key;', '_n' => 'return $key;'] as $fn => $body) {
-    if (!function_exists($fn)) {
-        eval('function ' . $fn . '($key, $plural = "", $n = 0) { ' . $body . ' }');
-    }
-}
-if (!function_exists('osc_admin_base_url')) {
-    function osc_admin_base_url($index = false)
-    {
-        return 'https://example.test/oc-admin/' . ($index ? 'index.php' : '');
-    }
-}
-if (!function_exists('osc_logged_admin_id')) {
-    function osc_logged_admin_id()
-    {
-        return $GLOBALS['adminId'];
-    }
-}
-if (!function_exists('osc_is_moderator')) {
-    function osc_is_moderator()
-    {
-        return false;
-    }
-}
-foreach (array('error', 'ok', 'warning', 'info') as $kind) {
-    if (!function_exists('osc_add_flash_' . $kind . '_message')) {
-        eval('function osc_add_flash_' . $kind . '_message($msg, $section = "pubMessages") {'
-             . '$GLOBALS["flashes"][] = "' . $kind . ':" . $msg; }');
-    }
-}
-require_once ABS_PATH . 'oc-includes/osclass/helpers/hSanitize.php';
-require_once ABS_PATH . 'oc-includes/osclass/helpers/hValidate.php';
-require_once ABS_PATH . 'oc-includes/osclass/helpers/hUtils.php';
-require_once ABS_PATH . 'oc-includes/osclass/helpers/hItems.php';
+test_sign_in_admin($adminId);
 
-/** The base controller, stubbed: redirects are recorded, views are not drawn. */
-class AdminSecBaseModel
+/** The screen, with the admin signed in. */
+final class HeldItemsScreen extends CAdminItems
 {
-    protected $action;
+    use StopsAtRedirect;
 
-    protected $page;
-
-    public function __construct()
-    {
-        $this->action = Params::getParam('action');
-        $this->page   = Params::getParam('page');
-    }
-
-    public function doModel()
-    {
-    }
-
-    public function redirectTo($url, $code = null)
-    {
-        $GLOBALS['redirects'][] = $url;
-    }
-
-    public function _exportVariableToView($key, $value)
-    {
-        View::getInstance()->_exportVariableToView($key, $value);
-    }
-
+    /** The page is not drawn: its template declares a function, so it can be drawn once a process. */
     public function doView($view)
     {
     }
 }
 
-require_once ABS_PATH . 'oc-includes/osclass/classes/controller/admin/CAdminItems.php';
-
 /** One request to the screen. */
 function drive(string $action, array $query = array(), bool $token = true): array
 {
-    $csrf  = new \mindstellar\security\Csrf();
-    $_GET  = $query + array('page' => 'items', 'action' => $action);
-    $_POST = $token ? array('CSRFName' => $csrf->getCsrfTokenName(), 'CSRFToken' => $csrf->getCsrfTokenValue()) : array();
-    $_REQUEST = $_GET + $_POST;
-    Params::init();
-    $GLOBALS['flashes']   = array();
-    $GLOBALS['redirects'] = array();
-    $threw = null;
-    try {
-        (new CAdminItems())->doModel();
-    } catch (\Throwable $e) {
-        $threw = $e;
-    }
+    $sent = test_admin_request(static fn () => (new HeldItemsScreen())->doModel(), 'items', $action, array(), $query, $token);
+    $GLOBALS['redirects'] = $sent['redirect'] === '' ? array() : array($sent['redirect']);
 
-    return array('flashes' => $GLOBALS['flashes'], 'threw' => $threw, 'aData' => __get('aData'), 'filterChips' => __get('filterChips'), 'statusUrls' => __get('statusUrls'));
+    return array('flashes' => $sent['messages'], 'aData' => __get('aData'), 'filterChips' => __get('filterChips'), 'statusUrls' => __get('statusUrls'));
 }
 
-$GLOBALS['adminId'] = $adminId;
 $live    = seed_item($admin, $cat, $tom, 'Live one');
 $blocked = seed_item($admin, $cat, $tom, 'Blocked one');
 $held    = seed_item($admin, $cat, $tom, 'Held one');
@@ -168,6 +102,8 @@ $rowFor = static function (array $aData, int $id) use ($cells): string {
 
     return '';
 };
+
+pin('the admin address has no index.php unless asked for', array('http://localhost/oc-admin/', 'http://localhost/oc-admin/index.php'), array(osc_admin_base_url(), osc_admin_base_url(true)));
 
 harness_section('the list');
 $all = drive('')['aData'];
@@ -211,7 +147,7 @@ $page = drive('publish_free', array('id' => $held));
 pin("the seller's pending order is cancelled and unlinked", [\mindstellar\billing\Order::STATUS_CANCELLED, null], [\mindstellar\billing\OrderStore::find($bank->getId())->getStatus(), \mindstellar\billing\OrderStore::listingOrder($held)]);
 $log  = $admin->query("SELECT s_who FROM {$p}t_log WHERE s_section = 'item' AND s_action = 'publish' AND fk_i_id = {$held}")->fetch_assoc();
 pin('the listing is live, one posted_item, logged as the admin', ['1/1/0', 1, 'admin'], array($state($held), $posted, $log['s_who'] ?? null));
-pin('with no referrer it goes back to the listings list', array(osc_admin_base_url(true) . '?page=items'), $GLOBALS['redirects']);
+pin('with no referrer it goes back to the listings list', array('http://localhost/oc-admin/index.php?page=items'), $GLOBALS['redirects']);
 check('the flash says it is published and the seller was not charged', in_array('ok:The listing is published; the seller was not charged', $page['flashes'], true));
 pin('no ledger row', 0, (int) $admin->query("SELECT COUNT(*) FROM {$p}t_billing_ledger")->fetch_row()[0]);
 $exp = strtotime((string) $admin->query("SELECT dt_expiration FROM {$p}t_item WHERE pk_i_id = {$held}")->fetch_row()[0]);
@@ -233,11 +169,14 @@ pin('...and it stays off', '0/0/0', $state($before));
 $held2 = seed_item($admin, $cat, $tom, 'Held two');
 $admin->query("UPDATE {$p}t_item SET b_enabled = 0, b_active = 0, dt_first_pub_date = NULL WHERE pk_i_id = {$held2}");
 ListingHoldJobs::queue($held2, 7);
-$src = harness_method_source(ABS_PATH . 'oc-includes/osclass/classes/controller/admin/CAdminItems.php', 'publishFree');
-$csrf = strpos($src, 'osc_csrf_check()');
-$gone = strpos($src, 'ListingCheckout::publishFree(');
-check('osc_csrf_check() runs before the listing is touched', $csrf !== false && $gone !== false && $csrf < $gone);
-check('and is the first statement', (bool) preg_match('/\{\s*osc_csrf_check\(\);/', $src));
+$held3 = seed_item($admin, $cat, $tom, 'Held three');
+$admin->query("UPDATE {$p}t_item SET b_enabled = 0, b_active = 0, dt_first_pub_date = NULL WHERE pk_i_id = {$held3}");
+ListingHoldJobs::queue($held3, 7);
+$page = drive('publish_free', array('id' => $held3), false);
+pin('a post without a token is refused: nothing is published', ['0/0/1', 1], [$state($held3), $posted]);
+pin('...with the real message, back to the admin home', [['error:Probable invalid request.'], [osc_admin_base_url(true)]], [$page['flashes'], $GLOBALS['redirects']]);
+$page = drive('publish_free', array('id' => $held3));
+pin('with the token it publishes', ['1/1/0', 2], [$state($held3), $posted]);
 
 harness_section('an old Activate link');
 $page = drive('status', array('id' => $held2, 'value' => 'ACTIVE'));

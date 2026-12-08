@@ -13,89 +13,30 @@
  * country, region and city controls, filled from the listing or a refused save, with the refusal
  * under it. Without 'place' it draws the old controls.
  *
- * DB-free.  Usage: php tests/unit/location/admin-item-form-place.php
+ * Usage: php tests/unit/location/admin-item-form-place.php
  */
 
-define('ABS_PATH', dirname(__DIR__, 3) . '/');
 define('OC_ADMIN', true);
 
-require ABS_PATH . 'oc-includes/vendor/autoload.php';
+require_once __DIR__ . '/../../lib/boot.php';
 require_once __DIR__ . '/../../lib/harness.php';
-require_once ABS_PATH . 'oc-includes/osclass/helpers/hSanitize.php';
-require_once __DIR__ . '/../../lib/admin-ui-stubs.php';
-
-function __($text)
-{
-    return $text;
-}
-function _m($text)
-{
-    return $text;
-}
-function osc_current_ui_locale()
-{
-    return 'en_US';
-}
-// The names come back as stored: this test is about the form, not the translations.
-\mindstellar\container\Container::root()->instance(\mindstellar\location\LocationNames::class, new class () {
-    public function name(string $type, $id, string $locale, string $fallback): string
-    {
-        return $fallback;
-    }
-});
-function osc_get_preference($key)
-{
-    return '';
-}
-function osc_language()
-{
-    return 'en_US';
-}
-function osc_enqueue_script($id)
-{
-}
-function osc_enqueue_style($id)
-{
-}
-function osc_item_required_location()
-{
-    return 'city';
-}
-function osc_item_place_style(): string
-{
-    return $GLOBALS['placeStyle'] ?? 'single';
-}
-function osc_item_place_from_list(): bool
-{
-    return false;
-}
-function osc_get_countries()
-{
-    return array(array('pk_c_code' => 'IN', 's_name' => 'India'));
-}
-function osc_form_error(string $pointer): string
-{
-    return '';
-}
-class Session
-{
-    public static array $form = array();
-
-    public static function getInstance(): self
-    {
-        return new self();
-    }
-
-    public function _getForm($key = null)
-    {
-        return self::$form[$key] ?? '';
-    }
-}
-
+require_once __DIR__ . '/../../lib/scratchdb.php';
 require_once ABS_PATH . 'oc-includes/classes/admin/ui/Field.php';
 require_once ABS_PATH . 'oc-includes/classes/admin/ui/Picker.php';
-require_once ABS_PATH . 'oc-includes/osclass/helpers/hAdminUi.php';
-require_once ABS_PATH . 'oc-includes/osclass/helpers/hLocation.php';
+
+$admin = scratchdb_session('osc_admin_item_form_place');
+seed_locale($admin);
+osc_set_preference('language', 'en_US');
+(new \mindstellar\form\FormSettings())->saveRules('listing', 'location', array('mode' => 'required', 'level' => 'city'));
+View::getInstance()->_exportVariableToView('countries', array(array('pk_c_code' => 'IN', 's_name' => 'India')));
+
+/** What a refused save kept of the form, and nothing else. */
+$stash = static function (array $values): void {
+    test_instance(Session::class, null);
+    foreach ($values as $key => $value) {
+        Session::getInstance()->_setForm($key, $value);
+    }
+};
 
 $dom = static function (string $html): DOMXPath {
     $doc = new DOMDocument();
@@ -134,14 +75,14 @@ pin('the old ids stay, for plugins that look them up', array('oe-place__input', 
 pin('the field is marked required when the site asks for a place', 1, $x->query('//span[contains(@class,"oe-place__req")]')->length);
 pin('the field takes the admin field class', true, str_contains((string) $attr($x, '//div[@data-osc-place]', 'class'), 'osc-field'));
 
-$placeStyle = 'dropdown';
+osc_set_preference('item_place_style', 'dropdown');
 try {
     $drawn = \mindstellar\location\PlaceField::prepare(array('account' => false, 'saved' => false))[0]['style'];
 } catch (Throwable $e) {
     $drawn = 'dropdown (needs the lists)';
 }
 pin('the admin form is one box even when the site setting is dropdown', 'single', $drawn);
-$placeStyle = 'single';
+osc_set_preference('item_place_style', 'single');
 
 harness_section('refused save');
 $x = $draw(array('place' => true, 'errors' => array('city' => 'Pick your location from the list.')));
@@ -152,10 +93,10 @@ pin('the refusal shows under the field and marks the input', array('Pick your lo
 ));
 $x = $draw(array('place' => true, 'errors' => array('region' => 'Choose a region.')));
 pin('a region refusal lands on the same field', 'Choose a region.', trim($x->query('//p[@id="city-error"]')->item(0)->textContent));
-Session::$form = array('city' => 'Bombay', 'cityId' => '');
+$stash(array('city' => 'Bombay', 'cityId' => ''));
 $x = $draw(array('place' => true, 'item' => $listing));
 pin('what was typed in a refused form beats the listing', 'Bombay', $attr($x, '//input[contains(@class,"oe-place__input")]', 'value'));
-Session::$form = array('city' => 'Pune, Maharashtra', 'cityId' => '9', 'regionId' => '4', 'countryId' => 'IN');
+$stash(array('city' => 'Pune, Maharashtra', 'cityId' => '9', 'regionId' => '4', 'countryId' => 'IN'));
 $x = $draw(array('place' => true, 'item' => $listing, 'errors' => array('city' => 'Pick your location from the list.')));
 pin('a refused save re-shows the typed text, the error and the picked ids', array('Pune, Maharashtra', '9', '4', 'IN', 'Pick your location from the list.'), array(
     $attr($x, '//input[contains(@class,"oe-place__input")]', 'value'),
@@ -164,7 +105,7 @@ pin('a refused save re-shows the typed text, the error and the picked ids', arra
     $attr($x, '//input[@name="countryId"]', 'value'),
     trim($x->query('//p[@id="city-error"]')->item(0)->textContent),
 ));
-Session::$form = array();
+$stash(array());
 
 harness_section('without place');
 $x = $draw(array('countries' => array(array('pk_c_code' => 'IN', 's_name' => 'India')), 'value' => array('city' => 'Pune')));

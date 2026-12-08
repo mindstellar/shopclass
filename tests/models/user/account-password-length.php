@@ -14,33 +14,15 @@
  * Usage:  php tests/models/user/account-password-length.php
  */
 
-if (!function_exists('_m')) {
-    function _m($text)
-    {
-        return $text;
-    }
-}
-
+require_once __DIR__ . '/../../lib/boot.php';
 require_once __DIR__ . '/../../lib/scratchdb.php';
 require_once __DIR__ . '/../../lib/harness.php';
-require_once dirname(__DIR__, 3) . '/oc-includes/osclass/helpers/hSecurity.php';
-require_once dirname(__DIR__, 3) . '/oc-includes/osclass/helpers/hValidate.php';
 
 use mindstellar\auth\Actor;
 use mindstellar\exception\InvalidException;
 use mindstellar\user\AccountService;
 
 $admin = scratchdb_session('osc_models_account_password_length');
-if (!defined('PLUGINS_PATH')) {
-    define('PLUGINS_PATH', ABS_PATH . 'oc-content/plugins/');
-}
-if (!function_exists('osc_plugins_path')) {
-    function osc_plugins_path()
-    {
-        return PLUGINS_PATH;
-    }
-}
-require_once ABS_PATH . 'oc-includes/osclass/helpers/hPlugins.php';
 $p    = DB_TABLE_PREFIX;
 $uma  = seed_user($admin, 'uma', 'uma@example.test');
 $hash = $admin->real_escape_string(osc_hash_password('right-password'));

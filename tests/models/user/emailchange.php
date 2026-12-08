@@ -16,18 +16,11 @@
  *         php tests/run-models.php emailchange      (as part of the suite)
  */
 
-if (!function_exists('_m')) {
-    function _m($text)
-    {
-        return $text;
-    }
-}
-
-require_once __DIR__ . '/../../lib/scratchdb.php';
+require_once __DIR__ . '/../../lib/boot.php';
+require_once __DIR__ . '/../../lib/seeds.php';
 require_once __DIR__ . '/../../lib/harness.php';
 
 $admin  = scratchdb_session('osc_models_emailchange');
-require_once __DIR__ . '/../../lib/action-standins.php';
 $prefix = DB_TABLE_PREFIX;
 
 seed_locale($admin);
@@ -51,9 +44,8 @@ $pending = static function (string $name, string $new, string $issued = 'NOW()')
     $item = seed_item($admin, $category, $id);
     $admin->query("UPDATE {$prefix}t_user SET s_pass_code = '$hash', s_pass_date = $issued WHERE pk_i_id = $id");
     $admin->query("UPDATE {$prefix}t_item SET s_contact_email = '{$name}@old.test' WHERE pk_i_id = $item");
-    $admin->query("INSERT INTO {$prefix}t_item_comment (fk_i_item_id, dt_pub_date, s_title, s_author_name, s_author_email, s_body, fk_i_user_id)
-                   VALUES ($item, NOW(), 't', 'n', '{$name}@old.test', 'b', $id)");
-    $admin->query("INSERT INTO {$prefix}t_alerts (s_email, fk_i_user_id, s_search, e_type) VALUES ('{$name}@old.test', $id, '', 'DAILY')");
+    seed_comment($admin, $item, array('s_author_email' => $name . '@old.test', 'fk_i_user_id' => $id));
+    seed_alert($admin, $name . '@old.test', array('fk_i_user_id' => $id));
     $admin->query("INSERT INTO {$prefix}t_key_value (s_group, s_key, s_value, dt_created) VALUES ('email_change', '$id', '$new', NOW())");
 
     return $id;

@@ -16,12 +16,13 @@
  * Usage: php tests/unit/billing/billing-line-tax.php
  */
 
+require_once __DIR__ . '/../../lib/boot.php';
 require_once __DIR__ . '/../../lib/harness.php';
 require_once __DIR__ . '/../../lib/api-admin-kit.php';
+require_once __DIR__ . '/../../lib/mail-recorder.php';
+require_once __DIR__ . '/../../lib/pay-gateway.php';
 
-use mindstellar\billing\CallbackResult;
 use mindstellar\billing\CartPricer;
-use mindstellar\billing\CheckoutIntent;
 use mindstellar\billing\event\CartTaxLines;
 use mindstellar\billing\event\Line;
 use mindstellar\billing\GoodsCheckout;
@@ -29,11 +30,11 @@ use mindstellar\billing\LineTax;
 use mindstellar\billing\Order;
 use mindstellar\billing\OrderLineStore;
 use mindstellar\billing\OrderStore;
-use mindstellar\billing\PaymentGateway;
 use mindstellar\billing\PaymentGatewayRegistry;
 use mindstellar\listing\VariantStore;
 
 $admin = api_admin_boot('osc_billing_line_tax');
+test_record_mail();
 $p     = DB_TABLE_PREFIX;
 
 $locale = seed_locale($admin);
@@ -49,39 +50,7 @@ foreach (['enabled_users' => '1', 'language' => 'en_US', 'currency' => 'USD', 'b
 scratchdb_forget_cache();
 osc_reset_preferences();
 
-final class LineTaxFakeGateway implements PaymentGateway
-{
-    public function getId(): string
-    {
-        return 'fake';
-    }
-
-    public function getName(): string
-    {
-        return 'Fake';
-    }
-
-    public function getSupportedCurrencies(): array
-    {
-        return ['USD'];
-    }
-
-    public function isConfigured(): bool
-    {
-        return true;
-    }
-
-    public function createCheckout(Order $order): CheckoutIntent
-    {
-        return CheckoutIntent::redirect('https://pay.example.test/' . $order->getId());
-    }
-
-    public function handleCallback(array $request): CallbackResult
-    {
-        return CallbackResult::ignored('none');
-    }
-}
-PaymentGatewayRegistry::getInstance()->register(new LineTaxFakeGateway());
+PaymentGatewayRegistry::getInstance()->register(new TestPayGateway());
 
 $tee  = VariantStore::saveDefault(seed_item($admin, $cat, $sue, 'Tee', 100.0), ['i_price' => $m(100), 'i_stock' => null]);
 $mug  = VariantStore::saveDefault(seed_item($admin, $cat, $sue, 'Mug', 9.0), ['i_price' => $m(9), 'i_stock' => null]);

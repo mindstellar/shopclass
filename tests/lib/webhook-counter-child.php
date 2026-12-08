@@ -16,6 +16,7 @@
  * Usage:  php tests/lib/webhook-counter-child.php <database> <endpoint id> <failures>
  */
 
+require_once __DIR__ . '/boot.php';
 require_once __DIR__ . '/scratchdb.php';
 
 [, $database, $id, $count] = $argv;

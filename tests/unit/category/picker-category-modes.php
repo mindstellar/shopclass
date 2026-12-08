@@ -17,27 +17,8 @@
 
 declare(strict_types=1);
 
-if (!defined('ABS_PATH')) {
-    define('ABS_PATH', dirname(__DIR__, 3) . DIRECTORY_SEPARATOR);
-}
-
-if (!function_exists('__')) {
-    function __($text, $domain = 'core')
-    {
-        return $text;
-    }
-}
-
-if (!function_exists('_n')) {
-    function _n($one, $many, $n, $domain = 'core')
-    {
-        return $n === 1 ? $one : $many;
-    }
-}
-
-require_once ABS_PATH . 'oc-includes/vendor/autoload.php';
+require_once __DIR__ . '/../../lib/boot.php';
 require_once __DIR__ . '/../../lib/harness.php';
-require_once ABS_PATH . 'oc-includes/osclass/helpers/hSanitize.php';
 
 $warnings = array();
 set_error_handler(static function (int $no, string $msg) use (&$warnings): bool {

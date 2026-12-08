@@ -18,149 +18,20 @@
  * DB-backed.  Usage:  php tests/unit/user/admin-api-keys.php
  */
 
+define('OC_ADMIN', true);
+
+require_once __DIR__ . '/../../lib/boot.php';
 require_once __DIR__ . '/../../lib/scratchdb.php';
 require_once __DIR__ . '/../../lib/harness.php';
+require_once __DIR__ . '/../../lib/seeds.php';
+require_once __DIR__ . '/../../lib/stops-at-redirect.php';
+require_once __DIR__ . '/../../lib/admin-shell.php';
 
 $admin = scratchdb_session('osc_admin_api_keys');
-
+osc_set_preference('version', OSCLASS_VERSION);
 // The session lives in memory: started before anything is printed, never sent anywhere.
 $_SESSION = array();
 Session::getInstance()->_drop('apiKeyIssued');
-
-if (!defined('OC_ADMIN')) {
-    define('OC_ADMIN', true);
-}
-if (!defined('PLUGINS_PATH')) {
-    define('PLUGINS_PATH', ABS_PATH . 'oc-content/plugins/');
-}
-if (!function_exists('osc_plugins_path')) {
-    function osc_plugins_path()
-    {
-        return PLUGINS_PATH;
-    }
-}
-foreach (array('_m' => 'return $key;', '_e' => 'echo $key;') as $fn => $body) {
-    if (!function_exists($fn)) {
-        eval('function ' . $fn . '($key, $domain = "core") { ' . $body . ' }');
-    }
-}
-if (!function_exists('osc_admin_base_url')) {
-    function osc_admin_base_url($index = false)
-    {
-        return 'https://example.test/oc-admin/index.php';
-    }
-}
-if (!function_exists('osc_base_url')) {
-    function osc_base_url($withIndex = false)
-    {
-        return 'https://example.test/';
-    }
-}
-if (!function_exists('_n')) {
-    function _n($single, $plural, $n, $domain = 'core')
-    {
-        return $n === 1 ? $single : $plural;
-    }
-}
-if (!function_exists('osc_current_admin_locale')) {
-    function osc_current_admin_locale()
-    {
-        return 'en_US';
-    }
-}
-if (!function_exists('osc_current_ui_locale')) {
-    function osc_current_ui_locale(): string
-    {
-        return 'en_US';
-    }
-}
-if (!function_exists('osc_logged_admin_id')) {
-    function osc_logged_admin_id()
-    {
-        return (int) $GLOBALS['adminId'];
-    }
-}
-// A refused token stops the request, as the real check does by exiting.
-$GLOBALS['csrfRefuse'] = false;
-$GLOBALS['csrfChecks'] = array();
-if (!function_exists('osc_csrf_check')) {
-    function osc_csrf_check($die = true)
-    {
-        $GLOBALS['csrfChecks'][] = Params::getParam('action');
-        if ($GLOBALS['csrfRefuse']) {
-            throw new RuntimeException('csrf refused');
-        }
-
-        return true;
-    }
-}
-foreach (array('error', 'ok', 'warning', 'info') as $kind) {
-    if (!function_exists('osc_add_flash_' . $kind . '_message')) {
-        eval('function osc_add_flash_' . $kind . '_message($msg, $section = "pubMessages") {'
-             . '$GLOBALS["flashes"][] = "' . $kind . ':" . $msg; }');
-    }
-}
-
-require_once ABS_PATH . 'oc-admin/themes/modern/parts/ui.php';
-if (!function_exists('osc_current_admin_theme_path')) {
-    function osc_current_admin_theme_path($file = '')
-    {
-    }
-}
-require_once ABS_PATH . 'oc-includes/osclass/helpers/hSanitize.php';
-require_once __DIR__ . '/../../lib/stubs.php';
-require_once ABS_PATH . 'oc-includes/osclass/helpers/hValidate.php';
-require_once ABS_PATH . 'oc-includes/osclass/helpers/hSettings.php';
-require_once ABS_PATH . 'oc-includes/osclass/helpers/hAdminUi.php';
-require_once ABS_PATH . 'oc-includes/osclass/helpers/hApi.php';
-require_once ABS_PATH . 'oc-includes/osclass/helpers/hHttpCache.php';
-// The security helpers, less the real CSRF check: the stand-in above records and refuses instead.
-$security = tempnam(sys_get_temp_dir(), 'oschsec_') . '.php';
-file_put_contents($security, str_replace('function osc_csrf_check(', 'function osc_csrf_check_unused(', (string) file_get_contents(ABS_PATH . 'oc-includes/osclass/helpers/hSecurity.php')));
-register_shutdown_function(static fn () => @unlink($security));
-require_once $security;
-
-/** The base controller, stubbed: redirects are recorded, and the view is drawn into the output. */
-class AdminSecBaseModel
-{
-    protected $action;
-
-    protected $page;
-
-    public function __construct()
-    {
-        $this->action = Params::getParam('action');
-        $this->page   = Params::getParam('page');
-    }
-
-    public function isModerator()
-    {
-        return (int) $GLOBALS['adminId'] === (int) ($GLOBALS['moderatorId'] ?? 0);
-    }
-
-    public function redirectTo($url, $code = null)
-    {
-        $GLOBALS['redirects'][] = $url;
-    }
-
-    public function _exportVariableToView($key, $value)
-    {
-        View::getInstance()->_exportVariableToView($key, $value);
-    }
-
-    public function doView($view)
-    {
-        $GLOBALS['views'][] = $view;
-        include ABS_PATH . 'oc-admin/themes/modern/' . $view;
-    }
-
-    protected function refuseOnDemo($redirectUrl = null)
-    {
-        return false;
-    }
-}
-
-require_once ABS_PATH . 'oc-includes/osclass/classes/controller/admin/settings/CAdminSettingsApi.php';
 
 use mindstellar\apikey\ApiKeys;
 use mindstellar\apikey\CredentialKind;
@@ -169,31 +40,19 @@ use mindstellar\apikey\Scopes;
 use mindstellar\model\ApiCredential;
 use mindstellar\utility\SystemClock;
 
-/** One request to the screen. */
-function drive(string $action, array $fields = array()): array
+/** One request to the screen; $token false leaves the CSRF token out. */
+function drive(string $action, array $fields = array(), bool $token = true): array
 {
-    $_GET  = array('page' => 'settings', 'action' => $action);
-    $_POST = $fields;
-    Params::init();
-    $GLOBALS['flashes']    = array();
-    $GLOBALS['redirects']  = array();
-    $GLOBALS['csrfChecks'] = array();
-    $GLOBALS['views']      = array();
-
-    ob_start();
-    $refused = false;
-    try {
-        (new CAdminSettingsApi())->doModel();
-    } catch (RuntimeException $e) {
-        $refused = $e->getMessage() === 'csrf refused';
-    }
+    $r = test_admin_request(static function (): void {
+        (new class () extends CAdminSettingsApi {
+            use StopsAtRedirect;
+        })->doModel();
+    }, 'settings', $action, $fields, array(), $token);
 
     return array(
-        'flashes'   => $GLOBALS['flashes'],
-        'redirects' => $GLOBALS['redirects'],
-        'csrf'      => $GLOBALS['csrfChecks'],
-        'refused'   => $refused,
-        'drawn'     => (string) ob_get_clean(),
+        'flashes'   => $r['messages'],
+        'redirects' => $r['redirect'] === '' ? array() : array($r['redirect']),
+        'drawn'     => $r['html'],
     );
 }
 
@@ -204,11 +63,18 @@ $keys  = static fn (): ApiKeys => new ApiKeys(new ApiCredential(), new Scopes(),
 $shown = static fn (string $html): string => preg_match('~id="api-key-token">([^<]+)<~', $html, $m) === 1 ? html_entity_decode($m[1]) : '';
 
 $hash = osc_hash_password('right-password');
-$fullId = seed_exec($admin, 'INSERT INTO ' . DB_TABLE_PREFIX . "t_admin (s_name, s_username, s_password, s_email, b_moderator) VALUES ('Full', 'full', ?, 'full@x.test', 0)", 's', [$hash]);
-$modId  = seed_exec($admin, 'INSERT INTO ' . DB_TABLE_PREFIX . "t_admin (s_name, s_username, s_password, s_email, b_moderator) VALUES ('Mod', 'mod', ?, 'mod@x.test', 1)", 's', [$hash]);
-$GLOBALS['moderatorId'] = $modId;
+$fullId = seed_admin($admin, 'full', ['s_password' => $hash]);
+$modId  = seed_admin($admin, 'mod', ['s_password' => $hash, 'b_moderator' => 1]);
 $_SERVER['REMOTE_ADDR'] = '203.0.113.5';
-$GLOBALS['adminId'] = $fullId;
+test_sign_in_admin($fullId);
+// A moderator is let into the Settings pages only by a plugin; the screen must still turn them away.
+osc_add_filter('moderator_access', static fn (array $pages): array => array_merge($pages, array('settings')));
+/** The same request with no CSRF token: what it answered, and how many keys there are after it. */
+$withoutToken = static function (string $action, array $fields) use ($count): array {
+    $run = drive($action, $fields, false);
+
+    return array($run['flashes'], $count());
+};
 
 harness_section('the screen');
 
@@ -231,7 +97,7 @@ check('...and keeps what was typed', strpos($wrong['drawn'], 'value="Stock sync"
 $made = drive('api_key_create', array('key_name' => 'Stock sync', 'key_kind' => 'key', 'key_scopes' => array('admin:listings', 'listings:read'), 'key_expires' => '', 'password' => 'right-password'));
 pin('the right password makes one key', 1, $count());
 pin('...and goes back to the screen', array(CAdminSettingsApi::url()), $made['redirects']);
-pin('...checking the CSRF token first', array('api_key_create'), $made['csrf']);
+pin('...checking the CSRF token first', array(array('error:Probable invalid request.'), 1), $withoutToken('api_key_create', array('key_name' => 'No token', 'key_kind' => 'key', 'key_scopes' => array('listings:read'), 'password' => 'right-password')));
 pin('...with no flash, the callout on the next page says it', array(), $made['flashes']);
 
 $first  = drive('api');
@@ -251,7 +117,7 @@ $wrongRevoke = drive('api_key_revoke', array('id' => $id, 'password' => 'wrong')
 check('a wrong password revokes nothing', $keys()->check($token)->credential() !== null);
 check('...and says why', in_array('error:That password is not right. Nothing was started.', $wrongRevoke['flashes'], true));
 $revoked = drive('api_key_revoke', array('id' => $id, 'password' => 'right-password'));
-pin('revoke checks the CSRF token', array('api_key_revoke'), $revoked['csrf']);
+pin('revoke checks the CSRF token', array('error:Probable invalid request.'), $withoutToken('api_key_revoke', array('id' => $id, 'password' => 'right-password'))[0]);
 pin('a revoked key no longer verifies (the API answers 401)', null, $keys()->check($token)->credential());
 check('revoking it again says so', in_array('error:That key is already revoked.', drive('api_key_revoke', array('id' => $id, 'password' => 'right-password'))['flashes'], true));
 check('a refresh token id is not a key to revoke here', in_array('error:That key is not in the list any more.', drive('api_key_revoke', array('id' => 999, 'password' => 'right-password'))['flashes'], true));
@@ -259,15 +125,15 @@ check('a refresh token id is not a key to revoke here', in_array('error:That key
 harness_section('a moderator');
 
 // Settings is closed to moderators; a plugin opening it through moderator_access must not open this screen.
-$GLOBALS['adminId'] = $modId;
+test_sign_in_admin($modId, moderator: true);
 $before = $count();
 foreach (array('api', 'api_key_create', 'api_post') as $action) {
     $run = drive($action, array('key_name' => 'Too much', 'key_kind' => 'key', 'key_scopes' => array('admin:listings'), 'password' => 'right-password', 'api_rate_limit_default' => '5'));
-    check('is turned away from ' . $action, $run['redirects'] === array('https://example.test/oc-admin/index.php')
+    check('is turned away from ' . $action, $run['redirects'] === array('http://localhost/oc-admin/')
         && $run['drawn'] === '' && in_array("error:You don't have enough permissions", $run['flashes'], true));
 }
 pin('...and makes no key', $before, $count());
-$GLOBALS['adminId'] = $fullId;
+test_sign_in_admin($fullId);
 
 $manager = \mindstellar\api\ApiServices::site()->access()->keyService();
 $modOwner = KeyOwner::admin($modId, true);
@@ -318,7 +184,7 @@ $rot = drive('api_key_rotate', array('id' => $ownId, 'name' => '<b>Posted</b>', 
 $rotPage = drive('api')['drawn'];
 $new = $shown($rotPage);
 check('the banner names the stored key, not what was posted', str_contains($rotPage, 'Your new key &quot;CI&quot;') && !str_contains($rotPage, 'Posted'));
-pin('rotate checks the CSRF token', array('api_key_rotate'), $rot['csrf']);
+pin('rotate checks the CSRF token', array('error:Probable invalid request.'), $withoutToken('api_key_rotate', array('id' => $ownId, 'password' => 'right-password'))[0]);
 check('rotating shows a new key once', $new !== '' && $new !== $old);
 pin('...with the same scopes', array('admin:taxonomy'), $keys()->check($new)->credential()?->scopes());
 check('...while the old one still works until revoked', $keys()->check($old)->credential() !== null);
@@ -332,7 +198,6 @@ check('...and the reason is shown', str_starts_with((string) ($other['flashes'][
 
 harness_section('CSRF');
 
-$GLOBALS['csrfRefuse'] = true;
 $before = $count();
 $stored = $admin->query("SELECT s_value FROM " . DB_TABLE_PREFIX . "t_preference WHERE s_section = 'api' AND s_name = 'api_rate_limit_default'")->fetch_row();
 foreach (array(
@@ -341,10 +206,9 @@ foreach (array(
     'api_key_revoke' => array('id' => $ownId, 'password' => 'right-password'),
     'api_post'       => array('api_rate_limit_default' => '5'),
 ) as $action => $fields) {
-    $run = drive($action, $fields);
-    check($action . ' stops on a bad token', $run['refused'] && $run['redirects'] === array());
+    $run = drive($action, $fields, false);
+    check($action . ' stops on a bad token', $run['flashes'] === array('error:Probable invalid request.'));
 }
-$GLOBALS['csrfRefuse'] = false;
 pin('...and no key was made, rotated or revoked', $before, $count());
 check('...the CI key still works', $keys()->check($old)->credential() !== null);
 pin('...and no setting changed', $stored, $admin->query("SELECT s_value FROM " . DB_TABLE_PREFIX . "t_preference WHERE s_section = 'api' AND s_name = 'api_rate_limit_default'")->fetch_row());

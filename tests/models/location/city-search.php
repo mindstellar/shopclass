@@ -14,8 +14,10 @@
  * Usage: php tests/models/location/city-search.php
  */
 
+require_once __DIR__ . '/../../lib/boot.php';
 require_once __DIR__ . '/../../lib/harness.php';
 require_once __DIR__ . '/../../lib/api-admin-kit.php';
+require_once __DIR__ . '/../../lib/api-doubles.php';
 
 if (api_admin_isolated(__FILE__)) {
     return;
@@ -29,7 +31,6 @@ use mindstellar\api\read\SiteFacts;
 use mindstellar\api\Request;
 use mindstellar\api\Response;
 use mindstellar\api\schema\OpenApi;
-use mindstellar\api\serializer\Links;
 use mindstellar\apikey\ApiSettings;
 use mindstellar\apikey\PageTokens;
 use mindstellar\apikey\Scopes;
@@ -44,37 +45,7 @@ use mindstellar\utility\SystemClock;
 function city_search_caller(array $headers, ?ApiSettings $settings = null, ?RateLimiter $limiter = null): Closure
 {
     $facts = new SiteFacts('en_US', ['en_US' => ['name' => 'English', 'direction' => 'ltr'], 'de_DE' => ['name' => 'Deutsch', 'direction' => 'ltr']]);
-    $links = new class () implements Links {
-        public function listing(array $item): string
-        {
-            return 'http://localhost/item/' . $item['pk_i_id'];
-        }
-
-        public function photo(array $resource, string $variant): string
-        {
-            return 'http://localhost/photo/' . $resource['pk_i_id'];
-        }
-
-        public function user(int $id, string $username): string
-        {
-            return 'http://localhost/user/' . $id;
-        }
-
-        public function avatar(int $userId): string
-        {
-            return 'http://localhost/avatar/' . $userId;
-        }
-
-        public function api(string $path, ?string $version = null): string
-        {
-            return 'http://localhost/api/' . ($version ?? 'v1') . '/' . $path;
-        }
-
-        public function price(?int $micros, string $symbol, ?string $code = null): string
-        {
-            return '';
-        }
-    };
+    $links = new TestLinks();
 
     return static function (string $path, array $query) use ($headers, $settings, $limiter, $facts, $links): Response {
         $services = new ApiServices($settings ?? new ApiSettings(true, userKeys: true), new Scopes(), new ApiCredential(), new UserRows(), new SystemClock(), $limiter ?? api_test_limiter(), $facts, $links);

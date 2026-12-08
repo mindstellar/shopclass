@@ -15,6 +15,7 @@
  * Usage: php tests/models/form/listing-form-modes.php
  */
 
+require_once __DIR__ . '/../../lib/boot.php';
 require_once __DIR__ . '/../../lib/harness.php';
 require_once __DIR__ . '/../../lib/api-admin-kit.php';
 
@@ -35,44 +36,8 @@ use mindstellar\location\PlaceField;
 use mindstellar\model\ApiCredential;
 use mindstellar\utility\SystemClock;
 
-$root = sys_get_temp_dir() . '/osc-listing-form-modes-' . getmypid() . '/';
-mkdir($root . 'uploads/temp/', 0777, true);
-define('UPLOADS_PATH', $root . 'uploads/');
-if (!function_exists('osc_content_path')) {
-    function osc_content_path()
-    {
-        return $GLOBALS['root'];
-    }
-}
-if (!function_exists('osc_base_path')) {
-    function osc_base_path()
-    {
-        return $GLOBALS['root'];
-    }
-}
-if (!function_exists('osc_get_countries')) {
-    function osc_get_countries()
-    {
-        return array(array('pk_c_code' => 'US', 's_name' => 'United States'));
-    }
-}
-register_shutdown_function(static function () use ($root): void {
-    $it = new RecursiveIteratorIterator(new RecursiveDirectoryIterator($root, FilesystemIterator::SKIP_DOTS), RecursiveIteratorIterator::CHILD_FIRST);
-    foreach ($it as $f) {
-        $f->isDir() ? @rmdir($f->getPathname()) : @unlink($f->getPathname());
-    }
-    @rmdir($root);
-});
 $admin = api_admin_boot('osc_models_listing_form_modes');
 scratchdb_pin_site_mode($admin, 'classifieds');
-require_once ABS_PATH . 'oc-includes/osclass/helpers/hSettings.php';
-require_once ABS_PATH . 'oc-includes/osclass/helpers/hAdminUi.php';
-require_once ABS_PATH . 'oc-includes/osclass/helpers/hPlugins.php';
-require_once ABS_PATH . 'oc-includes/osclass/helpers/hWidgets.php';
-require_once ABS_PATH . 'oc-includes/osclass/helpers/hFields.php';
-require_once ABS_PATH . 'oc-includes/osclass/helpers/hForms.php';
-require_once ABS_PATH . 'oc-includes/osclass/helpers/hItems.php';
-require_once ABS_PATH . 'oc-includes/osclass/helpers/hLocation.php';
 
 $p = DB_TABLE_PREFIX;
 seed_locale($admin);
@@ -250,8 +215,8 @@ $r = $call('PATCH', 'listings/' . $sueItem, array('contact_phone' => '+15550000'
 pin('Off: an API edit with a phone is accepted, the stored phone kept', array(200, '+15551234'), array($r->status(), $row($sueItem)[1]));
 
 harness_section('price, city area, address and photos');
-$photo = static function () use ($root): string {
-    $file = $root . 'uploads/temp/' . bin2hex(random_bytes(6)) . '.png';
+$photo = static function (): string {
+    $file = UPLOADS_PATH . 'temp/' . bin2hex(random_bytes(6)) . '.png';
     imagepng(imagecreatetruecolor(40, 30), $file);
 
     return $file;

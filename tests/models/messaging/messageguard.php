@@ -16,42 +16,12 @@
  *         php tests/run-models.php messageguard      (as part of the suite)
  */
 
+require_once __DIR__ . '/../../lib/boot.php';
 require_once __DIR__ . '/../../lib/scratchdb.php';
 require_once __DIR__ . '/../../lib/harness.php';
 
 $admin = scratchdb_session('osc_models_messageguard');
 $table = DB_TABLE_PREFIX . 't_ban_rule';
-
-if (!defined('WEB_PATH')) {
-    define('WEB_PATH', 'http://localhost/');
-}
-if (!function_exists('osc_base_url')) {
-    function osc_base_url($with_index = false)
-    {
-        return WEB_PATH . ($with_index ? 'index.php' : '');
-    }
-}
-// The translation stack is more than this file needs; the wording is not what these pins read.
-if (!function_exists('__')) {
-    function __($key)
-    {
-        return $key;
-    }
-}
-if (!function_exists('_m')) {
-    function _m($key)
-    {
-        return $key;
-    }
-}
-if (!function_exists('_mn')) {
-    function _mn($single, $plural, $count)
-    {
-        return $count == 1 ? $single : $plural;
-    }
-}
-require_once ABS_PATH . 'oc-includes/osclass/helpers/hSecurity.php';
-require_once ABS_PATH . 'oc-includes/osclass/helpers/hSanitize.php';
 
 use mindstellar\security\MessageGuard;
 use mindstellar\security\SignedPayload;
@@ -250,12 +220,6 @@ pin('a forged link files nothing', 'invalid', MessageGuard::report('forged.token
 
 harness_section('MessageGuard: a report from site contact mail bans for good, admins only');
 
-if (!function_exists('osc_is_admin_user_logged_in')) {
-    function osc_is_admin_user_logged_in()
-    {
-        return false;
-    }
-}
 $setPref('message_report_link', '0');
 check(
     'contact-form mail carries the link even with member reports off',

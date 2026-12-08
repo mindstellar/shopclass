@@ -16,20 +16,13 @@
  */
 
 if (($argv[1] ?? '') === 'child') {
-    define('ABS_PATH', dirname(__DIR__, 3) . '/');
     if (($argv[2] ?? '') === 'admin') {
         define('OC_ADMIN', true);
     }
-    require_once ABS_PATH . 'oc-includes/vendor/autoload.php';
-    require_once ABS_PATH . 'oc-includes/osclass/helpers/hLocale.php';
-    function osc_language()
-    {
-        return 'fr_FR';
-    }
-    function osc_admin_language()
-    {
-        return 'de_DE';
-    }
+    require_once __DIR__ . '/../../lib/boot.php';
+    test_locales(array('en_US', 'fr_FR', 'de_DE'));
+    osc_set_preference('language', 'fr_FR');
+    osc_set_preference('admin_language', 'de_DE');
     echo osc_current_ui_locale();
 
     return;

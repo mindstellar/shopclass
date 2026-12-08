@@ -15,12 +15,8 @@
  * Usage:  php tests/unit/messaging/messages-views.php
  */
 
-if (!defined('ABS_PATH')) {
-    define('ABS_PATH', dirname(__DIR__, 3) . DIRECTORY_SEPARATOR);
-}
-
 require_once __DIR__ . '/../../lib/harness.php';
-require_once ABS_PATH . 'oc-includes/classes/messaging/InboxQuery.php';
+require_once __DIR__ . '/../../lib/push-optin-render.php';
 
 use mindstellar\messaging\InboxQuery;
 
@@ -71,7 +67,6 @@ foreach (array('chat' => 'data-osc-messages', 'list' => 'data-osc-inbox') as $na
 }
 
 harness_section('web push');
-require_once __DIR__ . '/../../lib/push-optin-render.php';
 check('the list pane includes the push partial as the bell', (bool) preg_match(
     "/\\\$pushVariant = 'bell';\\s*require __DIR__ \\. '\\/push-optin\\.php';/",
     $src['list']
@@ -90,13 +85,14 @@ check('the push partial has no HTML comment', strpos($optinSrc, '<!--') === fals
 $optin = push_optin_render(true);
 check('the push partial prints the public key into data-key', strpos($optin, 'data-key="' . push_test_key() . '"') !== false);
 check('the push form starts hidden', (bool) preg_match('/<form class="oe-push[^>]*\shidden\s/', $optin));
-check('the push form carries the CSRF fields', strpos($optin, "name='CSRFName' value='test-name'") !== false
-    && strpos($optin, "name='CSRFToken' value='test-token'") !== false);
+$csrf = new \mindstellar\security\Csrf();
+check('the push form carries the CSRF fields', strpos($optin, "name='CSRFName' value='" . $csrf->getCsrfTokenName() . "'") !== false
+    && strpos($optin, "name='CSRFToken' value='" . $csrf->getCsrfTokenValue() . "'") !== false);
 check('and is not stamped twice by the response filter', strpos($optin, 'class="oe-push nocsrf"') !== false);
 foreach (array('push_worker', 'push_subscribe', 'push_unsubscribe', 'push_status') as $pushAction) {
     check("the push form names the {$pushAction} URL", strpos($optin, 'https://example.test/sub/index.php?page=ajax&amp;action=' . $pushAction) !== false);
 }
-check('the push form names the inbox', strpos($optin, 'data-inbox-url="https://example.test/sub/user/messages"') !== false);
+check('the push form names the inbox', strpos($optin, 'data-inbox-url="https://example.test/sub/index.php?page=messages"') !== false);
 check('the site name is escaped into the worker URL', strpos($optin, 'title=Shop%20%26%20Co') !== false);
 pin('the push partial prints nothing while push is off', '', trim(push_optin_render(false)));
 pin('nor when the site has no push key (OpenSSL without EC)', '', trim(push_optin_render(true, false)));

@@ -18,30 +18,11 @@
  * Usage: php tests/unit/media/image-resize-fit.php
  */
 
-define('ABS_PATH', dirname(__DIR__, 3) . '/');
-
-require ABS_PATH . 'oc-includes/vendor/autoload.php';
+require_once __DIR__ . '/../../lib/boot.php';
 require_once __DIR__ . '/../../lib/harness.php';
-require_once __DIR__ . '/../../lib/stubs.php';
+require_once __DIR__ . '/../../lib/image-engine.php';
 
-$GLOBALS['imagick'] = false;
-function osc_use_imagick()
-{
-    return $GLOBALS['imagick'];
-}
-
-function osc_force_aspect_image()
-{
-    return false;
-}
-
-if (!function_exists('osc_get_preference')) {
-    function osc_get_preference($key, $section = 'osclass')
-    {
-        return '';
-    }
-}
-
+test_image_engine(false);
 $dir = sys_get_temp_dir() . '/osc-resize-fit-' . getmypid();
 @mkdir($dir);
 
@@ -83,7 +64,7 @@ if (extension_loaded('imagick')) {
 }
 
 foreach ($engines as $engine => $imagick) {
-    $GLOBALS['imagick'] = $imagick;
+    test_image_engine($imagick);
     harness_section($engine . ': fit mode');
 
     pin('a small wide logo keeps its size', '240x80', $size($source(240, 80), 1600, 1600, true, false));
@@ -115,7 +96,7 @@ foreach ($engines as $engine => $imagick) {
 }
 
 if (isset($engines['Imagick'])) {
-    $GLOBALS['imagick'] = true;
+    test_image_engine(true);
     harness_section('Imagick: a phone photo stored on its side');
 
     // 1200x900 with EXIF Orientation 6, as a phone saves a portrait photo.
@@ -148,7 +129,7 @@ if (isset($engines['Imagick'])) {
 }
 
 if (isset($engines['Imagick'])) {
-    $GLOBALS['imagick'] = true;
+    test_image_engine(true);
     harness_section('Imagick: a phone photo stored on its side');
 
     // 1200x900 with EXIF Orientation 6, as a phone saves a portrait photo.

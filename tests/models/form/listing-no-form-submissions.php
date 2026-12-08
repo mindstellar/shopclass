@@ -14,8 +14,10 @@
  * Usage: php tests/models/form/listing-no-form-submissions.php
  */
 
+require_once __DIR__ . '/../../lib/boot.php';
 require_once __DIR__ . '/../../lib/harness.php';
 require_once __DIR__ . '/../../lib/api-admin-kit.php';
+require_once __DIR__ . '/../../lib/seeds.php';
 
 if (api_admin_isolated(__FILE__)) {
     return;
@@ -32,20 +34,8 @@ use mindstellar\listing\ListingService;
 use mindstellar\model\ApiCredential;
 use mindstellar\utility\SystemClock;
 
-// The listing writes controller names the photo temp folder; this file stores no photo.
-if (!function_exists('osc_content_path')) {
-    function osc_content_path()
-    {
-        return sys_get_temp_dir() . '/osc-no-submissions/';
-    }
-}
 $admin = api_admin_boot('osc_models_listing_no_submissions');
 scratchdb_pin_site_mode($admin, 'classifieds');
-require_once ABS_PATH . 'oc-includes/osclass/helpers/hSettings.php';
-require_once ABS_PATH . 'oc-includes/osclass/helpers/hAdminUi.php';
-require_once ABS_PATH . 'oc-includes/osclass/helpers/hWidgets.php';
-require_once ABS_PATH . 'oc-includes/osclass/helpers/hForms.php';
-require_once ABS_PATH . 'oc-includes/osclass/helpers/hItems.php';
 
 $p       = DB_TABLE_PREFIX;
 $locale  = seed_locale($admin);
@@ -54,10 +44,7 @@ $country = seed_country($admin, 'US', 'United States');
 $cat     = seed_category($admin, 'Cars', null, $locale);
 $sue     = seed_user($admin, 'sue', 'sue@example.test');
 $colour  = seed_meta_field($admin, 'Colour', 'TEXT', $cat);
-seed_exec($admin, "INSERT INTO {$p}t_meta_group (s_name, s_slug) VALUES (?, ?)", 'ss', array('Car details', 'car-details'));
-$group = (int) $admin->insert_id;
-seed_exec($admin, "INSERT INTO {$p}t_meta_group_fields (fk_i_group_id, fk_i_field_id) VALUES (?, ?)", 'ii', array($group, $colour));
-seed_exec($admin, "INSERT INTO {$p}t_meta_group_categories (fk_i_group_id, fk_i_category_id) VALUES (?, ?)", 'ii', array($group, $cat));
+$group = seed_meta_group($admin, 'Car details', array('slug' => 'car-details', 'fields' => array($colour), 'categories' => array($cat)));
 foreach (array(
     'enabled_users' => '1', 'moderate_items' => '-1', 'items_wait_time' => '0', 'reg_user_post' => '0', 'selectable_parent_categories' => '1',
     'language' => 'en_US', 'title_character_length' => '100', 'description_character_length' => '5000',

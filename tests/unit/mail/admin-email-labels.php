@@ -15,12 +15,8 @@
  * Usage: php tests/unit/mail/admin-email-labels.php
  */
 
-define('ABS_PATH', dirname(__DIR__, 3) . '/');
-
-require ABS_PATH . 'oc-includes/vendor/autoload.php';
+require_once __DIR__ . '/../../lib/boot.php';
 require_once __DIR__ . '/../../lib/harness.php';
-require_once __DIR__ . '/../../lib/stubs.php';
-require_once ABS_PATH . 'oc-includes/osclass/classes/EmailVariables.php';
 
 harness_section('template names');
 pin('a core template', 'Question about a listing', EmailVariables::label('email_item_inquiry'));

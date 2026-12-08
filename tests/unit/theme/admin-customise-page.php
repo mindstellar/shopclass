@@ -19,13 +19,18 @@
 
 ob_start();
 
-require_once __DIR__ . '/../../lib/scratchdb.php';
+define('OC_ADMIN', true);
+
+require_once __DIR__ . '/../../lib/boot.php';
 require_once __DIR__ . '/../../lib/harness.php';
+require_once __DIR__ . '/../../lib/scratchdb.php';
+require_once __DIR__ . '/../../lib/seeds.php';
+require_once __DIR__ . '/../../lib/stops-at-redirect.php';
+require_once __DIR__ . '/../../lib/admin-shell.php';
 
 const SCRATCH = 'osc_admin_customise_page';
 
 $admin = scratchdb_session(SCRATCH);
-define('OC_ADMIN', true);
 require_once __DIR__ . '/../../lib/customiser-kit.php';
 customiser_kit_declare();
 
@@ -35,88 +40,28 @@ use mindstellar\widgets\CustomiserScreen;
 use mindstellar\widgets\PageBlocks;
 use mindstellar\widgets\WidgetStore;
 
-$GLOBALS['themesDir'] = sys_get_temp_dir() . '/osc_customise_themes_' . getmypid() . '/';
-@mkdir($GLOBALS['themesDir'] . 'aisle', 0777, true);
-file_put_contents($GLOBALS['themesDir'] . 'aisle/index.php', "<?php\n/*\nTheme Name: aisle\n*/\n");
-register_shutdown_function(static function () {
-    @unlink($GLOBALS['themesDir'] . 'aisle/index.php');
-    @rmdir($GLOBALS['themesDir'] . 'aisle');
-    @rmdir($GLOBALS['themesDir']);
-});
-foreach (array(
-    'osc_themes_path'                => 'return $GLOBALS["themesDir"];',
-    'osc_current_admin_theme_path'   => 'return null;',
-    'osc_current_admin_theme_js_url' => 'return "https://admin.shop.test/js/" . func_get_arg(0);',
-    'osc_csrf_token_url'             => 'return "octoken=t";',
-    'osc_asset_url_versioned'        => 'return func_get_arg(0);',
-) as $fn => $body) {
-    if (!function_exists($fn)) {
-        eval('function ' . $fn . '(...$args) { ' . $body . ' }');
-    }
-}
-require_once ABS_PATH . 'oc-includes/osclass/helpers/hUtils.php';
-require_once ABS_PATH . 'oc-admin/themes/modern/parts/ui.php';
-require_once ABS_PATH . 'oc-admin/themes/modern/functions.php';
-require_once ABS_PATH . 'oc-includes/osclass/helpers/hAdminUi.php';
+osc_set_preference('version', OSCLASS_VERSION);
+osc_set_preference('theme', 'aisle');
+$adminId   = seed_admin($admin, 'ada');
+$moderator = seed_admin($admin, 'mo', array('b_moderator' => 1));
+test_sign_in_admin($adminId);
+// A moderator reaches the appearance screen only when a plugin opens it to them.
+osc_add_filter('moderator_access', static fn (array $pages): array => array_merge($pages, array('appearance')));
 
-/** The base controller, stubbed: redirects and the view are recorded, nothing is drawn. */
-class AdminSecBaseModel
-{
-    protected $action;
-
-    public function __construct()
-    {
-        $this->action = Params::getParam('action');
-    }
-
-    public function doModel()
-    {
-    }
-
-    public function redirectTo($url, $code = null)
-    {
-        $GLOBALS['redirects'][] = $url;
-    }
-
-    public function _exportVariableToView($key, $value)
-    {
-        View::getInstance()->_exportVariableToView($key, $value);
-    }
-
-    public function doView($view)
-    {
-        $GLOBALS['views'][] = $view;
-    }
-
-    protected function refuseOnDemo($redirectUrl = null)
-    {
-        return false;
-    }
-}
-require_once ABS_PATH . 'oc-includes/osclass/classes/controller/admin/CAdminAppearance.php';
-
-$adminId = seed_exec($admin, 'INSERT INTO ' . DB_TABLE_PREFIX . "t_admin (s_name, s_username, s_password, s_email, b_moderator) VALUES ('A', 'a', 'x', 'a@x.test', 0)", '', array());
-$GLOBALS['adminId'] = $adminId;
-Preference::getInstance()->replace('theme', 'aisle', 'osclass', 'STRING');
-
-/** One GET of the customise screen: status, redirects, the view it asked for, and the HTML. */
+/** One GET of the customise screen: status, where it was sent, and the HTML. */
 function screen(): array
 {
     $_GET  = array('page' => 'appearance', 'action' => 'customise');
     $_POST = array();
     Params::init();
-    $GLOBALS['redirects'] = array();
-    $GLOBALS['views']     = array();
     http_response_code(200);
-    (new CAdminAppearance())->doModel();
-    $html = '';
-    if ($GLOBALS['views'] === array('appearance/customise.php')) {
-        ob_start();
-        require ABS_PATH . 'oc-admin/themes/modern/appearance/customise.php';
-        $html = (string) ob_get_clean();
-    }
+    $r = test_request(static function (): void {
+        (new class () extends CAdminAppearance {
+            use StopsAtRedirect;
+        })->doModel();
+    });
 
-    return array('status' => http_response_code(), 'redirects' => $GLOBALS['redirects'], 'html' => $html);
+    return array('status' => http_response_code(), 'redirect' => $r['redirect'], 'html' => $r['html']);
 }
 
 $hero    = WidgetStore::add(array('s_location' => 'home', 'e_kind' => 'html', 's_description' => 'Big hero', 's_content' => '', 's_type' => 'aisle.hero', 's_config' => '{"title":"Hi <b>there</b>","layout":"rail"}', 'i_order' => 0));
@@ -124,8 +69,8 @@ $promise = WidgetStore::add(array('s_location' => 'home', 'e_kind' => 'html', 's
 WidgetStore::add(array('s_location' => 'home', 'e_kind' => 'html', 's_description' => 'Other', 's_content' => '', 's_type' => 'other.thing', 's_config' => '{}', 'i_order' => 2));
 WidgetStore::add(array('s_location' => 'home', 'e_kind' => 'html', 's_description' => 'Legacy', 's_content' => '<p>old</p>', 'i_order' => 3));
 WidgetStore::add(array('s_location' => 'footer', 'e_kind' => 'html', 's_description' => 'Foot', 's_content' => '', 's_type' => 'aisle.hero', 's_config' => '{}', 'i_order' => 0));
-Preference::getInstance()->replace('brand', 'ocean', 'aisle', 'STRING');
-Preference::getInstance()->replace('footer_note', 'Made here', 'aisle', 'STRING');
+osc_set_preference('brand', 'ocean', 'aisle');
+osc_set_preference('footer_note', 'Made here', 'aisle');
 
 harness_section('what the screen holds');
 
@@ -181,19 +126,19 @@ check('a swatch is drawn for the checked hex', strpos($html, 'data-value="raspbe
 check('...and none for the refused one', strpos($html, 'data-value="ocean"') === false);
 check('the select stays the form control', strpos($html, '<select id="cz-look-brand" name="brand"') !== false);
 check('the drafted swatch is pressed', (bool) preg_match('#data-value="raspberry"\s+aria-pressed="true"#', $html));
-check('the posts carry the CSRF token', strpos($state['urls']['draft'] ?? '', 'action=customise_draft_post&octoken=t') !== false);
+check('the posts carry the CSRF token', strpos($state['urls']['draft'] ?? '', 'action=customise_draft_post&' . osc_csrf_token_url()) !== false);
 
 harness_section('who may open it');
 
-$GLOBALS['moderator'] = true;
+test_sign_in_admin($moderator, moderator: true);
 $page = screen();
 pin('a moderator gets 403', 403, $page['status']);
 check('...and no customiser', strpos($page['html'], 'id="cz-state"') === false);
-unset($GLOBALS['moderator']);
+test_sign_in_admin($adminId);
 
 customiser_kit_declare(array('locations' => array(), 'settings' => array()));
 $page = screen();
-pin('a theme with no customiser goes back to the themes screen', array('https://admin.shop.test/oc-admin/index.php?page=appearance'), $page['redirects']);
+pin('a theme with no customiser goes back to the themes screen', 'http://localhost/oc-admin/index.php?page=appearance', $page['redirect']);
 customiser_kit_declare();
 
 harness_section('theme mode data keeps its shape');
@@ -207,13 +152,6 @@ pin('an untyped row in a theme location is still not listed', 2, $built['locatio
 
 harness_section('page mode data');
 
-require_once ABS_PATH . 'oc-includes/osclass/helpers/hPageTemplates.php';
-if (!function_exists('osc_core_url')) {
-    function osc_core_url($name, $args = array())
-    {
-        return \mindstellar\routing\CoreRoutes::url($name, $args);
-    }
-}
 $pagesT = DB_TABLE_PREFIX . 't_pages';
 $pg     = seed_page($admin, 'seven', 'Seven');
 $admin->query("UPDATE $pagesT SET s_meta = '{\"template\":\"core.page_builder\"}' WHERE pk_i_id = $pg");
@@ -274,7 +212,6 @@ function render_screen(array $screen): string
 
     return (string) ob_get_clean();
 }
-$GLOBALS['moderator'] = false;
 $pageHtml = render_screen($admScreen + array('stale' => false, 'theme_name' => 'Aisle'));
 $ids = array('cz-list-view', 'cz-tiles', 'cz-field-view', 'cz-back', 'cz-section-title', 'cz-section-type', 'cz-section-desc', 'cz-lock-note', 'cz-name', 'cz-section-fields', 'cz-remove', 'cz-rows', 'cz-add', 'cz-status', 'cz-publish', 'cz-discard', 'cz-preview', 'cz-type-fields');
 foreach ($ids as $id) {

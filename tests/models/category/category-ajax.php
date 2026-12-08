@@ -16,6 +16,7 @@
  *         php tests/run-models.php category-ajax
  */
 
+require_once __DIR__ . '/../../lib/boot.php';
 require_once __DIR__ . '/../../lib/harness.php';
 require_once __DIR__ . '/../../lib/api-admin-kit.php';
 
@@ -38,17 +39,6 @@ foreach (['language' => $locale, 'currency' => 'USD'] as $k => $v) {
 }
 scratchdb_forget_cache();
 osc_reset_preferences();
-if (!function_exists('osc_add_flash_ok_message')) {
-    function osc_add_flash_ok_message($msg, $section = 'pubMessages')
-    {
-    }
-}
-if (!function_exists('_n')) {
-    function _n($one, $many, $count)
-    {
-        return $count == 1 ? $one : $many;
-    }
-}
 
 /** Run a handler with the posted values and return what it answered. */
 $call = static function (string $method, array $post): array {

@@ -15,6 +15,7 @@
  *         php tests/run-models.php messaging-settings  (as part of the suite)
  */
 
+require_once __DIR__ . '/../../lib/boot.php';
 require_once __DIR__ . '/../../lib/harness.php';
 require_once __DIR__ . '/../../lib/api-admin-kit.php';
 
@@ -30,9 +31,6 @@ use mindstellar\settings\SettingsPageRegistry;
 
 $admin = api_admin_boot('osc_models_messaging_settings');
 scratchdb_pin_site_mode($admin, 'classifieds');
-require_once ABS_PATH . 'oc-includes/osclass/helpers/hSettings.php';
-require_once ABS_PATH . 'oc-includes/osclass/helpers/hAdminUi.php';
-require_once ABS_PATH . 'oc-includes/osclass/helpers/hUsers.php';
 
 $set = static function (string $key, string $value): void {
     Preference::getInstance()->replace($key, $value);
@@ -54,8 +52,8 @@ pin('on when the preference is 1', true, osc_messaging_enabled());
 $set('enabled_users', '0');
 pin('off when users are disabled', false, osc_messaging_enabled());
 $set('enabled_users', '1');
-pin('the thread link is the messages_thread route', WEB_PATH . 'route/messages_thread', osc_messaging_thread_url(7));
-pin('the inbox link is the messages route', WEB_PATH . 'route/messages', osc_messaging_inbox_url());
+pin('the thread link is the messages_thread route', WEB_PATH . 'index.php?page=messages&id=7', osc_messaging_thread_url(7));
+pin('the inbox link is the messages route', WEB_PATH . 'index.php?page=messages', osc_messaging_inbox_url());
 
 harness_section('unread count, menu and titles');
 $buyer  = seed_user($admin, 'bea', 'bea@example.test');

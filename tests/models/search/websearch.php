@@ -16,215 +16,60 @@
  * happen. The recorded lists are compared with tests/fixtures/websearch-events.php, so a
  * refactor that changes an exported value, a hook argument or the order of either fails.
  *
- * BaseModel is replaced by a recorder (redirects and 404s end the scenario instead of
- * the process); everything CWebSearch itself does runs for real.
+ * A subclass records what the controller exports; a redirect or a 404 ends the scenario
+ * instead of the process.
  *
  * Usage:  php tests/models/search/websearch.php [--write]   (standalone, own scratch database)
  *         php tests/run-models.php websearch         (as part of the suite)
  */
 
+require_once __DIR__ . '/../../lib/boot.php';
 require_once __DIR__ . '/../../lib/harness.php';
+require_once __DIR__ . '/../../lib/api-admin-kit.php';
 
-// This file replaces BaseModel and loads page helpers that earlier files in the suite
-// stub or load differently, so under the runner it runs in a process of its own.
-if (defined('MODELS_RUNNER')) {
-    $wsOut = array();
-    exec(escapeshellarg(PHP_BINARY) . ' ' . escapeshellarg(__FILE__) . ' 2>&1', $wsOut, $wsCode);
-    $wsOut = implode("\n", $wsOut);
-    echo $wsOut, "\n";
-    $wsFound = preg_match('/RESULT: (\d+) passed, (\d+) failed/', $wsOut, $wsM) === 1;
-    $wsFail  = $wsFound ? (int)$wsM[2] : 0;
-    if (!$wsFound || ($wsCode !== 0 && $wsFail === 0)) {
-        $wsFail = max(1, $wsFail);
-    }
-    $GLOBALS['okCount']   += $wsFound ? (int)$wsM[1] : 0;
-    $GLOBALS['failCount'] += $wsFail;
-    if ($wsFail > 0) {
-        $GLOBALS['failLabels'][] = 'websearch: ' . $wsFail . ' failed (exit ' . $wsCode . ')';
-    }
-
+if (api_admin_isolated(__FILE__)) {
     return;
 }
 
 require_once __DIR__ . '/../../lib/scratchdb.php';
+require_once __DIR__ . '/../../lib/stops-at-redirect.php';
+
+// Held until the end, so the cache headers of a feed can still be sent.
+ob_start();
 
 $admin = scratchdb_session('osc_models_websearch');
 harness_reset_container();
 
-foreach (array(
-    'OSC_CACHE_TTL' => 60,
-    'WEB_PATH'      => 'http://localhost/',
-    'REL_WEB_URL'   => '/',
-    'PLUGINS_PATH'  => ABS_PATH . 'oc-content/plugins/',
-    'OC_ADMIN'      => false,
-    'DEMO'          => true,
-    'OSC_DEBUG'     => false,
-) as $const => $value) {
-    if (!defined($const)) {
-        define($const, $value);
-    }
-}
-if (!function_exists('osc_base_url')) {
-    function osc_base_url($with_index = false)
-    {
-        return WEB_PATH . ($with_index ? 'index.php' : '');
-    }
-}
-if (!function_exists('osc_plugins_path')) {
-    function osc_plugins_path()
-    {
-        return PLUGINS_PATH;
-    }
-}
-require_once ABS_PATH . 'oc-includes/osclass/helpers/hPlugins.php';
-require_once ABS_PATH . 'oc-includes/osclass/helpers/hSanitize.php';
-require_once __DIR__ . '/../../lib/stubs.php';
-require_once ABS_PATH . 'oc-includes/osclass/helpers/hPreference.php';
-require_once ABS_PATH . 'oc-includes/osclass/helpers/hLocale.php';
-require_once ABS_PATH . 'oc-includes/osclass/helpers/hCache.php';
-require_once ABS_PATH . 'oc-includes/osclass/helpers/hUsers.php';
-require_once ABS_PATH . 'oc-includes/osclass/helpers/hSecurity.php';
-require_once ABS_PATH . 'oc-includes/osclass/helpers/hItems.php';
-require_once ABS_PATH . 'oc-includes/osclass/utils.php';
-require_once ABS_PATH . 'oc-includes/osclass/formatting.php';
-require_once ABS_PATH . 'oc-includes/osclass/helpers/hSearch.php';
-require_once ABS_PATH . 'oc-includes/osclass/helpers/hLocation.php';
-
-// Page-level helpers that live in files a model test cannot load (hDefines, hTheme,
-// hHttpCache, hBilling). Recorded where the call itself is part of the contract.
 $GLOBALS['ws_events'] = array();
-if (!function_exists('osc_is_ssl')) {
-    function osc_is_ssl()
-    {
-        return false;
-    }
-}
-if (!function_exists('osc_subdomain_type')) {
-    function osc_subdomain_type()
-    {
-        return '';
-    }
-}
-if (!function_exists('osc_subdomain_host')) {
-    function osc_subdomain_host()
-    {
-        return '';
-    }
-}
-if (!function_exists('osc_is_subdomain')) {
-    function osc_is_subdomain()
-    {
-        return false;
-    }
-}
-if (!function_exists('osc_category_id')) {
-    function osc_category_id()
-    {
-        return 0;
-    }
-}
-if (!function_exists('osc_category_slug')) {
-    function osc_category_slug()
-    {
-        return '';
-    }
-}
-if (!function_exists('osc_remove_slash')) {
-    function osc_remove_slash($var)
-    {
-        return is_string($var) ? stripslashes($var) : $var;
-    }
-}
-if (!function_exists('osc_prune_array')) {
-    function osc_prune_array(&$input)
-    {
-        \mindstellar\utility\Utils::pruneArray($input);
-    }
-}
-if (!function_exists('osc_prime_item_upgrades')) {
-    function osc_prime_item_upgrades(array $items)
-    {
-        $GLOBALS['ws_events'][] = 'call osc_prime_item_upgrades(' . ws_describe('items', $items) . ')';
-    }
-}
-if (!function_exists('osc_mark_response_cacheable')) {
-    function osc_mark_response_cacheable()
-    {
-        $GLOBALS['ws_events'][] = 'call osc_mark_response_cacheable';
-    }
-}
-if (!function_exists('osc_send_response_cache_headers')) {
-    function osc_send_response_cache_headers()
-    {
-        $GLOBALS['ws_events'][] = 'call osc_send_response_cache_headers';
-    }
-}
-if (!function_exists('osc_locate_template')) {
-    function osc_locate_template($candidates, $type = '')
-    {
-        return implode('|', (array)$candidates);
-    }
-}
-if (!function_exists('osc_current_web_theme_path')) {
-    function osc_current_web_theme_path($file = '')
-    {
-        $GLOBALS['ws_events'][] = 'render ' . $file;
-    }
-}
-if (!function_exists('osc_item_url')) {
-    function osc_item_url($locale = '')
-    {
-        return WEB_PATH . 'item/' . osc_item_id();
-    }
-}
 
-/** Ends a scenario where the controller would have sent a redirect and exited. */
-class WsRedirect extends Exception
+/** The real controller, recording its exports and how the request ended. */
+final class WsSearch extends CWebSearch
 {
-}
-
-/** Ends a scenario where the controller would have rendered the 404 page and exited. */
-class WsNotFound extends Exception
-{
-}
-
-/** Stand-in for the base controller: records exports, turns redirect/404 into exceptions. */
-abstract class BaseModel
-{
-    protected $page;
-    protected $action;
-    protected $ajax;
-    protected $time;
-
-    public function __construct()
-    {
-        $this->page   = Params::getParam('page');
-        $this->action = Params::getParam('action');
-        $this->ajax   = false;
-    }
+    use StopsAtRedirect;
 
     public function redirectTo($url, $code = null)
     {
         $GLOBALS['ws_events'][] = 'redirect ' . ($code === null ? '302' : $code) . ' ' . $url;
-        throw new WsRedirect($url);
+        throw new TestRedirect((string) $url, (int) $code);
     }
 
     public function _exportVariableToView($key, $value)
     {
         $GLOBALS['ws_events'][] = 'export ' . $key . ' = ' . ws_describe($key, $value);
-        View::getInstance()->_exportVariableToView($key, $value);
+        parent::_exportVariableToView($key, $value);
     }
 
     public function do404()
     {
         $GLOBALS['ws_events'][] = '404';
-        throw new WsNotFound();
+        throw new TestRedirect('404', 404);
     }
-
-    abstract protected function doModel();
-
-    abstract protected function doView($file);
 }
+
+// A theme with one page, which says when it is drawn.
+mkdir(osc_themes_path() . 'wstheme');
+file_put_contents(osc_themes_path() . 'wstheme/index.php', '');
+file_put_contents(osc_themes_path() . 'wstheme/search.php', '<?php $GLOBALS["ws_events"][] = "render search.php";');
 
 /**
  * A short, stable rendering of an exported value or hook argument.
@@ -287,7 +132,7 @@ foreach (array('before_search', 'search', 'after_search', 'feed', 'feed_atom', '
         $GLOBALS['ws_events'][] = 'hook ' . $hookName . '(' . implode(', ', $parts) . ')';
     }, 1);
 }
-foreach (array('search_pattern', 'save_latest_searches_pattern', 'search_results', 'pre_show_items', 'rss_feed_item') as $filterName) {
+foreach (array('search_pattern', 'save_latest_searches_pattern', 'search_results', 'pre_show_items', 'rss_feed_item', 'template_candidates', 'response_cache_control') as $filterName) {
     osc_add_filter($filterName, static function ($content, ...$args) use ($filterName) {
         $parts = array(ws_describe($filterName === 'pre_show_items' ? 'items' : '', $content));
         foreach ($args as $i => $arg) {
@@ -349,19 +194,8 @@ foreach ($items as $n => $id) {
 $admin->query("INSERT INTO {$prefix}t_slug_history (e_type, fk_i_id, fk_c_locale_code, s_slug, dt_date)"
     . " VALUES ('CATEGORY', $catCars, '$locale', 'old-cars', NOW())");
 
-if (class_exists('mindstellar\\cache\\CacheManager')) {
-    \mindstellar\cache\CacheManager::getInstance()->flush();
-}
-foreach (array('Category', 'Search') as $singleton) {
-    $reset = new ReflectionProperty($singleton, 'instance');
-    if (PHP_VERSION_ID < 80100) {
-        $reset->setAccessible(true);
-    }
-    $reset->setValue(null, null);
-}
-
-// The pattern path filters on the visitor's locale; the fixture is en_US.
-$_COOKIE['oc_userLocale'] = 'en_US';
+scratchdb_forget_cache();
+test_instance(Category::class, null);
 
 $basePrefs = array(
     'rewrite_cat_url'              => '{CATEGORIES}',
@@ -383,6 +217,9 @@ $basePrefs = array(
     'num_rss_items'                => '50',
     'pageTitle'                    => 'Test site',
     'search_count_cap'             => '0',
+    'theme'                        => 'wstheme',
+    // The pattern path filters on the visitor's locale; the fixture is en_US.
+    'language'                     => 'en_US',
 );
 
 /**
@@ -398,31 +235,28 @@ $run = static function (string $uri, array $get, array $prefs = array()) use ($b
     foreach (array_merge($basePrefs, array('rewriteEnabled' => '0'), $prefs) as $k => $v) {
         Preference::getInstance()->set($k, $v);
     }
-    $reset = new ReflectionProperty('Search', 'instance');
-    if (PHP_VERSION_ID < 80100) {
-        $reset->setAccessible(true);
-    }
-    $reset->setValue(null, null);
-    $viewReset = new ReflectionProperty('View', 'instance');
-    if (PHP_VERSION_ID < 80100) {
-        $viewReset->setAccessible(true);
-    }
-    $viewReset->setValue(null, null);
+    test_instance(Search::class, null);
+    test_instance(View::class, null);
+    $upgrades = new ReflectionProperty(\mindstellar\billing\ItemUpgradeStore::class, 'primed');
+    $upgrades->setValue(null, array());
+    unset($GLOBALS['osc_response_cacheable']);
+    header_remove();
 
     $_GET                    = $get;
     $_POST                   = array();
     $_SERVER['REQUEST_URI']  = '/' . $uri;
     $_SERVER['HTTP_HOST']    = 'localhost';
     Params::init();
+    test_instance(WebThemes::class, null);
+    WebThemes::init();
 
     $GLOBALS['ws_events'] = array();
     ob_start();
     try {
-        $controller = new CWebSearch();
-        $controller->doModel();
+        (new WsSearch())->doModel();
         $GLOBALS['ws_events'][] = 'end';
-    } catch (WsRedirect | WsNotFound $e) {
-        // recorded by the stand-in
+    } catch (TestRedirect $e) {
+        // recorded where it was thrown
     } finally {
         $out = ob_get_clean();
     }
@@ -430,6 +264,12 @@ $run = static function (string $uri, array $get, array $prefs = array()) use ($b
         $GLOBALS['ws_events'][] = 'output ' . (strpos($out, '<rss') !== false
                 ? 'rss items=' . substr_count($out, '<item>')
                 : strlen($out) . ' bytes');
+    }
+    if (!empty($GLOBALS['osc_response_cacheable'])) {
+        $GLOBALS['ws_events'][] = 'marked cacheable';
+    }
+    if ($upgrades->getValue() !== array()) {
+        $GLOBALS['ws_events'][] = 'upgrades read in one go: items[' . implode(',', array_keys($upgrades->getValue())) . ']';
     }
 
     return $GLOBALS['ws_events'];
@@ -493,6 +333,7 @@ $scenarios = array(
     'bare search with query string'      => array('search?sPattern=x', array('page' => 'search', 'sPattern' => 'x'), array('rewriteEnabled' => '1')),
     'braces in the keyword redirect'     => array('search/pattern,{bike}', array('page' => 'search', 'sParams' => 'pattern,{bike}'), array('rewriteEnabled' => '1')),
     'braces only redirect to search'     => array('search/pattern,{}', array('page' => 'search', 'sParams' => 'pattern,{}'), array('rewriteEnabled' => '1')),
+    'a slash in the keyword redirects'   => array('search?sPattern=road/bike', array('page' => 'search', 'sPattern' => 'road/bike'), array('rewriteEnabled' => '1')),
     'braces, rewrite off'                => array('index.php?page=search&sPattern={bike}', array('page' => 'search', 'sPattern' => '{bike}')),
     'count capped: total is the cap'     => array(
         'index.php?page=search&sCategory=' . $catCars . '&iPagesize=1',
@@ -588,8 +429,6 @@ pin('page 2 reuses the total page 1 counted: only its rows are read', 1, $querie
 harness_section('websearch: side effects');
 pin('latest searches: one row from the page-1 pattern search', $expected['latest_searches'], $latest);
 
-if (!defined('MODELS_RUNNER')) {
-    exit(harness_result());
-}
+exit(harness_result());
 
 /* file end: ./tests/models/search/websearch.php */

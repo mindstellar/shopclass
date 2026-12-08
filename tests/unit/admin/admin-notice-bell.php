@@ -18,92 +18,31 @@
 declare(strict_types=1);
 
 use mindstellar\admin\AdminNotice;
+use mindstellar\admin\AdminNotices;
 use mindstellar\admin\AdminNoticeView;
 
-define('ABS_PATH', dirname(__DIR__, 3) . '/');
 define('OC_ADMIN', true);
 
-require ABS_PATH . 'oc-includes/vendor/autoload.php';
+require_once __DIR__ . '/../../lib/boot.php';
 require_once __DIR__ . '/../../lib/harness.php';
+require_once __DIR__ . '/../../lib/fake-key-value.php';
 
-function _e(string $s): void
-{
-    echo $s;
-}
-function osc_format_date(string $date): string
-{
-    return 'on ' . substr($date, 0, 10);
-}
-function osc_csrf_token_url(): string
-{
-    return 'CSRFName=n&CSRFToken=t';
-}
-function osc_asset_url_versioned(string $url): string
-{
-    return $url;
-}
-function osc_current_admin_theme_js_url(string $file): string
-{
-    return 'https://example.test/js/' . $file;
-}
-function osc_admin_notices(): AdminNoticeView
-{
-    return $GLOBALS['noticeView'];
-}
-function osc_is_moderator(): bool
-{
-    return $GLOBALS['moderator'] ?? false;
-}
-function osc_update_check_state(string $kind): array
-{
-    return array('checked' => time(), 'count' => 3, 'to_update' => array(), 'downloaded' => array(), 'available' => true, 'package' => array('s_new_version' => '99.0.0'));
-}
-require_once __DIR__ . '/../../lib/stubs.php';
-require_once __DIR__ . '/../../lib/admin-ui-stubs.php';
-require_once ABS_PATH . 'oc-includes/osclass/helpers/hAdminNotices.php';
-if (!defined('OSCLASS_VERSION')) {
-    define('OSCLASS_VERSION', '7.1.0');
-}
-
-/** Stands in for the top bar, counting what gets added. */
-class AdminToolbar
-{
-    public static array $added = array();
-
-    public static function getInstance(): self
-    {
-        return new self();
-    }
-
-    public function add_menu(array $menu): void
-    {
-        self::$added[] = $menu['id'];
-    }
-
-    public function remove_menu(string $id): void
-    {
-    }
-}
-
-// These helpers live in functions.php, which cannot load without the whole core.
-$functionsSource = (string) file_get_contents(ABS_PATH . 'oc-includes/osclass/functions.php');
-foreach (array('osc_update_check_count', 'osc_admin_toolbar_update_counter', 'osc_admin_toolbar_update_core', 'osc_admin_toolbar_update_plugins', 'osc_admin_toolbar_update_themes', 'osc_admin_toolbar_update_languages') as $fn) {
-    preg_match('~^function ' . $fn . '\(.*?^}~ms', $functionsSource, $m);
-    eval($m[0]);
-}
+test_sign_in_admin(1);
+$token = test_csrf_fields();
 
 function notice_row(string $id, string $type, int $since = 100, array $over = array()): AdminNotice
 {
     return AdminNotice::fromArray($over + array('id' => $id, 'type' => $type, 'text' => 'Text ' . $id . '.', 'link' => '?page=tools', 'linkLabel' => 'Open ' . $id, 'since' => $since));
 }
 
+/** Draw a part of the admin theme for an admin whose notices are $view. */
 function render_view(string $part, AdminNoticeView $view): string
 {
-    $GLOBALS['noticeView'] = $view;
-    ob_start();
-    require ABS_PATH . 'oc-admin/themes/modern/parts/' . $part;
+    $service = new AdminNotices();
+    (new ReflectionProperty($service, 'views'))->setValue($service, array('1:0' => $view));
+    test_instance(AdminNotices::class, $service);
 
-    return (string) ob_get_clean();
+    return html_of(static fn () => osc_current_admin_theme_path('parts/' . $part));
 }
 
 /** Text inside the first tag matching $marker; '' when there is none. */
@@ -141,7 +80,7 @@ check('a Hide button on every row', substr_count($panel, 'data-osc-notice-hide='
 check('the aria-label names the notice', str_contains($panel, 'aria-label="Hide for 7 days: Text new."'));
 check('the group shows its size', (bool) preg_match('~Needs action<span class="osc-notice-n">2</span>~', $panel));
 check('See all goes to the screen', str_contains($panel, 'index.php?page=notices'));
-check('the relative link gets the admin base', str_contains($panel, 'https://example.test/oc-admin/index.php?page=tools'));
+check('the relative link gets the admin base', str_contains($panel, 'http://localhost/oc-admin/index.php?page=tools'));
 
 $hiddenRow = notice_row('hid', 'error', 300, array('hiddenUntil' => 1893456000));
 $panel     = render_view('notices-panel.php', new AdminNoticeView(array(), array($hiddenRow)));
@@ -150,7 +89,7 @@ check('hidden rows have a Show button', str_contains($panel, 'data-osc-notice-sh
 check('and no Hide', !str_contains($panel, 'data-osc-notice-hide'));
 check('hidden rows are in a closed list', (bool) preg_match('~osc-notice-group-hidden"[^>]* hidden~', $panel));
 check('the foot counts them', str_contains($panel, '1 hidden'));
-check('the comeback date is printed', str_contains($panel, 'Comes back on 2030-01-01'));
+check('the comeback date is printed', str_contains($panel, 'Comes back January 1, 2030'));
 
 $rows  = array();
 for ($i = 0; $i < 40; $i++) {
@@ -170,22 +109,28 @@ check('a javascript: link never renders', !str_contains($panel, 'javascript:'));
 check('the detail is left for the screen', !str_contains($panel, 'd</script>') && !str_contains($panel, '&lt;script&gt;'));
 check('no html comments in the panel', !str_contains($panel, '<!--'));
 check('no html comments in the bell', !str_contains(render_view('notices-bell.php', new AdminNoticeView(array(notice_row('a', 'error')))), '<!--'));
+check('the bell loads its script with the file\'s version', str_contains($bell, 'js/notices.js?v=' . filemtime(ABS_PATH . 'oc-admin/themes/modern/js/notices.js') . '"'), $bell);
+pin('a version is added to an address that has a query', 'http://localhost/none.js?a=1&v=' . OSCLASS_VERSION, osc_asset_url_versioned('http://localhost/none.js?a=1'));
 
 harness_section('moderators get no update chips');
-$GLOBALS['moderator'] = true;
-AdminToolbar::$added  = array();
-osc_admin_toolbar_update_core();
-osc_admin_toolbar_update_plugins();
-osc_admin_toolbar_update_themes();
-osc_admin_toolbar_update_languages();
-pin('a moderator sees none of the four', array(), AdminToolbar::$added);
-$GLOBALS['moderator'] = false;
-AdminToolbar::$added  = array();
-osc_admin_toolbar_update_core();
-osc_admin_toolbar_update_plugins();
-osc_admin_toolbar_update_themes();
-osc_admin_toolbar_update_languages();
-pin('an admin sees all four', array('update_core', 'update_plugin', 'update_theme', 'update_language'), AdminToolbar::$added);
+osc_update_check_save('core', array('checked' => time(), 'available' => true, 'package' => array('s_new_version' => '99.0.0')));
+foreach (array('plugins', 'themes', 'languages') as $kind) {
+    osc_update_check_save($kind, array('checked' => time(), 'count' => 3));
+}
+$chips = static function (): array {
+    test_instance(AdminToolbar::class, null);
+    osc_admin_toolbar_update_core();
+    osc_admin_toolbar_update_plugins();
+    osc_admin_toolbar_update_themes();
+    osc_admin_toolbar_update_languages();
+    preg_match_all('~ id="osc_toolbar_(update_\w+)"~', html_of(static fn () => AdminToolbar::getInstance()->render()), $m);
+
+    return $m[1];
+};
+test_sign_in_admin(2, moderator: true);
+pin('a moderator sees none of the four', array(), $chips());
+test_sign_in_admin(1);
+pin('an admin sees all four', array('update_core', 'update_plugin', 'update_theme', 'update_language'), $chips());
 
 harness_section('the bell in a browser');
 $reply = static fn (array $active, array $hidden): array => array(
@@ -357,7 +302,7 @@ if ($r !== null) {
     pin('Home goes to the first', 'a', $r['home'] ?? null);
     pin('Esc closes and returns to the bell', array(false, 'false', true), $r['esc'] ?? null);
     pin('a click outside closes', false, $r['outside'] ?? null);
-    pin('Hide posts the id with the token', array('https://example.test/oc-admin/index.php?page=ajax&action=notice_hide', 'a', 'POST', 't'), $r['posted'] ?? null);
+    pin('Hide posts the id with the token', array('http://localhost/oc-admin/index.php?page=ajax&action=notice_hide', 'a', 'POST', $token['CSRFToken']), $r['posted'] ?? null);
     pin('after Hide, focus on the next row\'s Hide', 'b', $r['afterHide'] ?? null);
     check('the panel was replaced', $r['rowGone'] ?? false);
     pin('the bell name updates', 'name-2', $r['name'] ?? null);

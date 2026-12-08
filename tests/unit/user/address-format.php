@@ -15,17 +15,8 @@
  * DB-free.  Usage: php tests/unit/user/address-format.php
  */
 
-define('ABS_PATH', dirname(__DIR__, 3) . '/');
-
-require ABS_PATH . 'oc-includes/vendor/autoload.php';
+require_once __DIR__ . '/../../lib/boot.php';
 require_once __DIR__ . '/../../lib/harness.php';
-require_once __DIR__ . '/../../lib/stubs.php';
-if (!function_exists('_m')) {
-    function _m($key)
-    {
-        return $key;
-    }
-}
 
 use mindstellar\user\AddressFormat;
 

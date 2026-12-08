@@ -16,6 +16,7 @@
  * Usage: php tests/models/user/admin-login-cookies.php
  */
 
+require_once __DIR__ . '/../../lib/boot.php';
 require_once __DIR__ . '/../../lib/harness.php';
 require_once __DIR__ . '/../../lib/api-admin-kit.php';
 
@@ -38,10 +39,7 @@ foreach ([
     ['osclass', 'osclass_installed', '1'],
     ['osclass', 'csrf_secret', OSC_CSRF_SECRET],
 ] as [$section, $name, $value]) {
-    $db->query("UPDATE {$p}t_preference SET s_value = '$value' WHERE s_section = '$section' AND s_name = '$name'");
-    if ($db->affected_rows === 0) {
-        seed_exec($db, "INSERT INTO {$p}t_preference VALUES (?, ?, ?, 'STRING')", 'sss', [$section, $name, $value]);
-    }
+    osc_set_preference($name, $value, $section);
 }
 $ledger = \mindstellar\migration\MigrationRunner::forCore();
 $ledger->ensureLedger();
@@ -84,8 +82,8 @@ $root = rtrim(ABS_PATH, '/');
 // Language uploads land in a copy of the translations folder, not in the checkout.
 $languages = $dir . 'languages/';
 @mkdir($languages . 'en_US', 0700, true);
-copy(ABS_PATH . 'oc-content/languages/index.php', $languages . 'index.php');
-foreach (glob(ABS_PATH . 'oc-content/languages/en_US/*') ?: [] as $file) {
+copy(dirname(__DIR__, 3) . '/oc-content/languages/index.php', $languages . 'index.php');
+foreach (glob(dirname(__DIR__, 3) . '/oc-content/languages/en_US/*') ?: [] as $file) {
     copy($file, $languages . 'en_US/' . basename($file));
 }
 /** Serve the site on a free port under $prefix ('' or e.g. '/sub'); returns its base URL, or '' when it did not start. */
@@ -98,6 +96,7 @@ $serve = static function (string $prefix, array $env = [], string $defines = '')
     }
     $router = $dir . 'router' . md5($prefix . $defines) . '.php';
     file_put_contents($router, '<?php
+define("UPLOADS_PATH", ' . var_export(UPLOADS_PATH, true) . ');
 define("TRANSLATIONS_PATH", ' . var_export($dir . 'languages/', true) . ');
 ' . $defines . '
 $prefix = ' . var_export($prefix, true) . ';
@@ -412,9 +411,9 @@ check('the upload form carries a CSRF token', count($formCsrf) === 2);
 $zipPath = $dir . 'en_AU.zip';
 $zip     = new ZipArchive();
 $zip->open($zipPath, ZipArchive::CREATE | ZipArchive::OVERWRITE);
-$usInfo  = (array) json_decode((string) file_get_contents(ABS_PATH . 'oc-content/languages/en_US/locale.json'), true);
+$usInfo  = (array) json_decode((string) file_get_contents(dirname(__DIR__, 3) . '/oc-content/languages/en_US/locale.json'), true);
 $zip->addFromString('en_AU/locale.json', (string) json_encode(['locale_code' => 'en_AU', 'name' => 'English (Australia)', 'short_name' => 'English'] + $usInfo));
-$zip->addFile(ABS_PATH . 'oc-content/languages/en_US/core.po', 'en_AU/core.po');
+$zip->addFile(dirname(__DIR__, 3) . '/oc-content/languages/en_US/core.po', 'en_AU/core.po');
 $zip->close();
 $upload = static function () use ($call, $session, $formCsrf, $zipPath): array {
     return $call('/oc-admin/index.php', ['osclass' => $session], ['page' => 'languages', 'action' => 'add_post', 'package' => new CURLFile($zipPath, 'application/zip', 'en_AU.zip')] + $formCsrf);

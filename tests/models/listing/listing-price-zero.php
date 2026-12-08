@@ -16,6 +16,7 @@
  *         php tests/run-models.php listing-price-zero   (as part of the suite)
  */
 
+require_once __DIR__ . '/../../lib/boot.php';
 require_once __DIR__ . '/../../lib/harness.php';
 require_once __DIR__ . '/../../lib/api-admin-kit.php';
 
@@ -31,11 +32,6 @@ use mindstellar\listing\ListingService;
 use mindstellar\listing\VariantStore;
 
 $admin = api_admin_boot('osc_models_listing_price_zero');
-foreach (['hItems', 'hUtils'] as $helper) {
-    if (!function_exists($helper === 'hItems' ? 'osc_format_price' : 'osc_google_maps_geocode_url')) {
-        require_once ABS_PATH . 'oc-includes/osclass/helpers/' . $helper . '.php';
-    }
-}
 
 $p      = DB_TABLE_PREFIX;
 $locale = seed_locale($admin);

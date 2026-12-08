@@ -15,16 +15,11 @@
  * DB-free.  Usage:  php tests/unit/language/locale-number-format.php
  */
 
-define('ABS_PATH', dirname(__DIR__, 3) . '/');
-require_once ABS_PATH . 'oc-includes/vendor/autoload.php';
+require_once __DIR__ . '/../../lib/boot.php';
 require_once __DIR__ . '/../../lib/harness.php';
-require_once ABS_PATH . 'oc-includes/osclass/helpers/hLocale.php';
 
-/** The site default when no visitor choice is found. */
-function osc_language()
-{
-    return 'fr_FR';
-}
+// The site default when no visitor choice is found.
+osc_set_preference('language', 'fr_FR');
 
 $row = static fn (string $code, string $dec, string $sep, int $num, string $format): array => array(
     'pk_c_code'         => $code,

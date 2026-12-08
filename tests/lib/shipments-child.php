@@ -15,14 +15,17 @@
  * Usage:  php tests/lib/shipments-child.php <database> <order id> <line id> <admin id> [<qty>]
  */
 
+require_once __DIR__ . '/boot.php';
 require_once __DIR__ . '/scratchdb.php';
 require_once __DIR__ . '/api-admin-kit.php';
+require_once __DIR__ . '/mail-recorder.php';
 
 [, $database, $id, $line, $adminId] = $argv;
 $qty = (int) ($argv[5] ?? 1);
 $admin = scratchdb_bootstrap($database);
 $admin->select_db($database);
 api_admin_env();
+test_record_mail();
 
 use mindstellar\billing\OrderHistory;
 use mindstellar\billing\Shipments;

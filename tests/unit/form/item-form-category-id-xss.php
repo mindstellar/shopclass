@@ -20,32 +20,13 @@
 
 error_reporting(E_ALL & ~E_DEPRECATED);
 
-define('ABS_PATH', dirname(__DIR__, 3) . '/');
-
-require ABS_PATH . 'oc-includes/vendor/autoload.php';
+require_once __DIR__ . '/../../lib/boot.php';
 require_once __DIR__ . '/../../lib/harness.php';
-require_once ABS_PATH . 'oc-includes/osclass/helpers/hSanitize.php';
-require_once __DIR__ . '/../../lib/stubs.php';
-
-class Session
-{
-    public static function getInstance(): self
-    {
-        return new self();
-    }
-
-    public function _getForm($key = '')
-    {
-        return '';
-    }
-}
 
 /** A branch Root(3) > Child(7) > Leaf(9), whatever id is asked for. */
-class Category
-{
-    public static function getInstance(): self
+test_instance(Category::class, new class () extends Category {
+    public function __construct()
     {
-        return new self();
     }
 
     public function toRootTree($cat = null)
@@ -60,17 +41,7 @@ class Category
             array('pk_i_id' => '9', 'fk_i_parent_id' => '7'),
         );
     }
-}
-
-function osc_item_category_id()
-{
-    return null;
-}
-
-function osc_item()
-{
-    return array();
-}
+});
 
 $categories = array(
     array('pk_i_id' => 3, 'fk_i_parent_id' => null, 's_name' => 'Root'),

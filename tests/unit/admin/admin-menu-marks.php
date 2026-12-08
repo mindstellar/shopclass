@@ -16,52 +16,18 @@
 
 declare(strict_types=1);
 
-if (!defined('ABS_PATH')) {
-    define('ABS_PATH', dirname(__DIR__, 3) . DIRECTORY_SEPARATOR);
-}
-if (!defined('OC_ADMIN')) {
-    define('OC_ADMIN', true);
-}
+define('OC_ADMIN', true);
 
-$GLOBALS['moderator'] = false;
-
-function osc_is_moderator()
-{
-    return $GLOBALS['moderator'];
-}
-
-foreach (['__' => 'return $s;', '_n' => 'return $n === 1 ? $s : $p;'] as $fn => $body) {
-    if (!function_exists($fn)) {
-        eval('function ' . $fn . '($s, $p = "", $n = 0) { ' . $body . ' }');
-    }
-}
-if (!function_exists('osc_admin_notice_name')) {
-    function osc_admin_notice_name(int $count, int $action): string
-    {
-        if ($count < 1) {
-            return '';
-        }
-        $text = $count . ($count === 1 ? ' notice' : ' notices');
-
-        return $action > 0 ? $text . ', ' . $action . ($action === 1 ? ' needs action' : ' need action') : $text;
-    }
-}
-
-require_once dirname(__DIR__, 3) . '/oc-includes/vendor/autoload.php';
+require_once __DIR__ . '/../../lib/boot.php';
 require_once __DIR__ . '/../../lib/harness.php';
-require_once __DIR__ . '/../../lib/admin-ui-stubs.php';
-require_once ABS_PATH . 'oc-includes/osclass/helpers/hSanitize.php';
-require_once __DIR__ . '/../../lib/stubs.php';
-require_once ABS_PATH . 'oc-includes/osclass/helpers/hAdminUi.php';
-require_once ABS_PATH . 'oc-includes/classes/core/base/SharedInstance.php';
-require_once ABS_PATH . 'oc-includes/osclass/classes/AdminMenu.php';
 
-$tools = ['Tools', 'https://example.test/oc-admin/?page=tools', 'tools', 'administrator', 'bi bi-wrench', 'sub' => [
-    ['Backup', 'https://example.test/oc-admin/?page=tools&action=backup', 'tools_backup', 'administrator'],
-    ['Maintenance', 'https://example.test/oc-admin/?page=tools&action=maintenance', 'tools_maintenance', 'administrator'],
+$tools = ['Tools', 'http://localhost/oc-admin/?page=tools', 'tools', 'administrator', 'bi bi-wrench', 'sub' => [
+    ['Backup', 'http://localhost/oc-admin/?page=tools&action=backup', 'tools_backup', 'administrator'],
+    ['Maintenance', 'http://localhost/oc-admin/?page=tools&action=maintenance', 'tools_maintenance', 'administrator'],
 ]];
-$users = ['Users', 'https://example.test/oc-admin/?page=users', 'users', 'moderator', 'bi bi-people'];
+$users = ['Users', 'http://localhost/oc-admin/?page=users', 'users', 'moderator', 'bi bi-people'];
 
+test_sign_in_admin(1);
 $menu = new AdminMenu();
 $call = new ReflectionMethod($menu, 'renderMenu');
 $html = $call->invoke($menu, 'tools', $tools, '', '') . $call->invoke($menu, 'users', $users, '', '');

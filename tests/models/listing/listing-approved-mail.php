@@ -16,8 +16,10 @@
  *         php tests/run-models.php listing-approved-mail   (as part of the suite)
  */
 
+require_once __DIR__ . '/../../lib/boot.php';
 require_once __DIR__ . '/../../lib/harness.php';
 require_once __DIR__ . '/../../lib/api-admin-kit.php';
+require_once __DIR__ . '/../../lib/mail-recorder.php';
 
 if (api_admin_isolated(__FILE__)) {
     return;
@@ -28,19 +30,9 @@ use mindstellar\listing\ListingInput;
 use mindstellar\listing\ListingService;
 use mindstellar\mail\event\MailComposing;
 use mindstellar\moderation\ListingModeration;
-use PHPMailer\PHPMailer\PHPMailer;
 
 $admin = api_admin_boot('osc_models_listing_approved_mail');
 scratchdb_pin_site_mode($admin, 'classifieds');
-if (!function_exists('osc_item_map_type')) {
-    require_once ABS_PATH . 'oc-includes/osclass/helpers/hItems.php';
-}
-if (!function_exists('osc_item_url_from_item')) {
-    function osc_item_url_from_item($item, $locale = '')
-    {
-        return 'https://shop.test/item/' . (int) $item['pk_i_id'];
-    }
-}
 $p   = DB_TABLE_PREFIX;
 $en  = seed_locale($admin);
 seed_currency($admin);
@@ -54,30 +46,9 @@ foreach (['moderate_items' => '0', 'moderate_admin_post' => '0', 'items_wait_tim
 scratchdb_forget_cache();
 osc_reset_preferences();
 $_SERVER['REMOTE_ADDR'] = '192.0.2.72';
-foreach (['osc_get_domain' => 'shop.test', 'osc_mailserver_name_from' => '', 'osc_mailserver_mail_from' => 'noreply@shop.test', 'osc_themes_path' => ABS_PATH . 'oc-content/themes/', 'osc_theme' => ''] as $fn => $value) {
-    if (!function_exists($fn)) {
-        eval('function ' . $fn . '() { return ' . var_export($value, true) . '; }');
-    }
-}
-require_once ABS_PATH . 'oc-includes/osclass/functions.php';
 (require ABS_PATH . 'oc-includes/osclass/installer/migrations/0095_item_approved_mail.php')->up(\mindstellar\database\Connection::getInstance());
 
-/** A mailer that keeps the approval mails it would have sent. */
-final class ApprovedMailRecorder extends PHPMailer
-{
-    /** @var array<int,array<string,string>> */
-    public static array $sent = [];
-
-    public function send()
-    {
-        if (str_contains($this->Subject, 'is approved')) {
-            self::$sent[] = ['to' => (string) ($this->getToAddresses()[0][0] ?? ''), 'subject' => $this->Subject, 'body' => $this->Body];
-        }
-
-        return true;
-    }
-}
-osc_add_filter('init_send_mail', static fn ($mail) => new ApprovedMailRecorder(true));
+test_record_mail();
 $hooked = 0;
 osc_add_hook('item_approved', static function () use (&$hooked): void {
     $hooked++;
@@ -105,8 +76,8 @@ $moderation = ListingModeration::make();
 $approve    = static fn (int $id, string $action = 'activate'): bool => $moderation->apply($action, $id, 1, '');
 $state      = static fn (int $id): array => array_map('intval', array_values((array) $admin->query("SELECT b_enabled, b_active FROM {$p}t_item WHERE pk_i_id = $id")->fetch_assoc()));
 $sent       = static function (): array {
-    $mails                      = ApprovedMailRecorder::$sent;
-    ApprovedMailRecorder::$sent = [];
+    $mails            = array_values(array_filter(TestMailer::$sent, static fn (array $mail): bool => str_contains($mail['subject'], 'is approved')));
+    TestMailer::$sent = [];
 
     return $mails;
 };
@@ -123,7 +94,7 @@ $mails = $sent();
 pin('one mail goes out', 1, count($mails));
 pin('to the guest owner', 'gil@example.test', $mails[0]['to'] ?? '');
 check('the subject names the site', str_contains($mails[0]['subject'] ?? '', 'is approved'));
-check('the body has the escaped title, the name and the link', str_contains($mails[0]['body'] ?? '', '>Red hatchback</a>') && str_contains($mails[0]['body'] ?? '', 'Hi Guest Gil') && str_contains($mails[0]['body'] ?? '', 'https://shop.test/item/' . $gil), $mails[0]['body'] ?? '');
+check('the body has the escaped title, the name and the link', str_contains($mails[0]['body'] ?? '', '>Red hatchback</a>') && str_contains($mails[0]['body'] ?? '', 'Hi Guest Gil') && str_contains($mails[0]['body'] ?? '', '"http://localhost/index.php?page=item&amp;id=' . $gil . '"'), $mails[0]['body'] ?? '');
 pin('item_approved fired once', 1, $hooked);
 
 harness_section('once per approval');

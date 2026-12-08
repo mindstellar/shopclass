@@ -15,6 +15,7 @@
  * Usage: php tests/unit/billing/currency-reads.php
  */
 
+require_once __DIR__ . '/../../lib/boot.php';
 require_once __DIR__ . '/../../lib/harness.php';
 require_once __DIR__ . '/../../lib/api-admin-kit.php';
 
@@ -23,7 +24,6 @@ use mindstellar\currency\Money;
 
 $admin = api_admin_boot('osc_currency_reads');
 $p     = DB_TABLE_PREFIX;
-require_once ABS_PATH . 'oc-includes/osclass/helpers/hItems.php';
 
 seed_locale($admin, 'en_US', 'English');
 seed_currency($admin, 'USD', 'US Dollar');

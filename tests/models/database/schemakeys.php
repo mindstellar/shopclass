@@ -14,6 +14,7 @@
  * migration is a no-op on a second run. The schema is put back to struct.sql at the end.
  */
 
+require_once __DIR__ . '/../../lib/boot.php';
 require_once __DIR__ . '/../../lib/scratchdb.php';
 require_once __DIR__ . '/../../lib/harness.php';
 

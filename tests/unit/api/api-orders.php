@@ -15,23 +15,24 @@
  * Usage: php tests/unit/api/api-orders.php
  */
 
+require_once __DIR__ . '/../../lib/boot.php';
 require_once __DIR__ . '/../../lib/harness.php';
 require_once __DIR__ . '/../../lib/api-admin-kit.php';
+require_once __DIR__ . '/../../lib/mail-recorder.php';
+require_once __DIR__ . '/../../lib/pay-gateway.php';
 
 use mindstellar\apikey\ApiKeys;
 use mindstellar\apikey\CredentialKind;
 use mindstellar\apikey\KeyOwner;
 use mindstellar\apikey\Scopes;
 use mindstellar\billing\Billing;
-use mindstellar\billing\CallbackResult;
-use mindstellar\billing\CheckoutIntent;
 use mindstellar\billing\Order;
 use mindstellar\billing\OrderStore;
-use mindstellar\billing\PaymentGateway;
 use mindstellar\billing\PaymentGatewayRegistry;
 use mindstellar\listing\VariantStore;
 
 $admin = api_admin_boot('osc_api_orders');
+test_record_mail();
 $p     = DB_TABLE_PREFIX;
 
 $locale = seed_locale($admin);
@@ -47,43 +48,7 @@ foreach (['enabled_users' => '1', 'language' => 'en_US', 'currency' => 'USD', 'b
 scratchdb_forget_cache();
 osc_reset_preferences();
 
-final class OrdersFakeGateway implements PaymentGateway
-{
-    public int $calls = 0;
-
-    public function getId(): string
-    {
-        return 'fake';
-    }
-
-    public function getName(): string
-    {
-        return 'Fake pay';
-    }
-
-    public function getSupportedCurrencies(): array
-    {
-        return ['USD'];
-    }
-
-    public function isConfigured(): bool
-    {
-        return true;
-    }
-
-    public function createCheckout(Order $order): CheckoutIntent
-    {
-        $this->calls++;
-
-        return CheckoutIntent::redirect('https://pay.example.test/' . $order->getId());
-    }
-
-    public function handleCallback(array $request): CallbackResult
-    {
-        return CallbackResult::ignored('none');
-    }
-}
-$gateway = new OrdersFakeGateway();
+$gateway = new TestPayGateway(name: 'Fake pay');
 PaymentGatewayRegistry::getInstance()->register($gateway);
 
 $m     = static fn (float $units): int => (int) round($units * 1000000);
@@ -372,7 +337,7 @@ $paidId = $first->body()['data']['id'];
 OrderStore::settle($paidId, Order::STATUS_PAID, 'ref-1');
 pin('a paid order cannot be cancelled', ['409 conflict', 'paid'], [api_admin_code($call('POST', 'account/orders/' . $paidId . '/cancel', null, $tomKey)), OrderStore::find($paidId)->getStatus()]);
 $show = $call('GET', 'account/orders/' . $paidId, null, $tomKey)->body()['data'];
-pin('it shows paid, with a receipt and no cancel', ['paid', true, false], [$show['status'], str_contains((string) $show['receipt_url'], 'billing_receipt'), $show['can_cancel']]);
+pin('it shows paid, with a receipt and no cancel', ['paid', 'http://localhost/index.php?page=billing&action=receipt&id=' . $paidId, false], [$show['status'], $show['receipt_url'], $show['can_cancel']]);
 OrderStore::ship($paidId, 'DHL', 'JD0001', 'http://insecure.example.test/t');
 $show = $call('GET', 'account/orders/' . $paidId, null, $tomKey)->body()['data'];
 pin('shipped: carrier and tracking, an http tracking link is withheld', ['shipped', 'DHL', 'JD0001', null, true], [$show['status'], $show['shipping']['carrier'], $show['shipping']['tracking'], $show['shipping']['tracking_url'], $show['shipping']['shipped_at'] !== null]);
@@ -388,10 +353,10 @@ $invoiceDoc = \mindstellar\billing\DocumentStore::insert(\mindstellar\billing\Do
 $noteDoc    = \mindstellar\billing\DocumentStore::insert(\mindstellar\billing\Document::CREDIT_NOTE, OrderStore::find($paidId), 2_000_000, ['v' => 1], '2026-03-02 10:00:00');
 $r          = $call('GET', 'account/orders/' . $paidId, null, $tomKey);
 $d          = $r->body()['data'];
-pin('the invoice and the note come oldest first, with a link', [['invoice', $invoiceDoc->number], ['credit_note', $noteDoc->number], true], [
+pin('the invoice and the note come oldest first, with a link', [['invoice', $invoiceDoc->number], ['credit_note', $noteDoc->number], 'http://localhost/index.php?page=billing&action=document&id=' . $invoiceDoc->id], [
     [$d['documents'][0]['type'], $d['documents'][0]['number']],
     [$d['documents'][1]['type'], $d['documents'][1]['number']],
-    str_contains($d['documents'][0]['url'], 'billing_document'),
+    $d['documents'][0]['url'],
 ]);
 pin('a document carries its total and currency', ['5.00', 'USD', '2.00'], [$d['documents'][0]['total']['amount'], $d['documents'][0]['currency'], $d['documents'][1]['total']['amount']]);
 pin('refunded_total adds the credit notes only', '2.00', $d['refunded_total']['amount']);

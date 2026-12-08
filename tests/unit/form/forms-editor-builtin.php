@@ -17,45 +17,15 @@
 
 declare(strict_types=1);
 
-if (!defined('ABS_PATH')) {
-    define('ABS_PATH', dirname(__DIR__, 3) . DIRECTORY_SEPARATOR);
-}
-if (!defined('OC_ADMIN')) {
-    define('OC_ADMIN', true);
-}
+define('OC_ADMIN', true);
 
-require_once dirname(__DIR__, 3) . '/oc-includes/vendor/autoload.php';
+require_once __DIR__ . '/../../lib/boot.php';
 require_once __DIR__ . '/../../lib/harness.php';
-require_once __DIR__ . '/../../lib/stubs.php';
-require_once __DIR__ . '/../../lib/admin-ui-stubs.php';
-require_once ABS_PATH . 'oc-includes/osclass/helpers/hAdminUi.php';
-require_once ABS_PATH . 'oc-includes/osclass/helpers/hFields.php';
 require_once ABS_PATH . 'oc-includes/classes/admin/ui/Field.php';
 
 use mindstellar\form\FormRegistry;
 
-$GLOBALS['view'] = array();
-$GLOBALS['prefs'] = array();
-function __get($key)
-{
-    return $GLOBALS['view'][$key] ?? null;
-}
-function osc_get_preference($key)
-{
-    return $GLOBALS['prefs'][$key] ?? '';
-}
-function osc_language()
-{
-    return 'en_US';
-}
-function osc_current_admin_locale()
-{
-    return 'en_US';
-}
-function osc_get_locales()
-{
-    return array(array('pk_c_code' => 'fr_FR', 's_name' => 'French'), array('pk_c_code' => 'en_US', 's_name' => 'English'));
-}
+test_locales(array(array('pk_c_code' => 'fr_FR', 's_name' => 'French'), array('pk_c_code' => 'en_US', 's_name' => 'English')));
 
 $spec = array(
     'title'  => 'Contact <form>',
@@ -67,15 +37,23 @@ $spec = array(
 );
 FormRegistry::getInstance()->register('contact', $spec);
 
-$draw = static function (string $form, string $name, string $json = '') {
-    $GLOBALS['prefs']        = $json === '' ? array() : array('form_' . $form => $json);
-    $store                   = new \mindstellar\form\FormSettings();
-    $GLOBALS['view']         = array(
+/** The variables the next template reads, and nothing else. */
+$show = static function (array $vars): void {
+    test_instance(View::class, null);
+    foreach ($vars as $key => $value) {
+        View::getInstance()->_exportVariableToView($key, $value);
+    }
+};
+
+$draw = static function (string $form, string $name, string $json = '') use ($show) {
+    osc_set_preference('form_' . $form, $json);
+    $store = new \mindstellar\form\FormSettings();
+    $show(array(
         'builtin_id'    => $form,
         'builtin_field' => FormRegistry::getInstance()->field($form, $name),
         'builtin_saved' => $store->saved($form, $name),
         'builtin_rules' => $store->rules($form, $name),
-    );
+    ));
     ob_start();
     require ABS_PATH . 'oc-admin/themes/modern/fields/builtin_field.php';
 
@@ -127,11 +105,11 @@ pin('one mode: no radios', 0, $x->query('//input[@name="mode"]')->length);
 pin('the level select is in a Required-only wrapper, with the saved level', 'b', $value($x, '//*[@data-fb-when="required"]//select[@name="level"]/option[@selected]'));
 
 harness_section('form editor');
-$GLOBALS['view'] = array(
+$show(array(
     'group'      => array('pk_i_id' => 5, 's_name' => 'Jobs "x"', 's_slug' => 'jobs', 's_meta' => '{"placeable":1}'),
     'categories' => array(),
     'selected'   => array(),
-);
+));
 ob_start();
 require ABS_PATH . 'oc-admin/themes/modern/fields/group_iframe.php';
 $x = $dom((string) ob_get_clean());
@@ -150,10 +128,10 @@ pin('the built-in editor shows each mode with its icon', array('bi-circle-fill',
     iterator_to_array($x->query('//div[@role="radiogroup"][@aria-label="Show this field"]//label/i'))
 ));
 pin('every editor has the Edit and Preview tabs after its head', array('Edit', 'Preview'), $texts($x, '//div[@class="fb-pane-tabs"]/button'));
-$drawField = static function (int $formCount) use ($dom): DOMXPath {
+$drawField = static function (int $formCount) use ($dom, $show): DOMXPath {
     $field = array('pk_i_id' => 7, 's_name' => 'Colour', 'e_type' => 'TEXT', 'b_required' => 1, 'b_searchable' => 0, 's_slug' => 'colour', 's_options' => '', 's_meta' => '',
         'locale' => array('en_US' => array('s_name' => 'Colour')), 'width' => '', 'class' => '', 'rules' => array());
-    $GLOBALS['view'] = array('field' => $field, 'allFields' => array($field), 'form' => array('pk_i_id' => 3, 's_name' => 'Jobs'), 'form_count' => $formCount);
+    $show(array('field' => $field, 'allFields' => array($field), 'form' => array('pk_i_id' => 3, 's_name' => 'Jobs'), 'form_count' => $formCount));
     ob_start();
     require ABS_PATH . 'oc-admin/themes/modern/fields/iframe.php';
 

@@ -18,7 +18,7 @@
  * of repeating a 1-2 second import per model.
  *
  * Each model test file must:
- *   - require tests/lib/scratchdb.php and tests/lib/harness.php
+ *   - require tests/lib/boot.php, then tests/lib/scratchdb.php and tests/lib/harness.php
  *   - obtain its admin connection from scratchdb_session('osc_models_<name>')
  *   - seed its own fixtures through the raw seed helpers
  *   - guard its exit so it stays includable:
@@ -37,9 +37,6 @@
 define('MODELS_RUNNER', true);
 define('MODELS_RUNNER_DB', 'osc_models_suite');
 
-require_once __DIR__ . '/lib/scratchdb.php';
-require_once __DIR__ . '/lib/harness.php';
-
 require_once __DIR__ . '/lib/test-files.php';
 
 test_files_require_clean(__DIR__);
@@ -49,6 +46,12 @@ if ($all === array()) {
     exit(2);
 }
 $files = test_files_pick_or_exit($all, array_slice($argv, 1), test_files(__DIR__, 'unit'));
+
+// The boot first, so every test runs on core's real helpers.
+require_once __DIR__ . '/lib/boot.php';
+require_once __DIR__ . '/lib/fresh-request.php';
+require_once __DIR__ . '/lib/scratchdb.php';
+require_once __DIR__ . '/lib/harness.php';
 
 $admin = scratchdb_bootstrap(MODELS_RUNNER_DB);
 scratchdb_create($admin, MODELS_RUNNER_DB);
@@ -76,8 +79,11 @@ register_shutdown_function(static function () {
     exit(1);
 });
 
+$runnerFresh = test_fresh_request();
+
 foreach ($files as $name => $file) {
     $GLOBALS['runnerCurrent'] = $name;
+    $runnerFresh();
     echo "\n########## $name ##########\n";
 
     $runnerOkBefore   = $GLOBALS['okCount'];

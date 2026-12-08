@@ -15,27 +15,13 @@
  * Usage: php tests/unit/language/translation-load-hook.php
  */
 
+require_once __DIR__ . '/../../lib/boot.php';
 require_once __DIR__ . '/../../lib/harness.php';
-require_once __DIR__ . '/../../lib/api-admin-kit.php';
 
 use mindstellar\language\event\TranslationLoaded;
 
-api_admin_boot('osc_translation_load_hook');
-foreach (array(
-    'osc_translations_path' => ABS_PATH . 'oc-content/languages/',
-    'osc_themes_path'       => ABS_PATH . 'oc-content/themes/',
-    'osc_plugins_path'      => ABS_PATH . 'oc-content/plugins/',
-) as $fn => $path) {
-    if (!function_exists($fn)) {
-        eval('function ' . $fn . '() { return ' . var_export($path, true) . '; }');
-    }
-}
-
 // An enabled plugin with its own catalogue, so the test shows the hook runs after plugin texts too.
-$pluginMo = sys_get_temp_dir() . '/osc-translation-hook-' . getmypid() . '.mo';
-register_shutdown_function(static function () use ($pluginMo) {
-    @unlink($pluginMo);
-});
+$pluginMo = test_temp_dir('translation-hook') . 'texts_fixture.mo';
 $catalogue = new Gettext\Translations();
 $catalogue->setDomain('texts_fixture');
 $catalogue->insert('', 'Hello')->setTranslation('From the plugin');

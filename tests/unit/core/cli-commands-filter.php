@@ -15,47 +15,28 @@
  * DB-free.  Usage:  php tests/unit/core/cli-commands-filter.php
  */
 
-define('ABS_PATH', dirname(__DIR__, 3) . '/');
 define('OSCLASS_VERSION', '9.9.9');
 
+require_once __DIR__ . '/../../lib/boot.php';
 require_once __DIR__ . '/../../lib/harness.php';
 
 $GLOBALS['__seen'] = null;
 
-function osc_apply_filter($name, $value = null, ...$args)
-{
-    if ($name !== 'cli_commands') {
-        return $value;
-    }
+osc_add_filter('cli_commands', static fn (array $commands): array => $commands + array(
+    'demo:echo'  => array(
+        'summary'  => 'Echo the options back',
+        'callback' => static function (array $args): int {
+            $GLOBALS['__seen'] = $args;
 
-    return $value + array(
-        'demo:echo'  => array(
-            'summary'  => 'Echo the options back',
-            'callback' => static function (array $args): int {
-                $GLOBALS['__seen'] = $args;
-
-                return 7;
-            },
-        ),
-        // A core name: must not replace the core command.
-        'version'    => array('summary' => 'Hijacked', 'callback' => static fn (array $a): int => 42),
-        'backup:restore' => array('summary' => 'Hijacked', 'callback' => static fn (array $a): int => 42),
-        'demo:broken' => array('summary' => 'No callback'),
-        'demo:string' => 'not an array',
-    );
-}
-
-function osc_version()
-{
-    return OSCLASS_VERSION;
-}
-
-require_once ABS_PATH . 'oc-includes/classes/core/upgrade/BuildInfo.php';
-require_once ABS_PATH . 'oc-includes/classes/core/cli/Cli.php';
-
-$GLOBALS['okCount']    = 0;
-$GLOBALS['failCount']  = 0;
-$GLOBALS['failLabels'] = array();
+            return 7;
+        },
+    ),
+    // A core name: must not replace the core command.
+    'version'    => array('summary' => 'Hijacked', 'callback' => static fn (array $a): int => 42),
+    'backup:restore' => array('summary' => 'Hijacked', 'callback' => static fn (array $a): int => 42),
+    'demo:broken' => array('summary' => 'No callback'),
+    'demo:string' => 'not an array',
+));
 
 /** Run the CLI and hand back its exit code and what it printed. */
 function cli(array $argv): array

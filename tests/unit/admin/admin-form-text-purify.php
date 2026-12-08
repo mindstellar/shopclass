@@ -30,99 +30,10 @@
  * Usage:  php tests/unit/admin/admin-form-text-purify.php
  */
 
-if (!defined('ABS_PATH')) {
-    define('ABS_PATH', dirname(__DIR__, 3) . DIRECTORY_SEPARATOR);
-}
-
+require_once __DIR__ . '/../../lib/boot.php';
 require_once __DIR__ . '/../../lib/harness.php';
-require_once ABS_PATH . 'oc-includes/vendor/autoload.php';
-require_once ABS_PATH . 'oc-includes/osclass/classes/Params.php';
 
-// --- the slice of core the helpers lean on ------------------------------------------
-$GLOBALS['preferences'] = array();
-$GLOBALS['locales']     = array(
-    array('pk_c_code' => 'en_US', 's_name' => 'English'),
-    array('pk_c_code' => 'es_ES', 's_name' => 'Español'),
-);
-
-class Preference
-{
-    public static function getInstance()
-    {
-        return new self();
-    }
-
-    public static function newInstance()
-    {
-        return self::getInstance();
-    }
-
-    public function get($key, $section = 'osclass')
-    {
-        return $GLOBALS['preferences'][$section . '/' . $key] ?? null;
-    }
-
-    /** Mirrors the real Preference: the whole section, keyed by name. */
-    public function getSection($section = 'osclass')
-    {
-        $out    = array();
-        $prefix = $section . '/';
-        foreach (($GLOBALS['preferences'] ?? array()) as $k => $v) {
-            if (strpos($k, $prefix) === 0) {
-                $out[substr($k, strlen($prefix))] = $v;
-            }
-        }
-
-        return $out;
-    }
-}
-
-class OSCLocale
-{
-    public static function getInstance()
-    {
-        return new self();
-    }
-
-    public static function newInstance()
-    {
-        return self::getInstance();
-    }
-
-    public function listAllEnabled()
-    {
-        return $GLOBALS['locales'];
-    }
-}
-
-function osc_set_preference($key, $value = '', $section = 'osclass', $type = 'STRING')
-{
-    $GLOBALS['preferences'][$section . '/' . $key] = $value;
-
-    return 1;
-}
-
-require_once __DIR__ . '/../../lib/admin-ui-stubs.php';
-
-function osc_add_admin_submenu_page($menu, $title, $url, $id, $capability = 'administrator')
-{
-}
-
-function osc_validate_email($email, $required = true)
-{
-    return (bool)filter_var($email, FILTER_VALIDATE_EMAIL);
-}
-
-function osc_validate_url($value, $required = false, $headers = false)
-{
-    return (bool)filter_var($value, FILTER_VALIDATE_URL);
-}
-
-require_once ABS_PATH . 'oc-includes/osclass/helpers/hSanitize.php';
-// After hSanitize.php, so its real osc_esc_html() is not shadowed by stubs.php's.
-require_once __DIR__ . '/../../lib/stubs.php';
-require_once ABS_PATH . 'oc-includes/osclass/helpers/hSettings.php';
-require_once ABS_PATH . 'oc-includes/osclass/helpers/hAdminUi.php';
+test_locales(array('en_US', array('pk_c_code' => 'es_ES', 's_name' => 'Español')));
 
 use mindstellar\settings\SettingsPageRegistry;
 
@@ -299,11 +210,10 @@ harness_section('the whole save path, not just the sanitiser');
 
 submit(array('title' => $dirty, 'body' => $dirty, 'slug' => 'x', 'snippet' => $dirty,
              'template' => $dirty, 'api_key' => 'k'));
-$GLOBALS['preferences'] = array();
-$saved                  = osc_settings_save('purify.test');
+$saved = osc_settings_save('purify.test');
 pin('nothing was rejected', array(), $saved['errors']);
-pin('what is stored is what the old path stored', $handWritten, $GLOBALS['preferences']['purify.test/title'] ?? null);
-pin('and the raw field kept its markup', trim($dirty), $GLOBALS['preferences']['purify.test/snippet'] ?? null);
+pin('what is stored is what the old path stored', $handWritten, osc_get_preference('title', 'purify.test'));
+pin('and the raw field kept its markup', trim($dirty), osc_get_preference('snippet', 'purify.test'));
 
 harness_section('the cap the control tells the browser about');
 

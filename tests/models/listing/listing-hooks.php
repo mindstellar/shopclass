@@ -16,110 +16,23 @@
  *         php tests/run-models.php listing-hooks    (as part of the suite)
  */
 
+require_once __DIR__ . '/../../lib/boot.php';
 require_once __DIR__ . '/../../lib/harness.php';
+require_once __DIR__ . '/../../lib/api-admin-kit.php';
+require_once __DIR__ . '/../../lib/mail-recorder.php';
 require_once __DIR__ . '/../../lib/api-doubles.php';
 
-// This file loads page helpers that earlier files in the suite stub, so under the runner it
-// runs in a process of its own.
-if (defined('MODELS_RUNNER')) {
-    $lhOut = array();
-    exec(escapeshellarg(PHP_BINARY) . ' ' . escapeshellarg(__FILE__) . ' 2>&1', $lhOut, $lhCode);
-    $lhOut = implode("\n", $lhOut);
-    echo $lhOut, "\n";
-    $lhFound = preg_match('/RESULT: (\d+) passed, (\d+) failed/', $lhOut, $lhM) === 1;
-    $lhFail  = $lhFound ? (int)$lhM[2] : 0;
-    if (!$lhFound || ($lhCode !== 0 && $lhFail === 0)) {
-        $lhFail = max(1, $lhFail);
-    }
-    $GLOBALS['okCount']   += $lhFound ? (int)$lhM[1] : 0;
-    $GLOBALS['failCount'] += $lhFail;
-    if ($lhFail > 0) {
-        $GLOBALS['failLabels'][] = 'listing-hooks: ' . $lhFail . ' failed (exit ' . $lhCode . ')';
-    }
-
+if (api_admin_isolated(__FILE__)) {
     return;
 }
 
-$lhRoot = sys_get_temp_dir() . '/osc-listing-hooks-' . getmypid() . '/';
-@mkdir($lhRoot . 'uploads/', 0777, true);
-@mkdir($lhRoot . 'stage/', 0777, true);
-define('UPLOADS_PATH', $lhRoot . 'uploads/');
-register_shutdown_function(static function () use ($lhRoot): void {
-    $it = new RecursiveIteratorIterator(new RecursiveDirectoryIterator($lhRoot, FilesystemIterator::SKIP_DOTS), RecursiveIteratorIterator::CHILD_FIRST);
-    foreach ($it as $f) {
-        $f->isDir() ? @rmdir($f->getPathname()) : @unlink($f->getPathname());
-    }
-    @rmdir($lhRoot);
-});
+$lhRoot = test_temp_dir('listing-hooks');
+mkdir($lhRoot . 'stage');
 
 require_once __DIR__ . '/../../lib/scratchdb.php';
 
 $admin = scratchdb_session('osc_models_listing_hooks');
 scratchdb_pin_site_mode($admin, 'classifieds');
-
-foreach (array(
-    'OSC_CACHE_TTL'   => 60,
-    'WEB_PATH'        => 'http://localhost/',
-    'REL_WEB_URL'     => '/',
-    'PLUGINS_PATH'    => ABS_PATH . 'oc-content/plugins/',
-    'OC_ADMIN'        => false,
-    'OSC_DEBUG'       => false,
-    'OSC_CSRF_SECRET' => 'listing-hooks-test-secret',
-    'BCRYPT_COST'     => 4,
-) as $const => $value) {
-    if (!defined($const)) {
-        define($const, $value);
-    }
-}
-if (!function_exists('osc_base_url')) {
-    function osc_base_url($with_index = false)
-    {
-        return WEB_PATH . ($with_index ? 'index.php' : '');
-    }
-}
-if (!function_exists('osc_base_path')) {
-    function osc_base_path()
-    {
-        return $GLOBALS['lhRoot'];
-    }
-}
-if (!function_exists('osc_plugins_path')) {
-    function osc_plugins_path()
-    {
-        return PLUGINS_PATH;
-    }
-}
-if (!function_exists('_m')) {
-    function _m($text)
-    {
-        return $text;
-    }
-}
-if (!function_exists('osc_item_url')) {
-    function osc_item_url($locale = '')
-    {
-        return WEB_PATH . 'item';
-    }
-}
-if (!function_exists('osc_core_url')) {
-    function osc_core_url($name, $args = array())
-    {
-        return WEB_PATH . 'route/' . $name;
-    }
-}
-if (!function_exists('osc_register_render_target')) {
-    function osc_register_render_target($id, $path)
-    {
-    }
-}
-require_once ABS_PATH . 'oc-includes/osclass/helpers/hPlugins.php';
-require_once ABS_PATH . 'oc-includes/osclass/helpers/hPreference.php';
-require_once __DIR__ . '/../../lib/action-standins.php';
-require_once ABS_PATH . 'oc-includes/osclass/helpers/hHttpCache.php';
-require_once ABS_PATH . 'oc-includes/osclass/helpers/hBilling.php';
-require_once ABS_PATH . 'oc-includes/osclass/helpers/hFields.php';
-require_once ABS_PATH . 'oc-includes/osclass/helpers/hSearch.php';
-require_once ABS_PATH . 'oc-includes/osclass/helpers/hApi.php';
 
 use mindstellar\api\ApiServices;
 use mindstellar\api\auth\UserRows;
@@ -129,7 +42,6 @@ use mindstellar\api\Request;
 use mindstellar\api\Response;
 use mindstellar\api\schema\Schema;
 use mindstellar\api\schema\Validator;
-use mindstellar\api\serializer\Links;
 use mindstellar\api\write\ImageFetcher;
 use mindstellar\api\write\PhotoStage;
 use mindstellar\apikey\ApiSettings;
@@ -139,54 +51,6 @@ use mindstellar\listing\PhotoService;
 use mindstellar\model\ApiCredential;
 use mindstellar\security\AddressGuard;
 use mindstellar\utility\SystemClock;
-
-/** A mailer that records what it would send. */
-final class HeldMailer extends PHPMailer\PHPMailer\PHPMailer
-{
-    /** @var string[] subjects sent */
-    public static array $sent = array();
-
-    public function send()
-    {
-        self::$sent[] = $this->Subject;
-
-        return true;
-    }
-}
-
-/** Links without the theme helpers. */
-final class WriteLinks implements Links
-{
-    public function listing(array $item): string
-    {
-        return 'http://localhost/item/' . $item['pk_i_id'];
-    }
-
-    public function photo(array $resource, string $variant): string
-    {
-        return 'http://localhost/' . $resource['s_path'] . $resource['pk_i_id'] . ($variant === '' ? '' : '_' . $variant) . '.' . $resource['s_extension'];
-    }
-
-    public function user(int $id, string $username): string
-    {
-        return 'http://localhost/user/' . $id;
-    }
-
-    public function avatar(int $userId): string
-    {
-        return 'http://localhost/avatar/' . $userId;
-    }
-
-    public function api(string $path, ?string $version = null): string
-    {
-        return 'http://localhost/api/' . ($version ?? 'v1') . '/' . $path;
-    }
-
-    public function price(?int $micros, string $symbol, ?string $code = null): string
-    {
-        return '';
-    }
-}
 
 /* ----------------------------------------------------------------------------
  * Fixture: Vehicles > Cars with a required custom field, a region and city, two sellers
@@ -265,7 +129,7 @@ $call = static function (string $method, string $path, ?array $body = null, ?str
         new SystemClock(),
         $GLOBALS['lw_limiter'] ?? api_test_limiter(static fn () => 1),
         $facts,
-        new WriteLinks(),
+        new TestLinks(),
         new PhotoStage($lhRoot . 'stage/', new SystemClock()),
         new ImageFetcher($guard, $transport),
         2048 * 1024
@@ -308,11 +172,11 @@ $listing = static fn (array $extra = array()): array => $extra + array(
     'custom_fields'        => array((string) $colour => 'red'),
 );
 
-/** Every core hook and filter, recorded in the order it runs. */
+/** Every core hook and filter, recorded in the order it runs; not the ones of each text and each address. */
 $trace = null;
 foreach (file(dirname(__DIR__, 2) . '/fixtures/hook-names.txt', FILE_IGNORE_NEW_LINES | FILE_SKIP_EMPTY_LINES) as $line) {
     $name = (string) substr($line, (int) strpos($line, ' ') + 1);
-    if (str_starts_with($name, 'api_') || str_starts_with($name, 'image_') || in_array($name, array('init', 'before_html', 'after_html'), true)) {
+    if (str_starts_with($name, 'api_') || str_starts_with($name, 'image_') || str_starts_with($name, 'mo_') || in_array($name, array('init', 'before_html', 'after_html', 'gettext', 'base_url', 'theme', 'translation_load_after'), true)) {
         continue;
     }
     osc_add_hook($name, static function (...$args) use (&$trace, $name) {
@@ -449,7 +313,7 @@ pin('both are logged alike', array(array(array('s_section' => 'item', 's_action'
 pin('and both rows are gone', array(), $photoIds($photoListing));
 
 harness_section('web writes hold their e-mails until the save commits');
-osc_add_filter('init_send_mail', static fn ($mail) => new HeldMailer(true));
+test_record_mail();
 osc_add_hook('posted_item', static function ($item): void {
     osc_sendMail(array('to' => 'sue@example.test', 'to_name' => 'Sue', 'subject' => 'Posted ' . $item['pk_i_id'], 'body' => 'Posted.', 'layout' => false));
     if (!empty($GLOBALS['lh_fail_posted'])) {
@@ -465,7 +329,7 @@ $webPost = static function (string $title) use ($asUser, $sue, $webForm): void {
     $actions->prepareDataFrom($webForm(array('title' => array('en_US' => $title))), true);
     $actions->add();
 };
-HeldMailer::$sent = array();
+TestMailer::$sent = array();
 $GLOBALS['lh_fail_posted'] = true;
 try {
     $webPost('Web post that fails');
@@ -475,10 +339,10 @@ try {
 }
 unset($GLOBALS['lh_fail_posted']);
 $asUser(null);
-pin('a plugin failing in posted_item rolls the web post back and its e-mail is not sent', array(true, 0, array()), array($threw, $titled('Web post that fails'), HeldMailer::$sent));
+pin('a plugin failing in posted_item rolls the web post back and its e-mail is not sent', array(true, 0, array()), array($threw, $titled('Web post that fails'), TestMailer::$sent));
 $webPost('Web post that saves');
 $asUser(null);
-pin('a saved web post sends its e-mail once', 1, count(HeldMailer::$sent));
+pin('a saved web post sends its e-mail once', 1, count(TestMailer::$sent));
 
 harness_section('photos are resized before the save transaction opens');
 $resizedIn = array();

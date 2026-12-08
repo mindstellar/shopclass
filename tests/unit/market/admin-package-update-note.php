@@ -15,31 +15,13 @@
  * Usage: php tests/unit/market/admin-package-update-note.php
  */
 
-define('ABS_PATH', dirname(__DIR__, 3) . '/');
 define('OC_ADMIN', true);
 define('OSCLASS_VERSION', '7.1.0');
 
-require ABS_PATH . 'oc-includes/vendor/autoload.php';
+require_once __DIR__ . '/../../lib/boot.php';
 require_once __DIR__ . '/../../lib/harness.php';
-require_once __DIR__ . '/../../lib/stubs.php';
 
-function osc_admin_status($state, $word)
-{
-    echo '<span class="osc-status status-' . $state . '">' . $word . '</span>';
-}
-function osc_site_mode()
-{
-    return 'shop';
-}
-function osc_admin_callout()
-{
-}
-function osc_admin_count()
-{
-}
-function osc_admin_empty()
-{
-}
+osc_set_preference('site_mode', 'shop');
 
 require_once ABS_PATH . 'oc-admin/themes/modern/parts/market.php';
 require_once ABS_PATH . 'oc-admin/themes/modern/parts/package-ui.php';

@@ -14,7 +14,6 @@
  */
 
 require_once __DIR__ . '/../../lib/api-boot.php';
-require_once ABS_PATH . 'oc-includes/osclass/helpers/hApi.php';
 
 use mindstellar\api\ProblemException;
 use mindstellar\api\read\CategoryCatalog;

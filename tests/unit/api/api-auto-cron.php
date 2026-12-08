@@ -14,14 +14,10 @@
  * nothing when auto-cron is off.  Usage:  php tests/unit/api/api-auto-cron.php
  */
 
+require_once __DIR__ . '/../../lib/boot.php';
 require_once __DIR__ . '/../../lib/harness.php';
 
-$GLOBALS['okCount']    = 0;
-$GLOBALS['failCount']  = 0;
-$GLOBALS['failLabels'] = array();
-
 $response = (string) file_get_contents(__DIR__ . '/../../../oc-includes/classes/api/Response.php');
-$jobs     = (string) file_get_contents(__DIR__ . '/../../../oc-includes/osclass/helpers/hJobs.php');
 $index    = (string) file_get_contents(__DIR__ . '/../../../oc-includes/classes/core/routing/FrontController.php');
 
 harness_section('API path ticks auto-cron after sending');
@@ -53,33 +49,15 @@ check('the throttle lives only in the shared function', strpos($index, 'autocron
 
 harness_section('shared entry does nothing when auto-cron is off');
 
-preg_match('/function osc_auto_cron_dispatch\(.*?\n\}\n/s', $jobs, $m);
-$fn = $m[0] ?? '';
-check('the function was found', $fn !== '');
+osc_set_preference('auto_cron', '0');
+osc_auto_cron_dispatch(true);
+check('off: returns before the throttle, cache or cron are touched', _osc_auto_cron_due('jobs', 60));
 
-if (!function_exists('osc_auto_cron')) {
-    function osc_auto_cron()
-    {
-        return false;
-    }
-}
-if (!function_exists('osc_maintenance_is_restoring')) {
-    function osc_maintenance_is_restoring($f)
-    {
-        return false;
-    }
-}
-if (!defined('ABS_PATH')) {
-    define('ABS_PATH', __DIR__ . '/../../');
-}
-// Reaching the throttle would need the cache factory, which does not exist here.
-eval($fn);
-$err = null;
-try {
-    osc_auto_cron_dispatch(true);
-} catch (\Throwable $e) {
-    $err = $e->getMessage();
-}
-check('off: returns before the throttle, cache or cron are touched', $err === null);
+// The full run had its slot a moment ago, so a tick has only the jobs slot to take.
+unlink(_osc_auto_cron_stamp(osc_uploads_path(), 'jobs'));
+_osc_auto_cron_due('tick', 300);
+osc_set_preference('auto_cron', '1');
+osc_auto_cron_dispatch(true);
+check('on: the tick takes the throttle slot', !_osc_auto_cron_due('jobs', 60));
 
 exit(harness_result());

@@ -13,77 +13,19 @@
  * Usage: php tests/models/api/api-account.php
  */
 
+require_once __DIR__ . '/../../lib/boot.php';
 require_once __DIR__ . '/../../lib/harness.php';
+require_once __DIR__ . '/../../lib/api-admin-kit.php';
 require_once __DIR__ . '/../../lib/api-doubles.php';
+require_once __DIR__ . '/../../lib/mail-recorder.php';
 
-// This file loads page helpers that earlier files in the suite stub, so under the runner it
-// runs in a process of its own.
-if (defined('MODELS_RUNNER')) {
-    $aaOut = array();
-    exec(escapeshellarg(PHP_BINARY) . ' ' . escapeshellarg(__FILE__) . ' 2>&1', $aaOut, $aaCode);
-    $aaOut = implode("\n", $aaOut);
-    echo $aaOut, "\n";
-    $aaFound = preg_match('/RESULT: (\d+) passed, (\d+) failed/', $aaOut, $aaM) === 1;
-    $aaFail  = $aaFound ? (int)$aaM[2] : 0;
-    if (!$aaFound || ($aaCode !== 0 && $aaFail === 0)) {
-        $aaFail = max(1, $aaFail);
-    }
-    $GLOBALS['okCount']   += $aaFound ? (int)$aaM[1] : 0;
-    $GLOBALS['failCount'] += $aaFail;
-    if ($aaFail > 0) {
-        $GLOBALS['failLabels'][] = 'api-account: ' . $aaFail . ' failed (exit ' . $aaCode . ')';
-    }
-
+if (api_admin_isolated(__FILE__)) {
     return;
 }
 
-require_once __DIR__ . '/../../lib/scratchdb.php';
+require_once __DIR__ . '/../../lib/seeds.php';
 
 $admin = scratchdb_session('osc_models_api_account');
-
-foreach (array(
-    'OSC_CACHE_TTL'   => 60,
-    'WEB_PATH'        => 'http://localhost/',
-    'REL_WEB_URL'     => '/',
-    'PLUGINS_PATH'    => ABS_PATH . 'oc-content/plugins/',
-    'OC_ADMIN'        => false,
-    'OSC_DEBUG'       => false,
-    'OSC_CSRF_SECRET' => 'api-account-test-secret',
-    'BCRYPT_COST'     => 4,
-) as $const => $value) {
-    if (!defined($const)) {
-        define($const, $value);
-    }
-}
-if (!function_exists('osc_base_url')) {
-    function osc_base_url($with_index = false)
-    {
-        return WEB_PATH . ($with_index ? 'index.php' : '');
-    }
-}
-if (!function_exists('osc_plugins_path')) {
-    function osc_plugins_path()
-    {
-        return PLUGINS_PATH;
-    }
-}
-if (!function_exists('_m')) {
-    function _m($text)
-    {
-        return $text;
-    }
-}
-function osc_change_user_email_confirm_url($userId, $code)
-{
-    $GLOBALS['aa_confirm_code'] = $code;
-
-    return WEB_PATH . 'confirm/' . $userId . '/' . $code;
-}
-require_once ABS_PATH . 'oc-includes/osclass/helpers/hPlugins.php';
-require_once ABS_PATH . 'oc-includes/osclass/helpers/hPreference.php';
-require_once __DIR__ . '/../../lib/action-standins.php';
-require_once ABS_PATH . 'oc-includes/osclass/helpers/hHttpCache.php';
-require_once ABS_PATH . 'oc-includes/osclass/helpers/hApi.php';
 
 use mindstellar\api\ApiServices;
 use mindstellar\api\auth\UserRows;
@@ -94,7 +36,6 @@ use mindstellar\api\Request;
 use mindstellar\api\Response;
 use mindstellar\api\schema\Schema;
 use mindstellar\api\schema\Validator;
-use mindstellar\api\serializer\Links;
 use mindstellar\apikey\ApiKeys;
 use mindstellar\apikey\ApiSettings;
 use mindstellar\apikey\PageTokens;
@@ -103,40 +44,6 @@ use mindstellar\auth\AuthStamp;
 use mindstellar\model\ApiCredential;
 use mindstellar\security\RememberMe;
 use mindstellar\utility\SystemClock;
-
-/** Links without the theme helpers. */
-final class AccountLinks implements Links
-{
-    public function listing(array $item): string
-    {
-        return 'http://localhost/item/' . $item['pk_i_id'];
-    }
-
-    public function photo(array $resource, string $variant): string
-    {
-        return 'http://localhost/photo';
-    }
-
-    public function user(int $id, string $username): string
-    {
-        return 'http://localhost/user/' . $id;
-    }
-
-    public function avatar(int $userId): string
-    {
-        return 'http://localhost/avatar/' . $userId;
-    }
-
-    public function api(string $path, ?string $version = null): string
-    {
-        return 'http://localhost/api/' . ($version ?? 'v1') . '/' . $path;
-    }
-
-    public function price(?int $micros, string $symbol, ?string $code = null): string
-    {
-        return '';
-    }
-}
 
 /* ----------------------------------------------------------------------------
  * Fixture: a confirmed user, a suspended one and an unconfirmed one, all with a password.
@@ -175,33 +82,14 @@ foreach (array(
         $fired[] = $hook;
     });
 }
-// The core e-mail functions are not loaded here; this one stands in for the activation e-mail.
-require_once ABS_PATH . 'oc-includes/osclass/helpers/hJobs.php';
-$aaSent = array();
-if (!function_exists('osc_sendMail')) {
-    function osc_sendMail($params)
-    {
-        if (\mindstellar\utility\DeferredMail::hold($params)) {
-            return true;
-        }
-        $GLOBALS['aaSent'][] = $params['to'] ?? '';
-
-        return true;
-    }
-}
 $aaCodes = array();
-// Stands in for the mail transport when a queued job sends.
-$aaMailer = static function (array $params): bool {
-    if (!($GLOBALS['aaMailWorks'] ?? true)) {
-        throw new \RuntimeException('test transport is down');
-    }
-    $GLOBALS['aaSent'][] = $params['to'] ?? '';
-
-    return true;
-};
 osc_add_hook('hook_email_user_validation', static function ($user, $input): void {
     $GLOBALS['aaCodes'][] = $input['s_secret'];
-    osc_sendMail(array('to' => $user['s_email'], 'subject' => 'Activate', 'body' => 'validate/' . $user['pk_i_id'] . '/' . $input['s_secret'], 'secret_link' => true));
+});
+$confirmCode = '';
+osc_add_hook('hook_email_new_email', static function ($email, $url) use (&$confirmCode): void {
+    parse_str((string) parse_url($url, PHP_URL_QUERY), $query);
+    $confirmCode = (string) ($query['code'] ?? '');
 });
 $seen = array();
 osc_add_hook('after_login', static function ($user, $redirect) use (&$seen): void {
@@ -220,7 +108,7 @@ $facts     = new SiteFacts('en_US', array('en_US' => array('name' => 'English', 
 $settings  = new ApiSettings(true, userKeys: true);
 $call      = static function (string $method, string $path, array|string|null $body = null, ?string $token = null, array $headers = array(), string $ip = '192.0.2.50') use ($validator, $facts, &$settings): Response {
     $users    = new UserRows();
-    $services = new ApiServices($settings, new Scopes(), new ApiCredential(), $users, new SystemClock(), $GLOBALS['aa_limiter'] ?? RateLimiter::fromSite(new SystemClock()), $facts, new AccountLinks());
+    $services = new ApiServices($settings, new Scopes(), new ApiCredential(), $users, new SystemClock(), $GLOBALS['aa_limiter'] ?? RateLimiter::fromSite(new SystemClock()), $facts, new TestLinks());
     $kernel   = api_services_kernel($services, $validator);
     if ($token !== null) {
         $headers['Authorization'] = 'Bearer ' . $token;
@@ -382,7 +270,7 @@ pin('a new e-mail is not applied yet', array(200, 'uma@example.test', 'uma@examp
 pin('a warning says a link went out', 'email_confirmation_sent', $r->body()['warnings'][0]['code'] ?? null);
 pin('through the web\'s confirmation e-mail hook', array('hook_email_new_email'), $fired);
 pin('matches the schema', array(), $schemaErrors('AccountDocument', $r));
-$confirm = UserActions::confirmEmailChange($uma, (string) ($GLOBALS['aa_confirm_code'] ?? ''));
+$confirm = UserActions::confirmEmailChange($uma, $confirmCode);
 pin('the link applies it as on the web', array('ok', 'uma.new@example.test'), array($confirm['status'], $userRow($uma)['s_email']));
 $fired = array();
 $r     = $call('PATCH', 'account', array('email' => 'sam@example.test', 'current_password' => 'correct horse'), $phone['access_token']);
@@ -425,7 +313,7 @@ pin('the old password no longer signs in', 400, $login('uma', 'correct horse')->
 
 harness_section('bans');
 $s = $login('uma', 'battery staple')->body();
-$admin->query("INSERT INTO {$p}t_ban_rule (s_name, s_email) VALUES ('test', 'uma.new@example.test')");
+seed_ban_rule($admin, 'test', '', 'uma.new@example.test');
 \mindstellar\security\BanRuleStore::forget();
 pin('a ban stops a refresh', '400 invalid_grant', $code($call('POST', 'auth/token', array('grant_type' => 'refresh_token', 'refresh_token' => $s['refresh_token']))));
 $admin->query("DELETE FROM {$p}t_ban_rule");
@@ -511,6 +399,8 @@ $signup = array('name' => 'Neo', 'email' => 'neo@example.test', 'password' => 'r
 pin('off by default: 403', '403 feature_disabled', $code($call('POST', 'users', $signup)));
 $settings = new ApiSettings(true, userKeys: true, registration: true);
 $fired    = array();
+$sentTo   = static fn (): array => array_column(TestMailer::$sent, 'to');
+test_record_mail();
 $r        = $call('POST', 'users', $signup, null, array(), '203.0.113.7');
 pin('when on, an account is made: 201, waiting for activation', array(201, false), array($r->status(), $r->body()['data']['confirmed'] ?? null));
 pin('no Location, as the account cannot be read until it is confirmed', null, $r->header('Location'));
@@ -533,15 +423,16 @@ pin('a sign-up with a taken e-mail makes no second account', 1, (int) $admin->qu
 $queued = $admin->query("SELECT s_type, s_payload FROM {$p}t_job_queue WHERE s_type LIKE 'user.%'")->fetch_all();
 pin('the activation e-mail waits on the job queue, which holds only the user id', array(array(array('user.activation_mail', array('user' => $neo))), array(), array()), array(
     array_map(static fn ($r) => array($r[0], json_decode($r[1], true)), array_filter($queued, static fn ($r) => $r[0] === 'user.activation_mail')),
-    $aaSent,
+    $sentTo(),
     $aaCodes,
 ));
-check('no queued e-mail carries an activation link', !str_contains((string) json_encode($queued), 'validate/'));
+check('no queued e-mail carries an activation link', !str_contains((string) json_encode($queued), 'action=validate'));
 $neoRow = $userRow($neo);
-pin('the job mails a fresh code to the account', array(true, array('neo@example.test'), 1), array(\mindstellar\user\SignUpMail::sendActivation($neo, $aaMailer), $aaSent, count($aaCodes)));
+pin('the job mails a fresh code to the account', array(true, array('neo@example.test'), 1), array(\mindstellar\user\SignUpMail::sendActivation($neo), $sentTo(), count($aaCodes)));
 $firstCode = (string) $aaCodes[0];
+check('the e-mail carries the link with that code', str_contains(TestMailer::$sent[0]['body'], 'action=validate&id=' . $neo . '&code=' . $firstCode), TestMailer::$sent[0]['body']);
 check('the user row keeps only the code\'s hash', $userRow($neo)['s_secret'] === \mindstellar\security\ActionToken::hash($firstCode) && $neoRow['s_secret'] !== $userRow($neo)['s_secret']);
-\mindstellar\user\SignUpMail::sendActivation($neo, $aaMailer);
+\mindstellar\user\SignUpMail::sendActivation($neo);
 $secondCode = (string) $aaCodes[1];
 $refused    = static function (int $id, string $code): string {
     try {
@@ -556,23 +447,22 @@ pin('a retried job makes a new code, and the old one no longer works', \mindstel
 pin('the code in the sent link activates the account', array('confirmed', '1'), array($refused($neo, $secondCode), $userRow($neo)['b_active']));
 $admin->query("UPDATE {$p}t_user SET b_active = 0 WHERE pk_i_id = $neo");
 scratchdb_forget_cache();
-$GLOBALS['aaMailWorks'] = false;
-pin('a failed send throws, so the job is tried again', 'RuntimeException', (static function (int $id) use ($aaMailer): string {
+TestMailer::$down = true;
+pin('a failed send throws, so the job is tried again', 'RuntimeException', (static function (int $id): string {
     try {
-        \mindstellar\user\SignUpMail::sendActivation($id, $aaMailer);
+        \mindstellar\user\SignUpMail::sendActivation($id);
     } catch (\RuntimeException $e) {
         return get_class($e);
     }
 
     return 'no exception';
 })($neo));
-unset($GLOBALS['aaMailWorks']);
+TestMailer::$down = false;
 $admin->query("UPDATE {$p}t_user SET b_active = 1 WHERE pk_i_id = $neo");
 scratchdb_forget_cache();
-$aaSent = array('neo@example.test', 'neo@example.test');
-pin('once active, the job sends nothing', array(false, 2), array(\mindstellar\user\SignUpMail::sendActivation($neo, $aaMailer), count($aaSent)));
-check('a job for an account that is gone sends nothing', !\mindstellar\user\SignUpMail::sendActivation(999999, $aaMailer));
-$aaSent = array();
+TestMailer::$sent = array();
+pin('once active, the job sends nothing', array(false, array()), array(\mindstellar\user\SignUpMail::sendActivation($neo), $sentTo()));
+check('a job for an account that is gone sends nothing', !\mindstellar\user\SignUpMail::sendActivation(999999));
 $nameNew   = $call('POST', 'users', array('email' => 'morpheus@example.test') + $signup, null, array(), '203.0.113.60');
 $nameTaken = $call('POST', 'users', $signup, null, array(), '203.0.113.61');
 pin('a taken username is refused the same way with a new e-mail and a taken one', array(422, $nameNew->body()['errors'] ?? null), array($nameTaken->status(), $nameTaken->body()['errors'] ?? null));
@@ -592,7 +482,7 @@ pin('the taken e-mail made no account', 0, (int) $admin->query("SELECT COUNT(*) 
 for ($i = 0; $i < 5; $i++) {
     $last = $call('POST', 'users', array('email' => 'n' . $i . '@example.test') + $signup, null, array(), '203.0.113.7');
 }
-$admin->query("INSERT INTO {$p}t_ban_rule (s_name, s_email) VALUES ('test', 'trinity@example.test')");
+seed_ban_rule($admin, 'test', '', 'trinity@example.test');
 \mindstellar\security\BanRuleStore::forget();
 pin('a banned e-mail cannot sign up', '403 banned', $code($call('POST', 'users', array('email' => 'trinity@example.test', 'username' => 'trinity') + $signup, null, array(), '203.0.113.50')));
 $admin->query("DELETE FROM {$p}t_ban_rule");

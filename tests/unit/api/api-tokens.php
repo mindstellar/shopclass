@@ -17,7 +17,6 @@ define('OSC_CSRF_SECRET', 'api-tokens-test-secret');
 define('WEB_PATH', 'http://example.test/');
 
 require_once __DIR__ . '/../../lib/api-boot.php';
-require_once ABS_PATH . 'oc-includes/osclass/helpers/hUsers.php';
 
 use mindstellar\api\ApiCall;
 use mindstellar\api\auth\Authenticator;

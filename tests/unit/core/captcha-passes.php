@@ -15,79 +15,86 @@
  * DB-free.  Usage: php tests/unit/core/captcha-passes.php
  */
 
-define('ABS_PATH', dirname(__DIR__, 3) . '/');
-
-require ABS_PATH . 'oc-includes/vendor/autoload.php';
+require_once __DIR__ . '/../../lib/boot.php';
 require_once __DIR__ . '/../../lib/harness.php';
 
 use mindstellar\security\Captcha;
 
-$GLOBALS['captcha'] = array('enabled' => true, 'answer' => false, 'items' => false, 'comments' => false, 'reports' => false);
+/** Google's answer to the check, so that nothing goes over the network. */
+final class CaptchaAnswer
+{
+    public static bool $right = false;
 
-if (!function_exists('osc_captcha_enabled')) {
-    function osc_captcha_enabled(): bool
-    {
-        return $GLOBALS['captcha']['enabled'];
-    }
-}
-if (!function_exists('osc_check_captcha')) {
-    function osc_check_captcha(): bool
-    {
-        return $GLOBALS['captcha']['answer'];
-    }
-}
-if (!function_exists('osc_recaptcha_items_enabled')) {
-    function osc_recaptcha_items_enabled(): bool
-    {
-        return $GLOBALS['captcha']['items'];
-    }
-}
-if (!function_exists('osc_recaptcha_comments_enabled')) {
-    function osc_recaptcha_comments_enabled(): bool
-    {
-        return $GLOBALS['captcha']['comments'];
-    }
-}
-if (!function_exists('osc_recaptcha_reports_enabled')) {
-    function osc_recaptcha_reports_enabled(): bool
-    {
-        return $GLOBALS['captcha']['reports'];
-    }
-}
-if (!function_exists('_m')) {
-    function _m(string $s): string
-    {
-        return $s;
-    }
-}
+    /** @var resource|null */
+    public $context;
 
-/** Run passes() with only $switch on (null: no feature switch), the captcha enabled or not, and an answer. */
-$passes = static function (?string $feature, ?string $switch, bool $enabled, bool $answer): bool {
-    $GLOBALS['captcha'] = array(
-        'enabled'  => $enabled,
-        'answer'   => $answer,
-        'items'    => $switch === 'items',
-        'comments' => $switch === 'comments',
-        'reports'  => $switch === 'reports',
-    );
+    private string $body = '';
+
+    public function stream_open(string $path, string $mode, int $options, ?string &$opened): bool
+    {
+        $this->body = $path === \ReCaptcha\ReCaptcha::SITE_VERIFY_URL ? (string) json_encode(array('success' => self::$right)) : '';
+
+        return $this->body !== '';
+    }
+
+    public function stream_read(int $count): string
+    {
+        $part       = substr($this->body, 0, $count);
+        $this->body = substr($this->body, $count);
+
+        return $part;
+    }
+
+    public function stream_eof(): bool
+    {
+        return $this->body === '';
+    }
+
+    public function stream_stat(): array
+    {
+        return array();
+    }
+}
+stream_wrapper_unregister('https');
+stream_wrapper_register('https', CaptchaAnswer::class);
+
+/** Run passes() on a posted form with only $switch on (null: no feature switch) and an answer. */
+$passes = static function (?string $feature, ?string $switch, bool $right): bool {
+    foreach (array('items', 'comments', 'reports') as $one) {
+        osc_set_preference('enabled_recaptcha_' . $one, $one === $switch ? '1' : '0');
+    }
+    CaptchaAnswer::$right      = $right;
+    $_SERVER['REQUEST_METHOD'] = 'POST';
+    $_POST                     = array('g-recaptcha-response' => 'token');
+    Params::init();
 
     return Captcha::passes($feature);
 };
 
-harness_section('Forms that always ask');
-check('wrong answer fails', !$passes(null, null, true, false));
-check('right answer passes', $passes(null, null, true, true));
-check('captcha disabled passes', $passes(null, null, false, false));
+// A request works out its captcha once, so a site without one is another process.
+if (($argv[1] ?? '') === 'no-captcha') {
+    foreach (array(null, 'items', 'comments', 'reports') as $feature) {
+        echo $passes($feature, $feature, false) ? 'passes ' : 'fails ';
+    }
+    exit;
+}
+$without = explode(' ', (string) shell_exec(escapeshellarg(PHP_BINARY) . ' ' . escapeshellarg(__FILE__) . ' no-captcha'));
+osc_set_preference('recaptchaPrivKey', 'secret');
 
-foreach (array('items', 'comments', 'reports') as $feature) {
+harness_section('Forms that always ask');
+check('wrong answer fails', !$passes(null, null, false));
+check('right answer passes', $passes(null, null, true));
+check('captcha disabled passes', $without[0] === 'passes');
+
+foreach (array('items', 'comments', 'reports') as $i => $feature) {
     harness_section("Feature '$feature'");
-    check('own switch on, wrong answer fails', !$passes($feature, $feature, true, false));
-    check('own switch on, right answer passes', $passes($feature, $feature, true, true));
-    check('own switch on, captcha disabled passes', $passes($feature, $feature, false, false));
-    check('own switch off passes', $passes($feature, null, true, false));
+    check('own switch on, wrong answer fails', !$passes($feature, $feature, false));
+    check('own switch on, right answer passes', $passes($feature, $feature, true));
+    check('own switch on, captcha disabled passes', $without[$i + 1] === 'passes');
+    check('own switch off passes', $passes($feature, null, false));
     foreach (array('items', 'comments', 'reports') as $other) {
         if ($other !== $feature) {
-            check("only '$other' switch on passes", $passes($feature, $other, true, false));
+            check("only '$other' switch on passes", $passes($feature, $other, false));
         }
     }
 }

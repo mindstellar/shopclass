@@ -23,45 +23,8 @@
  */
 
 define('WEB_PATH', 'http://example.com/');
-define('OSC_DEBUG', false);
 
-// Controlled-input layer. None of these live in hSearch.php, so there is no
-// redeclaration when the real helpers load below.
-function osc_rewrite_enabled()
-{
-    return false;
-}
-function osc_get_preference($key, $section = 'osclass')
-{
-    return '';
-}
-require_once __DIR__ . '/../../lib/stubs.php';
-function osc_subdomain_type()
-{
-    return '';
-}
-function osc_is_subdomain()
-{
-    return false;
-}
-function osc_is_ssl()
-{
-    return false;
-}
-function osc_base_url($with_index = false)
-{
-    return WEB_PATH;
-}
-function osc_prune_array(&$input)
-{
-    \mindstellar\utility\Utils::pruneArray($input);
-}
-
-require_once __DIR__ . '/../../../oc-includes/vendor/autoload.php';
-require_once __DIR__ . '/../../../oc-includes/osclass/classes/Params.php';
-require_once __DIR__ . '/../../../oc-includes/osclass/classes/View.php';
-require_once __DIR__ . '/../../../oc-includes/classes/core/utility/Utils.php';
-require_once __DIR__ . '/../../../oc-includes/osclass/helpers/hSearch.php';
+require_once __DIR__ . '/../../lib/boot.php';
 require_once __DIR__ . '/../../lib/harness.php';
 
 $GLOBALS['okCount']    = 0;

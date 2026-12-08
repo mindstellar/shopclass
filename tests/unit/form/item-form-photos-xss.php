@@ -17,39 +17,14 @@
 
 error_reporting(E_ALL & ~E_DEPRECATED);
 
-define('ABS_PATH', dirname(__DIR__, 3) . '/');
-
-require ABS_PATH . 'oc-includes/vendor/autoload.php';
+require_once __DIR__ . '/../../lib/boot.php';
 require_once __DIR__ . '/../../lib/harness.php';
-require_once ABS_PATH . 'oc-includes/osclass/helpers/hSanitize.php';
-require_once __DIR__ . '/../../lib/listing-form-stubs.php';
 
-$GLOBALS['viewItem'] = array('pk_i_id' => 10, 's_secret' => 'Stored01');
+osc_set_preference('enableField#images@items', '1');
 
-function osc_item_id()
-{
-    return (int)($GLOBALS['viewItem']['pk_i_id'] ?? 0);
-}
-
-function osc_item_secret()
-{
-    return (string)($GLOBALS['viewItem']['s_secret'] ?? '');
-}
-
-function osc_apply_filter($name, $value)
-{
-    return $value;
-}
-
-function osc_base_url()
-{
-    return 'https://example.test/';
-}
-
-function _e($text)
-{
-    echo $text;
-}
+/** The listing on the page. */
+$show = static fn (array $item) => View::getInstance()->_exportVariableToView('item', $item);
+$show(array('pk_i_id' => 10, 's_secret' => 'Stored01'));
 
 $payload = "x');alert(document.domain);//\"><script>alert(1)</script>";
 $_GET['secret'] = $payload;
@@ -83,7 +58,7 @@ pin(
 );
 
 harness_section('a stored value with quotes stays inside the JS string');
-$GLOBALS['viewItem']['s_secret'] = "a'b\"c";
+$show(array('pk_i_id' => 10, 's_secret' => "a'b\"c"));
 ob_start();
 ItemForm::photos(array($resources[0]));
 $html = ob_get_clean();
@@ -92,6 +67,16 @@ pin(
     'escaped for JS, then for the attribute',
     "javascript:delete_image(5, 10, &#039;abc123&#039;, &#039;a\\&#039;b\\&quot;c&#039;);",
     $one[1] ?? null
+);
+
+$show(array('pk_i_id' => 10, 's_secret' => "a\nb"));
+ob_start();
+ItemForm::photos(array($resources[0]));
+preg_match('/href="(javascript:[^"]*)"/', (string) ob_get_clean(), $line);
+pin(
+    'a line break in it is written as \\n, not left in the script',
+    "javascript:delete_image(5, 10, &#039;abc123&#039;, &#039;a\\nb&#039;);",
+    $line[1] ?? null
 );
 
 exit(harness_result());

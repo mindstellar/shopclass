@@ -15,6 +15,7 @@
  * Usage:  php tests/lib/listing-counter-child.php <database> <user id> <category id>
  */
 
+require_once __DIR__ . '/boot.php';
 require_once __DIR__ . '/scratchdb.php';
 require_once __DIR__ . '/api-admin-kit.php';
 

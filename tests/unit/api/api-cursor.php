@@ -21,8 +21,6 @@ use mindstellar\api\read\Cursor;
 use mindstellar\api\read\CursorState;
 use mindstellar\security\SignedPayload;
 
-define('OSC_CSRF_SECRET', 'api-cursor-test-secret');
-
 $cursor = new Cursor();
 $sorts  = ['created', 'id', 'price', 'relevance'];
 

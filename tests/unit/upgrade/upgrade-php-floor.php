@@ -15,30 +15,16 @@
  * Usage: php tests/unit/upgrade/upgrade-php-floor.php
  */
 
-$site = sys_get_temp_dir() . '/osc-php-floor-site-' . bin2hex(random_bytes(4));
-define('ABS_PATH', $site . '/');
-define('CONTENT_PATH', $site . '/oc-content/');
 define('OSCLASS_VERSION', '7.1.0');
 
+require_once __DIR__ . '/../../lib/boot.php';
 require_once __DIR__ . '/../../lib/harness.php';
-require_once dirname(__DIR__, 3) . '/oc-includes/osclass/helpers/hMaintenance.php';
-require_once dirname(__DIR__, 3) . '/oc-includes/vendor/autoload.php';
 
 use mindstellar\upgrade\Upgrade;
 use mindstellar\upgrade\UpgradePackage;
 
-function __($s)
-{
-    return $s;
-}
-function osc_base_url()
-{
-    return 'http://127.0.0.1/';
-}
-function osc_purge_page_cache($why)
-{
-}
-
+// The files that are updated; not the temporary site, as that has links into the checkout.
+$site = rtrim(test_temp_dir('upgrade'), '/');
 $root = sys_get_temp_dir() . '/osc-php-floor-' . bin2hex(random_bytes(4));
 mkdir($root . '/oc-includes/vendor/composer', 0755, true);
 $check = $root . '/oc-includes/vendor/composer/platform_check.php';
@@ -88,7 +74,6 @@ for ($i = 0; $i < 50 && !@fsockopen('127.0.0.1', $port); $i++) {
     usleep(100000);
 }
 
-mkdir($site . '/oc-content', 0755, true);
 file_put_contents($site . '/index.php', 'old');
 touch($site . '/index.php', time() - 3600);
 $update = static function (string $zipName, string $version) use ($port, $site): string {
@@ -117,16 +102,15 @@ $update = static function (string $zipName, string $version) use ($port, $site):
 $error = $update('release.zip', '99.0.0');
 check('the update is refused naming the PHP it needs', strpos($error, 'needs PHP 99.0.0 or newer') !== false);
 pin('the site files are untouched', 'old', file_get_contents($site . '/index.php'));
-pin('no maintenance flag is left behind', false, file_exists($site . '/.maintenance'));
+pin('no maintenance flag is left behind', false, file_exists(ABS_PATH . '.maintenance'));
 
 harness_section('a release that needs a newer version first changes nothing');
 $error = $update('next.zip', '7.3.0');
 check('the update is refused naming the version it needs first', strpos($error, 'needs Shopclass 7.2.0 or newer first') !== false);
 pin('the site files are still untouched', 'old', file_get_contents($site . '/index.php'));
-pin('no maintenance flag is left behind either', false, file_exists($site . '/.maintenance'));
+pin('no maintenance flag is left behind either', false, file_exists(ABS_PATH . '.maintenance'));
 proc_terminate($server);
 
 (new mindstellar\utility\FileSystem())->remove($root);
-(new mindstellar\utility\FileSystem())->remove($site);
 
 exit(harness_result());

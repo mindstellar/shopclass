@@ -42,13 +42,9 @@
  *         php tests/run-models.php osclocale      (as part of the suite)
  */
 
+require_once __DIR__ . '/../../lib/boot.php';
 require_once __DIR__ . '/../../lib/scratchdb.php';
 require_once __DIR__ . '/../../lib/harness.php';
-// deleteLocale() calls osc_run_hook('delete_locale', ...) unconditionally. This
-// is the real helper, not a stand-in: Plugins::runHook() is a no-op whenever
-// nothing has registered that hook, which is always true here, so requiring it
-// carries no extra setup burden.
-require_once dirname(__DIR__, 3) . '/oc-includes/osclass/helpers/hPlugins.php';
 
 $admin = scratchdb_session('osc_models_osclocale');
 $table = DB_TABLE_PREFIX . 't_locale';
@@ -420,7 +416,7 @@ pin('one listAllEnabled() call costs one query', 1, harness_query_count(static f
 pin('one findByCode() call costs one query', 1, harness_query_count(static function () use ($model) {
     $model->findByCode('it_IT');
 }));
-pin('one deleteLocale() call on a matching code costs five queries (4 cascades + 1 own row)', 5, harness_query_count(static function () use ($model) {
+pin('one deleteLocale() call on a matching code costs six queries (4 cascades, 1 own row, the language list read again)', 6, harness_query_count(static function () use ($model) {
     $model->deleteLocale('nonexistent-code-cost-probe');
 }));
 

@@ -13,19 +13,13 @@
  * Usage: php tests/unit/content/menu-items-errors.php
  */
 
+require_once __DIR__ . '/../../lib/boot.php';
 require_once __DIR__ . '/../../lib/scratchdb.php';
 require_once __DIR__ . '/../../lib/harness.php';
 
 scratchdb_session('osc_menu_items_errors');
 
 use mindstellar\menu\MenuItems;
-
-if (!function_exists('__')) {
-    function __($text, $domain = 'core')
-    {
-        return $text;
-    }
-}
 
 $menu = new MenuItems(['en_US'], static fn (): bool => true, static fn (): bool => true);
 

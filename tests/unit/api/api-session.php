@@ -17,7 +17,6 @@ define('OSC_CSRF_SECRET', 'api-session-test-secret');
 define('WEB_PATH', 'https://shop.example.test/sub/');
 
 require_once __DIR__ . '/../../lib/api-boot.php';
-require_once ABS_PATH . 'oc-includes/osclass/helpers/hUsers.php';
 require_once __DIR__ . '/../../lib/test-clock.php';
 
 use mindstellar\api\ApiCall;
@@ -442,13 +441,6 @@ $r = $kernel->handle($session(['Authorization' => 'Bearer ' . (api_test_access_t
 pin('an access token cannot get one', [403, 'wrong_credential'], $code($r));
 
 harness_section('signed cookie stores and redirects');
-if (!function_exists('osc_base_url')) {
-    function osc_base_url()
-    {
-        return WEB_PATH;
-    }
-}
-require_once ABS_PATH . 'oc-includes/osclass/helpers/hUtils.php';
 $store  = Session::getInstance();
 $encode = new ReflectionMethod($store, 'encodeSignedStore');
 $decode = new ReflectionMethod($store, 'decodeSignedStore');

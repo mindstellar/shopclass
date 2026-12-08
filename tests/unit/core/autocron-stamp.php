@@ -15,27 +15,16 @@
  * DB-free.  Usage:  php tests/unit/core/autocron-stamp.php
  */
 
-require_once __DIR__ . '/../../../oc-includes/vendor/autoload.php';
+require_once __DIR__ . '/../../lib/boot.php';
 require_once __DIR__ . '/../../lib/harness.php';
 
-function osc_add_hook(...$args)
-{
-}
-
-require_once __DIR__ . '/../../../oc-includes/osclass/helpers/hJobs.php';
-
-$uploads = sys_get_temp_dir() . '/osc-autocron-stamp-' . bin2hex(random_bytes(4)) . '/';
-mkdir($uploads);
+$uploads = osc_uploads_path();
 
 harness_section('auto-cron stamp');
 pin('a writable uploads folder holds it', $uploads . '.autocron_tick', _osc_auto_cron_stamp($uploads));
 pin('the jobs throttle has its own stamp', $uploads . '.autocron_jobs', _osc_auto_cron_stamp($uploads, 'jobs'));
 
 harness_section('auto-cron throttles');
-function osc_uploads_path()
-{
-    return $GLOBALS['uploads'];
-}
 check('the default cache is the per-request one, so the stamps throttle', \mindstellar\cache\CacheManager::getInstance() instanceof \mindstellar\cache\MemoryCache);
 pin('the full run and the jobs run each take their first slot', array(true, true), array(_osc_auto_cron_due('tick', 300), _osc_auto_cron_due('jobs', 60)));
 pin('...and not again inside their window', array(false, false), array(_osc_auto_cron_due('tick', 300), _osc_auto_cron_due('jobs', 60)));
@@ -66,7 +55,6 @@ if (is_writable($uploads)) {
     check('another site gets its own', _osc_auto_cron_stamp('/srv/other/uploads/') !== $fallback);
 }
 chmod($uploads, 0755);
-rmdir($uploads);
 
 harness_section('auto-cron throttles on a shared cache');
 
@@ -146,18 +134,9 @@ final class AutocronSharedCache implements \mindstellar\cache\CacheDriver
     }
 }
 
-require_once __DIR__ . '/../../lib/cache-swap.php';
 $shared = new AutocronSharedCache();
 test_cache_swap($shared);
-function osc_auto_cron()
-{
-    return true;
-}
-function osc_maintenance_is_restoring($path)
-{
-    return false;
-}
-define('ABS_PATH', $uploads);
+osc_set_preference('auto_cron', '1');
 // The CLI has no fastcgi_finish_request(), so a jobs-only page returns without running anything.
 $page = static function () use ($shared): array {
     $shared->copy  = $shared->read = array();

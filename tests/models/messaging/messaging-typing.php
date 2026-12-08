@@ -17,6 +17,7 @@
  *         php tests/run-models.php messaging-typing  (as part of the suite)
  */
 
+require_once __DIR__ . '/../../lib/boot.php';
 require_once __DIR__ . '/../../lib/harness.php';
 require_once __DIR__ . '/../../lib/api-admin-kit.php';
 
@@ -35,9 +36,6 @@ use mindstellar\messaging\MessagingService;
 use mindstellar\utility\Clock;
 
 $admin = api_admin_boot('osc_models_messaging_typing');
-require_once ABS_PATH . 'oc-includes/osclass/helpers/hSecurity.php';
-require_once ABS_PATH . 'oc-includes/osclass/helpers/hUsers.php';
-require_once ABS_PATH . 'oc-includes/classes/core/utility/AjaxResponse.php';
 $p = DB_TABLE_PREFIX;
 
 /** Records every publish. */
@@ -79,19 +77,6 @@ final class MtClock implements Clock
     }
 }
 
-/** The front base controller, stubbed: the action is called directly. */
-class BaseModel
-{
-    protected $ajax = false;
-
-    protected function isXhrRequest(): bool
-    {
-        return strtolower((string) Params::getServerParam('HTTP_X_REQUESTED_WITH')) === 'xmlhttprequest';
-    }
-}
-
-require_once ABS_PATH . 'oc-includes/osclass/classes/controller/CWebAjax.php';
-
 $set = static function (string $key, string $value): void {
     Preference::getInstance()->replace($key, $value);
     scratchdb_forget_cache();
@@ -108,13 +93,6 @@ function mt_sign_in(?int $userId): void
     osc_is_web_user_logged_in();
 }
 
-function mt_csrf(): array
-{
-    $csrf = new \mindstellar\security\Csrf();
-
-    return array('CSRFName' => $csrf->getCsrfTokenName(), 'CSRFToken' => $csrf->getCsrfTokenValue());
-}
-
 /** One messages_typing call. Returns [status, body, Cache-Control sent]. */
 function mt_ajax(string $method, array $post): array
 {
@@ -122,14 +100,11 @@ function mt_ajax(string $method, array $post): array
     $_POST    = $method === 'POST' ? $post : array();
     $_GET    += $method === 'POST' ? array() : $post;
     $_REQUEST = $_GET + $_POST;
-    $_SERVER  = array('REQUEST_METHOD' => $method, 'REMOTE_ADDR' => '10.0.0.9') + $_SERVER;
+    $_SERVER  = array('REQUEST_METHOD' => $method, 'REMOTE_ADDR' => '10.0.0.9', 'HTTP_HOST' => 'localhost') + $_SERVER;
     Params::init();
     http_response_code(200);
-    $ajax = (new ReflectionClass('CWebAjax'))->newInstanceWithoutConstructor();
-    $run  = new ReflectionMethod('CWebAjax', 'messagesTyping');
-    $run->setAccessible(true);
     ob_start();
-    $run->invoke($ajax);
+    (new CWebAjax())->doModel();
     $body = (string) ob_get_clean();
 
     return array((int) http_response_code(), $body);
@@ -232,23 +207,23 @@ pin('still no note', 0, count($recorder->sent));
 harness_section('the ajax action');
 $c = $fresh();
 mt_sign_in($buyer);
-pin('GET is 405', 405, mt_ajax('GET', ['id' => $threads['ajax']] + mt_csrf())[0]);
+pin('GET is 405', 405, mt_ajax('GET', ['id' => $threads['ajax']] + test_csrf_fields())[0]);
 pin('and sends nothing', 0, count($recorder->sent));
 mt_sign_in(null);
-pin('a guest is 401', 401, mt_ajax('POST', ['id' => $threads['ajax']] + mt_csrf())[0]);
+pin('a guest is 401', 401, mt_ajax('POST', ['id' => $threads['ajax']] + test_csrf_fields())[0]);
 mt_sign_in($stranger);
-pin('another user\'s thread is 404', 404, mt_ajax('POST', ['id' => $threads['ajax']] + mt_csrf())[0]);
+pin('another user\'s thread is 404', 404, mt_ajax('POST', ['id' => $threads['ajax']] + test_csrf_fields())[0]);
 mt_sign_in($buyer);
-pin('a closed thread is 204, empty', [204, ''], mt_ajax('POST', ['id' => $threads['closed']] + mt_csrf()));
-pin('the open thread is 204, empty', [204, ''], mt_ajax('POST', ['id' => $threads['ajax']] + mt_csrf()));
+pin('a closed thread is 204, empty', [204, ''], mt_ajax('POST', ['id' => $threads['closed']] + test_csrf_fields()));
+pin('the open thread is 204, empty', [204, ''], mt_ajax('POST', ['id' => $threads['ajax']] + test_csrf_fields()));
 pin('one note, to the seller', ['user-' . $seller], array_column($recorder->sent, 'channel'));
-pin('limited is 204 too', [204, ''], mt_ajax('POST', ['id' => $threads['ajax']] + mt_csrf()));
+pin('limited is 204 too', [204, ''], mt_ajax('POST', ['id' => $threads['ajax']] + test_csrf_fields()));
 pin('no second note', 1, count($recorder->sent));
 $c = $fresh('off');
-pin('live off is 204', [204, ''], mt_ajax('POST', ['id' => $threads['ajax']] + mt_csrf()));
+pin('live off is 204', [204, ''], mt_ajax('POST', ['id' => $threads['ajax']] + test_csrf_fields()));
 pin('no note', 0, count($recorder->sent));
 $set('enabled_messaging', '0');
-pin('messaging off is 403', 403, mt_ajax('POST', ['id' => $threads['ajax']] + mt_csrf())[0]);
+pin('messaging off is 403', 403, mt_ajax('POST', ['id' => $threads['ajax']] + test_csrf_fields())[0]);
 $set('enabled_messaging', '1');
 
 harness_section('seen');

@@ -16,8 +16,10 @@
  *         php tests/run-models.php category-picture
  */
 
+require_once __DIR__ . '/../../lib/boot.php';
 require_once __DIR__ . '/../../lib/harness.php';
 require_once __DIR__ . '/../../lib/api-admin-kit.php';
+require_once __DIR__ . '/../../lib/seeds.php';
 
 if (api_admin_isolated(__FILE__)) {
     return;
@@ -27,7 +29,6 @@ use mindstellar\admin\ajax\CategoryAjax;
 
 $admin = api_admin_boot('osc_models_category_picture');
 $p     = DB_TABLE_PREFIX;
-require_once ABS_PATH . 'oc-includes/osclass/helpers/hCategories.php';
 
 $locale = seed_locale($admin);
 seed_currency($admin);
@@ -36,11 +37,6 @@ foreach (['language' => $locale, 'currency' => 'USD'] as $k => $v) {
 }
 scratchdb_forget_cache();
 osc_reset_preferences();
-if (!function_exists('osc_add_flash_ok_message')) {
-    function osc_add_flash_ok_message($msg, $section = 'pubMessages')
-    {
-    }
-}
 
 /** Run a drawer handler with the posted values and return what it answered. */
 $call = static function (string $method, array $post): array {
@@ -71,13 +67,7 @@ $current = static function (int $id, string $size = 'preview') use ($reload): st
 };
 
 $lamps = seed_category($admin, 'Lamps', null, $locale);
-$library = seed_exec(
-    $admin,
-    "INSERT INTO {$p}t_resource (s_owner_type, i_owner_id, s_name, s_extension, s_content_type, s_path, s_storage, dt_created)
-     VALUES ('library', 0, 'lamp', 'jpg', 'image/jpeg', 'oc-content/uploads/library/0/', 'local', NOW())",
-    '',
-    []
-);
+$library = seed_resource($admin, 'library', 0, ['s_name' => 'lamp', 's_path' => 'oc-content/uploads/library/0/']);
 $upload = '/oc-content/uploads/library/0/' . $library . '.jpg';
 
 harness_section('save and clear');

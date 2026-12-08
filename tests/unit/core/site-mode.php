@@ -15,6 +15,7 @@
  * Usage: php tests/unit/core/site-mode.php
  */
 
+require_once __DIR__ . '/../../lib/boot.php';
 require_once __DIR__ . '/../../lib/harness.php';
 require_once __DIR__ . '/../../lib/api-admin-kit.php';
 
@@ -70,7 +71,6 @@ pin('the mode in words', ['shop sites', 'classifieds sites'], [SiteMode::noun('s
 pin('nothing lacks when nothing is active', [], SiteMode::lacking('shop', []));
 
 harness_section('the settings screen and the API');
-require_once ABS_PATH . 'oc-includes/osclass/helpers/hSettings.php';
 // Drawn as a shop, the way the save that switches the site back to classifieds sees it.
 $mode('shop');
 \mindstellar\admin\form\MainSettingsScreen::register();

@@ -18,6 +18,7 @@
 
 [, $database, $mode, $itemId, $userId, $uploads] = $argv;
 define('UPLOADS_PATH', rtrim($uploads, '/') . '/');
+require_once __DIR__ . '/boot.php';
 require_once __DIR__ . '/scratchdb.php';
 require_once __DIR__ . '/api-admin-kit.php';
 
@@ -25,12 +26,6 @@ $admin = scratchdb_bootstrap($database);
 $admin->select_db($database);
 api_admin_env();
 osc_reset_preferences();
-if (!function_exists('osc_base_path')) {
-    function osc_base_path()
-    {
-        return UPLOADS_PATH;
-    }
-}
 $_SERVER['REMOTE_ADDR'] = '192.0.2.81';
 Params::init();
 

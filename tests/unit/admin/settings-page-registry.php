@@ -23,125 +23,16 @@
  *  - a partial write on a rejected save leaves half the page stored and no sign of it.
  *
  * DB-free: registration, sanitisation and validation are pure functions over the spec
- * and the request. Only the final write touches preferences, and that is stubbed here.
+ * and the request. Only the final write touches preferences, which are in memory here.
  *
  * Usage:  php tests/unit/admin/settings-page-registry.php
  */
 
-if (!defined('ABS_PATH')) {
-    define('ABS_PATH', dirname(__DIR__, 3) . DIRECTORY_SEPARATOR);
-}
-
+require_once __DIR__ . '/../../lib/boot.php';
 require_once __DIR__ . '/../../lib/harness.php';
-require_once ABS_PATH . 'oc-includes/classes/core/base/Registry.php';
-require_once ABS_PATH . 'oc-includes/classes/listing/category/CategoryModes.php';
-require_once ABS_PATH . 'oc-includes/classes/core/settings/SettingsPageRegistry.php';
-require_once ABS_PATH . 'oc-includes/osclass/classes/Plugins.php';
-require_once ABS_PATH . 'oc-includes/classes/admin/form/store/Store.php';
-require_once ABS_PATH . 'oc-includes/classes/admin/form/store/PreferenceStore.php';
-require_once ABS_PATH . 'oc-includes/classes/admin/form/store/TableStore.php';
-require_once ABS_PATH . 'oc-includes/classes/admin/form/store/StoreFactory.php';
+require_once __DIR__ . '/../../lib/settings-kit.php';
 
 use mindstellar\settings\SettingsPageRegistry;
-
-// --- the slice of core the helper leans on -----------------------------------------
-$GLOBALS['params']      = array();
-$GLOBALS['preferences'] = array();
-$GLOBALS['hooks']       = array();
-$GLOBALS['purified']    = array();
-
-class Params
-{
-    public static function getParam($key, $a = false, $b = true)
-    {
-        return $GLOBALS['params'][$key] ?? '';
-    }
-}
-
-class Preference
-{
-    public static function getInstance()
-    {
-        return new self();
-    }
-
-    public static function newInstance()
-    {
-        return self::getInstance();
-    }
-
-    public function get($key, $section = 'osclass')
-    {
-        return $GLOBALS['preferences'][$section . '/' . $key] ?? null;
-    }
-
-    /** Mirrors the real Preference: the whole section, keyed by name. */
-    public function getSection($section = 'osclass')
-    {
-        $out    = array();
-        $prefix = $section . '/';
-        foreach (($GLOBALS['preferences'] ?? array()) as $k => $v) {
-            if (strpos($k, $prefix) === 0) {
-                $out[substr($k, strlen($prefix))] = $v;
-            }
-        }
-
-        return $out;
-    }
-}
-
-function osc_set_preference($key, $value = '', $section = 'osclass', $type = 'STRING')
-{
-    $k   = $section . '/' . $key;
-    $was = $GLOBALS['preferences'][$k] ?? null;
-    $GLOBALS['preferences'][$k] = $value;
-
-    return (int)((string)$was !== (string)$value);
-}
-
-function osc_add_hook($hook, $fn, $priority = 5)
-{
-    $GLOBALS['hooks'][$hook][] = $fn;
-}
-
-function osc_admin_base_url($index = false)
-{
-    return 'https://example.test/oc-admin/index.php';
-}
-
-function osc_add_admin_submenu_page($menu, $title, $url, $id, $capability = 'administrator')
-{
-    $GLOBALS['menu'][] = array($menu, $title, $url, $id, $capability);
-}
-
-function osc_validate_email($email, $required = true)
-{
-    return (bool)filter_var($email, FILTER_VALIDATE_EMAIL);
-}
-
-function osc_validate_url($value, $required = false, $headers = false)
-{
-    return (bool)filter_var($value, FILTER_VALIDATE_URL);
-}
-
-function osc_sanitize_url($value)
-{
-    return filter_var($value, FILTER_SANITIZE_URL);
-}
-
-// The real one is hSanitize's, over HTMLPurifier. Here it only records, so which fields
-// the save path sends through it can be asserted without a purifier; what it strips is
-// pinned against the real one in tests/unit/admin/admin-form-text-purify.php.
-function osc_sanitize_text($value)
-{
-    $GLOBALS['purified'][] = $value;
-
-    return $value;
-}
-
-require_once __DIR__ . '/../../lib/stubs.php';
-
-require_once ABS_PATH . 'oc-includes/osclass/helpers/hSettings.php';
 
 /** Register a page, returning the exception message when the spec is refused. */
 function register_error(string $id, array $spec): ?string
@@ -803,52 +694,52 @@ pin('a field the page does not declare is null', null, osc_settings_value('myplu
 
 harness_section('sanitising a submission');
 $fields = SettingsPageRegistry::getInstance()->fields('myplugin');
-$GLOBALS['params'] = array('batch' => ' 12 ');
+settings_request(array('batch' => ' 12 '));
 pin('a number arrives as an int', 12, osc_settings_sanitize($fields['batch']));
-$GLOBALS['params'] = array('batch' => '2.5');
+settings_request(array('batch' => '2.5'));
 pin('a decimal stays a float', 2.5, osc_settings_sanitize($fields['batch']));
 // The one type that keeps its whitespace. A password with a space at either end is a
 // password, and the sign-in form reads what was typed rather than a trimmed copy of it.
-$GLOBALS['params'] = array('api_key' => '  sk-live-9f2a  ');
+settings_request(array('api_key' => '  sk-live-9f2a  '));
 pin('a secret is stored exactly as typed', '  sk-live-9f2a  ', osc_settings_sanitize($fields['api_key']));
-$GLOBALS['params'] = array('api_key' => '   ');
+settings_request(array('api_key' => '   '));
 pin('spaces alone are a value like any other', '   ', osc_settings_sanitize($fields['api_key']));
-$GLOBALS['params'] = array('notify' => '  ops@example.test  ');
+settings_request(array('notify' => '  ops@example.test  '));
 pin('while every other type still loses them', 'ops@example.test', osc_settings_sanitize($fields['notify']));
-$GLOBALS['params'] = array('verbose' => '1');
+settings_request(array('verbose' => '1'));
 pin('a ticked checkbox is true', true, osc_settings_sanitize($fields['verbose']));
-$GLOBALS['params'] = array();
+settings_request(array());
 pin('an absent checkbox is false', false, osc_settings_sanitize($fields['verbose']));
 // A checkbox with no value attribute submits whatever the browser invents; presence is
 // the only thing that can be relied on.
-$GLOBALS['params'] = array('verbose' => 'on');
+settings_request(array('verbose' => 'on'));
 pin("a checkbox is read by presence, not by its value", true, osc_settings_sanitize($fields['verbose']));
 $modesField = array('name' => 'cats', 'type' => 'category_modes', 'modes' => array('nights' => 'Nights', 'slots' => 'Time slots'));
-$GLOBALS['params'] = array('cats' => array('9' => 'slots', '4' => 'nights', '7' => '', '12' => 'weekly', 'x' => 'nights', '20' => 'off', '21' => array('nights')));
+settings_request(array('cats' => array('9' => 'slots', '4' => 'nights', '7' => '', '12' => 'weekly', 'x' => 'nights', '20' => 'off', '21' => array('nights'))));
 pin('category modes keep known modes and "off", sorted by id, as JSON', '{"4":"nights","9":"slots","20":"off"}', osc_settings_sanitize($modesField));
-$GLOBALS['params'] = array('cats' => '5');
+settings_request(array('cats' => '5'));
 pin('a category_modes value that is not a list stores an empty object', '{}', osc_settings_sanitize($modesField));
-$GLOBALS['params'] = array('cats' => array('4' => 'nights'));
+settings_request(array('cats' => array('4' => 'nights')));
 pin('a category_modes sanitize callback gets the JSON', '{"4":"nights"}!', osc_settings_sanitize($modesField + array('sanitize' => static fn ($v) => $v . '!')));
 pin('a stored category_modes value reads back as id => mode', array(4 => 'nights', 20 => 'off'), osc_category_modes_parse('{"4":"nights","20":"off","x":"slots","5":"bad mode"}'));
 pin('a broken stored value reads as no modes', array(), osc_category_modes_parse('{not json'));
 // An array where a scalar was declared is the shape an attacker reaches for first.
-$GLOBALS['params'] = array('api_key' => array('a', 'b'));
+settings_request(array('api_key' => array('a', 'b')));
 pin('an array submitted for a scalar field is dropped', '', osc_settings_sanitize($fields['api_key']));
 
 // An address is an identifier, so a typo has to come back to be corrected rather than be
 // edited into a different address that then validates. FILTER_SANITIZE_EMAIL did the
 // latter: 'john doe@example.test' was stored as johndoe@example.test and reported saved.
-$GLOBALS['params'] = array('notify' => '  someone@example.test  ');
+settings_request(array('notify' => '  someone@example.test  '));
 pin('an address is trimmed', 'someone@example.test', osc_settings_sanitize($fields['notify']));
-$GLOBALS['params'] = array('notify' => 'john doe@example.test');
+settings_request(array('notify' => 'john doe@example.test'));
 pin('and otherwise handed on as typed', 'john doe@example.test', osc_settings_sanitize($fields['notify']));
 pin(
     'so validation is what answers it',
     'Notify is not a valid email address',
     osc_settings_validate($fields['notify'], osc_settings_sanitize($fields['notify']))
 );
-$GLOBALS['params'] = array('notify' => '<b>joe</b>@example.test');
+settings_request(array('notify' => '<b>joe</b>@example.test'));
 pin('a tag is not quietly deleted out of one either', '<b>joe</b>@example.test', osc_settings_sanitize($fields['notify']));
 pin(
     'it is refused too',
@@ -867,6 +758,7 @@ pin('a malformed email is rejected', 'Notify is not a valid email address', osc_
 // An optional field left blank has nothing to check; rejecting it would make every
 // optional field on the page required by accident.
 pin('an optional field left empty passes', null, osc_settings_validate($fields['notify'], ''));
+pin('an empty address is valid unless it is required', array(true, false, false), array(osc_validate_url(''), osc_validate_url('', true), osc_validate_url('not a url')));
 
 harness_section('a custom validator and a custom sanitiser');
 SettingsPageRegistry::getInstance()->register('cust', array(
@@ -878,25 +770,19 @@ SettingsPageRegistry::getInstance()->register('cust', array(
     ),
 ));
 $cust = SettingsPageRegistry::getInstance()->fields('cust');
-$GLOBALS['params'] = array('slug' => 'My Slug');
+settings_request(array('slug' => 'My Slug'));
 pin('the field sanitiser runs instead of the type default', 'my-slug', osc_settings_sanitize($cust['slug']));
 pin('the field validator runs', 'Slug is too long', osc_settings_validate($cust['slug'], 'aaaaaaaaaa'));
 
 harness_section('which fields the save path purifies');
 // Declared text is stripped to plain text before anything else sees it -- the field's own
 // sanitiser included, so a callback like the slug one above is handed text and not markup.
-$GLOBALS['purified'] = array();
-$GLOBALS['params']   = array('slug' => 'My Slug');
-osc_settings_sanitize($cust['slug']);
-pin('a text field goes through the shared text sanitiser', array('My Slug'), $GLOBALS['purified']);
-$GLOBALS['purified'] = array();
-$GLOBALS['params']   = array('api_key' => 'sk-live-9f2a', 'batch' => '4', 'notify' => 'a@b.com');
-osc_settings_sanitize($fields['api_key']);
-osc_settings_sanitize($fields['batch']);
-osc_settings_sanitize($fields['notify']);
+settings_request(array('slug' => 'My <script>x</script>Slug'));
+pin('a text field goes through the shared text sanitiser', 'my-slug', osc_settings_sanitize($cust['slug']));
+settings_request(array('api_key' => 'sk<b>-live</b>', 'batch' => '4', 'notify' => '<b>a</b>@b.com'));
 // A secret may legitimately contain anything, and a number or an address is already
 // narrowed by its own type. Purifying those would take characters out for no gain.
-pin('a secret, a number and an email do not', array(), $GLOBALS['purified']);
+pin('a secret, a number and an email do not', array('sk<b>-live</b>', 4, '<b>a</b>@b.com'), array_map('osc_settings_sanitize', array($fields['api_key'], $fields['batch'], $fields['notify'])));
 
 SettingsPageRegistry::getInstance()->register('typed', array(
     'title'  => 'Typed',
@@ -905,14 +791,11 @@ SettingsPageRegistry::getInstance()->register('typed', array(
         array('name' => 'shade', 'type' => 'color'),
     ),
 ));
-$typedFields         = SettingsPageRegistry::getInstance()->fields('typed');
-$GLOBALS['purified'] = array();
-$GLOBALS['params']   = array('phone' => '+1 555 0100', 'shade' => '#ff8800');
-osc_settings_sanitize($typedFields['phone']);
-osc_settings_sanitize($typedFields['shade']);
+$typedFields = SettingsPageRegistry::getInstance()->fields('typed');
+settings_request(array('phone' => '+1 <script>x</script>555 0100', 'shade' => '<b>#ff8800</b>'));
 // Neither control filters what is typed into it, and neither type has a sanitiser of its
 // own, so without this they store less filtered than the text field beside them.
-pin('a tel and a color are purified like text', array('+1 555 0100', '#ff8800'), $GLOBALS['purified']);
+pin('a tel and a color are purified like text', array('+1 555 0100', '#ff8800'), array(osc_settings_sanitize($typedFields['phone']), osc_settings_sanitize($typedFields['shade'])));
 
 SettingsPageRegistry::getInstance()->register('raw', array(
     'title'  => 'Raw',
@@ -921,61 +804,63 @@ SettingsPageRegistry::getInstance()->register('raw', array(
         array('name' => 'title', 'type' => 'text'),
     ),
 ));
-$rawFields           = SettingsPageRegistry::getInstance()->fields('raw');
-$GLOBALS['purified'] = array();
-$GLOBALS['params']   = array('body' => '<p>kept</p>', 'title' => '<p>stripped</p>');
-osc_settings_sanitize($rawFields['body']);
-pin('a field declaring purify => false is not sent through it', array(), $GLOBALS['purified']);
-osc_settings_sanitize($rawFields['title']);
-pin('while the field beside it still is', array('<p>stripped</p>'), $GLOBALS['purified']);
+$rawFields = SettingsPageRegistry::getInstance()->fields('raw');
+settings_request(array('body' => '<p>kept</p>', 'title' => '<p>stripped</p>'));
+pin('a field declaring purify => false is not sent through it', '<p>kept</p>', osc_settings_sanitize($rawFields['body']));
+pin('while the field beside it still is', 'stripped', osc_settings_sanitize($rawFields['title']));
 
 harness_section('saving');
-$GLOBALS['params'] = array('api_key' => 'k', 'batch' => '25', 'mode' => 'live', 'verbose' => '1', 'notify' => 'a@b.com');
+settings_request(array('api_key' => 'k', 'batch' => '25', 'mode' => 'live', 'verbose' => '1', 'notify' => 'a@b.com'));
 $result = osc_settings_save('myplugin');
 pin('a good submission reports no errors', 0, count($result['errors']));
 pin('and writes every field', 5, $result['updated']);
-pin('into the page section', '25', $GLOBALS['preferences']['myplugin/batch']);
-pin('a checkbox stores 1', '1', $GLOBALS['preferences']['myplugin/verbose']);
+pin('into the page section', '25', settings_stored('myplugin')['batch']);
+pin('a checkbox stores 1', '1', settings_stored('myplugin')['verbose']);
 
-$GLOBALS['preferences'] = array();
-$GLOBALS['params'] = array('api_key' => '', 'batch' => '900', 'mode' => 'live', 'notify' => '');
+settings_clear();
+settings_request(array('api_key' => '', 'batch' => '900', 'mode' => 'live', 'notify' => ''));
 $result = osc_settings_save('myplugin');
 pin('a bad submission reports every error', 2, count($result['errors']));
 // Half a saved page is worse than a rejected one: the half that landed is invisible.
-pin('and writes nothing at all', 0, count($GLOBALS['preferences']));
+pin('and writes nothing at all', 0, count(settings_stored('myplugin')));
 pin('while handing back what was submitted', 900, $result['values']['batch']);
 
 harness_section('reading back');
-$GLOBALS['params'] = array('api_key' => 'k', 'batch' => '25', 'mode' => 'live', 'verbose' => '1', 'notify' => 'a@b.com');
+settings_request(array('api_key' => 'k', 'batch' => '25', 'mode' => 'live', 'verbose' => '1', 'notify' => 'a@b.com'));
 osc_settings_save('myplugin');
 pin('a number reads back as a number', 25, osc_settings_value('myplugin', 'batch'));
 pin('a checkbox reads back as a bool', true, osc_settings_value('myplugin', 'verbose'));
-$GLOBALS['params']['verbose'] = '';
+settings_request(array('api_key' => 'k', 'batch' => '25', 'mode' => 'live', 'verbose' => '', 'notify' => 'a@b.com'));
 osc_settings_save('myplugin');
 pin('and an unticked one as false', false, osc_settings_value('myplugin', 'verbose'));
 
 harness_section('the menu entry');
-$GLOBALS['menu'] = array();
-osc_settings_menu_init();
-$ids = array_column($GLOBALS['menu'], 3);
-check('a page that asked for a menu gets one', in_array('settings-page-myplugin', $ids, true), implode(',', $ids));
+/** The entries of a fresh Plugins and Appearance menu: section => ids. */
+$menu = static function (?callable $late = null): array {
+    test_instance(AdminMenu::class, null);
+    AdminMenu::getInstance()->add_menu('Plugins', '#', 'plugins', 'administrator');
+    AdminMenu::getInstance()->add_menu('Appearance', '#', 'appearance', 'administrator');
+    osc_settings_menu_init();
+    if ($late !== null) {
+        $late();
+    }
+
+    return array_map(static fn (array $section): array => array_keys($section['sub'] ?? array()), AdminMenu::getInstance()->get_array_menu());
+};
+$ids = $menu();
+check('a page that asked for a menu gets one', in_array('settings-page-myplugin', $ids['plugins'], true), json_encode($ids));
 // A page reached from a plugin's own link should not also plant an entry nobody asked for.
 SettingsPageRegistry::getInstance()->register('hidden', array(
     'title'  => 'Hidden',
     'menu'   => '',
     'fields' => array(array('name' => 'a')),
 ));
-$GLOBALS['menu'] = array();
-osc_settings_menu_init();
-$ids = array_column($GLOBALS['menu'], 3);
-check('a page that asked for none does not', !in_array('settings-page-hidden', $ids, true), implode(',', $ids));
+$ids = $menu();
+check('a page that asked for none does not', !in_array('settings-page-hidden', array_merge(...array_values($ids)), true), json_encode($ids));
 // The default belongs under Plugins: that is where a plugin's own settings live.
-$entry = array_values(array_filter($GLOBALS['menu'], static fn ($m) => $m[3] === 'settings-page-cust'));
-pin('a page that named no section lands under Plugins', 'plugins', $entry[0][0] ?? '');
+check('a page that named no section lands under Plugins', in_array('settings-page-cust', $ids['plugins'], true), json_encode($ids));
 // A theme's functions.php loads after admin_menu_init has run, so a late page gets its entry at once.
-$GLOBALS['menu'] = array();
-osc_register_settings_page('late', array('title' => 'Late', 'menu' => 'appearance', 'fields' => array(array('name' => 'a'))));
-$ids = array_column($GLOBALS['menu'], 3);
-check('a page declared after the menu was built still gets its entry', in_array('settings-page-late', $ids, true), implode(',', $ids));
+$ids = $menu(static fn () => osc_register_settings_page('late', array('title' => 'Late', 'menu' => 'appearance', 'fields' => array(array('name' => 'a')))));
+check('a page declared after the menu was built still gets its entry', in_array('settings-page-late', $ids['appearance'], true), json_encode($ids));
 
 exit(harness_result());

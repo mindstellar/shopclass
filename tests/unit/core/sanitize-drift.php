@@ -28,10 +28,7 @@
  * Usage: php tests/unit/core/sanitize-drift.php
  */
 
-define('ABS_PATH', dirname(__DIR__, 3) . '/');
-
-require ABS_PATH . 'oc-includes/vendor/autoload.php';
-require_once ABS_PATH . 'oc-includes/osclass/helpers/hSanitize.php';
+require_once __DIR__ . '/../../lib/boot.php';
 require_once __DIR__ . '/../../lib/harness.php';
 
 use mindstellar\utility\Escape;
@@ -61,13 +58,7 @@ foreach (array(
 
 harness_section('osc_is_username_blacklisted()');
 
-require_once ABS_PATH . 'oc-includes/osclass/helpers/hSecurity.php';
-
-$GLOBALS['blacklist'] = 'admin,user';
-function osc_username_blacklist()
-{
-    return $GLOBALS['blacklist'];
-}
+osc_set_preference('username_blacklist', 'admin,user');
 
 check('exact entry is blocked', osc_is_username_blacklisted('admin'));
 check('entry inside a name is blocked', osc_is_username_blacklisted('superadmin2'));
@@ -76,27 +67,14 @@ check('underscored look-alike is blocked', osc_is_username_blacklisted('us_er'))
 check('digits-only name is blocked', osc_is_username_blacklisted('12345'));
 check('an unrelated name passes', !osc_is_username_blacklisted('john.doe'));
 
-$GLOBALS['blacklist'] = 'admin, user,';
+osc_set_preference('username_blacklist', 'admin, user,');
 check('a trailing comma does not block every name', !osc_is_username_blacklisted('john.doe'));
 check('a spaced entry still blocks', osc_is_username_blacklisted('user1'));
 
-$GLOBALS['blacklist'] = '';
+osc_set_preference('username_blacklist', '');
 check('an empty blacklist blocks nothing', !osc_is_username_blacklisted('john.doe'));
 
 harness_section('osc_sanitize_* helpers give the same output as Sanitize');
-
-if (!function_exists('osc_apply_filter')) {
-    function osc_apply_filter($hook, $content = '', ...$args)
-    {
-        return $content;
-    }
-}
-if (!function_exists('osc_current_user_locale')) {
-    function osc_current_user_locale()
-    {
-        return 'en_US';
-    }
-}
 
 $sanitize = new Sanitize();
 $cases    = array(

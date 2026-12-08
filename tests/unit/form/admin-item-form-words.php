@@ -11,25 +11,17 @@
 /**
  * The admin listing form shows the words saved for the built-in fields: labels, help and
  * placeholders, in classifieds and shop mode, escaped, and today's wording when none are saved.
- * Renders items/frm.php through the stand-ins of tests/unit/admin/admin-editor-fields.php.
+ * DB-backed: the words are a real setting, and items/frm.php is drawn by tests/lib/editor-screens.php.
  *
  * Usage: php tests/unit/form/admin-item-form-words.php
  */
 
-if (PHP_SAPI === 'cli' && isset($argv[1]) && $argv[1] !== '') {
-    // Child: serve the saved words from the environment, then draw the screen.
-    $json = (string) getenv('OSC_TEST_FORM_JSON');
-    if (!function_exists('osc_get_preference')) {
-        function osc_get_preference($key)
-        {
-            return $key === 'form_listing' ? (string) getenv('OSC_TEST_FORM_JSON') : '';
-        }
-    }
-    require __DIR__ . '/../admin/admin-editor-fields.php';
-    exit(0);
-}
+define('OC_ADMIN', true);
 
-require_once __DIR__ . '/../../lib/harness.php';
+require_once __DIR__ . '/../../lib/editor-screens.php';
+
+const WORDS_DB = 'osc_admin_item_form_words';
+editor_database(WORDS_DB);
 
 $names = array('title', 'description', 'price', 'photos', 'location', 'contact_name', 'contact_email', 'contact_phone');
 $words = array();
@@ -39,9 +31,9 @@ foreach ($names as $name) {
 $saved = (string) json_encode(array('v' => 1, 'fields' => array_map(static fn ($w) => array('locale' => $w), $words)));
 
 $draw = static function (string $screen, string $json): string {
-    $cmd = 'OSC_TEST_FORM_JSON=' . escapeshellarg($json) . ' ' . escapeshellarg(PHP_BINARY) . ' ' . escapeshellarg(__FILE__) . ' ' . escapeshellarg($screen) . ' 2>&1';
+    osc_set_preference('form_listing', $json);
 
-    return (string) shell_exec($cmd);
+    return editor_screen(WORDS_DB, $screen);
 };
 
 foreach (array('item-add' => 'classifieds', 'item-add-shop' => 'shop') as $screen => $mode) {

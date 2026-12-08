@@ -15,6 +15,7 @@
  * Usage: php tests/models/form/form-settings.php
  */
 
+require_once __DIR__ . '/../../lib/boot.php';
 require_once __DIR__ . '/../../lib/harness.php';
 require_once __DIR__ . '/../../lib/api-admin-kit.php';
 
@@ -30,13 +31,6 @@ use mindstellar\listing\form\ListingFormPrinter;
 use mindstellar\utility\Sanitize;
 
 $admin = api_admin_boot('osc_models_form_store');
-require_once ABS_PATH . 'oc-includes/osclass/helpers/hSettings.php';
-require_once ABS_PATH . 'oc-includes/osclass/helpers/hAdminUi.php';
-require_once ABS_PATH . 'oc-includes/osclass/helpers/hPlugins.php';
-require_once ABS_PATH . 'oc-includes/osclass/helpers/hWidgets.php';
-require_once ABS_PATH . 'oc-includes/osclass/helpers/hFields.php';
-require_once ABS_PATH . 'oc-includes/osclass/helpers/hForms.php';
-require_once ABS_PATH . 'oc-includes/osclass/helpers/hItems.php';
 
 $p = DB_TABLE_PREFIX;
 seed_locale($admin);

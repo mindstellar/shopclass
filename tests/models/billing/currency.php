@@ -28,6 +28,7 @@
  *         php tests/run-models.php currency      (as part of the suite)
  */
 
+require_once __DIR__ . '/../../lib/boot.php';
 require_once __DIR__ . '/../../lib/scratchdb.php';
 require_once __DIR__ . '/../../lib/harness.php';
 
@@ -180,18 +181,9 @@ pin('after a reset the new value is read', 'Renamed', $model->findByPrimaryKey('
  * ------------------------------------------------------------------------- */
 harness_section('Currency decimals');
 
-require_once ABS_PATH . 'oc-includes/osclass/helpers/hHttpCache.php';
-
 use mindstellar\currency\CurrencyCode;
 use mindstellar\currency\CurrencyService;
 use mindstellar\exception\InvalidException;
-
-if (!function_exists('_m')) {
-    function _m(string $text): string
-    {
-        return $text;
-    }
-}
 
 pin('ISO digits: JPY 0, KWD 3, USD 2, lower case ok', [0, 3, 2, 0], [CurrencyCode::decimals('JPY'), CurrencyCode::decimals('KWD'), CurrencyCode::decimals('USD'), CurrencyCode::decimals('jpy')]);
 
@@ -223,15 +215,12 @@ $service->update('USD', null, null, 4);
 pin('an update stores new decimals', 4, $service->decimals('USD'));
 $service->update('USD', 'Renamed dollar', null);
 pin('an update without decimals keeps them', 4, $service->decimals('USD'));
-if (!function_exists('_osc_user_locale_row')) {
-    function _osc_user_locale_row(): array
-    {
-        return ['s_thousands_sep' => ',', 's_dec_point' => '.', 's_currency_format' => '{CURRENCY}{NUMBER}', 'pk_c_code' => 'en_US'];
-    }
-}
+seed_locale($admin);
+$admin->query('UPDATE ' . DB_TABLE_PREFIX . "t_locale SET s_thousands_sep = ','");
+osc_invalidate_locale_cache();
 pin(
     'orders show JPY and KWD with their own decimals',
-    [\mindstellar\currency\Money::display(1234500000, '¥', 0), \mindstellar\currency\Money::display(1234567000, 'KD', 3)],
+    ['1,235 ¥', '1,234.567 KD'],
     [$service->money(1234500000, 'JPY'), $service->money(1234567000, 'KWD')]
 );
 

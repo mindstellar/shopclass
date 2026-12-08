@@ -18,9 +18,11 @@
  * DB-backed. Usage: php tests/unit/content/menu-service.php
  */
 
-require_once __DIR__ . '/../../lib/scratchdb.php';
+define('WEB_PATH', 'https://shop.test/sub/');
+define('REL_WEB_URL', '/sub/');
+
 require_once __DIR__ . '/../../lib/api-boot.php';
-require_once __DIR__ . '/../../lib/stubs.php';
+require_once __DIR__ . '/../../lib/scratchdb.php';
 
 use mindstellar\menu\MenuService;
 
@@ -120,7 +122,7 @@ pin('nested, disabled branch skipped with its children', [
         ['label' => 'Cars', 'url' => '/c/' . $cars],
         ['label' => 'About us', 'url' => '//about'],
     ]],
-    ['label' => 'Only English', 'url' => '/x'],
+    ['label' => 'Only English', 'url' => 'https://shop.test/x'],
 ], $menus->resolve('top', 'en_US'));
 $de = $menus->resolve('top', 'de_DE');
 pin('German: a category falls back to its own translated name', 'Autos', $de[0]['children'][0]['label']);
@@ -129,7 +131,7 @@ pin('German: a link falls back to the default language label', 'Only English', $
 
 $admin->query('UPDATE ' . DB_TABLE_PREFIX . 't_category SET b_enabled = 0 WHERE pk_i_id = ' . $motors);
 \mindstellar\cache\CacheGroup::changed('category');
-pin('a category switched off later is skipped with its children', [['label' => 'Only English', 'url' => '/x']], $menus->resolve('top', 'en_US'));
+pin('a category switched off later is skipped with its children', [['label' => 'Only English', 'url' => 'https://shop.test/x']], $menus->resolve('top', 'en_US'));
 $admin->query('UPDATE ' . DB_TABLE_PREFIX . 't_category SET b_enabled = 1 WHERE pk_i_id = ' . $motors);
 $admin->query('DELETE FROM ' . DB_TABLE_PREFIX . 't_pages WHERE pk_i_id = ' . $about);
 \mindstellar\cache\CacheGroup::changed('category');
@@ -227,7 +229,6 @@ $counting = new class () extends \mindstellar\cache\MemoryCache {
         return parent::get($key, $found);
     }
 };
-require_once __DIR__ . '/../../lib/cache-swap.php';
 $before = test_cache_swap($counting);
 $bi->resolve('main', 'en_US');
 pin('a default of built-in pages and links is resolved with no cache read', 0, $counting->reads);
@@ -246,32 +247,13 @@ pin('a switch to a theme that declares nothing drops the stored copy', null, $bi
 
 pin('without the theme, main is the top categories again', [['type' => 'category', 'ref' => $motors]], $bi->automaticItems('main'));
 
-$themesDir = sys_get_temp_dir() . '/menu-themes-' . getmypid() . '/';
-mkdir($themesDir . 'sample', 0777, true);
-file_put_contents($themesDir . 'sample/functions.php', "<?php\nPlugins::addHook('init', 'menu_test_sample_places');\nfunction menu_test_sample_places() {\n    mindstellar\\theme\\ThemeSupports::getInstance()->add('menus', ['main' => ['label' => 'Header', 'default' => [['type' => 'builtin', 'ref' => 'home']]]]);\n}\n");
-register_shutdown_function(static function () use ($themesDir): void {
-    @unlink($themesDir . 'sample/functions.php');
-    @rmdir($themesDir . 'sample');
-    @rmdir($themesDir);
-});
-if (!function_exists('osc_themes_path')) {
-    function osc_themes_path()
-    {
-        return $GLOBALS['themesDir'];
-    }
-}
+mkdir(osc_themes_path() . 'sample');
+file_put_contents(osc_themes_path() . 'sample/functions.php', "<?php\nPlugins::addHook('init', 'menu_test_sample_places');\nfunction menu_test_sample_places() {\n    mindstellar\\theme\\ThemeSupports::getInstance()->add('menus', ['main' => ['label' => 'Header', 'default' => [['type' => 'builtin', 'ref' => 'home']]]]);\n}\n");
 MenuService::syncForTheme('sample');
 $support->reset();
 pin('activating a theme stores its declared places at once', ['Home'], array_column($bi->resolve('main', 'en_US'), 'label'));
 
 harness_section('site links');
-define('WEB_PATH', 'https://shop.test/sub/');
-if (!function_exists('osc_base_url')) {
-    function osc_base_url(): string
-    {
-        return WEB_PATH;
-    }
-}
 pin('a full URL on this site is stored as a path', [[], '/sub/contact?x=1'], [$menus->save('top', [$link('Ours', WEB_PATH . 'contact?x=1')]), $menus->load('top')['items'][0]['url']]);
 pin('and drawn as a full URL again', 'https://shop.test/sub/contact?x=1', $menus->resolve('top', 'en_US')[0]['url']);
 pin('another site\'s URL stays as typed', [[], 'https://elsewhere.test/a'], [$menus->save('top', [$link('Theirs', 'https://elsewhere.test/a')]), $menus->load('top')['items'][0]['url']]);

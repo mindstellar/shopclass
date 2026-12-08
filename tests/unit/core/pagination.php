@@ -19,16 +19,8 @@
  * and an out-of-range page is clamped.  Usage:  php tests/unit/core/pagination.php
  */
 
-require_once __DIR__ . '/../../../oc-includes/vendor/autoload.php';
-require_once __DIR__ . '/../../../oc-includes/osclass/classes/Pagination.php';
+require_once __DIR__ . '/../../lib/boot.php';
 require_once __DIR__ . '/../../lib/harness.php';
-
-// Pagination's render methods call these osclass helpers; stub them DB-/bootstrap-free.
-require_once __DIR__ . '/../../lib/stubs.php';
-
-$GLOBALS['okCount']    = 0;
-$GLOBALS['failCount']  = 0;
-$GLOBALS['failLabels'] = array();
 
 /** Render markup for a pageCount + 0-based selected page (matches the helper convention). */
 function paginate(int $pageCount, int $selected0, array $extra = array()): string

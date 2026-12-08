@@ -17,6 +17,7 @@
  *         php tests/run-models.php resource-merge
  */
 
+require_once __DIR__ . '/../../lib/boot.php';
 require_once __DIR__ . '/../../lib/scratchdb.php';
 require_once __DIR__ . '/../../lib/harness.php';
 
@@ -27,47 +28,6 @@ use mindstellar\storage\ResourceLocator;
 $admin = scratchdb_session('osc_models_resource_merge');
 $p     = DB_TABLE_PREFIX;
 $conn  = Connection::getInstance();
-require_once __DIR__ . '/../../lib/stubs.php';
-if (!function_exists('osc_plugins_path')) {
-    function osc_plugins_path()
-    {
-        return ABS_PATH . 'oc-content/plugins/';
-    }
-}
-if (!function_exists('osc_base_path')) {
-    function osc_base_path()
-    {
-        return ABS_PATH;
-    }
-}
-if (!function_exists('osc_base_url')) {
-    function osc_base_url()
-    {
-        return 'https://example.test/';
-    }
-}
-if (!function_exists('osc_cache_get')) {
-    function osc_cache_get($key, &$found = null)
-    {
-        $found = false;
-
-        return false;
-    }
-    function osc_cache_set($key, $value, $ttl = 0)
-    {
-        return true;
-    }
-    function osc_cache_delete($key)
-    {
-        return true;
-    }
-}
-if (!defined('OSC_CACHE_TTL')) {
-    define('OSC_CACHE_TTL', 60);
-}
-require_once ABS_PATH . 'oc-includes/osclass/helpers/hStorage.php';
-require_once ABS_PATH . 'oc-includes/osclass/helpers/hResources.php';
-require_once ABS_PATH . 'oc-includes/osclass/helpers/hItems.php';
 
 $migrate = static fn () => (require ABS_PATH . 'oc-includes/osclass/installer/migrations/0071_item_photos_to_resource.php')->up($conn);
 $count   = static fn (string $sql): int => (int) $admin->query($sql)->fetch_row()[0];

@@ -14,6 +14,7 @@
  * Usage: php tests/models/form/field-editor-builder.php
  */
 
+require_once __DIR__ . '/../../lib/boot.php';
 require_once __DIR__ . '/../../lib/harness.php';
 require_once __DIR__ . '/../../lib/api-admin-kit.php';
 
@@ -25,9 +26,6 @@ use mindstellar\admin\ajax\AjaxRegistry;
 use mindstellar\admin\ajax\FieldAjax;
 
 $admin = api_admin_boot('osc_models_field_editor_builder');
-foreach (array('hSettings', 'hAdminUi', 'hPlugins', 'hWidgets', 'hFields', 'hForms', 'hItems') as $helper) {
-    require_once ABS_PATH . 'oc-includes/osclass/helpers/' . $helper . '.php';
-}
 $p = DB_TABLE_PREFIX;
 $en = seed_locale($admin);
 seed_locale($admin, 'fr_FR', 'French');
@@ -35,31 +33,6 @@ Preference::getInstance()->set('language', $en);
 scratchdb_forget_cache();
 osc_reset_preferences();
 osc_set_preference('admin_language', 'en_US');
-
-if (!function_exists('osc_admin_base_url')) {
-    function osc_admin_base_url($index = false)
-    {
-        return 'http://test.example/oc-admin/' . ($index ? 'index.php' : '');
-    }
-}
-if (!function_exists('osc_current_admin_theme_path')) {
-    function osc_current_admin_theme_path($file = '')
-    {
-        require ABS_PATH . 'oc-admin/themes/modern/' . $file;
-    }
-}
-if (!function_exists('_e')) {
-    function _e($text)
-    {
-        echo __($text);
-    }
-}
-if (!function_exists('_n')) {
-    function _n($one, $many, $count)
-    {
-        return $count == 1 ? $one : $many;
-    }
-}
 
 /** A controller that records the view instead of printing a page. */
 final class FieldEditorRecorder extends CAdminAjax

@@ -17,30 +17,11 @@
  * Usage: php tests/unit/media/image-orient.php
  */
 
-define('ABS_PATH', dirname(__DIR__, 3) . '/');
-
-require ABS_PATH . 'oc-includes/vendor/autoload.php';
+require_once __DIR__ . '/../../lib/boot.php';
 require_once __DIR__ . '/../../lib/harness.php';
-require_once __DIR__ . '/../../lib/stubs.php';
+require_once __DIR__ . '/../../lib/image-engine.php';
 
-$GLOBALS['imagick'] = false;
-function osc_use_imagick()
-{
-    return $GLOBALS['imagick'];
-}
-
-function osc_force_aspect_image()
-{
-    return false;
-}
-
-if (!function_exists('osc_get_preference')) {
-    function osc_get_preference($key, $section = 'osclass')
-    {
-        return '';
-    }
-}
-
+test_image_engine(false);
 // Child run: open a JPEG on a PHP started without exif_read_data().
 if (($argv[1] ?? '') === '--open') {
     $img = ImageProcessing::fromFile($argv[2])->autoRotate();
@@ -128,7 +109,7 @@ if (extension_loaded('imagick')) {
     $engines['Imagick'] = true;
 }
 foreach ($engines as $engine => $imagick) {
-    $GLOBALS['imagick'] = $imagick;
+    test_image_engine($imagick);
     pin($engine . ' prints a PNG', "\x89PNG", $shown($png));
     pin($engine . ' prints a JPEG', "\xff\xd8\xff", substr($shown($phone), 0, 3));
     if (ImageProcessing::canWriteWebp($imagick)) {

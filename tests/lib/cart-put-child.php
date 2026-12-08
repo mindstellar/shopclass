@@ -15,6 +15,7 @@
  * Usage:  php tests/lib/cart-put-child.php <database> <user id> <variant id>
  */
 
+require_once __DIR__ . '/boot.php';
 require_once __DIR__ . '/scratchdb.php';
 require_once __DIR__ . '/api-admin-kit.php';
 

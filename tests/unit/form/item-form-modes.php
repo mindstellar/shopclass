@@ -15,116 +15,25 @@
  * DB-free.  Usage: php tests/unit/form/item-form-modes.php
  */
 
-error_reporting(E_ALL & ~E_DEPRECATED);
-
-define('ABS_PATH', dirname(__DIR__, 3) . '/');
-
-require_once ABS_PATH . 'oc-includes/vendor/autoload.php';
+require_once __DIR__ . '/../../lib/boot.php';
 require_once __DIR__ . '/../../lib/harness.php';
-require_once ABS_PATH . 'oc-includes/osclass/helpers/hSanitize.php';
-require_once __DIR__ . '/../../lib/stubs.php';
-require_once ABS_PATH . 'oc-includes/osclass/helpers/hFields.php';
-require_once __DIR__ . '/../../lib/listing-form-stubs.php';
 
-$GLOBALS['words']  = array();
-$GLOBALS['modes']  = array();
-$GLOBALS['errors'] = array();
+View::getInstance()->_exportVariableToView('item', array(
+    'pk_i_id'         => '2',
+    's_secret'        => 's',
+    's_contact_name'  => 'Ann',
+    's_contact_email' => 'ann@example.test',
+    's_contact_phone' => '555',
+    'i_price'         => null,
+));
+View::getInstance()->_exportVariableToView('resources', array());
 
-function osc_item_id(): int
-{
-    return 2;
-}
-function osc_item_secret(): string
-{
-    return 's';
-}
-function osc_form_error(string $pointer): string
-{
-    return $GLOBALS['errors'][$pointer] ?? '';
-}
-function osc_item(): array
-{
-    return array('s_contact_name' => 'Ann', 's_contact_email' => 'ann@example.test', 's_contact_phone' => '555', 'i_price' => null);
-}
-function osc_max_characters_per_title(): int
-{
-    return 80;
-}
-function osc_is_edit_page(): bool
-{
-    return false;
-}
-function osc_current_user_locale(): string
-{
-    return 'en_US';
-}
-function osc_is_web_user_logged_in(): bool
-{
-    return false;
-}
-function osc_prepare_price($price, $currency = null)
-{
-    return $price;
-}
-function osc_get_locales(): array
-{
-    return array(array('pk_c_code' => 'en_US', 's_name' => 'English'));
-}
-class Session
-{
-    public static function getInstance(): self
-    {
-        return new self();
-    }
-
-    public function _getForm($key)
-    {
-        return '';
-    }
-}
-
-function _e($text)
-{
-    echo $text;
-}
-function osc_keep_original_image(): bool
-{
-    return false;
-}
-function osc_normal_dimensions(): string
-{
-    return '640x480';
-}
-function osc_enqueue_script($name)
-{
-}
-function osc_enqueue_style($name)
-{
-}
-function osc_get_item_resources(): array
-{
-    return array();
-}
-function osc_allowed_extension(): string
-{
-    return 'jpg,png';
-}
-function osc_max_size_kb(): int
-{
-    return 1024;
-}
-function osc_item_user_id()
-{
-    return 0;
-}
-function osc_max_images_for_user($id): int
-{
-    return 5;
-}
-function osc_base_url($raw = false)
-{
-    return 'https://example.test/';
-}
+/** Save the listing form with these modes, as field => mode; the others stay Optional. */
+$modes = static function (array $modes): void {
+    $fields = array_map(static fn (string $mode): array => array('mode' => $mode), $modes + array('price' => 'optional', 'photos' => 'optional'));
+    osc_set_preference('form_listing', (string) json_encode(array('v' => 1, 'fields' => $fields)));
+};
+$modes(array());
 
 $capture = static function (callable $fn): string {
     ob_start();
@@ -143,18 +52,18 @@ $forms = array(
 harness_section('Off prints nothing');
 foreach ($forms as $name => $draw) {
     check($name . ' prints something when Optional', $capture($draw) !== '');
-    $GLOBALS['modes'] = array(str_replace('ajax_', '', $name) => 'off');
+    $modes(array(str_replace('ajax_', '', $name) => 'off'));
     check($name . ' prints nothing when Off', $capture($draw) === '');
-    $GLOBALS['modes'] = array();
+    $modes(array());
 }
-$GLOBALS['modes'] = array('contact_phone' => 'off');
+$modes(array('contact_phone' => 'off'));
 check('Off phone leaves the name alone', $capture($forms['contact_name']) !== '');
-$GLOBALS['modes'] = array();
+$modes(array());
 
 harness_section('Required');
-$GLOBALS['modes'] = array('contact_phone' => 'required');
+$modes(array('contact_phone' => 'required'));
 check('a required phone asks the browser', str_contains($capture($forms['contact_phone']), 'required="required"'));
-$GLOBALS['modes'] = array();
+$modes(array());
 check('an optional phone does not ask', !str_contains($capture($forms['contact_phone']), 'required'));
 
 exit(harness_result());

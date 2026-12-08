@@ -16,8 +16,13 @@
  * DB-backed.  Usage: php tests/unit/admin/admin-demo-lock.php
  */
 
+define('OC_ADMIN', true);
+
+require_once __DIR__ . '/../../lib/boot.php';
 require_once __DIR__ . '/../../lib/harness.php';
 require_once __DIR__ . '/../../lib/api-admin-kit.php';
+require_once __DIR__ . '/../../lib/stops-at-redirect.php';
+require_once __DIR__ . '/../../lib/admin-shell.php';
 
 use mindstellar\billing\Order;
 use mindstellar\billing\OrderStore;
@@ -29,104 +34,16 @@ $p     = DB_TABLE_PREFIX;
 seed_locale($admin);
 seed_currency($admin);
 $tom = seed_user($admin, 'tom', 'tom@example.test');
-foreach (['language' => 'en_US', 'currency' => 'USD', 'billing_enabled' => '1', 'billing_currency' => 'USD', 'site_mode' => 'shop'] as $k => $v) {
-    Preference::getInstance()->set($k, $v);
+foreach (['language' => 'en_US', 'currency' => 'USD', 'billing_enabled' => '1', 'billing_currency' => 'USD', 'site_mode' => 'shop', 'version' => OSCLASS_VERSION, 'admin_theme' => 'modern'] as $k => $v) {
+    osc_set_preference($k, $v);
 }
-scratchdb_forget_cache();
-osc_reset_preferences();
+$adminId = api_admin_seed_admin($admin, 'root');
+test_sign_in_admin($adminId);
 
-foreach (['_e' => 'echo $key;', '_n' => 'return $key;'] as $fn => $body) {
-    if (!function_exists($fn)) {
-        eval('function ' . $fn . '($key, $plural = "", $n = 0) { ' . $body . ' }');
-    }
-}
-foreach ([
-    'osc_admin_base_url'           => 'return "https://example.test/oc-admin/" . (func_get_args() !== [] && func_get_arg(0) ? "index.php" : "");',
-    'osc_current_admin_locale'     => 'return "en_US";',
-    'osc_current_admin_theme_path' => 'return "";',
-    'osc_add_admin_submenu_page'   => 'return null;',
-    'osc_locale_dec_point'         => 'return ".";',
-    'osc_logged_admin_id'          => 'return 1;',
-] as $fn => $body) {
-    if (!function_exists($fn)) {
-        eval('function ' . $fn . '(...$a) { ' . $body . ' }');
-    }
-}
-foreach (['error', 'ok', 'warning', 'info'] as $kind) {
-    if (!function_exists('osc_add_flash_' . $kind . '_message')) {
-        eval('function osc_add_flash_' . $kind . '_message($msg, $section = "pubMessages") {'
-             . '$GLOBALS["flashes"][] = "' . $kind . ':" . $msg; }');
-    }
-}
-require_once ABS_PATH . 'oc-includes/osclass/helpers/hSanitize.php';
-require_once ABS_PATH . 'oc-includes/osclass/helpers/hValidate.php';
-require_once ABS_PATH . 'oc-includes/osclass/helpers/hSettings.php';
-require_once ABS_PATH . 'oc-includes/osclass/helpers/hUtils.php';
-
-/** The base controller, stubbed: redirects are recorded and nothing is drawn. */
-class AdminSecBaseModel
+/** One posted request to $class, with a valid CSRF token; returns the messages. */
+function drive(string $class, string $page, string $action, array $fields): array
 {
-    protected $action;
-
-    protected $page;
-
-    public function doModel()
-    {
-    }
-
-    public function isModerator()
-    {
-        return false;
-    }
-
-    public function redirectTo($url, $code = null)
-    {
-        $GLOBALS['redirects'][] = $url;
-    }
-
-    public function _exportVariableToView($key, $value)
-    {
-    }
-
-    public function doView($view)
-    {
-        $GLOBALS['drawn'][] = $view;
-    }
-
-    /** The real guard's body: Demo decides, its message is flashed. */
-    protected function refuseOnDemo($redirectUrl = null)
-    {
-        if (!Demo::active()) {
-            return false;
-        }
-        osc_add_flash_warning_message(Demo::message(), 'admin');
-        $this->redirectTo($redirectUrl ?? osc_admin_base_url(true));
-
-        return true;
-    }
-}
-
-/** One posted request to $class, with a valid CSRF token; returns the flashes. */
-function drive(string $class, string $action, array $fields): array
-{
-    $csrf  = new \mindstellar\security\Csrf();
-    $_GET  = [];
-    $_POST = $_REQUEST = $fields + ['action' => $action, 'CSRFName' => $csrf->getCsrfTokenName(), 'CSRFToken' => $csrf->getCsrfTokenValue()];
-    Params::init();
-    $GLOBALS['flashes']   = [];
-    $GLOBALS['redirects'] = [];
-    $controller = (new ReflectionClass($class))->newInstanceWithoutConstructor();
-    $prop       = new ReflectionProperty('AdminSecBaseModel', 'action');
-    $prop->setValue($controller, $action);
-    if ($class === 'CAdminPages' || $class === 'CAdminEmails') {
-        $manager = new ReflectionProperty($class, $class === 'CAdminPages' ? 'pageManager' : 'emailManager');
-        $manager->setValue($controller, Page::getInstance());
-    }
-    ob_start();
-    $controller->doModel();
-    ob_end_clean();
-
-    return $GLOBALS['flashes'];
+    return test_admin_request(static fn () => (new $class())->doModel(), $page, $action, $fields)['messages'];
 }
 
 $pref = static function (string $name, string $section) use ($admin, $p): ?string {
@@ -148,7 +65,6 @@ $subject = static function () use ($admin, $p, $mailId): string {
 
     return (string) ($r->fetch_assoc()['s_title'] ?? '');
 };
-$adminId = api_admin_seed_admin($admin, 'root');
 $token   = api_admin_key($adminId);
 $call    = api_admin_caller();
 
@@ -158,50 +74,43 @@ osc_register_settings_page('demo-lock-plugin', [
     'groups' => [['title' => 'Keys', 'fields' => [['type' => 'text', 'name' => 'api_secret', 'label' => 'Secret']]]],
 ]);
 
-require_once ABS_PATH . 'oc-includes/osclass/classes/controller/admin/settings/CAdminSettingsBilling.php';
-require_once ABS_PATH . 'oc-includes/osclass/classes/controller/admin/settings/CAdminSettingsCurrencies.php';
-require_once ABS_PATH . 'oc-includes/osclass/classes/controller/admin/settings/CAdminSettingsCustom.php';
-require_once ABS_PATH . 'oc-includes/osclass/classes/controller/admin/CAdminEmails.php';
-require_once ABS_PATH . 'oc-includes/osclass/classes/controller/admin/CAdminPages.php';
-require_once ABS_PATH . 'oc-includes/osclass/classes/controller/admin/CAdminBilling.php';
-
 $mail = ['id' => (string) $mailId, 'en_US#s_title' => 'New subject', 'en_US#s_text' => 'New text'];
 
 harness_section('a normal site saves');
-drive('CAdminSettingsBilling', 'billing_offline_post', ['billing_offline_enabled' => '1', 'billing_offline_instructions' => 'IBAN ONE']);
+drive('CAdminSettingsBilling', 'settings', 'billing_offline_post', ['billing_offline_enabled' => '1', 'billing_offline_instructions' => 'IBAN ONE']);
 pin('bank transfer details', 'IBAN ONE', $pref('billing_offline_instructions', 'osclass'));
-drive('CAdminSettingsCustom', 'custom_post', ['id' => 'demo-lock-plugin', 'api_secret' => 'first']);
+drive('CAdminSettingsCustom', 'settings', 'custom_post', ['id' => 'demo-lock-plugin', 'api_secret' => 'first']);
 pin('a plugin settings page', 'first', $pref('api_secret', 'demo-lock-plugin'));
-drive('CAdminSettingsCurrencies', 'currencies', ['type' => 'add_post', 'pk_c_code' => 'CHF', 's_name' => 'Franc', 's_description' => 'Fr']);
+drive('CAdminSettingsCurrencies', 'settings', 'currencies', ['type' => 'add_post', 'pk_c_code' => 'CHF', 's_name' => 'Franc', 's_description' => 'Fr']);
 pin('a currency on the screen', 'Franc', $currency('CHF'));
 pin('a currency through the API', '201 ', api_admin_code($call('POST', 'admin/currencies', ['code' => 'SEK', 'name' => 'Krona', 'symbol' => 'kr'], $token)));
-drive('CAdminEmails', 'edit_post', $mail);
+drive('CAdminEmails', 'emails', 'edit_post', $mail);
 pin('an email template', 'New subject', $subject());
 
 harness_section('a demo site refuses');
 define('DEMO', true);
 $refused = ['warning:' . Demo::message()];
-pin('billing settings', $refused, drive('CAdminSettingsBilling', 'billing_offline_post', ['billing_offline_enabled' => '1', 'billing_offline_instructions' => 'IBAN TWO']));
+pin('billing settings', $refused, drive('CAdminSettingsBilling', 'settings', 'billing_offline_post', ['billing_offline_enabled' => '1', 'billing_offline_instructions' => 'IBAN TWO']));
 pin('...and the bank details stay', 'IBAN ONE', $pref('billing_offline_instructions', 'osclass'));
-pin('shop settings', $refused, drive('CAdminSettingsBilling', 'billing_shop_post', []));
-pin('a plugin settings page', $refused, drive('CAdminSettingsCustom', 'custom_post', ['id' => 'demo-lock-plugin', 'api_secret' => 'second']));
+pin('shop settings', $refused, drive('CAdminSettingsBilling', 'settings', 'billing_shop_post', []));
+pin('a plugin settings page', $refused, drive('CAdminSettingsCustom', 'settings', 'custom_post', ['id' => 'demo-lock-plugin', 'api_secret' => 'second']));
 pin('...and its value stays', 'first', $pref('api_secret', 'demo-lock-plugin'));
-pin('adding a currency', $refused, drive('CAdminSettingsCurrencies', 'currencies', ['type' => 'add_post', 'pk_c_code' => 'NOK', 's_name' => 'Krone', 's_description' => 'kr']));
+pin('adding a currency', $refused, drive('CAdminSettingsCurrencies', 'settings', 'currencies', ['type' => 'add_post', 'pk_c_code' => 'NOK', 's_name' => 'Krone', 's_description' => 'kr']));
 pin('...and none is added', null, $currency('NOK'));
-pin('editing a currency', $refused, drive('CAdminSettingsCurrencies', 'currencies', ['type' => 'edit_post', 'pk_c_code' => 'CHF', 's_name' => 'Renamed', 's_description' => 'Fr']));
-pin('deleting a currency', $refused, drive('CAdminSettingsCurrencies', 'currencies', ['type' => 'delete', 'code' => 'CHF']));
+pin('editing a currency', $refused, drive('CAdminSettingsCurrencies', 'settings', 'currencies', ['type' => 'edit_post', 'pk_c_code' => 'CHF', 's_name' => 'Renamed', 's_description' => 'Fr']));
+pin('deleting a currency', $refused, drive('CAdminSettingsCurrencies', 'settings', 'currencies', ['type' => 'delete', 'code' => 'CHF']));
 pin('...and it is unchanged', 'Franc', $currency('CHF'));
 pin('the API add', '403 demo_site', api_admin_code($call('POST', 'admin/currencies', ['code' => 'NOK', 'name' => 'Krone', 'symbol' => 'kr'], $token)));
 pin('the API edit', '403 demo_site', api_admin_code($call('PATCH', 'admin/currencies/CHF', ['name' => 'Renamed'], $token)));
 pin('the API delete', '403 demo_site', api_admin_code($call('DELETE', 'admin/currencies/SEK', null, $token)));
 pin('...and nothing changed', ['Franc', 'Krona', null], [$currency('CHF'), $currency('SEK'), $currency('NOK')]);
-pin('an email template', $refused, drive('CAdminEmails', 'edit_post', ['en_US#s_title' => 'Demo subject'] + $mail));
-pin('the same template through the pages editor', $refused, drive('CAdminPages', 'edit_post', ['id' => (string) $mailId, 'en_US#s_title' => 'Demo subject']));
+pin('an email template', $refused, drive('CAdminEmails', 'emails', 'edit_post', ['en_US#s_title' => 'Demo subject'] + $mail));
+pin('the same template through the pages editor', $refused, drive('CAdminPages', 'pages', 'edit_post', ['id' => (string) $mailId, 'en_US#s_title' => 'Demo subject']));
 pin('...and the subject stays', 'New subject', $subject());
 
 harness_section('a demo site still runs orders');
 $order = OrderStore::create($tom, 'offline', 5000000, 'USD', 0, ['_kind' => Order::KIND_GOODS, '_label' => 'Tee']);
-$flash = drive('CAdminBilling', 'order_cancel', ['id' => (string) $order->getId()]);
+$flash = drive('CAdminBilling', 'billing', 'order_cancel', ['id' => (string) $order->getId()]);
 pin('cancelling an order works', ['cancelled', false], [OrderStore::find($order->getId())->getStatus(), in_array('warning:' . Demo::message(), $flash, true)]);
 
 exit(harness_result());

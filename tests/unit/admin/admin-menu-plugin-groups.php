@@ -17,32 +17,13 @@
 
 declare(strict_types=1);
 
-if (!defined('ABS_PATH')) {
-    define('ABS_PATH', dirname(__DIR__, 3) . DIRECTORY_SEPARATOR);
-}
+define('OC_ADMIN', true);
 
-$GLOBALS['moderator'] = false;
-
-function osc_is_moderator()
-{
-    return $GLOBALS['moderator'];
-}
-
-if (!function_exists('__')) {
-    function __($text, $domain = 'core')
-    {
-        return $text;
-    }
-}
-
-require_once ABS_PATH . 'oc-includes/vendor/autoload.php';
+require_once __DIR__ . '/../../lib/boot.php';
 require_once __DIR__ . '/../../lib/harness.php';
-require_once ABS_PATH . 'oc-includes/osclass/helpers/hSanitize.php';
-require_once ABS_PATH . 'oc-includes/classes/core/base/SharedInstance.php';
-require_once ABS_PATH . 'oc-includes/osclass/classes/AdminMenu.php';
-require_once ABS_PATH . 'oc-includes/osclass/helpers/hAdminMenu.php';
 
-$base = 'https://example.test/oc-admin/index.php';
+test_sign_in_admin(1);
+$base = 'http://localhost/oc-admin/index.php';
 $m    = AdminMenu::getInstance();
 $m->add_menu('Plugins', $base . '?page=plugins', 'plugins', 'administrator');
 $m->add_submenu('plugins', 'Manage plugins', $base . '?page=plugins', 'plugins_manage', 'administrator');
@@ -66,13 +47,11 @@ Plugins::runAs('plugin', 'translator', static function () use ($m, $base): void 
 });
 
 // A third-party plugin of the old kind: menu calls straight from its entry file.
-$dir = sys_get_temp_dir() . '/osc-plugin-groups-' . getmypid();
-@mkdir($dir);
+$dir = osc_plugins_path() . 'oldie';
+mkdir($dir);
 file_put_contents($dir . '/index.php', '<?php osc_add_admin_submenu_divider("plugins", "Old plugin", "oldie_head");'
     . ' osc_admin_menu_plugins("Old screen", "' . $base . '?page=plugins&action=renderplugin&file=oldie/admin.php", "oldie-screen");');
 Plugins::includeAs('plugin', 'oldie', $dir . '/index.php');
-unlink($dir . '/index.php');
-rmdir($dir);
 
 // Registered by core code on a plugin's behalf: the renderplugin file names the plugin.
 $m->add_submenu('plugins', 'Legacy screen', $base . '?page=plugins&action=renderplugin&file=legacy/admin.php', 'legacy-screen', 'administrator');
@@ -139,10 +118,6 @@ pin('a renderplugin route link is its route file’s plugin', 'legacy', $owners[
 pin('a core link has no plugin', null, $owners['plugins']['plugins_market'] ?? null);
 
 harness_section('Which entry the sidebar lights');
-function osc_admin_base_url($full = false)
-{
-    return $full ? 'https://example.test/oc-admin/index.php' : 'https://example.test/oc-admin/';
-}
 $lit = static function (string $query, string $page) use ($m): array {
     $_SERVER['QUERY_STRING'] = $query;
     Params::init();
@@ -158,7 +133,6 @@ $html = $render->invoke($m, $names, 'plugins', 'settings-page-tax');
 check('the group link is the one marked', strpos($html, 'id="settings-page-tax" href="' . $base . '?page=settings&action=custom&id=tax" aria-current="page"') !== false);
 
 harness_section('The breadcrumb names the plugin');
-define('OC_ADMIN', true);
 require_once ABS_PATH . 'oc-admin/themes/modern/parts/ui.php';
 $crumb = static function (string $query, string $page, array $declared) use ($lit): string {
     $lit($query, $page);
@@ -179,15 +153,12 @@ Plugins::runAs('plugin', 'booking', static function () use ($m, $base): void {
     $m->add_submenu('plugins', 'Calendar', $base . '?page=plugins&action=renderplugin&route=booking-calendar', 'booking-calendar', 'moderator');
 });
 $names_prop->setValue($m, $names);
-$GLOBALS['moderator'] = true;
+test_sign_in_admin(2, moderator: true);
 $html = $render->invoke($m, $names, 'plugins', '');
-$GLOBALS['moderator'] = false;
 check('the moderator link is in its group', strpos($html, 'id="booking-calendar"') !== false, $html);
 check('an administrator-only link is not', strpos($html, 'id="booking-bookings"') === false);
 $section = new ReflectionMethod($m, 'renderMenu');
-$GLOBALS['moderator'] = true;
 $nav = $section->invoke($m, 'plugins', $m->get_array_menu()['plugins'], '', '');
-$GLOBALS['moderator'] = false;
 check('a moderator gets the Plugins section for it', strpos($nav, 'id="booking-calendar"') !== false, $nav);
 check('...and its heading opens that link, not the admin-only plugin list', strpos($nav, 'href="' . $base . '?page=plugins&action=renderplugin&route=booking-calendar"><i') !== false);
 

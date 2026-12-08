@@ -24,10 +24,6 @@ require_once __DIR__ . '/../../../oc-includes/vendor/autoload.php';
 require_once __DIR__ . '/../../../oc-includes/osclass/classes/Params.php';
 require_once __DIR__ . '/../../lib/harness.php';
 
-$GLOBALS['okCount']    = 0;
-$GLOBALS['failCount']  = 0;
-$GLOBALS['failLabels'] = array();
-
 $_GET = array(
     'id'      => '42',
     'iPage'   => '3',
@@ -122,8 +118,4 @@ Params::withRequest(array(
 restore_error_handler();
 pin('bool / email / enum: no array ever reaches a string cast', array(), $warnings);
 
-$fail = $GLOBALS['failCount'];
-echo "\n" . ($fail === 0
-        ? "ALL PASS ({$GLOBALS['okCount']})\n"
-        : "FAILED: $fail (" . implode(', ', $GLOBALS['failLabels']) . ")\n");
-exit($fail === 0 ? 0 : 1);
+exit(harness_result());

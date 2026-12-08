@@ -18,63 +18,27 @@
  * Usage: php tests/unit/form/item-form-custom-fields.php
  */
 
-define('ABS_PATH', dirname(__DIR__, 3) . '/');
-
-require ABS_PATH . 'oc-includes/vendor/autoload.php';
-require_once ABS_PATH . 'oc-includes/osclass/classes/Params.php';
+require_once __DIR__ . '/../../lib/boot.php';
 require_once __DIR__ . '/../../lib/harness.php';
-require_once __DIR__ . '/../../lib/stubs.php';
 
 error_reporting(E_ALL & ~E_DEPRECATED);
 date_default_timezone_set('UTC');
 
 /** Stored interval values, as Field::getDateIntervalByPrimaryKey() hands them over. */
-class Field
-{
-    public static function getInstance(): self
+test_instance(Field::class, new class () extends Field {
+    public function __construct()
     {
-        return new self();
-    }
-
-    public static function newInstance(): self
-    {
-        return self::getInstance();
     }
 
     public function getDateIntervalByPrimaryKey($itemId, $fieldId)
     {
         return $GLOBALS['testInterval'][$fieldId] ?? array();
     }
-}
+});
 
-class Session
-{
-    public static function getInstance(): self
+test_instance(Category::class, new class () extends Category {
+    public function __construct()
     {
-        return new self();
-    }
-
-    public static function newInstance(): self
-    {
-        return self::getInstance();
-    }
-
-    public function _getForm($key = '')
-    {
-        return '';
-    }
-}
-
-class Category
-{
-    public static function getInstance(): self
-    {
-        return new self();
-    }
-
-    public static function newInstance(): self
-    {
-        return self::getInstance();
     }
 
     public function listAll($order = true)
@@ -85,44 +49,7 @@ class Category
             array('pk_i_id' => 3, 'b_price_enabled' => 0),
         );
     }
-}
-
-function osc_get_admin_locales()
-{
-    return array();
-}
-function osc_current_admin_locale()
-{
-    return 'en_US';
-}
-function osc_get_locales()
-{
-    return array();
-}
-function osc_current_user_locale()
-{
-    return 'en_US';
-}
-function osc_base_url($withIndex = false)
-{
-    return 'http://test.local/' . ($withIndex ? 'index.php' : '');
-}
-function osc_admin_base_url($withIndex = false)
-{
-    return 'http://test.local/oc-admin/' . ($withIndex ? 'index.php' : '');
-}
-function osc_esc_js($s)
-{
-    return addslashes((string) $s);
-}
-function osc_enqueue_script($id)
-{
-}
-function osc_enqueue_style($id)
-{
-}
-
-require_once ABS_PATH . 'oc-includes/osclass/helpers/hFields.php';
+});
 
 $field = static function (int $id, string $slug, string $type, $value = '', array $extra = array()): array {
     return array_merge(array(
@@ -280,6 +207,8 @@ if ($chrome === '') {
     pin('the event bubbles from #plugin-hook', 'plugin-hook', $r['afterClear']['target'] ?? null);
 }
 
+pin('an address with a query takes the version after an &', true, str_contains(osc_asset_url_versioned('http://localhost/oc-includes/x.js?a=1'), '?a=1&v='));
+
 harness_section('the field wrapper');
 
 osc_register_field_type('PLUGINTYPE', array('label' => 'Plugin type'));
@@ -297,7 +226,12 @@ pin('a saved width wins over the type', 'meta oe-item-field oe-item-field--full'
 pin('a bad saved width falls back to the type', 'meta oe-item-field oe-item-field--half', $wrapperOf($field(55, 'e', 'NUMBER', '', array('width' => 'wide'))));
 pin('the class follows, escaped', 'meta oe-item-field oe-item-field--half a&quot;b', $wrapperOf($field(56, 'f', 'NUMBER', '', array('class' => 'a"b'))));
 
-define('OC_ADMIN', true);
-pin('admin screens keep plain meta', 'meta', $wrapperOf($field(57, 'g', 'NUMBER', '', array('width' => 'full', 'class' => 'd-none'))));
+// OC_ADMIN is a constant, so an admin screen is drawn in a process of its own.
+$script = test_temp_dir('item-form-admin') . 'draw.php';
+file_put_contents($script, '<?php define("OC_ADMIN", true); require ' . var_export(__DIR__ . '/../../lib/boot.php', true) . ';'
+    . ' ob_start(); FieldForm::renderFieldList(array(json_decode($argv[1], true))); $html = ob_get_clean();'
+    . ' echo preg_match(\'/<div class="(meta(?: [^"]*)?)">/\', $html, $m) ? $m[1] : "";');
+$admin = (string) shell_exec(escapeshellarg(PHP_BINARY) . ' ' . escapeshellarg($script) . ' ' . escapeshellarg((string) json_encode($field(57, 'g', 'NUMBER', '', array('width' => 'full', 'class' => 'd-none')))));
+pin('admin screens keep plain meta', 'meta', $admin);
 
 exit(harness_result());

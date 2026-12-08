@@ -44,54 +44,11 @@
  *         php tests/run-models.php alert-replay      (as part of the suite)
  */
 
-require_once __DIR__ . '/../../lib/scratchdb.php';
+require_once __DIR__ . '/../../lib/boot.php';
+require_once __DIR__ . '/../../lib/seeds.php';
 require_once __DIR__ . '/../../lib/harness.php';
 
 $admin = scratchdb_session('osc_models_alert_replay');
-
-if (!defined('OSC_CACHE_TTL')) {
-    define('OSC_CACHE_TTL', 60);
-}
-if (!defined('WEB_PATH')) {
-    define('WEB_PATH', 'http://localhost/');
-}
-if (!defined('PLUGINS_PATH')) {
-    define('PLUGINS_PATH', ABS_PATH . 'oc-content/plugins/');
-}
-if (!defined('OC_ADMIN')) {
-    define('OC_ADMIN', false);
-}
-if (!defined('DEMO')) {
-    define('DEMO', true);
-}
-if (!function_exists('osc_base_url')) {
-    function osc_base_url($with_index = false)
-    {
-        return WEB_PATH . ($with_index ? 'index.php' : '');
-    }
-}
-if (!function_exists('osc_plugins_path')) {
-    function osc_plugins_path()
-    {
-        return PLUGINS_PATH;
-    }
-}
-require_once ABS_PATH . 'oc-includes/osclass/helpers/hPlugins.php';
-// The real osc_esc_html(), loaded before stubs.php so its guarded stand-in backs off —
-// this file runs early in the suite (alphabetically ahead of tests/models/billing/billing.php,
-// which loads hSanitize.php itself and assumes it is the first to do so in the process;
-// neither of its functions are function_exists-guarded, so whichever loads first wins
-// and the other one fatals with "Cannot redeclare").
-require_once ABS_PATH . 'oc-includes/osclass/helpers/hSanitize.php';
-// After hPlugins.php and hSanitize.php, so stubs.php's guarded osc_run_hook()/
-// osc_apply_filter()/osc_esc_html() stand-ins stay out of the way and only __()
-// (hTranslations.php is never loaded here) is filled in.
-require_once __DIR__ . '/../../lib/stubs.php';
-require_once ABS_PATH . 'oc-includes/osclass/helpers/hPreference.php';
-require_once ABS_PATH . 'oc-includes/osclass/helpers/hLocale.php';
-require_once ABS_PATH . 'oc-includes/osclass/helpers/hCache.php';
-require_once ABS_PATH . 'oc-includes/osclass/helpers/hUsers.php';
-require_once ABS_PATH . 'oc-includes/osclass/utils.php';
 
 $prefix     = DB_TABLE_PREFIX;
 $metaTable  = $prefix . 't_item_meta';
@@ -116,19 +73,10 @@ $cityAville = seed_city($admin, $regionAlpha, 'Aville', $countryUS);
 $cityBville = seed_city($admin, $regionBeta, 'Bville', $countryUS);
 $cityGtown  = seed_city($admin, $regionGamma, 'Gtown', $countryCA);
 
-/** t_city_area.pk_i_id is not AUTO_INCREMENT — the id is ours to pick. */
-$seedCityArea = static function (int $id, int $cityId, string $name) use ($admin, $prefix): int {
-    seed_exec(
-        $admin,
-        "INSERT INTO {$prefix}t_city_area (pk_i_id, fk_i_city_id, s_name) VALUES (?, ?, ?)",
-        'iis',
-        array($id, $cityId, $name)
-    );
-
-    return $id;
-};
-$areaA1 = $seedCityArea(1, $cityAville, 'Downtown');
-$areaB1 = $seedCityArea(2, $cityBville, 'Uptown');
+$areaA1 = 1;
+$areaB1 = 2;
+seed_city_area($admin, $cityAville, 'Downtown', $areaA1);
+seed_city_area($admin, $cityBville, 'Uptown', $areaB1);
 
 $catCars      = seed_category($admin, 'Cars', null, $locale);
 $catCarsSport = seed_category($admin, 'Sports Cars', $catCars, $locale);
@@ -166,15 +114,6 @@ $fNumber       = $seedMetaField('Mileage', 'NUMBER');
 foreach (array($fText, $fDropdown, $fRadio, $fCheckbox, $fDate, $fDateInterval, $fNumber) as $fid) {
     $linkFieldToCategory($fid, $catCars);
 }
-
-$seedItemMeta = static function (int $itemId, int $fieldId, string $value, string $multi = '') use ($admin, $prefix): void {
-    seed_exec(
-        $admin,
-        "INSERT INTO {$prefix}t_item_meta (fk_i_item_id, fk_i_field_id, s_value, s_multi) VALUES (?, ?, ?, ?)",
-        'iiss',
-        array($itemId, $fieldId, $value, $multi)
-    );
-};
 
 /** Insert an item with description, location and stats rows; optionally a picture. */
 $mkItem = static function (
@@ -221,12 +160,7 @@ $mkItem = static function (
         'issisisis',
         array($id, $country, $countryName, $regionId, $regionName, $cityId, $cityName, $cityAreaId, $cityAreaName)
     );
-    seed_exec(
-        $admin,
-        "INSERT INTO {$prefix}t_item_stats (fk_i_item_id, dt_date) VALUES (?, CURDATE())",
-        'i',
-        array($id)
-    );
+    seed_item_stats($admin, $id);
     if ($hasPicture) {
         seed_photo($admin, $id, array('s_path' => '/photo.jpg'));
     }
@@ -354,33 +288,33 @@ $i7 = $mkItem(
     false
 );
 
-$seedItemMeta($i1, $fText, 'vintage roadster in great shape');
-$seedItemMeta($i1, $fDropdown, 'red');
-$seedItemMeta($i1, $fRadio, 'used');
-$seedItemMeta($i1, $fCheckbox, '1');
-$seedItemMeta($i1, $fDate, (string)strtotime('2026-03-15 10:00:00'));
-$seedItemMeta($i1, $fDateInterval, (string)strtotime('2026-01-01 00:00:00'), 'from');
-$seedItemMeta($i1, $fDateInterval, (string)strtotime('2026-12-31 23:59:59'), 'to');
-$seedItemMeta($i1, $fNumber, '15000');
+seed_item_meta($admin, $i1, $fText, 'vintage roadster in great shape');
+seed_item_meta($admin, $i1, $fDropdown, 'red');
+seed_item_meta($admin, $i1, $fRadio, 'used');
+seed_item_meta($admin, $i1, $fCheckbox, '1');
+seed_item_meta($admin, $i1, $fDate, (string)strtotime('2026-03-15 10:00:00'));
+seed_item_meta($admin, $i1, $fDateInterval, (string)strtotime('2026-01-01 00:00:00'), 'from');
+seed_item_meta($admin, $i1, $fDateInterval, (string)strtotime('2026-12-31 23:59:59'), 'to');
+seed_item_meta($admin, $i1, $fNumber, '15000');
 
-$seedItemMeta($i2, $fText, 'blue sedan low mileage clean');
-$seedItemMeta($i2, $fDropdown, 'blue');
-$seedItemMeta($i2, $fRadio, 'new');
-$seedItemMeta($i2, $fDate, (string)strtotime('2026-06-01 10:00:00'));
-$seedItemMeta($i2, $fDateInterval, (string)strtotime('2026-02-01 00:00:00'), 'from');
-$seedItemMeta($i2, $fDateInterval, (string)strtotime('2026-11-30 23:59:59'), 'to');
-$seedItemMeta($i2, $fNumber, '5000');
+seed_item_meta($admin, $i2, $fText, 'blue sedan low mileage clean');
+seed_item_meta($admin, $i2, $fDropdown, 'blue');
+seed_item_meta($admin, $i2, $fRadio, 'new');
+seed_item_meta($admin, $i2, $fDate, (string)strtotime('2026-06-01 10:00:00'));
+seed_item_meta($admin, $i2, $fDateInterval, (string)strtotime('2026-02-01 00:00:00'), 'from');
+seed_item_meta($admin, $i2, $fDateInterval, (string)strtotime('2026-11-30 23:59:59'), 'to');
+seed_item_meta($admin, $i2, $fNumber, '5000');
 
-$seedItemMeta($i3, $fText, 'green coupe classic');
-$seedItemMeta($i3, $fDropdown, 'red');
-$seedItemMeta($i3, $fRadio, 'used');
-$seedItemMeta($i3, $fDate, (string)strtotime('2025-12-25 10:00:00'));
-$seedItemMeta($i3, $fDateInterval, (string)strtotime('2026-03-01 00:00:00'), 'from');
-$seedItemMeta($i3, $fDateInterval, (string)strtotime('2026-09-30 23:59:59'), 'to');
-$seedItemMeta($i3, $fNumber, '42000');
+seed_item_meta($admin, $i3, $fText, 'green coupe classic');
+seed_item_meta($admin, $i3, $fDropdown, 'red');
+seed_item_meta($admin, $i3, $fRadio, 'used');
+seed_item_meta($admin, $i3, $fDate, (string)strtotime('2025-12-25 10:00:00'));
+seed_item_meta($admin, $i3, $fDateInterval, (string)strtotime('2026-03-01 00:00:00'), 'from');
+seed_item_meta($admin, $i3, $fDateInterval, (string)strtotime('2026-09-30 23:59:59'), 'to');
+seed_item_meta($admin, $i3, $fNumber, '42000');
 
-$seedItemMeta($i6, $fDropdown, "red's pick");
-$seedItemMeta($i6, $fNumber, '2000');
+seed_item_meta($admin, $i6, $fDropdown, "red's pick");
+seed_item_meta($admin, $i6, $fNumber, '2000');
 
 /*
  * addCategory() resolves through the Category singleton's in-memory tree, built
@@ -982,7 +916,6 @@ pin('a four-meta-type search serialises one condition string per filter, in call
 /* ----------------------------------------------------------------------------
  * (d) The same searches stored as v2 envelopes, replayed through AlertReplay.
  * ------------------------------------------------------------------------- */
-require_once ABS_PATH . 'oc-includes/osclass/helpers/hSearch.php';
 
 use mindstellar\search\AlertEnvelope;
 use mindstellar\search\AlertReplay;
@@ -1020,7 +953,7 @@ pin('an unknown slug is dropped, as the page drops it', '{"v":2,"params":{}}', $
 // chosen category, so with a meta filter the child must survive the round trip.
 $fTrim = $seedMetaField('Trim', 'DROPDOWN');
 $linkFieldToCategory($fTrim, $catCarsSport);
-$seedItemMeta($i7, $fTrim, 'gt');
+seed_item_meta($admin, $i7, $fTrim, 'gt');
 $trimRequest = array('sCategory' => array((string)$catCars, (string)$catCarsSport), 'meta' => array($fTrim => 'gt'));
 pin(
     'with a meta filter, parent and child are both kept',
@@ -1208,7 +1141,6 @@ pin('osc_get_raw_search(): city ids resolved to names, names as given', array('A
 pin('osc_get_raw_search(): country code resolved to its name', array('United States'), $raw['countries'] ?? null);
 pin('osc_get_raw_search(): price unscaled, empty bounds left out', array(1000, false), array($raw['price_min'] ?? null, isset($raw['price_max'])));
 pin('osc_get_raw_search(): the stored params come along', $v2Display['params'], $raw['params'] ?? null);
-require_once ABS_PATH . 'oc-includes/osclass/helpers/hUtils.php';
 $alertSearchFor = static function (array $row): string {
     View::getInstance()->_exportVariableToView('alerts', array($row));
     View::getInstance()->_reset('alerts');

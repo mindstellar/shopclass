@@ -14,40 +14,17 @@
  * Usage: php tests/unit/core/mode-text.php
  */
 
-define('ABS_PATH', dirname(__DIR__, 3) . '/');
-
+require_once __DIR__ . '/../../lib/boot.php';
 require_once __DIR__ . '/../../lib/harness.php';
 
-$GLOBALS['testMode'] = 'classifieds';
-class Preference
-{
-    public static function getInstance()
-    {
-        return new self();
-    }
-
-    public function get($key, $section = 'osclass')
-    {
-        return $GLOBALS['testMode'];
-    }
-}
-function __($key, $domain = 'core')
-{
-    return $key;
-}
-require_once ABS_PATH . 'oc-includes/classes/core/site/SiteMode.php';
-require_once ABS_PATH . 'oc-includes/osclass/helpers/hPreference.php';
-function osc_add_hook($name, $fn, $priority = 5)
-{
-}
-require_once ABS_PATH . 'oc-includes/osclass/helpers/hSettings.php';
+osc_set_preference('site_mode', 'classifieds');
 
 harness_section('mode text');
 check('classifieds wording by default', osc_mode_text('Manage listings', 'Manage products') === 'Manage listings');
-$GLOBALS['testMode'] = 'shop';
+osc_set_preference('site_mode', 'shop');
 check('shop wording in shop mode', osc_mode_text('Manage listings', 'Manage products') === 'Manage products');
 
 harness_section('captcha help path');
-check('it is in the always-loaded settings helpers', function_exists('osc_admin_captcha_settings_path'));
-check('built from the menu names', function_exists('osc_admin_captcha_settings_path') && osc_admin_captcha_settings_path() === 'Settings › Security › Captcha');
+check('it is in the always-loaded settings helpers', in_array('osclass/helpers/' . basename((string) (new ReflectionFunction('osc_admin_captcha_settings_path'))->getFileName()), \mindstellar\boot\Boot::HELPERS, true));
+check('built from the menu names', osc_admin_captcha_settings_path() === 'Settings › Security › Captcha');
 exit(harness_result());

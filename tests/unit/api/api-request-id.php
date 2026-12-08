@@ -32,12 +32,7 @@ use mindstellar\apikey\Scopes;
 use mindstellar\apikey\StoredKey;
 use mindstellar\utility\SystemClock;
 
-if (!function_exists('osc_users_enabled')) {
-    function osc_users_enabled()
-    {
-        return true;
-    }
-}
+osc_set_preference('enabled_users', '1');
 
 final class NoStoredKeys implements CredentialStore
 {

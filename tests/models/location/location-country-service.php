@@ -16,32 +16,16 @@
  *         php tests/run-models.php location-country-service    (as part of the suite)
  */
 
+require_once __DIR__ . '/../../lib/boot.php';
 require_once __DIR__ . '/../../lib/scratchdb.php';
 require_once __DIR__ . '/../../lib/harness.php';
 require_once __DIR__ . '/../../lib/api-admin-kit.php';
 
-// A process of its own, as earlier files in the suite define DEMO, which locks LocationService.
 if (api_admin_isolated(__FILE__)) {
     return;
 }
 
 $admin = scratchdb_session('osc_models_location_country_service');
-
-foreach (array('_m', '__') as $translate) {
-    if (!function_exists($translate)) {
-        eval('function ' . $translate . '($text) { return $text; }');
-    }
-}
-if (!function_exists('osc_register_render_target')) {
-    function osc_register_render_target($id, $path)
-    {
-    }
-}
-require_once ABS_PATH . 'oc-includes/osclass/helpers/hPlugins.php';
-require_once ABS_PATH . 'oc-includes/osclass/helpers/hPreference.php';
-require_once __DIR__ . '/../../lib/action-standins.php';
-require_once ABS_PATH . 'oc-includes/osclass/utils.php';
-require_once ABS_PATH . 'oc-includes/osclass/formatting.php';
 
 use mindstellar\exception\NotFoundException;
 use mindstellar\exception\RefusedException;

@@ -16,6 +16,7 @@
  *         php tests/run-models.php location-recount    (as part of the suite)
  */
 
+require_once __DIR__ . '/../../lib/boot.php';
 require_once __DIR__ . '/../../lib/scratchdb.php';
 require_once __DIR__ . '/../../lib/harness.php';
 
@@ -24,26 +25,6 @@ use mindstellar\job\JobWorker;
 use mindstellar\location\LocationRecountJobs;
 
 $admin = scratchdb_session('osc_models_location_recount');
-
-if (!defined('OSC_CACHE_TTL')) {
-    define('OSC_CACHE_TTL', 60);
-}
-if (!defined('PLUGINS_PATH')) {
-    define('PLUGINS_PATH', ABS_PATH . 'oc-content/plugins/');
-}
-if (!function_exists('osc_plugins_path')) {
-    function osc_plugins_path()
-    {
-        return PLUGINS_PATH;
-    }
-}
-require_once ABS_PATH . 'oc-includes/osclass/helpers/hPlugins.php';
-require_once __DIR__ . '/../../lib/stubs.php';
-require_once ABS_PATH . 'oc-includes/osclass/helpers/hPreference.php';
-require_once ABS_PATH . 'oc-includes/osclass/helpers/hCache.php';
-require_once ABS_PATH . 'oc-includes/osclass/helpers/hDatabase.php';
-require_once ABS_PATH . 'oc-includes/osclass/helpers/hJobs.php';
-require_once ABS_PATH . 'oc-includes/osclass/utils.php';
 
 Preference::getInstance();
 

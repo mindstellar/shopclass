@@ -14,99 +14,35 @@
  * DB-backed. Usage: php tests/unit/user/admin-user-create-refused.php
  */
 
+define('OC_ADMIN', true);
+
+require_once __DIR__ . '/../../lib/boot.php';
 require_once __DIR__ . '/../../lib/scratchdb.php';
 require_once __DIR__ . '/../../lib/harness.php';
+require_once __DIR__ . '/../../lib/seeds.php';
+require_once __DIR__ . '/../../lib/stops-at-redirect.php';
 
 $admin = scratchdb_session('osc_admin_user_create_refused');
+osc_set_preference('version', OSCLASS_VERSION);
+osc_set_preference('username_blacklist', 'admin,user');
+test_sign_in_admin(seed_admin($admin, 'ada'));
 
-if (!defined('OC_ADMIN')) {
-    define('OC_ADMIN', true);
-}
-foreach (['_m' => 'return $key;', '_e' => 'echo $key;'] as $fn => $body) {
-    if (!function_exists($fn)) {
-        eval('function ' . $fn . '($key, $domain = "core") { ' . $body . ' }');
-    }
-}
-foreach ([
-    'osc_admin_base_url'      => 'return "https://example.test/oc-admin/index.php";',
-    'osc_csrf_check'          => 'return true;',
-    'osc_logged_admin_id'     => 'return 1;',
-    'osc_is_username_blacklisted' => 'return in_array(strtolower((string) func_get_arg(0)), ["admin", "user"], true);',
-    'osc_plugins_path'        => 'return ABS_PATH . "oc-content/plugins/";',
-    'osc_genRandomPassword'   => 'return bin2hex(random_bytes(8));',
-    'osc_hash_password'       => 'return password_hash((string) func_get_arg(0), PASSWORD_BCRYPT, ["cost" => 4]);',
-] as $fn => $body) {
-    if (!function_exists($fn)) {
-        eval('function ' . $fn . '(...$a) { ' . $body . ' }');
-    }
-}
-foreach (['error', 'ok', 'warning', 'info'] as $kind) {
-    if (!function_exists('osc_add_flash_' . $kind . '_message')) {
-        eval('function osc_add_flash_' . $kind . '_message($msg, $section = "pubMessages") {'
-             . '$GLOBALS["flashes"][] = array("' . $kind . '", $msg); }');
-    }
-}
-require_once ABS_PATH . 'oc-includes/osclass/helpers/hSanitize.php';
-require_once __DIR__ . '/../../lib/stubs.php';
-require_once ABS_PATH . 'oc-includes/osclass/helpers/hValidate.php';
-
-/** The base controller, stubbed: redirects are recorded. */
-class AdminSecBaseModel
-{
-    protected $action;
-
-    protected $page;
-
-    public function __construct()
-    {
-        $this->action = Params::getParam('action');
-        $this->page   = Params::getParam('page');
-    }
-
-    public function doModel()
-    {
-    }
-
-    public function isModerator()
-    {
-        return false;
-    }
-
-    public function redirectTo($url, $code = null)
-    {
-        $GLOBALS['redirects'][] = $url;
-    }
-
-    public function _exportVariableToView($key, $value)
-    {
-    }
-
-    public function doView($view)
-    {
-    }
-}
-
-require_once ABS_PATH . 'oc-includes/osclass/classes/controller/admin/CAdminUsers.php';
-
-/** @return array{flashes:array,redirects:array} */
+/** @return array{messages:array,redirect:string} */
 function drive(array $fields): array
 {
-    $_GET  = ['page' => 'users', 'action' => 'create_post'];
-    $_POST = $fields;
-    Params::init();
-    $GLOBALS['flashes']   = [];
-    $GLOBALS['redirects'] = [];
-    (new CAdminUsers())->doModel();
-
-    return ['flashes' => $GLOBALS['flashes'], 'redirects' => $GLOBALS['redirects']];
+    return test_admin_request(static function (): void {
+        (new class () extends CAdminUsers {
+            use StopsAtRedirect;
+        })->doModel();
+    }, 'users', 'create_post', $fields);
 }
 
-$base = 'https://example.test/oc-admin/index.php?page=users';
+$base = 'http://localhost/oc-admin/index.php?page=users';
 
 harness_section('a reserved username');
 $r = drive(['s_name' => 'Sam', 's_username' => 'admin', 's_email' => 'sam@example.test', 's_password' => 'longenough1', 's_password2' => 'longenough1']);
-pin('goes back to the Add user form', [$base . '&action=create'], $r['redirects']);
-check('the message says the name is reserved', str_contains(json_encode($r['flashes']), 'That username is reserved. Choose another.'));
+pin('goes back to the Add user form', $base . '&action=create', $r['redirect']);
+check('the message says the name is reserved', str_contains(json_encode($r['messages']), 'That username is reserved. Choose another.'));
 pin('the typed username is kept', 'admin', Session::getInstance()->_getForm('user_s_username'));
 pin('and the typed name', 'Sam', Session::getInstance()->_getForm('user_s_name'));
 

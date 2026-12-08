@@ -18,43 +18,14 @@
 
 declare(strict_types=1);
 
-error_reporting(E_ALL & ~E_DEPRECATED);
-
-define('ABS_PATH', dirname(__DIR__, 3) . '/');
-
-require_once ABS_PATH . 'oc-includes/vendor/autoload.php';
-require_once ABS_PATH . 'oc-includes/osclass/classes/Plugins.php';
+require_once __DIR__ . '/../../lib/boot.php';
 require_once __DIR__ . '/../../lib/harness.php';
 
-use mindstellar\boot\CoreServices;
 use mindstellar\container\Container;
 use mindstellar\event\Dispatcher;
 use mindstellar\mail\event\MailComposing;
 
-function osc_plugins_path()
-{
-    return ABS_PATH . 'oc-content/plugins/';
-}
-
-function osc_apply_filter(string $hook, $value = null, ...$args)
-{
-    return Plugins::applyFilter($hook, $value, ...$args);
-}
-
-function osc_esc_html($text)
-{
-    return htmlspecialchars((string) $text, ENT_QUOTES);
-}
-
-function osc_mailBeauty($text, $params)
-{
-    return str_replace($params[0], $params[1], (string) $text);
-}
-
-$c = new Container();
-Container::use($c);
-CoreServices::register($c);
-$events = $c->get(Dispatcher::class);
+$events = Container::root()->get(Dispatcher::class);
 
 $make = static fn (string $kind = 'order_placed'): MailComposing => new MailComposing(
     $kind,

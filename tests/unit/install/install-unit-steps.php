@@ -16,6 +16,7 @@
  * DB-backed (the admin row).  Usage: php tests/unit/install/install-unit-steps.php
  */
 
+require_once __DIR__ . '/../../lib/boot.php';
 require_once __DIR__ . '/../../lib/scratchdb.php';
 require_once __DIR__ . '/../../lib/harness.php';
 
@@ -28,13 +29,6 @@ register_shutdown_function(static function (): void {
     @rmdir(CONTENT_PATH . 'themes');
     @rmdir(CONTENT_PATH);
 });
-
-if (!function_exists('__')) {
-    function __($text)
-    {
-        return $text;
-    }
-}
 
 require_once LIB_PATH . 'osclass/install-functions.php';
 

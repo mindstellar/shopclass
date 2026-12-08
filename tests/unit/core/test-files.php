@@ -11,12 +11,15 @@
 /**
  * Pins how the runners find tests (tests/lib/test-files.php): run order by name, each kind of file
  * in the wrong place, a name used twice, picking by name, folder or path, and both runners
- * exiting 2 for a stray file, an unknown name or an empty tree.
+ * exiting 2 for a stray file, an unknown name or an empty tree. Also --check refusing a test that
+ * could never fail, the run failing a test that printed FAIL and exited 0 or that stopped before its
+ * result, and the folders of a killed test going away.
  *
  * DB-free. Usage:  php tests/unit/core/test-files.php
  */
 
 require_once __DIR__ . '/../../lib/harness.php';
+require_once __DIR__ . '/../../lib/temp-dir.php';
 require_once __DIR__ . '/../../lib/test-files.php';
 
 /** A temporary tests/ tree with the given files, each an empty path => content. */
@@ -32,23 +35,12 @@ function tf_tree(array $files): string
     return $root;
 }
 
-function tf_remove(string $dir): void
-{
-    foreach (scandir($dir) ?: array() as $entry) {
-        if ($entry === '.' || $entry === '..') {
-            continue;
-        }
-        is_dir($dir . '/' . $entry) && !is_link($dir . '/' . $entry) ? tf_remove($dir . '/' . $entry) : unlink($dir . '/' . $entry);
-    }
-    rmdir($dir);
-}
-
 /** The problems of a tree that holds a good tree plus one extra file. */
 function tf_problems_with(string $extra): array
 {
     $root = tf_tree(array('unit/core/a.php', 'models/user/m.php', 'js/x.test.mjs', 'lib/harness.php', 'run-unit.php', $extra));
     $out  = test_files_problems($root);
-    tf_remove($root);
+    test_remove_dir($root);
 
     return $out;
 }
@@ -59,7 +51,7 @@ $root = tf_tree(array('unit/zeta/alpha.php', 'unit/alpha/zulu.php', 'unit/core/m
 pin('unit tests are sorted by name, not by path', array('alpha', 'mid', 'zulu'), array_keys(test_files($root, 'unit')));
 pin('model tests too, by the whole file name: one-more.php comes before one.php', array('one-more', 'one', 'two'), array_keys(test_files($root, 'models')));
 pin('a good tree has no problems', array(), test_files_problems($root));
-tf_remove($root);
+test_remove_dir($root);
 
 harness_section('wrong places');
 
@@ -129,14 +121,14 @@ $pick = test_files_pick($all, array('m'), $other);
 check('...and says when the other runner has it', str_contains($pick['errors'][0] ?? '', 'The other runner has a test of that name'));
 $pick = test_files_pick($all, array('nope/'), $other);
 check('an unknown folder is an error', $pick['files'] === array() && str_contains($pick['errors'][0] ?? '', 'No folder nope/'));
-tf_remove($root);
+test_remove_dir($root);
 
 harness_section('empty tree');
 
 $root = tf_tree(array('run-unit.php'));
 pin('an empty tree has no tests', array(), test_files($root, 'unit'));
 pin('...and no problems', array(), test_files_problems($root));
-tf_remove($root);
+test_remove_dir($root);
 pin('a missing tree has no tests', array(), test_files('/nonexistent/tests', 'models'));
 
 harness_section('run-unit.php in a copied tree');
@@ -145,10 +137,11 @@ $testsRoot = dirname(__DIR__, 2);
 $root      = tf_tree(array());
 mkdir($root . '/lib');
 copy($testsRoot . '/run-unit.php', $root . '/run-unit.php');
+copy($testsRoot . '/lib/temp-dir.php', $root . '/lib/temp-dir.php');
 copy($testsRoot . '/lib/test-files.php', $root . '/lib/test-files.php');
 foreach (array('passes', 'categories-table-ui', 'category-screen', 'category-table') as $name) {
     @mkdir($root . '/unit/core', 0777, true);
-    file_put_contents($root . '/unit/core/' . $name . ".php", "<?php\n/**\n * Passes.\n */\necho \"PASS  x\\n\";\n");
+    file_put_contents($root . '/unit/core/' . $name . ".php", "<?php\n/**\n * Passes.\n */\n\$fail = 0;\necho \"RESULT: 1 passed, 0 failed\\n\";\nexit(\$fail === 0 ? 0 : 1);\n");
 }
 
 /** @return array{int, string} exit code and output of a runner in the copied tree */
@@ -160,7 +153,14 @@ function tf_run(string $root, string $args = '', string $runner = 'run-unit.php'
     return array($code, implode("\n", $out));
 }
 
+// A folder of a process that is gone, and one of this process.
+exec(escapeshellarg(PHP_BINARY) . ' -r "echo getmypid();"', $gone);
+$left = sys_get_temp_dir() . '/osc-test-site-' . $gone[0] . '-' . bin2hex(random_bytes(4));
+mkdir($left . '/uploads', 0777, true);
+symlink(__DIR__, $left . '/link');
+$mine = test_temp_dir('mine');
 [$code, $out] = tf_run($root);
+pin('the run removes the folder of a killed test, not what it links to or the folder of a running one', array(false, true, true), array(is_dir($left), is_file(__FILE__), is_dir($mine)));
 check('a clean tree runs and exits 0', $code === 0 && str_contains($out, '4 files, 4 passed'), "exit $code: $out");
 [$code, $out] = tf_run($root, 'passes');
 check('one name runs one test', $code === 0 && str_contains($out, '1 files, 1 passed'), "exit $code: $out");
@@ -168,6 +168,47 @@ check('one name runs one test', $code === 0 && str_contains($out, '1 files, 1 pa
 pin('a name that is not there exits 2', 2, $code);
 [$code, $out] = tf_run($root, '--check');
 check('--check passes on a clean tree', $code === 0, "exit $code: $out");
+
+$tail = array(
+    'no exit at all'                          => array("echo 'PASS  x';\n", false),
+    'exit(0)'                                 => array("exit(0);\n", false),
+    'exit;'                                   => array("exit;\n", false),
+    'exit(1) only'                            => array("exit(1);\n", false),
+    'exit with a string'                      => array("exit('done');\n", false),
+    'exit(harness_result())'                  => array("exit(harness_result());\n", true),
+    'exit($fail === 0 ? 0 : 1)'               => array("exit(\$fail === 0 ? 0 : 1);\n", true),
+    'exit(0) beside exit(harness_result())'   => array("if (\$x) {\n    exit(0);\n}\nexit(harness_result());\n", true),
+    'an exit only in a comment or a string'   => array("// exit(harness_result());\n\$s = 'exit(harness_result());';\n", false),
+);
+foreach ($tail as $label => [$code_, $passes]) {
+    file_put_contents($root . '/unit/core/exits.php', "<?php\n/**\n * Exits.\n */\n" . $code_);
+    [$code, $out] = tf_run($root, '--check');
+    check("--check " . ($passes ? 'accepts' : 'refuses') . " $label", $passes ? $code === 0 : ($code === 1 && str_contains($out, 'tests/unit/core/exits.php has no exit()')), "exit $code: $out");
+}
+unlink($root . '/unit/core/exits.php');
+
+file_put_contents($root . '/unit/core/lies.php', "<?php\n/**\n * Prints FAIL and exits 0.\n */\necho \"FAIL  a check\\n\";\nexit(strlen('x') - 1);\n");
+[$code, $out] = tf_run($root);
+check('a test that printed FAIL and exited 0 fails the run', $code === 1 && str_contains($out, 'FAIL  lies') && str_contains($out, 'printed FAIL but exited 0'), "exit $code: $out");
+[$code, $out] = tf_run($root, 'passes');
+pin('...and one that did not is still fine', 0, $code);
+unlink($root . '/unit/core/lies.php');
+
+file_put_contents($root . '/unit/core/stops.php', "<?php\n/**\n * Stops half way.\n */\necho \"PASS  a check\\n\";\nexit(strlen('x') - 1);\n");
+[$code, $out] = tf_run($root);
+check('a test that exited 0 without its result line fails the run', $code === 1 && str_contains($out, 'FAIL  stops') && str_contains($out, 'without a RESULT line'), "exit $code: $out");
+unlink($root . '/unit/core/stops.php');
+
+// The harness sees it too, for a test that is run by hand.
+$stop = static function (string $body) use ($testsRoot): array {
+    $code = "ob_start(); register_shutdown_function(static function () { register_shutdown_function(static function () { echo 'cleaned'; }); }); require '$testsRoot/lib/harness.php'; $body exit(0);";
+    exec(escapeshellarg(PHP_BINARY) . ' -r ' . escapeshellarg($code) . ' 2>&1', $out, $exit);
+
+    return array($exit, in_array('FAIL  the test stopped before harness_result()', $out, true), str_contains(implode("\n", $out), 'cleaned'));
+};
+pin('exit(0) after a check and before harness_result() fails the test, and the clean-up still runs', array(1, true, true), $stop("check('a', true);"));
+pin('...not after harness_result()', array(0, false, true), $stop("check('a', true); harness_result();"));
+pin('...and not in a child that ran no check', array(0, false, true), $stop(''));
 
 file_put_contents($root . '/stray.php', "<?php\n");
 [$code, $out] = tf_run($root);
@@ -181,15 +222,16 @@ unlink($root . '/stray.php');
 unlink($root . '/unit/core/category-table.php');
 [$code, $out] = tf_run($root);
 check('a RUN_ALONE name with no file exits 2', $code === 2 && str_contains($out, 'category-table'), "exit $code: $out");
-tf_remove($root);
+test_remove_dir($root);
 
 $root = tf_tree(array('run-unit.php'));
 mkdir($root . '/lib');
 copy($testsRoot . '/run-unit.php', $root . '/run-unit.php');
+copy($testsRoot . '/lib/temp-dir.php', $root . '/lib/temp-dir.php');
 copy($testsRoot . '/lib/test-files.php', $root . '/lib/test-files.php');
 [$code, $out] = tf_run($root);
 check('a tree with no tests exits 2', $code === 2 && str_contains($out, 'No unit tests found'), "exit $code: $out");
-tf_remove($root);
+test_remove_dir($root);
 
 harness_section('run-models.php in a copied tree');
 
@@ -198,6 +240,8 @@ $root = tf_tree(array('models/b/one.php', 'models/a/two.php', 'models/b/three.ph
 copy($testsRoot . '/run-models.php', $root . '/run-models.php');
 copy($testsRoot . '/lib/test-files.php', $root . '/lib/test-files.php');
 file_put_contents($root . '/lib/harness.php', "<?php\n\$okCount = \$failCount = 0;\nfunction harness_result(): int\n{\n    return 0;\n}\n");
+file_put_contents($root . '/lib/boot.php', "<?php\n");
+file_put_contents($root . '/lib/fresh-request.php', "<?php\nfunction test_fresh_request(): Closure\n{\n    return static function (): void {\n    };\n}\n");
 file_put_contents($root . '/lib/scratchdb.php', <<<'PHP'
 <?php
 function scratchdb_bootstrap(string $name): object
@@ -244,10 +288,10 @@ foreach (array('stray.php', 'models/loose.php') as $stray) {
     unlink($root . '/' . $stray);
 }
 
-tf_remove($root . '/models');
+test_remove_dir($root . '/models');
 [$code, $out] = tf_run($root, '', 'run-models.php');
 check('a tree with no model tests exits 2', $code === 2 && str_contains($out, 'No model tests found') && !str_contains($out, 'DATABASE'), "exit $code: $out");
-tf_remove($root);
+test_remove_dir($root);
 
 exit(harness_result());
 

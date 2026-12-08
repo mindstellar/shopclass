@@ -57,6 +57,7 @@
  *         php tests/run-models.php preference      (as part of the suite)
  */
 
+require_once __DIR__ . '/../../lib/boot.php';
 require_once __DIR__ . '/../../lib/scratchdb.php';
 require_once __DIR__ . '/../../lib/harness.php';
 
@@ -420,7 +421,6 @@ check(
  * The shared map: with a cache that outlives the request, a new instance reads
  * the map from it instead of the table, and every write drops it.
  * ------------------------------------------------------------------------- */
-require_once ABS_PATH . 'oc-includes/osclass/helpers/hPreference.php';
 
 /** Keeps what it is given for the life of the test, like Redis across requests. Broken, it answers as an unreachable Redis does. */
 $lasting = new class () implements \mindstellar\cache\CacheDriver {

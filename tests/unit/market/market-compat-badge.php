@@ -18,12 +18,10 @@
  * Usage: php tests/unit/market/market-compat-badge.php
  */
 
-define('ABS_PATH', dirname(__DIR__, 3) . '/');
 define('OSCLASS_VERSION', '6.3.0.beta4');
 
-require ABS_PATH . 'oc-includes/vendor/autoload.php';
+require_once __DIR__ . '/../../lib/boot.php';
 require_once __DIR__ . '/../../lib/harness.php';
-require_once __DIR__ . '/../../lib/stubs.php';
 
 use mindstellar\market\Compatibility;
 

@@ -17,73 +17,22 @@ declare(strict_types=1);
  *         php tests/run-models.php languageservice  (as part of the suite)
  */
 
+require_once __DIR__ . '/../../lib/boot.php';
 require_once __DIR__ . '/../../lib/scratchdb.php';
 require_once __DIR__ . '/../../lib/harness.php';
-// Registering hooks and a real _m() both read the plugins path.
-if (!function_exists('osc_plugins_path')) {
-    function osc_plugins_path()
-    {
-        return dirname(__DIR__, 3) . '/oc-content/plugins/';
-    }
-}
-require_once dirname(__DIR__, 3) . '/oc-includes/osclass/helpers/hHttpCache.php';
-require_once dirname(__DIR__, 3) . '/oc-includes/osclass/utils.php';
-require_once dirname(__DIR__, 3) . '/oc-includes/osclass/helpers/hKv.php';
-require_once dirname(__DIR__, 3) . '/oc-includes/osclass/locales.php';
-require_once dirname(__DIR__, 3) . '/oc-includes/osclass/helpers/hSanitize.php';
-require_once dirname(__DIR__, 3) . '/oc-includes/osclass/helpers/hMessages.php';
 
 use mindstellar\exception\ConflictException;
 use mindstellar\language\LanguageService;
 use mindstellar\language\LocaleStore;
 
-if (!function_exists('_m')) {
-    function _m($text)
-    {
-        return $text;
-    }
-}
-
-if (!defined('OSC_DEBUG')) {
-    define('OSC_DEBUG', false);
-}
-if (!function_exists('osc_admin_base_url')) {
-    function osc_admin_base_url($withIndex = false)
-    {
-        return 'http://admin.test/oc-admin/' . ($withIndex ? 'index.php' : '');
-    }
-}
-if (!function_exists('_mn')) {
-    function _mn($single, $plural, $count)
-    {
-        return $count === 1 ? $single : $plural;
-    }
-}
-if (!function_exists('__')) {
-    function __($text)
-    {
-        return $text;
-    }
-}
-
 $admin = scratchdb_session('osc_models_languageservice');
-// hDefines.php redeclares the runner's osc_uploads_path() stand-in, so this helper is stubbed.
-if (!function_exists('osc_translations_path')) {
-    function osc_translations_path()
-    {
-        return sys_get_temp_dir() . '/osc-languageservice-' . getmypid() . '/';
-    }
-}
 $table = DB_TABLE_PREFIX . 't_locale';
 $clearFolders = static function (): void {
     foreach (array('dd_DD', 'ee_EE', 'ff_FF', 'gg_GG', 'hh_HH', 'ii_II', 'jj_JJ', 'kk_KK') as $code) {
         $path = osc_translations_path() . $code;
         is_dir($path) ? osc_deleteDir($path) : @unlink($path);
     }
-    @rmdir(osc_translations_path());
 };
-$clearFolders();
-register_shutdown_function($clearFolders);
 
 foreach (array('aa_AA', 'bb_BB', 'cc_CC', 'ee_EE') as $code) {
     seed_exec(
@@ -203,12 +152,9 @@ pin('the default language is refused', LanguageService::IS_DEFAULT, $service->de
 pin('an unknown code fails', LanguageService::FAILED, $service->delete('zz_ZZ', 'aa_AA'));
 pin('a language with no folder is deleted, the folder reported kept', LanguageService::DIR_KEPT, $service->delete('cc_CC', 'aa_AA'));
 pin('...and its row is gone', null, $row('cc_CC'));
-@mkdir(osc_translations_path() . 'ee_EE', 0755, true);
+mkdir(osc_translations_path() . 'ee_EE');
 pin('a language with a folder is deleted with it', LanguageService::DELETED, $service->delete('ee_EE', 'aa_AA'));
 check('...and the folder is gone', !is_dir(osc_translations_path() . 'ee_EE'));
-if (str_contains(osc_translations_path(), 'osc-languageservice-')) {
-    @rmdir(osc_translations_path());
-}
 check('...while the refused ones stay', $row('aa_AA') !== null && $row('bb_BB') !== null);
 
 harness_section('Install');
@@ -270,22 +216,13 @@ pin('...and has no row', null, $row('ii_II'));
 harness_section('Uploaded package');
 
 $admin->query("DELETE FROM " . DB_TABLE_PREFIX . "t_log WHERE s_section = 'language'");
-@mkdir(osc_translations_path() . 'jj_JJ', 0755, true);
+mkdir(osc_translations_path() . 'jj_JJ');
 file_put_contents(osc_translations_path() . 'jj_JJ/locale.json', json_encode(array('locale_code' => 'jj_JJ') + $manifest));
-if (\mindstellar\security\Demo::active()) {
-    // Another file in the suite defines DEMO, where osc_checkLocales() imports nothing, so these checks run in a process of their own.
-    exec(escapeshellarg(PHP_BINARY) . ' ' . escapeshellarg(__FILE__) . ' 2>&1', $standalone, $exitCode);
-    check('uploaded packages are saved or reported (run standalone, without DEMO)', $exitCode === 0);
-    foreach (preg_grep('/^FAIL/', $standalone) as $line) {
-        echo '  standalone: ', $line, "\n";
-    }
-} else {
-    check('an uploaded language whose short name another language has is saved', osc_checkLocales() && $row('jj_JJ') !== null);
-    @mkdir(osc_translations_path() . 'kk_KK', 0755, true);
-    file_put_contents(osc_translations_path() . 'kk_KK/locale.json', json_encode(array('locale_code' => 'kk_KK', 'name' => null) + $manifest));
-    check('an uploaded language the database refuses is reported', !osc_checkLocales());
-    check('...with the database error in the activity log', str_contains($logRows('kk_KK')[0] ?? '', 's_name'));
-}
+check('an uploaded language whose short name another language has is saved', osc_checkLocales() && $row('jj_JJ') !== null);
+mkdir(osc_translations_path() . 'kk_KK');
+file_put_contents(osc_translations_path() . 'kk_KK/locale.json', json_encode(array('locale_code' => 'kk_KK', 'name' => null) + $manifest));
+check('an uploaded language the database refuses is reported', !osc_checkLocales());
+check('...with the database error in the activity log', str_contains($logRows('kk_KK')[0] ?? '', 's_name'));
 osc_deleteDir(osc_translations_path() . 'jj_JJ');
 osc_deleteDir(osc_translations_path() . 'kk_KK');
 
@@ -295,6 +232,10 @@ check(
     !str_contains($controller, 'localeManager->update(') && !str_contains($controller, 'deleteLocale(')
     && !str_contains($controller, 'insertLocaleInfo(') && !str_contains($controller, 'importEmailJsonTemplates(')
 );
+
+harness_section('Plurals');
+
+pin('a count from the database, a string, is singular for one', array('day', 'day', 'days'), array(_n('day', 'days', '1'), _mn('day', 'days', '1'), _mn('day', 'days', '2')));
 
 harness_section('Translation repository');
 

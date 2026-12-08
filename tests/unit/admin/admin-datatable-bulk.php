@@ -13,20 +13,8 @@
  * status once, and no subclass keeps its own copy. DB-free.  Usage: php tests/unit/admin/admin-datatable-bulk.php
  */
 
-define('ABS_PATH', dirname(__DIR__, 3) . '/');
+require_once __DIR__ . '/../../lib/boot.php';
 require_once __DIR__ . '/../../lib/harness.php';
-
-function __($text, $domain = 'core')
-{
-    return $text;
-}
-function osc_esc_html($s)
-{
-    return htmlspecialchars((string) $s, ENT_QUOTES, 'UTF-8');
-}
-
-require ABS_PATH . 'oc-includes/classes/admin/ui/Form.php';
-require ABS_PATH . 'oc-includes/osclass/classes/datatables/DataTable.php';
 
 class BulkProbe extends DataTable
 {

@@ -17,20 +17,10 @@
 
 error_reporting(E_ALL & ~E_DEPRECATED);
 
-define('ABS_PATH', dirname(__DIR__, 3) . '/');
 define('OSCLASS_VERSION', '0');
 
-require ABS_PATH . 'oc-includes/vendor/autoload.php';
+require_once __DIR__ . '/../../lib/boot.php';
 require_once __DIR__ . '/../../lib/harness.php';
-
-function osc_base_url()
-{
-    return 'http://localhost/';
-}
-
-$GLOBALS['okCount']    = 0;
-$GLOBALS['failCount']  = 0;
-$GLOBALS['failLabels'] = array();
 
 $server = stream_socket_server('tcp://127.0.0.1:0');
 $port   = (int) substr(strrchr(stream_socket_get_name($server, false), ':'), 1);

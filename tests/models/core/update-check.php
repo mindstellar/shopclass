@@ -17,37 +17,11 @@
  *         php tests/run-models.php update-check    (as part of the suite)
  */
 
+require_once __DIR__ . '/../../lib/boot.php';
 require_once __DIR__ . '/../../lib/scratchdb.php';
 require_once __DIR__ . '/../../lib/harness.php';
 
 $admin = scratchdb_session('osc_models_update_check');
-require_once ABS_PATH . 'oc-includes/osclass/helpers/hKv.php';
-
-if (!defined('OSC_CACHE_TTL')) {
-    define('OSC_CACHE_TTL', 60);
-}
-if (!defined('OC_ADMIN')) {
-    define('OC_ADMIN', false);
-}
-if (!defined('PLUGINS_PATH')) {
-    define('PLUGINS_PATH', ABS_PATH . 'oc-content/plugins/');
-}
-if (!defined('WEB_PATH')) {
-    define('WEB_PATH', 'http://localhost/');
-}
-if (!function_exists('osc_plugins_path')) {
-    function osc_plugins_path()
-    {
-        return PLUGINS_PATH;
-    }
-}
-if (!function_exists('osc_base_url')) {
-    function osc_base_url($with_index = false)
-    {
-        return WEB_PATH . ($with_index ? 'index.php' : '');
-    }
-}
-require_once ABS_PATH . 'oc-includes/osclass/functions.php';
 
 $prefs = DB_TABLE_PREFIX . 't_preference';
 $count = static fn (string $sql): int => (int) $admin->query($sql)->fetch_row()[0];
@@ -88,12 +62,6 @@ harness_section('update checks while the database is behind');
 $admin->query("DELETE FROM $prefs WHERE s_name = 'version'");
 $admin->query("INSERT INTO $prefs VALUES ('osclass', 'version', '1.0.0', 'STRING')");
 osc_reset_preferences();
-if (!function_exists('__')) {
-    function __($text)
-    {
-        return $text;
-    }
-}
 $ajax = (new ReflectionClass(\mindstellar\admin\ajax\UpdateAjax::class))->newInstanceWithoutConstructor();
 $answer = static function (string $method) use ($ajax): string {
     ob_start();

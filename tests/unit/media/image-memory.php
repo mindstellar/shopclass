@@ -17,18 +17,11 @@
  * Usage: php tests/unit/media/image-memory.php
  */
 
-define('ABS_PATH', dirname(__DIR__, 3) . '/');
-
-require ABS_PATH . 'oc-includes/vendor/autoload.php';
+require_once __DIR__ . '/../../lib/boot.php';
 require_once __DIR__ . '/../../lib/harness.php';
-require_once __DIR__ . '/../../lib/stubs.php';
+require_once __DIR__ . '/../../lib/image-engine.php';
 
-$GLOBALS['imagick'] = false;
-function osc_use_imagick()
-{
-    return $GLOBALS['imagick'];
-}
-
+test_image_engine(false);
 $limit = static function (string $memory): int {
     ini_set('memory_limit', $memory);
 
@@ -56,7 +49,7 @@ pin('the filter still lowers it', 1000000, $limit('256M'));
 
 if (extension_loaded('imagick')) {
     harness_section('Imagick');
-    $GLOBALS['imagick'] = true;
+    test_image_engine(true);
     pin('memory_limit is not applied', 1000000, $limit('128M'));
 }
 

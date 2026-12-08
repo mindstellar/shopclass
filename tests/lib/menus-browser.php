@@ -12,41 +12,13 @@ declare(strict_types=1);
 
 /**
  * Runs the Appearance > Menus screen in headless Chrome: the real template (appearance/menus.php)
- * with the view stubs from tests/unit/content/admin-menus.php, the built main.css and the real scripts. A driver
+ * with the view variables of tests/lib/categories-page.php, the built main.css and the real scripts. A driver
  * defines window.menuDriver(t) and returns a reading; menus_browser_run() hands it back.
  */
 
 require_once __DIR__ . '/categories-browser.php';
 require_once __DIR__ . '/categories-page.php';
 require_once __DIR__ . '/menus-fixture.php';
-
-foreach (array(
-    'osc_register_script'            => '',
-    'osc_asset_url_versioned'        => 'return (string) func_get_arg(0);',
-    'osc_current_admin_theme_js_url' => 'return (string) func_get_arg(0);',
-    'osc_language'                   => 'return "en_US";',
-    'osc_current_admin_locale'       => 'return "en_US";',
-    'osc_current_user_locale'        => 'return "en_US";',
-) as $fn => $body) {
-    if (!function_exists($fn)) {
-        eval('function ' . $fn . '(...$args) { ' . $body . ' }');
-    }
-}
-if (!class_exists('OSCLocale', false)) {
-    class OSCLocale
-    {
-        public static function getInstance(): self
-        {
-            return new self();
-        }
-
-        /** @return array<int,array<string,string>> */
-        public function listAllEnabled(): array
-        {
-            return array(array('pk_c_code' => 'en_US', 's_name' => 'English (US)'));
-        }
-    }
-}
 
 /**
  * The real Menus template as page HTML.

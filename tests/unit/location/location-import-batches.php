@@ -16,6 +16,7 @@
  * DB-backed.  Usage: php tests/unit/location/location-import-batches.php
  */
 
+require_once __DIR__ . '/../../lib/boot.php';
 require_once __DIR__ . '/../../lib/scratchdb.php';
 require_once __DIR__ . '/../../lib/harness.php';
 
@@ -24,12 +25,6 @@ use mindstellar\location\LocationImportJob;
 
 $admin  = scratchdb_session('osc_location_import_batches');
 require_once LIB_PATH . 'osclass/helpers/hJobs.php';
-if (!function_exists('__')) {
-    function __($text)
-    {
-        return $text;
-    }
-}
 require_once LIB_PATH . 'osclass/install-functions.php';
 // The session starts before any output, so its cookie can still be set.
 $session = Session::getInstance();

@@ -17,31 +17,11 @@
  *         php tests/run-models.php item-meta-guard      (as part of the suite)
  */
 
+require_once __DIR__ . '/../../lib/boot.php';
 require_once __DIR__ . '/../../lib/scratchdb.php';
 require_once __DIR__ . '/../../lib/harness.php';
 
 $admin = scratchdb_session('osc_models_item_meta_guard');
-
-require_once __DIR__ . '/../../lib/action-standins.php';
-require_once ABS_PATH . 'oc-includes/osclass/helpers/hFields.php';
-if (!function_exists('osc_core_url')) {
-    function osc_core_url($name, $args = array())
-    {
-        return \mindstellar\routing\CoreRoutes::url($name, $args);
-    }
-}
-if (!function_exists('osc_register_render_target')) {
-    function osc_register_render_target($id, $path)
-    {
-    }
-}
-require_once ABS_PATH . 'oc-includes/osclass/helpers/hBilling.php'; // add() -> osc_items_wait_time_for_user()
-if (!function_exists('_m')) {
-    function _m($key)
-    {
-        return $key;
-    }
-}
 
 seed_locale($admin);
 seed_country($admin);

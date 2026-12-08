@@ -17,28 +17,12 @@
  *         php tests/run-models.php shared-rules   (as part of the suite)
  */
 
+require_once __DIR__ . '/../../lib/boot.php';
 require_once __DIR__ . '/../../lib/scratchdb.php';
 require_once __DIR__ . '/../../lib/harness.php';
 
 $admin = scratchdb_session('osc_models_shared_rules');
 scratchdb_pin_site_mode($admin, 'classifieds');
-
-foreach (array('_m', '__') as $translate) {
-    if (!function_exists($translate)) {
-        eval('function ' . $translate . '($text) { return $text; }');
-    }
-}
-if (!function_exists('osc_register_render_target')) {
-    function osc_register_render_target($id, $path)
-    {
-    }
-}
-require_once ABS_PATH . 'oc-includes/osclass/helpers/hPlugins.php';
-require_once ABS_PATH . 'oc-includes/osclass/helpers/hPreference.php';
-require_once __DIR__ . '/../../lib/action-standins.php';
-require_once ABS_PATH . 'oc-includes/osclass/helpers/hHttpCache.php';
-require_once ABS_PATH . 'oc-includes/osclass/helpers/hBilling.php';
-require_once ABS_PATH . 'oc-includes/osclass/helpers/hFields.php';
 
 use mindstellar\auth\Actor;
 use mindstellar\listing\ListingInput;

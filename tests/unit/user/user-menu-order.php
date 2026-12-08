@@ -18,16 +18,20 @@
  * after filtering; a theme that passes its own options without an opt_logout entry
  * (bender has none) must be left exactly as it was.
  *
- * The helper only reaches osc_apply_filter() and osc_run_hook(), both stubbed here, so
- * this runs with no database and no bootstrap.  Usage:  php tests/unit/user/user-menu-order.php
+ * A plugin's filter and hook are added through the real ones, with no database.  Usage:  php tests/unit/user/user-menu-order.php
  */
+
+require_once __DIR__ . '/../../lib/boot.php';
+require_once __DIR__ . '/../../lib/harness.php';
+
+// The order is the same in either mode, so the mode's own menu changes stay out of it.
+osc_set_preference('site_mode', 'classifieds');
+osc_reset_preferences();
 
 $GLOBALS['appended'] = array();
 
-// The filter stub appends whatever $GLOBALS['appended'] holds, standing in for a plugin
-// hooked on user_menu_filter. Defined before the helper loads, so there is no redeclaration.
-function osc_apply_filter($hook, $content, ...$args)
-{
+// A plugin hooked on user_menu_filter, adding whatever $GLOBALS['appended'] holds, and one on the user_menu hook.
+osc_add_filter('user_menu_filter', static function ($content) {
     if (!empty($GLOBALS['filter_empties'])) {
         return array();
     }
@@ -36,18 +40,10 @@ function osc_apply_filter($hook, $content, ...$args)
     }
 
     return $content;
-}
-function osc_run_hook($hook)
-{
+});
+osc_add_hook('user_menu', static function () {
     echo '<!--user_menu_hook-->';
-}
-
-require_once __DIR__ . '/../../../oc-includes/osclass/helpers/hUtils.php';
-require_once __DIR__ . '/../../lib/harness.php';
-
-$GLOBALS['okCount']    = 0;
-$GLOBALS['failCount']  = 0;
-$GLOBALS['failLabels'] = array();
+});
 
 /** The rendered entries' classes, in the order they appear. */
 function menu_order(array $options): string

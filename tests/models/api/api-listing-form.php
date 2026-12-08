@@ -14,101 +14,18 @@
  * Usage: php tests/models/api/api-listing-form.php
  */
 
+require_once __DIR__ . '/../../lib/boot.php';
 require_once __DIR__ . '/../../lib/harness.php';
+require_once __DIR__ . '/../../lib/api-admin-kit.php';
 require_once __DIR__ . '/../../lib/api-doubles.php';
 
-// This file loads page helpers that earlier files in the suite stub, so under the runner it
-// runs in a process of its own.
-if (defined('MODELS_RUNNER')) {
-    $lfOut = array();
-    exec(escapeshellarg(PHP_BINARY) . ' ' . escapeshellarg(__FILE__) . ' 2>&1', $lfOut, $lfCode);
-    $lfOut = implode("\n", $lfOut);
-    echo $lfOut, "\n";
-    $lfFound = preg_match('/RESULT: (\d+) passed, (\d+) failed/', $lfOut, $lfM) === 1;
-    $lfFail  = $lfFound ? (int)$lfM[2] : 0;
-    if (!$lfFound || ($lfCode !== 0 && $lfFail === 0)) {
-        $lfFail = max(1, $lfFail);
-    }
-    $GLOBALS['okCount']   += $lfFound ? (int)$lfM[1] : 0;
-    $GLOBALS['failCount'] += $lfFail;
-    if ($lfFail > 0) {
-        $GLOBALS['failLabels'][] = 'api-listing-form: ' . $lfFail . ' failed (exit ' . $lfCode . ')';
-    }
-
+if (api_admin_isolated(__FILE__)) {
     return;
 }
 
-require_once __DIR__ . '/../../lib/scratchdb.php';
+require_once __DIR__ . '/../../lib/seeds.php';
 
 $admin = scratchdb_session('osc_models_api_listing_form');
-
-foreach (array(
-    'OSC_CACHE_TTL' => 60,
-    'WEB_PATH'      => 'http://localhost/',
-    'REL_WEB_URL'   => '/',
-    'PLUGINS_PATH'  => ABS_PATH . 'oc-content/plugins/',
-    'OC_ADMIN'      => false,
-    'OSC_DEBUG'     => false,
-) as $const => $value) {
-    if (!defined($const)) {
-        define($const, $value);
-    }
-}
-if (!function_exists('osc_base_url')) {
-    function osc_base_url($with_index = false)
-    {
-        return WEB_PATH . ($with_index ? 'index.php' : '');
-    }
-}
-if (!function_exists('osc_plugins_path')) {
-    function osc_plugins_path()
-    {
-        return PLUGINS_PATH;
-    }
-}
-require_once ABS_PATH . 'oc-includes/osclass/helpers/hPlugins.php';
-require_once ABS_PATH . 'oc-includes/osclass/helpers/hSanitize.php';
-require_once __DIR__ . '/../../lib/stubs.php';
-require_once ABS_PATH . 'oc-includes/osclass/helpers/hPreference.php';
-require_once ABS_PATH . 'oc-includes/osclass/helpers/hLocale.php';
-require_once ABS_PATH . 'oc-includes/osclass/helpers/hCache.php';
-require_once ABS_PATH . 'oc-includes/osclass/helpers/hUsers.php';
-require_once ABS_PATH . 'oc-includes/osclass/helpers/hSecurity.php';
-require_once ABS_PATH . 'oc-includes/osclass/helpers/hItems.php';
-require_once ABS_PATH . 'oc-includes/osclass/helpers/hWidgets.php';
-require_once ABS_PATH . 'oc-includes/osclass/helpers/hFields.php';
-require_once ABS_PATH . 'oc-includes/osclass/helpers/hForms.php';
-require_once ABS_PATH . 'oc-includes/osclass/helpers/hHttpCache.php';
-require_once ABS_PATH . 'oc-includes/osclass/utils.php';
-require_once ABS_PATH . 'oc-includes/osclass/formatting.php';
-require_once ABS_PATH . 'oc-includes/osclass/helpers/hSearch.php';
-require_once ABS_PATH . 'oc-includes/osclass/helpers/hApi.php';
-
-$GLOBALS['al_upgrades'] = 0;
-if (!function_exists('osc_prime_item_upgrades')) {
-    function osc_prime_item_upgrades(array $items)
-    {
-        $GLOBALS['al_upgrades']++;
-    }
-}
-if (!function_exists('osc_remove_slash')) {
-    function osc_remove_slash($var)
-    {
-        return is_string($var) ? stripslashes($var) : $var;
-    }
-}
-if (!function_exists('osc_prune_array')) {
-    function osc_prune_array(&$input)
-    {
-        \mindstellar\utility\Utils::pruneArray($input);
-    }
-}
-if (!function_exists('osc_is_ssl')) {
-    function osc_is_ssl()
-    {
-        return false;
-    }
-}
 
 use mindstellar\api\ApiServices;
 use mindstellar\api\auth\UserRows;
@@ -119,7 +36,6 @@ use mindstellar\api\Response;
 use mindstellar\api\routing\Router;
 use mindstellar\api\schema\Schema;
 use mindstellar\api\schema\Validator;
-use mindstellar\api\serializer\Links;
 use mindstellar\apikey\ApiKeys;
 use mindstellar\apikey\ApiSettings;
 use mindstellar\apikey\CredentialKind;
@@ -129,44 +45,10 @@ use mindstellar\form\FormSettings;
 use mindstellar\model\ApiCredential;
 use mindstellar\utility\SystemClock;
 
-/** Links without the theme helpers. */
-final class TestLinks implements Links
-{
-    public function listing(array $item): string
-    {
-        return 'http://localhost/item/' . $item['pk_i_id'];
-    }
-
-    public function photo(array $resource, string $variant): string
-    {
-        return 'http://localhost/' . $resource['s_path'] . $resource['pk_i_id'] . ($variant === '' ? '' : '_' . $variant) . '.' . $resource['s_extension'];
-    }
-
-    public function user(int $id, string $username): string
-    {
-        return 'http://localhost/user/' . $id;
-    }
-
-    public function avatar(int $userId): string
-    {
-        return 'http://localhost/avatar/' . $userId;
-    }
-
-    public function api(string $path, ?string $version = null): string
-    {
-        return 'http://localhost/api/' . ($version ?? 'v1') . '/' . $path;
-    }
-
-    public function price(?int $micros, string $symbol, ?string $code = null): string
-    {
-        return number_format((int) $micros / 1000000, 2) . ' ' . $symbol;
-    }
-}
-
 $p        = DB_TABLE_PREFIX;
 $locale   = seed_locale($admin);
 seed_currency($admin);
-$adminId  = seed_exec($admin, "INSERT INTO {$p}t_admin (s_name, s_username, s_password, s_email, b_moderator) VALUES ('A', 'a', ?, 'a@x.test', 0)", 's', array(str_repeat('x', 60)));
+$adminId  = seed_admin($admin);
 
 foreach (array(
     'defaultResultsPerPage@search' => '12',

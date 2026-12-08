@@ -37,6 +37,7 @@
  *         (default 127.0.0.1:33061 root/root — the throwaway container)
  */
 
+require_once __DIR__ . '/../../lib/boot.php';
 require_once __DIR__ . '/../../lib/scratchdb.php';
 require_once __DIR__ . '/../../lib/harness.php';
 
@@ -45,43 +46,6 @@ $admin = scratchdb_session('osc_db_strict_mode');
 /** Every session this file opens is set to these by hand — see the note above. */
 const STRICT_SESSION_MODES_SQL = "SET SESSION sql_mode='ONLY_FULL_GROUP_BY,STRICT_TRANS_TABLES,"
     . "STRICT_ALL_TABLES,NO_ZERO_IN_DATE,NO_ZERO_DATE,ERROR_FOR_DIVISION_BY_ZERO,NO_ENGINE_SUBSTITUTION'";
-
-/*
- * osc_search_footer_links() lives in functions.php, which registers a hook at
- * load and so needs a plugins path, and builds URLs from the base one. Both
- * stand-ins are guarded and return what the real helpers return in a test
- * process. They cannot come from hDefines.php: that file declares
- * osc_uploads_path() with no function_exists guard and the scratch bootstrap has
- * already defined a stand-in for it.
- */
-if (!defined('OSC_CACHE_TTL')) {
-    define('OSC_CACHE_TTL', 60);
-}
-if (!defined('OC_ADMIN')) {
-    define('OC_ADMIN', false);
-}
-if (!defined('PLUGINS_PATH')) {
-    define('PLUGINS_PATH', ABS_PATH . 'oc-content/plugins/');
-}
-if (!defined('WEB_PATH')) {
-    define('WEB_PATH', 'http://localhost/');
-}
-if (!function_exists('osc_plugins_path')) {
-    function osc_plugins_path()
-    {
-        return PLUGINS_PATH;
-    }
-}
-if (!function_exists('osc_base_url')) {
-    function osc_base_url($with_index = false)
-    {
-        return WEB_PATH . ($with_index ? 'index.php' : '');
-    }
-}
-
-require_once ABS_PATH . 'oc-includes/osclass/helpers/hLocale.php';
-require_once ABS_PATH . 'oc-includes/osclass/helpers/hCache.php';
-require_once ABS_PATH . 'oc-includes/osclass/helpers/hSearch.php';
 
 /* ----------------------------------------------------------------------------
  * Fixtures, seeded raw. Everything is in place before the first Preference read,
@@ -404,8 +368,6 @@ check(
  * user's listing list, and an empty return simply removes the block.
  * ------------------------------------------------------------------------- */
 harness_section('osc_search_footer_links');
-
-require_once ABS_PATH . 'oc-includes/osclass/functions.php';
 
 $links = osc_search_footer_links();
 check('the region with listings is returned', count($links) === 1, describe($links));

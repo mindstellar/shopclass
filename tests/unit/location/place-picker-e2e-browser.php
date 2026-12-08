@@ -18,22 +18,14 @@
  * Usage: php tests/unit/location/place-picker-e2e-browser.php
  */
 
-define('ABS_PATH', dirname(__DIR__, 3) . '/');
-
-require ABS_PATH . 'oc-includes/vendor/autoload.php';
+require_once __DIR__ . '/../../lib/boot.php';
 require_once __DIR__ . '/../../lib/harness.php';
-require_once ABS_PATH . 'oc-includes/osclass/helpers/hSanitize.php';
-
-function _m($text)
-{
-    return $text;
-}
-function osc_location_name(string $type, $id, string $fallback = ''): string
-{
-    return $fallback;
-}
+require_once __DIR__ . '/../../lib/scratchdb.php';
 
 use mindstellar\location\PlaceField;
+
+scratchdb_session('osc_place_picker_e2e');
+osc_set_preference('language', 'en_US');
 
 $chrome = test_browser();
 $pc     = test_puppeteer();

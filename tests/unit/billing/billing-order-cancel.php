@@ -15,14 +15,18 @@
  * Usage: php tests/unit/billing/billing-order-cancel.php
  */
 
+require_once __DIR__ . '/../../lib/boot.php';
 require_once __DIR__ . '/../../lib/harness.php';
 require_once __DIR__ . '/../../lib/api-admin-kit.php';
+require_once __DIR__ . '/../../lib/stops-at-redirect.php';
+require_once __DIR__ . '/../../lib/mail-recorder.php';
 
 use mindstellar\billing\Billing;
 use mindstellar\billing\Order;
 use mindstellar\billing\OrderStore;
 
 $admin = api_admin_boot('osc_billing_order_cancel');
+test_record_mail();
 $p     = DB_TABLE_PREFIX;
 
 seed_locale($admin);
@@ -35,7 +39,22 @@ osc_set_preference(Billing::PREF_ENABLED, '1', Billing::PREF_GROUP, 'BOOLEAN');
 scratchdb_forget_cache();
 osc_reset_preferences();
 
-require_once __DIR__ . '/../../lib/billing-cancel-post.php';
+/** POST a cancel for $orderId as $userId, with a good CSRF token unless $token is false. */
+function cancel_post(int $userId, int $orderId, bool $token = true): array
+{
+    test_sign_in_user(User::getInstance()->findByPrimaryKey($userId));
+    $_GET  = array('page' => 'billing', 'action' => 'cancel');
+    $_POST = array('id' => (string) $orderId) + ($token ? test_csrf_fields() : array());
+    $_SERVER['REQUEST_METHOD'] = 'POST';
+    Params::init();
+
+    return test_request(static function (): void {
+        $page = new class () extends CWebBilling {
+            use StopsAtRedirect;
+        };
+        $page->doModel();
+    }, 'pubMessages');
+}
 
 $render = static function (array $orders): string {
     ob_start();
@@ -69,23 +88,23 @@ check('a pending card order has none', !str_contains($html, 'name="id" value="' 
 harness_section('someone else');
 $r = cancel_post($kim, $fee->getId());
 pin('kim cannot cancel sam\'s order', array(osc_billing_orders_url(), Order::STATUS_PENDING), array($r['redirect'], $status($fee->getId())));
-check('and is told so', str_starts_with($r['flashes'], 'error:'));
+check('and is told so', str_starts_with($r['messages'][0] ?? '', 'error:'));
 
 harness_section('the seller');
 $r = cancel_post($sam, $fee->getId());
 pin('sam cancels the listing fee and goes back to the orders', array(osc_billing_orders_url(), Order::STATUS_CANCELLED), array($r['redirect'], $status($fee->getId())));
-check('with a word that it worked', str_starts_with($r['flashes'], 'ok:'));
+check('with a word that it worked', str_starts_with($r['messages'][0] ?? '', 'ok:'));
 pin('the listing stays held', 'held', OrderStore::listingState($held));
 $r = cancel_post($sam, $credits->getId());
 pin('and the credits order', Order::STATUS_CANCELLED, $status($credits->getId()));
 $r = cancel_post($sam, $credits->getId());
-pin('twice changes nothing', array(Order::STATUS_CANCELLED, true), array($status($credits->getId()), str_starts_with($r['flashes'], 'warning:')));
+pin('twice changes nothing', array(Order::STATUS_CANCELLED, true), array($status($credits->getId()), str_starts_with($r['messages'][0] ?? '', 'warning:')));
 $r = cancel_post($sam, $paid->getId());
 pin('a paid order stays paid', Order::STATUS_PAID, $status($paid->getId()));
 $r = cancel_post($sam, 999999);
 pin('an unknown order goes back to the list', osc_billing_orders_url(), $r['redirect']);
 $r = cancel_post($sam, $card->getId());
-pin('a pending card order stays open, as its payment page may still take the money', array(Order::STATUS_PENDING, true), array($status($card->getId()), str_starts_with($r['flashes'], 'warning:')));
+pin('a pending card order stays open, as its payment page may still take the money', array(Order::STATUS_PENDING, true), array($status($card->getId()), str_starts_with($r['messages'][0] ?? '', 'warning:')));
 
 harness_section('shop mode and shopper accounts');
 osc_set_preference('site_mode', \mindstellar\site\SiteMode::SHOP);
@@ -99,9 +118,8 @@ pin('a shopper keeps the alerts page, for followed products, but not the listing
 
 harness_section('no CSRF token');
 $open = OrderStore::create($sam, 'offline', 2_000_000, 'USD', 10, array());
-$dbName = (string) $admin->query('SELECT DATABASE()')->fetch_row()[0];
-$out    = (string) shell_exec(escapeshellarg(PHP_BINARY) . ' ' . escapeshellarg(__DIR__ . '/../../lib/billing-cancel-post.php') . ' ' . escapeshellarg($dbName) . ' ' . $sam . ' ' . $open->getId() . ' 2>&1');
-pin('a post without a token stops before the cancel', array(false, Order::STATUS_PENDING), array(str_contains($out, 'went on'), $status($open->getId())));
+$r    = cancel_post($sam, $open->getId(), false);
+pin('a post without a token stops before the cancel', array(array('error:Probable invalid request.'), Order::STATUS_PENDING), array($r['messages'], $status($open->getId())));
 
 $_SERVER['REQUEST_METHOD'] = 'GET';
 exit(harness_result());

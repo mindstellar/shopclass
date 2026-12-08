@@ -16,29 +16,11 @@
  *         php tests/run-models.php upload-gate      (as part of the suite)
  */
 
-if (!function_exists('_m')) {
-    function _m($text)
-    {
-        return $text;
-    }
-}
-
+require_once __DIR__ . '/../../lib/boot.php';
 require_once __DIR__ . '/../../lib/scratchdb.php';
 require_once __DIR__ . '/../../lib/harness.php';
 
 $admin = scratchdb_session('osc_models_upload_gate');
-
-require_once __DIR__ . '/../../lib/action-standins.php';
-if (!function_exists('osc_register_render_target')) {
-    function osc_register_render_target($id, $path)
-    {
-    }
-}
-require_once ABS_PATH . 'oc-includes/osclass/helpers/hBilling.php';
-
-if (!defined('OSC_DEBUG')) {
-    define('OSC_DEBUG', false);
-}
 
 $_SERVER['REMOTE_ADDR'] = '198.51.100.9';
 // A guest, whatever an earlier file in the suite left signed in.

@@ -14,17 +14,10 @@
  * Usage: php tests/unit/user/user-not-live-message.php
  */
 
-require_once __DIR__ . '/../../../oc-includes/vendor/autoload.php';
+require_once __DIR__ . '/../../lib/boot.php';
 require_once __DIR__ . '/../../lib/harness.php';
 
 use mindstellar\user\UserStore;
-
-if (!function_exists('_m')) {
-    function _m($s)
-    {
-        return $s;
-    }
-}
 
 $unverified = UserStore::notLiveMessage(array('b_active' => 0, 'b_enabled' => 1));
 $disabled   = UserStore::notLiveMessage(array('b_active' => 1, 'b_enabled' => 0));

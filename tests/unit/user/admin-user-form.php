@@ -21,75 +21,11 @@
  * Usage: php tests/unit/user/admin-user-form.php
  */
 
-if (!defined('ABS_PATH')) {
-    define('ABS_PATH', dirname(__DIR__, 3) . DIRECTORY_SEPARATOR);
-}
+define('OC_ADMIN', true);
 
+require_once __DIR__ . '/../../lib/boot.php';
 require_once __DIR__ . '/../../lib/harness.php';
-require_once ABS_PATH . 'oc-includes/vendor/autoload.php';
-
-if (!defined('OC_ADMIN')) {
-    define('OC_ADMIN', true);
-}
-if (!defined('PLUGINS_PATH')) {
-    define('PLUGINS_PATH', ABS_PATH . 'oc-content/plugins/');
-}
-if (!function_exists('osc_plugins_path')) {
-    function osc_plugins_path()
-    {
-        return PLUGINS_PATH;
-    }
-}
-
-if (!function_exists('_e')) {
-    function _e($key, $domain = 'core')
-    {
-        echo $key;
-    }
-}
-if (!function_exists('osc_admin_base_url')) {
-    function osc_admin_base_url($index = false)
-    {
-        return 'https://example.test/oc-admin/index.php';
-    }
-}
-if (!function_exists('osc_base_url')) {
-    function osc_base_url($index = false)
-    {
-        return 'https://example.test/index.php';
-    }
-}
-if (!function_exists('osc_current_admin_theme_path')) {
-    function osc_current_admin_theme_path($file = '')
-    {
-    }
-}
-if (!function_exists('osc_current_admin_locale')) {
-    function osc_current_admin_locale()
-    {
-        return 'en_US';
-    }
-}
-if (!function_exists('osc_enqueue_script')) {
-    function osc_enqueue_script($id)
-    {
-    }
-}
-if (!function_exists('osc_current_admin_theme_url')) {
-    function osc_current_admin_theme_url($file = '')
-    {
-        return 'https://example.test/oc-admin/themes/modern/' . $file;
-    }
-}
-
-require_once ABS_PATH . 'oc-includes/osclass/helpers/hSanitize.php';
-require_once ABS_PATH . 'oc-includes/osclass/helpers/hPlugins.php';
-// After hPlugins.php, so stubs.php's guarded osc_run_hook()/osc_apply_filter() stand-ins
-// stay out of the way and only __() (hTranslations.php is never loaded here) is filled in.
-require_once __DIR__ . '/../../lib/stubs.php';
-require_once ABS_PATH . 'oc-includes/osclass/helpers/hUtils.php';
-require_once ABS_PATH . 'oc-includes/osclass/helpers/hAdminUi.php';
-require_once ABS_PATH . 'oc-admin/themes/modern/parts/ui.php';
+require_once __DIR__ . '/../../lib/admin-shell.php';
 
 /** Render the add-user form the way the controller draws it for 'add'. */
 function render_add_user_form(): string

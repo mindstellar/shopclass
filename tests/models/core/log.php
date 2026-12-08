@@ -27,16 +27,11 @@
  * $_SERVER, and so used to leave s_ip empty on every cron-path row. Both halves
  * are pinned below.
  *
- * Params::getServerParam() runs every value through purify(), which builds an
- * HTMLPurifier instance the first time REMOTE_ADDR is actually present in the
- * snapshot; that constructor reaches for osc_uploads_path(). scratchdb.php
- * supplies the minimal stand-in that makes the "REMOTE_ADDR present" branch
- * reachable at all.
- *
  * Usage:  php tests/models/core/log.php          (standalone, own scratch database)
  *         php tests/run-models.php log      (as part of the suite)
  */
 
+require_once __DIR__ . '/../../lib/boot.php';
 require_once __DIR__ . '/../../lib/scratchdb.php';
 require_once __DIR__ . '/../../lib/harness.php';
 

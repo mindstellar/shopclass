@@ -14,6 +14,7 @@
  * Usage:  php tests/lib/wishlist-add-child.php <database> <user id> <listing id>
  */
 
+require_once __DIR__ . '/boot.php';
 require_once __DIR__ . '/scratchdb.php';
 require_once __DIR__ . '/api-admin-kit.php';
 

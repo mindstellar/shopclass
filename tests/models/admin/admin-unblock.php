@@ -17,30 +17,11 @@
  *         php tests/run-models.php admin-unblock  (as part of the suite)
  */
 
+require_once __DIR__ . '/../../lib/boot.php';
 require_once __DIR__ . '/../../lib/scratchdb.php';
 require_once __DIR__ . '/../../lib/harness.php';
 
 $admin = scratchdb_session('osc_models_admin_unblock');
-
-require_once __DIR__ . '/../../lib/action-standins.php';
-if (!function_exists('_m')) {
-    function _m($key)
-    {
-        return $key;
-    }
-}
-foreach (array('hMessages', 'hSecurity') as $helper) {
-    require_once ABS_PATH . 'oc-includes/osclass/helpers/' . $helper . '.php';
-}
-if (!defined('OSC_DEBUG')) {
-    define('OSC_DEBUG', false);
-}
-if (!function_exists('osc_admin_base_url')) {
-    function osc_admin_base_url($index = false)
-    {
-        return 'http://localhost/oc-admin/' . ($index ? 'index.php' : '');
-    }
-}
 
 /** Thrown in place of the exit() a real redirect ends the request with. */
 class UnblockRedirect extends RuntimeException
@@ -71,12 +52,10 @@ $rows = static function (string $bucket) use ($admin, $table): int {
 
 /** POST the Unblock form for one address; returns the redirect target. */
 $unblock = static function (string $ip): string {
-    $csrf  = new \mindstellar\security\Csrf();
     $_GET  = array();
     $_POST = $_REQUEST = array(
         'page' => 'settings', 'action' => 'login_throttle_unblock', 'ip' => $ip,
-        'CSRFName' => $csrf->getCsrfTokenName(), 'CSRFToken' => $csrf->getCsrfTokenValue(),
-    );
+    ) + test_csrf_fields();
     Params::init();
     $ctl    = (new ReflectionClass('TestSpamnBots'))->newInstanceWithoutConstructor();
     $action = new ReflectionProperty('BaseModel', 'action');

@@ -55,136 +55,29 @@
  * Env:    DRIFT_DB_HOST DRIFT_DB_PORT DRIFT_DB_USER DRIFT_DB_PASS
  */
 
-require_once __DIR__ . '/../../lib/scratchdb.php';
+define('OC_ADMIN', true);
+
+require_once __DIR__ . '/../../lib/boot.php';
 require_once __DIR__ . '/../../lib/harness.php';
-
-$admin = scratchdb_session('osc_admin_form_store');
-
-if (!defined('OC_ADMIN')) {
-    define('OC_ADMIN', true);
-}
-if (!defined('PLUGINS_PATH')) {
-    define('PLUGINS_PATH', ABS_PATH . 'oc-content/plugins/');
-}
-if (!function_exists('osc_plugins_path')) {
-    function osc_plugins_path()
-    {
-        return PLUGINS_PATH;
-    }
-}
-
-// The declared save path leans on these four and on nothing else that needs a request.
-if (!function_exists('osc_admin_base_url')) {
-    function osc_admin_base_url($index = false)
-    {
-        return 'https://example.test/oc-admin/index.php';
-    }
-}
-if (!function_exists('osc_add_admin_submenu_page')) {
-    function osc_add_admin_submenu_page($menu, $title, $url, $id, $capability = 'administrator')
-    {
-    }
-}
-
-require_once ABS_PATH . 'oc-includes/osclass/helpers/hSanitize.php';
-// After hSanitize.php, so its real osc_esc_html() is not shadowed by stubs.php's.
-require_once __DIR__ . '/../../lib/stubs.php';
-require_once ABS_PATH . 'oc-includes/osclass/helpers/hValidate.php';
-require_once ABS_PATH . 'oc-includes/osclass/helpers/hSettings.php';
-require_once ABS_PATH . 'oc-includes/osclass/helpers/hAdminUi.php';
-
-// The controller and the shared view reach for these; each is stubbed at the edge so the
-// decision under test is the only thing left doing any deciding.
-if (!function_exists('_m')) {
-    function _m($key)
-    {
-        return $key;
-    }
-}
-if (!function_exists('osc_csrf_check')) {
-    function osc_csrf_check($die = true)
-    {
-        return true;
-    }
-}
-if (!function_exists('osc_add_flash_error_message')) {
-    function osc_add_flash_error_message($msg, $section = 'pubMessages')
-    {
-        $GLOBALS['flashes'][] = array('error', $msg);
-    }
-}
-if (!function_exists('osc_add_flash_ok_message')) {
-    function osc_add_flash_ok_message($msg, $section = 'pubMessages')
-    {
-        $GLOBALS['flashes'][] = array('ok', $msg);
-    }
-}
-// Page chrome belongs to the admin theme; what is being read here is the form inside it.
-if (!function_exists('osc_admin_page')) {
-    function osc_admin_page(array $opts)
-    {
-    }
-}
-if (!function_exists('osc_current_admin_theme_path')) {
-    function osc_current_admin_theme_path($file = '')
-    {
-    }
-}
-
-/**
- * The controller's base class, stubbed: a redirect is recorded rather than taken, and the
- * capability check the real one performs has already happened by the time doModel() runs.
- */
-class AdminSecBaseModel
-{
-    protected $action;
-
-    public function __construct()
-    {
-        $this->action = Params::getParam('action');
-    }
-
-    public function isModerator()
-    {
-        return false;
-    }
-
-    public function redirectTo($url, $code = null)
-    {
-        $GLOBALS['redirects'][] = $url;
-    }
-
-    public function _exportVariableToView($key, $value)
-    {
-        View::getInstance()->_exportVariableToView($key, $value);
-    }
-
-    /** Mirrors the real guard: flashes, redirects, and says that it refused. */
-    protected function refuseOnDemo($redirectUrl = null)
-    {
-        if (!defined('DEMO')) {
-            return false;
-        }
-        osc_add_flash_warning_message('This action cannot be done because it is a demo site', 'admin');
-        $this->redirectTo($redirectUrl ?? osc_admin_base_url(true));
-
-        return true;
-    }
-}
-
-require_once ABS_PATH . 'oc-includes/osclass/classes/controller/admin/settings/CAdminSettingsCustom.php';
+require_once __DIR__ . '/../../lib/scratchdb.php';
+require_once __DIR__ . '/../../lib/seeds.php';
+require_once __DIR__ . '/../../lib/stops-at-redirect.php';
+require_once __DIR__ . '/../../lib/admin-shell.php';
 
 use mindstellar\admin\form\store\StoreFactory;
 use mindstellar\settings\SettingsPageRegistry;
 
-$GLOBALS['effects']   = array();
-$GLOBALS['flashes']   = array();
-$GLOBALS['redirects'] = array();
+$admin = scratchdb_session('osc_admin_form_store');
+osc_set_preference('version', OSCLASS_VERSION);
+osc_set_preference('admin_theme', 'modern');
+test_sign_in_admin(seed_admin($admin));
+
+$GLOBALS['effects'] = array();
 
 /**
  * Put a submission in front of the save path the way a browser would, and hand back what
- * osc_settings_save() made of it. The real Params is used rather than a stub, so the value
- * that reaches the store has been through the same purifier a live POST goes through.
+ * osc_settings_save() made of it. The value that reaches the store has been through the same
+ * purifier a live POST goes through.
  */
 function post(string $pageId, array $fields, $id = null): array
 {
@@ -241,30 +134,16 @@ function row_id_by(mysqli $admin, string $table, string $column, string $value):
 
 /**
  * Put a submission in front of the real controller the way a browser would, and hand back
- * the flashes it raised, where it sent the admin, and anything it drew on the way.
+ * what test_request() does. The token is a good one unless the fields bring their own.
  */
 function drive(string $pageId, array $fields, string $action = 'custom_post'): array
 {
-    $_GET  = array();
-    $_POST = $fields + array('page' => 'settings', 'action' => $action, 'id' => $pageId);
-    Params::init();
-    $GLOBALS['effects']   = array();
-    $GLOBALS['flashes']   = array();
-    $GLOBALS['redirects'] = array();
+    $GLOBALS['effects'] = array();
 
-    ob_start();
-    $controller = new CAdminSettingsCustom();
-    $controller->doModel();
-    $drawn = (string)ob_get_clean();
-
-    return array(
-        'flashes'   => $GLOBALS['flashes'],
-        'redirects' => $GLOBALS['redirects'],
-        'drawn'     => $drawn,
-    );
+    return test_admin_request(static fn () => (new CAdminSettingsCustom())->doModel(), 'settings', $action, $fields + array('id' => $pageId));
 }
 
-/** What core's shared view actually emits for a page, with the theme chrome stubbed out. */
+/** What core's shared view actually emits for a page, with the short page header. */
 function draw(array $spec, array $stored): string
 {
     View::getInstance()->_exportVariableToView('settings_page', $spec);
@@ -1422,24 +1301,26 @@ $before = rows($admin, 't_ban_rule');
 $driven = drive('rule', array('s_name' => 'Through the controller', 's_ip' => '10.5.0.1'));
 pin(
     'the admin is told the page needs a controller of its own',
-    array(array('error', 'That settings page saves into a table, which needs a controller of its own')),
-    $driven['flashes']
+    array('error:That settings page saves into a table, which needs a controller of its own'),
+    $driven['messages']
 );
 pin(
     'and is sent back to the settings index',
-    array('https://example.test/oc-admin/index.php?page=settings'),
-    $driven['redirects']
+    'http://localhost/oc-admin/index.php?page=settings',
+    $driven['redirect']
 );
 pin('no row was written', $before, rows($admin, 't_ban_rule'));
 pin('nothing holds what the submission said', null, row_id_by($admin, 't_ban_rule', 's_name', 'Through the controller'));
 pin('no effect ran', array(), effects());
-pin('and nothing was drawn before the refusal', '', $driven['drawn']);
+pin('and nothing was drawn before the refusal', '', $driven['html']);
 
 // The control, without which the guard could refuse every page and still look right.
 $driven = drive('prefs', array('s_name' => 'Through the controller'));
-pin('the same controller serves a preference page', array(array('ok', 'Settings have been updated')), $driven['flashes']);
+pin('the same controller serves a preference page', array('ok:Settings have been updated'), $driven['messages']);
 pin('writing its value', 'Through the controller', Preference::getInstance()->get('s_name', 'prefs'));
-pin('and sending the admin back to the page', array(osc_settings_page_url('prefs')), $driven['redirects']);
+pin('and sending the admin back to the page', osc_settings_page_url('prefs'), $driven['redirect']);
+$driven = drive('prefs', array('s_name' => 'Without a token', 'CSRFName' => '', 'CSRFToken' => ''));
+pin('a save without a token is refused and writes nothing', array(array('error:Probable invalid request.'), 'Through the controller'), array($driven['messages'], Preference::getInstance()->get('s_name', 'prefs')));
 
 // The cheap extra: the guard has to be asked before the action switch, or the save has
 // already run by the time the answer arrives.

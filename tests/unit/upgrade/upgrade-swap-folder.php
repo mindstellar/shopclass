@@ -17,17 +17,12 @@
 
 define('OSCLASS_VERSION', '7.1.0');
 
+require_once __DIR__ . '/../../lib/boot.php';
 require_once __DIR__ . '/../../lib/harness.php';
-require_once dirname(__DIR__, 3) . '/oc-includes/vendor/autoload.php';
 
 use mindstellar\upgrade\Osclass;
 use mindstellar\upgrade\Upgrade;
 use mindstellar\utility\FileSystem;
-
-function osc_get_preference($key, $section = 'osclass')
-{
-    return '';
-}
 
 $base = sys_get_temp_dir() . '/osc-swap-' . bin2hex(random_bytes(4));
 $put  = static function (string $file, string $body = 'x'): void {

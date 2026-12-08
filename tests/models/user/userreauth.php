@@ -18,22 +18,9 @@
  *         php tests/run-models.php userreauth  (as part of the suite)
  */
 
-if (!function_exists('_m')) {
-    function _m($text)
-    {
-        return $text;
-    }
-}
-if (!function_exists('_mn')) {
-    function _mn($single, $plural, $n)
-    {
-        return $n === 1 ? $single : $plural;
-    }
-}
-
+require_once __DIR__ . '/../../lib/boot.php';
 require_once __DIR__ . '/../../lib/scratchdb.php';
 require_once __DIR__ . '/../../lib/harness.php';
-require_once dirname(__DIR__, 3) . '/oc-includes/osclass/helpers/hSecurity.php';
 
 use mindstellar\auth\Reauth;
 use mindstellar\security\LoginThrottle;

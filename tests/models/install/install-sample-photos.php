@@ -18,6 +18,7 @@
 
 use mindstellar\install\SamplePhotos;
 
+require_once __DIR__ . '/../../lib/boot.php';
 require_once __DIR__ . '/../../lib/harness.php';
 require_once __DIR__ . '/../../lib/api-admin-kit.php';
 
@@ -26,15 +27,6 @@ if (api_admin_isolated(__FILE__)) {
 }
 
 $admin = api_admin_boot('osc_models_install_sample_photos');
-if (!function_exists('osc_base_path')) {
-    function osc_base_path()
-    {
-        return UPLOADS_PATH;
-    }
-}
-foreach (array('hItems', 'hUtils', 'hKv', 'hFields') as $helper) {
-    require_once ABS_PATH . 'oc-includes/osclass/helpers/' . $helper . '.php';
-}
 require_once ABS_PATH . 'oc-includes/osclass/install-functions.php';
 
 $p     = DB_TABLE_PREFIX;

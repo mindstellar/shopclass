@@ -16,8 +16,10 @@
  *         php tests/run-models.php listing-hold   (as part of the suite)
  */
 
+require_once __DIR__ . '/../../lib/boot.php';
 require_once __DIR__ . '/../../lib/harness.php';
 require_once __DIR__ . '/../../lib/api-admin-kit.php';
+require_once __DIR__ . '/../../lib/mail-recorder.php';
 
 if (api_admin_isolated(__FILE__)) {
     return;
@@ -36,14 +38,6 @@ use mindstellar\listing\ListingService;
 use mindstellar\listing\ListingStatus;
 use mindstellar\listing\ListingStore;
 use mindstellar\mail\event\MailComposing;
-use PHPMailer\PHPMailer\PHPMailer;
-
-if (!function_exists('osc_core_url')) {
-    function osc_core_url($name, $args = [])
-    {
-        return 'https://shop.test/index.php?page=billing&action=' . substr((string) $name, 8) . '&' . http_build_query($args);
-    }
-}
 
 $admin = api_admin_boot('osc_models_listing_hold');
 scratchdb_pin_site_mode($admin, 'classifieds');
@@ -118,38 +112,13 @@ pin('nothing is left waiting', 0, $queue->count(JobQueue::STATUS_PENDING));
 pin('and nothing failed', 0, $queue->count(JobQueue::STATUS_ERROR));
 
 harness_section('The reminder');
-foreach (['enabled_users' => '1', 'language' => 'en_US', 'currency' => 'USD', 'contactEmail' => 'owner@shop.test', 'date_format' => 'Y-m-d'] as $k => $v) {
+foreach (['enabled_users' => '1', 'language' => 'en_US', 'currency' => 'USD', 'contactEmail' => 'owner@shop.test', 'dateFormat' => 'j F Y'] as $k => $v) {
     Preference::getInstance()->set($k, $v);
 }
 scratchdb_forget_cache();
 osc_reset_preferences();
-require_once ABS_PATH . 'oc-includes/osclass/emails.php';
-foreach (['osc_get_domain' => 'shop.test', 'osc_mailserver_name_from' => '', 'osc_mailserver_mail_from' => 'noreply@shop.test', 'osc_themes_path' => ABS_PATH . 'oc-content/themes/', 'osc_theme' => ''] as $fn => $value) {
-    if (!function_exists($fn)) {
-        eval('function ' . $fn . '() { return ' . var_export($value, true) . '; }');
-    }
-}
 
-/** A mailer that keeps what it would have sent. */
-final class HoldMailRecorder extends PHPMailer
-{
-    /** @var array<int,array<string,string>> */
-    public static array $sent = [];
-
-    public static bool $refuse = false;
-
-    public function send()
-    {
-        if (self::$refuse) {
-            throw new \PHPMailer\PHPMailer\Exception('mail server down');
-        }
-        $to           = $this->getToAddresses();
-        self::$sent[] = ['to' => (string) ($to[0][0] ?? ''), 'subject' => $this->Subject, 'body' => $this->Body];
-
-        return true;
-    }
-}
-osc_add_filter('init_send_mail', static fn ($mail) => new HoldMailRecorder(true));
+test_record_mail();
 
 $pageRow = static fn () => (int) $admin->query("SELECT COUNT(*) FROM {$p}t_pages WHERE s_internal_name = 'email_listing_unpaid_reminder'")->fetch_row()[0];
 $runReminder = static function (int $id) use ($clear, $due, $admin, $p): void {
@@ -180,12 +149,12 @@ osc_register_billing_slot();
 $other = seed_item($admin, seed_category($admin, 'Bikes'), $user, 'Unpaid <b>too</b>');
 $hold($other);
 $admin->query("UPDATE {$p}t_item SET dt_expiration = '2031-03-04 10:00:00' WHERE pk_i_id = {$other}");
-$deadline = osc_format_date('2031-03-04 10:00:00');
-HoldMailRecorder::$sent = [];
+$deadline = '4 March 2031';
+TestMailer::$sent = [];
 $runReminder($other);
 pin('the reminder job ran and left the listing', true, $exists($other));
-pin('one mail goes out', 1, count(HoldMailRecorder::$sent));
-$mail = HoldMailRecorder::$sent[0] ?? ['to' => '', 'subject' => '', 'body' => ''];
+pin('one mail goes out', 1, count(TestMailer::$sent));
+$mail = TestMailer::$sent[0] ?? ['to' => '', 'subject' => '', 'body' => ''];
 pin('to the owner', $userMail, $mail['to']);
 check('with the subject', str_contains($mail['subject'], 'Pay to publish'));
 check('the pay link is the publish page for this listing', str_contains($mail['body'], 'page=billing') && str_contains($mail['body'], 'action=publish') && str_contains($mail['body'], 'itemId=' . $other));
@@ -196,12 +165,12 @@ check('a title with markup arrives escaped', str_contains($mail['body'], '&lt;b&
 pin('nothing is left waiting', 0, $queue->count(JobQueue::STATUS_PENDING));
 pin('and nothing failed', 0, $queue->count(JobQueue::STATUS_ERROR));
 JobWorker::run(10);
-pin('running the worker again sends no second mail', 1, count(HoldMailRecorder::$sent));
+pin('running the worker again sends no second mail', 1, count(TestMailer::$sent));
 
-HoldMailRecorder::$sent = [];
+TestMailer::$sent = [];
 $paid = seed_item($admin, seed_category($admin, 'Skates'), $user, 'Paid already');
 $runReminder($paid);
-pin('a published listing gets no mail', 0, count(HoldMailRecorder::$sent));
+pin('a published listing gets no mail', 0, count(TestMailer::$sent));
 $gone = seed_item($admin, seed_category($admin, 'Kayaks'), $user, 'Deleted soon');
 $hold($gone);
 ListingHoldJobs::queue($gone, 7);
@@ -210,27 +179,27 @@ $admin->query("DELETE FROM {$p}t_job_queue WHERE s_type = '" . ListingHoldJobs::
 $due();
 JobWorker::resetRegistration();
 JobWorker::run(10);
-pin('a deleted listing gets no mail', 0, count(HoldMailRecorder::$sent));
+pin('a deleted listing gets no mail', 0, count(TestMailer::$sent));
 $stale = seed_item($admin, seed_category($admin, 'Canoes'), $user, 'Paid since');
 $hold($stale);
 $snapshot = $admin->query("SELECT * FROM {$p}t_item WHERE pk_i_id = {$stale}")->fetch_assoc();
 \mindstellar\mail\CoreEmails::listingUnpaidReminder($snapshot);
-pin('the mail itself sends for a held listing', 1, count(HoldMailRecorder::$sent));
-HoldMailRecorder::$sent = [];
+pin('the mail itself sends for a held listing', 1, count(TestMailer::$sent));
+TestMailer::$sent = [];
 $admin->query("UPDATE {$p}t_item SET b_enabled = 1, b_active = 1, dt_first_pub_date = NOW() WHERE pk_i_id = {$stale}");
 \mindstellar\mail\CoreEmails::listingUnpaidReminder($snapshot);
-pin('and re-checks the hold: a held snapshot of a listing paid since gets no mail', 0, count(HoldMailRecorder::$sent));
+pin('and re-checks the hold: a held snapshot of a listing paid since gets no mail', 0, count(TestMailer::$sent));
 
 $admin->query("UPDATE {$p}t_pages_description d JOIN {$p}t_pages g ON g.pk_i_id = d.fk_i_pages_id SET d.s_title = 'Please pay {ITEM_TITLE}' WHERE g.s_internal_name = 'email_listing_unpaid_reminder' AND d.fk_c_locale_code = 'en_US'");
-HoldMailRecorder::$sent = [];
+TestMailer::$sent = [];
 $runReminder($other);
-pin('the admin\'s edited title reaches the mail', 'Please pay Unpaid too', trim(HoldMailRecorder::$sent[0]['subject'] ?? ''));
+pin('the admin\'s edited title reaches the mail', 'Please pay Unpaid too', trim(TestMailer::$sent[0]['subject'] ?? ''));
 
 $admin->query("DELETE FROM {$p}t_pages WHERE s_internal_name = 'email_listing_unpaid_reminder'");
-HoldMailRecorder::$sent = [];
+TestMailer::$sent = [];
 $runReminder($other);
-pin('with the template row gone, the default text still goes out', 1, count(HoldMailRecorder::$sent));
-check('it is the default', str_contains(HoldMailRecorder::$sent[0]['subject'] ?? '', 'Pay to publish'));
+pin('with the template row gone, the default text still goes out', 1, count(TestMailer::$sent));
+check('it is the default', str_contains(TestMailer::$sent[0]['subject'] ?? '', 'Pay to publish'));
 
 $seen = [];
 osc_add_filter('email_listing_unpaid_reminder_title', static function ($text, $item = null) use (&$seen) {
@@ -238,27 +207,27 @@ osc_add_filter('email_listing_unpaid_reminder_title', static function ($text, $i
 
     return 'Old filter: ' . $text;
 }, 10, 2);
-HoldMailRecorder::$sent = [];
+TestMailer::$sent = [];
 $runReminder($other);
-check('an old title filter runs', $seen !== [] && str_contains(HoldMailRecorder::$sent[0]['subject'] ?? '', 'Old filter'));
+check('an old title filter runs', $seen !== [] && str_contains(TestMailer::$sent[0]['subject'] ?? '', 'Old filter'));
 
 $off = static function (MailComposing $e): void {
     $e->suppress();
 };
 $dispatcher = \mindstellar\container\Container::root()->get(\mindstellar\event\Dispatcher::class);
 $dispatcher->listen(MailComposing::class, $off);
-HoldMailRecorder::$sent = [];
+TestMailer::$sent = [];
 $runReminder($other);
-pin('a listener that suppresses stops the mail', 0, count(HoldMailRecorder::$sent));
+pin('a listener that suppresses stops the mail', 0, count(TestMailer::$sent));
 $dispatcher->remove(MailComposing::class, $off);
 
 $logFile = tempnam(sys_get_temp_dir(), 'holdlog');
 $oldLog  = ini_set('error_log', $logFile);
-HoldMailRecorder::$refuse = true;
+TestMailer::$down = true;
 set_error_handler(static fn (): bool => true, E_USER_WARNING);
 $runReminder($other);
 restore_error_handler();
-HoldMailRecorder::$refuse = false;
+TestMailer::$down = false;
 ini_set('error_log', (string) $oldLog);
 $logged = (string) file_get_contents($logFile);
 @unlink($logFile);

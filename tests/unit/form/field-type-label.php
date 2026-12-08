@@ -16,22 +16,13 @@
 
 declare(strict_types=1);
 
-define('ABS_PATH', dirname(__DIR__, 3) . '/');
-
-require_once ABS_PATH . 'oc-includes/vendor/autoload.php';
+require_once __DIR__ . '/../../lib/boot.php';
 require_once __DIR__ . '/../../lib/harness.php';
-
-/** The translation, or the text itself while no language is loaded. */
-function __($text)
-{
-    return ($GLOBALS['loaded'] ?? false) ? 'fr:' . $text : $text;
-}
-
-require_once ABS_PATH . 'oc-includes/osclass/helpers/hFields.php';
 
 use mindstellar\fields\FieldTypeRegistry;
 
-$GLOBALS['loaded'] = true;
+// A language is loaded: every text comes back marked.
+osc_add_filter('gettext', static fn (string $text): string => 'fr:' . $text);
 
 harness_section('names');
 $plain = array_filter(array_keys(osc_field_types()), static fn (string $id): bool => !str_starts_with(FieldTypeRegistry::label($id), 'fr:'));

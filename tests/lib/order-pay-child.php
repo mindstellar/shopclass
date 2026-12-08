@@ -18,14 +18,17 @@
  *         php tests/lib/order-pay-child.php <database> <variant id> place <user id> <gateway>
  */
 
+require_once __DIR__ . '/boot.php';
 require_once __DIR__ . '/scratchdb.php';
 require_once __DIR__ . '/api-admin-kit.php';
+require_once __DIR__ . '/mail-recorder.php';
 
 [, $database, $id] = $argv;
 $action = $argv[3] ?? 'pay';
 $admin = scratchdb_bootstrap($database);
 $admin->select_db($database);
 api_admin_env();
+test_record_mail();
 
 use mindstellar\billing\Billing;
 use mindstellar\billing\GoodsCheckout;

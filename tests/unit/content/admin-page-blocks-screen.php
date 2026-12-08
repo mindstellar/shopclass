@@ -21,158 +21,89 @@
 // Buffered from the start, so the JSON answers can still set their status code.
 ob_start();
 
-require_once __DIR__ . '/../../lib/scratchdb.php';
+define('OC_ADMIN', true);
+
+require_once __DIR__ . '/../../lib/boot.php';
 require_once __DIR__ . '/../../lib/harness.php';
+require_once __DIR__ . '/../../lib/scratchdb.php';
+require_once __DIR__ . '/../../lib/seeds.php';
+require_once __DIR__ . '/../../lib/stops-at-redirect.php';
 
 const SCRATCH = 'osc_admin_page_blocks';
 
 $admin = scratchdb_session(SCRATCH);
-harness_reset_container();
-define('OC_ADMIN', true);
-
-/** A request without the token stops here, as the real check stops the request. */
-final class CsrfRefused extends RuntimeException
-{
-}
-function osc_csrf_check()
-{
-    $GLOBALS['csrfChecks'][] = Params::getParam('action');
-    if (Params::getParam('octoken') !== 't') {
-        throw new CsrfRefused();
-    }
-}
-
-$GLOBALS['themesDir'] = sys_get_temp_dir() . '/osc_page_blocks_themes_' . getmypid() . '/';
-@mkdir($GLOBALS['themesDir'] . 'aisle', 0777, true);
-file_put_contents($GLOBALS['themesDir'] . 'aisle/index.php', "<?php\n/*\nTheme Name: aisle\n*/\n");
-register_shutdown_function(static function () {
-    @unlink($GLOBALS['themesDir'] . 'aisle/index.php');
-    @rmdir($GLOBALS['themesDir'] . 'aisle');
-    @rmdir($GLOBALS['themesDir']);
-});
-function osc_themes_path()
-{
-    return $GLOBALS['themesDir'];
-}
-
 require_once __DIR__ . '/../../lib/customiser-kit.php';
 customiser_kit_declare();
-require_once ABS_PATH . 'oc-includes/osclass/helpers/hPageTemplates.php';
-require_once ABS_PATH . 'oc-includes/osclass/formatting.php';
-if (!function_exists('osc_core_url')) {
-    function osc_core_url($name, $args = array())
+
+/** The real controllers; a page they would draw is only named, and what they hand to it stays in the view. */
+trait NamesTheView
+{
+    public function doView($file)
     {
-        return \mindstellar\routing\CoreRoutes::url($name, $args);
+        $GLOBALS['views'][] = $file;
     }
 }
 
-/** The real gate stops the request after its redirect; here that is an exception. */
-final class GateStopped extends RuntimeException
+final class PagesScreen extends CAdminPages
 {
+    use StopsAtRedirect;
+    use NamesTheView;
 }
 
-/** The base controller, stubbed: the moderator gate as the real one has it, redirects and the view recorded. */
-class AdminSecBaseModel
+final class AppearanceScreen extends CAdminAppearance
 {
-    protected $action;
-
-    protected $page;
-
-    public function __construct()
-    {
-        $this->action = Params::getParam('action');
-        $this->page   = Params::getParam('page');
-        if (osc_is_moderator() && !in_array($this->page, \mindstellar\admin\ModeratorAccess::pages(), false)) {
-            $this->redirectTo(osc_admin_base_url());
-
-            throw new GateStopped();
-        }
-    }
-
-    public function doModel()
-    {
-    }
-
-    public function redirectTo($url, $code = null)
-    {
-        $GLOBALS['redirects'][] = $url;
-    }
-
-    public function _exportVariableToView($key, $value)
-    {
-        $GLOBALS['exported'][$key] = $value;
-    }
-
-    public function doView($view)
-    {
-        $GLOBALS['views'][] = $view;
-    }
-
-    protected function refuseOnDemo($redirectUrl = null)
-    {
-        return false;
-    }
+    use StopsAtRedirect;
+    use NamesTheView;
 }
-require_once ABS_PATH . 'oc-includes/osclass/classes/controller/admin/CAdminPages.php';
-require_once ABS_PATH . 'oc-includes/osclass/classes/controller/admin/CAdminAppearance.php';
 
-$table  = DB_TABLE_PREFIX . 't_widget';
-$adminA = seed_exec($admin, 'INSERT INTO ' . DB_TABLE_PREFIX . "t_admin (s_name, s_username, s_password, s_email, b_moderator) VALUES ('A', 'a', 'x', 'a@x.test', 0)", '', array());
-$GLOBALS['adminId'] = $adminA;
-Preference::getInstance()->replace('theme', 'aisle', 'osclass', 'STRING');
+$table     = DB_TABLE_PREFIX . 't_widget';
+$adminA    = seed_admin($admin, 'ada');
+$moderator = seed_admin($admin, 'mo', array('b_moderator' => 1));
+osc_set_preference('version', OSCLASS_VERSION);
+osc_set_preference('theme', 'aisle');
+test_sign_in_admin($adminA);
 
-/** One admin request: the controller's JSON, status, redirects, view, exports and flashes. */
-function drive(string $controller, array $get, array $post = array()): array
+/** One admin request: the controller's JSON, status, where it was sent, view, exports and messages. */
+function drive(string $controller, array $get, array $post = array(), bool $token = true): array
 {
-    $_GET  = $get;
-    $_POST = $post;
-    Params::init();
-    $GLOBALS['redirects']  = array();
-    $GLOBALS['views']      = array();
-    $GLOBALS['exported']   = array();
-    $GLOBALS['flashes']    = array();
-    $GLOBALS['csrfChecks'] = array();
+    $GLOBALS['views'] = array();
+    foreach (array('customiser', 'pageBlocks', 'aData', 'aRawRows') as $key) {
+        View::getInstance()->_erase($key);
+    }
     unset($GLOBALS['osc_page_cache_purge']);
-    http_response_code(200);
-    $stopped = '';
-    ob_start();
-    try {
-        (new $controller())->doModel();
-    } catch (CsrfRefused $e) {
-        $stopped = 'csrf';
-    } catch (GateStopped $e) {
-        $stopped = 'gate';
-    }
-    $out = (string) ob_get_clean();
+    $r = test_admin_request(static fn () => (new $controller())->doModel(), $get['page'], $get['action'] ?? '', $post, $get, $token);
 
     return array(
-        'status'    => http_response_code(),
-        'json'      => json_decode($out, true),
-        'raw'       => $out,
-        'stopped'   => $stopped,
-        'redirects' => $GLOBALS['redirects'],
-        'views'     => $GLOBALS['views'],
-        'screen'    => $GLOBALS['exported']['customiser'] ?? null,
-        'flashes'   => $GLOBALS['flashes'],
-        'purges'    => $GLOBALS['osc_page_cache_purge'] ?? array(),
+        'status'   => $r['status'],
+        'json'     => json_decode($r['html'], true),
+        'raw'      => $r['html'],
+        'redirect' => $r['redirect'],
+        'views'    => $GLOBALS['views'],
+        'screen'   => View::getInstance()->_get('customiser'),
+        'flashes'  => $r['messages'],
+        'purges'   => $GLOBALS['osc_page_cache_purge'] ?? array(),
     );
 }
 
 /** A request to the pages controller for page $id, with the token unless $token is false. */
 function blocks(string $action, int $id, array $post = array(), bool $token = true): array
 {
-    $get = array('page' => 'pages', 'action' => $action, 'id' => (string) $id);
-    if ($token) {
-        $get['octoken'] = 't';
-    }
+    return drive('PagesScreen', array('page' => 'pages', 'action' => $action, 'id' => (string) $id), $post, $token);
+}
 
-    return drive('CAdminPages', $get, $post);
+/** A block editor or Customise JSON action with no token, in its own process because the real check ends the request. */
+function blocksWithoutToken(string $action, int $id, string $screen = 'pages'): string
+{
+    $cmd = escapeshellarg(PHP_BINARY) . ' ' . escapeshellarg(__DIR__ . '/../../lib/page-blocks-refused-child.php') . ' '
+        . escapeshellarg(SCRATCH) . ' ' . escapeshellarg((string) osc_logged_admin_id()) . ' ' . $screen . ' ' . escapeshellarg($action) . ' ' . $id;
+
+    return trim((string) shell_exec($cmd . ' 2>&1'));
 }
 
 /** A request to the theme's Customise actions, with the token. */
 function customise(string $action, array $post = array()): array
 {
-    return drive('CAdminAppearance', array('page' => 'appearance', 'action' => $action, 'octoken' => 't'), $post);
+    return drive('AppearanceScreen', array('page' => 'appearance', 'action' => $action), $post);
 }
 
 $pagesT = DB_TABLE_PREFIX . 't_pages';
@@ -183,7 +114,7 @@ foreach (array($p7, $p8) as $id) {
     $admin->query("UPDATE $pagesT SET s_meta = '{\"template\":\"core.page_builder\"}' WHERE pk_i_id = $id");
 }
 $l7       = 'page.' . $p7;
-$pageForm = 'https://admin.shop.test/oc-admin/index.php?page=pages&action=edit&id=';
+$pageForm = 'http://localhost/oc-admin/index.php?page=pages&action=edit&id=';
 $kv       = static fn (string $scope) => osc_kv_get('customiser', $scope . ':' . $adminA);
 $live     = static function (string $location) use ($admin, $table): array {
     $out = array();
@@ -210,18 +141,17 @@ pin('...an administrator is not a moderator here', false, $screen['moderator'] ?
 pin('...nothing is stale with no draft', false, $screen['stale'] ?? null);
 
 $r = blocks('blocks', $plain);
-pin('a page that is not a builder page goes back to its form', array($pageForm . $plain), $r['redirects']);
+pin('a page that is not a builder page goes back to its form', $pageForm . $plain, $r['redirect']);
 check('...saying why', count($r['flashes']) === 1 && str_starts_with($r['flashes'][0], 'info:'));
 pin('...and draws nothing', array(), $r['views']);
-pin('a missing page goes back to the pages list', array('https://admin.shop.test/oc-admin/index.php?page=pages'), blocks('blocks', 999999)['redirects']);
-pin('a page id that is not a number goes back to the pages list', array('https://admin.shop.test/oc-admin/index.php?page=pages'), drive('CAdminPages', array('page' => 'pages', 'action' => 'blocks', 'id' => array('7')))['redirects']);
+pin('a missing page goes back to the pages list', 'http://localhost/oc-admin/index.php?page=pages', blocks('blocks', 999999)['redirect']);
+pin('a page id that is not a number goes back to the pages list', 'http://localhost/oc-admin/index.php?page=pages', drive('PagesScreen', array('page' => 'pages', 'action' => 'blocks', 'id' => array('7')))['redirect']);
 
 harness_section('the JSON actions check the token first');
 
 foreach (array('blocks_draft_post', 'blocks_publish_post', 'blocks_discard_post') as $action) {
-    $r = blocks($action, $p7, array('locations' => array($l7 => array(array('type' => 'core.heading', 'config' => array('text' => 'x'))))), false);
-    pin("$action without the token is refused", 'csrf', $r['stopped']);
-    pin('...before anything is answered', '', $r['raw']);
+    pin("$action without the token is refused", '{"error":1,"expired":0,"msg":"Probable invalid request."}', blocksWithoutToken($action, $p7));
+    pin('...and nothing is stored or published', array(null, array()), array($kv($l7), $live($l7)));
 }
 pin('...and no draft was stored', null, $kv($l7));
 foreach (array('blocks_draft_post', 'blocks_publish_post', 'blocks_discard_post') as $action) {
@@ -293,11 +223,11 @@ pin('...the Custom Code tile is not locked', false, $r['screen']['types']['core.
 
 harness_section('moderators');
 
-$GLOBALS['moderator'] = true;
+test_sign_in_admin($moderator, moderator: true);
 foreach (array('blocks', 'blocks_draft_post', 'blocks_publish_post', 'blocks_discard_post') as $action) {
-    $r = blocks($action, $p7, array('locations' => array($l7 => array(array('type' => 'core.heading', 'config' => array('text' => 'Mod'))))));
-    pin("a moderator without Pages access is stopped at $action", 'gate', $r['stopped']);
-    pin('...before the token is checked', array(), $GLOBALS['csrfChecks']);
+    $r = blocks($action, $p7, array('locations' => array($l7 => array(array('type' => 'core.heading', 'config' => array('text' => 'Mod'))))), false);
+    pin("a moderator without Pages access is sent to the dashboard from $action", 'http://localhost/oc-admin/', $r['redirect']);
+    pin('...before the token is checked', array(), $r['views']);
 }
 pin('...and no draft was stored', null, $kv($l7));
 
@@ -314,33 +244,33 @@ pin('...but cannot add Custom Code', 422, $r['status']);
 $r = blocks('blocks_draft_post', $p7, array('locations' => array($l7 => array(array('type' => 'core.heading', 'config' => array('text' => 'Mod'))))));
 pin('...and can draft a heading', 200, $r['status']);
 blocks('blocks_discard_post', $p7);
-pin('the theme Customise actions stay out of reach of a moderator', 'gate', customise('customise_draft_post')['stopped']);
+pin('the theme Customise actions stay out of reach of a moderator', 'http://localhost/oc-admin/', customise('customise_draft_post')['redirect']);
 osc_remove_filter('moderator_access', $access);
-$GLOBALS['moderator'] = false;
+test_sign_in_admin($adminA);
 
 harness_section('the page form summary');
 
 blocks('blocks_draft_post', $p7, array('locations' => array($l7 => array())));
-$r   = drive('CAdminPages', array('page' => 'pages', 'action' => 'edit', 'id' => (string) $p7));
-$sum = $GLOBALS['exported']['pageBlocks'] ?? null;
-pin('the edit form of a builder page exports its summary', array('pages/frm.php', 'https://admin.shop.test/oc-admin/index.php?page=pages&action=blocks&id=' . $p7), array($r['views'][0] ?? null, $sum['edit_url'] ?? null));
+$r   = drive('PagesScreen', array('page' => 'pages', 'action' => 'edit', 'id' => (string) $p7));
+$sum = View::getInstance()->_get('pageBlocks');
+pin('the edit form of a builder page exports its summary', array('pages/frm.php', 'http://localhost/oc-admin/index.php?page=pages&action=blocks&id=' . $p7), array($r['views'][0] ?? null, $sum['edit_url'] ?? null));
 pin('...with this admin\'s draft flagged', true, $sum['draft'] ?? null);
 
 $block = \mindstellar\widgets\WidgetStore::add(array('s_location' => $l7, 'e_kind' => 'html', 's_description' => 'Intro', 's_content' => '', 's_type' => 'core.heading', 's_config' => '{}', 'i_order' => 0));
-drive('CAdminPages', array('page' => 'pages', 'action' => 'edit', 'id' => (string) $p7));
-$sum = $GLOBALS['exported']['pageBlocks'] ?? null;
+drive('PagesScreen', array('page' => 'pages', 'action' => 'edit', 'id' => (string) $p7));
+$sum = View::getInstance()->_get('pageBlocks');
 pin('...counting its live blocks, by name', array(1, array('Intro')), array($sum['count'] ?? null, array_column($sum['blocks'] ?? array(), 'name')));
-$r   = drive('CAdminPages', array('page' => 'pages', 'action' => 'edit_post', 'id' => (string) $p7, 'octoken' => 't'), array('id' => (string) $p7, 's_internal_name' => '', 'meta' => array('template' => 'core.page_builder')));
-$sum = $GLOBALS['exported']['pageBlocks'] ?? null;
+$r   = drive('PagesScreen', array('page' => 'pages', 'action' => 'edit_post', 'id' => (string) $p7), array('id' => (string) $p7, 's_internal_name' => '', 'meta' => array('template' => 'core.page_builder')));
+$sum = View::getInstance()->_get('pageBlocks');
 pin('a refused save redraws the form with the summary', array(array('pages/frm.php'), 1, array('Intro'), true), array($r['views'], $sum['count'] ?? null, array_column($sum['blocks'] ?? array(), 'name'), $sum['draft'] ?? null));
 $admin->query("DELETE FROM $table WHERE pk_i_id = " . (int) $block);
 blocks('blocks_discard_post', $p7);
-drive('CAdminPages', array('page' => 'pages', 'action' => 'edit', 'id' => (string) $p7));
-pin('...and not flagged once the draft is gone', false, $GLOBALS['exported']['pageBlocks']['draft'] ?? null);
-drive('CAdminPages', array('page' => 'pages', 'action' => 'edit', 'id' => (string) $plain));
-pin('a classic page exports no summary', true, array_key_exists('pageBlocks', $GLOBALS['exported']) && $GLOBALS['exported']['pageBlocks'] === null);
-drive('CAdminPages', array('page' => 'pages', 'action' => 'add'));
-pin('the new page form exports no summary', true, array_key_exists('pageBlocks', $GLOBALS['exported']) && $GLOBALS['exported']['pageBlocks'] === null);
+drive('PagesScreen', array('page' => 'pages', 'action' => 'edit', 'id' => (string) $p7));
+pin('...and not flagged once the draft is gone', false, View::getInstance()->_get('pageBlocks')['draft'] ?? null);
+drive('PagesScreen', array('page' => 'pages', 'action' => 'edit', 'id' => (string) $plain));
+pin('a classic page exports no summary', '', View::getInstance()->_get('pageBlocks'));
+drive('PagesScreen', array('page' => 'pages', 'action' => 'add'));
+pin('the new page form exports no summary', '', View::getInstance()->_get('pageBlocks'));
 
 harness_section('deleting a page drops its drafts');
 
@@ -349,7 +279,7 @@ $admin->query("UPDATE $pagesT SET s_meta = '{\"template\":\"core.page_builder\"}
 blocks('blocks_draft_post', $pd, array('locations' => array('page.' . $pd => array())));
 blocks('blocks_draft_post', $p7, array('locations' => array($l7 => array())));
 pin('the page has a draft', true, osc_kv_get('customiser', 'page.' . $pd . ':' . $adminA) !== null);
-drive('CAdminPages', array('page' => 'pages', 'action' => 'delete', 'id' => (string) $pd, 'octoken' => 't'));
+drive('PagesScreen', array('page' => 'pages', 'action' => 'delete', 'id' => (string) $pd));
 pin('...gone with the page', null, osc_kv_get('customiser', 'page.' . $pd . ':' . $adminA));
 pin('...another page\'s draft is kept', true, $kv($l7) !== null);
 blocks('blocks_discard_post', $p7);
@@ -450,31 +380,12 @@ pin('...and the live text stays', $drafted, $liveTx($p7)['en_US'][1] ?? null);
 
 harness_section('the Pages list Edit link');
 
-require_once ABS_PATH . 'oc-includes/osclass/helpers/hPage.php';
-if (!function_exists('osc_lib_path')) {
-    function osc_lib_path()
-    {
-        return LIB_PATH;
-    }
-}
-if (!function_exists('osc_current_admin_theme_url')) {
-    function osc_current_admin_theme_url($file = '')
-    {
-        return 'https://admin.shop.test/theme/' . $file;
-    }
-}
-if (!function_exists('osc_csrf_token_url')) {
-    function osc_csrf_token_url()
-    {
-        return 'octoken=t';
-    }
-}
-drive('CAdminPages', array('page' => 'pages'));
+drive('PagesScreen', array('page' => 'pages'));
 $cells = array();
-foreach ((array) ($GLOBALS['exported']['aData']['aRows'] ?? array()) as $i => $row) {
-    $cells[(int) ($GLOBALS['exported']['aRawRows'][$i]['pk_i_id'] ?? 0)] = (string) ($row['internal_name'] ?? '');
+foreach ((array) (View::getInstance()->_get('aData')['aRows'] ?? array()) as $i => $row) {
+    $cells[(int) (View::getInstance()->_get('aRawRows')[$i]['pk_i_id'] ?? 0)] = (string) ($row['internal_name'] ?? '');
 }
-$adminUrl = 'https://admin.shop.test/oc-admin/index.php?page=pages&amp;action=';
+$adminUrl = 'http://localhost/oc-admin/index.php?page=pages&amp;action=';
 check('a builder page\'s Edit opens its block editor', str_contains($cells[$p7] ?? '', '<a href="' . $adminUrl . 'blocks&amp;id=' . $p7 . '">Edit</a>'));
 check('...and Page settings opens its form', str_contains($cells[$p7] ?? '', '<a href="' . $adminUrl . 'edit&amp;id=' . $p7 . '">Page settings</a>'));
 check('a plain page\'s Edit opens its form', str_contains($cells[$plain] ?? '', '<a href="' . $adminUrl . 'edit&amp;id=' . $plain . '">Edit</a>'));
@@ -485,7 +396,8 @@ harness_section('the theme Customise actions answer as before');
 $r = customise('customise_draft_post', array('settings' => array('brand' => 'ocean')));
 pin('draft: 200 with the keys it has always had', array('error', 'saved_at', 'preview_url'), array_keys((array) $r['json']));
 pin('...previewing the theme home page', WEB_PATH . '?osc_preview=1', $r['json']['preview_url'] ?? null);
-pin('...the token was checked', array('customise_draft_post'), $GLOBALS['csrfChecks']);
+$themeDraftNow = $kv('aisle');
+pin('...and without the token it is refused and the draft stays', array('{"error":1,"expired":0,"msg":"Probable invalid request."}', $themeDraftNow), array(blocksWithoutToken('customise_draft_post', 0, 'appearance'), $kv('aisle')));
 pin('a refused draft: 422 and its errors', array(422, array('error' => 1, 'errors' => array('other.thing is not a section this page can hold.'))), (static function () {
     $r = customise('customise_draft_post', array('locations' => array('home' => array(array('type' => 'other.thing')))));
 
@@ -501,19 +413,19 @@ pin('publish with nothing drafted: 409 as before', array(409, array('error' => 1
 })());
 $r = customise('customise_discard_post');
 pin('discard: 200 as before', array(200, array('error' => 0)), array($r['status'], $r['json']));
-$GLOBALS['moderator'] = true;
+test_sign_in_admin($moderator, moderator: true);
 $appearance = static fn (array $pages): array => array_merge($pages, array('appearance'));
 osc_add_filter('moderator_access', $appearance);
 $r = customise('customise_publish_post');
 osc_remove_filter('moderator_access', $appearance);
 pin('a moderator let into Appearance: 403 as before', array(403, array('error' => 1, 'errors' => array('Only an administrator can customise the theme.'))), array($r['status'], $r['json']));
-$GLOBALS['moderator'] = false;
+test_sign_in_admin($adminA);
 osc_remove_theme_support('customiser');
 $r = customise('customise_discard_post');
 pin('a theme with no customiser: 404 as before', array(404, array('error' => 1, 'errors' => array('This theme has nothing to customise.'))), array($r['status'], $r['json']));
 pin('...while a page still opens its blocks', array('appearance/customise.php'), blocks('blocks', $p7)['views']);
 customiser_kit_declare();
-$r = drive('CAdminAppearance', array('page' => 'appearance', 'action' => 'customise'));
+$r = drive('AppearanceScreen', array('page' => 'appearance', 'action' => 'customise'));
 pin('the theme screen is in theme mode', 'theme', $r['screen']['mode'] ?? null);
 
 $code = harness_result();

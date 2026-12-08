@@ -18,22 +18,13 @@
 
 declare(strict_types=1);
 
-define('ABS_PATH', dirname(__DIR__, 3) . '/');
+define('OC_ADMIN', true);
 
+require_once __DIR__ . '/../../lib/boot.php';
 require_once __DIR__ . '/../../lib/harness.php';
-require_once ABS_PATH . 'oc-includes/vendor/autoload.php';
-require_once __DIR__ . '/../../lib/stubs.php';
-if (!function_exists('osc_esc_html')) {
-    require_once ABS_PATH . 'oc-includes/osclass/helpers/hUtils.php';
-}
-if (!function_exists('osc_admin_locale_text_direction')) {
-    function osc_admin_locale_text_direction(): string
-    {
-        return $GLOBALS['a11y_ui_dir'] ?? 'ltr';
-    }
-}
-class_exists('CategoryForm');
 require_once __DIR__ . '/../../lib/categories-browser.php';
+
+test_locales(array('en_US', array('pk_c_code' => 'ar_SA', 's_direction' => 'rtl')));
 
 /**
  * Runs one driver body (the inside of an async function taking t) through puppeteer-core, which
@@ -59,7 +50,7 @@ function a11y_ui_run(string $body, array $tree, array $opts = array(), int $widt
 
         return null;
     }
-    $GLOBALS['a11y_ui_dir'] = !empty($opts['rtl']) ? 'rtl' : 'ltr';
+    Session::getInstance()->_setEphemeral('adminLocale', !empty($opts['rtl']) ? 'ar_SA' : 'en_US');
     $dir = sys_get_temp_dir() . '/cat-a11y-ui-' . getmypid() . '-' . substr(md5($body . microtime()), 0, 6);
     @mkdir($dir, 0700, true);
     $js = "window.catDriver = async function (t) {\n"

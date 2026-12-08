@@ -13,13 +13,15 @@
  *
  * Usage:  php tests/run-unit.php [-j N] [name | folder/ ...]   run all (or the named) tests, 4 at a time
  *         php tests/run-unit.php --check             fail if a test file has no docblock
- *                                                    saying what it checks (no tests run)
+ *                                                    saying what it checks, or no exit() that can
+ *                                                    be non-zero (no tests run)
  * Needs the database settings of tests/lib/scratchdb.php for the DB tests.
  */
 
 // Timing tests measure wall-clock budgets, so they run last and one at a time, with nothing else running.
 const RUN_ALONE = array('categories-table-ui', 'category-screen', 'category-table');
 
+require_once __DIR__ . '/lib/temp-dir.php';
 require_once __DIR__ . '/lib/test-files.php';
 
 $dir = __DIR__;
@@ -51,21 +53,28 @@ for ($i = 0; $i < count($args); $i++) {
 }
 
 if ($check) {
-    // CI runs every file this runner finds, so the check is that each one says what it checks.
-    $missing = array();
+    // CI runs every file this runner finds, so each one must say what it checks and be able to fail.
+    $problems = array();
     foreach ($files as $name => $path) {
-        if (!fileDocblock((string) file_get_contents($path))) {
-            $missing[] = $name;
+        $code  = (string) file_get_contents($path);
+        $where = 'tests/unit/' . basename(dirname($path)) . "/$name.php";
+        if (!fileDocblock($code)) {
+            $problems[] = "$where has no docblock at the top saying what it checks";
+        }
+        if (!hasFailingExit($code)) {
+            $problems[] = "$where has no exit() that can be non-zero, so it could never fail. End it with exit(harness_result());";
         }
     }
-    foreach ($missing as $name) {
-        fwrite(STDERR, "FAIL  tests/unit/" . basename(dirname($files[$name])) . "/$name.php has no docblock at the top saying what it checks\n");
+    foreach ($problems as $line) {
+        fwrite(STDERR, "FAIL  $line\n");
     }
-    echo $missing === array() ? 'OK  all ' . count($files) . " tests say what they check\n" : '';
-    exit($missing === array() ? 0 : 1);
+    echo $problems === array() ? 'OK  all ' . count($files) . " tests say what they check and can fail\n" : '';
+    exit($problems === array() ? 0 : 1);
 }
 
 $all = array_keys(test_files_pick_or_exit($files, $names, test_files($dir, 'models')));
+
+test_sweep_temp_dirs();
 
 $start   = microtime(true);
 $queue   = array_merge(array_values(array_diff($all, RUN_ALONE)), array_values(array_intersect($all, RUN_ALONE)));
@@ -77,14 +86,19 @@ $passed  = 0;
 $finish = static function (string $name, array $p, int $code) use (&$failed, &$done, &$passed): void {
     $done++;
     $out = $p['out'];
-    if ($code === 0) {
+    $why = "exit $code";
+    if ($code === 0 && preg_match('/^FAIL  /m', $out) === 1) {
+        $why = 'printed FAIL but exited 0';
+    } elseif ($code === 0 && preg_match('/^RESULT: \d+ passed, 0 failed$/m', $out) !== 1) {
+        $why = 'exited 0 without a RESULT line, so it stopped half way';
+    } elseif ($code === 0) {
         $passed++;
         $last = trim((string) strrchr(trim($out), "\n"));
         echo sprintf("ok    %-45s %s\n", $name, $last);
         return;
     }
     $failed[$name] = $out;
-    echo sprintf("FAIL  %-45s exit %d\n", $name, $code);
+    echo sprintf("FAIL  %-45s %s\n", $name, $why);
 };
 
 while ($queue !== array() || $running !== array()) {
@@ -122,6 +136,51 @@ foreach ($failed as $name => $out) {
 }
 printf("\n%d files, %d passed, %d failed, %.1fs\n", $done, $passed, count($failed), microtime(true) - $start);
 exit($failed === array() ? 0 : 1);
+
+/**
+ * Whether the file has an exit() or die() whose argument is not empty, a number or a string:
+ * a call or an expression, which can be non-zero.
+ */
+function hasFailingExit(string $code): bool
+{
+    $tokens = token_get_all($code);
+    $count  = count($tokens);
+    for ($i = 0; $i < $count; $i++) {
+        if (!is_array($tokens[$i]) || $tokens[$i][0] !== T_EXIT) {
+            continue;
+        }
+        $j = $i + 1;
+        while ($j < $count && is_array($tokens[$j]) && $tokens[$j][0] === T_WHITESPACE) {
+            $j++;
+        }
+        if (($tokens[$j] ?? null) !== '(') {
+            continue;
+        }
+        $depth = 0;
+        $arg   = array();
+        for (; $j < $count; $j++) {
+            $t = $tokens[$j];
+            if ($t === '(') {
+                $depth++;
+                if ($depth === 1) {
+                    continue;
+                }
+            } elseif ($t === ')' && --$depth === 0) {
+                break;
+            }
+            if (!is_array($t) || !in_array($t[0], array(T_WHITESPACE, T_COMMENT, T_DOC_COMMENT), true)) {
+                $arg[] = $t;
+            }
+        }
+        $constant = $arg === array()
+            || (count($arg) === 1 && is_array($arg[0]) && in_array($arg[0][0], array(T_LNUMBER, T_CONSTANT_ENCAPSED_STRING), true));
+        if (!$constant) {
+            return true;
+        }
+    }
+
+    return false;
+}
 
 /**
  * Whether the file opens with a docblock of its own: one with words in it, before any

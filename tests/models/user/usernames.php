@@ -17,13 +17,7 @@
  *         php tests/run-models.php usernames      (as part of the suite)
  */
 
-if (!function_exists('_m')) {
-    function _m($text)
-    {
-        return $text;
-    }
-}
-
+require_once __DIR__ . '/../../lib/boot.php';
 require_once __DIR__ . '/../../lib/scratchdb.php';
 require_once __DIR__ . '/../../lib/harness.php';
 
@@ -183,8 +177,6 @@ try {
 check('...and with no busy callback it is thrown', $thrown === $failure);
 
 harness_section('Registration with a chosen username claims it under the lock');
-
-require_once __DIR__ . '/../../lib/action-standins.php';
 
 seed_locale($admin);
 foreach (['enabled_users' => '1', 'enabled_user_registration' => '1'] as $k => $v) {

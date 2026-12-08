@@ -17,6 +17,7 @@
  * Usage: php tests/unit/billing/item-variant.php
  */
 
+require_once __DIR__ . '/../../lib/boot.php';
 require_once __DIR__ . '/../../lib/harness.php';
 require_once __DIR__ . '/../../lib/api-admin-kit.php';
 
@@ -248,12 +249,6 @@ pin('the admin form reads it back', '8.00', ListingInput::productForm($mine)['co
 VariantStore::removeDefault($mine);
 
 harness_section('shop mode');
-if (!function_exists('osc_content_path')) {
-    function osc_content_path(): string
-    {
-        return sys_get_temp_dir() . '/osc-item-variant/';
-    }
-}
 Preference::getInstance()->set('site_mode', 'shop');
 $refused = null;
 try {

@@ -16,137 +16,33 @@
  * DB-free.  Usage: php tests/unit/market/admin-plugins-datatable.php
  */
 
-define('ABS_PATH', dirname(__DIR__, 3) . '/');
 define('OC_ADMIN', true);
-define('OSC_DEBUG', false);
 define('OSCLASS_VERSION', '7.1.0');
 
-require ABS_PATH . 'oc-includes/vendor/autoload.php';
+require_once __DIR__ . '/../../lib/boot.php';
 require_once __DIR__ . '/../../lib/harness.php';
-require_once ABS_PATH . 'oc-includes/osclass/helpers/hSanitize.php';
+require_once __DIR__ . '/../../lib/fake-key-value.php';
+require_once __DIR__ . '/../../lib/stops-at-redirect.php';
 
-class CsrfRefused extends RuntimeException
-{
-}
+// The toolbar counts comments in the database.
+osc_remove_hook('init_admin', '_osc_admin_toolbar_init');
+test_sign_in_admin(1);
+$tokenUrl = osc_csrf_token_url();
 
-function __($text, $domain = 'core')
-{
-    return $text;
-}
-function _m($text)
-{
-    return $text;
-}
-function _mn($one, $many, $n)
-{
-    return $n === 1 ? $one : $many;
-}
-function osc_admin_base_url($index = false)
-{
-    return 'https://example.test/oc-admin/' . ($index ? 'index.php' : '');
-}
-function osc_csrf_token_url()
-{
-    return 'CSRFName=n&CSRFToken=good';
-}
-function osc_csrf_check()
-{
-    if (Params::getParam('CSRFToken') !== 'good') {
-        throw new CsrfRefused();
+foreach (array('alpha', 'beta', 'gamma', 'needy') as $slug) {
+    mkdir(osc_plugins_path() . $slug);
+    file_put_contents(osc_plugins_path() . $slug . '/index.php', "<?php\n/*\nPlugin Name: " . ucfirst($slug) . "\nVersion: 1.0\n*/\n");
+    foreach (array('enable', 'disable', 'uninstall') as $step) {
+        osc_add_hook($slug . '/index.php_' . $step, static function () use ($step, $slug): void {
+            $GLOBALS['steps'][] = $step . ' ' . $slug;
+        });
     }
 }
-function osc_plugins_path()
-{
-    return $GLOBALS['pluginsPath'];
-}
-function osc_run_hook($hook, ...$args)
-{
-    $GLOBALS['hooks'][] = array($hook, $args);
-}
-function osc_apply_filter($hook, $content = '', ...$args)
-{
-    return $content;
-}
-foreach (array('ok', 'error', 'warning') as $kind) {
-    eval('function osc_add_flash_' . $kind . '_message($msg, $section = "pubMessages") { $GLOBALS["flashes"][] = "' . $kind . ': " . $msg; }');
-}
-
-/** The plugin store, stubbed: it records each call the controller makes. */
-class Plugins
-{
-    public static array $installed = array();
-    public static array $enabled   = array();
-    public static array $calls     = array();
-
-    public static function listAll($sort = true)
-    {
-        return array('alpha/index.php', 'beta/index.php', 'gamma/index.php', 'needy/index.php');
-    }
-    public static function isInstalled($p)
-    {
-        return in_array($p, self::$installed, true);
-    }
-    public static function isEnabled($p)
-    {
-        return in_array($p, self::$enabled, true);
-    }
-    public static function getInfo($p)
-    {
-        return $p === 'needy/index.php' ? array('plugin_name' => 'Needy', 'requires_plugins' => array('required' => array('absent' => ''))) : array('plugin_name' => $p);
-    }
-    public static function activate($p)
-    {
-        self::$calls[] = 'activate ' . $p;
-        if (self::isEnabled($p)) {
-            return false;
-        }
-        self::$enabled[] = $p;
-
-        return true;
-    }
-    public static function deactivate($p)
-    {
-        self::$calls[] = 'deactivate ' . $p;
-        $was           = self::isEnabled($p);
-        self::$enabled = array_values(array_diff(self::$enabled, array($p)));
-
-        return $was;
-    }
-    public static function uninstall($p)
-    {
-        self::$calls[] = 'uninstall ' . $p;
-        self::$installed = array_values(array_diff(self::$installed, array($p)));
-
-        return true;
-    }
-}
-
-/** The controller base class, stubbed: redirects are recorded. */
-class AdminSecBaseModel
-{
-    protected $action;
-
-    public function doModel()
-    {
-    }
-
-    public function redirectTo($url, $code = null)
-    {
-        $GLOBALS['redirects'][] = $url;
-    }
-
-    protected function refuseOnDemo($redirectUrl = null)
-    {
-        return false;
-    }
-}
-
-require_once ABS_PATH . 'oc-includes/osclass/classes/controller/admin/CAdminPlugins.php';
-
-$GLOBALS['pluginsPath'] = sys_get_temp_dir() . '/osc-plugins-dt-' . getmypid() . '/';
-foreach (Plugins::listAll() as $file) {
-    @mkdir(dirname($GLOBALS['pluginsPath'] . $file), 0777, true);
-    file_put_contents($GLOBALS['pluginsPath'] . $file, '<?php');
+file_put_contents(osc_plugins_path() . 'needy/shopclass.json', '{"plugins":{"required":{"absent":""}}}');
+foreach (array('enable', 'disable', 'uninstall') as $step) {
+    osc_add_hook('plugin_bulk_' . $step, static function (array $plugins) use ($step): void {
+        $GLOBALS['hooks'][] = array('plugin_bulk_' . $step, $plugins);
+    });
 }
 
 /** One plugin record, as PluginsDataTable::packages() builds it. */
@@ -187,9 +83,9 @@ $mid = $data['aRows'][1];
 check('the checkbox carries the plugin file', strpos($mid['bulkactions'], 'name="plugin[]" value="mid/index.php"') !== false);
 check('the name is bold, then one line of description, then the row actions', (bool) preg_match('#^<strong class="plugin-name" dir="auto">Mid</strong><span class="plugin-desc"[^>]*>[^<]*</span><div class="actions">#', $mid['name']));
 foreach (array(
-    'Settings' => 'action=admin&amp;plugin=mid%2Findex.php&amp;CSRFName=n&CSRFToken=good',
-    'Disable'  => 'action=disable&amp;plugin=mid%2Findex.php&amp;CSRFName=n&CSRFToken=good',
-    'Uninstall' => 'action=uninstall&amp;plugin=mid%2Findex.php&amp;CSRFName=n&CSRFToken=good',
+    'Settings' => 'action=admin&amp;plugin=mid%2Findex.php&amp;' . $tokenUrl,
+    'Disable'  => 'action=disable&amp;plugin=mid%2Findex.php&amp;' . $tokenUrl,
+    'Uninstall' => 'action=uninstall&amp;plugin=mid%2Findex.php&amp;' . $tokenUrl,
     'Support'  => 'https://help.example.test/',
 ) as $label => $url) {
     check("$label keeps its address", strpos($mid['name'], $url) !== false && strpos($mid['name'], ">$label</a>") !== false);
@@ -235,67 +131,69 @@ pin('totals', array(4, 4, 3), array($data['iTotalRecords'], $data['iTotalDisplay
 
 harness_section('Bulk actions');
 
-/** Run one controller action; returns how it ended. */
-function drive(string $action, array $query): string
-{
-    $_GET     = $_REQUEST = $query + array('page' => 'plugins', 'action' => $action);
-    $_POST    = array();
+/** Store these as the installed plugins and the ones that are on. */
+$plugins = static function (array $installed, array $enabled): void {
+    $files = static fn (array $slugs): string => serialize(array_map(static fn (string $slug): string => $slug . '/index.php', $slugs));
+    osc_set_preference('installed_plugins', $files($installed));
+    osc_set_preference('active_plugins', $files($enabled));
+};
+/** The plugins that are stored as on, or as installed. */
+$stored = static fn (string $list): array => array_map('dirname', array_values((array) unserialize(osc_get_preference($list))));
+/** Run one controller action as a new request; returns the redirect and the messages. */
+$drive = static function (string $action, array $query): array {
+    // Plugins keeps its two lists for the request.
+    (new ReflectionProperty(Plugins::class, 'installed'))->setValue(null, null);
+    (new ReflectionProperty(Plugins::class, 'enabled'))->setValue(null, null);
+    $_GET = $query + array('page' => 'plugins', 'action' => $action);
     Params::init();
-    $GLOBALS['flashes']   = array();
-    $GLOBALS['redirects'] = array();
-    $GLOBALS['hooks']     = array();
-    Plugins::$calls       = array();
-    $controller = (new ReflectionClass('CAdminPlugins'))->newInstanceWithoutConstructor();
-    $prop       = new ReflectionProperty('AdminSecBaseModel', 'action');
-    $prop->setValue($controller, $action);
-    try {
-        $controller->doModel();
-    } catch (CsrfRefused $e) {
-        return 'csrf refused';
-    }
+    $GLOBALS['steps'] = array();
+    $GLOBALS['hooks'] = array();
+    $done             = test_request(static fn () => (new CAdminPlugins())->doModel());
 
-    return 'finished';
-}
+    return array('redirect' => $done['redirect'], 'messages' => $done['messages']);
+};
 
 $all = array('alpha/index.php', 'beta/index.php', 'gamma/index.php', 'needy/index.php', 'stray/index.php');
-$ok  = array('CSRFToken' => 'good');
+parse_str($tokenUrl, $ok);
+$home    = 'http://localhost/oc-admin/index.php';
+$refused = array('redirect' => $home, 'messages' => array('error:Probable invalid request.'));
 
-Plugins::$installed = array('alpha/index.php', 'beta/index.php', 'needy/index.php');
-Plugins::$enabled   = array('beta/index.php');
-pin('enable without a token is refused', 'csrf refused', drive('bulk_enable', array('plugin' => $all)));
-pin('...and changes nothing', array(), Plugins::$calls);
-drive('bulk_enable', array('plugin' => $all) + $ok);
-pin('enable turns on the installed plugin that is off', array('activate alpha/index.php', 'activate beta/index.php'), Plugins::$calls);
+$plugins(array('alpha', 'beta', 'needy'), array('beta'));
+pin('enable without a token is refused', $refused, $drive('bulk_enable', array('plugin' => $all)));
+pin('...and changes nothing', array(array(), array('beta')), array($GLOBALS['steps'], $stored('active_plugins')));
+$done = $drive('bulk_enable', array('plugin' => $all) + $ok);
+pin('enable turns on the installed plugin that is off', array(array('enable alpha'), array('beta', 'alpha')), array($GLOBALS['steps'], $stored('active_plugins')));
 pin('...flashes the count, the refusal and the skipped', array(
-    'error: Install and turn on these plugins first: absent.',
-    'ok: 1 plugin has been enabled',
-    'warning: Skipped, nothing to change: beta, gamma, stray',
-), $GLOBALS['flashes']);
-pin('...fires its hook with the plugins that changed', array(array('plugin_bulk_enable', array(array('alpha/index.php')))), $GLOBALS['hooks']);
-pin('...and returns to the list', array('https://example.test/oc-admin/index.php?page=plugins'), $GLOBALS['redirects']);
+    'error:Install and turn on these plugins first: absent.',
+    'ok:1 plugin has been enabled',
+    'warning:Skipped, nothing to change: beta, gamma, stray',
+), $done['messages']);
+pin('...fires its hook with the plugins that changed', array(array('plugin_bulk_enable', array('alpha/index.php'))), $GLOBALS['hooks']);
+pin('...and returns to the list', $home . '?page=plugins', $done['redirect']);
 
-Plugins::$enabled = array('beta/index.php');
-drive('enable', array('plugin' => 'needy/index.php') + $ok);
-pin('the single Enable gives the same refusal', array('error: Install and turn on these plugins first: absent.'), $GLOBALS['flashes']);
-drive('enable', array('plugin' => 'alpha/index.php') + $ok);
-pin('the single Enable takes the same step', array('activate alpha/index.php'), Plugins::$calls);
+$plugins(array('alpha', 'beta', 'needy'), array('beta'));
+$done = $drive('enable', array('plugin' => 'needy/index.php') + $ok);
+pin('the single Enable gives the same refusal', array('error:Install and turn on these plugins first: absent.'), $done['messages']);
+$drive('enable', array('plugin' => 'alpha/index.php') + $ok);
+pin('the single Enable takes the same step', array(array('enable alpha'), array('beta', 'alpha')), array($GLOBALS['steps'], $stored('active_plugins')));
 
-Plugins::$enabled = array('alpha/index.php', 'beta/index.php');
-pin('disable without a token is refused', 'csrf refused', drive('bulk_disable', array('plugin' => $all)));
-drive('bulk_disable', array('plugin' => $all, 'status' => 'active', 'sSearch' => 'a b') + $ok);
-pin('disable reaches only installed plugins', array('deactivate alpha/index.php', 'deactivate beta/index.php', 'deactivate needy/index.php'), Plugins::$calls);
-pin('...counts two', 'ok: 2 plugins have been disabled', $GLOBALS['flashes'][0]);
-pin('...fires its hook', 'plugin_bulk_disable', $GLOBALS['hooks'][0][0]);
-pin('...and keeps the tab and search', array('https://example.test/oc-admin/index.php?page=plugins&status=active&sSearch=a+b'), $GLOBALS['redirects']);
-drive('disable', array('plugin' => 'gamma/index.php') + $ok);
-pin('the single Disable skips a plugin not installed', array(array(), array('error: Plugin is already disabled')), array(Plugins::$calls, $GLOBALS['flashes']));
+pin('disable without a token is refused', $refused, $drive('bulk_disable', array('plugin' => $all)));
+$done = $drive('bulk_disable', array('plugin' => $all, 'status' => 'active', 'sSearch' => 'a b') + $ok);
+pin('disable reaches only plugins that are on', array(array('disable alpha', 'disable beta'), array()), array($GLOBALS['steps'], $stored('active_plugins')));
+pin('...counts two, and names the ones that were off', array('ok:2 plugins have been disabled', 'warning:Skipped, nothing to change: gamma, needy, stray'), $done['messages']);
+pin('...fires its hook', array(array('plugin_bulk_disable', array('alpha/index.php', 'beta/index.php'))), $GLOBALS['hooks']);
+pin('...and keeps the tab and search', $home . '?page=plugins&status=active&sSearch=a+b', $done['redirect']);
+$done = $drive('disable', array('plugin' => 'needy/index.php') + $ok);
+pin('the single Disable says an installed plugin is off already', array(array(), array('error:Plugin is already disabled')), array($GLOBALS['steps'], $done['messages']));
+$done = $drive('disable', array('plugin' => 'gamma/index.php') + $ok);
+pin('the single Disable skips a plugin not installed', array(array(), array('error:Plugin is already disabled')), array($GLOBALS['steps'], $done['messages']));
 
-pin('uninstall without a token is refused', 'csrf refused', drive('bulk_uninstall', array('plugin' => $all)));
-pin('...and uninstalls nothing', array(), Plugins::$calls);
-drive('bulk_uninstall', array('plugin' => array('alpha/index.php', 'gamma/index.php')) + $ok);
-pin('uninstall reaches only the installed plugin', array('uninstall alpha/index.php'), Plugins::$calls);
-pin('...and fires its hook', array(array('plugin_bulk_uninstall', array(array('alpha/index.php')))), $GLOBALS['hooks']);
-drive('uninstall', array('plugin' => 'gamma/index.php') + $ok);
-pin('the single Uninstall refuses a plugin not installed', array(array(), array("error: Plugin couldn't be uninstalled")), array(Plugins::$calls, $GLOBALS['flashes']));
+pin('uninstall without a token is refused', $refused, $drive('bulk_uninstall', array('plugin' => $all)));
+pin('...and uninstalls nothing', array(array(), array('alpha', 'beta', 'needy')), array($GLOBALS['steps'], $stored('installed_plugins')));
+$drive('bulk_uninstall', array('plugin' => array('alpha/index.php', 'gamma/index.php')) + $ok);
+pin('uninstall reaches only the installed plugin', array(array('disable alpha', 'uninstall alpha'), array('beta', 'needy')), array($GLOBALS['steps'], $stored('installed_plugins')));
+pin('...and fires its hook', array(array('plugin_bulk_uninstall', array('alpha/index.php'))), $GLOBALS['hooks']);
+$done = $drive('uninstall', array('plugin' => 'gamma/index.php') + $ok);
+pin('the single Uninstall refuses a plugin not installed', array(array(), array("error:Plugin couldn't be uninstalled")), array($GLOBALS['steps'], $done['messages']));
 
 exit(harness_result());

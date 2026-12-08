@@ -17,8 +17,10 @@
  *         php tests/run-models.php messaging-mail  (as part of the suite)
  */
 
+require_once __DIR__ . '/../../lib/boot.php';
 require_once __DIR__ . '/../../lib/harness.php';
 require_once __DIR__ . '/../../lib/api-admin-kit.php';
+require_once __DIR__ . '/../../lib/mail-recorder.php';
 
 if (api_admin_isolated(__FILE__)) {
     return;
@@ -31,37 +33,12 @@ use mindstellar\job\JobWorker;
 use mindstellar\mail\event\MailComposing;
 use mindstellar\messaging\MessagingService;
 
-$GLOBALS['sent_mail'] = array();
+TestMailer::$sent = array();
 
 $admin = api_admin_boot('osc_models_messaging_mail');
-require_once ABS_PATH . 'oc-includes/osclass/helpers/hSecurity.php';
-require_once ABS_PATH . 'oc-includes/osclass/helpers/hUsers.php';
-require_once ABS_PATH . 'oc-includes/osclass/helpers/hJobs.php';
 $p = DB_TABLE_PREFIX;
-if (!function_exists('osc_themes_path')) {
-    function osc_themes_path()
-    {
-        return ABS_PATH . 'oc-content/themes/';
-    }
-}
-if (!function_exists('osc_get_domain')) {
-    function osc_get_domain()
-    {
-        return 'example.test';
-    }
-}
 
-// The real mailer, swapped for one that records what it was asked to send.
-final class RecordingMailer extends \PHPMailer\PHPMailer\PHPMailer
-{
-    public function send()
-    {
-        $GLOBALS['sent_mail'][] = array('to' => $this->getToAddresses()[0][0] ?? '', 'subject' => $this->Subject, 'body' => $this->Body);
-
-        return true;
-    }
-}
-osc_add_filter('init_send_mail', static fn () => new RecordingMailer(true));
+test_record_mail();
 
 $set = static function (string $key, string $value): void {
     Preference::getInstance()->replace($key, $value);
@@ -76,12 +53,12 @@ $col = static function (string $sql) use ($admin) {
 };
 /** Make every queued job due and run the worker; returns the mails it sent. */
 $runJobs = static function () use ($admin, $p): array {
-    $GLOBALS['sent_mail'] = array();
+    TestMailer::$sent = array();
     $admin->query("UPDATE {$p}t_job_queue SET dt_next_run = DATE_SUB(NOW(), INTERVAL 1 DAY) WHERE s_status = 'pending'");
     JobWorker::resetRegistration();
     JobWorker::run(10);
 
-    return $GLOBALS['sent_mail'];
+    return TestMailer::$sent;
 };
 $fresh = static function (): MessagingService {
     harness_reset_container();

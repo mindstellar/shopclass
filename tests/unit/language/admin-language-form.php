@@ -14,39 +14,11 @@
  * DB-free.  Usage: php tests/unit/language/admin-language-form.php
  */
 
-error_reporting(E_ALL & ~E_DEPRECATED);
-
-define('ABS_PATH', dirname(__DIR__, 3) . '/');
 define('OC_ADMIN', true);
 
-require ABS_PATH . 'oc-includes/vendor/autoload.php';
+require_once __DIR__ . '/../../lib/boot.php';
 require_once __DIR__ . '/../../lib/harness.php';
-require_once ABS_PATH . 'oc-includes/osclass/helpers/hSanitize.php';
-require_once __DIR__ . '/../../lib/stubs.php';
-
-function osc_admin_base_url($index = false)
-{
-    return 'https://example.test/oc-admin/index.php';
-}
-function osc_current_admin_theme_path($file = '')
-{
-}
-function osc_add_hook($hook, $fn, $priority = 5)
-{
-}
-function osc_run_hook($hook, ...$args)
-{
-}
-function osc_add_filter($hook, $fn, $priority = 5)
-{
-}
-function _e($text, $domain = 'core')
-{
-    echo $text;
-}
-require_once ABS_PATH . 'oc-includes/osclass/helpers/hUtils.php';
-require_once ABS_PATH . 'oc-admin/themes/modern/parts/ui.php';
-require_once ABS_PATH . 'oc-includes/osclass/helpers/hAdminUi.php';
+require_once __DIR__ . '/../../lib/admin-shell.php';
 
 View::getInstance()->_exportVariableToView('aLocale', array(
     'pk_c_code' => 'en_AU', 's_version' => '1.0', 's_name' => 'English (Australia)', 's_short_name' => 'English',

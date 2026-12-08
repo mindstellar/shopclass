@@ -17,8 +17,10 @@
  * Usage: php tests/unit/billing/billing-invoices.php
  */
 
+require_once __DIR__ . '/../../lib/boot.php';
 require_once __DIR__ . '/../../lib/harness.php';
 require_once __DIR__ . '/../../lib/api-admin-kit.php';
+require_once __DIR__ . '/../../lib/mail-recorder.php';
 
 use mindstellar\billing\Billing;
 use mindstellar\billing\CallbackResult;
@@ -47,24 +49,7 @@ foreach (['enabled_users' => '1', 'language' => 'en_US', 'currency' => 'USD', 'b
 }
 scratchdb_forget_cache();
 osc_reset_preferences();
-require_once ABS_PATH . 'oc-includes/osclass/emails.php';
-foreach (['osc_get_domain' => 'shop.test', 'osc_mailserver_name_from' => '', 'osc_mailserver_mail_from' => 'noreply@shop.test', 'osc_themes_path' => ABS_PATH . 'oc-content/themes/', 'osc_theme' => ''] as $fn => $value) {
-    if (!function_exists($fn)) {
-        eval('function ' . $fn . '() { return ' . var_export($value, true) . '; }');
-    }
-}
-if (!function_exists('osc_admin_base_url')) {
-    function osc_admin_base_url($withIndex = false)
-    {
-        return 'https://shop.test/oc-admin/' . ($withIndex ? 'index.php' : '');
-    }
-}
-osc_add_filter('init_send_mail', static fn ($mail) => new class (true) extends PHPMailer\PHPMailer\PHPMailer {
-    public function send()
-    {
-        return true;
-    }
-});
+test_record_mail();
 Receipts::$mailer = static fn (array $params): bool => true;
 
 $m      = static fn (float $units): int => (int) round($units * 1_000_000);
@@ -204,7 +189,7 @@ Receipts::$mailer = static function (array $params) use (&$mails): bool {
 $handler(new \mindstellar\job\Job([], ['order_id' => $late->getId()]));
 pin('the retry issues it', 1, $count($late->getId(), Document::INVOICE));
 $lateInv = DocumentStore::invoiceOf($late->getId());
-pin('the receipt went without it, so the buyer gets its link', [1, true], [count($mails), $lateInv !== null && str_contains($mails[0]['body'] ?? '', 'href="' . DocumentPage::url($lateInv) . '"')]);
+pin('the receipt went without it, so the buyer gets its link', [1, true], [count($mails), $lateInv !== null && str_contains($mails[0]['body'] ?? '', 'href="http://localhost/index.php?page=billing&amp;action=document&amp;id=' . $lateInv->id . '"')]);
 $handler(new \mindstellar\job\Job([], ['order_id' => $late->getId()]));
 pin('a second run issues no other', 1, $count($late->getId(), Document::INVOICE));
 pin('and sends no second mail', 1, count($mails));

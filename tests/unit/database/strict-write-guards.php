@@ -41,67 +41,12 @@
  *         (default 127.0.0.1:33061 root/root — the throwaway container)
  */
 
+require_once __DIR__ . '/../../lib/boot.php';
 require_once __DIR__ . '/../../lib/scratchdb.php';
 require_once __DIR__ . '/../../lib/harness.php';
 
 $admin = scratchdb_session('osc_strict_write_guards');
 scratchdb_pin_site_mode($admin, 'classifieds');
-
-/*
- * Stand-ins the action classes reach through, all guarded. They are the same ones
- * tests/models/billing/billing.php uses to drive ItemActions::add(); hDefines.php cannot be
- * loaded instead, because it declares osc_uploads_path() unguarded and the scratch
- * bootstrap has already defined a stand-in for it.
- */
-if (!defined('OC_ADMIN')) {
-    define('OC_ADMIN', false);
-}
-if (!defined('WEB_PATH')) {
-    define('WEB_PATH', 'http://localhost/');
-}
-if (!defined('OSC_CACHE_TTL')) {
-    define('OSC_CACHE_TTL', 60);
-}
-if (!defined('PLUGINS_PATH')) {
-    define('PLUGINS_PATH', ABS_PATH . 'oc-content/plugins/');
-}
-if (!function_exists('osc_plugins_path')) {
-    function osc_plugins_path()
-    {
-        return PLUGINS_PATH;
-    }
-}
-if (!function_exists('osc_base_url')) {
-    function osc_base_url($with_index = false)
-    {
-        return WEB_PATH . ($with_index ? 'index.php' : '');
-    }
-}
-// The flash strings are what the pins below read, so they pass through unchanged
-// rather than through the translation stack.
-if (!function_exists('_m')) {
-    function _m($key)
-    {
-        return $key;
-    }
-}
-require_once ABS_PATH . 'oc-includes/osclass/helpers/hValidate.php';
-require_once ABS_PATH . 'oc-includes/osclass/helpers/hSanitize.php';
-// After hSanitize.php, so its real osc_esc_html() is not shadowed by stubs.php's.
-require_once __DIR__ . '/../../lib/stubs.php';
-require_once ABS_PATH . 'oc-includes/osclass/helpers/hSecurity.php';
-require_once ABS_PATH . 'oc-includes/osclass/helpers/hLocale.php';
-require_once ABS_PATH . 'oc-includes/osclass/helpers/hCache.php';
-require_once ABS_PATH . 'oc-includes/osclass/helpers/hUsers.php';
-require_once ABS_PATH . 'oc-includes/osclass/utils.php';
-// ItemActions::add() asks osc_items_wait_time_for_user() about the flood wait, and
-// hBilling.php registers the render targets it names the moment it is included.
-if (!function_exists('osc_register_render_target')) {
-    function osc_register_render_target($id, $path)
-    {
-    }
-}
-require_once ABS_PATH . 'oc-includes/osclass/helpers/hBilling.php';
 
 $prefix = DB_TABLE_PREFIX;
 

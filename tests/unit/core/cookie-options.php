@@ -18,23 +18,14 @@
  * DB-free. Usage:  php tests/unit/core/cookie-options.php
  */
 
+require_once __DIR__ . '/../../lib/boot.php';
 require_once __DIR__ . '/../../lib/harness.php';
-
-define('ABS_PATH', dirname(__DIR__, 3) . '/');
-define('OSC_CSRF_SECRET', 'cookie-options-test-secret');
-require_once ABS_PATH . 'oc-includes/vendor/autoload.php';
 
 harness_section('options()');
 
 $_SERVER['HTTPS'] = 'off';
 check('no Secure flag over plain HTTP', !isset(Cookie::options(5)['secure']));
 check('no domain without COOKIE_DOMAIN', !isset(Cookie::options(5)['domain']));
-if (!function_exists('osc_is_ssl')) {
-    function osc_is_ssl()
-    {
-        return \mindstellar\utility\Utils::isSsl();
-    }
-}
 $_SERVER['HTTPS'] = 'on';
 pin('Secure on HTTPS', true, Cookie::options(5)['secure'] ?? null);
 define('COOKIE_DOMAIN', '.shop.example.test');
@@ -45,14 +36,8 @@ $routerBase = (string) tempnam(sys_get_temp_dir(), 'osccookie_');
 $router     = $routerBase . '.php';
 file_put_contents($router, <<<'PHP'
 <?php
-define('ABS_PATH', getenv('OSC_TEST_ABS'));
-define('OSC_CSRF_SECRET', 'cookie-options-test-secret');
 define('REL_WEB_URL', '/shop/');
-require_once ABS_PATH . 'oc-includes/vendor/autoload.php';
-function osc_is_ssl()
-{
-    return \mindstellar\utility\Utils::isSsl();
-}
+require_once getenv('OSC_TEST_LIB') . '/boot.php';
 if (isset($_GET['domain'])) {
     define('COOKIE_DOMAIN', '.shop.example.test');
 }
@@ -70,7 +55,6 @@ switch ($_GET['do'] ?? '') {
         break;
     case 'ajaxflash':
         // What an admin AJAX handler does before its reply reloads the screen.
-        require_once ABS_PATH . 'oc-includes/osclass/helpers/hMessages.php';
         osc_add_flash_ok_message('Category added', 'admin');
         $s->_flushFlashMessages();
         break;
@@ -107,7 +91,7 @@ $server = proc_open(
     array(0 => array('file', '/dev/null', 'r'), 1 => array('file', '/dev/null', 'w'), 2 => array('file', '/dev/null', 'w')),
     $pipes,
     null,
-    array('OSC_TEST_ABS' => ABS_PATH, 'PATH' => (string) getenv('PATH'))
+    array('OSC_TEST_LIB' => dirname(__DIR__, 2) . '/lib', 'PATH' => (string) getenv('PATH'))
 );
 register_shutdown_function(static function () use ($server, $router, $routerBase): void {
     proc_terminate($server);

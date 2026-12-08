@@ -13,98 +13,18 @@
  * Usage: php tests/models/location/location-names-rows.php
  */
 
+require_once __DIR__ . '/../../lib/boot.php';
 require_once __DIR__ . '/../../lib/harness.php';
+require_once __DIR__ . '/../../lib/api-admin-kit.php';
 require_once __DIR__ . '/../../lib/api-doubles.php';
 
-// This file loads page helpers that earlier files in the suite stub, so under the runner it
-// runs in a process of its own.
-if (defined('MODELS_RUNNER')) {
-    $lnOut = array();
-    exec(escapeshellarg(PHP_BINARY) . ' ' . escapeshellarg(__FILE__) . ' 2>&1', $lnOut, $lnCode);
-    $lnOut = implode("\n", $lnOut);
-    echo $lnOut, "\n";
-    $lnFound = preg_match('/RESULT: (\d+) passed, (\d+) failed/', $lnOut, $lnM) === 1;
-    $lnFail  = $lnFound ? (int)$lnM[2] : 0;
-    if (!$lnFound || ($lnCode !== 0 && $lnFail === 0)) {
-        $lnFail = max(1, $lnFail);
-    }
-    $GLOBALS['okCount']   += $lnFound ? (int)$lnM[1] : 0;
-    $GLOBALS['failCount'] += $lnFail;
-    if ($lnFail > 0) {
-        $GLOBALS['failLabels'][] = 'location-names-rows: ' . $lnFail . ' failed (exit ' . $lnCode . ')';
-    }
-
+if (api_admin_isolated(__FILE__)) {
     return;
 }
 
-require_once __DIR__ . '/../../lib/scratchdb.php';
+require_once __DIR__ . '/../../lib/seeds.php';
 
 $admin = scratchdb_session('osc_models_location_names_rows');
-
-foreach (array(
-    'OSC_CACHE_TTL' => 60,
-    'WEB_PATH'      => 'http://localhost/',
-    'REL_WEB_URL'   => '/',
-    'PLUGINS_PATH'  => ABS_PATH . 'oc-content/plugins/',
-    'OC_ADMIN'      => false,
-    'OSC_DEBUG'     => false,
-) as $const => $value) {
-    if (!defined($const)) {
-        define($const, $value);
-    }
-}
-if (!function_exists('osc_base_url')) {
-    function osc_base_url($with_index = false)
-    {
-        return WEB_PATH . ($with_index ? 'index.php' : '');
-    }
-}
-if (!function_exists('osc_plugins_path')) {
-    function osc_plugins_path()
-    {
-        return PLUGINS_PATH;
-    }
-}
-require_once ABS_PATH . 'oc-includes/osclass/helpers/hPlugins.php';
-require_once ABS_PATH . 'oc-includes/osclass/helpers/hSanitize.php';
-require_once __DIR__ . '/../../lib/stubs.php';
-require_once ABS_PATH . 'oc-includes/osclass/helpers/hPreference.php';
-require_once ABS_PATH . 'oc-includes/osclass/helpers/hLocale.php';
-require_once ABS_PATH . 'oc-includes/osclass/helpers/hCache.php';
-require_once ABS_PATH . 'oc-includes/osclass/helpers/hUsers.php';
-require_once ABS_PATH . 'oc-includes/osclass/helpers/hSecurity.php';
-require_once ABS_PATH . 'oc-includes/osclass/helpers/hItems.php';
-require_once ABS_PATH . 'oc-includes/osclass/helpers/hHttpCache.php';
-require_once ABS_PATH . 'oc-includes/osclass/utils.php';
-require_once ABS_PATH . 'oc-includes/osclass/formatting.php';
-require_once ABS_PATH . 'oc-includes/osclass/helpers/hSearch.php';
-require_once ABS_PATH . 'oc-includes/osclass/helpers/hApi.php';
-
-$GLOBALS['ln_upgrades'] = 0;
-if (!function_exists('osc_prime_item_upgrades')) {
-    function osc_prime_item_upgrades(array $items)
-    {
-        $GLOBALS['ln_upgrades']++;
-    }
-}
-if (!function_exists('osc_remove_slash')) {
-    function osc_remove_slash($var)
-    {
-        return is_string($var) ? stripslashes($var) : $var;
-    }
-}
-if (!function_exists('osc_prune_array')) {
-    function osc_prune_array(&$input)
-    {
-        \mindstellar\utility\Utils::pruneArray($input);
-    }
-}
-if (!function_exists('osc_is_ssl')) {
-    function osc_is_ssl()
-    {
-        return false;
-    }
-}
 
 use mindstellar\api\ApiServices;
 use mindstellar\api\auth\UserRows;
@@ -114,7 +34,6 @@ use mindstellar\api\Response;
 use mindstellar\api\routing\Router;
 use mindstellar\api\schema\Schema;
 use mindstellar\api\schema\Validator;
-use mindstellar\api\serializer\Links;
 use mindstellar\apikey\ApiKeys;
 use mindstellar\apikey\ApiSettings;
 use mindstellar\apikey\CredentialKind;
@@ -125,40 +44,6 @@ use mindstellar\location\LocationNames;
 use mindstellar\location\LocationNameStore;
 use mindstellar\model\ApiCredential;
 use mindstellar\utility\SystemClock;
-
-/** Links without the theme helpers. */
-final class TestLinks implements Links
-{
-    public function listing(array $item): string
-    {
-        return 'http://localhost/item/' . $item['pk_i_id'];
-    }
-
-    public function photo(array $resource, string $variant): string
-    {
-        return 'http://localhost/' . $resource['s_path'] . $resource['pk_i_id'] . ($variant === '' ? '' : '_' . $variant) . '.' . $resource['s_extension'];
-    }
-
-    public function user(int $id, string $username): string
-    {
-        return 'http://localhost/user/' . $id;
-    }
-
-    public function avatar(int $userId): string
-    {
-        return 'http://localhost/avatar/' . $userId;
-    }
-
-    public function api(string $path, ?string $version = null): string
-    {
-        return 'http://localhost/api/' . ($version ?? 'v1') . '/' . $path;
-    }
-
-    public function price(?int $micros, string $symbol, ?string $code = null): string
-    {
-        return number_format((int) $micros / 1000000, 2) . ' ' . $symbol;
-    }
-}
 
 /* ----------------------------------------------------------------------------
  * Fixture: one city with a German name, a listing in it, a free-text listing without ids.
@@ -171,7 +56,7 @@ $region  = seed_region($admin, $country, 'Rhineland');
 $city    = seed_city($admin, $region, 'Cologne', $country);
 $cat     = seed_category($admin, 'Cars', null, $en);
 $seller  = seed_user($admin, 'seller', 'seller@example.test');
-$adminId = seed_exec($admin, "INSERT INTO {$p}t_admin (s_name, s_username, s_password, s_email, b_moderator) VALUES ('A', 'a', ?, 'a@x.test', 0)", 's', array(str_repeat('x', 60)));
+$adminId = seed_admin($admin);
 
 $placed = static function (string $title, ?int $inRegion = null, ?int $inCity = null) use ($admin, $cat, $seller, $en, $country, $region, $city, $p): int {
     $id       = seed_item($admin, $cat, $seller, $title, 10.0, 1, 1, $en, $country);
@@ -290,7 +175,8 @@ pin('?locale=de_DE gives the German names', array(200, 'Köln', 'Rheinland'), $c
 pin('no locale gives the stored names', array(200, 'Cologne', 'Rhineland'), $cityName($get('listings/' . $inCity)));
 pin('a free-text listing keeps its city in de_DE', 'Cologne', $get('listings/' . $free, array('locale' => 'de_DE'))->body()['data']['location']['city']['name'] ?? null);
 
-$get('listings', array('locale' => 'de_DE', 'limit' => '2'));
+// Upgrades are read in one query and kept for the process, so all of them are read before counting.
+$get('listings', array('locale' => 'de_DE', 'limit' => '8'));
 harness_assert_no_n_plus_1('the listings list query count does not follow the page size', static function (int $n) use ($get): void {
     harness_reset_container();
     scratchdb_forget_cache();

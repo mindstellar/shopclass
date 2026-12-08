@@ -56,13 +56,9 @@
  *         php tests/run-models.php admin      (as part of the suite)
  */
 
+require_once __DIR__ . '/../../lib/boot.php';
 require_once __DIR__ . '/../../lib/scratchdb.php';
 require_once __DIR__ . '/../../lib/harness.php';
-
-// findByCredentials() calls osc_verify_password(), a genuine helper the
-// bootstrap does not load on its own. It has no heavier dependencies (no
-// Params/HTMLPurifier chain), so it is required directly rather than stubbed.
-require_once dirname(__DIR__, 3) . '/oc-includes/osclass/helpers/hSecurity.php';
 
 $admin = scratchdb_session('osc_models_admin');
 $table = DB_TABLE_PREFIX . 't_admin';

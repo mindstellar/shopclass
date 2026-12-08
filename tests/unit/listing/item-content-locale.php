@@ -24,29 +24,22 @@
  * Usage:  php tests/unit/listing/item-content-locale.php
  */
 
-if (!defined('ABS_PATH')) {
-    define('ABS_PATH', dirname(__DIR__, 3) . DIRECTORY_SEPARATOR);
-}
-
+require_once __DIR__ . '/../../lib/boot.php';
 require_once __DIR__ . '/../../lib/harness.php';
 
-$GLOBALS['item']    = array();
-$GLOBALS['browsing'] = 'en_US';
-$GLOBALS['default']  = 'en_US';
+test_locales(array('en_US', 'fr_FR', 'de_DE'));
 
-function osc_item()
+/** What the visitor browses in, and the site's own language. */
+function set_languages(string $browsing, string $default): void
 {
-    return $GLOBALS['item'];
+    $_COOKIE['oc_userLocale'] = $browsing;
+    osc_set_preference('language', $default);
 }
 
-function osc_current_user_locale()
+/** The listing on the page. */
+function set_item(array $item): void
 {
-    return $GLOBALS['browsing'];
-}
-
-function osc_language()
-{
-    return $GLOBALS['default'];
+    View::getInstance()->_exportVariableToView('item', $item);
 }
 
 /** Build an item whose locale map holds a title for each given code. */
@@ -60,43 +53,38 @@ function item_with(array $codes): array
     return array('pk_i_id' => 1, 'locale' => $locale);
 }
 
-/** Extract just the helper, so the whole item helper file need not boot. */
-$src = file_get_contents(ABS_PATH . 'oc-includes/osclass/helpers/hItems.php');
-preg_match('/function osc_item_content_locale\(\).*?\n}/s', $src, $m);
 harness_section('the helper');
-check('osc_item_content_locale() is defined in hItems.php', !empty($m));
-eval($m[0]);
+check('osc_item_content_locale() is defined in hItems.php', str_ends_with((new ReflectionFunction('osc_item_content_locale'))->getFileName(), '/helpers/hItems.php'));
 
 harness_section('the visitor\'s own locale wins when the item has it');
-$GLOBALS['browsing'] = 'en_US';
-$GLOBALS['item']     = item_with(array('en_US' => 'Car', 'fr_FR' => 'Voiture'));
+$_COOKIE['oc_userLocale'] = 'en_US';
+set_item(item_with(array('en_US' => 'Car', 'fr_FR' => 'Voiture')));
 pin('translated both ways, browsing en_US', 'en_US', osc_item_content_locale());
-$GLOBALS['browsing'] = 'fr_FR';
+$_COOKIE['oc_userLocale'] = 'fr_FR';
 pin('same item, browsing fr_FR', 'fr_FR', osc_item_content_locale());
 
 harness_section('otherwise the site default, then whatever exists');
 // The case that was writing duplicates: browsing a language the listing has no
 // text in. The form must post under the language whose text it is showing.
-$GLOBALS['browsing'] = 'de_DE';
-$GLOBALS['default']  = 'en_US';
-$GLOBALS['item']     = item_with(array('en_US' => 'Car', 'fr_FR' => 'Voiture'));
+set_languages('de_DE', 'en_US');
+set_item(item_with(array('en_US' => 'Car', 'fr_FR' => 'Voiture')));
 pin('untranslated for the visitor, falls to the site default', 'en_US', osc_item_content_locale());
 
-$GLOBALS['item'] = item_with(array('fr_FR' => 'Voiture'));
+set_item(item_with(array('fr_FR' => 'Voiture')));
 pin('neither the visitor\'s nor the default: the one that exists', 'fr_FR', osc_item_content_locale());
 
 harness_section('an empty title does not count as a translation');
 // A row can exist with no title. Reporting it would post under a locale the
 // visitor never saw text for.
-$GLOBALS['browsing'] = 'de_DE';
-$GLOBALS['item']     = item_with(array('de_DE' => '', 'fr_FR' => 'Voiture'));
+$_COOKIE['oc_userLocale'] = 'de_DE';
+set_item(item_with(array('de_DE' => '', 'fr_FR' => 'Voiture')));
 pin('an empty row is skipped', 'fr_FR', osc_item_content_locale());
 
 harness_section('new content posts in the visitor\'s locale');
-$GLOBALS['browsing'] = 'fr_FR';
-$GLOBALS['item']     = array('pk_i_id' => 0);
+$_COOKIE['oc_userLocale'] = 'fr_FR';
+set_item(array('pk_i_id' => 0));
 pin('no locale map at all', 'fr_FR', osc_item_content_locale());
-$GLOBALS['item'] = item_with(array());
+set_item(item_with(array()));
 pin('an empty locale map', 'fr_FR', osc_item_content_locale());
 
 exit(harness_result());

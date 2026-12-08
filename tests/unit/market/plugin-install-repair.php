@@ -20,42 +20,12 @@
  * Usage: php tests/unit/market/plugin-install-repair.php
  */
 
-define('ABS_PATH', dirname(__DIR__, 3) . '/');
-
-$base = sys_get_temp_dir() . '/osc-plugin-install-' . getmypid() . '/';
-@mkdir($base . 'healthy', 0777, true);
-@mkdir($base . 'throws', 0777, true);
-define('PLUGINS_PATH', $base);
-
-require ABS_PATH . 'oc-includes/vendor/autoload.php';
+require_once __DIR__ . '/../../lib/boot.php';
 require_once __DIR__ . '/../../lib/harness.php';
-require_once __DIR__ . '/../../lib/stubs.php';
 
-$GLOBALS['prefs'] = array('active_plugins' => serialize(array()), 'installed_plugins' => serialize(array()));
-
-function osc_active_plugins()
-{
-    return $GLOBALS['prefs']['active_plugins'];
-}
-
-function osc_installed_plugins()
-{
-    return $GLOBALS['prefs']['installed_plugins'];
-}
-
-function osc_set_preference($name, $value)
-{
-    $GLOBALS['prefs'][$name] = $value;
-}
-
-function osc_reset_preferences()
-{
-}
-
-function osc_plugins_path()
-{
-    return PLUGINS_PATH;
-}
+$base = osc_plugins_path();
+mkdir($base . 'healthy');
+mkdir($base . 'throws');
 
 file_put_contents($base . 'healthy/index.php', '<?php');
 file_put_contents(
@@ -65,8 +35,8 @@ file_put_contents(
 
 $lists = static function (): array {
     return array(
-        unserialize($GLOBALS['prefs']['active_plugins']),
-        unserialize($GLOBALS['prefs']['installed_plugins']),
+        unserialize(osc_active_plugins()),
+        unserialize(osc_installed_plugins()),
     );
 };
 
@@ -77,8 +47,8 @@ pin('the plugin is active and installed', array(array('healthy/index.php'), arra
 
 harness_section('a plugin stuck active but not installed');
 
-$GLOBALS['prefs']['active_plugins']    = serialize(array('healthy/index.php'));
-$GLOBALS['prefs']['installed_plugins'] = serialize(array());
+osc_set_preference('active_plugins', serialize(array('healthy/index.php')));
+osc_set_preference('installed_plugins', serialize(array()));
 
 pin('install finishes the job', true, Plugins::install('healthy/index.php'));
 pin('it is listed once in each list', array(array('healthy/index.php'), array('healthy/index.php')), $lists());
@@ -172,9 +142,5 @@ check(
         $functions
     )
 );
-
-array_map('unlink', glob($base . '*/index.php'));
-array_map('rmdir', glob($base . '*'));
-@rmdir($base);
 
 exit(harness_result());

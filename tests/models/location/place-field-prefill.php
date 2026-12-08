@@ -16,6 +16,7 @@
  *         php tests/run-models.php place-field-prefill   (as part of the suite)
  */
 
+require_once __DIR__ . '/../../lib/boot.php';
 require_once __DIR__ . '/../../lib/harness.php';
 require_once __DIR__ . '/../../lib/api-admin-kit.php';
 
@@ -24,9 +25,6 @@ if (api_admin_isolated(__FILE__)) {
 }
 
 $admin = api_admin_boot('osc_models_place_field_prefill');
-foreach (['hLocation', 'hUtils', 'hSanitize', 'hPreference', 'hItems'] as $helper) {
-    require_once ABS_PATH . 'oc-includes/osclass/helpers/' . $helper . '.php';
-}
 $p     = DB_TABLE_PREFIX;
 seed_locale($admin);
 seed_country($admin, 'IN', 'India');
@@ -47,25 +45,6 @@ foreach (['language' => 'en_US', 'item_required_location' => 'city'] as $k => $v
 }
 scratchdb_forget_cache();
 osc_reset_preferences();
-$queued = [];
-if (!function_exists('osc_get_countries')) {
-    function osc_get_countries()
-    {
-        return _osc_location_list(Country::getInstance()->listAll(), 'country');
-    }
-}
-if (!function_exists('osc_enqueue_script')) {
-    function osc_enqueue_script($id)
-    {
-        $GLOBALS['queued'][] = 'script:' . $id;
-    }
-}
-if (!function_exists('osc_enqueue_style')) {
-    function osc_enqueue_style($id, $url = null)
-    {
-        $GLOBALS['queued'][] = 'style:' . $id;
-    }
-}
 
 $login = static function (int $id): void {
     Session::getInstance()->_setEphemeral('userId', $id);
@@ -121,7 +100,13 @@ pin('it prints the combobox with the user\'s saved place picked', [1, 1, 'Mumbai
     substr_count($html, 'is-picked'),
     preg_match('/id="place"[^>]*value="([^"]*)"/', $html, $m) === 1 ? $m[1] : null,
 ]);
-pin('it queues the field script and style', true, [] === array_diff(['script:osc-place-field', 'style:osc-ui-common'], $queued));
+$loaded = html_of(static function (): void {
+    Styles::init();
+    Scripts::init();
+    osc_load_styles();
+    osc_load_scripts();
+});
+pin('the page then loads the field script and style, with a version', [1, 1], [preg_match('~<script[^>]* src="[^"]*place-field\.js\?v=\w~', $loaded), preg_match('~<link[^>]* href="[^"]*ui-common\.css\?v=\w~', $loaded)]);
 pin('the place is required because the setting asks for a city', 1, preg_match('/<label for="place">Location<span/', $html));
 $kept(['form_errors' => ['/region' => 'Pick your location from the list.']]);
 $html = $print(['id' => 'loc']);

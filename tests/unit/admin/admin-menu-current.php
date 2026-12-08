@@ -15,26 +15,15 @@
  * DB-free.  Usage:  php tests/unit/admin/admin-menu-current.php
  */
 
-if (!defined('ABS_PATH')) {
-    define('ABS_PATH', dirname(__DIR__, 3) . DIRECTORY_SEPARATOR);
-}
+define('OC_ADMIN', true);
 
+require_once __DIR__ . '/../../lib/boot.php';
 require_once __DIR__ . '/../../lib/harness.php';
-require_once ABS_PATH . 'oc-includes/vendor/autoload.php';
-require_once ABS_PATH . 'oc-includes/classes/core/base/SharedInstance.php';
-require_once ABS_PATH . 'oc-includes/osclass/classes/AdminMenu.php';
 
-if (!function_exists('__')) {
-    function __($text)
-    {
-        return $text;
-    }
-}
-
-$base  = 'https://example.test/oc-admin/index.php';
-$bases = [$base . '?', 'https://example.test/oc-admin/'];
+$base  = 'http://localhost/oc-admin/index.php';
+$bases = [$base . '?', 'http://localhost/oc-admin/'];
 $menu  = [
-    'dash'     => ['Dashboard', 'https://example.test/oc-admin/', 'dash', 'moderator'],
+    'dash'     => ['Dashboard', 'http://localhost/oc-admin/', 'dash', 'moderator'],
     'plugins'  => ['Plugins', $base . '?page=plugins', 'plugins', 'administrator', 'sub' => [
         ['Plugins', $base . '?page=plugins', 'plugins_manage', 'administrator'],
         ['API keys (Settings > API)', $base . '?page=settings&action=api', 'listing-import-keys', 'administrator'],
@@ -130,20 +119,10 @@ pin('an unknown entry draws no row', [], $g->settingsGroupTabs('nope'));
 
 harness_section('Core Settings map');
 
-foreach (['osc_admin_base_url' => static fn ($withFile = false) => 'https://example.test/oc-admin/' . ($withFile ? 'index.php' : ''),
-          'osc_billing_enabled' => static fn () => true,
-          'osc_billing_credits_enabled' => static fn () => true,
-          'osc_is_shop_mode' => static fn () => false,
-          'osc_mode_text' => static fn ($classifieds, $shop) => $classifieds,
-          'osc_is_moderator' => static fn () => true,
-          'osc_add_hook' => static fn () => null,
-          'osc_run_hook' => static fn () => null,
-          'osc_customiser_spec' => static fn () => null] as $fn => $impl) {
-    if (!function_exists($fn)) {
-        eval('function ' . $fn . '() { return call_user_func_array($GLOBALS["__stub_' . $fn . '"], func_get_args()); }');
-    }
-    $GLOBALS['__stub_' . $fn] = $impl;
-}
+// A shop's menu also counts orders in the database.
+test_sign_in_admin(1);
+osc_set_preference('site_mode', 'classifieds');
+osc_set_preference('billing_enabled', '1');
 
 // The Submissions entry asks the database; this test has none, so its answer is cached up front.
 \mindstellar\cache\CacheGroup::remember('form_submission_menu', 'visible', static fn (): int => 1, 60);
@@ -172,7 +151,7 @@ pin('Listings, Users, Media and Billing keep their own Settings entry, last', [
 ]);
 pin('Ban rules is in Users, before its Settings entry', ['users_ban', 'users_settings'], array_slice($subIds('users'), -2));
 
-$basesReal = ['https://example.test/oc-admin/index.php?', 'https://example.test/oc-admin/'];
+$basesReal = ['http://localhost/oc-admin/index.php?', 'http://localhost/oc-admin/'];
 foreach ([
     'page=items&action=settings'           => ['items', 'items_settings'],
     'page=users&action=settings'           => ['users', 'users_settings'],
@@ -195,10 +174,10 @@ foreach ([
 pin('Manage users stays in Users', ['users', 'users_manage'], AdminMenu::current($full, 'page=users', 'users', false, $basesReal));
 pin('a section settings screen has no group tab row', [], $real->settingsGroupTabs('items_settings'));
 
-$real->add_submenu('users', 'Subscribers', 'https://example.test/s', 'p-subs', 'administrator');
-$real->add_submenu('billing', 'Tax', 'https://example.test/t', 'p-tax', 'administrator');
-$real->add_submenu('settings', 'Mail extra', 'https://example.test/m', 'p-mail', 'administrator', null, 'settings_group_email');
-$real->add_submenu('settings', 'Lost', 'https://example.test/l', 'p-lost', 'administrator', null, 'nope');
+$real->add_submenu('users', 'Subscribers', 'http://localhost/s', 'p-subs', 'administrator');
+$real->add_submenu('billing', 'Tax', 'http://localhost/t', 'p-tax', 'administrator');
+$real->add_submenu('settings', 'Mail extra', 'http://localhost/m', 'p-mail', 'administrator', null, 'settings_group_email');
+$real->add_submenu('settings', 'Lost', 'http://localhost/l', 'p-lost', 'administrator', null, 'nope');
 pin('a plugin page placed in billing goes before Settings', ['billing_credits', 'p-tax', 'billing_settings'],
     array_slice(array_map(static fn ($e) => $e[2], array_values($real->get_array_menu()['billing']['sub'])), -3));
 $after = [];
@@ -207,10 +186,10 @@ foreach ($real->settingsGroups() as $grp) {
 }
 $ord = new AdminMenu();
 $ord->init();
-$ord->add_submenu('billing', 'Tax', 'https://example.test/t', 'settings-page-tax', 'administrator');
-$ord->add_submenu('billing', 'Offers', 'https://example.test/o', 'p-offers', 'administrator', null, null, [], 20);
-$ord->add_submenu('billing', 'Shipping', 'https://example.test/s', 'p-ship', 'administrator', null, null, [], 10);
-$ord->add_submenu('billing', 'Downloads', 'https://example.test/d', 'p-dl', 'administrator');
+$ord->add_submenu('billing', 'Tax', 'http://localhost/t', 'settings-page-tax', 'administrator');
+$ord->add_submenu('billing', 'Offers', 'http://localhost/o', 'p-offers', 'administrator', null, null, [], 20);
+$ord->add_submenu('billing', 'Shipping', 'http://localhost/s', 'p-ship', 'administrator', null, null, [], 10);
+$ord->add_submenu('billing', 'Downloads', 'http://localhost/d', 'p-dl', 'administrator');
 pin('Billing: core first, plugin lists by weight, plugin settings pages, then Settings',
     ['billing_orders', 'billing_packages', 'billing_credits', 'p-dl', 'p-ship', 'p-offers', 'settings-page-tax', 'billing_settings'],
     array_map(static fn ($e) => $e[2], array_values($ord->get_array_menu()['billing']['sub'])));
@@ -221,10 +200,10 @@ pin('the tab row of Security holds its four tabs, Captcha current', [['Sign-in',
     [array_column($real->settingsGroupTabs('settings_captcha'), 'label'), array_column($real->settingsGroupTabs('settings_captcha'), 'active')]);
 pin('Ban rules draws no Settings tab row', [], $real->settingsGroupTabs('users_ban'));
 
-$GLOBALS['__stub_osc_billing_enabled'] = static fn () => false;
+osc_set_preference('billing_enabled', '0');
 $off = new AdminMenu();
 $off->init();
-$off->add_submenu('billing', 'Tax', 'https://example.test/t', 'p-tax', 'administrator');
+$off->add_submenu('billing', 'Tax', 'http://localhost/t', 'p-tax', 'administrator');
 $offGroups = [];
 foreach ($off->settingsGroups() as $grp) {
     $offGroups[$grp['id']] = array_column($grp['entries'], 'id');
@@ -233,7 +212,7 @@ pin('with billing off the switch stays in System and a billing page goes under a
     [true, ['p-tax'], 'Billing', false],
     [in_array('settings_billing', $offGroups['settings_group_system'], true), $offGroups['settings_group_billing'] ?? null,
      array_column($off->settingsGroups(), 'title', 'id')['settings_group_billing'] ?? null, isset($offGroups['settings_group_other'])]);
-$off->add_submenu('settings', 'Loose', 'https://example.test/x', 'p-loose', 'administrator');
+$off->add_submenu('settings', 'Loose', 'http://localhost/x', 'p-loose', 'administrator');
 $offGroups = array_column($off->settingsGroups(), 'entries', 'id');
 pin('...and an ungrouped Settings page after it still goes to Other',
     [['p-tax'], ['p-loose']], [array_column($offGroups['settings_group_billing'], 'id'), array_column($offGroups['settings_group_other'], 'id')]);
@@ -242,19 +221,12 @@ pin('the Billing heading is left out while nothing is in it', false, in_array('s
     $m->init();
     return $m->settingsGroups();
 })(), 'id'), true));
-$GLOBALS['__stub_osc_billing_enabled'] = static fn () => true;
+osc_set_preference('billing_enabled', '1');
 
 harness_section('Plugin page section label');
-if (!function_exists('osc_apply_filter')) {
-    function osc_apply_filter($name, $value)
-    {
-        return isset($GLOBALS['__filters'][$name]) ? ($GLOBALS['__filters'][$name])($value) : $value;
-    }
-}
-$GLOBALS['__stub_osc_is_moderator'] = static fn () => false;
 $lbl = new AdminMenu();
 $lbl->init();
-$pluginUrl = static fn (string $route): string => 'https://example.test/oc-admin/index.php?page=plugins&action=renderplugin&route=' . $route;
+$pluginUrl = static fn (string $route): string => 'http://localhost/oc-admin/index.php?page=plugins&action=renderplugin&route=' . $route;
 $lbl->add_submenu('users', 'Subscribers', $pluginUrl('subs'), 'p-subs', 'administrator');
 $lbl->add_submenu('billing', 'Shipping', $pluginUrl('ship'), 'p-ship', 'administrator');
 $lbl->add_submenu('settings', 'Translator', $pluginUrl('tr'), 'p-tr', 'administrator');
@@ -267,9 +239,11 @@ $labelFor = static function (string $route) use ($lbl): string {
 };
 pin('a plugin page says the section that holds it', ['Users', 'Billing', 'Settings', 'Plugins', 'Plugins'],
     [$labelFor('subs'), $labelFor('ship'), $labelFor('tr'), $labelFor('tool'), $labelFor('nowhere')]);
-$GLOBALS['__filters']['custom_plugin_title'] = static fn ($v) => 'Translator';
+$title = static fn () => 'Translator';
+osc_add_filter('custom_plugin_title', $title);
 pin('custom_plugin_title still wins', 'Translator', $labelFor('subs'));
-unset($GLOBALS['__filters']['custom_plugin_title'], $_SERVER['QUERY_STRING']);
+osc_remove_filter('custom_plugin_title', $title);
+unset($_SERVER['QUERY_STRING']);
 $_GET = [];
 Params::init();
 
@@ -295,7 +269,6 @@ pin('without debug nothing is logged', '', $child(false));
 pin('a menu never built (a CLI run) logs nothing', '', $child(true, false));
 pin('with billing off there is no Billing section', false, isset($off->get_array_menu()['billing']));
 
-require_once ABS_PATH . 'oc-includes/classes/admin/ui/Form.php';
 pin('a section heading id is a stable slug of its title', ['s-server-rules-nginx', 's-server-rules-htaccess', 's-keys'],
     [\mindstellar\admin\ui\Form::anchor('Server rules (nginx)'), \mindstellar\admin\ui\Form::anchor('Server rules (.htaccess)'), \mindstellar\admin\ui\Form::anchor(' Keys ')]);
 

@@ -9,28 +9,14 @@
  */
 
 /**
- * Boot for the DB-free API tests: the autoloader, the harness, and the real hook and ETag
- * helpers. api_with_filter() adds a callback for the length of one call.
+ * Boot for the DB-free API tests: core's real helpers (boot.php), the harness, a clock and the
+ * API doubles. api_with_filter() adds a callback for the length of one call.
  */
 
-if (!defined('ABS_PATH')) {
-    define('ABS_PATH', dirname(__DIR__, 2) . '/');
-}
-
-require_once ABS_PATH . 'oc-includes/vendor/autoload.php';
+require_once __DIR__ . '/boot.php';
 require_once __DIR__ . '/harness.php';
 require_once __DIR__ . '/test-clock.php';
 require_once __DIR__ . '/api-doubles.php';
-
-if (!function_exists('osc_plugins_path')) {
-    function osc_plugins_path()
-    {
-        return ABS_PATH . 'oc-content/plugins/';
-    }
-}
-
-require_once ABS_PATH . 'oc-includes/osclass/helpers/hPlugins.php';
-require_once ABS_PATH . 'oc-includes/osclass/helpers/hHttpCache.php';
 
 /**
  * Run $body with $callback added to $hook, then remove it.

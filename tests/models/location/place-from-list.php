@@ -16,110 +16,22 @@
  * Usage: php tests/models/location/place-from-list.php
  */
 
+require_once __DIR__ . '/../../lib/boot.php';
 require_once __DIR__ . '/../../lib/harness.php';
+require_once __DIR__ . '/../../lib/api-admin-kit.php';
 require_once __DIR__ . '/../../lib/api-doubles.php';
 
-// The API kernel needs page helpers that earlier files in the suite stub, so under the runner
-// this file runs in a process of its own.
-if (defined('MODELS_RUNNER')) {
-    $pfOut = array();
-    exec(escapeshellarg(PHP_BINARY) . ' ' . escapeshellarg(__FILE__) . ' 2>&1', $pfOut, $pfCode);
-    $pfOut = implode("\n", $pfOut);
-    echo $pfOut, "\n";
-    $pfFound = preg_match('/RESULT: (\d+) passed, (\d+) failed/', $pfOut, $pfM) === 1;
-    $pfFail  = $pfFound ? (int) $pfM[2] : 0;
-    if (!$pfFound || ($pfCode !== 0 && $pfFail === 0)) {
-        $pfFail = max(1, $pfFail);
-    }
-    $GLOBALS['okCount']   += $pfFound ? (int) $pfM[1] : 0;
-    $GLOBALS['failCount'] += $pfFail;
-    if ($pfFail > 0) {
-        $GLOBALS['failLabels'][] = 'place-from-list: ' . $pfFail . ' failed (exit ' . $pfCode . ')';
-    }
-
+if (api_admin_isolated(__FILE__)) {
     return;
 }
 
-$pfRoot = sys_get_temp_dir() . '/osc-place-from-list-' . getmypid() . '/';
-@mkdir($pfRoot . 'uploads/', 0777, true);
-@mkdir($pfRoot . 'stage/', 0777, true);
-define('UPLOADS_PATH', $pfRoot . 'uploads/');
-register_shutdown_function(static function () use ($pfRoot): void {
-    $it = new RecursiveIteratorIterator(new RecursiveDirectoryIterator($pfRoot, FilesystemIterator::SKIP_DOTS), RecursiveIteratorIterator::CHILD_FIRST);
-    foreach ($it as $f) {
-        $f->isDir() ? @rmdir($f->getPathname()) : @unlink($f->getPathname());
-    }
-    @rmdir($pfRoot);
-});
+$pfRoot = test_temp_dir('place-from-list');
+mkdir($pfRoot . 'stage');
 
 require_once __DIR__ . '/../../lib/scratchdb.php';
 
 $admin = scratchdb_session('osc_models_place_from_list');
 scratchdb_pin_site_mode($admin, 'classifieds');
-
-foreach (array(
-    'OSC_CACHE_TTL'   => 60,
-    'WEB_PATH'        => 'http://localhost/',
-    'REL_WEB_URL'     => '/',
-    'PLUGINS_PATH'    => ABS_PATH . 'oc-content/plugins/',
-    'OC_ADMIN'        => false,
-    'OSC_DEBUG'       => false,
-    'OSC_CSRF_SECRET' => 'place-from-list-secret',
-    'BCRYPT_COST'     => 4,
-) as $const => $value) {
-    if (!defined($const)) {
-        define($const, $value);
-    }
-}
-if (!function_exists('osc_base_url')) {
-    function osc_base_url($with_index = false)
-    {
-        return WEB_PATH . ($with_index ? 'index.php' : '');
-    }
-}
-if (!function_exists('osc_base_path')) {
-    function osc_base_path()
-    {
-        return $GLOBALS['pfRoot'];
-    }
-}
-if (!function_exists('osc_plugins_path')) {
-    function osc_plugins_path()
-    {
-        return PLUGINS_PATH;
-    }
-}
-if (!function_exists('_m')) {
-    function _m($text)
-    {
-        return $text;
-    }
-}
-if (!function_exists('osc_item_url')) {
-    function osc_item_url($locale = '')
-    {
-        return WEB_PATH . 'item';
-    }
-}
-if (!function_exists('osc_core_url')) {
-    function osc_core_url($name, $args = array())
-    {
-        return WEB_PATH . 'route/' . $name;
-    }
-}
-if (!function_exists('osc_register_render_target')) {
-    function osc_register_render_target($id, $path)
-    {
-    }
-}
-require_once ABS_PATH . 'oc-includes/osclass/helpers/hPlugins.php';
-require_once ABS_PATH . 'oc-includes/osclass/helpers/hPreference.php';
-require_once __DIR__ . '/../../lib/action-standins.php';
-require_once ABS_PATH . 'oc-includes/osclass/helpers/hHttpCache.php';
-require_once ABS_PATH . 'oc-includes/osclass/helpers/hBilling.php';
-require_once ABS_PATH . 'oc-includes/osclass/helpers/hFields.php';
-require_once ABS_PATH . 'oc-includes/osclass/helpers/hSearch.php';
-require_once ABS_PATH . 'oc-includes/osclass/helpers/hApi.php';
 
 use mindstellar\api\ApiServices;
 use mindstellar\api\auth\UserRows;
@@ -129,7 +41,6 @@ use mindstellar\api\Request;
 use mindstellar\api\Response;
 use mindstellar\api\schema\Schema;
 use mindstellar\api\schema\Validator;
-use mindstellar\api\serializer\Links;
 use mindstellar\api\write\ImageFetcher;
 use mindstellar\api\write\PhotoStage;
 use mindstellar\apikey\ApiSettings;
@@ -141,40 +52,6 @@ use mindstellar\listing\ListingService;
 use mindstellar\model\ApiCredential;
 use mindstellar\security\AddressGuard;
 use mindstellar\utility\SystemClock;
-
-/** Links without the theme helpers. */
-final class PlaceLinks implements Links
-{
-    public function listing(array $item): string
-    {
-        return 'http://localhost/item/' . $item['pk_i_id'];
-    }
-
-    public function photo(array $resource, string $variant): string
-    {
-        return 'http://localhost/photo/' . $resource['pk_i_id'];
-    }
-
-    public function user(int $id, string $username): string
-    {
-        return 'http://localhost/user/' . $id;
-    }
-
-    public function avatar(int $userId): string
-    {
-        return 'http://localhost/avatar/' . $userId;
-    }
-
-    public function api(string $path, ?string $version = null): string
-    {
-        return 'http://localhost/api/' . ($version ?? 'v1') . '/' . $path;
-    }
-
-    public function price(?int $micros, string $symbol, ?string $code = null): string
-    {
-        return '';
-    }
-}
 
 $p      = DB_TABLE_PREFIX;
 $locale = seed_locale($admin);
@@ -323,7 +200,7 @@ $call      = static function (string $method, string $path, ?array $body = null,
         new SystemClock(),
         api_test_limiter(static fn () => 1),
         $facts,
-        new PlaceLinks(),
+        new TestLinks(),
         new PhotoStage($pfRoot . 'stage/', new SystemClock()),
         new ImageFetcher(new AddressGuard(static fn (string $host): array => array('10.0.0.5')), static fn (array $jobs, int $max): array => array()),
         2048 * 1024

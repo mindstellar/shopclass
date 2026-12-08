@@ -14,8 +14,10 @@
  * Usage: php tests/models/form/forms-builtin-admin.php
  */
 
+require_once __DIR__ . '/../../lib/boot.php';
 require_once __DIR__ . '/../../lib/harness.php';
 require_once __DIR__ . '/../../lib/api-admin-kit.php';
+require_once __DIR__ . '/../../lib/form-recorder.php';
 
 if (api_admin_isolated(__FILE__)) {
     return;
@@ -26,9 +28,6 @@ use mindstellar\admin\ajax\FormBuilderAjax;
 use mindstellar\form\FormSettings;
 
 $admin = api_admin_boot('osc_models_forms_builtin');
-foreach (array('hSettings', 'hAdminUi', 'hPlugins', 'hWidgets', 'hFields', 'hForms', 'hItems') as $helper) {
-    require_once ABS_PATH . 'oc-includes/osclass/helpers/' . $helper . '.php';
-}
 
 $p = DB_TABLE_PREFIX;
 seed_locale($admin);
@@ -39,49 +38,11 @@ scratchdb_forget_cache();
 osc_reset_preferences();
 osc_set_preference('language', 'en_US');
 osc_set_preference('admin_language', 'en_US');
+osc_set_preference('admin_theme', 'modern');
 osc_set_preference('enableField#images@items', '1');
 osc_set_preference('item_photos_min', '0');
 \mindstellar\listing\form\ListingForm::declare();
 scratchdb_pin_site_mode($admin, 'classifieds');
-
-if (!function_exists('osc_admin_base_url')) {
-    function osc_admin_base_url($index = false)
-    {
-        return 'http://test.example/oc-admin/' . ($index ? 'index.php' : '');
-    }
-}
-if (!function_exists('osc_current_admin_theme_path')) {
-    function osc_current_admin_theme_path($file = '')
-    {
-        require ABS_PATH . 'oc-admin/themes/modern/' . $file;
-    }
-}
-if (!function_exists('_e')) {
-    function _e($text)
-    {
-        echo __($text);
-    }
-}
-
-/** A controller that records the view instead of printing a page. */
-final class BuiltinFormRecorder extends CAdminAjax
-{
-    public string $file = '';
-
-    public function __construct()
-    {
-    }
-
-    public function _exportVariableToView($key, $value)
-    {
-        View::getInstance()->_exportVariableToView($key, $value);
-    }
-
-    public function doView($file)
-    {
-        $this->file = $file;
-    }
-}
 
 $params = static function (array $post): void {
     foreach (array('builtin', 'field', 'words', 'mode', 'level', 'width', 'class', 'place_style', 'from_list') as $k) {

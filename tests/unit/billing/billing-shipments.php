@@ -15,8 +15,10 @@
  * Usage: php tests/unit/billing/billing-shipments.php
  */
 
+require_once __DIR__ . '/../../lib/boot.php';
 require_once __DIR__ . '/../../lib/harness.php';
 require_once __DIR__ . '/../../lib/api-admin-kit.php';
+require_once __DIR__ . '/../../lib/mail-recorder.php';
 
 use mindstellar\billing\event\TrackingUrlResolving;
 use mindstellar\billing\gateway\CashOnDeliveryGateway;
@@ -28,6 +30,7 @@ use mindstellar\billing\Shipments;
 use mindstellar\boot\CoreServices;
 
 $admin = api_admin_boot('osc_billing_shipments');
+test_record_mail();
 
 seed_locale($admin);
 seed_currency($admin);

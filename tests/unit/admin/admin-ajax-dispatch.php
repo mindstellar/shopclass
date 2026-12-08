@@ -12,106 +12,55 @@
  * The admin ajax endpoint keeps its public surface: every action name it has always
  * answered still reaches a handler, the same actions need a CSRF token, a moderator
  * reaches the same few, and an unknown action answers as it always did. The controller
- * is driven with its base class and the session stubbed.
+ * is the real one, with its login, moderator and token checks.
  *
  * DB-free.  Usage: php tests/unit/admin/admin-ajax-dispatch.php
  */
 
-// The harness prints as it goes, so AjaxResponse's headers-already-sent notice is expected.
-error_reporting(E_ALL & ~E_USER_NOTICE);
-
-define('ABS_PATH', dirname(__DIR__, 3) . '/');
 define('OC_ADMIN', true);
-define('OSC_DEBUG', false);
 
-require ABS_PATH . 'oc-includes/vendor/autoload.php';
+require_once __DIR__ . '/../../lib/boot.php';
 require_once __DIR__ . '/../../lib/harness.php';
+require_once __DIR__ . '/../../lib/stops-at-redirect.php';
 
 use mindstellar\admin\ajax\AjaxHandler;
 use mindstellar\admin\ajax\AjaxRegistry;
 
-/** What a missing or wrong token ends in; the real check exits. */
-class CsrfRefused extends RuntimeException
+// The harness prints as it goes, so AjaxResponse's headers-already-sent notice is expected.
+error_reporting(E_ALL & ~E_USER_NOTICE);
+// The toolbar counts comments in the database.
+osc_remove_hook('init_admin', '_osc_admin_toolbar_init');
+// Draws the custom fields, from tables too.
+osc_remove_hook('item_edit', 'osc_meta_edit');
+
+/** Run the endpoint with $query as the request, by an admin, a moderator or nobody ('visitor'); returns its output. */
+function ajax_drive(array $query, string $who = 'admin'): string
 {
-}
-
-function osc_csrf_check()
-{
-    if (Params::getParam('CSRFToken') !== 'good') {
-        throw new CsrfRefused();
-    }
-}
-function osc_run_hook($hook, ...$args)
-{
-    $GLOBALS['hooks'][] = array($hook, $args);
-}
-function osc_plugins_path()
-{
-    return $GLOBALS['pluginsPath'];
-}
-require_once __DIR__ . '/../../lib/stubs.php';
-
-/** The controller base class, stubbed: reads the action and the moderator flag only. */
-class AdminSecBaseModel
-{
-    protected $action;
-    protected $ajax;
-
-    public function __construct()
-    {
-        $this->action = Params::getParam('action');
-    }
-
-    public function isModerator()
-    {
-        return $GLOBALS['moderator'];
-    }
-
-    protected function refuseOnDemo($redirectUrl = null)
-    {
-        return false;
-    }
-}
-
-/** The session, stubbed: counts the end-of-request cleanup. */
-class Session
-{
-    public static function getInstance()
-    {
-        return new self();
-    }
-
-    public function _dropKeepForm()
-    {
-        $GLOBALS['sessionCleared']++;
-    }
-
-    public function _clearVariables()
-    {
-    }
-}
-
-require_once ABS_PATH . 'oc-includes/osclass/classes/controller/admin/ajax/CAdminAjax.php';
-
-/** Run the endpoint with $query as the request; returns its output, or how it stopped. */
-function ajax_drive(array $query, bool $moderator = false): string
-{
-    $_GET     = $_REQUEST = $query;
-    $_POST    = array();
+    $_GET = $_REQUEST = $query + array('page' => 'ajax');
     Params::init();
-    $GLOBALS['moderator']      = $moderator;
-    $GLOBALS['hooks']          = array();
-    $GLOBALS['sessionCleared'] = 0;
+    test_sign_in_admin($who === 'visitor' ? 0 : 1, moderator: $who === 'moderator');
     ob_start();
-    try {
-        (new CAdminAjax())->doModel();
-    } catch (CsrfRefused $e) {
-        ob_end_clean();
-
-        return 'csrf refused';
-    }
+    (new CAdminAjax())->doModel();
 
     return (string) ob_get_clean();
+}
+
+/** The same in a process of its own, for a request that the product ends with exit. */
+function ajax_child(array $query, string $who = 'admin'): string
+{
+    return (string) shell_exec(escapeshellarg(PHP_BINARY) . ' ' . escapeshellarg(__FILE__) . ' ' . escapeshellarg(json_encode(array($query, $who))));
+}
+
+if (isset($argv[1])) {
+    echo ajax_drive(...json_decode($argv[1], true)), ' and went on';
+    exit(0);
+}
+
+$hooks = array();
+foreach (array('ajax_admin_ping', 'item_edit') as $hook) {
+    osc_add_hook($hook, static function (...$args) use ($hook, &$hooks): void {
+        $hooks[] = array($hook, $args);
+    });
 }
 
 // Every action the endpoint answers; dead ones were removed in 7.1.
@@ -158,33 +107,40 @@ pin('the moderator allow-list is unchanged', array(
     'custom', 'runhook', 'save_admin_theme', 'save_sidebar_state', 'resource_upload', 'media_list',
     'notice_hide', 'notice_show',
 ), AjaxRegistry::MODERATOR_ACTIONS);
-pin('a moderator asking to upgrade is refused', '{"error":"You don\'t have the necessary permissions"}', ajax_drive(array('action' => 'upgrade'), true));
-pin('a moderator may run a hook', array(array('ajax_admin_ping', array())), (ajax_drive(array('action' => 'runhook', 'hook' => 'ping'), true) === '') ? $GLOBALS['hooks'] : null);
+// In a process of its own: without the refusal the token check would end this one.
+foreach (array('upgrade', 'market_install', 'delete_category') as $action) {
+    pin("a moderator asking for $action is refused", '{"error":"You don\'t have the necessary permissions"} and went on', ajax_child(array('action' => $action), 'moderator'));
+}
+pin('a moderator may run a hook', array(array('ajax_admin_ping', array())), (ajax_drive(array('action' => 'runhook', 'hook' => 'ping'), 'moderator') === '') ? $hooks : null);
 
 harness_section('dispatch');
+Session::getInstance()->_setForm('title', 'typed');
+Session::getInstance()->_keepForm('title');
 pin('an unknown action answers as before', '{"error":"no action defined"}', ajax_drive(array('action' => 'nope')));
-pin('...and the session is still cleaned up', 1, $GLOBALS['sessionCleared']);
+pin('...and the session is still cleaned up', '', Session::getInstance()->_getForm('title'));
 pin('a missing action too', '{"error":"no action defined"}', ajax_drive(array()));
 pin('an array action is not an action', '{"error":"no action defined"}', ajax_drive(array('action' => array('regions'))));
 foreach (array('bulk_actions', 'reinstall_osclass', 'location', 'location_impact', 'fields_order') as $gone) {
     pin("$gone is no longer an action", '{"error":"no action defined"}', ajax_drive(array('action' => $gone)));
 }
-pin('a token-checked action without a token is refused', 'csrf refused', ajax_drive(array('action' => 'delete_field', 'id' => '1')));
-pin('...as is upgrade_db', 'csrf refused', ajax_drive(array('action' => 'upgrade_db')));
+$refused = '{"error":1,"expired":0,"msg":"Probable invalid request."}';
+pin('a token-checked action without a token is refused', $refused, ajax_child(array('action' => 'delete_field', 'id' => '1')));
+pin('...as is upgrade_db', $refused, ajax_child(array('action' => 'upgrade_db')));
+pin('a visitor is told to sign in again', '{"error":1,"msg":"Session timed out"}', ajax_child(array('action' => 'runhook', 'hook' => 'ping'), 'visitor'));
+test_sign_in_admin(1);
+$token = test_csrf_fields();
+pin('with a token the action runs', '{"done":1,"theme":"dark"}', ajax_drive(array('action' => 'save_admin_theme', 'theme' => 'dark') + $token));
 pin('runhook with no hook says so', '{"error":"hook parameter not defined"}', ajax_drive(array('action' => 'runhook')));
+$hooks = array();
 ajax_drive(array('action' => 'runhook', 'hook' => 'item_edit', 'catId' => '3', 'itemId' => '9'));
-pin('runhook item_edit passes both ids', array(array('item_edit', array('3', '9'))), $GLOBALS['hooks']);
+pin('runhook item_edit passes both ids', array(array('item_edit', array('3', '9'))), $hooks);
 
 harness_section('custom runs a plugin file as the controller');
-$GLOBALS['pluginsPath'] = sys_get_temp_dir() . '/osc-ajax-dispatch-' . getmypid() . '/';
-@mkdir($GLOBALS['pluginsPath'] . 'demo', 0777, true);
-file_put_contents($GLOBALS['pluginsPath'] . 'demo/ajax.php', '<?php echo get_class($this), "|", $file;');
+mkdir(osc_plugins_path() . 'demo');
+file_put_contents(osc_plugins_path() . 'demo/ajax.php', '<?php echo get_class($this), "|", $file;');
 pin('the file runs with $this as the controller', 'CAdminAjax|demo/ajax.php', ajax_drive(array('action' => 'custom', 'ajaxfile' => 'demo/ajax.php')));
 pin('a missing file is reported', '{"error":"file doesn\'t exist"}', ajax_drive(array('action' => 'custom', 'ajaxfile' => 'demo/none.php')));
 pin('a path out of the folder is refused', '{"error":"no valid file"}', ajax_drive(array('action' => 'custom', 'ajaxfile' => '../x.php')));
 pin('no file named', '{"error":"no action defined"}', ajax_drive(array('action' => 'custom')));
-@unlink($GLOBALS['pluginsPath'] . 'demo/ajax.php');
-@rmdir($GLOBALS['pluginsPath'] . 'demo');
-@rmdir($GLOBALS['pluginsPath']);
 
 exit(harness_result());

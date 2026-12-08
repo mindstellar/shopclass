@@ -326,12 +326,6 @@ $comment = (new CommentSerializer())->one([
 ]);
 check('a comment never carries the author\'s e-mail', !str_contains((string) json_encode($comment), 'bo@example.test'));
 pin('a comment matches the schema', [], $validator->check(Schema::ref('Comment'), $comment));
-if (!function_exists('_m')) {
-    function _m($text)
-    {
-        return $text;
-    }
-}
 $places = new LocationSerializer();
 $de = $places->country(['pk_c_code' => 'de', 's_name' => 'Germany', 's_slug' => '']);
 pin('a country row becomes code, name and a null slug when empty', ['DE', 'Germany', null], [$de['code'], $de['name'], $de['slug']]);

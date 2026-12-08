@@ -15,24 +15,7 @@
  * DB-free.  Usage: php tests/unit/install/install-requirements-view.php
  */
 
-define('ABS_PATH', dirname(__DIR__, 3) . '/');
-
-function __($text)
-{
-    return $text;
-}
-
-function _n($single, $plural, $count)
-{
-    return (int) $count === 1 ? $single : $plural;
-}
-
-function osc_esc_html($text)
-{
-    return htmlspecialchars((string) $text, ENT_QUOTES, 'UTF-8');
-}
-
-require_once ABS_PATH . 'oc-includes/vendor/autoload.php';
+require_once __DIR__ . '/../../lib/boot.php';
 require_once __DIR__ . '/../../lib/harness.php';
 
 $gui = ABS_PATH . 'oc-includes/osclass/installer/gui';

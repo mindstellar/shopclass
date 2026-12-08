@@ -28,16 +28,9 @@
  *         php tests/run-models.php jobqueue      (as part of the suite)
  */
 
+require_once __DIR__ . '/../../lib/boot.php';
 require_once __DIR__ . '/../../lib/scratchdb.php';
 require_once __DIR__ . '/../../lib/harness.php';
-
-// The worker logs through __(); a run of this file alone has no translation layer.
-if (!function_exists('__')) {
-    function __($text, $domain = 'core')
-    {
-        return $text;
-    }
-}
 
 use mindstellar\cache\CacheGroup;
 use mindstellar\cache\CacheManager;
@@ -47,17 +40,6 @@ use mindstellar\job\JobRegistry;
 use mindstellar\job\JobWorker;
 
 $admin = scratchdb_session('osc_models_jobqueue');
-// The worker fires hooks, which load the plugin API.
-if (!defined('PLUGINS_PATH')) {
-    define('PLUGINS_PATH', ABS_PATH . 'oc-content/plugins/');
-}
-if (!function_exists('osc_plugins_path')) {
-    function osc_plugins_path()
-    {
-        return PLUGINS_PATH;
-    }
-}
-require_once ABS_PATH . 'oc-includes/osclass/helpers/hPlugins.php';
 $table = DB_TABLE_PREFIX . 't_job_queue';
 $queue = JobQueue::getInstance();
 
@@ -434,7 +416,6 @@ pin('an empty queue costs nothing and runs nothing', 0, JobWorker::run(10));
 
 harness_section('During a restore');
 
-require_once ABS_PATH . 'oc-includes/osclass/helpers/hMaintenance.php';
 $marker = tempnam(sys_get_temp_dir(), 'osc_restore_marker_');
 file_put_contents($marker, OSC_MAINTENANCE_RESTORE_MARKER);
 JobWorker::useMaintenanceFile($marker);
@@ -701,7 +682,6 @@ $wakeClient = new class ($wakeSent) implements \mindstellar\cache\RedisClient {
         return true;
     }
 };
-require_once __DIR__ . '/../../lib/cache-swap.php';
 $wakeBefore = test_cache_swap(new \mindstellar\cache\RedisCache($wakeClient));
 
 $queue->enqueue('test.ok', array('n' => 1));

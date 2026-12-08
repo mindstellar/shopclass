@@ -14,6 +14,7 @@
  * Usage: php tests/unit/billing/billing-document-view.php
  */
 
+require_once __DIR__ . '/../../lib/boot.php';
 require_once __DIR__ . '/../../lib/harness.php';
 require_once __DIR__ . '/../../lib/api-admin-kit.php';
 
@@ -65,7 +66,7 @@ pin('the buyer opens their own invoice', true, DocumentPage::canView($invoice, $
 pin('another user gets no access', false, DocumentPage::canView($invoice, $tom, false));
 pin('a guest gets no access', false, DocumentPage::canView($invoice, 0, false));
 pin('an admin opens any', true, DocumentPage::canView($note, 0, true));
-pin('the link is the document route', true, str_contains(DocumentPage::url($invoice), 'billing_document'));
+pin('the link is the document route', 'http://localhost/index.php?page=billing&action=document&id=' . $invoice->id, DocumentPage::url($invoice));
 
 harness_section('the invoice page');
 Preference::getInstance()->set('pageTitle', 'Renamed Shop');

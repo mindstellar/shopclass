@@ -9,86 +9,47 @@
  */
 
 /**
- * Renders gui/account/parts/push-optin.php with DB-free stand-ins for the helpers it calls,
- * on a site at https://example.test/sub/. For tests that load no real helpers.
+ * Renders gui/account/parts/push-optin.php with the real helpers, for user 7 on a site at
+ * https://example.test/sub/ whose push key comes from the key store in memory. Loads boot.php.
  */
 
-const PUSH_TEST_KEY_BYTES = 65;
+defined('WEB_PATH') || define('WEB_PATH', 'https://example.test/sub/');
+defined('REL_WEB_URL') || define('REL_WEB_URL', '/sub/');
 
-$GLOBALS['pushTestEnabled'] = true;
-$GLOBALS['pushTestHasKey']  = true;
+require_once __DIR__ . '/boot.php';
+require_once __DIR__ . '/fake-key-value.php';
 
-function push_test_key_bytes(): array
-{
-    $bytes = array(4);
-    for ($i = 1; $i < PUSH_TEST_KEY_BYTES; $i++) {
-        $bytes[] = ($i * 37 + 200) % 256;
-    }
+test_sign_in_user(array('pk_i_id' => '7'));
+osc_set_preference('pageTitle', 'Shop & Co');
+osc_set_preference('enabled_users', '1');
+osc_set_preference('enabled_messaging', '1');
 
-    return $bytes;
-}
-
+/** The site's push key, as the browser gets it. */
 function push_test_key(): string
 {
-    return rtrim(strtr(base64_encode(pack('C*', ...push_test_key_bytes())), '+/', '-_'), '=');
+    osc_set_preference('enabled_push', '1');
+
+    return osc_push_public_key();
 }
 
-function osc_push_enabled(): bool
+/** The same key as the bytes the browser's subscribe call gets. */
+function push_test_key_bytes(): array
 {
-    return (bool) $GLOBALS['pushTestEnabled'];
-}
-
-function osc_push_public_key(): string
-{
-    return osc_push_enabled() && $GLOBALS['pushTestHasKey'] ? push_test_key() : '';
-}
-
-if (!function_exists('osc_esc_html')) {
-    function osc_esc_html($s)
-    {
-        return htmlspecialchars((string) $s, ENT_QUOTES, 'UTF-8');
-    }
-}
-
-function osc_base_url($withIndex = false)
-{
-    return 'https://example.test/sub/' . ($withIndex ? 'index.php' : '');
-}
-
-function osc_messaging_inbox_url(): string
-{
-    return 'https://example.test/sub/user/messages';
-}
-
-function osc_logged_user_id()
-{
-    return 7;
-}
-
-function osc_page_title()
-{
-    return 'Shop & Co';
-}
-
-function _m($text)
-{
-    return $text;
-}
-
-function _mn($one, $many, $n)
-{
-    return $n === 1 ? $one : $many;
-}
-
-function osc_csrf_token_form()
-{
-    return "<input type='hidden' name='CSRFName' value='test-name' />\n<input type='hidden' name='CSRFToken' value='test-token' />";
+    return array_values(unpack('C*', (string) base64_decode(strtr(push_test_key(), '-_', '+/'), true)));
 }
 
 function push_optin_render(bool $enabled, bool $hasKey = true): string
 {
-    $GLOBALS['pushTestEnabled'] = $enabled;
-    $GLOBALS['pushTestHasKey']  = $hasKey;
+    osc_set_preference('enabled_push', $enabled ? '1' : '0');
+    osc_reset_preferences();
+    // The key store cannot make a key: the site has none.
+    mindstellar\container\Container::root()->set(mindstellar\push\Vapid::class, static function () use ($hasKey) {
+        if (!$hasKey) {
+            throw new RuntimeException('no key');
+        }
+
+        return new mindstellar\push\Vapid(new mindstellar\model\KeyValue(), new mindstellar\utility\SystemClock());
+    });
     ob_start();
     require ABS_PATH . 'oc-includes/osclass/gui/account/parts/push-optin.php';
 
