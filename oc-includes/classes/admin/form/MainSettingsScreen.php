@@ -187,7 +187,7 @@ final class MainSettingsScreen extends SettingsScreen
             ->checkbox(
                 'guest_message_confirm',
                 __('Guests confirm their e-mail before a message is sent'),
-                __('Contact forms are open to anyone, so a guest could type someone else\'s address. The confirmation proves the address is theirs. Switch it off only if your mail delivery is unreliable.')
+                __('Stops most spam from the contact forms, and proves the address belongs to the sender. When it is off, messages are sent at once.')
             )
                 ->rowLabel(__('Guest messages'))
                 ->default(true)

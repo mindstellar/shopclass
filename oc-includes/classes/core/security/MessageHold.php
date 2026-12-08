@@ -58,7 +58,8 @@ final class MessageHold
     }
 
     /**
-     * Send the message now when the sender is confirmed (or confirmation is off), or hold it and mail them a link.
+     * Send the message now when the sender is confirmed, or hold it and mail them a link. With guest
+     * confirmation off only sharing is held, because it mails any address the visitor types.
      * One message per address waits at a time: a newer one replaces it, and the link is
      * mailed again at most once per COOLDOWN seconds. Sets its own flash message.
      *
@@ -70,7 +71,7 @@ final class MessageHold
      */
     public static function deliver(string $kind, string $email, array $args): bool
     {
-        if (!osc_guest_message_confirm() || self::verified($email)) {
+        if (($kind !== 'send_friend' && !osc_guest_message_confirm()) || self::verified($email)) {
             return self::send($kind, $args);
         }
 

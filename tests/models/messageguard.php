@@ -161,6 +161,15 @@ $setPref('message_report_link', '0');
 pin('with the report link off, no footer', '', MessageGuard::reportFooter('a@b.test', 'c@d.test'));
 $setPref('message_report_link', null);
 check('by default mail carries the footer', strpos(MessageGuard::reportFooter('a@b.test', 'c@d.test'), 'action=report') !== false);
+// An address nobody proved may belong to someone else, so a report must not ban it.
+$setPref('guest_message_confirm', '0');
+pin('with guest confirmation off, an unproven sender gets no footer', array('', ''), array(
+    MessageGuard::reportFooter('a@b.test', 'c@d.test'), MessageGuard::reportFooter('a@b.test', 'c@d.test', true),
+));
+$_COOKIE['osc_msg_trust'] = SignedPayload::pack('message-trust', array('h' => hash('sha256', 'a@b.test')), 60);
+check('a proven sender keeps it', strpos(MessageGuard::reportFooter('a@b.test', 'c@d.test'), 'action=report') !== false);
+unset($_COOKIE['osc_msg_trust']);
+$setPref('guest_message_confirm', null);
 
 /* ----------------------------------------------------------------------------
  * Ban rules: scope and expiry.

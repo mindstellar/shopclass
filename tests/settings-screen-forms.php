@@ -849,6 +849,12 @@ $main = array(
     'update_channel'               => 'beta',
     'auto_security_updates'        => '1',
 );
+$admin->query('DELETE FROM ' . DB_TABLE_PREFIX . "t_preference WHERE s_name = 'guest_message_confirm'");
+osc_reset_preferences();
+$run = drive('CAdminSettingsMain', '');
+check('guest confirmation shows ticked before it is ever saved', strpos($run['drawn'], 'name="guest_message_confirm" id="field-guest_message_confirm" value="1" checked') !== false);
+drive('CAdminSettingsMain', 'update', array('guest_message_confirm' => '1') + $main);
+pin('ticked, it saves on', array('1', 'BOOLEAN'), pref($admin, 'guest_message_confirm'));
 $run = drive('CAdminSettingsMain', 'update', $main);
 
 pin('the save is CSRF-checked', array('update'), $run['csrf']);

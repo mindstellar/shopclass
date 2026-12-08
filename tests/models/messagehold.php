@@ -303,10 +303,12 @@ if (!defined('DEMO')) {
 pin('and held nothing', $offBefore[1], $jobs());
 pin('a file from a guest is allowed', null, MessageHold::attachmentError('nobody@example.test', array('path' => '/x')));
 pin('a refused file is still refused', true, MessageHold::attachmentError('nobody@example.test', false) !== null);
+pin('sharing a listing still waits: it mails any address the visitor types', false, MessageHold::deliver('send_friend', 'sharer@example.test', $args));
+pin('the share is held', $offBefore[1] + 1, $jobs());
 osc_set_preference('guest_message_confirm', '1', 'osclass', 'BOOLEAN');
 osc_reset_preferences();
 pin('switched back on, a guest message waits again', false, MessageHold::deliver('user_contact', 'nobody@example.test', $args));
-pin('one job is held', $offBefore[1] + 1, $jobs());
+pin('one more job is held', $offBefore[1] + 2, $jobs());
 pin('and a guest file is refused', true, MessageHold::attachmentError('nobody@example.test', array('path' => '/x')) !== null);
 
 harness_section('JobQueue: keep_existing leaves a waiting job alone');

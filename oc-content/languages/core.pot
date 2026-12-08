@@ -4604,13 +4604,6 @@ msgstr ""
 msgid "Contact email"
 msgstr ""
 
-#: oc-includes/classes/admin/form/MainSettingsScreen.php
-msgid ""
-"Contact forms are open to anyone, so a guest could type someone else's "
-"address. The confirmation proves the address is theirs. Switch it off only "
-"if your mail delivery is unreliable."
-msgstr ""
-
 #: oc-includes/osclass/classes/EmailVariables.php
 msgid "Contact name"
 msgstr ""
@@ -15669,6 +15662,12 @@ msgstr ""
 msgid ""
 "Stops bots on the public forms. <a href=\"%1$s\" target=\"_blank\">Get a "
 "reCAPTCHA key</a> or "
+msgstr ""
+
+#: oc-includes/classes/admin/form/MainSettingsScreen.php
+msgid ""
+"Stops most spam from the contact forms, and proves the address belongs to "
+"the sender. When it is off, messages are sent at once."
 msgstr ""
 
 #: oc-admin/themes/modern/languages/frm.php
