@@ -33,6 +33,11 @@ Older releases are archived in [ChangelogHistory.txt](ChangelogHistory.txt).
 
 ### Fixed
 - "Only accept places from the list" no longer refuses a typed place when the site has no places to pick.
+- A place name with HTML in it is shown as text in the admin listings page.
+- The change e-mail page no longer shows which addresses have an account.
+- E-mail goes out when the SMTP port box is blank.
+- Page links on a public profile work with friendly URLs off.
+- Plugins → Disable says when a plugin was off already instead of counting it.
 
 ### For developers
 - Themes print the whole post form with `osc_item_form_fields()` and style its classes; custom fields and the `item_form` and `item_edit` hooks come right after Description. See [Theme head](https://mindstellar.com/docs/developers/theme-head/).

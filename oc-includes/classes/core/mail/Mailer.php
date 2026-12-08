@@ -183,7 +183,8 @@ final class Mailer
         }
 
         foreach (array('ssl' => 'SMTPSecure', 'username' => 'Username', 'password' => 'Password', 'host' => 'Host', 'port' => 'Port') as $key => $property) {
-            if ($server[$key] != '') {
+            // The port setting is a number, so a blank box reads as 0, which is no port.
+            if ($server[$key] != '' && !($key === 'port' && (int) $server[$key] === 0)) {
                 $mail->$property = $server[$key];
             }
         }

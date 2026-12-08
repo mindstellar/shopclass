@@ -839,7 +839,6 @@ final class CoreEmails
                 'secret_link' => true,
             );
             osc_sendMail($emailParams + array('locale' => $content['locale']));
-            osc_add_flash_ok_message(_m("We've sent you an e-mail. Follow its instructions to validate the changes"));
         } else {
             osc_add_flash_error_message(
                 _m('We tried to sent you an e-mail, but it failed. Please, contact an administrator')

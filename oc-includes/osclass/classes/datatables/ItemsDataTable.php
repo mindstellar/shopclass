@@ -579,7 +579,7 @@ class ItemsDataTable extends DataTable
     /**
      * Get the location separated by commas of a row
      *
-     * @return string Location separated by commas
+     * @return string Location separated by commas, escaped
      * @since 3.2
      *
      */
@@ -596,7 +596,7 @@ class ItemsDataTable extends DataTable
             $location[] = osc_item_country();
         }
 
-        return implode(', ', $location);
+        return osc_esc_html(implode(', ', $location));
     }
 
     /**
