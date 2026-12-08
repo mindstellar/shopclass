@@ -23,7 +23,7 @@ New core code calls the services and models under `mindstellar\` instead; see
 
 <!-- generated:helpers -->
 
-Core defines 1312 helpers, 29 of them deprecated. Generated from the source; do not edit by hand.
+Core defines 1313 helpers, 29 of them deprecated. Generated from the source; do not edit by hand.
 
 ### alerts (1)
 
@@ -915,7 +915,7 @@ Core defines 1312 helpers, 29 of them deprecated. Generated from the source; do 
 | `osc_remove_hook($hook, $function)` | Remove a hook's function |
 | `osc_run_hook($hook, ...$args)` | Run a hook |
 
-### hPreference (153)
+### hPreference (154)
 
 `oc-includes/osclass/helpers/hPreference.php`
 
@@ -955,6 +955,7 @@ Core defines 1312 helpers, 29 of them deprecated. Generated from the source; do 
 | `osc_get_int_preference($key, int $default, int $min = PHP_INT_MIN, $section = 'osclass')` | A number preference: $default while it is unset, and never below $min (no floor unless one is given). |
 | `osc_get_preference($key, $section = 'osclass')` | generic function to retrieve preferences |
 | `osc_get_preference_section($section = 'osclass')` | generic function to retrieve preferences |
+| `osc_guest_message_confirm()` | Whether a guest must confirm their e-mail before a contact message is sent. On unless saved as off. |
 | `osc_image_format()` | How new photos are saved: original, jpeg or webp. |
 | `osc_images_enabled_at_items()` | Gets if images are o not enabled in item's form |
 | `osc_installed_plugins()` | Gets list of installed plugins |

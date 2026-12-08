@@ -2,6 +2,13 @@
 
 Older releases are archived in [ChangelogHistory.txt](ChangelogHistory.txt).
 
+## Shopclass 7.1.6
+
+A setting for how guests send messages through the contact forms.
+
+### New
+- Settings → General → Contact Settings has a switch for guests confirming their e-mail before a message is sent; it stays on by default because it stops most spam (#621).
+
 ## Shopclass 7.1.5
 
 A security update for a bundled library.

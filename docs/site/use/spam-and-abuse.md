@@ -144,14 +144,21 @@ redundant on a site where comments are closed or moderated.
 The contact form, contact the seller, contact a user and share a listing all
 send e-mail.
 
-**Confirmed senders only.** Mail leaves only from an address the sender has
-proved is theirs. A signed-in member's own address counts when the site checks
+**Confirmed senders only.** Unless you switch it off (see below), mail leaves only
+from an address the sender has proved is theirs. A signed-in member's own address counts when the site checks
 e-mails at sign-up. Anyone else gets a link at the address they typed. The link
 opens a page showing the message; it is sent when they click *Send my message*,
 or deleted with *This was not me*. It waits at most 24 hours. After one click, that browser sends straight
 away for 30 days. One message per address can wait at a time. A file can be
 attached only once the address is confirmed. The site's own contact form works
 the same way.
+
+**Switching confirmation off.** Settings → General → Contact Settings has *Guests
+confirm their e-mail before a message is sent*. It is on by default, because it
+stops most spam from these forms. When it is off, messages are sent at once and
+anyone can attach files. Bans, rate limits, captcha and spam checks still apply.
+Sharing a listing still needs a confirmed address, and mail from an unconfirmed
+address has no *Report the sender* link, since the address may not be theirs.
 
 **Mail from your contact form** ends with *Report the sender* too. It bans the
 address from the whole site for good: sign-in, posting and messages. Only a

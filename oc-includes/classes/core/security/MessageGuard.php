@@ -246,7 +246,8 @@ final class MessageGuard
 
     /**
      * The "Report the sender" footer for a mail. Mail to a member carries it when the setting
-     * is on; mail to the site owner always does, and bans permanently.
+     * is on; mail to the site owner always does, and bans permanently. With guest confirmation
+     * off an unproven address gets none, as a report could ban someone who never wrote.
      *
      * @param string $sender
      * @param string $recipient
@@ -257,6 +258,9 @@ final class MessageGuard
     public static function reportFooter(string $sender, string $recipient, bool $permanent = false): string
     {
         if ((!$permanent && !self::reportEnabled()) || $sender === '' || $recipient === '') {
+            return '';
+        }
+        if (!osc_guest_message_confirm() && !MessageHold::verified($sender)) {
             return '';
         }
         $text = $permanent

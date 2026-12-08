@@ -184,6 +184,13 @@ final class MainSettingsScreen extends SettingsScreen
                 ->clampMin(1)
                 ->suffix(__('MB'))
                 ->default(\mindstellar\storage\UploadMimes::DEFAULT_ATTACHMENT_MAX_MB)
+            ->checkbox(
+                'guest_message_confirm',
+                __('Guests confirm their e-mail before a message is sent'),
+                __('Stops most spam from the contact forms, and proves the address belongs to the sender. When it is off, messages are sent at once.')
+            )
+                ->rowLabel(__('Guest messages'))
+                ->default(true)
             ->group(__('Cron Settings'))
             ->checkbox('auto_cron')
                 ->rowLabel(__('Automatic cron process'))
