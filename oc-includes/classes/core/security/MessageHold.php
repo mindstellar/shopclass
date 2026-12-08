@@ -58,7 +58,7 @@ final class MessageHold
     }
 
     /**
-     * Send the message now when the sender is confirmed, or hold it and mail them a link.
+     * Send the message now when the sender is confirmed (or confirmation is off), or hold it and mail them a link.
      * One message per address waits at a time: a newer one replaces it, and the link is
      * mailed again at most once per COOLDOWN seconds. Sets its own flash message.
      *
@@ -70,7 +70,7 @@ final class MessageHold
      */
     public static function deliver(string $kind, string $email, array $args): bool
     {
-        if (self::verified($email)) {
+        if (!osc_guest_message_confirm() || self::verified($email)) {
             return self::send($kind, $args);
         }
 
@@ -120,7 +120,7 @@ final class MessageHold
 
     /**
      * Why an attached file must be refused, or null. A held message cannot keep its file,
-     * so a file needs a confirmed address.
+     * so a file needs a confirmed address, unless confirmation is switched off and nothing is held.
      *
      * @param string           $email
      * @param array|false|null $attachment what osc_mail_upload_attachment() returned
@@ -135,7 +135,7 @@ final class MessageHold
                 \mindstellar\storage\UploadMimes::attachmentMaxMb()
             );
         }
-        if (is_array($attachment) && !self::verified($email)) {
+        if (is_array($attachment) && osc_guest_message_confirm() && !self::verified($email)) {
             return _m('Send one message without a file first and confirm your e-mail. After that you can attach files.');
         }
 
