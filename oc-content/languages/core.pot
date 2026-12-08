@@ -3594,6 +3594,7 @@ msgstr ""
 
 #: oc-admin/themes/modern/billing/index.php
 #: oc-admin/themes/modern/billing/order.php
+#: oc-includes/osclass/gui/billing/receipt.php
 msgid "Cancelled"
 msgstr ""
 
@@ -5106,6 +5107,7 @@ msgstr ""
 #: oc-includes/osclass/classes/datatables/MediaDataTable.php
 #: oc-includes/osclass/classes/datatables/UsersDataTable.php
 #: oc-includes/osclass/gui/billing/document.php
+#: oc-includes/osclass/gui/billing/receipt.php
 #: oc-includes/osclass/installer/data/fields-classifieds.php
 msgid "Date"
 msgstr ""
@@ -11037,6 +11039,12 @@ msgid ""
 "to %1$s, then update again."
 msgstr ""
 
+#: oc-admin/themes/modern/billing/order.php
+msgid ""
+"Nothing was charged, so no money goes back. Units not shipped go back on "
+"sale, and the buyer is told it was cancelled."
+msgstr ""
+
 #: oc-includes/classes/backup/BackupService.php
 msgid "Nothing was saved."
 msgstr ""
@@ -11546,6 +11554,10 @@ msgstr ""
 msgid "Order %1$s, paid on %2$s by %3$s."
 msgstr ""
 
+#: oc-includes/classes/billing/Receipts.php
+msgid "Order %1$s, placed on %2$s. No payment was needed."
+msgstr ""
+
 #: oc-admin/themes/modern/categories/index.php
 msgid "Order and nesting:"
 msgstr ""
@@ -11568,6 +11580,10 @@ msgstr ""
 
 #: oc-admin/themes/modern/billing/index.php
 msgid "Order number, name or e-mail"
+msgstr ""
+
+#: oc-includes/osclass/gui/billing/receipt.php
+msgid "Ordered by"
 msgstr ""
 
 #: oc-admin/themes/modern/billing/documents.php
@@ -15633,6 +15649,10 @@ msgstr ""
 msgid "Thank you for your order from %s."
 msgstr ""
 
+#: oc-includes/osclass/gui/billing/receipt.php
+msgid "Thank you for your order."
+msgstr ""
+
 #: oc-includes/classes/billing/Receipts.php
 msgid "Thank you for your payment to %s."
 msgstr ""
@@ -16995,6 +17015,10 @@ msgstr ""
 msgid "This order is marked packed. The buyer gets no mail about it."
 msgstr ""
 
+#: oc-includes/osclass/gui/billing/receipt.php
+msgid "This order was cancelled. Nothing was charged."
+msgstr ""
+
 #: oc-includes/classes/billing/Billing.php
 msgid "This order was refunded meanwhile"
 msgstr ""
@@ -17814,6 +17838,12 @@ msgstr ""
 
 #: oc-admin/themes/modern/billing/order.php
 msgid "Unit"
+msgstr ""
+
+#: oc-admin/themes/modern/billing/order.php
+msgid ""
+"Units not shipped go back on sale, and the buyer loses any downloads or "
+"access the order gave."
 msgstr ""
 
 #: oc-admin/themes/modern/stats/users.php
@@ -18645,6 +18675,7 @@ msgid ""
 "you use watermarks."
 msgstr ""
 
+#: oc-includes/classes/billing/Receipts.php
 #: oc-includes/classes/core/mail/CoreEmails.php
 msgid "We received your order {ORDER_NUMBER}"
 msgstr ""

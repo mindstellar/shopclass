@@ -112,11 +112,11 @@ final class OrderSchema
                 'lines'           => ['type' => 'array', 'minItems' => 1, 'maxItems' => CartPricer::MAX_LINES, 'items' => Schema::ref('OrderLineInput')],
                 'address'         => Schema::ref('OrderAddressInput'),
                 'shipping_method' => $text(64) + ['description' => 'Required when the cart ships; left out or empty when it does not.'],
-                'gateway'         => $text(64, 1),
+                'gateway'         => $text(64, 1) + ['description' => 'Required unless the quote says needs_payment false; then it is ignored.'],
                 'note'            => $text(500),
                 'coupon'          => $text(200) + ['description' => 'A coupon code, read as GET cart/quote reads it.'],
                 'fields'          => ['type' => 'object', 'additionalProperties' => $text(100), 'description' => 'Answers to the quote\'s checkout_fields, by field id. An id the checkout does not ask for is ignored.'],
-            ], ['lines', 'address', 'gateway']) + ['description' => 'Prices, totals and stock are worked out on the server; an amount sent is ignored.'],
+            ], ['lines', 'address']) + ['description' => 'Prices, totals and stock are worked out on the server; an amount sent is ignored.'],
 
             'OrderLine' => Schema::object([
                 'kind'    => ['type' => 'string', 'enum' => OrderLineStore::KINDS],
@@ -142,7 +142,7 @@ final class OrderSchema
                     'qty'     => ['type' => 'integer'],
                 ], ['line_id', 'title', 'qty'])],
             ], ['n', 'shipped_at', 'carrier', 'tracking', 'tracking_url', 'lines']) + ['description' => 'One parcel of an order.'],
-            'OrderGateway' => Schema::object(['id' => ['type' => 'string'], 'name' => ['type' => 'string']], ['id', 'name']),
+            'OrderGateway' => Schema::object(['id' => ['type' => 'string'], 'name' => ['type' => 'string']], ['id', 'name']) + ['description' => 'How the order is paid. The id is "none" for an order that cost 0.'],
             'OrderInvoice' => Schema::object([
                 'type'     => ['type' => 'string', 'enum' => ['invoice', 'credit_note']],
                 'number'   => ['type' => 'string', 'description' => 'Such as INV-2026-00042 or CN-2026-00003.'],
@@ -175,7 +175,7 @@ final class OrderSchema
             ], ['id', 'number', 'kind', 'label', 'status', 'placed_at', 'paid_at', 'total', 'lines', 'shipping', 'shipments', 'packed_at', 'gateway', 'receipt_url', 'documents', 'fields', 'refunded_total', 'can_cancel', 'pay_instructions', 'can_pay']),
             'OrderNext' => Schema::object([
                 'kind'    => ['type' => 'string', 'enum' => ['redirect', 'html']],
-                'payload' => ['type' => 'string', 'description' => 'redirect: the URL to send the buyer to. html: the gateway\'s own markup, to print as it is.'],
+                'payload' => ['type' => 'string', 'description' => 'redirect: the URL to send the buyer to; the order\'s own page when no payment was needed. html: the gateway\'s own markup, to print as it is.'],
             ], ['kind', 'payload']),
             'OrderDocument' => Schema::object(['data' => Schema::ref('Order')], ['data']),
             'OrderPage'     => Schema::wholeList('Order'),
@@ -239,6 +239,7 @@ final class OrderSchema
                 'currency'         => ['type' => 'string'],
                 'lines'            => ['type' => 'array', 'items' => Schema::ref('QuoteLine')],
                 'needs_shipping'   => ['type' => 'boolean', 'description' => 'False when every line is a download: no address, delivery or cash on delivery.'],
+                'needs_payment'    => ['type' => 'boolean', 'description' => 'False when the total is 0: the order takes no gateway and is paid as soon as it is placed.'],
                 'shipping_methods' => ['type' => 'array', 'items' => Schema::ref('QuoteMethod')],
                 'shipping'         => $maybe(Schema::object(['method' => ['type' => 'string'], 'amount' => $amount], ['method', 'amount']), 'The chosen method: the one asked for, or the first one offered when it is not.'),
                 'discounts'        => ['type' => 'array', 'items' => Schema::ref('QuoteAdjustment')],
@@ -250,7 +251,7 @@ final class OrderSchema
                 'problems'         => ['type' => 'array', 'items' => Schema::ref('QuoteProblem')],
                 'checkout_fields'  => ['type' => 'array', 'items' => Schema::ref('CheckoutField'), 'maxItems' => 8, 'description' => 'Extra text fields to ask the buyer for before placing the order.'],
                 'open_orders'      => Schema::object(['count' => ['type' => 'integer'], 'limit' => ['type' => 'integer']], ['count', 'limit']) + ['description' => 'Only for a signed-in buyer: their unpaid bank transfer orders and the most they may hold. A limit of 0 means none.'],
-            ], ['currency', 'lines', 'needs_shipping', 'shipping_methods', 'shipping', 'discounts', 'taxes', 'fees', 'totals', 'free_over', 'gateways', 'problems', 'checkout_fields']),
+            ], ['currency', 'lines', 'needs_shipping', 'needs_payment', 'shipping_methods', 'shipping', 'discounts', 'taxes', 'fees', 'totals', 'free_over', 'gateways', 'problems', 'checkout_fields']),
             'QuoteDocument' => Schema::object(['data' => Schema::ref('Quote')], ['data']),
         ];
     }

@@ -814,14 +814,15 @@ final class OrderStore extends Model
 
     /**
      * How many goods orders one user has in these statuses, optionally through these gateways
-     * only. Credits orders are not counted. Reads idx_user_status.
+     * only or placed since a time. Credits orders are not counted. Reads idx_user_status.
      *
      * @param string[]      $statuses Order::STATUS_* values; none counts nothing
      * @param string[]|null $gateways gateway ids; null counts every gateway
+     * @param string|null   $since    Y-m-d H:i:s
      *
      * @throws DbException
      */
-    public static function countForUser(int $userId, array $statuses, ?array $gateways = null): int
+    public static function countForUser(int $userId, array $statuses, ?array $gateways = null, ?string $since = null): int
     {
         $statuses = array_values(array_unique(array_map('strval', $statuses)));
         if ($userId <= 0 || $statuses === array() || $gateways === array()) {
@@ -835,6 +836,10 @@ final class OrderStore extends Model
             $gateways = array_values(array_unique(array_map('strval', $gateways)));
             $sql     .= ' AND s_gateway IN ' . $in($gateways);
             $params   = array_merge($params, $gateways);
+        }
+        if ($since !== null) {
+            $sql     .= ' AND dt_date >= ?';
+            $params[] = $since;
         }
 
         return (int) Db::scalar($sql, $params);

@@ -50,7 +50,7 @@ final class PaymentGatewayRegistry extends Registry
     {
         $id = $gateway->getId();
 
-        if (!self::isValidId($id)) {
+        if (!self::isValidId($id) || $id === Order::NO_PAYMENT) {
             throw new InvalidArgumentException('PaymentGatewayRegistry: invalid gateway id "' . $id . '"');
         }
 

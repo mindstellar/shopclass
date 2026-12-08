@@ -108,6 +108,7 @@ final class OrderSerializer
             'currency'         => $currency,
             'lines'            => $lines,
             'needs_shipping'   => $quote->needsShipping(),
+            'needs_payment'    => $quote->needsPayment(),
             'shipping_methods' => array_map(static fn (array $m): array => array(
                 'id'     => (string) $m['id'],
                 'label'  => (string) $m['label'],
@@ -222,7 +223,7 @@ final class OrderSerializer
             'shipping'    => self::shipping($order),
             'shipments'   => self::shipments($order, $lines),
             'packed_at'   => Format::time($order->packed()['at'] ?? null),
-            'gateway'     => array('id' => $order->getGateway(), 'name' => $gateway === null ? $order->getGateway() : $gateway->getName()),
+            'gateway'     => array('id' => $order->getGateway(), 'name' => $gateway !== null ? $gateway->getName() : osc_billing_gateway_name($order->getGateway())),
             'receipt_url' => Receipts::available($order) ? Receipts::url($order->getId()) : null,
             'documents'   => array_map(fn (Document $doc): array => array(
                 'type'     => $doc->type,

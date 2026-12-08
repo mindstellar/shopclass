@@ -2,6 +2,19 @@
 
 Older releases are archived in [ChangelogHistory.txt](ChangelogHistory.txt).
 
+## Shopclass 7.1.7
+
+Free products can be bought, and an order that costs 0 needs no payment method.
+
+### Fixed
+- A product with the price 0 can be put in the cart and bought, including products saved before this release.
+- An order with a total of 0, such as free products or a 100% coupon, asks for no payment method and is paid as soon as it is placed.
+- One account can place at most 20 free orders in 24 hours (API error `too_many_free`).
+
+### For developers
+- `GET /cart/quote` has `needs_payment`, and `POST /account/orders` takes no `gateway` when it is `false`; an order that cost 0 has the gateway id `none`, which a payment plugin cannot register.
+- A listing saved with the price 0 keeps its currency; one with no price still has none.
+
 ## Shopclass 7.1.6
 
 A setting for how guests send messages through the contact forms.

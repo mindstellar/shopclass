@@ -143,6 +143,25 @@ final class Quote
     }
 
     /**
+     * Whether the order needs a payment method. False when there is something to order and its
+     * total is 0.
+     */
+    public function needsPayment(): bool
+    {
+        return self::paymentDue($this->total(), $this->cart);
+    }
+
+    /**
+     * needsPayment() for a total and cart still being priced.
+     *
+     * @param array<string,mixed> $cart
+     */
+    public static function paymentDue(int $total, array $cart): bool
+    {
+        return $total > 0 || ($cart['lines'] ?? array()) === array();
+    }
+
+    /**
      * Free delivery from this subtotal and how much is left to reach it, or null.
      *
      * @return array{amount:int,remaining:int}|null

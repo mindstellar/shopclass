@@ -54085,6 +54085,7 @@
                                         "not_buyable",
                                         "unavailable",
                                         "too_many_open",
+                                        "too_many_free",
                                         "not_listed"
                                     ]
                                 },
@@ -60851,7 +60852,8 @@
                     "gateway": {
                         "type": "string",
                         "minLength": 1,
-                        "maxLength": 64
+                        "maxLength": 64,
+                        "description": "Required unless the quote says needs_payment false; then it is ignored."
                     },
                     "note": {
                         "type": "string",
@@ -60876,8 +60878,7 @@
                 },
                 "required": [
                     "lines",
-                    "address",
-                    "gateway"
+                    "address"
                 ],
                 "description": "Prices, totals and stock are worked out on the server; an amount sent is ignored."
             },
@@ -61113,7 +61114,8 @@
                 "required": [
                     "id",
                     "name"
-                ]
+                ],
+                "description": "How the order is paid. The id is \"none\" for an order that cost 0."
             },
             "OrderInvoice": {
                 "type": "object",
@@ -61435,7 +61437,7 @@
                     },
                     "payload": {
                         "type": "string",
-                        "description": "redirect: the URL to send the buyer to. html: the gateway's own markup, to print as it is."
+                        "description": "redirect: the URL to send the buyer to; the order's own page when no payment was needed. html: the gateway's own markup, to print as it is."
                     }
                 },
                 "required": [
@@ -61848,6 +61850,10 @@
                         "type": "boolean",
                         "description": "False when every line is a download: no address, delivery or cash on delivery."
                     },
+                    "needs_payment": {
+                        "type": "boolean",
+                        "description": "False when the total is 0: the order takes no gateway and is paid as soon as it is placed."
+                    },
                     "shipping_methods": {
                         "type": "array",
                         "items": {
@@ -61954,6 +61960,7 @@
                     "currency",
                     "lines",
                     "needs_shipping",
+                    "needs_payment",
                     "shipping_methods",
                     "shipping",
                     "discounts",

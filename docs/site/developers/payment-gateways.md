@@ -63,6 +63,9 @@ public function createCheckout(Order $order): CheckoutIntent
 }
 ```
 
+An order with a total of 0 never reaches a gateway: core marks it paid when it is placed and
+stores the gateway id `none` (`Order::NO_PAYMENT`), which `register()` refuses for a gateway.
+
 Return `CheckoutIntent::html($markup)` instead to render in place, as core's bank
 transfer gateway does. Core prints that markup unescaped, so escape everything in it.
 

@@ -15,6 +15,7 @@ namespace mindstellar\listing;
 
 use mindstellar\auth\Actor;
 use mindstellar\category\CategoryStore;
+use mindstellar\currency\CurrencyService;
 use mindstellar\database\Db;
 use mindstellar\database\DbException;
 use mindstellar\exception\ForbiddenException;
@@ -948,9 +949,7 @@ final class ListingService
             }
         }
 
-        if (empty($aItem['price'])) {
-            $aItem['currency'] = null;
-        }
+        $aItem['currency'] = self::currencyFor($aItem);
 
         // Capture the new id from the insert itself (see DAO::insertGetId), not a later
         // decoupled read of the shared connection's insert_id, which intermittently came
@@ -1171,9 +1170,7 @@ final class ListingService
             $aItem['userId'] = null;
         }
 
-        if (empty($aItem['price'])) {
-            $aItem['currency'] = null;
-        }
+        $aItem['currency'] = self::currencyFor($aItem);
 
         $aUpdate = array(
             'dt_mod_date'        => date('Y-m-d H:i:s'),
@@ -1327,6 +1324,22 @@ final class ListingService
         }
 
         return array(ListingValidator::entry('/owner_id', 'unknown', _m('There is no user with that ID.')));
+    }
+
+    /**
+     * The currency a listing is stored with: none without a price. The price 0 keeps it, unless the
+     * site does not have that currency.
+     *
+     * @param array<string,mixed> $aItem
+     */
+    private static function currencyFor(array $aItem): ?string
+    {
+        $code = (string) ($aItem['currency'] ?? '');
+        if ($code === '' || !is_numeric($aItem['price'] ?? null)) {
+            return null;
+        }
+
+        return (float) $aItem['price'] === 0.0 && CurrencyService::make()->find($code) === null ? null : $code;
     }
 
     /**

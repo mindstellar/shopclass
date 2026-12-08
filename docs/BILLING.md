@@ -672,6 +672,12 @@ queue runs on page visits, so the cancel may come a little after the minutes are
 `POST account/orders` checks the `api_checkout` bucket before `place()` and counts it after, so a
 refused placement does not spend the hour.
 
+A goods order with a total of 0 asks no gateway. `place()` stores it with the gateway id `none`
+(`Order::NO_PAYMENT`) and calls `Billing::markPaid()` in the same transaction, so the stock, the order and
+the paid status land together. `billing_order_placed` and `billing_order_paid` fire after the commit, in that order.
+The quote decides, never the request: `Quote::needsPayment()`. `Billing::refund()` takes such an order back; `Order::shownStatus()` gives `cancelled` for it.
+A buyer may place 20 of them in 24 hours, counted under the user's row lock.
+
 ### Goods stock
 
 A goods order takes its stock once and gives it back once, keyed on the `_stock_taken`
@@ -689,7 +695,7 @@ touched.
 |---|---|---|
 | `billing_order_paid` | action | Order transitions to paid, after credits are minted |
 | `billing_order_refunded` | action | Reversal recorded |
-| `billing_order_placed` | action | `($orderId, $userId)` a goods order is placed and its gateway answered |
+| `billing_order_placed` | action | `($orderId, $userId)` a goods order is placed and its gateway answered, or it cost 0 and is already paid |
 | `billing_order_processing` | action | `($orderId, $userId)` → processing (by hand or the first part parcel), after commit |
 | `billing_shipment_add_after` | action | `($orderId, $userId, $n)` every parcel, after commit |
 | `billing_order_shipped` | action | `($orderId, $userId)` the parcel with the last item → shipped, after commit. A part parcel fires only `billing_shipment_add_after` |
