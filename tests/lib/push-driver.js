@@ -1,5 +1,5 @@
 /*
- * Drives assets/osclass/push.js and push-worker.js for tests/push-browser.php. The service
+ * Drives assets/osclass/push.js and push-worker.js for tests/unit/messaging/push-browser.php. The service
  * worker container, push manager, Notification and fetch are fakes installed before each
  * run, and the worker runs in the page under a fake self.
  */

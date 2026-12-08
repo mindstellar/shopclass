@@ -9,7 +9,7 @@
  */
 
 /**
- * One refund of an order, for tests/billing-partial-refund-race.php. "part" refunds <amount>
+ * One refund of an order, for tests/unit/billing/billing-partial-refund-race.php. "part" refunds <amount>
  * micros and prints "refunded" or "refused"; "full" records the whole refund, as a webhook does,
  * and prints "refunded" or "kept". Any error prints "threw".
  *

@@ -9,32 +9,32 @@
  */
 
 /**
- * Runs every tests/*.php in its own PHP process and fails if any fails.
+ * Runs every tests/unit/<folder>/<name>.php in its own PHP process and fails if any fails.
  *
- * Usage:  php tests/run-unit.php [-j N] [name ...]   run all (or the named) tests, 4 at a time
+ * Usage:  php tests/run-unit.php [-j N] [name | folder/ ...]   run all (or the named) tests, 4 at a time
  *         php tests/run-unit.php --check             fail if a test file has no docblock
  *                                                    saying what it checks (no tests run)
  * Needs the database settings of tests/lib/scratchdb.php for the DB tests.
  */
 
-// Files in tests/ that are not tests run on their own. Every entry needs a reason.
-const RUNNER_EXCLUDE = array(
-    'schema-drift' => 'needs a baseline file argument; run by schema-drift.yml',
-    'run-models'   => 'its own runner; run it with php tests/run-models.php',
-);
-
 // Timing tests measure wall-clock budgets, so they run last and one at a time, with nothing else running.
 const RUN_ALONE = array('categories-table-ui', 'category-screen', 'category-table');
 
+require_once __DIR__ . '/lib/test-files.php';
+
 $dir = __DIR__;
-$all = array();
-foreach (glob($dir . '/*.php') ?: array() as $f) {
-    $name = basename($f, '.php');
-    if ($name !== 'run-unit' && !isset(RUNNER_EXCLUDE[$name])) {
-        $all[] = $name;
+test_files_require_clean($dir);
+$files = test_files($dir, 'unit');
+if ($files === array()) {
+    fwrite(STDERR, "No unit tests found in tests/unit/.\n");
+    exit(2);
+}
+foreach (RUN_ALONE as $name) {
+    if (!isset($files[$name])) {
+        fwrite(STDERR, "RUN_ALONE names $name, but there is no tests/unit/<folder>/$name.php. Fix RUN_ALONE in tests/run-unit.php.\n");
+        exit(2);
     }
 }
-sort($all);
 
 $args  = array_slice($argv, 1);
 $jobs  = 4;
@@ -46,34 +46,26 @@ for ($i = 0; $i < count($args); $i++) {
     } elseif ($args[$i] === '-j' && isset($args[$i + 1])) {
         $jobs = max(1, (int) $args[++$i]);
     } else {
-        $names[] = basename($args[$i], '.php');
+        $names[] = $args[$i];
     }
 }
 
 if ($check) {
     // CI runs every file this runner finds, so the check is that each one says what it checks.
     $missing = array();
-    foreach ($all as $name) {
-        if (!fileDocblock((string) file_get_contents($dir . '/' . $name . '.php'))) {
+    foreach ($files as $name => $path) {
+        if (!fileDocblock((string) file_get_contents($path))) {
             $missing[] = $name;
         }
     }
     foreach ($missing as $name) {
-        fwrite(STDERR, "FAIL  tests/$name.php has no docblock at the top saying what it checks\n");
+        fwrite(STDERR, "FAIL  tests/unit/" . basename(dirname($files[$name])) . "/$name.php has no docblock at the top saying what it checks\n");
     }
-    echo $missing === array() ? 'OK  all ' . count($all) . " tests say what they check\n" : '';
+    echo $missing === array() ? 'OK  all ' . count($files) . " tests say what they check\n" : '';
     exit($missing === array() ? 0 : 1);
 }
 
-if ($names !== array()) {
-    foreach ($names as $n) {
-        if (!in_array($n, $all, true)) {
-            fwrite(STDERR, "no such test: tests/$n.php\n");
-            exit(2);
-        }
-    }
-    $all = $names;
-}
+$all = array_keys(test_files_pick_or_exit($files, $names, test_files($dir, 'models')));
 
 $start   = microtime(true);
 $queue   = array_merge(array_values(array_diff($all, RUN_ALONE)), array_values(array_intersect($all, RUN_ALONE)));
@@ -102,7 +94,7 @@ while ($queue !== array() || $running !== array()) {
             break;
         }
         $name = array_shift($queue);
-        $cmd  = array(PHP_BINARY, $dir . '/' . $name . '.php');
+        $cmd  = array(PHP_BINARY, $files[$name]);
         $proc = proc_open($cmd, array(1 => array('pipe', 'w'), 2 => array('redirect', 1)), $pipes, dirname($dir));
         stream_set_blocking($pipes[1], false);
         $running[$name] = array('proc' => $proc, 'pipe' => $pipes[1], 'out' => '', 'code' => null);

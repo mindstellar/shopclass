@@ -9,7 +9,7 @@
  */
 
 /**
- * One side of a race on a listing write, for tests/listing-write-race.php. Prints "ok" or
+ * One side of a race on a listing write, for tests/unit/listing/listing-write-race.php. Prints "ok" or
  * "threw <class>: <message>".
  *
  * Usage:  php tests/lib/listing-write-child.php <database> <mode> <listing id> <user id> <uploads dir>

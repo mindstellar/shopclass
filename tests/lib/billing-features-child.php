@@ -9,7 +9,7 @@
  */
 
 /**
- * One side of a race for tests/billing-features-race.php. "grant" grants a 5 day highlight on an
+ * One side of a race for tests/unit/billing/billing-features-race.php. "grant" grants a 5 day highlight on an
  * item; "schedule" reads the item (as a purchase does) and then queues the end of a premium at
  * a given time inside a transaction. Prints "ok", or "threw <message>".
  *

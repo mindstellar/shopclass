@@ -27,7 +27,7 @@ use User;
  * nobody can see the contents of; a table export reads but erasure leaves behind is data
  * that outlives the account. Both are the same bug — an incomplete answer to a legal
  * request — and both are silent. So the map below records, per table, what each half does
- * with it and why, and tests/personal-data-map.php fails if a table holding a user
+ * with it and why, and tests/unit/user/personal-data-map.php fails if a table holding a user
  * reference appears in the schema without appearing here.
  *
  * What this deliberately does not do: no consent records, no retention policy, no audit

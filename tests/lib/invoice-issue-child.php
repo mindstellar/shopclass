@@ -9,7 +9,7 @@
  */
 
 /**
- * One issuer of an order's invoice, for tests/billing-invoice-race.php. Calls Invoices::issue()
+ * One issuer of an order's invoice, for tests/unit/billing/billing-invoice-race.php. Calls Invoices::issue()
  * for <order id> and prints the invoice number; no invoice prints "none", an error "threw".
  *
  * Usage:  php tests/lib/invoice-issue-child.php <database> <order id>

@@ -1,5 +1,5 @@
 /*
- * Drives assets/osclass/messages.js for tests/messages-ui.php on a copy of the messenger markup,
+ * Drives assets/osclass/messages.js for tests/unit/messaging/messages-ui.php on a copy of the messenger markup,
  * with the fake clock, fetch and EventSource from messages-fake-env.js.
  */
 (function () {

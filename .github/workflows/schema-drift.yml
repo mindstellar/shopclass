@@ -194,4 +194,4 @@ jobs:
           DRIFT_DB_HOST: 127.0.0.1
           DRIFT_DB_USER: root
           DRIFT_DB_PASS: root
-        run: php tests/schema-doctor.php
+        run: php tests/unit/database/schema-doctor.php

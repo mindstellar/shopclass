@@ -9,7 +9,7 @@
  */
 
 /**
- * One side of a race on orders, for tests/billing-stock.php. "pay" prints "taken" when the order
+ * One side of a race on orders, for tests/unit/billing/billing-stock.php. "pay" prints "taken" when the order
  * got its stock, "short" when it was marked oversold; "cancel" prints "cancelled" or "kept";
  * "release" prints "released" or "none". "place" orders one unit of a variant (the id in place of
  * the order id) for a buyer through a gateway and prints "placed". Any error prints "threw".
@@ -34,7 +34,7 @@ use mindstellar\billing\OrderStore;
 
 try {
     if ($action === 'place') {
-        // The same in-memory settings tests/billing-stock.php runs with.
+        // The same in-memory settings tests/unit/billing/billing-stock.php runs with.
         foreach ([
             'billing_enabled'          => '1',
             'billing_currency'         => 'USD',

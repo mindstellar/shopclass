@@ -1,0 +1,254 @@
+<?php
+/*
+ * This file is part of Shopclass (Mindstellar).
+ * Copyright (c) 2021-2026 Navjot Tomer (Mindstellar) and contributors
+ *
+ * Distributed under the GNU General Public License v3.0 or later. See LICENSE.
+ *
+ * SPDX-License-Identifier: GPL-3.0-or-later
+ */
+
+/**
+ * Pins how the runners find tests (tests/lib/test-files.php): run order by name, each kind of file
+ * in the wrong place, a name used twice, picking by name, folder or path, and both runners
+ * exiting 2 for a stray file, an unknown name or an empty tree.
+ *
+ * DB-free. Usage:  php tests/unit/core/test-files.php
+ */
+
+require_once __DIR__ . '/../../lib/harness.php';
+require_once __DIR__ . '/../../lib/test-files.php';
+
+/** A temporary tests/ tree with the given files, each an empty path => content. */
+function tf_tree(array $files): string
+{
+    $root = sys_get_temp_dir() . '/osc_test_files_' . bin2hex(random_bytes(4));
+    foreach ($files as $path) {
+        @mkdir(dirname($root . '/' . $path), 0777, true);
+        file_put_contents($root . '/' . $path, "<?php\n");
+    }
+    @mkdir($root, 0777, true);
+
+    return $root;
+}
+
+function tf_remove(string $dir): void
+{
+    foreach (scandir($dir) ?: array() as $entry) {
+        if ($entry === '.' || $entry === '..') {
+            continue;
+        }
+        is_dir($dir . '/' . $entry) && !is_link($dir . '/' . $entry) ? tf_remove($dir . '/' . $entry) : unlink($dir . '/' . $entry);
+    }
+    rmdir($dir);
+}
+
+/** The problems of a tree that holds a good tree plus one extra file. */
+function tf_problems_with(string $extra): array
+{
+    $root = tf_tree(array('unit/core/a.php', 'models/user/m.php', 'js/x.test.mjs', 'lib/harness.php', 'run-unit.php', $extra));
+    $out  = test_files_problems($root);
+    tf_remove($root);
+
+    return $out;
+}
+
+harness_section('order');
+
+$root = tf_tree(array('unit/zeta/alpha.php', 'unit/alpha/zulu.php', 'unit/core/mid.php', 'models/b/one.php', 'models/a/two.php', 'models/c/one-more.php', 'js/p.test.mjs'));
+pin('unit tests are sorted by name, not by path', array('alpha', 'mid', 'zulu'), array_keys(test_files($root, 'unit')));
+pin('model tests too, by the whole file name: one-more.php comes before one.php', array('one-more', 'one', 'two'), array_keys(test_files($root, 'models')));
+pin('a good tree has no problems', array(), test_files_problems($root));
+tf_remove($root);
+
+harness_section('wrong places');
+
+$unit   = 'tests/unit/<folder>/<name>.php';
+$models = 'tests/models/<folder>/<name>.php';
+$js     = 'tests/js/<name>.test.mjs';
+$wrong  = array(
+    'stray.php'              => $unit,
+    'other/x.php'            => $unit,
+    'unit/loose.php'         => $unit,
+    'unit/core/deep/x.php'   => $unit,
+    'unit/core/notes.txt'    => $unit,
+    'models/loose.php'       => $models,
+    'models/user/deep/x.php' => $models,
+    'js/helper.mjs'          => $js,
+    'js/sub/y.test.mjs'      => $js,
+    'x.test.mjs'             => $js,
+    'unit/x.test.mjs'        => $js,
+    'unit/core/x.test.mjs'   => $js,
+    'models/user/x.test.mjs' => $js,
+    'lib/x.test.mjs'         => $js,
+    'fixtures/x.test.mjs'    => $js,
+);
+foreach ($wrong as $where => $place) {
+    $problems = tf_problems_with($where);
+    check("tests/$where is named and told where to go", count($problems) === 1 && str_contains($problems[0], "tests/$where is not in a place for tests") && str_contains($problems[0], "Move it to $place"), implode(' | ', $problems));
+}
+check('the runners, README, .sh files, lib/ and fixtures/ are fine', tf_problems_with('README.md') === array() && tf_problems_with('run-models.php') === array() && tf_problems_with('schema-drift.php') === array() && tf_problems_with('x.sh') === array() && tf_problems_with('fixtures/data.json') === array());
+check('dot files and editor backups are ignored', tf_problems_with('.hidden') === array() && tf_problems_with('unit/core/a.php~') === array() && tf_problems_with('unit/core/.swp') === array());
+
+harness_section('same name twice');
+
+$problems = tf_problems_with('unit/user/a.php');
+check('two unit tests of one name', count($problems) === 1 && str_contains($problems[0], 'Two unit tests are named a'));
+$problems = tf_problems_with('models/user/a.php');
+check('the same name in unit and models is fine', $problems === array());
+
+harness_section('picking');
+
+$root = tf_tree(array('unit/billing/x.php', 'unit/billing/y.php', 'unit/core/z.php', 'unit/core/billing.php', 'models/user/m.php'));
+$all   = test_files($root, 'unit');
+$other = test_files($root, 'models');
+$pick  = test_files_pick($all, array('x'), $other);
+pin('a name', array('x'), array_keys($pick['files']));
+$pick = test_files_pick($all, array('x.php'), $other);
+pin('a name with .php', array('x'), array_keys($pick['files']));
+$pick = test_files_pick($all, array($root . '/unit/billing/y.php'), $other);
+pin('a path to the file', array('y'), array_keys($pick['files']));
+$pick = test_files_pick($all, array('core/'), $other);
+pin('a folder with a slash', array('billing', 'z'), array_keys($pick['files']));
+$pick = test_files_pick($all, array('core'), $other);
+pin('a folder without a slash', array('billing', 'z'), array_keys($pick['files']));
+$pick = test_files_pick($all, array('billing'), $other);
+pin('a word that is a test and a folder is the test', array('billing'), array_keys($pick['files']));
+check('...and says so', count($pick['notes']) === 1 && str_contains($pick['notes'][0], 'use billing/ for all of it'));
+$pick = test_files_pick($all, array('billing/'), $other);
+pin('billing/ is the folder', array('x', 'y'), array_keys($pick['files']));
+check('...with no note', $pick['notes'] === array() && $pick['errors'] === array());
+$pick = test_files_pick($all, array('z', 'x', 'z'), $other);
+pin('several names, sorted, each once', array('x', 'z'), array_keys($pick['files']));
+
+harness_section('no match');
+
+$pick = test_files_pick($all, array('nothing'), $other);
+check('an unknown name is an error that lists the folders', $pick['files'] === array() && count($pick['errors']) === 1 && str_contains($pick['errors'][0], 'No test named nothing') && str_contains($pick['errors'][0], 'billing, core'));
+$pick = test_files_pick($all, array('m'), $other);
+check('...and says when the other runner has it', str_contains($pick['errors'][0] ?? '', 'The other runner has a test of that name'));
+$pick = test_files_pick($all, array('nope/'), $other);
+check('an unknown folder is an error', $pick['files'] === array() && str_contains($pick['errors'][0] ?? '', 'No folder nope/'));
+tf_remove($root);
+
+harness_section('empty tree');
+
+$root = tf_tree(array('run-unit.php'));
+pin('an empty tree has no tests', array(), test_files($root, 'unit'));
+pin('...and no problems', array(), test_files_problems($root));
+tf_remove($root);
+pin('a missing tree has no tests', array(), test_files('/nonexistent/tests', 'models'));
+
+harness_section('run-unit.php in a copied tree');
+
+$testsRoot = dirname(__DIR__, 2);
+$root      = tf_tree(array());
+mkdir($root . '/lib');
+copy($testsRoot . '/run-unit.php', $root . '/run-unit.php');
+copy($testsRoot . '/lib/test-files.php', $root . '/lib/test-files.php');
+foreach (array('passes', 'categories-table-ui', 'category-screen', 'category-table') as $name) {
+    @mkdir($root . '/unit/core', 0777, true);
+    file_put_contents($root . '/unit/core/' . $name . ".php", "<?php\n/**\n * Passes.\n */\necho \"PASS  x\\n\";\n");
+}
+
+/** @return array{int, string} exit code and output of a runner in the copied tree */
+function tf_run(string $root, string $args = '', string $runner = 'run-unit.php'): array
+{
+    $out = array();
+    exec(escapeshellarg(PHP_BINARY) . ' ' . escapeshellarg($root . '/' . $runner) . ' ' . $args . ' 2>&1', $out, $code);
+
+    return array($code, implode("\n", $out));
+}
+
+[$code, $out] = tf_run($root);
+check('a clean tree runs and exits 0', $code === 0 && str_contains($out, '4 files, 4 passed'), "exit $code: $out");
+[$code, $out] = tf_run($root, 'passes');
+check('one name runs one test', $code === 0 && str_contains($out, '1 files, 1 passed'), "exit $code: $out");
+[$code] = tf_run($root, 'nothing');
+pin('a name that is not there exits 2', 2, $code);
+[$code, $out] = tf_run($root, '--check');
+check('--check passes on a clean tree', $code === 0, "exit $code: $out");
+
+file_put_contents($root . '/stray.php', "<?php\n");
+[$code, $out] = tf_run($root);
+check('a stray file in tests/ exits 2 and names it', $code === 2 && str_contains($out, 'tests/stray.php'), "exit $code: $out");
+[$code] = tf_run($root, 'passes');
+pin('...also when a name is given', 2, $code);
+[$code] = tf_run($root, '--check');
+pin('...also with --check', 2, $code);
+unlink($root . '/stray.php');
+
+unlink($root . '/unit/core/category-table.php');
+[$code, $out] = tf_run($root);
+check('a RUN_ALONE name with no file exits 2', $code === 2 && str_contains($out, 'category-table'), "exit $code: $out");
+tf_remove($root);
+
+$root = tf_tree(array('run-unit.php'));
+mkdir($root . '/lib');
+copy($testsRoot . '/run-unit.php', $root . '/run-unit.php');
+copy($testsRoot . '/lib/test-files.php', $root . '/lib/test-files.php');
+[$code, $out] = tf_run($root);
+check('a tree with no tests exits 2', $code === 2 && str_contains($out, 'No unit tests found'), "exit $code: $out");
+tf_remove($root);
+
+harness_section('run-models.php in a copied tree');
+
+// Stubs stand in for the database and the harness; DATABASE in the output means the runner got past its checks.
+$root = tf_tree(array('models/b/one.php', 'models/a/two.php', 'models/b/three.php', 'unit/core/u.php', 'lib/harness.php'));
+copy($testsRoot . '/run-models.php', $root . '/run-models.php');
+copy($testsRoot . '/lib/test-files.php', $root . '/lib/test-files.php');
+file_put_contents($root . '/lib/harness.php', "<?php\n\$okCount = \$failCount = 0;\nfunction harness_result(): int\n{\n    return 0;\n}\n");
+file_put_contents($root . '/lib/scratchdb.php', <<<'PHP'
+<?php
+function scratchdb_bootstrap(string $name): object
+{
+    echo "DATABASE\n";
+
+    return new class () {
+        public function query(string $sql): void
+        {
+        }
+    };
+}
+function scratchdb_create(object $admin, string $name): void
+{
+}
+PHP);
+
+/** The model tests a run started, in order. */
+$ran = static function (string $out): array {
+    preg_match_all('~^#{10} (?!summary)(\S+) #{10}$~m', $out, $m);
+
+    return $m[1];
+};
+
+[$code, $out] = tf_run($root, '', 'run-models.php');
+pin('a clean tree runs every model test by name and no unit test', array(0, array('one', 'three', 'two')), array($code, $ran($out)));
+[$code, $out] = tf_run($root, 'two', 'run-models.php');
+pin('one name runs one test', array(0, array('two')), array($code, $ran($out)));
+[$code, $out] = tf_run($root, 'b/', 'run-models.php');
+pin('a folder runs its tests', array(0, array('one', 'three')), array($code, $ran($out)));
+
+$refused = array('an unknown name' => array('nothing', 'No test named nothing'), 'an unknown folder' => array('nope/', 'No folder nope/'), 'a good and an unknown name' => array('one nothing', 'No test named nothing'));
+foreach ($refused as $label => [$args, $message]) {
+    [$code, $out] = tf_run($root, $args, 'run-models.php');
+    check("$label exits 2 before the database is made", $code === 2 && str_contains($out, $message) && !str_contains($out, 'DATABASE'), "exit $code: $out");
+}
+
+foreach (array('stray.php', 'models/loose.php') as $stray) {
+    file_put_contents($root . '/' . $stray, "<?php\n");
+    foreach (array('', 'one') as $args) {
+        [$code, $out] = tf_run($root, $args, 'run-models.php');
+        check("tests/$stray exits 2 and is named" . ($args === '' ? '' : ', also when a name is given'), $code === 2 && str_contains($out, "tests/$stray") && !str_contains($out, 'DATABASE'), "exit $code: $out");
+    }
+    unlink($root . '/' . $stray);
+}
+
+tf_remove($root . '/models');
+[$code, $out] = tf_run($root, '', 'run-models.php');
+check('a tree with no model tests exits 2', $code === 2 && str_contains($out, 'No model tests found') && !str_contains($out, 'DATABASE'), "exit $code: $out");
+tf_remove($root);
+
+exit(harness_result());
+
+/* file end: ./tests/unit/core/test-files.php */

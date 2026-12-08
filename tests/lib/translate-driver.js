@@ -1,6 +1,6 @@
 /*
  * Drives the shared tab widget over a rendered translated field for
- * tests/admin-form-depends-translate.php: which locale panels are on screen at load, and
+ * tests/unit/admin/admin-form-depends-translate.php: which locale panels are on screen at load, and
  * which after the second tab of the first field is clicked.
  */
 document.addEventListener('DOMContentLoaded', function () {

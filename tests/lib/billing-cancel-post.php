@@ -9,7 +9,7 @@
  */
 
 /**
- * A cancel post to the real billing controller, for tests/billing-order-cancel.php. Run on its
+ * A cancel post to the real billing controller, for tests/unit/billing/billing-order-cancel.php. Run on its
  * own, it posts with no CSRF token, which ends the process; it prints "went on" if it did not.
  *
  * Usage:  php tests/lib/billing-cancel-post.php <database> <user id> <order id>

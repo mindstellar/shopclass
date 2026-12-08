@@ -9,7 +9,7 @@
  */
 
 /**
- * One public request for tests/widgets-customiser.php, in its own process because OC_ADMIN
+ * One public request for tests/unit/content/widgets-customiser.php, in its own process because OC_ADMIN
  * is a constant. Prints what the page rendered and the preview helpers answered, as JSON.
  *
  * Usage:  php tests/lib/customiser-preview-child.php <scratch db> '<json: get, adminId, api, ocAdmin, theme, loggedIn, location, pageText, declare, locale, draftValue>'

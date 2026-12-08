@@ -9,7 +9,7 @@
  */
 
 /**
- * One issuer of invoices, for tests/billing-document-race.php. Issues <count> invoices for
+ * One issuer of invoices, for tests/unit/billing/billing-document-race.php. Issues <count> invoices for
  * <order id> dated <date> and prints each number on its own line; an error prints "threw".
  *
  * Usage:  php tests/lib/document-number-child.php <database> <order id> <count> <date>

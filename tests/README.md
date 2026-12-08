@@ -9,11 +9,12 @@ First run: `composer install && npm ci && npm run build`.
 
 ```bash
 npm run test:db                  # once: a throwaway MySQL on 127.0.0.1:33061 (Docker)
-composer test                    # every tests/*.php, 4 at a time (php tests/run-unit.php -j N)
-composer test:models             # every tests/models/*.php in one shared database
-php tests/<name>.php             # one test
-php tests/models/<name>.php      # one database test, in a fresh database of its own
+composer test                    # every unit test, 4 at a time (php tests/run-unit.php -j N)
+composer test:models             # every model test in one shared database
+php tests/run-unit.php <name>    # one unit test; <folder>/ runs a whole folder
 php tests/run-models.php <name>  # one database test, the way the suite runs it
+php tests/unit/<folder>/<name>.php    # one unit test, straight
+php tests/models/<folder>/<name>.php  # one database test, in a fresh database of its own
 ```
 
 Both suites need the server from `npm run test:db`, or another MySQL or MariaDB: the
@@ -22,6 +23,9 @@ Point them at it with `DRIFT_DB_HOST`, `DRIFT_DB_PORT`, `DRIFT_DB_USER` and
 `DRIFT_DB_PASS` (default `127.0.0.1:33061`, `root`/`root`). Each test creates its own
 database and drops it when it ends.
 
+A name works without its folder. Five model tests share a name with a folder (admin, billing,
+category, search, user): `billing` runs the test, `billing/` the whole folder.
+
 `OSC_TEST_SITE_MODE=shop` runs the database tests with the site in shop mode, as CI does in a
 second run. A test whose checks hold in one mode only calls `scratchdb_pin_site_mode()`.
 
@@ -29,11 +33,18 @@ second run. A test whose checks hold in one mode only calls `scratchdb_pin_site_
 
 | Kind | Where | Database | Use it for |
 |---|---|---|---|
-| Unit | `tests/*.php` | none, or its own scratch one | a class, a helper, a page's output, a source rule |
-| Model | `tests/models/*.php` | the shared suite database | anything that reads or writes tables |
+| Unit | `tests/unit/<folder>/*.php` | none, or its own scratch one | a class, a helper, a page's output, a source rule |
+| Model | `tests/models/<folder>/*.php` | the shared suite database | anything that reads or writes tables |
 
-CI runs every file `run-unit.php` finds and every file in `tests/models/`. A new test
-needs no workflow change.
+A folder is named after its folder in `oc-includes/classes` (`listing`, `billing`, `api`,
+`database`...), or `core` for the rest. `rules` holds the tests that read the code base to hold a
+rule. Script tests are flat in `tests/js/*.test.mjs`. A new test goes in the folder of the code it
+covers; `ls tests/unit` shows the folders. Its name must be unique among the unit (or model) tests.
+
+Both runners exit 2 and name any file that sits in the wrong place; `tests/lib/test-files.php` lists
+what may be where. Names that start with a dot or end in `~` are ignored, so such a test does not run.
+
+CI runs every test the runners find. A new test needs no workflow change.
 
 ## Write a test
 
@@ -48,13 +59,13 @@ A unit test:
 /**
  * What this test checks, in one or two lines.
  *
- * DB-free.  Usage: php tests/<name>.php
+ * DB-free.  Usage: php tests/unit/<folder>/<name>.php
  */
 
-define('ABS_PATH', dirname(__DIR__) . '/');
+define('ABS_PATH', dirname(__DIR__, 3) . '/');
 
 require ABS_PATH . 'oc-includes/vendor/autoload.php';
-require_once __DIR__ . '/lib/harness.php';
+require_once __DIR__ . '/../../lib/harness.php';
 
 harness_section('What the next checks are about');
 pin('normalize trims and upper-cases', 'EUR', CurrencyCode::normalize(' eur '));
@@ -75,8 +86,8 @@ without one, and CI runs that check.
 A model test starts like this and seeds its own rows:
 
 ```php
-require_once __DIR__ . '/../lib/scratchdb.php';
-require_once __DIR__ . '/../lib/harness.php';
+require_once __DIR__ . '/../../lib/scratchdb.php';
+require_once __DIR__ . '/../../lib/harness.php';
 
 $admin = scratchdb_session('osc_models_<name>');
 $user  = seed_user($admin, 'sue', 'sue@example.test');
@@ -109,17 +120,17 @@ Tests for the admin and public form screens added in the UI polish work:
 
 | Test | Checks |
 |---|---|
-| `admin-form-labels.php` | form rows tie labels to controls; select-all boxes and the photo uploader are named |
-| `admin-mode-wording.php` | "products" in shop mode; goods-only settings hidden in classifieds |
-| `admin-orders-to-ship.php` | the to-ship count and its cache |
-| `admin-package-form-keep.php`, `admin-user-create-refused.php`, `menu-items-errors.php` | a refused save keeps what was typed and names the field |
-| `admin-login-page.php`, `admin-cleanup-page.php`, `admin-version-page.php`, `admin-email-labels.php`, `admin-captcha-help.php` | single admin screens: phone fit, headings, labels, help text |
-| `billing-order-list.php`, `billing-shop-credits.php` | the shared order list; credits hidden in a shop |
-| `item-form-sections.php` | the product form's sections and their show/hide script |
-| `listing-admin-errors.php`, `models/listing-store-address.php` | listing save errors; the store address fallback |
-| `public-form-errors.php`, `gui-markup-helpers.php`, `flash-dismiss.php` | inline field errors, markup helpers, flash dismiss |
-| `models/public-form-flows.php` | public forms keep what was typed and always answer |
-| `admin-ui-single-copy.php` | page heads and panels come from the one copy in hAdminUi.php |
+| `unit/admin/admin-form-labels.php` | form rows tie labels to controls; select-all boxes and the photo uploader are named |
+| `unit/admin/admin-mode-wording.php` | "products" in shop mode; goods-only settings hidden in classifieds |
+| `unit/billing/admin-orders-to-ship.php` | the to-ship count and its cache |
+| `unit/billing/admin-package-form-keep.php`, `unit/user/admin-user-create-refused.php`, `unit/content/menu-items-errors.php` | a refused save keeps what was typed and names the field |
+| `unit/admin/admin-login-page.php`, `unit/admin/admin-cleanup-page.php`, `unit/admin/admin-version-page.php`, `unit/mail/admin-email-labels.php`, `unit/admin/admin-captcha-help.php` | single admin screens: phone fit, headings, labels, help text |
+| `unit/billing/billing-order-list.php`, `unit/billing/billing-shop-credits.php` | the shared order list; credits hidden in a shop |
+| `unit/form/item-form-sections.php` | the product form's sections and their show/hide script |
+| `unit/listing/listing-admin-errors.php`, `models/listing/listing-store-address.php` | listing save errors; the store address fallback |
+| `unit/core/public-form-errors.php`, `unit/core/gui-markup-helpers.php`, `unit/core/flash-dismiss.php` | inline field errors, markup helpers, flash dismiss |
+| `models/user/public-form-flows.php` | public forms keep what was typed and always answer |
+| `unit/rules/admin-ui-single-copy.php` | page heads and panels come from the one copy in hAdminUi.php |
 
 ## Browser tests
 
@@ -141,14 +152,14 @@ diff and commit the new list with your change:
 
 | Test | Pins |
 |---|---|
-| `hook-contract.php` | hook names and their arguments |
-| `api-contract.php` | the REST API surface plugins use |
-| `api-openapi-compat.php` | the published OpenAPI document |
-| `search-exports-contract.php` | the search helpers themes call |
-| `strict-types.php` | files still without `declare(strict_types=1)` (may only shrink) |
-| `controller-method-size.php` | controller methods over 100 lines (may only shrink) |
-| `db-errors-not-swallowed.php` | catches that hide a database error, per file (may only shrink) |
-| `classes-folder-map.php` | every class folder has a line in the architecture page's folder map |
+| `unit/rules/hook-contract.php` | hook names and their arguments |
+| `unit/rules/api-contract.php` | the REST API surface plugins use |
+| `unit/api/api-openapi-compat.php` | the published OpenAPI document |
+| `unit/rules/search-exports-contract.php` | the search helpers themes call |
+| `unit/rules/strict-types.php` | files still without `declare(strict_types=1)` (may only shrink) |
+| `unit/rules/controller-method-size.php` | controller methods over 100 lines (may only shrink) |
+| `unit/rules/db-errors-not-swallowed.php` | catches that hide a database error, per file (may only shrink) |
+| `unit/rules/classes-folder-map.php` | every class folder has a line in the architecture page's folder map |
 
 ## What else CI checks
 

@@ -50,7 +50,7 @@ final class AccountService
 
     /**
      * Widths of the t_user columns an account form fills, from struct.sql.
-     * tests/strict-write-guards.php pins them against the live schema.
+     * tests/unit/database/strict-write-guards.php pins them against the live schema.
      */
     public const COLUMN_WIDTHS = [
         's_name'         => 100,

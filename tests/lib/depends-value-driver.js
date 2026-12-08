@@ -1,5 +1,5 @@
 /*
- * Drives ui-osc.js over the 'byvalue' page for tests/admin-form-depends-translate.php:
+ * Drives ui-osc.js over the 'byvalue' page for tests/unit/admin/admin-form-depends-translate.php:
  * rows that follow one value of a select or radio master, chained under a checkbox.
  */
 document.addEventListener('DOMContentLoaded', function () {

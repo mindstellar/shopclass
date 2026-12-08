@@ -9,7 +9,7 @@
  */
 
 /**
- * Loaded before every request of the test server tests/page-budget.php starts. Points the site
+ * Loaded before every request of the test server tests/unit/core/page-budget.php starts. Points the site
  * at the test theme and, when the request ends, appends what it cost to PAGE_BUDGET_OUT as one
  * JSON line: files included, statements sent to the database, commands sent to the cache.
  */

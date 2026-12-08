@@ -84,7 +84,7 @@ jobs:
           --health-timeout=5s
           --health-retries=10
           --tmpfs /var/lib/mysql
-      # For tests/cache-redis.php, with both the built-in client and phpredis.
+      # For tests/unit/core/cache-redis.php, with both the built-in client and phpredis.
       valkey:
         image: valkey/valkey:8-alpine
         ports:
@@ -154,17 +154,17 @@ jobs:
           done
           echo "no chrome/chromium on PATH; the driven assertions would skip" >&2
           exit 1
-      # Every tests/*.php says what it checks; the runner below runs them all.
+      # Every test in tests/unit says what it checks; the runner below runs them all.
       - name: Every test says what it checks
         run: php tests/run-unit.php --check
-      # Every tests/*.php, four at a time. A new test needs no step here.
+      # Every test in tests/unit, four at a time. A new test needs no step here.
       - name: Unit and contract tests
         run: php tests/run-unit.php -j 4
       - name: Model contracts
         run: php tests/run-models.php
-      # Every tests/*.test.mjs drives one admin or installer script, against a stub DOM or in the Chrome named above.
+      # Every tests/js/*.test.mjs drives one admin or installer script, against a stub DOM or in the Chrome named above.
       - name: Script tests
-        run: for f in tests/*.test.mjs; do node "$f" || exit 1; done
+        run: for f in tests/js/*.test.mjs; do node "$f" || exit 1; done
 
   # The same suites on the oldest supported servers and the newest MySQL. The main job above
   # runs the newest MariaDB.

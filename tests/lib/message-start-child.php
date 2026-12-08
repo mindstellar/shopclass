@@ -9,7 +9,7 @@
  */
 
 /**
- * One first message to a listing, for tests/models/messaging-service.php. Prints "started",
+ * One first message to a listing, for tests/models/messaging/messaging-service.php. Prints "started",
  * "continued" or "threw <message>".
  *
  * Usage:  php tests/lib/message-start-child.php <database> <buyer id> <listing id>

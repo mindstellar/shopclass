@@ -15,7 +15,7 @@
  * hPlugins.php) is never loaded, since none of these are guarded in the real files and a
  * stub defined first would make the real one fatal with "Cannot redeclare".
  *
- * Usage:  require_once __DIR__ . '/lib/stubs.php';  (or '../lib/stubs.php' under tests/models/)
+ * Usage:  require_once __DIR__ . '/../../lib/stubs.php';
  */
 
 if (!function_exists('__')) {

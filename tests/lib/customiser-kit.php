@@ -9,7 +9,7 @@
  */
 
 /**
- * Shared set-up for tests/widgets-customiser.php and its preview child: helper stand-ins,
+ * Shared set-up for tests/unit/content/widgets-customiser.php and its preview child: helper stand-ins,
  * the helpers under test, and a theme that declares a customiser.
  *
  * Define OC_ADMIN before requiring this. Usage:  require_once __DIR__ . '/lib/customiser-kit.php';

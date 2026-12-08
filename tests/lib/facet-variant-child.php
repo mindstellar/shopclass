@@ -9,7 +9,7 @@
  */
 
 /**
- * One side of a race on a listing's option rows, for tests/facet-variant-writes.php. Saves the
+ * One side of a race on a listing's option rows, for tests/unit/search/facet-variant-writes.php. Saves the
  * rows Red/M and Green/S and prints "ok" or "threw <class>: <message>".
  *
  * Usage:  php tests/lib/facet-variant-child.php <database> <mode> <listing id>

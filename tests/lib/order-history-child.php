@@ -9,7 +9,7 @@
  */
 
 /**
- * One writer of an order, for tests/billing-order-history-race.php. "move" moves the order to
+ * One writer of an order, for tests/unit/billing/billing-order-history-race.php. "move" moves the order to
  * <to> from any status as admin <admin> and prints "moved" or "kept"; "pay" settles it paid and
  * prints "paid" or "unpaid"; "meta" stores a plugin value and prints "noted" or "lost". Any
  * error prints "threw".

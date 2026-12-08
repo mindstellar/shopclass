@@ -12,7 +12,7 @@
  * Scratch-database lifecycle and raw fixture seeding for the model tests.
  *
  * Two modes:
- *  - standalone: `php tests/models/<model>.php` creates its own database,
+ *  - standalone: `php tests/models/<folder>/<model>.php` creates its own database,
  *    imports struct.sql, and drops the database on exit.
  *  - runner: tests/run-models.php defines MODELS_RUNNER, imports struct.sql
  *    ONCE into a shared database, and truncates between files. The import is

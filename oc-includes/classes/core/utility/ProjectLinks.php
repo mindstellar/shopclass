@@ -15,7 +15,7 @@ namespace mindstellar\utility;
 
 /**
  * Every Shopclass project link core shows to people, in one place. Do not type these URLs
- * anywhere else; tests/project-links.php fails if one is.
+ * anywhere else; tests/unit/rules/project-links.php fails if one is.
  *
  * @package mindstellar\utility
  */

@@ -12,7 +12,7 @@ declare(strict_types=1);
 
 /**
  * Runs the Appearance > Menus screen in headless Chrome: the real template (appearance/menus.php)
- * with the view stubs from tests/admin-menus.php, the built main.css and the real scripts. A driver
+ * with the view stubs from tests/unit/content/admin-menus.php, the built main.css and the real scripts. A driver
  * defines window.menuDriver(t) and returns a reading; menus_browser_run() hands it back.
  */
 

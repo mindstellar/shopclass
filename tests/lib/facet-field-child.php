@@ -9,7 +9,7 @@
  */
 
 /**
- * One side of a race on a custom field write, for tests/facet-field-writes.php. Prints "ok" or
+ * One side of a race on a custom field write, for tests/unit/search/facet-field-writes.php. Prints "ok" or
  * "threw <class>: <message>".
  *
  * Usage:  php tests/lib/facet-field-child.php <database> <mode> <listing id> <user id> <field id> <value>

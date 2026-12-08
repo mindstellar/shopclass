@@ -10,7 +10,7 @@
 
 /**
  * One side of a race between the delete of an unpaid listing and its payment, for
- * tests/models/listing-hold.php. Runs the due delete job (expire) or the daily sweep (sweep),
+ * tests/models/listing/listing-hold.php. Runs the due delete job (expire) or the daily sweep (sweep),
  * then prints "kept" or "deleted", or "threw" followed by the error.
  *
  * Usage:  php tests/lib/listing-expire-child.php <database> <listing id> <expire|sweep>

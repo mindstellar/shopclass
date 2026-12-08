@@ -10,7 +10,7 @@ The commands are in `tests/README.md`, under "What else CI checks".
 - [ ] `composer lint` passes
 - [ ] A new test fails without the change
 - [ ] Changed strings: `npm run i18n`, templates committed
-- [ ] Changed hooks: `php tools/gen-hooks-doc.php`, and `php tests/hook-contract.php --write` if on purpose
+- [ ] Changed hooks: `php tools/gen-hooks-doc.php`, and `php tests/unit/rules/hook-contract.php --write` if on purpose
 - [ ] Changed `osc_*` helpers: `php tools/gen-helpers-doc.php`
 - [ ] Changed API routes: `php tools/gen-openapi.php` and `php tools/gen-api-doc.php`
 - [ ] No `osc_*` helper, hook name, admin CSS class or asset path renamed or removed

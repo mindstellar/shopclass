@@ -303,5 +303,5 @@ osc_add_hook(osc_plugin_path(__FILE__) . '_uninstall', static function () {
    also has a **Refund** button.
 
 An admin notice stays on every admin page while test mode is on.
-`tests/test-gateway.php` covers the signature, age, amount, replay and
+`tests/unit/billing/test-gateway.php` covers the signature, age, amount, replay and
 switched-off checks against a real database.

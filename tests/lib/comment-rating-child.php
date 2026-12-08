@@ -10,7 +10,7 @@
 
 /**
  * One of two posts of a rated comment by the same user at once, for
- * tests/api-comments-rating.php. Prints "won" when the comment was saved, "lost" when refused.
+ * tests/unit/api/api-comments-rating.php. Prints "won" when the comment was saved, "lost" when refused.
  *
  * Usage:  php tests/lib/comment-rating-child.php <database> <listing id> <user id>
  */

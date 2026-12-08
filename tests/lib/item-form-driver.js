@@ -1,5 +1,5 @@
 /*
- * Drives the product form's show/hide script for tests/item-form-sections.php and writes
+ * Drives the product form's show/hide script for tests/unit/form/item-form-sections.php and writes
  * each check as [name, passed] into #osc-out.
  */
 window.addEventListener('load', function () {

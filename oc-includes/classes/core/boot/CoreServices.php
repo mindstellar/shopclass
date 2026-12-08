@@ -94,7 +94,7 @@ final class CoreServices
 {
     /**
      * Each old hook name a core event owns, with that event, in events() order. The bridge reads
-     * it without loading the event classes; tests/hook-bridge-lazy.php keeps it equal to their legacyNames().
+     * it without loading the event classes; tests/unit/core/hook-bridge-lazy.php keeps it equal to their legacyNames().
      */
     public const EVENT_HOOKS = [
         'cart_needs_shipping' => CartShipping::class,

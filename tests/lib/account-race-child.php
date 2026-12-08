@@ -9,7 +9,7 @@
  */
 
 /**
- * One account write for tests/account-race.php. Prints "ok", or "threw" and the error.
+ * One account write for tests/unit/user/account-race.php. Prints "ok", or "threw" and the error.
  *
  * Usage:  php tests/lib/account-race-child.php <database> <profile|disable|delete|confirm> <user id>
  */

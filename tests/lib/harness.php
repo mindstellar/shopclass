@@ -12,7 +12,7 @@
  * Assertion harness shared by the model characterization tests.
  *
  * The pin/check/report/describe core is the same micro-harness
- * tests/dao-contract.php established; it is extracted here so the per-model
+ * tests/unit/database/dao-contract.php established; it is extracted here so the per-model
  * tests and the runner share one implementation and one pass/fail tally.
  * dao-contract.php keeps its own copy and stays standalone.
  *
@@ -544,7 +544,7 @@ if (!function_exists('harness_query_count')) {
      *
      * Counts ARE comparable across a conversion: MySQL's Questions counter
      * excludes COM_STMT_PREPARE, so a prepared statement contributes exactly one
-     * (the execute), the same as a legacy query(). tests/db-typed-rows.php pins
+     * (the execute), the same as a legacy query(). tests/unit/database/db-typed-rows.php pins
      * this. An N+1 assertion may therefore pin an absolute count, not merely a
      * growth rate — though harness_assert_no_n_plus_1() is still the more robust
      * form, since it cannot be fooled by a fixture that happens to have one row.

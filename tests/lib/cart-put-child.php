@@ -9,7 +9,7 @@
  */
 
 /**
- * One of two saved-cart writes by the same user at once, for tests/api-cart.php. Prints "saved"
+ * One of two saved-cart writes by the same user at once, for tests/unit/api/api-cart.php. Prints "saved"
  * and one "fired" per cart_item_add_after.
  *
  * Usage:  php tests/lib/cart-put-child.php <database> <user id> <variant id>

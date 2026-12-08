@@ -9,7 +9,7 @@
  */
 
 /**
- * One admin shipping units of an order line, for tests/billing-shipments-race.php. Prints
+ * One admin shipping units of an order line, for tests/unit/billing/billing-shipments-race.php. Prints
  * "shipped" or "refused"; any error prints "threw".
  *
  * Usage:  php tests/lib/shipments-child.php <database> <order id> <line id> <admin id> [<qty>]

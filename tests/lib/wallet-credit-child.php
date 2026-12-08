@@ -9,7 +9,7 @@
  */
 
 /**
- * One side of a race to credit a wallet, for tests/billing-wallet-race.php. Prints "credited",
+ * One side of a race to credit a wallet, for tests/unit/billing/billing-wallet-race.php. Prints "credited",
  * or "threw" followed by the error.
  *
  * Usage:  php tests/lib/wallet-credit-child.php <database> <user id> <amount>

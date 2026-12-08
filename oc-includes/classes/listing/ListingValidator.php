@@ -31,7 +31,7 @@ final class ListingValidator
      * Widths of the t_item_location and t_item columns a submitted listing fills, from
      * struct.sql. A value wider than its column is cut short on a relaxed connection and
      * rejects the whole insert on a strict one, so each is refused by name first;
-     * tests/strict-write-guards.php reads this and pins it against the live schema.
+     * tests/unit/database/strict-write-guards.php reads this and pins it against the live schema.
      */
     public const COLUMN_WIDTHS = array(
         's_country'       => 80,
