@@ -44,6 +44,8 @@ $old = static fn (): array => array(
 $reset = static function () use ($admin, $prefs): void {
     $admin->query('DELETE FROM ' . DB_TABLE_PREFIX . "t_preference WHERE s_section = 'osclass' AND s_name IN ('" . implode("','", $prefs) . "')");
     osc_reset_preferences();
+    // The preference cache keeps a deleted row; an empty row reads the same to the migration.
+    osc_set_preference('form_slot_listing', '');
 };
 $migrate = static function (array $keys) use ($reset, $conn, $mig, $old): array {
     $reset();

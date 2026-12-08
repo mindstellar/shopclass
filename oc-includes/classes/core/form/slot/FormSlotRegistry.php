@@ -16,7 +16,6 @@ namespace mindstellar\form\slot;
 use InvalidArgumentException;
 use mindstellar\base\Registry;
 use mindstellar\fields\FieldTypeRegistry;
-use mindstellar\utility\Sanitize;
 
 /**
  * The system forms core owns, such as the listing form. Each slot declares its built-in
@@ -31,17 +30,13 @@ final class FormSlotRegistry extends Registry
     /** How a field may be shown. */
     public const MODES = array('required', 'optional', 'off');
 
-    private const FIELD_NAME = '/^[a-z0-9_]{1,40}$/';
-
     /**
-     * Add a slot. Spec keys: title, applies, note (strings), groups (id => heading) and fields, a list of
-     * array('name', 'label', 'group' => a group id, 'words' => list of WORDS, 'modes' => list of MODES, 'default' => one of them,
-     * optional 'levels' => level => label (a Required field asks for one), 'min' => default minimum, 'place' => true (the field also holds the place style and only-places-from-list choices),
-     * 'sub' => fn(rules): string, 'width' => one of FieldTypeRegistry::WIDTHS, 'class' => CSS class names, 'legacy' => fn(rules): old preference name => value).
+     * Add a slot declared by core. Each field needs name, label, group, modes and default; the rest
+     * (words, levels, min, place, sub, width, class, legacy, control: textarea or file for the Preview tab, else a text box) is optional. See ListingSlot for a full spec.
      *
      * @param array<string,mixed> $spec
      *
-     * @throws InvalidArgumentException on a bad id, a duplicate or a bad spec
+     * @throws InvalidArgumentException on a bad or duplicate id
      */
     public function register(string $id, array $spec): void
     {
@@ -51,58 +46,12 @@ final class FormSlotRegistry extends Registry
         if (isset($this->entries[$id])) {
             throw new InvalidArgumentException('FormSlotRegistry: slot "' . $id . '" is already registered');
         }
-        if (empty($spec['title']) || !is_string($spec['title'])) {
-            throw new InvalidArgumentException('FormSlotRegistry: slot "' . $id . '" needs a string title');
-        }
-        if (empty($spec['fields']) || !is_array($spec['fields'])) {
-            throw new InvalidArgumentException('FormSlotRegistry: slot "' . $id . '" declares no fields');
-        }
 
         $fields = array();
-        foreach ($spec['fields'] as $field) {
-            $name = is_array($field) ? (string) ($field['name'] ?? '') : '';
-            if (preg_match(self::FIELD_NAME, $name) !== 1) {
-                throw new InvalidArgumentException('FormSlotRegistry: slot "' . $id . '" has a field with a bad name');
-            }
-            if (isset($fields[$name])) {
-                throw new InvalidArgumentException('FormSlotRegistry: slot "' . $id . '" declares "' . $name . '" twice');
-            }
-            if (!is_string($field['label'] ?? null) || $field['label'] === '') {
-                throw new InvalidArgumentException('FormSlotRegistry: field "' . $name . '" needs a string label');
-            }
-            $field['words'] = $field['words'] ?? array();
-            if (!is_array($field['words']) || array_diff($field['words'], self::WORDS) !== array()) {
-                throw new InvalidArgumentException('FormSlotRegistry: field "' . $name . '" has an unknown word');
-            }
-            $modes = $field['modes'] ?? null;
-            if (!is_array($modes) || $modes === array() || array_diff($modes, self::MODES) !== array()) {
-                throw new InvalidArgumentException('FormSlotRegistry: field "' . $name . '" has bad modes');
-            }
-            if (!in_array($field['default'] ?? null, $modes, true)) {
-                throw new InvalidArgumentException('FormSlotRegistry: field "' . $name . '" default is not one of its modes');
-            }
-            if (isset($field['levels']) && (!is_array($field['levels']) || $field['levels'] === array())) {
-                throw new InvalidArgumentException('FormSlotRegistry: field "' . $name . '" levels must be a list of labels');
-            }
-            if (isset($field['min']) && (!is_int($field['min']) || $field['min'] < 1)) {
-                throw new InvalidArgumentException('FormSlotRegistry: field "' . $name . '" min must be a whole number from 1');
-            }
+        foreach ($spec['fields'] ?? array() as $field) {
+            $field['words'] ??= array();
             $field['width'] ??= FieldTypeRegistry::width(null);
-            if (FieldTypeRegistry::width($field['width'], '') === '') {
-                throw new InvalidArgumentException('FormSlotRegistry: field "' . $name . '" has a bad width');
-            }
-            if (isset($field['class']) && (!is_string($field['class']) || Sanitize::classNames($field['class']) !== $field['class'])) {
-                throw new InvalidArgumentException('FormSlotRegistry: field "' . $name . '" has bad class names');
-            }
-            foreach (array('sub', 'legacy') as $key) {
-                if (isset($field[$key]) && !is_callable($field[$key])) {
-                    throw new InvalidArgumentException('FormSlotRegistry: field "' . $name . '" ' . $key . ' must be callable');
-                }
-            }
-            if (!is_string($field['group'] ?? null) || !isset($spec['groups'][$field['group']])) {
-                throw new InvalidArgumentException('FormSlotRegistry: field "' . $name . '" needs a declared group');
-            }
-            $fields[$name] = $field;
+            $fields[$field['name']] = $field;
         }
 
         $spec['fields']     = $fields;

@@ -22,6 +22,7 @@ define('ABS_PATH', dirname(__DIR__) . '/');
 require ABS_PATH . 'oc-includes/vendor/autoload.php';
 require_once __DIR__ . '/lib/harness.php';
 require_once ABS_PATH . 'oc-includes/osclass/helpers/hSanitize.php';
+require_once __DIR__ . '/lib/listing-slot-stubs.php';
 
 $GLOBALS['viewItem'] = array('pk_i_id' => 10, 's_secret' => 'Stored01');
 
@@ -33,11 +34,6 @@ function osc_item_id()
 function osc_item_secret()
 {
     return (string)($GLOBALS['viewItem']['s_secret'] ?? '');
-}
-
-function osc_item_form_mode(string $name): string
-{
-    return 'optional';
 }
 
 function osc_apply_filter($name, $value)

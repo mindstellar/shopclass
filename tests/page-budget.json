@@ -1,22 +1,22 @@
 {
     "plain": {
         "home": {
-            "files": 183,
+            "files": 185,
             "queries": 14,
             "trips": 0
         },
         "search": {
-            "files": 194,
+            "files": 196,
             "queries": 12,
             "trips": 0
         },
         "category": {
-            "files": 194,
+            "files": 196,
             "queries": 12,
             "trips": 0
         },
         "listing": {
-            "files": 171,
+            "files": 174,
             "queries": 11,
             "trips": 0
         }

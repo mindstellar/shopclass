@@ -621,7 +621,7 @@ Core defines 1322 helpers, 29 of them deprecated. Generated from the source; do 
 | `osc_item_dt_expiration()` | Gets date expiration of current item |
 | `osc_item_field($field, $locale = '')` | Gets a specific field from current item |
 | `osc_item_form_field(string $name, array $args = array())` | Print one built-in listing field of the post form: its label, a Required mark when it is Required, and the control with the admin's help and any error. Prints nothing when it is Off. |
-| `osc_item_form_fields(array $names = array(), array $args = array())` | Print the post form: each group in a fieldset with its legend, the fields in the admin's order. A group with nothing to show prints nothing; a signed-in poster is not asked for name and e-mail. Custom and plugin fields print once, right after Description. With $names it prints only those fields, without fieldsets, so a list without 'description' prints no custom fields. |
+| `osc_item_form_fields(array $names = array(), array $args = array())` | Print the post form: each group in a fieldset with its legend, the fields in the admin's order. Custom and plugin fields print once, right after Description. |
 | `osc_item_form_help(string $name)` | The help text an admin set under a built-in listing field, or ''. Plain text; the caller escapes it. |
 | `osc_item_form_label(string $name, string $default = '')` | The label of a built-in listing field: the admin's word, else $default, else the declared label. Plain text; the caller escapes it. |
 | `osc_item_form_mode(string $name)` | How a built-in listing field is shown on the post form: 'required', 'optional' or 'off'. |
@@ -965,7 +965,7 @@ Core defines 1322 helpers, 29 of them deprecated. Generated from the source; do 
 | `osc_get_preference_section($section = 'osclass')` | generic function to retrieve preferences |
 | `osc_guest_message_confirm()` | Whether a guest must confirm their e-mail before a contact message is sent. On unless saved as off. |
 | `osc_image_format()` | How new photos are saved: original, jpeg or webp. |
-| `osc_images_enabled_at_items()` | Gets if images are o not enabled in item's form |
+| `osc_images_enabled_at_items()` | Whether the post form asks for photos: the Photos field is not Off. |
 | `osc_installed_plugins()` | Gets list of installed plugins |
 | `osc_is_admin_log_enabled()` | Whether admin activity logging (t_log) is enabled. Defaults to on when the preference has never been set, so existing installs keep logging as before. |
 | `osc_is_shop_mode()` | Whether the site is a shop: only admins add products, and shoppers buy them. |
@@ -1030,7 +1030,7 @@ Core defines 1322 helpers, 29 of them deprecated. Generated from the source; do 
 | `osc_page_title()` | Gets website's title, in the current language |
 | `osc_plugins_last_version_check()` | Gets when was the last version check |
 | `osc_preview_dimensions()` | Gets preview images' dimensions |
-| `osc_price_enabled_at_items()` | Gets if the prices are o not enabled on the item's form |
+| `osc_price_enabled_at_items()` | Whether the post form asks for a price: the Price field is not Off. |
 | `osc_purge_latest_searches()` | How long latest searches are kept before they are purged. |
 | `osc_recaptcha_comments_enabled()` | Gets if the captcha for the comment form is enabled or not |
 | `osc_recaptcha_items_enabled()` | Gets if recaptcha for items is enabled or not |

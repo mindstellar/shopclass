@@ -742,7 +742,7 @@ osc_current_admin_theme_path('parts/header.php'); ?>
     // The attributes of a contact field, or null to leave it out: an Off field is not asked,
     // but on an edit one that holds a value is shown read-only.
     $offFieldAttrs = static function (string $field, string $stored) use ($new_item): ?array {
-        if (osc_item_form_mode($field) !== 'off') {
+        if (\mindstellar\form\slot\ListingSlot::asked($field)) {
             return array();
         }
 
@@ -756,8 +756,7 @@ osc_current_admin_theme_path('parts/header.php'); ?>
         osc_admin_field(array(
             'type'   => 'text',
             'attrs'  => $nameAttrs,
-            // The name is checked only for a listing with no owner.
-            'required' => $itemUser === null && osc_item_form_mode('contact_name') === 'required',
+            'required' => \mindstellar\form\slot\ListingSlot::contactNameRequired($itemUser !== null),
             'id'     => 'contactName',
             'name'   => 'contactName',
             'label'  => osc_item_form_label('contact_name', __('Name')),
@@ -783,7 +782,7 @@ osc_current_admin_theme_path('parts/header.php'); ?>
         osc_admin_field(array(
             'type'   => 'text',
             'attrs'  => $phoneAttrs,
-            'required' => osc_item_form_mode('contact_phone') === 'required',
+            'required' => \mindstellar\form\slot\ListingSlot::required('contact_phone'),
             'id'     => 'contactPhone',
             'name'   => 'contactPhone',
             'label'  => osc_item_form_label('contact_phone', __('Phone')),

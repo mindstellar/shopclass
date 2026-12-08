@@ -9,14 +9,19 @@ Older releases are archived in [ChangelogHistory.txt](ChangelogHistory.txt).
 - Sites behind Cloudflare, a load balancer or nginx can list their proxies in `OSC_TRUSTED_PROXIES` to get the real visitor IP.
 - Categories can have a picture, chosen in the edit panel with the media picker; themes show it with `osc_category_picture_url()` and the REST API's `include=cover` returns it first.
 - When moderation is on, the owner gets a "Your listing is approved" e-mail once an admin approves the listing; switch it off under Listings → Settings, edit it under Settings → E-mail templates.
-- Forms → Manage forms has a Listing basics card: change the label, help text and placeholder of each built-in listing field, per language; the post form shows them.
+- Forms → Manage forms has a Listing basics form: change the label, help text and placeholder of each built-in listing field, per language; the post form shows them.
 - Built-in listing fields such as price, photos, location, contact name and phone can be Required, Optional or Off in Forms → Manage forms → Listing basics.
 - Drag the fields in Listing basics, or use the arrow keys, to set the order of the post form.
-- Each post-form field, built-in or custom, has a Width (Auto, Full or Half) and a CSS class box in its panel in Forms → Manage forms.
+- Each post-form field, built-in or custom, has a Width (Auto, Full or Half) and a CSS class box in its editor in Forms → Manage forms.
 - City area and Address are in Listing basics under Listing location: change their words, width and order, or turn them Off.
+- Forms → Manage forms has an Add field box: type a name and pick a type, or reuse a field you already have.
+- New form asks for the form's categories in the same dialog.
+- Forms has an All fields tab: every custom field, its type and the forms that use it.
+- The Forms side pane has a Preview tab that shows the form as posters see it.
 
 ### Changed
-- The Price, Photos, Location (including the Location field style and "Only places from the list") and "Name is required" choices moved from Listings → Settings to Listing basics; your settings carry over.
+- Forms → Manage forms is redesigned: one list of forms, and one row and one editor for built-in and custom fields.
+- The Price, Photos, Location (including the Location field style and "Only places from the list") and "Name is required" choices moved from Listings → Settings to Listing basics; your settings carry over. A plugin that sets one of the old keys directly is ignored once Listing basics has been saved.
 - Storefront's post form asks for a phone number unless Contact phone is Off in Listing basics.
 - Storefront's post form follows the Listing basics order inside each section and shows custom fields right after Description, not after the contact details; Photos moved into General information.
 - Storefront's post form puts half-width fields side by side on wide screens, such as Price, Name, E-mail and Phone.
@@ -24,8 +29,10 @@ Older releases are archived in [ChangelogHistory.txt](ChangelogHistory.txt).
 
 ### For developers
 - `osc_item_form_label()`, `osc_item_form_help()` and `osc_item_form_placeholder()` give a theme the Listing basics words. See [Theme head](https://mindstellar.com/docs/developers/theme-head/).
+- The REST API has `GET /forms/listing` and a `listing_form` link on `GET /`.
 - `osc_item_form_mode()` tells a theme whether a built-in listing field is required, optional or off.
 - Custom-field help lines now have an id, and the field's `aria-describedby` points to it.
+- Translators: most Forms → Manage forms words were rewritten, so about 70 strings need translating again.
 - `osc_item_form_field()` prints one built-in listing field with its label, help and error; `osc_item_form_fields()` prints them in the admin's order, with custom fields after Description.
 - In themes that use `osc_item_form_fields()`, such as Storefront, plugin fields on the `item_form` and `item_edit` hooks show after Description, not at the end of the form.
 - REST API: `GET /forms/listing` returns the post form's built-in fields with their words, modes and order.

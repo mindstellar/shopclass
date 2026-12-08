@@ -1,0 +1,187 @@
+<?php
+
+/*
+ * This file is part of Shopclass (Mindstellar).
+ * Copyright (c) 2021-2026 Navjot Tomer (Mindstellar) and contributors
+ *
+ * Distributed under the GNU General Public License v3.0 or later. See LICENSE.
+ *
+ * SPDX-License-Identifier: GPL-3.0-or-later
+ */
+
+declare(strict_types=1);
+
+namespace mindstellar\form\slot;
+
+use ItemForm;
+use mindstellar\fields\FieldTypeRegistry;
+
+/**
+ * Prints the listing post form's built-in fields with the words and rules an admin saved for them.
+ */
+final class ListingFormPrinter
+{
+    /**
+     * A field's saved words in the visitor's language, each '' when none was saved.
+     *
+     * @return array{label:string,help:string,placeholder:string}
+     */
+    public static function words(string $name): array
+    {
+        return (new FormSlotStore())->words('listing', $name, osc_current_ui_locale());
+    }
+
+    /** The label of a field: the admin's word, else $default, else the declared label. */
+    public static function label(string $name, string $default = ''): string
+    {
+        $saved = self::words($name)['label'];
+        if ($saved !== '' || $default !== '') {
+            return $saved !== '' ? $saved : $default;
+        }
+
+        return (string) (FormSlotRegistry::getInstance()->field('listing', $name)['label'] ?? '');
+    }
+
+    /**
+     * A control's attributes with the saved placeholder, and the saved help to print under it.
+     *
+     * @param array<string,mixed> $attributes
+     *
+     * @return array{0:array<string,mixed>,1:string}
+     */
+    public static function withWords(string $name, array $attributes): array
+    {
+        $words = self::words($name);
+        if ($words['placeholder'] !== '') {
+            $attributes['placeholder'] = $words['placeholder'];
+        }
+
+        return array($attributes, $words['help']);
+    }
+
+    /** Whether the post form shows a field: declared and not Off. */
+    public static function shown(string $name): bool
+    {
+        return FormSlotRegistry::getInstance()->field('listing', $name) !== null && ListingSlot::asked($name);
+    }
+
+    /**
+     * Print one field: its label, a Required mark when it is Required, and the control with the
+     * admin's help and any error. Prints nothing when it is Off.
+     *
+     * @param array<string,mixed> $args class, label_class, req_class, hint_class, item (the row being edited)
+     */
+    public static function field(string $name, array $args = array()): void
+    {
+        if (!self::shown($name)) {
+            return;
+        }
+        $item  = is_array($args['item'] ?? null) ? $args['item'] : null;
+        $esc   = static fn (string $key): string => osc_esc_html((string) ($args[$key] ?? ''));
+        $rules = ListingSlot::rules($name);
+        $own   = osc_esc_html(FieldTypeRegistry::wrapperClass($rules['width'], $rules['class']));
+
+        if ($name === 'location') {
+            // The place field prints its own wrapper, label and parts, so the theme's class goes on those.
+            echo '<div class="oe-item-field oe-item-field--location ' . $own . '">';
+            osc_place_field(array_filter(array(
+                'item'       => $item,
+                'class'      => $args['class'] ?? '',
+                'part_class' => $args['class'] ?? '',
+                'hint_class' => $args['hint_class'] ?? '',
+                'req_class'  => $args['req_class'] ?? '',
+            )));
+            echo '</div>';
+
+            return;
+        }
+
+        $locale = osc_is_edit_page() ? osc_item_content_locale() : osc_current_user_locale();
+        $for    = match ($name) {
+            'title', 'description' => ItemForm::locale_field_id($name, $locale),
+            'price'                => 'price',
+            'contact_name'         => 'contactName',
+            'contact_email'        => 'contactEmail',
+            'contact_phone'        => 'contactPhone',
+            'city_area'            => 'cityArea',
+            'address'              => 'address',
+            default                => null,
+        };
+        $label = osc_esc_html(self::label($name));
+        $mark  = $rules['mode'] === 'required'
+            ? '<span class="' . trim('oe-item-field__req ' . $esc('req_class')) . '" aria-hidden="true">*</span><span class="oe-sr-only"> ' . osc_esc_html(__('Required')) . '</span>'
+            : '';
+        $class = trim('oe-item-field__label ' . $esc('label_class'));
+
+        echo '<div class="' . trim('oe-item-field oe-item-field--' . $name . ' ' . $own . ' ' . $esc('class')) . '">';
+        echo $for === null
+            ? '<p class="' . $class . '">' . $label . $mark . '</p>'
+            : '<label class="' . $class . '" for="' . osc_esc_html($for) . '">' . $label . $mark . '</label>';
+        switch ($name) {
+            case 'title':
+                ItemForm::title_input('title', $locale, osc_item_title($locale));
+                break;
+            case 'description':
+                ItemForm::description_textarea('description', $locale, osc_esc_html(osc_item_description($locale)));
+                break;
+            case 'price':
+                ItemForm::price_input_text($item);
+                if (count(osc_get_currencies()) > 1) {
+                    echo '<label class="oe-sr-only" for="currency">' . osc_esc_html(__('Currency')) . '</label>';
+                }
+                ItemForm::currency_select(null, $item);
+                break;
+            case 'photos':
+                ItemForm::ajax_photos();
+                break;
+            case 'contact_name':
+                ItemForm::contact_name_text($item);
+                break;
+            case 'contact_email':
+                ItemForm::contact_email_text($item);
+                echo '<label class="oe-item-field__check" for="showEmail">';
+                ItemForm::show_email_checkbox($item);
+                echo ' ' . osc_esc_html(__('Show the e-mail address on the listing')) . '</label>';
+                break;
+            case 'contact_phone':
+                ItemForm::contact_phone_text($item);
+                break;
+            case 'city_area':
+                ItemForm::city_area_text($item ?? ItemForm::location_record());
+                break;
+            case 'address':
+                ItemForm::address_text($item ?? ItemForm::location_record());
+                break;
+        }
+        echo '</div>';
+    }
+
+    /**
+     * Print the whole form: each group in a fieldset with its legend, the fields in the admin's order.
+     * A group with nothing to show prints nothing; a signed-in poster is not asked for name and e-mail.
+     *
+     * @param array<string,mixed> $args As for field()
+     */
+    public static function fields(array $args = array()): void
+    {
+        $loggedIn = osc_is_web_user_logged_in();
+        $shown    = static fn (string $name): bool => self::shown($name) && !($loggedIn && in_array($name, array('contact_name', 'contact_email'), true));
+        $labels   = FormSlotRegistry::getInstance()->get('listing')['groups'] ?? array();
+        foreach ((new FormSlotStore())->orderByGroup('listing') as $group => $names) {
+            $names = array_filter($names, $shown);
+            if ($names === array()) {
+                continue;
+            }
+            echo '<fieldset class="oe-item-form__group oe-item-form__group--' . osc_esc_html($group) . '">'
+                . '<legend class="oe-item-form__legend">' . osc_esc_html((string) ($labels[$group] ?? '')) . '</legend>';
+            foreach ($names as $name) {
+                self::field($name, $args);
+                // Custom and plugin fields print once, right after Description.
+                if ($name === 'description') {
+                    osc_is_edit_page() ? ItemForm::plugin_edit_item() : ItemForm::plugin_post_item();
+                }
+            }
+            echo '</fieldset>';
+        }
+    }
+}

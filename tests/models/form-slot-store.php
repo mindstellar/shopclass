@@ -23,8 +23,10 @@ if (api_admin_isolated(__FILE__)) {
     return;
 }
 
+use mindstellar\fields\FieldTypeRegistry;
 use mindstellar\form\slot\FormSlotRegistry;
 use mindstellar\form\slot\FormSlotStore;
+use mindstellar\utility\Sanitize;
 
 $admin = api_admin_boot('osc_models_form_slot_store');
 require_once ABS_PATH . 'oc-includes/osclass/helpers/hSettings.php';
@@ -75,8 +77,32 @@ pin('photos take no placeholder', array('label', 'help'), FormSlotRegistry::getI
 _osc_form_slot_listing_declare();
 pin('declaring twice is harmless', 1, count(array_filter(array_keys(FormSlotRegistry::getInstance()->all()), static fn ($id) => $id === 'listing')));
 
+harness_section('declaration');
+$decl = FormSlotRegistry::getInstance()->get('listing');
+$bad  = array();
+foreach ($decl['fields'] as $name => $f) {
+    $rules = array(
+        'name'    => preg_match('/^[a-z0-9_]{1,40}$/', $name) === 1,
+        'label'   => $f['label'] !== '',
+        'group'   => isset($decl['groups'][$f['group']]),
+        'words'   => array_diff($f['words'], FormSlotRegistry::WORDS) === array(),
+        'modes'   => $f['modes'] !== array() && array_diff($f['modes'], FormSlotRegistry::MODES) === array(),
+        'default' => in_array($f['default'], $f['modes'], true),
+        'levels'  => !isset($f['levels']) || $f['levels'] !== array(),
+        'min'     => !isset($f['min']) || (is_int($f['min']) && $f['min'] >= 1),
+        'width'   => FieldTypeRegistry::width($f['width'], '') !== '',
+        'class'   => !isset($f['class']) || Sanitize::classNames($f['class']) === $f['class'],
+        'sub'     => !isset($f['sub']) || is_callable($f['sub']),
+        'legacy'  => !isset($f['legacy']) || is_callable($f['legacy']),
+    );
+    if (in_array(false, $rules, true)) {
+        $bad[$name] = array_keys($rules, false, true);
+    }
+}
+pin('every declared listing field is well formed', array(), $bad);
+
 harness_section('save');
-check('a save succeeds', $store->save('listing', 'description', array(
+check('a save succeeds', null === $store->saveWords('listing', 'description', array(
     'en_US' => array('label' => 'About it', 'help' => "Say what it is,\n  and its condition.", 'placeholder' => 'e.g. blue bike'),
     'fr_FR' => array('help' => 'Dites ce que c\'est.'),
 )));
@@ -87,31 +113,31 @@ pin('label falls back to the site language too', 'About it', $store->words('list
 pin('another locale keeps its own help', "Dites ce que c'est.", $store->words('listing', 'description', 'fr_FR')['help']);
 
 harness_section('clean');
-$store->save('listing', 'title', array('en_US' => array(
+$store->saveWords('listing', 'title', array('en_US' => array(
     'label' => '<script>alert(1)</script>Name',
     'help' => str_repeat('h', 400),
     'placeholder' => str_repeat('é', 150),
 )));
 $title = $store->words('listing', 'title', 'en_US');
 pin('tags are stripped with what they held', 'Name', $title['label']);
-$store->save('listing', 'title', array('en_US' => array('label' => '&lt;img src=x onerror=alert(1)&gt;Hi')));
+$store->saveWords('listing', 'title', array('en_US' => array('label' => '&lt;img src=x onerror=alert(1)&gt;Hi')));
 pin('typed entities never turn into a tag', 'Hi', $store->words('listing', 'title', 'en_US')['label']);
-$store->save('listing', 'title', array('en_US' => array('label' => 'Tom & Jerry <b>5</b> > 3', 'help' => 'It\'s "fine"')));
+$store->saveWords('listing', 'title', array('en_US' => array('label' => 'Tom & Jerry <b>5</b> > 3', 'help' => 'It\'s "fine"')));
 pin('plain text is kept as typed, not pre-escaped', array('Tom & Jerry 5 > 3', 'It\'s "fine"'), array($store->words('listing', 'title', 'en_US')['label'], $store->words('listing', 'title', 'en_US')['help']));
 pin('help is capped at 300', 300, mb_strlen($title['help']));
 pin('placeholder is capped at 100 characters', 100, mb_strlen($title['placeholder']));
-$store->save('listing', 'title', array('en_US' => array('label' => str_repeat('l', 150))));
+$store->saveWords('listing', 'title', array('en_US' => array('label' => str_repeat('l', 150))));
 pin('label is capped at 100', 100, mb_strlen($store->words('listing', 'title', 'en_US')['label']));
-$store->save('listing', 'photos', array('en_US' => array('label' => 'Pictures', 'placeholder' => 'nope')));
+$store->saveWords('listing', 'photos', array('en_US' => array('label' => 'Pictures', 'placeholder' => 'nope')));
 pin('a word the field does not support is dropped', array('Pictures', ''), array($store->words('listing', 'photos', 'en_US')['label'], $store->words('listing', 'photos', 'en_US')['placeholder']));
-$store->save('listing', 'price', array('de_DE' => array('help' => 'disabled locale'), 'xx_XX' => array('help' => 'unknown locale')));
+$store->saveWords('listing', 'price', array('de_DE' => array('help' => 'disabled locale'), 'xx_XX' => array('help' => 'unknown locale')));
 pin('locales that are not enabled are dropped', array('', ''), array($store->words('listing', 'price', 'de_DE')['help'], $store->words('listing', 'price', 'xx_XX')['help']));
-pin('an undeclared field is refused', false, $store->save('listing', 'nope', array('en_US' => array('label' => 'x'))));
-pin('an undeclared slot is refused', false, $store->save('nope', 'title', array('en_US' => array('label' => 'x'))));
+pin('an undeclared field is refused', 'This field does not exist.', $store->saveWords('listing', 'nope', array('en_US' => array('label' => 'x'))));
+pin('an undeclared slot is refused', 'This field does not exist.', $store->saveWords('nope', 'title', array('en_US' => array('label' => 'x'))));
 pin('other fields survive a later save', 'About it', $store->words('listing', 'description', 'en_US')['label']);
 $json = json_decode((string) osc_get_preference('form_slot_listing'), true);
 pin('the row is versioned and holds only fields with words', array(1, array('description', 'title', 'photos')), array($json['v'], array_keys($json['fields'])));
-$store->save('listing', 'title', array());
+$store->saveWords('listing', 'title', array());
 pin('saving nothing clears the field', array('', true), array($store->words('listing', 'title', 'en_US')['label'], !isset(json_decode((string) osc_get_preference('form_slot_listing'), true)['fields']['title'])));
 
 harness_section('helpers');
@@ -127,17 +153,17 @@ harness_section('legacy settings');
 pin('saving words leaves the five old settings alone', $before, $legacy());
 
 harness_section('modes');
-pin('no mode saved: the declared default', array('required', 'optional', 'optional', 'required'), array(
+pin('no mode saved: the old keys (price is Required there), else the declared default', array('required', 'required', 'optional', 'required'), array(
     osc_item_form_mode('title'), osc_item_form_mode('price'), osc_item_form_mode('contact_phone'), osc_item_form_mode('contact_email'),
 ));
 pin('an unknown field reads optional', 'optional', osc_item_form_mode('nope'));
 pin('a valid mode is saved', null, $store->saveRules('listing', 'price', array('mode' => 'required')));
 pin('and read back by the helper', 'required', osc_item_form_mode('price'));
-$store->save('listing', 'price', array('en_US' => array('help' => 'In rupees')));
+$store->saveWords('listing', 'price', array('en_US' => array('help' => 'In rupees')));
 pin('saving words keeps the mode', array('required', 'In rupees'), array($store->mode('listing', 'price'), $store->words('listing', 'price', 'en_US')['help']));
 $store->saveRules('listing', 'price', array('mode' => 'off'));
 pin('saving a mode keeps the words', 'In rupees', $store->words('listing', 'price', 'en_US')['help']);
-$store->save('listing', 'contact_phone', array());
+$store->saveWords('listing', 'contact_phone', array());
 pin('clearing words never drops a rule', 'off', $store->mode('listing', 'price'));
 
 harness_section('the location level');

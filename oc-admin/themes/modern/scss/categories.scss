@@ -173,174 +173,6 @@
   font-family: "bootstrap-icons";
 }
 
-// ---- Field groups (reusable forms) -----------------------------------------
-.field-groups {
-  max-width: 62rem;
-}
-
-.field-groups-head {
-  align-items: center;
-  display: flex;
-  gap: .75rem;
-  justify-content: space-between;
-}
-
-.field-groups-title {
-  font-size: 1.0625rem;
-  font-weight: 600;
-  margin: 0;
-}
-
-.field-groups-hint {
-  color: var(--osc-ink-muted);
-  font-size: .875rem;
-  margin: .35rem 0 .75rem;
-  max-width: 60ch;
-}
-
-.list-groups {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-}
-
-.group_li {
-  margin-bottom: .5rem;
-}
-
-.group-div {
-  align-items: center;
-  background-color: var(--osc-bench);
-  border: 1px solid var(--osc-rule);
-  border-radius: $border-radius;
-  display: flex;
-  gap: .6rem;
-  padding: .5rem .75rem;
-}
-
-.group-name {
-  color: var(--osc-ink);
-  font-weight: 500;
-}
-
-.group-empty {
-  color: var(--osc-ink-muted);
-  font-size: .875rem;
-  padding: .35rem 0;
-}
-
-// The "in group" badge on a field row.
-.cfield-group {
-  align-items: center;
-  background-color: var(--osc-bench-sunk);
-  border-radius: $border-radius-pill;
-  color: var(--osc-ink-muted);
-  display: inline-flex;
-  flex: 0 0 auto;
-  font-size: $font-size-label;
-  gap: .25rem;
-  padding: .1rem .55rem;
-}
-
-// Field-configuration + conditional-logic blocks in the field editor.
-.cf-config-block {
-  border-block-start: 1px solid var(--osc-rule);
-  margin-block-start: .75rem;
-  padding-block-start: .75rem;
-}
-
-.cf-rules-block {
-  border-block-start: 1px solid var(--osc-rule);
-  margin-block-start: .75rem;
-  padding-block-start: .75rem;
-}
-
-.cf-rule-condition {
-  align-items: center;
-  display: flex;
-  flex-wrap: wrap;
-  gap: .5rem;
-
-  .form-select,
-  .form-control {
-    flex: 1 1 8rem;
-    min-width: 6rem;
-    width: auto;
-  }
-}
-
-
-// =============================================================================
-// Custom forms builder (fields/index.php) — two panes: forms on the left,
-// a draggable field palette on the right. Drag a field chip into any form; the
-// same field can live in several forms. Workshop Bench: white surfaces, bronze
-// only for the active/edited chip, hairline structure, no jQuery (SortableJS).
-// =============================================================================
-// Upgrade prompt for installs with fields predating the builder — attached to
-// categories directly, live on listings, but shown here only as bare chips. One
-// click gathers them into forms so they become manageable.
-.cf-legacy-banner {
-  align-items: center;
-  background-color: var(--osc-warning-tint);
-  border: 1px solid var(--osc-warning);
-  border-radius: $border-radius-lg;
-  color: var(--osc-warning-deep);
-  display: flex;
-  gap: .75rem;
-  margin-bottom: 1.25rem;
-  padding: .75rem 1rem;
-
-  > .bi {
-    flex: 0 0 auto;
-    font-size: 1.15rem;
-  }
-
-  .cf-legacy-text {
-    display: flex;
-    flex: 1 1 auto;
-    flex-direction: column;
-    font-size: $font-size-label;
-    gap: .1rem;
-    line-height: 1.4;
-    min-width: 0;
-  }
-
-  .btn {
-    flex: 0 0 auto;
-    white-space: nowrap;
-  }
-
-  @media (max-width: 600px) {
-    align-items: flex-start;
-    flex-direction: column;
-  }
-}
-
-.forms-builder-grid {
-  align-items: start;
-  display: grid;
-  gap: 1.25rem;
-  // Fields is the working library and carries the most content (its editors
-  // expand inline here), so it gets the width. A form is a simple grouping — a
-  // name, its categories, an ordered list — so it sits in the narrow column.
-  grid-template-columns: 24rem minmax(0, 1fr);
-
-  @media (max-width: 900px) {
-    grid-template-columns: 1fr;
-  }
-}
-
-// The two panes sit side by side, so their intros reserve the same two lines.
-.forms-builder-grid .osc-section-intro {
-  min-height: 2.4em;
-}
-
-#forms-list {
-  display: flex;
-  flex-direction: column;
-  gap: var(--osc-field-gap);
-}
-
 .col-title {
   font-size: 1.0625rem;
   font-weight: 600;
@@ -348,7 +180,7 @@
   min-width: 0;
 }
 
-// ---- Forms (left) -----------------------------------------------------------
+// ---- Cards and field chips (Appearance → Widgets and Menus) -----------------
 .form-card {
   background-color: var(--osc-bench);
   border: 1px solid var(--osc-rule);
@@ -403,11 +235,7 @@
     transform: rotate(-90deg);
   }
 
-  .form-fieldlist,
-  .lb-list,
-  .lb-foot,
-  .form-empty,
-  .form-card-add {
+  .form-empty {
     display: none;
   }
 }
@@ -470,31 +298,6 @@
   }
 }
 
-.form-fieldlist,
-.lb-list {
-  display: flex;
-  flex-direction: column;
-  gap: .4rem;
-  list-style: none;
-  margin: 0;
-  min-height: 2.5rem;
-  padding: 0;
-}
-
-// A group's small heading above its built-in fields; a rule sets each later group apart.
-.lb-group {
-  color: var(--osc-ink-muted);
-  font-size: $font-size-label;
-  font-weight: 500;
-  margin: .75rem 0 .4rem;
-}
-
-.lb-list + .lb-group {
-  border-top: 1px solid var(--osc-rule);
-  margin-top: 1rem;
-  padding-top: .75rem;
-}
-
 // The drop hint shown when a form has no fields.
 .form-empty {
   border: 1px dashed var(--osc-rule);
@@ -506,143 +309,7 @@
   text-align: center;
 }
 
-// ---- Listing basics: the locked built-in form ---------------------------------
-.form-card-builtin {
-  margin-bottom: .75rem;
-
-  .form-card-heading {
-    min-width: 0;
-  }
-
-  .chip-name {
-    align-items: baseline;
-    display: inline-flex;
-    gap: .4rem;
-  }
-
-  .field-chip.is-off .chip-name {
-    color: var(--osc-ink-muted);
-    font-weight: 400;
-  }
-}
-
-.badge-builtin {
-  align-items: center;
-  background-color: var(--osc-bronze-tint);
-  border-radius: $border-radius-pill;
-  color: var(--osc-bronze);
-  display: inline-flex;
-  font-size: .7rem;
-  font-weight: 500;
-  gap: .2rem;
-  margin-inline-start: .35rem;
-  padding: .05rem .45rem;
-  vertical-align: .1em;
-  white-space: nowrap;
-}
-
-.lb-foot {
-  color: var(--osc-ink-muted);
-  font-size: $font-size-label;
-  line-height: 1.4;
-  margin: .6rem 0 0;
-}
-
-.chip-sub {
-  color: var(--osc-ink-muted);
-  font-size: .75rem;
-  font-weight: 400;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
-// Required / Optional / Off: the word is always shown; Off adds an icon and a dashed edge.
-.chip-show {
-  border-radius: $border-radius-pill;
-  flex: 0 0 auto;
-  font-size: .75rem;
-  font-weight: 500;
-  padding: .05rem .45rem;
-  white-space: nowrap;
-
-  &.is-required {
-    background-color: var(--osc-bronze-tint);
-    color: var(--osc-bronze);
-  }
-
-  &.is-optional {
-    background-color: var(--osc-bench-sunk);
-    color: var(--osc-ink-muted);
-  }
-
-  &.is-off {
-    border: 1px dashed var(--osc-rule-strong);
-    color: var(--osc-ink-muted);
-  }
-}
-
-.chip-btn.chip-lock,
-.chip-btn.chip-lock:hover {
-  background: transparent;
-  color: var(--osc-ink-muted);
-  cursor: default;
-}
-
-.lb-editor {
-  [hidden] {
-    display: none !important;
-  }
-
-  .lb-tabs {
-    margin-bottom: .75rem;
-
-    [role="tabpanel"] {
-      padding-top: .85rem;
-    }
-  }
-
-  textarea {
-    font-size: .875rem;
-    line-height: 1.45;
-    min-height: 3.25rem;
-    resize: vertical;
-  }
-
-  .lb-show {
-    display: flex;
-    flex-direction: column;
-    gap: .4rem;
-
-    > label {
-      align-items: baseline;
-      display: flex;
-      flex-wrap: wrap;
-      gap: .4rem;
-
-      input {
-        position: relative;
-        top: .1em;
-      }
-    }
-  }
-
-  .lb-show-hint {
-    color: var(--osc-ink-muted);
-    font-size: $font-size-label;
-  }
-
-  .lb-rule {
-    margin-top: .25rem;
-
-    select {
-      display: inline-block;
-      margin-left: .4rem;
-      width: auto;
-    }
-  }
-}
-
-// ---- Field palette (right) --------------------------------------------------
+// ---- Palette list -----------------------------------------------------------
 .palette-list {
   display: flex;
   flex-direction: column;
@@ -652,7 +319,7 @@
   padding: 0;
 }
 
-// ---- A field chip (shared by palette + form lists) --------------------------
+// ---- A field chip -----------------------------------------------------------
 .field-chip {
   background-color: var(--osc-bench);
   border: 1px solid var(--osc-rule);
@@ -738,10 +405,6 @@
   }
 }
 
-.form-fieldlist .chip-grip:hover {
-  color: var(--osc-ink);
-}
-
 .chip-name {
   color: var(--osc-ink);
   flex: 1 1 auto;
@@ -761,43 +424,6 @@
   font-size: .75rem;
   font-weight: 500;
   padding: .05rem .45rem;
-}
-
-// "In N forms" — shown on a palette chip whose field is placed in more than one
-// form, so its shared nature is visible before it is edited.
-.chip-shared {
-  background-color: var(--osc-bronze-tint);
-  border-radius: $border-radius-pill;
-  color: var(--osc-bronze);
-  flex: 0 0 auto;
-  font-size: .7rem;
-  font-weight: 500;
-  padding: .05rem .45rem;
-  white-space: nowrap;
-}
-
-// "N cats · no form" — a legacy field attached straight to categories but in no
-// form. It is live on those listings yet invisible in the form-centric builder,
-// so it is flagged (warning tint) as needing a home. Only meaningful in the
-// palette: dragging the chip into a form makes it resolve via the form instead,
-// so the flag is hidden there.
-.chip-legacy {
-  background-color: var(--osc-warning-tint);
-  border-radius: $border-radius-pill;
-  color: var(--osc-warning-deep);
-  flex: 0 0 auto;
-  font-size: .7rem;
-  font-weight: 500;
-  padding: .05rem .45rem;
-  white-space: nowrap;
-
-  .bi {
-    margin-inline-end: .1rem;
-  }
-}
-
-.form-fieldlist .chip-legacy {
-  display: none;
 }
 
 .chip-actions {
@@ -856,162 +482,10 @@
   width: auto;
 }
 
-// The remove (✕) control exists in every chip but is meaningful only inside a
-// form, so it is hidden in the palette — a palette chip cloned into a form then
-// reveals it for free.
-.palette-list .chip-remove {
-  display: none;
-}
-
-.form-fieldlist .chip-remove:hover,
-.form-fieldlist .chip-remove:focus-visible {
-  background-color: var(--osc-danger-tint);
-  color: var(--osc-danger);
-}
-
-// ---- Inline editor contents (field + form) ----------------------------------
-// Both editors reuse the .form-horizontal geometry — a right-aligned label column
-// beside its control. Inline the rows stack instead: label above a
-// full-width control, so the two editors read as one clean vertical form.
-.field-chip-editor .custom-field-frame,
-.form-card-editor .custom-field-frame {
-  border: 0;
-  margin: 0;
-
-  // The chip / card already says which field or form this is.
-  .card-header {
-    display: none;
-  }
-
-  // A calm heads-up that this field definition is shared across several forms.
-  .cf-editor-note {
-    align-items: baseline;
-    background-color: var(--osc-info-tint);
-    border-radius: $border-radius;
-    color: var(--osc-info);
-    display: flex;
-    font-size: $font-size-label;
-    gap: .4rem;
-    line-height: 1.4;
-    margin-bottom: 1rem;
-    padding: .5rem .65rem;
-
-    .bi {
-      flex: 0 0 auto;
-    }
-  }
-
-  // Neutralise the leftover half-width column wrapper in the field editor so the
-  // controls take the full width of whichever pane the editor opens in.
-  .cf-editor-body {
-    max-width: none;
-    width: 100%;
-  }
-
-  .help-inline {
-    color: var(--osc-ink-muted);
-    font-size: $font-size-label;
-    margin: .25rem 0 0;
-
-    span {
-      color: var(--osc-ink);
-      font-weight: 500;
-    }
-  }
-
-  // Stack every row: label first, then its control.
-  .form-row {
-    align-items: stretch;
-    column-gap: 0;
-    flex-direction: column;
-    margin-bottom: .85rem;
-  }
-
-  .form-label {
-    flex: none;
-    margin-bottom: .25rem;
-    padding-block-start: 0;
-    text-align: start;
-
-    // An empty label well (the checkbox rows carry one) would otherwise leave a
-    // stray gap above the control.
-    &:empty {
-      display: none;
-    }
-  }
-
-  .form-controls {
-    flex: 1 1 auto;
-    min-width: 0;
-
-    // The editor sits in a narrow drawer, so text controls fill its width rather than
-    // stopping at their content-width token (field-text/-key/-select). Numbers keep their
-    // compact field-num. !important because the width tokens carry it too.
-    input:not([type="checkbox"]):not([type="radio"]):not([type="submit"]):not([type="number"]),
-    select,
-    textarea {
-      max-width: 100% !important;
-      width: 100% !important;
-    }
-
-    // Checkbox rows (required / searchable / block) read as one line: box, label.
-    > label {
-      align-items: center;
-      display: inline-flex;
-      gap: .4rem;
-
-      input[type="checkbox"] {
-        flex: 0 0 auto;
-        margin: 0;
-      }
-    }
-  }
-
-  // Footer actions: end-aligned, side by side, flush with the editor's padding.
-  .card-footer.form-actions,
-  .form-actions {
-    background: transparent;
-    display: flex;
-    flex-wrap: wrap;
-    gap: .5rem;
-    justify-content: flex-end;
-    margin-block-start: 1rem;
-    padding: 0;
-  }
-
-  // Category tree (form editor): separate the checkbox from its label.
-  ul[id^="cat"],
-  #group_cat_tree,
-  #cat_tree {
-    input[type="checkbox"] {
-      margin-inline-end: .35rem;
-    }
-  }
-}
-
 // A field/form editor is loading inline.
 .cf-editor-loading {
   color: var(--osc-ink-muted);
   padding: .5rem 0;
-}
-
-// The form editor expands inside its card, below the field list.
-.form-card-editor {
-  &:empty {
-    display: none;
-  }
-
-  margin-top: .85rem;
-}
-
-.form-card.is-editing {
-  border-color: var(--osc-bronze);
-}
-
-// ---- "Add field" menu (the no-drag path) ------------------------------------
-.form-card-add {
-  margin-top: .6rem;
-  position: relative;
 }
 
 .cf-add-menu {
@@ -1048,20 +522,6 @@
   &:focus-visible {
     background-color: var(--osc-chrome-hover);
   }
-
-  .cf-add-name {
-    font-weight: 500;
-    min-width: 0;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-  }
-}
-
-.cf-add-empty {
-  color: var(--osc-ink-muted);
-  font-size: $font-size-label;
-  padding: .5rem .55rem;
 }
 
 

@@ -193,7 +193,6 @@ final class ItemSettingsScreen extends SettingsScreen
                 ->suffix(__('photos'))
                 ->clampMin(1)
                 ->set('max', 100)
-                // Saved after the page, through the Listing basics row.
                 ->persist(false)
                 ->writeOnly()
                 ->default($photosMin)

@@ -12,6 +12,9 @@
  * SPDX-License-Identifier: GPL-3.0-or-later
  */
 
+use mindstellar\form\slot\ListingFormPrinter;
+use mindstellar\form\slot\ListingSlot;
+
 /**
  * Class ItemForm
  */
@@ -474,12 +477,9 @@ class ItemForm extends Form
      */
     private static function withWords(string $field, string $name, array $attributes, callable $draw): string
     {
-        $placeholder = osc_item_form_placeholder($field);
-        if ($placeholder !== '') {
-            $attributes['placeholder'] = $placeholder;
-        }
+        [$attributes, $help] = ListingFormPrinter::withWords($field, $attributes);
 
-        return parent::withHelp($name, $attributes, osc_item_form_help($field), $draw);
+        return parent::withHelp($name, $attributes, $help, $draw);
     }
 
     /**
@@ -543,7 +543,7 @@ class ItemForm extends Form
      */
     public static function price_input_text($item = null)
     {
-        if (osc_item_form_mode('price') === 'off') {
+        if (!ListingSlot::asked('price')) {
             return;
         }
         if ($item == null) {
@@ -863,7 +863,7 @@ class ItemForm extends Form
      */
     public static function city_area_text($item = null)
     {
-        if (osc_item_form_mode('city_area') === 'off') {
+        if (!ListingSlot::asked('city_area')) {
             return true;
         }
         if ($item == null) {
@@ -891,7 +891,7 @@ class ItemForm extends Form
      */
     public static function address_text($item = null)
     {
-        if (osc_item_form_mode('address') === 'off') {
+        if (!ListingSlot::asked('address')) {
             return true;
         }
         if ($item == null) {
@@ -933,7 +933,7 @@ class ItemForm extends Form
      */
     public static function contact_name_text($item = null)
     {
-        if (osc_item_form_mode('contact_name') === 'off') {
+        if (!ListingSlot::asked('contact_name')) {
             return true;
         }
         if ($item == null) {
@@ -978,7 +978,7 @@ class ItemForm extends Form
      */
     public static function contact_phone_text($item = null)
     {
-        if (osc_item_form_mode('contact_phone') === 'off') {
+        if (!ListingSlot::asked('contact_phone')) {
             return true;
         }
         if ($item == null) {
@@ -987,7 +987,7 @@ class ItemForm extends Form
         if (Session::getInstance()->_getForm('contactPhone') != '') {
             $item['s_contact_phone'] = Session::getInstance()->_getForm('contactPhone');
         }
-        $attributes = osc_item_form_mode('contact_phone') === 'required' ? array('required' => 'required') : array();
+        $attributes = ListingSlot::required('contact_phone') ? array('required' => 'required') : array();
 
         return self::wordsText('contact_phone', 'contactPhone', isset($item['s_contact_phone']) ? $item['s_contact_phone'] : null, $attributes);
     }
@@ -1419,7 +1419,7 @@ class ItemForm extends Form
      */
     public static function photos($resources = null)
     {
-        if (osc_item_form_mode('photos') === 'off') {
+        if (!ListingSlot::asked('photos')) {
             return;
         }
         if ($resources == null) {
@@ -1746,14 +1746,10 @@ class ItemForm extends Form
         return (int) (osc_is_edit_page() ? osc_item_region_id() : osc_user_field('fk_i_region_id'));
     }
 
-    /**
-     * Whether the publish form asks a guest for a name, as ListingService does.
-     *
-     * @return bool
-     */
+    /** Whether the publish form asks for a name: a guest's new listing, as ListingService checks. */
     private static function nameRequired(): bool
     {
-        return osc_item_form_mode('contact_name') === 'required' && !osc_is_web_user_logged_in() && !osc_is_edit_page();
+        return ListingSlot::contactNameRequired(osc_is_web_user_logged_in() || osc_is_edit_page());
     }
 
     /**
@@ -1783,7 +1779,7 @@ class ItemForm extends Form
      */
     public static function ajax_photos($resources = null)
     {
-        if (osc_item_form_mode('photos') === 'off') {
+        if (!ListingSlot::asked('photos')) {
             return;
         }
         // Core enqueues both from the head for the publish and edit routes. These
@@ -1818,7 +1814,7 @@ class ItemForm extends Form
         $maxImages         = self::maxImagesForForm();
         $isAdd             = Params::getParam('action') === 'item_add';
         $secret            = Params::getParamString('secret');
-        $help              = osc_item_form_help('photos');
+        $help              = ListingFormPrinter::words('photos')['help'];
         ?>
         <div class="osc-uploader" id="osc-uploader">
             <div class="osc-uploader-grid">

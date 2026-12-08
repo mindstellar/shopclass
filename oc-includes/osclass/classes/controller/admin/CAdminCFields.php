@@ -58,6 +58,13 @@ class CAdminCFields extends AdminSecBaseModel
             case 'submissions':
                 $this->submissionsView();
                 break;
+            case 'fields':
+                [$forms, $categoryNames] = $this->formsWithCategories(Category::getInstance()->toTreeAll(), new \mindstellar\form\builder\FormService());
+                $this->_exportVariableToView('fields', $this->fieldManager->listAll());
+                $this->_exportVariableToView('groups', $forms);
+                $this->_exportVariableToView('category_names', $categoryNames);
+                $this->doView('fields/all_fields.php');
+                break;
             default:
                 $categories = Category::getInstance()->toTreeAll();
                 $selected   = array();
@@ -74,29 +81,7 @@ class CAdminCFields extends AdminSecBaseModel
                 // for the two-pane drag-and-drop builder.
                 $allFields = $this->fieldManager->listAll();
                 $service   = new \mindstellar\form\builder\FormService();
-                $groupModel = FieldGroup::getInstance();
-                $forms     = $groupModel->listAll();
-                foreach ($forms as &$form) {
-                    $form['field_ids']    = $service->formFieldIds((int)$form['pk_i_id']);
-                    // The categories a form applies to. A form with none renders on no
-                    // listing at all (findByCategory inner-joins the link table), so the
-                    // builder surfaces this as a visible "not attached yet" warning.
-                    $form['category_ids'] = $groupModel->categories((int)$form['pk_i_id']);
-                }
-                unset($form);
-
-                // Flat id => localised name map, so the builder can label each form's
-                // categories at load and after an inline save without another lookup.
-                $categoryNames = array();
-                $flatten = static function ($nodes) use (&$flatten, &$categoryNames) {
-                    foreach ((array)$nodes as $node) {
-                        $categoryNames[(int)$node['pk_i_id']] = $node['s_name'];
-                        if (!empty($node['categories'])) {
-                            $flatten($node['categories']);
-                        }
-                    }
-                };
-                $flatten($categories);
+                [$forms, $categoryNames] = $this->formsWithCategories($categories, $service);
 
                 // Legacy "loose" fields: created before the forms builder, assigned
                 // straight to categories (t_meta_categories) and never placed in a
@@ -127,11 +112,42 @@ class CAdminCFields extends AdminSecBaseModel
                 $this->_exportVariableToView('fields', $allFields);
                 $this->_exportVariableToView('groups', $forms);
                 $this->_exportVariableToView('category_names', $categoryNames);
+                $this->_exportVariableToView('category_tree', $categories);
                 $this->_exportVariableToView('placed_field_ids', $placedIds);
                 $this->_exportVariableToView('loose_field_categories', $looseCategories);
                 $this->doView('fields/index.php');
                 break;
         }
+    }
+
+    /**
+     * Every form with its ordered field ids and category ids, and a flat id => name map of the categories.
+     * A form with no categories renders on no listing, so the screen warns about it.
+     *
+     * @return array{0: array, 1: array<int,string>} forms, category names
+     */
+    private function formsWithCategories(array $categories, \mindstellar\form\builder\FormService $service): array
+    {
+        $groupModel = FieldGroup::getInstance();
+        $forms      = $groupModel->listAll();
+        foreach ($forms as &$form) {
+            $form['field_ids']    = $service->formFieldIds((int)$form['pk_i_id']);
+            $form['category_ids'] = $groupModel->categories((int)$form['pk_i_id']);
+        }
+        unset($form);
+
+        $names   = array();
+        $flatten = static function ($nodes) use (&$flatten, &$names) {
+            foreach ((array)$nodes as $node) {
+                $names[(int)$node['pk_i_id']] = $node['s_name'];
+                if (!empty($node['categories'])) {
+                    $flatten($node['categories']);
+                }
+            }
+        };
+        $flatten($categories);
+
+        return array($forms, $names);
     }
 
     //hopefully generic...

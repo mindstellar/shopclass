@@ -297,13 +297,7 @@
 
             var url = base + '&slug=' + encodeURIComponent(slug) + '&version=' + encodeURIComponent(version);
 
-            return fetch(url, {
-                method: 'POST',
-                credentials: 'same-origin',
-                headers: { 'X-Requested-With': 'XMLHttpRequest' }
-            }).then(function (r) {
-                return r.json();
-            }).then(function (res) {
+            return osc.postJson(url).then(function (res) {
                 if (res && res.ok) {
                     markInstalled(slug, action);
                     installedStale = true;
@@ -419,13 +413,7 @@
                 if (icon) {
                     icon.classList.add('is-spinning');
                 }
-                fetch(refreshUrl, {
-                    method: 'POST',
-                    credentials: 'same-origin',
-                    headers: { 'X-Requested-With': 'XMLHttpRequest' }
-                }).then(function (r) {
-                    return r.json();
-                }).then(function (res) {
+                osc.postJson(refreshUrl).then(function (res) {
                     if (res && res.ok) {
                         window.location.reload();
                         return;
@@ -722,13 +710,7 @@
                 setDetailState('error');
                 return;
             }
-            fetch(detailUrl + '&slug=' + encodeURIComponent(slug), {
-                method: 'POST',
-                credentials: 'same-origin',
-                headers: { 'X-Requested-With': 'XMLHttpRequest' }
-            }).then(function (r) {
-                return r.json();
-            }).then(function (res) {
+            osc.postJson(detailUrl + '&slug=' + encodeURIComponent(slug)).then(function (res) {
                 if (res && res.ok && res.detail) {
                     detailCache[slug] = res.detail;
                     applyDetail(res.detail, placeholderNode, version);

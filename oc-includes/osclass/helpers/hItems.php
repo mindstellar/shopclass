@@ -2252,96 +2252,10 @@ function _osc_item_adjacent(string $direction, ?int $itemId): array
 
 /**
  * Declare the listing form's built-in fields once, on init (after translations load).
- * Each field's legacy callable names the old preferences its mode keeps equal.
  */
 function _osc_form_slot_listing_declare(): void
 {
-    if (\mindstellar\form\slot\FormSlotRegistry::getInstance()->get('listing') !== null) {
-        return;
-    }
-    $all      = array('label', 'help', 'placeholder');
-    $locked   = array('modes' => array('required'), 'default' => 'required', 'words' => $all);
-    $optional = array('modes' => array('optional', 'off'), 'default' => 'optional', 'words' => $all, 'width' => 'half');
-    $onOff    = static fn (array $rules): string => $rules['mode'] === 'off' ? '0' : '1';
-    $required = static fn (array $rules): string => $rules['mode'] === 'required' ? '1' : '0';
-    $levels   = array('country' => __('Country'), 'region' => __('Country and region'), 'city' => __('Country, region and city'));
-
-    osc_register_form_slot('listing', array(
-        'title'   => __('Listing basics'),
-        'applies' => __('every category'),
-        'note'    => __('Every listing has these fields. They cannot be removed. Drag to change their order within a group.'),
-        'groups'  => array(
-            'general'  => __('General information'),
-            'location' => __('Listing location'),
-            'contact'  => __('Your contact information'),
-        ),
-        'fields'  => array(
-            array('name' => 'title', 'label' => __('Title'), 'group' => 'general') + $locked,
-            array('name' => 'description', 'label' => __('Description'), 'group' => 'general') + $locked,
-            array(
-                'name'    => 'price',
-                'group'   => 'general',
-                'label'   => __('Price'),
-                'words'   => $all,
-                'modes'   => array('required', 'optional', 'off'),
-                'default' => 'optional',
-                'width'   => 'half',
-                'legacy'  => static fn (array $rules): array => array('enableField#f_price@items' => $onOff($rules), 'item_price_required' => $required($rules)),
-            ),
-            array(
-                'name'    => 'photos',
-                'group'   => 'general',
-                'label'   => __('Photos'),
-                'words'   => array('label', 'help'),
-                'modes'   => array('required', 'optional', 'off'),
-                'default' => 'optional',
-                'min'     => 1,
-                'sub'     => static fn (array $rules): string => $rules['mode'] === 'required' ? sprintf(__('at least %d'), $rules['min']) : '',
-                'legacy'  => static fn (array $rules): array => array(
-                    'enableField#images@items' => $onOff($rules),
-                    'item_photos_min'          => $rules['mode'] === 'required' ? (string) $rules['min'] : '0',
-                ),
-            ),
-            array(
-                'name'    => 'location',
-                'group'   => 'location',
-                'label'   => __('Location'),
-                'words'   => $all,
-                'modes'   => array('required', 'optional'),
-                'default' => 'optional',
-                'levels'  => $levels,
-                'place'   => true,
-                'sub'     => static fn (array $rules): string => $rules['mode'] === 'required' ? $levels[$rules['level']] : '',
-                'legacy'  => static fn (array $rules): array => array(
-                    'item_required_location' => $rules['mode'] === 'required' ? $rules['level'] : 'none',
-                    'item_place_style'       => $rules['place_style'],
-                    'item_place_from_list'   => $rules['from_list'],
-                ),
-            ),
-            array('name' => 'city_area', 'label' => __('City area'), 'group' => 'location') + $optional,
-            array('name' => 'address', 'label' => __('Address'), 'group' => 'location') + $optional,
-            array(
-                'name'    => 'contact_name',
-                'group'   => 'contact',
-                'label'   => __('Name'),
-                'words'   => $all,
-                'modes'   => array('required', 'optional', 'off'),
-                'default' => 'optional',
-                'width'   => 'half',
-                'legacy'  => static fn (array $rules): array => array('item_contact_name_required' => $required($rules)),
-            ),
-            array('name' => 'contact_email', 'label' => __('E-mail'), 'group' => 'contact') + $locked + array('width' => 'half'),
-            array(
-                'name'    => 'contact_phone',
-                'group'   => 'contact',
-                'label'   => __('Phone'),
-                'words'   => $all,
-                'modes'   => array('required', 'optional', 'off'),
-                'default' => 'optional',
-                'width'   => 'half',
-            ),
-        ),
-    ));
+    \mindstellar\form\slot\ListingSlot::declare();
 }
 
 /**
@@ -2351,7 +2265,7 @@ function _osc_form_slot_listing_declare(): void
  */
 function osc_item_form_mode(string $name): string
 {
-    return \mindstellar\listing\ListingValidator::mode($name);
+    return \mindstellar\form\slot\ListingSlot::mode($name);
 }
 
 /**
@@ -2363,12 +2277,7 @@ function osc_item_form_mode(string $name): string
  */
 function osc_item_form_label(string $name, string $default = ''): string
 {
-    $store = new \mindstellar\form\slot\FormSlotStore();
-    if ($default !== '' && $store->words('listing', $name, osc_current_ui_locale())['label'] === '') {
-        return $default;
-    }
-
-    return $store->label('listing', $name, osc_current_ui_locale());
+    return \mindstellar\form\slot\ListingFormPrinter::label($name, $default);
 }
 
 /**
@@ -2378,7 +2287,7 @@ function osc_item_form_label(string $name, string $default = ''): string
  */
 function osc_item_form_help(string $name): string
 {
-    return (new \mindstellar\form\slot\FormSlotStore())->words('listing', $name, osc_current_ui_locale())['help'];
+    return \mindstellar\form\slot\ListingFormPrinter::words($name)['help'];
 }
 
 /**
@@ -2388,7 +2297,7 @@ function osc_item_form_help(string $name): string
  */
 function osc_item_form_placeholder(string $name): string
 {
-    return (new \mindstellar\form\slot\FormSlotStore())->words('listing', $name, osc_current_ui_locale())['placeholder'];
+    return \mindstellar\form\slot\ListingFormPrinter::words($name)['placeholder'];
 }
 
 /**
@@ -2402,137 +2311,19 @@ function osc_item_form_placeholder(string $name): string
  */
 function osc_item_form_field(string $name, array $args = array()): void
 {
-    if (!_osc_item_form_shown($name)) {
-        return;
-    }
-    $item  = is_array($args['item'] ?? null) ? $args['item'] : null;
-    $esc   = static fn (string $key): string => osc_esc_html((string) ($args[$key] ?? ''));
-    $rules = (new \mindstellar\form\slot\FormSlotStore())->rules('listing', $name);
-    $own   = osc_esc_html(\mindstellar\fields\FieldTypeRegistry::wrapperClass($rules['width'], $rules['class']));
-
-    if ($name === 'location') {
-        // The place field prints its own wrapper, label and parts, so the theme's class goes on those.
-        echo '<div class="oe-item-field oe-item-field--location ' . $own . '">';
-        osc_place_field(array_filter(array(
-            'item'       => $item,
-            'class'      => $args['class'] ?? '',
-            'part_class' => $args['class'] ?? '',
-            'hint_class' => $args['hint_class'] ?? '',
-            'req_class'  => $args['req_class'] ?? '',
-        )));
-        echo '</div>';
-
-        return;
-    }
-
-    $locale = osc_is_edit_page() ? osc_item_content_locale() : osc_current_user_locale();
-    $for    = match ($name) {
-        'title', 'description' => ItemForm::locale_field_id($name, $locale),
-        'price'                => 'price',
-        'contact_name'         => 'contactName',
-        'contact_email'        => 'contactEmail',
-        'contact_phone'        => 'contactPhone',
-        'city_area'            => 'cityArea',
-        'address'              => 'address',
-        default                => null,
-    };
-    $label = osc_esc_html(osc_item_form_label($name));
-    $mark  = osc_item_form_mode($name) === 'required'
-        ? '<span class="' . trim('oe-item-field__req ' . $esc('req_class')) . '" aria-hidden="true">*</span><span class="oe-sr-only"> ' . osc_esc_html(__('Required')) . '</span>'
-        : '';
-    $class = trim('oe-item-field__label ' . $esc('label_class'));
-
-    echo '<div class="' . trim('oe-item-field oe-item-field--' . $name . ' ' . $own . ' ' . $esc('class')) . '">';
-    echo $for === null
-        ? '<p class="' . $class . '">' . $label . $mark . '</p>'
-        : '<label class="' . $class . '" for="' . osc_esc_html($for) . '">' . $label . $mark . '</label>';
-    switch ($name) {
-        case 'title':
-            ItemForm::title_input('title', $locale, osc_item_title($locale));
-            break;
-        case 'description':
-            ItemForm::description_textarea('description', $locale, osc_esc_html(osc_item_description($locale)));
-            break;
-        case 'price':
-            ItemForm::price_input_text($item);
-            if (count(osc_get_currencies()) > 1) {
-                echo '<label class="oe-sr-only" for="currency">' . osc_esc_html(__('Currency')) . '</label>';
-            }
-            ItemForm::currency_select(null, $item);
-            break;
-        case 'photos':
-            ItemForm::ajax_photos();
-            break;
-        case 'contact_name':
-            ItemForm::contact_name_text($item);
-            break;
-        case 'contact_email':
-            ItemForm::contact_email_text($item);
-            echo '<label class="oe-item-field__check" for="showEmail">';
-            ItemForm::show_email_checkbox($item);
-            echo ' ' . osc_esc_html(__('Show the e-mail address on the listing')) . '</label>';
-            break;
-        case 'contact_phone':
-            ItemForm::contact_phone_text($item);
-            break;
-        case 'city_area':
-            ItemForm::city_area_text($item ?? ItemForm::location_record());
-            break;
-        case 'address':
-            ItemForm::address_text($item ?? ItemForm::location_record());
-            break;
-    }
-    echo '</div>';
-}
-
-/**
- * Whether the post form shows a built-in listing field: declared, not Off, and not turned off in the site settings.
- */
-function _osc_item_form_shown(string $name): bool
-{
-    return \mindstellar\form\slot\FormSlotRegistry::getInstance()->field('listing', $name) !== null && osc_item_form_mode($name) !== 'off'
-        && !($name === 'price' && !osc_price_enabled_at_items()) && !($name === 'photos' && !osc_images_enabled_at_items());
+    \mindstellar\form\slot\ListingFormPrinter::field($name, $args);
 }
 
 /**
  * Print the post form: each group in a fieldset with its legend, the fields in the admin's order.
- * A group with nothing to show prints nothing; a signed-in poster is not asked for name and e-mail.
- * Custom and plugin fields print once, right after Description. With $names it prints only those
- * fields, without fieldsets, so a list without 'description' prints no custom fields.
+ * Custom and plugin fields print once, right after Description.
  *
- * @param string[]            $names Fields to print; the whole form when empty
+ * @param string[]            $names Not used; kept so existing theme calls still work
  * @param array<string,mixed> $args  As for osc_item_form_field()
  *
  * @since 7.2.0
  */
 function osc_item_form_fields(array $names = array(), array $args = array()): void
 {
-    $shown = static fn (string $name): bool => _osc_item_form_shown($name)
-        && !(osc_is_web_user_logged_in() && in_array($name, array('contact_name', 'contact_email'), true));
-    $print = static function (array $fields) use ($args): void {
-        foreach ($fields as $name) {
-            osc_item_form_field($name, $args);
-            if ($name === 'description') {
-                osc_is_edit_page() ? ItemForm::plugin_edit_item() : ItemForm::plugin_post_item();
-            }
-        }
-    };
-    $store = new \mindstellar\form\slot\FormSlotStore();
-    if ($names !== array()) {
-        $print(array_filter($store->order('listing'), static fn (string $name): bool => in_array($name, $names, true) && $shown($name)));
-
-        return;
-    }
-
-    $labels = \mindstellar\form\slot\FormSlotRegistry::getInstance()->get('listing')['groups'] ?? array();
-    foreach ($store->orderByGroup('listing') as $group => $fields) {
-        $fields = array_filter($fields, $shown);
-        if ($fields === array()) {
-            continue;
-        }
-        echo '<fieldset class="oe-item-form__group oe-item-form__group--' . osc_esc_html($group) . '">'
-            . '<legend class="oe-item-form__legend">' . osc_esc_html((string) ($labels[$group] ?? '')) . '</legend>';
-        $print($fields);
-        echo '</fieldset>';
-    }
+    \mindstellar\form\slot\ListingFormPrinter::fields($args);
 }

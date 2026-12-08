@@ -109,19 +109,41 @@ foreach (array('required' => array('1', true), 'optional' => array('0', false), 
 harness_section('words never write the old keys');
 $store->saveRules('listing', 'price', array('mode' => 'required'));
 $before = $old();
-$store->save('listing', 'price', array('en_US' => array('label' => 'Cost')));
-$store->save('listing', 'title', array('en_US' => array('label' => 'Name it')));
+$store->saveRules('listing', 'price', array(), array('en_US' => array('label' => 'Cost')));
+$store->saveRules('listing', 'title', array(), array('en_US' => array('label' => 'Name it')));
 pin('saving words leaves the old keys and helpers as they were', $before, $old());
 
 harness_section('defaults');
 osc_set_preference('form_slot_listing', '');
-pin('no row: every field reads its declared default', array('required', 'required', 'optional', 'optional', 'optional', 'optional', 'required', 'optional'), array_map(
+pin('no row: a field with old keys reads them (price is Required there), the rest their declared default', array('required', 'required', 'required', 'optional', 'optional', 'optional', 'required', 'optional'), array_map(
     static fn (string $name): string => osc_item_form_mode($name),
     array('title', 'description', 'price', 'photos', 'location', 'contact_name', 'contact_email', 'contact_phone')
 ));
 osc_set_preference('form_slot_listing', (string) json_encode(array('v' => 1, 'fields' => array('price' => array('locale' => array('en_US' => array('help' => 'x')))))));
-pin('a row with words but no mode reads the default', 'optional', osc_item_form_mode('price'));
+pin('a row with words but no mode reads the old keys', 'required', osc_item_form_mode('price'));
 osc_set_preference('form_slot_listing', (string) json_encode(array('v' => 1, 'fields' => array('title' => array('mode' => 'off'), 'price' => array('mode' => 'weird')))));
 pin('a saved mode the field does not allow reads the default', array('required', 'optional'), array(osc_item_form_mode('title'), osc_item_form_mode('price')));
+
+harness_section('the slot is the only reader');
+osc_set_preference('form_slot_listing', '');
+$store->saveRules('listing', 'price', array('mode' => 'optional'));
+$store->saveRules('listing', 'photos', array('mode' => 'optional'));
+$store->saveRules('listing', 'location', array('mode' => 'optional', 'place_style' => 'single', 'from_list' => '0'));
+$store->saveRules('listing', 'contact_name', array('mode' => 'optional'));
+foreach (array('enableField#f_price@items' => '0', 'item_price_required' => '1', 'enableField#images@items' => '0', 'item_photos_min' => '4', 'item_required_location' => 'city', 'item_place_style' => 'dropdown', 'item_place_from_list' => '1', 'item_contact_name_required' => '1') as $key => $value) {
+    osc_set_preference($key, $value);
+}
+pin('an old key written by hand changes no helper once the slot holds the rule', array(true, false, true, 0, 'none', 'single', false, false), array(
+    osc_price_enabled_at_items(), osc_item_price_required(), osc_images_enabled_at_items(), osc_item_photos_min(),
+    osc_item_required_location(), osc_item_place_style(), osc_item_place_from_list(), osc_item_contact_name_required(),
+));
+pin('nor the post form rules', array(true, false, true, false), array(
+    \mindstellar\form\slot\ListingSlot::asked('price'), \mindstellar\form\slot\ListingSlot::required('price'),
+    \mindstellar\form\slot\ListingSlot::asked('photos'), \mindstellar\form\slot\ListingSlot::contactNameRequired(false),
+));
+$store->saveRules('listing', 'contact_name', array('mode' => 'required'));
+pin('a required name is asked only of a listing with no owner', array(true, false), array(
+    \mindstellar\form\slot\ListingSlot::contactNameRequired(false), \mindstellar\form\slot\ListingSlot::contactNameRequired(true),
+));
 
 exit(harness_result());

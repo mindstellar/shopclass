@@ -22,7 +22,7 @@ $blocked       = osc_market_changes_blocked();
 osc_current_admin_theme_path('parts/market.php');
 osc_current_admin_theme_path('parts/package-ui.php');
 
-osc_register_script('admin-dependencies', osc_asset_url_versioned(osc_current_admin_theme_js_url('dependencies.js')), array('admin-osc'));
+osc_register_script('admin-dependencies', osc_asset_url_versioned(osc_current_admin_theme_js_url('dependencies.js')), array('admin-osc', 'admin-ui-osc'));
 osc_enqueue_script('admin-dependencies');
 
 $csrf        = osc_csrf_token_url();

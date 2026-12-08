@@ -233,9 +233,9 @@ address) and Your contact information (contact name, e-mail, phone). A group wit
 legend included: for example the contact group for a signed-in poster when Phone is Off. The theme only styles
 `.oe-item-form__group` and `.oe-item-form__legend`; it writes no section headings and no field markup of its own.
 
-For finer control, `osc_item_form_fields($names, $args)` prints only the named fields, in the admin's order and
-without fieldsets, and `osc_item_form_field($name, $args)` prints one field: its wrapper, label (with a Required
-mark), the control, help and error. Both print nothing for a field that is Off.
+For finer control, `osc_item_form_field($name, $args)` prints one field: its wrapper, label (with a Required
+mark), the control, help and error. It prints nothing for a field that is Off. The first argument of
+`osc_item_form_fields()` is unused and kept for older calls; pass `[]`.
 
 `$args` takes `class`, `label_class`, `req_class`, `hint_class` and `item` (the row when editing).
 Price and Photos also stay hidden while they are turned off in the site settings. City area and Address are

@@ -150,10 +150,8 @@ class Form extends FormInputs
             return $attributes;
         }
         $attributes['aria-invalid'] = 'true';
-        $errorId                    = self::fieldId($name, $attributes) . '-error';
-        $attributes['aria-describedby'] = trim(($attributes['aria-describedby'] ?? '') . ' ' . $errorId);
 
-        return $attributes;
+        return self::describedBy($attributes, self::fieldId($name, $attributes) . '-error');
     }
 
     /**
@@ -221,16 +219,29 @@ class Form extends FormInputs
         if ($help === '') {
             return self::withError($name, $attributes, $draw);
         }
-        $helpId                         = self::fieldId($name, $attributes) . '-help';
-        $attributes['aria-describedby'] = trim(($attributes['aria-describedby'] ?? '') . ' ' . $helpId);
+        $helpId = self::fieldId($name, $attributes) . '-help';
 
-        return self::withError($name, $attributes, $draw) . self::helpLine($helpId, $help);
+        return self::withError($name, self::describedBy($attributes, $helpId), $draw) . self::helpLine($helpId, $help);
     }
 
     /** The help line under a control (plain text); $id is the one the control's aria-describedby names. */
     protected static function helpLine(string $id, string $help): string
     {
         return '<p class="form-text osc-field-help" id="' . osc_esc_html($id) . '">' . osc_esc_html($help) . '</p>';
+    }
+
+    /**
+     * The attributes with $id added to aria-describedby.
+     *
+     * @param array<string,mixed> $attributes
+     *
+     * @return array<string,mixed>
+     */
+    private static function describedBy(array $attributes, string $id): array
+    {
+        $attributes['aria-describedby'] = trim(($attributes['aria-describedby'] ?? '') . ' ' . $id);
+
+        return $attributes;
     }
 
     /**

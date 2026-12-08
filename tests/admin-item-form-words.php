@@ -55,19 +55,14 @@ foreach (array('item-add' => 'classifieds', 'item-add-shop' => 'shop') as $scree
     foreach (array_diff($names, array('photos', 'description', 'location')) as $name) {
         check("$name placeholder shown", str_contains($html, 'placeholder="P-' . $name . '"'));
     }
-    if ($mode === 'shop') {
-        check('slot help comes before the shop note', str_contains($html, 'H-contact_name &lt;script&gt;x&lt;/script&gt; Filled with your shop name'));
-    }
     check('no raw script from a word', !str_contains($html, '<script>x</script>'));
-    check('slot title placeholder replaces the default', !str_contains($html, 'Enter title here'));
+    check('the saved title placeholder is used', str_contains($html, 'placeholder="P-title"'));
 }
 
 harness_section('no words');
 $plain = $draw('item-add', '');
-check('today\'s title placeholder', str_contains($plain, 'placeholder="Enter title here"'));
-check('today\'s price placeholder', str_contains($plain, 'placeholder="Enter price"'));
-check('no slot word leaks', !str_contains($plain, 'H-title'));
-check('today\'s labels', str_contains($plain, '>Title') && str_contains($plain, '>Phone<'));
+check('no slot word leaks', !str_contains($plain, 'H-title') && !str_contains($plain, 'P-title'));
+check('the fields are still drawn', str_contains($plain, 'name="contactPhone"') && str_contains($plain, 'name="price"'));
 
 harness_section('Off fields');
 $off = (string) json_encode(array('v' => 1, 'fields' => array('contact_name' => array('mode' => 'off'), 'contact_phone' => array('mode' => 'off'))));

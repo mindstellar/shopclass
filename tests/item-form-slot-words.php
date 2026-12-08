@@ -25,27 +25,12 @@ require_once __DIR__ . '/lib/harness.php';
 require_once ABS_PATH . 'oc-includes/osclass/helpers/hSanitize.php';
 require_once __DIR__ . '/lib/stubs.php';
 require_once ABS_PATH . 'oc-includes/osclass/helpers/hFields.php';
+require_once __DIR__ . '/lib/listing-slot-stubs.php';
 
 $GLOBALS['words']  = array();
 $GLOBALS['modes']  = array();
 $GLOBALS['errors'] = array();
 
-function osc_item_form_label(string $name, string $default = ''): string
-{
-    return $GLOBALS['words'][$name]['label'] ?? $default;
-}
-function osc_item_form_help(string $name): string
-{
-    return $GLOBALS['words'][$name]['help'] ?? '';
-}
-function osc_item_form_placeholder(string $name): string
-{
-    return $GLOBALS['words'][$name]['placeholder'] ?? '';
-}
-function osc_item_form_mode(string $name): string
-{
-    return $GLOBALS['modes'][$name] ?? 'optional';
-}
 function osc_form_error(string $pointer): string
 {
     return $GLOBALS['errors'][$pointer] ?? '';
@@ -94,10 +79,6 @@ class Session
 function _e($text)
 {
     echo $text;
-}
-function osc_get_preference($name)
-{
-    return '';
 }
 function osc_keep_original_image(): bool
 {

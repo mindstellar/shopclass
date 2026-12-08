@@ -15,6 +15,7 @@ namespace mindstellar\admin\ajax;
 
 use Category;
 use FieldGroup;
+use mindstellar\form\builder\FormPreview;
 use mindstellar\form\builder\FormService;
 use mindstellar\form\slot\FormSlotRegistry;
 use mindstellar\form\slot\FormSlotStore;
@@ -27,7 +28,7 @@ use Params;
  */
 final class FormBuilderAjax extends AjaxHandler
 {
-    /** Create a form (field group) with the name typed in the add dialog. */
+    /** Create a form (field group) from the name and categories picked in the New form dialog. */
     public function addGroup(): void
     {
         $name = trim(Params::getParamString('group_name'));
@@ -38,6 +39,7 @@ final class FormBuilderAjax extends AjaxHandler
         }
         $newId = FieldGroup::getInstance()->insertGroup($name);
         if ($newId) {
+            $this->saveCategories((int) $newId);
             AjaxResponse::json(array('error' => 0, 'group_id' => $newId, 'group_name' => $name));
         } else {
             AjaxResponse::json(array('error' => 1, 'msg' => __('Form could not be created')));
@@ -67,12 +69,7 @@ final class FormBuilderAjax extends AjaxHandler
             if (is_bool($res) && !$res) {
                 $error = 1;
             }
-            // rewrite the group's category assignments
-            $groupManager->cleanCategoriesFromGroup($groupId);
-            $aCategories = Params::getParam('categories');
-            if (is_array($aCategories) && count($aCategories) > 0) {
-                $groupManager->insertCategories($groupId, $aCategories);
-            }
+            $this->saveCategories($groupId);
             // "Available as a block" flag, read by the core.form picker
             $groupManager->setMeta($groupId, 'placeable', Params::getParam('group_placeable') == '1' ? 1 : '');
         }
@@ -80,6 +77,17 @@ final class FormBuilderAjax extends AjaxHandler
             AjaxResponse::json(array('error' => __('The group could not be saved. Reload and try again.')));
         } else {
             AjaxResponse::json(array('ok' => __('Saved'), 'group_id' => $groupId, 'text' => $name));
+        }
+    }
+
+    /** Replaces a form's categories with the categories[] posted. */
+    private function saveCategories(int $groupId): void
+    {
+        $groupManager = FieldGroup::getInstance();
+        $groupManager->cleanCategoriesFromGroup($groupId);
+        $categories = Params::getParamArray('categories');
+        if ($categories !== array()) {
+            $groupManager->insertCategories($groupId, $categories);
         }
     }
 
@@ -129,7 +137,7 @@ final class FormBuilderAjax extends AjaxHandler
         $name  = Params::getParamString('field');
         $field = FormSlotRegistry::getInstance()->field($slot, $name);
         if ($field === null) {
-            echo '<p class="cf-editor-loading">' . osc_esc_html(__('This field could not be found. Reload and try again.')) . '</p>';
+            echo '<p class="fb-quiet">' . osc_esc_html(__('This field could not be found. Reload and try again.')) . '</p>';
 
             return;
         }
@@ -147,26 +155,24 @@ final class FormBuilderAjax extends AjaxHandler
         $slot  = Params::getParamString('slot');
         $name  = Params::getParamString('field');
         $store = new FormSlotStore();
-        $rules = array_filter(
-            array(
-                'mode'        => Params::getParamString('mode'),
-                'level'       => Params::getParamString('level'),
-                'place_style' => Params::getParamString('place_style'),
-                'from_list'   => Params::getParamString('from_list'),
-            ),
-            static fn (string $value): bool => $value !== ''
-        ) + array('width' => Params::getParamString('width'), 'class' => Params::getParamString('class'));
+        // Width and class are always sent, and empty resets them; any other rule left empty keeps its saved value.
+        $rules = array();
+        foreach (array_keys($store->rules($slot, $name)) as $rule) {
+            $value = Params::getParamString($rule);
+            if ($value !== '' || $rule === 'width' || $rule === 'class') {
+                $rules[$rule] = $value;
+            }
+        }
         $refusal = $store->saveRules($slot, $name, $rules, Params::getParamArray('words'));
         if ($refusal !== null) {
             AjaxResponse::json(array('error' => $refusal));
 
             return;
         }
-        $this->controller->_exportVariableToView('slot_id', $slot);
-        $this->controller->_exportVariableToView('slot_field', FormSlotRegistry::getInstance()->field($slot, $name));
-        ob_start();
-        osc_current_admin_theme_path('fields/slot_chip.php');
-        AjaxResponse::json(array('ok' => __('Saved'), 'chip' => (string) ob_get_clean()));
+        if (!function_exists('cfields_ui_row')) {
+            osc_current_admin_theme_path('fields/ui.php');
+        }
+        AjaxResponse::json(array('ok' => __('Saved'), 'chip' => cfields_ui_slot_row($slot, $name)));
     }
 
     /** The builder posts the built-in fields' whole order after a move. */
@@ -177,6 +183,15 @@ final class FormBuilderAjax extends AjaxHandler
             ? (new FormSlotStore())->saveOrder(Params::getParamString('slot'), $names)
             : __('Invalid request');
         AjaxResponse::json($refusal === null ? array('ok' => __('Saved')) : array('error' => $refusal));
+    }
+
+    /** The Preview tab of a custom form (form) or a built-in form (slot); on is the field to outline. */
+    public function preview(): void
+    {
+        $slot    = Params::getParamString('slot');
+        $on      = Params::getParamString('on');
+        $preview = new FormPreview();
+        echo $slot !== '' ? $preview->slot($slot, $on) : $preview->custom(Params::getParamInt('form'), $on);
     }
 
     /** Gathers fields that sit on categories but in no form into forms. Reversible. */

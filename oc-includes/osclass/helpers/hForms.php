@@ -233,8 +233,6 @@ osc_register_form_context('widget', array(
  * Declare a system form slot (core only). A call from a plugin or theme is logged and left out.
  *
  * @param array<string,mixed> $spec See FormSlotRegistry::register()
- *
- * @throws InvalidArgumentException when core's own spec is refused
  */
 function osc_register_form_slot(string $id, array $spec): void
 {

@@ -33,6 +33,12 @@ $locale = seed_locale($admin);
 Preference::getInstance()->set('language', $locale);
 scratchdb_forget_cache();
 osc_reset_preferences();
+if (!function_exists('osc_current_admin_theme_path')) {
+    function osc_current_admin_theme_path($file = '')
+    {
+        require_once ABS_PATH . 'oc-admin/themes/modern/' . $file;
+    }
+}
 if (!function_exists('osc_enqueue_script')) {
     function osc_enqueue_script($id)
     {

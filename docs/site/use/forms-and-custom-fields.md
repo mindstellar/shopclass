@@ -29,31 +29,69 @@ The admin marks it as not attached to a category, and it won't appear on
 listings yet. Creating the form is only half the job.
 :::
 
-## Creating a form
+## The Forms screen
 
-**Forms → Manage forms** is a two-panel builder: your forms on the left,
-your reusable fields on the right. The first card on the left is
-[Listing basics](#listing-basics), the built-in fields; your own forms follow it.
+**Forms → Manage forms** lists every form on your site. Built-in forms come first,
+such as [Listing basics](#listing-basics) and any other form the site ships with,
+each marked **Built in**. Your own forms follow.
 
-![The Forms admin screen: a Vehicle Details form on the left holding Make, Model, Year, Mileage, Fuel Type, Transmission and Condition, beside a panel of reusable fields on the right.](../images/forms/forms-builder.png)
+![The Forms admin screen: a list of forms with their fields, and the editor for the selected field beside it.](../images/forms/forms-builder.png)
 
-1. Press **+ New form** and name it.
-2. Drag fields in from the **Fields** panel on the right, or use the
-   form's own **+ Add field** to make a new one.
-3. Drag to reorder: this is the order visitors see. You can also reorder
-   from the keyboard: focus the grip and use the arrow keys.
-4. Open the form's **settings** (the gear icon) to attach it to the
-   categories it applies to. Each form shows its **Applies to:** line
-   underneath.
+Each field is one row: its name, its type, and a mark that reads **Required**,
+**Optional** or **Off**. Built-in and custom fields look and work the same way.
+
+- Click a row to open its editor beside the list. On a phone the editor covers the
+  screen, and **Back** returns to the list. **Esc** closes it.
+- The editor has the same look for every field. A custom field has **Basics**,
+  **Words posters see**, **When to show it**, **Layout and code** and **More**; a
+  built-in field has **Basics**, **Words posters see** and **Layout and code**.
+  Save, or Cancel to leave without changes. If you click another row with unsaved changes, you are asked first.
+- On wide screens a menu on the left jumps between forms and the list shows one form at a time.
+  Use the search box at the top to find a field or form by name. Choosing another form closes
+  the editor of the old one and shows the new form's summary; unsaved changes are asked about first.
+- Nothing selected? The side panel summarises the form: its field count and the
+  categories it is **shown on**.
+- Every panel has **Edit** and **Preview** tabs. **Preview** shows the form as the
+  post-a-listing page asks for it, with the open field outlined. Your theme sets the
+  final look. A field with a show or required rule is always shown, with its rule
+  written under it. Switching back to **Edit** keeps what you had typed.
+
+### Making a form
+
+1. Press **New form**. Give it a name, which is the section heading on the listing
+   form, and tick the categories it is shown on. Press **Create form**.
+2. Press the form's **Add field**, then type in the search box.
+   - To make a field, type its name and press the type you want: Text, Number,
+     Dropdown and the rest. The new field opens in the editor.
+   - To reuse a field, pick it from **Or reuse a field you already have**. Fields
+     already in this form are not listed.
+   - Press **Esc** to close the box. From the keyboard, press Down to move from the
+     search box into the types and the list, use the arrow keys, then Enter.
+3. Drag the grip to reorder: this is the order visitors see. From the keyboard,
+   focus the grip and use the arrow keys, Home and End.
+4. Open the form's settings (the **…** button, or **Change** next to **Shown on**)
+   to change its categories. Delete the form there too.
+
+The category list in New form and in the form's settings is the same. Use **Find a
+category** to narrow it, fold a parent to hide its children, and tick a parent to tick
+all of them.
+
+### All fields
+
+The **All fields** tab beside Forms is one table of every custom field: its type, the forms
+that use it, and whether it is a search filter. Use the search box, or **Show** to
+list only fields in no form or only search filters. Press a field's name to open its
+editor; saving updates the row. A field in no form is marked, so you can reuse or
+delete it.
 
 ## Listing basics
 
-The first card in **Forms → Manage forms** is **Listing basics**. It covers the
+The built-in form **Listing basics** in **Forms → Manage forms** covers the
 fields every listing has: Title, Description, Price, Photos, Location, City area,
 Address, and the contact Name, E-mail and Phone. They apply to every category and cannot
 be removed.
 
-Press the edit button on a field to change its words:
+Open a field to change its words, under **Words posters see**:
 
 - **Label** replaces the field's name on the form.
 - **Help text** is one short line under the field, such as "Say what it is and
@@ -79,7 +117,7 @@ nothing to ask is left out. Your custom fields come right after Description.
 
 ### Width and CSS class
 
-Every field's panel, built-in or custom, has a **Width** (Auto, Full or Half) and a **CSS class** box.
+Every field's editor, built-in or custom, has a **Width** (Auto, Full or Half) and a **CSS class** box.
 Auto means the default: built-in fields have their own (Price, Name, E-mail and Phone are Half), and a custom
 field takes its width from its type (Text, Number, Dropdown and similar are Half; Text area, URL and Date range are Full).
 Pick Full or Half to override it; pick Auto to go back.
@@ -92,7 +130,7 @@ read the width keep one field per row. Width and class apply to the post form, n
 
 ### Required, Optional or Off
 
-Each field's panel has **Show this field**. It offers only the choices that make
+Each built-in field's editor has **Show this field** under **Basics**. It offers only the choices that make
 sense for that field:
 
 | Field | Choices |
@@ -102,7 +140,7 @@ sense for that field:
 | Location | Required or Optional (the default). Required also asks how much: country, country and region, or country, region and city. **Location field** picks how the form asks for the place: one box that suggests places (default), separate country, region and city boxes, or dropdown lists (the admin form always uses one box; the theme must print the place field). **Only places from the list** refuses a place typed by hand: posters must pick their town or city from the suggestions, in the web form, admin, API and imports. Off by default; turn it on once your theme prints the place field. |
 | City area, Address | Optional (the default) or Off. |
 
-The card shows the choice on each field. Required refuses a listing without the
+The row shows the choice on each field. Required refuses a listing without the
 field from the web form, the admin, the API and imports. Two exceptions:
 
 - A Required contact name applies only to a listing with no owner, such as a
@@ -148,28 +186,29 @@ Choose the narrowest type that fits. A **Number** for Year gives you
 numeric filtering and sorting; the same thing as **Text** gives you
 neither, and sorts `1998` after `10000`.
 
-Editing a field opens its settings beside the form:
+Editing a field opens its editor beside the list:
 
-![A field's editor: locale tabs for its name, a type picker, a required checkbox, placeholder, help text, default value, a conditional-logic selector and an advanced options section.](../images/forms/forms-field-editor.png)
+![A field's editor: Basics with the name, type and Required or Optional, Words posters see, and folds for When to show it and Layout and code.](../images/forms/forms-field-editor.png)
 
-- **Name** has a tab per active language. The site default language
-  is required; see [languages](/docs/use/languages/).
-- **This field is required** makes it mandatory on the publish form.
-- **Placeholder**, **Help text** and **Default value** turn a bare input
-  into one a seller can answer without guessing.
-- **Advanced options** holds the rest, including *Tick to allow searches by
-  this field* (see [making fields searchable](#making-fields-searchable)),
-  *Tick to hide this field from visitors* (for a private answer such as a
-  terms checkbox: the poster and admins still see it, the listing page and
-  the public API do not; a hidden field cannot also be searchable), and,
-  for a URL field, *Tick to open links in new tab*. A URL field takes only
-  `http` and `https` addresses.
+- **Basics** holds the **Name** (a box per active language; the site default
+  language is required, see [languages](/docs/use/languages/)), the **Type**,
+  any options, **Show this field** (Required or Optional) and **Offer as a
+  search filter** (see [making fields searchable](#making-fields-searchable)).
+- **Words posters see** holds **Help text**, **Placeholder** and **Default value**,
+  which turn a bare input into one a seller can answer without guessing.
+- **When to show it** holds the [conditional logic](#conditional-logic).
+- **Layout and code** holds the width, CSS class, identifier and, for text, a pattern.
+- **More** holds **Hide from visitors** (for a private answer such as a terms
+  checkbox: the poster and admins still see it, the listing page and the public
+  API do not; a hidden field cannot also be searchable) and, for a URL field,
+  **Open links in a new tab**. A URL field takes only `http` and `https` addresses.
+- At the bottom, **Remove from** and the form's name keeps the field for other forms, and
+  **Delete this field everywhere** removes it and its saved values.
 
 ## Reused fields change everywhere
 
-The admin says so when you edit one: *"Editing this field changes it in
-every form that uses it."* A field's card shows how many forms it appears
-in.
+The editor says so when you open one: it shows how many forms use the field.
+A reused field's row says **Also in** and the other form.
 
 That is the point: one *Year* field means one consistent set of values
 across every vehicle category. But rename it or change its options, and
@@ -209,12 +248,11 @@ Attach shared fields high in the tree, and specific ones low.
 ## Legacy fields from before Forms
 
 Fields attached directly to categories (the older Osclass model) still
-work. The admin marks them with a **"n cats · no form"** badge and
-explains: *attached directly to n categories, outside any form. Drag it
-into a form to manage it here.*
+work. The admin shows a notice with a **Move into forms** button; one click
+gathers them into forms so you can manage them here.
 
-They are live on those listings, just invisible to the forms interface.
-Dragging one into a form brings it under management without disturbing the
+They are live on those listings, just invisible to the forms interface until
+moved. Moving one brings it under management without disturbing the
 data already captured against it.
 
 There is no deadline to do this, but doing it means one place to look.
@@ -228,8 +266,8 @@ in the page builder.
 
 **Forms → Submissions** shows what has come in. Its form filter lists only block
 forms, plus any other form that still has submissions, marked *(not used as a
-block)*. The **Submissions** menu entry appears once a form is a block or a
-submission exists.
+block)*. **Submissions** is a tab on the Forms screen; it also gets its own entry in
+the Forms menu once a form is a block or a submission exists.
 
 ![The Submissions screen, listing responses to a form with their status and the date received.](../images/forms/forms-submissions.png)
 
@@ -258,8 +296,7 @@ Existing values are kept, but the consequences differ by change:
 ## Making fields searchable
 
 A field is only useful as a filter if search knows about it. In the
-field's **Advanced options**, tick **"Tick to allow searches by this
-field"** for the fields you want visitors to narrow by (price ranges,
+field's **Basics**, tick **Offer as a search filter** for the fields you want visitors to narrow by (price ranges,
 year, bedrooms) and leave descriptive fields unmarked. Every searchable
 field adds a query cost and another control in the sidebar, so choose the
 two or three that actually change what people find.

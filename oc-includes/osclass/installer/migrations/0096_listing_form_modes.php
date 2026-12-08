@@ -9,6 +9,7 @@
  */
 
 use mindstellar\database\Connection;
+use mindstellar\form\slot\ListingSlot;
 use mindstellar\migration\MigrationInterface;
 
 /**
@@ -23,10 +24,11 @@ return new class () implements MigrationInterface {
     public function up(Connection $conn): void
     {
         $table = DB_TABLE_PREFIX . 't_preference';
+        $keys  = array_merge(ListingSlot::OLD_KEYS, ['form_slot_listing']);
         $p     = array();
         foreach ($conn->select(
-            'SELECT s_name, s_value FROM ' . $table . " WHERE s_section = 'osclass' AND s_name IN (?, ?, ?, ?, ?, ?, ?)",
-            ['enableField#f_price@items', 'item_price_required', 'enableField#images@items', 'item_photos_min', 'item_required_location', 'item_contact_name_required', 'form_slot_listing']
+            'SELECT s_name, s_value FROM ' . $table . " WHERE s_section = 'osclass' AND s_name IN (" . implode(', ', array_fill(0, count($keys), '?')) . ')',
+            $keys
         ) as $pref) {
             $p[$pref['s_name']] = (string) $pref['s_value'];
         }
@@ -36,15 +38,10 @@ return new class () implements MigrationInterface {
             return;
         }
 
-        // A missing old key read as off or empty, so it maps to the same here.
-        $min    = min(100, max(0, (int) ($p['item_photos_min'] ?? 0)));
-        $photos = empty($p['enableField#images@items']) ? 'off' : ($min > 0 ? 'required' : 'optional');
-        $level  = $p['item_required_location'] ?? '';
-        $modes  = array(
-            'price'        => array('mode' => empty($p['enableField#f_price@items']) ? 'off' : (empty($p['item_price_required']) ? 'optional' : 'required')),
-            'photos'       => array('mode' => $photos) + ($min > 0 ? array('min' => $min) : array()),
-            'location'     => in_array($level, ['country', 'region', 'city'], true) ? array('mode' => 'required', 'level' => $level) : array('mode' => 'optional'),
-            'contact_name' => array('mode' => empty($p['item_contact_name_required']) ? 'optional' : 'required'),
+        // Only the modes move; the place choices keep reading the old keys until they are saved.
+        $modes = array_map(
+            static fn (array $rules): array => array_intersect_key($rules, ['mode' => 1, 'level' => 1, 'min' => 1]),
+            ListingSlot::oldRules($p)
         );
 
         $changed = false;

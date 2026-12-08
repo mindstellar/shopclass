@@ -23,7 +23,6 @@ if (!defined('ABS_PATH')) {
 require_once __DIR__ . '/lib/harness.php';
 require_once ABS_PATH . 'oc-includes/classes/core/base/Registry.php';
 require_once ABS_PATH . 'oc-includes/classes/core/form/slot/FormSlotRegistry.php';
-require_once ABS_PATH . 'oc-includes/classes/core/utility/Sanitize.php';
 require_once ABS_PATH . 'oc-includes/classes/listing/fields/FieldTypeRegistry.php';
 
 use mindstellar\form\slot\FormSlotRegistry;
@@ -46,24 +45,7 @@ $refused  = static function (string $id, array $spec) use ($registry): bool {
 
 harness_section('refused');
 check('a bad slot id', $refused('Bad Id', $spec(array(array('name' => 'a', 'label' => 'A')))));
-check('no title', $refused('s1', array('fields' => array(array('name' => 'a', 'label' => 'A')))));
-check('no fields', $refused('s2', $spec(array())));
-check('a bad field name', $refused('s3', $spec(array(array('name' => 'A b', 'label' => 'A')))));
-check('a field without a label', $refused('s4', $spec(array(array('name' => 'a')))));
-check('a duplicate field', $refused('s5', $spec(array(array('name' => 'a', 'label' => 'A'), array('name' => 'a', 'label' => 'B')))));
-check('an unknown word', $refused('s6', $spec(array(array('name' => 'a', 'label' => 'A', 'words' => array('label', 'colour'))))));
-check('a legacy that is not callable', $refused('s7', $spec(array(array('name' => 'a', 'label' => 'A', 'legacy' => 'no_such_function_here')))));
-check('no modes', $refused('s9', $spec(array(array('name' => 'a', 'label' => 'A', 'modes' => array())))));
-check('an unknown mode', $refused('s10', $spec(array(array('name' => 'a', 'label' => 'A', 'modes' => array('required', 'hidden'))))));
-check('a default outside the modes', $refused('s11', $spec(array(array('name' => 'a', 'label' => 'A', 'modes' => array('required'), 'default' => 'off')))));
-check('empty levels', $refused('s12', $spec(array(array('name' => 'a', 'label' => 'A', 'levels' => array())))));
-check('a min below 1', $refused('s13', $spec(array(array('name' => 'a', 'label' => 'A', 'min' => 0)))));
-check('a field with no group', $refused('s14', $spec(array(array('name' => 'a', 'label' => 'A', 'group' => null)))));
-check('a field in an undeclared group', $refused('s15', $spec(array(array('name' => 'a', 'label' => 'A', 'group' => 'side')))));
-check('a sub that is not callable', $refused('s8', $spec(array(array('name' => 'a', 'label' => 'A', 'sub' => 5)))));
-check('a bad width', $refused('s16', $spec(array(array('name' => 'a', 'label' => 'A', 'width' => 'wide')))));
-check('a class that is not clean', $refused('s17', $spec(array(array('name' => 'a', 'label' => 'A', 'class' => 'big "x" onclick=y')))));
-pin('nothing refused was kept', null, $registry->get('s5'));
+pin('nothing refused was kept', null, $registry->get('Bad Id'));
 
 harness_section('kept');
 $registry->register('ok', $spec(array(

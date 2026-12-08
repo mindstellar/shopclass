@@ -13,7 +13,6 @@ declare(strict_types=1);
 
 namespace mindstellar\admin\ajax;
 
-use Category;
 use Field;
 use FieldGroup;
 use mindstellar\exception\RefusedException;
@@ -23,7 +22,6 @@ use mindstellar\fields\FieldSlug;
 use mindstellar\fields\FieldTypeRegistry;
 use mindstellar\form\builder\FormService;
 use mindstellar\utility\AjaxResponse;
-use mindstellar\utility\Sanitize;
 use Params;
 use RuntimeException;
 
@@ -32,36 +30,35 @@ use RuntimeException;
  */
 final class FieldAjax extends AjaxHandler
 {
+    private const CHOICE_TYPES = array('DROPDOWN', 'RADIO');
+
     public function editIframe(): void
     {
-        $selected = Field::getInstance()->categories(Params::getParamInt('id'));
-        if ($selected == null) {
-            $selected = array();
-        }
-        $this->controller->_exportVariableToView('selected', $selected);
-        $this->controller->_exportVariableToView('field', Field::getInstance()->findByPrimaryKey(Params::getParamInt('id')));
-        $this->controller->_exportVariableToView('categories', Category::getInstance()->toTreeAll());
-        // Sibling fields feed the conditional-visibility "controlling field" picker.
+        $fieldId = Params::getParamInt('id');
+        $this->controller->_exportVariableToView('field', Field::getInstance()->findByPrimaryKey($fieldId));
+        // Sibling fields feed the rule and cascade pickers.
         $this->controller->_exportVariableToView('allFields', Field::getInstance()->listAll());
-        // Groups fill the membership dropdown (Ungrouped + each group).
-        $this->controller->_exportVariableToView('allGroups', FieldGroup::getInstance()->listAll());
+        // The form the field was opened from, for its Remove button.
+        $this->controller->_exportVariableToView('form', FieldGroup::getInstance()->findByPrimaryKey(Params::getParamInt('form')) ?: null);
         // The editor warns when a save changes the field in more than one form.
-        $this->controller->_exportVariableToView(
-            'form_count',
-            (new FormService())->formCountForField(Params::getParamInt('id'))
-        );
+        $this->controller->_exportVariableToView('form_count', (new FormService())->formCountForField($fieldId));
         $this->controller->doView('fields/iframe.php');
     }
 
     public function editPost(): void
     {
-        $error = 0;
+        $error      = 0;
+        $searchable = FieldQuery::searchable(Params::getParam('field_searchable') == '1', Params::getParam(FieldQuery::HIDDEN) === '1');
         // Builder mode edits the field definition only; form membership and category
         // placement are absent from its post and must not be cleared here.
         $builderMode  = Params::getParam('builder') == '1';
         $fieldService = FieldService::make(osc_language());
 
-        if (!$fieldService->nameTaken(Params::getParamString('s_name'), Params::getParamInt('id'))) {
+        $problem = self::problem();
+        if ($problem !== '') {
+            $error   = 1;
+            $message = $problem;
+        } elseif (!$fieldService->nameTaken(Params::getParamString('s_name'), Params::getParamInt('id'))) {
             // remove categories from a field (definition-only saves keep them)
             if (!$builderMode) {
                 Field::getInstance()->cleanCategoriesFromField(Params::getParamInt('id'));
@@ -88,7 +85,7 @@ final class FieldAjax extends AjaxHandler
                 $fieldName = trim((string) (($aMetaNames[osc_language()] ?? '') ?: ($aMetaNames[$currentAdminLocale] ?? '')
                     ?: current(array_filter($aMetaNames))));
 
-                $metaOptions = Params::getParamString('s_options');
+                $metaOptions = in_array(Params::getParam('field_type'), self::CHOICE_TYPES, true) ? Params::getParamString('s_options') : '';
 
                 // trim all csv options
                 if (!empty($metaOptions)) {
@@ -113,7 +110,7 @@ final class FieldAjax extends AjaxHandler
                     'e_type'       => $storageType,
                     's_slug'       => $slug,
                     'b_required'   => Params::getParam('field_required') == '1' ? 1 : 0,
-                    'b_searchable' => FieldQuery::searchable(Params::getParam('field_searchable') == '1', Params::getParam(FieldQuery::HIDDEN) === '1'),
+                    'b_searchable' => $searchable,
                     's_options'    => $metaOptions,
                 );
                 if (!$builderMode) {
@@ -130,8 +127,9 @@ final class FieldAjax extends AjaxHandler
                 Field::getInstance()->updateJsonMeta(Params::getParamInt('id'), 'b_new_tab', Params::getParam('b_new_tab'));
                 Field::getInstance()->updateJsonMeta(Params::getParamInt('id'), FieldQuery::HIDDEN, Params::getParam(FieldQuery::HIDDEN) === '1' ? 1 : '');
                 Field::getInstance()->updateJsonMeta(Params::getParamInt('id'), 'locale', $metaLocale);
-                Field::getInstance()->updateJsonMeta(Params::getParamInt('id'), 'width', FieldTypeRegistry::width(Params::getParamString('width'), ''));
-                Field::getInstance()->updateJsonMeta(Params::getParamInt('id'), 'class', Sanitize::classNames(Params::getParamString('class')));
+                foreach (FieldTypeRegistry::layoutRules(Params::getParamString('width'), Params::getParamString('class')) as $key => $value) {
+                    Field::getInstance()->updateJsonMeta(Params::getParamInt('id'), $key, $value);
+                }
                 self::persistConfig(Params::getParamInt('id'), $chosenType);
                 if (is_bool($res) && !$res) {
                     $error = 1;
@@ -159,15 +157,40 @@ final class FieldAjax extends AjaxHandler
             $result = array('error' => $message);
         } else {
             $typeSpec = osc_field_type($chosenType);
-            $result   = array(
+            $typeLabel = $typeSpec !== null ? __($typeSpec['label']) : $chosenType;
+            if (!function_exists('cfields_ui_row')) {
+                osc_current_admin_theme_path('fields/ui.php');
+            }
+            $result = array(
                 'ok'         => __('Saved'),
                 'text'       => $fieldName,
                 'field_id'   => Params::getParam('id'),
-                'type_label' => $typeSpec !== null ? __($typeSpec['label']) : $chosenType,
+                'type_label' => $typeLabel,
+                'filter'     => $searchable === 1,
+                'row'        => cfields_ui_row(array(
+                    'id'   => Params::getParamInt('id'),
+                    'name' => $fieldName,
+                    'type' => $typeLabel,
+                    'mode' => Params::getParam('field_required') == '1' ? 'required' : 'optional',
+                )),
             );
         }
 
         AjaxResponse::json($result);
+    }
+
+    /** What stops a save: no name, or a choice field with no options. Empty when the post is fine. */
+    private static function problem(): string
+    {
+        $names = array_filter(array_map('trim', array_map('strval', Params::getParamArray('meta_s_name'))));
+        if ($names === array()) {
+            return __('Name for default locale is required.');
+        }
+        if (in_array(Params::getParam('field_type'), self::CHOICE_TYPES, true) && trim(Params::getParamString('s_options')) === '') {
+            return __('Options are required.');
+        }
+
+        return '';
     }
 
     public function delete(): void
@@ -202,8 +225,9 @@ final class FieldAjax extends AjaxHandler
         $type = Params::getParamString('field_type');
         $spec = osc_field_type($type);
         if ($spec === null) {
-            $type = 'TEXT';
-            $spec = osc_field_type($type);
+            AjaxResponse::json(array('error' => 1, 'msg' => __('Unknown field type')));
+
+            return;
         }
         $fieldId = Field::getInstance()->insertField($name, osc_field_type_storage($type), FieldSlug::unique($name), 0, '', array());
         if (!$fieldId) {
@@ -221,8 +245,30 @@ final class FieldAjax extends AjaxHandler
             'field_id'   => $fieldId,
             'field_name' => $name,
             'field_type' => $type,
-            'type_label' => $spec !== null ? __($spec['label']) : $type,
+            'type_label' => __($spec['label']),
         ));
+    }
+
+    /**
+     * Save the one rule the editor shows. A field with both rules shows required_when; rule_other names
+     * the hidden one, which is kept.
+     */
+    private static function persistRule(Field $field, int $fieldId): void
+    {
+        $saved  = $field->getJsonMetaValue('rules', null, $fieldId);
+        $other  = Params::getParamString('rule_other');
+        $rules  = is_array($saved) && in_array($other, array('show_when', 'required_when'), true) && isset($saved[$other]) ? array($other => $saved[$other]) : array();
+        $action = Params::getParamString('rule_action');
+        $target = Params::getParamString('rule_field');
+        $op     = Params::getParamString('rule_op');
+        if (in_array($action, array('show_when', 'required_when'), true) && preg_match('/^[a-z0-9_-]+$/', $target)) {
+            $cond = array('field' => $target, 'op' => in_array($op, array('eq', 'neq', 'filled', 'gt', 'lt'), true) ? $op : 'eq');
+            if ($cond['op'] !== 'filled') {
+                $cond['value'] = Params::getParamString('rule_value');
+            }
+            $rules[$action] = $cond;
+        }
+        $field->updateJsonMeta($fieldId, 'rules', $rules !== array() ? $rules : '');
     }
 
     /**
@@ -254,13 +300,8 @@ final class FieldAjax extends AjaxHandler
             $field->updateJsonMeta($fieldId, $key, $value);
         }
 
-        // Conditional-visibility rules, posted as a JSON string by the builder.
-        $rules = Params::getParam('cfg_rules');
-        if (is_string($rules) && $rules !== '') {
-            $decoded = json_decode($rules, true);
-            $field->updateJsonMeta($fieldId, 'rules', is_array($decoded) ? $decoded : '');
-        } else {
-            $field->updateJsonMeta($fieldId, 'rules', '');
+        if (Params::existParam('rule_action')) {
+            self::persistRule($field, $fieldId);
         }
 
         // Cascading options: cfg_cascade_map holds one "Parent: opt, opt" line per parent

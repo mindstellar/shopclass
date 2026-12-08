@@ -82,7 +82,9 @@ $r = $call(FieldAjax::class, 'add', ['s_name' => '  ']);
 pin('a blank name is refused', 1, $r['error'] ?? null);
 $r2 = $call(FieldAjax::class, 'add', ['s_name' => 'Wood type']);
 pin('a taken name is refused', 1, $r2['error'] ?? null);
-pin('and neither writes a row', $before, $count('t_meta_fields'));
+$r3 = $call(FieldAjax::class, 'add', ['s_name' => 'Wood grain', 'field_type' => 'NO_SUCH_TYPE']);
+pin('an unknown type is refused with a message', [1, true], [$r3['error'] ?? null, ($r3['msg'] ?? '') !== '']);
+pin('and none of them writes a row', $before, $count('t_meta_fields'));
 pin('no placeholder field is stored', 0, (int) $admin->query("SELECT COUNT(*) FROM {$p}t_meta_fields WHERE s_name LIKE 'NEW custom field%'")->fetch_row()[0]);
 
 harness_section('form add');

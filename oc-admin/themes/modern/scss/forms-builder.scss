@@ -1,0 +1,1385 @@
+// Forms > Manage forms. One set of pieces for the whole screen: nav, cards, rows, pane, sections.
+// Colour comes only from tokens. The pill, segmented switch and count are the admin-wide ones.
+
+.fb-layout,
+.fb-dialog {
+  --fb-head-h: 4rem;
+  --fb-pad: 1rem;
+  --fb-gap: 1.25rem;
+  --fb-row-pad: .6rem;
+  --fb-rule: 1px solid var(--osc-rule);
+  --fb-focus: 2px solid var(--osc-bronze);
+  --fb-label-size: .75rem;
+  --fb-meta-size: .8125rem;
+}
+
+.fb-dialog {
+  inline-size: min(34rem, calc(100vw - 2rem));
+}
+
+.fb-layout {
+  align-items: start;
+  display: grid;
+  gap: var(--fb-gap);
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.fb-main {
+  min-inline-size: 0;
+}
+
+.fb-list {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+}
+
+.fb-nav {
+  display: none;
+}
+
+// The small caps label shared by nav title, group heading, section title and fold title.
+%fb-label {
+  color: var(--osc-ink-muted);
+  font-size: var(--fb-label-size);
+  font-weight: 600;
+  letter-spacing: .04em;
+  line-height: 1;
+  margin: 0;
+  text-transform: uppercase;
+}
+
+// One head for the nav title, card head and pane head: same height (a title and one meta line) and padding.
+%fb-head {
+  align-items: center;
+  box-sizing: border-box;
+  display: flex;
+  gap: .5rem;
+  min-block-size: var(--fb-head-h);
+  padding: .6rem var(--fb-pad);
+}
+
+// The title and meta line of a card head and a pane head.
+%fb-title {
+  color: var(--osc-ink);
+  font-size: 1rem;
+  font-weight: 600;
+  line-height: 1.5rem;
+  margin: 0;
+}
+
+%fb-meta {
+  color: var(--osc-ink-muted);
+  font-size: var(--fb-meta-size);
+  line-height: 1.4;
+  margin: 0;
+}
+
+// One chip for the Built in tag and the Shown on names. It matches the count's shape.
+%fb-chip {
+  background-color: var(--osc-bench-sunk);
+  border: 1px solid var(--osc-rule);
+  border-radius: 999px;
+  color: var(--osc-ink-emphasis);
+  font-size: var(--fb-meta-size);
+  font-weight: 500;
+  line-height: 1.3;
+  padding: 0 .5rem;
+  white-space: nowrap;
+}
+
+// Focus ring on every interactive piece. A row's ring wraps the whole row, grip included.
+.fb-toggle,
+.fb-back,
+.fb-x,
+.fb-icon-btn,
+.fb-cats,
+.fb-reuse-item,
+.fb-type-btn,
+.fb-pane-tab,
+.fb-tree-fold,
+.fb-table-open,
+.fb-nav-item,
+.fb-fold > summary,
+.fb-card-actions .btn,
+.fb-pane-foot .btn {
+  &:focus-visible {
+    outline: var(--fb-focus);
+    outline-offset: -2px;
+  }
+}
+
+.fb-toggle,
+.fb-back,
+.fb-x,
+.fb-icon-btn {
+  align-items: center;
+  background: transparent;
+  border: 0;
+  border-radius: $border-radius-sm;
+  color: var(--osc-ink-muted);
+  cursor: pointer;
+  display: inline-flex;
+  flex: 0 0 auto;
+  block-size: 2rem;
+  inline-size: 2rem;
+  justify-content: center;
+
+  &:hover {
+    background-color: var(--osc-chrome-hover);
+    color: var(--osc-ink);
+  }
+}
+
+.fb-back {
+  display: none;
+}
+
+.fb-row:has(> .fb-open:focus-visible, > .fb-grip:focus-visible) {
+  outline: var(--fb-focus);
+  outline-offset: -2px;
+}
+
+// Card
+.fb-card {
+  background-color: var(--osc-bench);
+  border: var(--fb-rule);
+  border-radius: $border-radius;
+
+  &.is-collapsed {
+    .fb-card-head {
+      border-block-end: 0;
+    }
+
+    .fb-rows,
+    .fb-group,
+    .fb-card-foot {
+      display: none;
+    }
+
+    .fb-toggle .bi {
+      transform: rotate(-90deg);
+    }
+  }
+}
+
+.fb-card-head {
+  @extend %fb-head;
+  border-block-end: var(--fb-rule);
+}
+
+.fb-card-heading {
+  flex: 1 1 auto;
+  min-inline-size: 0;
+}
+
+.fb-card-title {
+  @extend %fb-title;
+  align-items: center;
+  display: flex;
+  flex-wrap: wrap;
+  gap: .5rem;
+
+  .osc-count {
+    margin-inline-start: 0;
+  }
+}
+
+.fb-card-meta {
+  @extend %fb-meta;
+  min-inline-size: 0;
+}
+
+.fb-card-actions {
+  display: flex;
+  flex: 0 0 auto;
+  gap: .25rem;
+}
+
+.fb-tag {
+  @extend %fb-chip;
+  align-items: center;
+  display: inline-flex;
+  gap: .25rem;
+}
+
+.fb-card-foot {
+  align-items: center;
+  border-block-start: var(--fb-rule);
+  display: flex;
+  gap: .75rem;
+  min-block-size: 3.25rem;
+  padding: .6rem var(--fb-pad);
+
+  .fb-quiet {
+    min-inline-size: 0;
+  }
+}
+
+.fb-group {
+  @extend %fb-label;
+  border-block-start: var(--fb-rule);
+  padding: .6rem var(--fb-pad) .3rem;
+
+  .fb-card-head + & {
+    border-block-start: 0;
+  }
+}
+
+// Rows
+.fb-rows {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.fb-row {
+  align-items: center;
+  display: flex;
+  position: relative;
+
+  & + & {
+    border-block-start: var(--fb-rule);
+  }
+
+  &:hover {
+    background-color: var(--osc-bench-warm);
+  }
+
+  &.is-selected {
+    background-color: color-mix(in srgb, var(--osc-bronze-tint) 55%, transparent);
+
+    &::before {
+      background-color: var(--osc-bronze);
+      content: '';
+      inline-size: 2px;
+      inset-block: 0;
+      inset-inline-start: 0;
+      position: absolute;
+    }
+
+    .fb-chev {
+      color: var(--osc-bronze);
+    }
+  }
+
+  &.is-off .fb-name b {
+    color: var(--osc-ink-muted);
+  }
+
+  &:hover .fb-grip,
+  &:focus-within .fb-grip,
+  &.is-selected .fb-grip {
+    opacity: 1;
+  }
+}
+
+.fb-grip {
+  align-items: center;
+  align-self: stretch;
+  background: none;
+  border: 0;
+  border-radius: $border-radius-sm;
+  color: var(--osc-ink-muted);
+  cursor: grab;
+  display: inline-flex;
+  flex: 0 0 auto;
+  inline-size: 2rem;
+  justify-content: center;
+  opacity: .35;
+  transition: opacity var(--osc-duration-fast) var(--osc-ease);
+
+  &:focus-visible {
+    color: var(--osc-bronze);
+    opacity: 1;
+    outline: 0;
+  }
+}
+
+.fb-open {
+  align-items: center;
+  background: none;
+  border: 0;
+  color: var(--osc-ink);
+  cursor: pointer;
+  display: grid;
+  flex: 1 1 auto;
+  font: inherit;
+  gap: .75rem;
+  grid-template-columns: minmax(0, 1fr) auto auto auto;
+  min-inline-size: 0;
+  outline: 0;
+  padding: var(--fb-row-pad) var(--fb-pad) var(--fb-row-pad) 0;
+  text-align: start;
+
+  .osc-status {
+    justify-content: center;
+    min-inline-size: 5.6rem;
+  }
+}
+
+.fb-name {
+  display: flex;
+  flex-direction: column;
+  min-inline-size: 0;
+
+  b,
+  small {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  b {
+    font-size: .9rem;
+    font-weight: 500;
+  }
+
+  small {
+    color: var(--osc-ink-muted);
+    font-size: var(--fb-meta-size);
+  }
+}
+
+.fb-type {
+  color: var(--osc-ink-muted);
+  font-size: var(--fb-meta-size);
+  white-space: nowrap;
+}
+
+.fb-chev {
+  color: var(--osc-ink-muted);
+  font-size: .8rem;
+}
+
+// Nav (wide screens)
+.fb-nav-title {
+  @extend %fb-label;
+  @extend %fb-head;
+  padding-inline: 0;
+}
+
+.fb-nav ul {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.fb-nav-item {
+  align-items: center;
+  border-radius: $border-radius-sm;
+  color: var(--osc-ink);
+  display: flex;
+  font-size: .875rem;
+  gap: .5rem;
+  padding: .45rem .6rem;
+  text-decoration: none;
+
+  &:hover {
+    background-color: var(--osc-chrome-hover);
+    color: var(--osc-ink);
+  }
+
+  &[aria-current] {
+    background-color: var(--osc-bronze-tint);
+    color: var(--osc-bronze);
+    font-weight: 600;
+  }
+
+  .osc-count {
+    margin-inline-start: auto;
+  }
+}
+
+.fb-nav-name {
+  flex: 1 1 auto;
+  min-inline-size: 0;
+
+  // The lock and warning icons follow the name; the "more" links lead with theirs.
+  .bi {
+    color: var(--osc-ink-muted);
+    font-size: .8rem;
+    margin-inline: .3rem;
+  }
+
+  .fb-warn {
+    color: var(--osc-danger);
+  }
+
+  small {
+    color: var(--osc-ink-muted);
+    display: block;
+    font-size: var(--fb-meta-size);
+    font-weight: 400;
+  }
+}
+
+.fb-nav-more {
+  border-block-start: var(--fb-rule);
+  margin-block-start: .75rem;
+  padding-block-start: .75rem;
+
+  .fb-nav-lead {
+    margin-inline: 0 .45rem;
+  }
+}
+
+// Pane
+.fb-pane {
+  background-color: var(--osc-bench);
+  border: var(--fb-rule);
+  border-radius: $border-radius;
+  display: flex;
+  flex-direction: column;
+  inset-block-start: 4.25rem;
+  max-block-size: calc(100vh - 5.5rem);
+  position: sticky;
+}
+
+// An editor is a form around the head, body and foot; it must not break the pane's column.
+.fb-pane .fb-form {
+  display: contents;
+}
+
+.fb-pane-head {
+  @extend %fb-head;
+  flex: 0 0 auto;
+  background-color: var(--osc-bench-warm);
+  border-block-end: var(--fb-rule);
+  border-radius: $border-radius $border-radius 0 0;
+}
+
+.fb-pane-title {
+  flex: 1 1 auto;
+  min-inline-size: 0;
+
+  h2 {
+    @extend %fb-title;
+
+    // Only a focus target for opening the pane, not a control.
+    &:focus {
+      outline: none;
+    }
+  }
+
+  p {
+    @extend %fb-meta;
+  }
+}
+
+.fb-pane-body {
+  flex: 1 1 auto;
+  min-block-size: 0;
+  overflow-y: auto;
+  padding: 0 var(--fb-pad) 1.25rem;
+}
+
+.fb-pane-foot {
+  align-items: center;
+  flex: 0 0 auto;
+  background-color: var(--osc-bench);
+  border-block-start: var(--fb-rule);
+  border-radius: 0 0 $border-radius $border-radius;
+  display: flex;
+  gap: .5rem;
+  padding: .75rem var(--fb-pad);
+  transition: box-shadow var(--osc-duration-fast) var(--osc-ease);
+
+  &.is-over {
+    box-shadow: 0 -4px 12px var(--osc-chrome-hover);
+  }
+
+  .fb-save-note {
+    margin-inline-start: auto;
+  }
+}
+
+// Sections in a pane. Their pieces are spaced by one gap, so nesting never changes it.
+.fb-sec {
+  border-block-start: var(--fb-rule);
+  padding-block: 1rem;
+
+  &:first-child {
+    border-block-start: 0;
+  }
+}
+
+.fb-sec,
+.fb-fold-body,
+.fb-fields,
+.fb-sec [data-fb-locale] {
+  display: flex;
+  flex-direction: column;
+  gap: .9rem;
+
+  &[hidden] {
+    display: none;
+  }
+}
+
+.fb-sec-head {
+  align-items: center;
+  display: flex;
+  gap: .5rem;
+  justify-content: space-between;
+  min-block-size: 1.75rem;
+}
+
+.fb-sec-title {
+  @extend %fb-label;
+}
+
+.fb-fold {
+  border-block-start: var(--fb-rule);
+
+  > summary {
+    align-items: center;
+    cursor: pointer;
+    display: flex;
+    gap: .5rem;
+    list-style: none;
+    padding-block: .9rem;
+
+    &::-webkit-details-marker {
+      display: none;
+    }
+
+    b {
+      @extend %fb-label;
+    }
+
+    &::before {
+      color: var(--osc-ink-muted);
+      content: "\f285";
+      font-family: "bootstrap-icons";
+      font-size: .8rem;
+      transition: transform var(--osc-duration-fast) var(--osc-ease);
+    }
+  }
+
+  &[open] > summary::before {
+    transform: rotate(90deg);
+  }
+
+  .fb-fold-body {
+    padding-block-end: 1rem;
+  }
+}
+
+.fb-fold-value {
+  color: var(--osc-ink-muted);
+  font-size: var(--fb-meta-size);
+  margin-inline-start: auto;
+  text-align: end;
+}
+
+.fb-field {
+  > label {
+    color: var(--osc-ink);
+    display: block;
+    font-size: .875rem;
+    font-weight: 500;
+    margin-block-end: .3rem;
+  }
+}
+
+.fb-hint {
+  color: var(--osc-ink-muted);
+  display: block;
+  font-size: var(--fb-meta-size);
+  line-height: 1.4;
+  margin: .3rem 0 0;
+}
+
+.fb-choices {
+  display: grid;
+  gap: .4rem;
+}
+
+.fb-choice {
+  align-items: flex-start;
+  border: var(--fb-rule);
+  border-radius: $border-radius-sm;
+  cursor: pointer;
+  display: flex;
+  gap: .6rem;
+  margin: 0;
+  padding: .55rem .7rem;
+
+  &:has(input:checked) {
+    background-color: var(--osc-bronze-tint);
+    border-color: var(--osc-bronze);
+  }
+
+  &:has(input:focus-visible) {
+    outline: var(--fb-focus);
+    outline-offset: 2px;
+  }
+
+  input {
+    flex: 0 0 auto;
+    margin-block-start: .2rem;
+  }
+
+  b {
+    display: block;
+    font-size: .875rem;
+    font-weight: 500;
+  }
+
+  .fb-hint {
+    margin: 0;
+  }
+}
+
+.fb-check {
+  align-items: flex-start;
+  cursor: pointer;
+  display: flex;
+  font-size: .875rem;
+  gap: .55rem;
+  margin: 0;
+
+  input {
+    flex: 0 0 auto;
+    margin-block-start: .2rem;
+  }
+}
+
+.fb-lang {
+  align-items: center;
+  color: var(--osc-ink-muted);
+  display: inline-flex;
+  font-size: var(--fb-meta-size);
+  gap: .4rem;
+  margin: 0;
+
+  select {
+    block-size: 1.75rem;
+    font-size: var(--fb-meta-size);
+    inline-size: auto;
+    padding-block: 0;
+  }
+}
+
+.fb-note {
+  align-items: flex-start;
+  background-color: var(--osc-info-tint);
+  border-radius: $border-radius-sm;
+  color: var(--osc-ink-emphasis);
+  display: flex;
+  font-size: var(--fb-meta-size);
+  gap: .5rem;
+  margin: 1rem 0 0;
+  padding: .6rem .75rem;
+
+  .bi {
+    color: var(--osc-info);
+    margin-block-start: .1rem;
+  }
+}
+
+.fb-danger {
+  border-block-start: 1px dashed var(--osc-rule-strong);
+  margin-block-start: 1.25rem;
+  padding-block-start: 1rem;
+
+  p {
+    color: var(--osc-ink-muted);
+    font-size: var(--fb-meta-size);
+    margin: .4rem 0 0;
+  }
+}
+
+.fb-quiet {
+  color: var(--osc-ink-muted);
+  font-size: var(--fb-meta-size);
+  margin: 0;
+}
+
+// Page head: intro line, search and New form, then the tabs.
+// The page body's gap already spaces it from the tabs (about 22px, 16px on a phone); the pull-up keeps the intro close under the title.
+.fb-head {
+  align-items: center;
+  display: flex;
+  flex-wrap: wrap;
+  gap: .75rem 1rem;
+}
+
+.osc-body > .fb-head {
+  margin-block-start: calc(-1 * var(--osc-shell-gap, 1.125rem));
+}
+
+.fb-intro {
+  color: var(--osc-ink-muted);
+  flex: 1 1 22rem;
+  font-size: .875rem;
+  margin: 0;
+  max-inline-size: 62ch;
+}
+
+.fb-head-actions {
+  align-items: center;
+  display: flex;
+  gap: .5rem;
+  margin-inline-start: auto;
+}
+
+.fb-search {
+  position: relative;
+
+  .bi {
+    color: var(--osc-ink-muted);
+    font-size: .85rem;
+    inset-block-start: 50%;
+    inset-inline-start: .6rem;
+    position: absolute;
+    transform: translateY(-50%);
+  }
+
+  input {
+    inline-size: 15rem;
+    padding-inline-start: 1.9rem;
+  }
+}
+
+// The "Shown on" line in a card head.
+.fb-cats {
+  align-items: center;
+  background: none;
+  border: 0;
+  border-radius: $border-radius-sm;
+  color: var(--osc-bronze);
+  cursor: pointer;
+  display: inline-flex;
+  font: inherit;
+  gap: .3rem;
+  max-inline-size: 100%;
+  padding: 0;
+  text-align: start;
+  white-space: nowrap;
+
+  &:hover {
+    text-decoration: underline;
+  }
+
+  // One line: the names shorten, the "+N" stays.
+  .fb-cats-names {
+    min-inline-size: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  &:not(.is-none) .bi-exclamation-circle,
+  &:not(.is-none) .fb-cats-none,
+  &.is-none .bi-tags,
+  &.is-none .fb-cats-names,
+  &.is-none .fb-cats-more {
+    display: none;
+  }
+
+  &.is-none {
+    color: var(--osc-ink-muted);
+
+    .bi {
+      color: var(--osc-danger);
+    }
+
+    u {
+      color: var(--osc-bronze);
+      text-decoration: none;
+    }
+  }
+}
+
+.fb-list > .fb-quiet {
+  padding: .75rem var(--fb-pad);
+}
+
+// The Add field popover sits under a card's foot button.
+.fb-add {
+  position: relative;
+}
+
+.fb-reuse-item {
+  background: none;
+  border: 0;
+  color: var(--osc-ink);
+  column-gap: .75rem;
+  cursor: pointer;
+  display: grid;
+  font: inherit;
+  grid-template-columns: minmax(0, 1fr) auto;
+  inline-size: 100%;
+  padding: .45rem var(--fb-pad);
+  text-align: start;
+
+  &:hover {
+    background-color: var(--osc-bench-warm);
+  }
+
+  b {
+    font-size: .875rem;
+    font-weight: 500;
+  }
+
+  small {
+    color: var(--osc-ink-muted);
+    font-size: var(--fb-meta-size);
+  }
+
+  .fb-type {
+    align-self: center;
+    grid-column: 2;
+    grid-row: 1 / span 2;
+  }
+}
+
+// The summary pane.
+.fb-summary {
+  color: var(--osc-ink-emphasis);
+  font-size: .875rem;
+  margin: 1rem 0;
+
+  b {
+    color: var(--osc-ink);
+    font-weight: 600;
+  }
+}
+
+.fb-sec-head .btn-link {
+  font-weight: 500;
+  letter-spacing: 0;
+  text-transform: none;
+}
+
+.fb-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: .35rem;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+
+  li {
+    @extend %fb-chip;
+  }
+}
+
+.fb-steps {
+  color: var(--osc-ink-emphasis);
+  display: grid;
+  font-size: .875rem;
+  gap: .5rem;
+  margin: 0;
+  padding-inline-start: 1.2rem;
+}
+
+// Pane tabs: Edit and Preview under a pane head.
+.fb-pane-tabs {
+  border-block-end: var(--fb-rule);
+  display: flex;
+  flex: 0 0 auto;
+  gap: 1rem;
+  padding-inline: var(--fb-pad);
+}
+
+.fb-pane-tab {
+  align-items: center;
+  background: none;
+  border: 0;
+  border-block-end: 2px solid transparent;
+  color: var(--osc-ink-muted);
+  cursor: pointer;
+  display: inline-flex;
+  font-size: var(--fb-meta-size);
+  font-weight: 500;
+  gap: .35rem;
+  margin-block-end: -1px;
+  padding-block: .55rem;
+
+  &:hover {
+    color: var(--osc-ink);
+  }
+
+  &[aria-selected="true"] {
+    border-color: var(--osc-bronze);
+    color: var(--osc-bronze);
+  }
+}
+
+.fb-pane-body[hidden],
+.fb-preview-panel[hidden],
+.fb-pane:has(.fb-preview-panel:not([hidden])) .fb-pane-foot {
+  display: none;
+}
+
+.fb-preview-panel {
+  flex: 1 1 auto;
+  min-block-size: 0;
+  overflow-y: auto;
+  padding: var(--fb-pad);
+}
+
+// The summary head's More actions button waits until a form is current.
+.fb-more:not([data-fb-form]) {
+  display: none;
+}
+
+// Add field popover: search, a grid of types, then fields to reuse.
+.fb-pop {
+  background-color: var(--osc-bench);
+  border: var(--fb-rule);
+  border-radius: $border-radius;
+  box-shadow: var(--osc-shadow-overlay);
+  inline-size: min(28rem, calc(100vw - 2.75rem));
+  inset-block-start: calc(100% + .35rem);
+  inset-inline-start: 0;
+  overflow-y: auto;
+  position: absolute;
+  z-index: 20;
+
+  &.is-up {
+    inset-block: auto calc(100% + .35rem);
+  }
+
+  &[hidden] {
+    display: none;
+  }
+
+  // Quiet lines (the error, "Nothing matches.") line up with the titles.
+  > .fb-quiet {
+    padding: .5rem var(--fb-pad);
+  }
+}
+
+.fb-pop-search {
+  border-block-end: var(--fb-rule);
+  display: block;
+  margin: 0;
+  padding: .6rem;
+  position: relative;
+
+  .bi {
+    color: var(--osc-ink-muted);
+    font-size: .85rem;
+    inset-block-start: 50%;
+    inset-inline-start: 1.2rem;
+    position: absolute;
+    transform: translateY(-50%);
+  }
+
+  input {
+    padding-inline-start: 1.9rem;
+  }
+}
+
+.fb-pop-error {
+  color: var(--osc-danger);
+
+  &[hidden] {
+    display: none;
+  }
+}
+
+.fb-pop-title {
+  @extend %fb-label;
+  padding: .75rem var(--fb-pad) .35rem;
+}
+
+.fb-types {
+  display: grid;
+  gap: .35rem;
+  grid-template-columns: repeat(auto-fill, minmax(7.5rem, 1fr));
+  padding: .2rem .6rem .7rem;
+}
+
+.fb-type-btn {
+  align-items: center;
+  background-color: var(--osc-bench);
+  border: var(--fb-rule);
+  border-radius: $border-radius-sm;
+  color: var(--osc-ink);
+  cursor: pointer;
+  display: flex;
+  font-size: .875rem;
+  gap: .4rem;
+  min-block-size: 2.25rem;
+  padding: .4rem .5rem;
+  text-align: start;
+
+  .bi {
+    color: var(--osc-bronze);
+    flex: 0 0 auto;
+  }
+
+  span {
+    min-inline-size: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  &:hover {
+    background-color: var(--osc-bronze-tint);
+    border-color: var(--osc-bronze);
+  }
+}
+
+.fb-reuse {
+  border-block-start: var(--fb-rule);
+  list-style: none;
+  margin: 0;
+  max-block-size: 15rem;
+  overflow-y: auto;
+  padding: 0 0 .4rem;
+}
+
+// A form's preview: the fields as a poster sees them. It is inert, so it only needs to look right.
+.fb-preview {
+  background-color: var(--osc-bench);
+  border: var(--fb-rule);
+  border-radius: $border-radius;
+  margin-block-start: .75rem;
+  padding: 1.25rem;
+
+  h3 {
+    @extend %fb-title;
+    margin-block-end: 1rem;
+  }
+}
+
+.fb-pv-grid {
+  display: grid;
+  gap: 1.1rem 1.25rem;
+  grid-template-columns: repeat(auto-fit, minmax(12rem, 1fr));
+}
+
+.fb-pv-field {
+  border-radius: $border-radius-sm;
+  display: flex;
+  flex-direction: column;
+  gap: .35rem;
+  grid-column: 1 / -1;
+  margin: -.5rem;
+  padding: .5rem;
+
+  &.is-half {
+    grid-column: auto;
+  }
+
+  &.is-on {
+    background-color: var(--osc-bronze-tint);
+    box-shadow: inset 0 0 0 1px var(--osc-bronze);
+  }
+
+  label {
+    font-size: var(--fb-meta-size);
+    font-weight: 500;
+    margin: 0;
+  }
+}
+
+.fb-req {
+  color: var(--osc-danger);
+}
+
+// Category tree: a count and search above nested checkboxes.
+.fb-tree {
+  border: 1px solid var(--osc-rule-strong);
+  border-radius: $border-radius-sm;
+  max-block-size: 16rem;
+  overflow-y: auto;
+
+  ul {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+  }
+
+  li li .fb-tree-row {
+    padding-inline-start: 1.6rem;
+  }
+
+  li:not(.is-open) > ul {
+    display: none;
+  }
+
+  // While finding, every branch that has a match shows open.
+  &.is-finding li:not(.is-open) > ul {
+    display: block;
+  }
+}
+
+.fb-tree-top {
+  color: var(--osc-ink-muted);
+  font-size: var(--fb-meta-size);
+  align-items: center;
+  border-block-end: var(--fb-rule);
+  display: flex;
+  gap: .5rem;
+  justify-content: space-between;
+  padding: .45rem .6rem;
+
+  input {
+    inline-size: 10rem;
+  }
+}
+
+.fb-tree-row {
+  align-items: center;
+  display: flex;
+  gap: .35rem;
+  padding: .35rem .6rem;
+
+  .fb-check {
+    align-items: center;
+    flex: 1 1 auto;
+    min-inline-size: 0;
+
+    input {
+      margin: 0;
+    }
+  }
+}
+
+.fb-tree-fold {
+  align-items: center;
+  background: none;
+  border: 0;
+  border-radius: $border-radius-sm;
+  color: var(--osc-ink-muted);
+  cursor: pointer;
+  display: inline-flex;
+  flex: 0 0 auto;
+  font-size: .75rem;
+  inline-size: 1.25rem;
+  justify-content: center;
+  padding: 0;
+
+  &[aria-expanded="true"] .bi {
+    transform: rotate(90deg);
+  }
+}
+
+.fb-tree-n {
+  color: var(--osc-ink-muted);
+  font-size: var(--fb-meta-size);
+  margin-inline-start: auto;
+}
+
+// All fields: a search and filter row above a table.
+.fb-fields-tools {
+  display: flex;
+  flex-wrap: wrap;
+  gap: .5rem;
+  margin-block-end: .75rem;
+
+  .fb-search {
+    flex: 1 1 14rem;
+
+    input {
+      inline-size: 100%;
+    }
+  }
+
+  select {
+    inline-size: auto;
+  }
+}
+
+.fb-table-wrap {
+  background-color: var(--osc-bench);
+  border: var(--fb-rule);
+  border-radius: $border-radius;
+  overflow-x: auto;
+}
+
+.fb-table {
+  margin: 0;
+
+  th,
+  td {
+    padding: .55rem .75rem;
+    vertical-align: middle;
+  }
+
+  // Bootstrap gives every table cell the ink colour, so the type label's muted colour is set again here.
+  td.fb-type {
+    color: var(--osc-ink-muted);
+  }
+}
+
+.fb-table-open {
+  background: none;
+  border: 0;
+  color: var(--osc-ink);
+  cursor: pointer;
+  font: inherit;
+  font-weight: 500;
+  padding: 0;
+  text-align: start;
+
+  &:hover {
+    color: var(--osc-bronze);
+    text-decoration: underline;
+  }
+}
+
+.fb-none {
+  color: var(--osc-ink-muted);
+  font-size: var(--fb-meta-size);
+
+  .bi {
+    color: var(--osc-danger);
+  }
+}
+
+// Widths: one column, pane as a sheet below 1024; list + pane from 1024; nav + one form + pane from 1600.
+@media (max-width: 1023.98px) {
+  .fb-pane {
+    border: 0;
+    border-radius: 0;
+    inset: 0;
+    max-block-size: none;
+    position: fixed;
+    z-index: 1040;
+
+    &:not(.is-open) {
+      display: none;
+    }
+  }
+
+  .fb-pane-head {
+    border-radius: 0;
+  }
+
+  .fb-back {
+    display: inline-flex;
+  }
+
+  .fb-x {
+    display: none;
+  }
+}
+
+@media (min-width: 1024px) {
+  .fb-layout {
+    grid-template-columns: minmax(0, 1fr) 24rem;
+  }
+}
+
+@media (min-width: 1280px) {
+  .fb-layout {
+    gap: 1.5rem;
+    grid-template-columns: minmax(0, 47.5rem) minmax(28rem, 1fr);
+  }
+}
+
+@media (min-width: 1600px) {
+  .fb-layout {
+    grid-template-columns: 14rem minmax(0, 47.5rem) minmax(30rem, 1fr);
+  }
+
+  .fb-nav {
+    display: block;
+    inset-block-start: 4.25rem;
+    position: sticky;
+  }
+
+  .fb-list > .fb-card:not(.is-current) {
+    display: none;
+  }
+
+  .fb-list.is-searching > .fb-card {
+    display: block;
+  }
+
+  .fb-list > .fb-card.is-current {
+    .fb-toggle {
+      display: none;
+    }
+
+    .fb-card-head {
+      border-block-end: var(--fb-rule);
+    }
+
+    .fb-rows,
+    .fb-group,
+    .fb-card-foot {
+      display: revert;
+    }
+  }
+}
+
+@media (max-width: 575.98px) {
+  .fb-table .fb-filter {
+    display: none;
+  }
+
+  // Three type buttons a row; a long label wraps onto a second line, so every button is two lines tall.
+  .fb-types {
+    gap: .25rem;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    padding-inline: .5rem;
+  }
+
+  .fb-type-btn {
+    font-size: var(--fb-meta-size);
+    gap: .3rem;
+    min-block-size: 2.9rem;
+    padding-inline: .4rem;
+
+    span {
+      line-height: 1.2;
+      white-space: normal;
+    }
+  }
+
+  .fb-head-actions {
+    inline-size: 100%;
+    margin-inline-start: 0;
+  }
+
+  .fb-search {
+    flex: 1 1 auto;
+
+    input {
+      inline-size: 100%;
+    }
+  }
+
+  .fb-open {
+    gap: .5rem;
+    grid-template-columns: minmax(0, 1fr) auto auto;
+
+    .fb-type {
+      display: none;
+    }
+
+    .osc-status {
+      min-inline-size: 0;
+    }
+  }
+
+  .fb-grip {
+    inline-size: 1.6rem;
+  }
+
+  .fb-card-head,
+  .fb-group,
+  .fb-card-foot {
+    padding-inline: .75rem;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .fb-grip,
+  .fb-fold > summary::before,
+  .fb-pane-foot {
+    transition: none;
+  }
+}

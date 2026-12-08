@@ -27,7 +27,7 @@ require_once ABS_PATH . 'oc-includes/osclass/helpers/hSanitize.php';
 require_once __DIR__ . '/lib/stubs.php';
 require_once ABS_PATH . 'oc-includes/osclass/helpers/hFields.php';
 
-$GLOBALS['prefs']  = array();
+$GLOBALS['prefs']  = array('enableField#f_price@items' => '1', 'enableField#images@items' => '1');
 $GLOBALS['errors'] = array();
 
 function osc_get_preference($name)
@@ -118,21 +118,9 @@ function osc_base_url($raw = false)
 {
     return 'https://example.test/';
 }
-function osc_price_enabled_at_items(): bool
-{
-    return true;
-}
-function osc_images_enabled_at_items(): bool
-{
-    return true;
-}
 function osc_place_field(array $args = array()): void
 {
     echo '<input name="place">';
-}
-function osc_register_form_slot(string $id, array $spec): void
-{
-    \mindstellar\form\slot\FormSlotRegistry::getInstance()->register($id, $spec);
 }
 
 require_once ABS_PATH . 'oc-includes/osclass/helpers/hItems.php';
@@ -151,7 +139,7 @@ $capture = static function (string $name, array $args = array()): string {
 };
 $save = static function (string $name, array $words = array(), array $rules = array()): void {
     $store = new \mindstellar\form\slot\FormSlotStore();
-    $store->save('listing', $name, array('en_US' => $words));
+    $store->saveRules('listing', $name, array(), array('en_US' => $words));
     if ($rules !== array()) {
         $store->saveRules('listing', $name, $rules);
     }

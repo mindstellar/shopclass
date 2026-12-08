@@ -296,11 +296,12 @@ class FieldForm extends Form
      * Echo one custom field's input, resolving its value from the session, the request or the row.
      *
      * @param array<string,mixed>|null $field
-     * @param bool                     $search Render the search variant of the field
+     * @param bool                     $search    Render the search variant of the field
+     * @param bool                     $fieldOnly Use only the value in $field, never the session or the request
      *
      * @return void
      */
-    public static function meta($field = null, bool $search = false)
+    public static function meta($field = null, bool $search = false, bool $fieldOnly = false)
     {
 
         if ($field !== null) {
@@ -323,11 +324,13 @@ class FieldForm extends Form
                         'to'   => isset($aInterval['to']) ? (string) $aInterval['to'] : '',
                     );
                 }
-            } elseif ($isRange) {
+            } elseif ($isRange && !$fieldOnly) {
                 $field['s_value'] = self::rangeFromRequest($field['pk_i_id']);
             }
 
-            if (Session::getInstance()->_getForm('meta_' . $field['pk_i_id']) != '') {
+            if ($fieldOnly) {
+                $field['s_value'] ??= '';
+            } elseif (Session::getInstance()->_getForm('meta_' . $field['pk_i_id']) != '') {
                 $field['s_value'] = Session::getInstance()->_getForm('meta_' . $field['pk_i_id']);
             } elseif (!isset($field['s_value']) || !$field['s_value']) {
                 $s_value          = Params::getParam('meta');
@@ -791,7 +794,7 @@ class FieldForm extends Form
                 echo '<h5 class="meta-section-title">' . osc_esc_html($gname) . '</h5>';
             }
             foreach ($sectionFields as $field) {
-                echo '<div class="' . osc_esc_html(self::wrapperClass($field)) . '">';
+                echo '<div class="' . osc_esc_html(FieldTypeRegistry::metaWrapperClass($field, defined('OC_ADMIN') && OC_ADMIN)) . '">';
                 self::meta($field);
                 echo '</div>';
             }
@@ -801,22 +804,6 @@ class FieldForm extends Form
         }
         echo '</div>';
         self::conditionalLogicScript($enqueueJs);
-    }
-
-    /**
-     * The class list of a field's `.meta` wrapper: its width (saved, else the type's) and the
-     * admin's CSS classes. Admin screens keep plain `meta`.
-     *
-     * @param array<string,mixed> $field
-     */
-    private static function wrapperClass(array $field): string
-    {
-        if (defined('OC_ADMIN') && OC_ADMIN) {
-            return 'meta';
-        }
-        $typeWidth = FieldTypeRegistry::width(osc_field_type(osc_field_resolve_type($field))['width'] ?? null);
-
-        return 'meta oe-item-field ' . FieldTypeRegistry::wrapperClass(FieldTypeRegistry::width($field['width'] ?? null, $typeWidth), (string) ($field['class'] ?? ''));
     }
 
     /**

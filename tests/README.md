@@ -129,6 +129,8 @@ The `*-ui.php` tests drive a real browser.
   `test_browser()` and `test_puppeteer()` in `lib/harness.php` find them.
 - Locally a missing browser skips the test. With `CI` set, it fails instead.
 - Timing tests are listed in `RUN_ALONE` in `run-unit.php`. They run last, one at a time.
+- The Forms screen tests share one page: `lib/forms-browser.php` renders it, and
+  `lib/forms-page-file.php` writes it to a file for the `forms-*.test.mjs` tests.
 
 ## Pinned lists
 

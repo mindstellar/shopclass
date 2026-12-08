@@ -271,10 +271,10 @@ foreach ($keep as $sel) {
 }
 check('classes plugins print are still styled', $missingClass === array(), implode(', ', $missingClass));
 check('the stack reset stays', strpos((string)file_get_contents($scssDir . '/_structure.scss'), '$osc-stack-reset') !== false);
+$formsCode = (string)preg_replace(array('#/\*.*?\*/#s', '#(?<!:)//[^\n]*#'), '', (string)file_get_contents($scssDir . '/forms-builder.scss'));
+check('the Forms screen styles take colour from tokens only', !preg_match('/[:\s,(]#[0-9a-fA-F]{3,8}\b|\b(rgb|rgba|hsl|hsla)\s*\(/i', $formsCode));
 
 // The fixed spots stay fixed.
-$iframe = (string)file_get_contents($theme . '/fields/iframe.php');
-check('field editor note has no icon', !preg_match('#cf-editor-note[^>]*>\s*<i\s#', $iframe));
 $index = (string)file_get_contents($theme . '/fields/index.php');
 check('add dialog title has no icon', !preg_match('#osc-dialog-title"><i[^>]*></i>\s*<span class="osc-dialog-title-text">#', $index));
 $cur = (string)file_get_contents($theme . '/settings/currency_form.php');

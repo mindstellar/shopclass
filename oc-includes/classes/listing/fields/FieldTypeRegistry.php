@@ -13,6 +13,7 @@ namespace mindstellar\fields;
 
 use InvalidArgumentException;
 use mindstellar\base\Registry;
+use mindstellar\utility\Sanitize;
 
 /**
  * Class FieldTypeRegistry
@@ -64,6 +65,43 @@ final class FieldTypeRegistry extends Registry
     public static function wrapperClass(string $width, string $class): string
     {
         return trim('oe-item-field--' . $width . ' ' . $class);
+    }
+
+    /**
+     * A field's width and CSS classes as they are saved: a width that is not one of WIDTHS reads ''.
+     *
+     * @return array{width:string,class:string}
+     */
+    public static function layoutRules(string $width, string $class): array
+    {
+        return array('width' => self::width($width, ''), 'class' => Sanitize::classNames($class));
+    }
+
+    /**
+     * The class list of a custom field's `.meta` wrapper: its width (saved, else its type's) and the
+     * admin's CSS classes. Admin screens keep plain `meta`.
+     *
+     * @param array<string,mixed> $field
+     */
+    public static function metaWrapperClass(array $field, bool $admin): string
+    {
+        if ($admin) {
+            return 'meta';
+        }
+
+        return 'meta oe-item-field ' . self::wrapperClass(self::fieldWidth($field), (string) ($field['class'] ?? ''));
+    }
+
+    /**
+     * A custom field's width: the saved one, else its type's.
+     *
+     * @param array<string,mixed> $field
+     */
+    public static function fieldWidth(array $field): string
+    {
+        $typeWidth = self::width(self::getInstance()->get(osc_field_resolve_type($field))['width'] ?? null);
+
+        return self::width($field['width'] ?? null, $typeWidth);
     }
 
     /**

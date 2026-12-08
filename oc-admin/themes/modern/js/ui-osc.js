@@ -1985,3 +1985,22 @@ document.addEventListener('change', function (e) {
         name.textContent = '';
     }
 });
+
+// POSTs body (an object, URLSearchParams or FormData) to url as a form and resolves with the parsed
+// JSON reply, or null when the reply is not JSON or the request fails.
+window.osc = window.osc || {};
+osc.postJson = function (url, body) {
+    var data = body instanceof FormData ? new URLSearchParams(body) : new URLSearchParams(body || {});
+    return fetch(url, {
+        method: 'POST',
+        credentials: 'same-origin',
+        headers: { 'X-Requested-With': 'XMLHttpRequest' },
+        body: data
+    }).then(function (r) {
+        return r.text();
+    }).then(function (text) {
+        return JSON.parse(text);
+    }).catch(function () {
+        return null;
+    });
+};

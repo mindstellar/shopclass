@@ -21,6 +21,7 @@ use mindstellar\exception\ForbiddenException;
 use mindstellar\exception\InvalidException;
 use mindstellar\exception\RefusedException;
 use mindstellar\fields\FieldQuery;
+use mindstellar\form\slot\ListingSlot;
 use mindstellar\location\LocationService;
 use mindstellar\moderation\ListingApproval;
 use mindstellar\security\ActionThrottle;
@@ -883,8 +884,8 @@ final class ListingService
         // A listing with no owner must give a name when Contact name is Required; otherwise a short name is Anonymous.
         $errors    = self::ownerErrors($aItem, $actor);
         $nameGiven = osc_validate_text($aItem['contactName'], 3);
-        if (!$nameGiven && empty($aItem['userId'])) {
-            $errors = array_merge($errors, self::missingName());
+        if (!$nameGiven) {
+            $errors = array_merge($errors, self::missingName($aItem));
         }
         $aItem['contactName'] = $nameGiven ? $aItem['contactName'] : __('Anonymous');
 
@@ -1117,7 +1118,7 @@ final class ListingService
                 $errors[] = ListingValidator::entry('/contact_email', 'invalid', $aItem['contactEmail'] === '' ? _m('Add a contact e-mail.') : _m('Email invalid.'));
             }
             if (!osc_validate_text((string) $aItem['contactName'], 3)) {
-                $errors = array_merge($errors, self::missingName());
+                $errors = array_merge($errors, self::missingName($aItem));
             }
         }
 
@@ -1165,7 +1166,7 @@ final class ListingService
         $old_item_location = $old_item_location === null ? false : Db::stringifyRow($old_item_location);
         // A field set to Off is not on the post form, so a poster's edit keeps what the listing had.
         foreach (array('city_area' => 's_city_area', 'address' => 's_address') as $field => $column) {
-            if (!$actor->isAdmin() && is_array($old_item_location) && ListingValidator::mode($field) === 'off') {
+            if (!$actor->isAdmin() && is_array($old_item_location) && !ListingSlot::asked($field)) {
                 $location[$column] = $old_item_location[$column] ?? null;
             }
         }
@@ -1200,7 +1201,7 @@ final class ListingService
             'fk_c_currency_code' => $aItem['currency'],
             'b_show_email'       => $aItem['showEmail'],
         );
-        if (ListingValidator::mode('contact_phone') !== 'off') {
+        if (ListingSlot::asked('contact_phone')) {
             $aUpdate['s_contact_phone'] = $aItem['contactPhone'];
         }
 
@@ -1213,7 +1214,7 @@ final class ListingService
             }
             $aUpdate['fk_i_user_id']    = $aItem['userId'];
             $aUpdate['s_contact_email'] = $aItem['contactEmail'];
-            if ($aItem['userId'] || ListingValidator::mode('contact_name') !== 'off') {
+            if (ListingSlot::contactNameKept(!empty($aItem['userId']))) {
                 $aUpdate['s_contact_name'] = $aItem['contactName'];
             }
         } else {
@@ -1352,13 +1353,15 @@ final class ListingService
     }
 
     /**
-     * The refusal for a listing with no owner and no name, when Contact name is Required.
+     * The refusal for a listing with no name, when it must give one.
+     *
+     * @param array<string,mixed> $aItem
      *
      * @return list<array{pointer:string,code:string,message:string}>
      */
-    private static function missingName(): array
+    private static function missingName(array $aItem): array
     {
-        return ListingValidator::mode('contact_name') === 'required'
+        return ListingSlot::contactNameRequired(!empty($aItem['userId']))
             ? array(ListingValidator::entry('/contact_name', 'required', _m('Add your name.')))
             : array();
     }
@@ -1381,10 +1384,10 @@ final class ListingService
         }
         $aItem['contactPhone'] = $this->sanitize->phone($aItem['contactPhone']);
         // A field set to Off is not asked, so what was posted for it is dropped; an edit keeps the stored value.
-        if (ListingValidator::mode('contact_phone') === 'off') {
+        if (!ListingSlot::asked('contact_phone')) {
             $aItem['contactPhone'] = '';
         }
-        if (empty($aItem['userId']) && ListingValidator::mode('contact_name') === 'off') {
+        if (!ListingSlot::contactNameKept(!empty($aItem['userId']))) {
             $aItem['contactName'] = '';
         }
         if ($aItem['price'] === null) {

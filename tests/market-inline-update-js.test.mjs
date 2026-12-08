@@ -50,7 +50,8 @@ function page(reply) {
   const fetch = (url, opts) => { fetches.push({ url, opts }); return Promise.resolve({ json: () => Promise.resolve(reply) }); };
   const setJsMessage = (type, text) => flashes.push([type, text]);
 
-  new Function('document', 'window', 'CSS', 'fetch', 'setJsMessage', src)(document, window, window.CSS, fetch, setJsMessage);
+  const osc = { postJson: (url) => fetch(url, { method: 'POST' }).then((r) => r.json()) };
+  new Function('document', 'window', 'CSS', 'fetch', 'setJsMessage', 'osc', src)(document, window, window.CSS, fetch, setJsMessage, osc);
   return { app, button, note, version, flashes, fetches, click: () => app.listeners.click.forEach((fn) => fn({ target: button, preventDefault() {} })) };
 }
 

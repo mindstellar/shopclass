@@ -260,7 +260,7 @@ harness_section('saved rules, words and order');
 $store->saveRules('listing', 'price', array('mode' => 'off'));
 $store->saveRules('listing', 'photos', array('mode' => 'required', 'min' => 3));
 $store->saveRules('listing', 'location', array('mode' => 'required', 'level' => 'region'));
-$store->save('listing', 'title', array('en_US' => array('label' => 'Headline', 'help' => 'Short'), 'de_DE' => array('label' => 'Titel')));
+$store->saveRules('listing', 'title', array(), array('en_US' => array('label' => 'Headline', 'help' => 'Short'), 'de_DE' => array('label' => 'Titel')));
 $store->saveRules('listing', 'contact_phone', array('width' => 'full', 'class' => 'phone-box'));
 $store->saveOrder('listing', array('description', 'title', 'price', 'photos', 'location', 'address', 'city_area', 'contact_phone', 'contact_name', 'contact_email'));
 harness_reset_container();

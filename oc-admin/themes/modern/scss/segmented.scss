@@ -1,4 +1,4 @@
-// Radios drawn as one segmented switch; the checked one carries tint, weight and a dot.
+// Radios drawn as one segmented switch; the checked one carries tint and weight.
 // .osc-segmented is the shared name; the loc- names stay for the Locations screen.
 .loc-scope,
 .loc-segmented,
@@ -37,14 +37,6 @@
     background-color: var(--osc-bronze-tint);
     color: var(--osc-bronze);
     font-weight: 600;
-
-    &::before {
-      background-color: currentColor;
-      border-radius: 50%;
-      block-size: .4rem;
-      content: "";
-      inline-size: .4rem;
-    }
   }
 
   input:focus-visible + label {

@@ -81,6 +81,7 @@ final class AjaxRegistry
         'form_slot_field'        => array(FormBuilderAjax::class, 'slotField', false),
         'form_slot_field_post'   => array(FormBuilderAjax::class, 'slotFieldPost', true),
         'form_slot_order'        => array(FormBuilderAjax::class, 'slotOrder', true),
+        'form_preview'           => array(FormBuilderAjax::class, 'preview', false),
         'form_submission_status' => array(FormBuilderAjax::class, 'submissionStatus', true),
         'form_submission_delete' => array(FormBuilderAjax::class, 'submissionDelete', true),
         'form_submissions_purge' => array(FormBuilderAjax::class, 'submissionsPurge', true),

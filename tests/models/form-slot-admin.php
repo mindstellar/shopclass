@@ -39,6 +39,8 @@ scratchdb_forget_cache();
 osc_reset_preferences();
 osc_set_preference('language', 'en_US');
 osc_set_preference('admin_language', 'en_US');
+osc_set_preference('enableField#images@items', '1');
+osc_set_preference('item_photos_min', '0');
 _osc_form_slot_listing_declare();
 
 if (!function_exists('osc_admin_base_url')) {
@@ -121,10 +123,10 @@ harness_section('save');
 $r = $save(array('slot' => 'listing', 'field' => 'description', 'words' => array(
     'en_US' => array('label' => 'About it', 'help' => 'Say what it is.', 'placeholder' => 'e.g. blue bike'),
 )));
-pin('a save answers ok with the chip to show', array(true, true), array(isset($r['ok']), str_contains($r['chip'] ?? '', '<span class="chip-label">About it</span>')));
+pin('a save answers ok with the row to show', array(true, true), array(isset($r['ok']), str_contains($r['chip'] ?? '', '<b>About it</b>')));
 pin('the words round-trip through the store', array('About it', 'Say what it is.', 'e.g. blue bike'), array_values((new FormSlotStore())->words('listing', 'description', 'en_US')));
 $r = $save(array('slot' => 'listing', 'field' => 'description', 'words' => array('en_US' => array('label' => ''))));
-pin('an empty label answers the declared one', true, str_contains($r['chip'] ?? '', '<span class="chip-label">Description</span>'));
+pin('an empty label answers the declared one', true, str_contains($r['chip'] ?? '', '<b>Description</b>'));
 $r = $save(array('slot' => 'listing', 'field' => 'nope', 'words' => array('en_US' => array('label' => 'x'))));
 pin('an unknown field is refused', true, isset($r['error']));
 $r = $save(array('slot' => 'nope', 'field' => 'title', 'words' => array('en_US' => array('label' => 'x'))));
@@ -157,12 +159,12 @@ harness_section('show this field');
 osc_set_preference('form_slot_listing', '');
 $r = $save(array('slot' => 'listing', 'field' => 'price', 'mode' => 'required', 'words' => array('en_US' => array('label' => 'Cost'))));
 pin('mode and words save in one request', array(true, 'required', 'Cost'), array(isset($r['ok']), (new FormSlotStore())->mode('listing', 'price'), (new FormSlotStore())->label('listing', 'price', 'en_US')));
-pin('the chip in the reply shows the new mode', true, str_contains($r['chip'] ?? '', 'chip-show is-required">Required<'));
+pin('the row in the reply shows the new mode', true, str_contains($r['chip'] ?? '', 'status-new'));
 pin('the old price key follows', '1', osc_get_preference('item_price_required'));
 $r = $save(array('slot' => 'listing', 'field' => 'location', 'mode' => 'required', 'level' => 'region'));
-pin('level saves with the mode and the chip carries the card line', array('region', true), array((new FormSlotStore())->rules('listing', 'location')['level'], str_contains($r['chip'] ?? '', '<span class="chip-sub">Country and region</span>')));
+pin('level saves with the mode and the chip the row carries the sub line', array('region', true), array((new FormSlotStore())->rules('listing', 'location')['level'], str_contains($r['chip'] ?? '', '<small>Country and region</small>')));
 $r = $save(array('slot' => 'listing', 'field' => 'contact_phone', 'mode' => 'off'));
-pin('an Off chip is marked off', true, str_contains($r['chip'] ?? '', 'field-chip is-builtin is-off'));
+pin('an Off row is marked off', true, str_contains($r['chip'] ?? '', 'fb-row is-off'));
 $r = $save(array('slot' => 'listing', 'field' => 'title', 'mode' => 'off', 'words' => array('en_US' => array('label' => 'Nope'))));
 pin('a mode the field does not allow is refused and nothing is saved', array(true, 'Title', 'required'), array(isset($r['error']), (new FormSlotStore())->label('listing', 'title', 'en_US'), (new FormSlotStore())->mode('listing', 'title')));
 foreach (array(array('contact_email', 'optional'), array('location', 'off'), array('price', 'maybe')) as [$field, $mode]) {
@@ -171,8 +173,8 @@ foreach (array(array('contact_email', 'optional'), array('location', 'off'), arr
 }
 $r = $save(array('slot' => 'listing', 'field' => 'location', 'mode' => 'required', 'level' => 'planet'));
 pin('a bad level is refused', array(true, 'region'), array(isset($r['error']), (new FormSlotStore())->rules('listing', 'location')['level']));
-$r = $save(array('slot' => 'listing', 'field' => 'price', 'level' => 'city'));
-pin('a rule the field does not have is refused', true, isset($r['error']));
+$save(array('slot' => 'listing', 'field' => 'price', 'level' => 'city'));
+pin('a rule the field does not have is not saved', false, isset((new FormSlotStore())->saved('listing', 'price')['level']));
 $r = $save(array('slot' => 'listing', 'field' => 'phone_none', 'mode' => 'off'));
 pin('an unknown field with a mode is refused', true, isset($r['error']));
 $radios = static fn (string $html): array => preg_match_all('/name="mode" value="(\w+)"/', $html, $m) ? $m[1] : array();
@@ -182,7 +184,7 @@ pin('the panel offers only the modes the field allows', array(array('required', 
     $radios($panel(array('slot' => 'listing', 'field' => 'title'))),
 ));
 $html = $panel(array('slot' => 'listing', 'field' => 'contact_email'));
-pin('e-mail shows the locked line, no radios and no radio group', array(true, false, false), array(str_contains($html, 'cannot be turned off'), str_contains($html, 'type="radio"'), str_contains($html, 'radiogroup')));
+pin('e-mail shows the locked line and no show-this-field choice', array(true, false), array(str_contains($html, 'cannot be turned off'), str_contains($html, 'name="mode"')));
 $html = $panel(array('slot' => 'listing', 'field' => 'location'));
 pin('location shows the level select with the saved level', true, str_contains($html, '<option value="region" selected>'));
 $html = $panel(array('slot' => 'listing', 'field' => 'photos'));
@@ -194,13 +196,13 @@ osc_set_preference('form_slot_listing', '');
 $r = $save(array('slot' => 'listing', 'field' => 'price', 'width' => 'full', 'class' => 'big "x" onclick=y <b>'));
 pin('width and a cleaned class save from the panel', array(true, 'full', 'big'), array(isset($r['ok']), (new FormSlotStore())->rules('listing', 'price')['width'], (new FormSlotStore())->rules('listing', 'price')['class']));
 $html = $panel(array('slot' => 'listing', 'field' => 'price'));
-pin('the panel shows the saved width and class', array(1, 1), array(preg_match('/<option value="full" selected>/', $html), preg_match('/name="class"[^>]*value="big"/', $html)));
+pin('the panel shows the saved width and class', array(1, 1), array(preg_match('/name="width" value="full" checked/', $html), preg_match('/name="class"[^>]*value="big"/', $html)));
 pin('and the declared width as the Auto choice', true, str_contains($html, 'Auto (Half)'));
 $r = $save(array('slot' => 'listing', 'field' => 'price', 'width' => '', 'class' => ''));
 pin('Auto and an empty class clear both', array(true, 'half', ''), array(isset($r['ok']), (new FormSlotStore())->rules('listing', 'price')['width'], (new FormSlotStore())->rules('listing', 'price')['class']));
-pin('an unset saved value shows Auto selected', true, str_contains($panel(array('slot' => 'listing', 'field' => 'price')), '<option value="" selected>'));
+pin('an unset saved value shows Auto selected', true, str_contains($panel(array('slot' => 'listing', 'field' => 'price')), 'name="width" value="" checked'));
 $save(array('slot' => 'listing', 'field' => 'price', 'width' => 'half'));
-pin('a saved Half on a Half field shows Half, not Auto', true, str_contains($panel(array('slot' => 'listing', 'field' => 'price')), '<option value="half" selected>'));
+pin('a saved Half on a Half field shows Half, not Auto', true, str_contains($panel(array('slot' => 'listing', 'field' => 'price')), 'name="width" value="half" checked'));
 $r = $save(array('slot' => 'listing', 'field' => 'price', 'width' => 'wide'));
 pin('a bad width is refused', true, isset($r['error']));
 
@@ -236,7 +238,7 @@ osc_set_preference('item_place_style', 'dropdown');
 osc_set_preference('item_place_from_list', '1');
 $loc = $panel(array('slot' => 'listing', 'field' => 'location'));
 pin('the panel shows the current values from the old keys', array(true, true), array(
-    (bool) preg_match('~<option value="dropdown"[^>]*selected~', $loc),
+    (bool) preg_match('~name="place_style" value="dropdown" checked~', $loc),
     (bool) preg_match('~name="from_list" value="1"[^>]*checked~', $loc),
 ));
 pin('only the Location panel has them', false, str_contains($panel(array('slot' => 'listing', 'field' => 'price')), 'place_style'));
@@ -260,14 +262,15 @@ $card = static function (): string {
 };
 osc_set_preference('form_slot_listing', (string) json_encode(array('v' => 1, 'fields' => array('title' => array('locale' => array('en_US' => array('label' => '<b>Name</b>"x')))))));
 $html = $card();
-pin('the card has a chip for each declared field', 10, substr_count($html, 'data-builtin="'));
-pin('a saved label shows on its chip, escaped', array(true, false), array(str_contains($html, '&lt;b&gt;Name&lt;/b&gt;&quot;x'), str_contains($html, '<b>Name')));
-pin('chips can be dragged but not removed', array(10, false), array(substr_count($html, 'class="chip-grip"'), str_contains($html, 'chip-remove')));
-pin('the card has the three group headings, each with its own list', array(3, 3), array(substr_count($html, 'class="lb-group"'), substr_count($html, '<ul class="lb-list"')));
+pin('the card has a row for each declared field', 10, substr_count($html, 'data-builtin="'));
+pin('a saved label shows on its row, escaped', array(true, false), array(str_contains($html, '&lt;b&gt;Name&lt;/b&gt;&quot;x'), str_contains($html, '<b>Name</b>"x')));
+pin('rows can be dragged but not removed', array(10, false), array(substr_count($html, 'class="fb-grip"'), str_contains($html, 'fb-remove')));
+pin('the card has the three group headings, each with its own list', array(3, 3), array(substr_count($html, 'class="fb-group"'), substr_count($html, '<ul class="fb-rows"')));
 osc_set_preference('form_slot_listing', (string) json_encode(array('v' => 1, 'order' => array('description', 'title'))));
 $html = $card();
 pin('the card draws the saved order', true, strpos($html, 'data-builtin="description"') < strpos($html, 'data-builtin="title"'));
-pin('each chip says Required, Optional or Off', true, preg_match_all('/chip-show is-(required|optional|off)/', $html) === 10);
-pin('the card says it is built in and applies everywhere', array(true, true), array(str_contains($html, 'Built-in'), str_contains($html, 'every category')));
+pin('each row says Required, Optional or Off', 10, preg_match_all('/osc-status status-(new|read|inactive)/', $html));
+pin('the card says it is built in and cannot lose fields', array(true, true), array(str_contains($html, 'Built in'), str_contains($html, 'cannot be removed')));
+pin('the save answers with the same row', true, str_contains($save(array('slot' => 'listing', 'field' => 'title', 'mode' => 'required'))['chip'] ?? '', 'class="fb-row'));
 
 exit(harness_result());

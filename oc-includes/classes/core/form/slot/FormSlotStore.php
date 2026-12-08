@@ -62,26 +62,13 @@ final class FormSlotStore
     }
 
     /**
-     * Replace one field's words, keeping every other field. Plain text only; a word the field
-     * does not support or a locale that is not enabled is dropped.
-     *
-     * @param array<string,array<string,mixed>> $wordsByLocale locale code => word => text
-     *
-     * @return bool false when the slot or field is not declared, or the row could not be saved
-     */
-    public function save(string $slot, string $field, array $wordsByLocale): bool
-    {
-        return $this->saveRules($slot, $field, array(), $wordsByLocale) === null;
-    }
-
-    /**
-     * How a field is shown: required, optional or off. The saved one, else the declared default.
+     * How a field is shown: required, optional or off. The saved one, else the old preferences' one, else the declared default.
      * Before the slot is declared (the CLI and cron fire no init) the saved one still answers.
      */
     public function mode(string $slot, string $field): string
     {
         $declared = FormSlotRegistry::getInstance()->field($slot, $field);
-        $saved    = $this->load($slot)['fields'][$field]['mode'] ?? null;
+        $saved    = $this->current($slot, $field)['mode'] ?? null;
 
         return in_array($saved, $declared['modes'] ?? FormSlotRegistry::MODES, true) ? (string) $saved : (string) ($declared['default'] ?? 'optional');
     }
@@ -95,7 +82,7 @@ final class FormSlotStore
     public function rules(string $slot, string $field): array
     {
         $declared = FormSlotRegistry::getInstance()->field($slot, $field);
-        $saved    = $this->load($slot)['fields'][$field] ?? array();
+        $saved    = $this->current($slot, $field);
         $rules    = array(
             'mode'  => $this->mode($slot, $field),
             'width' => FieldTypeRegistry::width($saved['width'] ?? $declared['width'] ?? null),
@@ -109,9 +96,8 @@ final class FormSlotStore
             $rules['min'] = max(1, (int) ($saved['min'] ?? $declared['min']));
         }
         if (!empty($declared['place'])) {
-            // No saved copy yet: the old preferences are the current values.
-            $rules['place_style'] = PlaceField::style((string) ($saved['place_style'] ?? osc_get_preference('item_place_style')));
-            $rules['from_list']   = (string) ($saved['from_list'] ?? (osc_get_preference('item_place_from_list') ? '1' : '0'));
+            $rules['place_style'] = PlaceField::style((string) ($saved['place_style'] ?? ''));
+            $rules['from_list']   = (string) ($saved['from_list'] ?? '0');
         }
 
         return $rules;
@@ -130,7 +116,7 @@ final class FormSlotStore
      * saved unless every given rule is allowed.
      *
      * @param array<string,mixed>                     $rules mode, width and class ('' resets either), and level, min, place_style or from_list for a field that declares them
-     * @param array<string,array<string,mixed>>|null $words as for save(); null keeps the saved words
+     * @param array<string,array<string,mixed>>|null $words locale code => word => text; null keeps the saved words
      *
      * @return string|null null when saved, else why it was refused
      */
@@ -140,26 +126,29 @@ final class FormSlotStore
         if ($declared === null) {
             return 'This field does not exist.';
         }
-        $row   = $this->load($slot);
-        $entry = $row['fields'][$field] ?? array();
-        foreach ($rules as $name => $value) {
-            if ($name === 'class') {
-                $value = Sanitize::classNames((string) $value);
-            }
-            if (($name === 'class' || $name === 'width') && $value === '') {
+        $row    = $this->load($slot);
+        $entry  = $row['fields'][$field] ?? array();
+        $layout = FieldTypeRegistry::layoutRules((string) ($rules['width'] ?? ''), (string) ($rules['class'] ?? ''));
+        if ($layout['width'] === '' && ($rules['width'] ?? '') !== '') {
+            return 'This field cannot be set that way.';
+        }
+        foreach (array_intersect_key($layout, $rules) as $name => $value) {
+            if ($value === '') {
                 unset($entry[$name]);
-                continue;
+            } else {
+                $entry[$name] = $value;
             }
+        }
+        $declares = $this->rules($slot, $field);
+        foreach (array_diff_key($rules, $layout) as $name => $value) {
             $min  = filter_var($value, FILTER_VALIDATE_INT, array('options' => array('min_range' => 1, 'max_range' => 100)));
-            $fits = match ($name) {
-                'mode'  => in_array($value, $declared['modes'], true),
-                'width' => FieldTypeRegistry::width($value, '') !== '',
-                'class' => true,
-                'level' => is_string($value) && isset($declared['levels'][$value]),
-                'min'   => isset($declared['min']) && $min !== false,
-                'place_style' => !empty($declared['place']) && in_array($value, array('single', 'fields', 'dropdown'), true),
-                'from_list'   => !empty($declared['place']) && in_array($value, array('0', '1'), true),
-                default => false,
+            $fits = array_key_exists($name, $declares) && match ($name) {
+                'mode'        => in_array($value, $declared['modes'], true),
+                'level'       => is_string($value) && isset($declared['levels'][$value]),
+                'min'         => $min !== false,
+                'place_style' => is_string($value) && PlaceField::style($value) === $value,
+                'from_list'   => in_array($value, array('0', '1'), true),
+                default       => false,
             };
             if (!$fits) {
                 return $name === 'min' && isset($declared['min']) ? __('The minimum must be a number from 1 to 100.') : 'This field cannot be set that way.';
@@ -182,6 +171,18 @@ final class FormSlotStore
         }
 
         return $this->write($slot, $row, $field) ? null : __('Could not save.');
+    }
+
+    /**
+     * Save a field's words only; its rules stay as they are.
+     *
+     * @param array<string,array<string,mixed>> $words locale code => word => text
+     *
+     * @return string|null null when saved, else why it was refused
+     */
+    public function saveWords(string $slot, string $field, array $words): ?string
+    {
+        return $this->saveRules($slot, $field, array(), $words);
     }
 
     /**
@@ -277,7 +278,7 @@ final class FormSlotStore
             }
             foreach ($supported as $word) {
                 $text = is_string($words[$word] ?? null) ? html_entity_decode((string) osc_sanitize_text($words[$word]), ENT_QUOTES) : '';
-                $text = trim((string) preg_replace('/\s+/u', ' ', \mindstellar\utility\Sanitize::stripTags($text)));
+                $text = trim((string) preg_replace('/\s+/u', ' ', Sanitize::stripTags($text)));
                 if ($text !== '') {
                     $clean[(string) $locale][$word] = mb_substr($text, 0, self::MAX[$word]);
                 }
@@ -288,8 +289,8 @@ final class FormSlotStore
     }
 
     /**
-     * The one place a slot is saved: the row, then the changed field's old preferences, so the
-     * old helpers keep answering the same. The old ones are written only once a rule is saved.
+     * The one place a slot is saved: the row, then the changed field's old preferences. Core no longer
+     * reads them; they are kept for plugins that do, and for sites that have not saved a rule yet.
      *
      * @param array<string,mixed> $row   the whole slot row
      * @param string|null         $field the field whose rules changed, if any
@@ -309,6 +310,18 @@ final class FormSlotStore
         }
 
         return true;
+    }
+
+    /**
+     * What an admin saved for one field, each rule not saved yet read from the slot's old preferences.
+     *
+     * @return array<string,mixed>
+     */
+    private function current(string $slot, string $field): array
+    {
+        $old = FormSlotRegistry::getInstance()->get($slot)['old'] ?? null;
+
+        return ($this->load($slot)['fields'][$field] ?? array()) + ($old === null ? array() : ($old()[$field] ?? array()));
     }
 
     /**

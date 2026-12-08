@@ -11,8 +11,7 @@
 /**
  * osc_item_form_fields() prints each group in a fieldset with its legend (none for an empty group),
  * the built-in fields in the saved order, runs the custom-field hook once right after Description
- * (the edit hook on the edit page; not at all when Description is not asked for), and skips name
- * and e-mail for a signed-in poster.
+ * (the edit hook on the edit page), and skips name and e-mail for a signed-in poster.
  * Usage: php tests/models/item-form-fields-order.php
  */
 
@@ -68,9 +67,9 @@ $store = new FormSlotStore();
 View::getInstance()->_exportVariableToView('item', array());
 View::getInstance()->_exportVariableToView('resources', array());
 
-$capture = static function (array $names = array(), array $args = array()): string {
+$capture = static function (array $args = array()): string {
     ob_start();
-    osc_item_form_fields($names, $args);
+    osc_item_form_fields(array(), $args);
 
     return (string) ob_get_clean();
 };
@@ -80,20 +79,21 @@ $printed = static function (string $html): array {
 
     return $m[1];
 };
+/** The printed order of just these fields, from the whole form. */
+$only = static fn (array $names): array => array_values(array_intersect($printed($capture()), $names));
 
 harness_section('order');
 $names = array('title', 'description', 'price', 'photos', 'contact_name', 'contact_email', 'contact_phone');
-pin('no saved order: declared order', $names, $printed($capture($names)));
-pin('only the asked-for fields', array('contact_name', 'contact_phone'), $printed($capture(array('contact_phone', 'contact_name'))));
+pin('no saved order: declared order', $names, $only($names));
 pin('a saved order is followed', null, $store->saveOrder('listing', array('description', 'title', 'photos', 'price', 'address', 'location', 'city_area', 'contact_phone', 'contact_name', 'contact_email')));
-pin('general fields follow it', array('description', 'title', 'photos', 'price'), $printed($capture(array('title', 'description', 'price', 'photos'))));
-pin('and so do the contact fields', array('contact_phone', 'contact_name', 'contact_email'), $printed($capture(array('contact_name', 'contact_email', 'contact_phone'))));
+pin('general fields follow it', array('description', 'title', 'photos', 'price'), $only(array('title', 'description', 'price', 'photos')));
+pin('and so do the contact fields', array('contact_phone', 'contact_name', 'contact_email'), $only(array('contact_name', 'contact_email', 'contact_phone')));
 
 pin('location sits where the order puts it', array('description', 'title', 'photos', 'price', 'address', 'location', 'city_area', 'contact_phone', 'contact_name', 'contact_email'), $printed($capture()));
-$capture(array('location'), array('class' => 'sf-field', 'hint_class' => 'h', 'req_class' => 'r', 'label_class' => 'not-for-place'));
+$capture(array('class' => 'sf-field', 'hint_class' => 'h', 'req_class' => 'r', 'label_class' => 'not-for-place'));
 pin('the place field gets the class on itself and its parts, hint_class and req_class', array('class' => 'sf-field', 'part_class' => 'sf-field', 'hint_class' => 'h', 'req_class' => 'r'), $GLOBALS['place']);
 osc_set_preference('enableField#f_price@items', '0');
-pin('price turned off in the site settings is not printed', array('title'), $printed($capture(array('title', 'price'))));
+pin('price turned off in the site settings is not printed', array('title'), $only(array('title', 'price')));
 osc_set_preference('enableField#f_price@items', '1');
 
 harness_section('one call: groups');
@@ -111,7 +111,6 @@ pin('three fieldsets with their legends, in the declared group order, each holdi
 ), $groups($out));
 pin('nothing prints outside the fieldsets', 3, substr_count($out, '</fieldset>'));
 check('custom fields stay inside the general group, right after Description', strpos($out, 'var catPriceEnabled') > strpos($out, 'id="descriptionen_US"') && strpos($out, 'var catPriceEnabled') < strpos($out, 'oe-item-form__group--location'));
-pin('a list of names prints no fieldset', 0, substr_count($capture(array('title', 'contact_phone')), '<fieldset'));
 check('widths still print: Price and City area half by default', str_contains($out, 'oe-item-field oe-item-field--price oe-item-field--half') && str_contains($out, 'oe-item-field oe-item-field--city_area oe-item-field--half'));
 $store->saveRules('listing', 'address', array('width' => 'full'), array('en_US' => array('label' => 'Street', 'help' => 'Only buyers who ask see it.', 'placeholder' => 'Main St 1')));
 $out = $capture();
@@ -142,13 +141,11 @@ View::getInstance()->_exportVariableToView('_loggedUser', array());
 
 harness_section('the custom-field hook');
 $count = static fn (string $html): int => substr_count($html, 'var catPriceEnabled');
-$out   = $capture(array('title', 'description', 'price'));
+$out   = $capture();
 pin('fires once', 1, $count($out));
 pin('right after Description, before Price', true, strpos($out, 'id="descriptionen_US"') < strpos($out, 'var catPriceEnabled') && strpos($out, 'var catPriceEnabled') < strpos($out, 'id="price"'));
-$out = $capture(array('description', 'title'));
+$out = $capture();
 pin('with Description first in the order it still comes right after it', true, $count($out) === 1 && strpos($out, 'var catPriceEnabled') > strpos($out, 'id="descriptionen_US"') && strpos($out, 'id="titleen_US"') > strpos($out, 'var catPriceEnabled'));
-pin('not at all when Description is not asked for', 0, $count($capture(array('title', 'price'))));
-pin('the whole form runs it once too', 1, $count($capture()));
 
 harness_section('edit page');
 $GLOBALS['edit_page'] = true;
@@ -157,7 +154,7 @@ $row = array(
     'locale'  => array('en_US' => array('s_title' => 'Old bike', 's_description' => 'Red & fast</textarea><b>x</b>')),
 );
 View::getInstance()->_exportVariableToView('item', array('s_contact_phone' => '000') + $row);
-$out = $capture(array('title', 'description', 'contact_phone'), array('item' => $row));
+$out = $capture(array('item' => $row));
 pin('the edit hook fires once, not the post one', array(1, true, false), array($count($out), str_contains($out, "'item_edit'"), str_contains($out, "'item_form'")));
 check('the row passed as item fills the controls', str_contains($out, 'value="Old bike"') && str_contains($out, 'value="555-0101"'));
 check('the description is escaped inside its box', str_contains($out, 'Red &amp; fast&lt;/textarea&gt;&lt;b&gt;x&lt;/b&gt;</textarea>'));
@@ -166,7 +163,7 @@ View::getInstance()->_exportVariableToView('item', array());
 
 harness_section('signed-in poster');
 View::getInstance()->_exportVariableToView('_loggedUser', array('pk_i_id' => 5, 'b_enabled' => 1, 'b_active' => 1, 's_name' => 'Ann', 's_email' => 'ann@example.test'));
-pin('name and e-mail are skipped, phone stays', array('contact_phone'), $printed($capture(array('contact_name', 'contact_email', 'contact_phone'))));
+pin('name and e-mail are skipped, phone stays', array('contact_phone'), $only(array('contact_name', 'contact_email', 'contact_phone')));
 View::getInstance()->_exportVariableToView('_loggedUser', array());
 
 exit(harness_result());

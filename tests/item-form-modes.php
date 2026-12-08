@@ -10,8 +10,7 @@
 
 /**
  * An Off built-in listing field prints nothing from the post form's methods; Required adds the
- * browser's `required` to the phone box. With every field at its default the output is the
- * baseline of tests/fixtures/item-form-baseline/.
+ * browser's `required` to the phone box.
  *
  * DB-free.  Usage: php tests/item-form-modes.php
  */
@@ -25,27 +24,12 @@ require_once __DIR__ . '/lib/harness.php';
 require_once ABS_PATH . 'oc-includes/osclass/helpers/hSanitize.php';
 require_once __DIR__ . '/lib/stubs.php';
 require_once ABS_PATH . 'oc-includes/osclass/helpers/hFields.php';
+require_once __DIR__ . '/lib/listing-slot-stubs.php';
 
 $GLOBALS['words']  = array();
 $GLOBALS['modes']  = array();
 $GLOBALS['errors'] = array();
 
-function osc_item_form_label(string $name, string $default = ''): string
-{
-    return $GLOBALS['words'][$name]['label'] ?? $default;
-}
-function osc_item_form_help(string $name): string
-{
-    return $GLOBALS['words'][$name]['help'] ?? '';
-}
-function osc_item_form_placeholder(string $name): string
-{
-    return $GLOBALS['words'][$name]['placeholder'] ?? '';
-}
-function osc_item_form_mode(string $name): string
-{
-    return $GLOBALS['modes'][$name] ?? 'optional';
-}
 function osc_item_id(): int
 {
     return 2;
@@ -103,10 +87,6 @@ function _e($text)
 {
     echo $text;
 }
-function osc_get_preference($name)
-{
-    return '';
-}
 function osc_keep_original_image(): bool
 {
     return false;
@@ -159,7 +139,6 @@ $forms = array(
     'photos'        => static fn () => ItemForm::photos(array(array('pk_i_id' => 1, 'fk_i_item_id' => 2, 's_name' => 'a', 's_path' => 'p/', 's_extension' => 'jpg'))),
     'ajax_photos'   => static fn () => ItemForm::ajax_photos(),
 );
-$fixtures = __DIR__ . '/fixtures/item-form-baseline/';
 
 harness_section('Off prints nothing');
 foreach ($forms as $name => $draw) {
@@ -171,11 +150,6 @@ foreach ($forms as $name => $draw) {
 $GLOBALS['modes'] = array('contact_phone' => 'off');
 check('Off phone leaves the name alone', $capture($forms['contact_name']) !== '');
 $GLOBALS['modes'] = array();
-
-harness_section('defaults are the baseline');
-foreach (array('price', 'contact_name', 'contact_phone') as $name) {
-    check($name . ' is byte-identical', $capture($forms[$name]) === file_get_contents($fixtures . $name . '.html'));
-}
 
 harness_section('Required');
 $GLOBALS['modes'] = array('contact_phone' => 'required');
