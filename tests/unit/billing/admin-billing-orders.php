@@ -190,6 +190,24 @@ check('a pending listing-fee order offers cancel', str_contains($page['drawn'], 
 $page = drive('order_cancel', ['id' => $lo->getId()]);
 pin('and it cancels', ['cancelled', true], [$status($lo->getId()), str_contains(implode(' ', $page['flashes']), 'is cancelled')]);
 
+harness_section('an order that cost 0');
+$free = $make(Order::NO_PAYMENT);
+$admin->query('UPDATE ' . DB_TABLE_PREFIX . 't_billing_order SET i_amount = 0 WHERE pk_i_id = ' . $free->getId());
+$free = OrderStore::find($free->getId());
+Billing::markPaid($free);
+$page = drive('order', [], ['id' => $free->getId()])['drawn'];
+check('says no payment was needed, with no reference or plugin warning', str_contains($page, 'No payment needed') && !str_contains($page, 'None yet') && !str_contains($page, 'plugin not active') && !str_contains($page, 'payment plugin is not'));
+check('offers shipping and cancelling, not a refund', str_contains($page, 'value="order_shipment"') && str_contains($page, 'Cancel order #' . $free->getId() . '?') && !str_contains($page, 'Record a refund'));
+check('the button and the dialog say Cancel order', preg_match('/<button[^>]*data-osc-dialog-open="#order-refund-dialog"[^>]*>\s*Cancel order\s*<\/button>/', $page) === 1 && preg_match('/id="order-refund-dialog".*>\s*Cancel order\s*<\/button>/s', $page) === 1);
+$page = drive('', [], ['gateway' => Order::NO_PAYMENT])['drawn'];
+check('the orders list names and filters it', substr_count($page, 'No payment needed') >= 2 && preg_match('/<option value="none"[^>]*selected/', $page) === 1);
+$done = drive('order_refund', ['id' => $free->getId()]);
+pin('cancelling closes it and says so', ['refunded', true], [$status($free->getId()), str_contains(implode(' ', $done['flashes']), 'is cancelled')]);
+$page = drive('order', [], ['id' => $free->getId()])['drawn'];
+check('its page and history say Cancelled, never Refunded', str_contains($page, 'Paid to Cancelled') && !str_contains($page, 'Refunded'));
+$page = drive('', [], ['gateway' => Order::NO_PAYMENT])['drawn'];
+check('so does its row in the list', preg_match('/<tbody.*Cancelled.*<\/tbody>/s', $page) === 1 && preg_match('/<tbody.*Refunded.*<\/tbody>/s', $page) === 0);
+
 harness_section('ship');
 $paid = $make('offline');
 $pid  = $paid->getId();

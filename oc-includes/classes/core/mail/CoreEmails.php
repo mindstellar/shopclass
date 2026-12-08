@@ -2316,6 +2316,9 @@ final class CoreEmails
                     __('<p>Hi {USER_NAME},</p><p>Your order {ORDER_NUMBER} from {WEB_TITLE} was cancelled. If you paid for it, you are not charged: any amount taken is returned to you.</p>{ORDER_LINES}<p>{ORDER_LINK}</p>'),
                 );
             case 'order_refunded':
+                if ($order !== null && $order->isFree()) {
+                    return self::orderTemplates('order_cancelled', $order);
+                }
                 // Paid outside the site: there is no payment method to send the money back to.
                 if ($order !== null && in_array($order->getGateway(), Billing::HOLDS_STOCK, true)) {
                     return array(

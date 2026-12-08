@@ -75,6 +75,15 @@ None.
 
 ## Changes
 
+### v1: orders that cost nothing
+
+Added to v1 on 2026-12-08.
+
+- `GET /cart/quote` has `needs_payment`: `false` when there is something to order and the total is 0.
+- On `POST /account/orders`, `gateway` is optional and ignored when the total is 0. The order comes back `paid` with the gateway id `none`. Above 0 a missing `gateway` is still `422` `required`.
+- New field error code `too_many_free` on `/lines`: the buyer placed 20 orders with a total of 0 in 24 hours.
+- A listing with the price 0 has its `price.currency`; it stays `null` for one saved before 7.1.7.
+
 ### v1: listing form
 
 Added to v1 on 2026-12-07.

@@ -290,7 +290,8 @@ function osc_billing_order_number(int $orderId, ?string $prefix = null): string
 
 /**
  * The gateway's display name for an order list, falling back to the stored id when
- * the plugin that took the payment is no longer installed.
+ * the plugin that took the payment is no longer installed. An order that cost 0 has
+ * "No payment needed".
  *
  * @param string $gatewayId
  *
@@ -298,6 +299,9 @@ function osc_billing_order_number(int $orderId, ?string $prefix = null): string
  */
 function osc_billing_gateway_name(string $gatewayId): string
 {
+    if ($gatewayId === \mindstellar\billing\Order::NO_PAYMENT) {
+        return _m('No payment needed');
+    }
     $gateway = PaymentGatewayRegistry::getInstance()->get($gatewayId);
 
     return $gateway !== null ? $gateway->getName() : $gatewayId;

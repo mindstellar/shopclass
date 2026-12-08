@@ -29,7 +29,8 @@ if (!defined('ABS_PATH')) {
 // The title carries the number, so no row repeats it under another name. A goods order
 // shows what was bought and the amount in its own table, so those rows are for credits only.
 $details = !empty($receipt['details']) ? $receipt['details'] : null;
-$rows    = array(array(__('Date paid'), $receipt['date']));
+$free    = !empty($receipt['free']);
+$rows    = array(array($free ? __('Date') : __('Date paid'), $receipt['date']));
 if ($details === null) {
     $rows[] = array(__('What was bought'), $receipt['credits']);
     $rows[] = array(__('Amount paid'), $receipt['amount']);
@@ -42,7 +43,7 @@ if ($receipt['ref'] !== '') {
     $rows[] = array(__('Payment reference'), $receipt['ref']);
 }
 if ($receipt['email'] !== '') {
-    $rows[] = array(__('Paid by'), $receipt['email']);
+    $rows[] = array($free ? __('Ordered by') : __('Paid by'), $receipt['email']);
 }
 foreach ($details['buyer_fields'] ?? array() as $field) {
     $rows[] = array((string) $field['label'], (string) $field['value']);
@@ -106,7 +107,7 @@ $accent = (string) ($receipt['accent'] ?? '#0b7269');
             <div class="rc-titlebox">
                 <h1 class="rc-title"><?php echo osc_esc_html($title); ?></h1>
                 <?php if ($receipt['refunded']) { ?>
-                    <p class="rc-status"><?php echo osc_esc_html(__('Refunded')); ?></p>
+                    <p class="rc-status"><?php echo osc_esc_html($free ? __('Cancelled') : __('Refunded')); ?></p>
                 <?php } ?>
             </div>
         </div>
@@ -190,11 +191,16 @@ $accent = (string) ($receipt['accent'] ?? '#0b7269');
             <?php } ?>
         <?php } ?>
         <p class="rc-note">
-            <?php echo nl2br(osc_esc_html($receipt['refunded']
-                ? ($details === null
-                    ? __('This payment was refunded. The credits were taken back.')
-                    : __('This payment was refunded.'))
-                : ($details !== null && $details['footer'] !== '' ? $details['footer'] : __('Thank you for your payment. This is a receipt, not a tax invoice.'))), false); ?>
+            <?php
+            if ($receipt['refunded']) {
+                $note = $details === null ? __('This payment was refunded. The credits were taken back.') : __('This payment was refunded.');
+                $note = $free ? __('This order was cancelled. Nothing was charged.') : $note;
+            } elseif ($details !== null && $details['footer'] !== '') {
+                $note = $details['footer'];
+            } else {
+                $note = $free ? __('Thank you for your order.') : __('Thank you for your payment. This is a receipt, not a tax invoice.');
+            }
+            echo nl2br(osc_esc_html($note), false); ?>
         </p>
     </main>
 </div>

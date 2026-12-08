@@ -115,7 +115,7 @@ $refundSent = $order->isPaid() && $order->meta(OrderStore::REFUND_REQUESTED) !==
 $user    = is_array(__get('user')) ? __get('user') : null;
 $gateway = is_object(__get('gateway')) ? __get('gateway') : null;
 // Payment plugin off or not set up: the screen says so instead of hiding actions.
-$gatewayLabel   = $gateway !== null ? $gateway->getName() : $order->getGateway();
+$gatewayLabel   = osc_billing_gateway_name($order->getGateway());
 $gatewayWarning = '';
 if ($gateway === null) {
     $gatewayWarning = sprintf(__('The %s payment plugin is not active.'), $gatewayLabel);
@@ -135,7 +135,7 @@ $statusWords = array(
     Order::STATUS_SHIPPED   => __('Shipped'),
     Order::STATUS_DELIVERED => __('Delivered'),
     Order::STATUS_FAILED    => __('Failed'),
-    Order::STATUS_REFUNDED  => __('Refunded'),
+    Order::STATUS_REFUNDED  => $order->isFree() ? __('Cancelled') : __('Refunded'),
     Order::STATUS_CANCELLED => __('Cancelled'),
 );
 $statusWord = $statusWords[$order->getStatus()] ?? $order->getStatus();
@@ -151,7 +151,7 @@ $reasonWords = array(
 $rows = array(
     array(
         'label' => __('Status'),
-        'value' => Form::statusBadge($order->getStatus(), osc_esc_html($statusWord))
+        'value' => Form::statusBadge($order->shownStatus(), osc_esc_html($statusWord))
                    . ($partly ? ' ' . Form::statusBadge('refunded', osc_esc_html(__('Partly refunded'))) : ''),
         'html'  => true,
     ),
@@ -192,17 +192,19 @@ if ($user !== null) {
 
 $rows[] = array(
     'label' => __('Payment method'),
-    'value' => $gateway !== null
-        ? $gateway->getName()
+    'value' => $gateway !== null || $order->isFree()
+        ? $gatewayLabel
         // The plugin that took this payment is not active. The order still has to
         // be readable and reconcilable, so the stored id stands in for the missing name.
         : sprintf(__('%s (plugin not active)'), $order->getGateway()),
 );
-$rows[] = array(
-    'label' => __('Reference'),
-    'value' => $order->getExternalRef() ?: __('None yet'),
-    'mono'  => (bool)$order->getExternalRef(),
-);
+if (!$order->isFree()) {
+    $rows[] = array(
+        'label' => __('Reference'),
+        'value' => $order->getExternalRef() ?: __('None yet'),
+        'mono'  => (bool)$order->getExternalRef(),
+    );
+}
 if (Receipts::available($order)) {
     $receiptSent = $order->meta(OrderStore::RECEIPT_SENT);
     $rows[] = array(
@@ -676,7 +678,12 @@ osc_admin_page(array(
             <?php osc_admin_panel_close(); ?>
         <?php } ?>
 
-        <?php if ($order->isPaid()) { ?>
+        <?php if ($order->isPaid() && $order->isFree()) { ?>
+            <?php osc_admin_panel_open(__('Cancel this order')); ?>
+                <p class="panel-subtitle"><?php _e('Nothing was charged, so no money goes back. Units not shipped go back on sale, and the buyer is told it was cancelled.'); ?></p>
+                <button type="button" class="btn btn-danger" data-osc-dialog-open="#order-refund-dialog"><?php _e('Cancel order'); ?></button>
+            <?php osc_admin_panel_close(); ?>
+        <?php } elseif ($order->isPaid()) { ?>
             <?php osc_admin_panel_open(__('Refund'), array('stack' => true)); ?>
                 <?php if ($refundable) { ?>
                     <p class="panel-subtitle">
@@ -849,9 +856,11 @@ osc_admin_page(array(
                 'action' => 'order_refund',
                 'id'     => (int) $order->getId(),
             ),
-            'title'   => sprintf(__('Record a refund for order #%d?'), $order->getId()),
+            'title'   => sprintf($order->isFree() ? __('Cancel order #%d?') : __('Record a refund for order #%d?'), $order->getId()),
             'text'    => $isGoods
-                ? __('This records that the money was given back. Nothing is sent to the payment provider.')
+                ? ($order->isFree()
+                    ? __('Units not shipped go back on sale, and the buyer loses any downloads or access the order gave.')
+                    : __('This records that the money was given back. Nothing is sent to the payment provider.'))
                 : sprintf(
                     __('This takes %1$s credits back from %2$s. If they have already spent '
                        . 'them their balance will go below zero, and they will not be able to '
@@ -859,7 +868,7 @@ osc_admin_page(array(
                     number_format($order->getCredits()),
                     $userName
                 ),
-            'confirm' => __('Record the refund'),
+            'confirm' => $order->isFree() ? __('Cancel order') : __('Record the refund'),
         ));
     } ?>
 <?php osc_current_admin_theme_path('parts/footer.php'); ?>

@@ -184,7 +184,8 @@ final class Billing
      *
      * The status transition and the credit are one transaction: an order can never be
      * marked paid without its credits landing, and the credit is keyed on the order id
-     * so a retried callback cannot mint twice.
+     * so a retried callback cannot mint twice. Called inside a transaction, the hooks and
+     * mails wait for its commit.
      *
      * @param Order       $order
      * @param string|null $externalRef The gateway's own reference for the payment
@@ -231,13 +232,15 @@ final class Billing
 
         if ($settled) {
             self::log('paid', $order, $externalRef);
-            // The hook runs before the e-mail, so a slow mail server cannot keep plugins from hearing about the payment.
-            try {
-                CoreServices::dispatcher()->dispatch(new OrderPaid($order->getId(), $order->getUserId(), $order->getCredits()));
-            } finally {
-                Invoices::issueOrQueue($order);
-                Receipts::afterPaid($order);
-            }
+            Db::afterCommit(static function () use ($order): void {
+                // The hook runs before the e-mail, so a slow mail server cannot keep plugins from hearing about the payment.
+                try {
+                    CoreServices::dispatcher()->dispatch(new OrderPaid($order->getId(), $order->getUserId(), $order->getCredits()));
+                } finally {
+                    Invoices::issueOrQueue($order);
+                    Receipts::afterPaid($order);
+                }
+            });
         }
 
         return $settled;

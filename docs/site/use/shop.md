@@ -54,6 +54,7 @@ The shopper picks the options on the product page.
 - **Stock** is counted per row. At 0 the row is out of stock. Leave it blank to not count.
 - **Weight** and **Shipping class** are for the Shipping plugin. Weight is typed in grams, or in
   ounces when **Product weights in** is ounces and pounds.
+- **Price 0** makes a product or an option free. A product with no price at all cannot be bought.
 - Every order takes the stock when it is placed. A shopper cannot order the last unit someone else
   holds. A card order still unpaid after **Hold stock for card payments (minutes)** is cancelled
   and its stock goes back on sale.
@@ -77,9 +78,15 @@ A number beside **Billing** and **Orders** counts the orders waiting to ship, an
 
 To ship an order in parts, open it and use **Ship this order** (**Send another parcel** after the first): set the quantity in **Send now** for each line and add the carrier and tracking. The order stays **Processing** until the last item ships, then becomes **Shipped**. Each parcel keeps its own tracking, which you can edit. **Mark packed** is a note for you; it changes no status and sends no mail. The order page also lists its status history. Orders from before 7.1 have none.
 
+### Orders that cost nothing
+
+When the total is 0, from free products or a 100% coupon, the buyer is asked for no payment method. This counts delivery, fees and tax too, so a free product with paid delivery is paid as usual. The order is **Paid** as soon as it is placed and goes on like any other: stock, mails, downloads and shipping. Its payment method reads **No payment needed**, and it gets a receipt but no invoice. This works with no payment method set up.
+
+To take one back, open it and use **Cancel order**. It shows as **Cancelled** (the list keeps it under the **Refunded** filter), units not shipped go back on sale and the buyer gets the cancelled mail. One buyer can place 20 such orders in 24 hours.
+
 ### Invoices and credit notes
 
-Every paid order gets a numbered invoice, such as `INV-2026-00042`. Each refund gets a credit note, such as `CN-2026-00003`, with its own numbers. Both restart on 1 January. The buyer opens them from the order in their account and from the receipt mail.
+Every paid order that cost something gets a numbered invoice, such as `INV-2026-00042`. Each refund gets a credit note, such as `CN-2026-00003`, with its own numbers. Both restart on 1 January. The buyer opens them from the order in their account and from the receipt mail.
 
 **Settings → Billing → Receipts** turns invoices off and sets the two prefixes. **Billing → Invoices** lists them by type and date, with a CSV download for your accountant. A document is frozen when it is made: later changes to the order or to your business details do not alter it. Orders paid before 7.1 have no invoice.
 

@@ -30,14 +30,18 @@ use mindstellar\user\UserStore;
  * that gives no checkout leaves the order cancelled, never pending. Every order takes its stock at
  * placement, so a short line is refused before the buyer pays. A card order still unpaid after
  * billing_card_hold_minutes is cancelled by a queued job; Billing::HOLDS_STOCK orders wait billing_hold_days.
+ * An order that costs 0 asks no gateway: it is stored as Order::NO_PAYMENT and paid in the same transaction.
  *
  * Fires `cart_checkout_before` ($cart; a listener may read and normalise the extra fields) before the write and `billing_order_placed`
- * ($orderId, $userId) once the gateway has answered.
+ * ($orderId, $userId) once the gateway has answered, or just before `billing_order_paid` for an order that costs 0.
  */
 final class GoodsCheckout
 {
     /** Address fields an order takes, with their longest length: the address book's. line2 may be empty. */
     public const ADDRESS = AddressBook::ADDRESS;
+
+    /** Most orders that cost 0 one buyer may place in 24 hours, as no payment stops a script. */
+    private const FREE_PER_DAY = 20;
 
     private CartPricer $pricer;
 
@@ -54,13 +58,14 @@ final class GoodsCheckout
      *
      * @param array<int,mixed>    $lines   {variant, qty} each
      * @param array<string,mixed> $address ADDRESS keys
+     * @param string              $gatewayId not used when the order costs 0
      * @param string              $note    what the buyer asked of the seller, kept with the order
      * @param string|null         $coupon  the code the buyer entered; the cart filters see CartPricer::coupon() of it
      * @param array<string,mixed> $fields  the buyer's answers to the extra checkout fields, by field id; ids the checkout does not ask for are dropped
      *
      * @return array{order:Order,next:CheckoutIntent}
-     * @throws InvalidException with `/lines/n` (not_buyable, out_of_stock, qty), `/lines` (empty),
-     *                          `/address/<field>`, `/address/id` (unknown), `/shipping_method` (unknown), `/gateway` (unavailable, too_many_open), `/fields/<id>` (required, maxLength),
+     * @throws InvalidException with `/lines/n` (not_buyable, out_of_stock, qty), `/lines` (empty, too_many_free),
+     *                          `/address/<field>`, `/address/id` (unknown), `/shipping_method` (unknown), `/gateway` (required, unavailable, too_many_open), `/fields/<id>` (required, maxLength),
      *                          or `rejected` at a `cart_problems` entry's pointer, with its message
      * @throws \mindstellar\database\DbException
      */
@@ -104,8 +109,11 @@ final class GoodsCheckout
         if ($ships && ($quote->shippingMethods() === array() ? $shippingMethod !== '' : ($chosen === null || $chosen['id'] !== $shippingMethod))) {
             $errors[] = array('pointer' => '/shipping_method', 'code' => 'unknown', 'message' => _m('Choose a delivery method.'));
         }
-        $gateways = self::gateways($quote);
-        if (!isset($gateways[$gatewayId])) {
+        $free     = !$quote->needsPayment();
+        $gateways = $free ? array() : self::gateways($quote);
+        if (!$free && $gatewayId === '') {
+            $errors[] = array('pointer' => '/gateway', 'code' => 'required', 'message' => _m('Choose a payment method.'));
+        } elseif (!$free && !isset($gateways[$gatewayId])) {
             $errors[] = array('pointer' => '/gateway', 'code' => 'unavailable', 'message' => _m('This payment method is not available.'));
         }
         if (isset($gateways[$gatewayId]) && $gatewayId === gateway\OfflineGateway::ID && self::holdsTooMany($userId)) {
@@ -158,18 +166,26 @@ final class GoodsCheckout
         if ($note !== '') {
             $meta['_note'] = $note;
         }
-        $order = Db::transaction(static function () use ($userId, $gatewayId, $quote, $meta): Order {
-            $order = OrderStore::create($userId, $gatewayId, $quote->total(), $quote->currency(), 0, $meta);
+        $order = Db::transaction(static function () use ($userId, $gatewayId, $quote, $meta, $free, $events): Order {
+            if ($free) {
+                self::limitFree($userId);
+            }
+            $order = OrderStore::create($userId, $free ? Order::NO_PAYMENT : $gatewayId, $quote->total(), $quote->currency(), 0, $meta);
             OrderLineStore::add($order->getId(), self::lines($quote));
             self::hold($order->getId(), $quote);
-            if (!in_array($gatewayId, Billing::HOLDS_STOCK, true)) {
+            if ($free) {
+                Db::afterCommit(static fn () => $events->dispatch(new OrderPlaced($order->getId(), $userId)));
+                if (!Billing::markPaid($order)) {
+                    throw new \RuntimeException('free order not settled');
+                }
+            } elseif (!in_array($gatewayId, Billing::HOLDS_STOCK, true)) {
                 Billing::queueCardHold($order->getId());
             }
 
             return $order;
         });
 
-        $intent = Billing::checkout($order);
+        $intent = $free ? CheckoutIntent::redirect(osc_billing_order_return_url($order->getId())) : Billing::checkout($order);
         if ($intent === null) {
             // The buyer never saw this order placed, so no cancel mail goes for it.
             OrderStore::markMailSent($order->getId(), Receipts::MAIL_CANCELLED);
@@ -184,9 +200,27 @@ final class GoodsCheckout
                 trigger_error('Address book: ' . $e->getMessage(), E_USER_WARNING);
             }
         }
+        if ($free) {
+            return array('order' => OrderStore::find($order->getId()) ?? $order, 'next' => $intent);
+        }
         CoreServices::dispatcher()->dispatch(new OrderPlaced($order->getId(), $userId));
 
         return array('order' => $order, 'next' => $intent);
+    }
+
+    /**
+     * Refuse a buyer who placed FREE_PER_DAY free orders in the last 24 hours. The user row is
+     * locked first, so orders sent at once are counted one after the other.
+     *
+     * @throws InvalidException with `/lines` too_many_free
+     * @throws \mindstellar\database\DbException
+     */
+    private static function limitFree(int $userId): void
+    {
+        EntitlementStore::lockSeller($userId);
+        if (OrderStore::countForUser($userId, Order::STATUSES, array(Order::NO_PAYMENT), date('Y-m-d H:i:s', time() - 86400)) >= self::FREE_PER_DAY) {
+            throw new InvalidException('/lines', 'too_many_free', _m('You have placed too many free orders today. Try again tomorrow.'));
+        }
     }
 
     /**
