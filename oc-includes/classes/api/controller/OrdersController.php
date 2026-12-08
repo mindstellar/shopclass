@@ -109,7 +109,7 @@ final class OrdersController
 
     /**
      * `POST account/orders`: price the cart again, write the order and its lines, ask the
-     * gateway how to pay. `next` says where the buyer goes.
+     * gateway how to pay. `next` says where the buyer goes. An order that costs 0 is already paid.
      */
     public function create(ApiCall $call): Response
     {

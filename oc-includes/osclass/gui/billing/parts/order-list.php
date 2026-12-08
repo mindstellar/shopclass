@@ -95,16 +95,16 @@ $documents  = DocumentStore::forOrders(array_map(static fn (Order $o): int => $o
             <td class="oe-num oe-bill-num" data-label="<?php echo osc_esc_html($col['credits']); ?>"><?php echo osc_esc_html(number_format($order->getCredits())); ?></td>
             <?php } ?>
             <td data-label="<?php echo osc_esc_html($col['status']); ?>">
-                <span class="oe-badge oe-bill-badge <?php echo osc_esc_html($order->getStatus()); ?>">
+                <span class="oe-badge oe-bill-badge <?php echo osc_esc_html($order->shownStatus()); ?>">
                     <?php
-                    $word = $statusWords[$order->getStatus()] ?? $order->getStatus();
+                    $word = $statusWords[$order->shownStatus()] ?? $order->shownStatus();
                     if ($order->isGoods() && $order->isPending()) {
                         $word = $order->getGateway() === CashOnDeliveryGateway::ID ? _m('Pay on delivery') : _m('Awaiting payment');
                     }
                     echo osc_esc_html($word); ?>
                 </span>
                 <?php if (Receipts::available($order)) { ?>
-                    <a href="<?php echo osc_esc_html(Receipts::url($order->getId())); ?>"><?php echo osc_esc_html(isset($documents[$order->getId()]) ? _m('Receipt') : _m('Invoice')); ?></a>
+                    <a href="<?php echo osc_esc_html(Receipts::url($order->getId())); ?>"><?php echo osc_esc_html($order->isFree() || isset($documents[$order->getId()]) ? _m('Receipt') : _m('Invoice')); ?></a>
                 <?php } ?>
                 <?php foreach ($documents[$order->getId()] ?? array() as $document) { ?>
                     <a href="<?php echo osc_esc_html(DocumentPage::url($document)); ?>"><?php echo osc_esc_html($document->number); ?></a>

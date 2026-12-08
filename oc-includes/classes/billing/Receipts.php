@@ -518,9 +518,11 @@ final class Receipts
             'from_name' => osc_page_title(),
             'to'        => $vars['email'],
             'to_name'   => $vars['name'],
-            'subject'   => $order->isGoods()
-                ? sprintf(__('Your order %s is paid'), self::number($order))
-                : sprintf(__('Your receipt from %1$s, order #%2$d'), $vars['site'], $order->getId()),
+            'subject'   => match (true) {
+                $order->isFree()  => str_replace('{ORDER_NUMBER}', self::number($order), __('We received your order {ORDER_NUMBER}')),
+                $order->isGoods() => sprintf(__('Your order %s is paid'), self::number($order)),
+                default           => sprintf(__('Your receipt from %1$s, order #%2$d'), $vars['site'], $order->getId()),
+            },
             'body'      => self::emailBody($vars),
         );
 
@@ -650,6 +652,7 @@ final class Receipts
             'wallet'   => osc_billing_credits_enabled() ? osc_billing_wallet_url() : '',
             'business' => self::businessDetails(),
             'refunded' => $order->getStatus() === Order::STATUS_REFUNDED,
+            'free'     => $order->isFree(),
             'to_ship'  => in_array($order->getStatus(), array(Order::STATUS_PAID, Order::STATUS_PROCESSING), true),
             'details'  => $order->isGoods() ? self::details($order) : null,
         ) + self::brand();
@@ -956,7 +959,9 @@ final class Receipts
         $details = $vars['details'];
         $html    = self::greeting($vars)
                    . '<p>' . osc_esc_html(sprintf(__('Thank you for your order from %s.'), $vars['site'])) . '</p>'
-                   . '<p>' . osc_esc_html(sprintf(__('Order %1$s, paid on %2$s by %3$s.'), $vars['label'], $vars['date'], $vars['method'])) . '</p>'
+                   . '<p>' . osc_esc_html(empty($vars['free'])
+                       ? sprintf(__('Order %1$s, paid on %2$s by %3$s.'), $vars['label'], $vars['date'], $vars['method'])
+                       : sprintf(__('Order %1$s, placed on %2$s. No payment was needed.'), $vars['label'], $vars['date'])) . '</p>'
                    . self::linesHtml($details)
                    . self::addressHtml($details);
         if ($details['note'] !== '') {

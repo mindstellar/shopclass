@@ -622,9 +622,11 @@ class CAdminBilling extends AdminSecBaseModel
         if (Billing::refund($order)) {
             osc_add_flash_ok_message(
                 sprintf(
-                    $order->isGoods()
-                        ? _m('Order #%d is recorded as refunded.')
-                        : _m('Order #%d is recorded as refunded and the credits have been taken back'),
+                    match (true) {
+                        $order->isFree()  => _m('Order #%d is cancelled'),
+                        $order->isGoods() => _m('Order #%d is recorded as refunded.'),
+                        default           => _m('Order #%d is recorded as refunded and the credits have been taken back'),
+                    },
                     $order->getId()
                 ),
                 'admin'

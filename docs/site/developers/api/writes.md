@@ -512,6 +512,7 @@ Before checkout a shopper may add `country` (two letters), `state` and `city` (u
 | Field | Detail |
 |---|---|
 | `needs_shipping` | `false` when every line is a download: no address, delivery or cash on delivery. |
+| `needs_payment` | `false` when the total is 0: ask for no payment method and leave `gateway` out of the order. |
 | `free_over` | `{amount, remaining}`: free delivery from this subtotal and what is left to reach it, or `null`. A delivery plugin may set its own. |
 | `taxes[].included` | `true` for tax already in the prices: shown, not added to `total`. |
 | `totals.tax` / `totals.tax_included` | Tax added on top of the prices, and tax already in them. |
@@ -529,15 +530,17 @@ To deliver to a saved address, send only its id: `"address": { "id": "k3v9x2aa" 
 
 The `201` has the order in `data` and where to pay in `next`: `{ "kind": "redirect", "payload": "<url>" }` to send the buyer to, or `{ "kind": "html", "payload": "<markup>" }`, the gateway's own page to print as it is.
 
+An order with a total of 0 needs no `gateway`; one that is sent is ignored. The order comes back `paid` with the gateway `{ "id": "none", "name": "No payment needed" }`, and `next` redirects to the buyer's order page. One the shop takes back has the status `refunded`; show it as cancelled.
+
 | Rule | Detail |
 |---|---|
 | Who | A signed-in user. A guest page token can price a cart but not place one. |
-| Refused | `422` with a pointer: `/lines/n` (`out_of_stock`, `not_buyable`), `/shipping_method` (`unknown`, also when it is missing on a cart that ships; a cart that does not ship needs none), `/gateway` (`unavailable`, `too_many_open`), `/address/<field>` (`required`, `maxLength`). A plugin's problem (a bad coupon, a postcode outside every delivery zone) is `rejected` at its pointer, with its message. Nothing is written. |
+| Refused | `422` with a pointer: `/lines/n` (`out_of_stock`, `not_buyable`), `/shipping_method` (`unknown`, also when it is missing on a cart that ships; a cart that does not ship needs none), `/gateway` (`required`, `unavailable`, `too_many_open`), `/lines` (`empty`, `too_many_free`), `/address/<field>` (`required`, `maxLength`). A plugin's problem (a bad coupon, a postcode outside every delivery zone) is `rejected` at its pointer, with its message. Nothing is written. |
 | `coupon` | Optional, the same rule as on the quote. |
 | `address` | Typed fields within the address book's lengths (`line1` 100, `postcode` 15, `country` two letters). The country decides which of `state` and `postcode` are needed and the postcode's pattern; read `address_format` from `GET /countries`. A phone has 4 to 15 digits, with an optional `+`. `address.id` orders to a saved address and needs `addresses:read`; an id not in your book is `422` on `/address/id`. `address.save: true` also adds the typed address to the book, and needs `addresses:write`; it must pass the book's checks. A key without the scope gets `403 insufficient_scope`. |
 | Included tax | A tax line already in the prices is stored with `amount` 0, `unit` the tax and `included` true, so the lines still add up to `total`. |
 | Retry | Send an `Idempotency-Key`: a repeat gets the first order back and does not ask the gateway again. |
-| Limit | 20 orders an hour per user: `429 rate_limited`. A refused request (`422`) is not counted. |
+| Limit | 20 orders an hour per user: `429 rate_limited`. A refused request (`422`) is not counted. Of orders with a total of 0, 20 in 24 hours: `422` on `/lines`, `too_many_free`. |
 | `status` | `pending`, `paid`, `processing`, `shipped`, `delivered`, `failed`, `refunded`, `cancelled`. `processing` is paid and being prepared, or part sent. |
 | Parcels | `shipments` lists each parcel: `n`, `shipped_at`, `carrier`, `tracking`, `tracking_url` and its `lines` (`line_id`, `title`, `qty`). `packed_at` is when the seller marked the order packed, else `null`. |
 | Lines | `kind` is `item`, `shipping`, `tax`, `discount` or `fee`; a discount's amount is negative. `listing` links the live listing and is `null` once it is gone. |

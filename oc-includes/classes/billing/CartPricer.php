@@ -90,11 +90,13 @@ final class CartPricer
             $listing = $variant === null ? null : ($listings[(int) $variant['fk_i_item_id']] ?? null);
             $unit    = $variant === null ? null : ($variant['i_price'] ?? $listing['i_price'] ?? null);
             $lineCur = $listing === null ? '' : strtoupper((string) ($listing['fk_c_currency_code'] ?? ''));
-            if ($listing === null || !is_numeric($unit) || $lineCur === '') {
+            // A line that costs 0 fits any cart. One with a price needs a known currency, as a guess could charge the wrong amount.
+            $free = self::costsNothing($unit);
+            if ($listing === null || !is_numeric($unit) || ($free ? $currency : $lineCur) === '') {
                 $problems[] = array('line' => $position, 'code' => 'not_buyable');
                 continue;
             }
-            if ($lineCur !== $currency) {
+            if (!$free && $lineCur !== $currency) {
                 $problems[] = array('line' => $position, 'code' => 'not_buyable', 'pointer' => null, 'message' => sprintf(
                     _m('This item is priced in %1$s and your cart is in %2$s. Check out or empty your cart first.'),
                     $lineCur,
@@ -120,7 +122,7 @@ final class CartPricer
                 'options'        => is_array($options) && $options !== array() ? $options : null,
                 'sku'            => isset($variant['s_sku']) && $variant['s_sku'] !== '' ? (string) $variant['s_sku'] : null,
                 'unit'           => $unit,
-                'compare_at'     => is_numeric($variant['i_compare_price'] ?? null) && (int) $variant['i_compare_price'] > $unit ? (int) $variant['i_compare_price'] : null,
+                'compare_at'     => $lineCur === $currency && is_numeric($variant['i_compare_price'] ?? null) && (int) $variant['i_compare_price'] > $unit ? (int) $variant['i_compare_price'] : null,
                 'amount'         => $unit * $qty,
                 'available'      => $available,
                 'stock_left'     => $stock !== null && ($stock < $qty || $stock <= self::LOW_STOCK) ? $stock : null,
@@ -193,6 +195,9 @@ final class CartPricer
         $asked          = $this->events()->dispatch(new CheckoutFields($cart))->fields();
         $cart['fields'] = array_map(static fn (array $f): string => $given[$f['id']] ?? '', array_column($asked, null, 'id'));
 
+        if ($this->paysNothing($cart, $subtotal, $extra)) {
+            $cart['gateway'] = null;
+        }
         $extra['fee'] = $this->fees($cart, $subtotal, $extra);
         $totals       = self::sum($subtotal, $extra);
         $freeOver     = $cart['needs_shipping'] ? $this->freeOver($subtotal, $cart) : null;
@@ -254,8 +259,9 @@ final class CartPricer
     }
 
     /**
-     * The one currency a cart is in: the site currency when a priced line is in it, else the
-     * first priced line's. A line added in another currency is then the one refused.
+     * The one currency a cart is in: the site currency when a line is in it, else the first
+     * line's. Lines that cost 0 count only when no line costs more. A line with a price in
+     * another currency is then the one refused.
      *
      * @param array<int,array{0:int,1:int}>   $wanted   qty and position by variant id
      * @param array<int,array<string,mixed>>  $variants
@@ -264,21 +270,19 @@ final class CartPricer
     private static function cartCurrency(array $wanted, array $variants, array $listings): string
     {
         $site  = strtoupper((string) osc_currency());
-        $first = '';
+        $codes = array('paid' => array(), 'free' => array());
         foreach (array_keys($wanted) as $variantId) {
             $variant = $variants[$variantId] ?? null;
             $listing = $variant === null ? null : ($listings[(int) $variant['fk_i_item_id']] ?? null);
             $code    = $listing === null ? '' : strtoupper((string) ($listing['fk_c_currency_code'] ?? ''));
-            if ($code === '' || !is_numeric($variant['i_price'] ?? $listing['i_price'] ?? null)) {
-                continue;
+            $unit    = $variant['i_price'] ?? $listing['i_price'] ?? null;
+            if ($code !== '' && is_numeric($unit)) {
+                $codes[self::costsNothing($unit) ? 'free' : 'paid'][] = $code;
             }
-            if ($code === $site) {
-                return $site;
-            }
-            $first = $first === '' ? $code : $first;
         }
+        $codes = $codes['paid'] !== array() ? $codes['paid'] : $codes['free'];
 
-        return $first !== '' ? $first : $site;
+        return $codes === array() || in_array($site, $codes, true) ? $site : $codes[0];
     }
 
     /**
@@ -336,6 +340,33 @@ final class CartPricer
         );
 
         return (int) array_sum(array_column($this->fees($cart, (int) ($cart['subtotal'] ?? 0), $extra), 'amount'));
+    }
+
+    /**
+     * Whether a unit price is a price of 0; no price at all is not.
+     *
+     * @param mixed $unit
+     */
+    private static function costsNothing($unit): bool
+    {
+        return is_numeric($unit) && (int) $unit === 0;
+    }
+
+    /**
+     * Whether the cart costs 0 without its payment method's own fee, so the method is not used.
+     * The fees are asked for only when the other lines already come to 0.
+     *
+     * @param array<string,mixed>                          $cart
+     * @param array<string,array<int,array<string,mixed>>> $extra shipping, tax and discount lines
+     */
+    private function paysNothing(array $cart, int $subtotal, array $extra): bool
+    {
+        if ($cart['gateway'] === null || Quote::paymentDue(self::sum($subtotal, $extra)['total'], $cart)) {
+            return false;
+        }
+        $extra['fee'] = $this->fees(array('gateway' => null) + $cart, $subtotal, $extra);
+
+        return !Quote::paymentDue(self::sum($subtotal, $extra)['total'], $cart);
     }
 
     /**

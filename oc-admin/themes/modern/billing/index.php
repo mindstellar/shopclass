@@ -154,7 +154,7 @@ osc_admin_page(array(
             $orderUrl = $base . '&action=order&id=' . $order->getId();
             $cells    = array(
                 'status' => array('render' => static function () use ($order, $statusWords, $partly): void {
-                    osc_admin_status($order->getStatus(), $statusWords[$order->getStatus()] ?? $order->getStatus());
+                    osc_admin_status($order->shownStatus(), $statusWords[$order->shownStatus()] ?? $order->shownStatus());
                     if (isset($partly[$order->getId()])) { ?>
                         <br><span class="text-muted"><?php _e('Partly refunded'); ?></span>
                     <?php }

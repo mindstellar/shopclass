@@ -363,9 +363,9 @@ final class EntitlementStore extends Model
     }
 
     /**
-     * Hold the seller's user row until the transaction ends, so two saves or publishes for
-     * one seller cannot both take the last free slot. Call it inside a transaction, then
-     * count with liveListings(..., true).
+     * Hold a user's row until the transaction ends, so two requests of one seller or buyer cannot
+     * both take the last place under a limit. Call it inside a transaction, then count: listings
+     * with liveListings(..., true), free orders with OrderStore::countForUser().
      */
     public static function lockSeller(int $userId): void
     {

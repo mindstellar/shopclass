@@ -49,6 +49,9 @@ final class Order
     /** The statuses where the money is in: a goods order moves on to processing, shipped and delivered. */
     public const SETTLED = array(self::STATUS_PAID, self::STATUS_PROCESSING, self::STATUS_SHIPPED, self::STATUS_DELIVERED);
 
+    /** Gateway id of an order that cost 0, so it was paid as soon as it was placed. No payment gateway may take it. */
+    public const NO_PAYMENT = 'none';
+
     /** s_meta `_kind` of an order for goods, not credits. */
     public const KIND_GOODS = 'goods';
 
@@ -142,13 +145,33 @@ final class Order
     }
 
     /**
-     * Id of the gateway handling this payment.
+     * Id of the gateway handling this payment, or NO_PAYMENT.
      *
      * @return string
      */
     public function getGateway(): string
     {
         return $this->gateway;
+    }
+
+    /**
+     * The status to show people: a free order taken back reads cancelled, as no money was refunded.
+     *
+     * @return string
+     */
+    public function shownStatus(): string
+    {
+        return $this->isFree() && $this->status === self::STATUS_REFUNDED ? self::STATUS_CANCELLED : $this->status;
+    }
+
+    /**
+     * Whether the order cost 0 and so never had a payment method.
+     *
+     * @return bool
+     */
+    public function isFree(): bool
+    {
+        return $this->gateway === self::NO_PAYMENT;
     }
 
     /**
