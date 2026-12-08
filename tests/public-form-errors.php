@@ -70,7 +70,7 @@ if (!function_exists('osc_item_required_location')) {
         return 'none';
     }
 }
-require_once __DIR__ . '/lib/listing-slot-stubs.php';
+require_once __DIR__ . '/lib/listing-form-stubs.php';
 if (!function_exists('osc_item_place_from_list')) {
     function osc_item_place_from_list(): bool
     {
@@ -274,6 +274,8 @@ foreach ((new ListingValidator())->common($data) as $error) {
 pin('an empty description is required', array('required'), $codes);
 
 harness_section('only places from the list');
+// A site with places at every level; tests/models/listing-form-modes.php covers one without.
+(new ReflectionProperty(\mindstellar\location\PlaceField::class, 'pickable'))->setValue(null, array('country' => true, 'region' => true, 'city' => true));
 $placeData = array(
     'photos' => array(), 'title' => array('en_US' => 'A red car'), 'description' => array('en_US' => 'A long enough text'),
     'catId' => 0, 'price' => null, 'countryId' => null, 'countryName' => '', 'regionId' => null, 'regionName' => '',

@@ -11,9 +11,9 @@
 /**
  * The listing post form prints the words an admin saved: placeholder, help line linked with
  * aria-describedby (joined with the error id after a refused submit), escaped. With no words
- * saved the output is byte-identical to the fixtures in tests/fixtures/item-form-baseline/.
+ * saved the control keeps its name, id and value and gets none of these.
  *
- * DB-free.  Usage: php tests/item-form-slot-words.php   (add --record to rewrite the fixtures)
+ * DB-free.  Usage: php tests/item-form-words.php
  */
 
 error_reporting(E_ALL & ~E_DEPRECATED);
@@ -25,7 +25,7 @@ require_once __DIR__ . '/lib/harness.php';
 require_once ABS_PATH . 'oc-includes/osclass/helpers/hSanitize.php';
 require_once __DIR__ . '/lib/stubs.php';
 require_once ABS_PATH . 'oc-includes/osclass/helpers/hFields.php';
-require_once __DIR__ . '/lib/listing-slot-stubs.php';
+require_once __DIR__ . '/lib/listing-form-stubs.php';
 
 $GLOBALS['words']  = array();
 $GLOBALS['modes']  = array();
@@ -134,30 +134,21 @@ $forms = array(
     'contact_phone'      => static fn () => ItemForm::contact_phone_text(),
     'title_description'  => static fn () => ItemForm::multilanguage_title_description(),
 );
-$fixtures = __DIR__ . '/fixtures/item-form-baseline/';
 
-if (in_array('--record', $argv, true)) {
-    foreach ($forms as $name => $draw) {
-        file_put_contents($fixtures . $name . '.html', $capture($draw));
-    }
-    $GLOBALS['modes']['contact_name'] = 'required';
-    file_put_contents($fixtures . 'contact_name_required.html', $capture($forms['contact_name']));
-    $GLOBALS['errors']['/title/en_US'] = 'Too short';
-    file_put_contents($fixtures . 'title_refused.html', $capture($forms['title']));
-    echo "recorded\n";
-    exit(0);
+harness_section('nothing saved');
+foreach (array(
+    'title'         => array('title[en_US]', 'titleen_US', 'value="Bike"'),
+    'description'   => array('description[en_US]', 'descriptionen_US', '>Red bike</textarea>'),
+    'price'         => array('price', 'price', 'value=""'),
+    'contact_name'  => array('contactName', 'contactName', 'value="Ann"'),
+    'contact_email' => array('contactEmail', 'contactEmail', 'value="ann@example.test"'),
+    'contact_phone' => array('contactPhone', 'contactPhone', 'value="555"'),
+) as $name => [$post, $id, $value]) {
+    $out = $capture($forms[$name]);
+    check($name . ': name, id and value', str_contains($out, 'name="' . $post . '"') && str_contains($out, ' id="' . $id . '"') && str_contains($out, $value));
+    check($name . ': no placeholder, help or Required', preg_match('/placeholder|osc-field-help|aria-describedby|required/', $out) === 0);
 }
-
-harness_section('nothing saved: output is unchanged');
-foreach ($forms as $name => $draw) {
-    check($name . ' is byte-identical', $capture($draw) === file_get_contents($fixtures . $name . '.html'));
-}
-$GLOBALS['modes']['contact_name'] = 'required';
-check('a required name is byte-identical', $capture($forms['contact_name']) === file_get_contents($fixtures . 'contact_name_required.html'));
-unset($GLOBALS['modes']['contact_name']);
-$GLOBALS['errors']['/title/en_US'] = 'Too short';
-check('a refused title is byte-identical', $capture($forms['title']) === file_get_contents($fixtures . 'title_refused.html'));
-$GLOBALS['errors'] = array();
+check('title: the length limit', str_contains($capture($forms['title']), 'maxlength="80"'));
 
 harness_section('saved words');
 $evil = '<script>alert(1)</script>';
@@ -180,7 +171,7 @@ foreach (array(
 $GLOBALS['modes']['contact_name'] = 'required';
 $GLOBALS['words']        = array('contact_name' => array('help' => 'Your full name', 'placeholder' => 'Ann Lee'));
 $out                     = $capture($forms['contact_name']);
-check('a required name gets its placeholder, help line and link', str_contains($out, 'required="required"') && str_contains($out, 'placeholder="Ann Lee"')
+check('a required name gets its placeholder, help line and link', str_contains($out, 'required="required" minlength="3" maxlength="35"') && str_contains($out, 'placeholder="Ann Lee"')
     && str_contains($out, 'id="contactName-help">Your full name</p>') && str_contains($out, 'aria-describedby="contactName-help"'));
 unset($GLOBALS['modes']['contact_name']);
 

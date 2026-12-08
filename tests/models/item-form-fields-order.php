@@ -22,7 +22,7 @@ if (api_admin_isolated(__FILE__)) {
     return;
 }
 
-use mindstellar\form\slot\FormSlotStore;
+use mindstellar\form\FormSettings;
 
 $admin = api_admin_boot('osc_models_item_form_fields_order');
 foreach (array('hSettings', 'hAdminUi', 'hPlugins', 'hWidgets', 'hFields', 'hForms', 'hItems') as $helper) {
@@ -62,14 +62,14 @@ osc_reset_preferences();
 osc_set_preference('language', 'en_US');
 osc_set_preference('enableField#f_price@items', '1');
 osc_set_preference('enableField#images@items', '1');
-_osc_form_slot_listing_declare();
-$store = new FormSlotStore();
+\mindstellar\listing\form\ListingForm::declare();
+$store = new FormSettings();
 View::getInstance()->_exportVariableToView('item', array());
 View::getInstance()->_exportVariableToView('resources', array());
 
 $capture = static function (array $args = array()): string {
     ob_start();
-    osc_item_form_fields(array(), $args);
+    osc_item_form_fields($args);
 
     return (string) ob_get_clean();
 };

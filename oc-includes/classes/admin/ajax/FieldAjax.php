@@ -15,6 +15,7 @@ namespace mindstellar\admin\ajax;
 
 use Field;
 use FieldGroup;
+use mindstellar\admin\ui\RuleText;
 use mindstellar\exception\RefusedException;
 use mindstellar\fields\FieldQuery;
 use mindstellar\fields\FieldService;
@@ -30,8 +31,6 @@ use RuntimeException;
  */
 final class FieldAjax extends AjaxHandler
 {
-    private const CHOICE_TYPES = array('DROPDOWN', 'RADIO');
-
     public function editIframe(): void
     {
         $fieldId = Params::getParamInt('id');
@@ -85,34 +84,21 @@ final class FieldAjax extends AjaxHandler
                 $fieldName = trim((string) (($aMetaNames[osc_language()] ?? '') ?: ($aMetaNames[$currentAdminLocale] ?? '')
                     ?: current(array_filter($aMetaNames))));
 
-                $metaOptions = in_array(Params::getParam('field_type'), self::CHOICE_TYPES, true) ? Params::getParamString('s_options') : '';
-
-                // trim all csv options
-                if (!empty($metaOptions)) {
-                    $tmpValues = explode(',', $metaOptions);
-                    foreach ($tmpValues as $k => $v) {
-                        $tmpValues[$k] = trim($v);
-                    }
-                    $metaOptions = implode(',', $tmpValues);
-                    unset($tmpValues);
-                }
-
-                // A registry type (e.g. EMAIL) stores as a primitive: e_type holds the
-                // primitive and a non-primitive type keeps its real id in s_meta['type'].
-                $chosenType   = Params::getParam('field_type');
-                $storageType  = osc_field_type_storage($chosenType);
-                $realTypeMeta = in_array($chosenType, FieldTypeRegistry::STORAGE_PRIMITIVES, true)
-                    ? '' : $chosenType;
-
                 // Group membership is only touched by the single-group editor, not builder mode.
                 $updateData = array(
                     's_name'       => $fieldName,
-                    'e_type'       => $storageType,
                     's_slug'       => $slug,
                     'b_required'   => Params::getParam('field_required') == '1' ? 1 : 0,
                     'b_searchable' => $searchable,
-                    's_options'    => $metaOptions,
                 );
+                // A registry type (e.g. EMAIL) stores as a primitive: e_type holds the primitive and a
+                // non-primitive type keeps its real id in s_meta['type'].
+                $chosenType = Params::getParamString('field_type');
+                $typeSpec   = osc_field_type($chosenType);
+                if ($typeSpec !== null) {
+                    $updateData['e_type']    = $typeSpec['storage'];
+                    $updateData['s_options'] = $typeSpec['has_options'] ? implode(',', array_map('trim', explode(',', Params::getParamString('s_options')))) : '';
+                }
                 if (!$builderMode) {
                     $groupId = Params::getParamInt('field_group');
                     $updateData['fk_i_group_id'] = $groupId > 0 ? $groupId : null;
@@ -123,7 +109,10 @@ final class FieldAjax extends AjaxHandler
                 if (!$builderMode) {
                     FieldGroup::getInstance()->setFieldSingleGroup(Params::getParamInt('id'), $groupId);
                 }
-                Field::getInstance()->updateJsonMeta(Params::getParamInt('id'), 'type', $realTypeMeta);
+                // An unregistered type (its plugin is off) stays as it is, with its options.
+                if ($typeSpec !== null) {
+                    Field::getInstance()->updateJsonMeta(Params::getParamInt('id'), 'type', in_array($chosenType, FieldTypeRegistry::STORAGE_PRIMITIVES, true) ? '' : $chosenType);
+                }
                 Field::getInstance()->updateJsonMeta(Params::getParamInt('id'), 'b_new_tab', Params::getParam('b_new_tab'));
                 Field::getInstance()->updateJsonMeta(Params::getParamInt('id'), FieldQuery::HIDDEN, Params::getParam(FieldQuery::HIDDEN) === '1' ? 1 : '');
                 Field::getInstance()->updateJsonMeta(Params::getParamInt('id'), 'locale', $metaLocale);
@@ -156,8 +145,7 @@ final class FieldAjax extends AjaxHandler
         if ($error) {
             $result = array('error' => $message);
         } else {
-            $typeSpec = osc_field_type($chosenType);
-            $typeLabel = $typeSpec !== null ? __($typeSpec['label']) : $chosenType;
+            $typeLabel = FieldTypeRegistry::label($chosenType);
             if (!function_exists('cfields_ui_row')) {
                 osc_current_admin_theme_path('fields/ui.php');
             }
@@ -186,7 +174,7 @@ final class FieldAjax extends AjaxHandler
         if ($names === array()) {
             return __('Name for default locale is required.');
         }
-        if (in_array(Params::getParam('field_type'), self::CHOICE_TYPES, true) && trim(Params::getParamString('s_options')) === '') {
+        if (!empty(osc_field_type(Params::getParamString('field_type'))['has_options']) && trim(Params::getParamString('s_options')) === '') {
             return __('Options are required.');
         }
 
@@ -223,8 +211,7 @@ final class FieldAjax extends AjaxHandler
             return;
         }
         $type = Params::getParamString('field_type');
-        $spec = osc_field_type($type);
-        if ($spec === null) {
+        if (osc_field_type($type) === null) {
             AjaxResponse::json(array('error' => 1, 'msg' => __('Unknown field type')));
 
             return;
@@ -245,7 +232,7 @@ final class FieldAjax extends AjaxHandler
             'field_id'   => $fieldId,
             'field_name' => $name,
             'field_type' => $type,
-            'type_label' => __($spec['label']),
+            'type_label' => FieldTypeRegistry::label($type),
         ));
     }
 
@@ -255,14 +242,15 @@ final class FieldAjax extends AjaxHandler
      */
     private static function persistRule(Field $field, int $fieldId): void
     {
+        $known  = RuleText::sentences();
         $saved  = $field->getJsonMetaValue('rules', null, $fieldId);
         $other  = Params::getParamString('rule_other');
-        $rules  = is_array($saved) && in_array($other, array('show_when', 'required_when'), true) && isset($saved[$other]) ? array($other => $saved[$other]) : array();
+        $rules  = is_array($saved) && isset($known[$other], $saved[$other]) ? array($other => $saved[$other]) : array();
         $action = Params::getParamString('rule_action');
         $target = Params::getParamString('rule_field');
         $op     = Params::getParamString('rule_op');
-        if (in_array($action, array('show_when', 'required_when'), true) && preg_match('/^[a-z0-9_-]+$/', $target)) {
-            $cond = array('field' => $target, 'op' => in_array($op, array('eq', 'neq', 'filled', 'gt', 'lt'), true) ? $op : 'eq');
+        if (isset($known[$action]) && preg_match('/^[a-z0-9_-]+$/', $target)) {
+            $cond = array('field' => $target, 'op' => isset(RuleText::ops()[$op]) ? $op : 'eq');
             if ($cond['op'] !== 'filled') {
                 $cond['value'] = Params::getParamString('rule_value');
             }
@@ -277,14 +265,10 @@ final class FieldAjax extends AjaxHandler
      *
      * @param string $typeId the chosen, possibly non-primitive, field type id
      */
-    private static function persistConfig(int $fieldId, mixed $typeId): void
+    private static function persistConfig(int $fieldId, string $typeId): void
     {
-        $spec = osc_field_type($typeId);
-        if ($spec === null || empty($spec['config'])) {
-            return;
-        }
         $field = Field::getInstance();
-        foreach ($spec['config'] as $key) {
+        foreach (osc_field_type($typeId)['config'] ?? array() as $key) {
             // b_new_tab has its own checkbox, saved by the caller.
             if ($key === 'b_new_tab') {
                 continue;

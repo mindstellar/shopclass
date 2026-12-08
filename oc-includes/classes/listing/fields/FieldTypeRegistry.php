@@ -182,6 +182,31 @@ final class FieldTypeRegistry extends Registry
     }
 
     /**
+     * A type's name in the admin's language, or its id when it is not registered. Core's names are
+     * translated here, since they register before a language loads; a plugin translates its own.
+     */
+    public static function label(string $id): string
+    {
+        $label = self::getInstance()->get($id)['label'] ?? $id;
+        $core  = array(
+            'Text'          => __('Text'),
+            'Number'        => __('Number'),
+            'Text area'     => __('Text area'),
+            'Dropdown'      => __('Dropdown'),
+            'Radio buttons' => __('Radio buttons'),
+            'Checkbox'      => __('Checkbox'),
+            'URL'           => __('URL'),
+            'Date'          => __('Date'),
+            'Date range'    => __('Date range'),
+            'Email'         => __('Email'),
+            'Phone'         => __('Phone'),
+            'Autocomplete'  => __('Autocomplete'),
+        );
+
+        return $core[$label] ?? $label;
+    }
+
+    /**
      * The storage primitive a type stores as, or the id itself when unregistered
      * but already a primitive, or 'TEXT' as a last resort.
      *

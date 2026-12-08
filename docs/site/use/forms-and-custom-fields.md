@@ -84,6 +84,9 @@ list only fields in no form or only search filters. Press a field's name to open
 editor; saving updates the row. A field in no form is marked, so you can reuse or
 delete it.
 
+Press **Add field** at the top right to make a field here: type its name and press the type
+you want. It opens in the editor and stays **In no form** until you add it to a form.
+
 ## Listing basics
 
 The built-in form **Listing basics** in **Forms → Manage forms** covers the
@@ -103,6 +106,8 @@ Each word is saved per language. Leave a box empty to use the default. A
 language with no words of its own uses the site language's words.
 
 The words show on the post form and on the admin's Add and Edit listing screen.
+That screen always shows City area and Address, with their standard names, even when they are Off,
+and saves what the admin types there.
 Help text and placeholders reach every theme. Labels need a theme that reads
 them: Storefront does; another theme keeps its own field names. On Location, the
 help text is an extra line under the built-in hint, and the placeholder shows
@@ -137,23 +142,24 @@ sense for that field:
 |---|---|
 | Title, Description, E-mail | Always Required. |
 | Price, Photos, Name, Phone | Required, Optional (the default) or Off. |
-| Location | Required or Optional (the default). Required also asks how much: country, country and region, or country, region and city. **Location field** picks how the form asks for the place: one box that suggests places (default), separate country, region and city boxes, or dropdown lists (the admin form always uses one box; the theme must print the place field). **Only places from the list** refuses a place typed by hand: posters must pick their town or city from the suggestions, in the web form, admin, API and imports. Off by default; turn it on once your theme prints the place field. |
+| Location | Required or Optional (the default). Required also asks how much: country, country and region, or country, region and city. **Location field** picks how the form asks for the place: one box that suggests places (default), separate country, region and city boxes, or dropdown lists (the admin form always uses one box; the theme must print the place field). **Only accept places from the list** refuses a place typed by hand: posters must pick their town or city from the suggestions, in the web form, admin, API and imports. A typed name is still taken where the site has no places to pick. Off by default; turn it on once your theme prints the place field. |
 | City area, Address | Optional (the default) or Off. |
 
 The row shows the choice on each field. Required refuses a listing without the
 field from the web form, the admin, the API and imports. Two exceptions:
 
-- A Required contact name applies only to a listing with no owner, such as a
-  guest's. A signed-in poster's listing takes the account name.
+- A Required contact name applies to every listing with no owner: a guest's, one
+  an admin adds, or an imported one. A listing with an owner takes the account name.
 - A category set to take no price never needs one.
 
-On Location, a city typed by hand counts as given, unless **Only places from the
-list** is on for the Location field.
+On Location, a city typed by hand counts as given, unless **Only accept places
+from the list** is on for the Location field.
 
-**Off** means the post form does not ask for it. A new listing then has no phone,
-and its contact name is saved as "Anonymous" unless it has an owner. Listings
-already posted keep what they hold, and an admin editing one still sees the
-value. Price and Photos Off also hide those on the site, as the old Listings →
+**Off** means the post form does not ask for it, and a value sent anyway, by an old
+theme, the API or an import, is ignored. A new listing then has no phone, and its
+contact name is saved as "Anonymous" unless it has an owner. Listings already
+posted keep what they hold, also after an edit. The admin's Edit listing screen
+shows a stored name or phone read-only. Price and Photos Off also hide those on the site, as the old Listings →
 Settings choice did. Your own settings carry over when you update.
 
 A theme with no phone box cannot collect a Required phone, so posting is
@@ -161,6 +167,12 @@ blocked until the theme prints one.
 
 The photo minimum stays in **Listings → Settings**; it applies while Photos is
 Required.
+
+### In shop mode
+
+A shop has no post form. Words, Required, Optional or Off, and **Only accept places from the list**
+apply to the Add and Edit product screen, the API and imports. A product with no location takes the
+store address. The order of the fields changes nothing, and Width, CSS class and **Location field** are not shown.
 
 ## Field types
 
@@ -201,7 +213,7 @@ Editing a field opens its editor beside the list:
 - **More** holds **Hide from visitors** (for a private answer such as a terms
   checkbox: the poster and admins still see it, the listing page and the public
   API do not; a hidden field cannot also be searchable) and, for a URL field,
-  **Open links in a new tab**. A URL field takes only `http` and `https` addresses.
+  **Tick to open links in new tab**. A URL field takes only `http` and `https` addresses.
 - At the bottom, **Remove from** and the form's name keeps the field for other forms, and
   **Delete this field everywhere** removes it and its saved values.
 
@@ -266,8 +278,8 @@ in the page builder.
 
 **Forms → Submissions** shows what has come in. Its form filter lists only block
 forms, plus any other form that still has submissions, marked *(not used as a
-block)*. **Submissions** is a tab on the Forms screen; it also gets its own entry in
-the Forms menu once a form is a block or a submission exists.
+block)*. The entry shows in the Forms menu once a form is a block or a submission
+exists.
 
 ![The Submissions screen, listing responses to a form with their status and the date received.](../images/forms/forms-submissions.png)
 

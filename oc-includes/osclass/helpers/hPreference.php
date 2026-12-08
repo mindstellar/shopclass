@@ -418,7 +418,7 @@ function osc_reg_user_post()
  */
 function osc_item_contact_name_required(): bool
 {
-    return \mindstellar\form\slot\ListingSlot::required('contact_name');
+    return \mindstellar\listing\form\ListingForm::required('contact_name');
 }
 
 /**
@@ -429,7 +429,7 @@ function osc_item_contact_name_required(): bool
  */
 function osc_item_required_location(): string
 {
-    $rules = \mindstellar\form\slot\ListingSlot::rules('location');
+    $rules = \mindstellar\listing\form\ListingForm::rules('location');
 
     return $rules['mode'] === 'required' ? (string) $rules['level'] : 'none';
 }
@@ -440,7 +440,7 @@ function osc_item_required_location(): string
  */
 function osc_item_place_from_list(): bool
 {
-    return \mindstellar\form\slot\ListingSlot::rules('location')['from_list'] === '1';
+    return \mindstellar\listing\form\ListingForm::rules('location')['from_list'] === '1';
 }
 
 /**
@@ -449,7 +449,7 @@ function osc_item_place_from_list(): bool
  */
 function osc_item_place_style(): string
 {
-    return (string) \mindstellar\form\slot\ListingSlot::rules('location')['place_style'];
+    return (string) \mindstellar\listing\form\ListingForm::rules('location')['place_style'];
 }
 
 /**
@@ -475,7 +475,7 @@ function osc_item_location_required(string $place): bool
  */
 function osc_item_price_required(): bool
 {
-    return \mindstellar\form\slot\ListingSlot::required('price');
+    return \mindstellar\listing\form\ListingForm::required('price');
 }
 
 /**
@@ -486,7 +486,7 @@ function osc_item_price_required(): bool
  */
 function osc_item_photos_min(): int
 {
-    $rules = \mindstellar\form\slot\ListingSlot::rules('photos');
+    $rules = \mindstellar\listing\form\ListingForm::rules('photos');
 
     return $rules['mode'] === 'required' ? (int) $rules['min'] : 0;
 }
@@ -498,7 +498,7 @@ function osc_item_photos_min(): int
  */
 function osc_price_enabled_at_items()
 {
-    return \mindstellar\form\slot\ListingSlot::asked('price');
+    return \mindstellar\listing\form\ListingForm::asked('price');
 }
 
 /**
@@ -508,7 +508,7 @@ function osc_price_enabled_at_items()
  */
 function osc_images_enabled_at_items()
 {
-    return \mindstellar\form\slot\ListingSlot::asked('photos');
+    return \mindstellar\listing\form\ListingForm::asked('photos');
 }
 
 /**

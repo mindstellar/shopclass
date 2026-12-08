@@ -1,5 +1,5 @@
 /*
- * A fake fetch for the Forms screen browser tests. window.__editors maps "action|slot|field|id" to
+ * A fake fetch for the Forms screen browser tests. window.__editors maps "action|builtin|field|id" to
  * editor HTML; window.__replies[action] is the answer to a POST (an object, a string, unset for
  * {ok: "Saved"}, 'reject' for a network failure, or 'hold' to wait for window.__release(answer)). Every POST is logged in window.__posts as {action, body}, every GET in window.__gets as
  * {action, after: the number of POSTs before it}; setJsMessage calls in window.__msgs; script errors in window.__errors.
@@ -37,7 +37,7 @@
         if (action === 'form_preview') {
             return reply('<div class="fb-preview" inert></div>');
         }
-        var key = [action, u.searchParams.get('slot') || '', u.searchParams.get('field') || '', u.searchParams.get('id') || ''].join('|');
+        var key = [action, u.searchParams.get('builtin') || '', u.searchParams.get('field') || '', u.searchParams.get('id') || ''].join('|');
         return reply(window.__editors[key] || '<p>missing editor ' + key + '</p>');
     };
 }());

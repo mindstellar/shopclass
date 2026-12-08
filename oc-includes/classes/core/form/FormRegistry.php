@@ -11,18 +11,18 @@
 
 declare(strict_types=1);
 
-namespace mindstellar\form\slot;
+namespace mindstellar\form;
 
 use InvalidArgumentException;
 use mindstellar\base\Registry;
 use mindstellar\fields\FieldTypeRegistry;
 
 /**
- * The system forms core owns, such as the listing form. Each slot declares its built-in
+ * The system forms core owns, such as the listing form. Each form declares its built-in
  * fields once here; the builder card, the edit panel, the store and the post form all read
  * that one list.
  */
-final class FormSlotRegistry extends Registry
+final class FormRegistry extends Registry
 {
     /** The words an admin may change on a field. */
     public const WORDS = array('label', 'help', 'placeholder');
@@ -31,8 +31,9 @@ final class FormSlotRegistry extends Registry
     public const MODES = array('required', 'optional', 'off');
 
     /**
-     * Add a slot declared by core. Each field needs name, label, group, modes and default; the rest
-     * (words, levels, min, place, sub, width, class, legacy, control: textarea or file for the Preview tab, else a text box) is optional. See ListingSlot for a full spec.
+     * Add a form. Each field needs name, label, group, modes and default; the rest
+     * (words, levels, min, sub, width, class, legacy, choices: rule name => allowed values, the default first, control: textarea or file
+     * for the Preview tab, else a text box) is optional.
      *
      * @param array<string,mixed> $spec
      *
@@ -41,10 +42,10 @@ final class FormSlotRegistry extends Registry
     public function register(string $id, array $spec): void
     {
         if (!self::isValidId($id)) {
-            throw new InvalidArgumentException('FormSlotRegistry: invalid slot id "' . $id . '"');
+            throw new InvalidArgumentException('FormRegistry: invalid form id "' . $id . '"');
         }
         if (isset($this->entries[$id])) {
-            throw new InvalidArgumentException('FormSlotRegistry: slot "' . $id . '" is already registered');
+            throw new InvalidArgumentException('FormRegistry: form "' . $id . '" is already registered');
         }
 
         $fields = array();
@@ -73,7 +74,7 @@ final class FormSlotRegistry extends Registry
     }
 
     /**
-     * One declared field of a slot, or null.
+     * One declared field of a form, or null.
      *
      * @return array<string,mixed>|null
      */

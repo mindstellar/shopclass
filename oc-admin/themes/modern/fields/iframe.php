@@ -17,19 +17,20 @@ if (!defined('OC_ADMIN')) {
 require_once __DIR__ . '/ui.php';
 
 use mindstellar\admin\ui\Field as UiField;
-use mindstellar\form\slot\FormSlotRegistry;
+use mindstellar\admin\ui\RuleText;
+use mindstellar\fields\FieldTypeRegistry;
+use mindstellar\form\FormRegistry;
 
 $field      = (array) __get('field');
 $allFields  = (array) __get('allFields');
 $formCount  = (int) __get('form_count');
 $form       = is_array(__get('form')) ? __get('form') : null;
 $fieldId    = (int) ($field['pk_i_id'] ?? 0);
-$typeId     = (string) ($field['type'] ?? ($field['e_type'] ?? ''));
-$modes      = FormSlotRegistry::modeWords();
+$typeId     = osc_field_resolve_type($field);
+$modes      = FormRegistry::modeWords();
 $required   = !empty($field['b_required']);
 $meta       = !empty($field['s_meta']) ? (array) json_decode((string) $field['s_meta'], true) : array();
 $cfg        = static fn (string $key): string => isset($field[$key]) && !is_array($field[$key]) ? (string) $field[$key] : '';
-$typeLabel  = static fn (string $id): string => osc_field_type($id) !== null ? __(osc_field_type($id)['label']) : $id;
 
 // The types that support each setting, so the pane can show only what the chosen type uses.
 $typesFor = static function (array $keys): array {
@@ -61,18 +62,15 @@ foreach ($allFields as $sibling) {
         $siblings[$sibling['s_slug']] = $sibling['s_name'];
     }
 }
-$ruleOps  = array('eq' => __('is'), 'neq' => __('is not'), 'filled' => __('is filled'), 'gt' => __('is greater than'), 'lt' => __('is less than'));
 $ruleLine = __('Always shown');
 if ($ruleAction !== '' && isset($siblings[$ruleCond['field'] ?? ''])) {
-    $op       = (string) ($ruleCond['op'] ?? 'eq');
-    $when     = trim($siblings[$ruleCond['field']] . ' ' . ($ruleOps[$op] ?? $ruleOps['eq']) . ' ' . ($op === 'filled' ? '' : (string) ($ruleCond['value'] ?? '')));
-    $ruleLine = sprintf($ruleAction === 'show_when' ? __('Shown only when %s') : __('Required only when %s'), $when);
+    $ruleLine = RuleText::line($ruleAction, $ruleCond, (string) $siblings[$ruleCond['field']]);
 }
 $cascadeText = '';
 foreach ((array) ($field['cascade_map'] ?? array()) as $parentValue => $opts) {
     $cascadeText .= $parentValue . ': ' . implode(', ', (array) $opts) . "\n";
 }
-$choiceTypes = array('DROPDOWN', 'RADIO');
+$choiceTypes = array_keys(array_filter(osc_field_types(), static fn (array $spec): bool => $spec['has_options']));
 
 $locales = UiField::siteLocales();
 $open    = UiField::openLocaleOf($locales);
@@ -100,9 +98,10 @@ foreach ($locales as $locale) {
         . cfields_ui_field(__('Name'), cfields_ui_input('fb_name_' . $code, 'meta_s_name[' . $code . ']', (string) $value, array('placeholder' => __('Enter field name'))), '', 'fb_name_' . $code)
         . '</div>';
 }
+// A field whose plugin is off keeps its type, so the list has it too.
 $typeOptions = array();
-foreach (osc_field_types() as $id => $spec) {
-    $typeOptions[$id] = __($spec['label']);
+foreach (array_unique(array_merge(array_keys(osc_field_types()), array($typeId))) as $id) {
+    $typeOptions[$id] = FieldTypeRegistry::label((string) $id);
 }
 $basics .= cfields_ui_field(__('Type'), cfields_ui_select('field_type', 'field_type', $typeOptions, $typeId, array('data-fb-type' => true)), '', 'field_type')
     . cfields_ui_field(
@@ -137,7 +136,7 @@ $body .= cfields_ui_fold(
     '<input type="hidden" name="rule_other" value="' . (isset($rules['show_when'], $rules['required_when']) ? 'show_when' : '') . '">'
     . cfields_ui_field(__('Rule'), cfields_ui_select('cf_rule_action', 'rule_action', array('' => __('Always show'), 'show_when' => __('Show only when…'), 'required_when' => __('Required only when…')), $ruleAction), '', 'cf_rule_action')
     . cfields_ui_field(__('Field to check'), cfields_ui_select('cf_rule_field', 'rule_field', $siblings, (string) ($ruleCond['field'] ?? '')), '', 'cf_rule_field')
-    . cfields_ui_field(__('Condition'), cfields_ui_select('cf_rule_op', 'rule_op', $ruleOps, (string) ($ruleCond['op'] ?? 'eq')), '', 'cf_rule_op')
+    . cfields_ui_field(__('Condition'), cfields_ui_select('cf_rule_op', 'rule_op', RuleText::ops(), (string) ($ruleCond['op'] ?? 'eq')), '', 'cf_rule_op')
     . cfields_ui_field(__('Value'), cfields_ui_input('cf_rule_value', 'rule_value', (string) ($ruleCond['value'] ?? '')), __('Not used for “is filled”.'), 'cf_rule_value')
     . cfields_ui_field(
         __('Cascading options'),
@@ -172,7 +171,7 @@ $body  .= cfields_ui_fold(
     __('More'),
     $hidden ? __('Hidden from visitors') : __('Visible to visitors'),
     cfields_ui_check('b_hidden', __('Hide from visitors'), $hidden, __('The poster and admins still see it.'))
-    . '<div' . $typed(array('URL')) . '>' . cfields_ui_check('b_new_tab', __('Open links in a new tab'), !empty($meta['b_new_tab'])) . '</div>'
+    . '<div' . $typed(array('URL')) . '>' . cfields_ui_check('b_new_tab', __('Tick to open links in new tab'), !empty($meta['b_new_tab'])) . '</div>'
 );
 
 // Danger zone
@@ -187,8 +186,8 @@ if ($fieldId > 0) {
 }
 
 $sub = $form !== null
-    ? sprintf(__('%1$s · in %2$s'), $typeLabel($typeId), (string) $form['s_name'])
-    : $typeLabel($typeId) . ($formCount > 0 ? ' · ' . sprintf(_n('in %d form', 'in %d forms', $formCount), $formCount) : '');
+    ? sprintf(__('%1$s · in %2$s'), FieldTypeRegistry::label($typeId), (string) $form['s_name'])
+    : FieldTypeRegistry::label($typeId) . ($formCount > 0 ? ' · ' . sprintf(_n('in %d form', 'in %d forms', $formCount), $formCount) : '');
 echo '<form class="fb-form" data-fb-editor="field" id="nedit_field_form" action="' . osc_esc_html(osc_admin_base_url(true)) . '" method="post">'
     . '<input type="hidden" name="page" value="ajax"><input type="hidden" name="action" value="field_categories_post">'
     . '<input type="hidden" name="builder" value="1"><input type="hidden" name="id" value="' . $fieldId . '">'

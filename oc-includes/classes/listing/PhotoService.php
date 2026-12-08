@@ -16,6 +16,7 @@ namespace mindstellar\listing;
 use mindstellar\auth\Actor;
 use mindstellar\image\Formats;
 use mindstellar\image\Processor;
+use mindstellar\listing\form\ListingForm;
 use mindstellar\security\Demo;
 use mindstellar\storage\ResourceUploader;
 use mindstellar\utility\DeferredMail;
@@ -370,10 +371,14 @@ final class PhotoService
      *
      * @param array<string,array<int,mixed>> $files a $_FILES entry
      *
-     * @return int[] the photos stored; none when the listing has as many as it may hold
+     * @return int[] the photos stored; none when the listing has as many as it may hold, or Photos is set to Off
      */
     public function add(int $itemId, array $files, Actor $actor): array
     {
+        if (!ListingForm::asked('photos')) {
+            return array();
+        }
+
         return self::cleanUpOnFailure($this, function () use ($itemId, $files, $actor): array {
             $this->prepare($files, self::room($itemId, ListingStore::ownerId($itemId)));
 

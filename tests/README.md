@@ -126,7 +126,8 @@ Tests for the admin and public form screens added in the UI polish work:
 The `*-ui.php` tests drive a real browser.
 
 - They need Chrome or Chromium (`CHROME` picks one), and `npm ci` for `puppeteer-core`.
-  `test_browser()` and `test_puppeteer()` in `lib/harness.php` find them.
+  `test_browser()` and `test_puppeteer()` in `lib/harness.php` find them; a `*.test.mjs` uses
+  `launchChrome()` in `lib/chrome.mjs`.
 - Locally a missing browser skips the test. With `CI` set, it fails instead.
 - Timing tests are listed in `RUN_ALONE` in `run-unit.php`. They run last, one at a time.
 - The Forms screen tests share one page: `lib/forms-browser.php` renders it, and

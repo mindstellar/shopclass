@@ -16,12 +16,19 @@ if (!defined('OC_ADMIN')) {
 // Load with require_once.
 require_once __DIR__ . '/ui.php';
 
-/** Human label for a custom-field type (registry-aware). */
-function cfields_type_label($type): string
-{
-    $spec = osc_field_type((string) $type);
+use mindstellar\fields\FieldTypeRegistry;
 
-    return $spec !== null ? __($spec['label']) : (string) $type;
+/** The names of the forms that hold each field, as field id => form id => name. $forms: pk_i_id, s_name, field_ids. */
+function cfields_forms_by_field(array $forms): array
+{
+    $byField = array();
+    foreach ($forms as $form) {
+        foreach ((array) $form['field_ids'] as $fieldId) {
+            $byField[(int) $fieldId][(int) $form['pk_i_id']] = (string) $form['s_name'];
+        }
+    }
+
+    return $byField;
 }
 
 /** One custom field's row. $alsoIn names the other forms that hold the field. */
@@ -30,15 +37,14 @@ function cfields_field_row(array $field, array $alsoIn = array()): string
     return cfields_ui_row(array(
         'id'   => (int) $field['pk_i_id'],
         'name' => (string) $field['s_name'],
-        'type' => cfields_type_label(osc_field_resolve_type($field)),
+        'type' => FieldTypeRegistry::label(osc_field_resolve_type($field)),
         'mode' => !empty($field['b_required']) ? 'required' : 'optional',
         'sub'  => $alsoIn !== array() ? sprintf(__('Also in %s'), implode(', ', $alsoIn)) : '',
     ));
 }
 
 /**
- * The page head: intro line, search and New form, then the tabs. $current is forms or fields.
- * Only the Forms tab has the New form dialog; on All fields New form links back to it.
+ * The page head: intro line and the tab's main button, then the tabs. $current is forms (search and New form) or fields (Add field).
  */
 function cfields_page_head(string $current, int $formCount, int $fieldCount): void
 {
@@ -47,23 +53,20 @@ function cfields_page_head(string $current, int $formCount, int $fieldCount): vo
     <div class="fb-head">
         <p class="fb-intro"><?php echo osc_esc_html(__("Edit your site's forms: rename or switch off built-in fields, and add your own.")); ?></p>
         <div class="fb-head-actions">
+            <?php if ($current === 'forms') { ?>
             <label class="fb-search"><span class="visually-hidden"><?php _e('Find a field or form'); ?></span>
                 <?php echo cfields_ui_icon('bi-search'); ?>
                 <input type="search" class="form-control form-control-sm" id="fb-search" autocomplete="off" placeholder="<?php echo osc_esc_html(__('Find a field or form')); ?>">
             </label>
-            <?php osc_admin_action_button(array(
-                'label'   => __('New form'),
-                'icon'    => 'bi-plus-lg',
-                'variant' => 'primary',
-                'url'     => $current === 'forms' ? '' : $base,
-                'attrs'   => array('id' => 'add-form-button', 'data-fb-new' => 'form'),
-            )); ?>
+                <?php osc_admin_action_button(array('label' => __('New form'), 'icon' => 'bi-plus-lg', 'variant' => 'primary', 'attrs' => array('id' => 'add-form-button', 'data-fb-new' => 'form')));
+            } else { ?>
+            <div class="fb-add"><?php osc_admin_action_button(array('label' => __('Add field'), 'icon' => 'bi-plus-lg', 'variant' => 'primary', 'attrs' => array('data-fb-add' => '', 'aria-haspopup' => 'dialog', 'aria-expanded' => 'false'))); ?></div>
+            <?php } ?>
         </div>
     </div>
     <?php osc_admin_tab_nav(array(
         array('label' => __('Forms'), 'url' => $base, 'active' => $current === 'forms', 'count' => $formCount),
         array('label' => __('All fields'), 'url' => $base . '&action=fields', 'active' => $current === 'fields', 'count' => $fieldCount),
-        array('label' => __('Submissions'), 'url' => $base . '&action=submissions'),
     ), '', array('aria_label' => __('Forms')));
 }
 
@@ -139,14 +142,14 @@ function cfields_summary_part(string $name, int $fields, int $required, array $c
 
 /**
  * The navigator items for every built-in form, then every custom form, linking to its card on the Forms tab.
- * $forms: pk_i_id, s_name, field_ids, category_ids. $current names the item to mark ("slot-<id>" or "form-<id>"; "" marks none).
+ * $forms: pk_i_id, s_name, field_ids, category_ids. $current names the item to mark ("builtin-<id>" or "form-<id>"; "" marks none).
  */
-function cfields_form_nav_items(array $slots, array $forms, array $catNames, string $current = ''): array
+function cfields_form_nav_items(array $builtins, array $forms, array $catNames, string $current = ''): array
 {
     $base  = osc_admin_base_url(true) . '?page=cfields';
     $items = array();
-    foreach ($slots as $slotId => $spec) {
-        $items[] = array('href' => $base . '#fb-slot-' . $slotId, 'name' => (string) $spec['title'], 'count' => count($spec['fields']), 'current' => $current === 'slot-' . $slotId, 'lock' => true);
+    foreach ($builtins as $builtinId => $spec) {
+        $items[] = array('href' => $base . '#fb-builtin-' . $builtinId, 'name' => (string) $spec['title'], 'count' => count($spec['fields']), 'current' => $current === 'builtin-' . $builtinId, 'lock' => true);
     }
     foreach ($forms as $form) {
         $id      = (string) $form['pk_i_id'];
@@ -158,7 +161,7 @@ function cfields_form_nav_items(array $slots, array $forms, array $catNames, str
 }
 
 /**
- * The navigator: one link per form ($items, see cfields_ui_nav_item), then All fields and Submissions.
+ * The navigator: one link per form ($items, see cfields_ui_nav_item), then All fields.
  * $current is forms or fields; fields marks the All fields link.
  */
 function cfields_nav(array $items, string $current, int $fieldCount): void
@@ -171,8 +174,7 @@ function cfields_nav(array $items, string $current, int $fieldCount): void
                 <?php echo implode('', array_map('cfields_ui_nav_item', $items)); ?>
             </ul>
             <ul class="fb-nav-more">
-                <?php echo cfields_ui_nav_item(array('href' => $base . '&action=fields', 'name' => __('All fields'), 'icon' => 'bi-collection', 'count' => $fieldCount, 'current' => $current === 'fields'))
-                    . cfields_ui_nav_item(array('href' => $base . '&action=submissions', 'name' => __('Submissions'), 'icon' => 'bi-inbox')); ?>
+                <?php echo cfields_ui_nav_item(array('href' => $base . '&action=fields', 'name' => __('All fields'), 'icon' => 'bi-collection', 'count' => $fieldCount, 'current' => $current === 'fields')); ?>
             </ul>
         </nav>
     <?php
@@ -182,16 +184,17 @@ function cfields_nav(array $items, string $current, int $fieldCount): void
  * Everything the scripts read from #fb-config: addresses, the CSRF query, words, and every field for the
  * Add field popover. A reuse entry holds its finished row, so the browser never builds row markup.
  */
-function cfields_config(array $fields, \mindstellar\form\builder\FormMembership $membership, array $catNames): array
+function cfields_config(array $fields, array $forms, array $catNames): array
 {
-    $reuse = array();
+    $byField = cfields_forms_by_field($forms);
+    $reuse   = array();
     foreach ($fields as $f) {
         $id      = (int) $f['pk_i_id'];
         $reuse[] = array(
             'id'   => $id,
             'name' => (string) $f['s_name'],
-            'type' => cfields_type_label(osc_field_resolve_type($f)),
-            'row'  => cfields_field_row($f, $membership->namesOf($id)),
+            'type' => FieldTypeRegistry::label(osc_field_resolve_type($f)),
+            'row'  => cfields_field_row($f, $byField[$id] ?? array()),
         );
     }
 
@@ -199,7 +202,7 @@ function cfields_config(array $fields, \mindstellar\form\builder\FormMembership 
         'base'     => osc_admin_base_url(true),
         'csrf'     => osc_csrf_token_url(),
         'catNames' => (object) $catNames,
-        'forms'    => (object) $membership->names(),
+        'forms'    => (object) array_column($forms, 's_name', 'pk_i_id'),
         'fields'   => $reuse,
         'strings'  => array(
             'ajaxError'  => __('The request failed. Check your connection and try again.'),
@@ -217,8 +220,7 @@ function cfields_config(array $fields, \mindstellar\form\builder\FormMembership 
             'halfWidth'  => __('Half width'),
             'noClass'    => __('no CSS class'),
             'alwaysShown' => __('Always shown'),
-            'shownWhen'  => __('Shown only when %s'),
-            'requiredWhen' => __('Required only when %s'),
+            'rules'      => \mindstellar\admin\ui\RuleText::sentences(),
             'hiddenFromVisitors' => __('Hidden from visitors'),
             'visibleToVisitors'  => __('Visible to visitors'),
             'moved'      => __('Moved to position %1$d of %2$d.'),

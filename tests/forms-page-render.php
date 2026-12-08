@@ -86,7 +86,7 @@ if (!function_exists('_e')) {
 require_once ABS_PATH . 'oc-includes/classes/admin/ui/Field.php';
 require_once ABS_PATH . 'oc-admin/themes/modern/parts/ui.php';
 
-$registry = \mindstellar\form\slot\FormSlotRegistry::getInstance();
+$registry = \mindstellar\form\FormRegistry::getInstance();
 $spec     = static fn (string $title, string $note): array => array(
     'title'   => $title,
     'applies' => 'every category',
@@ -153,18 +153,18 @@ pin('its only other control is the Name box (no copy-another-form choice)', 1, $
 
 harness_section('built-in forms come from the registry');
 pin('one built-in card per registered form, in order, before the custom forms', array('alpha', 'beta', '', '', ''), array_map(
-    static fn ($n) => $n->getAttribute('data-fb-slot'),
+    static fn ($n) => $n->getAttribute('data-fb-builtin'),
     iterator_to_array($x->query('//div[@id="forms-list"]/section'))
 ));
-pin('both built-in cards have the same look', $shape($x, $card('data-fb-slot="alpha"')), $shape($x, $card('data-fb-slot="beta"')));
-pin('each says Built in once', array(array('Built in'), array('Built in')), array($texts($x, './/span[@class="fb-tag"]', $card('data-fb-slot="alpha"')), $texts($x, './/span[@class="fb-tag"]', $card('data-fb-slot="beta"'))));
-pin('each has one list per group, under its heading', array('Main', 'Extra'), $texts($x, './h3[@class="fb-group"][following-sibling::ul[1][@class="fb-rows"]]', $card('data-fb-slot="alpha"')));
+pin('both built-in cards have the same look', $shape($x, $card('data-fb-builtin="alpha"')), $shape($x, $card('data-fb-builtin="beta"')));
+pin('each says Built in once', array(array('Built in'), array('Built in')), array($texts($x, './/span[@class="fb-tag"]', $card('data-fb-builtin="alpha"')), $texts($x, './/span[@class="fb-tag"]', $card('data-fb-builtin="beta"'))));
+pin('each has one list per group, under its heading', array('Main', 'Extra'), $texts($x, './h3[@class="fb-group"][following-sibling::ul[1][@class="fb-rows"]]', $card('data-fb-builtin="alpha"')));
 $ids = array_map(static fn ($n) => $n->getAttribute('id'), iterator_to_array($x->query('//*[@id]')));
 pin('no id repeats', array(), array_keys(array_filter(array_count_values($ids), static fn ($n) => $n > 1)));
-pin('the first card is the current one', 'alpha', $x->query('//section[contains(@class,"is-current")]')->item(0)?->getAttribute('data-fb-slot'));
+pin('the first card is the current one', 'alpha', $x->query('//section[contains(@class,"is-current")]')->item(0)?->getAttribute('data-fb-builtin'));
 
 harness_section('one row look');
-pin('built-in and custom rows have the same shape', $shape($x, $row('data-builtin="note"')), $shape($x, $row('data-field-id="2"')));
+pin('built-in and custom rows have the same shape', $shape($x, $row('data-fb-field="note"')), $shape($x, $row('data-field-id="2"')));
 pin('a custom row has its type and pill', array('Text', 'Optional'), array_merge($texts($x, './/span[@class="fb-type"]', $row('data-field-id="2"')), $texts($x, './/span[contains(@class,"osc-status")]', $row('data-field-id="2"'))));
 pin('a required custom field says Required', array('Required'), $texts($x, './/span[contains(@class,"osc-status")]', $row('data-field-id="1"')));
 pin('a shared field names the other form', array('Also in Boats'), $texts($x, './/span[@class="fb-name"]/small', $row('data-field-id="1"')));
@@ -178,16 +178,17 @@ pin('a form with no categories says so', 'fb-cats is-none', $x->query('.//button
 
 harness_section('summary and navigator');
 pin('summary counts match a custom form', 'Vehicles · 2 fields · 1 required', $texts($x, '//template[@data-fb-summary="form-10"]/p[@class="fb-summary"]')[0] ?? null);
-pin('summary counts match a built-in form', 'Alpha form · 2 fields · 1 required', $texts($x, '//template[@data-fb-summary="slot-alpha"]/p[@class="fb-summary"]')[0] ?? null);
-pin('the pane starts on the first form', 'Alpha form · 2 fields · 1 required', $texts($x, '//*[@data-fb-summary-slot]/p[@class="fb-summary"]')[0] ?? null);
+pin('summary counts match a built-in form', 'Alpha form · 2 fields · 1 required', $texts($x, '//template[@data-fb-summary="builtin-alpha"]/p[@class="fb-summary"]')[0] ?? null);
+pin('the pane starts on the first form', 'Alpha form · 2 fields · 1 required', $texts($x, '//*[@data-fb-summary-host]/p[@class="fb-summary"]')[0] ?? null);
 pin('a form made on this visit has a blank summary with a Change button', 'form', $x->query('//template[@data-fb-summary="form-0"]//button')->item(0)?->getAttribute('data-fb-edit'));
-pin('the navigator has an item for every form', array('#fb-slot-alpha', '#fb-slot-beta', '#fb-form-10', '#fb-form-11', '#fb-form-12'), array_map(static fn ($n) => strstr($n->getAttribute('href'), '#'), iterator_to_array($x->query('//nav//ul[1]//a[@class="fb-nav-item"]'))));
+pin('the navigator has an item for every form', array('#fb-builtin-alpha', '#fb-builtin-beta', '#fb-form-10', '#fb-form-11', '#fb-form-12'), array_map(static fn ($n) => strstr($n->getAttribute('href'), '#'), iterator_to_array($x->query('//nav//ul[1]//a[@class="fb-nav-item"]'))));
 pin('the Forms tab counts built-in and custom forms', array('5'), $texts($x, '//a[@aria-current="page"]/span[contains(@class,"osc-count")]'));
-pin('the tabs are Forms, All fields (with the field count) and Submissions', array('Forms 5', 'All fields 3', 'Submissions'), $texts($x, '//*[contains(@class,"osc-tabnav")]//a'));
-pin('the navigator ends with All fields (the field count) and Submissions', array('All fields 3', 'Submissions'), $texts($x, '//ul[@class="fb-nav-more"]//a'));
-pin('the more links go to the other tabs', array('action=fields', 'action=submissions'), array_map(static fn ($n) => substr($n->getAttribute('href'), strpos($n->getAttribute('href'), 'action=')), iterator_to_array($x->query('//ul[@class="fb-nav-more"]//a'))));
+pin('the tabs are Forms and All fields (with the field count)', array('Forms 5', 'All fields 3'), $texts($x, '//*[contains(@class,"osc-tabnav")]//a'));
+pin('the navigator ends with All fields (the field count)', array('All fields 3'), $texts($x, '//ul[@class="fb-nav-more"]//a'));
+pin('nothing on the page links to Submissions', 0, $x->query('//a[contains(@href,"action=submissions")]')->length);
+pin('the All fields link goes to its tab', 1, $x->query('//ul[@class="fb-nav-more"]//a[contains(@href,"page=cfields&action=fields")]')->length);
 pin('built-in forms have the lock in the navigator and on the card', array(array(1, 1), array(1, 1)), array_map(
-    static fn (string $slot): array => array($x->query('//a[contains(@href,"#fb-slot-' . $slot . '")]//i[contains(@class,"bi-lock-fill")]')->length, $x->query('//section[@data-fb-slot="' . $slot . '"]//span[@class="fb-tag"]/i[contains(@class,"bi-lock-fill")]')->length),
+    static fn (string $form): array => array($x->query('//a[contains(@href,"#fb-builtin-' . $form . '")]//i[contains(@class,"bi-lock-fill")]')->length, $x->query('//section[@data-fb-builtin="' . $form . '"]//span[@class="fb-tag"]/i[contains(@class,"bi-lock-fill")]')->length),
     array('alpha', 'beta')
 ));
 pin('only a form shown nowhere has the warning icon in the navigator', array(array('#fb-form-11'), 0), array(
@@ -203,10 +204,10 @@ pin('one Add field popover is printed in a template, and each Add field button o
 
 harness_section('text');
 pin('the intro line is exact', array("Edit your site's forms: rename or switch off built-in fields, and add your own."), $texts($x, '//p[@class="fb-intro"]'));
-$GLOBALS['prefs']['form_slot_alpha'] = (string) json_encode(array('v' => 1, 'fields' => array('note' => array('locale' => array('en_US' => array('label' => '<b>Memo</b>"x'))))));
+$GLOBALS['prefs']['form_alpha'] = (string) json_encode(array('v' => 1, 'fields' => array('note' => array('locale' => array('en_US' => array('label' => '<b>Memo</b>"x'))))));
 $evil = $page(array($field(1, '<i>Bad</i>"', 'TEXT')), array($form(10, '<u>Form</u>', array(1))), array());
 $ex   = $dom($evil);
-pin('a saved label shows as text', '<b>Memo</b>"x', $texts($ex, '//li[@data-builtin="note"]//span[@class="fb-name"]/b')[0] ?? null);
+pin('a saved label shows as text', '<b>Memo</b>"x', $texts($ex, '//li[@data-fb-field="note"]//span[@class="fb-name"]/b')[0] ?? null);
 pin('field and form names show as text', array('<i>Bad</i>"', '<u>Form</u>'), array($texts($ex, '//li[@data-field-id="1"]//span[@class="fb-name"]/b')[0] ?? null, trim((string) $ex->query('//section[@data-fb-form="10"]//h2/text()')->item(0)?->nodeValue)));
 
 harness_section('scripts');

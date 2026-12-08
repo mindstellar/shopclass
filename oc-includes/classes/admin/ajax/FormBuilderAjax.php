@@ -15,10 +15,10 @@ namespace mindstellar\admin\ajax;
 
 use Category;
 use FieldGroup;
-use mindstellar\form\builder\FormPreview;
+use mindstellar\admin\ui\FormPreview;
 use mindstellar\form\builder\FormService;
-use mindstellar\form\slot\FormSlotRegistry;
-use mindstellar\form\slot\FormSlotStore;
+use mindstellar\form\FormRegistry;
+use mindstellar\form\FormSettings;
 use mindstellar\model\FormSubmission;
 use mindstellar\utility\AjaxResponse;
 use Params;
@@ -131,39 +131,39 @@ final class FormBuilderAjax extends AjaxHandler
     }
 
     /** The edit panel for one built-in field of a system form. */
-    public function slotField(): void
+    public function builtinField(): void
     {
-        $slot  = Params::getParamString('slot');
-        $name  = Params::getParamString('field');
-        $field = FormSlotRegistry::getInstance()->field($slot, $name);
+        $builtin = Params::getParamString('builtin');
+        $name    = Params::getParamString('field');
+        $field   = FormRegistry::getInstance()->field($builtin, $name);
         if ($field === null) {
             echo '<p class="fb-quiet">' . osc_esc_html(__('This field could not be found. Reload and try again.')) . '</p>';
 
             return;
         }
-        $this->controller->_exportVariableToView('slot_id', $slot);
-        $this->controller->_exportVariableToView('slot_field', $field);
-        $store = new FormSlotStore();
-        $this->controller->_exportVariableToView('slot_saved', $store->saved($slot, $name));
-        $this->controller->_exportVariableToView('slot_rules', $store->rules($slot, $name));
-        $this->controller->doView('fields/slot_field.php');
+        $this->controller->_exportVariableToView('builtin_id', $builtin);
+        $this->controller->_exportVariableToView('builtin_field', $field);
+        $settings = new FormSettings();
+        $this->controller->_exportVariableToView('builtin_saved', $settings->saved($builtin, $name));
+        $this->controller->_exportVariableToView('builtin_rules', $settings->rules($builtin, $name));
+        $this->controller->doView('fields/builtin_field.php');
     }
 
     /** Saves the words and the show-this-field choice from that panel in one write; a refused rule saves nothing. */
-    public function slotFieldPost(): void
+    public function builtinFieldPost(): void
     {
-        $slot  = Params::getParamString('slot');
-        $name  = Params::getParamString('field');
-        $store = new FormSlotStore();
-        // Width and class are always sent, and empty resets them; any other rule left empty keeps its saved value.
+        $builtin  = Params::getParamString('builtin');
+        $name     = Params::getParamString('field');
+        $settings = new FormSettings();
+        // An empty width or class resets it; a rule not sent, or any other left empty, keeps its saved value.
         $rules = array();
-        foreach (array_keys($store->rules($slot, $name)) as $rule) {
+        foreach (array_keys($settings->rules($builtin, $name)) as $rule) {
             $value = Params::getParamString($rule);
-            if ($value !== '' || $rule === 'width' || $rule === 'class') {
+            if ($value !== '' || (in_array($rule, array('width', 'class'), true) && Params::existParam($rule))) {
                 $rules[$rule] = $value;
             }
         }
-        $refusal = $store->saveRules($slot, $name, $rules, Params::getParamArray('words'));
+        $refusal = $settings->saveRules($builtin, $name, $rules, Params::getParamArray('words'));
         if ($refusal !== null) {
             AjaxResponse::json(array('error' => $refusal));
 
@@ -172,26 +172,26 @@ final class FormBuilderAjax extends AjaxHandler
         if (!function_exists('cfields_ui_row')) {
             osc_current_admin_theme_path('fields/ui.php');
         }
-        AjaxResponse::json(array('ok' => __('Saved'), 'chip' => cfields_ui_slot_row($slot, $name)));
+        AjaxResponse::json(array('ok' => __('Saved'), 'chip' => cfields_ui_builtin_row($builtin, $name)));
     }
 
     /** The builder posts the built-in fields' whole order after a move. */
-    public function slotOrder(): void
+    public function builtinOrder(): void
     {
         $names   = json_decode(Params::getParamString('order'), true);
         $refusal = is_array($names) && $names === array_filter($names, 'is_string')
-            ? (new FormSlotStore())->saveOrder(Params::getParamString('slot'), $names)
+            ? (new FormSettings())->saveOrder(Params::getParamString('builtin'), $names)
             : __('Invalid request');
         AjaxResponse::json($refusal === null ? array('ok' => __('Saved')) : array('error' => $refusal));
     }
 
-    /** The Preview tab of a custom form (form) or a built-in form (slot); on is the field to outline. */
+    /** The Preview tab of a custom form (form) or a built-in form (builtin); on is the field to outline. */
     public function preview(): void
     {
-        $slot    = Params::getParamString('slot');
+        $builtin = Params::getParamString('builtin');
         $on      = Params::getParamString('on');
         $preview = new FormPreview();
-        echo $slot !== '' ? $preview->slot($slot, $on) : $preview->custom(Params::getParamInt('form'), $on);
+        echo $builtin !== '' ? $preview->builtin($builtin, $on) : $preview->custom(Params::getParamInt('form'), $on);
     }
 
     /** Gathers fields that sit on categories but in no form into forms. Reversible. */

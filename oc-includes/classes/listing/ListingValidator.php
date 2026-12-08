@@ -15,7 +15,7 @@ namespace mindstellar\listing;
 
 use mindstellar\exception\InvalidException;
 use mindstellar\form\builder\FieldValidator;
-use mindstellar\form\slot\ListingSlot;
+use mindstellar\listing\form\ListingForm;
 use mindstellar\location\LocationQuery;
 use mindstellar\location\LocationService;
 use mindstellar\location\PlaceField;
@@ -207,7 +207,7 @@ final class ListingValidator
         }
         // Checked after Sanitize::phone() has reduced the input to digits and a leading
         // plus, so this is the format of what would be stored, not of what was typed.
-        if ((string) ($aItem['contactPhone'] ?? '') === '' && ListingSlot::required('contact_phone')) {
+        if ((string) ($aItem['contactPhone'] ?? '') === '' && ListingForm::required('contact_phone')) {
             $errors[] = self::entry('/contact_phone', 'required', _m('Add a phone number.'));
         } elseif (!osc_validate_phone((string)($aItem['contactPhone'] ?? ''), 4)) {
             $errors[] = self::entry('/contact_phone', 'invalid', _m('Phone invalid.'));
@@ -299,7 +299,8 @@ final class ListingValidator
 
     /**
      * unlistedPlace(), then a refusal when the picked city is not under the picked region or
-     * country, or the picked city or region is switched off.
+     * country, or the picked city or region is switched off. A name typed at a level the site has
+     * no places for is taken, as there is nothing to pick.
      *
      * @param array<string,mixed> $aItem the prepared listing data
      *
@@ -307,6 +308,11 @@ final class ListingValidator
      */
     private static function notOnTheList(array $aItem, bool $import): array
     {
+        foreach (array('city', 'region', 'country') as $level) {
+            if (trim((string) ($aItem[$level . 'Name'] ?? '')) !== '' && trim((string) ($aItem[$level . 'Id'] ?? '')) === '' && !PlaceField::canPick($level)) {
+                $aItem[$level . 'Name'] = '';
+            }
+        }
         $errors = self::unlistedPlace($aItem, osc_item_required_location(), $import);
         if ($errors !== array()) {
             return $errors;

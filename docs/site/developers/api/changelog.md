@@ -79,8 +79,9 @@ None.
 
 Added to v1 on 2026-12-07.
 
-- `GET /forms/listing` returns the post form's built-in fields in the admin's order, each with its label, help, placeholder and mode (`required`, `optional` or `off`), plus `min` for photos and `level` for location. `GET /` links it as `listing_form`.
-- `GET /forms/listing` also returns each field's `width` (`full` or `half`) and `class` (CSS class names).
+- `GET /forms/listing` returns the post form's built-in fields in the admin's order, each with its label, help, placeholder and mode (`required`, `optional` or `off`), plus `min` for photos, and `level` and `from_list` (`true` when a place typed by hand is refused) for location. `GET /` links it as `listing_form`.
+- A listing write ignores a member for a field that is `off`, and an edit keeps the stored value.
+- While photos are `off`, `POST /photos` and `POST /listings/{id}/photos` answer `422` on `/photo`.
 
 ### v1: category pictures
 
@@ -98,7 +99,7 @@ Added to v1 on 2026-11-12.
 
 Added to v1 on 2026-11-12.
 
-- New field error code `not_listed`: with "Only places from the list" on, a listing write that sends a typed `city`, `region` or `country` that is not one of the site's places is refused on that pointer. An edit that sends no place member is not checked.
+- New field error code `not_listed`: with "Only accept places from the list" on, a listing write that sends a typed `city`, `region` or `country` that is not one of the site's places is refused on that pointer. An edit that sends no place member is not checked.
 - A listing write that sends only `city_id` gets the city's region and country.
 
 ### v1: order parcels

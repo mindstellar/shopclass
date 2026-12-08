@@ -2251,79 +2251,14 @@ function _osc_item_adjacent(string $direction, ?int $itemId): array
 }
 
 /**
- * Declare the listing form's built-in fields once, on init (after translations load).
- */
-function _osc_form_slot_listing_declare(): void
-{
-    \mindstellar\form\slot\ListingSlot::declare();
-}
-
-/**
- * How a built-in listing field is shown on the post form: 'required', 'optional' or 'off'.
+ * Print the post form: each group in a fieldset with its legend, the fields in the admin's order.
+ * Custom and plugin fields print once, right after Description.
  *
- * @param string $name Field name, as for osc_item_form_label()
- */
-function osc_item_form_mode(string $name): string
-{
-    return \mindstellar\form\slot\ListingSlot::mode($name);
-}
-
-/**
- * The label of a built-in listing field: the admin's word, else $default, else the declared label.
- * Plain text; the caller escapes it.
- *
- * @param string $name    Field name: title, description, price, photos, location, city_area, address, contact_name, contact_email or contact_phone
- * @param string $default The label the caller would show otherwise
- */
-function osc_item_form_label(string $name, string $default = ''): string
-{
-    return \mindstellar\form\slot\ListingFormPrinter::label($name, $default);
-}
-
-/**
- * The help text an admin set under a built-in listing field, or ''. Plain text; the caller escapes it.
- *
- * @param string $name Field name, as for osc_item_form_label()
- */
-function osc_item_form_help(string $name): string
-{
-    return \mindstellar\form\slot\ListingFormPrinter::words($name)['help'];
-}
-
-/**
- * The placeholder an admin set for a built-in listing field, or ''. Plain text; the caller escapes it.
- *
- * @param string $name Field name, as for osc_item_form_label()
- */
-function osc_item_form_placeholder(string $name): string
-{
-    return \mindstellar\form\slot\ListingFormPrinter::words($name)['placeholder'];
-}
-
-/**
- * Print one built-in listing field of the post form: its label, a Required mark when it is
- * Required, and the control with the admin's help and any error. Prints nothing when it is Off.
- *
- * @param string              $name Field name, as for osc_item_form_label()
  * @param array<string,mixed> $args class, label_class, req_class, hint_class, item (the row being edited)
  *
  * @since 7.2.0
  */
-function osc_item_form_field(string $name, array $args = array()): void
+function osc_item_form_fields(array $args = array()): void
 {
-    \mindstellar\form\slot\ListingFormPrinter::field($name, $args);
-}
-
-/**
- * Print the post form: each group in a fieldset with its legend, the fields in the admin's order.
- * Custom and plugin fields print once, right after Description.
- *
- * @param string[]            $names Not used; kept so existing theme calls still work
- * @param array<string,mixed> $args  As for osc_item_form_field()
- *
- * @since 7.2.0
- */
-function osc_item_form_fields(array $names = array(), array $args = array()): void
-{
-    \mindstellar\form\slot\ListingFormPrinter::fields($args);
+    \mindstellar\listing\form\ListingFormPrinter::fields($args);
 }

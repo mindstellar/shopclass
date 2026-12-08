@@ -1,17 +1,8 @@
 // A small Forms page in headless Chrome with the real forms.js and forms-list.js. A fake fetch records
-// each post and answers with the reply a test sets in window.replies. Skips when no Chrome or puppeteer-core.
-import { readdirSync, existsSync } from 'node:fs';
-import { homedir } from 'node:os';
-import { pathToFileURL } from 'node:url';
+// each post and answers with the reply a test sets in window.replies.
+import { launchChrome } from './chrome.mjs';
 
 const root = new URL('../../', import.meta.url).pathname;
-const chrome = ['/opt/google/chrome/chrome', '/usr/bin/google-chrome', '/usr/bin/chromium'].find(existsSync);
-
-async function puppeteer() {
-  const npx = homedir() + '/.npm/_npx';
-  const dir = existsSync(npx) ? readdirSync(npx).map((d) => `${npx}/${d}/node_modules/puppeteer-core/lib/puppeteer/puppeteer-core.js`).find(existsSync) : null;
-  return dir ? import(pathToFileURL(dir).href) : null;
-}
 
 const row = (attr, name, sub = '') => `<li class="fb-row" ${attr}><button type="button" class="fb-grip" aria-label="Reorder ${name}"></button>`
   + `<button type="button" class="fb-open" aria-expanded="false"><span class="fb-name"><b>${name}</b>${sub ? `<small>${sub}</small>` : ''}</span></button></li>`;
@@ -32,21 +23,21 @@ export const tree = (ticked = []) => `<div class="fb-tree"><div class="fb-tree-t
 export const page = (extra = '') => `<!doctype html><meta charset="utf-8"><body>
 <input type="search" id="fb-search">
 <nav class="fb-nav"><ul>
-<li><a class="fb-nav-item" href="#fb-slot-listing" aria-current="true"><span class="fb-nav-name">Listing basics</span><span class="osc-count">5</span></a></li>
+<li><a class="fb-nav-item" href="#fb-builtin-listing" aria-current="true"><span class="fb-nav-name">Listing basics</span><span class="osc-count">5</span></a></li>
 <li><a class="fb-nav-item" href="#fb-form-3"><span class="fb-nav-name">Vehicle details</span><span class="osc-count">2</span></a></li>
 <li><a class="fb-nav-item" href="#fb-form-4"><span class="fb-nav-name">Property details</span><span class="osc-count">1</span></a></li>
 </ul></nav>
 <nav class="osc-tabnav-scroll"><ul class="osc-tabnav"><li><a href="#" aria-current="page">Forms <span class="osc-count">3</span></a></li></ul></nav>
 <div id="forms-list">
-<section class="fb-card is-current" data-fb-slot="listing">${head('Listing basics', 5)}
-<ul class="fb-rows" data-fb-slot="listing" data-fb-group="general">${row('data-fb-slot="listing" data-builtin="title"', 'Title')}${row('data-fb-slot="listing" data-builtin="description"', 'Description')}${row('data-fb-slot="listing" data-builtin="price"', 'Price')}</ul>
-<ul class="fb-rows" data-fb-slot="listing" data-fb-group="contact">${row('data-fb-slot="listing" data-builtin="email"', 'E-mail')}${row('data-fb-slot="listing" data-builtin="phone"', 'Phone')}</ul></section>
+<section class="fb-card is-current" data-fb-builtin="listing">${head('Listing basics', 5)}
+<ul class="fb-rows" data-fb-builtin="listing" data-fb-group="general">${row('data-fb-builtin="listing" data-fb-field="title"', 'Title')}${row('data-fb-builtin="listing" data-fb-field="description"', 'Description')}${row('data-fb-builtin="listing" data-fb-field="price"', 'Price')}</ul>
+<ul class="fb-rows" data-fb-builtin="listing" data-fb-group="contact">${row('data-fb-builtin="listing" data-fb-field="email"', 'E-mail')}${row('data-fb-builtin="listing" data-fb-field="phone"', 'Phone')}</ul></section>
 ${form(3, 'Vehicle details', [[11, 'Make'], [12, 'Model']])}
 ${form(4, 'Property details', [[13, 'Bedrooms']])}
 </div>
 <template id="fb-tpl-card"><section class="fb-card" data-fb-form="__id__">${head('__name__', 0, actions)}<button type="button" class="fb-cats is-none" data-fb-edit="form"><span class="fb-cats-names"></span><span class="fb-cats-more"></span></button><ul class="fb-rows" id="fb-rows-__id__" data-fb-form="__id__"></ul>${add.replace('</div></div>', '</div><p class="fb-quiet">No fields yet.</p></div>')}</section></template>
-<aside id="fb-pane"><div data-fb-summary-slot></div></aside>
-<template data-fb-summary="slot-listing"><p class="fb-summary">Listing basics</p></template>
+<aside id="fb-pane"><div data-fb-summary-host></div></aside>
+<template data-fb-summary="builtin-listing"><p class="fb-summary">Listing basics</p></template>
 <template data-fb-summary="form-3"><p class="fb-summary">Vehicle details</p></template>
 <template data-fb-summary="form-4"><p class="fb-summary">Property details</p></template>
 <template data-fb-summary="form-0"><p class="fb-summary"></p><section class="fb-sec"><button type="button" data-fb-edit="form" data-fb-form="0">Change</button></section></template>
@@ -89,11 +80,9 @@ window.fetch = (url, opts) => {
 document.addEventListener('click', (e) => { const b = e.target.closest('[data-fb-edit], .fb-open'); if (b) { window.edited.push(b.matches('.fb-open') ? 'row-' + b.closest('.fb-row').getAttribute('data-field-id') : b.closest('.fb-card').getAttribute('data-fb-form')); } });
 </script></body>`;
 
-// Runs fn({ page, posts, wait }) on the fixture, or reports a skip.
+// Runs fn({ tab, posts }) on the fixture.
 export async function withPage(fn, { storage = null } = {}) {
-  const pp = await puppeteer();
-  if (!pp || !chrome) { console.log('  (skipped: no Chrome or puppeteer-core)'); return false; }
-  const browser = await pp.default.launch({ executablePath: chrome, headless: true, args: ['--no-sandbox'] });
+  const browser = await launchChrome();
   try {
     const tab = await browser.newPage();
     await tab.setRequestInterception(true);
@@ -112,9 +101,10 @@ export async function withPage(fn, { storage = null } = {}) {
       const announce = forms.announce;
       forms.announce = (m) => { window.said.push(m); announce(m); };
     });
-    await tab.addScriptTag({ path: root + 'oc-admin/themes/modern/js/forms-list.js' });
+    for (const js of ['forms-add.js', 'forms-list.js']) {
+      await tab.addScriptTag({ path: root + 'oc-admin/themes/modern/js/' + js });
+    }
     const posts = async (n) => { await tab.waitForFunction((k) => window.posts.length >= k, { timeout: 3000 }, n); return tab.evaluate(() => window.posts); };
     await fn({ tab, posts });
   } finally { await browser.close(); }
-  return true;
 }

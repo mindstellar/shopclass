@@ -216,6 +216,8 @@ foreach (array(
     'moderate_items'    => '-1',
     'moderate_comments' => '-1',
     'items_wait_time'   => '0',
+    'enableField#f_price@items' => '1',
+    'enableField#images@items'  => '1',
     'numImages@items'   => '3',
     'maxSizeKb'         => '2048',
     'allowedExt'        => 'png,gif,jpg,jpeg,webp',

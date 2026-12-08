@@ -21,7 +21,7 @@ use mindstellar\exception\ForbiddenException;
 use mindstellar\exception\InvalidException;
 use mindstellar\exception\RefusedException;
 use mindstellar\fields\FieldQuery;
-use mindstellar\form\slot\ListingSlot;
+use mindstellar\listing\form\ListingForm;
 use mindstellar\location\LocationService;
 use mindstellar\moderation\ListingApproval;
 use mindstellar\security\ActionThrottle;
@@ -83,6 +83,7 @@ final class ListingService
     public function create(array $data, Actor $actor, bool $import = false): SavedListing
     {
         $this->mayPost($actor, (string) ($data['contactEmail'] ?? ''));
+        $data = self::withoutPhotosOff($data);
         // A post refused for coming too soon resizes no photo.
         $tooSoon = ListingPolicy::postingTooSoon($actor);
         $files   = $tooSoon || empty($data['photos']['error']) ? null : $data['photos'];
@@ -142,6 +143,7 @@ final class ListingService
      */
     public function update(array $data, Actor $actor, bool $import = false, bool $matchSecret = true, ?callable $then = null): SavedListing
     {
+        $data = self::withoutPhotosOff($data);
         // An edit whose secret does not match resizes no photo.
         $files = empty($data['photos']['error']) ? null : $data['photos'];
         $id    = (int) ($data['idItem'] ?? 0);
@@ -875,7 +877,7 @@ final class ListingService
         // Check status
         $active = $aItem['active'];
 
-        $aItem                 = $this->sanitize($aItem);
+        $aItem                 = $this->sanitize($aItem, $actor, $import);
         $aItem['contactName']  = trim($this->sanitize->string($aItem['contactName']));
         $aItem['contactEmail'] = $this->sanitize->email($aItem['contactEmail']);
         $aItem['cityArea']     = $aItem['cityArea'] ? self::place($aItem['cityArea']) : '';
@@ -893,12 +895,10 @@ final class ListingService
         if (!osc_validate_max($aItem['contactName'], 35)) {
             $errors[] = ListingValidator::entry('/contact_name', 'too_long', _m('Name too long.'));
         }
-        if (!osc_validate_email($aItem['contactEmail'])) {
-            $errors[] = ListingValidator::entry('/contact_email', 'invalid', $aItem['contactEmail'] === '' ? _m('Add a contact e-mail.') : _m('Email invalid.'));
-        }
         // The name already has its tighter cap above.
         $errors = array_merge(
             $errors,
+            self::badEmail($aItem['contactEmail']),
             $this->validator->contactWidths(array('contactEmail' => $aItem['contactEmail'])),
             $this->validator->common($aItem, $notices, !$storePlace, $import)
         );
@@ -1101,7 +1101,7 @@ final class ListingService
         $aItem           = osc_apply_filter('item_edit_prepare_data', $aItem);
         $aItem['idItem'] = (int) $aItem['idItem'];
 
-        $aItem             = $this->sanitize($aItem);
+        $aItem             = $this->sanitize($aItem, $actor, $import);
         $aItem['cityArea'] = self::place($aItem['cityArea']);
         $aItem['address']  = self::place($aItem['address']);
 
@@ -1110,16 +1110,18 @@ final class ListingService
             self::ownerErrors($aItem, $actor, $aItem['idItem']),
             $this->validator->common($aItem, $notices, !$storePlace && empty($aItem[ListingValidator::PLACE_KEPT]), $import)
         );
-        // Only an admin editing a listing with no owner writes the contact name and e-mail.
+        // Only an admin editing a listing with no owner writes the contact name and e-mail. What the listing already had is not refused.
         if ($actor->isAdmin() && !$aItem['userId']) {
-            $aItem['contactEmail'] = $this->sanitize->email($aItem['contactEmail']);
-            $errors                = array_merge($errors, $this->validator->contactWidths($aItem));
-            if (!osc_validate_email($aItem['contactEmail'])) {
-                $errors[] = ListingValidator::entry('/contact_email', 'invalid', $aItem['contactEmail'] === '' ? _m('Add a contact e-mail.') : _m('Email invalid.'));
+            $stored = ListingStore::find($aItem['idItem'], array('s_contact_name', 's_contact_email'));
+            $kept   = static fn (string $key, string $column): bool => $stored !== null && trim((string) $aItem[$key]) === trim((string) $stored[$column]);
+            if (!$kept('contactEmail', 's_contact_email')) {
+                $aItem['contactEmail'] = $this->sanitize->email($aItem['contactEmail']);
+                $errors                = array_merge($errors, self::badEmail($aItem['contactEmail']));
             }
-            if (!osc_validate_text((string) $aItem['contactName'], 3)) {
+            if (!osc_validate_text((string) $aItem['contactName'], 3) && !$kept('contactName', 's_contact_name')) {
                 $errors = array_merge($errors, self::missingName($aItem));
             }
+            $errors = array_merge($errors, $this->validator->contactWidths($aItem));
         }
 
         [$meta, $metaErrors] = $this->customFields($aItem);
@@ -1164,9 +1166,9 @@ final class ListingService
         $locationManager   = \ItemLocation::getInstance();
         $old_item_location = ListingStore::location($aItem['idItem'], true);
         $old_item_location = $old_item_location === null ? false : Db::stringifyRow($old_item_location);
-        // A field set to Off is not on the post form, so a poster's edit keeps what the listing had.
+        // An edit keeps what the listing had in a field set to Off.
         foreach (array('city_area' => 's_city_area', 'address' => 's_address') as $field => $column) {
-            if (!$actor->isAdmin() && is_array($old_item_location) && !ListingSlot::asked($field)) {
+            if (is_array($old_item_location) && !self::takesPlace($field, $actor, $import)) {
                 $location[$column] = $old_item_location[$column] ?? null;
             }
         }
@@ -1190,7 +1192,10 @@ final class ListingService
             $aItem['userId'] = null;
         }
 
-        if (empty($aItem['price'])) {
+        if (!self::takesPrice($aItem, $actor)) {
+            $aItem['price']    = $old_item['i_price'] ?? null;
+            $aItem['currency'] = $old_item['fk_c_currency_code'] ?? null;
+        } elseif (empty($aItem['price'])) {
             $aItem['currency'] = null;
         }
 
@@ -1201,7 +1206,7 @@ final class ListingService
             'fk_c_currency_code' => $aItem['currency'],
             'b_show_email'       => $aItem['showEmail'],
         );
-        if (ListingSlot::asked('contact_phone')) {
+        if (ListingForm::asked('contact_phone')) {
             $aUpdate['s_contact_phone'] = $aItem['contactPhone'];
         }
 
@@ -1214,7 +1219,7 @@ final class ListingService
             }
             $aUpdate['fk_i_user_id']    = $aItem['userId'];
             $aUpdate['s_contact_email'] = $aItem['contactEmail'];
-            if (ListingSlot::contactNameKept(!empty($aItem['userId']))) {
+            if (ListingForm::contactNameKept(!empty($aItem['userId']))) {
                 $aUpdate['s_contact_name'] = $aItem['contactName'];
             }
         } else {
@@ -1361,20 +1366,60 @@ final class ListingService
      */
     private static function missingName(array $aItem): array
     {
-        return ListingSlot::contactNameRequired(!empty($aItem['userId']))
+        return ListingForm::contactNameRequired(!empty($aItem['userId']))
             ? array(ListingValidator::entry('/contact_name', 'required', _m('Add your name.')))
             : array();
     }
 
     /**
-     * The sanitising a new listing and an edit share: titles, price and phone, and the
-     * contact values of a field set to Off.
+     * The refusal for a contact e-mail that is empty or not one.
+     *
+     * @return list<array{pointer:string,code:string,message:string}>
+     */
+    private static function badEmail(string $email): array
+    {
+        return osc_validate_email($email)
+            ? array()
+            : array(ListingValidator::entry('/contact_email', 'invalid', $email === '' ? _m('Add a contact e-mail.') : _m('Email invalid.')));
+    }
+
+    /** Whether a save takes City area or Address: an admin's own always does, else only when the field is asked. */
+    private static function takesPlace(string $field, Actor $actor, bool $import): bool
+    {
+        return ($actor->isAdmin() && !$import) || ListingForm::asked($field);
+    }
+
+    /**
+     * Whether a save takes the price it gives. With Price set to Off only an admin's product does, as it sells at the listing price.
+     *
+     * @param array<string,mixed> $aItem
+     */
+    private static function takesPrice(array $aItem, Actor $actor): bool
+    {
+        return ListingForm::asked('price') || ($actor->isAdmin() && is_array($aItem['product'] ?? null) && $aItem['price'] !== null);
+    }
+
+    /**
+     * The data without its photos while Photos is set to Off.
+     *
+     * @param array<string,mixed> $data
+     *
+     * @return array<string,mixed>
+     */
+    private static function withoutPhotosOff(array $data): array
+    {
+        return ListingForm::asked('photos') ? $data : array('photos' => array()) + $data;
+    }
+
+    /**
+     * The sanitising a new listing and an edit share: titles, price and phone. What was posted for
+     * a field set to Off is dropped; an edit keeps the stored value.
      *
      * @param array<string,mixed> $aItem
      *
      * @return array<string,mixed>
      */
-    private function sanitize(array $aItem): array
+    private function sanitize(array $aItem, Actor $actor, bool $import): array
     {
         foreach ($aItem['title'] as $key => $value) {
             $aItem['title'][$key] = $this->sanitize->title($value);
@@ -1383,11 +1428,18 @@ final class ListingService
             $aItem['price'] = $this->sanitize->price($aItem['price']);
         }
         $aItem['contactPhone'] = $this->sanitize->phone($aItem['contactPhone']);
-        // A field set to Off is not asked, so what was posted for it is dropped; an edit keeps the stored value.
-        if (!ListingSlot::asked('contact_phone')) {
+        foreach (array('city_area' => 'cityArea', 'address' => 'address') as $field => $key) {
+            if (!self::takesPlace($field, $actor, $import)) {
+                $aItem[$key] = '';
+            }
+        }
+        if (!self::takesPrice($aItem, $actor)) {
+            $aItem['price'] = null;
+        }
+        if (!ListingForm::asked('contact_phone')) {
             $aItem['contactPhone'] = '';
         }
-        if (!ListingSlot::contactNameKept(!empty($aItem['userId']))) {
+        if (!ListingForm::contactNameKept(!empty($aItem['userId']))) {
             $aItem['contactName'] = '';
         }
         if ($aItem['price'] === null) {

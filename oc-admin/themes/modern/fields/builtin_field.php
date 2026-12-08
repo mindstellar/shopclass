@@ -12,21 +12,23 @@ if (!defined('OC_ADMIN')) {
  * SPDX-License-Identifier: GPL-3.0-or-later
  */
 
-// The editor for one built-in field of any registered form. The pane's JS posts it to form_slot_field_post.
+// The editor for one built-in field of any registered form. The pane's JS posts it to form_builtin_field_post.
 require_once __DIR__ . '/ui.php';
 
 use mindstellar\admin\ui\Field;
-use mindstellar\form\slot\FormSlotRegistry;
-use mindstellar\form\slot\FormSlotStore;
+use mindstellar\form\FormRegistry;
+use mindstellar\form\FormSettings;
 
-$slotId = (string) __get('slot_id');
-$field  = (array) __get('slot_field');
-$saved  = (array) __get('slot_saved');
-$rules  = (array) __get('slot_rules');
-$modes  = FormSlotRegistry::modeWords();
-$name   = (string) $field['name'];
-$label  = (new FormSlotStore())->label($slotId, $name, osc_current_admin_locale());
-$slot   = FormSlotRegistry::getInstance()->get($slotId);
+$builtinId = (string) __get('builtin_id');
+$field     = (array) __get('builtin_field');
+$saved     = (array) __get('builtin_saved');
+$rules     = (array) __get('builtin_rules');
+$modes     = FormRegistry::modeWords();
+$name      = (string) $field['name'];
+$label     = (new FormSettings())->label($builtinId, $name, osc_current_admin_locale());
+$form      = FormRegistry::getInstance()->get($builtinId);
+// A shop has no post form for the listing fields, so its layout choices are left out.
+$postForm = $builtinId !== 'listing' || !osc_is_shop_mode();
 
 $locales = Field::siteLocales();
 $open    = Field::openLocaleOf($locales);
@@ -63,7 +65,10 @@ if (isset($rules['min'])) {
         '<a href="' . osc_esc_html(osc_admin_base_url(true) . '?page=items&action=settings') . '">' . osc_esc_html(__('Listings → Settings')) . '</a>'
     ) . '</p>';
 }
-if (isset($rules['place_style'])) {
+if ($postForm && $builtinId === 'listing' && $name === 'contact_phone') {
+    $basics .= '<p class="fb-hint"' . $when . '>' . osc_esc_html(__('Your theme must show a phone box. With an old theme that has none, posters cannot send the form.')) . '</p>';
+}
+if (isset($rules['place_style']) && $postForm) {
     $placeStyle = '<div class="fb-choices" role="radiogroup" aria-label="' . osc_esc_html(__('Location field')) . '">';
     foreach (array(
         'single'   => __('One box that suggests places'),
@@ -78,8 +83,10 @@ if (isset($rules['place_style'])) {
         __('Location field'),
         $placeStyle,
         __('How the post and edit forms ask for the place. The admin form always uses one box.')
-    )
-        . '<input type="hidden" name="from_list" value="0">'
+    );
+}
+if (isset($rules['from_list'])) {
+    $basics .= '<input type="hidden" name="from_list" value="0">'
         . cfields_ui_check('from_list', __('Only accept places from the list'), $rules['from_list'] === '1', __('Refuse a place typed by hand. Posters must pick their town or city from the suggestions, which the admin form has and themes that print the place field show.'));
 }
 $body = cfields_ui_sec(__('Basics'), $basics);
@@ -102,13 +109,15 @@ if (array_intersect(array_keys($words), $field['words']) !== array()) {
 }
 
 // Layout and code
-$widthSaved = (string) ($saved['width'] ?? '');
-$widthAuto  = sprintf(/* translators: %s is Full or Half */ __('Auto (%s)'), $field['width'] === 'half' ? __('Half') : __('Full'));
-$cssClass   = (string) $rules['class'];
-$body      .= cfields_ui_fold(__('Layout and code'), cfields_ui_layout_value($widthSaved, $cssClass), cfields_ui_width_class($widthSaved, $widthAuto, $cssClass));
+if ($postForm) {
+    $widthSaved = (string) ($saved['width'] ?? '');
+    $widthAuto  = sprintf(/* translators: %s is Full or Half */ __('Auto (%s)'), $field['width'] === 'half' ? __('Half') : __('Full'));
+    $cssClass   = (string) $rules['class'];
+    $body      .= cfields_ui_fold(__('Layout and code'), cfields_ui_layout_value($widthSaved, $cssClass), cfields_ui_width_class($widthSaved, $widthAuto, $cssClass));
+}
 
-echo '<form class="fb-form" data-fb-editor="slot">'
-    . '<input type="hidden" name="slot" value="' . osc_esc_html($slotId) . '">'
+echo '<form class="fb-form" data-fb-editor="builtinField">'
+    . '<input type="hidden" name="builtin" value="' . osc_esc_html($builtinId) . '">'
     . '<input type="hidden" name="field" value="' . osc_esc_html($name) . '">'
-    . cfields_ui_pane($label, sprintf(__('Built-in field · %s'), (string) ($slot['title'] ?? $slotId)), $body)
+    . cfields_ui_pane($label, sprintf(__('Built-in field · %s'), (string) ($form['title'] ?? $builtinId)), $body)
     . '</form>';

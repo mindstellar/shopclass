@@ -1989,6 +1989,7 @@ restore_error_handler();
 pin('an import waits for moderation', '0', $itemCol($modItem, 'b_enabled'));
 pin('a plain admin post does not', '1', $itemCol($plainItem, 'b_enabled'));
 osc_set_preference('moderate_admin_post', '0', 'osclass', 'BOOLEAN');
+osc_set_preference('enableField#f_price@items', '1', 'osclass', 'BOOLEAN');
 osc_reset_preferences();
 
 $captureWarnings();

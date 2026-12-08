@@ -56070,18 +56070,6 @@
                             "off"
                         ]
                     },
-                    "width": {
-                        "type": "string",
-                        "enum": [
-                            "full",
-                            "half"
-                        ],
-                        "description": "How wide a theme shows the field."
-                    },
-                    "class": {
-                        "type": "string",
-                        "description": "CSS class names the admin added to the field."
-                    },
                     "min": {
                         "type": "integer",
                         "minimum": 1,
@@ -56095,6 +56083,10 @@
                             "city"
                         ],
                         "description": "Location only: how deep a required place goes."
+                    },
+                    "from_list": {
+                        "type": "boolean",
+                        "description": "Location only: true when a place typed by hand is refused."
                     }
                 },
                 "required": [
@@ -56102,9 +56094,7 @@
                     "label",
                     "help",
                     "placeholder",
-                    "mode",
-                    "width",
-                    "class"
+                    "mode"
                 ]
             },
             "ListingForm": {

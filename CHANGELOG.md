@@ -8,36 +8,40 @@ Older releases are archived in [ChangelogHistory.txt](ChangelogHistory.txt).
 - Sites behind Cloudflare, a load balancer or nginx can list their proxies in `OSC_TRUSTED_PROXIES` to get the real visitor IP.
 - Categories can have a picture, chosen in the edit panel with the media picker; themes show it with `osc_category_picture_url()` and the REST API's `include=cover` returns it first.
 - When moderation is on, the owner gets a "Your listing is approved" e-mail once an admin approves the listing; switch it off under Listings → Settings, edit it under Settings → E-mail templates.
-- Forms → Manage forms has a Listing basics form: change the label, help text and placeholder of each built-in listing field, per language; the post form shows them.
-- Built-in listing fields such as price, photos, location, contact name and phone can be Required, Optional or Off in Forms → Manage forms → Listing basics.
+- Forms → Manage forms has a Listing basics form: change the label, help text and placeholder of each built-in listing field, per language.
+- Price, Photos, contact name and phone can be Required, Optional or Off in Listing basics; Location can be Required or Optional, City area and Address Optional or Off.
 - Drag the fields in Listing basics, or use the arrow keys, to set the order of the post form.
-- Each post-form field, built-in or custom, has a Width (Auto, Full or Half) and a CSS class box in its editor in Forms → Manage forms.
-- City area and Address are in Listing basics under Listing location: change their words, width and order, or turn them Off.
+- Each post-form field, built-in or custom, has a Width (Auto, Full or Half) and a CSS class box.
 - Forms → Manage forms has an Add field box: type a name and pick a type, or reuse a field you already have.
 - New form asks for the form's categories in the same dialog.
 - Forms has an All fields tab: every custom field, its type and the forms that use it.
 - The Forms side pane has a Preview tab that shows the form as posters see it.
 
+### Breaking
+- While Photos is Off, no save adds photos: not the admin, an import, a plugin or the REST API. Set Photos to Optional to keep adding them.
+- While Price is Off, a price from an import, a plugin or the REST API is not saved, except an admin's price for a product. Set Price to Optional to keep saving it.
+
 ### Changed
 - Forms → Manage forms is redesigned: one list of forms, and one row and one editor for built-in and custom fields.
-- The Price, Photos, Location (including the Location field style and "Only places from the list") and "Name is required" choices moved from Listings → Settings to Listing basics; your settings carry over. A plugin that sets one of the old keys directly is ignored once Listing basics has been saved.
-- Storefront's post form asks for a phone number unless Contact phone is Off in Listing basics.
-- Storefront's post form follows the Listing basics order inside each section and shows custom fields right after Description, not after the contact details; Photos moved into General information.
+- The Price, Photos, Location and "Name is required" choices moved from Listings → Settings to Listing basics; your settings carry over.
+- "Only places from the list" is now called "Only accept places from the list".
+- A Required name applies to every listing without an owner, imports included.
+- A value sent for a field that is Off is ignored, and an edit keeps the stored one.
+- Storefront's post form asks for a phone number unless Phone is Off in Listing basics.
+- The post form in Storefront, Folio and Glance follows Listing basics: its groups, headings and order, with custom fields right after Description.
 - Storefront's post form puts half-width fields side by side on wide screens, such as Price, Name, E-mail and Phone.
-- The post form shows the Listing basics groups under their own headings and leaves out a group with nothing to ask, in Storefront, Folio and Glance.
+
+### Fixed
+- "Only accept places from the list" no longer refuses a typed place when the site has no places to pick.
 
 ### For developers
-- `osc_item_form_label()`, `osc_item_form_help()` and `osc_item_form_placeholder()` give a theme the Listing basics words. See [Theme head](https://mindstellar.com/docs/developers/theme-head/).
-- The REST API has `GET /forms/listing` and a `listing_form` link on `GET /`.
-- `osc_item_form_mode()` tells a theme whether a built-in listing field is required, optional or off.
+- Themes print the whole post form with `osc_item_form_fields()` and style its classes; custom fields and the `item_form` and `item_edit` hooks come right after Description. See [Theme head](https://mindstellar.com/docs/developers/theme-head/).
+- Core now reads Listing basics and only writes the old preference keys, except `item_place_style` and `item_place_from_list`, which are read until Location is saved in Listing basics.
+- Post-form field wrappers carry `oe-item-field--full` or `oe-item-field--half` plus the admin's CSS classes; `osc_register_field_type()` takes a default `width`.
 - Custom-field help lines now have an id, and the field's `aria-describedby` points to it.
-- Translators: most Forms → Manage forms words were rewritten, so about 70 strings need translating again.
-- `osc_item_form_field()` prints one built-in listing field with its label, help and error; `osc_item_form_fields()` prints them in the admin's order, with custom fields after Description.
-- In themes that use `osc_item_form_fields()`, such as Storefront, plugin fields on the `item_form` and `item_edit` hooks show after Description, not at the end of the form.
-- REST API: `GET /forms/listing` returns the post form's built-in fields with their words, modes and order.
-- Post-form field wrappers carry `oe-item-field--full` or `oe-item-field--half` plus the admin's CSS classes; slot fields declare a default `width` and `class`, and `osc_register_field_type()` a default `width`.
-- REST API: `GET /forms/listing` also returns each field's `width` and `class`.
-- `osc_item_form_fields()` with no names prints the whole post form: each group in a `fieldset.oe-item-form__group` with a `legend.oe-item-form__legend`.
+- REST API: `GET /forms/listing` returns the post form's built-in fields in order, with their words and mode; `GET /` links it as `listing_form`.
+- REST API: `POST /photos` and `POST /listings/{id}/photos` answer `422` while Photos is Off.
+- Translators: the Forms screens have about 125 new or changed strings.
 
 ## Shopclass 7.1.6
 

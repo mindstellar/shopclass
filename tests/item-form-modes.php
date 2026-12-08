@@ -24,7 +24,7 @@ require_once __DIR__ . '/lib/harness.php';
 require_once ABS_PATH . 'oc-includes/osclass/helpers/hSanitize.php';
 require_once __DIR__ . '/lib/stubs.php';
 require_once ABS_PATH . 'oc-includes/osclass/helpers/hFields.php';
-require_once __DIR__ . '/lib/listing-slot-stubs.php';
+require_once __DIR__ . '/lib/listing-form-stubs.php';
 
 $GLOBALS['words']  = array();
 $GLOBALS['modes']  = array();

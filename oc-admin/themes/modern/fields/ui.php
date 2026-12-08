@@ -35,7 +35,7 @@ function cfields_ui_attrs(array $attrs): string
 /** The data attributes that say which form or built-in form a card or list belongs to. */
 function cfields_ui_target(array $t): string
 {
-    return cfields_ui_attr('data-fb-form', $t['form'] ?? '') . cfields_ui_attr('data-fb-slot', $t['slot'] ?? '')
+    return cfields_ui_attr('data-fb-form', $t['form'] ?? '') . cfields_ui_attr('data-fb-builtin', $t['builtin'] ?? '')
         . cfields_ui_attr('data-fb-group', $t['group'] ?? '');
 }
 
@@ -208,7 +208,7 @@ function cfields_ui_nav_item(array $o): string
 }
 
 /**
- * A form's card. $o: form or slot (the id), title, count, class (more classes), builtin (adds the "Built in" tag),
+ * A form's card. $o: form (a custom form's id) or builtin (a built-in form's id, adds the "Built in" tag), title, count, class (more classes),
  * metaHtml (line under the title), actionsHtml, empty (the foot line when the form has no fields).
  */
 function cfields_ui_card(array $o, string $bodyHtml, string $footHtml = ''): string
@@ -227,7 +227,7 @@ function cfields_ui_card(array $o, string $bodyHtml, string $footHtml = ''): str
         . '</div>' . $bodyHtml . ($footHtml !== '' ? '<div class="fb-card-foot">' . $footHtml . '</div>' : '') . '</section>';
 }
 
-/** The list a card's rows sit in. $t: form or slot (the id), optional group. */
+/** The list a card's rows sit in. $t: form or builtin (the id), optional group. */
 function cfields_ui_rows(array $t, string $rowsHtml): string
 {
     $id = isset($t['form']) ? ' id="fb-rows-' . osc_esc_html(preg_replace('/[^A-Za-z0-9_-]/', '', (string) $t['form'])) . '"' : '';
@@ -237,17 +237,17 @@ function cfields_ui_rows(array $t, string $rowsHtml): string
 
 /**
  * One field, built-in or custom. $o: name, sub, type, mode (required, optional, off), selected, and
- * either id (a custom field) or slot + builtin (a built-in field's form and name).
+ * either id (a custom field) or builtin + field (a built-in field's form and name).
  */
 function cfields_ui_row(array $o): string
 {
-    $words = \mindstellar\form\slot\FormSlotRegistry::modeWords();
+    $words = \mindstellar\form\FormRegistry::modeWords();
     $state = array('required' => 'new', 'optional' => 'read', 'off' => 'inactive');
     $mode  = (string) ($o['mode'] ?? 'optional');
     $name  = (string) $o['name'];
     $sel   = !empty($o['selected']);
     $data  = isset($o['id']) ? cfields_ui_attr('data-field-id', $o['id'])
-        : cfields_ui_attr('data-fb-slot', $o['slot'] ?? '') . cfields_ui_attr('data-builtin', $o['builtin'] ?? '');
+        : cfields_ui_attr('data-fb-builtin', $o['builtin'] ?? '') . cfields_ui_attr('data-fb-field', $o['field'] ?? '');
 
     return '<li class="fb-row' . ($mode === 'off' ? ' is-off' : '') . ($sel ? ' is-selected' : '') . '"' . $data . '>'
         . '<button type="button" class="fb-grip" title="' . osc_esc_html(__('Drag to reorder, or focus and use the arrow keys')) . '" aria-label="'
@@ -259,16 +259,16 @@ function cfields_ui_row(array $o): string
 }
 
 /** The row of one built-in field, with its saved label, sub line and mode. */
-function cfields_ui_slot_row(string $slotId, string $name): string
+function cfields_ui_builtin_row(string $builtinId, string $name): string
 {
-    $store = new \mindstellar\form\slot\FormSlotStore();
+    $settings = new \mindstellar\form\FormSettings();
 
     return cfields_ui_row(array(
-        'slot'    => $slotId,
-        'builtin' => $name,
-        'name'    => $store->label($slotId, $name, osc_current_admin_locale()),
-        'sub'     => $store->sub($slotId, $name),
-        'mode'    => $store->mode($slotId, $name),
+        'builtin' => $builtinId,
+        'field'   => $name,
+        'name'    => $settings->label($builtinId, $name, osc_current_admin_locale()),
+        'sub'     => $settings->sub($builtinId, $name),
+        'mode'    => $settings->mode($builtinId, $name),
     ));
 }
 
@@ -299,28 +299,29 @@ function cfields_ui_type_grid(): string
     foreach (osc_field_types() as $id => $spec) {
         $icon = (string) ($spec['icon'] ?? '');
         $out .= '<button type="button" class="fb-type-btn" data-fb-type="' . osc_esc_html((string) $id) . '">'
-            . cfields_ui_icon('bi-' . ($icon !== '' ? $icon : 'input-cursor')) . '<span>' . osc_esc_html(__($spec['label'])) . '</span></button>';
+            . cfields_ui_icon('bi-' . ($icon !== '' ? $icon : 'input-cursor')) . '<span>' . osc_esc_html(\mindstellar\fields\FieldTypeRegistry::label((string) $id)) . '</span></button>';
     }
 
     return $out . '</div>';
 }
 
 /**
- * The Add field popover, printed once in a template and copied under each form's Add field button.
- * The script sets its title and id and fills the reuse list, one `li > button.fb-reuse-item[data-fb-reuse]` per field.
+ * The Add field popover, printed once in a template and copied next to each Add field button; forms-add.js sets its title and id.
+ * With $reuse it also lists the fields to reuse, one `li > button.fb-reuse-item[data-fb-reuse]` per field, filled by the script.
  */
-function cfields_ui_pop(): string
+function cfields_ui_pop(bool $reuse = true): string
 {
+    $hint = osc_esc_html($reuse ? __('Find a field, or name a new one') : __('Enter field name'));
+
     return '<div class="fb-pop" role="dialog" aria-label="' . osc_esc_html(__('Add a field')) . '" hidden>'
-        . '<label class="fb-pop-search"><span class="visually-hidden">' . osc_esc_html(__('Find a field, or name a new one')) . '</span>' . cfields_ui_icon('bi-search')
-        . '<input type="search" class="form-control form-control-sm" autocomplete="off" placeholder="' . osc_esc_html(__('Find a field, or name a new one')) . '"></label>'
+        . '<label class="fb-pop-search"><span class="visually-hidden">' . $hint . '</span>' . cfields_ui_icon($reuse ? 'bi-search' : 'bi-input-cursor-text')
+        . '<input type="' . ($reuse ? 'search' : 'text') . '" class="form-control form-control-sm" autocomplete="off" placeholder="' . $hint . '"></label>'
         . '<p class="fb-pop-error fb-quiet" role="alert" hidden></p>'
         . '<h4 class="fb-pop-title">' . osc_esc_html(__('Create a new field as')) . '</h4>' . cfields_ui_type_grid()
-        . '<h4 class="fb-pop-title">' . osc_esc_html(__('Or reuse a field you already have')) . '</h4>'
-        . '<ul class="fb-reuse"></ul></div>';
+        . ($reuse ? '<h4 class="fb-pop-title">' . osc_esc_html(__('Or reuse a field you already have')) . '</h4><ul class="fb-reuse"></ul>' : '') . '</div>';
 }
 
-/** One field of the preview. $o: label, controlHtml (trusted), help, req, half, on, key (the field id or slot name). */
+/** One field of the preview. $o: label, controlHtml (trusted), help, req, half, on, key (the field's id or name). */
 function cfields_ui_pv_field(array $o): string
 {
     return '<div class="fb-pv-field' . (empty($o['half']) ? '' : ' is-half') . (empty($o['on']) ? '' : ' is-on') . '"' . cfields_ui_attr('data-fb-pv', $o['key'] ?? '') . '>'
@@ -387,7 +388,7 @@ function cfields_ui_cat_field(array $tree, array $selected): string
     return cfields_ui_field($label, cfields_ui_cat_tree($tree, $selected), __('Subcategories are included when you tick a parent.'), '', ' role="group" aria-label="' . osc_esc_html($label) . '"');
 }
 
-/** The All fields table, from the admin table helper. $rows: id, name, type (label), forms (names; none prints "In no form"), filter (bool). */
+/** The All fields table, hidden while it has no rows. $rows: id, name, type (label), forms (names; none prints "In no form"), filter (bool), position (the saved order). */
 function cfields_ui_fields_table(array $rows): string
 {
     $body = array();
@@ -395,7 +396,7 @@ function cfields_ui_fields_table(array $rows): string
         $used   = $row['forms'] === array() ? '<span class="fb-none">' . cfields_ui_icon('bi-exclamation-circle') . ' ' . osc_esc_html(__('In no form')) . '</span>'
             : cfields_ui_chips($row['forms']);
         $body[] = array(
-            'attrs' => array('data-field-id' => (string) $row['id'], 'data-fb-used' => $row['forms'] === array() ? '0' : '1', 'data-fb-filter' => $row['filter'] ? '1' : '0'),
+            'attrs' => array('data-field-id' => (string) $row['id'], 'data-fb-used' => $row['forms'] === array() ? '0' : '1', 'data-fb-filter' => $row['filter'] ? '1' : '0', 'data-fb-position' => (string) $row['position']),
             'cells' => array(
                 'field'  => array('html' => '<button type="button" class="fb-table-open">' . osc_esc_html((string) $row['name']) . '</button>'),
                 'type'   => array('html' => osc_esc_html((string) $row['type'])),
@@ -416,5 +417,5 @@ function cfields_ui_fields_table(array $rows): string
         array('class' => 'fb-table', 'wrap' => false)
     );
 
-    return '<div class="fb-table-wrap" data-fb-yes="' . osc_esc_html(__('Yes')) . '">' . ob_get_clean() . '</div>';
+    return '<div class="fb-table-wrap" data-fb-yes="' . osc_esc_html(__('Yes')) . '"' . ($rows === array() ? ' hidden' : '') . '>' . ob_get_clean() . '</div>';
 }

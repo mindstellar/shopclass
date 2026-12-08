@@ -446,13 +446,7 @@ require_once ABS_PATH . 'oc-includes/osclass/helpers/hItems.php';
 require_once ABS_PATH . 'oc-includes/osclass/helpers/hAdminUi.php';
 require_once ABS_PATH . 'oc-includes/osclass/helpers/hLocation.php';
 require_once ABS_PATH . 'oc-admin/themes/modern/parts/ui.php';
-if (!function_exists('osc_register_form_slot')) {
-    function osc_register_form_slot($id, $spec)
-    {
-        \mindstellar\form\slot\FormSlotRegistry::getInstance()->register($id, $spec);
-    }
-}
-_osc_form_slot_listing_declare();
+\mindstellar\listing\form\ListingForm::declare();
 
 /* ----------------------------------------------------------------------------
  * The child half: render one screen and print it.

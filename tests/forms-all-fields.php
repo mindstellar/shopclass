@@ -26,7 +26,7 @@ require_once __DIR__ . '/lib/harness.php';
 require_once __DIR__ . '/lib/stubs.php';
 require_once __DIR__ . '/lib/forms-browser.php';
 
-forms_browser_register_slots();
+forms_browser_register_builtins();
 
 $evil   = '<b>"x';
 $fields = array();
@@ -50,7 +50,7 @@ $row  = static fn (int $id): ?DOMNode => $x->query('//tr[@data-field-id="' . $id
 $cell = static fn (int $id, int $n): string => trim((string) $x->query('./td[' . $n . ']', $row($id))->item(0)?->textContent);
 
 harness_section('the table');
-pin('one row per field', 26, $x->query('//tbody/tr[@data-field-id]')->length);
+pin('one row per field', 26, $x->query('//div[@class="fb-main"]//tbody/tr[@data-field-id]')->length);
 pin('each row has its type label', array('Text', 'Dropdown'), array($cell(1, 2), $cell(2, 2)));
 pin('a field name is text, not markup', $evil, $cell(3, 1));
 pin('a field in two forms has one chip for each', array('Vehicles', 'Boats'), $text('//tr[@data-field-id="1"]//ul[@class="fb-chips"]/li'));
@@ -63,15 +63,27 @@ harness_section('the summary and the tabs');
 pin('the summary counts the fields', '26 fields · 25 in a form · 1 in no form · 9 search filters', $text('//aside//p[@class="fb-summary"]')[0] ?? null);
 pin('it lists the field in no form', array('Field 26'), $text('//aside//ul[@class="fb-chips"]/li'));
 pin('the Show select counts each choice', array('All fields (26)', 'In no form (1)', 'Search filters (9)'), $text('//select[@id="fb-fields-show"]/option'));
-pin('the Forms tab counts built-in and custom forms, All fields counts the fields', array('Forms 4', 'All fields 26', 'Submissions'), $text('//*[contains(@class,"osc-tabnav")]//a'));
+pin('the Forms tab counts built-in and custom forms, All fields counts the fields', array('Forms 4', 'All fields 26'), $text('//*[contains(@class,"osc-tabnav")]//a'));
 pin('the navigator marks All fields as current', array('All fields 26'), $text('//ul[@class="fb-nav-more"]//a[@aria-current="true"]'));
 pin('the navigator lists every form and links to the Forms tab', array(true, true), array(
     $x->query('//nav//a[@class="fb-nav-item"][contains(@href,"page=cfields#fb-form-10")]')->length === 1,
-    $x->query('//nav//a[@class="fb-nav-item"][contains(@href,"page=cfields#fb-slot-alpha")]')->length === 1,
+    $x->query('//nav//a[@class="fb-nav-item"][contains(@href,"page=cfields#fb-builtin-alpha")]')->length === 1,
 ));
 pin('the pane has no Edit and Preview tabs', 0, $x->query('//aside//*[@role="tab"]')->length);
-pin('the page head has the same search as the Forms tab', 1, $x->query('//*[contains(@class,"fb-head")]//input[@id="fb-search"]')->length);
-pin('New form goes to the Forms tab', 'page=cfields', substr((string) $x->query('//*[@id="add-form-button"]')->item(0)?->getAttribute('href'), -12));
+pin('the page has one search box, above the table', array('fb-fields-search'), array_map(static fn (DOMNode $n): string => $n->getAttribute('id'), iterator_to_array($x->query('//input[@type="search"][not(ancestor::template)]'))));
+pin('nothing on the page links to Submissions', 0, $x->query('//a[contains(@href,"action=submissions")]')->length);
+pin('the page head has an Add field button and no New form', array(array('Add field'), 0), array($text('//div[@class="fb-head-actions"]//button[@aria-haspopup="dialog"]'), $x->query('//*[@data-fb-new]')->length));
+// DOMDocument keeps a template's content as plain children.
+$pop = '//template[@id="fb-tpl-pop"]';
+pin('its popover has a name box and every type, and no reuse list', array(1, count(osc_field_types()), 0), array($x->query($pop . '//input')->length, $x->query($pop . '//button[@data-fb-type]')->length, $x->query($pop . '//ul')->length));
+
+harness_section('a site with no fields');
+$none = new DOMDocument();
+@$none->loadHTML('<?xml encoding="utf-8"?>' . forms_browser_view('all_fields.php', array('fields' => array(), 'groups' => array(), 'category_names' => array(), 'loose_field_categories' => array())));
+$nx = new DOMXPath($none);
+pin('it says so, keeps the empty table out of sight and still offers Add field', array(1, 1, 1), array(
+    $nx->query('//p[@id="fb-fields-none"][not(@hidden)]')->length, $nx->query('//div[contains(@class,"fb-main")]/div[contains(@class,"fb-table-wrap")][@hidden]')->length, $nx->query('//button[@data-fb-add]')->length,
+));
 
 harness_section('the editor with no form');
 $editor = forms_browser_view('iframe.php', array('field' => $fields[0] + array('locale' => array(), 'width' => '', 'class' => '', 'rules' => array()), 'allFields' => $fields, 'form' => null, 'form_count' => 2));

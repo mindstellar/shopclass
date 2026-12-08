@@ -329,6 +329,9 @@ pin(
     array((string)$fFirst, (string)$fSecond, (string)$fThird),
     array_column($all, 'pk_i_id')
 );
+$new = $model->insertField('Newest', 'TEXT', 'newest', 0, '', array());
+$newer = $model->insertField('Newer still', 'TEXT', 'newer-still', 0, '', array());
+pin('new fields come first, in the order they were made', array((string) $new, (string) $newer, (string) $fFirst), array_slice(array_column($model->listAll(), 'pk_i_id'), 0, 3));
 pin(
     'each row carries the schema columns plus the appended locale key',
     array('pk_i_id', 's_name', 'e_type', 'b_required', 'b_searchable', 's_slug', 's_options', 's_meta', 'i_position', 'fk_i_group_id', 'locale'),

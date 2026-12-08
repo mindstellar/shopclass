@@ -228,6 +228,8 @@ seed_country($admin, 'US', 'United States');
 seed_country($admin, 'ES', 'Spain');
 seed_currency($admin, 'USD', 'US Dollar');
 seed_currency($admin, 'EUR', 'Euro');
+seed_exec($admin, "INSERT INTO {$prefix}t_preference (s_section, s_name, s_value, e_type) VALUES ('osclass', ?, '1', 'BOOLEAN')", 's', array('enableField#f_price@items'));
+osc_reset_preferences();
 
 $regionId = seed_region($admin, 'US', 'California');
 $cityId   = seed_city($admin, $regionId, 'San Jose', 'US');

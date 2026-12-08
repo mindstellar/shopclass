@@ -9,17 +9,17 @@
  */
 
 /**
- * For DB-free tests of the listing form: the listing slot row is built from $GLOBALS['modes']
+ * For DB-free tests of the listing form: the listing form row is built from $GLOBALS['modes']
  * (field => mode) and $GLOBALS['words'] (field => word => text, in en_US), so the real rules run.
  * Price and photos are on unless a mode says otherwise.
  *
- * Usage:  require_once __DIR__ . '/lib/listing-slot-stubs.php';
+ * Usage:  require_once __DIR__ . '/lib/listing-form-stubs.php';
  */
 
 if (!function_exists('osc_get_preference')) {
     function osc_get_preference($key, $section = 'osclass')
     {
-        if ($key === 'form_slot_listing') {
+        if ($key === 'form_listing') {
             $fields = array();
             foreach ((array) ($GLOBALS['modes'] ?? array()) as $name => $mode) {
                 $fields[$name]['mode'] = $mode;

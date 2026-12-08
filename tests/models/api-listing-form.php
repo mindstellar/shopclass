@@ -125,7 +125,7 @@ use mindstellar\apikey\ApiSettings;
 use mindstellar\apikey\CredentialKind;
 use mindstellar\apikey\KeyOwner;
 use mindstellar\apikey\Scopes;
-use mindstellar\form\slot\FormSlotStore;
+use mindstellar\form\FormSettings;
 use mindstellar\model\ApiCredential;
 use mindstellar\utility\SystemClock;
 
@@ -232,8 +232,8 @@ seed_locale($admin, 'de_DE', 'Deutsch');
 harness_reset_container();
 scratchdb_forget_cache();
 
-_osc_form_slot_listing_declare();
-$store  = new FormSlotStore();
+\mindstellar\listing\form\ListingForm::declare();
+$store  = new FormSettings();
 $form   = static fn (Response $r): array => (array) ($r->body()['data'] ?? array());
 $byName = static fn (Response $r): array => array_column($form($r)['fields'] ?? array(), null, 'name');
 $names  = static fn (Response $r): array => array_column($form($r)['fields'] ?? array(), 'name');
@@ -244,34 +244,32 @@ pin('a public key reads it', 200, $r->status());
 pin('every declared field, in the declared order', array('title', 'description', 'price', 'photos', 'location', 'city_area', 'address', 'contact_name', 'contact_email', 'contact_phone'), $names($r));
 pin('the site language is the default', 'en_US', $form($r)['locale']);
 pin('the answer matches its schema', array(), $schemaErrors('ListingFormDocument', $r));
-$noWidth = $r->body();
-unset($noWidth['data']['fields'][0]['width'], $noWidth['data']['fields'][1]['class']);
-pin('the schema demands width and class', 2, count($validator->check(Schema::ref('ListingFormDocument'), $noWidth)));
 pin('title: locked required, declared label, no help', array('title', 'Title', '', '', 'required'), array_values(array_intersect_key($byName($r)['title'], array_flip(array('name', 'label', 'help', 'placeholder', 'mode')))));
 pin('photos take no placeholder and carry min', array(null, 1), array($byName($r)['photos']['placeholder'], $byName($r)['photos']['min']));
-pin('every field lists its width and class', array(true, true), array(
-    array_column($form($r)['fields'], 'width') === array('full', 'full', 'half', 'full', 'full', 'half', 'half', 'half', 'half', 'half'),
-    array_unique(array_column($form($r)['fields'], 'class')) === array(''),
-));
 pin('location carries level', 'city', $byName($r)['location']['level']);
-pin('a field without min or level has neither', array(false, false), array(isset($byName($r)['title']['min']), isset($byName($r)['title']['level'])));
+pin('location takes typed places by default', false, $byName($r)['location']['from_list']);
+$base = array('name', 'label', 'help', 'placeholder', 'mode');
+pin('a plain field has these members and no other', $base, array_keys($byName($r)['title']));
+pin('photos add only min', array_merge($base, array('min')), array_keys($byName($r)['photos']));
+pin('location adds only level and from_list', array_merge($base, array('level', 'from_list')), array_keys($byName($r)['location']));
 
 harness_section('saved rules, words and order');
 $store->saveRules('listing', 'price', array('mode' => 'off'));
 $store->saveRules('listing', 'photos', array('mode' => 'required', 'min' => 3));
-$store->saveRules('listing', 'location', array('mode' => 'required', 'level' => 'region'));
+$store->saveRules('listing', 'location', array('mode' => 'required', 'level' => 'region', 'place_style' => 'dropdown', 'from_list' => '1'));
 $store->saveRules('listing', 'title', array(), array('en_US' => array('label' => 'Headline', 'help' => 'Short'), 'de_DE' => array('label' => 'Titel')));
 $store->saveRules('listing', 'contact_phone', array('width' => 'full', 'class' => 'phone-box'));
 $store->saveOrder('listing', array('description', 'title', 'price', 'photos', 'location', 'address', 'city_area', 'contact_phone', 'contact_name', 'contact_email'));
 harness_reset_container();
 scratchdb_forget_cache();
-_osc_form_slot_listing_declare();
+\mindstellar\listing\form\ListingForm::declare();
 $r = $get('forms/listing', array(), $publicKey);
 pin('the saved order is the answer order', array('description', 'title', 'price', 'photos', 'location', 'address', 'city_area', 'contact_phone', 'contact_name', 'contact_email'), $names($r));
 pin('an Off field is listed with mode off', 'off', $byName($r)['price']['mode']);
 pin('photos mode and min', array('required', 3), array($byName($r)['photos']['mode'], $byName($r)['photos']['min']));
 pin('location level', array('required', 'region'), array($byName($r)['location']['mode'], $byName($r)['location']['level']));
-pin('a saved width and class are listed', array('full', 'phone-box'), array($byName($r)['contact_phone']['width'], $byName($r)['contact_phone']['class']));
+pin('location from_list', true, $byName($r)['location']['from_list']);
+pin('a saved width, class and place style stay out', array($base, array_merge($base, array('level', 'from_list'))), array(array_keys($byName($r)['contact_phone']), array_keys($byName($r)['location'])));
 pin('saved words', array('Headline', 'Short'), array($byName($r)['title']['label'], $byName($r)['title']['help']));
 pin('still matches its schema', array(), $schemaErrors('ListingFormDocument', $r));
 

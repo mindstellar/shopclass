@@ -33,7 +33,7 @@
     var previewToken = 0;
     var shownIn = {}; // category names saved this visit, by summary key
 
-    var SAVE_ACTIONS = { slot: 'form_slot_field_post', field: 'field_categories_post', form: 'group_post' };
+    var SAVE_ACTIONS = { builtinField: 'form_builtin_field_post', field: 'field_categories_post', form: 'group_post' };
 
     function byId(id) {
         return document.getElementById(id);
@@ -59,6 +59,14 @@
     // The quiet one-line message, as ui.php prints it.
     function quiet(text, attrs) {
         return osc.el('p', Object.assign({ 'class': 'fb-quiet', text: text }, attrs || {}));
+    }
+
+    // Puts a number in a count badge; zero is drawn muted.
+    function setCount(badge, total) {
+        if (badge) {
+            badge.textContent = String(total);
+            badge.classList.toggle('is-zero', total === 0);
+        }
     }
 
     // Shows text in a .fb-save-note inside el; "Saved" fades after a moment.
@@ -103,8 +111,8 @@
         return all('.fb-card[data-fb-form]', function (c) { return c.dataset.fbForm === String(id); })[0] || null;
     }
 
-    // Turns a row, a button with data-fb-edit, or { kind, id | slot + name, form } into
-    // { kind, id, slot, name, row, card, opener }; null when nothing matches.
+    // Turns a row, a button with data-fb-edit, or { kind, id | builtin + name, form } into
+    // { kind, id, builtin, name, row, card, opener }; null when nothing matches.
     function describe(target) {
         var d;
         if (target && target.nodeType === 1) {
@@ -114,7 +122,7 @@
             if (row) {
                 d = row.dataset.fieldId
                     ? { kind: 'field', id: row.dataset.fieldId }
-                    : { kind: 'slot', slot: row.dataset.fbSlot, name: row.dataset.builtin };
+                    : { kind: 'builtinField', builtin: row.dataset.fbBuiltin, name: row.dataset.fbField };
                 d.row = row;
                 d.card = card;
             } else if (edit) {
@@ -129,9 +137,9 @@
         if (!d.row && d.kind === 'field') {
             var rows = all('.fb-row[data-field-id]', function (r) { return r.dataset.fieldId === String(d.id); });
             d.row = rows.filter(function (r) { return r.closest('.fb-card').dataset.fbForm === String(d.form); })[0] || rows[0] || null;
-        } else if (!d.row && d.kind === 'slot') {
-            d.row = all('.fb-row[data-builtin]', function (r) {
-                return r.dataset.fbSlot === d.slot && r.dataset.builtin === d.name;
+        } else if (!d.row && d.kind === 'builtinField') {
+            d.row = all('.fb-row[data-fb-field]', function (r) {
+                return r.dataset.fbBuiltin === d.builtin && r.dataset.fbField === d.name;
             })[0] || null;
         }
         d.card = d.card || (d.row && d.row.closest('.fb-card')) || (d.kind === 'form' ? cardOfForm(d.id) : null);
@@ -141,8 +149,8 @@
         if (d.kind === 'form' ? !d.id : !d.row && !(d.kind === 'field' && d.id && cardless)) {
             return null;
         }
-        if (d.kind === 'slot') {
-            d.hash = '#slot-' + d.slot + '-' + d.name;
+        if (d.kind === 'builtinField') {
+            d.hash = '#builtin-' + d.builtin + '-' + d.name;
         } else if (d.kind === 'field') {
             d.hash = '#field-' + d.id + (d.card && d.card.dataset.fbForm ? '-' + d.card.dataset.fbForm : '');
         } else {
@@ -157,8 +165,8 @@
         if (field) {
             return describe({ kind: field[1], id: field[2], form: field[3] });
         }
-        var row = all('.fb-row[data-builtin]', function (r) {
-            return '#slot-' + r.dataset.fbSlot + '-' + r.dataset.builtin === hash;
+        var row = all('.fb-row[data-fb-field]', function (r) {
+            return '#builtin-' + r.dataset.fbBuiltin + '-' + r.dataset.fbField === hash;
         })[0];
 
         return row ? describe(row) : null;
@@ -208,9 +216,9 @@
         return card.querySelector('.fb-card-title').childNodes[0].textContent.trim();
     }
 
-    // "slot-<id>" or "form-<id>": names a card's summary template and its nav link (#fb-<key>).
+    // "builtin-<id>" or "form-<id>": names a card's summary template and its nav link (#fb-<key>).
     function cardKey(card) {
-        return card.dataset.fbSlot ? 'slot-' + card.dataset.fbSlot : 'form-' + card.dataset.fbForm;
+        return card.dataset.fbBuiltin ? 'builtin-' + card.dataset.fbBuiltin : 'form-' + card.dataset.fbForm;
     }
 
     // The navigator links of a form, by its key. Links may carry the page address before the #.
@@ -225,7 +233,7 @@
     // The summary of the current form: its template, with the name and counts read from the card.
     // A form made on this visit has none, so it uses the blank form's.
     function refreshSummary() {
-        var host = pane.querySelector('[data-fb-summary-slot]');
+        var host = pane.querySelector('[data-fb-summary-host]');
         var card = document.querySelector('.fb-card.is-current') || document.querySelector('.fb-list > .fb-card');
         if (!host || !card) {
             return;
@@ -308,9 +316,9 @@
         if (!card) {
             return '';
         }
-        var on = cur && cur.d.kind === 'field' ? cur.d.id : cur && cur.d.kind === 'slot' ? cur.d.name : '';
+        var on = cur && cur.d.kind === 'field' ? cur.d.id : cur && cur.d.kind === 'builtinField' ? cur.d.name : '';
 
-        return (card.dataset.fbSlot ? 'slot=' + encodeURIComponent(card.dataset.fbSlot) : 'form=' + encodeURIComponent(card.dataset.fbForm))
+        return (card.dataset.fbBuiltin ? 'builtin=' + encodeURIComponent(card.dataset.fbBuiltin) : 'form=' + encodeURIComponent(card.dataset.fbForm))
             + '&on=' + encodeURIComponent(on);
     }
 
@@ -397,8 +405,8 @@
 
     function editorUrl(d) {
         var url = cfg.base + '?page=ajax&' + cfg.csrf + '&action=';
-        if (d.kind === 'slot') {
-            return url + 'form_slot_field&slot=' + encodeURIComponent(d.slot) + '&field=' + encodeURIComponent(d.name);
+        if (d.kind === 'builtinField') {
+            return url + 'form_builtin_field&builtin=' + encodeURIComponent(d.builtin) + '&field=' + encodeURIComponent(d.name);
         }
         if (d.kind === 'field') {
             return url + 'field_categories_iframe&builder=1&id=' + encodeURIComponent(d.id)
@@ -453,6 +461,7 @@
         pane.innerHTML = summaryHome;
         pane.classList.remove('is-open');
         lock(false);
+        pane.dispatchEvent(new CustomEvent('fb-summary-shown'));
         refreshSummary();
         refreshPreview();
         var back = was && was.opener && was.opener.isConnected ? was.opener : was && was.d.card && was.d.card.querySelector('[data-fb-edit]');
@@ -525,7 +534,7 @@
             var shown = field.options[field.selectedIndex].text + ' ' + op.options[op.selectedIndex].text
                 + (op.value === 'filled' ? '' : ' ' + named('rule_value').value);
 
-            return (action === 'show_when' ? S.shownWhen : S.requiredWhen).replace('%s', shown.trim());
+            return S.rules[action].replace('%s', shown.trim());
         }
         if (named('b_hidden')) {
             return named('b_hidden').checked ? S.hiddenFromVisitors : S.visibleToVisitors;
@@ -607,8 +616,8 @@
         var id = fresh.dataset.fieldId;
         var rows = id
             ? all('.fb-row[data-field-id]', function (r) { return r.dataset.fieldId === id; })
-            : all('.fb-row[data-builtin]', function (r) {
-                return r.dataset.fbSlot === fresh.dataset.fbSlot && r.dataset.builtin === fresh.dataset.builtin;
+            : all('.fb-row[data-fb-field]', function (r) {
+                return r.dataset.fbBuiltin === fresh.dataset.fbBuiltin && r.dataset.fbField === fresh.dataset.fbField;
             });
         rows.forEach(function (row) { patchRow(row, fresh); });
     }
@@ -684,7 +693,7 @@
             }
             dirty = false;
             refreshPreview();
-            if (kind === 'slot') {
+            if (kind === 'builtinField') {
                 replaceRow(reply.chip);
                 retitle(cur.d.row.querySelector('.fb-name b').textContent);
             } else if (kind === 'field') {
@@ -791,6 +800,7 @@
         announce: announce,
         note: note,
         quiet: quiet,
+        setCount: setCount,
         fromHtml: fromHtml,
         fromTemplate: fromTemplate,
         open: open,

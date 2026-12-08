@@ -22,9 +22,9 @@ if (api_admin_isolated(__FILE__)) {
 }
 
 use mindstellar\admin\ajax\FormBuilderAjax;
-use mindstellar\form\slot\FormSlotStore;
+use mindstellar\form\FormSettings;
 
-$admin = api_admin_boot('osc_models_form_slot_admin');
+$admin = api_admin_boot('osc_models_forms_builtin');
 foreach (array('hSettings', 'hAdminUi', 'hPlugins', 'hWidgets', 'hFields', 'hForms', 'hItems') as $helper) {
     require_once ABS_PATH . 'oc-includes/osclass/helpers/' . $helper . '.php';
 }
@@ -38,7 +38,7 @@ scratchdb_forget_cache();
 osc_reset_preferences();
 osc_set_preference('language', 'en_US');
 osc_set_preference('admin_language', 'en_US');
-_osc_form_slot_listing_declare();
+\mindstellar\listing\form\ListingForm::declare();
 
 if (!function_exists('osc_admin_base_url')) {
     function osc_admin_base_url($index = false)
@@ -60,7 +60,7 @@ if (!function_exists('_e')) {
 }
 
 /** A controller that records the view instead of printing a page. */
-final class SlotAdminRecorder extends CAdminAjax
+final class BuiltinFormRecorder extends CAdminAjax
 {
     public string $file = '';
 
@@ -80,7 +80,7 @@ final class SlotAdminRecorder extends CAdminAjax
 }
 
 $params = static function (array $post): void {
-    foreach (array('slot', 'field', 'words', 'mode', 'level', 'width', 'class', 'place_style', 'from_list') as $k) {
+    foreach (array('builtin', 'field', 'words', 'mode', 'level', 'width', 'class', 'place_style', 'from_list') as $k) {
         Params::setParam($k, null);
     }
     foreach ($post as $k => $v) {
@@ -90,14 +90,14 @@ $params = static function (array $post): void {
 $save = static function (array $post) use ($params): array {
     $params($post);
     ob_start();
-    (new FormBuilderAjax(new SlotAdminRecorder()))->slotFieldPost();
+    (new FormBuilderAjax(new BuiltinFormRecorder()))->builtinFieldPost();
 
     return json_decode((string) ob_get_clean(), true) ?? array('unparsed' => true);
 };
 $panel = static function (array $post) use ($params): string {
     $params($post);
-    $rec = new SlotAdminRecorder();
-    (new FormBuilderAjax($rec))->slotField();
+    $rec = new BuiltinFormRecorder();
+    (new FormBuilderAjax($rec))->builtinField();
     ob_start();
     include ABS_PATH . 'oc-admin/themes/modern/' . $rec->file;
 
@@ -133,33 +133,33 @@ $collect = static function (string $html): array {
 
     return $post;
 };
-$state = static fn (string $f): array => array((new FormSlotStore())->rules('listing', $f), (new FormSlotStore())->saved('listing', $f)['locale'] ?? array());
+$state = static fn (string $f): array => array((new FormSettings())->rules('listing', $f), (new FormSettings())->saved('listing', $f)['locale'] ?? array());
 $saveFor = static function (string $field) use ($panel, $collect, $save): array {
-    $post = $collect($panel(array('slot' => 'listing', 'field' => $field)));
+    $post = $collect($panel(array('builtin' => 'listing', 'field' => $field)));
 
     return array($post, $save($post));
 };
 
 harness_section('round trip');
-osc_set_preference('form_slot_listing', '');
-$save(array('slot' => 'listing', 'field' => 'price', 'mode' => 'required', 'width' => 'full', 'class' => 'big', 'words' => array(
+osc_set_preference('form_listing', '');
+$save(array('builtin' => 'listing', 'field' => 'price', 'mode' => 'required', 'width' => 'full', 'class' => 'big', 'words' => array(
     'en_US' => array('label' => 'Cost', 'help' => 'In rupees', 'placeholder' => '0'),
     'fr_FR' => array('help' => 'En roupies'),
 )));
 $before = $state('price');
 [$post, $r] = $saveFor('price');
 pin('the rendered form posts back the same rules and words', array(true, $before), array(isset($r['ok']), $state('price')));
-pin('it posts every enabled language and no other', array(array('en_US', 'fr_FR'), 'price', 'listing'), array(array_keys($post['words']), $post['field'], $post['slot']));
+pin('it posts every enabled language and no other', array(array('en_US', 'fr_FR'), 'price', 'listing'), array(array_keys($post['words']), $post['field'], $post['builtin']));
 
 osc_set_preference('item_place_style', 'dropdown');
 osc_set_preference('item_place_from_list', '1');
-osc_set_preference('form_slot_listing', '');
+osc_set_preference('form_listing', '');
 $before = $state('location');
 [$post, $r] = $saveFor('location');
 pin('Location posts back its mode, level, style and the places-from-list box', array(true, $before, 'dropdown', '1'), array(isset($r['ok']), $state('location'), $post['place_style'], $post['from_list']));
 
 harness_section('edit');
-$save(array('slot' => 'listing', 'field' => 'price', 'words' => array('en_US' => array('label' => 'Cost'))));
+$save(array('builtin' => 'listing', 'field' => 'price', 'words' => array('en_US' => array('label' => 'Cost'))));
 [$post] = $saveFor('price');
 $post['mode']                      = 'off';
 $post['width']                     = 'half';
@@ -167,8 +167,8 @@ $post['class']                     = 'small';
 $post['words']['fr_FR']['label']   = 'Prix';
 $r = $save($post);
 pin('an edited form saves what was changed', array(true, 'off', 'half', 'small', 'Prix', 'Cost'), array(
-    isset($r['ok']), (new FormSlotStore())->rules('listing', 'price')['mode'], (new FormSlotStore())->rules('listing', 'price')['width'],
-    (new FormSlotStore())->rules('listing', 'price')['class'], (new FormSlotStore())->words('listing', 'price', 'fr_FR')['label'], (new FormSlotStore())->words('listing', 'price', 'en_US')['label'],
+    isset($r['ok']), (new FormSettings())->rules('listing', 'price')['mode'], (new FormSettings())->rules('listing', 'price')['width'],
+    (new FormSettings())->rules('listing', 'price')['class'], (new FormSettings())->words('listing', 'price', 'fr_FR')['label'], (new FormSettings())->words('listing', 'price', 'en_US')['label'],
 ));
 
 exit(harness_result());

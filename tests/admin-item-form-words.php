@@ -18,11 +18,11 @@
 
 if (PHP_SAPI === 'cli' && isset($argv[1]) && $argv[1] !== '') {
     // Child: serve the saved words from the environment, then draw the screen.
-    $json = (string) getenv('OSC_TEST_SLOT_JSON');
+    $json = (string) getenv('OSC_TEST_FORM_JSON');
     if (!function_exists('osc_get_preference')) {
         function osc_get_preference($key)
         {
-            return $key === 'form_slot_listing' ? (string) getenv('OSC_TEST_SLOT_JSON') : '';
+            return $key === 'form_listing' ? (string) getenv('OSC_TEST_FORM_JSON') : '';
         }
     }
     require __DIR__ . '/admin-editor-fields.php';
@@ -39,7 +39,7 @@ foreach ($names as $name) {
 $saved = (string) json_encode(array('v' => 1, 'fields' => array_map(static fn ($w) => array('locale' => $w), $words)));
 
 $draw = static function (string $screen, string $json): string {
-    $cmd = 'OSC_TEST_SLOT_JSON=' . escapeshellarg($json) . ' ' . escapeshellarg(PHP_BINARY) . ' ' . escapeshellarg(__FILE__) . ' ' . escapeshellarg($screen) . ' 2>&1';
+    $cmd = 'OSC_TEST_FORM_JSON=' . escapeshellarg($json) . ' ' . escapeshellarg(PHP_BINARY) . ' ' . escapeshellarg(__FILE__) . ' ' . escapeshellarg($screen) . ' 2>&1';
 
     return (string) shell_exec($cmd);
 };
@@ -61,7 +61,7 @@ foreach (array('item-add' => 'classifieds', 'item-add-shop' => 'shop') as $scree
 
 harness_section('no words');
 $plain = $draw('item-add', '');
-check('no slot word leaks', !str_contains($plain, 'H-title') && !str_contains($plain, 'P-title'));
+check('no saved word leaks', !str_contains($plain, 'H-title') && !str_contains($plain, 'P-title'));
 check('the fields are still drawn', str_contains($plain, 'name="contactPhone"') && str_contains($plain, 'name="price"'));
 
 harness_section('Off fields');

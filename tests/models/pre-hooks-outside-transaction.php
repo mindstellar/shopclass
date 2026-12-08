@@ -43,6 +43,7 @@ $sue = seed_user($admin, 'sue', 'sue@example.test');
 foreach ([
     'moderate_items'         => '-1',
     'items_wait_time'        => '0',
+    'enableField#f_price@items' => '1',
     'language'               => 'en_US',
     'enabled_users'          => '1',
     'enabled_comments'       => '1',

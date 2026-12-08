@@ -32,7 +32,7 @@ require_once ABS_PATH . 'oc-includes/osclass/helpers/hAdminUi.php';
 require_once ABS_PATH . 'oc-includes/osclass/helpers/hFields.php';
 require_once ABS_PATH . 'oc-includes/classes/admin/ui/Field.php';
 
-use mindstellar\form\slot\FormSlotRegistry;
+use mindstellar\form\FormRegistry;
 
 $GLOBALS['view'] = array();
 $GLOBALS['prefs'] = array();
@@ -65,19 +65,19 @@ $spec = array(
         array('name' => 'email', 'label' => 'E-mail', 'group' => 'main', 'words' => array('label'), 'modes' => array('required'), 'default' => 'required', 'levels' => array('a' => 'Level A', 'b' => 'Level B')),
     ),
 );
-FormSlotRegistry::getInstance()->register('contact', $spec);
+FormRegistry::getInstance()->register('contact', $spec);
 
-$draw = static function (string $slot, string $name, string $json = '') {
-    $GLOBALS['prefs']        = $json === '' ? array() : array('form_slot_' . $slot => $json);
-    $store                   = new \mindstellar\form\slot\FormSlotStore();
+$draw = static function (string $form, string $name, string $json = '') {
+    $GLOBALS['prefs']        = $json === '' ? array() : array('form_' . $form => $json);
+    $store                   = new \mindstellar\form\FormSettings();
     $GLOBALS['view']         = array(
-        'slot_id'    => $slot,
-        'slot_field' => FormSlotRegistry::getInstance()->field($slot, $name),
-        'slot_saved' => $store->saved($slot, $name),
-        'slot_rules' => $store->rules($slot, $name),
+        'builtin_id'    => $form,
+        'builtin_field' => FormRegistry::getInstance()->field($form, $name),
+        'builtin_saved' => $store->saved($form, $name),
+        'builtin_rules' => $store->rules($form, $name),
     );
     ob_start();
-    require ABS_PATH . 'oc-admin/themes/modern/fields/slot_field.php';
+    require ABS_PATH . 'oc-admin/themes/modern/fields/builtin_field.php';
 
     return (string) ob_get_clean();
 };
@@ -101,7 +101,7 @@ $x    = $dom($html);
 pin('sections come in the order Basics, Words posters see, Layout and code', array('Basics', 'Words posters see', 'Layout and code'), $texts($x, '//h3[@class="fb-sec-title"] | //details/summary/b'));
 pin('Show this field is the first thing in Basics', 'Show this field', $texts($x, '//section[1]/div[@class="fb-field"][1]/label')[0] ?? null);
 pin('title is the saved label, as text', 'Your <b>note</b>', $texts($x, '//h2')[0] ?? null);
-pin('sub line names the form from the slot', 'Built-in field · Contact <form>', $texts($x, '//div[@class="fb-pane-title"]/p')[0] ?? null);
+pin('sub line names the form from its registered title', 'Built-in field · Contact <form>', $texts($x, '//div[@class="fb-pane-title"]/p')[0] ?? null);
 pin('the field\'s modes are radios, the saved one checked', array(array('required', 'optional', 'off'), 'required'), array(
     array_map(static fn ($n) => $n->getAttribute('value'), iterator_to_array($x->query('//input[@name="mode"]'))), $value($x, '//input[@name="mode"][@checked]'),
 ));

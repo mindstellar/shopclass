@@ -8,7 +8,7 @@
  */
 
 /*
- * Forms > Manage forms: the list. Reorder (drag and keys), collapse, the current form, search, the Add field popover,
+ * Forms > Manage forms: the list. Reorder (drag and keys), collapse, the current form, search, Add field,
  * New form, the category tree and the delete dialogs. Opening and saving the editors is forms.js (window.oscForms).
  */
 /* global osc, setJsMessage */
@@ -47,17 +47,10 @@
 
     // ---- Counts and empty lines --------------------------------------------------
 
-    function setCount(badge, total) {
-        if (badge) {
-            badge.textContent = String(total);
-            badge.classList.toggle('is-zero', total === 0);
-        }
-    }
-
     function refreshCard(card) {
         var total = card.querySelectorAll('.fb-rows > .fb-row').length;
-        setCount(card.querySelector('.fb-card-title .osc-count'), total);
-        navItemsOf(card).forEach(function (item) { setCount(item.querySelector('.osc-count'), total); });
+        forms.setCount(card.querySelector('.fb-card-title .osc-count'), total);
+        navItemsOf(card).forEach(function (item) { forms.setCount(item.querySelector('.osc-count'), total); });
         var quiet = card.querySelector('.fb-card-foot > .fb-quiet');
         if (total > 0 && quiet) {
             quiet.remove();
@@ -69,7 +62,7 @@
 
     // The Forms tab counts the forms on the screen.
     function refreshTabCount() {
-        setCount(document.querySelector('.osc-tabnav [aria-current="page"] .osc-count'), cards().length);
+        forms.setCount(document.querySelector('.osc-tabnav [aria-current="page"] .osc-count'), cards().length);
     }
 
     // ---- Saving an order ---------------------------------------------------------
@@ -104,15 +97,15 @@
     }
 
     // A built-in form's order is read across all of its groups.
-    function saveSlot(card) {
-        var slot = card.getAttribute('data-fb-slot');
-        var names = Array.prototype.map.call(card.querySelectorAll('.fb-rows > .fb-row'), function (row) { return row.getAttribute('data-builtin'); });
-        saveSoon('slot-' + slot, card, 'form_slot_order', { slot: slot, order: JSON.stringify(names) });
+    function saveBuiltin(card) {
+        var id = card.getAttribute('data-fb-builtin');
+        var names = Array.prototype.map.call(card.querySelectorAll('.fb-rows > .fb-row'), function (row) { return row.getAttribute('data-fb-field'); });
+        saveSoon('builtin-' + id, card, 'form_builtin_order', { builtin: id, order: JSON.stringify(names) });
     }
 
     function saveList(ul) {
-        if (ul.getAttribute('data-fb-slot')) {
-            saveSlot(ul.closest('.fb-card'));
+        if (ul.getAttribute('data-fb-builtin')) {
+            saveBuiltin(ul.closest('.fb-card'));
         } else {
             saveForm(ul);
         }
@@ -120,7 +113,7 @@
 
     function makeSortable(ul) {
         osc.sortable(ul, {
-            group: ul.getAttribute('data-fb-slot') ? { name: 'slot', pull: false, put: false } : undefined,
+            group: ul.getAttribute('data-fb-builtin') ? { name: 'builtin', pull: false, put: false } : undefined,
             handle: '.fb-grip',
             onUpdate: function () { saveList(ul); }
         });
@@ -223,37 +216,7 @@
         }
     }
 
-    // ---- The Add field popover ---------------------------------------------------
-
-    var popTemplate = document.getElementById('fb-tpl-pop');
-    var announceTimer = 0;
-
-    function popOf(wrap) {
-        return wrap.querySelector('.fb-pop');
-    }
-
-    function popButton(pop) {
-        return pop.parentNode.querySelector('[data-fb-add]');
-    }
-
-    function closePops(except) {
-        list.querySelectorAll('.fb-pop:not([hidden])').forEach(function (pop) {
-            if (pop.parentNode !== except) {
-                pop.hidden = true;
-                popButton(pop).setAttribute('aria-expanded', 'false');
-            }
-        });
-    }
-
-    function popBusy(pop, busy) {
-        pop.querySelectorAll('button, input').forEach(function (el) { el.disabled = busy; });
-    }
-
-    function popError(pop, message) {
-        var error = pop.querySelector('.fb-pop-error');
-        error.textContent = message || '';
-        error.hidden = !message;
-    }
+    // ---- Add field (the popover is forms-add.js) -----------------------------------
 
     function cardName(card) {
         return card.querySelector('.fb-card-title').firstChild.textContent.trim();
@@ -265,103 +228,37 @@
         return names.length ? t.inForms.replace('%s', names.join(', ')) : t.notInForm;
     }
 
-    function reuseItem(f) {
-        return osc.el('li', {}, [osc.el('button', { type: 'button', 'class': 'fb-reuse-item', 'data-fb-reuse': String(f.id) }, [
-            osc.el('b', { text: f.name }), osc.el('small', { text: whereOf(f.id) }), osc.el('span', { 'class': 'fb-type', text: f.type })
-        ])]);
+    // The row for a field just created, from the page's row template.
+    function newFieldRow(ret) {
+        var row = forms.fromTemplate('fb-tpl-row', { id: ret.field_id, name: ret.field_name, type: ret.type_label || '' });
+        config.fields.push({ id: ret.field_id, name: ret.field_name, type: ret.type_label || '', row: row.outerHTML });
+        return row;
     }
 
-    // Fills the popover for its card: the title follows the typed name, the reuse list leaves out fields already in the form.
-    function refreshPop(pop) {
-        var card = pop.closest('.fb-card');
-        var name = pop.querySelector('input').value.trim();
-        var needle = name.toLowerCase();
-        var present = {};
-        rowsOf(card.querySelector('.fb-rows')).forEach(function (row) { present[row.getAttribute('data-field-id')] = true; });
-        var offered = config.fields.filter(function (f) { return !present[String(f.id)]; });
-        var shown = offered.filter(function (f) { return f.name.toLowerCase().indexOf(needle) !== -1; });
-        pop.querySelector('.fb-pop-title').textContent = name === '' ? t.createNew : t.createAs.replace('%s', name);
-        pop.querySelector('.fb-reuse').replaceChildren(...shown.map(reuseItem));
-        var none = pop.querySelector('.fb-pop-none');
-        none.textContent = offered.length === 0 ? t.allAdded : t.noMatch;
-        none.hidden = shown.length > 0;
-        clearTimeout(announceTimer);
-        announceTimer = setTimeout(function () {
-            forms.announce(String(osc.plural(t.fieldsMatch, shown.length)).replace('%d', shown.length));
-        }, 400);
-    }
-
-    // Opens on the side of the button with room, and scrolls inside when neither side fits it whole.
-    function placePop(pop) {
-        var gap = 12;
-        var button = popButton(pop).getBoundingClientRect();
-        var bar = document.getElementById('header');
-        var above = button.top - (bar ? bar.getBoundingClientRect().bottom : 0) - gap;
-        var below = window.innerHeight - button.bottom - gap;
-        pop.style.maxBlockSize = '';
-        var up = pop.offsetHeight > below && above > below;
-        pop.classList.toggle('is-up', up);
-        pop.style.maxBlockSize = Math.max(up ? above : below, 240) + 'px';
-    }
-
-    function openPop(wrap) {
-        var card = wrap.closest('.fb-card');
-        var pop = popOf(wrap);
-        if (!pop) {
-            pop = popTemplate.content.firstElementChild.cloneNode(true);
-            pop.id = 'fb-pop-' + forms.cardKey(card);
-            pop.querySelector('.fb-reuse').after(forms.quiet('', { 'class': 'fb-quiet fb-pop-none' }));
-            wrap.appendChild(pop);
-            popButton(pop).setAttribute('aria-controls', pop.id);
-        }
-        pop.setAttribute('aria-label', t.addFieldTo.replace('%s', cardName(card)));
-        pop.querySelector('input').value = '';
-        popError(pop, '');
-        closePops(wrap);
-        refreshPop(pop);
-        pop.hidden = false;
-        placePop(pop);
-        popButton(pop).setAttribute('aria-expanded', 'true');
-        pop.querySelector('input').focus();
-    }
-
-    // Controls in tab and arrow order: the search box, the type buttons, then the reuse items.
-    function popControls(pop) {
-        return Array.prototype.slice.call(pop.querySelectorAll('input, .fb-type-btn, .fb-reuse-item'));
-    }
-
-    function reuseField(card, id) {
-        var field = config.fields.filter(function (f) { return String(f.id) === String(id); })[0];
-        if (field) {
-            card.querySelector('.fb-rows').appendChild(forms.fromHtml(field.row));
-            saveForm(card.querySelector('.fb-rows'));
-            forms.announce(field.name);
-        }
-    }
-
-    // Creates the field, saves the form with it at once and opens it in the editor. A refused name stays in the
-    // popover; if the form cannot be saved the row goes again, and the field waits under Not in any form.
-    function createField(pop, type) {
-        var input = pop.querySelector('input');
-        var name = input.value.trim();
-        if (name === '') {
-            popError(pop, t.typeNameFirst);
-            input.focus();
-            return;
-        }
-        var card = pop.closest('.fb-card');
-        var ul = card.querySelector('.fb-rows');
-        popError(pop, '');
-        popBusy(pop, true);
-        forms.post('add_field', { s_name: name, field_type: type }).then(function (ret) {
-            popBusy(pop, false);
-            if (ret.error) {
-                popError(pop, ret.msg || t.ajaxError);
-                input.focus();
-                return;
+    var addPopover = forms.addPopover({
+        label: function (wrap) { return t.addFieldTo.replace('%s', cardName(wrap.closest('.fb-card'))); },
+        // The fields not in this form yet.
+        offered: function (wrap) {
+            var present = {};
+            rowsOf(wrap.closest('.fb-card').querySelector('.fb-rows')).forEach(function (row) { present[row.getAttribute('data-field-id')] = true; });
+            return config.fields.filter(function (f) { return !present[String(f.id)]; });
+        },
+        where: whereOf,
+        reused: function (id, wrap) {
+            var ul = wrap.closest('.fb-card').querySelector('.fb-rows');
+            var field = config.fields.filter(function (f) { return String(f.id) === String(id); })[0];
+            if (field) {
+                ul.appendChild(forms.fromHtml(field.row));
+                saveForm(ul);
+                forms.announce(field.name);
             }
+        },
+        // Saves the form with the new field at once and opens it in the editor. If the form cannot be saved
+        // the row goes again, and the field waits under Not in any form.
+        created: function (ret, wrap) {
+            var card = wrap.closest('.fb-card');
+            var ul = card.querySelector('.fb-rows');
             var row = newFieldRow(ret);
-            closePops();
             ul.appendChild(row);
             clearTimeout(timers['form-' + ul.getAttribute('data-fb-form')]);
             forms.note(card, t.saving);
@@ -374,60 +271,8 @@
                     refreshCard(card);
                 }
             });
-        });
-    }
-
-    // Where an arrow key goes from control `at`: 0 is the search box, 1..types the grid, the rest the reuse list.
-    function arrowTarget(controls, at, types, key) {
-        var last = controls.length - 1;
-        var columns = 1;
-        if (types > 0) {
-            var top = controls[1].getBoundingClientRect().top;
-            columns = controls.slice(1, types + 1).filter(function (c) { return c.getBoundingClientRect().top === top; }).length;
-        }
-        var inGrid = at >= 1 && at <= types;
-        var down = at === 0 ? 1 : inGrid ? (at + columns <= types ? at + columns : types + 1) : at + 1;
-        var up = at === 0 ? 0 : inGrid ? (at - columns >= 1 ? at - columns : 0) : (at - 1 > types ? at - 1 : types || 0);
-        var next = { ArrowDown: down, ArrowUp: up, ArrowRight: inGrid && at < types ? at + 1 : at, ArrowLeft: inGrid && at > 1 ? at - 1 : at }[key];
-        return Math.min(next, last);
-    }
-
-    // Arrows move through the type grid and the reuse list; Tab stays inside; Escape closes.
-    document.addEventListener('keydown', function (e) {
-        var pop = e.target.closest ? e.target.closest('.fb-pop') : null;
-        if (!pop) {
-            return;
-        }
-        var controls = popControls(pop);
-        var at = controls.indexOf(e.target);
-        if (e.key === 'Escape') {
-            e.preventDefault();
-            var button = popButton(pop);
-            closePops();
-            button.focus();
-        } else if (e.key === 'Tab' && e.shiftKey === (at === 0) && (at === 0 || at === controls.length - 1)) {
-            e.preventDefault();
-            controls[at === 0 ? controls.length - 1 : 0].focus();
-        } else if (e.key.indexOf('Arrow') === 0 && at !== -1) {
-            e.preventDefault();
-            controls[arrowTarget(controls, at, pop.querySelectorAll('.fb-type-btn').length, e.key)].focus();
         }
     });
-
-    document.addEventListener('input', function (e) {
-        var pop = e.target.closest ? e.target.closest('.fb-pop') : null;
-        if (pop) {
-            popError(pop, '');
-            refreshPop(pop);
-        }
-    });
-
-    // The row for a field just created, from the page's row template.
-    function newFieldRow(ret) {
-        var row = forms.fromTemplate('fb-tpl-row', { id: ret.field_id, name: ret.field_name, type: ret.type_label || '' });
-        config.fields.push({ id: ret.field_id, name: ret.field_name, type: ret.type_label || '', row: row.outerHTML });
-        return row;
-    }
 
     // ---- Category tree (New form dialog and the form editor) ----------------------
 
@@ -678,35 +523,9 @@
         if (inCard && !target.closest('.fb-open, [data-fb-edit]') && !forms.switchTo(inCard)) {
             return;
         }
-        var addButton = target.closest('[data-fb-add]');
-        if (addButton) {
-            var wrap = addButton.closest('.fb-add');
-            var pop = popOf(wrap);
-            if (pop && !pop.hidden) {
-                closePops();
-            } else {
-                openPop(wrap);
-            }
+        if (addPopover.click(target)) {
             return;
         }
-        var typeButton = target.closest('.fb-type-btn');
-        if (typeButton) {
-            createField(typeButton.closest('.fb-pop'), typeButton.getAttribute('data-fb-type'));
-            return;
-        }
-        var reuse = target.closest('.fb-reuse-item');
-        if (reuse) {
-            var reusePop = reuse.closest('.fb-pop');
-            var reuseButton = popButton(reusePop);
-            closePops();
-            reuseField(reusePop.closest('.fb-card'), reuse.getAttribute('data-fb-reuse'));
-            reuseButton.focus();
-            return;
-        }
-        if (!target.closest('.fb-pop')) {
-            closePops();
-        }
-
         var newForm = target.closest('[data-fb-new="form"]');
         if (newForm) {
             e.preventDefault();

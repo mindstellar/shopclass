@@ -132,12 +132,12 @@ pin('a refused place shows its message and marks the input', [1, 1], [
 
 harness_section('Listing basics words');
 $kept([]);
-$slotWords = static function (array $words): void {
-    Preference::getInstance()->set('form_slot_listing', (string) json_encode(['v' => 1, 'fields' => ['location' => ['locale' => ['en_US' => $words]]]]));
+$saveWords = static function (array $words): void {
+    Preference::getInstance()->set('form_listing', (string) json_encode(['v' => 1, 'fields' => ['location' => ['locale' => ['en_US' => $words]]]]));
     scratchdb_forget_cache();
     osc_reset_preferences();
 };
-$slotWords(['label' => 'Where is it', 'help' => 'Pick the nearest town.', 'placeholder' => 'Town']);
+$saveWords(['label' => 'Where is it', 'help' => 'Pick the nearest town.', 'placeholder' => 'Town']);
 $html = $print();
 pin('the saved label, help and placeholder reach the field', [1, 1, 1, 1], [
     preg_match('/<label for="place">Where is it<span/', $html),
@@ -145,7 +145,7 @@ pin('the saved label, help and placeholder reach the field', [1, 1, 1, 1], [
     preg_match('/<input[^>]*id="place"[^>]*placeholder="Town"/', $html),
     preg_match('/<input[^>]*id="place"[^>]*aria-describedby="place-hint place-help place-note"/', $html),
 ]);
-Preference::getInstance()->set('form_slot_listing', '');
+Preference::getInstance()->set('form_listing', '');
 scratchdb_forget_cache();
 osc_reset_preferences();
 

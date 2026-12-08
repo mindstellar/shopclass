@@ -1,25 +1,18 @@
 // Forms > Manage forms pane: oc-admin/themes/modern/js/forms.js in headless Chrome on the real page
 // and editor markup (tests/lib/forms-page-file.php), with a fake fetch. Use: node tests/forms-pane-js.test.mjs
 import { execFileSync } from 'node:child_process';
-import { existsSync, mkdtempSync, rmSync } from 'node:fs';
+import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import assert from 'node:assert/strict';
+import { launchChrome } from './lib/chrome.mjs';
 
 const root = new URL('..', import.meta.url).pathname;
-const pcDir = process.env.PUPPETEER_CORE || join(root, 'node_modules/puppeteer-core');
-const chrome = ['/opt/google/chrome/chrome', process.env.CHROME].find((c) => c && existsSync(c));
-if (!chrome || !existsSync(join(pcDir, 'lib/puppeteer/puppeteer-core.js'))) {
-  console.log('skipped: no Chrome or puppeteer-core');
-  process.exit(0);
-}
-
+const browser = await launchChrome(['--disable-gpu', '--allow-file-access-from-files']);
 const dir = mkdtempSync(join(tmpdir(), 'forms-pane-'));
 const pageFile = join(dir, 'page.html');
 execFileSync('php', [join(root, 'tests/lib/forms-page-file.php'), pageFile]);
 
-const { default: puppeteer } = await import(join(pcDir, 'lib/puppeteer/puppeteer-core.js'));
-const browser = await puppeteer.launch({ executablePath: chrome, headless: true, args: ['--no-sandbox', '--disable-gpu', '--allow-file-access-from-files'] });
 let passed = 0;
 const test = async (name, fn) => {
   const page = await browser.newPage();
@@ -46,7 +39,7 @@ try {
   await test('opening a row loads its editor, marks the row and sets the hash', async (page) => {
     await open(page, 'Note');
     assert.deepEqual(await expanded(page), ['Note']);
-    assert.equal(await page.evaluate(() => location.hash), '#slot-alpha-note');
+    assert.equal(await page.evaluate(() => location.hash), '#builtin-alpha-note');
     assert.equal(await page.$eval('#fb-pane-title', (h) => h.textContent), 'Note');
     assert.equal(await page.evaluate(() => document.activeElement.id), 'fb-pane-title');
     await open(page, 'Make');
@@ -55,7 +48,7 @@ try {
   });
 
   const card = (id) => `.fb-card[data-fb-form="${id}"]`;
-  const current = (page) => page.$$eval('.fb-card.is-current', (c) => c.map((e) => e.dataset.fbForm || e.dataset.fbSlot));
+  const current = (page) => page.$$eval('.fb-card.is-current', (c) => c.map((e) => e.dataset.fbForm || e.dataset.fbBuiltin));
   const dirtyEditor = (page) => page.evaluate(() => {
     const label = document.querySelector('[name="words[en_US][label]"], [name="s_name[en_US]"], input[name]');
     label.value = 'Changed';
@@ -76,7 +69,7 @@ try {
     const more = () => page.$eval('#fb-pane .fb-pane-head .fb-more', (b) => [b.dataset.fbForm || '', getComputedStyle(b).display !== 'none']);
     await page.evaluate((c) => window.oscForms.switchTo(document.querySelector(c)), card(11));
     assert.deepEqual(await more(), ['11', true]);
-    await page.evaluate(() => window.oscForms.switchTo(document.querySelector('.fb-card[data-fb-slot="alpha"]')));
+    await page.evaluate(() => window.oscForms.switchTo(document.querySelector('.fb-card[data-fb-builtin="alpha"]')));
     assert.deepEqual(await more(), ['', false]);
     await page.evaluate((c) => window.oscForms.switchTo(document.querySelector(c)), card(10));
     await page.click('#fb-pane .fb-pane-head .fb-more');
@@ -162,29 +155,29 @@ try {
     await page.waitForFunction(() => !document.querySelector('form.fb-form'));
   });
 
-  await test('a built-in save posts the form body to form_slot_field_post and replaces the row', async (page) => {
+  await test('a built-in save posts the form body to form_builtin_field_post and replaces the row', async (page) => {
     await open(page, 'Note');
     await page.evaluate(() => {
       document.querySelector('[name="mode"][value="off"]').click();
       const label = document.querySelector('[name="words[en_US][label]"]');
       label.value = 'Remark';
       label.dispatchEvent(new Event('input', { bubbles: true }));
-      window.__replies.form_slot_field_post = { ok: 'Saved', chip: '<li class="fb-row is-off" data-fb-slot="alpha" data-builtin="note"><button class="fb-grip"></button><button class="fb-open"><span class="fb-name"><b>Remark</b><small>Switched off</small></span><span class="fb-type"></span><span class="osc-status status-inactive">Off</span></button></li>' };
+      window.__replies.form_builtin_field_post = { ok: 'Saved', chip: '<li class="fb-row is-off" data-fb-builtin="alpha" data-fb-field="note"><button class="fb-grip"></button><button class="fb-open"><span class="fb-name"><b>Remark</b><small>Switched off</small></span><span class="fb-type"></span><span class="osc-status status-inactive">Off</span></button></li>' };
     });
     await page.click('button[type="submit"]');
     await page.waitForFunction(() => window.__posts.length === 1);
     const post = await page.evaluate(() => window.__posts[0]);
-    assert.equal(post.action, 'form_slot_field_post');
+    assert.equal(post.action, 'form_builtin_field_post');
     assert.equal(post.csrf, 't');
     const body = new URLSearchParams(post.body);
-    assert.equal(body.get('slot'), 'alpha');
+    assert.equal(body.get('builtin'), 'alpha');
     assert.equal(body.get('field'), 'note');
     assert.equal(body.get('mode'), 'off');
     assert.equal(body.get('words[en_US][label]'), 'Remark');
     assert.equal(body.has('words[fr_FR][label]'), true, 'hidden languages are posted too');
     assert.equal(body.has('width'), true);
     await page.waitForFunction(() => document.querySelector('form.fb-form .fb-save-note').textContent === 'Saved');
-    const row = await page.$eval('.fb-row[data-builtin="note"]', (r) => ({ name: r.querySelector('.fb-name b').textContent, off: r.classList.contains('is-off'), sel: r.classList.contains('is-selected'), pill: r.querySelector('.osc-status').textContent }));
+    const row = await page.$eval('.fb-row[data-fb-field="note"]', (r) => ({ name: r.querySelector('.fb-name b').textContent, off: r.classList.contains('is-off'), sel: r.classList.contains('is-selected'), pill: r.querySelector('.osc-status').textContent }));
     assert.deepEqual(row, { name: 'Remark', off: true, sel: true, pill: 'Off' });
     assert.equal(await page.$eval('#fb-pane-title', (h) => h.textContent), 'Remark');
   });
@@ -204,7 +197,7 @@ try {
 
   await test('a failed reply keeps the editor open and shows the error', async (page) => {
     await open(page, 'Note');
-    await page.evaluate(() => { window.__replies.form_slot_field_post = { error: 'Not allowed' }; });
+    await page.evaluate(() => { window.__replies.form_builtin_field_post = { error: 'Not allowed' }; });
     await page.click('button[type="submit"]');
     await page.waitForFunction(() => window.__msgs.length === 1);
     assert.deepEqual(await page.evaluate(() => window.__msgs[0]), ['error', 'Not allowed']);
@@ -214,7 +207,7 @@ try {
 
   await test('a reply that is not JSON shows the request-failed message', async (page) => {
     await open(page, 'Note');
-    await page.evaluate(() => { window.__replies.form_slot_field_post = '<b>Warning</b>'; });
+    await page.evaluate(() => { window.__replies.form_builtin_field_post = '<b>Warning</b>'; });
     await page.click('button[type="submit"]');
     await page.waitForFunction(() => window.__msgs.length === 1);
     assert.match(await page.evaluate(() => window.__msgs[0][1]), /request failed/);
@@ -353,7 +346,7 @@ try {
       if (u.searchParams.get('action') !== 'form_preview') {
         return real(url, o);
       }
-      const q = (u.searchParams.get('slot') ? 'slot=' + u.searchParams.get('slot') : 'form=' + u.searchParams.get('form')) + ' on=' + u.searchParams.get('on');
+      const q = (u.searchParams.get('builtin') ? 'builtin=' + u.searchParams.get('builtin') : 'form=' + u.searchParams.get('form')) + ' on=' + u.searchParams.get('on');
       window.__previews.push(q);
       return Promise.resolve({ text: () => Promise.resolve('<div class="fb-preview" inert>' + q + '</div>') });
     };
@@ -389,12 +382,12 @@ try {
     assert.deepEqual(await page.evaluate(() => window.__previews), ['form=10 on=2']);
   });
 
-  await test('a built-in field asks for its slot and field name', async (page) => {
+  await test('a built-in field asks for its form and field name', async (page) => {
     await fakePreview(page);
     await open(page, 'Note');
     await page.click('[data-fb-tab="preview"]');
     await page.waitForFunction(() => document.querySelector('#fb-panel-preview .fb-preview'));
-    assert.equal(await previewText(page), 'slot=alpha on=note');
+    assert.equal(await previewText(page), 'builtin=alpha on=note');
   });
 
   await test('switching form while on Preview shows the new form\'s preview', async (page) => {

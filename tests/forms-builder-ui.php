@@ -120,13 +120,13 @@ var scan = function (where) {
 if (visible(t.$('#fb-pane'))) { heads.summary = box(t.$('.fb-pane-head')).h; }
 window.oscForms.setCurrent(t.$('.fb-card[data-fb-form="10"]'));
 if (visible(t.$('.fb-card[data-fb-form="10"] .fb-card-head'))) { heads.formCard = box(t.$('.fb-card[data-fb-form="10"] .fb-card-head')).h; }
-window.oscForms.setCurrent(t.$('.fb-card[data-fb-slot="alpha"]'));
-if (visible(t.$('.fb-card[data-fb-slot="alpha"] .fb-card-head'))) { heads.slotCard = box(t.$('.fb-card[data-fb-slot="alpha"] .fb-card-head')).h; }
+window.oscForms.setCurrent(t.$('.fb-card[data-fb-builtin="alpha"]'));
+if (visible(t.$('.fb-card[data-fb-builtin="alpha"] .fb-card-head'))) { heads.builtinCard = box(t.$('.fb-card[data-fb-builtin="alpha"] .fb-card-head')).h; }
 if (visible(t.$('.fb-nav-title'))) {
     heads.nav = box(t.$('.fb-nav-title')).h;
 }
 scan('list');
-var editors = [['Note', 'slot'], ['Colour', 'field']];
+var editors = [['Note', 'builtin'], ['Colour', 'field']];
 for (var i = 0; i < editors.length; i++) {
     var name = editors[i][1];
     window.oscForms.setCurrent(t.row(editors[i][0]).closest('.fb-card'));
@@ -152,9 +152,9 @@ r.heads = heads;
 r.looks = looks;
 r.oldLook = oldLook;
 var rows = {};
-window.oscForms.setCurrent(t.$('.fb-card[data-fb-slot="alpha"]'));
-rows.slot = look(t.row('Note').querySelector('.fb-open'));
-rows.slotPill = look(t.row('Note').querySelector('.osc-status'));
+window.oscForms.setCurrent(t.$('.fb-card[data-fb-builtin="alpha"]'));
+rows.builtin = look(t.row('Note').querySelector('.fb-open'));
+rows.builtinPill = look(t.row('Note').querySelector('.osc-status'));
 window.oscForms.setCurrent(t.$('.fb-card[data-fb-form="10"]'));
 rows.custom = look(t.row('Colour').querySelector('.fb-open'));
 rows.customPill = look(t.row('Colour').querySelector('.osc-status'));
@@ -163,16 +163,16 @@ JS, array('width' => $width, 'dark' => $dark, 'touch' => $width === 390));
         $label = $width . ($dark ? ' dark' : ' light');
         $heads = (array) ($r['heads'] ?? array());
         $looks = (array) ($r['looks'] ?? array());
-        pin($label . ': every pane head, card head and nav title is one height', array_fill_keys(array_keys($heads), $heads['slot'] ?? 0), $heads);
-        check($label . ': the list, the nav and the editors were measured', isset($heads['slot'], $heads['field'], $heads['form']) && ($width < 1024 || isset($heads['summary'])) && ($width < 1600 || isset($heads['nav'])), json_encode($heads));
+        pin($label . ': every pane head, card head and nav title is one height', array_fill_keys(array_keys($heads), $heads['builtin'] ?? 0), $heads);
+        check($label . ': the list, the nav and the editors were measured', isset($heads['builtin'], $heads['field'], $heads['form']) && ($width < 1024 || isset($heads['summary'])) && ($width < 1600 || isset($heads['nav'])), json_encode($heads));
         foreach (array('title', 'save', 'cancel') as $part) {
-            pin($label . ': ' . $part . ' looks the same in every editor', 1, count(array_unique(array_column(array_intersect_key($looks, array_flip(array('slot', 'field', 'form'))), $part))), json_encode($looks));
+            pin($label . ': ' . $part . ' looks the same in every editor', 1, count(array_unique(array_column(array_intersect_key($looks, array_flip(array('builtin', 'field', 'form'))), $part))), json_encode($looks));
         }
-        pin($label . ': the built-in and custom editors share one segmented control', $looks['slot']['seg'] ?? 'slot', $looks['field']['seg'] ?? 'field');
+        pin($label . ': the built-in and custom editors share one segmented control', $looks['builtin']['seg'] ?? 'builtin', $looks['field']['seg'] ?? 'field');
         pin($label . ': no inline style or old look', array(), $r['oldLook'] ?? null);
         $rows = (array) ($r['rows'] ?? array());
-        pin($label . ': built-in and custom rows match', $rows['slot'] ?? null, $rows['custom'] ?? null);
-        pin($label . ': their pills match', $rows['slotPill'] ?? null, $rows['customPill'] ?? null);
+        pin($label . ': built-in and custom rows match', $rows['builtin'] ?? null, $rows['custom'] ?? null);
+        pin($label . ': their pills match', $rows['builtinPill'] ?? null, $rows['customPill'] ?? null);
     }
 }
 
@@ -181,7 +181,7 @@ harness_section('one system: sizes, spacing, rings');
 require_once ABS_PATH . 'oc-admin/themes/modern/fields/ui.php';
 $extra = json_encode(array(
     'tree'  => cfields_ui_cat_tree(array(array('pk_i_id' => 1, 's_name' => 'Vehicles', 'categories' => array(array('pk_i_id' => 2, 's_name' => 'Cars'))), array('pk_i_id' => 3, 's_name' => 'Jobs')), array(2)),
-    'table' => cfields_ui_fields_table(array(array('id' => 1, 'name' => 'Make', 'type' => 'Text', 'forms' => array('Vehicles'), 'filter' => true), array('id' => 2, 'name' => 'Spare', 'type' => 'Number', 'forms' => array(), 'filter' => false))),
+    'table' => cfields_ui_fields_table(array(array('id' => 1, 'name' => 'Make', 'type' => 'Text', 'forms' => array('Vehicles'), 'filter' => true, 'position' => 0), array('id' => 2, 'name' => 'Spare', 'type' => 'Number', 'forms' => array(), 'filter' => false, 'position' => 1))),
 ));
 foreach (array(1920, 1440, 1024, 390) as $width) {
     foreach (array(false, true) as $dark) {
@@ -241,8 +241,8 @@ r.customHint = segLabel ? segLabel.querySelectorAll(':scope > .fb-hint').length 
 t.$('.fb-cancel').click();
 await t.settle();
 await openRow('Note');
-var slotField = t.$$('.fb-pane .fb-field').find(function (f) { return f.querySelector('.osc-segmented'); });
-r.slotHint = slotField ? slotField.querySelectorAll(':scope > .fb-hint').length : -1;
+var builtinField = t.$$('.fb-pane .fb-field').find(function (f) { return f.querySelector('.osc-segmented'); });
+r.builtinHint = builtinField ? builtinField.querySelectorAll(':scope > .fb-hint').length : -1;
 t.$('.fb-cancel').click();
 await t.settle();
 t.$('.fb-card[data-fb-form="10"] [data-fb-edit="form"]').click();
@@ -256,7 +256,7 @@ r.treeTop = treeTop ? [cs(treeTop).fontSize, cs(treeTop).fontWeight] : null;
 r.treeRows = Array.from(new Set(t.$$('.fb-pane .fb-tree-row').map(function (el) { return Math.round(el.getBoundingClientRect().height); })));
 t.$('.fb-cancel').click();
 await t.settle();
-window.oscForms.setCurrent(t.$('.fb-card[data-fb-slot="alpha"]'));
+window.oscForms.setCurrent(t.$('.fb-card[data-fb-builtin="alpha"]'));
 await openRow('Place');
 var choice = t.$('.fb-pane .fb-choice');
 r.choiceCard = choice ? [cs(choice).borderRadius, cs(choice).paddingTop, cs(choice).borderTopWidth, Math.round(choice.getBoundingClientRect().height)] : null;
@@ -283,7 +283,7 @@ JS, array('width' => $width, 'dark' => $dark, 'touch' => $width === 390, 'list' 
         pin($label . ': the focus ring wraps the row, not the grip', array('solid', '2px', 'none'), $r['ringRow'] ?? null);
         pin($label . ': the grip sits inside the ring', true, $r['ringWrapsGrip'] ?? null);
         pin($label . ': the open button has no ring of its own', array('solid', 'none'), $r['ringOpen'] ?? null);
-        pin($label . ': both editors print the hint under Show this field', array(1, 1), array($r['customHint'] ?? null, $r['slotHint'] ?? null));
+        pin($label . ': both editors print the hint under Show this field', array(1, 1), array($r['customHint'] ?? null, $r['builtinHint'] ?? null));
         pin($label . ': the category picker label reads like a field label', $r['nameLabel'] ?? 'name', $r['pickerLabel'] ?? 'picker');
         check($label . ': the category rows are all as tall', count((array) ($r['treeRows'] ?? array())) === 1, json_encode($r['treeRows'] ?? null));
         pin($label . ': the tree count line is plain meta text', array($r['choiceMeta'] ?? 'meta', '400'), $r['treeTop'] ?? 'tree');

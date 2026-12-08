@@ -11,10 +11,12 @@
 
 declare(strict_types=1);
 
-namespace mindstellar\form\slot;
+namespace mindstellar\listing\form;
 
 use ItemForm;
 use mindstellar\fields\FieldTypeRegistry;
+use mindstellar\form\FormRegistry;
+use mindstellar\form\FormSettings;
 
 /**
  * Prints the listing post form's built-in fields with the words and rules an admin saved for them.
@@ -28,7 +30,7 @@ final class ListingFormPrinter
      */
     public static function words(string $name): array
     {
-        return (new FormSlotStore())->words('listing', $name, osc_current_ui_locale());
+        return (new FormSettings())->words('listing', $name, osc_current_ui_locale());
     }
 
     /** The label of a field: the admin's word, else $default, else the declared label. */
@@ -39,7 +41,7 @@ final class ListingFormPrinter
             return $saved !== '' ? $saved : $default;
         }
 
-        return (string) (FormSlotRegistry::getInstance()->field('listing', $name)['label'] ?? '');
+        return (string) (FormRegistry::getInstance()->field('listing', $name)['label'] ?? '');
     }
 
     /**
@@ -62,7 +64,7 @@ final class ListingFormPrinter
     /** Whether the post form shows a field: declared and not Off. */
     public static function shown(string $name): bool
     {
-        return FormSlotRegistry::getInstance()->field('listing', $name) !== null && ListingSlot::asked($name);
+        return FormRegistry::getInstance()->field('listing', $name) !== null && ListingForm::asked($name);
     }
 
     /**
@@ -78,7 +80,7 @@ final class ListingFormPrinter
         }
         $item  = is_array($args['item'] ?? null) ? $args['item'] : null;
         $esc   = static fn (string $key): string => osc_esc_html((string) ($args[$key] ?? ''));
-        $rules = ListingSlot::rules($name);
+        $rules = ListingForm::rules($name);
         $own   = osc_esc_html(FieldTypeRegistry::wrapperClass($rules['width'], $rules['class']));
 
         if ($name === 'location') {
@@ -166,8 +168,8 @@ final class ListingFormPrinter
     {
         $loggedIn = osc_is_web_user_logged_in();
         $shown    = static fn (string $name): bool => self::shown($name) && !($loggedIn && in_array($name, array('contact_name', 'contact_email'), true));
-        $labels   = FormSlotRegistry::getInstance()->get('listing')['groups'] ?? array();
-        foreach ((new FormSlotStore())->orderByGroup('listing') as $group => $names) {
+        $labels   = FormRegistry::getInstance()->get('listing')['groups'] ?? array();
+        foreach ((new FormSettings())->orderByGroup('listing') as $group => $names) {
             $names = array_filter($names, $shown);
             if ($names === array()) {
                 continue;

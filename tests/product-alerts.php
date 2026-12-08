@@ -34,7 +34,7 @@ $cat = seed_category($admin, 'Tees', seed_category($admin, 'Goods', null, $local
 $sue = seed_user($admin, 'sue', 'sue@example.test');
 $tom = seed_user($admin, 'tom', 'tom@example.test');
 $ann = seed_user($admin, 'ann', 'ann@example.test');
-foreach (['enabled_users' => '1', 'language' => 'en_US', 'currency' => 'USD', 'rewriteEnabled' => '0', 'throttle_alert_subscribe' => '0', 'mailserver_mail_from' => 'shop@example.test', 'mailserver_name_from' => 'Shop'] as $k => $v) {
+foreach (['enabled_users' => '1', 'language' => 'en_US', 'currency' => 'USD', 'enableField#f_price@items' => '1', 'rewriteEnabled' => '0', 'throttle_alert_subscribe' => '0', 'mailserver_mail_from' => 'shop@example.test', 'mailserver_name_from' => 'Shop'] as $k => $v) {
     Preference::getInstance()->set($k, $v);
 }
 scratchdb_forget_cache();

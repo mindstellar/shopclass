@@ -23,7 +23,7 @@ New core code calls the services and models under `mindstellar\` instead; see
 
 <!-- generated:helpers -->
 
-Core defines 1322 helpers, 29 of them deprecated. Generated from the source; do not edit by hand.
+Core defines 1316 helpers, 29 of them deprecated. Generated from the source; do not edit by hand.
 
 ### alerts (1)
 
@@ -526,7 +526,7 @@ Core defines 1322 helpers, 29 of them deprecated. Generated from the source; do 
 | `osc_get_field_groups()` | All field groups. |
 | `osc_register_field_type($id, $spec)` | Register a custom-field type so the field builder can offer it; its `'width'` (full or half, default full) is how wide it shows on the post form. Thin wrapper over FieldTypeRegistry::register(). |
 
-### hForms (7)
+### hForms (6)
 
 `oc-includes/osclass/helpers/hForms.php`
 
@@ -537,7 +537,6 @@ Core defines 1322 helpers, 29 of them deprecated. Generated from the source; do 
 | `osc_form_fields($formId, $contextType = 'widget', $contextId = 0)` | A form's fields for a placement context — its stored fields (Field::findByGroup) after the `form_fields` filter, so plugins may add/remove/reorder per context. Used by BOTH the render (osc_render_form) and the submit route (CWebForm), so what is rendered and what is validated/stored can never diverge. |
 | `osc_form_widget_options()` | Options for the core.form widget's form picker: forms flagged "available as a block" (s_meta.placeable). Returned as [{value,label}] and resolved lazily by the widget config renderer, so newly-created forms appear without re-registering the widget type. An item-only form full of item-meta fields is deliberately not listed here. |
 | `osc_register_form_context($type, $spec)` | Register a form placement-context type so its submissions read sensibly in the admin. Thin wrapper over FormContextRegistry::register(). |
-| `osc_register_form_slot(string $id, array $spec)` | Declare a system form slot (core only). A call from a plugin or theme is logged and left out. |
 | `osc_render_form($formId, $contextType = 'widget', $contextId = 0, $enqueueJs = false)` | Render a form's fields as a standalone &lt;form&gt; anywhere. Reuses the item form's per-field render (FieldForm::renderFieldList) so a field looks and behaves identically to the publish form — conditional logic, cascades and field-type rendering all come along. |
 
 ### hHttpCache (14)
@@ -561,7 +560,7 @@ Core defines 1322 helpers, 29 of them deprecated. Generated from the source; do 
 | `osc_send_response_cache_headers()` | Emit the Cache-Control header for a front-end response, once, after the page has been built. |
 | `osc_server_timing_value(float $start, float $now)` | The Server-Timing value for a page built between $start and $now, in milliseconds. |
 
-### hItems (133)
+### hItems (128)
 
 `oc-includes/osclass/helpers/hItems.php`
 
@@ -620,12 +619,7 @@ Core defines 1322 helpers, 29 of them deprecated. Generated from the source; do 
 | `osc_item_distance()` | How far the current listing is from the search's point, as a whole number in the site's unit, or null outside a distance search. |
 | `osc_item_dt_expiration()` | Gets date expiration of current item |
 | `osc_item_field($field, $locale = '')` | Gets a specific field from current item |
-| `osc_item_form_field(string $name, array $args = array())` | Print one built-in listing field of the post form: its label, a Required mark when it is Required, and the control with the admin's help and any error. Prints nothing when it is Off. |
-| `osc_item_form_fields(array $names = array(), array $args = array())` | Print the post form: each group in a fieldset with its legend, the fields in the admin's order. Custom and plugin fields print once, right after Description. |
-| `osc_item_form_help(string $name)` | The help text an admin set under a built-in listing field, or ''. Plain text; the caller escapes it. |
-| `osc_item_form_label(string $name, string $default = '')` | The label of a built-in listing field: the admin's word, else $default, else the declared label. Plain text; the caller escapes it. |
-| `osc_item_form_mode(string $name)` | How a built-in listing field is shown on the post form: 'required', 'optional' or 'off'. |
-| `osc_item_form_placeholder(string $name)` | The placeholder an admin set for a built-in listing field, or ''. Plain text; the caller escapes it. |
+| `osc_item_form_fields(array $args = array())` | Print the post form: each group in a fieldset with its legend, the fields in the admin's order. Custom and plugin fields print once, right after Description. |
 | `osc_item_formated_price()` |  |
 | `osc_item_formatted_price()` | Gets formatted price of current item |
 | `osc_item_formatted_variant_price(?int $variantId = null)` | Price of the current item as its product shows it in shop mode: the lowest variant price, with "From" when the variants differ, or the price of the one variant named. A variant without a price of its own takes the listing's. With no variants or outside shop mode it is the listing price. |

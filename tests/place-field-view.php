@@ -310,7 +310,7 @@ $x     = $dom($words);
 pin('help is its own line after the hint, escaped; the hint stays', array('Pick ' . $evil, PlaceField::texts()['hint-on']), array($x->query('//p[@id="loc-help"]')->item(0)?->textContent, $x->query('//p[@id="loc-hint"]')->item(0)?->textContent));
 pin('the input points at the hint and the help', 'loc-hint loc-help loc-note', $attr($x, '//input[@id="loc"]', 'aria-describedby'));
 pin('placeholder is on the box, escaped', 'Town ' . $evil, $attr($x, '//input[@id="loc"]', 'placeholder'));
-pin('the label falls back to the slot label', 'Where', trim((string) $x->query('//label[@for="loc"]')->item(0)?->textContent));
+pin('the label falls back to the form label', 'Where', trim((string) $x->query('//label[@for="loc"]')->item(0)?->textContent));
 check('no raw script in the markup', !str_contains($words, '<script'));
 $fields = $dom(PlaceField::render(array('style' => 'fields', 'id' => 'loc', 'strict' => true, 'multi' => false, 'help' => 'Pick a place') + array('lists' => array('countries' => array(), 'regions' => array(), 'cities' => array())), $empty));
 pin('the fields style prints the help line too, and its boxes point at it', array('Pick a place', 1), array($fields->query('//p[@id="loc-help"]')->item(0)?->textContent, $fields->query('//*[contains(@aria-describedby,"loc-help")]')->length > 0 ? 1 : 0));

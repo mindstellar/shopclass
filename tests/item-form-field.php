@@ -9,13 +9,16 @@
  */
 
 /**
- * osc_item_form_field() prints one built-in listing field: label (the admin's word, escaped),
+ * ListingFormPrinter::field() prints one built-in listing field: label (the admin's word, escaped),
  * a Required mark only when Required, the control, its help and error linked by
  * aria-describedby. An Off field prints nothing. The wrapper class and the label's for/id
  * pairing are what themes style and rely on.
  *
  * DB-free.  Usage: php tests/item-form-field.php
  */
+
+use mindstellar\listing\form\ListingForm;
+use mindstellar\listing\form\ListingFormPrinter;
 
 error_reporting(E_ALL & ~E_DEPRECATED);
 
@@ -124,7 +127,7 @@ function osc_place_field(array $args = array()): void
 }
 
 require_once ABS_PATH . 'oc-includes/osclass/helpers/hItems.php';
-_osc_form_slot_listing_declare();
+ListingForm::declare();
 View::getInstance()->_exportVariableToView('item', array(
     's_contact_name' => 'Ann', 's_contact_email' => 'ann@example.test', 's_contact_phone' => '555', 'i_price' => null,
     'locale' => array('en_US' => array('s_title' => 'Bike', 's_description' => 'Red bike')),
@@ -133,12 +136,12 @@ View::getInstance()->_exportVariableToView('resources', array());
 
 $capture = static function (string $name, array $args = array()): string {
     ob_start();
-    osc_item_form_field($name, $args);
+    ListingFormPrinter::field($name, $args);
 
     return (string) ob_get_clean();
 };
 $save = static function (string $name, array $words = array(), array $rules = array()): void {
-    $store = new \mindstellar\form\slot\FormSlotStore();
+    $store = new \mindstellar\form\FormSettings();
     $store->saveRules('listing', $name, array(), array('en_US' => $words));
     if ($rules !== array()) {
         $store->saveRules('listing', $name, $rules);
@@ -170,7 +173,7 @@ check('an unknown field prints nothing', $capture('nope') === '');
 
 harness_section('words: help, error, label, escaping');
 // A row written around the store (an import, a hand edit) must still come out escaped.
-$GLOBALS['prefs']['form_slot_listing'] = json_encode(array('v' => 1, 'fields' => array('description' => array('locale' => array('en_US' => array(
+$GLOBALS['prefs']['form_listing'] = json_encode(array('v' => 1, 'fields' => array('description' => array('locale' => array('en_US' => array(
     'label' => 'About ' . $evil, 'help' => 'Help ' . $evil, 'placeholder' => 'Hint ' . $evil,
 ))))));
 $GLOBALS['errors']['/description/en_US'] = 'Too short ' . $evil;
@@ -185,7 +188,7 @@ $GLOBALS['errors'] = array();
 harness_section('width and CSS class');
 check('Title is declared full, Price half', str_contains($capture('title'), 'oe-item-field--full') && str_contains($capture('price'), 'oe-item-field--price oe-item-field--half"'));
 check('Location is full and carries its width on the outer div', str_contains($capture('location'), 'oe-item-field--location oe-item-field--full'));
-$store = new \mindstellar\form\slot\FormSlotStore();
+$store = new \mindstellar\form\FormSettings();
 $store->saveRules('listing', 'title', array('width' => 'half'));
 check('a saved Half overrides the declared Full', str_contains($capture('title'), 'oe-item-field--half') && !str_contains($capture('title'), 'oe-item-field--full'));
 $store->saveRules('listing', 'title', array('width' => ''));
@@ -194,9 +197,9 @@ $store->saveRules('listing', 'title', array('class' => 'big "x" onclick=y <b>'))
 check('a class is cleaned and printed before the theme class', str_contains($out = $capture('title', array('class' => 'sf')), 'oe-item-field--full big sf"') && !str_contains($out, 'onclick'));
 $store->saveRules('listing', 'title', array('class' => ''));
 check('an empty class clears it', !str_contains($capture('title'), 'big'));
-$GLOBALS['prefs']['form_slot_listing'] = json_encode(array('v' => 1, 'fields' => array('title' => array('class' => 'a" onmouseover="x'))));
+$GLOBALS['prefs']['form_listing'] = json_encode(array('v' => 1, 'fields' => array('title' => array('class' => 'a" onmouseover="x'))));
 check('a class written around the store is escaped on output', str_contains($out = $capture('title'), 'a&quot; onmouseover=&quot;x') && !str_contains($out, '"x'));
-unset($GLOBALS['prefs']['form_slot_listing']);
+unset($GLOBALS['prefs']['form_listing']);
 
 harness_section('Off');
 $save('price', array(), array('mode' => 'off'));

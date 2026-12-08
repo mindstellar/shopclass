@@ -1,6 +1,7 @@
 // Forms > Manage forms. One set of pieces for the whole screen: nav, cards, rows, pane, sections.
 // Colour comes only from tokens. The pill, segmented switch and count are the admin-wide ones.
 
+.fb-head,
 .fb-layout,
 .fb-dialog {
   --fb-head-h: 4rem;
@@ -510,7 +511,8 @@
 .fb-sec,
 .fb-fold-body,
 .fb-fields,
-.fb-sec [data-fb-locale] {
+.fb-sec [data-fb-locale],
+.fb-sec [data-fb-unplaced] {
   display: flex;
   flex-direction: column;
   gap: .9rem;
@@ -700,7 +702,7 @@
   margin: 0;
 }
 
-// Page head: intro line, search and New form, then the tabs.
+// Page head: intro line, search and the main button, then the tabs.
 // The page body's gap already spaces it from the tabs (about 22px, 16px on a phone); the pull-up keeps the intro close under the title.
 .fb-head {
   align-items: center;
@@ -799,7 +801,7 @@
   padding: .75rem var(--fb-pad);
 }
 
-// The Add field popover sits under a card's foot button.
+// The Add field popover sits under its button: a card's foot, or the page head on All fields.
 .fb-add {
   position: relative;
 }
@@ -929,7 +931,7 @@
   display: none;
 }
 
-// Add field popover: search, a grid of types, then fields to reuse.
+// Add field popover: a name, a grid of types and, in a form, fields to reuse.
 .fb-pop {
   background-color: var(--osc-bench);
   border: var(--fb-rule);
@@ -941,6 +943,11 @@
   overflow-y: auto;
   position: absolute;
   z-index: 20;
+
+  // The page head's button sits at the end of its line, so the popover lines up with that edge.
+  .fb-head & {
+    inset-inline: auto 0;
+  }
 
   &.is-up {
     inset-block: auto calc(100% + .35rem);
@@ -1341,6 +1348,7 @@
 
   .fb-head-actions {
     inline-size: 100%;
+    justify-content: flex-end;
     margin-inline-start: 0;
   }
 

@@ -56,8 +56,8 @@ $parts = array(
     'check'   => cfields_ui_check($evil, $evil, true, $evil, $evil),
     'quiet'   => cfields_ui_quiet($evil),
     'card'    => cfields_ui_card(array('form' => $evil, 'title' => $evil, 'count' => 2), ''),
-    'rows'    => cfields_ui_rows(array('slot' => $evil, 'group' => $evil), ''),
-    'row'     => cfields_ui_row(array('slot' => $evil, 'builtin' => $evil, 'name' => $evil, 'sub' => $evil, 'type' => $evil, 'mode' => 'required')),
+    'rows'    => cfields_ui_rows(array('builtin' => $evil, 'group' => $evil), ''),
+    'row'     => cfields_ui_row(array('builtin' => $evil, 'field' => $evil, 'name' => $evil, 'sub' => $evil, 'type' => $evil, 'mode' => 'required')),
     'seg'     => cfields_ui_segmented($evil, array($evil => $evil), $evil, $evil),
     'lang'    => cfields_ui_lang(array($evil => array($evil, true)), $evil),
 );
@@ -67,7 +67,7 @@ foreach ($parts as $name => $html) {
 
 harness_section('one row for built-in and custom fields');
 $custom  = $dom(cfields_ui_row(array('id' => 7, 'name' => 'Size', 'sub' => 'Also in Jobs', 'type' => 'Dropdown', 'mode' => 'optional')));
-$builtin = $dom(cfields_ui_row(array('slot' => 'listing', 'builtin' => 'title', 'name' => 'Title', 'sub' => 'Short text', 'type' => 'Text', 'mode' => 'optional')));
+$builtin = $dom(cfields_ui_row(array('builtin' => 'listing', 'field' => 'title', 'name' => 'Title', 'sub' => 'Short text', 'type' => 'Text', 'mode' => 'optional')));
 $shape = static function (DOMXPath $x): array {
     $out = array();
     foreach ($x->query('//li//*') as $el) {
@@ -77,8 +77,8 @@ $shape = static function (DOMXPath $x): array {
     return $out;
 };
 pin('same elements and classes in the same order', $shape($custom), $shape($builtin));
-pin('custom row carries the field id only', array('7', ''), array($attr($custom, '//li', 'data-field-id'), (string) $attr($custom, '//li', 'data-builtin')));
-pin('slot row carries its form and field name', array('listing', 'title'), array($attr($builtin, '//li', 'data-fb-slot'), $attr($builtin, '//li', 'data-builtin')));
+pin('custom row carries the field id only', array('7', ''), array($attr($custom, '//li', 'data-field-id'), (string) $attr($custom, '//li', 'data-fb-field')));
+pin('a built-in row carries its form and field name', array('listing', 'title'), array($attr($builtin, '//li', 'data-fb-builtin'), $attr($builtin, '//li', 'data-fb-field')));
 
 harness_section('row button');
 pin('open button controls the pane, closed', array('fb-pane', 'false'), array($attr($custom, '//button[contains(@class,"fb-open")]', 'aria-controls'), $attr($custom, '//button[contains(@class,"fb-open")]', 'aria-expanded')));
@@ -118,9 +118,9 @@ $summaryHead = $dom(cfields_ui_pane_head('Summary', '', false));
 pin('a summary head has More actions, not Back or Close', array(0, 1), array($count($summaryHead, '//button[@class="fb-back" or @class="fb-x"]'), $count($summaryHead, '//button[contains(@class,"fb-more")][@aria-label="More actions"]/i[contains(@class,"bi-three-dots")]')));
 
 harness_section('card and language picker');
-$card = $dom(cfields_ui_card(array('slot' => 'listing', 'title' => 'Listing basics', 'builtin' => true, 'count' => 4), '<ul></ul>', 'foot'));
-pin('slot card carries the slot id, the tag and the count', array('listing', 'Built in', '4'), array(
-    $attr($card, '//section', 'data-fb-slot'), trim((string) $card->query('//span[@class="fb-tag"]')->item(0)?->textContent), $card->query('//*[contains(@class,"osc-count")]')->item(0)?->textContent,
+$card = $dom(cfields_ui_card(array('builtin' => 'listing', 'title' => 'Listing basics', 'count' => 4), '<ul></ul>', 'foot'));
+pin('a built-in card carries the form id, the tag and the count', array('listing', 'Built in', '4'), array(
+    $attr($card, '//section', 'data-fb-builtin'), trim((string) $card->query('//span[@class="fb-tag"]')->item(0)?->textContent), $card->query('//*[contains(@class,"osc-count")]')->item(0)?->textContent,
 ));
 pin('the body follows the head, the foot ends the card', array('div.fb-card-head', 'ul.', 'div.fb-card-foot'), array_map(static fn ($n) => $n->nodeName . '.' . $n->getAttribute('class'), iterator_to_array($card->query('//section/*'))));
 $formCard = $dom(cfields_ui_card(array('form' => 3, 'title' => 'Jobs', 'count' => 0), ''));
@@ -142,11 +142,11 @@ pin('an input can change its type and keeps its value', array('number', '3'), ar
 harness_section('icons');
 pin('the Built in tag carries a lock', 1, $count($card, '//span[@class="fb-tag"]/i[contains(@class,"bi-lock-fill")]'));
 pin('a custom card has no tag or lock', 0, $count($formCard, '//i[contains(@class,"bi-lock-fill")]'));
-$nav = $dom(cfields_ui_nav_item(array('href' => '#fb-slot-listing', 'name' => 'Listing basics', 'count' => 10, 'lock' => true))
+$nav = $dom(cfields_ui_nav_item(array('href' => '#fb-builtin-listing', 'name' => 'Listing basics', 'count' => 10, 'lock' => true))
     . cfields_ui_nav_item(array('href' => '#fb-form-3', 'name' => 'Boats', 'sub' => 'Not shown anywhere yet', 'count' => 0, 'warn' => true))
     . cfields_ui_nav_item(array('href' => '#fb-form-4', 'name' => 'Jobs', 'count' => 2))
     . cfields_ui_nav_item(array('href' => '?page=cfields&action=fields', 'name' => 'All fields', 'icon' => 'bi-collection', 'count' => 25, 'current' => true)));
-pin('a built-in form in the nav has the lock after its name', 1, $count($nav, '//a[@href="#fb-slot-listing"]//i[contains(@class,"bi-lock-fill")]'));
+pin('a built-in form in the nav has the lock after its name', 1, $count($nav, '//a[@href="#fb-builtin-listing"]//i[contains(@class,"bi-lock-fill")]'));
 pin('a form shown nowhere has the warning icon', 1, $count($nav, '//a[@href="#fb-form-3"]//i[contains(@class,"bi-exclamation-circle") and contains(@class,"fb-warn")]'));
 pin('a form shown on categories has neither icon', 0, $count($nav, '//a[@href="#fb-form-4"]//i'));
 pin('the name stays the first text of the nav name (a script renames it there)', 'Boats', trim((string) $nav->query('//a[@href="#fb-form-3"]/span[@class="fb-nav-name"]/text()')->item(0)?->nodeValue));
@@ -219,8 +219,8 @@ pin('no categories prints a quiet line', 'There are no categories yet.', trim((s
 
 harness_section('all fields table');
 $table = $dom(cfields_ui_fields_table(array(
-    array('id' => 7, 'name' => $evil, 'type' => 'Text', 'forms' => array('Jobs', 'Boats'), 'filter' => true),
-    array('id' => 8, 'name' => 'Spare', 'type' => 'Number', 'forms' => array(), 'filter' => false),
+    array('id' => 7, 'name' => $evil, 'type' => 'Text', 'forms' => array('Jobs', 'Boats'), 'filter' => true, 'position' => 0),
+    array('id' => 8, 'name' => 'Spare', 'type' => 'Number', 'forms' => array(), 'filter' => false, 'position' => 1),
 )));
 pin('the head names Field, Type, Used in and Filter', array('Field', 'Type', 'Used in', 'Filter'), array_map(static fn ($n) => trim($n->textContent), iterator_to_array($table->query('//th'))));
 pin('a row carries the field id and shows its name as text', array('7', $evil), array($attr($table, '//tr[@data-field-id="7"]', 'data-field-id'), $table->query('//tr[@data-field-id="7"]//button')->item(0)?->textContent));

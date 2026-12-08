@@ -10,10 +10,9 @@
 
 /**
  * The words an admin types for a built-in listing field: capped, plain text, only for
- * enabled locales and supported words; other fields survive a save; the helpers read them
- * back with their fallbacks; the five legacy settings are never touched; a plugin cannot
- * declare a slot.
- * Usage: php tests/models/form-slot-store.php
+ * enabled locales and supported words; other fields survive a save; the printer reads them
+ * back with their fallbacks; the five legacy settings are never touched.
+ * Usage: php tests/models/form-settings.php
  */
 
 require_once __DIR__ . '/../lib/harness.php';
@@ -24,11 +23,13 @@ if (api_admin_isolated(__FILE__)) {
 }
 
 use mindstellar\fields\FieldTypeRegistry;
-use mindstellar\form\slot\FormSlotRegistry;
-use mindstellar\form\slot\FormSlotStore;
+use mindstellar\form\FormRegistry;
+use mindstellar\form\FormSettings;
+use mindstellar\listing\form\ListingForm;
+use mindstellar\listing\form\ListingFormPrinter;
 use mindstellar\utility\Sanitize;
 
-$admin = api_admin_boot('osc_models_form_slot_store');
+$admin = api_admin_boot('osc_models_form_store');
 require_once ABS_PATH . 'oc-includes/osclass/helpers/hSettings.php';
 require_once ABS_PATH . 'oc-includes/osclass/helpers/hAdminUi.php';
 require_once ABS_PATH . 'oc-includes/osclass/helpers/hPlugins.php';
@@ -57,36 +58,36 @@ $legacy = static fn (): array => array_map(
 $before = $legacy();
 
 harness_section('before init');
-// The CLI job worker and cron fire no init, so the slot is not declared there.
-osc_set_preference('form_slot_listing', '{"v":1,"fields":{"contact_phone":{"mode":"required"},"contact_name":{"mode":"off"},"price":{"mode":"bogus"}}}');
-pin('a saved mode answers before the slot is declared', array('required', 'off', 'optional'), array(
-    osc_item_form_mode('contact_phone'), osc_item_form_mode('contact_name'), osc_item_form_mode('price'),
+// The CLI job worker and cron fire no init, so the form is not declared there.
+osc_set_preference('form_listing', '{"v":1,"fields":{"contact_phone":{"mode":"required"},"contact_name":{"mode":"off"},"price":{"mode":"bogus"}}}');
+pin('a saved mode answers before the form is declared', array('required', 'off', 'optional'), array(
+    ListingForm::mode('contact_phone'), ListingForm::mode('contact_name'), ListingForm::mode('price'),
 ));
-osc_set_preference('form_slot_listing', '');
+osc_set_preference('form_listing', '');
 
-_osc_form_slot_listing_declare();
-$store = new FormSlotStore();
+ListingForm::declare();
+$store = new FormSettings();
 
 harness_section('declared');
 pin(
-    'the listing slot has the ten fields in order',
+    'the listing form has the ten fields in order',
     array('title', 'description', 'price', 'photos', 'location', 'city_area', 'address', 'contact_name', 'contact_email', 'contact_phone'),
-    array_keys(FormSlotRegistry::getInstance()->get('listing')['fields'])
+    array_keys(FormRegistry::getInstance()->get('listing')['fields'])
 );
-pin('photos take no placeholder', array('label', 'help'), FormSlotRegistry::getInstance()->field('listing', 'photos')['words']);
-_osc_form_slot_listing_declare();
-pin('declaring twice is harmless', 1, count(array_filter(array_keys(FormSlotRegistry::getInstance()->all()), static fn ($id) => $id === 'listing')));
+pin('photos take no placeholder', array('label', 'help'), FormRegistry::getInstance()->field('listing', 'photos')['words']);
+ListingForm::declare();
+pin('declaring twice is harmless', 1, count(array_filter(array_keys(FormRegistry::getInstance()->all()), static fn ($id) => $id === 'listing')));
 
 harness_section('declaration');
-$decl = FormSlotRegistry::getInstance()->get('listing');
+$decl = FormRegistry::getInstance()->get('listing');
 $bad  = array();
 foreach ($decl['fields'] as $name => $f) {
     $rules = array(
         'name'    => preg_match('/^[a-z0-9_]{1,40}$/', $name) === 1,
         'label'   => $f['label'] !== '',
         'group'   => isset($decl['groups'][$f['group']]),
-        'words'   => array_diff($f['words'], FormSlotRegistry::WORDS) === array(),
-        'modes'   => $f['modes'] !== array() && array_diff($f['modes'], FormSlotRegistry::MODES) === array(),
+        'words'   => array_diff($f['words'], FormRegistry::WORDS) === array(),
+        'modes'   => $f['modes'] !== array() && array_diff($f['modes'], FormRegistry::MODES) === array(),
         'default' => in_array($f['default'], $f['modes'], true),
         'levels'  => !isset($f['levels']) || $f['levels'] !== array(),
         'min'     => !isset($f['min']) || (is_int($f['min']) && $f['min'] >= 1),
@@ -102,72 +103,72 @@ foreach ($decl['fields'] as $name => $f) {
 pin('every declared listing field is well formed', array(), $bad);
 
 harness_section('save');
-check('a save succeeds', null === $store->saveWords('listing', 'description', array(
+check('a save succeeds', null === $store->saveRules('listing', 'description', array(), array(
     'en_US' => array('label' => 'About it', 'help' => "Say what it is,\n  and its condition.", 'placeholder' => 'e.g. blue bike'),
     'fr_FR' => array('help' => 'Dites ce que c\'est.'),
 )));
 pin('words read back', array('label' => 'About it', 'help' => 'Say what it is, and its condition.', 'placeholder' => 'e.g. blue bike'), $store->words('listing', 'description', 'en_US'));
-pin('the row is in the same request cache', true, str_contains((string) osc_get_preference('form_slot_listing'), 'About it'));
+pin('the row is in the same request cache', true, str_contains((string) osc_get_preference('form_listing'), 'About it'));
 pin('help falls back to the site language', 'Say what it is, and its condition.', $store->words('listing', 'description', 'es_ES')['help']);
 pin('label falls back to the site language too', 'About it', $store->words('listing', 'description', 'fr_FR')['label']);
 pin('another locale keeps its own help', "Dites ce que c'est.", $store->words('listing', 'description', 'fr_FR')['help']);
 
 harness_section('clean');
-$store->saveWords('listing', 'title', array('en_US' => array(
+$store->saveRules('listing', 'title', array(), array('en_US' => array(
     'label' => '<script>alert(1)</script>Name',
     'help' => str_repeat('h', 400),
     'placeholder' => str_repeat('é', 150),
 )));
 $title = $store->words('listing', 'title', 'en_US');
 pin('tags are stripped with what they held', 'Name', $title['label']);
-$store->saveWords('listing', 'title', array('en_US' => array('label' => '&lt;img src=x onerror=alert(1)&gt;Hi')));
+$store->saveRules('listing', 'title', array(), array('en_US' => array('label' => '&lt;img src=x onerror=alert(1)&gt;Hi')));
 pin('typed entities never turn into a tag', 'Hi', $store->words('listing', 'title', 'en_US')['label']);
-$store->saveWords('listing', 'title', array('en_US' => array('label' => 'Tom & Jerry <b>5</b> > 3', 'help' => 'It\'s "fine"')));
+$store->saveRules('listing', 'title', array(), array('en_US' => array('label' => 'Tom & Jerry <b>5</b> > 3', 'help' => 'It\'s "fine"')));
 pin('plain text is kept as typed, not pre-escaped', array('Tom & Jerry 5 > 3', 'It\'s "fine"'), array($store->words('listing', 'title', 'en_US')['label'], $store->words('listing', 'title', 'en_US')['help']));
 pin('help is capped at 300', 300, mb_strlen($title['help']));
 pin('placeholder is capped at 100 characters', 100, mb_strlen($title['placeholder']));
-$store->saveWords('listing', 'title', array('en_US' => array('label' => str_repeat('l', 150))));
+$store->saveRules('listing', 'title', array(), array('en_US' => array('label' => str_repeat('l', 150))));
 pin('label is capped at 100', 100, mb_strlen($store->words('listing', 'title', 'en_US')['label']));
-$store->saveWords('listing', 'photos', array('en_US' => array('label' => 'Pictures', 'placeholder' => 'nope')));
+$store->saveRules('listing', 'photos', array(), array('en_US' => array('label' => 'Pictures', 'placeholder' => 'nope')));
 pin('a word the field does not support is dropped', array('Pictures', ''), array($store->words('listing', 'photos', 'en_US')['label'], $store->words('listing', 'photos', 'en_US')['placeholder']));
-$store->saveWords('listing', 'price', array('de_DE' => array('help' => 'disabled locale'), 'xx_XX' => array('help' => 'unknown locale')));
+$store->saveRules('listing', 'price', array(), array('de_DE' => array('help' => 'disabled locale'), 'xx_XX' => array('help' => 'unknown locale')));
 pin('locales that are not enabled are dropped', array('', ''), array($store->words('listing', 'price', 'de_DE')['help'], $store->words('listing', 'price', 'xx_XX')['help']));
-pin('an undeclared field is refused', 'This field does not exist.', $store->saveWords('listing', 'nope', array('en_US' => array('label' => 'x'))));
-pin('an undeclared slot is refused', 'This field does not exist.', $store->saveWords('nope', 'title', array('en_US' => array('label' => 'x'))));
+pin('an undeclared field is refused', 'This field does not exist.', $store->saveRules('listing', 'nope', array(), array('en_US' => array('label' => 'x'))));
+pin('an undeclared form is refused', 'This field does not exist.', $store->saveRules('nope', 'title', array(), array('en_US' => array('label' => 'x'))));
 pin('other fields survive a later save', 'About it', $store->words('listing', 'description', 'en_US')['label']);
-$json = json_decode((string) osc_get_preference('form_slot_listing'), true);
+$json = json_decode((string) osc_get_preference('form_listing'), true);
 pin('the row is versioned and holds only fields with words', array(1, array('description', 'title', 'photos')), array($json['v'], array_keys($json['fields'])));
-$store->saveWords('listing', 'title', array());
-pin('saving nothing clears the field', array('', true), array($store->words('listing', 'title', 'en_US')['label'], !isset(json_decode((string) osc_get_preference('form_slot_listing'), true)['fields']['title'])));
+$store->saveRules('listing', 'title', array(), array());
+pin('saving nothing clears the field', array('', true), array($store->words('listing', 'title', 'en_US')['label'], !isset(json_decode((string) osc_get_preference('form_listing'), true)['fields']['title'])));
 
-harness_section('helpers');
-pin('help in the page language', 'Say what it is, and its condition.', osc_item_form_help('description'));
-pin('placeholder in the page language', 'e.g. blue bike', osc_item_form_placeholder('description'));
-pin('label override beats the caller default', 'About it', osc_item_form_label('description', 'Text'));
-pin('no override: the caller default', 'Text', osc_item_form_label('price', 'Text'));
-pin('no override, no default: the declared label', 'Price', osc_item_form_label('price'));
+harness_section('words on the page');
+pin('help in the page language', 'Say what it is, and its condition.', ListingFormPrinter::words('description')['help']);
+pin('placeholder in the page language', 'e.g. blue bike', ListingFormPrinter::words('description')['placeholder']);
+pin('label override beats the caller default', 'About it', ListingFormPrinter::label('description', 'Text'));
+pin('no override: the caller default', 'Text', ListingFormPrinter::label('price', 'Text'));
+pin('no override, no default: the declared label', 'Price', ListingFormPrinter::label('price'));
 pin('the store label is the override, else the declared one', array('About it', 'Price'), array($store->label('listing', 'description', 'en_US'), $store->label('listing', 'price', 'en_US')));
-pin('nothing saved: empty help', '', osc_item_form_help('location'));
+pin('nothing saved: empty help', '', ListingFormPrinter::words('location')['help']);
 
 harness_section('legacy settings');
 pin('saving words leaves the five old settings alone', $before, $legacy());
 
 harness_section('modes');
 pin('no mode saved: the old keys (price is Required there), else the declared default', array('required', 'required', 'optional', 'required'), array(
-    osc_item_form_mode('title'), osc_item_form_mode('price'), osc_item_form_mode('contact_phone'), osc_item_form_mode('contact_email'),
+    ListingForm::mode('title'), ListingForm::mode('price'), ListingForm::mode('contact_phone'), ListingForm::mode('contact_email'),
 ));
-pin('an unknown field reads optional', 'optional', osc_item_form_mode('nope'));
+pin('an unknown field reads optional', 'optional', ListingForm::mode('nope'));
 pin('a valid mode is saved', null, $store->saveRules('listing', 'price', array('mode' => 'required')));
-pin('and read back by the helper', 'required', osc_item_form_mode('price'));
-$store->saveWords('listing', 'price', array('en_US' => array('help' => 'In rupees')));
+pin('and read back for the listing form', 'required', ListingForm::mode('price'));
+$store->saveRules('listing', 'price', array(), array('en_US' => array('help' => 'In rupees')));
 pin('saving words keeps the mode', array('required', 'In rupees'), array($store->mode('listing', 'price'), $store->words('listing', 'price', 'en_US')['help']));
 $store->saveRules('listing', 'price', array('mode' => 'off'));
 pin('saving a mode keeps the words', 'In rupees', $store->words('listing', 'price', 'en_US')['help']);
-$store->saveWords('listing', 'contact_phone', array());
+$store->saveRules('listing', 'contact_phone', array(), array());
 pin('clearing words never drops a rule', 'off', $store->mode('listing', 'price'));
 
 harness_section('the location level');
-osc_set_preference('form_slot_listing', '');
+osc_set_preference('form_listing', '');
 pin('Required with no level saved asks for the city, and so does the old key', array(null, 'city', 'city'), array(
     $store->saveRules('listing', 'location', array('mode' => 'required')),
     $store->rules('listing', 'location')['level'],
@@ -177,7 +178,7 @@ $store->saveRules('listing', 'location', array('mode' => 'optional'));
 $store->saveRules('listing', 'price', array('mode' => 'off'));
 
 harness_section('refusals');
-$row = (string) osc_get_preference('form_slot_listing');
+$row = (string) osc_get_preference('form_listing');
 foreach (array(
     'Off on title'            => array('title', array('mode' => 'off')),
     'Optional on description' => array('description', array('mode' => 'optional')),
@@ -195,10 +196,10 @@ foreach (array(
 ) as $label => [$field, $rules]) {
     check($label . ' is refused', $store->saveRules('listing', $field, $rules) !== null);
 }
-pin('a refusal saves nothing', $row, (string) osc_get_preference('form_slot_listing'));
+pin('a refusal saves nothing', $row, (string) osc_get_preference('form_listing'));
 pin('a good mode with a bad level saves nothing', array(true, $row), array(
     $store->saveRules('listing', 'location', array('mode' => 'required', 'level' => 'street')) !== null,
-    (string) osc_get_preference('form_slot_listing'),
+    (string) osc_get_preference('form_listing'),
 ));
 pin('level and min are kept', array(null, null, 'region', 4), array(
     $store->saveRules('listing', 'location', array('mode' => 'required', 'level' => 'region')),
@@ -209,21 +210,21 @@ pin('level and min are kept', array(null, null, 'region', 4), array(
 
 harness_section('order');
 $declared = array('title', 'description', 'price', 'photos', 'location', 'city_area', 'address', 'contact_name', 'contact_email', 'contact_phone');
-osc_set_preference('form_slot_listing', '');
+osc_set_preference('form_listing', '');
 pin('no saved order is the declared order', $declared, $store->order('listing'));
 pin('saving a good order reads back', array(null, array('description', 'title', 'photos', 'price', 'location', 'city_area', 'address', 'contact_phone', 'contact_name', 'contact_email')), array(
     $store->saveOrder('listing', array('description', 'title', 'photos', 'price', 'location', 'city_area', 'address', 'contact_phone', 'contact_name', 'contact_email')),
     $store->order('listing'),
 ));
-osc_set_preference('form_slot_listing', '{"v":1,"order":["gone","price","title"]}');
+osc_set_preference('form_listing', '{"v":1,"order":["gone","price","title"]}');
 pin('a stale name is dropped and a missing one goes last', array('price', 'title', 'description', 'photos', 'location', 'city_area', 'address', 'contact_name', 'contact_email', 'contact_phone'), $store->order('listing'));
-osc_set_preference('form_slot_listing', '{"v":1,"order":["contact_phone","title","location","price","contact_name"]}');
+osc_set_preference('form_listing', '{"v":1,"order":["contact_phone","title","location","price","contact_name"]}');
 pin('a saved order that mixes groups is read group by group, each in its saved order', array(
     'general'  => array('title', 'price', 'description', 'photos'),
     'location' => array('location', 'city_area', 'address'),
     'contact'  => array('contact_phone', 'contact_name', 'contact_email'),
 ), $store->orderByGroup('listing'));
-$row = (string) osc_get_preference('form_slot_listing');
+$row = (string) osc_get_preference('form_listing');
 foreach (array(
     'a missing name'    => array_slice($declared, 1),
     'an unknown name'   => array_merge(array_slice($declared, 1), array('nope')),
@@ -234,44 +235,31 @@ foreach (array(
 ) as $label => $names) {
     check($label . ' is refused', $store->saveOrder('listing', $names) !== null);
 }
-pin('a refused order saves nothing', $row, (string) osc_get_preference('form_slot_listing'));
+pin('a refused order saves nothing', $row, (string) osc_get_preference('form_listing'));
 $store->saveRules('listing', 'price', array('mode' => 'off'), array('en_US' => array('label' => 'Cost')));
 $store->saveOrder('listing', array('description', 'title', 'price', 'photos', 'location', 'city_area', 'address', 'contact_name', 'contact_email', 'contact_phone'));
 pin('saving the order keeps words, modes and the old keys', array('Cost', 'off', '0'), array($store->label('listing', 'price', 'en_US'), $store->mode('listing', 'price'), osc_get_preference('enableField#f_price@items')));
 $store->saveRules('listing', 'price', array('mode' => 'optional'));
 pin('saving words or a mode keeps the order', array('description', 'title'), array_slice($store->order('listing'), 0, 2));
-osc_set_preference('form_slot_listing', '');
+osc_set_preference('form_listing', '');
 
 harness_section('width and class');
-osc_set_preference('form_slot_listing', '');
+osc_set_preference('form_listing', '');
 $store->saveRules('listing', 'title', array('mode' => 'required'), array('en_US' => array('label' => 'Headline')));
 pin('declared width and no class by default', array('full', 'half', ''), array($store->rules('listing', 'title')['width'], $store->rules('listing', 'price')['width'], $store->rules('listing', 'price')['class']));
 pin('a saved width overrides', null, $store->saveRules('listing', 'price', array('width' => 'full')));
 pin('and reads back', 'full', $store->rules('listing', 'price')['width']);
 $store->saveRules('listing', 'price', array('width' => ''));
-pin('empty goes back to the declared width', array('half', false), array($store->rules('listing', 'price')['width'], str_contains((string) osc_get_preference('form_slot_listing'), '"width"')));
-$before = (string) osc_get_preference('form_slot_listing');
-pin('a bad width is refused and saves nothing', array(true, $before), array($store->saveRules('listing', 'price', array('width' => 'wide', 'mode' => 'required')) !== null, (string) osc_get_preference('form_slot_listing')));
+pin('empty goes back to the declared width', array('half', false), array($store->rules('listing', 'price')['width'], str_contains((string) osc_get_preference('form_listing'), '"width"')));
+$before = (string) osc_get_preference('form_listing');
+pin('a bad width is refused and saves nothing', array(true, $before), array($store->saveRules('listing', 'price', array('width' => 'wide', 'mode' => 'required')) !== null, (string) osc_get_preference('form_listing')));
 $store->saveRules('listing', 'price', array('class' => 'big "x" onclick=y <b>'));
-pin('a class is cleaned on save', array('big', false), array($store->rules('listing', 'price')['class'], str_contains((string) osc_get_preference('form_slot_listing'), 'onclick')));
+pin('a class is cleaned on save', array('big', false), array($store->rules('listing', 'price')['class'], str_contains((string) osc_get_preference('form_listing'), 'onclick')));
 $store->saveRules('listing', 'price', array('class' => ''));
 pin('empty clears the class', '', $store->rules('listing', 'price')['class']);
 $store->saveRules('listing', 'price', array('mode' => 'required', 'width' => 'full', 'class' => 'k'));
 $store->saveOrder('listing', array('description', 'title', 'price', 'photos', 'location', 'city_area', 'address', 'contact_name', 'contact_email', 'contact_phone'));
 pin('saving the width keeps words, mode, order and the old keys', array('Headline', 'required', 'description', '1'), array($store->label('listing', 'title', 'en_US'), $store->mode('listing', 'price'), $store->order('listing')[0], osc_get_preference('item_price_required')));
-osc_set_preference('form_slot_listing', '');
-
-harness_section('plugins');
-Plugins::runAs('plugin', 'rogue', static function (): void {
-    osc_register_form_slot('rogue', array('title' => 'Rogue', 'fields' => array(array('name' => 'a', 'label' => 'A'))));
-});
-pin('a plugin cannot declare a slot', null, FormSlotRegistry::getInstance()->get('rogue'));
-$threw = false;
-try {
-    osc_register_form_slot('Bad Id', array());
-} catch (InvalidArgumentException) {
-    $threw = true;
-}
-check('a bad declaration from core throws', $threw);
+osc_set_preference('form_listing', '');
 
 exit(harness_result());

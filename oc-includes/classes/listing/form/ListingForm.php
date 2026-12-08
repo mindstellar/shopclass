@@ -11,33 +11,29 @@
 
 declare(strict_types=1);
 
-namespace mindstellar\form\slot;
+namespace mindstellar\listing\form;
 
+use mindstellar\form\FormRegistry;
+use mindstellar\form\FormSettings;
 use mindstellar\location\PlaceField;
 
 /**
- * The listing form's slot: its built-in fields and the rules core reads from them.
- * Each rule answers from the slot row, else from the old preferences a site saved before it.
+ * The listing form: its built-in fields and the rules core reads from them.
+ * Each rule answers from the saved row, else from the old preferences a site saved before it.
  */
-final class ListingSlot
+final class ListingForm
 {
-    /** The old preferences the rules came from. Saving a rule still writes them, for plugins that read them. */
-    public const OLD_KEYS = array(
-        'enableField#f_price@items', 'item_price_required', 'enableField#images@items', 'item_photos_min',
-        'item_required_location', 'item_place_style', 'item_place_from_list', 'item_contact_name_required',
-    );
-
-    /** Declare the listing slot once; later calls do nothing. */
+    /** Declare the form once; later calls do nothing. Runs on init, or sooner when a rule is read. */
     public static function declare(): void
     {
-        $registry = FormSlotRegistry::getInstance();
+        $registry = FormRegistry::getInstance();
         if ($registry->get('listing') !== null) {
             return;
         }
-        $all      = FormSlotRegistry::WORDS;
+        $all      = FormRegistry::WORDS;
         $locked   = array('modes' => array('required'), 'default' => 'required', 'words' => $all);
         $optional = array('modes' => array('optional', 'off'), 'default' => 'optional', 'words' => $all, 'width' => 'half');
-        $anyMode  = array('modes' => FormSlotRegistry::MODES, 'default' => 'optional', 'words' => $all);
+        $anyMode  = array('modes' => FormRegistry::MODES, 'default' => 'optional', 'words' => $all);
         $onOff    = static fn (array $rules): string => $rules['mode'] === 'off' ? '0' : '1';
         $required = static fn (array $rules): string => $rules['mode'] === 'required' ? '1' : '0';
         $levels   = array('country' => __('Country'), 'region' => __('Country and region'), 'city' => __('Country, region and city'));
@@ -51,7 +47,7 @@ final class ListingSlot
                 'location' => __('Listing location'),
                 'contact'  => __('Your contact information'),
             ),
-            'old'     => static fn (): array => self::oldRules(array_combine(self::OLD_KEYS, array_map(static fn (string $key): string => (string) osc_get_preference($key), self::OLD_KEYS))),
+            'old'     => self::oldRules(...),
             'fields'  => array(
                 array('name' => 'title', 'label' => __('Title'), 'group' => 'general') + $locked,
                 array('name' => 'description', 'label' => __('Description'), 'group' => 'general', 'control' => 'textarea') + $locked,
@@ -76,14 +72,14 @@ final class ListingSlot
                     ),
                 ) + $anyMode,
                 array(
-                    'name'   => 'location',
-                    'group'  => 'location',
-                    'label'  => __('Location'),
-                    'modes'  => array('required', 'optional'),
-                    'levels' => $levels,
-                    'place'  => true,
-                    'sub'    => static fn (array $rules): string => $rules['mode'] === 'required' ? $levels[$rules['level']] : '',
-                    'legacy' => static fn (array $rules): array => array(
+                    'name'    => 'location',
+                    'group'   => 'location',
+                    'label'   => __('Location'),
+                    'modes'   => array('required', 'optional'),
+                    'levels'  => $levels,
+                    'choices' => array('place_style' => PlaceField::STYLES, 'from_list' => array('0', '1')),
+                    'sub'     => static fn (array $rules): string => $rules['mode'] === 'required' ? $levels[$rules['level']] : '',
+                    'legacy'  => static fn (array $rules): array => array(
                         'item_required_location' => $rules['mode'] === 'required' ? $rules['level'] : 'none',
                         'item_place_style'       => $rules['place_style'],
                         'item_place_from_list'   => $rules['from_list'],
@@ -107,26 +103,24 @@ final class ListingSlot
     /**
      * Each field's rules as the old preferences give them. A missing key reads as off or empty.
      *
-     * @param array<string,string> $prefs old key => value
-     *
      * @return array<string,array<string,mixed>> field => rules
      */
-    public static function oldRules(array $prefs): array
+    private static function oldRules(): array
     {
-        $min   = min(100, max(0, (int) ($prefs['item_photos_min'] ?? 0)));
-        $level = $prefs['item_required_location'] ?? '';
+        $min   = min(FormSettings::MIN_LIMIT, max(0, (int) osc_get_preference('item_photos_min')));
+        $level = osc_get_preference('item_required_location');
 
         return array(
-            'price'        => array('mode' => empty($prefs['enableField#f_price@items']) ? 'off' : (empty($prefs['item_price_required']) ? 'optional' : 'required')),
-            'photos'       => array('mode' => empty($prefs['enableField#images@items']) ? 'off' : ($min > 0 ? 'required' : 'optional')) + ($min > 0 ? array('min' => $min) : array()),
+            'price'        => array('mode' => !osc_get_preference('enableField#f_price@items') ? 'off' : (osc_get_preference('item_price_required') ? 'required' : 'optional')),
+            'photos'       => array('mode' => !osc_get_preference('enableField#images@items') ? 'off' : ($min > 0 ? 'required' : 'optional')) + ($min > 0 ? array('min' => $min) : array()),
             'location'     => (in_array($level, array('country', 'region', 'city'), true) ? array('mode' => 'required', 'level' => $level) : array('mode' => 'optional'))
-                + array('place_style' => PlaceField::style((string) ($prefs['item_place_style'] ?? '')), 'from_list' => empty($prefs['item_place_from_list']) ? '0' : '1'),
-            'contact_name' => array('mode' => empty($prefs['item_contact_name_required']) ? 'optional' : 'required'),
+                + array('place_style' => osc_get_preference('item_place_style'), 'from_list' => osc_get_preference('item_place_from_list') ? '1' : '0'),
+            'contact_name' => array('mode' => osc_get_preference('item_contact_name_required') ? 'required' : 'optional'),
         );
     }
 
     /**
-     * What a listing field is set to, as FormSlotStore::rules() gives it.
+     * What a listing field is set to, as FormSettings::rules() gives it.
      *
      * @return array<string,mixed>
      */
@@ -134,7 +128,7 @@ final class ListingSlot
     {
         self::declare();
 
-        return (new FormSlotStore())->rules('listing', $field);
+        return (new FormSettings())->rules('listing', $field);
     }
 
     /** How a listing field is shown: 'required', 'optional' or 'off'. */
@@ -142,7 +136,7 @@ final class ListingSlot
     {
         self::declare();
 
-        return (new FormSlotStore())->mode('listing', $field);
+        return (new FormSettings())->mode('listing', $field);
     }
 
     /** Whether the post form asks for a field at all. */

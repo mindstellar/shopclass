@@ -12,8 +12,8 @@
  * SPDX-License-Identifier: GPL-3.0-or-later
  */
 
-use mindstellar\form\slot\ListingFormPrinter;
-use mindstellar\form\slot\ListingSlot;
+use mindstellar\listing\form\ListingForm;
+use mindstellar\listing\form\ListingFormPrinter;
 
 /**
  * Class ItemForm
@@ -543,7 +543,7 @@ class ItemForm extends Form
      */
     public static function price_input_text($item = null)
     {
-        if (!ListingSlot::asked('price')) {
+        if (!ListingForm::asked('price')) {
             return;
         }
         if ($item == null) {
@@ -863,7 +863,7 @@ class ItemForm extends Form
      */
     public static function city_area_text($item = null)
     {
-        if (!ListingSlot::asked('city_area')) {
+        if (!ListingForm::asked('city_area')) {
             return true;
         }
         if ($item == null) {
@@ -891,7 +891,7 @@ class ItemForm extends Form
      */
     public static function address_text($item = null)
     {
-        if (!ListingSlot::asked('address')) {
+        if (!ListingForm::asked('address')) {
             return true;
         }
         if ($item == null) {
@@ -933,7 +933,7 @@ class ItemForm extends Form
      */
     public static function contact_name_text($item = null)
     {
-        if (!ListingSlot::asked('contact_name')) {
+        if (!ListingForm::asked('contact_name')) {
             return true;
         }
         if ($item == null) {
@@ -978,7 +978,7 @@ class ItemForm extends Form
      */
     public static function contact_phone_text($item = null)
     {
-        if (!ListingSlot::asked('contact_phone')) {
+        if (!ListingForm::asked('contact_phone')) {
             return true;
         }
         if ($item == null) {
@@ -987,7 +987,7 @@ class ItemForm extends Form
         if (Session::getInstance()->_getForm('contactPhone') != '') {
             $item['s_contact_phone'] = Session::getInstance()->_getForm('contactPhone');
         }
-        $attributes = ListingSlot::required('contact_phone') ? array('required' => 'required') : array();
+        $attributes = ListingForm::required('contact_phone') ? array('required' => 'required') : array();
 
         return self::wordsText('contact_phone', 'contactPhone', isset($item['s_contact_phone']) ? $item['s_contact_phone'] : null, $attributes);
     }
@@ -1419,7 +1419,7 @@ class ItemForm extends Form
      */
     public static function photos($resources = null)
     {
-        if (!ListingSlot::asked('photos')) {
+        if (!ListingForm::asked('photos')) {
             return;
         }
         if ($resources == null) {
@@ -1749,7 +1749,7 @@ class ItemForm extends Form
     /** Whether the publish form asks for a name: a guest's new listing, as ListingService checks. */
     private static function nameRequired(): bool
     {
-        return ListingSlot::contactNameRequired(osc_is_web_user_logged_in() || osc_is_edit_page());
+        return ListingForm::contactNameRequired(osc_is_web_user_logged_in() || osc_is_edit_page());
     }
 
     /**
@@ -1779,7 +1779,7 @@ class ItemForm extends Form
      */
     public static function ajax_photos($resources = null)
     {
-        if (!ListingSlot::asked('photos')) {
+        if (!ListingForm::asked('photos')) {
             return;
         }
         // Core enqueues both from the head for the publish and edit routes. These

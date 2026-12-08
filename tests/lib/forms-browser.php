@@ -66,7 +66,7 @@ require_once ABS_PATH . 'oc-includes/classes/admin/ui/Field.php';
 require_once ABS_PATH . 'oc-admin/themes/modern/parts/ui.php';
 
 /** Two built-in forms, so nothing on the screen can depend on there being only one. */
-function forms_browser_register_slots(): void
+function forms_browser_register_builtins(): void
 {
     $spec = static fn (string $title): array => array(
         'title'   => $title,
@@ -79,7 +79,7 @@ function forms_browser_register_slots(): void
             array('name' => 'note', 'label' => 'Note', 'group' => 'extra', 'modes' => array('required', 'optional', 'off'), 'default' => 'optional', 'words' => array('label', 'help')),
         ),
     );
-    $registry = \mindstellar\form\slot\FormSlotRegistry::getInstance();
+    $registry = \mindstellar\form\FormRegistry::getInstance();
     $registry->register('alpha', $spec('Alpha form'));
     $registry->register('beta', $spec('Beta form'));
 }
@@ -117,29 +117,30 @@ function forms_browser_view(string $file, array $vars): string
  *
  * @return array{page:string,editors:array<string,string>}
  */
-function forms_browser_render(bool $allFields = false): array
+function forms_browser_render(bool $allFields = false, bool $empty = false): array
 {
     static $done = array();
-    if (isset($done[(int) $allFields])) {
-        return $done[(int) $allFields];
+    $key = (int) $allFields . (int) $empty;
+    if (isset($done[$key])) {
+        return $done[$key];
     }
-    forms_browser_register_slots();
+    forms_browser_register_builtins();
     [$fields, $forms, $cats] = forms_browser_data();
-    $page = forms_browser_view($allFields ? 'all_fields.php' : 'index.php', array('fields' => $fields, 'groups' => $forms, 'category_names' => $cats, 'category_tree' => array(
+    $page = forms_browser_view($allFields ? 'all_fields.php' : 'index.php', array('fields' => $empty ? array() : $fields, 'groups' => $empty ? array() : $forms, 'category_names' => $cats, 'category_tree' => array(
         array('pk_i_id' => 5, 'fk_i_parent_id' => null, 's_name' => 'Cars', 'categories' => array()),
         array('pk_i_id' => 6, 'fk_i_parent_id' => null, 's_name' => 'Vans', 'categories' => array()),
     ), 'loose_field_categories' => array()));
 
     $editors = array();
-    $store   = new \mindstellar\form\slot\FormSlotStore();
-    $registry = \mindstellar\form\slot\FormSlotRegistry::getInstance();
-    foreach (array('alpha', 'beta') as $slot) {
+    $store   = new \mindstellar\form\FormSettings();
+    $registry = \mindstellar\form\FormRegistry::getInstance();
+    foreach (array('alpha', 'beta') as $form) {
         foreach (array('name', 'place', 'note') as $name) {
-            $editors['form_slot_field|' . $slot . '|' . $name . '|'] = forms_browser_view('slot_field.php', array(
-                'slot_id'    => $slot,
-                'slot_field' => $registry->field($slot, $name),
-                'slot_saved' => $store->saved($slot, $name),
-                'slot_rules' => $store->rules($slot, $name),
+            $editors['form_builtin_field|' . $form . '|' . $name . '|'] = forms_browser_view('builtin_field.php', array(
+                'builtin_id'    => $form,
+                'builtin_field' => $registry->field($form, $name),
+                'builtin_saved' => $store->saved($form, $name),
+                'builtin_rules' => $store->rules($form, $name),
             ));
         }
     }
@@ -157,17 +158,17 @@ function forms_browser_render(bool $allFields = false): array
         ));
     }
 
-    return $done[(int) $allFields] = array('page' => $page, 'editors' => $editors);
+    return $done[$key] = array('page' => $page, 'editors' => $editors);
 }
 
 /**
  * The whole test page: the rendered screen, the built CSS, the real scripts, the fake fetch and the driver.
  *
- * @param array<string,mixed> $opts dark, list (also load forms-list.js), fields (the All fields page and forms-fields.js), driver (path to a script that sets window.fbDriver)
+ * @param array<string,mixed> $opts dark, list (also load forms-list.js), fields (the All fields page and forms-fields.js), empty (no fields and no forms), driver (path to a script that sets window.fbDriver)
  */
 function forms_browser_page(array $opts = array()): string
 {
-    $rendered = forms_browser_render(!empty($opts['fields']));
+    $rendered = forms_browser_render(!empty($opts['fields']), !empty($opts['empty']));
     $theme    = ABS_PATH . 'oc-admin/themes/modern/';
     $assets   = ABS_PATH . 'oc-includes/assets/';
     $json     = static fn ($v): string => (string) json_encode($v, JSON_HEX_TAG | JSON_HEX_AMP | JSON_UNESCAPED_UNICODE);
@@ -186,6 +187,7 @@ function forms_browser_page(array $opts = array()): string
         . '<script src="file://' . $theme . 'js/ui-osc.js"></script>'
         . '<script>window.setJsMessage = function (tone, text) { window.__msgs.push([tone, text]); };</script>'
         . '<script src="file://' . $theme . 'js/forms.js"></script>'
+        . (empty($opts['list']) && empty($opts['fields']) ? '' : '<script src="file://' . $theme . 'js/forms-add.js"></script>')
         . (empty($opts['list']) ? '' : '<script src="file://' . $theme . 'js/forms-list.js"></script>')
         . (empty($opts['fields']) ? '' : '<script src="file://' . $theme . 'js/forms-fields.js"></script>')
         . '<script>' . $driver . '</script>'

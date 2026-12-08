@@ -14,7 +14,8 @@ namespace mindstellar\admin\form;
 
 use mindstellar\admin\ui\FormSpec;
 use mindstellar\base\SettingsScreen;
-use mindstellar\form\slot\FormSlotStore;
+use mindstellar\form\FormSettings;
+use mindstellar\listing\form\ListingForm;
 
 /**
  * The listing settings screen (Listings > Settings).
@@ -34,7 +35,7 @@ final class ItemSettingsScreen extends SettingsScreen
     protected static function declareFields(): void
     {
         $moderated = osc_moderate_items();
-        $photosMin = (new FormSlotStore())->rules('listing', 'photos')['min'];
+        $photosMin = ListingForm::rules('photos')['min'];
 
         $form = CoreSettings::page(self::PAGE_ID, osc_mode_text(__('Listing Settings'), __('Product Settings')))
             // The two lengths are one rule with its own wording, checked together, and the
@@ -56,7 +57,7 @@ final class ItemSettingsScreen extends SettingsScreen
             })
             ->onAfterSave(static function (array $values) {
                 if (isset($values['photos_min'])) {
-                    (new FormSlotStore())->saveRules('listing', 'photos', array('min' => (int) $values['photos_min']));
+                    (new FormSettings())->saveRules('listing', 'photos', array('min' => (int) $values['photos_min']));
                 }
             })
             ->group(osc_mode_text(__('Listing Settings'), __('Product Settings')));
@@ -192,7 +193,7 @@ final class ItemSettingsScreen extends SettingsScreen
                 ->prefix(__('At least'))
                 ->suffix(__('photos'))
                 ->clampMin(1)
-                ->set('max', 100)
+                ->set('max', FormSettings::MIN_LIMIT)
                 ->persist(false)
                 ->writeOnly()
                 ->default($photosMin)

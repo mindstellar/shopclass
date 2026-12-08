@@ -17,7 +17,8 @@ require_once __DIR__ . '/parts.php';
 
 osc_enqueue_script('sortablejs');
 osc_register_script('admin-forms', osc_asset_url_versioned(osc_current_admin_theme_js_url('forms.js')), array('admin-osc'));
-osc_register_script('admin-forms-list', osc_asset_url_versioned(osc_current_admin_theme_js_url('forms-list.js')), array('admin-forms', 'sortablejs'));
+osc_register_script('admin-forms-add', osc_asset_url_versioned(osc_current_admin_theme_js_url('forms-add.js')), array('admin-forms'));
+osc_register_script('admin-forms-list', osc_asset_url_versioned(osc_current_admin_theme_js_url('forms-list.js')), array('admin-forms-add', 'sortablejs'));
 osc_enqueue_script('admin-forms-list');
 
 $fields    = (array) __get('fields');
@@ -36,20 +37,19 @@ $fieldsById = array();
 foreach ($fields as $f) {
     $fieldsById[(int) $f['pk_i_id']] = $f;
 }
-$membership = new \mindstellar\form\builder\FormMembership($forms);
-$namesOf    = static fn (int $fieldId, int $except = 0): array => $membership->namesOf($fieldId, $except);
+$byField = cfields_forms_by_field($forms);
 
-$slots     = \mindstellar\form\slot\FormSlotRegistry::getInstance()->all();
-$slotStore = new \mindstellar\form\slot\FormSlotStore();
+$builtins = \mindstellar\form\FormRegistry::getInstance()->all();
+$settings = new \mindstellar\form\FormSettings();
 
 // Per form its summary part, in screen order (built-in forms first).
 $summaries = array();
-foreach ($slots as $slotId => $spec) {
+foreach ($builtins as $builtinId => $spec) {
     $required = 0;
     foreach (array_keys($spec['fields']) as $name) {
-        $required += $slotStore->mode($slotId, $name) === 'required' ? 1 : 0;
+        $required += $settings->mode($builtinId, $name) === 'required' ? 1 : 0;
     }
-    $summaries['slot-' . $slotId] = cfields_summary_part((string) $spec['title'], count($spec['fields']), $required, array(ucfirst((string) ($spec['applies'] ?? ''))));
+    $summaries['builtin-' . $builtinId] = cfields_summary_part((string) $spec['title'], count($spec['fields']), $required, array(ucfirst((string) ($spec['applies'] ?? ''))));
 }
 $rowsByForm = array();
 foreach ($forms as $form) {
@@ -58,7 +58,7 @@ foreach ($forms as $form) {
     $required = 0;
     foreach ((array) $form['field_ids'] as $fieldId) {
         if (isset($fieldsById[(int) $fieldId])) {
-            $rowsHtml .= cfields_field_row($fieldsById[(int) $fieldId], $namesOf((int) $fieldId, $fid));
+            $rowsHtml .= cfields_field_row($fieldsById[(int) $fieldId], array_diff_key($byField[(int) $fieldId] ?? array(), array($fid => true)));
             $required += empty($fieldsById[(int) $fieldId]['b_required']) ? 0 : 1;
         }
     }
@@ -66,7 +66,7 @@ foreach ($forms as $form) {
     $summaries['form-' . $fid] = cfields_summary_part((string) $form['s_name'], count($form['field_ids']), $required, cfields_category_names((array) $form['category_ids'], $catNames), (string) $fid);
 }
 
-$config = cfields_config($fields, $membership, $catNames);
+$config = cfields_config($fields, $forms, $catNames);
 
 osc_current_admin_theme_path('parts/header.php');
 osc_admin_body_open(array('id' => 'forms-page', 'class' => 'forms-page'));
@@ -85,14 +85,14 @@ if ($looseCount > 0) {
         . osc_esc_html(__('Move into forms')) . '</button>', array('html' => true, 'id' => 'fb-legacy'));
 } ?>
 
-    <?php cfields_page_head('forms', count($slots) + count($forms), count($fields)); ?>
+    <?php cfields_page_head('forms', count($builtins) + count($forms), count($fields)); ?>
 
     <div class="fb-layout">
-        <?php cfields_nav(cfields_form_nav_items($slots, $forms, $catNames, (string) array_key_first($summaries)), 'forms', count($fields)); ?>
+        <?php cfields_nav(cfields_form_nav_items($builtins, $forms, $catNames, (string) array_key_first($summaries)), 'forms', count($fields)); ?>
 
         <div class="fb-main">
             <div class="fb-list" id="forms-list">
-                <?php include __DIR__ . '/slot_card.php';
+                <?php include __DIR__ . '/builtin_card.php';
 foreach ($forms as $form) {
     echo cfields_form_card($form, $rowsByForm[(int) $form['pk_i_id']], $catNames);
 }
@@ -104,7 +104,7 @@ if ($forms === array()) {
 
         <aside class="fb-pane" id="fb-pane" aria-labelledby="fb-pane-title">
             <?php echo cfields_ui_pane_head(__('Summary'), __('Click a field to edit it'), false); ?>
-            <?php echo cfields_ui_pane_panels('<div data-fb-summary-slot>' . ($summaries[array_key_first($summaries)] ?? '') . '</div>'
+            <?php echo cfields_ui_pane_panels('<div data-fb-summary-host>' . ($summaries[array_key_first($summaries)] ?? '') . '</div>'
                 . cfields_ui_sec(__('How forms work'), '<ol class="fb-steps"><li>' . osc_esc_html(__('Each form is one section of the post-a-listing page.')) . '</li><li>'
                 . osc_esc_html(__('Choose its categories. It shows only when a poster picks one of them.')) . '</li><li>'
                 . osc_esc_html(__('A field can sit in several forms. Editing it changes it everywhere.')) . '</li></ol>')); ?>

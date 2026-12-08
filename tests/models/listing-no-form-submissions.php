@@ -9,7 +9,7 @@
  */
 
 /**
- * Posting or editing a listing (web guest, web user, REST API) never writes a form submission
+ * Posting or editing a listing (web guest, web user, admin, REST API) never writes a form submission
  * row, with a form of custom fields on the category, a saved Listing basics word and the phone Required.
  * Usage: php tests/models/listing-no-form-submissions.php
  */
@@ -26,7 +26,7 @@ use mindstellar\apikey\ApiKeys;
 use mindstellar\apikey\KeyOwner;
 use mindstellar\apikey\Scopes;
 use mindstellar\auth\Actor;
-use mindstellar\form\slot\FormSlotStore;
+use mindstellar\form\FormSettings;
 use mindstellar\listing\ListingInput;
 use mindstellar\listing\ListingService;
 use mindstellar\model\ApiCredential;
@@ -91,10 +91,14 @@ $form = static fn (string $email, array $more = array()): array => $more + array
 $web  = static fn (Actor $actor, string $email): int => (new ListingService())->create(ListingInput::fromArray($form($email), $actor, true), $actor)->id();
 $edit = static fn (Actor $actor, int $id) => (new ListingService())->update(ListingInput::fromArray($form('sue@example.test', array('id' => (string) $id, 'price' => '1600')), $actor, false), $actor, false, false);
 
+$boss      = Actor::admin(1, '192.0.2.71');
+$editGuest = static fn (int $id) => (new ListingService())->update(ListingInput::fromArray($form('gary@example.test', array('id' => (string) $id, 'price' => '1700')), $boss, false), $boss, false, false);
+
 $token = (new ApiKeys(new ApiCredential(), new Scopes(), new SystemClock()))
     ->create('key', 'k', array('listings:read', 'listings:write'), KeyOwner::user($sue))->token();
 $call  = api_admin_caller();
-$api   = static fn (): Response => $call('POST', 'listings', array(
+$apiEdit = static fn (int $id): Response => $call('PATCH', 'listings/' . $id, array('price' => '2600'), $token);
+$api     = static fn (): Response => $call('POST', 'listings', array(
     'category_id' => $cat,
     'title'       => 'Blue estate',
     'description' => 'A roomy blue estate, two owners, full service history.',
@@ -104,14 +108,16 @@ $api   = static fn (): Response => $call('POST', 'listings', array(
     'contact_phone' => '+15559876',
 ), $token);
 
-$runs = static function (string $when) use ($rows, $items, $web, $edit, $api, $sue): void {
+$runs = static function (string $when) use ($rows, $items, $web, $edit, $editGuest, $api, $apiEdit, $sue): void {
     $before = $rows();
     $count  = $items();
-    $web(Actor::guest('192.0.2.71'), 'gary@example.test');
+    $editGuest($web(Actor::guest('192.0.2.71'), 'gary@example.test'));
     $sueActor = Actor::user($sue, '192.0.2.71');
     $edit($sueActor, $web($sueActor, 'sue@example.test'));
     $r = $api();
     check($when . ': the web posts and the API post saved three listings', $items() === $count + 3, 'API ' . $r->status() . ' ' . json_encode($r->body()));
+    $e = $apiEdit((int) ($r->body()['data']['id'] ?? 0));
+    pin($when . ': the API edit was saved', 200, $e->status());
     pin($when . ': no form submission rows were written', $before, $rows());
 };
 
@@ -119,7 +125,7 @@ harness_section('with a form of custom fields on the category');
 $runs('plain');
 
 harness_section('with a saved Listing basics word');
-osc_set_preference('form_slot_listing', json_encode(array('v' => 1, 'fields' => array(
+osc_set_preference('form_listing', json_encode(array('v' => 1, 'fields' => array(
     'description' => array('locale' => array('en_US' => array('label' => 'Details', 'help' => 'Say what it is.', 'placeholder' => ''))),
 ))), 'osclass', 'STRING');
 scratchdb_forget_cache();
@@ -127,8 +133,8 @@ osc_reset_preferences();
 $runs('with words');
 
 harness_section('with the phone Required');
-_osc_form_slot_listing_declare();
-pin('the phone is set Required', null, (new FormSlotStore())->saveRules('listing', 'contact_phone', array('mode' => 'required')));
+\mindstellar\listing\form\ListingForm::declare();
+pin('the phone is set Required', null, (new FormSettings())->saveRules('listing', 'contact_phone', array('mode' => 'required')));
 $runs('phone Required');
 
 if (!defined('MODELS_RUNNER')) {

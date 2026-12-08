@@ -169,7 +169,7 @@ Plugins can change the body before it is saved with the `api_listing_input` filt
 | Answer | Why |
 |---|---|
 | `422 validation_failed` | A bad member, or the web form's own refusal: a missing field, or the posting wait. `errors` points at the member. |
-| `422 validation_failed` (`required`) | A field the site's Listing basics (Forms → Manage forms) make Required is missing. A required phone is on `/contact_phone`; a required name is on `/contact_name`, and only for a listing with no owner. A member for a field that is Off is ignored, and an edit keeps the stored value. A required price is on `/price`: `null` or `""` is none, `0` is a price. A photo minimum is on `/photos`: a new listing counts its `photo_tokens` and `photo_urls`, an edit adds them to the photos the listing already has. A required location is on `/country`, `/region` or `/city`; a typed `region` or `city` name counts as given. |
+| `422 validation_failed` (`required`) | A field the site's Listing basics (Forms → Manage forms) make Required is missing. A required phone is on `/contact_phone`; a required name is on `/contact_name`, and only for a listing with no owner. A member for a field that is Off is ignored, and an edit keeps the stored value; an admin's write still takes `city_area`, `address` and a product's price. A required price is on `/price`: `null` or `""` is none, `0` is a price. A photo minimum is on `/photos`: a new listing counts its `photo_tokens` and `photo_urls`, an edit adds them to the photos the listing already has. A required location is on `/country`, `/region` or `/city`; a typed `region` or `city` name counts as given. |
 | `422 listing_limit` | The user has reached the site's listing limit and the site does not take payment at the end of posting. `detail` says which. Otherwise the listing is saved and `payment` says what it costs. |
 | `403 banned` | The account or address is banned from posting. |
 | `403 wrong_credential` | The site lets only signed-in users post, and the caller is not one. |
@@ -268,6 +268,9 @@ A repeat with the same `Idempotency-Key` gets the first answer back. Starting or
 
 A photo is checked as the listing form checks it: a type the site accepts (JPEG, PNG, GIF or
 WebP), an image that decodes, within the pixel limit and the site's largest photo size.
+
+While Photos is Off in the site's Listing basics, `POST /photos` and `POST /listings/{id}/photos` answer
+`422` on `/photo`, and `photo_tokens` and `photo_urls` are ignored.
 
 ### Upload first, then attach
 

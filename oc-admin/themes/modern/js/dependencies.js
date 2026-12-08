@@ -2,6 +2,7 @@
  * The theme's plugins screen: installs each picked plugin in its own request, one after
  * another, then activates the theme once every required plugin is on.
  */
+/* global osc */
 (function () {
     'use strict';
 

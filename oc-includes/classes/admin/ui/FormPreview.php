@@ -11,14 +11,14 @@
 
 declare(strict_types=1);
 
-namespace mindstellar\form\builder;
+namespace mindstellar\admin\ui;
 
-use Field;
+use Field as FieldModel;
 use FieldForm;
 use FieldGroup;
 use mindstellar\fields\FieldTypeRegistry;
-use mindstellar\form\slot\FormSlotRegistry;
-use mindstellar\form\slot\FormSlotStore;
+use mindstellar\form\FormRegistry;
+use mindstellar\form\FormSettings;
 
 /**
  * The Preview tab: a form's fields as the post-a-listing page shows them, saved values only.
@@ -42,7 +42,7 @@ final class FormPreview
             return $this->missing();
         }
         $html = '';
-        foreach (Field::getInstance()->findByGroup($formId) as $field) {
+        foreach (FieldModel::getInstance()->findByGroup($formId) as $field) {
             $html .= cfields_ui_pv_field(array(
                 'label'       => (string) $field['s_name'],
                 'controlHtml' => $this->control($field),
@@ -58,17 +58,17 @@ final class FormPreview
     }
 
     /** A built-in form's fields in their saved order, without the ones switched off. $on is the name of the field to outline. */
-    public function slot(string $slot, string $on = ''): string
+    public function builtin(string $id, string $on = ''): string
     {
-        $spec = FormSlotRegistry::getInstance()->get($slot);
+        $spec = FormRegistry::getInstance()->get($id);
         if ($spec === null) {
             return $this->missing();
         }
-        $store  = new FormSlotStore();
-        $locale = osc_current_admin_locale();
-        $html   = '';
-        foreach ($store->order($slot) as $name) {
-            $field = $store->describe($slot, $name, $locale);
+        $settings = new FormSettings();
+        $locale   = osc_current_admin_locale();
+        $html     = '';
+        foreach ($settings->order($id) as $name) {
+            $field = $settings->describe($id, $name, $locale);
             if ($field['mode'] === 'off') {
                 continue;
             }
@@ -128,16 +128,13 @@ final class FormPreview
     /** What the field's show and required rules say, for example "Shown only when Transmission is Automatic". */
     private function ruleLines(array $field): string
     {
-        $ops   = array('eq' => __('is'), 'neq' => __('is not'), 'filled' => __('is filled'), 'gt' => __('is greater than'), 'lt' => __('is less than'));
         $lines = array();
-        foreach (array('show_when' => __('Shown only when %s'), 'required_when' => __('Required only when %s')) as $rule => $format) {
+        foreach (array_keys(RuleText::sentences()) as $rule) {
             $cond = $field['rules'][$rule] ?? null;
-            if (!is_array($cond) || !isset($cond['field'])) {
-                continue;
+            if (is_array($cond) && isset($cond['field'])) {
+                $other   = FieldModel::getInstance()->findBySlug((string) $cond['field']);
+                $lines[] = RuleText::line($rule, $cond, (string) ($other['s_name'] ?? $cond['field']));
             }
-            $op      = (string) ($cond['op'] ?? 'eq');
-            $other   = Field::getInstance()->findBySlug((string) $cond['field']);
-            $lines[] = sprintf($format, trim((string) ($other['s_name'] ?? $cond['field']) . ' ' . ($ops[$op] ?? $ops['eq']) . ' ' . ($op === 'filled' ? '' : (string) ($cond['value'] ?? ''))));
         }
 
         return implode(' · ', $lines);

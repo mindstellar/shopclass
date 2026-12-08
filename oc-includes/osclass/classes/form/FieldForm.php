@@ -201,8 +201,8 @@ class FieldForm extends Form
         // registry is somehow empty.
         $registered = osc_field_types();
         $selectOptions = array();
-        foreach ($registered as $id => $spec) {
-            $selectOptions[$id] = __($spec['label']);
+        foreach (array_keys($registered) as $id) {
+            $selectOptions[$id] = FieldTypeRegistry::label((string) $id);
         }
         if (empty($selectOptions)) {
             $selectOptions = array(

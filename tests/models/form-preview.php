@@ -23,9 +23,9 @@ if (api_admin_isolated(__FILE__)) {
 
 use mindstellar\admin\ajax\AjaxRegistry;
 use mindstellar\admin\ajax\FormBuilderAjax;
-use mindstellar\form\builder\FormPreview;
+use mindstellar\admin\ui\FormPreview;
 use mindstellar\form\builder\FormService;
-use mindstellar\form\slot\FormSlotStore;
+use mindstellar\form\FormSettings;
 
 $admin = api_admin_boot('osc_models_form_preview');
 foreach (array('hSettings', 'hAdminUi', 'hPlugins', 'hWidgets', 'hFields', 'hForms', 'hItems') as $helper) {
@@ -37,7 +37,7 @@ Preference::getInstance()->set('language', $en);
 scratchdb_forget_cache();
 osc_reset_preferences();
 osc_set_preference('admin_language', 'en_US');
-_osc_form_slot_listing_declare();
+\mindstellar\listing\form\ListingForm::declare();
 
 if (!function_exists('osc_admin_base_url')) {
     function osc_admin_base_url($index = false)
@@ -156,12 +156,12 @@ foreach ($typed as $type => $id) {
 }
 
 harness_section('a built-in form');
-osc_set_preference('form_slot_listing', '');
-$store = new FormSlotStore();
+osc_set_preference('form_listing', '');
+$store = new FormSettings();
 $store->saveRules('listing', 'price', array('mode' => 'required'), array('en_US' => array('label' => 'Cost & more', 'help' => 'In rupees', 'placeholder' => 'e.g. "500"')));
 $store->saveRules('listing', 'photos', array('mode' => 'optional'));
 $store->saveRules('listing', 'city_area', array('mode' => 'off'));
-$html = (new FormPreview())->slot('listing');
+$html = (new FormPreview())->builtin('listing');
 check('Off fields are left out', !in_array('city_area', $keys($html), true) && in_array('address', $keys($html), true), implode(',', $keys($html)));
 pin('the others follow the saved order', array_values(array_diff($store->order('listing'), array('city_area'))), $keys($html));
 $price = $block($html, 'price');
@@ -172,15 +172,15 @@ check('Required is starred', str_contains($price, 'fb-req'), $price);
 check('Optional is not', !str_contains($block($html, 'address'), 'fb-req'), $block($html, 'address'));
 check('description is a textarea and photos a file box', str_contains($block($html, 'description'), '<textarea') && str_contains($block($html, 'photos'), 'type="file"'), $html);
 check('the form title heads it', str_contains($html, '<h3>Listing basics</h3>'), $html);
-check('`on` outlines a built-in field', str_contains($block((new FormPreview())->slot('listing', 'title'), 'title'), 'is-on'));
-check('an unknown form is said so', str_contains((new FormPreview())->slot('nope'), 'could not be found'));
+check('`on` outlines a built-in field', str_contains($block((new FormPreview())->builtin('listing', 'title'), 'title'), 'is-on'));
+check('an unknown form is said so', str_contains((new FormPreview())->builtin('nope'), 'could not be found'));
 
 harness_section('the ajax action');
 $route = AjaxRegistry::route('form_preview');
 pin('it is routed to the builder and needs no token (read only)', array(FormBuilderAjax::class, 'preview', false), array($route['handler'] ?? null, $route['method'] ?? null, $route['csrf'] ?? null));
 pin('a moderator is refused', false, AjaxRegistry::moderatorMay('form_preview'));
 $ask = static function (array $q): string {
-    foreach (array('form', 'slot', 'on') as $k) {
+    foreach (array('form', 'builtin', 'on') as $k) {
         Params::setParam($k, null);
     }
     foreach ($q as $k => $v) {
@@ -192,6 +192,6 @@ $ask = static function (array $q): string {
     return (string) ob_get_clean();
 };
 check('form=<id> answers that form', str_contains($ask(array('form' => (string) $formId)), 'Vehicle &lt;details&gt;'));
-check('slot=<id> answers that built-in form', str_contains($ask(array('slot' => 'listing', 'on' => 'price')), 'Listing basics'));
+check('builtin=<id> answers that built-in form', str_contains($ask(array('builtin' => 'listing', 'on' => 'price')), 'Listing basics'));
 
 exit(harness_result());

@@ -36,7 +36,7 @@ seed_country($admin, 'US', 'United States');
 $cat = seed_category($admin, 'Cars', seed_category($admin, 'Vehicles', null, $locale), $locale);
 $sue = seed_user($admin, 'sue', 'sue@example.test');
 foreach (['moderate_items' => '-1', 'items_wait_time' => '0', 'language' => 'en_US', 'title_character_length' => '100',
-    'description_character_length' => '5000', 'moderate_admin_edit' => '1', 'map_type' => 'openstreet', 'numImages@items' => '3', 'maxSizeKb' => '2048',
+    'description_character_length' => '5000', 'moderate_admin_edit' => '1', 'map_type' => 'openstreet', 'numImages@items' => '3', 'enableField#images@items' => '1', 'maxSizeKb' => '2048',
     'allowedExt' => 'png,gif,jpg,jpeg,webp', 'billing_enabled' => '1', 'billing_currency' => 'USD', 'dimNormal' => '640x480', 'dimPreview' => '480x340', 'dimThumbnail' => '240x200'] as $k => $v) {
     osc_set_preference($k, $v, 'osclass', 'STRING');
 }

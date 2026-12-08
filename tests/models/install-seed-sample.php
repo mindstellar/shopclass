@@ -39,7 +39,7 @@ require_once ABS_PATH . 'oc-includes/osclass/install-functions.php';
 $p = DB_TABLE_PREFIX;
 seed_locale($admin);
 seed_currency($admin);
-foreach (array('moderate_items' => '-1', 'items_wait_time' => '0', 'language' => 'en_US', 'admin_language' => 'en_US',
+foreach (array('enableField#f_price@items' => '1', 'enableField#images@items' => '1', 'moderate_items' => '-1', 'items_wait_time' => '0', 'language' => 'en_US', 'admin_language' => 'en_US',
     'title_character_length' => '100', 'description_character_length' => '5000', 'currency' => 'USD',
     'maxSizeKb' => '2048', 'allowedExt' => 'png,gif,jpg,jpeg,webp', 'dimThumbnail' => '240x200', 'dimPreview' => '480x340', 'dimNormal' => '640x480') as $k => $v) {
     Preference::getInstance()->set($k, $v);

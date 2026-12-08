@@ -8,7 +8,7 @@
  * .market-app so this file stays static and cacheable — the categories.js
  * convention.
  */
-/* global setJsMessage */
+/* global osc, setJsMessage */
 (function () {
     'use strict';
 

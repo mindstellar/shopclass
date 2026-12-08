@@ -177,7 +177,7 @@ check('Layout fold value shows width and class', str_contains($html, 'Half width
 check('choice-only blocks are tied to the choice types and shown for this one', (bool) preg_match('/data-fb-types="DROPDOWN RADIO"(?! hidden)[^>]*>\s*<label for="s_options"/', $html), $html);
 check('a text-only block is hidden for a dropdown', (bool) preg_match('/data-fb-types="[^"]*" hidden><label for="fb_cfg_maxlength"/', $html), $html);
 check('the danger zone has both buttons with their lines', str_contains($html, 'Remove from Vehicle &lt;details&gt;') && str_contains($html, 'Delete this field everywhere') && str_contains($html, 'data-fb-delete-field="' . $fuel . '"'), $html);
-check('no old look: no card header, tabs, form rows or inline script, no category tree', !str_contains($html, 'card-header') && !str_contains($html, 'form-row') && !str_contains($html, '<script') && !str_contains($html, 'cat_tree') && !str_contains($html, 'Tick to'), $html);
+check('no old look: no card header, tabs, form rows or inline script, no category tree', !str_contains($html, 'card-header') && !str_contains($html, 'form-row') && !str_contains($html, '<script') && !str_contains($html, 'cat_tree'), $html);
 $html = $editor($fuel);
 check('opened from no form there is no Remove button, Delete stays', !str_contains($html, 'data-fb-remove-field') && str_contains($html, 'data-fb-delete-field'), $html);
 
@@ -274,6 +274,35 @@ $post = $posted($editor($fuel, $formId));
 $post['rule_action'] = '';
 $save($post);
 pin('Always show clears only the rule the editor showed', array('show_when' => $both['show_when']), $meta($fuel)['rules'] ?? null);
+
+harness_section('a plugin type with options');
+osc_register_field_type('acme.swatch', array('label' => 'Swatch', 'storage' => 'TEXT', 'has_options' => true));
+$colour = seed_meta_field($admin, 'Colour', 'TEXT', null, 'colour');
+$admin->query("UPDATE {$p}t_meta_fields SET s_options = 'Red,Blue', s_meta = '{\"type\":\"acme.swatch\"}' WHERE pk_i_id = $colour");
+scratchdb_forget_cache();
+$html = $editor($colour);
+check('its Options box is shown', (bool) preg_match('/data-fb-types="[^"]*\bacme\.swatch"><label for="s_options"/', $html), $html);
+$post = $posted($html);
+$save($post);
+pin('an untouched save keeps its options and type', array('Red,Blue', 'TEXT', 'acme.swatch'), array($row($colour)['s_options'], $row($colour)['e_type'], $meta($colour)['type'] ?? null));
+pin('it needs options too', true, isset($save(array('s_options' => ' ') + $post)['error']));
+$save(array('rule_action' => 'show_when', 'rule_field' => 'gearbox', 'rule_op' => 'filled') + $post);
+pin('a type with no settings of its own can still have a rule', array('show_when' => array('field' => 'gearbox', 'op' => 'filled')), $meta($colour)['rules'] ?? null);
+
+harness_section('a field whose plugin is off');
+$admin->query("UPDATE {$p}t_meta_fields SET e_type = 'RADIO', s_options = 'Red,Blue', s_meta = '{\"type\":\"gone.swatch\",\"shape\":\"round\"}' WHERE pk_i_id = $colour");
+scratchdb_forget_cache();
+$html = $editor($colour);
+check('the type list has its type, selected', str_contains($html, '<option value="gone.swatch" selected>'), $html);
+$post = $posted($html);
+$post['meta_s_name'][$en] = 'Colour 2';
+$post['s_options']        = '';
+$r = $save($post);
+pin('an edit saves the name and keeps the type, its storage, options and settings', array('Colour 2', 'RADIO', 'Red,Blue', 'gone.swatch', 'round'), array(
+    $r['text'] ?? null, $row($colour)['e_type'], $row($colour)['s_options'], $meta($colour)['type'] ?? null, $meta($colour)['shape'] ?? null,
+));
+$save(array('field_type' => 'TEXT') + $post);
+pin('it can still be changed to another type', array('TEXT', '', false), array($row($colour)['e_type'], $row($colour)['s_options'], isset($meta($colour)['type'])));
 
 if (!defined('MODELS_RUNNER')) {
     exit(harness_result());

@@ -12,6 +12,8 @@ declare(strict_types=1);
 
 namespace mindstellar\location;
 
+use mindstellar\listing\form\ListingFormPrinter;
+
 /**
  * The one Location field of a listing form: its value (a refused form, the listing being edited,
  * the shopper's saved place) and its markup, drawn by `gui/parts/place-field.php`. The script
@@ -24,6 +26,12 @@ final class PlaceField
 
     /** The Required location levels, shallowest first. */
     public const LEVELS = array('none', 'country', 'region', 'city');
+
+    /** The ways the field is drawn, the default first. */
+    public const STYLES = array('single', 'fields', 'dropdown');
+
+    /** @var array<string,true> the levels canPick() found a place for */
+    private static array $pickable = array();
 
     /** The error for a place that was typed but is not on the list. */
     public static function pickMessage(): string
@@ -160,16 +168,16 @@ final class PlaceField
         );
         $opts['style'] = self::style((string) $opts['style']);
         $opts         += array(
-            'default_label' => osc_item_form_label('location', _m('Location')),
-            'help'          => osc_item_form_help('location'),
-            'placeholder'   => osc_item_form_placeholder('location'),
+            'default_label' => ListingFormPrinter::label('location', _m('Location')),
+            'help'          => ListingFormPrinter::words('location')['help'],
+            'placeholder'   => ListingFormPrinter::words('location')['placeholder'],
         );
         if ($admin) {
             $opts += array('class' => 'osc-field', 'hint_class' => 'form-text', 'error_class' => 'field-error');
         }
         $countries      = self::rows(osc_get_countries(), 'pk_c_code', 'code');
         $value          = osc_place_field_value($opts);
-        $opts['strict'] = osc_item_place_from_list();
+        $opts['strict'] = osc_item_place_from_list() && self::canPick(LocationQuery::CITY);
         $opts['multi']  = count($countries) > 1;
         if ($opts['style'] === 'single') {
             return array($opts, $value);
@@ -218,11 +226,26 @@ final class PlaceField
     }
 
     /**
-     * The style to draw: one of single, fields, dropdown.
+     * Whether the site has any place of a level to pick. Only a yes is remembered, so places loaded
+     * later in the same request count.
+     *
+     * @param string $level 'country', 'region' or 'city'
+     */
+    public static function canPick(string $level): bool
+    {
+        if (!isset(self::$pickable[$level]) && (new LocationQuery())->keysAfter($level, '', 1) !== array()) {
+            self::$pickable[$level] = true;
+        }
+
+        return isset(self::$pickable[$level]);
+    }
+
+    /**
+     * The style to draw: one of STYLES.
      */
     public static function style(string $style): string
     {
-        return in_array($style, array('fields', 'dropdown'), true) ? $style : 'single';
+        return in_array($style, self::STYLES, true) ? $style : self::STYLES[0];
     }
 
     /**

@@ -16,6 +16,7 @@ use mindstellar\api\ProblemException;
 use mindstellar\api\ratelimit\RateLimiter;
 use mindstellar\api\ratelimit\RatePolicy;
 use mindstellar\api\Request;
+use mindstellar\listing\form\ListingForm;
 
 /**
  * Where a listing's photos come from: one uploaded file, staged photos named by token, or
@@ -38,12 +39,16 @@ final class PhotoIntake
     }
 
     /**
-     * The photo a request carries, checked, in the temp folder.
+     * The photo a request carries, checked, in the temp folder. Refused while Photos is set to Off.
      *
      * @throws ProblemException 413, 415 or 422
      */
     public function upload(Request $request): PhotoFile
     {
+        if (!ListingForm::asked('photos')) {
+            throw ProblemException::field('/photo', 'invalid', 'cannot be added: photos are switched off on this site');
+        }
+
         return PhotoFile::fromRequest($request, $this->stage, $this->maxBytes);
     }
 
@@ -67,7 +72,8 @@ final class PhotoIntake
 
     /**
      * The photos a listing body names in `photo_tokens` and `photo_urls`. URLs are fetched only
-     * while the listing has room and within the user's hourly fetch limit, a few at a time.
+     * while the listing has room and within the user's hourly fetch limit, a few at a time. While
+     * Photos is set to Off both members are ignored.
      *
      * @param array<mixed> $input the listing body
      * @param int|null     $room  photos the listing can still take; null for no limit
@@ -77,6 +83,9 @@ final class PhotoIntake
      */
     public function batch(array $input, int $userId, ?int $room): PhotoBatch
     {
+        if (!ListingForm::asked('photos')) {
+            return new PhotoBatch();
+        }
         $tokens = array_values(array_map('strval', (array) ($input['photo_tokens'] ?? [])));
         $staged = $tokens === [] ? [] : $this->stage->staged($userId, $tokens);
         foreach ($tokens as $i => $token) {

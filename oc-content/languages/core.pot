@@ -1597,6 +1597,10 @@ msgid ""
 "place on the last step. Off, they are sent to buy one before they can post."
 msgstr ""
 
+#: oc-admin/themes/modern/fields/builtin_card.php
+msgid "A shop has no post form, so the order changes nothing on your site."
+msgstr ""
+
 #: oc-includes/classes/content/menu/MenuService.php
 msgid "A site can keep at most %d menus besides the main and footer menus."
 msgstr ""
@@ -2125,7 +2129,7 @@ msgstr ""
 #: oc-admin/themes/modern/appearance/menus.php
 #: oc-admin/themes/modern/settings/api.php
 #: oc-admin/themes/modern/users/frm.php
-#: oc-includes/classes/core/form/slot/ListingSlot.php
+#: oc-includes/classes/listing/form/ListingForm.php
 msgid "Address"
 msgstr ""
 
@@ -2550,8 +2554,8 @@ msgstr ""
 msgid "An error occurred while updating"
 msgstr ""
 
+#: oc-admin/themes/modern/fields/builtin_field.php
 #: oc-admin/themes/modern/fields/iframe.php
-#: oc-admin/themes/modern/fields/slot_field.php
 msgid "An example shown inside the empty box."
 msgstr ""
 
@@ -2836,7 +2840,7 @@ msgstr ""
 msgid "Art Supplies"
 msgstr ""
 
-#: oc-admin/themes/modern/fields/slot_field.php
+#: oc-admin/themes/modern/fields/builtin_field.php
 msgid "Ask for"
 msgstr ""
 
@@ -2860,7 +2864,7 @@ msgstr ""
 msgid "At least %1$d photos is more than the %2$d images a product can have."
 msgstr ""
 
-#: oc-admin/themes/modern/fields/slot_field.php
+#: oc-admin/themes/modern/fields/builtin_field.php
 msgid "At least %1$d, set in %2$s."
 msgstr ""
 
@@ -2921,7 +2925,7 @@ msgstr ""
 msgid "Author, e-mail or text"
 msgstr ""
 
-#: oc-admin/themes/modern/fields/slot_field.php
+#: oc-admin/themes/modern/fields/builtin_field.php
 #. %s is Full or Half
 msgid "Auto (%s)"
 msgstr ""
@@ -2933,6 +2937,10 @@ msgstr ""
 #: oc-admin/themes/modern/fields/parts.php
 #: oc-admin/themes/modern/fields/ui.php
 msgid "Auto width"
+msgstr ""
+
+#: oc-includes/classes/listing/fields/FieldTypeRegistry.php
+msgid "Autocomplete"
 msgstr ""
 
 #: oc-includes/classes/admin/form/SpamSettingsScreen.php
@@ -3213,9 +3221,9 @@ msgstr ""
 msgid "Based on experience"
 msgstr ""
 
+#: oc-admin/themes/modern/fields/builtin_field.php
 #: oc-admin/themes/modern/fields/group_iframe.php
 #: oc-admin/themes/modern/fields/iframe.php
-#: oc-admin/themes/modern/fields/slot_field.php
 msgid "Basics"
 msgstr ""
 
@@ -3501,7 +3509,7 @@ msgstr ""
 msgid "Built in"
 msgstr ""
 
-#: oc-admin/themes/modern/fields/slot_field.php
+#: oc-admin/themes/modern/fields/builtin_field.php
 msgid "Built-in field · %s"
 msgstr ""
 
@@ -4007,6 +4015,10 @@ msgstr ""
 msgid "Check with seller"
 msgstr ""
 
+#: oc-includes/classes/listing/fields/FieldTypeRegistry.php
+msgid "Checkbox"
+msgstr ""
+
 #: oc-includes/classes/admin/ajax/UpdateAjax.php
 msgid "Checked updates"
 msgstr ""
@@ -4088,7 +4100,7 @@ msgstr ""
 
 #: oc-admin/themes/modern/users/frm.php
 #: oc-includes/classes/admin/ui/Picker.php
-#: oc-includes/classes/core/form/slot/ListingSlot.php
+#: oc-includes/classes/listing/form/ListingForm.php
 msgid "City area"
 msgstr ""
 
@@ -4750,7 +4762,7 @@ msgstr ""
 msgid "Could not save, retrying"
 msgstr ""
 
-#: oc-includes/classes/core/form/slot/FormSlotStore.php
+#: oc-includes/classes/core/form/FormSettings.php
 msgid "Could not save."
 msgstr ""
 
@@ -4826,13 +4838,13 @@ msgstr ""
 #: oc-admin/themes/modern/users/index.php
 #: oc-includes/classes/admin/form/BillingSettingsScreen.php
 #: oc-includes/classes/admin/ui/Picker.php
-#: oc-includes/classes/core/form/slot/ListingSlot.php
+#: oc-includes/classes/listing/form/ListingForm.php
 #: oc-includes/osclass/classes/datatables/ItemsDataTable.php
 #: oc-includes/osclass/installer/gui/install-target.php
 msgid "Country"
 msgstr ""
 
-#: oc-includes/classes/core/form/slot/ListingSlot.php
+#: oc-includes/classes/listing/form/ListingForm.php
 msgid "Country and region"
 msgstr ""
 
@@ -4848,7 +4860,7 @@ msgstr ""
 msgid "Country not found"
 msgstr ""
 
-#: oc-includes/classes/core/form/slot/ListingSlot.php
+#: oc-includes/classes/listing/form/ListingForm.php
 msgid "Country, region and city"
 msgstr ""
 
@@ -5013,7 +5025,7 @@ msgstr ""
 #: oc-admin/themes/modern/billing/package.php
 #: oc-admin/themes/modern/items/frm.php
 #: oc-includes/classes/admin/form/BillingSettingsScreen.php
-#: oc-includes/classes/core/form/slot/ListingFormPrinter.php
+#: oc-includes/classes/listing/form/ListingFormPrinter.php
 msgid "Currency"
 msgstr ""
 
@@ -5215,6 +5227,7 @@ msgstr ""
 #: oc-admin/themes/modern/stats/users.php
 #: oc-admin/themes/modern/tools/backup.php
 #: oc-includes/classes/admin/form/MainSettingsScreen.php
+#: oc-includes/classes/listing/fields/FieldTypeRegistry.php
 #: oc-includes/osclass/classes/datatables/AlertsDataTable.php
 #: oc-includes/osclass/classes/datatables/CommentsDataTable.php
 #: oc-includes/osclass/classes/datatables/ItemsDataTable.php
@@ -5243,6 +5256,10 @@ msgstr ""
 #: oc-includes/osclass/gui/billing/document.php
 #: oc-includes/osclass/gui/billing/receipt.php
 msgid "Date paid"
+msgstr ""
+
+#: oc-includes/classes/listing/fields/FieldTypeRegistry.php
+msgid "Date range"
 msgstr ""
 
 #: oc-includes/osclass/classes/EmailVariables.php
@@ -5698,8 +5715,8 @@ msgstr ""
 #: oc-admin/themes/modern/languages/index.php
 #: oc-admin/themes/modern/settings/api.php
 #: oc-includes/classes/core/form/admin/Item.php
-#: oc-includes/classes/core/form/slot/ListingSlot.php
 #: oc-includes/classes/core/mail/CoreEmails.php
+#: oc-includes/classes/listing/form/ListingForm.php
 #: oc-includes/osclass/classes/form/CategoryForm.php
 #: oc-includes/osclass/classes/form/ItemForm.php
 #: oc-includes/osclass/classes/form/PageForm.php
@@ -6023,7 +6040,11 @@ msgstr ""
 msgid "Drop images here or choose files. The first photo is the cover."
 msgstr ""
 
-#: oc-admin/themes/modern/fields/slot_field.php
+#: oc-includes/classes/listing/fields/FieldTypeRegistry.php
+msgid "Dropdown"
+msgstr ""
+
+#: oc-admin/themes/modern/fields/builtin_field.php
 msgid "Dropdown lists"
 msgstr ""
 
@@ -6049,7 +6070,7 @@ msgstr ""
 #: oc-admin/themes/modern/items/frm.php
 #: oc-admin/themes/modern/users/frm.php
 #: oc-includes/classes/admin/form/AdminAccountForm.php
-#: oc-includes/classes/core/form/slot/ListingSlot.php
+#: oc-includes/classes/listing/form/ListingForm.php
 #: oc-includes/osclass/classes/datatables/AlertsDataTable.php
 #: oc-includes/osclass/classes/datatables/UsersDataTable.php
 msgid "E-mail"
@@ -6294,6 +6315,7 @@ msgstr ""
 #: oc-admin/themes/modern/billing/credits.php
 #: oc-admin/themes/modern/items/index.php
 #: oc-admin/themes/modern/users/index.php
+#: oc-includes/classes/listing/fields/FieldTypeRegistry.php
 #: oc-includes/osclass/classes/AdminMenu.php
 #: oc-includes/osclass/classes/datatables/ItemsDataTable.php
 msgid "Email"
@@ -6471,6 +6493,7 @@ msgid "Enter an email address to send the test to."
 msgstr ""
 
 #: oc-admin/themes/modern/fields/iframe.php
+#: oc-admin/themes/modern/fields/ui.php
 #: oc-includes/osclass/classes/form/FieldForm.php
 msgid "Enter field name"
 msgstr ""
@@ -6588,7 +6611,7 @@ msgid ""
 "or deleted."
 msgstr ""
 
-#: oc-includes/classes/core/form/slot/ListingSlot.php
+#: oc-includes/classes/listing/form/ListingForm.php
 msgid ""
 "Every listing has these fields. They cannot be removed. Drag to change their "
 "order within a group."
@@ -7257,7 +7280,7 @@ msgstr ""
 msgid "Fuel"
 msgstr ""
 
-#: oc-admin/themes/modern/fields/slot_field.php
+#: oc-admin/themes/modern/fields/builtin_field.php
 #: oc-admin/themes/modern/fields/ui.php
 msgid "Full"
 msgstr ""
@@ -7318,7 +7341,7 @@ msgstr ""
 msgid "General Settings"
 msgstr ""
 
-#: oc-includes/classes/core/form/slot/ListingSlot.php
+#: oc-includes/classes/listing/form/ListingForm.php
 msgid "General information"
 msgstr ""
 
@@ -7449,7 +7472,7 @@ msgstr ""
 msgid "Hair Care"
 msgstr ""
 
-#: oc-admin/themes/modern/fields/slot_field.php
+#: oc-admin/themes/modern/fields/builtin_field.php
 #: oc-admin/themes/modern/fields/ui.php
 msgid "Half"
 msgstr ""
@@ -7497,8 +7520,8 @@ msgstr ""
 msgid "Help"
 msgstr ""
 
+#: oc-admin/themes/modern/fields/builtin_field.php
 #: oc-admin/themes/modern/fields/iframe.php
-#: oc-admin/themes/modern/fields/slot_field.php
 msgid "Help text"
 msgstr ""
 
@@ -7734,13 +7757,13 @@ msgid ""
 "hour."
 msgstr ""
 
-#: oc-admin/themes/modern/fields/slot_field.php
+#: oc-admin/themes/modern/fields/builtin_field.php
 msgid ""
 "How the post and edit forms ask for the place. The admin form always uses "
 "one box."
 msgstr ""
 
-#: oc-includes/classes/core/form/builder/FormPreview.php
+#: oc-includes/classes/admin/ui/FormPreview.php
 msgid ""
 "How the post-a-listing page shows this form. Your theme sets the final look."
 msgstr ""
@@ -8588,7 +8611,7 @@ msgid "L"
 msgstr ""
 
 #: oc-admin/themes/modern/appearance/menus.php
-#: oc-admin/themes/modern/fields/slot_field.php
+#: oc-admin/themes/modern/fields/builtin_field.php
 msgid "Label"
 msgstr ""
 
@@ -8762,9 +8785,9 @@ msgstr ""
 msgid "Layout"
 msgstr ""
 
+#: oc-admin/themes/modern/fields/builtin_field.php
 #: oc-admin/themes/modern/fields/group_iframe.php
 #: oc-admin/themes/modern/fields/iframe.php
-#: oc-admin/themes/modern/fields/slot_field.php
 msgid "Layout and code"
 msgstr ""
 
@@ -8797,7 +8820,7 @@ msgstr ""
 msgid "Leave empty to use its own name."
 msgstr ""
 
-#: oc-admin/themes/modern/fields/slot_field.php
+#: oc-admin/themes/modern/fields/builtin_field.php
 msgid "Leave empty to use the default: %s"
 msgstr ""
 
@@ -9010,7 +9033,7 @@ msgstr ""
 msgid "Listing approved"
 msgstr ""
 
-#: oc-includes/classes/core/form/slot/ListingSlot.php
+#: oc-includes/classes/listing/form/ListingForm.php
 msgid "Listing basics"
 msgstr ""
 
@@ -9063,7 +9086,7 @@ msgstr ""
 msgid "Listing list"
 msgstr ""
 
-#: oc-includes/classes/core/form/slot/ListingSlot.php
+#: oc-includes/classes/listing/form/ListingForm.php
 msgid "Listing location"
 msgstr ""
 
@@ -9264,7 +9287,7 @@ msgstr ""
 msgid "Listings visitors have flagged as spam, unchanged since."
 msgstr ""
 
-#: oc-admin/themes/modern/fields/slot_field.php
+#: oc-admin/themes/modern/fields/builtin_field.php
 msgid "Listings → Settings"
 msgstr ""
 
@@ -9327,12 +9350,12 @@ msgstr ""
 #: oc-admin/themes/modern/items/frm.php
 #: oc-admin/themes/modern/users/frm.php
 #: oc-includes/classes/admin/ui/Picker.php
-#: oc-includes/classes/core/form/slot/ListingSlot.php
+#: oc-includes/classes/listing/form/ListingForm.php
 #: oc-includes/osclass/classes/datatables/ItemsDataTable.php
 msgid "Location"
 msgstr ""
 
-#: oc-admin/themes/modern/fields/slot_field.php
+#: oc-admin/themes/modern/fields/builtin_field.php
 msgid "Location field"
 msgstr ""
 
@@ -10252,7 +10275,7 @@ msgstr ""
 #: oc-admin/themes/modern/users/frm.php
 #: oc-admin/themes/modern/users/index.php
 #: oc-includes/classes/admin/form/AdminAccountForm.php
-#: oc-includes/classes/core/form/slot/ListingSlot.php
+#: oc-includes/classes/listing/form/ListingForm.php
 #: oc-includes/osclass/classes/datatables/PluginsDataTable.php
 #: oc-includes/osclass/classes/datatables/UsersDataTable.php
 #: oc-includes/osclass/classes/form/CategoryForm.php
@@ -10757,7 +10780,7 @@ msgstr ""
 
 #: oc-admin/themes/modern/fields/all_fields.php
 #: oc-admin/themes/modern/fields/parts.php
-#: oc-includes/classes/core/form/builder/FormPreview.php
+#: oc-includes/classes/admin/ui/FormPreview.php
 msgid "No fields yet."
 msgstr ""
 
@@ -11071,7 +11094,7 @@ msgstr ""
 msgid "Normal size"
 msgstr ""
 
-#: oc-includes/classes/core/form/slot/FormSlotRegistry.php
+#: oc-includes/classes/core/form/FormRegistry.php
 msgid "Not asked on the post form."
 msgstr ""
 
@@ -11334,6 +11357,7 @@ msgstr ""
 
 #: oc-admin/themes/modern/billing/documents.php
 #: oc-admin/themes/modern/billing/order.php
+#: oc-includes/classes/listing/fields/FieldTypeRegistry.php
 msgid "Number"
 msgstr ""
 
@@ -11431,7 +11455,7 @@ msgstr ""
 #: oc-admin/themes/modern/settings/api.php
 #: oc-admin/themes/modern/users/frm.php
 #: oc-includes/classes/admin/ui/Picker.php
-#: oc-includes/classes/core/form/slot/FormSlotRegistry.php
+#: oc-includes/classes/core/form/FormRegistry.php
 msgid "Off"
 msgstr ""
 
@@ -11525,7 +11549,7 @@ msgstr ""
 msgid "One backup at a time. Wait for the one running to finish."
 msgstr ""
 
-#: oc-admin/themes/modern/fields/slot_field.php
+#: oc-admin/themes/modern/fields/builtin_field.php
 msgid "One box that suggests places"
 msgstr ""
 
@@ -11551,8 +11575,8 @@ msgstr[1] ""
 msgid "One row per combination. Generating again keeps the rows you filled in."
 msgstr ""
 
+#: oc-admin/themes/modern/fields/builtin_field.php
 #: oc-admin/themes/modern/fields/iframe.php
-#: oc-admin/themes/modern/fields/slot_field.php
 msgid "One short line shown under the field."
 msgstr ""
 
@@ -11579,7 +11603,7 @@ msgid ""
 "not edit it."
 msgstr ""
 
-#: oc-admin/themes/modern/fields/slot_field.php
+#: oc-admin/themes/modern/fields/builtin_field.php
 msgid "Only accept places from the list"
 msgstr ""
 
@@ -11666,10 +11690,6 @@ msgstr ""
 msgid "Open image"
 msgstr ""
 
-#: oc-admin/themes/modern/fields/iframe.php
-msgid "Open links in a new tab"
-msgstr ""
-
 #: oc-admin/themes/modern/parts/header.php
 msgid "Open menu"
 msgstr ""
@@ -11714,7 +11734,7 @@ msgstr ""
 msgid "Option name, such as Colour"
 msgstr ""
 
-#: oc-includes/classes/core/form/slot/FormSlotRegistry.php
+#: oc-includes/classes/core/form/FormRegistry.php
 msgid "Optional"
 msgstr ""
 
@@ -12317,7 +12337,8 @@ msgstr ""
 #: oc-admin/themes/modern/appearance/customise.php
 #: oc-admin/themes/modern/items/frm.php
 #: oc-admin/themes/modern/users/frm.php
-#: oc-includes/classes/core/form/slot/ListingSlot.php
+#: oc-includes/classes/listing/fields/FieldTypeRegistry.php
+#: oc-includes/classes/listing/form/ListingForm.php
 msgid "Phone"
 msgstr ""
 
@@ -12374,7 +12395,7 @@ msgstr ""
 #: oc-includes/classes/admin/LogView.php
 #: oc-includes/classes/admin/form/ItemSettingsScreen.php
 #: oc-includes/classes/admin/ui/PhotoGrid.php
-#: oc-includes/classes/core/form/slot/ListingSlot.php
+#: oc-includes/classes/listing/form/ListingForm.php
 msgid "Photos"
 msgstr ""
 
@@ -12444,8 +12465,8 @@ msgstr ""
 msgid "Place price in credits"
 msgstr ""
 
+#: oc-admin/themes/modern/fields/builtin_field.php
 #: oc-admin/themes/modern/fields/iframe.php
-#: oc-admin/themes/modern/fields/slot_field.php
 msgid "Placeholder"
 msgstr ""
 
@@ -12572,7 +12593,7 @@ msgstr ""
 msgid "Posters confirm new products by e-mail"
 msgstr ""
 
-#: oc-includes/classes/core/form/slot/FormSlotRegistry.php
+#: oc-includes/classes/core/form/FormRegistry.php
 msgid "Posters must fill it in."
 msgstr ""
 
@@ -12653,7 +12674,7 @@ msgstr ""
 #: oc-admin/themes/modern/billing/packages.php
 #: oc-admin/themes/modern/items/frm.php
 #: oc-includes/classes/core/form/admin/Item.php
-#: oc-includes/classes/core/form/slot/ListingSlot.php
+#: oc-includes/classes/listing/form/ListingForm.php
 #: oc-includes/osclass/gui/billing/document.php
 #: oc-includes/osclass/gui/billing/receipt.php
 msgid "Price"
@@ -12956,6 +12977,10 @@ msgstr ""
 msgid "RSS shows"
 msgstr ""
 
+#: oc-includes/classes/listing/fields/FieldTypeRegistry.php
+msgid "Radio buttons"
+msgstr ""
+
 #: oc-admin/themes/modern/tools/system-info/server.php
 msgid "Raise %1$s and %2$s together, keeping post at least as large as upload:"
 msgstr ""
@@ -13228,7 +13253,7 @@ msgid ""
 "Check the credit notes."
 msgstr ""
 
-#: oc-admin/themes/modern/fields/slot_field.php
+#: oc-admin/themes/modern/fields/builtin_field.php
 msgid ""
 "Refuse a place typed by hand. Posters must pick their town or city from the "
 "suggestions, which the admin form has and themes that print the place field "
@@ -13599,8 +13624,8 @@ msgid "Require login for alerts"
 msgstr ""
 
 #: oc-admin/themes/modern/appearance/dependencies.php
-#: oc-includes/classes/core/form/slot/FormSlotRegistry.php
-#: oc-includes/classes/core/form/slot/ListingFormPrinter.php
+#: oc-includes/classes/core/form/FormRegistry.php
+#: oc-includes/classes/listing/form/ListingFormPrinter.php
 msgid "Required"
 msgstr ""
 
@@ -13612,9 +13637,7 @@ msgstr ""
 msgid "Required fields"
 msgstr ""
 
-#: oc-admin/themes/modern/fields/iframe.php
-#: oc-admin/themes/modern/fields/parts.php
-#: oc-includes/classes/core/form/builder/FormPreview.php
+#: oc-includes/classes/admin/ui/RuleText.php
 msgid "Required only when %s"
 msgstr ""
 
@@ -14625,7 +14648,7 @@ msgstr ""
 msgid "Sep"
 msgstr ""
 
-#: oc-admin/themes/modern/fields/slot_field.php
+#: oc-admin/themes/modern/fields/builtin_field.php
 msgid "Separate country, region and city boxes"
 msgstr ""
 
@@ -15099,7 +15122,7 @@ msgid "Show technical detail"
 msgstr ""
 
 #: oc-admin/themes/modern/items/frm.php
-#: oc-includes/classes/core/form/slot/ListingFormPrinter.php
+#: oc-includes/classes/listing/form/ListingFormPrinter.php
 msgid "Show the e-mail address on the listing"
 msgstr ""
 
@@ -15115,8 +15138,8 @@ msgstr ""
 msgid "Show them"
 msgstr ""
 
+#: oc-admin/themes/modern/fields/builtin_field.php
 #: oc-admin/themes/modern/fields/iframe.php
-#: oc-admin/themes/modern/fields/slot_field.php
 msgid "Show this field"
 msgstr ""
 
@@ -15175,9 +15198,7 @@ msgid ""
 "the default message."
 msgstr ""
 
-#: oc-admin/themes/modern/fields/iframe.php
-#: oc-admin/themes/modern/fields/parts.php
-#: oc-includes/classes/core/form/builder/FormPreview.php
+#: oc-includes/classes/admin/ui/RuleText.php
 msgid "Shown only when %s"
 msgstr ""
 
@@ -15191,7 +15212,7 @@ msgid ""
 "above."
 msgstr ""
 
-#: oc-includes/classes/core/form/slot/FormSlotRegistry.php
+#: oc-includes/classes/core/form/FormRegistry.php
 msgid "Shown, can be left empty."
 msgstr ""
 
@@ -15746,7 +15767,6 @@ msgstr ""
 msgid "Submission"
 msgstr ""
 
-#: oc-admin/themes/modern/fields/parts.php
 #: oc-admin/themes/modern/fields/submissions.php
 #: oc-includes/osclass/classes/AdminMenu.php
 msgid "Submissions"
@@ -15929,11 +15949,16 @@ msgid "Testing…"
 msgstr ""
 
 #: oc-includes/classes/admin/form/MediaSettingsScreen.php
+#: oc-includes/classes/listing/fields/FieldTypeRegistry.php
 msgid "Text"
 msgstr ""
 
 #: oc-includes/classes/admin/form/MediaSettingsScreen.php
 msgid "Text Color"
+msgstr ""
+
+#: oc-includes/classes/listing/fields/FieldTypeRegistry.php
+msgid "Text area"
 msgstr ""
 
 #: oc-admin/themes/modern/functions.php
@@ -16596,8 +16621,8 @@ msgstr ""
 msgid "The message is dropped and is never delivered."
 msgstr ""
 
-#: oc-includes/classes/core/form/slot/FormSlotStore.php
-msgid "The minimum must be a number from 1 to 100."
+#: oc-includes/classes/core/form/FormSettings.php
+msgid "The minimum must be a number from 1 to %d."
 msgstr ""
 
 #: oc-admin/themes/modern/settings/locations/preview.php
@@ -16629,7 +16654,7 @@ msgid ""
 "meanwhile."
 msgstr ""
 
-#: oc-includes/classes/core/form/slot/FormSlotStore.php
+#: oc-includes/classes/core/form/FormSettings.php
 msgid "The order could not be saved. Reload and try again."
 msgstr ""
 
@@ -17226,7 +17251,7 @@ msgstr ""
 msgid "This field could not be found. Reload and try again."
 msgstr ""
 
-#: oc-admin/themes/modern/fields/slot_field.php
+#: oc-admin/themes/modern/fields/builtin_field.php
 msgid "This field is always asked, so it cannot be turned off."
 msgstr ""
 
@@ -17267,7 +17292,7 @@ msgstr ""
 msgid "This folder isn't writable, so nothing can be installed from here."
 msgstr ""
 
-#: oc-includes/classes/core/form/builder/FormPreview.php
+#: oc-includes/classes/admin/ui/FormPreview.php
 msgid "This form could not be found. Reload and try again."
 msgstr ""
 
@@ -17591,6 +17616,10 @@ msgstr ""
 msgid "Thursday"
 msgstr ""
 
+#: oc-admin/themes/modern/fields/iframe.php
+msgid "Tick to open links in new tab"
+msgstr ""
+
 #: oc-includes/classes/admin/form/CleanupSettingsScreen.php
 msgid ""
 "Tick what to clean and how old it must be. Everything removed is gone for "
@@ -17627,8 +17656,8 @@ msgstr ""
 #: oc-admin/themes/modern/stats/comments.php
 #: oc-includes/classes/admin/form/StaticPageForm.php
 #: oc-includes/classes/core/form/admin/Item.php
-#: oc-includes/classes/core/form/slot/ListingSlot.php
 #: oc-includes/classes/core/mail/CoreEmails.php
+#: oc-includes/classes/listing/form/ListingForm.php
 #: oc-includes/osclass/classes/datatables/ItemsDataTable.php
 #: oc-includes/osclass/classes/datatables/PagesDataTable.php
 #: oc-includes/osclass/classes/form/ItemForm.php
@@ -18041,6 +18070,7 @@ msgid "UPI and cards, India"
 msgstr ""
 
 #: oc-admin/themes/modern/settings/sitemap.php
+#: oc-includes/classes/listing/fields/FieldTypeRegistry.php
 msgid "URL"
 msgstr ""
 
@@ -19339,8 +19369,8 @@ msgstr ""
 msgid "Wooden toy train set"
 msgstr ""
 
+#: oc-admin/themes/modern/fields/builtin_field.php
 #: oc-admin/themes/modern/fields/iframe.php
-#: oc-admin/themes/modern/fields/slot_field.php
 msgid "Words posters see"
 msgstr ""
 
@@ -19535,7 +19565,7 @@ msgstr ""
 msgid "Your changes are live."
 msgstr ""
 
-#: oc-includes/classes/core/form/slot/ListingSlot.php
+#: oc-includes/classes/listing/form/ListingForm.php
 msgid "Your contact information"
 msgstr ""
 
@@ -19722,6 +19752,12 @@ msgid ""
 "section to show one."
 msgstr ""
 
+#: oc-admin/themes/modern/fields/builtin_field.php
+msgid ""
+"Your theme must show a phone box. With an old theme that has none, posters "
+"cannot send the form."
+msgstr ""
+
 #: oc-admin/themes/modern/appearance/index.php
 msgid "Your theme needs a plugin that is missing or off: %s."
 msgid_plural "Your theme needs plugins that are missing or off: %s."
@@ -19830,7 +19866,7 @@ msgstr ""
 msgid "as uploaded"
 msgstr ""
 
-#: oc-includes/classes/core/form/slot/ListingSlot.php
+#: oc-includes/classes/listing/form/ListingForm.php
 msgid "at least %d"
 msgstr ""
 
@@ -19941,7 +19977,7 @@ msgstr ""
 msgid "empty where a value is required"
 msgstr ""
 
-#: oc-includes/classes/core/form/slot/ListingSlot.php
+#: oc-includes/classes/listing/form/ListingForm.php
 msgid "every category"
 msgstr ""
 
@@ -20014,28 +20050,23 @@ msgstr ""
 msgid "invalid date or time"
 msgstr ""
 
-#: oc-admin/themes/modern/fields/iframe.php
-#: oc-includes/classes/core/form/builder/FormPreview.php
+#: oc-includes/classes/admin/ui/RuleText.php
 msgid "is"
 msgstr ""
 
-#: oc-admin/themes/modern/fields/iframe.php
-#: oc-includes/classes/core/form/builder/FormPreview.php
+#: oc-includes/classes/admin/ui/RuleText.php
 msgid "is filled"
 msgstr ""
 
-#: oc-admin/themes/modern/fields/iframe.php
-#: oc-includes/classes/core/form/builder/FormPreview.php
+#: oc-includes/classes/admin/ui/RuleText.php
 msgid "is greater than"
 msgstr ""
 
-#: oc-admin/themes/modern/fields/iframe.php
-#: oc-includes/classes/core/form/builder/FormPreview.php
+#: oc-includes/classes/admin/ui/RuleText.php
 msgid "is less than"
 msgstr ""
 
-#: oc-admin/themes/modern/fields/iframe.php
-#: oc-includes/classes/core/form/builder/FormPreview.php
+#: oc-includes/classes/admin/ui/RuleText.php
 msgid "is not"
 msgstr ""
 

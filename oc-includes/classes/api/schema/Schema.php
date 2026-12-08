@@ -18,6 +18,7 @@ use mindstellar\api\serializer\ExtensionMembers;
 use mindstellar\api\Warning;
 use mindstellar\billing\CartPricer;
 use mindstellar\currency\CurrencyCode;
+use mindstellar\form\FormRegistry;
 use mindstellar\listing\ListingStatus;
 use mindstellar\listing\WishlistService;
 use mindstellar\location\CountryCode;
@@ -218,12 +219,11 @@ final class Schema
                 'label'       => ['type' => 'string'],
                 'help'        => ['type' => 'string'],
                 'placeholder' => self::nullable('string', 'null for a field that takes none.'),
-                'mode'        => ['type' => 'string', 'enum' => ['required', 'optional', 'off']],
-                'width'       => ['type' => 'string', 'enum' => ['full', 'half'], 'description' => 'How wide a theme shows the field.'],
-                'class'       => ['type' => 'string', 'description' => 'CSS class names the admin added to the field.'],
+                'mode'        => ['type' => 'string', 'enum' => FormRegistry::MODES],
                 'min'         => ['type' => 'integer', 'minimum' => 1, 'description' => 'Photos only: the least a poster must add when required.'],
                 'level'       => ['type' => 'string', 'enum' => ['country', 'region', 'city'], 'description' => 'Location only: how deep a required place goes.'],
-            ], ['name', 'label', 'help', 'placeholder', 'mode', 'width', 'class']),
+                'from_list'   => ['type' => 'boolean', 'description' => 'Location only: true when a place typed by hand is refused.'],
+            ], ['name', 'label', 'help', 'placeholder', 'mode']),
             'ListingForm'  => self::object([
                 'locale' => ['type' => 'string'],
                 'fields' => ['type' => 'array', 'items' => self::ref('ListingFormField')],
