@@ -156,7 +156,9 @@ osc_set_preference('item_place_from_list', '1');
 osc_set_preference('form_listing', '');
 $before = $state('location');
 [$post, $r] = $saveFor('location');
-pin('Location posts back its mode, level, style and the places-from-list box', array(true, $before, 'dropdown', '1'), array(isset($r['ok']), $state('location'), $post['place_style'], $post['from_list']));
+// A shop has no post form, so its editor leaves the field style out; the save must still keep the stored one.
+$style = osc_is_shop_mode() ? null : 'dropdown';
+pin('Location posts back its mode, level and places-from-list box, and its style outside a shop', array(true, $before, $style, '1'), array(isset($r['ok']), $state('location'), $post['place_style'] ?? null, $post['from_list']));
 
 harness_section('edit');
 $save(array('builtin' => 'listing', 'field' => 'price', 'words' => array('en_US' => array('label' => 'Cost'))));

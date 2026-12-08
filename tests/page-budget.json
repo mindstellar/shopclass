@@ -1,44 +1,44 @@
 {
     "plain": {
         "home": {
-            "files": 185,
+            "files": 186,
             "queries": 14,
             "trips": 0
         },
         "search": {
-            "files": 196,
+            "files": 197,
             "queries": 12,
             "trips": 0
         },
         "category": {
-            "files": 196,
+            "files": 197,
             "queries": 12,
             "trips": 0
         },
         "listing": {
-            "files": 174,
+            "files": 175,
             "queries": 11,
             "trips": 0
         }
     },
     "redis": {
         "home": {
-            "files": 182,
+            "files": 185,
             "queries": 4,
             "trips": 9
         },
         "search": {
-            "files": 182,
+            "files": 184,
             "queries": 0,
             "trips": 8
         },
         "category": {
-            "files": 186,
+            "files": 188,
             "queries": 2,
             "trips": 9
         },
         "listing": {
-            "files": 172,
+            "files": 175,
             "queries": 5,
             "trips": 8
         }
