@@ -5,7 +5,6 @@ Older releases are archived in [ChangelogHistory.txt](ChangelogHistory.txt).
 ## Shopclass 7.2.0
 
 ### New
-- Settings → General has a switch to stop guests confirming their e-mail before a contact message is sent; it is on by default.
 - Sites behind Cloudflare, a load balancer or nginx can list their proxies in `OSC_TRUSTED_PROXIES` to get the real visitor IP.
 - Categories can have a picture, chosen in the edit panel with the media picker; themes show it with `osc_category_picture_url()` and the REST API's `include=cover` returns it first.
 - When moderation is on, the owner gets a "Your listing is approved" e-mail once an admin approves the listing; switch it off under Listings → Settings, edit it under Settings → E-mail templates.
@@ -39,6 +38,13 @@ Older releases are archived in [ChangelogHistory.txt](ChangelogHistory.txt).
 - Post-form field wrappers carry `oe-item-field--full` or `oe-item-field--half` plus the admin's CSS classes; slot fields declare a default `width` and `class`, and `osc_register_field_type()` a default `width`.
 - REST API: `GET /forms/listing` also returns each field's `width` and `class`.
 - `osc_item_form_fields()` with no names prints the whole post form: each group in a `fieldset.oe-item-form__group` with a `legend.oe-item-form__legend`.
+
+## Shopclass 7.1.6
+
+A setting for how guests send messages through the contact forms.
+
+### New
+- Settings → General → Contact Settings has a switch for guests confirming their e-mail before a message is sent; it stays on by default because it stops most spam (#621).
 
 ## Shopclass 7.1.5
 
