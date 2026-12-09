@@ -138,8 +138,8 @@ pin('the jobs are gone', '0', (string) $value("SELECT COUNT(*) FROM {$p}t_job_qu
 
 harness_section('a post counts its rate limit after it commits');
 $posts = static fn (): string => (string) $value('SELECT COUNT(*) FROM ' . DB_TABLE_PREFIX . 't_item');
-// Start of a ten-second slice, so the first count and the child's land on one row.
-while (time() % RateLimit::SLICE !== 0) {
+// At least five seconds left in the ten-second slice, so the first count and the child's land on one row.
+while (time() % RateLimit::SLICE > RateLimit::SLICE - 6) {
     usleep(100000);
 }
 ActionThrottle::record('item_post', 60);

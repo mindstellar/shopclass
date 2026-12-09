@@ -20,6 +20,7 @@ define('OC_ADMIN', true);
 require_once __DIR__ . '/../../lib/boot.php';
 require_once __DIR__ . '/../../lib/harness.php';
 require_once __DIR__ . '/../../lib/categories-browser.php';
+require_once __DIR__ . '/../../lib/chrome-session.php';
 
 /**
  * Runs one driver body (the inside of an async function taking t) and returns its reading.
@@ -54,7 +55,7 @@ function table_ui_run(string $body, array $tree, array $opts = array()): array
  */
 function table_ui_run_live(string $body, array $tree, int $width = 1440): ?array
 {
-    $chrome = categories_browser_chrome();
+    categories_browser_chrome();
     $pc = test_puppeteer();
     if ($pc === '') {
         // npm ci installs puppeteer-core, so on CI a missing one is a failure, not a skip.
@@ -74,25 +75,18 @@ function table_ui_run_live(string $body, array $tree, int $width = 1440): ?array
         . "window.catDriver = async function (t) {\nvar r = {};\n" . $body . "\nreturn r;\n};\n";
     file_put_contents($dir . '/driver.js', $js);
     file_put_contents($dir . '/page.html', categories_browser_page($tree, array('driver' => $dir . '/driver.js')));
-    file_put_contents($dir . '/run.mjs', 'const BLINK = ' . json_encode(trim(CATEGORIES_BROWSER_MOUSE)) . ";\n" . <<<'MJS'
-const [pc, chrome, page, width] = process.argv.slice(2);
-const {default: puppeteer} = await import(pc + '/lib/puppeteer/puppeteer-core.js');
-const browser = await puppeteer.launch({executablePath: chrome, headless: true,
-    args: ['--no-sandbox', '--disable-gpu', '--allow-file-access-from-files', '--window-size=' + width + ',900', BLINK]});
-try {
-    const tab = await browser.newPage();
+    file_put_contents($dir . '/run.mjs', <<<'MJS'
+export default async function (context, page, width) {
+    const tab = await context.newPage();
     await tab.setViewport({width: +width, height: 900});
     // A real key press for the driver: await window.oscPress('Tab').
     await tab.exposeFunction('oscPress', (key) => tab.keyboard.press(key));
     await tab.goto('file://' + page);
     await tab.waitForSelector('html[data-done="1"]', {timeout: 60000});
-    process.stdout.write(await tab.$eval('#osc-out', (el) => el.textContent));
-} finally {
-    await browser.close();
+    return tab.$eval('#osc-out', (el) => el.textContent);
 }
 MJS);
-    $out = (string) shell_exec('node ' . escapeshellarg($dir . '/run.mjs') . ' '
-        . escapeshellarg($pc) . ' ' . escapeshellarg($chrome) . ' ' . escapeshellarg($dir . '/page.html') . ' ' . $width . ' 2>&1');
+    $out = chrome_session_run($dir . '/run.mjs', array($dir . '/page.html', $width), array(trim(CATEGORIES_BROWSER_MOUSE)));
     shell_exec('rm -rf ' . escapeshellarg($dir));
     $r = json_decode((string) base64_decode(trim($out), true), true);
     check('the real-time run produced a reading', is_array($r) && !isset($r['error']), is_array($r) ? (string) ($r['error'] ?? '') : substr($out, 0, 400));

@@ -32,7 +32,7 @@ require_once __DIR__ . '/../../lib/categories-browser.php';
  */
 function tree_ui_run(string $body, array $opts = array()): array
 {
-    $chrome = categories_browser_chrome();
+    categories_browser_chrome();
     $theme  = ABS_PATH . 'oc-admin/themes/modern/';
     $assets = ABS_PATH . 'oc-includes/assets/';
     $json   = static fn ($v): string => (string) json_encode($v, JSON_HEX_TAG | JSON_HEX_AMP | JSON_UNESCAPED_UNICODE);
@@ -71,11 +71,8 @@ function tree_ui_run(string $body, array $opts = array()): array
     $dir = sys_get_temp_dir() . '/osc-tree-drag-' . getmypid() . '-' . substr(md5($body . microtime()), 0, 6);
     @mkdir($dir, 0700, true);
     file_put_contents($dir . '/page.html', $page);
-    $out = (string) shell_exec(escapeshellarg($chrome)
-        . ' --headless=new --disable-gpu --no-sandbox --disable-dev-shm-usage --allow-file-access-from-files'
-        . CATEGORIES_BROWSER_MOUSE . (!empty($opts['reduced']) ? CATEGORIES_BROWSER_STILL : '')
-        . ' --window-size=' . (int) ($opts['width'] ?? 1440) . ',900 --user-data-dir=' . escapeshellarg($dir . '/profile')
-        . ' --virtual-time-budget=30000 --dump-dom ' . escapeshellarg('file://' . $dir . '/page.html') . ' 2>/dev/null');
+    $out = chrome_session_dump($dir . '/page.html', (int) ($opts['width'] ?? 1440), 900, 30000,
+        array_filter(array(trim(CATEGORIES_BROWSER_MOUSE), !empty($opts['reduced']) ? trim(CATEGORIES_BROWSER_STILL) : '')));
     shell_exec('rm -rf ' . escapeshellarg($dir));
 
     $r = null;

@@ -20,6 +20,7 @@ defined('OC_ADMIN') || define('OC_ADMIN', true);
 
 require_once __DIR__ . '/boot.php';
 require_once __DIR__ . '/harness.php';
+require_once __DIR__ . '/chrome-session.php';
 require_once ABS_PATH . 'oc-admin/themes/modern/functions.php';
 
 test_sign_in_admin(1);
@@ -155,13 +156,9 @@ function sidebar_run(string $driver, array $opts = array()): ?array
     file_put_contents($tmp . '/driver.js', $driver);
     file_put_contents($tmp . '/run.mjs', <<<'MJS'
 import {readFileSync} from 'node:fs';
-const [pc, chrome, dir, cfg] = process.argv.slice(2);
-const o = JSON.parse(cfg);
-const {default: puppeteer} = await import(pc + '/lib/puppeteer/puppeteer-core.js');
-const browser = await puppeteer.launch({executablePath: chrome, headless: true, args: ['--no-sandbox', '--disable-gpu', '--allow-file-access-from-files', '--hide-scrollbars',
-    '--blink-settings=primaryHoverType=2,availableHoverTypes=2,primaryPointerType=4,availablePointerTypes=4']});
-try {
-    const tab = await browser.newPage();
+export default async function (context, dir, cfg) {
+    const o = JSON.parse(cfg);
+    const tab = await context.newPage();
     await tab.setViewport({width: o.width, height: o.height, deviceScaleFactor: o.scale || 1});
     await tab.emulateMediaFeatures([{name: 'prefers-reduced-motion', value: o.reduce ? 'reduce' : 'no-preference'}]);
     const errors = [];
@@ -211,17 +208,15 @@ try {
         return r;
     }, readFileSync(dir + '/driver.js', 'utf8'));
     out.errors = errors;
-    console.log(JSON.stringify(out));
-} finally {
-    await browser.close();
+    return JSON.stringify(out);
 }
 MJS);
     $cfg = (string) json_encode(array(
         'width' => (int) ($opts['width'] ?? 1440), 'height' => (int) ($opts['height'] ?? 900),
         'reduce' => !empty($opts['reduce']), 'scale' => (int) ($opts['scale'] ?? 1),
     ));
-    $out = (string) shell_exec('node ' . escapeshellarg($tmp . '/run.mjs') . ' ' . escapeshellarg(test_puppeteer()) . ' ' . escapeshellarg($chrome)
-        . ' ' . escapeshellarg($tmp) . ' ' . escapeshellarg($cfg) . ' 2>&1');
+    $out = chrome_session_run($tmp . '/run.mjs', array($tmp, $cfg),
+        array('--hide-scrollbars', '--blink-settings=primaryHoverType=2,availableHoverTypes=2,primaryPointerType=4,availablePointerTypes=4'));
     shell_exec('rm -rf ' . escapeshellarg($tmp));
     $r = json_decode(trim((string) strrchr("\n" . trim($out), "\n")), true);
     check('the browser run produced a reading', is_array($r), substr($out, 0, 600));

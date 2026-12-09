@@ -19,6 +19,7 @@ declare(strict_types=1);
 require_once __DIR__ . '/categories-browser.php';
 require_once __DIR__ . '/categories-page.php';
 require_once __DIR__ . '/menus-fixture.php';
+require_once __DIR__ . '/chrome-session.php';
 
 /**
  * The real Menus template as page HTML.
@@ -190,18 +191,13 @@ JS;
  */
 function menus_browser_run(string $driverJs, ?array $items = null, array $opts = array()): array
 {
-    $chrome = categories_browser_chrome();
+    categories_browser_chrome();
     $dir    = sys_get_temp_dir() . '/osc-menus-' . getmypid() . '-' . substr(md5($driverJs . microtime()), 0, 6);
     @mkdir($dir, 0700, true);
     $page = $dir . '/page.html';
     file_put_contents($page, menus_browser_page($items, $opts + array('driver' => $driverJs)));
 
-    $out = (string) shell_exec('TZ=UTC ' . escapeshellarg($chrome)
-        . ' --headless=new --disable-gpu --no-sandbox --disable-dev-shm-usage --allow-file-access-from-files'
-        . CATEGORIES_BROWSER_MOUSE
-        . ' --window-size=' . (int) ($opts['width'] ?? 1440) . ',900'
-        . ' --user-data-dir=' . escapeshellarg($dir . '/profile')
-        . ' --virtual-time-budget=20000 --dump-dom ' . escapeshellarg('file://' . $page) . ' 2>/dev/null');
+    $out = chrome_session_dump($page, (int) ($opts['width'] ?? 1440), 900, 20000, array(trim(CATEGORIES_BROWSER_MOUSE)));
     shell_exec('rm -rf ' . escapeshellarg($dir));
 
     $r = null;
@@ -226,7 +222,7 @@ function menus_browser_run(string $driverJs, ?array $items = null, array $opts =
  */
 function menus_browser_run_live(string $driverJs, ?array $items = null, array $opts = array()): ?array
 {
-    $chrome = categories_browser_chrome();
+    categories_browser_chrome();
     $pc = test_puppeteer();
     if ($pc === '') {
         if ((string) getenv('CI') !== '') {
@@ -239,13 +235,9 @@ function menus_browser_run_live(string $driverJs, ?array $items = null, array $o
     $dir = sys_get_temp_dir() . '/osc-menus-live-' . getmypid() . '-' . substr(md5($driverJs . microtime()), 0, 6);
     @mkdir($dir, 0700, true);
     file_put_contents($dir . '/page.html', menus_browser_page($items, $opts + array('driver' => $driverJs)));
-    file_put_contents($dir . '/run.mjs', 'const BLINK = ' . json_encode(trim(CATEGORIES_BROWSER_MOUSE)) . ";\n" . <<<'MJS'
-const [pc, chrome, page, width, touch] = process.argv.slice(2);
-const {default: puppeteer} = await import(pc + '/lib/puppeteer/puppeteer-core.js');
-const browser = await puppeteer.launch({executablePath: chrome, headless: true,
-    args: ['--no-sandbox', '--disable-gpu', '--allow-file-access-from-files', '--window-size=' + width + ',900', touch === '1' ? '' : BLINK].filter(Boolean)});
-try {
-    const tab = await browser.newPage();
+    file_put_contents($dir . '/run.mjs', <<<'MJS'
+export default async function (context, page, width, touch) {
+    const tab = await context.newPage();
     await tab.setViewport({width: +width, height: 900, hasTouch: touch === '1', isMobile: touch === '1'});
     const cdp = await tab.createCDPSession();
     await tab.exposeFunction('oscPress', (key) => tab.keyboard.press(key));
@@ -263,14 +255,11 @@ try {
     });
     await tab.goto('file://' + page);
     await tab.waitForSelector('html[data-done="1"]', {timeout: 60000});
-    process.stdout.write(await tab.$eval('#osc-out', (el) => el.textContent));
-} finally {
-    await browser.close();
+    return tab.$eval('#osc-out', (el) => el.textContent);
 }
 MJS);
-    $out = (string) shell_exec('node ' . escapeshellarg($dir . '/run.mjs') . ' '
-        . escapeshellarg($pc) . ' ' . escapeshellarg($chrome) . ' ' . escapeshellarg($dir . '/page.html')
-        . ' ' . (int) ($opts['width'] ?? 1440) . ' ' . (empty($opts['touch']) ? '0' : '1') . ' 2>&1');
+    $out = chrome_session_run($dir . '/run.mjs', array($dir . '/page.html', (int) ($opts['width'] ?? 1440), empty($opts['touch']) ? '0' : '1'),
+        empty($opts['touch']) ? array(trim(CATEGORIES_BROWSER_MOUSE)) : array());
     shell_exec('rm -rf ' . escapeshellarg($dir));
     $r = json_decode((string) base64_decode(trim($out), true), true);
     check('the real-time run produced a reading', is_array($r) && !isset($r['error']), is_array($r) ? (string) ($r['error'] ?? '') : substr($out, 0, 400));

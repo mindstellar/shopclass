@@ -61,12 +61,8 @@ function alerts_run(string $body, string $driver, int $width = 1440, array $scri
     file_put_contents($tmp . '/driver.js', $driver);
     file_put_contents($tmp . '/run.mjs', <<<'MJS'
 import {readFileSync} from 'node:fs';
-const [pc, chrome, dir, width, reduce] = process.argv.slice(2);
-const {default: puppeteer} = await import(pc + '/lib/puppeteer/puppeteer-core.js');
-const browser = await puppeteer.launch({executablePath: chrome, headless: true,
-    args: ['--no-sandbox', '--disable-gpu', '--allow-file-access-from-files', '--window-size=' + width + ',900']});
-try {
-    const tab = await browser.newPage();
+export default async function (context, dir, width, reduce) {
+    const tab = await context.newPage();
     await tab.setViewport({width: +width, height: 900});
     if (reduce === '1') {
         await tab.emulateMediaFeatures([{name: 'prefers-reduced-motion', value: 'reduce'}]);
@@ -85,13 +81,10 @@ try {
         return r;
     }, readFileSync(dir + '/driver.js', 'utf8'));
     reading.errors = errors;
-    console.log(JSON.stringify(reading));
-} finally {
-    await browser.close();
+    return JSON.stringify(reading);
 }
 MJS);
-    $out = (string) shell_exec('node ' . escapeshellarg($tmp . '/run.mjs') . ' ' . escapeshellarg($pc) . ' ' . escapeshellarg($chrome)
-        . ' ' . escapeshellarg($tmp) . ' ' . $width . ' ' . ($reduce ? '1' : '0') . ' 2>&1');
+    $out = chrome_session_run($tmp . '/run.mjs', array($tmp, $width, $reduce ? '1' : '0'));
     shell_exec('rm -rf ' . escapeshellarg($tmp));
     $r = json_decode(trim($out), true);
     check('the browser run produced a reading', is_array($r), substr($out, 0, 400));

@@ -18,6 +18,7 @@ declare(strict_types=1);
  */
 
 require_once __DIR__ . '/admin-shell.php';
+require_once __DIR__ . '/chrome-session.php';
 require_once ABS_PATH . 'oc-admin/themes/modern/parts/ui.php';
 
 test_locales(array('en_US', 'fr_FR'));
@@ -220,24 +221,16 @@ function forms_browser_run(string $driverJs, array $opts = array()): ?array
     @mkdir($dir, 0700, true);
     file_put_contents($dir . '/page.html', forms_browser_page($opts + array('driver' => $driverJs)));
     file_put_contents($dir . '/run.mjs', <<<'MJS'
-const [pc, chrome, page, width, touch] = process.argv.slice(2);
-const {default: puppeteer} = await import(pc + '/lib/puppeteer/puppeteer-core.js');
-const browser = await puppeteer.launch({executablePath: chrome, headless: true,
-    args: ['--no-sandbox', '--disable-gpu', '--allow-file-access-from-files', '--window-size=' + width + ',900']});
-try {
-    const tab = await browser.newPage();
+export default async function (context, page, width, touch) {
+    const tab = await context.newPage();
     await tab.setViewport({width: +width, height: 900, hasTouch: touch === '1', isMobile: touch === '1'});
     await tab.exposeFunction('oscPress', (key) => tab.keyboard.press(key));
     await tab.goto('file://' + page);
     await tab.waitForSelector('html[data-done="1"]', {timeout: 60000});
-    process.stdout.write(await tab.$eval('#osc-out', (el) => el.textContent));
-} finally {
-    await browser.close();
+    return tab.$eval('#osc-out', (el) => el.textContent);
 }
 MJS);
-    $out = (string) shell_exec('node ' . escapeshellarg($dir . '/run.mjs') . ' '
-        . escapeshellarg($pc) . ' ' . escapeshellarg($chrome) . ' ' . escapeshellarg($dir . '/page.html')
-        . ' ' . (int) ($opts['width'] ?? 1440) . ' ' . (empty($opts['touch']) ? '0' : '1') . ' 2>&1');
+    $out = chrome_session_run($dir . '/run.mjs', array($dir . '/page.html', (int) ($opts['width'] ?? 1440), empty($opts['touch']) ? '0' : '1'));
     shell_exec('rm -rf ' . escapeshellarg($dir));
     $r = json_decode((string) base64_decode(trim($out), true), true);
     check('the browser run produced a reading', is_array($r) && !isset($r['error']), is_array($r) ? (string) ($r['error'] ?? '') : substr($out, 0, 400));

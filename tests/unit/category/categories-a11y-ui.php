@@ -23,6 +23,7 @@ define('OC_ADMIN', true);
 require_once __DIR__ . '/../../lib/boot.php';
 require_once __DIR__ . '/../../lib/harness.php';
 require_once __DIR__ . '/../../lib/categories-browser.php';
+require_once __DIR__ . '/../../lib/chrome-session.php';
 
 test_locales(array('en_US', array('pk_c_code' => 'ar_SA', 's_direction' => 'rtl')));
 
@@ -40,7 +41,7 @@ test_locales(array('en_US', array('pk_c_code' => 'ar_SA', 's_direction' => 'rtl'
  */
 function a11y_ui_run(string $body, array $tree, array $opts = array(), int $width = 1440): ?array
 {
-    $chrome = categories_browser_chrome();
+    categories_browser_chrome();
     $pc = test_puppeteer();
     if ($pc === '') {
         if ((string) getenv('CI') !== '') {
@@ -67,14 +68,10 @@ function a11y_ui_run(string $body, array $tree, array $opts = array(), int $widt
     file_put_contents($dir . '/driver.js', $js);
     file_put_contents($dir . '/page.html', categories_browser_page($tree, $opts + array('driver' => $dir . '/driver.js')));
     $phone = $width < 600 ? 'true' : 'false';
-    file_put_contents($dir . '/run.mjs', 'const BLINK = ' . json_encode(trim(CATEGORIES_BROWSER_MOUSE)) . ";\nconst PHONE = $phone;\n" . <<<'MJS'
-const [pc, chrome, page, width] = process.argv.slice(2);
-const {default: puppeteer} = await import(pc + '/lib/puppeteer/puppeteer-core.js');
-const browser = await puppeteer.launch({executablePath: chrome, headless: true,
-    args: ['--no-sandbox', '--disable-gpu', '--allow-file-access-from-files', '--window-size=' + width + ',900'].concat(PHONE ? [] : [BLINK])});
+    file_put_contents($dir . '/run.mjs', "const PHONE = $phone;\n" . <<<'MJS'
 const CONTROLS = new Set(['button', 'checkbox', 'radio', 'combobox', 'textbox', 'searchbox', 'link', 'spinbutton', 'menuitem', 'tab', 'switch', 'slider', 'listbox']);
-try {
-    const tab = await browser.newPage();
+export default async function (context, page, width) {
+    const tab = await context.newPage();
     await tab.setViewport({width: +width, height: PHONE ? 844 : 900, hasTouch: PHONE, isMobile: PHONE});
     await tab.exposeFunction('oscPress', async (key) => {
         const keys = key.split('+');
@@ -112,13 +109,10 @@ try {
     });
     await tab.goto('file://' + page);
     await tab.waitForSelector('html[data-done="1"]', {timeout: 120000});
-    process.stdout.write(await tab.$eval('#osc-out', (el) => el.textContent));
-} finally {
-    await browser.close();
+    return tab.$eval('#osc-out', (el) => el.textContent);
 }
 MJS);
-    $out = (string) shell_exec('node ' . escapeshellarg($dir . '/run.mjs') . ' '
-        . escapeshellarg($pc) . ' ' . escapeshellarg($chrome) . ' ' . escapeshellarg($dir . '/page.html') . ' ' . $width . ' 2>&1');
+    $out = chrome_session_run($dir . '/run.mjs', array($dir . '/page.html', $width), $width < 600 ? array() : array(trim(CATEGORIES_BROWSER_MOUSE)));
     shell_exec('rm -rf ' . escapeshellarg($dir));
     $r = json_decode((string) base64_decode(trim($out), true), true);
     check('the run produced a reading', is_array($r) && !isset($r['error']), is_array($r) ? (string) ($r['error'] ?? '') : substr($out, 0, 400));

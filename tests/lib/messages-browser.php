@@ -13,6 +13,8 @@
  * driver writes base64 JSON into pre#osc-out; tests/lib/messages-fake-env.js loads first.
  */
 
+require_once __DIR__ . '/chrome-session.php';
+
 /**
  * Stops the test (skip, or fail on CI) when no browser is found; else returns the reading.
  *
@@ -20,12 +22,12 @@
  */
 function messages_browser_run(string $driver): array
 {
-    $chrome = test_browser();
+    $chrome = test_puppeteer() === '' ? '' : test_browser();
     if ($chrome === '' && (string) getenv('CI') !== '') {
-        check('a browser is available to drive the script', false, 'no Chrome or Chromium, so the browser assertions did not run');
+        check('a browser is available to drive the script', false, 'no Chrome or Chromium, or no node and puppeteer-core, so the browser assertions did not run');
     }
     if ($chrome === '') {
-        echo "  (skipped: no Chrome or Chromium on this machine)\n";
+        echo "  (skipped: no Chrome or Chromium, or no node and puppeteer-core, on this machine)\n";
         exit(harness_result());
     }
 
@@ -40,10 +42,7 @@ function messages_browser_run(string $driver): array
         . '<script>' . file_get_contents($driver) . '</script>'
         . '</body></html>');
 
-    $out = (string) shell_exec('TZ=UTC ' . escapeshellarg($chrome)
-        . ' --headless=new --disable-gpu --no-sandbox --disable-dev-shm-usage --window-size=1280,900'
-        . ' --user-data-dir=' . escapeshellarg($dir . '/profile')
-        . ' --virtual-time-budget=20000 --dump-dom ' . escapeshellarg('file://' . $fixture) . ' 2>/dev/null');
+    $out = chrome_session_dump($fixture, 1280, 900, 20000);
     shell_exec('rm -rf ' . escapeshellarg($dir));
 
     $r = null;

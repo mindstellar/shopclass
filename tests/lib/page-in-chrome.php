@@ -13,6 +13,8 @@
  * <pre id="osc-out">. Needs tests/lib/boot.php and tests/lib/harness.php loaded first.
  */
 
+require_once __DIR__ . '/chrome-session.php';
+
 /**
  * The reading of $body with the admin scripts $scripts (paths under the admin theme's js/) and
  * then $js. Null when there is no browser: a skip line, or a failure on CI.
@@ -21,12 +23,11 @@
  */
 function chrome_page_reading(string $body, array $scripts, string $js): mixed
 {
-    $chrome = test_browser();
-    if ($chrome === '') {
+    if (test_browser() === '' || test_puppeteer() === '') {
         if ((string) getenv('CI') !== '') {
-            check('a browser is available', false, 'no Chrome or Chromium');
+            check('a browser is available', false, 'no Chrome or Chromium, or no node and puppeteer-core');
         }
-        echo "  (skipped: no Chrome or Chromium)\n";
+        echo "  (skipped: no Chrome or Chromium, or no node and puppeteer-core)\n";
 
         return null;
     }
@@ -38,8 +39,7 @@ function chrome_page_reading(string $body, array $scripts, string $js): mixed
     }
     file_put_contents($dir . 'page.html', '<!doctype html><html lang="en"><head><meta charset="utf-8"></head><body>'
         . $body . '<pre id="osc-out"></pre>' . $tags . '<script>' . $js . '</script></body></html>');
-    $out = (string) shell_exec(escapeshellarg($chrome) . ' --headless=new --disable-gpu --no-sandbox --allow-file-access-from-files --virtual-time-budget=5000'
-        . ' --user-data-dir=' . escapeshellarg($dir . 'profile') . ' --dump-dom ' . escapeshellarg('file://' . $dir . 'page.html') . ' 2>/dev/null');
+    $out = chrome_session_dump($dir . 'page.html', 800, 600, 5000, array(), '');
     preg_match('~<pre id="osc-out">(.*?)</pre>~s', $out, $m);
     $reading = json_decode(html_entity_decode($m[1] ?? ''), true);
     check('the browser run produced a reading', $reading !== null, substr($out, 0, 400));
