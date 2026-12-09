@@ -4873,11 +4873,6 @@ msgstr ""
 msgid "We've just sent an e-mail to the seller"
 msgstr ""
 
-#: oc-includes/classes/core/mail/CoreEmails.php
-msgid ""
-"We've sent you an e-mail. Follow its instructions to validate the changes"
-msgstr ""
-
 #: oc-includes/classes/user/AccountService.php
 #: oc-includes/osclass/gui/account/user-profile-content.php
 msgid "Website"
