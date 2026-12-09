@@ -291,7 +291,9 @@ CREATE TABLE /*TABLE_PREFIX*/t_item (
         INDEX idx_user_expiration (fk_i_user_id, dt_expiration),
         INDEX idx_expiration (dt_expiration),
         -- Search::makeSQL() by category: live listings in a category, newest first, and their count.
-        INDEX idx_category_live (fk_i_category_id, b_enabled, b_active, b_spam, dt_pub_date, dt_expiration, b_premium)
+        INDEX idx_category_live (fk_i_category_id, b_enabled, b_active, b_spam, dt_pub_date, dt_expiration, b_premium),
+        -- Category pages by date, with the id as tiebreak: InnoDB keeps the primary key after the last column.
+        INDEX idx_category_sort (fk_i_category_id, b_enabled, b_active, b_spam, dt_pub_date)
 ) ENGINE=InnoDB DEFAULT CHARACTER SET 'utf8mb4' COLLATE 'utf8mb4_general_ci';
 
 CREATE TABLE /*TABLE_PREFIX*/t_item_description (

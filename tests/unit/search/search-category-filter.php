@@ -68,6 +68,7 @@ $orderSql = static function (string $column): string {
     return $m[1] ?? '';
 };
 pin('relevance ties are broken by the newest id', 'relevance DESC, oc_t_item.pk_i_id DESC', $orderSql('relevance'));
-pin('other orders are left as they are', 'dt_pub_date DESC', $orderSql('dt_pub_date'));
+pin('date ties are broken by the id in the same direction', 'dt_pub_date DESC, oc_t_item.pk_i_id DESC', $orderSql('dt_pub_date'));
+pin('other orders are left as they are', 'b_premium DESC', $orderSql('b_premium'));
 
 exit(harness_result());

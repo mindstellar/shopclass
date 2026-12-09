@@ -34,6 +34,7 @@ Older releases are archived in [ChangelogHistory.txt](ChangelogHistory.txt).
 ### Fixed
 - "Only accept places from the list" no longer refuses a typed place when the site has no places to pick.
 - A place name with HTML in it is shown as text in the admin listings page.
+- Listings posted in the same second no longer show twice or go missing between search pages sorted by date.
 - The change e-mail page no longer shows which addresses have an account.
 - E-mail goes out when the SMTP port box is blank.
 - Page links on a public profile work with friendly URLs off.
