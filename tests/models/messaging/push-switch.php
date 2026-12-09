@@ -9,7 +9,8 @@
  */
 
 /**
- * The browser-notifications switch: shipped off, on the users settings screen, added by migration 0087.
+ * The browser-notifications switch: shipped off, on the users settings screen, added by migration 0087,
+ * and the HTTPS line of System info.
  * Usage: php tests/models/messaging/push-switch.php
  */
 
@@ -39,10 +40,8 @@ $migrate = static function () use ($conn) {
 };
 
 harness_section('fresh install');
-check(
-    'basic_data.sql ships the switch off',
-    str_contains((string) file_get_contents(ABS_PATH . 'oc-includes/osclass/installer/basic_data.sql'), "('osclass', 'enabled_push', '0', 'BOOLEAN')")
-);
+$conn->executeScript(scratchdb_install_sql());
+pin('basic_data.sql ships the switch off', '0', $switch());
 
 harness_section('migration 0087');
 $admin->query("DELETE FROM {$p}t_preference WHERE s_name = 'enabled_push'");
@@ -57,6 +56,14 @@ harness_section('settings screen');
 $fields = SettingsPageRegistry::getInstance()->fields(UserSettingsScreen::register());
 check('the users page has the checkbox id enabled_push', isset($fields['enabled_push']) && ($fields['enabled_push']['id'] ?? '') === 'enabled_push');
 check('with the HTTPS hint', str_contains((string) ($fields['enabled_push']['help'] ?? ''), 'Needs HTTPS'));
+
+harness_section('System info');
+foreach (array('https://shop.example/' => true, 'http://shop.example/' => false, 'http://localhost/' => true) as $url => $secure) {
+    $site = static fn (): string => $url;
+    osc_add_filter('base_url', $site);
+    pin("System info checks HTTPS for $url with the rule osc_push_enabled() uses", $secure, \mindstellar\admin\SystemEnvironment::read(false, true)['push']['https']);
+    osc_remove_filter('base_url', $site);
+}
 
 if (!defined('MODELS_RUNNER')) {
     exit(harness_result());

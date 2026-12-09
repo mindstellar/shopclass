@@ -43,19 +43,35 @@ $choose  = static function (string $type, bool $sample = false, array $plugins =
 $count = static fn (string $table): int => (int) $admin->query('SELECT COUNT(*) FROM ' . DB_TABLE_PREFIX . $table)->fetch_row()[0];
 
 harness_section('the endpoint');
-$loc   = (string) file_get_contents(LIB_PATH . 'osclass/install-location.php');
-$guard = strpos($loc, 'install_ajax_allowed()');
-check('the guard runs before any unit', $guard !== false && $guard < (int) strpos($loc, 'install_run_unit('));
-check('the guard answer is fatal', preg_match("/install_ajax_allowed\\(\\).{0,120}'fatal'\\s*=>\\s*true/s", $loc) === 1);
-check('the endpoint imports no places itself', strpos($loc, 'osc_install_json_locations') === false);
-check('the endpoint seeds nothing itself', strpos($loc, 'install_seed_site') === false && strpos($loc, 'install_seed_starter') === false);
-$fn      = new ReflectionFunction('install_account_unit');
-$account = implode('', array_slice(file($fn->getFileName()), $fn->getStartLine() - 1, $fn->getEndLine() - $fn->getStartLine() + 1));
-check('the account unit imports no places', strpos($account, 'osc_install_json_locations') === false);
-check('the account unit checks the site details before basic_info()', (int) strpos($account, 'SiteDetails::problem(') > 0
-    && strpos($account, 'SiteDetails::problem(') < (int) strpos($account, 'basic_info()'));
-check('the account unit seeds no content', strpos($account, 'install_seed_site') === false && strpos($account, 'install_seed_starter') === false);
+/**
+ * One request to install-location.php in a child process, with a session that has passed the
+ * database step under nonce n1. Returns the decoded answer, or the raw output.
+ */
+$endpoint = static function (array $post): mixed {
+    $dir = test_temp_dir('install-endpoint');
+    $sid = 'installendpoint' . getmypid() . 'abcdefgh';
+    file_put_contents($dir . 'sess_' . $sid, 'install_nonce|s:2:"n1";install_db_done|i:1;');
+    $code = 'session_save_path(' . var_export($dir, true) . '); $_COOKIE["osclass"] = ' . var_export($sid, true) . ';'
+        . ' $_POST = ' . var_export($post, true) . '; $_SERVER["REQUEST_METHOD"] = "POST";'
+        . ' require ' . var_export(LIB_PATH . 'osclass/install-location.php', true) . ';';
+    $env = array(
+        'OSC_IGNORE_CONFIG_FILE' => '1', 'DB_HOST' => DB_HOST, 'DB_PORT' => (string) ini_get('mysqli.default_port'),
+        'DB_USER' => DB_USER, 'DB_PASSWORD' => DB_PASSWORD, 'DB_NAME' => DB_NAME, 'DB_TABLE_PREFIX' => DB_TABLE_PREFIX, 'WEB_PATH' => WEB_PATH,
+        'PATH' => (string) getenv('PATH'),
+    );
+    // No mail leaves the machine: the account unit sends one.
+    $proc = proc_open(array(PHP_BINARY, '-d', 'sendmail_path=/bin/true', '-r', $code), array(1 => array('pipe', 'w'), 2 => array('pipe', 'w')), $pipes, null, $env);
+    $out  = (string) stream_get_contents($pipes[1]) . (string) stream_get_contents($pipes[2]);
+    proc_close($proc);
 
+    return json_decode($out, true) ?? $out;
+};
+$account = array('action' => 'account', 's_name' => 'admin', 's_passwd' => 'a-good-password-1', 'email' => 'owner@example.test', 'webtitle' => 'Shop');
+$res     = $endpoint($account + array('install_nonce' => 'wrong'));
+check('a wrong nonce is refused with a fatal answer', is_array($res) && $res['fatal'] === true && $res['status'] === false, json_encode($res));
+check('...before the account unit runs', $count('t_admin') === 0);
+$res = $endpoint(array('action' => 'drop_tables', 'install_nonce' => 'n1'));
+pin('the right nonce reaches the units', array('status' => false, 'message' => 'This step is not part of this install.'), $res);
 harness_section('an unknown action');
 $choose('classifieds');
 $before = $_SESSION;
@@ -90,7 +106,9 @@ Params::setParam('webtitle', 'Shop');
 $res = install_run_unit('account');
 check('a bad field answers the field', $res['status'] === false && $res['field'] === 'admin_user' && $res['error'] !== '');
 check('and saves no admin', $count('t_admin') === 0);
-$admin->query("INSERT INTO " . DB_TABLE_PREFIX . "t_admin (pk_i_id, s_name, s_username, s_password, s_email) VALUES (1, 'Administrator', 'admin', 'x', 'owner@example.test')");
+$res = $endpoint($account + array('install_nonce' => 'n1'));
+check('good fields save the admin', is_array($res) && $res['status'] === true && $count('t_admin') === 1, is_string($res) ? $res : '');
+pin('...and add no place, category or listing', array(0, 0, 0, 0), array($count('t_country'), $count('t_city'), $count('t_category'), $count('t_item')));
 
 harness_section('once the admin account exists');
 check('the guard sees the admin row', install_admin_exists() === true);
@@ -185,9 +203,6 @@ $admin->query("REPLACE INTO " . DB_TABLE_PREFIX . "t_preference (s_name, s_value
 install_site_title('Tienda');
 check('a fresh install stores the title for the install language and as the fallback', $title('pageTitlees_ES') === 'Tienda' && $title('pageTitle') === 'Tienda');
 check('and under no other language', $count("t_preference WHERE s_name LIKE 'pageTitle%'") === 2);
-$cli = (string) file_get_contents(ABS_PATH . 'oc-includes/classes/core/cli/Cli.php');
-check('the web and command-line installers both store it this way', strpos($cli, 'install_site_title(') !== false
-    && strpos((string) file_get_contents(LIB_PATH . 'osclass/install-functions.php'), "'pageTitle' . osc_current_admin_locale()") === false);
 
 harness_section('timezone, countries and mail sender');
 check('a country picks its first timezone', \mindstellar\install\SiteDetails::timezoneForCountry('IN') === 'Asia/Kolkata' && \mindstellar\install\SiteDetails::timezoneForCountry('in.json') === 'Asia/Kolkata');

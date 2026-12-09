@@ -90,12 +90,4 @@ check('an already validated listing is left alone', $result === null && $fake->u
 list($result, $fake) = run_activate(array('b_active' => 0, 'b_enabled' => 1), 'wrong');
 check('a wrong secret changes nothing', $result === null && $fake->updates === array());
 
-harness_section('CWebItem activate');
-$body = harness_method_source(ABS_PATH . 'oc-includes/osclass/classes/controller/CWebItem.php', 'activateItem');
-check('the case was parsed', $body !== '');
-check('a guest is sent home when the page would be hidden', preg_match(
-    '/if \(!ListingPolicy::canView\(array\(\'b_active\' => 1\) \+ \$item\[0\], Actor::visitor\(\)\)\) \{[^}]*redirectTo\(osc_base_url\(\)\)/',
-    $body
-) === 1);
-
 exit(harness_result());

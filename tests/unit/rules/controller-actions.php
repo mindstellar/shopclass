@@ -16,10 +16,89 @@
  * DB-free.  Usage: php tests/unit/rules/controller-actions.php
  */
 
-define('ABS_PATH', dirname(__DIR__, 3) . '/');
-
-require ABS_PATH . 'oc-includes/vendor/autoload.php';
+require_once __DIR__ . '/../../lib/boot.php';
 require_once __DIR__ . '/../../lib/harness.php';
+require_once __DIR__ . '/../../lib/stops-at-redirect.php';
+
+/** A controller made without its constructor, which signs in or redirects first; a view stops the request. */
+trait ControllerProbe
+{
+    use StopsAtRedirect;
+
+    public function __construct(mixed $action = 'no_such_action')
+    {
+        $this->action = $action;
+    }
+
+    public function doView($file = '')
+    {
+        throw new TestRedirect('view:' . $file);
+    }
+}
+
+/**
+ * The method doModel() handed the request to: the call under doModel() where the request stopped.
+ * A notice stops it too. '' when it did not stop.
+ */
+function dispatched(object $page): string
+{
+    set_error_handler(static function (int $level, string $message): bool {
+        throw new ErrorException($message, 0, $level);
+    });
+    ob_start();
+    try {
+        $page->doModel();
+
+        return '';
+    } catch (Throwable $e) {
+        $trace = $e->getTrace();
+        $at    = array_search('doModel', array_column($trace, 'function'), true);
+
+        return $at === false || $at === 0 ? '' : (string) $trace[$at - 1]['function'];
+    } finally {
+        ob_end_clean();
+        restore_error_handler();
+    }
+}
+
+/**
+ * What one request to a controller came to: where it was sent (or the error that stopped it), what
+ * it printed and its status.
+ *
+ * @return array{redirect:string, html:string, status:int}
+ */
+function answer(object $page, string $printedBefore = ''): array
+{
+    http_response_code(200);
+    $request = test_request(static function () use ($page, $printedBefore): void {
+        echo $printedBefore;
+        try {
+            $page->doModel();
+        } catch (Error $e) {
+            throw new TestRedirect('error: ' . $e->getMessage());
+        }
+    }, 'pubMessages');
+
+    return array('redirect' => $request['redirect'], 'html' => $request['html'], 'status' => (int) http_response_code());
+}
+
+// A status or a 404 can only be sent before the first line of output, so these run first.
+$account = static fn (mixed $action): object => new class ($action) extends CWebUser {
+    use ControllerProbe;
+};
+$beacon = static fn (): object => new class ('view_beacon') extends CWebItem {
+    use ControllerProbe;
+};
+$early                  = array();
+$early['unknown']       = answer($account('no_such_page'));
+$early['plugin']        = answer($account('plugin_page'), 'the plugin page');
+$early['empty']         = answer($account(''));
+$_SERVER['REQUEST_METHOD'] = 'GET';
+$early['beacon get']    = answer($beacon());
+$_SERVER['REQUEST_METHOD'] = 'POST';
+$_GET = $_REQUEST = array('id' => '0');
+Params::init();
+$early['beacon no id']  = answer($beacon());
 
 /** Controller => [its file, its action map, the method for any other action, or null for none]. Change it on purpose only. */
 $controllers = array(
@@ -302,8 +381,66 @@ $controllers = array(
     ), 'systemInfo'),
 );
 
+/** Each controller, made to run its doModel() with an action of its choice. */
+$probes = array(
+    'CWebItem'           => static fn () => new class () extends CWebItem {
+    use ControllerProbe;
+    },
+    'CAdminItems'        => static fn () => new class () extends CAdminItems {
+    use ControllerProbe;
+    },
+    'CAdminUsers'        => static fn () => new class () extends CAdminUsers {
+    use ControllerProbe;
+    },
+    'CAdminLanguages'    => static fn () => new class () extends CAdminLanguages {
+    use ControllerProbe;
+    },
+    'CAdminPlugins'      => static fn () => new class () extends CAdminPlugins {
+    use ControllerProbe;
+    },
+    'CAdminAppearance'   => static fn () => new class () extends CAdminAppearance {
+    use ControllerProbe;
+    },
+    'CWebUser'           => static fn () => $account('no_such_page'),
+    'CWebMessages'       => static fn () => new class () extends CWebMessages {
+    use ControllerProbe;
+    },
+    'CWebAjax'           => static fn () => new class () extends CWebAjax {
+    use ControllerProbe;
+    },
+    'CWebLogin'          => static fn () => new class () extends CWebLogin {
+    use ControllerProbe;
+    },
+    'CAdminLogin'        => static fn () => new class () extends CAdminLogin {
+    use ControllerProbe;
+    },
+    'CWebUserNonSecure'  => static fn () => new class () extends CWebUserNonSecure {
+    use ControllerProbe;
+    },
+    'CAdminItemComments' => static fn () => new class () extends CAdminItemComments {
+    use ControllerProbe;
+    },
+    'CAdminMessages'     => static fn () => new class () extends CAdminMessages {
+    use ControllerProbe;
+    },
+    'CAdminAdmins'       => static fn () => new class () extends CAdminAdmins {
+    use ControllerProbe;
+    },
+    'CAdminPages'        => static fn () => new class () extends CAdminPages {
+    use ControllerProbe;
+    },
+    'CWebContact'        => static fn () => new class () extends CWebContact {
+    use ControllerProbe;
+    },
+    'CAdminTools'        => static fn () => new class () extends CAdminTools {
+    use ControllerProbe;
+    },
+);
+osc_remove_hook('init_admin', '_osc_admin_toolbar_init');
+test_sign_in_admin(1);
+test_sign_in_user(array());
+
 foreach ($controllers as $class => [$file, $expected, $fallback]) {
-    require_once ABS_PATH . 'oc-includes/osclass/classes/controller/' . $file;
     $actions = (new ReflectionClassConstant($class, 'ACTIONS'))->getValue();
     ksort($actions);
 
@@ -312,15 +449,15 @@ foreach ($controllers as $class => [$file, $expected, $fallback]) {
     foreach ($actions as $action => $method) {
         check("$action has its method $method", method_exists($class, $method));
     }
-    $dispatch = harness_method_source(ABS_PATH . 'oc-includes/osclass/classes/controller/' . $file, 'doModel');
     if ($fallback === null) {
-        check('any other action does nothing', strpos($dispatch, 'actionMethod(null)') !== false);
+        pin('any other action does nothing', array('redirect' => '', 'html' => '', 'status' => 200), $early['empty']);
     } else {
-        check("any other action goes to $fallback", method_exists($class, $fallback) && strpos($dispatch, "actionMethod('$fallback')") !== false);
+        pin("any other action goes to $fallback", $fallback, dispatched($probes[$class]()));
     }
     if ($class === 'CWebUser') {
-        check('an unknown account page is a 404, not a blank page', strpos($dispatch, '$this->do404()') !== false);
-        check('a plugin that already printed its own account page keeps it', strpos($dispatch, 'ob_get_length()') !== false && strpos($dispatch, 'headers_sent()') !== false);
+        pin('an unknown account page is a 404, not a blank page', '404', $early['unknown']['redirect']);
+        pin('a plugin that already printed its own account page keeps it', array('redirect' => '', 'html' => 'the plugin page', 'status' => 200), $early['plugin']);
+        pin('...also once the page has started', '', answer($account('plugin_page'))['redirect']);
     }
 }
 /** A controller with a two-action map, to drive ActionMap directly. */
@@ -349,8 +486,23 @@ pin('a mapped action gives its method', array('itemAdd', 'remove'), array($pick(
 pin('an unknown, empty or missing action gives the default', array('show', 'show', 'show'), array($pick('nope', 'show'), $pick('', 'show'), $pick(null, 'show')));
 pin('an action sent as a list gives the default, not an error', 'show', $pick(array('item_add'), 'show'));
 pin('a map with no default gives null', null, $pick('nope', null));
-check('the view beacon is answered before the map', strpos(harness_method_source(ABS_PATH . 'oc-includes/osclass/classes/controller/CWebItem.php', 'doModel'), "'view_beacon'") !== false);
-$beacon = harness_method_source(ABS_PATH . 'oc-includes/osclass/classes/controller/CWebItem.php', 'countItemViewBeacon');
-check('the view beacon reads only the status row, not the extended listing', strpos($beacon, 'statusRow(') !== false && strpos($beacon, 'findByPrimaryKey') === false);
+
+harness_section('The view beacon');
+pin('it is answered before the map: a GET is refused, not a listing page', array('redirect' => '', 'html' => '', 'status' => 405), $early['beacon get']);
+pin('a POST without a listing answers 204', array('redirect' => '', 'html' => '', 'status' => 204), $early['beacon no id']);
+osc_add_filter('count_view_on_beacon', static fn (): bool => true);
+$_GET = $_REQUEST = array('id' => '7');
+Params::init();
+pin('a counted view reads the status row first, not the extended listing', 'statusRow', (static function () use ($beacon): string {
+    try {
+        $beacon()->doModel();
+    } catch (Error $e) {
+        $frames = array_column($e->getTrace(), 'function');
+
+        return (string) $frames[array_search('countItemViewBeacon', $frames, true) - 1];
+    }
+
+    return '';
+})());
 
 exit(harness_result());

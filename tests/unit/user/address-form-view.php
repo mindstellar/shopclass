@@ -10,8 +10,8 @@
 
 /**
  * The account address form follows the selected country (fields, labels, required marks), the
- * format JSON prints once, osc_address_text follows the country's order, and the form script is
- * wired to the markup it needs.
+ * format JSON prints once, and osc_address_text follows the country's order. The form script runs in
+ * tests/js/address-form-js.test.mjs, which this test starts.
  *
  * DB-backed (the countries); the view renders with the real helpers.  Usage: php tests/unit/user/address-form-view.php
  */
@@ -103,14 +103,6 @@ pin('osc_address_text leads with the Japanese postcode', '100-0001 Tokyo, 1-1 Ch
     'line1' => '1-1 Chiyoda', 'city' => 'Tokyo', 'postcode' => '100-0001', 'country' => 'JP',
 )));
 pin('osc_address_text copes with an empty address', '', osc_address_text(array()));
-
-$js = (string) file_get_contents(ABS_PATH . 'oc-includes/assets/osclass/address-form.js');
-pin('the script reads the JSON, the form hook and the field wrappers', array(true, true, true), array(
-    str_contains($js, 'osc-address-formats'),
-    str_contains($js, '[data-address-form]'),
-    str_contains($js, 'data-address-field'),
-));
-pin('the script needs no jQuery', false, (bool) preg_match('/jQuery|\$\(/', $js));
 
 pin('the JSON block names the regions ajax url and the Choose label', array(true, true), array(
     str_contains($gb, 'data-regions-url="http://localhost/index.php?page=ajax&amp;action=regions&amp;countryId="'),

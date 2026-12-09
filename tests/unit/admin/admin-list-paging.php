@@ -180,7 +180,7 @@ $request(array('page' => 'items', 'pageNum' => '2'));
 $fromRequest = $render(static fn () => osc_admin_pagination(array('aaData' => array_fill(0, 10, array()), 'iTotalDisplayRecords' => 30, 'iDisplayLength' => 10)));
 check('an old pageNum link is read and rewritten', strpos($fromRequest, 'Showing 11 to 20') !== false
     && strpos($fromRequest, 'pageNum') === false && strpos($fromRequest, 'iPage=3') !== false, $fromRequest);
-$hooks = (string) file_get_contents(ABS_PATH . 'oc-admin/themes/modern/parts/ui.php');
-check('the widgets register no hook per call', strpos($hooks, "'before_show_pagination_admin'") === false);
+$again = $render(static fn () => osc_admin_pagination(array('aaData' => array_fill(0, 10, array()), 'iTotalDisplayRecords' => 30, 'iDisplayLength' => 10)));
+check('the widgets register no hook per call', substr_count($again, 'Showing ') === 1 && !Plugins::hasHook('before_show_pagination_admin'), $again);
 
 exit(harness_result());

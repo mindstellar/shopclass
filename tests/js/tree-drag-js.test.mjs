@@ -1,14 +1,12 @@
 // Runs osc.flatTree from the admin ui-osc.js on plain arrays. Use: node tests/js/tree-drag-js.test.mjs
 import { readFileSync } from 'node:fs';
-import vm from 'node:vm';
 import assert from 'node:assert/strict';
+import { loadAdminJs } from '../lib/admin-js-context.mjs';
 
+// Runs: the whole of ui-osc.js, in a vm with an empty page.
 const src = readFileSync(new URL('../../oc-admin/themes/modern/js/ui-osc.js', import.meta.url), 'utf8');
-const block = src.match(/^osc\.flatTree = \(function \(\) \{[\s\S]*?^\}\)\(\);$/m);
-assert.ok(block, 'ui-osc.js defines osc.flatTree');
-const ctx = { osc: {} };
-vm.runInNewContext(block[0], ctx);
-const T = ctx.osc.flatTree;
+const T = loadAdminJs(src).osc.flatTree;
+assert.ok(T, 'ui-osc.js defines osc.flatTree');
 
 let failed = 0;
 function test(name, fn) {

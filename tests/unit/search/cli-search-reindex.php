@@ -12,7 +12,8 @@
  * The search:reindex command and the db:repair hook: the foreground rebuild fills the rows and
  * sets the ready flag, --from leaves earlier listings alone, a repair that creates the index
  * table clears the flag and queues a build (an unrelated table does neither), the rebuild ends
- * by rewriting the table (never inside a transaction), and the command is listed with a summary.
+ * by rewriting the table (never inside a transaction), and db:repair, which creates the index
+ * table again, clears the flag and queues a build.
  *
  * Usage: php tests/unit/search/cli-search-reindex.php
  */
@@ -147,9 +148,24 @@ FacetJobs::afterRepair(["CREATE TABLE IF NOT EXISTS `{$p}t_facet_term` (id INT)"
 pin('the term table clears the flag', '0', $flag());
 pin('the term table queues one build', 1, $jobs());
 
-harness_section('Command list');
-$cli = (string) file_get_contents(ABS_PATH . 'oc-includes/classes/core/cli/Cli.php');
-check('search:reindex is in the command map with a summary', preg_match("/'search:reindex'\s*=>\s*\['cmdSearchReindex', '[^']+'\]/", $cli) === 1);
-check('db:repair runs the shared repair, which calls afterRepair', str_contains($cli, 'DatabaseTools::repair()') && str_contains((string) file_get_contents(ABS_PATH . 'oc-includes/classes/admin/DatabaseTools.php'), 'FacetJobs::afterRepair($result[\'ran\'])'));
+harness_section('the command');
+$cli      = new \mindstellar\cli\Cli();
+$commands = (new ReflectionProperty($cli, 'commands'))->getValue($cli);
+check('search:reindex is a command with a handler and a summary', is_callable([$cli, $commands['search:reindex'][0] ?? 'none']) || method_exists($cli, (string) ($commands['search:reindex'][0] ?? '')), json_encode($commands['search:reindex'] ?? null));
+check('...whose summary says what it does', str_contains((string) ($commands['search:reindex'][1] ?? ''), 'Rebuild the listing filter index'));
+
+harness_section('db:repair');
+$ledger = \mindstellar\migration\MigrationRunner::forCore();
+$ledger->ensureLedger();
+$ledger->baseline();
+$setFlag('1');
+$admin->query("DELETE FROM {$p}t_job_queue");
+$admin->query("DROP TABLE $facet");
+ob_start();
+$code = \mindstellar\cli\Cli::run(['db:repair']);
+$said = (string) ob_get_clean();
+pin('a repair that creates the index table exits 0 and brings the table back', [0, 1], [$code, (int) ($admin->query("SHOW TABLES LIKE '$facet'")->num_rows)]);
+pin('...clears the ready flag', '0', $flag());
+pin('...and queues one build', 1, $jobs());
 
 exit(harness_result());

@@ -20,6 +20,13 @@
 require_once __DIR__ . '/../../lib/boot.php';
 require_once __DIR__ . '/../../lib/scratchdb.php';
 require_once __DIR__ . '/../../lib/harness.php';
+require_once __DIR__ . '/../../lib/stops-at-redirect.php';
+require_once __DIR__ . '/../../lib/api-admin-kit.php';
+
+// A controller redirect exits once an earlier file swapped the shared session or defined IS_AJAX.
+if (api_admin_isolated(__FILE__)) {
+    return;
+}
 
 $admin = scratchdb_session('osc_models_comment_guard');
 
@@ -133,6 +140,51 @@ pin('the author deletes it, and the hook fires once', array('deleted', 1, 0), ar
 ));
 pin('the hook gets the comment\'s listing row and the comment id', array($live, $mine), $preArgs);
 
+View::getInstance()->_erase('item');
+
+harness_section('the public delete_comment action');
+
+/** A comment by $user on the live listing, and whether it is still stored. */
+$comment = static function (int $user, int $active = 1) use ($admin, $live): int {
+    $admin->query('INSERT INTO ' . DB_TABLE_PREFIX . "t_item_comment (fk_i_item_id, dt_pub_date, s_title, s_author_name, s_author_email, s_body, b_enabled, b_active, b_spam, fk_i_user_id) VALUES ($live, NOW(), 'Hi', 'Author', 'cg_author@example.test', 'Mine', 1, $active, 0, $user)");
+
+    return (int) $admin->insert_id;
+};
+$stored = static fn (int $id): int => (int) $admin->query('SELECT COUNT(*) FROM ' . DB_TABLE_PREFIX . "t_item_comment WHERE pk_i_id = $id")->fetch_row()[0];
+$total  = static fn (): int => (int) $admin->query('SELECT COUNT(*) FROM ' . DB_TABLE_PREFIX . 't_item_comment')->fetch_row()[0];
+/** The action as the browser sends it; the extra fields are comment fields a delete must not act on. */
+$delete = static function (int $id, bool $token = true, array $extra = array()) use ($live): array {
+    return test_public_request(static fn () => (new class () extends CWebItem {
+        use StopsAtRedirect;
+    })->doModel(), array('page' => 'item', 'action' => 'delete_comment', 'id' => (string) $live, 'comment' => (string) $id), $extra, $token ? 'good' : 'none');
+};
+$fired = array();
+osc_add_hook('delete_comment', static function ($id) use (&$fired): void {
+    // The delete is still inside its transaction, so only the site's own connection sees it.
+    $fired[] = array($id, (int) \mindstellar\database\Db::scalar('SELECT COUNT(*) FROM ' . DB_TABLE_PREFIX . 't_item_comment WHERE pk_i_id = ?', array((int) $id)));
+});
+$mine = $comment($author);
+test_sign_in_user(User::getInstance()->findByPrimaryKey($author));
+$r = $delete($mine, false);
+pin('without the token the author deletes nothing', array(array('error:Probable invalid request.'), 1, array()), array($r['messages'], $stored($mine), $fired));
+test_sign_in_user(null);
+$r = $delete($mine);
+pin('a signed-out visitor is refused', array(array('error:You must be logged in to delete a comment'), 1, array()), array($r['messages'], $stored($mine), $fired));
+test_sign_in_user(User::getInstance()->findByPrimaryKey($other));
+$r = $delete($mine);
+pin('another user is refused', array(array('error:The comment was not added by you, you cannot delete it'), 1, array()), array($r['messages'], $stored($mine), $fired));
+test_sign_in_user(User::getInstance()->findByPrimaryKey($author));
+$idle = $comment($author, 0);
+$r    = $delete($idle);
+pin('the author cannot delete a comment that is not active', array(array('error:The comment is not active, you cannot delete it'), 1, array()), array($r['messages'], $stored($idle), $fired));
+$before = $total();
+$r      = $delete($mine, true, array('authorName' => 'Ann', 'authorEmail' => 'ann@example.com', 'title' => 'Hi', 'body' => 'And a new one'));
+pin('the author deletes it, and a comment sent with the request is not added', array(array('ok:The comment has been deleted'), 0, $before - 1), array($r['messages'], $stored($mine), $total()));
+pin('delete_comment fires once with the comment id as an int, after the row is gone', array(array($mine, 0)), $fired);
+$fired = array();
+\mindstellar\moderation\CommentModeration::make()->delete($idle);
+pin('the admin delete fires delete_comment too', array(array($idle, 0)), $fired);
+test_sign_in_user(null);
 View::getInstance()->_erase('item');
 
 if (!defined('MODELS_RUNNER')) {

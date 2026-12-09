@@ -3,6 +3,7 @@ import { readFileSync } from 'node:fs';
 import vm from 'node:vm';
 import assert from 'node:assert/strict';
 
+// Runs: the whole file in a vm below.
 const code = readFileSync(new URL('../../oc-includes/osclass/installer/install.js', import.meta.url), 'utf8');
 
 class ClassList {
@@ -31,7 +32,7 @@ class El {
   get className() { return [...this.classList.set].join(' '); }
   set textContent(v) { this.children = []; this._text = String(v); }
   get textContent() { return this._text + this.children.map((c) => c.textContent).join(''); }
-  setAttribute(k, v) { this.attrs[k] = String(v); }
+  setAttribute(k, v) { this.attrs[k] = String(v); if (this.id === 'ins-track' && k.startsWith('aria-value')) barWrites.push(k.slice('aria-value'.length) + ' ' + v); }
   getAttribute(k) { return k in this.attrs ? this.attrs[k] : null; }
   hasAttribute(k) { return k in this.attrs; }
   removeAttribute(k) { delete this.attrs[k]; }
@@ -43,6 +44,9 @@ class El {
   querySelectorAll(sel) { const cls = sel.replace(/^.*\./, ''); return this.all().filter((e) => e.classList.contains(cls)); }
   querySelector(sel) { return this.querySelectorAll(sel)[0] || null; }
 }
+
+// Each aria-value write on the progress bar, in order.
+let barWrites = [];
 
 class TextNode {
   constructor(t) { this.textContent = t; }
@@ -61,6 +65,7 @@ function plan() {
 
 // answers: a function of (action, params, call number) returning an object, 'abort', '502' or a JSON value.
 async function boot(answers, opts = {}) {
+  barWrites = [];
   const byId = {};
   const add = (tag, id) => (byId[id] = new El(tag, id));
   const form = add('form', 'ins-target-form');
@@ -74,6 +79,17 @@ async function boot(answers, opts = {}) {
   field('email', 'a@b.test');
   const country = field('location-json', 'IN');
   country.selectedOptions = [{ textContent: 'India' }];
+  // The rail and the phone step line, as the page draws them.
+  const rail = [1, 2, 3, 4, 5, 6].map((n) => {
+    const li = new El('li');
+    li.setAttribute('data-rail', String(n));
+    li.label = new El('span');
+    li.label.textContent = ['Check server', 'Database', 'Site type', 'Your site', 'Install', 'Done'][n - 1];
+    return li;
+  });
+  const segs = rail.map(() => new El('span'));
+  add('b', 'ins-mstep-label');
+  add('span', 'ins-mstep-count');
   ['ins-target-wrap', 'ins-progress-announcer', 'ins-progress-title', 'ins-meter-now', 'ins-meter-count', 'ins-track', 'ins-fill', 'ins-slow', 'ins-tasks', 'ins-eta', 'admin_user-error'].forEach((id) => add(id === 'ins-tasks' ? 'ul' : 'div', id));
   const DEFAULT_TEXT = "The server didn't answer. Your details are still here.";
   const panelWithText = (id, text) => {
@@ -106,18 +122,23 @@ async function boot(answers, opts = {}) {
   const doc = {
     body: new El('body'),
     getElementById: (id) => byId[id] || null,
-    querySelectorAll: () => [],
-    querySelector: () => null,
+    querySelectorAll: (sel) => (sel === '.ins-steps li[data-rail]' ? rail : sel === '.ins-segs > span' ? segs : []),
+    querySelector: (sel) => {
+      const m = sel.match(/^\.ins-steps li\[data-rail="(\d)"\] \.ins-step-label$/);
+      return m ? rail[Number(m[1]) - 1].label : null;
+    },
     createElement: (tag) => new El(tag),
     createTextNode: (t) => new TextNode(t),
     addEventListener: (t, f) => { if (t === 'DOMContentLoaded') doc.ready = f; },
   };
   const calls = [];
+  const signals = [];
   const fetchStub = (url, opts) => {
     const params = new URLSearchParams(opts.body);
     const action = params.get('action');
     calls.push(params);
-    const answer = answers(action, params, calls.length);
+    signals.push(opts.signal);
+    const answer = answers(action, params, calls.length, byId);
     if (answer === 'abort') return Promise.reject(Object.assign(new Error('aborted'), { name: 'AbortError' }));
     if (answer === '502') return Promise.resolve({ status: 502, json: () => Promise.reject(new SyntaxError('Unexpected token <')) });
     return Promise.resolve({ status: 200, json: () => Promise.resolve(answer) });
@@ -128,7 +149,8 @@ async function boot(answers, opts = {}) {
   }
   const win = {
     timers: [],
-    setTimeout: (fn, ms) => (win.timers.push(ms), ms <= 1000 ? (queueMicrotask(fn), 1) : 2),
+    later: [],
+    setTimeout: (fn, ms) => (win.timers.push(ms), ms <= 1000 ? (queueMicrotask(fn), 1) : (win.later.push([ms, fn]), 2)),
     clearTimeout: () => {},
     location: { assign: (u) => { win.assigned = u; } },
     leave: new Set(),
@@ -151,7 +173,7 @@ async function boot(answers, opts = {}) {
     sub: li.children[1].children[1].textContent,
     state: li.children[2].textContent,
   }));
-  return { announced, byId, form, progress, body, actions, calls, sent, lost, rows, win };
+  return { announced, byId, form, progress, body, actions, calls, sent, lost, rows, win, rail, signals };
 }
 
 const ok = { status: true };
@@ -177,6 +199,13 @@ const all = ['account', 'starter', 'locations:0', 'sample_batch:0', 'sample_batc
   assert.equal(r.byId['ins-target-wrap'].getAttribute('aria-busy'), null, 'the wrap is never marked busy');
   assert.deepEqual(r.announced, ['Create your admin account done', 'Add starter categories done', 'Add places in India done', 'Add example listings done', 'Add shop plugins done', 'All done'], 'one message per task, not per unit');
   assert.equal(r.calls[2].get('location-json'), 'IN');
+  assert.equal(r.byId['ins-track'].getAttribute('aria-valuenow'), '100', 'the bar value moves with the bar');
+  const settled = [1, 2, 3, 4, 5, 6, 7, 8].flatMap((n) => ['now ' + Math.round((n / 8) * 100), 'text ' + n + ' of 8 done']);
+  assert.deepEqual(barWrites, ['now 0', ...settled], 'the bar value and its spoken count are written once per settled unit, and at no other time');
+  assert.ok(!r.sent.children.some((c) => c.name === 'error_location'), 'no error_location is posted');
+  assert.ok(r.win.timers.includes(700), 'the finish waits a short pause');
+  assert.equal(r.rail[4].getAttribute('aria-current'), 'step', 'the rail moves to Install');
+  assert.deepEqual([r.byId['ins-mstep-label'].textContent, r.byId['ins-mstep-count'].textContent], ['Install', 'Step 5 of 6'], 'and the phone step line with it');
   assert.ok(r.win.leaveSeen > 0, 'leaving the tab asks first while the install runs');
   assert.equal(r.win.leave.size, 0, 'the leave guard is gone before the finish post');
 }
@@ -205,9 +234,38 @@ const all = ['account', 'starter', 'locations:0', 'sample_batch:0', 'sample_batc
   assert.equal(r.announced[1], 'Add starter categories. The server did not answer in time, or the connection dropped.');
 }
 
+// A row waits, then runs while its request is out.
+{
+  let states = null;
+  await boot((a, p, n, byId) => {
+    if (a === 'starter') states = byId['ins-tasks'].children.map((li) => li.getAttribute('data-s'));
+    return a === 'account' ? { status: true } : ok;
+  });
+  assert.deepEqual(states, ['ok', 'run', 'wait', 'wait', 'wait']);
+}
+
+// Each request has its own AbortController, which its timer aborts; a slow one shows the slow hint.
+{
+  const r = await boot((a) => (a === 'account' ? { status: true } : ok), { unitTimeout: 543000 });
+  const timeout = r.win.later.find(([ms]) => ms === 543000);
+  assert.ok(r.signals.every((sig) => sig && sig.aborted === false), 'every request carries a live signal');
+  assert.equal(new Set(r.signals).size, r.signals.length, 'one controller per request');
+  timeout[1]();
+  assert.equal(r.signals.filter((sig) => sig.aborted).length, 1, 'the timer aborts its own request');
+  const slow = r.win.later.find(([ms]) => ms === 8000);
+  assert.ok(slow && !r.byId['ins-slow'].classList.contains('is-on'), 'the slow hint is a timer, cleared when the unit settles');
+  slow[1]();
+  assert.ok(r.byId['ins-slow'].classList.contains('is-on'), 'and it shows the hint when it fires');
+}
+
 // A refused account field stops the run and shows the form.
 {
   const r = await boot((a) => (a === 'account' ? { status: false, field: 'admin_user', error: 'That username is taken.' } : ok));
+  const user = r.byId.admin_user;
+  const line = r.byId['admin_user-error'];
+  assert.equal(user.getAttribute('aria-describedby'), 'admin_user-error', 'the field points at its error line');
+  assert.deepEqual([line.hidden, line.textContent], [false, 'That username is taken.'], 'which shows the message');
+  assert.equal(r.rail[3].getAttribute('aria-current'), 'step', 'the rail goes back to Your site');
   assert.deepEqual(actions(r), ['account'], 'nothing runs after the account fails');
   assert.equal(r.form.hidden, false);
   assert.equal(r.progress.hidden, true);
@@ -215,6 +273,8 @@ const all = ['account', 'starter', 'locations:0', 'sample_batch:0', 'sample_batc
   assert.ok(r.byId.admin_user.focused > 0);
   assert.equal(r.sent, null);
   assert.equal(r.win.leave.size, 0, 'the leave guard is gone when the form comes back');
+  user.listeners.input.forEach((f) => f());
+  assert.deepEqual([user.getAttribute('aria-invalid'), user.getAttribute('aria-describedby'), line.hidden], [null, null, true], 'typing clears the error');
 }
 
 // An account timeout stops the run and shows the error panel.

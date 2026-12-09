@@ -9,12 +9,10 @@
  */
 
 /**
- * Tools > Backup and restore: its URLs route and the dead aliases are gone, each action refuses on
- * the demo before it checks the token, a visit forgets nothing until Dismiss is posted,
- * a download takes only a listed name, the browser can no longer name a server folder,
- * the folder is closed on Apache 2.4 and 2.2, a restore asks for the password first,
- * OSC_DISABLE_WEB_RESTORE hides and refuses restores, and a bucket download is a redirect
- * to a short-lived link that is never written into the page.
+ * The parts of Tools > Backup and restore that need no database: where old URLs go, a download
+ * takes only a listed name, a folder that may not be used, the folder is closed on Apache 2.4 and
+ * 2.2, and the OSC_DISABLE_WEB_RESTORE switch. The screen itself and its posts are
+ * tests/models/backup/backup-screen.php.
  *
  * No database. Usage:  php tests/unit/backup/admin-backup-page.php
  */
@@ -26,52 +24,11 @@ require_once __DIR__ . '/../../lib/harness.php';
 
 use mindstellar\backup\BackupStore;
 
-$controller = (string) file_get_contents(ABS_PATH . 'oc-includes/osclass/classes/controller/admin/CAdminTools.php');
-$view       = (string) file_get_contents(ABS_PATH . 'oc-admin/themes/modern/tools/backup.php');
-$database   = (string) file_get_contents(ABS_PATH . 'oc-admin/themes/modern/tools/system-info/database.php');
-$sysinfo    = (string) file_get_contents(ABS_PATH . 'oc-admin/themes/modern/tools/system-info.php');
-$upgrade    = (string) file_get_contents(ABS_PATH . 'oc-admin/themes/modern/tools/upgrade.php');
-$menu       = (string) file_get_contents(ABS_PATH . 'oc-includes/osclass/classes/AdminMenu.php');
-
-/** The method an action runs, or a private method by its name. */
-$body = static function (string $name) use ($controller): string {
-    $action = harness_action_source(ABS_PATH . 'oc-includes/osclass/classes/controller/admin/CAdminTools.php', $name);
-    if ($action !== '') {
-        return $action;
-    }
-    if (preg_match('/private function ' . preg_quote($name, '/') . '\(.*?\n    \}\n/s', $controller, $m)) {
-        return $m[0];
-    }
-
-    return '';
-};
-
 harness_section('Old URLs');
 
-foreach (array('backup', 'import',
-    'backup_start', 'backup_cancel', 'backup_download', 'backup_delete', 'backup_restore', 'backup_upload', 'backup_dismiss', 'backup_reopen') as $action) {
-    check("the controller routes action=$action", harness_action_source(ABS_PATH . 'oc-includes/osclass/classes/controller/admin/CAdminTools.php', $action) !== '');
-}
-foreach (array('backup_post', 'backup-sql', 'backup-sql_file', 'backup-zip', 'backup-zip_file', 'import_post') as $action) {
-    check("action=$action is no longer routed", harness_action_source(ABS_PATH . 'oc-includes/osclass/classes/controller/admin/CAdminTools.php', $action) === '');
-}
 pin('import lands on the restore part of the new page', '?page=tools&action=backup#restore', CAdminTools::movedTo('import'));
 pin('backup has its own page again', null, CAdminTools::movedTo('backup'));
 
-harness_section('Demo first, then the token');
-
-foreach (array('backupStart', 'backupDownload', 'backupUpload', 'backup_cancel', 'backup_delete', 'backup_restore', 'backup_reopen') as $name) {
-    $code  = $body($name);
-    $demo  = strpos($code, 'refuseOnDemo(');
-    $token = strpos($code, 'osc_csrf_check()');
-    check("$name refuses on the demo before it checks the token", $demo !== false && $token !== false && $demo < $token);
-}
-check('backup_dismiss checks the token', strpos($body('backup_dismiss'), 'osc_csrf_check()') !== false);
-$page = $body('backupPage');
-check('a plain visit to the page forgets no finished run', $page !== '' && strpos($page, 'clearState') === false
-    && strpos($page, 'dismiss') === false && strpos($page, 'osc_add_flash_ok_message') === false);
-check('...it shows the run with a Dismiss button that posts', strpos($view, "\$postButton('backup_dismiss', __('Dismiss'))") !== false
-    && substr_count($view, "\$postButton('backup_dismiss'") >= 2);
 check('the status poll checks the token', (\mindstellar\admin\ajax\AjaxRegistry::route('backup_status')['csrf'] ?? false) === true);
 
 harness_section('Downloads take listed names only');
@@ -101,21 +58,11 @@ foreach (array(
 ) as $bad => $what) {
     pin("refused: $what", null, $store->path($bad));
 }
-check('a download also needs a backup name, not an upload', strpos($body('backupDownload'), 'BackupStore::isName($name)') !== false);
-check('...and its manifest', strpos($body('backupDownload'), '$store->manifest($name)') !== false);
 pin('a name carries 16 random characters', 1, preg_match(BackupStore::NAME, BackupStore::newName('database')));
 check('...so two made in the same second differ', BackupStore::newName('files') !== BackupStore::newName('files'));
 exec('rm -rf ' . escapeshellarg(dirname($dir)));
 
 harness_section('One fixed folder');
-
-check('the browser can no longer name a folder', strpos($controller, 'bck_dir') === false && strpos($view, 'bck_dir') === false
-    && strpos($database, 'bck_dir') === false && strpos($upgrade, 'bck_dir') === false);
-check('the Database tab has no backup form', strpos($database, 'backup_form') === false && strpos($database, 'import_post') === false);
-check('the Upgrade page has no files backup left', strpos($upgrade, "'backup-zip'") === false);
-check('the page names the fixed folder', strpos($view, 'BackupStore::FOLDER') !== false);
-check('the menu has Backup and restore', strpos($menu, "'tools_backup'") !== false);
-check('...and keeps tools_upgrade', strpos($menu, "'tools_upgrade'") !== false);
 
 $base = sys_get_temp_dir() . '/osc_backup_dir_' . getmypid();
 $site = $base . '/site';
@@ -155,48 +102,13 @@ $plain = sys_get_temp_dir() . '/osc_protect_folder_' . getmypid();
 \mindstellar\utility\FileSystem::protectFolder($plain);
 pin('the purifier cache and the backups folder get the same .htaccess', $htaccess, (string) file_get_contents($plain . '/.htaccess'));
 exec('rm -rf ' . escapeshellarg($plain));
-check('...and the purifier cache uses the shared helper', strpos((string) file_get_contents(ABS_PATH . 'oc-includes/classes/core/security/PurifierCache.php'), 'FileSystem::protectFolder($dir)') !== false);
+pin('...and the purifier cache closes its folder the same way', $htaccess, (string) file_get_contents(\mindstellar\security\PurifierCache::dir() . '/.htaccess'));
 check('...an empty index.php', is_file($store->dir() . 'index.php'));
 check('...and the probe file', is_file($store->dir() . BackupStore::PROBE));
 pin('...readable by the site only', '750', substr(sprintf('%o', fileperms($store->dir())), -3));
 $store->saveState(array('status' => 'running'));
 pin('the state file is private', '600', substr(sprintf('%o', fileperms($store->dir() . '.state.json')), -3));
 exec('rm -rf ' . escapeshellarg($store->dir()));
-
-harness_section('Every write on the Tools screen checks the token');
-$toolsFile = ABS_PATH . 'oc-includes/osclass/classes/controller/admin/CAdminTools.php';
-foreach (array(
-    'logs_clear', 'logs_settings_post', 'cleanup_post', 'cleanup_run', 'jobs_run', 'jobs_retry', 'jobs_forget', 'cache_clear',
-    'category_post', 'locations_post', 'backup_cancel', 'backup_delete', 'backup_restore', 'backup_dismiss', 'backup_reopen',
-) as $action) {
-    check("$action checks the CSRF token", str_contains(harness_action_source($toolsFile, $action), 'osc_csrf_check();'));
-}
-foreach (array('backup_start' => 'backupStart', 'backup_upload' => 'backupUpload') as $action => $method) {
-    check("$action checks the CSRF token in $method()", str_contains(harness_action_source($toolsFile, $action), '$this->' . $method . '(')
-        && str_contains($body($method), 'osc_csrf_check();'));
-}
-$uploadBody = $body('backupUpload');
-check('an upload checks the token, then stores through RestoreUpload::store(), which checks the file came from the form', str_contains($uploadBody, 'osc_csrf_check();')
-    && strpos($uploadBody, 'osc_csrf_check();') < strpos($uploadBody, 'RestoreUpload::store($file)'));
-
-harness_section('A restore asks for the password again');
-
-$restore = $body('backup_restore');
-$verify  = strpos($restore, 'AdminReauth::verify(');
-$start   = strpos($restore, 'BackupService::startRestore(');
-check('backup_restore checks the password before it starts anything', $verify !== false && $start !== false && $verify < $start);
-check('...with the posted password and code', strpos($restore, "Params::getParamString('password', false, false)") !== false
-    && strpos($restore, "Params::getParamString('code')") !== false);
-check('...and a refusal leaves before startRestore', (bool) preg_match(
-    '/if \(\$reauth !== \'\'\) \{[^}]*redirectTo\([^}]*return;\s*\}/s',
-    substr($restore, 0, (int) $start)
-));
-check('an uploaded file reaches a restore only through backup_restore', strpos($body('backupUpload'), 'startRestore') === false
-    && substr_count($controller, 'BackupService::startRestore(') === 1);
-check('the dialog has a password field', strpos($view, "'name'     => 'password'") !== false && strpos($view, "'type'     => 'secret'") !== false);
-check('...and a code field when 2FA is on', (bool) preg_match("/if \\(\\\$twoStep\\) \\{.*?'name'     => 'code'/s", $view));
-check('the page learns whether 2FA is on', strpos($body('backupPage'), 'AdminTwoFactor::enabled($me)') !== false);
-check('a refusal is shown inside the dialog', strpos($view, "Form::callout('danger', \$reauth") !== false);
 
 harness_section('OSC_DISABLE_WEB_RESTORE');
 
@@ -211,60 +123,6 @@ pin('unset: restore is on', 'false', $switch(''));
 pin('the environment turns it off', 'true', $switch('1'));
 pin('the constant turns it off', 'true', $switch('', 'define("OSC_DISABLE_WEB_RESTORE", true);'));
 pin('the constant wins over the environment', 'false', $switch('1', 'define("OSC_DISABLE_WEB_RESTORE", false);'));
-
-foreach (array('backup_restore', 'backupUpload') as $name) {
-    check("$name refuses when restore is off", strpos($body($name), 'refuseRestoreOff()') !== false);
-}
-$off = strpos($restore, 'refuseRestoreOff()');
-check('...before the password is checked', $off !== false && $verify !== false && $off < $verify);
-check('the refusal checks the switch', strpos($body('refuseRestoreOff'), 'if (!osc_web_restore_disabled())') !== false);
-check('no confirm dialog is built when restore is off', strpos($body('backupPage'), "if (\$name !== '' && !\$busy && !osc_web_restore_disabled())") !== false);
-check('backups still start when restore is off', strpos($body('backupStart'), 'restore_disabled') === false
-    && strpos($body('backupStart'), 'refuseRestoreOff') === false);
-check('the page hides the Restore… buttons', (bool) preg_match("/if \\(\\\$locked && !\\\$noWeb\\) \\{.*?\\} elseif \\(!\\\$noWeb\\) \\{\\s*osc_admin_action_button\\(array\\(\\s*'label' => __\\('Restore…'\\)/s", $view));
-check('...and the upload form, showing the off line instead', (bool) preg_match(
-    "/<\\?php if \\(\\\$noWeb\\) \\{ \\?>\\s*<p[^>]*><\\?php echo osc_esc_html\\(\\\$offLine\\); \\?><\\/p>\\s*<\\?php \\} else \\{ \\?>.*?backup_upload.*?<\\?php \\} \\?>\\s*<\\?php osc_admin_section_close\\(\\); \\?>/s",
-    $view
-));
-check('...in the owner\'s words', strpos($view, "__('Restore is turned off on this site. Use the command line.')") !== false);
-
-harness_section('Bucket backups');
-
-$download = $body('backupDownload');
-$bucketDl = $body('bucketDownload');
-$token    = strpos($download, 'osc_csrf_check()');
-$branch   = strpos($download, '$this->bucketDownload($store, $name)');
-check('a bucket download is taken after the demo refusal and the token', $token !== false && $branch !== false && $token < $branch);
-check('...and sends the browser on with a redirect', (bool) preg_match('/\$link\s*=\s*\$bucket !== null \? \$store->bucketLink\(\$bucket, \$name\) : \'\';.*\$this->redirectTo\(\$link, 303\);/s', $bucketDl));
-check('...that is not cached and sends no referrer', strpos($bucketDl, "header('Cache-Control: no-store')") !== false
-    && strpos($bucketDl, "header('Referrer-Policy: no-referrer')") !== false);
-check('...and writes nothing into a page', !preg_match('/\becho\b|print|_exportVariableToView|osc_add_flash_(ok|info)/', $bucketDl));
-pin('the link is made in one place only', 1, substr_count($controller, 'bucketLink('));
-foreach (array('bucketLink', 'downloadUrl', 'presign', 'X-Amz') as $needle) {
-    check("the page never makes a link: no $needle in the view", stripos($view, $needle) === false);
-}
-check('the page learns only the label, the warning and whether the bucket could be read', (bool) preg_match(
-    "/'backup_bucket', \\\$bucket !== null \\? array\\(\\s*'label'\\s*=> BackupBucket::label\\(\\),\\s*'exposed'\\s*=> BackupBucket::exposed\\(\\),\\s*'readable' => \\\$bucketRows !== null,\\s*\\) : null\\)/",
-    $controller
-));
-check('a bucket row downloads by posting its name, not by a link', strpos($view, "\$postButton('backup_download', __('Download'), \$names(\$row))") !== false
-    && strpos($view, "'from' => 'bucket'") !== false);
-check('a bucket that timed out gets the quiet line, anything else the connection line', (bool) preg_match(
-    "/BackupBucket::listFailure\\(\\) === 'timeout'\\s*\\? __\\('The bucket did not answer; its backups are not listed right now.'\\)\\s*: __\\('The bucket could not be read/",
-    $view
-));
-check('...shown escaped', strpos($view, "<?php echo osc_esc_html(BackupBucket::listFailure() === 'timeout'") !== false);
-check('an open bucket and a plain http endpoint are warned about in the verdict', strpos($view, 'if ($open) {') !== false
-    && strpos($view, 'if ($plain) {') !== false
-    && strpos($view, 'if ($open) {') < strpos($view, 'osc_admin_verdict($issues);'));
-$delete = $body('backup_delete');
-check('a bucket delete comes after the token', strpos($delete, 'osc_csrf_check()') < strpos($delete, 'bucketDelete('));
-check('...and deletes nothing here when no bucket is set', strpos($delete, "\$bucket === false ? BackupStore::site()->delete(\$name) : \$bucket !== null && BackupStore::site()->bucketDelete(\$bucket, \$name)") !== false);
-check('a bucket restore goes through the same password check, the one startRestore call', (bool) preg_match('/BackupService::startRestore\(\s*\$name,.*?\$fromBucket\s*\);/s', $restore));
-check('...and a refusal reopens the bucket dialog', strpos($restore, "(\$fromBucket ? '&from=bucket' : '')") !== false);
-check('the Where column says Bucket for a bucket backup', strpos($view, "=== 'bucket' ? __('Bucket') : __('Server')") !== false);
-check('the public photo bucket warning is part of the one verdict', (bool) preg_match("/\\\$issues\\[\\] = array\\(\\s*'tone'\\s*=> 'warning',\\s*'text'\\s*=> __\\('Your photo bucket is public\\./", $view)
-    && substr_count($view, 'osc_admin_verdict(') === 1);
 
 $nginx = (string) file_get_contents(ABS_PATH . '.docker/prod/nginx.conf');
 check('the production nginx closes the downloads folder', (bool) preg_match('#location \^~ /oc-content/downloads/ \{\s*deny all;#', $nginx));

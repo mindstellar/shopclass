@@ -9,19 +9,25 @@
  */
 
 /**
- * The help under the "Require a CAPTCHA" boxes names the menu path that exists. A source
- * scan: the text is a literal in the screen declarations.
- * Usage: php tests/unit/admin/admin-captcha-help.php
+ * The help under the "Require a CAPTCHA" boxes names the menu path that exists.
+ * DB-free.  Usage: php tests/unit/admin/admin-captcha-help.php
  */
 
-define('ABS_PATH', dirname(__DIR__, 3) . '/');
+define('OC_ADMIN', true);
 
+require_once __DIR__ . '/../../lib/boot.php';
 require_once __DIR__ . '/../../lib/harness.php';
 
+use mindstellar\admin\form\CommentSettingsScreen;
+use mindstellar\admin\form\KeywordBlockSettingsScreen;
+use mindstellar\admin\ui\SettingsForm;
+
 harness_section('captcha help');
-foreach (['KeywordBlockSettingsScreen', 'CommentSettingsScreen'] as $screen) {
-    $src = (string) file_get_contents(ABS_PATH . 'oc-includes/classes/admin/form/' . $screen . '.php');
-    check($screen . ' points at Spam and bots, Captcha', str_contains($src, 'osc_admin_captcha_settings_path()'));
-    check($screen . ' no longer names a menu entry that does not exist', !str_contains($src, 'reCAPTCHA/Turnstile'));
+foreach (array(KeywordBlockSettingsScreen::class, CommentSettingsScreen::class) as $screen) {
+    $vars  = $screen::formVars();
+    $html  = html_of(static fn () => SettingsForm::render(osc_settings_page($vars['id']), $vars['values'], $vars));
+    $short = substr($screen, strrpos($screen, '\\') + 1);
+    check($short . ' points at Spam and bots, Captcha', str_contains($html, 'configured under ' . osc_esc_html(osc_admin_captcha_settings_path()) . ';'));
+    check($short . ' no longer names a menu entry that does not exist', str_contains($html, 'Require a CAPTCHA') && !str_contains($html, 'reCAPTCHA/Turnstile'));
 }
 exit(harness_result());

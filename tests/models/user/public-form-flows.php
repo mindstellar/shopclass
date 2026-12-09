@@ -19,6 +19,13 @@
 require_once __DIR__ . '/../../lib/boot.php';
 require_once __DIR__ . '/../../lib/scratchdb.php';
 require_once __DIR__ . '/../../lib/harness.php';
+require_once __DIR__ . '/../../lib/stops-at-redirect.php';
+require_once __DIR__ . '/../../lib/api-admin-kit.php';
+
+// A controller redirect exits once an earlier file swapped the shared session or defined IS_AJAX.
+if (api_admin_isolated(__FILE__)) {
+    return;
+}
 
 use mindstellar\exception\InvalidException;
 use mindstellar\listing\ListingMailService;
@@ -57,7 +64,6 @@ ob_start();
 UserForm::email_login_text();
 check('and is empty with nothing kept', !str_contains((string) ob_get_clean(), 'kept@example.test'));
 
-$dir = dirname(__DIR__, 3) . '/oc-includes/osclass/classes/controller/';
 $login = new class () extends CWebLogin {
     public array $sent = array();
 
@@ -76,7 +82,48 @@ $bounce->setAccessible(true);
 $bounce->invoke($login, 'https://example.test/login', 'typed@example.test');
 pin('a bounce keeps the typed e-mail and goes back', array('typed@example.test', array('https://example.test/login')), array(Session::getInstance()->_getForm('email'), $login->sent));
 Session::getInstance()->_setForm('email', '');
-check('every login bounce goes through the keeping redirect', substr_count(harness_method_source($dir . 'CWebLogin.php', 'loginPost'), '$this->redirectTo($back)') === 0);
+Preference::getInstance()->set('enabled_users', '1');
+$pass = password_hash('Right-pass-1', PASSWORD_BCRYPT, array('cost' => BCRYPT_COST));
+seed_user($admin, 'waiting', 'waiting@example.test', 0);
+seed_user($admin, 'held', 'held@example.test', 1, 0);
+seed_user($admin, 'gone', 'gone@example.test');
+foreach (array('waiting', 'held', 'gone') as $name) {
+    $admin->query('UPDATE ' . DB_TABLE_PREFIX . "t_user SET s_password = '" . $admin->real_escape_string($pass) . "' WHERE s_username = '$name'");
+}
+// A listener that suspends the account after the sign-in check passed.
+$suspend = static function () use ($admin): void {
+    if (Params::getParamString('email') === 'gone@example.test') {
+        $admin->query('UPDATE ' . DB_TABLE_PREFIX . "t_user SET b_enabled = 0 WHERE s_username = 'gone'");
+        scratchdb_forget_cache();
+    }
+};
+osc_add_hook('before_login', $suspend);
+/** Where a refused sign-in went and the e-mail the form shows again. */
+$refusedLogin = static function (string $email, string $password): array {
+    Session::getInstance()->_setForm('email', '');
+    $_GET     = array('page' => 'login', 'action' => 'login_post');
+    $_POST    = array('email' => $email, 'password' => $password) + test_csrf_fields();
+    $_REQUEST = $_POST + $_GET;
+    Params::init();
+    $sent = test_request(static fn () => (new class () extends CWebLogin {
+        use StopsAtRedirect;
+    })->doModel(), 'pubMessages');
+
+    return array($sent['redirect'], Session::getInstance()->_getForm('email'));
+};
+$bounces = array();
+$wanted  = array();
+foreach (array('no password' => array('waiting@example.test', ''), 'wrong password' => array('waiting@example.test', 'wrong'),
+    'unconfirmed' => array('waiting@example.test', 'Right-pass-1'), 'suspended' => array('held@example.test', 'Right-pass-1'),
+    'suspended while signing in' => array('gone@example.test', 'Right-pass-1')) as $case => [$email, $password]) {
+    $bounces[$case] = $refusedLogin($email, $password);
+    $wanted[$case]  = array(osc_user_login_url(), $email);
+}
+pin('every login bounce goes through the keeping redirect', $wanted, $bounces);
+osc_remove_hook('before_login', $suspend);
+Session::getInstance()->_setForm('email', '');
+$_GET = $_POST = $_REQUEST = array();
+Params::init();
 
 harness_section('a refused add keeps what was typed');
 // The admin Add user form has no user, so it hands the fields an empty string.

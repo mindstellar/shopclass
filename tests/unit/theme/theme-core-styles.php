@@ -82,9 +82,32 @@ check('true for a feature declared false, which get() cannot tell apart', $suppo
 $supports->reset();
 
 harness_section('Old billing class names keep their style');
-$fallbackSheet = (string) file_get_contents(dirname(__DIR__, 3) . '/oc-includes/osclass/gui/page-style.php');
-foreach (array('oe-panel' => 'oe-bill-card', 'oe-btn--primary' => 'oe-bill-btn', 'oe-empty' => 'oe-bill-empty', 'oe-pager' => 'oe-bill-pager', 'oe-num' => 'oe-bill-num') as $shared => $old) {
-    check(".{$old} sits beside .{$shared} in core's fallback sheet", preg_match('/\\.' . preg_quote($shared, '/') . '\\b[^{]*\\.' . preg_quote($old, '/') . '\\b[^{]*\\{/', $fallbackSheet) === 1);
+
+$chrome = test_browser();
+if ($chrome === '') {
+    if ((string) getenv('CI') !== '') {
+        check('a browser is available', false, 'no Chrome or Chromium');
+    }
+    echo "  (skipped: no Chrome or Chromium)\n";
+} else {
+    // Core's own fallback sheet as the page prints it, then each old name beside the shared one in the browser.
+    $pairs = array('oe-panel' => 'oe-bill-card', 'oe-btn--primary' => 'oe-bill-btn', 'oe-empty' => 'oe-bill-empty', 'oe-pager' => 'oe-bill-pager', 'oe-num' => 'oe-bill-num');
+    $dir   = test_temp_dir('chrome-core-styles');
+    file_put_contents($dir . 'page.html', $run('bare:out:page') . '<pre id="osc-out"></pre><script>'
+        . 'var out = {};'
+        . 'var pairs = ' . json_encode($pairs) . ';'
+        . 'var style = function (cls) { var el = document.createElement("div"); el.className = cls; document.body.appendChild(el);'
+        . ' var cs = getComputedStyle(el), o = {}; for (var i = 0; i < cs.length; i++) { o[cs[i]] = cs.getPropertyValue(cs[i]); } return o; };'
+        . 'Object.keys(pairs).forEach(function (shared) { var a = style(shared), b = style(pairs[shared]); var diff = [];'
+        . ' Object.keys(a).forEach(function (k) { if (a[k] !== b[k]) { diff.push(k); } }); var none = style("oe-no-such-class"), moved = 0; Object.keys(a).forEach(function (k) { if (a[k] !== none[k]) { moved++; } }); out[shared] = { moved: moved, diff: diff }; });'
+        . 'document.getElementById("osc-out").textContent = JSON.stringify(out);</script>');
+    $reading = (string) shell_exec(escapeshellarg($chrome) . ' --headless=new --disable-gpu --no-sandbox --allow-file-access-from-files --virtual-time-budget=3000'
+        . ' --user-data-dir=' . escapeshellarg($dir . 'profile') . ' --dump-dom ' . escapeshellarg('file://' . $dir . 'page.html') . ' 2>/dev/null');
+    $read = preg_match('~<pre id="osc-out">(.*?)</pre>~s', $reading, $m) === 1 ? json_decode(html_entity_decode($m[1]), true) : null;
+    check('the browser read back the styles', is_array($read), substr($reading, 0, 300));
+    foreach ($pairs as $shared => $old) {
+        check(".{$old} looks like .{$shared}, which core styles", is_array($read) && ($read[$shared]['diff'] ?? array('?')) === array() && ($read[$shared]['moved'] ?? 0) > 0, json_encode($read[$shared] ?? null));
+    }
 }
 
 exit(harness_result());

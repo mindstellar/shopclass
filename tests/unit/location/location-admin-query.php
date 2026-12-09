@@ -569,13 +569,18 @@ check('the dry run counted a new region and new cities', $report['regions']['ins
 pin('the dry run wrote nothing: counts and checksums unchanged', $before, $snapshot());
 
 /* ---------------------------------------------------------------------------
- * The AJAX endpoints (source scan: the controller needs a live admin session).
+ * The AJAX endpoints.
  * ------------------------------------------------------------------------ */
 
-harness_section('CAdminAjax wiring (source scan)');
+harness_section('CAdminAjax wiring');
 
-$ajax = (string) file_get_contents(ABS_PATH . 'oc-includes/osclass/classes/controller/admin/ajax/CAdminAjax.php');
-check('CAdminAjax requires an admin session', preg_match('/class\s+CAdminAjax\s+extends\s+AdminSecBaseModel\b/', $ajax) === 1);
+require_once __DIR__ . '/../../lib/stops-at-redirect.php';
+$guest = test_admin_request(static function (): void {
+    (new class () extends CAdminAjax {
+        use StopsAtRedirect;
+    })->doModel();
+}, 'ajax', 'location_search', array('q' => 'a'));
+check('CAdminAjax requires an admin session', str_contains($guest['redirect'], 'page=login') && $guest['html'] === '', json_encode($guest));
 foreach (array('location_search', 'location_record') as $action) {
     $route = \mindstellar\admin\ajax\AjaxRegistry::route($action);
     check("$action is routed", $route !== null && $route['handler'] === \mindstellar\admin\ajax\LocationAjax::class);

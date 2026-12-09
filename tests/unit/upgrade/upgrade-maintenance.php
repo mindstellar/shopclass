@@ -71,6 +71,7 @@ function upgrade_maintenance_run(bool $fail, int $port, string $site): array
     };
     $package->fail = $fail;
     $error         = '';
+    unset($GLOBALS['osc_page_cache_purge']);
     try {
         (new Upgrade($package))->doUpgrade();
     } catch (RuntimeException $e) {
@@ -86,6 +87,7 @@ list($during, $error) = upgrade_maintenance_run(false, $port, $site);
 pin('the update ran', array('', 'new'), array($error, file_get_contents($site . '/index.php')));
 pin('...with the site closed for everyone meanwhile', OSC_MAINTENANCE_UPGRADE_MARKER, $during);
 pin('...and maintenance is still on after, with the owner\'s file', 'Back at noon', @file_get_contents($flag));
+pin('...and the page cache is purged once', array('upgrade'), $GLOBALS['osc_page_cache_purge'] ?? array());
 
 harness_section('an empty maintenance file is put back too');
 file_put_contents($flag, '');
@@ -102,6 +104,7 @@ harness_section('a failed update');
 file_put_contents($flag, 'Back at noon');
 list(, $error) = upgrade_maintenance_run(true, $port, $site);
 pin('the error is passed on', 'the last step failed', $error);
+pin('...and the page cache is purged all the same', array('upgrade'), $GLOBALS['osc_page_cache_purge'] ?? array());
 pin('maintenance stays on with the owner\'s file', 'Back at noon', @file_get_contents($flag));
 @unlink($flag);
 upgrade_maintenance_run(true, $port, $site);

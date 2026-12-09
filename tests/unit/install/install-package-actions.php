@@ -86,10 +86,10 @@ Params::setParam('install_nonce', 'wrong');
 check('a wrong nonce is refused', install_ajax_allowed() === false);
 Params::setParam('install_nonce', 'n1');
 check('the nonce and the database step pass', install_ajax_allowed() === true);
-$loc = (string) file_get_contents(LIB_PATH . 'osclass/install-location.php');
-check('install-location.php checks the guard before any unit runs', strpos($loc, 'install_ajax_allowed()') !== false
-    && strpos($loc, 'install_ajax_allowed()') < (int) strpos($loc, 'install_run_unit('));
-check('shop steps run through the unit dispatcher', strpos((string) file_get_contents(LIB_PATH . 'osclass/install-functions.php'), "install_shop_step(\$action, Params::getParamString('type')") !== false);
+$choose('classifieds', array());
+Params::setParam('type', 'theme');
+Params::setParam('slug', 'aisle');
+pin('the unit dispatcher hands a package step to the shop steps', array('status' => false, 'message' => 'This package was not chosen for this site.'), install_run_unit('install_package'));
 
 harness_section('one sequence');
 [$setup] = $make();

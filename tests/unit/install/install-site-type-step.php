@@ -176,8 +176,10 @@ foreach (array('Needs internet. You can switch to shop mode later in the admin.'
 }
 
 harness_section('shared check row');
-$stSrc = (string) file_get_contents(LIB_PATH . 'osclass/installer/gui/install-site-type.php');
-check('the addon box uses the helper', !str_contains($stSrc, '<label class="ins-check"') && str_contains($stSrc, 'install_check('));
+$shipping = html_of(static fn () => install_check(array(
+    'id' => 'ins-plugin-shipping', 'name' => 'shop_plugins[]', 'value' => 'shipping', 'title' => 'Shipping <b>', 'help' => 'Rates by zone and weight', 'checked' => true,
+)));
+pin('the addon box is the shared check row', 1, substr_count($render($online), $shipping));
 check('the addon box keeps its name and value', str_contains($box($render($online, array('plugins' => array('shipping'))), 'shipping'), 'name="shop_plugins[]" value="shipping" checked="checked"'));
 $guiFiles = glob(LIB_PATH . 'osclass/installer/gui/*.php') ?: array();
 $byHand   = array_filter($guiFiles, static fn (string $f): bool => basename($f) !== 'fields.php' && str_contains((string) file_get_contents($f), 'label class="ins-check"'));

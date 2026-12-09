@@ -26,6 +26,7 @@ function drive_form(string $chrome, string $hash): ?array
     $js      = ABS_PATH . 'oc-admin/themes/modern/js/';
     $scripts = '';
     foreach (array('variants.js', 'editor.js') as $file) {
+        // Runs: both scripts in the browser page below.
         $scripts .= '<script>' . file_get_contents($js . $file) . '</script>';
     }
     $page = (string) file_get_contents(__DIR__ . '/../../fixtures/item-form.html');

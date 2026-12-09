@@ -22,6 +22,7 @@ require_once __DIR__ . '/../../lib/api-doubles.php';
 if (api_admin_isolated(__FILE__)) {
     return;
 }
+require_once __DIR__ . '/../../lib/stops-at-redirect.php';
 
 $lwRoot = test_temp_dir('api-writes');
 mkdir($lwRoot . 'stage');
@@ -942,14 +943,46 @@ pin('ending a sign-in revokes its refresh family', array(true, 0), array(
     $page->end($sue, $family), (int) $admin->query("SELECT COUNT(*) FROM {$p}t_api_credential WHERE s_family = '" . $admin->real_escape_string($family) . "' AND dt_revoked IS NULL")->fetch_row()[0],
 ));
 check('an unknown session is refused', !($page->end($sue, 'nope')));
-$settings = new ApiSettings(true, userKeys: true);
-$web      = (string) file_get_contents(ABS_PATH . 'oc-includes/osclass/classes/controller/CWebUser.php');
-$postCase = array(harness_method_source(ABS_PATH . 'oc-includes/osclass/classes/controller/CWebUser.php', 'apiAccessPagePost'));
-check('the page\'s POST checks the CSRF token', isset($postCase[0]) && str_contains($postCase[0], 'osc_csrf_check()'));
-preg_match('/private function apiAccessPost\(.*?\n    }\n/s', $web, $postMethod);
-check('the key page does nothing while the API is off', isset($postMethod[0]) && str_contains($postMethod[0], 'if (!osc_api_enabled())'));
-$partial = (string) file_get_contents(ABS_PATH . 'oc-includes/osclass/gui/account/user-api_access-content.php');
-pin('every form on the page posts the CSRF token', substr_count($partial, '<form'), substr_count($partial, 'osc_csrf_token_form()'));
 check('no session was started', session_status() !== PHP_SESSION_ACTIVE);
+
+$keyCount = static fn (): int => (int) $admin->query("SELECT COUNT(*) FROM {$p}t_api_credential WHERE fk_i_user_id = $sue AND dt_revoked IS NULL")->fetch_row()[0];
+$apiSite  = static function (string $on): void {
+    osc_set_preference('api_enabled', $on, ApiSettings::SECTION);
+    osc_set_preference('api_user_keys', '1', ApiSettings::SECTION);
+    scratchdb_forget_cache();
+    osc_reset_preferences();
+};
+/** One post of the key page as Sue: where it went, and her live keys after. */
+$keyPage = static function (array $fields, bool $token = true) use ($keyCount): array {
+    $sent = test_public_request(static fn () => (new class () extends CWebUser {
+        use StopsAtRedirect;
+
+        public function doView($file)
+        {
+        }
+    })->doModel(), array('page' => 'user', 'action' => 'api_access_post'), $fields, $token ? 'good' : 'bad');
+
+    return array($sent['messages'], $keyCount());
+};
+$newKey = array('do' => 'create', 'password' => 'open sesame', 'name' => 'Web key', 'scopes' => array('listings:read'), 'expires' => date('Y-m-d', time() + 86400 * 30));
+test_sign_in_user($userRow);
+$apiSite('1');
+$keys = $keyCount();
+pin('the page\'s POST checks the CSRF token', array(array('error:' . _m('Invalid CSRF token.')), $keys), $keyPage($newKey, false));
+check('fixture: with the token it makes the key', $keyPage($newKey)[1] === $keys + 1);
+$apiSite('0');
+pin('the key page does nothing while the API is off', array(array(), $keys + 1), $keyPage($newKey));
+$apiSite('1');
+$access = \mindstellar\apikey\ApiAccess::site()->accountAccess();
+foreach (array('api_sessions' => $access->sessions($sue), 'api_user_keys' => true, 'api_key_scopes' => $access->keyScopes($sue), 'api_new_key' => '') as $name => $value) {
+    View::getInstance()->_exportVariableToView($name, $value);
+}
+require_once ABS_PATH . 'oc-includes/osclass/gui/page-fn.php';
+$html = (new \mindstellar\security\Csrf())->replaceForms(html_of(static fn () => require ABS_PATH . 'oc-includes/osclass/gui/account/user-api_access-content.php'));
+preg_match_all('~<form\b.*?</form>~s', $html, $forms);
+pin('every form on the page posts the CSRF token', array(true, array()), array(
+    count($forms[0]) > 1, array_filter($forms[0], static fn (string $form): bool => preg_match('/name=[\'"]CSRFToken[\'"]/', $form) !== 1),
+));
+test_sign_in_user(null);
 
 exit(harness_result());

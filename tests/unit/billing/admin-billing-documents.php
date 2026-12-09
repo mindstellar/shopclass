@@ -204,9 +204,7 @@ harness_section('the token and the method');
 $c = $order();
 $page = drive('order_refund_part', ['id' => $c->getId(), 'amount' => '5'], [], false);
 pin('a refund without a token is refused', [['error:Probable invalid request.'], []], [$page['messages'], $notes($c->getId())]);
-$_SERVER['REQUEST_METHOD'] = 'GET';
-$page = drive('order_refund_part', ['id' => $c->getId(), 'amount' => '5']);
-$_SERVER['REQUEST_METHOD'] = 'POST';
+$page = drive('order_refund_part', ['id' => $c->getId(), 'amount' => '5'], method: 'GET');
 pin('so is one that is not a POST', [osc_admin_billing_order_url($c->getId()), []], [$page['redirect'], $notes($c->getId())]);
 
 harness_section('the Invoices list');

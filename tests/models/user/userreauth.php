@@ -21,6 +21,13 @@
 require_once __DIR__ . '/../../lib/boot.php';
 require_once __DIR__ . '/../../lib/scratchdb.php';
 require_once __DIR__ . '/../../lib/harness.php';
+require_once __DIR__ . '/../../lib/stops-at-redirect.php';
+require_once __DIR__ . '/../../lib/api-admin-kit.php';
+
+// A controller redirect exits once an earlier file swapped the shared session or defined IS_AJAX.
+if (api_admin_isolated(__FILE__)) {
+    return;
+}
 
 use mindstellar\auth\Reauth;
 use mindstellar\security\LoginThrottle;
@@ -64,21 +71,45 @@ check('which is a refusal, not an error', Reauth::verify($row(), $read) !== '');
 $_POST = [];
 Params::init();
 
-$cases  = [
-    'change_password_post' => harness_method_source(ABS_PATH . 'oc-includes/osclass/classes/controller/CWebUser.php', 'changePasswordPost'),
-    'sign_out_all_post'    => harness_method_source(ABS_PATH . 'oc-includes/osclass/classes/controller/CWebUser.php', 'signOutAllPost'),
+harness_section('The two account forms');
+
+Preference::getInstance()->set('enabled_users', '1');
+test_sign_in_user($row());
+$stamp = static fn (): int => (int) $row()['i_auth_stamp'];
+/** One post to the account page as Uma: the flash messages and what changed. */
+$post = static function (string $action, array $fields, bool $token = true) use ($row, $stamp, $failures): array {
+    $before = $row()['s_password'];
+    $sent   = test_public_request(static fn () => (new class () extends CWebUser {
+        use StopsAtRedirect;
+    })->doModel(), ['page' => 'user', 'action' => $action], $fields, $token ? 'good' : 'bad');
+
+    return [$sent['messages'], $failures(), $row()['s_password'] !== $before, $stamp()];
+};
+$cases = [
+    'change_password_post' => ['new_password' => 'new-password', 'new_password2' => 'new-password'],
+    'sign_out_all_post'    => [],
 ];
-$change = $cases['change_password_post'];
-foreach ($cases as $case => $code) {
-    check("$case checks the CSRF token first", str_contains($code, 'osc_csrf_check();')
-        && strpos($code, 'osc_csrf_check();') < strpos($code, "Params::getParamString('password', false, false)"));
-    check("$case reads the passwords as strings", str_contains($code, "Params::getParamString('password', false, false)")
-        && !preg_match("/Params::getParam\\('(password|new_password2?)'/", $code));
-    check("$case checks the password through Reauth", (str_contains($code, 'Reauth::verify(') || str_contains($code, '(new AccountService())->changePassword('))
-        && !str_contains($code, 'osc_verify_password('));
+$csrf    = 'error:' . _m('Invalid CSRF token.');
+$refused = 'error:' . _m("Current password doesn't match");
+foreach ($cases as $case => $more) {
+    $reset();
+    pin("$case checks the CSRF token first", [[$csrf], 0, false, 0], $post($case, ['password' => 'wrong'] + $more, false));
+    $reset();
+    $blank = $case === 'change_password_post' ? 'warning:' . _m('Password cannot be blank') : $refused;
+    [$messages, , $changed, $stamped] = $post($case, ['password' => ['right-password']] + $more);
+    pin("$case reads the passwords as strings", [[$blank], false, 0], [$messages, $changed, $stamped]);
+    $reset();
+    pin("$case checks the password through Reauth", [[$refused], 1, false, 0], $post($case, ['password' => 'wrong'] + $more));
 }
-check('change_password_post reads the new passwords as strings too', str_contains($change, "Params::getParamString('new_password', false, false)")
-    && str_contains($change, "Params::getParamString('new_password2', false, false)"));
+$reset();
+$blank = [['warning:' . _m('Password cannot be blank')], 0, false, 0];
+pin('change_password_post reads the new passwords as strings too', [$blank, $blank], [
+    $post('change_password_post', ['password' => 'right-password', 'new_password' => ['new-password'], 'new_password2' => 'new-password']),
+    $post('change_password_post', ['password' => 'right-password', 'new_password' => 'new-password', 'new_password2' => ['new-password']]),
+]);
+test_sign_in_user(null);
+$_GET = $_POST = $_REQUEST = [];
+Params::init();
 
 harness_section('The limit');
 

@@ -426,13 +426,6 @@ emits('a list stays a list', $byValueHtml, 'data-osc-depends-value="[&quot;text&
 emits('an ampersand reaches the attribute as a JSON escape', $byValueHtml, 'data-osc-depends-value="[&quot;a\\u0026b&quot;]"');
 pin('every value row carries one, and no on/off row does', 8, substr_count($byValueHtml, 'data-osc-depends-value='));
 
-$sharedScript = (string)file_get_contents(ABS_PATH . 'oc-admin/themes/modern/js/ui-osc.js');
-// The needles below live inside oscSyncDepends and its two helpers, which is a function
-// nothing calls unless these registrations exist -- dead code that reads exactly like
-// working code, and leaves every dependent row on screen and required for ever.
-preg_match_all('/document\\.addEventListener\\(\\s*\'([A-Za-z]+)\'[\\s\\S]{0,200}?oscSyncDepends/', $sharedScript, $m);
-pin('the sync runs at load and on every edit', array('DOMContentLoaded', 'change', 'input'), $m[1]);
-
 harness_section('the shared script, driven in a browser');
 
 // Source greps cannot tell a script that runs from one that is merely present, and the
@@ -739,17 +732,12 @@ $pageTabs = (string)ob_get_clean();
 ob_start();
 FieldForm::multiLangTitle(null);
 $fieldTabs = (string)ob_get_clean();
+View::getInstance()->_exportVariableToView('email', array('pk_i_id' => 1, 's_internal_name' => 'email_test', 'locale' => array()));
+$emailForm = html_of(static fn () => osc_current_admin_theme_path('emails/frm.php'));
 set_locales($locales);
 emits('a site-only language gets a tab on a page', $pageTabs, 'href="#fr_FR"');
 emits('a site-only language gets a tab on a custom field', $fieldTabs, 'href="#meta_fr_FR"');
-pin(
-    'the e-mail template form lists the website languages',
-    array(false, true),
-    array(
-        str_contains((string)file_get_contents(ABS_PATH . 'oc-admin/themes/modern/emails/frm.php'), 'osc_get_admin_locales'),
-        str_contains((string)file_get_contents(ABS_PATH . 'oc-admin/themes/modern/emails/frm.php'), 'siteLocales'),
-    )
-);
+emits('the e-mail template form lists the website languages', $emailForm, 'name="fr_FR#s_title"');
 
 $panelIds = array_merge(...array_map(static function ($widget) {
     return array_keys($widget['panels']);

@@ -21,6 +21,7 @@ declare(strict_types=1);
 require_once __DIR__ . '/../../lib/boot.php';
 require_once __DIR__ . '/../../lib/scratchdb.php';
 require_once __DIR__ . '/../../lib/harness.php';
+require_once __DIR__ . '/../../lib/stops-at-redirect.php';
 
 use mindstellar\auth\AdminPassword;
 use mindstellar\auth\AdminStore;
@@ -60,8 +61,19 @@ pin('an unknown id deletes nothing', 0, AdminStore::delete(['999']));
 pin('string ids from the request delete those rows', 2, AdminStore::delete(['6', '7']));
 pin('...and only those', [true, null, null], [$row(5) !== null, $row(6), $row(7)]);
 
-$controller = (string) file_get_contents(ABS_PATH . 'oc-includes/osclass/classes/controller/admin/CAdminAdmins.php');
-check('the Admins screen deletes through AdminStore::delete()', str_contains($controller, 'AdminStore::delete(') && !str_contains($controller, 'deleteBatch('));
+$admin->query("INSERT INTO $table (pk_i_id, s_name, s_username, s_password, s_email) VALUES (1, 'R', 'root', 'x', 'r@example.test'), (8, 'D', 'delta', 'x', 'd@example.test')");
+// The admin screens send an older stored version to the upgrade page.
+Preference::getInstance()->set('version', OSCLASS_VERSION);
+test_sign_in_admin(5);
+$screen = static fn (array $ids): array => test_admin_request(static fn () => (new class () extends CAdminAdmins {
+    use StopsAtRedirect;
+})->doModel(), 'admins', 'delete', ['id' => $ids])['messages'];
+pin('the Admins screen deletes through AdminStore::delete()', [['error:' . _m("The admin couldn't be deleted")], true, ['ok:' . _m('Admin deleted')], null], [
+    $screen([['x']]), $row(1) !== null, $screen(['8']), $row(8),
+]);
+test_sign_in_admin(0);
+$_GET = $_POST = $_REQUEST = [];
+Params::init();
 $login = (string) file_get_contents(ABS_PATH . 'oc-includes/osclass/classes/controller/admin/CAdminLogin.php');
 check('the sign-in screen writes t_admin only through the auth module', !str_contains($login, 'Admin::getInstance()->update('));
 

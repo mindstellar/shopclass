@@ -84,6 +84,8 @@ $sent = $svc->start($desk, 'Hello again', Actor::user($buyer, '10.0.0.1'));
 $svc->report($sent->conversationId(), 'spam', Actor::user($seller, '10.0.0.2'));
 $home  = 'http://localhost/oc-admin/index.php';
 $state = static fn (string $table, int $id): string => (string) $col("SELECT s_state FROM {$p}t_$table WHERE pk_i_id = $id");
+$admin->query("UPDATE {$p}t_user SET s_name = 'Bea <i>B</i>', s_email = 'bea+shop@example.test' WHERE pk_i_id = $buyer");
+$admin->query("UPDATE {$p}t_item_description SET s_title = 'Bike <b>new</b>' WHERE fk_i_item_id = $bike");
 
 harness_section('Held tab');
 $r = drive('');
@@ -91,8 +93,14 @@ check('it draws', $r['html'] !== '');
 check('it lists the message escaped', strpos($r['html'], 'Cheap &lt;b&gt;bike&lt;/b&gt;?') !== false && strpos($r['html'], '<b>bike</b>') === false);
 check('it links the sender to the user editor', strpos($r['html'], 'page=users&amp;action=edit&amp;id=' . $buyer) !== false);
 check('it links the listing to the admin editor', strpos($r['html'], 'page=items&amp;action=item_edit&amp;id=' . $bike) !== false);
-check('it offers Ban sender with the address', strpos($r['html'], 'action=create_ban_rule&amp;email=bea%40example.test') !== false);
+check('it offers Ban sender with the address', strpos($r['html'], 'action=create_ban_rule&amp;email=bea%2Bshop%40example.test') !== false);
+check('the sender name and the listing title are escaped', str_contains($r['html'], 'Bea &lt;i&gt;B&lt;/i&gt;') && str_contains($r['html'], 'Bike &lt;b&gt;new&lt;/b&gt;')
+    && !str_contains($r['html'], '<i>B</i>') && !str_contains($r['html'], '<b>new</b>'));
 check('both tabs carry a count', strpos($r['html'], 'Held') !== false && strpos($r['html'], 'Reported') !== false);
+$r = test_admin_request(static fn () => (new class () extends CAdminUsers {
+    use StopsAtRedirect;
+})->doModel(), 'users', 'create_ban_rule', array(), array('email' => 'bea+shop@example.test'));
+check('the new ban rule form takes the address from the link', str_contains($r['html'], 'value="bea+shop@example.test"'), substr($r['html'], 0, 200));
 
 harness_section('Reported tab and thread');
 $r = drive('reported');
@@ -101,6 +109,15 @@ $r = drive('thread', array('id' => $sent->conversationId()));
 check('the thread shows every message and the Close button', strpos($r['html'], 'Hello again') !== false && strpos($r['html'], 'closeModal') !== false);
 $r = drive('thread', array('id' => 999999));
 check('a missing thread flashes and goes back', $r['redirect'] !== '' && $r['messages'] !== array());
+
+harness_section('every change checks the token first');
+$before = $col("SELECT GROUP_CONCAT(s_state ORDER BY pk_i_id) FROM {$p}t_message") . '/' . $col("SELECT GROUP_CONCAT(s_state ORDER BY pk_i_id) FROM {$p}t_conversation");
+$changes = array('release_post' => $held->messageId(), 'remove_post' => $spare->messageId(), 'close_post' => $sent->conversationId(), 'clear_post' => $sent->conversationId(), 'release_post ' => 999999);
+foreach ($changes as $action => $id) {
+    $r = drive(trim($action), array('id' => $id), false);
+    pin(trim($action) . ($id === 999999 ? ' of a missing message' : '') . ' without a token is refused for it', array('error:Probable invalid request.'), $r['messages']);
+}
+pin('...and nothing changed', $before, $col("SELECT GROUP_CONCAT(s_state ORDER BY pk_i_id) FROM {$p}t_message") . '/' . $col("SELECT GROUP_CONCAT(s_state ORDER BY pk_i_id) FROM {$p}t_conversation"));
 
 harness_section('changes');
 $r = drive('release_post', array('id' => $held->messageId()));
@@ -142,6 +159,12 @@ $r = drive('settings');
 pin('a moderator is sent away from Settings', array('', 'http://localhost/oc-admin/'), array($r['html'], $r['redirect']));
 $r = drive('');
 check('and sees no Settings tab', strpos($r['html'], 'action=settings') === false);
+$menu = html_of(static function (): void {
+    $menu = new AdminMenu();
+    $menu->init();
+    $menu->renderAdminMenu();
+});
+check('the Messages entry is in a moderator\'s menu', str_contains($menu, '?page=messages'), $menu);
 test_sign_in_admin($boss);
 
 $r = drive('settings_post', array('message_max_links' => '9'), false);

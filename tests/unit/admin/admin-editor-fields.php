@@ -34,6 +34,7 @@
 define('OC_ADMIN', true);
 
 require_once __DIR__ . '/../../lib/editor-screens.php';
+require_once __DIR__ . '/../../lib/page-in-chrome.php';
 
 const EDITOR_DB = 'osc_admin_editor_fields';
 editor_database(EDITOR_DB);
@@ -70,13 +71,7 @@ function dom(string $screen): DOMXPath
         return $cache[$screen];
     }
 
-    $doc = new DOMDocument();
-    libxml_use_internal_errors(true);
-    $doc->loadHTML('<!DOCTYPE html><html><head><meta charset="utf-8"></head><body>'
-        . screen($screen) . '</body></html>');
-    libxml_clear_errors();
-
-    return $cache[$screen] = new DOMXPath($doc);
+    return $cache[$screen] = test_html_xpath(screen($screen));
 }
 
 /**
@@ -539,8 +534,21 @@ pin('item-add-shop-variants: a visible text box holds the row\'s class', array(1
 ));
 check('item-add-shop-variants: the rows have a Shipping class column',
     dom('item-add-shop-variants')->query('//table[contains(@class,"osc-variant-table")]//th[.="Shipping class"]')->length === 1);
-check('a row added in the browser gets the same box',
-    preg_match("/var FIELDS = \\[[^\\]]*'shippingClass'/", (string) file_get_contents(ABS_PATH . 'oc-admin/themes/modern/js/variants.js')) === 1);
+// In Chrome with variants.js: add the value M to the first option and generate the rows.
+$added = chrome_page_reading((string) preg_replace('~<script\b.*?</script>~s', '', screen('item-add-shop-variants')), array('variants.js'), <<<'JS'
+document.addEventListener('DOMContentLoaded', function () {
+    var editor = document.querySelector('[data-variant-editor]');
+    var input = editor.querySelector('[data-option] [data-chip-input]');
+    input.value = 'M';
+    input.dispatchEvent(new KeyboardEvent('keydown', {key: 'Enter', bubbles: true}));
+    editor.querySelector('[data-generate]').click();
+    var box = editor.querySelectorAll('[data-row]')[1].querySelector('input[data-field="shippingClass"]');
+    document.getElementById('osc-out').textContent = JSON.stringify(box ? [box.name, box.type, box.maxLength] : 'no box');
+});
+JS);
+if ($added !== null) {
+    pin('a row added in the browser gets the same box', array('product[variants][1][shippingClass]', 'text', 40), $added);
+}
 
 harness_section('page form: the Blocks card is a summary');
 

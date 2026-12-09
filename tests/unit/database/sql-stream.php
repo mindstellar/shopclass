@@ -57,6 +57,7 @@ pin('empty pieces and a lone 0 are skipped', array('SELECT 1'), $split(";;\n0;\n
 
 harness_section('Agrees with SqlScript on the schema file');
 
+// Runs: both splitters on the real schema file.
 $struct = (string) file_get_contents(ABS_PATH . 'oc-includes/osclass/installer/struct.sql');
 pin('struct.sql splits the same way', SqlScript::statements($struct), $split($struct));
 

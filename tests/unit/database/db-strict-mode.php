@@ -420,6 +420,7 @@ $importUnder = static function (\mindstellar\database\Connection $conn, string $
 };
 
 $freshConn = $strictConnection('osc_db_strict_fresh');
+// Runs: the schema is built with the strict modes on.
 pin(
     'struct.sql builds the whole schema with the strict modes on',
     '',
@@ -438,6 +439,7 @@ pin(
                 '%n%c', 'F j, Y', 1, 1)")
 );
 
+// Runs: the seed files are loaded with the strict modes on.
 pin(
     'basic_data.sql and pages.sql seed clean too',
     '',

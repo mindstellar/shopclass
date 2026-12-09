@@ -196,6 +196,7 @@ for (const ms of [0, 50, 100, 150]) { t.seek(ms); seen.push(drift(start)); }
 r.expandDrift = Math.max(...seen);
 await t.finish();
 r.back = [document.documentElement.getAttribute('data-osc-sidebar'), Math.round(t.box(listings).h) === Math.round(full)];
+r.saved = window.saved.map((url) => url.replace(/^.*[?&]action=save_sidebar_state&.*?(&state=\w+)$/, '$1'));
 JS);
 if ($r !== null) {
     pin('no script errors', array(), $r['errors'] ?? null);
@@ -216,6 +217,7 @@ if ($r !== null) {
     pin('it ends collapsed', 'collapsed', $r['turnedEnd'] ?? null);
     check('no icon moves while the rail expands', ($r['expandDrift'] ?? 99) <= 1, 'moved ' . ($r['expandDrift'] ?? '?') . 'px');
     pin('expanded again, with the open panel back at full height', array('expanded', true), $r['back'] ?? null);
+    pin('each click saves the state it leads to', array('&state=collapsed', '&state=expanded', '&state=collapsed', '&state=expanded'), $r['saved'] ?? null);
 }
 
 harness_section('reduced motion');

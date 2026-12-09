@@ -32,6 +32,14 @@ use mindstellar\settings\SettingsPageRegistry;
 $admin = api_admin_boot('osc_models_messaging_settings');
 scratchdb_pin_site_mode($admin, 'classifieds');
 
+// What a fresh install stores, read before the tables are emptied for the rest of the file.
+\mindstellar\database\Connection::getInstance()->executeScript(scratchdb_install_sql());
+$fresh = array();
+foreach (array('enabled_messaging', 'rewrite_messages', 'rewrite_messages_thread') as $name) {
+    $fresh[$name] = $admin->query('SELECT s_value FROM ' . DB_TABLE_PREFIX . "t_preference WHERE s_section = 'osclass' AND s_name = '$name'")->fetch_row()[0] ?? null;
+}
+scratchdb_truncate_all($admin);
+
 $set = static function (string $key, string $value): void {
     Preference::getInstance()->replace($key, $value);
     scratchdb_forget_cache();
@@ -40,10 +48,7 @@ $set = static function (string $key, string $value): void {
 
 harness_section('osc_messaging_enabled');
 $set('enabled_users', '1');
-check(
-    'a fresh install ships the switch off',
-    str_contains((string) file_get_contents(ABS_PATH . 'oc-includes/osclass/installer/basic_data.sql'), "('osclass', 'enabled_messaging', '0', 'BOOLEAN')")
-);
+pin('a fresh install ships the switch off', '0', $fresh['enabled_messaging']);
 pin('off when the preference is unset', false, osc_messaging_enabled());
 $set('enabled_messaging', '0');
 pin('off when the preference is 0', false, osc_messaging_enabled());
@@ -118,11 +123,7 @@ pin('it adds both paths', array('rewrite_messages' => 'user/messages', 'rewrite_
 $admin->query("UPDATE " . DB_TABLE_PREFIX . "t_preference SET s_value = 'inbox' WHERE s_name = 'rewrite_messages'");
 $run();
 pin('a re-run keeps an edited path', 'inbox', $prefs()['rewrite_messages']);
-check(
-    'a fresh install ships both paths',
-    str_contains((string) file_get_contents(ABS_PATH . 'oc-includes/osclass/installer/basic_data.sql'), "('osclass', 'rewrite_messages', 'user/messages', 'STRING')")
-        && str_contains((string) file_get_contents(ABS_PATH . 'oc-includes/osclass/installer/basic_data.sql'), "('osclass', 'rewrite_messages_thread', 'user/messages', 'STRING')")
-);
+pin('a fresh install ships both paths', array('user/messages', 'user/messages'), array($fresh['rewrite_messages'], $fresh['rewrite_messages_thread']));
 
 harness_section('limits');
 pin('send limit default', 30, ActionThrottle::DEFAULT_LIMITS['message_send'] ?? null);

@@ -10,7 +10,8 @@
 
 /**
  * Shop mode has no public user profile: the route answers 404 for everyone, the profile URL
- * helpers and the API link are empty, and the sitemap lists none. Classifieds mode is unchanged.
+ * helpers and the API link are empty. Classifieds mode is unchanged. The sitemap is in
+ * tests/models/user/sitemap-no-profile.php.
  * DB-free.  Usage: php tests/unit/user/shop-no-profile.php
  */
 
@@ -91,10 +92,6 @@ $mode('shop');
 pin('shop mode: the user link is empty', '', $links->user(7, 'ana'));
 $mode('classifieds');
 pin('classifieds mode: the user link', 'http://localhost/index.php?page=user&action=pub_profile&id=7', $links->user(7, 'ana'));
-
-harness_section('sitemap');
-$sitemap = harness_code_only((string) file_get_contents(ABS_PATH . 'oc-includes/osclass/classes/Sitemap.php'));
-check('the sitemap builds no profile url', !str_contains($sitemap, 'profile'));
 
 harness_section('API: GET users/{id} in shop mode');
 

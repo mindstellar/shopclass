@@ -18,6 +18,7 @@ define('WEB_PATH', 'https://shop.example.test/sub/');
 
 require_once __DIR__ . '/../../lib/api-boot.php';
 require_once __DIR__ . '/../../lib/test-clock.php';
+require_once __DIR__ . '/../../lib/builtin-server.php';
 
 use mindstellar\api\ApiCall;
 use mindstellar\api\auth\MemoisedRows;
@@ -226,10 +227,11 @@ pin('the site origin drops the subdirectory and default port', ['https://shop.ex
 check('a site with no usable base URL accepts nobody', !(new SiteOrigin(''))->matches($session(['Origin' => ''])));
 
 harness_section('guard 3: SameSite on the cookies this mode reads');
-$cookieSource  = (string) file_get_contents(ABS_PATH . 'oc-includes/osclass/classes/Cookie.php');
-$sessionSource = (string) file_get_contents(ABS_PATH . 'oc-includes/osclass/classes/Session.php');
-check('the sign-in cookie container is SameSite=Lax and HttpOnly', str_contains($cookieSource, "'samesite' => 'Lax'") && str_contains($cookieSource, "'httponly' => true"));
-check('the PHP session cookie is SameSite=Lax too', substr_count($sessionSource, "'samesite' => 'Lax'") >= 1);
+$setCookies = static fn (string $query): array => array_values(preg_grep('/^Set-Cookie:/i', test_builtin_get(__DIR__ . '/../../lib/session-cookie-child.php', $query)['headers']));
+$sign = $setCookies('do=container');
+check('the sign-in cookie container is SameSite=Lax and HttpOnly', count($sign) === 2 && count(preg_grep('/; HttpOnly; SameSite=Lax$/', $sign)) === 2);
+$phpSession = $setCookies('do=session');
+check('the PHP session cookie is SameSite=Lax and HttpOnly too', count($phpSession) === 1 && str_ends_with($phpSession[0], '; HttpOnly; SameSite=Lax'));
 $_COOKIE = [];
 $jar     = Cookie::getInstance();
 $jar->clear();

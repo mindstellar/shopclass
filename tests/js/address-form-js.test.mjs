@@ -3,6 +3,7 @@ import { readFileSync } from 'node:fs';
 import vm from 'node:vm';
 import assert from 'node:assert/strict';
 
+// Runs: the whole file in a vm below.
 const code = readFileSync(new URL('../../oc-includes/assets/osclass/address-form.js', import.meta.url), 'utf8');
 
 class El {
@@ -73,6 +74,7 @@ const REGIONS = { US: [{ pk_i_id: 1, s_name: 'Texas' }, { pk_i_id: 2, s_name: 'O
 
 function boot({ saved = '', country = 'US', fetchRows = REGIONS } = {}) {
   const form = new El('form');
+  form.setAttribute('data-address-form', '');
   const holder = new El('script');
   holder.textContent = JSON.stringify(FORMATS);
   holder.setAttribute('data-regions-url', '/ajax?countryId=');
@@ -93,7 +95,7 @@ function boot({ saved = '', country = 'US', fetchRows = REGIONS } = {}) {
   form.addEventListener('osc:address-country', (e) => events.push(e.detail));
   const doc = {
     getElementById: (id) => (id === 'osc-address-formats' ? holder : null),
-    querySelectorAll: () => [form],
+    querySelectorAll: (sel) => (form.match(sel) ? [form] : []),
     createElement: (t) => new El(t),
   };
   const ctx = {

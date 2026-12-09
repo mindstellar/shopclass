@@ -9,8 +9,9 @@
  */
 
 /**
- * System info > Database, listing filter index: the status line in its three states, the
- * Rebuild button's guards, and that queueing a rebuild twice leaves one pending job.
+ * System info > Database, listing filter index: the status line in its states, and that queueing
+ * a rebuild twice leaves one pending job. The screen and its post are
+ * tests/models/search/facet-rebuild-screen.php.
  *
  * Usage: php tests/unit/search/admin-facet-rebuild.php
  */
@@ -72,28 +73,6 @@ pin('values missing from a ready index ask for a rebuild', array('ready', '3 val
     'facet_ready' => true, 'facet_missing' => 3,
 )), array('state' => 1, 'note' => 1))));
 pin('a failed pack is not a failed build', 'missing', $status(array('facet_jobs' => array(array('type' => FacetIndex::JOB_PACK) + $failed)))['state']);
-check('the template prints the note through osc_esc_html()', str_contains((string) file_get_contents(ABS_PATH . 'oc-admin/themes/modern/tools/system-info/database.php'), "osc_esc_html(\$facet['note'])"));
-
-harness_section('Fresh install');
-
-$seed = (string) file_get_contents(ABS_PATH . 'oc-includes/osclass/installer/basic_data.sql');
-preg_match("/\\('osclass', 'facet_built_at', ([^,]+), 'STRING'\\)/", $seed, $built);
-check('a fresh install seeds the build time with the ready flag', str_contains($seed, "('osclass', 'facet_ready', '1', 'BOOLEAN')") && isset($built[1]));
-check('as a date, as markReady() writes it', isset($built[1]) && (bool) preg_match('/^\\d{4}-\\d\\d-\\d\\d \\d\\d:\\d\\d:\\d\\d$/', (string) $admin->query('SELECT ' . $built[1])->fetch_row()[0]));
-
-harness_section('Guards');
-
-$controller = (string) file_get_contents(ABS_PATH . 'oc-includes/osclass/classes/controller/admin/CAdminTools.php');
-$view       = (string) file_get_contents(ABS_PATH . 'oc-admin/themes/modern/tools/system-info/database.php');
-preg_match('/private function databasePost\(.*?\n    \}\n/s', $controller, $m);
-$post  = $m[0] ?? '';
-$at    = strpos($post, "Params::getParam('facet_rebuild')");
-$demo  = $at === false ? false : strpos($post, 'refuseOnDemo(', $at);
-$token = $at === false ? false : strpos($post, 'osc_csrf_check()', $at);
-$queue = $at === false ? false : strpos($post, "DatabaseTools::facetRebuild(\$env['pending'])", $at);
-check('facet_rebuild refuses on the demo, checks the token, then queues', $demo !== false && $token !== false && $queue !== false && $demo < $token && $token < $queue);
-check('the template prints the status through osc_esc_html()', strpos($view, "osc_esc_html(\$facet['text'])") !== false);
-check('the button asks first, then posts facet_rebuild', strpos($view, "'confirm' => '#db-facet-dialog'") !== false && strpos($view, "'facet_rebuild' => '1'") !== false);
 
 harness_section('Queueing');
 

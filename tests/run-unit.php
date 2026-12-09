@@ -77,7 +77,13 @@ $all = array_keys(test_files_pick_or_exit($files, $names, test_files($dir, 'mode
 test_sweep_temp_dirs();
 
 $start   = microtime(true);
-$queue   = array_merge(array_values(array_diff($all, RUN_ALONE)), array_values(array_intersect($all, RUN_ALONE)));
+// Slowest first, by the times the last run left in the system temp folder, so the end is not one long file.
+$timesFile = sys_get_temp_dir() . '/shopclass-unit-times.json';
+$times     = json_decode((string) @file_get_contents($timesFile), true);
+$times     = is_array($times) ? $times : array();
+$parallel  = array_values(array_diff($all, RUN_ALONE));
+usort($parallel, static fn (string $a, string $b): int => ($times[$b] ?? 0) <=> ($times[$a] ?? 0));
+$queue   = array_merge($parallel, array_values(array_intersect($all, RUN_ALONE)));
 $running = array();
 $failed  = array();
 $done    = 0;
@@ -111,7 +117,7 @@ while ($queue !== array() || $running !== array()) {
         $cmd  = array(PHP_BINARY, $files[$name]);
         $proc = proc_open($cmd, array(1 => array('pipe', 'w'), 2 => array('redirect', 1)), $pipes, dirname($dir));
         stream_set_blocking($pipes[1], false);
-        $running[$name] = array('proc' => $proc, 'pipe' => $pipes[1], 'out' => '', 'code' => null);
+        $running[$name] = array('proc' => $proc, 'pipe' => $pipes[1], 'out' => '', 'code' => null, 'at' => microtime(true));
     }
     foreach ($running as $name => &$p) {
         $p['out'] .= (string) stream_get_contents($p['pipe']);
@@ -123,6 +129,7 @@ while ($queue !== array() || $running !== array()) {
             $p['out'] .= (string) stream_get_contents($p['pipe']);
             fclose($p['pipe']);
             proc_close($p['proc']);
+            $times[$name] = round(microtime(true) - $p['at'], 2);
             $finish($name, $p, $p['code']);
             unset($running[$name]);
         }
@@ -131,6 +138,7 @@ while ($queue !== array() || $running !== array()) {
     usleep(20000);
 }
 
+@file_put_contents($timesFile, json_encode($times));
 foreach ($failed as $name => $out) {
     echo "\n########## $name ##########\n" . $out . "\n";
 }

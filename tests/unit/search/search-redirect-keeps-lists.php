@@ -15,28 +15,20 @@
  * DB-free.  Usage: php tests/unit/search/search-redirect-keeps-lists.php
  */
 
+require_once __DIR__ . '/../../lib/boot.php';
 require_once __DIR__ . '/../../lib/harness.php';
-
-$src  = file_get_contents(__DIR__ . '/../../../oc-includes/osclass/classes/controller/CWebSearch.php');
-$from = strpos($src, 'public static function carriesLists(array $params)');
-$to   = $from === false ? false : strpos($src, '/**', $from);
-if ($from === false || $to === false) {
-    fwrite(STDERR, "CWebSearch::carriesLists() not found\n");
-    exit(1);
-}
-eval('function carries_lists(array $params) ' . substr($src, strpos($src, '{', $from), $to - strpos($src, '{', $from)));
 
 harness_section('lists the friendly URL drops stop the redirect');
 
-pin('opt[Size][]', true, carries_lists(array('sCategory' => 'fashion', 'sale' => '1', 'opt' => array('Size' => array('M')))));
-pin('a plain list', true, carries_lists(array('option' => array('red', 'blue'))));
+pin('opt[Size][]', true, CWebSearch::carriesLists(array('sCategory' => 'fashion', 'sale' => '1', 'opt' => array('Size' => array('M')))));
+pin('a plain list', true, CWebSearch::carriesLists(array('option' => array('red', 'blue'))));
 
 harness_section('what the friendly URL carries still redirects');
 
-pin('plain values', false, carries_lists(array('sCategory' => 'fashion', 'sale' => '1')));
-pin('several categories', false, carries_lists(array('sCategory' => array('3', '4'))));
-pin('several sellers', false, carries_lists(array('sUser' => array('1', '2'))));
-pin('custom fields', false, carries_lists(array('meta' => array('5' => 'x'))));
-pin('an empty list', false, carries_lists(array('opt' => array())));
+pin('plain values', false, CWebSearch::carriesLists(array('sCategory' => 'fashion', 'sale' => '1')));
+pin('several categories', false, CWebSearch::carriesLists(array('sCategory' => array('3', '4'))));
+pin('several sellers', false, CWebSearch::carriesLists(array('sUser' => array('1', '2'))));
+pin('custom fields', false, CWebSearch::carriesLists(array('meta' => array('5' => 'x'))));
+pin('an empty list', false, CWebSearch::carriesLists(array('opt' => array())));
 
 exit(harness_result());

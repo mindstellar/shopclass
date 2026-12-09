@@ -1322,20 +1322,6 @@ pin('and sending the admin back to the page', osc_settings_page_url('prefs'), $d
 $driven = drive('prefs', array('s_name' => 'Without a token', 'CSRFName' => '', 'CSRFToken' => ''));
 pin('a save without a token is refused and writes nothing', array(array('error:Probable invalid request.'), 'Through the controller'), array($driven['messages'], Preference::getInstance()->get('s_name', 'prefs')));
 
-// The cheap extra: the guard has to be asked before the action switch, or the save has
-// already run by the time the answer arrives.
-$controller = file_get_contents(
-    ABS_PATH . 'oc-includes/osclass/classes/controller/admin/settings/CAdminSettingsCustom.php'
-);
-$asks     = strpos((string)$controller, 'StoreFactory::isTable(');
-$dispatch = strpos((string)$controller, 'switch ($this->action)');
-check('the one generic controller asks', $asks !== false, 'it does not consult the store at all');
-check(
-    'and asks before it dispatches a save',
-    $asks !== false && $dispatch !== false && $asks < $dispatch,
-    'the check is after the action switch, so the save has already run'
-);
-
 harness_section('the shared view carries no row key into the form');
 
 // The fix that must not be made: a hidden primary key here is a row number in the request,

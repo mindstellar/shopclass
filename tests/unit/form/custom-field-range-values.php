@@ -23,8 +23,6 @@
 require_once __DIR__ . '/../../lib/boot.php';
 require_once __DIR__ . '/../../lib/harness.php';
 
-// FieldForm pulls in the whole form stack; the resolver under test is static and needs none
-// of it, so the class is loaded without executing a render.
 require_once ABS_PATH . 'oc-includes/osclass/classes/form/FieldForm.php';
 
 $range = static function ($meta, $fieldId = 52): array {
@@ -76,12 +74,16 @@ pin('extra keys are dropped', array('from' => '1', 'to' => '2'), $range(array(52
 
 harness_section('the render path resolves both range types through it');
 
-$src = (string) file_get_contents(ABS_PATH . 'oc-includes/osclass/classes/form/FieldForm.php');
-check(
-    'a number on the search form and a date interval share one branch',
-    (bool) preg_match('/\$isRange\s*=\s*\$field\[\'e_type\'\]\s*===\s*\'DATEINTERVAL\'/', $src)
+Params::setParam('meta', array(52 => array('from' => '2.5', 'to' => '7.25'), 53 => array('from' => '2020-01-01', 'to' => '2020-02-01')));
+$field = static fn (int $id, string $type): array => array('pk_i_id' => $id, 'e_type' => $type, 's_name' => 'Year', 's_slug' => 'year' . $id, 's_options' => '', 'b_required' => 0, 's_meta' => '');
+$values = static fn (string $html, int $id): array => array(
+    preg_match('/name="meta\[' . $id . '\]\[from\]"[^>]*value="([^"]*)"/', $html, $from) === 1 ? $from[1] : null,
+    preg_match('/name="meta\[' . $id . '\]\[to\]"[^>]*value="([^"]*)"/', $html, $to) === 1 ? $to[1] : null,
 );
-check('the pair is read back from the request', strpos($src, 'self::rangeFromRequest($field[\'pk_i_id\'])') !== false);
-check('no int cast is left on a searched bound', strpos($src, "@(int)\$_meta[\$field['pk_i_id']]['from']") === false);
+pin('a number on the search form shows the pair that was searched, decimals kept', array('2.5', '7.25'), $values(html_of(static fn () => FieldForm::meta($field(52, 'NUMBER'), true)), 52));
+pin('a date interval on the search form does too', array('2020-01-01', '2020-02-01'), $values(html_of(static fn () => FieldForm::meta($field(53, 'DATEINTERVAL'), true)), 53));
+Params::setParam('meta', array(52 => array('from' => array('x'), 'to' => ' 5 ')));
+pin('...read through the same pair check, so a crafted bound shows empty', array('', '5'), $values(html_of(static fn () => FieldForm::meta($field(52, 'NUMBER'), true)), 52));
+check('a number on the listing form is one box, not a pair', !str_contains(html_of(static fn () => FieldForm::meta($field(52, 'NUMBER') + array('s_value' => '3'))), 'meta[52][from]'));
 
 exit(harness_result());

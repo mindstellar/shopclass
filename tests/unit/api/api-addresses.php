@@ -259,12 +259,6 @@ pin('into an empty book it becomes the default', [201, [['3 Gift Ln', true]], '3
 OrderStore::cancel((int) $r->body()['data']['id']);
 
 harness_section('personal data');
-// The test kit does not load functions.php, which registers these on every request.
-$wiring = (string) file_get_contents(ABS_PATH . 'oc-includes/osclass/functions.php');
-check('functions.php adds the export filter and the erase action', str_contains($wiring, "osc_add_filter('personal_data_export', array(\\mindstellar\\user\\AddressBook::class, 'export'));")
-    && str_contains($wiring, "osc_add_hook('delete_user', array(\\mindstellar\\user\\AddressBook::class, 'erase'));"));
-osc_add_filter('personal_data_export', [AddressBook::class, 'export']);
-osc_add_hook('delete_user', [AddressBook::class, 'erase']);
 $book->add($sue, $home);
 $export = \mindstellar\privacy\PersonalData::export($sue);
 pin('the export carries the book', ['3 Gift Ln', '1 Main St'], array_column($export['data']['addresses']['rows'] ?? [], 'line1'));

@@ -20,6 +20,19 @@
 require_once __DIR__ . '/../../lib/boot.php';
 require_once __DIR__ . '/../../lib/harness.php';
 
+// A visitor's request to a site in maintenance, run in a child process: the 503 page ends it.
+if (getenv('OSC_TEST_MAINTENANCE_VISIT') !== false) {
+    osc_set_preference(OSC_MAINTENANCE_PREF_LOCKOUT, '0', OSC_MAINTENANCE_PREF_SECTION);
+    file_put_contents(ABS_PATH . '.maintenance', getenv('OSC_TEST_MAINTENANCE_VISIT'));
+    register_shutdown_function(static function (): void {
+        echo "\nstatus:" . http_response_code();
+    });
+    $_GET = array('page' => 'nonsense');
+    Params::init();
+    \mindstellar\routing\FrontController::run(false);
+    exit;
+}
+
 harness_section('lockout pref defaults on');
 check('null is on', osc_maintenance_lockout_from_pref(null) === true);
 check('false is on', osc_maintenance_lockout_from_pref(false) === true);
@@ -87,7 +100,13 @@ check('admins pass during a restore', osc_maintenance_should_lockout_request(tru
 file_put_contents($restoreFile, '');
 check('a plain maintenance file does not lock out CLI', osc_maintenance_should_lockout_request(true, true, false, true, osc_maintenance_locks_everyone($restoreFile)) === false);
 unlink($restoreFile);
-check('the front controller locks out on either marker', strpos((string) file_get_contents(__DIR__ . '/../../../oc-includes/classes/core/routing/FrontController.php'), "osc_maintenance_locks_everyone(ABS_PATH . '.maintenance')") !== false);
+$visit = static function (string $marker): string {
+    $out = (string) shell_exec('OSC_TEST_MAINTENANCE_VISIT=' . escapeshellarg($marker) . ' ' . escapeshellarg(PHP_BINARY) . ' ' . escapeshellarg(__FILE__) . ' 2>&1');
+
+    return preg_match('/status:(\d+)$/', $out, $m) === 1 ? $m[1] : $out;
+};
+pin('the front controller answers a visitor 503 during a restore, with lockout off', '503', $visit(OSC_MAINTENANCE_RESTORE_MARKER));
+pin('...and during an upgrade', '503', $visit(OSC_MAINTENANCE_UPGRADE_MARKER));
 
 harness_section('message sanitizer');
 pin('plain text kept', 'Back soon', osc_sanitize_maintenance_message('  Back soon  '));

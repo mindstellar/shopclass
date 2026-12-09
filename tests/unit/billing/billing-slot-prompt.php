@@ -112,12 +112,16 @@ check('only one tab is current', substr_count($tabs, 'aria-current') === 1);
 $tabs = $render('tabs.php', array('canBuy' => false), array('billingTab' => 'wallet'));
 check('no Buy tab when nothing can be bought', strpos($tabs, 'http://localhost/index.php?page=billing&amp;action=buy') === false && substr_count($tabs, '<a ') === 2);
 foreach (array('wallet', 'buy', 'orders') as $page) {
-    $src = (string) file_get_contents(ABS_PATH . "oc-includes/osclass/gui/billing/{$page}-content.php");
-    check("the {$page} page shows the tabs", strpos($src, "\$billingTab = '{$page}';") !== false && strpos($src, 'billing/tabs.php') !== false);
+    $drawn = $render($page . '-content.php', array());
+    check("the {$page} page shows the tabs, with its own tab current", substr_count($drawn, 'aria-current') === 1
+        && strpos($drawn, ($page === 'wallet' ? 'page=billing' : 'action=' . $page) . '" aria-current="page"') !== false);
 }
 
-$items = (string) file_get_contents(ABS_PATH . 'oc-includes/osclass/gui/account/user-items-content.php');
-check('My listings shows the limit message only without the slot box', strpos($items, "if (\$slotBox === '') {") !== false);
-check('the limits share one notice', substr_count($items, 'oe-limit-notice') === 1 && strpos($items, '$slotInline = true;') !== false);
+harness_section('My listings');
+
+$page = $render('../account/user-items-content.php', array('credits' => 10));
+check('My listings shows the slot box in the limit notice, once', substr_count($page, 'oe-limit-notice') === 1 && strpos($page, 'Use 5 credits and post') !== false && strpos($page, 'oe-panel') === false, substr($page, 0, 300));
+$page = $render('../account/user-items-content.php', array('canBuy' => false));
+check('...and the limit message instead when there is no box', substr_count($page, 'oe-limit-notice') === 1 && strpos($page, 'Use 5 credits') === false && strpos($page, 'You are using 3 of your 3 listings.') !== false, substr($page, 0, 300));
 
 exit(harness_result());

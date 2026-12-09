@@ -246,8 +246,15 @@ check('...theme heading unchanged', str_contains($themeHtml, 'Customise Aisle</h
 
 harness_section('the widget editor still draws the same fields');
 
-$add = (string) file_get_contents(ABS_PATH . 'oc-admin/themes/modern/appearance/add_widget.php');
-check('add_widget.php includes the shared part', strpos($add, "require __DIR__ . '/parts/widget-fields.php';") !== false);
+$_GET  = array('page' => 'appearance', 'action' => 'edit_widget', 'id' => (string) $hero);
+$_POST = array();
+Params::init();
+$addPage = test_request(static function (): void {
+    (new class () extends CAdminAppearance {
+        use StopsAtRedirect;
+    })->doModel();
+});
+check('the widget editor screen draws the shared fields, with the saved values', str_contains($addPage['html'], 'data-type-id="aisle.hero"') && str_contains($addPage['html'], 'value="Hi &lt;b&gt;there&lt;/b&gt;"') && (bool) preg_match('#<option value="rail" selected>#', $addPage['html']));
 $widgetTypes         = array('aisle.hero' => osc_widget_types()['aisle.hero']);
 $currentTypeId       = 'aisle.hero';
 $currentWidgetConfig = array('title' => 'Saved', 'layout' => 'rail');
@@ -259,11 +266,26 @@ check('...and is not hidden', !preg_match('#data-type-id="aisle.hero"\s+hidden#'
 
 harness_section('on a phone the preview comes first');
 
-$scss = (string) file_get_contents(ABS_PATH . 'oc-admin/themes/modern/scss/_customise.scss');
-check(
-    'the stacked layout puts the preview and its Publish bar above the settings',
-    (bool) preg_match('/@media \(max-width: 991\.98px\) \{.*?\.cz-main \{\s*order: -1;/s', $scss)
-);
+$chrome = test_browser();
+if ($chrome === '') {
+    if ((string) getenv('CI') !== '') {
+        check('a browser is available', false, 'no Chrome or Chromium');
+    }
+    echo "  (skipped: no Chrome or Chromium)\n";
+} else {
+    // The drawn screen with the built stylesheet, in a window of the width asked for.
+    $orderAt = static function (int $width) use ($chrome, $html): string {
+        $dir = test_temp_dir('chrome-order');
+        file_put_contents($dir . 'page.html', '<!doctype html><html><head><meta charset="utf-8"><link rel="stylesheet" href="file://' . ABS_PATH . 'oc-admin/themes/modern/css/main.css"></head><body>'
+            . $html . '<pre id="osc-out"></pre><script>document.getElementById("osc-out").textContent = getComputedStyle(document.querySelector(".cz-main")).order;</script></body></html>');
+        $out = (string) shell_exec(escapeshellarg($chrome) . ' --headless=new --disable-gpu --no-sandbox --allow-file-access-from-files --window-size=' . $width . ',900'
+            . ' --user-data-dir=' . escapeshellarg($dir . 'profile') . ' --dump-dom ' . escapeshellarg('file://' . $dir . 'page.html') . ' 2>/dev/null');
+
+        return preg_match('~<pre id="osc-out">(.*?)</pre>~s', $out, $m) === 1 ? $m[1] : '';
+    };
+    pin('on a phone the preview and its Publish bar come first', '-1', $orderAt(800));
+    pin('on a wide screen the settings keep their place', '0', $orderAt(1280));
+}
 
 $code = harness_result();
 ob_end_flush();

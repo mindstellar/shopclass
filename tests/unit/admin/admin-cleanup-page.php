@@ -19,6 +19,9 @@ define('OC_ADMIN', true);
 require_once __DIR__ . '/../../lib/boot.php';
 require_once __DIR__ . '/../../lib/scratchdb.php';
 require_once __DIR__ . '/../../lib/harness.php';
+require_once __DIR__ . '/../../lib/seeds.php';
+require_once __DIR__ . '/../../lib/stops-at-redirect.php';
+require_once __DIR__ . '/../../lib/admin-shell.php';
 
 $admin = scratchdb_session('osc_admin_cleanup_page');
 
@@ -41,5 +44,7 @@ harness_section('the tools templates');
 $tools = (string) shell_exec('grep -rln "spaced" ' . escapeshellarg(ABS_PATH . 'oc-admin/themes/modern/tools'));
 check('no tools template spaces a heading by hand', trim($tools) === '');
 check('the screen card is not spaced by hand', !str_contains($html, 'separate-top'));
-check('the lead line carries no icon', !str_contains((string) file_get_contents(ABS_PATH . 'oc-admin/themes/modern/tools/cleanup.php'), 'bi-clock-history'));
+test_sign_in_admin(seed_admin($admin));
+$page = test_admin_request(static fn () => (new CAdminTools())->doModel(), 'tools', 'cleanup')['html'];
+check('the lead line carries no icon', str_contains($page, 'Enabled rules run once a day.') && !str_contains($page, 'bi-clock-history'));
 exit(harness_result());

@@ -47,6 +47,7 @@ check('a CMYK photo comes out red, not with inverted colours', $r > 200 && $g < 
 $icc = new Imagick();
 $icc->newImage(20, 20, 'blue');
 $icc->setImageFormat('jpeg');
+// Runs: the colour profile is put on a test image.
 $icc->profileImage('icc', (string)file_get_contents(ABS_PATH . 'oc-includes/osclass/icc/sRGB-v2-micro.icc'));
 file_put_contents($dir . '/icc.jpg', $icc->getImageBlob());
 ImageProcessing::fromFile($dir . '/icc.jpg')->saveToFile($dir . '/icc-out.jpg', 'jpeg');

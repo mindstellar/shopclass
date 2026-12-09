@@ -20,6 +20,14 @@
 require_once __DIR__ . '/../../lib/boot.php';
 require_once __DIR__ . '/../../lib/seeds.php';
 require_once __DIR__ . '/../../lib/harness.php';
+require_once __DIR__ . '/../../lib/api-admin-kit.php';
+require_once __DIR__ . '/../../lib/api-doubles.php';
+require_once __DIR__ . '/../../lib/stops-at-redirect.php';
+
+// A controller redirect exits once an earlier file swapped the shared session or defined IS_AJAX.
+if (api_admin_isolated(__FILE__)) {
+    return;
+}
 
 use mindstellar\auth\AdminPassword;
 use mindstellar\auth\AuthStamp;
@@ -43,6 +51,31 @@ $reset = static function () use ($admin, $p): void {
 
 $_SERVER['REMOTE_ADDR'] = '203.0.113.79';
 Params::init();
+Preference::getInstance()->set('enabled_users', '1');
+
+/** One post to a public or admin page: where it went. */
+$send = static function (callable $run, string $page, string $action, array $fields): string {
+    $_GET     = ['page' => $page, 'action' => $action];
+    $_POST    = $fields + test_csrf_fields();
+    $_REQUEST = $_POST + $_GET;
+    Params::init();
+    $redirect = test_request($run, 'pubMessages')['redirect'];
+    $_GET     = $_POST = $_REQUEST = [];
+    Params::init();
+
+    return $redirect;
+};
+$webLogin = static fn (string $account, string $password): string => $send(static fn () => (new class () extends CWebLogin {
+    use StopsAtRedirect;
+})->doModel(), 'login', 'login_post', ['email' => $account, 'password' => $password]);
+$api      = api_admin_caller();
+$apiLogin = static fn (string $account, string $password): int => $api('POST', 'auth/token', ['grant_type' => 'password', 'username' => $account, 'password' => $password])->status();
+$failureRows = static fn (): int => (int) $admin->query("SELECT COUNT(*) FROM {$p}t_login_attempt")->fetch_row()[0];
+$signedIn = static function (): int {
+    View::getInstance()->_erase('_loggedUser');
+
+    return (int) osc_logged_user_id();
+};
 
 $fired = [];
 foreach (['before_login', SignOut::USER_HOOK, SignOut::ADMIN_HOOK] as $hook) {
@@ -143,15 +176,42 @@ SignIn::attempt('nobody@example.test', 'wrong');
 SignIn::complete(['s_username' => 'uma'], '/dashboard');
 pin('attempt() fires before_validating_login once, complete() after_login with the user and where they go', ['before_validating_login', 'after_login uma /dashboard'], $hooked);
 
-$web = harness_method_source(ABS_PATH . 'oc-includes/osclass/classes/controller/CWebLogin.php', 'loginPost');
-$api = (string) file_get_contents(ABS_PATH . 'oc-includes/classes/api/controller/AuthController.php');
-check('the web form reads the account again, and refuses a blocked one, before it signs in', str_contains($web, "findByPrimaryKey((int) \$user['pk_i_id'])")
-    && str_contains($web, "!\$fresh['b_enabled']") && strpos($web, 'findByPrimaryKey(') < strpos($web, 'osc_web_user_login('));
-foreach (['the web form' => $web, 'the API' => $api] as $who => $code) {
-    check("$who leaves before_validating_login and after_login to SignIn, completing after the attempt", !str_contains($code, "osc_run_hook('before_validating_login'")
-        && !str_contains($code, "osc_run_hook('after_login'") && (int) strpos($code, 'SignIn::attempt(') > 0 && (int) strpos($code, 'SignIn::attempt(') < (int) strpos($code, 'SignIn::complete('));
-    check("$who checks no password itself", !str_contains($code, 'osc_verify_password(') && !str_contains($code, 'LoginThrottle::'));
+$reset();
+$hooked = $fired = [];
+$webLogin('uma@example.test', 'right-password');
+pin('the web form leaves before_validating_login and after_login to SignIn, completing after the attempt', [
+    ['before_validating_login', 'after_login uma ' . osc_user_dashboard_url()], ['before_login'], $uma,
+], [$hooked, $fired, $signedIn()]);
+test_sign_in_user(null);
+$hooked = $fired = [];
+pin('the API leaves before_validating_login and after_login to SignIn, completing after the attempt', [200, ['before_validating_login', 'after_login uma '], ['before_login']], [
+    $apiLogin('uma@example.test', 'right-password'), $hooked, $fired,
+]);
+test_sign_in_user(null);
+
+foreach (['the web form' => static fn (string $password): bool => $webLogin('uma', $password) === osc_user_dashboard_url(), 'the API' => static fn (string $password): bool => $apiLogin('uma', $password) === 200] as $who => $signIn) {
+    $reset();
+    $signIn('wrong');
+    $counted = $failureRows();
+    for ($i = 0; $i < 20 && SignIn::attempt('uma', 'wrong')->status() !== SignIn::BLOCKED; $i++) {
+    }
+    check("$who checks no password itself", $counted === 1 && !$signIn('right-password'), "failures counted: $counted");
+    test_sign_in_user(null);
 }
+$reset();
+
+// A listener that suspends the account once the password was right.
+$suspend = static function () use ($admin, $p, $uma): void {
+    $admin->query("UPDATE {$p}t_user SET b_enabled = 0 WHERE pk_i_id = $uma");
+};
+osc_add_hook('before_login', $suspend);
+$hooked = [];
+$went   = $webLogin('uma', 'right-password');
+osc_remove_hook('before_login', $suspend);
+pin('the web form reads the account again, and refuses a blocked one, before it signs in', [osc_user_login_url(), 0, ['before_validating_login']], [$went, $signedIn(), $hooked]);
+$admin->query("UPDATE {$p}t_user SET b_enabled = 1 WHERE pk_i_id = $uma");
+scratchdb_forget_cache();
+$reset();
 
 harness_section('changing the password');
 $reset();
@@ -196,13 +256,24 @@ for ($i = 0; $i < 20; $i++) {
     }
 }
 pin('enough wrong current passwords block the change', true, isset($e) && $e instanceof BlockedException && $e->retryAfter() > 0);
-$sources = [
-    'web change'   => (string) file_get_contents(ABS_PATH . 'oc-includes/osclass/classes/controller/CWebUser.php'),
-    'API change'   => (string) file_get_contents(ABS_PATH . 'oc-includes/classes/api/controller/AccountController.php'),
-];
-foreach ($sources as $who => $code) {
-    check("the $who goes through AccountService::changePassword()", str_contains($code, '->changePassword('));
-}
+$reset();
+$stamp = AuthStamp::of($row());
+test_sign_in_user($row());
+$fired = [];
+$send(static fn () => (new class () extends CWebUser {
+    use StopsAtRedirect;
+})->doModel(), 'user', 'change_password_post', ['password' => 'right-password', 'new_password' => 'web-password', 'new_password2' => 'web-password']);
+test_sign_in_user(null);
+pin('the web change goes through AccountService::changePassword()', [true, $stamp + 1, [SignOut::USER_HOOK . ':' . $uma]], [
+    osc_verify_password('web-password', $row()['s_password']), AuthStamp::of($row()), $fired,
+]);
+$token = (string) ($api('POST', 'auth/token', ['grant_type' => 'password', 'username' => 'uma', 'password' => 'web-password'])->body()['access_token'] ?? '');
+$fired = [];
+pin('the API change goes through AccountService::changePassword()', [200, true, $stamp + 2, [SignOut::USER_HOOK . ':' . $uma]], [
+    $api('POST', 'account/password', ['current_password' => 'web-password', 'new_password' => 'new-password'], $token)->status(),
+    osc_verify_password('new-password', $row()['s_password']), AuthStamp::of($row()), $fired,
+]);
+test_sign_in_user(null);
 $code  = User::getInstance()->issuePassCode($uma, User::PASS_CODE_RESET);
 $stamp = AuthStamp::of($row());
 $fired = [];
@@ -224,9 +295,15 @@ osc_remove_hook(SignOut::USER_HOOK, $failing);
 pin('a failing sign-out rolls the reset back: old password, code still valid', [true, false, true], [
     osc_verify_password('reset-password', $row()['s_password']), osc_verify_password('kept-out', $row()['s_password']), $row()['s_pass_code'] !== null,
 ]);
-$login = harness_method_source(ABS_PATH . 'oc-includes/osclass/classes/controller/CWebLogin.php', 'forgotPost');
-check('the reset form stores the password through AccountService::resetPassword() with the code', str_contains($login, 'AccountService::resetPassword(')
-    && !str_contains($login, 'osc_hash_password(') && !str_contains($login, 'SignOut::'));
+$code  = User::getInstance()->issuePassCode($uma, User::PASS_CODE_RESET);
+$stamp = AuthStamp::of($row());
+$fired = [];
+$send(static fn () => (new class () extends CWebLogin {
+    use StopsAtRedirect;
+})->doModel(), 'login', 'forgot_post', ['userId' => $uma, 'code' => $code, 'new_password' => 'form-password', 'new_password2' => 'form-password']);
+pin('the reset form stores the password through AccountService::resetPassword() with the code', [true, null, $stamp + 1, [SignOut::USER_HOOK . ':' . $uma]], [
+    osc_verify_password('form-password', $row()['s_password']), $row()['s_pass_code'], AuthStamp::of($row()), $fired,
+]);
 
 harness_section('asking for a reset link');
 $resetMails  = [];
@@ -317,11 +394,18 @@ try {
 }
 osc_remove_hook(SignOut::ADMIN_HOOK, $failing);
 pin('a failing sign-out rolls the password back with it', [true, $stamp + 1], [osc_verify_password('admin-new', $adminRow()['s_password']), AuthStamp::of($adminRow())]);
-$recover = harness_method_source(ABS_PATH . 'oc-includes/osclass/classes/controller/admin/CAdminLogin.php', 'forgotPost');
-$cli     = (string) file_get_contents(ABS_PATH . 'oc-includes/classes/core/cli/Cli.php');
-$cli     = substr($cli, (int) strpos($cli, 'private function cmdUserResetPassword('), 1800);
-foreach (['the recovery link' => $recover, 'the CLI user:reset-password' => $cli] as $who => $code) {
-    check("$who stores the password through AdminPassword::set()", str_contains($code, 'AdminPassword::set(') && !str_contains($code, 'osc_hash_password('));
+$stamp = AuthStamp::of($adminRow());
+$fired = [];
+$send(static fn () => (new class () extends CAdminLogin {
+    use StopsAtRedirect;
+})->doModel(), 'login', 'forgot_post', ['adminId' => $adminId, 'code' => AdminPassword::issueReset($adminId), 'new_password' => 'link-pass', 'new_password2' => 'link-pass']);
+$byLink = [osc_verify_password('link-pass', $adminRow()['s_password']), AuthStamp::of($adminRow()) - $stamp, $fired];
+$stamp  = AuthStamp::of($adminRow());
+$fired  = [];
+\mindstellar\cli\Cli::run(['user:reset-password', '--user=boss', '--password=cli-pass']);
+$byCli = [osc_verify_password('cli-pass', $adminRow()['s_password']), AuthStamp::of($adminRow()) - $stamp, $fired];
+foreach (['the recovery link' => $byLink, 'the CLI user:reset-password' => $byCli] as $who => $seen) {
+    pin("$who stores the password through AdminPassword::set()", [true, 1, [SignOut::ADMIN_HOOK . ':' . $adminId]], $seen);
 }
 
 if (!defined('MODELS_RUNNER')) {

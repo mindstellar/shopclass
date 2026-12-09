@@ -21,6 +21,7 @@ require_once __DIR__ . '/../../lib/seeds.php';
 if (api_admin_isolated(__FILE__)) {
     return;
 }
+require_once __DIR__ . '/../../lib/stops-at-redirect.php';
 
 use mindstellar\api\Response;
 use mindstellar\apikey\ApiKeys;
@@ -328,8 +329,16 @@ pin('deleted admin keys are revoked, so none is left to count', [0, 0], [
 pin('another admin\'s key still works', [200, '0'], [$call('GET', 'admin/users', null, $otherKey)->status(), $adminRow($otherId)['i_auth_stamp']]);
 pin('a user\'s key is not touched', 200, $call('GET', 'account', null, $sueKey2)->status());
 check('an unknown admin is not signed out', !\mindstellar\auth\SignOut::everywhereAdmin(999999));
+$admin->query("UPDATE {$p}t_admin SET s_password = '" . $admin->real_escape_string(password_hash('other-pass', PASSWORD_BCRYPT, ['cost' => BCRYPT_COST])) . "' WHERE pk_i_id = $otherId");
+// The admin screens send an older stored version to the upgrade page.
+Preference::getInstance()->set('version', OSCLASS_VERSION);
+test_sign_in_admin($otherId);
+test_admin_request(static fn () => (new class () extends CAdminAdmins {
+    use StopsAtRedirect;
+})->doModel(), 'admins', 'sign_out_all', ['password' => 'other-pass']);
+test_sign_in_admin(0);
+pin('the profile button signs out through it', ['1', 401], [$adminRow($otherId)['i_auth_stamp'], $call('GET', 'admin/users', null, $otherKey)->status()]);
 $admins = (string) file_get_contents(ABS_PATH . 'oc-includes/osclass/classes/controller/admin/CAdminAdmins.php');
-check('the profile button signs out through it', str_contains(substr($admins, (int) strpos($admins, 'private function signOutEverywhere()'), 900), 'SignOut::everywhereAdmin('));
 check('the profile counts keys without the API layer', !str_contains($admins, 'mindstellar\\api\\'));
 
 exit(harness_result());

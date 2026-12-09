@@ -212,6 +212,7 @@ function forms_browser_run(string $driverJs, array $opts = array()): ?array
     if (!$cssChecked) {
         $cssChecked = true;
         $css        = ABS_PATH . 'oc-admin/themes/modern/css/main.css';
+        // Runs: nothing; only the file times are compared with the built main.css.
         $newest     = max(array_map('filemtime', glob(ABS_PATH . 'oc-admin/themes/modern/scss/*.scss') ?: array()) ?: array(0));
         check('main.css is newer than the admin SCSS (run npm run css)', is_file($css) && filemtime($css) >= $newest);
     }

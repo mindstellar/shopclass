@@ -169,12 +169,6 @@ pin('the in-process client reads the signed-in user\'s list', [200, [$c, $b]], (
 pin('but may not write it', [403, 'wrong_credential'], (static fn (array $r): array => [$r['status'], $r['body']['code'] ?? null])($inProcess->call('POST', 'account/wishlist/' . $a)));
 
 harness_section('personal data');
-// The test kit does not load functions.php, which registers these on every request.
-$wiring = (string) file_get_contents(ABS_PATH . 'oc-includes/osclass/functions.php');
-check('functions.php adds the export filter and the erase action', str_contains($wiring, "osc_add_filter('personal_data_export', array(\\mindstellar\\listing\\WishlistService::class, 'export'));")
-    && str_contains($wiring, "osc_add_hook('delete_user', array(\\mindstellar\\listing\\WishlistService::class, 'erase'));"));
-osc_add_filter('personal_data_export', [WishlistService::class, 'export']);
-osc_add_hook('delete_user', [WishlistService::class, 'erase']);
 $export = \mindstellar\privacy\PersonalData::export($sue);
 pin('the export carries the wishlist', [['listing_ids' => [$c, $b]]], $export['data']['wishlist']['rows'] ?? null);
 User::getInstance()->deleteUser($sue);

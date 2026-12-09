@@ -43,8 +43,39 @@ $migrate();
 pin('a second run changes nothing', 2, $count("SELECT COUNT(*) FROM $kv WHERE s_group = 'market'"));
 
 harness_section('Catalog');
-$src = (string) file_get_contents(ABS_PATH . 'oc-includes/classes/market/Catalog.php');
-check('Catalog no longer reads or writes preferences', strpos($src, 'osc_get_preference') === false && strpos($src, 'osc_set_preference') === false);
+// A local server holds the catalog files, so a forced check writes everything it keeps.
+$web = test_temp_dir('market-cache');
+file_put_contents($web . 'updates.json', '{}');
+file_put_contents($web . 'index.json', '{}');
+$sock = stream_socket_server('tcp://127.0.0.1:0');
+$port = (int) substr((string) stream_socket_get_name($sock, false), strrpos((string) stream_socket_get_name($sock, false), ':') + 1);
+fclose($sock);
+$server = proc_open(array(PHP_BINARY, '-S', '127.0.0.1:' . $port, '-t', $web), array(0 => array('file', '/dev/null', 'r'), 1 => array('file', '/dev/null', 'a'), 2 => array('file', '/dev/null', 'a')), $pipes);
+for ($i = 0; $i < 100 && !@fsockopen('127.0.0.1', $port, $errno, $errstr, 0.1); $i++) {
+    usleep(30000);
+}
+$base = static fn (): string => 'http://127.0.0.1:' . $port . '/';
+osc_add_filter('market_catalog_primary_base', $base);
+osc_add_filter('market_catalog_mirror_base', $base);
+
+$admin->query("DELETE FROM $kv WHERE s_group = 'market'");
+$admin->query("INSERT INTO $prefs VALUES ('osclass', 'market_plugins_updates_json', '{\"from\":\"preferences\"}', 'STRING')");
+osc_kv_set('market', 'market_plugins_updates_json', '{"from":"key-value"}');
+osc_kv_set('market', 'market_plugins_updates_checked_at', (string) time());
+scratchdb_forget_cache();
+osc_reset_preferences();
+$rows   = static fn (): array => $admin->query("SELECT s_section, s_name, s_value FROM $prefs ORDER BY s_section, s_name")->fetch_all();
+$before = $rows();
+$read   = \mindstellar\market\Catalog::forPlugins()->updates();
+\mindstellar\market\Catalog::forPlugins()->updates(true);
+\mindstellar\market\Catalog::forThemes()->index(true);
+proc_terminate($server);
+proc_close($server);
+osc_remove_filter('market_catalog_primary_base', $base);
+osc_remove_filter('market_catalog_mirror_base', $base);
+pin('Catalog no longer reads or writes preferences', array(array('from' => 'key-value'), $before, 'primary', 'primary'), array(
+    $read, $rows(), osc_kv_get('market', 'market_plugins_updates_source'), osc_kv_get('market', 'market_themes_index_source'),
+));
 
 if (!defined('MODELS_RUNNER')) {
     exit(harness_result());

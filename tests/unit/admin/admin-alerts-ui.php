@@ -17,19 +17,15 @@
 
 declare(strict_types=1);
 
-define('ABS_PATH', dirname(__DIR__, 3) . '/');
+require_once __DIR__ . '/../../lib/sidebar-browser.php';
+require_once __DIR__ . '/../../lib/stops-at-redirect.php';
 
-require_once __DIR__ . '/../../lib/harness.php';
-
-$alertsSource = static fn (string $path): string => (string) file_get_contents(ABS_PATH . $path);
-
-/** The real #jsMessage markup from the admin header, its PHP replaced by the English text. */
+/** The #jsMessage box the admin header draws. */
 function alerts_js_message(): string
 {
-    $header = (string) file_get_contents(ABS_PATH . 'oc-admin/themes/modern/parts/header.php');
-    preg_match('~<div id="jsMessage".*?</p>\s*</div>~s', $header, $m);
+    preg_match('~<div id="jsMessage".*?</p>\s*</div>~s', sidebar_header_html(), $m);
 
-    return (string) preg_replace('~<\?php.*?\?>~s', 'Dismiss', $m[0] ?? '');
+    return $m[0] ?? '';
 }
 
 /**
@@ -251,12 +247,17 @@ if ($r !== null) {
 
 harness_section('the login screen');
 
-$login = $alertsSource('oc-admin/gui/main.php');
-
 // flash-dismiss.js closes `.flashmessage`; the login page's own script must leave those alone.
-preg_match('~<script type="text/javascript">(.*?)</script>~s', $login, $loginScript);
+osc_add_flash_ok_message('Saved', 'admin');
+osc_add_hook('admin_login_footer', static function (): void {
+    echo '<div class="alert" id="plugin-box">Plugin<a class="ico-close" href="#">x</a></div>';
+});
+$_GET = array('page' => 'login');
+Params::init();
+$login = test_request(static fn () => (new CAdminLogin())->doModel(), 'none')['html'];
+preg_match('~<body[^>]*>(.*)</body>~s', str_replace(osc_base_url(), 'file://' . ABS_PATH, $login), $loginBody);
 $loginDriver = <<<'JS'
-const box = document.getElementById('f');
+const box = document.getElementById('flashmessage');
 let removed = 0;
 new MutationObserver(records => records.forEach(m => m.removedNodes.forEach(n => { if (n === box) { removed++; } }))).observe(box.parentNode, {childList: true});
 box.querySelector('.ico-close').click();
@@ -267,9 +268,7 @@ await t.wait(50);
 r.closed = [box.isConnected, removed, box.style.display];
 r.plugin = plugin.style.display;
 JS;
-$r = alerts_run('<div class="flashmessage flashmessage-ok" id="f" role="status">Saved<a class="btn ico btn-mini ico-close" href="#">x</a></div>'
-    . '<div class="alert" id="plugin-box">Plugin<a class="ico-close" href="#">x</a></div><script>' . ($loginScript[1] ?? '') . '</script>',
-    $loginDriver, 1440, array('oc-includes/assets/osclass/flash-dismiss.js'));
+$r = alerts_run($loginBody[1] ?? '', $loginDriver, 1440, array());
 if ($r !== null) {
     pin('a click closes the login flash once, and only flash-dismiss.js touches it', array(false, 1, ''), $r['closed'] ?? null);
     pin('a plugin box on the login page still closes', 'none', $r['plugin'] ?? null);

@@ -50,6 +50,7 @@ pin('and enabled with text', false, $r['filledDisabled'] ?? null);
 pin('Shift + Enter makes a new line and sends nothing', array(false, 0), $r['shiftEnter'] ?? null);
 pin('Enter while an IME is composing sends nothing', array(false, 0), $r['imeEnter'] ?? null);
 pin('Enter sends', array(true, 1), $r['enter'] ?? null);
+pin('it posts the form with its CSRF field, less page and action', array(array('POST', array('csrf', 'id', 'body'))), $r['sendFields'] ?? null);
 pin('a sent message clears the box and disables send', array('value' => '', 'disabled' => true), $r['afterSend'] ?? null);
 pin('Enter on an empty box sends nothing', array(true, 1), $r['enterEmpty'] ?? null);
 pin('no counter with more than 100 left', '', $r['counterFar'] ?? null);

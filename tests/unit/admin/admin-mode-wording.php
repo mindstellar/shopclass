@@ -18,7 +18,9 @@ define('OC_ADMIN', true);
 
 require_once __DIR__ . '/../../lib/boot.php';
 require_once __DIR__ . '/../../lib/harness.php';
+require_once __DIR__ . '/../../lib/scratchdb.php';
 require_once __DIR__ . '/../../lib/api-admin-kit.php';
+require_once __DIR__ . '/../../lib/stops-at-redirect.php';
 require_once __DIR__ . '/../../lib/admin-shell.php';
 
 use mindstellar\admin\form\BillingSettingsScreen;
@@ -27,17 +29,34 @@ use mindstellar\admin\form\MainSettingsScreen;
 use mindstellar\billing\PaymentGatewayRegistry;
 use mindstellar\settings\SettingsPageRegistry;
 
+// Each admin view declares global functions, so one is drawn per process: this file again with --draw.
+if (($argv[1] ?? '') === '--draw') {
+    [, , $database, $adminId, $controller, $page, $action] = $argv;
+    scratchdb_bootstrap($database)->select_db($database);
+    scratchdb_register_services();
+    api_admin_env();
+    test_sign_in_admin((int) $adminId);
+    // The short header leaves out the help box, which the real one fills from the help_box hook.
+    $drawn = test_admin_request(static function () use ($controller): void {
+        (new $controller())->doModel();
+        osc_run_hook('help_box');
+    }, $page, $action);
+    echo $drawn['html'] . $drawn['redirect'];
+    exit($drawn['html'] === '' ? 1 : 0);
+}
+
 $admin = api_admin_boot('osc_admin_mode_wording');
 
 seed_locale($admin);
 seed_currency($admin);
-test_sign_in_admin(api_admin_seed_admin($admin, 'root'));
+$adminId = api_admin_seed_admin($admin, 'root');
+test_sign_in_admin($adminId);
 
 $setMode = static function (string $mode): void {
     osc_set_preference('site_mode', $mode);
     osc_reset_preferences();
 };
-foreach (['language' => 'en_US', 'currency' => 'USD', 'billing_enabled' => '1', 'billing_currency' => 'USD', 'admin_theme' => 'modern'] as $k => $v) {
+foreach (['language' => 'en_US', 'currency' => 'USD', 'billing_enabled' => '1', 'billing_currency' => 'USD', 'admin_theme' => 'modern', 'version' => OSCLASS_VERSION] as $k => $v) {
     osc_set_preference($k, $v);
 }
 
@@ -113,17 +132,17 @@ check('general settings never say listing', stripos($shopMain, 'listing') === fa
 harness_section('admin views pick wording by mode');
 // Each view keeps its classifieds text and adds a shop variant through osc_mode_text().
 foreach (array(
-    'settings/index.php' => array('how lists of products are displayed'),
-    'items/index.php'    => array('Manage all the products in your shop'),
-    'items/frm.php'      => array('The product belongs to', 'Show the e-mail address on the product'),
-    'stats/items.php'    => array('new products have been added', 'Product views'),
-    'stats/users.php'    => array('%s products per user'),
-    'stats/comments.php' => array('comments the products in your shop'),
-    'stats/reports.php'  => array('products from your shop have been reported'),
-) as $file => $needles) {
-    $src = (string) file_get_contents(ABS_PATH . 'oc-admin/themes/modern/' . $file);
+    'settings/index.php' => array('CAdminSettingsMain', 'settings', '', array('how lists of products are displayed')),
+    'items/index.php'    => array('CAdminItems', 'items', '', array('Manage all the products in your shop')),
+    'items/frm.php'      => array('CAdminItems', 'items', 'post', array('The product belongs to', 'Show the e-mail address on the product')),
+    'stats/items.php'    => array('CAdminStats', 'stats', 'items', array('new products have been added', 'Product views')),
+    'stats/users.php'    => array('CAdminStats', 'stats', 'users', array('0.00 products per user')),
+    'stats/comments.php' => array('CAdminStats', 'stats', 'comments', array('comments the products in your shop')),
+    'stats/reports.php'  => array('CAdminStats', 'stats', 'reports', array('products from your shop have been reported')),
+) as $file => [$controller, $page, $action, $needles]) {
+    $html = (string) shell_exec(implode(' ', array_map('escapeshellarg', array(PHP_BINARY, __FILE__, '--draw', DB_NAME, (string) $adminId, $controller, $page, $action))) . ' 2>&1');
     foreach ($needles as $needle) {
-        check($file . ' has the shop text: ' . $needle, str_contains($src, $needle));
+        check($file . ' has the shop text: ' . $needle, str_contains($html, $needle), substr($html, -300));
     }
 }
 

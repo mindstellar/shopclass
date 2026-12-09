@@ -15,10 +15,8 @@
  * DB-free.  Usage: php tests/unit/listing/listing-status.php
  */
 
-error_reporting(E_ALL & ~E_DEPRECATED);
-
+require_once __DIR__ . '/../../lib/boot.php';
 require_once __DIR__ . '/../../lib/harness.php';
-require_once __DIR__ . '/../../../oc-includes/vendor/autoload.php';
 
 use mindstellar\auth\Actor;
 use mindstellar\database\QueryBuilder;
@@ -71,11 +69,28 @@ pin('the fragments search has always joined', array(
     'i.b_enabled = 1', 'i.b_active = 1', 'i.b_spam = 0', "(i.b_premium = 1 || i.dt_expiration >= '2026-06-01 12:00:00')",
 ), $sql);
 check('no NULL escape: a NULL expiry is not live in SQL either', strpos(implode(' ', $sql), 'IS NULL') === false);
-$item = (string) file_get_contents(__DIR__ . '/../../../oc-includes/osclass/classes/model/Item.php');
-check('Item::liveConditions() hands over to it', strpos($item, 'ListingStatus::liveConditions(') !== false);
-$utils = (string) file_get_contents(__DIR__ . '/../../../oc-includes/osclass/utils.php');
-preg_match('/function osc_item_is_counted.*?\n}/s', $utils, $counted);
-check('osc_item_is_counted() hands over to it', strpos($counted[0] ?? '', 'ListingStatus::isLive(') !== false);
+do {
+    $second = time();
+    $search = Item::liveConditions('i.');
+    $rule   = ListingStatus::liveConditions('i.', $second);
+} while ($second !== time());
+pin('Item::liveConditions() hands over to it', $rule, $search);
+$open = array('dt_expiration' => '2999-01-01 00:00:00') + $live;
+$rows = array(
+    'live'      => $open,
+    'expired'   => array('dt_expiration' => '2001-01-01 00:00:00') + $open,
+    'no expiry' => array('dt_expiration' => null) + $open,
+    'premium'   => array('dt_expiration' => null, 'b_premium' => '1') + $open,
+    'spam'      => array('b_spam' => '1') + $open,
+    'pending'   => array('b_active' => '0') + $open,
+    'held'      => $held,
+);
+pin(
+    'osc_item_is_counted() hands over to it',
+    array_map(static fn (array $row): bool => ListingStatus::isLive($row), $rows),
+    array_map('osc_item_is_counted', $rows)
+);
+check('...and the rows cover both answers', count(array_unique(array_map('osc_item_is_counted', $rows))) === 2);
 
 harness_section('Actor');
 $both = new Actor(7, 3, '192.0.2.1', 'sec');

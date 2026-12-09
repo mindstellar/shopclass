@@ -20,7 +20,8 @@
  * So the invalidation is pinned twice over -- the helper itself, and every write path that
  * has to call it. The second half is a source scan that derives the set of locale-writing
  * actions from the controller rather than listing them, so an action added later is held
- * to the same rule instead of being quietly exempt.
+ * to the same rule instead of being quietly exempt. tests/models/language/locale-cache-actions.php
+ * runs those actions.
  *
  * DB-free: the installed languages are kept in memory.
  *
@@ -159,28 +160,11 @@ pin(
     $mutating
 );
 
-foreach ($mutating as $name) {
-    check(
-        "'" . $name . "' drops the memoised locale list",
-        strpos($blocks[$name], 'osc_invalidate_locale_cache(') !== false,
-        'CAdminLanguages action ' . $name . ' writes a locale and leaves the memo in place'
-    );
-}
-
-harness_section('and so does the model, which a plugin can call directly');
-
-// OSCLocale extends DAO, so update()/insert()/delete() are inherited and are not overridden
-// here on purpose: the CI check that reports a legacy-DAO write inside a transaction
-// resolves calls against the receiving class, and an override would change what it sees.
-// The two methods the model owns carry the flush instead.
-foreach (array('deleteLocale', 'insertLocaleInfo') as $method) {
-    $body = harness_method_source(ABS_PATH . 'oc-includes/osclass/classes/model/OSCLocale.php', $method);
-    check($method . '() has a body to read', $body !== '');
-    check(
-        'OSCLocale::' . $method . '() drops the memoised locale list',
-        strpos($body, 'osc_invalidate_locale_cache(') !== false,
-        'a caller reaching the model directly leaves the memo in place'
-    );
-}
+// tests/models/language/locale-cache-actions.php posts the others; this one needs the translation repository.
+check(
+    "'import_locations' drops the memoised locale list",
+    strpos($blocks['import_locations'] ?? '', 'osc_invalidate_locale_cache(') !== false,
+    'CAdminLanguages action import_locations writes a locale and leaves the memo in place'
+);
 
 exit(harness_result());

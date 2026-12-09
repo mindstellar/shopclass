@@ -56,8 +56,8 @@ unlink($base . '/oc-includes/osclass/default-constants.php');
 pin('a plugin or theme package needs nothing', null, Upgrade::versionNeeded($base, '6.0.0'));
 (new mindstellar\utility\FileSystem())->remove($base);
 
-$shipped = (string) file_get_contents(ABS_PATH . 'oc-includes/osclass/default-constants.php');
-pin('core defines the constant', 1, preg_match("/define\\('OSCLASS_UPDATE_FROM', '(\\d+\\.\\d+\\.\\d+)?'\\)/", $shipped));
+require_once ABS_PATH . 'oc-includes/osclass/default-constants.php';
+pin('core defines the constant, as a version or empty', 1, defined('OSCLASS_UPDATE_FROM') ? preg_match('/^(\\d+\\.\\d+\\.\\d+)?$/', OSCLASS_UPDATE_FROM) : 0);
 $ci = (string) file_get_contents(ABS_PATH . '.github/workflows/build.yml');
 pin('the release build writes the line the updater reads', true, str_contains($ci, "printf '\\n\\nUpdate from %s or newer.\\n' \"\$FROM\""));
 

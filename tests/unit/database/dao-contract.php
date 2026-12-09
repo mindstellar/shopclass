@@ -166,6 +166,7 @@ if (!$admin->query("CREATE DATABASE `$scratch` DEFAULT CHARACTER SET utf8mb4")) 
 }
 $admin->select_db($scratch);
 
+// Runs: the schema is built in the scratch database.
 $struct = file_get_contents(ABS_PATH . 'oc-includes/osclass/installer/struct.sql');
 $struct = str_replace(
     array('/*TABLE_PREFIX*/', '/*OSCLASS_VERSION*/'),

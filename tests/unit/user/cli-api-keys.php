@@ -11,7 +11,7 @@
 /**
  * The api:key:* commands: a key is made for a named admin and printed once, a moderator's key
  * holds only moderator scopes, a public key only reads, the list never prints a secret, and a
- * revoked key stops verifying. The commands are registered with the CLI router.
+ * revoked key stops verifying, and help says how to name the admin.
  *
  * Needs a database (the scratch container by default). Usage:  php tests/unit/user/cli-api-keys.php
  */
@@ -60,13 +60,13 @@ $count = static fn (): int => (int) $admin->query("SELECT COUNT(*) FROM $table")
 $fullId = seed_exec($admin, 'INSERT INTO ' . DB_TABLE_PREFIX . "t_admin (s_name, s_username, s_password, s_email, b_moderator) VALUES ('Full', 'full', ?, 'full@x.test', 0)", 's', [str_repeat('x', 60)]);
 seed_exec($admin, 'INSERT INTO ' . DB_TABLE_PREFIX . "t_admin (s_name, s_username, s_password, s_email, b_moderator) VALUES ('Mod', 'mod', ?, 'mod@x.test', 1)", 's', [str_repeat('x', 60)]);
 
-harness_section('registered');
+harness_section('help');
 
-$cli = (string) file_get_contents(ABS_PATH . 'oc-includes/classes/core/cli/Cli.php');
-foreach (array('api:key:create', 'api:key:list', 'api:key:revoke') as $name) {
-    check($name . ' is a core command', str_contains($cli, "'" . $name . "'"));
-}
-check('help says how to name an admin by id', str_contains($cli, '--admin=<username>|id:<n>'));
+// The CLI writes to STDOUT itself, so help runs in a process of its own.
+$help = (string) shell_exec(escapeshellarg(PHP_BINARY) . ' -r ' . escapeshellarg(
+    'require ' . var_export(__DIR__ . '/../../lib/boot.php', true) . '; \\mindstellar\\cli\\Cli::run(array("help"));'
+));
+check('help says how to name an admin by id', preg_match('/^  api:key:create .*--admin=<username>\|id:<n>/m', $help) === 1, $help);
 
 harness_section('create');
 

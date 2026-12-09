@@ -32,6 +32,7 @@ if (api_admin_isolated(__FILE__)) {
 ob_start();
 
 require_once __DIR__ . '/../../lib/scratchdb.php';
+require_once __DIR__ . '/../../lib/stops-at-redirect.php';
 
 $admin = scratchdb_session('osc_models_auth_stamp');
 
@@ -179,26 +180,108 @@ pin('admin logout destroys the session and drops its cookie for the rest of the 
 $session->_set('later', 1);
 check('a later write starts a new session', session_status() === PHP_SESSION_ACTIVE && $session->_get('later') === 1);
 $session->session_end();
-$sessionSource = (string) file_get_contents(ABS_PATH . 'oc-includes/osclass/classes/Session.php');
-check('session_end() expires the cookie in the browser', str_contains($sessionSource, "setcookie('osclass', '', array(") && str_contains($sessionSource, "'expires'  => time() - 3600,"));
-$main = (string) file_get_contents(ABS_PATH . 'oc-includes/osclass/classes/controller/CWebMain.php');
-$web  = (string) file_get_contents(ABS_PATH . 'oc-includes/osclass/classes/controller/WebSecBaseModel.php');
-check('the web logout link and the account logout both end it', str_contains($main, 'session_end();') && str_contains($web, 'session_end();'));
+
+// The CLI keeps no headers, so a page served by `php -S` ends a session the browser names.
+$web  = test_temp_dir('auth-stamp-web');
+file_put_contents($web . 'end.php', '<?php require ' . var_export(realpath(__DIR__ . '/../../lib/boot.php'), true) . '; Session::getInstance()->session_end();');
+$sock = stream_socket_server('tcp://127.0.0.1:0');
+$port = (int) substr((string) stream_socket_get_name($sock, false), strrpos((string) stream_socket_get_name($sock, false), ':') + 1);
+fclose($sock);
+$server = proc_open([PHP_BINARY, '-S', '127.0.0.1:' . $port, '-t', $web], [0 => ['file', '/dev/null', 'r'], 1 => ['file', '/dev/null', 'a'], 2 => ['file', '/dev/null', 'a']], $pipes);
+for ($i = 0; $i < 100 && !@fsockopen('127.0.0.1', $port, $errno, $errstr, 0.1); $i++) {
+    usleep(30000);
+}
+$curl = curl_init('http://127.0.0.1:' . $port . '/end.php');
+curl_setopt_array($curl, [CURLOPT_RETURNTRANSFER => true, CURLOPT_HEADER => true, CURLOPT_COOKIE => 'osclass=' . str_repeat('a', 32), CURLOPT_TIMEOUT => 10]);
+preg_match_all('/^Set-Cookie:\s*osclass=([^\r\n]*)/mi', (string) curl_exec($curl), $set);
+proc_terminate($server);
+proc_close($server);
+$last = (string) end($set[1]);
+check('session_end() expires the cookie in the browser', preg_match('/^(deleted)?;/', $last) === 1 && preg_match('/Max-Age=0|expires=[^;]*1970/i', $last) === 1, $last);
+
+$_COOKIE['osclass'] = session_id();
+$session->_set('flash', 'x');
+$_GET = $_REQUEST = ['page' => 'main', 'action' => 'logout'];
+Params::init();
+test_request(static fn () => (new class () extends CWebMain {
+    use StopsAtRedirect;
+})->doModel(), 'pubMessages');
+$ended = [session_status(), isset($_COOKIE['osclass'])];
+test_sign_in_user($userRow());
+$_COOKIE['osclass'] = session_id();
+$session->_set('flash', 'x');
+(new class () extends WebSecBaseModel {
+    public function __construct()
+    {
+    }
+})->logout();
+pin('the web logout link and the account logout both end it', [[PHP_SESSION_NONE, false], [PHP_SESSION_NONE, false]], [$ended, [session_status(), isset($_COOKIE['osclass'])]]);
 
 harness_section('the buttons');
-$case  = harness_method_source(ABS_PATH . 'oc-includes/osclass/classes/controller/CWebUser.php', 'signOutAllPost');
-check('the account button checks the CSRF token, then the password', str_contains($case, 'osc_csrf_check();') && str_contains($case, 'Reauth::verify(')
-    && strpos($case, 'osc_csrf_check();') < strpos($case, 'Reauth::verify('));
-check('and signs out through SignOut, this browser too', str_contains($case, 'SignOut::everywhereUser($userId);') && str_contains($case, '$this->logout();'));
-$view = (string) file_get_contents(ABS_PATH . 'oc-includes/osclass/gui/account/user-signin-content.php');
-$form = substr($view, (int) strpos($view, "'sign-out-all'"), 1500);
-check('the account form asks for the password and is not exempt from the CSRF token', str_contains($form, 'name="password"') && !str_contains($form, 'nocsrf'));
-$admins = (string) file_get_contents(ABS_PATH . 'oc-includes/osclass/classes/controller/admin/CAdminAdmins.php');
-$case   = harness_method_source(ABS_PATH . 'oc-includes/osclass/classes/controller/admin/CAdminAdmins.php', 'signOutAll');
-$method = substr($admins, (int) strpos($admins, 'private function signOutEverywhere()'), 900);
-check('the admin button checks the CSRF token, then the password and code', str_contains($case, 'osc_csrf_check();') && str_contains($method, 'AdminReauth::verify('));
-$users = harness_method_source(ABS_PATH . 'oc-includes/osclass/classes/controller/admin/CAdminUsers.php', 'signOutAll');
-check('the Users screen action checks the CSRF token', str_contains($users, 'osc_csrf_check();'));
+/** One post: the flash messages of both sides and where it went. */
+$post = static function (callable $run, string $page, string $action, array $fields, bool $token = true): array {
+    Session::getInstance()->_dropMessage('admin');
+    $sent = test_public_request($run, ['page' => $page, 'action' => $action], $fields, $token ? 'good' : 'bad');
+
+    return [array_merge($sent['messages'], array_map(static fn (array $m): string => $m['type'] . ':' . $m['msg'], Session::getInstance()->_getMessage('admin') ?: [])), $sent['redirect']];
+};
+$account = static fn () => (new class () extends CWebUser {
+    use StopsAtRedirect;
+})->doModel();
+$admins  = static fn () => (new class () extends CAdminAdmins {
+    use StopsAtRedirect;
+})->doModel();
+$users   = static fn () => (new class () extends CAdminUsers {
+    use StopsAtRedirect;
+})->doModel();
+$csrf = 'error:' . _m('Invalid CSRF token.');
+$hooked = [];
+osc_add_hook(SignOut::USER_HOOK, static function ($id) use (&$hooked): void {
+    $hooked[] = (int) $id;
+});
+
+test_sign_in_user($userRow());
+$stamp = AuthStamp::of($userRow());
+[, $went] = $post($account, 'user', 'sign_out_all_post', ['password' => 'pass']);
+check('and signs out through SignOut, this browser too', [osc_user_login_url(), $stamp + 1, [$uma], false] === [$went, AuthStamp::of($userRow()), $hooked, osc_is_web_user_logged_in()]);
+
+test_sign_in_user($userRow());
+$_GET = ['page' => 'user', 'action' => 'change_password'];
+Params::init();
+View::getInstance()->_exportVariableToView('user', $userRow());
+require_once ABS_PATH . 'oc-includes/osclass/gui/page-fn.php';
+$html = (new \mindstellar\security\Csrf())->replaceForms(html_of(static fn () => require ABS_PATH . 'oc-includes/osclass/gui/account/user-signin-content.php'));
+$form = preg_match('~<form[^>]*>(?:(?!</form>).)*name="action" value="sign_out_all_post"(?:(?!</form>).)*</form>~s', $html, $m) === 1 ? $m[0] : '';
+check('the account form asks for the password and is not exempt from the CSRF token', str_contains($form, 'name="password"') && preg_match('/name=[\'"]CSRFToken[\'"]/', $form) === 1, $form);
+test_sign_in_user(null);
+
+$adminStamp = static fn (): int => AuthStamp::of($adminRow());
+// The admin screens send an older stored version to the upgrade page.
+Preference::getInstance()->set('version', OSCLASS_VERSION);
+test_sign_in_admin(9);
+$stamp = $adminStamp();
+$refusedCsrf = $post($admins, 'admins', 'sign_out_all', ['password' => 'wrong', 'code' => '000000'], false);
+$afterCsrf   = $adminStamp();
+[$messages, $went] = $post($admins, 'admins', 'sign_out_all', ['password' => 'wrong', 'code' => '000000']);
+pin('the admin button checks the CSRF token, then the password and code', [[$csrf], $stamp, true, $stamp], [
+    $refusedCsrf[0], $afterCsrf, $messages !== [] && !in_array($csrf, $messages, true) && str_ends_with($went, 'action=edit#sign-out-all'), $adminStamp(),
+]);
+
+$stamp = AuthStamp::of($userRow());
+$refused = $post($users, 'users', 'sign_out_all', ['id' => [$uma]], false);
+$userStampAfterRefusal = AuthStamp::of($userRow());
+$post($users, 'users', 'sign_out_all', ['id' => [$uma]]);
+pin('the Users screen action checks the CSRF token', [[$csrf], $stamp, $stamp + 1], [$refused[0], $userStampAfterRefusal, AuthStamp::of($userRow())]);
+
+// Last, as DEMO stays defined: a demo site refuses before it checks the token.
+test_sign_in_admin(9);
+$stamp = $adminStamp();
+define('DEMO', true);
+$demo = $post($admins, 'admins', 'sign_out_all', ['password' => 'wrong', 'code' => '000000'], false);
+pin('on a demo site the admin button is refused first, and nothing changes', [['warning:' . \mindstellar\security\Demo::message()], $stamp], [$demo[0], $adminStamp()]);
+test_sign_in_admin(0);
+$_GET = $_POST = $_REQUEST = [];
+Params::init();
 
 $result = harness_result();
 ob_end_flush();

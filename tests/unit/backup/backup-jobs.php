@@ -96,9 +96,10 @@ $dump  = static function (string $file, callable $each) use (&$dumps): array {
 };
 $builder = new Builder($store, $content, array('dump' => $dump));
 
-$saved  = array();
-$logs   = array();
-$raised = array();
+$saved    = array();
+$logs     = array();
+$restored = 0;
+$raised   = array();
 BackupJobs::effects(array(
     'saved'    => static function (array $p) use (&$saved) {
         $saved[] = $p;
@@ -110,7 +111,9 @@ BackupJobs::effects(array(
 
         return true;
     },
-    'restored' => static function () {
+    'restored' => static function () use (&$restored) {
+        $restored++;
+
         return true;
     },
     'log'      => static function (string $text) use (&$logs) {
@@ -227,6 +230,7 @@ pin('the first step closes the site', OSC_MAINTENANCE_RESTORE_MARKER, file_get_c
 list($stages) = $runJob($restoreJob($make()), $p);
 pin('the steps run in order', array('safety', 'database', 'files', 'finish'), array_values(array_unique($stages)));
 pin('the restore is reported done', 'done', $store->state()['status']);
+pin('...and its finish effect runs once', 1, $restored);
 pin('each table is dropped before it is made again', array(
     'SET FOREIGN_KEY_CHECKS = 0',
     'DROP TABLE IF EXISTS `sc_t_probe`',
@@ -407,8 +411,6 @@ $runJob($uploadJob, $uploads[count($uploads) - 1]);
 pin('an upload that anyone can read still finishes', 'done', $store->state()['status']);
 pin('...and flags the bucket', BackupBucket::label(), Preference::getInstance()->findValueByName(BackupBucket::PUBLIC_FLAG));
 check('...so the page warns', BackupBucket::flaggedPublic());
-check('...inside the verdict', (bool) preg_match("/if \\(\\\$open\\) \\{\\s*\\\$issues\\[\\] = array\\(\\s*'tone'\\s*=> 'danger',\\s*'text'\\s*=> __\\('Anyone can read your backups in this bucket. Make the bucket private.'\\)/",
-    (string) file_get_contents(ABS_PATH . 'oc-admin/themes/modern/tools/backup.php')));
 $anonAns = 403;
 $store->bucketDelete($bucket, $built['name']);
 $store->clearState();
@@ -506,7 +508,15 @@ for ($i = 0; $i < BackupJobs::KEEP + 3; $i++) {
 pin('the bucket keeps the newest KEEP', 3, $store->bucketPrune($pruneS3, BackupJobs::KEEP));
 pin('...exactly those', array_slice($inBucket, 0, BackupJobs::KEEP), array_column((array) $store->bucketAll($pruneS3), 'name'));
 pin('...with no manifest left behind', BackupJobs::KEEP * 2, count($pruneBucket->objects));
-check('the prune job prunes the bucket too', strpos((string) file_get_contents(ABS_PATH . 'oc-includes/classes/backup/BackupJobs.php'), '$store->bucketPrune($bucket, $keep);') !== false);
+foreach (array(7200, 7800) as $age) {
+    $n = date('Y-m-d-His', time() - $age) . '-everything-' . BackupStore::random(16) . '.zip';
+    $pruneBucket->objects[BackupBucket::key($n)]        = 'zip';
+    $pruneBucket->objects[BackupBucket::sidecarKey($n)] = '{}';
+}
+BackupBucket::use($pruneS3);
+BackupJobs::prune(new Job(array('pk_i_id' => '1'), array()));
+BackupBucket::use(false);
+pin('the prune job prunes the bucket too', array_slice($inBucket, 0, BackupJobs::KEEP), array_column((array) $store->bucketAll($pruneS3, true), 'name'));
 
 harness_section('Pruning');
 

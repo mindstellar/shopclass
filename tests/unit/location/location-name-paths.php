@@ -10,8 +10,8 @@
 
 /**
  * Pins the one path for place names in the visitor's language: the container holds one name
- * store that LocationNames and the location box suggestions share, the public AJAX lists go
- * through the shared list helper, and the sort by shown name stands on its own.
+ * store that LocationNames and the location box suggestions share, and the sort by shown name
+ * stands on its own. tests/models/location/location-ajax-names.php runs the public AJAX lists.
  *
  * DB-free.  Usage:  php tests/unit/location/location-name-paths.php
  */
@@ -38,16 +38,6 @@ check('the container holds the name store', $root->has(LocationNameStore::class)
 $store = $root->has(LocationNameStore::class) ? $root->get(LocationNameStore::class) : null;
 check('LocationNames reads through it', $store !== null && $field($root->get(LocationNames::class), 'store') === $store);
 check('the location box suggestions use it too', $store !== null && $field(LocationAutocompleteQuery::inLocale('en_US'), 'store') === $store);
-
-harness_section('public AJAX lists');
-$ajax = ABS_PATH . 'oc-includes/osclass/classes/controller/CWebAjax.php';
-foreach (array('regions' => 'region', 'cities' => 'city') as $method => $type) {
-    $src = harness_method_source($ajax, $method);
-    check($method . '() uses the shared list helper', str_contains($src, "_osc_location_list(") && str_contains($src, "'" . $type . "'"));
-}
-foreach (array('regions', 'cities', 'location', 'locationCountries', 'locationRegions', 'locationCities') as $method) {
-    check($method . '() takes the screen language from osc_current_ui_locale()', !str_contains(harness_method_source($ajax, $method), 'osc_current_user_locale'));
-}
 
 harness_section('sort by shown name');
 check('LocationNames::sortByName exists', method_exists(LocationNames::class, 'sortByName'));

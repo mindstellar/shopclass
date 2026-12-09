@@ -17,35 +17,27 @@
 require_once __DIR__ . '/../../lib/boot.php';
 require_once __DIR__ . '/../../lib/harness.php';
 
-$response = (string) file_get_contents(__DIR__ . '/../../../oc-includes/classes/api/Response.php');
-$index    = (string) file_get_contents(__DIR__ . '/../../../oc-includes/classes/core/routing/FrontController.php');
+require_once __DIR__ . '/../../lib/builtin-server.php';
+
+// Each answer is a real request to PHP's built-in server; the CLI keeps no headers.
+$send  = __DIR__ . '/../../lib/api-send-child.php';
+$front = __DIR__ . '/../../lib/front-run-child.php';
+$body  = '{"code":"insufficient_scope"}';
+$in    = ['Cookie' => 'oc_userId=10; oc_userSecret=s'];
 
 harness_section('API path ticks auto-cron after sending');
 
-$send = substr($response, (int) strpos($response, 'public function send('));
-$send = substr($send, 0, (int) strpos($send, 'private function setHeader'));
-$echo = strpos($send, "echo \$out['body']");
-$flush = strpos($send, 'flush();');
-$tick = strpos($send, 'self::tickAutoCron()');
-$exit = strpos($send, 'exit;');
-check(
-    'send() ticks after the body is written and flushed, before exit',
-    $echo !== false && $flush > $echo && $tick > $flush && $exit > $tick
-);
-check(
-    'the tick calls the shared entry with the response marked as sent',
-    preg_match('/osc_auto_cron_dispatch\(true\)/', $response) === 1
-);
-check(
-    'a failing tick is caught and cannot change the response',
-    preg_match('/try\s*\{[^}]*osc_auto_cron_dispatch\(true\);\s*\}\s*catch\s*\(\\\\Throwable/', $response) === 1
-);
-check(
-    'the tick runs as nobody, not as the caller',
-    preg_match('/WebIdentity::forget\(\);\s*osc_auto_cron_dispatch\(true\)/', $response) === 1
-);
-check('the front controller uses the same entry', strpos($index, 'osc_auto_cron_dispatch();') !== false);
-check('the throttle lives only in the shared function', strpos($index, 'autocron_tick') === false);
+$on = test_builtin_get($send, 'cron=1', $in);
+pin('send() ticks after the body is written, runs the jobs there, and ends the script', $body . '[cron-checked][finished][shutdown][nobody]', $on['body']);
+check('the jobs run before a shutdown function registered earlier, so the tick is not left to shutdown', strpos($on['body'], '[finished]') < strpos($on['body'], '[shutdown]'));
+pin('the answer itself is unchanged by the tick', 403, $on['status']);
+pin('a failing tick cannot change the response', [403, $body . '[cron-checked][shutdown][logged][nobody]'], (static fn (array $r): array => [$r['status'], $r['body']])(test_builtin_get($send, 'cron=1&fail=1', $in)));
+pin('the tick runs as nobody, not as the caller', $body . '[shutdown][nobody]', test_builtin_get($send, '', $in)['body']);
+pin('the front controller asks the same entry after the page', '[page][cron-checked][end][signed-in]', test_builtin_get($front, 'page=acme&cron=1', $in)['body']);
+pin('with auto-cron off nothing is asked, after the page or after the answer', ['[page][end][signed-in]', $body . '[shutdown][nobody]'], [
+    test_builtin_get($front, 'page=acme', $in)['body'],
+    test_builtin_get($send, '', $in)['body'],
+]);
 
 harness_section('shared entry does nothing when auto-cron is off');
 

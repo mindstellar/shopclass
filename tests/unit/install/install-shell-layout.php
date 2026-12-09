@@ -16,8 +16,11 @@
  * DB-free.  Usage: php tests/unit/install/install-shell-layout.php
  */
 
+require_once __DIR__ . '/../../lib/boot.php';
 require_once __DIR__ . '/../../lib/harness.php';
+require_once __DIR__ . '/../../lib/fake-key-value.php';
 require_once __DIR__ . '/../../lib/install-css.php';
+require_once __DIR__ . '/../../lib/install-page.php';
 
 $root = ins_root();
 $rules = ins_parse_css((string) file_get_contents($root . '/install.css'));
@@ -139,39 +142,42 @@ foreach ($rules as $r) {
 check('no hex colour outside the :root token blocks', $hex === array(), implode('; ', array_slice($hex, 0, 3)));
 
 harness_section('Markup: one stage, action bar last');
-$gui = $root . '/gui';
-$files = array('install.php (step 1)' => $gui . '/install.php', 'install-database.php' => $gui . '/install-database.php', 'install-site-type.php' => $gui . '/install-site-type.php', 'install-target.php' => $gui . '/install-target.php', 'install-finish.php' => $gui . '/install-finish.php');
-foreach ($files as $label => $file) {
-    $src = (string) file_get_contents($file);
-    $stages = preg_match_all('/class="ins-stage"/', $src, $m, PREG_OFFSET_CAPTURE);
-    $want = $label === 'install-target.php' ? 2 : 1;
-    check($label . ' has ' . ($want === 1 ? 'exactly one' : 'the form and the progress') . ' ins-stage', $stages === $want, (string) $stages);
-    if ($stages !== $want) {
-        continue;
-    }
-    $from = $m[0][0][1];
-    $bar = strrpos($src, 'class="ins-actions"');
-    check($label . ' puts ins-actions after the stage body', $bar !== false && $bar > $from && $bar > (int) strpos($src, 'ins-stage-body', $from));
-    if ($bar === false) {
-        continue;
-    }
-    // Walk the divs after the bar's opening tag to its close, then expect the stage to close next.
-    $rest = substr($src, (int) strpos($src, '>', $bar) + 1);
-    $depth = 1;
-    $end = 0;
-    preg_match_all('~<div\b|</div>~', $rest, $tags, PREG_OFFSET_CAPTURE);
-    foreach ($tags[0] as [$tag, $at]) {
-        $depth += $tag === '</div>' ? -1 : 1;
-        if ($depth === 0) {
-            $end = $at + 6;
-            break;
+// The places step lists the countries fetched a moment ago, so no page here downloads anything.
+file_put_contents(osc_uploads_path() . 'location-catalog.json', (string) json_encode(array('version' => '1', 'license' => '', 'countries' => array())));
+osc_set_preference('location_catalog_source', md5(osc_get_locations_json_url()));
+osc_update_check_save('location', array('checked' => time()));
+$finish = html_of(static function (): void {
+    $data      = array('s_email' => 'owner@example.test', 'admin_user' => 'admin', 'password' => 'pw');
+    $ins_later = array();
+    $password  = 'pw';
+    include LIB_PATH . 'osclass/installer/gui/install-finish.php';
+});
+$screens = array(
+    'step 1'    => test_install_page(1),
+    'database'  => test_install_page(2),
+    'site type' => test_install_page(3),
+    'your site' => test_install_page(4),
+    'done'      => $finish,
+);
+foreach ($screens as $label => $html) {
+    $x      = test_install_xpath($html);
+    $stages = $x->query('//*[contains(concat(" ", normalize-space(@class), " "), " ins-stage ")]');
+    $want   = $label === 'your site' ? 2 : 1;
+    pin($label . ' has ' . ($want === 1 ? 'exactly one' : 'the form and the progress') . ' ins-stage', $want, $stages->length);
+    foreach ($stages as $stage) {
+        $kids = array();
+        foreach ($stage->childNodes as $kid) {
+            if ($kid instanceof DOMElement && $kid->tagName !== 'input') {
+                $kids[] = $kid->getAttribute('class');
+            }
         }
+        pin($label . ': ins-actions is the last child of the stage', 'ins-actions', end($kids));
+        check($label . ' puts ins-actions after the stage body', in_array('ins-stage-body', array_slice($kids, 0, -1), true));
     }
-    $after = ltrim((string) preg_replace('~^(\s|<\?php\s*\}\s*\?>)*~', '', substr($rest, $end)));
-    check($label . ': ins-actions is the last child of the stage', $end > 0 && preg_match('~^</(form|div|section)>~', $after) === 1, substr($after, 0, 24));
 }
 
 harness_section('JS and PHP agree on ids');
+$gui = $root . '/gui';
 $js = (string) file_get_contents($root . '/install.js');
 $ids = array();
 if (preg_match_all('/getElementById\(\s*\'([^\']+)\'\s*\)/', $js, $m)) {
@@ -214,11 +220,17 @@ foreach (glob($gui . '/*.php') ?: array() as $f) {
 }
 
 harness_section('Theme toggle icons');
-$layout = (string) file_get_contents($gui . '/install.php');
-$toggle = preg_match('/<button[^>]*id="ins-theme-toggle".*?<\/button>/s', $layout, $m) ? $m[0] : '';
-$used = preg_match_all('/class="[^"]*\b(ins-icon-[\w-]+)/', $toggle, $m) ? $m[1] : array();
-check('logo is read from logo.svg, not pasted in the layout', str_contains($layout, "readfile(__DIR__ . '/../logo.svg')") && !str_contains($layout, '<mask'));
-check('logo.svg draws in currentColor', str_contains((string) @file_get_contents($root . '/logo.svg'), 'currentColor'));
+$html = test_install_page(1);
+$page = test_install_xpath($html);
+$logo = (string) file_get_contents($root . '/logo.svg');
+check('the logo is logo.svg as it is', str_contains($html, '<span class="ins-logo">' . $logo . '</span>'));
+check('logo.svg draws in currentColor', str_contains($logo, 'currentColor'));
+$used = array();
+foreach ($page->query('//button[@id="ins-theme-toggle"]//*[contains(@class,"ins-icon-")]') as $icon) {
+    if (preg_match('/\b(ins-icon-[\w-]+)/', $icon->getAttribute('class'), $m) === 1) {
+        $used[] = $m[1];
+    }
+}
 check('toggle has a sun and a moon icon', in_array('ins-icon-sun', $used, true) && in_array('ins-icon-moon', $used, true));
 $toggleSels = '';
 foreach ($rules as $r) {

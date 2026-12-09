@@ -50,6 +50,7 @@ Tests hold these rules:
 - `tests/unit/rules/controller-actions.php` and `tests/unit/rules/controller-method-size.php`: each action has its own short method.
 - `tests/unit/rules/strict-types.php` and `tests/unit/rules/classmap-current.php`: new classes are strict and loadable.
 - `tests/unit/rules/classes-folder-map.php`: every class folder is in the folder map below.
+- `tests/unit/rules/source-reads.php`: a test reads core source only to run it, or for a rule in the table "Tests that read source code" in `tests/README.md`.
 - `tests/unit/rules/hook-contract.php` and `tests/unit/rules/api-contract.php`: hook names and arguments, and the API surface plugins use.
 
 ## A request, start to finish

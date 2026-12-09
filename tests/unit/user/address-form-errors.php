@@ -19,6 +19,7 @@ require_once __DIR__ . '/../../lib/boot.php';
 require_once __DIR__ . '/../../lib/harness.php';
 require_once __DIR__ . '/../../lib/scratchdb.php';
 require_once __DIR__ . '/../../lib/seeds.php';
+require_once __DIR__ . '/../../lib/page-in-chrome.php';
 
 $attrs = Form::markInvalidWith('phone', 'Enter a phone.', array('id' => 'oe-addr-phone'));
 pin('a refused field gets aria-invalid', 'true', $attrs['aria-invalid'] ?? '');
@@ -73,10 +74,21 @@ pin('a fine field has no marks', array(true, false, false, false), array(
 $clean = $renderAddresses(array());
 pin('a clean form has no marks at all', array(false, false), array(str_contains($clean, 'aria-invalid'), str_contains($clean, '-error"')));
 
-$css = (string) file_get_contents(ABS_PATH . 'oc-includes/assets/osclass/osc-uploader.css');
-pin('the file input is hidden only inside an enhanced uploader', true, (bool) preg_match('/\.osc-uploader\.is-enhanced\s+\.osc-uploader-input\s*\{/', $css));
-pin('no rule hides the bare file input', false, (bool) preg_match('/^\.osc-uploader-input\s*\{/m', $css));
-$js = (string) file_get_contents(ABS_PATH . 'oc-includes/assets/osclass/osc-uploader.js');
-pin('the script marks the uploader enhanced', true, str_contains($js, "classList.add('is-enhanced')"));
+// The real uploader in Chrome, read once before its script runs and once after.
+osc_set_preference('enableField#images@items', '1');
+$assets = 'file://' . ABS_PATH . 'oc-includes/assets/osclass/';
+$seen   = chrome_page_reading(
+    '<link rel="stylesheet" href="' . $assets . 'osc-uploader.css">' . html_of(static fn () => ItemForm::ajax_photos(array()))
+    . '<script src="' . $assets . 'osc-uploader.js"></script>',
+    array(),
+    "var root = document.getElementById('osc-uploader'), input = root.querySelector('.osc-uploader-input');\n"
+    . "var read = function () { return {enhanced: root.classList.contains('is-enhanced'), width: input.getBoundingClientRect().width}; };\n"
+    . "var before = read();\n"
+    . "document.addEventListener('DOMContentLoaded', function () { document.getElementById('osc-out').textContent = JSON.stringify({before: before, after: read()}); });"
+);
+if ($seen !== null) {
+    pin('before the script runs, the file input shows', array(false, true), array($seen['before']['enhanced'] ?? null, ($seen['before']['width'] ?? 0) > 1));
+    pin('once it runs, the uploader is marked enhanced and the input is hidden', array(true, true), array($seen['after']['enhanced'] ?? null, ($seen['after']['width'] ?? 99) <= 1));
+}
 
 exit(harness_result());

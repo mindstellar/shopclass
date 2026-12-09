@@ -17,6 +17,9 @@
 
 require_once __DIR__ . '/../../lib/boot.php';
 require_once __DIR__ . '/../../lib/harness.php';
+require_once __DIR__ . '/../../lib/install-page.php';
+
+use mindstellar\admin\SystemChecks;
 
 $gui = ABS_PATH . 'oc-includes/osclass/installer/gui';
 
@@ -82,18 +85,34 @@ check('the failed row leads with the problem, not the passed-state label', str_c
 $src = (string) file_get_contents(ABS_PATH . 'oc-includes/osclass/install-functions.php');
 check('no fix tells the owner to run chmod or mkdir', !str_contains($src, 'chmod 0755') && !str_contains($src, '<code>mkdir'));
 
-harness_section('Shell source');
-$src = (string) file_get_contents($gui . '/install.php');
-check('no inline onclick', !str_contains($src, 'onclick='));
-check('step 1 form includes the partial', str_contains($src, 'id="ins-requirements-form"') && str_contains($src, 'install-requirements.php'));
-check('check again is a link', str_contains($src, 'href="install.php?step=1"'));
-check('check again is the main button while Continue stays disabled', (bool) preg_match('/<button type="submit" class="ins-btn ins-btn-secondary" disabled>.*?<\/button>\s*<a class="ins-btn ins-btn-primary" id="ins-check-again" href="install.php\?step=1">/s', $src));
-check('step count string present', str_contains($src, 'Step %1$s of %2$s'));
-check('locale select is in the top bar and tied to the form', str_contains($src, 'form="ins-requirements-form"') && strpos($src, 'id="install_locale"') < strpos($src, 'class="ins-card"'));
-check('rail label for step 2 is Database', (bool) preg_match("/2 => __\('Database'\)/", $src));
-$store = (string) preg_replace('/window\.insTheme = \{.*?\n        \};/s', '', $src);
-check('window.insTheme is defined', str_contains($src, 'window.insTheme = {'));
-check('localStorage appears only inside the insTheme definition', !str_contains($store, 'localStorage'));
-check('i18n carries checking and creatingTables', str_contains($src, "'checking'") && str_contains($src, "'creatingTables'"));
+harness_section('The PHP row');
+$php = get_requirements()['PHP version'] ?? array();
+pin('names the floor', sprintf('PHP version >= %s', SystemChecks::PHP_FLOOR), $php['requirement'] ?? null);
+pin('passes on this PHP, which is above it', install_php_version_supported(PHP_VERSION), $php['fn'] ?? null);
+
+harness_section('Step 1 page');
+$html = test_install_page(1, array('requirements' => $rows(3), 'jsonLocales' => array('en_US' => 'English', 'de_DE' => 'Deutsch')));
+$x    = test_install_xpath($html);
+pin('no inline onclick', 0, $x->query('//*[@onclick]')->length);
+pin('the step 1 form holds the requirements', 1, $x->query('//form[@id="ins-requirements-form"]//*[contains(concat(" ",@class," ")," ins-verdict ")]')->length);
+pin('the step line counts the steps', 'Step 1 of 6', trim($x->query('//*[@id="ins-mstep-count"]')->item(0)?->textContent ?? ''));
+pin('the language select is in the top bar and tied to the form', 1, $x->query('//header//select[@id="install_locale"][@form="ins-requirements-form"]')->length);
+pin('the rail names step 2 Database', 'Database', trim($x->query('//li[@data-rail="2"]//*[contains(@class,"ins-step-label")]')->item(0)?->textContent ?? ''));
+$i18n = json_decode((string) ($x->query('//script[@id="ins-i18n"]')->item(0)?->textContent ?? ''), true);
+check('the script texts carry checking and creatingTables', isset($i18n['checking'], $i18n['creatingTables']));
+$head = (string) ($x->query('//head/script[not(@src)][not(@type)]')->item(0)?->textContent ?? '');
+check('the head script defines window.insTheme', str_contains($head, 'window.insTheme = {'));
+$stores = 0;
+foreach ($x->query('//script') as $script) {
+    $stores += str_contains($script->textContent, 'localStorage') && !str_contains($script->textContent, 'window.insTheme = {') ? 1 : 0;
+}
+pin('localStorage is used only by the insTheme script', 0, $stores);
+
+$html = test_install_page(1, array('requirements' => $rows(3, array(2))));
+$x    = test_install_xpath($html);
+pin('with a failure Continue is disabled and Check again, a link to step 1, is the main button', array('Continue', 'install.php?step=1'), array(
+    trim($x->query('//div[contains(@class,"ins-actions")]/button[@type="submit"][@disabled][contains(@class,"ins-btn-secondary")]')->item(0)?->textContent ?? ''),
+    $x->query('//div[contains(@class,"ins-actions")]/a[@id="ins-check-again"][contains(@class,"ins-btn-primary")]')->item(0)?->getAttribute('href'),
+));
 
 exit(harness_result());

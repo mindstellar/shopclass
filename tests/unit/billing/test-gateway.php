@@ -48,6 +48,7 @@ seed_currency($admin);
 
 // The site has its own plugins folder, so the plugin is copied there.
 mkdir(osc_plugins_path() . 'test-gateway');
+// Runs: the plugin is copied into the site and loaded.
 foreach (glob(dirname(__DIR__, 3) . '/oc-content/plugins/test-gateway/*.php') as $file) {
     copy($file, osc_plugins_path() . 'test-gateway/' . basename($file));
 }

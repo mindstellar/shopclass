@@ -17,8 +17,10 @@
 
 error_reporting(E_ALL & ~E_DEPRECATED);
 
+define('OC_ADMIN', true);
 require_once __DIR__ . '/../../lib/boot.php';
 require_once __DIR__ . '/../../lib/harness.php';
+require_once __DIR__ . '/../../lib/admin-shell.php';
 
 use mindstellar\admin\DatabaseTools;
 use mindstellar\backup\RestoreUpload;
@@ -46,25 +48,26 @@ foreach (array(SchemaDoctor::MISSING_TABLE, SchemaDoctor::MISSING_COLUMN, Schema
     check("'$kind' is repairable", count(DatabaseTools::repairable(array($finding($kind)))) === 1);
 }
 
-$controller = (string) file_get_contents(ABS_PATH . 'oc-includes/osclass/classes/controller/admin/CAdminTools.php');
-$view       = (string) file_get_contents(ABS_PATH . 'oc-admin/themes/modern/tools/system-info/database.php');
-
 pin('Repair allowed: something fixable, nothing waiting', true, DatabaseTools::repairAllowed(array($finding(SchemaDoctor::MISSING_INDEX)), array()));
 pin('Repair refused: nothing found', false, DatabaseTools::repairAllowed(array(), array()));
 pin('Repair refused: only extra items', false, DatabaseTools::repairAllowed(array($finding(SchemaDoctor::EXTRA_INDEX)), array()));
 pin('Repair refused: an update is waiting', false, DatabaseTools::repairAllowed(array($finding(SchemaDoctor::MISSING_INDEX)), array('0099_x.php')));
-check('the server checks repairAllowed() before running Repair', (static function (string $c): bool {
-    $refuse = strpos($c, '!DatabaseTools::repairAllowed($findings, $pending)');
-    $run    = strpos($c, 'DatabaseTools::repair()');
 
-    return $refuse !== false && $run !== false && $refuse < $run;
-})($controller));
-check('the Repair dialog renders only when something is fixable', (bool) preg_match(
-    '/if \(\$canRepair\) \{ \?>\s*<\?php osc_admin_confirm_dialog\(array\(\s*\'id\'\s*=> \'db-repair-dialog\'/',
-    $view
-));
-check('the Repair button sits in the "Repair can fix these" group only', substr_count($view, "'confirm' => '#db-repair-dialog'") === 1
-    && (bool) preg_match("/'repair' => !\\\$hasPending/", $view));
+harness_section('The Database tab');
+/** The tab as drawn for these findings and waiting updates: [Repair dialogs, Repair buttons, html]. */
+$tab = static function (array $findings, array $pending): array {
+    $env  = array('findings' => $findings, 'findings_error' => '', 'pending' => $pending);
+    $html = html_of(static function () use ($env): void {
+        include ABS_PATH . 'oc-admin/themes/modern/tools/system-info/database.php';
+    });
+
+    return array(substr_count($html, '<dialog id="db-repair-dialog"'), substr_count($html, 'data-osc-dialog-open="#db-repair-dialog"'), $html);
+};
+pin('something fixable: one Repair dialog and one Repair button', array(1, 1), array_slice($tab(array($finding(SchemaDoctor::MISSING_INDEX)), array()), 0, 2));
+pin('only extra items: neither', array(0, 0), array_slice($tab(array($finding(SchemaDoctor::EXTRA_INDEX)), array()), 0, 2));
+pin('an update waiting: neither, the update comes first', array(0, 0), array_slice($tab(array($finding(SchemaDoctor::MISSING_INDEX)), array('0099_x.php')), 0, 2));
+$html = $tab(array($finding(SchemaDoctor::MISSING_INDEX)), array())[2];
+check('the Database tab does not back up or restore', !str_contains($html, 'import_post') && !str_contains($html, 'id="backup"') && !str_contains($html, 'backup_'));
 
 harness_section('Old URLs');
 
@@ -72,17 +75,9 @@ pin('import lands on the Backup and restore page', '?page=tools&action=backup#re
 pin('upgrade keeps its own screen', null, CAdminTools::movedTo('upgrade'));
 pin('database lands on the System info Database tab', '?page=tools&action=system-info&tab=database', CAdminTools::movedTo('database'));
 
-foreach (array('upgrade', 'database', 'backup', 'import') as $action) {
-    check("the controller still routes action=$action", harness_action_source(ABS_PATH . 'oc-includes/osclass/classes/controller/admin/CAdminTools.php', $action) !== '');
-}
-
-$menu = (string) file_get_contents(ABS_PATH . 'oc-includes/osclass/classes/AdminMenu.php');
-check('the menu keeps tools_upgrade', strpos($menu, "'tools_upgrade'") !== false);
-check('the menu no longer lists Database', strpos($menu, "'tools_database'") === false);
-check('the menu no longer lists Import data', strpos($menu, "'tools_import'") === false);
-check('a restore replaces tables through the streamed path', strpos((string) file_get_contents(ABS_PATH . 'oc-includes/classes/backup/BackupJobs.php'), 'DatabaseTools::restore($conn, $handle, $each, true)') !== false
-    && strpos($controller, 'executeScript(') === false);
-check('the Database tab does not back up or restore', strpos($view, "'import_post'") === false && strpos($view, 'id="backup"') === false);
+// The old addresses, the Tools menu and the restore path run in tests/models/database/admin-database-tab.php.
+$controller = (string) file_get_contents(ABS_PATH . 'oc-includes/osclass/classes/controller/admin/CAdminTools.php');
+check('the controller runs no SQL script itself', strpos($controller, 'executeScript(') === false);
 
 harness_section('Restore upload');
 
@@ -157,6 +152,7 @@ rmdir($dir);
 
 $core = ABS_PATH . 'oc-includes/osclass/installer/migrations';
 pin('0057 reads in plain words', 'Link form submissions to their user', DatabaseTools::title($core, '0057_form_submission_user_fk.php'));
+// Runs: DatabaseTools::title() on each of these migration files.
 foreach (glob($core . '/005[1-7]_*.php') as $file) {
     check(basename($file) . ' has a title', DatabaseTools::title($core, basename($file)) !== DatabaseTools::label(basename($file)));
 }

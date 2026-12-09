@@ -449,11 +449,6 @@ check(
     'and it no longer sifts the whole request for the per-locale names',
     strpos($pagesCtrl, "preg_match('|(.+?)#(.+)|'") === false
 );
-check(
-    'the save goes through the declared form',
-    strpos($pagesCtrl, 'StaticPageForm::register(') !== false
-        && strpos($pagesCtrl, 'osc_settings_save(') !== false
-);
 
 harness_section('a page that switches to the Page builder');
 

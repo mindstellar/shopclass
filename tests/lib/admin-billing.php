@@ -72,9 +72,9 @@ function admin_billing_site(string $scratch, ?string $mode = null, array $settin
  *
  * @return array{html:string, redirect:string, messages:list<string>}
  */
-function drive(string $action, array $fields = [], array $query = [], bool $token = true): array
+function drive(string $action, array $fields = [], array $query = [], bool $token = true, ?string $method = null): array
 {
-    return test_admin_request(static fn () => (new AdminBillingScreen())->doModel(), 'billing', $action, $fields, $query, $token);
+    return test_admin_request(static fn () => (new AdminBillingScreen())->doModel(), 'billing', $action, $fields, $query, $token, $method);
 }
 
 /* file end: ./tests/lib/admin-billing.php */

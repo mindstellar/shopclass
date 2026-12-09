@@ -50,6 +50,7 @@ require_once __DIR__ . '/../../lib/scratchdb.php';
 require_once __DIR__ . '/../../lib/seeds.php';
 require_once __DIR__ . '/../../lib/stops-at-redirect.php';
 require_once __DIR__ . '/../../lib/admin-shell.php';
+require_once __DIR__ . '/../../lib/page-in-chrome.php';
 
 use mindstellar\admin\form\AdvancedSettingsScreen;
 use mindstellar\admin\form\CommentSettingsScreen;
@@ -172,6 +173,7 @@ osc_add_hook('before_admin_html', static function (): void {
     $GLOBALS['views'][] = $view;
     $theme              = AdminThemes::getInstance()->getCurrentThemePath();
     $real               = ABS_PATH . 'oc-admin/themes/modern/';
+    // Runs: the view, from a copy whose head function has a name of its own.
     $source             = (string) file_get_contents($real . $view);
     if (!str_contains($source, 'function customHead(')) {
         return;
@@ -1065,13 +1067,10 @@ foreach (array('recaptcha_post' => 'settings_captcha', 'limits_post' => 'setting
     pin("a refused $postAction keeps its Security tab lit", array('settings', $entry), $sidebar->currentIds());
 }
 
-// Source scan: the list screen needs the paging cookie this harness does not set up.
-$spamFilterView = (string) file_get_contents(ABS_PATH . 'oc-admin/themes/modern/settings/keywordBlock.php');
-$spamFilterCtl  = harness_method_source(ABS_PATH . 'oc-includes/osclass/classes/controller/admin/settings/CAdminSettingsKeywordBlock.php', 'drawList');
-check('Spam filter draws the Akismet form above the keyword blocklist (source scan)',
-    strpos($spamFilterCtl, "SpamSettingsScreen::formVars(") !== false && strpos($spamFilterCtl, "['akismet']") !== false
-    && strpos($spamFilterView, "osc_admin_settings_form(\$akismet['id']") !== false
-    && strpos($spamFilterView, "osc_admin_settings_form(\$akismet['id']") < strpos($spamFilterView, "osc_admin_settings_form(\$prefsForm['id']"));
+$spamFilter = drive('CAdminSettingsKeywordBlock', 'keyword_block')['drawn'];
+$akismetAt  = strpos($spamFilter, 'value="akismet_post"');
+check('Spam filter draws the Akismet form above the keyword blocklist',
+    $akismetAt !== false && str_contains($spamFilter, 'name="akismetKey"') && $akismetAt < (int) strpos($spamFilter, 'value="keyword_block_prefs_post"'));
 
 $run = drive('CAdminSettingsSpamnBots', 'recaptcha_post', array(
     'recaptchaVersion'   => '2',
@@ -1235,8 +1234,28 @@ pin('and nothing is written', array('49500000', 'STRING'), pref($admin, 'billing
 pin('a refused shop save redraws its own tab', 'shop', __get('billing_tab'));
 pin('the shop tab heads each of its sections', array(1, 1, 1, 1), array_map(static fn ($t) => preg_match('#<h2[^>]*>' . preg_quote($t, '#') . '</h2>#', $run['drawn']), array('Delivery', 'Cash on delivery', 'Store address', 'Orders')));
 check('the areas search is a combobox over a listbox', str_contains($run['drawn'], 'role="combobox"') && str_contains($run['drawn'], 'aria-controls="cod-areas-results"') && str_contains($run['drawn'], 'id="cod-areas-results" role="listbox"'));
-$codJs = (string) file_get_contents(ABS_PATH . 'oc-admin/themes/modern/js/cod-areas.js');
-check('and its script picks a result with the arrow keys and Enter', str_contains($codJs, "'ArrowDown'") && str_contains($codJs, "setAttribute('role', 'option')") && str_contains($codJs, 'aria-activedescendant'));
+// In Chrome with cod-areas.js: two places found, the second chosen with the arrow keys and Enter.
+$codPicked = chrome_page_reading((string) preg_replace('~<script\b[^>]*\bsrc=[^>]*></script>~', '', $run['drawn']), array('osc.js', 'ui-osc.js', 'cod-areas.js'), <<<'JS'
+window.fetch = function () {
+    return Promise.resolve({json: function () { return {countries: [{code: 'ES', name: 'Spain'}], regions: [{id: 7, name: 'Madrid', country_name: 'Spain'}]}; }});
+};
+var box = document.querySelector('[data-cod-search]');
+var key = function (name) { box.dispatchEvent(new KeyboardEvent('keydown', {key: name, bubbles: true, cancelable: true})); };
+box.value = 'Sp';
+box.dispatchEvent(new Event('input'));
+setTimeout(function () {
+    var r = {roles: Array.from(document.querySelectorAll('[data-cod-results] li'), function (li) { return li.getAttribute('role'); })};
+    key('ArrowDown');
+    key('ArrowDown');
+    r.active = box.getAttribute('aria-activedescendant') === document.querySelectorAll('[data-cod-results] li')[1].id;
+    key('Enter');
+    r.stored = JSON.parse(document.querySelector('input[name="billing_cod_areas"]').value || '[]').pop();
+    document.getElementById('osc-out').textContent = JSON.stringify(r);
+}, 400);
+JS);
+if ($codPicked !== null) {
+    pin('and its script picks a result with the arrow keys and Enter', array('roles' => array('option', 'option'), 'active' => true, 'stored' => array('type' => 'region', 'id' => '7')), $codPicked);
+}
 check('the shop tab loads the cash on delivery areas script, with no inline script', in_array('admin-cod-areas', Scripts::getInstance()->queue ?? array(), true) && !str_contains($run['drawn'], 'data-cod-chips]\')') && str_contains($run['drawn'], 'data-store="billing_cod_areas"'));
 
 seed_pref($admin, 'site_mode', 'classifieds');
@@ -2036,9 +2055,15 @@ $screenViews = array(
     'settings/media.php'      => array('CAdminSettingsMedia', 'media'),
     'settings/storage.php'    => array('CAdminSettingsStorage', 'storage'),
 );
+// The short footer runs no admin_footer hook, so what the view hooked there is added by hand.
 $drawn = array();
 foreach ($screenViews as $view => $screen) {
+    $before       = Plugins::callbacks('admin_footer');
     $drawn[$view] = drive($screen[0], $screen[1])['drawn'];
+    foreach (array_filter(Plugins::callbacks('admin_footer'), static fn ($callback): bool => !in_array($callback, $before, true)) as $callback) {
+        $drawn[$view] .= html_of($callback);
+        osc_remove_hook('admin_footer', $callback);
+    }
 }
 
 // The three the declarations have to spell out, because a page's script writes the answer
@@ -2141,7 +2166,22 @@ check(
     'the storage form keeps its name and action',
     strpos($drawn['settings/storage.php'], 'name="storage_form"><input type="hidden" name="page" value="settings"/><input type="hidden" name="action" value="storage_post"/>') !== false
 );
-check('and the preset script is still on the page', strpos((string)file_get_contents(ABS_PATH . 'oc-admin/themes/modern/settings/storage.php'), 'regionField.readOnly = !!preset.region_locked') !== false);
+// In Chrome with the page's own script: a provider's preset fills the region and locks it.
+$presets = chrome_page_reading((string) preg_replace('~<script\b[^>]*\bsrc=[^>]*></script>~', '', $drawn['settings/storage.php']), array(), <<<'JS'
+document.addEventListener('DOMContentLoaded', function () {
+    var provider = document.getElementById('storage_provider');
+    var region = document.querySelector('[name="storage_s3_region"]');
+    var pick = function (value) {
+        provider.value = value;
+        provider.dispatchEvent(new Event('change'));
+        return [region.value, region.readOnly];
+    };
+    document.getElementById('osc-out').textContent = JSON.stringify([pick('r2'), pick('aws')[1]]);
+});
+JS);
+if ($presets !== null) {
+    pin('and the preset script is still on the page', array(array('auto', true), false), $presets);
+}
 check('the two URL boxes still ask the browser for an http(s) URL', substr_count($drawn['settings/storage.php'], 'inputmode="url" pattern="[Hh][Tt][Tt][Pp][Ss]?://.*"') === 2);
 foreach (array('storage_test_post', 'storage_queue_run', 'storage_migrate_post') as $sibling) {
     check('the sibling action "' . $sibling . '" is still posted from the page', strpos($drawn['settings/storage.php'], 'value="' . $sibling . '"') !== false);
@@ -2149,7 +2189,8 @@ foreach (array('storage_test_post', 'storage_queue_run', 'storage_migrate_post')
 
 $missing = array();
 foreach ($drawn as $view => $html) {
-    $src = (string)file_get_contents(ABS_PATH . 'oc-admin/themes/modern/' . $view);
+    preg_match_all('~<script\b[^>]*>(.*?)</script>~s', $html, $scripts);
+    $src = implode("\n", $scripts[1]);
     preg_match_all("/getElementById\('([^']+)'\)/", $src, $ids);
     foreach (array_unique($ids[1]) as $id) {
         if (strpos($html, 'id="' . $id . '"') === false) {
@@ -2258,15 +2299,9 @@ pin('the provider presets', mindstellar\storage\ProviderPresets::PRESETS, __get(
 pin('the queue counts', array('pending', 'error', 'dead_letters'), array_keys((array)__get('queue_stats')));
 pin('whether Better S3 is active', false, __get('better_s3_active'));
 pin('and whether it is configured', false, __get('better_s3_configured'));
-// Source scan, not proof: the keyword-block screen is a data table around its form and
-// drawing one needs half the admin theme, so the export is held at source level here.
-$keywordSrc = (string)file_get_contents(
-    ABS_PATH . 'oc-includes/osclass/classes/controller/admin/settings/CAdminSettingsKeywordBlock.php'
-);
-check(
-    'and the keyword screen still exports its moderation switches',
-    strpos($keywordSrc, "_exportVariableToView('moderation_prefs'") !== false
-);
+drive('CAdminSettingsKeywordBlock', 'keyword_block');
+$moderation = __get('moderation_prefs');
+check('and the keyword screen still exports its moderation switches', is_array($moderation));
 foreach (array(
     'keyword_spam_enabled',
     'keyword_spam_hard_block',
@@ -2274,7 +2309,7 @@ foreach (array(
     'report_threshold',
     'enabled_recaptcha_reports',
 ) as $switch) {
-    check('with "' . $switch . '" among them', strpos($keywordSrc, "'" . $switch . "'") !== false);
+    check('with "' . $switch . '" among them', array_key_exists($switch, (array) $moderation));
 }
 
 /* ---------------------------------------------------------------------------------------

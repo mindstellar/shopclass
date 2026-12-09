@@ -5,6 +5,7 @@ import { fileURLToPath } from 'node:url';
 import assert from 'node:assert/strict';
 
 const root = fileURLToPath(new URL('../..', import.meta.url));
+// Runs: the whole file below.
 const src = readFileSync(root + 'oc-admin/themes/modern/js/market.js', 'utf8');
 
 function element(attrs = {}) {

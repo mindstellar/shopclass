@@ -121,7 +121,14 @@ $takes = array_filter(
     static fn (ReflectionParameter $p): bool => str_contains((string) $p->getType(), 'Credential')
 );
 pin('the constructor takes no credential', [], array_values($takes));
-check('fromGlobals() never sets the caller', !str_contains(harness_method_source(ABS_PATH . 'oc-includes/classes/api/Request.php', 'fromGlobals'), 'caller'));
+$_SERVER['REQUEST_METHOD'] = 'GET';
+$_SERVER['REQUEST_URI']    = '/v1/listings';
+$_SERVER['HTTP_X_SHOPCLASS_INTERNAL'] = '1';
+$_SERVER['HTTP_AUTHORIZATION']        = 'Bearer abc';
+Params::init();
+$fromGlobals = Request::fromGlobals();
+pin('a request read from the server globals has no caller, whatever the headers say', [false, null], [$fromGlobals->isInternal(), $fromGlobals->caller()]);
+unset($_SERVER['HTTP_X_SHOPCLASS_INTERNAL'], $_SERVER['HTTP_AUTHORIZATION']);
 check('an internal request keeps its caller through a copy', Request::internal('GET', 'listings', [], [], $user)->withQuery([])->caller() === $user);
 
 harness_section('who it acts as');
@@ -172,6 +179,11 @@ $got = osc_api_get('me');
 pin('osc_api_get() answers status, body and headers', [200, 7], [$got['status'], $got['body']['data']['user']]);
 check('with headers as an array', is_array($got['headers']));
 pin('osc_api_call() refuses a signed-in write', 403, osc_api_call('POST', 'me/alerts', [], ['pattern' => 'bike'])['status']);
-check('the client never forgets the web identity', !str_contains((string) file_get_contents(ABS_PATH . 'oc-includes/classes/api/InternalClient.php'), 'forget('));
+$_COOKIE['oc_userId']     = '7';
+$_COOKIE['oc_userSecret'] = 'signed';
+Session::getInstance()->_setEphemeral('userId', 7);
+osc_api_get('me');
+osc_api_call('POST', 'me/alerts', [], ['pattern' => 'bike']);
+pin('the client never forgets the web identity', ['7', 'signed', 7], [$_COOKIE['oc_userId'] ?? null, $_COOKIE['oc_userSecret'] ?? null, (int) Session::getInstance()->_get('userId')]);
 
 exit(harness_result());

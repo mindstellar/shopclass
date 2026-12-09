@@ -25,6 +25,7 @@ $admin = scratchdb_session('osc_models_shared_instance');
 harness_section('deprecated accessors answer the shared instance');
 
 $classes = array();
+// Runs: each class found here is loaded and called below.
 foreach (harness_class_files() as $src) {
     if ((strpos($src, 'function getInstance(') === false && strpos($src, 'SharedInstance;') === false)
         || !preg_match('/function (newInstance|instance)\(/', $src)

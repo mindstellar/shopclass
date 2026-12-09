@@ -403,22 +403,10 @@ pin('add region: no import offer', 0, $x->query('//*[@data-loc-offer]')->length)
 $x = $render('form', array('locations' => $list(), 'locationForm' => array('kind' => 'add', 'level' => 'region', 'error' => null, 'names' => array_map(static fn (array $f): array => array('value' => '') + $f, $fields))));
 pin('add region: one blank name input per language', array('names[en_US]' => '', 'names[ar_SA]' => '', 'names[de_DE]' => ''), array_column(array_map(static fn ($n) => array($n->getAttribute('name'), $n->getAttribute('value')), iterator_to_array($x->query('//section[contains(@class,"loc-names")]//input'))), 1, 0));
 
-// ---- Controller contracts (source scan: the controllers need a live admin session) --
-$tools  = (string) file_get_contents(ABS_PATH . 'oc-includes/osclass/classes/controller/admin/CAdminTools.php');
-$post = array(1 => harness_action_source(ABS_PATH . 'oc-includes/osclass/classes/controller/admin/CAdminTools.php', 'locations_post'));
-check('locations_post is found', $post[1] !== '');
-$csrfAt  = isset($post[1]) ? strpos($post[1], 'osc_csrf_check();') : false;
-$workAt  = isset($post[1]) ? strpos($post[1], 'osc_update_location_stats(') : false;
-check('locations_post checks CSRF before it counts anything', $csrfAt !== false && $workAt !== false && $csrfAt < $workAt);
-
+// ---- Controller contract (source scan) --------------------------------------------
+// The recount and import refusals run in tests/models/location/location-admin-actions.php.
 $locCtl = (string) file_get_contents(ABS_PATH . 'oc-includes/osclass/classes/controller/admin/settings/CAdminSettingsLocations.php');
 preg_match('/private function runImport\(.*?\n    \}\n/s', $locCtl, $run);
-check('runImport is found', isset($run[0]));
-$guardAt  = isset($run[0]) ? strpos($run[0], 'if ($entry === null)') : false;
-$importAt = isset($run[0]) ? strpos($run[0], 'osc_install_json_locations(') : false;
-check('runImport refuses what the catalog does not list before importing', $guardAt !== false && $importAt !== false && $guardAt < $importAt);
 check('runImport imports by the catalog code, not the posted value', isset($run[0]) && strpos($run[0], "osc_install_json_locations((string) \$entry['code'])") !== false);
-preg_match("/import_instead'\) === '1'\) \{(.*?)\\\$this->runImport/s", $locCtl, $instead);
-check('import instead is refused for an installed country', isset($instead[1]) && strpos($instead[1], "case 'installed':") !== false);
 
 exit(harness_result());

@@ -16,8 +16,10 @@
  * DB-free.  Usage: php tests/unit/install/install-button-ink.php
  */
 
+require_once __DIR__ . '/../../lib/boot.php';
 require_once __DIR__ . '/../../lib/harness.php';
 require_once __DIR__ . '/../../lib/install-css.php';
+require_once __DIR__ . '/../../lib/install-page.php';
 
 $rules = ins_parse_css((string) file_get_contents(ins_root() . '/install.css'));
 
@@ -26,8 +28,17 @@ $light = ins_root_vars($rules, 'light');
 $dark = ins_root_vars($rules, 'dark');
 check('light and dark define the same tokens', $light !== array() && array_keys($light) === array_keys(array_merge($light, $dark)) && count(array_filter(array_keys($dark), static fn ($k) => str_starts_with($k, '--osc-'))) > 10);
 check('dark tokens are written once, not again under a prefers-color-scheme query', array_filter($rules, static fn (array $r) => str_contains($r['media'], 'prefers-color-scheme') && str_starts_with($r['sel'], ':root')) === array());
-$layout = (string) file_get_contents(ins_root() . '/gui/install.php');
-check('head script sets data-bs-theme from the system setting', str_contains($layout, "matchMedia('(prefers-color-scheme: dark)')") && str_contains($layout, "setAttribute('data-bs-theme', window.insTheme.resolve())"));
+$head = (string) test_install_xpath(test_install_page(1))->query('//head/script[not(@src)][not(@type)]')->item(0)?->textContent;
+/** The data-bs-theme the page's head script sets, on a system in $scheme with nothing saved. */
+$theme = static function (string $scheme) use ($head): string {
+    $stubs = 'const attrs = {}; globalThis.window = globalThis;'
+        . ' globalThis.localStorage = { getItem: () => null, setItem() {} };'
+        . ' globalThis.matchMedia = (q) => ({ matches: q === "(prefers-color-scheme: ' . $scheme . ')" });'
+        . ' globalThis.document = { documentElement: { setAttribute: (k, v) => { attrs[k] = v; } } };';
+
+    return trim((string) shell_exec('node -e ' . escapeshellarg($stubs . $head . ';console.log(attrs["data-bs-theme"])') . ' 2>&1'));
+};
+pin('the head script sets data-bs-theme from the system setting', array('dark', 'light'), array($theme('dark'), $theme('light')));
 
 $variants = array(
     'primary'   => array('ins-btn-primary', 4.5),

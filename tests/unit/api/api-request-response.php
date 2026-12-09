@@ -14,6 +14,7 @@
  */
 
 require_once __DIR__ . '/../../lib/api-boot.php';
+require_once __DIR__ . '/../../lib/builtin-server.php';
 
 use mindstellar\api\Problem;
 use mindstellar\api\ProblemException;
@@ -181,9 +182,9 @@ $cookie = (new Response(200, ['data' => []], ['Set-Cookie' => 'a=b', 'X-Test' =>
 $names  = array_map('strtolower', array_keys($cookie->prepare('GET')['headers']));
 check('a Response never carries Set-Cookie', !in_array('set-cookie', $names, true));
 pin('a header value cannot smuggle a line break', '1Set-Cookie: c=d', $cookie->header('X-Test'));
-$src = (string) file_get_contents(ABS_PATH . 'oc-includes/classes/api/Response.php');
-check('send() removes cookies queued elsewhere, ends every buffer and flushes before exit', str_contains($src, "header_remove('Set-Cookie')")
-    && str_contains($src, 'ob_end_clean()') && str_contains($src, 'flush();'));
+$sent = test_builtin_get(__DIR__ . '/../../lib/api-send-child.php');
+check('send() removes a cookie queued elsewhere, and keeps the other headers', !preg_grep('/^Set-Cookie:/i', $sent['headers']) && in_array('X-Queued: elsewhere', $sent['headers'], true));
+pin('send() ends every output buffer, so only the answer goes out, and exits', '{"code":"insufficient_scope"}', explode('[', $sent['body'])[0]);
 
 $copy = $ok->withHeader('X-A', '1');
 pin('withHeader returns a copy', [null, '1'], [$ok->header('X-A'), $copy->header('x-a')]);
@@ -267,7 +268,6 @@ $bad = array_filter(Problem::CATALOGUE, static fn (array $e, string $c): bool =>
 pin('every catalogue entry is well formed', [], array_keys($bad));
 
 // PHP makes any answer carrying WWW-Authenticate a 401, so a 403 insufficient_scope needs its status set last.
-$send = (string) file_get_contents(ABS_PATH . 'oc-includes/classes/api/Response.php');
-check('send() sets the status after the headers', strpos($send, 'http_response_code($out[\'status\'])') > strpos($send, "header(\$name . ': ' . \$value);"));
+pin('send() sets the status after the headers, so WWW-Authenticate does not make it a 401', [403, true], [$sent['status'], in_array('WWW-Authenticate: Bearer', $sent['headers'], true)]);
 
 exit(harness_result());

@@ -18,6 +18,7 @@
 require_once __DIR__ . '/../../lib/harness.php';
 require_once __DIR__ . '/../../lib/install-css.php';
 
+// Runs: the stylesheet is parsed and its colours measured.
 $rules = ins_parse_css((string) file_get_contents(ins_root() . '/install.css'));
 
 $benches = array('bench', 'bench-warm');

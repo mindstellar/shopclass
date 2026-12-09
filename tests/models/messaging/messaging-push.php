@@ -34,6 +34,7 @@ use mindstellar\http\HttpException;
 use mindstellar\job\Job;
 use mindstellar\job\JobWorker;
 use mindstellar\messaging\ConversationStore;
+use mindstellar\messaging\event\MessageHeld;
 use mindstellar\messaging\event\MessageSending;
 use mindstellar\messaging\event\MessageSent;
 use mindstellar\messaging\MessagingService;
@@ -54,10 +55,13 @@ final class MpHttp implements HttpClient
     public array $status = array();
     /** @var string[] */
     public array $calls = array();
+    /** @var string[] what each call carried */
+    public array $sent = array();
 
     public function send(string $method, string $url, array $headers = array(), ?string $body = null, array $options = array()): array
     {
         $this->calls[] = $url;
+        $this->sent[]  = json_encode($headers) . (string) $body;
         $code = $this->status[$url] ?? 201;
         if ($code === 0) {
             throw new HttpException('boom');
@@ -156,13 +160,8 @@ $cleanup0 = static fn () => $admin->query("DELETE FROM {$p}t_job_queue WHERE s_t
 $cleanup0();
 $svc->reply($sent->conversationId(), 'For the buyer', $asSeller);
 pin('a reply to a user with no browsers queues no job', 0, $count(sprintf($job, 'COUNT(*)')));
-pin('the job checks for browsers before counting unread', true, (static function (): bool {
-    $src = (string) file_get_contents(ABS_PATH . 'oc-includes/classes/messaging/PushNotifier.php');
-    $run = substr($src, (int) strpos($src, 'public function run('));
-    $has = strpos($run, '->has(');
-
-    return $has !== false && $has < (int) strpos($run, '->unread(') && $has < (int) strpos($run, 'UserStore::find(');
-})());
+$notifier = Container::root()->get(PushNotifier::class);
+pin('the job checks for browsers before counting unread', 1, harness_query_count(static fn () => $notifier->run(new Job(array(), array('recipient' => $buyer)))));
 $svc->markRead($sent->conversationId(), $asBuyer);
 $svc->reply($sent->conversationId(), 'Back to the seller', $asBuyer);
 
@@ -215,9 +214,11 @@ $mod->release($held->messageId(), $asAdmin);
 pin('release queues one', 1, $count(sprintf($job, 'COUNT(*)')));
 pin('and the payload names the seller', array('recipient' => $seller), json_decode((string) $col(sprintf($job, 's_payload')), true));
 $cleanup();
-$listeners = file_get_contents(ABS_PATH . 'oc-includes/classes/core/boot/CoreServices.php');
-pin('PushNotifier is not listening to MessageHeld', 0, preg_match('/MessageHeld::class,\s*\[PushNotifier::class/', $listeners));
-pin('PushNotifier listens to MessageSent', 1, preg_match('/MessageSent::class,\s*\[PushNotifier::class/', $listeners));
+$events->dispatch(new MessageHeld($held->messageId(), $held->conversationId(), $buyer, $seller, 'test'));
+pin('PushNotifier is not listening to MessageHeld', 0, $count(sprintf($job, 'COUNT(*)')));
+$events->dispatch(new MessageSent($held->messageId(), $held->conversationId(), $buyer, $seller));
+pin('PushNotifier listens to MessageSent', 1, $count(sprintf($job, 'COUNT(*)')));
+$cleanup();
 
 harness_section('gone, failed and retry');
 $push = static function () use ($svc, $asBuyer, $cleanup, $sent): void {
@@ -292,8 +293,12 @@ pin('an inactive user is not pushed', array(), $runJobs());
 $admin->query("UPDATE {$p}t_user SET b_active = 1 WHERE pk_i_id = $seller");
 
 harness_section('what travels');
-$sender = file_get_contents(ABS_PATH . 'oc-includes/classes/messaging/PushNotifier.php');
-pin('the notifier handles ids, not text', 0, preg_match('/s_body|getBody|->body\(/', $sender));
+$cleanup();
+$svc->reply($sent->conversationId(), 'Meet at the 4711 gate', $asBuyer);
+$payload = (string) $col(sprintf($job, 's_payload'));
+$http->sent = array();
+$woken      = $runJobs();
+pin('the notifier handles ids, not text', array(true, false, false), array($woken !== array(), str_contains($payload, '4711'), str_contains(implode("\n", $http->sent), '4711')));
 
 if (!defined('MODELS_RUNNER')) {
     exit(harness_result());

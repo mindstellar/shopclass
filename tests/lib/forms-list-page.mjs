@@ -90,6 +90,7 @@ export async function withPage(fn, { storage = null } = {}) {
     if (storage !== null) { await tab.evaluateOnNewDocument((v) => localStorage.setItem('cf_collapsed_forms', v), storage); }
     await tab.goto('http://forms.test/', { waitUntil: 'load' });
     for (const js of ['osc.js', 'ui-osc.js', 'forms.js']) {
+      // Runs: the real scripts in the page.
       await tab.addScriptTag({ path: root + 'oc-admin/themes/modern/js/' + js });
     }
     await tab.evaluate(() => {
@@ -102,6 +103,7 @@ export async function withPage(fn, { storage = null } = {}) {
       forms.announce = (m) => { window.said.push(m); announce(m); };
     });
     for (const js of ['forms-add.js', 'forms-list.js']) {
+      // Runs: the real scripts in the page.
       await tab.addScriptTag({ path: root + 'oc-admin/themes/modern/js/' + js });
     }
     const posts = async (n) => { await tab.waitForFunction((k) => window.posts.length >= k, { timeout: 3000 }, n); return tab.evaluate(() => window.posts); };

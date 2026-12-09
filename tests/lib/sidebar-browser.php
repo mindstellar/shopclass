@@ -11,8 +11,8 @@
 declare(strict_types=1);
 
 /**
- * Runs the admin sidebar in Chrome: the shell from parts/header.php, a menu drawn by the real
- * AdminMenu::renderMenu(), the built main.css and the real osc.js + ui-osc.js. A driver gets t
+ * Runs the admin sidebar in Chrome: the shell drawn by parts/header.php, a fixture menu drawn by the
+ * real AdminMenu, the built main.css and the real osc.js + ui-osc.js. A driver gets t
  * (helpers, including a seekable clock over every running animation) and fills r.
  */
 
@@ -20,6 +20,7 @@ defined('OC_ADMIN') || define('OC_ADMIN', true);
 
 require_once __DIR__ . '/boot.php';
 require_once __DIR__ . '/harness.php';
+require_once ABS_PATH . 'oc-admin/themes/modern/functions.php';
 
 test_sign_in_admin(1);
 
@@ -71,29 +72,44 @@ function sidebar_menu_html(string $menu, string $sub): string
     return $html . '</ul></div>';
 }
 
-/**
- * The shell from parts/header.php (sidebar, topbar and its menu button) with the menu in it.
- * PHP in the template becomes the text it would print, or nothing.
- */
-function sidebar_shell_html(string $menuHtml): string
+/** What parts/header.php draws, for an admin with no notices. */
+function sidebar_header_html(): string
 {
-    $src   = (string) file_get_contents(ABS_PATH . 'oc-admin/themes/modern/parts/header.php');
-    $start = (int) strpos($src, '<div id="content"');
-    $menuButton = (int) strpos($src, 'admin-topbar-menu-open');
-    $end   = (int) strpos($src, '</button>', $menuButton) + strlen('</button>');
-    $part  = substr($src, $start, $end - $start);
-    $part  = (string) preg_replace_callback('~<\?php(.*?)\?>~s', static function (array $m) use ($menuHtml): string {
-        if (str_contains($m[1], 'osc_draw_admin_menu')) {
-            return $menuHtml;
-        }
-        if (preg_match("~(?:_e|__)\\('([^']*)'\\)~", $m[1], $t)) {
-            return $t[1];
+    $notices = new \mindstellar\admin\AdminNotices();
+    (new ReflectionProperty($notices, 'views'))->setValue($notices, array('1:0' => new \mindstellar\admin\AdminNoticeView()));
+    test_instance(\mindstellar\admin\AdminNotices::class, $notices);
+
+    return html_of(static fn () => osc_current_admin_theme_path('parts/header.php'));
+}
+
+/**
+ * The shell drawn by parts/header.php (sidebar, topbar and its menu button) with the fixture menu
+ * in it, lit at $menu and $sub.
+ */
+function sidebar_shell_html(string $menu, string $sub): string
+{
+    test_instance(AdminMenu::class, new class ($menu, $sub) extends AdminMenu {
+        public function __construct(private string $menu, private string $sub)
+        {
+            parent::__construct();
         }
 
-        return '';
-    }, $part);
+        public function get_array_menu()
+        {
+            return sidebar_fixture_menu();
+        }
 
-    return $part . '</header><div id="content-page" class="row"><div class="col"><h1>Manage listings</h1>'
+        public function currentIds(): array
+        {
+            return array($this->menu, $this->sub);
+        }
+    });
+    $html       = sidebar_header_html();
+    $start      = (int) strpos($html, '<div id="content"');
+    $menuButton = (int) strpos($html, 'admin-topbar-menu-open');
+    $end        = (int) strpos($html, '</button>', $menuButton) + strlen('</button>');
+
+    return substr($html, $start, $end - $start) . '</header><div id="content-page" class="row"><div class="col"><h1>Manage listings</h1>'
         . str_repeat('<p>Listing row text that fills the content column.</p>', 30) . '</div></div></main></div></div>';
 }
 
@@ -132,8 +148,9 @@ function sidebar_run(string $driver, array $opts = array()): ?array
         . '<meta name="viewport" content="width=device-width, initial-scale=1">'
         . '<link rel="stylesheet" href="file://' . ABS_PATH . 'oc-admin/themes/modern/css/main.css">'
         . '<link rel="stylesheet" href="file://' . ABS_PATH . 'oc-includes/assets/bootstrap-icons/bootstrap-icons.min.css"></head><body>'
-        . '<script>window.osc = window.osc || {};</script>'
-        . sidebar_shell_html(sidebar_menu_html((string) ($opts['menu'] ?? 'items'), (string) ($opts['sub'] ?? 'items_0')))
+        . '<script>window.osc = window.osc || {}; window.saved = [];'
+        . ' window.fetch = function (url) { window.saved.push(String(url)); return Promise.resolve(new Response(\'{}\')); };</script>'
+        . sidebar_shell_html((string) ($opts['menu'] ?? 'items'), (string) ($opts['sub'] ?? 'items_0'))
         . $scripts . '</body></html>');
     file_put_contents($tmp . '/driver.js', $driver);
     file_put_contents($tmp . '/run.mjs', <<<'MJS'

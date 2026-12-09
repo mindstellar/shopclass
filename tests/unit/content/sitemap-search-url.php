@@ -82,28 +82,6 @@ foreach (array('sCity' => 278393, 'sRegion' => 781490) as $key => $id) {
     pin("sCategory + $key prunes to 2 params", 2, count($params));
 }
 
-harness_section('the sitemap builders call the right helper');
-
-// The assertions above pin the helpers; this one pins the call site, which is
-// the thing that actually regressed and cannot be exercised without a database.
-$src = file_get_contents(__DIR__ . '/../../../oc-includes/osclass/classes/Sitemap.php');
-foreach (array('generateCatRegionSitemap', 'generateCatCitySitemap') as $method) {
-    $from = strpos($src, 'function ' . $method . '(');
-    $body = $from === false ? '' : substr($src, $from, 900);
-    // Match the assignment, not the bare name: the call site carries a comment
-    // naming the helper it must not use.
-    check("$method() builds URLs with osc_search_url()", strpos($body, '$url = osc_search_url(') !== false);
-    check("$method() does not use osc_update_search_url()", strpos($body, '$url = osc_update_search_url(') === false);
-}
-
-harness_section('itemUrl() delegates instead of duplicating the helper');
-
-// itemUrl() used to rebuild osc_item_url_from_item()'s logic and missed its
-// comma-to-dash title sanitisation. Pin that it now delegates instead.
-$from = strpos($src, 'function itemUrl(');
-$body = $from === false ? '' : substr($src, $from, 600);
-check('itemUrl() calls osc_item_url_from_item()', strpos($body, 'osc_item_url_from_item(') !== false);
-
 exit(harness_result());
 
 /* file end: ./tests/unit/content/sitemap-search-url.php */

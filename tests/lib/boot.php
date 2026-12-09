@@ -317,6 +317,32 @@ function test_csrf_fields(): array
     return ['CSRFName' => $csrf->getCsrfTokenName(), 'CSRFToken' => $csrf->getCsrfTokenValue()];
 }
 
+/** An XPath over a piece of drawn HTML, read as UTF-8 inside a body. */
+function test_html_xpath(string $html): DOMXPath
+{
+    $doc = new DOMDocument();
+    libxml_use_internal_errors(true);
+    $doc->loadHTML('<!DOCTYPE html><html><head><meta charset="utf-8"></head><body>' . $html . '</body></html>');
+    libxml_clear_errors();
+
+    return new DOMXPath($doc);
+}
+
+/**
+ * The CSRF fields a test sends: 'good' carries this session's token, 'bad' a token the site
+ * never issued, 'none' no fields.
+ *
+ * @return array<string,string>
+ */
+function test_csrf_fields_for(string $token): array
+{
+    return match ($token) {
+        'good' => test_csrf_fields(),
+        'bad'  => ['CSRFName' => test_csrf_fields()['CSRFName'], 'CSRFToken' => 'not-the-token'],
+        'none' => [],
+    };
+}
+
 /**
  * Drop the in-memory settings, languages and admins, so the next read is from the database.
  * scratchdb_bootstrap() calls it.

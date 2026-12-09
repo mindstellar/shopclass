@@ -31,6 +31,7 @@ $child = static function (string $code): array {
     return array($exit, implode("\n", $out));
 };
 /** What the writes and deletes below would leave in the checkout. Other tests run at the same time, so only these. */
+// Runs: nothing; only checks that no test file is left in the checkout.
 $leaks = static fn (): array => array_merge(
     glob($checkout . 'oc-content/uploads/test-boot-*') ?: array(),
     glob($checkout . 'oc-content/plugins/test-boot-*') ?: array(),
@@ -44,6 +45,7 @@ $missing = array_filter(
 );
 pin('every helper file of a request', array(), $missing);
 check('the admin helpers and the services', function_exists('osc_admin_field') && \mindstellar\container\Container::root()->has(\mindstellar\event\HookBridge::class));
+// Runs: the boot settings are compared with what a new site gets.
 $fresh = (string) file_get_contents($checkout . 'oc-includes/osclass/installer/basic_data.sql');
 foreach (array('language', 'admin_language', 'dateFormat', 'timeFormat', 'theme', 'admin_theme') as $name) {
     preg_match("/\\('osclass',\\s*'$name',\\s*'([^']*)'/", $fresh, $m);

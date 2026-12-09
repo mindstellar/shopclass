@@ -17,7 +17,7 @@
 require_once __DIR__ . '/../../lib/boot.php';
 require_once __DIR__ . '/../../lib/harness.php';
 require_once __DIR__ . '/../../lib/fake-key-value.php';
-require_once LIB_PATH . 'osclass/install-functions.php';
+require_once __DIR__ . '/../../lib/install-page.php';
 
 // The country list as it was fetched a moment ago.
 $country = static fn (string $code, string $name): array => array(
@@ -74,17 +74,36 @@ preg_match('/data-install-plan="([^"]*)"/', $sampleHtml, $m2);
 $samplePlan = json_decode(html_entity_decode($m2[1] ?? '', ENT_QUOTES), true);
 check('examples add photos and listings tasks', is_array($samplePlan) && in_array('photos', array_column($samplePlan, 'id'), true) && in_array('examples', array_column($samplePlan, 'id'), true));
 
-$shell = (string) file_get_contents($dir . 'install.php');
+$x = test_install_xpath(test_install_page(4));
 harness_section('rail');
-check('six labels with Install before Done', (bool) preg_match("/4 => __\('Your site'\),\s*5 => __\('Install'\),\s*6 => __\('Done'\),/", $shell));
-check('step 5 shows rail stop 6', str_contains($shell, '$step === 5) {' . "\n" . '    $ins_rail_step = 6;'));
-check('every stop has data-rail, a number and a check', str_contains($shell, 'data-rail="') && str_contains($shell, 'class="ins-step-num"') && str_contains($shell, 'class="ins-step-check"'));
-check('phone label and count have ids', str_contains($shell, 'id="ins-mstep-label"') && str_contains($shell, 'id="ins-mstep-count"'));
-check('old progress strings are gone from the i18n map', !str_contains($shell, "'sampleBatch'") && !str_contains($shell, "'shopMode'") && str_contains($shell, "'doneCount'"));
+$labels = array();
+foreach ($x->query('//ol[@class="ins-steps"]/li//*[@class="ins-step-label"]') as $label) {
+    $labels[] = $label->textContent;
+}
+pin('six labels with Install before Done', array('Check server', 'Database', 'Site type', 'Your site', 'Install', 'Done'), $labels);
+pin('every stop has data-rail, a number and a check', array(6, 6, 6), array(
+    $x->query('//li[@data-rail]')->length,
+    $x->query('//li[@data-rail]//*[@class="ins-step-num"]')->length,
+    $x->query('//li[@data-rail]//*[@class="ins-step-check"]')->length,
+));
+pin('phone label and count have ids', array('Your site', 'Step 4 of 6'), array(
+    $x->query('//*[@id="ins-mstep-label"]')->item(0)?->textContent,
+    $x->query('//*[@id="ins-mstep-count"]')->item(0)?->textContent,
+));
+$i18n = (array) json_decode((string) $x->query('//script[@id="ins-i18n"]')->item(0)?->textContent, true);
+check('old progress strings are gone from the script texts', !isset($i18n['sampleBatch']) && !isset($i18n['shopMode']) && isset($i18n['doneCount']));
+$x = test_install_xpath(test_install_page(5));
+pin('step 5 shows rail stop 6', '6', $x->query('//li[@aria-current="step"]')->item(0)?->getAttribute('data-rail'));
 
-$finish = (string) file_get_contents($dir . 'install-finish.php');
 harness_section('finish');
-check('finish uses the shared reveal button', str_contains($finish, "install_reveal_button('ins-cred-password'") && !str_contains($finish, 'ins-icon-show'));
+$finish = html_of(static function (): void {
+    $data      = array('s_email' => 'owner@example.test', 'admin_user' => 'admin', 'password' => 'pw');
+    $ins_later = array();
+    $password  = 'pw';
+    include LIB_PATH . 'osclass/installer/gui/install-finish.php';
+});
+$reveal = html_of(static fn () => install_reveal_button('ins-cred-password', 'ins-btn ins-btn-secondary ins-btn-icon'));
+pin('finish uses the shared reveal button, once', 1, substr_count($finish, $reveal));
 
 harness_section('site details check');
 $problem = static fn (string $user, string $email, string $name): ?array => \mindstellar\install\SiteDetails::problem($user, $email, $name);
@@ -94,12 +113,5 @@ check('spaces-only site name is refused on webtitle', $problem('admin', 'a@examp
 check('a valid name passes', $problem('admin', 'a@example.com', 'My site') === null);
 check('bad username names admin_user', ($problem('ad min', 'a@example.com', 'My site')['field'] ?? '') === 'admin_user');
 check('bad email names email', ($problem('admin', 'nope', 'My site')['field'] ?? '') === 'email');
-
-$loc = (string) file_get_contents(ABS_PATH . 'oc-includes/osclass/install-functions.php');
-harness_section('install-functions.php');
-$guard = strpos($loc, 'SiteDetails::problem(');
-$basic = strpos($loc, 'basic_info()');
-check('site details check runs before basic_info()', $guard !== false && $basic !== false && $guard < $basic);
-check('its answer goes out with status false', str_contains($loc, "return array('status' => false) + \$problem;"));
 
 exit(harness_result());

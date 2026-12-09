@@ -7,6 +7,7 @@ import vm from 'node:vm';
 import assert from 'node:assert/strict';
 
 const root = fileURLToPath(new URL('../..', import.meta.url));
+// Runs: both files in a vm below.
 const code = readFileSync(root + 'oc-includes/assets/osclass/ui-common.js', 'utf8') + '\n'
   + readFileSync(root + 'oc-includes/assets/osclass/place-field.js', 'utf8');
 const texts = JSON.parse(execFileSync('php', ['-r', 'define("ABS_PATH", getcwd() . "/"); require "oc-includes/vendor/autoload.php";'

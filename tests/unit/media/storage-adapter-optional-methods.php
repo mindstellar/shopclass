@@ -19,10 +19,13 @@
 
 error_reporting(E_ALL & ~E_DEPRECATED);
 
+define('OC_ADMIN', true);
+
 require_once __DIR__ . '/../../lib/boot.php';
 require_once __DIR__ . '/../../lib/harness.php';
 require_once __DIR__ . '/../../lib/scratchdb.php';
 require_once __DIR__ . '/../../lib/fake-s3.php';
+require_once __DIR__ . '/../../lib/api-admin-kit.php';
 
 use mindstellar\backup\BackupBucket;
 use mindstellar\backup\BackupService;
@@ -31,6 +34,17 @@ use mindstellar\storage\StorageAdapter;
 use mindstellar\storage\StorageManager;
 
 scratchdb_session('osc_storage_adapter_methods');
+require_once __DIR__ . '/../../lib/stops-at-redirect.php';
+Preference::getInstance()->replace('version', OSCLASS_VERSION);
+Preference::getInstance()->replace('admin_theme', 'modern');
+require_once __DIR__ . '/../../lib/admin-shell.php';
+osc_remove_hook('init_admin', '_osc_admin_toolbar_init');
+test_sign_in_admin(api_admin_seed_admin(scratchdb_bootstrap('osc_storage_adapter_methods'), 'boss'));
+/** The Backup screen as the admin sees it. */
+$backupPage = static fn (): string => test_admin_request(static fn () => (new class () extends CAdminTools {
+    use StopsAtRedirect;
+})->doModel(), 'tools', 'backup')['html'];
+$bucketChoice = static fn (string $html): bool => preg_match('/<input[^>]*name="where"[^>]*value="bucket"/', $html) === 1;
 BackupBucket::useBase('https://www.example.com/');
 $ownFolder = 'www.example.com-2a0b0c8e';
 
@@ -154,10 +168,8 @@ pin('...and a backup to the bucket is refused in words, not with an error',
 osc_set_preference('storage_active', 'local');
 pin('with offload off there is no bucket', null, BackupBucket::adapter());
 
-$controller = (string) file_get_contents(ABS_PATH . 'oc-includes/osclass/classes/controller/admin/CAdminTools.php');
-$view       = (string) file_get_contents(ABS_PATH . 'oc-admin/themes/modern/tools/backup.php');
-check('the page is told of a bucket only when there is one', strpos($controller, "'backup_bucket', \$bucket !== null ? array(") !== false);
-check('...and offers the bucket choice only then, and not over plain http', (bool) preg_match("/if \\(\\\$bucket !== null && !\\\$plain\\) \\{\\s*\\\$places\\['bucket'\\] = array\\(/", $view));
+$page = $backupPage();
+check('with no bucket the page offers no bucket choice', str_contains($page, 'name="where"') && !$bucketChoice($page));
 
 harness_section('With them, the bucket option');
 
@@ -183,6 +195,7 @@ osc_set_preference('storage_s3_backup_bucket', 'private-backups');
 pin('a backups bucket is used when set', false, BackupBucket::shared());
 pin('...shown by name', 'private-backups/backups/' . $ownFolder . '/', BackupBucket::label());
 pin('...with no warning', false, BackupBucket::exposed());
+check('...and the page offers the bucket choice', $bucketChoice($backupPage()));
 $adapter = BackupBucket::adapter();
 $state   = array();
 $file    = tempnam(sys_get_temp_dir(), 'osc');
@@ -214,8 +227,9 @@ pin('...and a backup to the bucket is refused',
     BackupService::startBackup('everything', 'bucket'));
 $manager->register(new S3Storage(array('endpoint' => 'http://minio:9000', 'bucket' => 'photos', 'client' => $client)));
 pin('a plain http endpoint on the private network is not', false, BackupBucket::insecure());
-check('the page warns and hides the bucket choice', strpos($view, '$plain   = $bucket !== null && BackupBucket::insecure();') !== false
-    && strpos($view, "if (\$plain) {") !== false);
+$manager->register(new S3Storage(array('endpoint' => 'http://s3.example.com', 'bucket' => 'photos', 'client' => $client)));
+$page = $backupPage();
+check('the page warns and hides the bucket choice', str_contains($page, 'Your S3 endpoint uses plain http') && !$bucketChoice($page));
 $manager->register(new S3Storage(array('endpoint' => 'https://s3.example', 'bucket' => 'photos', 'client' => $client)));
 
 osc_set_preference('storage_s3_backup_bucket', 'photos');

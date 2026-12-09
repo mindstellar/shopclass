@@ -44,6 +44,7 @@ $root->query('CREATE DATABASE `' . $db . '`');
 $root->select_db($db);
 
 /** Load struct.sql, so the fixture starts exactly as a fresh install does. */
+// Runs: the schema is built in the scratch database.
 $sql = (string) file_get_contents(ABS_PATH . 'oc-includes/osclass/installer/struct.sql');
 $sql = str_replace('/*TABLE_PREFIX*/', DB_TABLE_PREFIX, $sql);
 foreach (array_filter(array_map('trim', explode(";\n", $sql))) as $statement) {

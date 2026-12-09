@@ -71,16 +71,15 @@ pin('a user with none gets an empty list', [], PushSubscriptions::export(['data'
 pin('a non-array passes through', 'x', PushSubscriptions::export('x', 12));
 
 harness_section('delete_user');
-$wiring = (string) file_get_contents(ABS_PATH . 'oc-includes/osclass/functions.php');
-$pushClass = preg_quote('\\mindstellar\\push\\PushSubscriptions::class', '/');
-pin('the export filter is registered', 1, preg_match("/osc_add_filter\\('personal_data_export', array\\($pushClass, 'export'\\)\\)/", $wiring));
-pin('the delete_user hook is registered', 1, preg_match("/osc_add_hook\\('delete_user', array\\($pushClass, 'erase'\\)\\)/", $wiring));
+pin('the export filter is registered', $part, osc_apply_filter('personal_data_export', ['data' => [], 'not_included' => []], 12)['data']['push_subscriptions'] ?? null);
 pin('four rows to start', 4, $rows());
 PushSubscriptions::erase(12);
 pin('their rows are gone', [], $subs->forUser(12));
 pin('and no one else\'s', 2, $rows());
 pin('user 123 kept', 1, count($subs->forUser(123)));
 pin('user 13 kept', 1, count($subs->forUser(13)));
+osc_run_hook('delete_user', 13);
+pin('the delete_user hook is registered', [[], 1], [$subs->forUser(13), count($subs->forUser(123))]);
 
 exit(harness_result());
 

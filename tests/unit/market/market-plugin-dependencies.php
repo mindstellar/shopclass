@@ -18,6 +18,11 @@
  */
 
 define('OSCLASS_VERSION', '7.0.0');
+// With "page <status>" it only prints the theme plugins page: the page can be drawn once a process.
+$pageStatus = ($argv[1] ?? '') === 'page' ? (string) ($argv[2] ?? '') : null;
+if ($pageStatus !== null) {
+    define('OC_ADMIN', true);
+}
 
 // The harness prints as it goes, so AjaxResponse's headers-already-sent notice is expected.
 error_reporting(E_ALL & ~E_USER_NOTICE);
@@ -25,6 +30,21 @@ error_reporting(E_ALL & ~E_USER_NOTICE);
 require_once __DIR__ . '/../../lib/boot.php';
 require_once __DIR__ . '/../../lib/harness.php';
 require_once __DIR__ . '/../../lib/fake-key-value.php';
+
+if ($pageStatus !== null) {
+    require_once __DIR__ . '/../../lib/admin-shell.php';
+    osc_remove_hook('init_admin', '_osc_admin_toolbar_init');
+    $row = array(
+        'slug' => 'cart', 'name' => 'Cart', 'required' => true, 'status' => $pageStatus, 'constraint' => '', 'installed_version' => '1.0',
+        'action' => 'none', 'offer' => null, 'description' => '', 'message' => '', 'manual_url' => '',
+    );
+    foreach (array('theme' => 'shop', 'themeName' => 'Shop', 'isActiveTheme' => true, 'dependencies' => array('required' => array($row), 'recommended' => array())) as $key => $value) {
+        View::getInstance()->_exportVariableToView($key, $value);
+    }
+    require AdminThemes::getInstance()->getCurrentThemePath() . 'appearance/dependencies.php';
+
+    return;
+}
 
 $pluginsDir = osc_plugins_path();
 $themesDir  = osc_themes_path();
@@ -274,8 +294,12 @@ $r     = $live->ensure($manifest, 'digital-goods');
 pin('a demo site fetches nothing', array(false, array()), array($r['ok'], $calls));
 
 harness_section('the theme plugins page');
-$view = (string) file_get_contents(ABS_PATH . 'oc-admin/themes/modern/appearance/dependencies.php');
-check('the missing-plugin warning needs an open required plugin', (bool) preg_match('/\\$isActiveTheme && \\$requiredOpen > 0\\)\\s*\\?\\s*sprintf\\(__\\(\'%s needs these plugins\'\\)/', $view));
-check('with nothing open it says all are active', str_contains($view, "_e('All the plugins this theme needs are active.')"));
+$page = static fn (string $status): string => (string) shell_exec(escapeshellarg(PHP_BINARY) . ' ' . escapeshellarg(__FILE__) . ' page ' . escapeshellarg($status) . ' 2>&1');
+$off  = $page(\mindstellar\market\PluginDependencies::INACTIVE);
+$on   = $page(\mindstellar\market\PluginDependencies::ACTIVE);
+check('the missing-plugin warning needs an open required plugin', str_contains($off, sprintf(__('%s needs these plugins'), 'Shop'))
+    && str_contains($on, 'id="theme-dependencies"') && !str_contains($on, sprintf(__('%s needs these plugins'), 'Shop')), substr($off, 0, 300));
+check('with nothing open it says all are active', str_contains($on, __('All the plugins this theme needs are active.'))
+    && !str_contains($off, __('All the plugins this theme needs are active.')));
 
 exit(harness_result());

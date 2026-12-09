@@ -10,7 +10,8 @@
 
 /**
  * ItemAccess: who may see a hidden listing on its public page, and who may delete a
- * listing's photo from the public site, with the controllers that use it.
+ * listing's photo from the public site. tests/models/listing/item-public-actions.php runs the
+ * controllers that use it.
  *
  * The item page hid listings that were not validated or were disabled, but showed spam
  * listings to everyone. A spam listing is now hidden like a disabled one, and the contact and
@@ -58,39 +59,6 @@ check(
     !ItemAccess::canView(array_merge($spam, array('fk_i_user_id' => null)), null, false)
 );
 
-harness_section('the item page uses it');
-$webSrc = file_get_contents(__DIR__ . '/../../../oc-includes/osclass/classes/controller/CWebItem.php');
-$view  = harness_method_source(__DIR__ . '/../../../oc-includes/osclass/classes/controller/CWebItem.php', 'showItem');
-$view  = (string) strstr($view, "osc_run_hook('show_item'", true);
-$gate  = strpos($view, 'ListingPolicy::canView(');
-$after = $gate === false ? '' : substr($view, $gate, 200);
-check('the view was parsed', $view !== '');
-check('it gates on canView', $gate !== false);
-check('a refused visitor gets the 404', strpos($after, '$this->do404()') !== false);
-check('the gate runs before the view is counted', $gate !== false && $gate < (int)strpos($view, 'ListingCounters::addView('));
-
-harness_section('the item page shows its status notice once');
-$full     = harness_method_source(__DIR__ . '/../../../oc-includes/osclass/classes/controller/CWebItem.php', 'showItem');
-$redirect = strpos($full, '$this->redirectTo(osc_base_url() . $itemURI, 301)');
-$beforeRedirect = $redirect === false ? '' : substr($full, 0, $redirect);
-check('the URL redirect was found', $redirect !== false);
-check('no notice is queued before the redirect', strpos($beforeRedirect, 'osc_add_flash_') === false && strpos($beforeRedirect, 'flashStatusNotice(') === false);
-check('the notice is queued after the redirect', $redirect !== false && (int) strpos($full, '$this->flashStatusNotice($item)') > $redirect);
-
-harness_section('contact and send-to-friend use it');
-preg_match('/private function notFoundIfHidden.*?\n    }/s', $webSrc, $h);
-$helper = $h[0] ?? '';
-check('the helper checks canView', strpos($helper, 'ListingPolicy::canView(') !== false);
-check('the helper sends the 404', strpos($helper, '$this->do404()') !== false);
-foreach (array('send_friend' => 'sendFriend', 'send_friend_post' => 'sendFriendPost', 'contact' => 'contactForm', 'contact_post' => 'contactPost') as $action => $method) {
-    $body = harness_method_source(__DIR__ . '/../../../oc-includes/osclass/classes/controller/CWebItem.php', $method);
-    $find = strpos($body, 'findByPrimaryKey(');
-    $gate = strpos($body, '$this->notFoundIfHidden($item)');
-    $view = strpos($body, "_exportVariableToView('item'");
-    check("$action was parsed", $body !== '');
-    check("$action 404s a hidden listing before using it", $find !== false && $gate !== false && $gate > $find && $gate < $view);
-}
-
 harness_section('who may delete a photo');
 check('the owner, signed in', ItemAccess::canManage($registered, 7, false, ''));
 check('the owner, id as a string', ItemAccess::canManage($registered, '7', false, ''));
@@ -125,24 +93,5 @@ check('the secret alone opens a guest listing', ListingPolicy::canManage($guest,
 check('the secret is held for any listing, as delete links carry it', ListingPolicy::holdsSecret($registered, Actor::guest('', 'regsecret')));
 check('but it does not manage a registered listing', !ListingPolicy::canManage($registered, Actor::guest('', 'regsecret')));
 check('admin rights with no admin signed in still count', ListingPolicy::canView($spam, Actor::admin(0)));
-
-harness_section('deleting a listing');
-$deleteItem = harness_method_source(__DIR__ . '/../../../oc-includes/osclass/classes/controller/CWebItem.php', 'deleteItem');
-check('the owner\'s delete link checks the CSRF token before it deletes', str_contains($deleteItem, 'osc_csrf_check();')
-    && strpos($deleteItem, 'osc_csrf_check();') < strpos($deleteItem, '(new ListingService())->delete('));
-
-harness_section('both delete paths use it');
-$root = __DIR__ . '/../../../oc-includes/osclass/classes/controller/';
-$w = array(1 => harness_method_source($root . 'CWebItem.php', 'deleteResources'));
-$a = array(1 => harness_method_source($root . 'CWebAjax.php', 'deleteImage'));
-foreach (array('CWebItem deleteResources' => $w[1] ?? '', 'CWebAjax delete_image' => $a[1] ?? '') as $name => $body) {
-    $manage = strpos($body, 'ListingPolicy::canManage(');
-    $photoOf = strpos($body, 'ListingPolicy::isPhotoOf(');
-    $delete = strpos($body, 'PhotoService())->delete(');
-    check("$name was parsed", $body !== '');
-    check("$name checks the owner before deleting", $manage !== false && $delete !== false && $manage < $delete);
-    check("$name checks the photo is the item's before deleting", $photoOf !== false && $photoOf < $delete);
-    check("$name no longer compares the secret with !=", strpos($body, '$secret !=') === false);
-}
 
 exit(harness_result());

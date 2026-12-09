@@ -20,22 +20,12 @@
  *   php tests/unit/search/canonical-params.php
  */
 
+require_once __DIR__ . '/../../lib/boot.php';
 require_once __DIR__ . '/../../lib/harness.php';
 
 $GLOBALS['okCount']    = 0;
 $GLOBALS['failCount']  = 0;
 $GLOBALS['failLabels'] = array();
-
-// The method is static and touches nothing else on the controller, so it is
-// lifted out rather than loading BaseModel and the whole web-controller stack.
-$src  = file_get_contents(__DIR__ . '/../../../oc-includes/osclass/classes/controller/CWebSearch.php');
-$from = strpos($src, 'public static function canonicalParams(array $params)');
-$to   = strpos($src, '/**', $from);
-if ($from === false || $to === false || $to <= $from) {
-    fwrite(STDERR, "CWebSearch::canonicalParams() not found\n");
-    exit(1);
-}
-eval('function canonical_params(array $params) ' . substr($src, strpos($src, '{', $from), $to - strpos($src, '{', $from)));
 
 harness_section('what identifies the page must survive');
 
@@ -51,7 +41,7 @@ $identity = array(
     'sLocale'   => 'fr_FR',
 );
 foreach ($identity as $key => $value) {
-    $out = canonical_params(array($key => $value, 'iPagesize' => '3'));
+    $out = CWebSearch::canonicalParams(array($key => $value, 'iPagesize' => '3'));
     pin("$key survives", array($key => $value), $out);
 }
 
@@ -73,21 +63,21 @@ $noise = array(
     'bbox'       => '72.8,18.9,73.1,19.3',
 );
 foreach ($noise as $key => $value) {
-    $out = canonical_params(array('sCategory' => '54', $key => $value));
+    $out = CWebSearch::canonicalParams(array('sCategory' => '54', $key => $value));
     pin("$key dropped", array('sCategory' => '54'), $out);
 }
 
 harness_section('each page of results is its own page');
 
-pin('page 3 keeps its number', array('sCategory' => '54', 'iPage' => 3), canonical_params(array('sCategory' => '54', 'iPage' => '3')));
-pin('page 1 has none', array('sCategory' => '54'), canonical_params(array('sCategory' => '54', 'iPage' => '1')));
-pin('a page number that is not one is dropped', array('sCategory' => '54'), canonical_params(array('sCategory' => '54', 'iPage' => 'x')));
+pin('page 3 keeps its number', array('sCategory' => '54', 'iPage' => 3), CWebSearch::canonicalParams(array('sCategory' => '54', 'iPage' => '3')));
+pin('page 1 has none', array('sCategory' => '54'), CWebSearch::canonicalParams(array('sCategory' => '54', 'iPage' => '1')));
+pin('a page number that is not one is dropped', array('sCategory' => '54'), CWebSearch::canonicalParams(array('sCategory' => '54', 'iPage' => 'x')));
 
 // meta[] is the custom-field facet: an array, and the widest multiplier of them all.
 pin(
     'custom-field facets dropped',
     array('sCategory' => '54'),
-    canonical_params(array('sCategory' => '54', 'meta' => array('7' => 'diesel', '9' => 'automatic')))
+    CWebSearch::canonicalParams(array('sCategory' => '54', 'meta' => array('7' => 'diesel', '9' => 'automatic')))
 );
 
 harness_section('the shapes this was built for');
@@ -95,26 +85,26 @@ harness_section('the shapes this was built for');
 pin(
     'a price-filtered category page canonicalises to the category',
     array('sCategory' => 'cars'),
-    canonical_params(array('sCategory' => 'cars', 'sPriceMin' => '100', 'page' => 'search'))
+    CWebSearch::canonicalParams(array('sCategory' => 'cars', 'sPriceMin' => '100', 'page' => 'search'))
 );
 pin(
     'a category-city page keeps both, so it stays its own page',
     array('sCategory' => '54', 'sCity' => '278393', 'iPage' => 2),
-    canonical_params(array('sCategory' => '54', 'sCity' => '278393', 'iPage' => '2', 'sOrder' => 'dt_pub_date'))
+    CWebSearch::canonicalParams(array('sCategory' => '54', 'sCity' => '278393', 'iPage' => '2', 'sOrder' => 'dt_pub_date'))
 );
 pin(
     'a fully-faceted request falls back to the bare index',
     array(),
-    canonical_params(array('page' => 'search', 'sPriceMin' => '10', 'bPic' => '1', 'sOrder' => 'i_price'))
+    CWebSearch::canonicalParams(array('page' => 'search', 'sPriceMin' => '10', 'bPic' => '1', 'sOrder' => 'i_price'))
 );
 
 harness_section('no surprises');
 
-pin('an empty request stays empty', array(), canonical_params(array()));
+pin('an empty request stays empty', array(), CWebSearch::canonicalParams(array()));
 pin(
     'an unknown param is left alone rather than guessed at',
     array('sCategory' => '54', 'sSomethingAPluginAdded' => 'x', 'iPage' => 2),
-    canonical_params(array('sCategory' => '54', 'sSomethingAPluginAdded' => 'x', 'iPage' => '2'))
+    CWebSearch::canonicalParams(array('sCategory' => '54', 'sSomethingAPluginAdded' => 'x', 'iPage' => '2'))
 );
 
 exit(harness_result());

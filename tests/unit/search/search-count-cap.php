@@ -176,7 +176,6 @@ pin('setting 0: exact and not capped', [12, false], [$meta['total'] ?? null, $me
 pin('without count there is no total_capped', false, array_key_exists('total_capped', $list(['limit' => 5])));
 
 harness_section('new installs and upgrades');
-check('a new install starts at 1000', str_contains((string) file_get_contents(ABS_PATH . 'oc-includes/osclass/installer/basic_data.sql'), "('osclass', 'search_count_cap', '1000', 'INTEGER')"));
 $migrate = static function (): void {
     (require ABS_PATH . 'oc-includes/osclass/installer/migrations/0084_search_count_cap.php')->up(\mindstellar\database\Connection::getInstance());
 };
@@ -189,5 +188,9 @@ pin('runs again without a second row', [['0', 'INTEGER']], $row());
 $admin->query("UPDATE {$p}t_preference SET s_value = '500' WHERE s_name = 'search_count_cap'");
 $migrate();
 pin('keeps a value the admin chose', [['500', 'INTEGER']], $row());
+
+scratchdb_truncate_all($admin);
+\mindstellar\database\Connection::getInstance()->executeScript(scratchdb_install_sql());
+pin('a new install starts at 1000', [['1000', 'INTEGER']], $row());
 
 exit(harness_result());

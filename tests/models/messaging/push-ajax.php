@@ -91,10 +91,14 @@ function pa_call(string $action, string $method, array $fields = array()): array
     $_SERVER  = array('REQUEST_METHOD' => $method, 'REMOTE_ADDR' => '10.0.0.9', 'HTTP_USER_AGENT' => 'Mozilla/5.0 Chrome/130.0 Safari/537.36', 'HTTP_X_REQUESTED_WITH' => $GLOBALS['pa_xhr'] ?? 'XMLHttpRequest') + $_SERVER;
     Params::init();
     http_response_code(200);
+    $session = $_SESSION ?? array();
     ob_start();
     (new CWebAjax())->doModel();
     $body = (string) ob_get_clean();
     $json = json_decode($body, true);
+    if (($_SESSION ?? array()) !== $session) {
+        $GLOBALS['pa_session_writes'][] = $action;
+    }
 
     return array((int) http_response_code(), is_array($json) ? $json : $body);
 }
@@ -106,6 +110,9 @@ $set('enabled_messaging', '1');
 $set('enabled_push', '0');
 
 harness_reset_container();
+$GLOBALS['pa_session_writes'] = array();
+$errorLog = tempnam(sys_get_temp_dir(), 'pa_log');
+$logWas   = ini_set('error_log', $errorLog);
 $clock = new PaClock(time());
 $kv    = new KeyValue();
 $subs  = new PushSubscriptions($kv, $clock, new AddressGuard(static fn (string $host): array => array('142.250.1.1')));
@@ -113,6 +120,7 @@ Container::root()->instance(PushSubscriptions::class, $subs);
 $ep     = 'https://fcm.googleapis.com/fcm/send/abc';
 $rows   = static fn (): int => (int) $admin->query("SELECT COUNT(*) FROM {$p}t_key_value WHERE s_group = 'push'")->fetch_row()[0];
 $status = static fn (array $r): int => $r[0];
+// Runs: the push_worker answer is compared with the file byte for byte.
 $worker = (string) file_get_contents(ABS_PATH . 'oc-includes/assets/osclass/push-worker.js');
 
 harness_section('push off: 404');
@@ -152,7 +160,15 @@ foreach (array('http://' => 'http://fcm.googleapis.com/fcm/send/abc', 'loopback'
     $r = pa_call('push_subscribe', 'POST', array('endpoint' => $bad) + test_csrf_fields());
     pin("$label is 422 invalid", array(422, 'invalid', true), array($r[0], $r[1]['error'] ?? null, ($r[1]['msg'] ?? '') !== ''));
 }
+$r = pa_call('push_subscribe', 'POST', array('endpoint' => array($ep)) + test_csrf_fields());
+pin('an endpoint sent as a list is 422 invalid', array(422, 'invalid'), array($r[0], $r[1]['error'] ?? null));
 pin('no row for a refused endpoint', 0, $rows());
+$odd = $ep . '?a=1&b=<2>';
+pa_call('push_subscribe', 'POST', array('endpoint' => $odd) + test_csrf_fields());
+$row = $kv->get('push', $me . ':' . PushSubscriptions::browserId($odd));
+pin('the endpoint is kept as the browser sent it', $odd, json_decode((string) ($row['value'] ?? ''), true)['endpoint'] ?? null);
+pa_call('push_unsubscribe', 'POST', array('endpoint' => $odd) + test_csrf_fields());
+pin('...and unsubscribes by the same text', 0, $rows());
 $r = pa_call('push_subscribe', 'POST', array('endpoint' => $ep) + test_csrf_fields());
 pin('a valid endpoint: ok and the browser id', array(200, array('ok' => true, 'id' => PushSubscriptions::browserId($ep))), $r);
 pin('one row, under the user and browser', 1, $rows());
@@ -182,6 +198,11 @@ pin('status is now off', array(200, array('active' => false)), pa_call('push_sta
 harness_section('the worker script');
 pa_sign_in(null);
 pin('a guest gets it, byte for byte', array(200, $worker), pa_call('push_worker', 'GET'));
+
+pin('no push answer left a message for the next page', array(), Session::getInstance()->_getMessage('pubMessages') ?: array());
+pin('...wrote to the session or to the error log', array(array(), ''), array($GLOBALS['pa_session_writes'], (string) file_get_contents($errorLog)));
+ini_set('error_log', (string) $logWas);
+@unlink($errorLog);
 
 harness_section('the worker over HTTP');
 $port  = 0;

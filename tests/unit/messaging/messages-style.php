@@ -9,19 +9,17 @@
  */
 
 /**
- * Pins the messenger fallback styles in gui/page-style.php: every messenger class
+ * The messenger styles in the stylesheet core prints on its own pages: every messenger class
  * has a rule, the old messaging classes keep theirs, and colours stay on tokens.
  *
- * Usage:  php tests/unit/messaging/messages-style.php
+ * DB-free.  Usage:  php tests/unit/messaging/messages-style.php
  */
 
-if (!defined('ABS_PATH')) {
-    define('ABS_PATH', dirname(__DIR__, 3) . DIRECTORY_SEPARATOR);
-}
-
+require_once __DIR__ . '/../../lib/boot.php';
 require_once __DIR__ . '/../../lib/harness.php';
+require_once ABS_PATH . 'oc-includes/osclass/gui/page-fn.php';
 
-$style = (string) file_get_contents(ABS_PATH . 'oc-includes/osclass/gui/page-style.php');
+$style = html_of(static fn () => osc_gui_print_style());
 
 $newClasses = array(
     'oe-messenger', 'oe-messenger-list', 'oe-messenger-chat', 'oe-list-head', 'oe-list-filter', 'oe-list-tabs',
@@ -38,7 +36,7 @@ $oldClasses = array(
     'oe-message-body', 'oe-message-meta', 'oe-compose', 'oe-thread-actions', 'oe-push',
 );
 foreach (array_merge($newClasses, $oldClasses) as $class) {
-    check("page-style.php styles .{$class}", strpos($style, '.' . $class) !== false);
+    check("the page stylesheet styles .{$class}", strpos($style, '.' . $class) !== false);
 }
 
 check('a phone shows one pane at a time', preg_match('/max-width:899px\)\{[^@]*oe-messenger\.is-chat \.oe-messenger-list\{display:none/', $style) === 1);

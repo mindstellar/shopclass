@@ -21,7 +21,10 @@ mkdir(CONTENT_PATH . 'themes', 0777, true);
 
 require_once __DIR__ . '/../../lib/boot.php';
 require_once __DIR__ . '/../../lib/harness.php';
-require_once LIB_PATH . 'osclass/install-functions.php';
+require_once __DIR__ . '/../../lib/install-page.php';
+
+// The storefront unit writes to the session, which must start before any output.
+Session::getInstance()->session_start();
 
 $release = static fn (string $version, string $requires = '7.0.0'): array => array(
     'version' => $version, 'requires' => $requires, 'requires_php' => '8.0', 'url' => 'https://github.com/x/' . $version . '.zip', 'sha256' => str_repeat('a', 64),
@@ -50,11 +53,17 @@ mkdir(CONTENT_PATH . 'themes/storefront');
 $asked = array();
 check('nothing is fetched', install_fallback_theme(array($release('2.2.0')), $ok) === true && $asked === array());
 
-harness_section('the pinned download is gone');
-$gui = (string) file_get_contents(ABS_PATH . 'oc-includes/osclass/installer/gui/install.php');
-check('the 1.2.0 URL is gone', !str_contains($gui, '1.2.0') && !str_contains($gui, 'releases/download'));
-check('the done page leaves the download to the storefront unit', !str_contains($gui, 'install_fallback_theme()') && str_contains((string) file_get_contents(ABS_PATH . 'oc-includes/osclass/install-functions.php'), 'static fn (): bool => install_fallback_theme()'));
+check('the storefront unit uses it, so a copy on disk passes', install_storefront_unit()['status'] === true);
 
+harness_section('the done page');
+$done = html_of(static function (): void {
+    $data      = array('s_email' => 'owner@example.test', 'admin_user' => 'admin', 'password' => 'pw');
+    $ins_later = array();
+    $password  = 'pw';
+    include LIB_PATH . 'osclass/installer/gui/install-finish.php';
+});
+check('is drawn', str_contains($done, 'ins-done-head'));
+check('links to no pinned theme download', !str_contains($done, 'releases/download') && !str_contains($done, '1.2.0'));
 rmdir(CONTENT_PATH . 'themes/storefront');
 rmdir(CONTENT_PATH . 'themes');
 rmdir(CONTENT_PATH);

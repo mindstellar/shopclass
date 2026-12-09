@@ -12,15 +12,19 @@
  * Admin form rows tie their label to the control, select-all boxes are named, and the photo
  * uploader has a control the keyboard can reach.
  *
- * DB-free source check.  Usage:  php tests/unit/admin/admin-form-labels.php
+ * The first three checks and the stylesheet one read the source, as rules; the rest draw or run it.
+ * DB-free.  Usage:  php tests/unit/admin/admin-form-labels.php
  */
 
-if (!defined('ABS_PATH')) {
-    define('ABS_PATH', dirname(__DIR__, 3) . DIRECTORY_SEPARATOR);
-}
+define('OC_ADMIN', true);
 
-require_once dirname(__DIR__, 3) . '/oc-includes/vendor/autoload.php';
+require_once __DIR__ . '/../../lib/boot.php';
 require_once __DIR__ . '/../../lib/harness.php';
+require_once __DIR__ . '/../../lib/admin-shell.php';
+require_once __DIR__ . '/../../lib/page-in-chrome.php';
+
+test_sign_in_admin(1);
+osc_set_preference('enableField#images@items', '1');
 
 $theme = 'oc-admin/themes/modern/';
 $files = [
@@ -66,11 +70,8 @@ foreach ($dirs as $dir) {
 }
 pin('every select-all checkbox has aria-label', [], $bare);
 
-$items = (string) file_get_contents(ABS_PATH . 'oc-includes/osclass/classes/datatables/ItemsDataTable.php');
-pin('the listing thumbnail link is named', true, (bool) preg_match('/listing-thumb.*?aria-label=/s', $items));
-
-$form = (string) file_get_contents(ABS_PATH . 'oc-includes/osclass/classes/form/ItemForm.php');
-preg_match('/<input type="file" class="osc-uploader-input".*$/m', $form, $input);
+$uploader = html_of(static fn () => ItemForm::ajax_photos(array(array('pk_i_id' => 1, 'fk_i_item_id' => 1, 's_name' => 'front', 's_path' => 'oc-content/uploads/', 's_extension' => 'jpg'))));
+preg_match('/<input type="file" class="osc-uploader-input"[^>]*>/', $uploader, $input);
 pin('the uploader file input exists', true, isset($input[0]));
 pin('the uploader file input is not hidden from the keyboard', false, isset($input[0]) && preg_match('/\shidden\b/', $input[0]) === 1);
 
@@ -92,26 +93,40 @@ foreach ($rowBoxes as $path) {
 }
 pin('every row checkbox has aria-label', [], $unnamed);
 
-$ui = (string) file_get_contents(ABS_PATH . $theme . 'parts/ui.php');
-preg_match('/data-osc-filter-for=.*?value=/s', $ui, $switchInput);
-pin('the toolbar switch inputs are named', true, isset($switchInput[0]) && str_contains($switchInput[0], 'aria-label'));
+$switch = html_of(static fn () => osc_admin_list_filter(array('page' => 'items', 'fields' => array(array(
+    'type'    => 'switch',
+    'name'    => 'shortcut-filter',
+    'options' => array('oPattern' => array('label' => 'Pattern', 'name' => 'sSearch'), 'oUser' => array('label' => 'Email', 'name' => 'user')),
+)))));
+preg_match_all('/<input type="text" data-osc-filter-for=[^>]*>/', $switch, $switchInputs);
+pin('the toolbar switch inputs are named', array(true, true), array_map(static fn (string $tag): bool => str_contains($tag, 'aria-label="'), $switchInputs[0]));
 
-require_once ABS_PATH . 'oc-includes/osclass/helpers/hSanitize.php';
-require_once ABS_PATH . 'oc-includes/classes/core/utility/Sanitize.php';
-require_once ABS_PATH . 'oc-includes/classes/admin/ui/Field.php';
 pin('a locale tab item is presentational', true, str_contains(\mindstellar\admin\ui\Field::localeTab('p', 'L', 'en_US'), 'role="presentation"'));
 
-$logs = (string) file_get_contents(ABS_PATH . $theme . 'tools/logs.php');
-pin('the logs section select is named', true, (bool) preg_match("/'name'\s*=>\s*'section',\s*'label'/", $logs));
+$view = View::getInstance();
+$view->_exportVariableToView('aData', array('aRows' => array(), 'aColumns' => array(), 'iTotalDisplayRecords' => 0, 'iTotalRecords' => 0, 'iDisplayLength' => 20));
+$view->_exportVariableToView('sections', array('item'));
+$view->_exportVariableToView('log_form', \mindstellar\admin\form\LogSettingsScreen::formVars());
+$logs = html_of(static fn () => osc_current_admin_theme_path('tools/logs.php'));
+pin('the logs section select is named', true, (bool) preg_match('~<label class="visually-hidden" for="([\w-]+)">\s*Section\s*</label>\s*<select id="\1" name="section"~', $logs));
 
-$api = (string) file_get_contents(ABS_PATH . $theme . 'settings/api.php');
-pin('the key expiry field names its control', true, (bool) preg_match("/'name'\s*=>\s*'key_expires',\s*'id'\s*=>\s*'key_expires'/", $api));
+foreach (array('api_keys', 'api_scopes', 'api_key_input', 'api_webhooks', 'api_webhook_events', 'api_webhook_input', 'api_webhook_deliveries') as $name) {
+    $view->_exportVariableToView($name, array());
+}
+$view->_exportVariableToView('api_form', \mindstellar\admin\form\ApiSettingsScreen::formVars());
+$api = html_of(static fn () => osc_current_admin_theme_path('settings/api.php'));
+pin('the key expiry field names its control', true, str_contains($api, '<label for="key_expires">') && str_contains($api, 'id="key_expires" name="key_expires"'));
 
-$uiosc = (string) file_get_contents(ABS_PATH . $theme . 'js/ui-osc.js');
-pin('tab items are presentational in the script', true, str_contains($uiosc, "setAttribute('role', 'presentation')"));
+$tabs = chrome_page_reading(
+    '<div class="osc-tab"><ul><li><a href="#one">One</a></li><li><a href="#two">Two</a></li></ul><div id="one"></div><div id="two"></div></div>',
+    array('ui-osc.js'),
+    "document.addEventListener('DOMContentLoaded', function () { document.getElementById('osc-out').textContent = JSON.stringify("
+    . "Array.from(document.querySelectorAll('.osc-tab li'), function (li) { return li.getAttribute('role'); })); });"
+);
+if ($tabs !== null) {
+    pin('tab items are presentational in the script', array('presentation', 'presentation'), $tabs);
+}
 
-require_once ABS_PATH . 'oc-includes/osclass/helpers/hAdminUi.php';
-require_once ABS_PATH . 'oc-includes/classes/admin/ui/Form.php';
 $custom = static function (array $extra): string {
     ob_start();
     (new \mindstellar\admin\ui\Field(array_merge([

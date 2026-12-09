@@ -81,9 +81,13 @@ function la_auth(?string $channel, array $get = array()): array
     $_SERVER = $server + $_SERVER;
     Params::init();
     http_response_code(200);
+    $session = $_SESSION ?? array();
     ob_start();
     (new CWebAjax())->doModel();
     $body = (string) ob_get_clean();
+    if (($_SESSION ?? array()) !== $session) {
+        $GLOBALS['la_session_writes'][] = (string) $channel;
+    }
 
     return array((int) http_response_code(), $body);
 }
@@ -95,6 +99,9 @@ $set('enabled_messaging', '1');
 
 harness_reset_container();
 $c = Container::root();
+$GLOBALS['la_session_writes'] = array();
+$errorLog = tempnam(sys_get_temp_dir(), 'la_log');
+$logWas   = ini_set('error_log', $errorLog);
 
 harness_section('live off');
 pin('the container gives the no-op publisher with no OSC_LIVE', true, $c->get(LivePublisher::class) instanceof NullPublisher);
@@ -106,6 +113,11 @@ la_sign_in($me);
 $set('enabled_messaging', '0');
 pin('messaging off is 404, not 403', array(404, ''), la_auth('user-' . $me));
 $set('enabled_messaging', '1');
+
+// What OSC_LIVE asked for when the container built the publisher counts, not what it says now.
+putenv('OSC_LIVE=nchan');
+pin('the publisher comes from the container, not the environment', array(404, ''), la_auth('user-' . $me));
+putenv('OSC_LIVE');
 
 harness_section('live on (nchan)');
 $c->instance(LivePublisher::class, new LaNchan());
@@ -124,6 +136,10 @@ $set('enabled_messaging', '1');
 la_sign_in($other);
 pin('the other user gets their own channel', array(200, ''), la_auth('user-' . $other));
 pin('and not the first user\'s', array(403, ''), la_auth('user-' . $me));
+pin('no answer left a message for the next page', array(), Session::getInstance()->_getMessage('pubMessages') ?: array());
+pin('...wrote to the session or to the error log', array(array(), ''), array($GLOBALS['la_session_writes'], (string) file_get_contents($errorLog)));
+ini_set('error_log', (string) $logWas);
+@unlink($errorLog);
 
 if (!defined('MODELS_RUNNER')) {
     exit(harness_result());

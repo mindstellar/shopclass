@@ -83,6 +83,7 @@ $root = rtrim(ABS_PATH, '/');
 $languages = $dir . 'languages/';
 @mkdir($languages . 'en_US', 0700, true);
 copy(dirname(__DIR__, 3) . '/oc-content/languages/index.php', $languages . 'index.php');
+// Runs: the language pack is copied into the test site.
 foreach (glob(dirname(__DIR__, 3) . '/oc-content/languages/en_US/*') ?: [] as $file) {
     copy($file, $languages . 'en_US/' . basename($file));
 }
@@ -411,6 +412,7 @@ check('the upload form carries a CSRF token', count($formCsrf) === 2);
 $zipPath = $dir . 'en_AU.zip';
 $zip     = new ZipArchive();
 $zip->open($zipPath, ZipArchive::CREATE | ZipArchive::OVERWRITE);
+// Runs: the pack goes into the zip the import reads.
 $usInfo  = (array) json_decode((string) file_get_contents(dirname(__DIR__, 3) . '/oc-content/languages/en_US/locale.json'), true);
 $zip->addFromString('en_AU/locale.json', (string) json_encode(['locale_code' => 'en_AU', 'name' => 'English (Australia)', 'short_name' => 'English'] + $usInfo));
 $zip->addFile(dirname(__DIR__, 3) . '/oc-content/languages/en_US/core.po', 'en_AU/core.po');

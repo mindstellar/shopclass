@@ -93,7 +93,15 @@ check('a level-3 section is an h2 under the header\'s h1', render(static fn () =
 $form = render(static fn () => \mindstellar\admin\ui\Form::heading('Notes', 'section', 'n') . \mindstellar\admin\ui\Form::heading('More', 'subsection', 'm'));
 check('form sections follow it: h2, sub-sections h3', $form === '<h2 id="n" class="render-title osc-section-title">Notes</h2><h3 id="m" class="render-title osc-subsection-title">More</h3>', $form);
 
-$settingsView = (string) file_get_contents(ABS_PATH . 'oc-includes/osclass/gui/admin/settings-page.php');
-check('a registered settings screen declares its title as the header title row', preg_match('/osc_admin_page\(array\([^;]*\'heading\'\s*=>\s*\$page\[\'title\'\]/s', $settingsView) === 1);
+harness_section('a registered settings screen');
+require_once __DIR__ . '/../../lib/admin-shell.php';
+foreach (Plugins::callbacks('admin_page_header') as $callback) {
+    osc_remove_hook('admin_page_header', $callback);
+}
+osc_register_settings_page('header-test', array('title' => 'Shipping rules', 'fields' => array(array('name' => 'note', 'type' => 'text', 'label' => 'Note'))));
+View::getInstance()->_exportVariableToView('settings_page', osc_settings_page('header-test'));
+View::getInstance()->_exportVariableToView('settings_values', array());
+$screen = render(static fn () => require ABS_PATH . 'oc-includes/osclass/gui/admin/settings-page.php');
+check('a registered settings screen declares its title as the header title row', (bool)preg_match('~<div class="page-head">\s*<h1 class="render-title osc-page-title">Shipping rules</h1>~', $screen), $screen);
 
 exit(harness_result());

@@ -18,9 +18,7 @@
 
 error_reporting(E_ALL & ~E_DEPRECATED);
 
-define('ABS_PATH', dirname(__DIR__, 3) . '/');
-
-require_once ABS_PATH . 'oc-includes/vendor/autoload.php';
+require_once __DIR__ . '/../../lib/boot.php';
 require_once __DIR__ . '/../../lib/harness.php';
 
 use mindstellar\routing\FrontController;
@@ -165,8 +163,28 @@ pin('nor the API', 'CWebApi', $plugged->resolve('api', '', $guest));
 pin('a filter returning junk adds nothing', PageRoutes::web(), PageDispatcher::merge(PageRoutes::web(), 'junk'));
 
 harness_section('a shop with no cart page says so');
-$dispatcherSrc = (string) file_get_contents(ABS_PATH . 'oc-includes/classes/core/routing/PageDispatcher.php');
-check('an unrouted cart page in shop mode flashes an error', str_contains($dispatcherSrc, "\$page === 'cart' && \$target === \$this->fallback && osc_is_shop_mode()"));
+/** A home page that draws nothing, and a cart page a theme might route. */
+final class PageDispatchStandIn
+{
+    public function doModel(): void
+    {
+    }
+
+    public static function cart(): void
+    {
+    }
+}
+/** Dispatches page=$page on a site in $mode; returns the flash lines. */
+$flash = static function (string $page, string $mode, array $routes = array()): array {
+    osc_set_preference('site_mode', $mode);
+    Session::getInstance()->_dropMessage('pubMessages');
+    (new PageDispatcher(PageRoutes::web() + $routes, PageDispatchStandIn::class))->dispatch($page, '');
+
+    return array_column(Session::getInstance()->_getMessage('pubMessages') ?: array(), 'msg');
+};
+pin('an unrouted cart page in shop mode flashes an error', array('The active theme has no cart page. Choose a shop theme to use the cart.'), $flash('cart', 'shop'));
+pin('...not on a classifieds site', array(), $flash('cart', 'classifieds'));
+pin('...nor when a theme routes the cart', array(), $flash('cart', 'shop', array('cart' => array('handler' => PageDispatchStandIn::class . '::cart'))));
 
 harness_section('entry points use the table');
 $index = (string) file_get_contents(ABS_PATH . 'index.php');

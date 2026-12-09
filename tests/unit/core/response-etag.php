@@ -29,18 +29,27 @@
  * Usage:  php tests/unit/core/response-etag.php
  */
 
-require_once __DIR__ . '/../../../oc-includes/osclass/helpers/hHttpCache.php';
-require_once __DIR__ . '/../../../oc-includes/classes/core/base/SharedInstance.php';
-require_once __DIR__ . '/../../../oc-includes/classes/core/security/Csrf.php';
+require_once __DIR__ . '/../../lib/boot.php';
 require_once __DIR__ . '/../../lib/harness.php';
 
-$GLOBALS['okCount']    = 0;
-$GLOBALS['failCount']  = 0;
-$GLOBALS['failLabels'] = array();
+$page = '<html><body>hello</body></html>';
+
+/** One cacheable GET of $page carrying this If-None-Match: the status and the body sent. */
+$serve = static function (string $ifNoneMatch) use ($page): array {
+    $_SERVER['REQUEST_METHOD']     = 'GET';
+    $_SERVER['HTTP_IF_NONE_MATCH'] = $ifNoneMatch;
+    Params::init();
+    osc_mark_response_cacheable();
+    http_response_code(200);
+    $body = osc_response_etag($page);
+
+    return array(http_response_code(), $body);
+};
+// Before any output: once the first line is printed no header can be sent.
+$repeat = $serve('"other", W/' . osc_response_etag_value($page));
+$fresh  = $serve('"other"');
 
 harness_section('the validator identifies the bytes that were sent');
-
-$page = '<html><body>hello</body></html>';
 
 pin(
     'the same body yields the same validator',
@@ -77,11 +86,8 @@ check('another tag does not', !osc_etag_matches('"other", W/"x"', $tag));
 check('an empty header does not', !osc_etag_matches('', $tag));
 check('the tag without its quotes does not', !osc_etag_matches(trim($tag, '"'), $tag));
 pin('tags come back quoted, W/ removed', array('"a"', '"b"'), osc_etag_tags('"a", W/"b",'));
-$source = (string) file_get_contents(__DIR__ . '/../../../oc-includes/osclass/helpers/hHttpCache.php');
-check(
-    'the page 304 goes through the same matcher',
-    preg_match('/osc_etag_matches\(\(string\)Params::getServerParam\(\'HTTP_IF_NONE_MATCH\'/', $source) === 1
-);
+pin('a page asked for again with its weak tag in a list answers 304 and no body', array(304, ''), $repeat);
+pin('...with another tag, 200 and the page', array(200, $page), $fresh);
 
 harness_section('Server-Timing reports the build time without touching the page');
 

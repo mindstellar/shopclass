@@ -23,6 +23,8 @@ require_once __DIR__ . '/../../lib/api-admin-kit.php';
 if (api_admin_isolated(__FILE__)) {
     return;
 }
+// Buffered, so no header is sent and the status codes can be read.
+ob_start();
 
 use mindstellar\auth\Actor;
 use mindstellar\container\Container;
@@ -144,26 +146,33 @@ $ajax    = (new ReflectionClass('CWebAjax'))->newInstanceWithoutConstructor();
 $refusal = new ReflectionMethod('CWebAjax', 'messagingRefusal');
 $refusal->setAccessible(true);
 $answer = static function (\Throwable $e) use ($ajax, $refusal): array {
+    http_response_code(200);
     ob_start();
     $refusal->invoke($ajax, $e);
     $body = json_decode((string) ob_get_clean(), true);
 
-    return array($body['error'] ?? null, $body['retry_after'] ?? null);
+    return array((int) http_response_code(), $body['error'] ?? null, $body['retry_after'] ?? null);
 };
-$cases = array(
-    array(new ForbiddenException('x', ForbiddenException::SIGN_IN), 'sign_in', null),
-    array(new ForbiddenException('x', ForbiddenException::DISABLED), 'disabled', null),
-    array(new ForbiddenException('x', 'blocked'), 'blocked', null),
-    array(new ForbiddenException('x', ForbiddenException::BANNED), 'banned', null),
-    array(new ForbiddenException('x', ForbiddenException::DEMO), 'demo', null),
-    array(new NotFoundException('x'), 'not_found', null),
-    array(new ConflictException('x', 'closed'), 'closed', null),
-    array(new InvalidException('/body', 'minLength', 'x'), 'body', null),
-    array(BlockedException::rateLimit('x', 90), 'rate_limited', 90),
+$invalid = new InvalidException('/body', 'minLength', 'x');
+$cases   = array(
+    array(new \mindstellar\exception\RefusedException('x'), 422, 'refused', null),
+    array(new ForbiddenException('x', ForbiddenException::SIGN_IN), 403, 'sign_in', null),
+    array(new ForbiddenException('x', ForbiddenException::DISABLED), 403, 'disabled', null),
+    array(new ForbiddenException('x', 'blocked'), 403, 'blocked', null),
+    array(new ForbiddenException('x', ForbiddenException::BANNED), 403, 'banned', null),
+    array(new ForbiddenException('x', ForbiddenException::DEMO), 403, 'demo', null),
+    array(new NotFoundException('x'), 404, 'not_found', null),
+    array(new ConflictException('x', 'closed'), 409, 'closed', null),
+    array($invalid, 422, 'body', null),
+    array(BlockedException::rateLimit('x', 90), 429, 'rate_limited', 90),
+    array(new BlockedException('x', 60), 429, 'login_blocked', 60),
 );
-foreach ($cases as [$e, $code, $retry]) {
-    pin(get_class($e) . ' answers ' . $code, array($code, $retry), $answer($e));
+foreach ($cases as [$e, $status, $code, $retry]) {
+    pin(get_class($e) . ' answers ' . $status . ' ' . $code, array($status, $code, $retry), $answer($e));
 }
+ob_start();
+$refusal->invoke($ajax, $invalid);
+pin('a field error carries its errors', $invalid->errors(), json_decode((string) ob_get_clean(), true)['errors'] ?? null);
 
 harness_section('activity with the open thread');
 $set('enabled_messaging', '1');

@@ -18,7 +18,7 @@
 
 require_once __DIR__ . '/../../lib/boot.php';
 require_once __DIR__ . '/../../lib/harness.php';
-require_once LIB_PATH . 'osclass/install-functions.php';
+require_once __DIR__ . '/../../lib/install-page.php';
 
 $GLOBALS['install_nonce'] = 'nonce123';
 
@@ -30,13 +30,18 @@ $render = static function ($error, array $form_data = array()): string {
 };
 $tag = static fn (string $html, string $id): string => preg_match('/<(?:input|select)[^>]*\bid="' . $id . '"[^>]*>/', $html, $m) ? $m[0] : '';
 
-harness_section('through display_database_config()');
-// Runs first: the function uses include_once, so it renders nothing after $render has run.
-ob_start();
-display_database_config(array('dbhost' => 'db.example', 'dbname' => 'shop', 'username' => 'bob', 'tableprefix' => 'xy_', 'password' => 'secret'), install_db_error_message(1045));
-$html = (string) ob_get_clean();
-check('display_database_config() flags #password for code 1045', str_contains($tag($html, 'password'), 'aria-invalid="true"') && !str_contains($html, 'secret'));
-check('display_database_config() keeps the typed values', str_contains($tag($html, 'dbhost'), 'value="db.example"') && str_contains($tag($html, 'tableprefix'), 'value="xy_"'));
+harness_section('step 3 with a refused connection');
+// Runs first: display_database_config() uses include_once, so it renders nothing after $render has run.
+foreach (array('dbhost' => 'db.example', 'dbname' => 'shop', 'username' => 'bob', 'tableprefix' => 'xy_', 'password' => 'secret', 'createdb' => '1') as $key => $value) {
+    Params::setParam($key, $value);
+}
+$html = test_install_page(3, array('error' => install_db_error_message(1045)));
+check('the page flags #password for code 1045', str_contains($tag($html, 'password'), 'aria-invalid="true"') && !str_contains($html, 'secret'));
+check('it keeps the typed values', str_contains($tag($html, 'dbhost'), 'value="db.example"') && str_contains($tag($html, 'tableprefix'), 'value="xy_"'));
+check('...the name and user too, and the create box ticked', str_contains($tag($html, 'dbname'), 'value="shop"') && str_contains($tag($html, 'username'), 'value="bob"') && str_contains($tag($html, 'createdb'), 'checked'));
+foreach (array('dbhost', 'dbname', 'username', 'tableprefix', 'password', 'createdb') as $key) {
+    Params::setParam($key, '');
+}
 
 harness_section('first visit, no error');
 $html = $render(null);
@@ -85,10 +90,6 @@ $codes = array(1045 => 'password', 2002 => 'dbhost', 2003 => 'dbhost', 1049 => '
 foreach ($codes as $code => $field) {
     check("MySQL code $code flags $field", install_db_error_message($code, array('dbhost' => 'h', 'dbname' => 'd'))['field'] === $field);
 }
-$page = (string) file_get_contents(LIB_PATH . 'osclass/installer/gui/install.php');
-$branch = preg_match('/\$form_data = array\((.*?)\);\s*display_database_config\(\$form_data, \$error\);/s', $page, $m) ? $m[1] : '';
-$keys = array('dbhost', 'username', 'dbname', 'tableprefix', 'createdb');
-check('the step 3 error branch builds $form_data from the post and passes it on', $branch !== '' && count(array_filter($keys, static fn (string $k): bool => str_contains($branch, "'$k'") && str_contains($branch, "getParam('$k')"))) === count($keys));
 
 harness_section('markup sources');
 $src = (string) file_get_contents(LIB_PATH . 'osclass/installer/gui/install-database.php');

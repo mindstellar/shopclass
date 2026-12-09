@@ -18,13 +18,33 @@
 error_reporting(E_ALL & ~E_DEPRECATED);
 
 define('OSCLASS_VERSION', '6.4.0.202610030200');
+define('OC_ADMIN', true);
 
+require_once __DIR__ . '/../../lib/fake-key-value.php';
 require_once __DIR__ . '/../../lib/boot.php';
 require_once __DIR__ . '/../../lib/harness.php';
+require_once __DIR__ . '/../../lib/stops-at-redirect.php';
+require_once __DIR__ . '/../../lib/admin-shell.php';
 
 use mindstellar\market\Compatibility;
 use mindstellar\upgrade\BuildInfo;
 use mindstellar\utility\Utils;
+
+// The upgrade screen declares a function, so it is drawn once per process: each case draws it in a child.
+if (($scenario = getenv('OSC_TEST_UPGRADE_SCREEN')) !== false) {
+    if ($scenario === 'edge') {
+        $file = (string) tempnam(sys_get_temp_dir(), 'edge');
+        file_put_contents($file, "<?php return array('channel' => 'edge', 'revision' => 'a65dcfea6b1c2d3e4f5a6b7c8d9e0f1a2b3c4d5e', 'built' => '202610030200');");
+        BuildInfo::load($file);
+        unlink($file);
+    } elseif ($scenario === 'image') {
+        putenv('OSC_DISABLE_SELF_UPDATE=1');
+    }
+    osc_remove_hook('init_admin', '_osc_admin_toolbar_init');
+    test_sign_in_admin(1);
+    echo test_admin_request(static fn () => (new CAdminTools())->doModel(), 'tools', 'upgrade')['html'];
+    exit;
+}
 
 $dir = sys_get_temp_dir() . '/osc-edge-build-' . getmypid();
 @mkdir($dir);
@@ -98,40 +118,80 @@ putenv('OSC_DISABLE_SELF_UPDATE=0');
 pin('even when the environment says otherwise', true, osc_self_update_disabled());
 putenv('OSC_DISABLE_SELF_UPDATE');
 
-$ajax      = (string) file_get_contents(ABS_PATH . 'oc-includes/classes/admin/ajax/UpdateAjax.php');
-$functions = (string) file_get_contents(ABS_PATH . 'oc-includes/osclass/functions.php');
-$footer    = (string) file_get_contents(ABS_PATH . 'oc-admin/themes/modern/functions.php');
-$upgrade   = (string) file_get_contents(ABS_PATH . 'oc-admin/themes/modern/tools/upgrade.php');
-$auto      = (string) file_get_contents(ABS_PATH . 'oc-includes/classes/core/upgrade/AutoSecurityUpdate.php');
+// Anything that asks for the newest release goes through this filter, so a count of zero is proof
+// that nothing was asked. It answers with no package, so broken code finds nothing to install.
+$asked = 0;
+osc_add_filter('osclass_upgrade_package', static function () use (&$asked) {
+    $asked++;
 
-check('the version check asks GitHub nothing on edge', (bool) preg_match(
-    "/function checkVersion\\(\\): void\\s*\\{\\s*if \\(BuildInfo::isEdge\\(\\)\\) \\{\\s*AjaxResponse::json\\([^;]+;\\s*return;\\s*\\}/",
-    $ajax
-));
-check('the toolbar offers no new version on edge', strpos($functions, '!empty($core[\'available\']) && !\\mindstellar\\upgrade\\BuildInfo::isEdge()') !== false);
-check('the admin footer does not poll on edge', strpos($footer, '> (24 * 3600) && !\\mindstellar\\upgrade\\BuildInfo::isEdge()') !== false);
-check('the automatic security install stops when updates are off', strpos($auto, '|| osc_self_update_disabled()) {') !== false);
-check('the in-app upgrade refuses when updates are off', strpos($ajax, 'if (osc_self_update_disabled()) {') !== false
-    && substr_count($ajax, '$result = self::refusal();') === 1
-    && substr_count($ajax, 'AjaxResponse::json(self::replaceFiles(') === 1);
-$edgeAt = strpos($upgrade, 'if (BuildInfo::isEdge()) {');
-check('the update screen says how an edge build updates, ahead of the container message', $edgeAt !== false
-    && strpos($upgrade, "__('This is an edge build. Update it by pulling the :edge image.')", $edgeAt) !== false
-    && $edgeAt < strpos($upgrade, '} elseif ($selfUpdateOff) {'));
+    return null;
+});
+$ajax   = (new ReflectionClass(\mindstellar\admin\ajax\UpdateAjax::class))->newInstanceWithoutConstructor();
+$answer = static function (string $method) use ($ajax): array {
+    ob_start();
+    try {
+        @$ajax->$method();
+    } finally {
+        $out = (string) ob_get_clean();
+    }
+
+    return (array) json_decode((string) substr($out, (int) strpos($out, '{')), true);
+};
+$toolbar = static function (): bool {
+    osc_update_check_save('core', array('checked' => time(), 'available' => true, 'package' => array('s_new_version' => '9.9.9')));
+    osc_admin_toolbar_update_core(true);
+
+    ob_start();
+    AdminToolbar::getInstance()->render();
+
+    return str_contains((string) ob_get_clean(), 'Shopclass 9.9.9 is available');
+};
+
+BuildInfo::load($dir . '/missing.php');
+pin('on a release the toolbar offers the new version', true, $toolbar());
+AdminToolbar::getInstance()->remove_menu('update_core');
+BuildInfo::load($edge);
+pin('the version check says there is nothing, and asks GitHub nothing, on edge', array(array('error' => 0, 'msg' => 'No update available'), 0), array($answer('checkVersion'), $asked));
+pin('the toolbar offers no new version on edge', false, $toolbar());
+osc_update_check_save('core', array('checked' => time()));
+
+$footer = static function (): string {
+    ob_start();
+    check_version_admin_footer();
+
+    return (string) ob_get_clean();
+};
+osc_update_check_save('core', array('checked' => time() - 2 * 86400));
+BuildInfo::load($dir . '/missing.php');
+check('on a release the admin footer polls for a new version', str_contains($footer(), 'action=check_version'));
+BuildInfo::load($edge);
+pin('the admin footer does not poll on edge', '', $footer());
+
+osc_set_preference('auto_security_updates', '1');
+\mindstellar\upgrade\AutoSecurityUpdate::run();
+pin('the automatic security install asks nothing when updates are off', 0, $asked);
+pin('the in-app upgrade refuses when updates are off, and asks nothing', array(6, 'In-app updates are disabled on this installation. Update by deploying a newer container image; the database is migrated automatically on start.', 0), (static function () use ($answer, &$asked): array {
+    $r = $answer('upgrade');
+
+    return array($r['error'] ?? null, $r['message'] ?? null, $asked);
+})());
 
 harness_section('the update screen on a container image');
+
+$screen = static fn (string $case): string => (string) shell_exec('OSC_TEST_UPGRADE_SCREEN=' . $case . ' ' . escapeshellarg(PHP_BINARY) . ' ' . escapeshellarg(__FILE__) . ' 2>&1');
+$plain  = $screen('plain');
+$edgeUi = $screen('edge');
+$image  = $screen('image');
+check('a site that updates itself offers the auto-upgrade', str_contains($plain, 'can be auto-upgraded') && !str_contains($plain, 'container image'));
+check('the Upgrade page offers no files backup and no folder field', str_contains($plain, 'can be auto-upgraded') && !str_contains($plain, 'backup-zip') && !str_contains($plain, 'bck_dir'));
+check('an edge build says how it updates, ahead of the container message', str_contains($edgeUi, 'This is an edge build. Update it by pulling the :edge image.') && !str_contains($edgeUi, 'This installation runs from a container image.'));
+check('with updates off the screen does not offer the auto-upgrade, and uses the image wording', str_contains($image, 'This site runs from a container image.') && !str_contains($image, 'can be auto-upgraded')
+    && str_contains($image, 'Update by deploying a newer image tag; the database is migrated automatically when the container starts.') && str_contains($image, 'Shopclass is up to date.'), substr($image, 0, 400));
 
 pin('a newer release names the image tag to deploy',
     'Shopclass 7.1.0 is available. You have 7.0.9. Deploy the image ghcr.io/mindstellar/shopclass:7.1.0.',
     BuildInfo::imageUpdateText('7.0.9', '7.1.0'));
 pin('no newer release: up to date', 'Shopclass is up to date. You have version 7.1.0.', BuildInfo::imageUpdateText('7.1.0', ''));
-$intro = strpos($upgrade, 'if ($selfUpdateOff) {');
-check('with updates off the screen does not offer the auto-upgrade', $intro !== false
-    && $intro < strpos($upgrade, 'can be auto-upgraded')
-    && $intro < strpos($upgrade, '} else {', $intro)
-    && strpos($upgrade, 'can be auto-upgraded') > strpos($upgrade, '} else {', $intro));
-check('the container message uses the image wording', strpos($upgrade, 'BuildInfo::imageUpdateText(') !== false);
-check('and keeps the translated container sentence', strpos($upgrade, "__('This installation runs from a container image. Update by deploying a newer image tag; the database is migrated automatically when the container starts.')") !== false);
 
 array_map('unlink', glob($dir . '/*.php'));
 @rmdir($dir);

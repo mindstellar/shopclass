@@ -22,6 +22,7 @@ define('ABS_PATH', dirname(__DIR__, 3) . '/');
 require_once __DIR__ . '/../../lib/harness.php';
 
 $dir = sys_get_temp_dir() . '/package-ci-bundle-' . getmypid();
+// Runs: each listed file is copied and run.
 foreach (file(ABS_PATH . 'tools/ci/package-ci-files.txt', FILE_IGNORE_NEW_LINES | FILE_SKIP_EMPTY_LINES) as $line) {
     if ($line[0] === '#') {
         continue;

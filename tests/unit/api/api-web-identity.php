@@ -26,6 +26,7 @@ file_put_contents($sessionDir . '/sess_' . $sessionId, 'userId|i:10;adminId|i:1;
 $_COOKIE = ['osclass' => $sessionId];
 
 require_once __DIR__ . '/../../lib/api-boot.php';
+require_once __DIR__ . '/../../lib/builtin-server.php';
 
 use mindstellar\api\identity\WebIdentity;
 
@@ -72,19 +73,21 @@ check('nobody is not a logged-in user', !isset(View::getInstance()->_get('_logge
 check('no session was started', session_status() !== PHP_SESSION_ACTIVE);
 
 harness_section('front controller');
-$index = (string) file_get_contents(ABS_PATH . 'oc-includes/classes/core/routing/FrontController.php');
-$run   = substr($index, (int) strpos($index, 'public static function run('));
-$run   = substr($run, 0, (int) strpos($run, 'public static function cron('));
-$at    = static fn (string $needle): int => (int) strpos($run, $needle);
-$boot  = (string) file_get_contents(ABS_PATH . 'oc-includes/classes/api/boot.php');
-check('page=api forgets the web identity', str_contains($run, "if (\$api) {\n            \\mindstellar\\apikey\\ApiAccess::begin();"));
-check('which is WebIdentity::forget()', str_contains($boot, 'static fn () => \\mindstellar\\api\\identity\\WebIdentity::forget(),'));
-check('before the maintenance check', $at('ApiAccess::begin()') > 0 && $at('ApiAccess::begin()') < $at('self::maintenanceGate($api, $cli);'));
-check('only the signed admin-browsing cookie lifts maintenance for the API', str_contains($index, "\n            osc_admin_is_browsing(),\n"));
-check('an API call under maintenance gets problem+json', str_contains($index, "if (\$api) {\n            \\mindstellar\\apikey\\ApiAccess::maintenance();")
-    && str_contains($boot, 'static fn () => \\mindstellar\\api\\Problem::maintenance()->send()'));
-check('an API call never records last access nor touches the user cookies', str_contains($run, "if (!\$api) {\n            self::userUpkeep();"));
-check('user upkeep runs before the page', $at('self::userUpkeep();') < $at('PageDispatcher::web()->dispatch('));
+$front   = __DIR__ . '/../../lib/front-run-child.php';
+$cookies = ['Cookie' => 'oc_userId=10; oc_userSecret=s; oc_adminId=1; oc_adminSecret=a; oc_admin_browsing=junk'];
+$setCookie = static fn (array $r): array => array_values(preg_grep('/^Set-Cookie:/i', $r['headers']));
+$api   = test_builtin_get($front, 'page=api', $cookies);
+$down  = test_builtin_get($front, 'page=api&maintenance=1', $cookies);
+$page  = test_builtin_get($front, 'page=acme', $cookies);
+$trail = static fn (array $r): string => (string) substr($r['body'], (int) strrpos($r['body'], '}') + 1);
+check('page=api forgets the web identity, then serves', str_starts_with($trail($api), '[begin][serve][nobody]'), $trail($api));
+check('...before the maintenance check, so a cookie cannot lift it', $down['status'] === 503 && str_starts_with($trail($down), '[begin][maintenance][nobody]'), $trail($down));
+pin('an API call under maintenance gets problem+json, and a forged admin cookie does not lift it', [503, 'maintenance', 'Content-Type: application/problem+json; charset=UTF-8'], [
+    $down['status'], json_decode(substr($down['body'], 0, (int) strrpos($down['body'], '}') + 1), true)['code'] ?? null, current(preg_grep('/^Content-Type:/i', $down['headers'])),
+]);
+check('an API call never records last access nor touches the user cookies: the stale browsing cookie is still there', str_contains($trail($api), '[stale-cookie]') && $setCookie($api) === []);
+check('a page request does: the stale browsing cookie is cleared and sent back as deleted', count($setCookie($page)) === 1 && str_starts_with($setCookie($page)[0], 'Set-Cookie: oc_admin_browsing=deleted'));
+pin('user upkeep runs before the page: the stale browsing cookie is gone when it runs', '[page][end][signed-in]', $page['body']);
 
 harness_section('assume()');
 WebIdentity::assume(['pk_i_id' => 7, 's_name' => 'N', 's_email' => 'n@x.test', 's_phone_mobile' => '', 's_phone_land' => '1']);

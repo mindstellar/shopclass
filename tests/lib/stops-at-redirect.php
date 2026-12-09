@@ -96,18 +96,43 @@ function test_request(callable $run, string $messages = 'admin'): array
  * @param callable            $run   makes the controller and runs it
  * @param array<string,mixed> $post
  * @param array<string,mixed> $query more of the address
+ * @param string|null         $method GET or POST; by default POST when $post is not empty
  *
  * @return array{html:string, redirect:string, messages:list<string>, status:int}
  */
-function test_admin_request(callable $run, string $page, string $action, array $post = [], array $query = [], bool $token = true): array
+function test_admin_request(callable $run, string $page, string $action, array $post = [], array $query = [], bool $token = true, ?string $method = null): array
 {
     $_GET     = $query + ['page' => $page, 'action' => $action];
     $_POST    = $post + ($token ? test_csrf_fields() : []);
     $_REQUEST = $_POST + $_GET;
+    $_SERVER['REQUEST_METHOD'] = $method ?? ($post === [] ? 'GET' : 'POST');
     Params::init();
     http_response_code(200);
 
     return test_request($run) + ['status' => (int) http_response_code()];
+}
+
+/**
+ * Send one request to the public site: a GET when $post is null, with the token in the address.
+ *
+ * @param callable                 $run   makes the controller and runs it
+ * @param array<string,mixed>      $get   the address, page and action first
+ * @param array<string,mixed>|null $post
+ * @param string                   $token 'good', 'bad' or 'none', as test_csrf_fields_for() takes it
+ *
+ * @return array{html:string, redirect:string, messages:list<string>, status:int}
+ */
+function test_public_request(callable $run, array $get, ?array $post = null, string $token = 'good'): array
+{
+    $_SERVER['REQUEST_METHOD'] = $post === null ? 'GET' : 'POST';
+    $_SERVER['REQUEST_URI']    = '/index.php?' . http_build_query($get);
+    $_GET     = $get + ($post === null ? test_csrf_fields_for($token) : []);
+    $_POST    = $post === null ? [] : $post + test_csrf_fields_for($token);
+    $_REQUEST = $_POST + $_GET;
+    Params::init();
+    http_response_code(200);
+
+    return test_request($run, 'pubMessages') + ['status' => (int) http_response_code()];
 }
 
 test_instance(Session::class, new TestSession());

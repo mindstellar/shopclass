@@ -1201,13 +1201,18 @@ harness_section('alert-replay: (d) v2 — page size');
 $rpp = static fn (Search $search) => json_decode($search->toJson(), true)['results_per_page'];
 pin('the limit option sets the page size', 7, $rpp(AlertReplay::search(array('s_search' => $v2Row), array('limit' => 7))));
 pin('without it the page size is 10', 10, $rpp(AlertReplay::search(array('s_search' => $v2Row))));
-check(
-    'the alert cron replays with the search page size',
-    strpos(
-        (string)file_get_contents(ABS_PATH . 'oc-includes/osclass/alerts.php'),
-        "array('limit' => osc_default_results_per_page_at_search())"
-    ) !== false
-);
+Preference::getInstance()->set('defaultResultsPerPage@search', '2');
+$daily    = seed_alert($admin, 'pages@example.test', array('s_search' => $envelope(array('sCategory' => (string)$catCars))));
+$digested = array();
+$digest   = static function ($user, $ads, $alert, $items) use (&$digested): void {
+    $digested[] = count($items);
+};
+osc_add_hook('hook_alert_email_daily', $digest);
+osc_runAlert('DAILY', '2000-01-01 00:00:00');
+osc_remove_hook('hook_alert_email_daily', $digest);
+$admin->query("DELETE FROM {$prefix}t_alerts WHERE pk_i_id = $daily");
+Preference::getInstance()->set('defaultResultsPerPage@search', '');
+pin('the alert cron replays with the search page size', array(2), $digested);
 
 pin(
     'legacyFields(): categories stay ids for theme code that looks them up',

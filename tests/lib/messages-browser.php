@@ -32,6 +32,7 @@ function messages_browser_run(string $driver): array
     $dir = sys_get_temp_dir() . '/osc-messages-' . getmypid() . '-' . basename($driver, '.js');
     @mkdir($dir, 0700, true);
     $fixture = $dir . '/page.html';
+    // Runs: messages.js whole, in the browser page.
     file_put_contents($fixture, '<!doctype html><html lang="en"><head><meta charset="utf-8"></head><body>'
         . '<div id="stage"></div><pre id="osc-out"></pre>'
         . '<script>window.__script = ' . json_encode((string) file_get_contents(ABS_PATH . 'oc-includes/assets/osclass/messages.js')) . ';</script>'

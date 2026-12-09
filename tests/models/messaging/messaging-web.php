@@ -13,12 +13,30 @@
  * since and send, the thread page for a stranger, a held-thread seller and a party, and the
  * contact form's switch between a conversation and the seller e-mail.
  *
- * The whole run is buffered so no header is sent and the status codes can be read. The
- * ETag header itself cannot be read on the CLI; a matching If-None-Match answering 304 pins it.
+ * The whole run is buffered so no header is sent and the status codes can be read. Headers and
+ * a refused CSRF token, which ends the request, are read from PHP's built-in server.
  *
  * Usage:  php tests/models/messaging/messaging-web.php      (standalone, own scratch database)
  *         php tests/run-models.php messaging-web  (as part of the suite)
  */
+
+if (PHP_SAPI === 'cli-server') {
+    // One served AJAX request, so its headers can be read: ?db=&as=<user id>&token=good|bad|none, the rest is the request.
+    require_once __DIR__ . '/../../lib/boot.php';
+    require_once __DIR__ . '/../../lib/api-admin-kit.php';
+    require_once __DIR__ . '/../../lib/scratchdb.php';
+    scratchdb_bootstrap($_GET['db'])->select_db($_GET['db']);
+    scratchdb_register_services();
+    api_admin_env();
+    test_sign_in_user(User::getInstance()->findByPrimaryKey((int) $_GET['as']));
+    $token = $_GET['token'];
+    unset($_GET['db'], $_GET['as'], $_GET['token']);
+    $_POST += test_csrf_fields_for($token);
+    Params::init();
+    (new CWebAjax())->doModel();
+
+    return;
+}
 
 require_once __DIR__ . '/../../lib/boot.php';
 require_once __DIR__ . '/../../lib/harness.php';
@@ -158,7 +176,11 @@ $r = web_ajax();
 pin('the buyer gets the messages after the id', array(200, array('Yes.')), array($r['status'], array_column($r['json']['messages'] ?? array(), 'body')));
 pin('the page script marks the buyer read', '0', explode('/', $unread($open))[0]);
 web_request('GET', array('page' => 'ajax', 'action' => 'messages_since', 'id' => $open, 'after' => 0));
-pin('after 0 gives the whole thread', array('Is it for sale?', 'Yes.'), array_column(web_ajax()['json']['messages'] ?? array(), 'body'));
+$r = web_ajax();
+pin('after 0 gives the whole thread', array('Is it for sale?', 'Yes.'), array_column($r['json']['messages'] ?? array(), 'body'));
+pin('with the thread state and whether it is blocked', array('open', false), array($r['json']['state'] ?? null, $r['json']['blocked'] ?? null));
+web_request('GET', array('page' => 'ajax', 'action' => 'messages_since', 'id' => array($open), 'after' => 0));
+pin('an id sent as a list is not found', array(404, 'not_found'), array(web_ajax()['status'], web_ajax()['json']['error'] ?? null));
 
 harness_section('messages_send');
 web_request('GET', array('page' => 'ajax', 'action' => 'messages_send', 'id' => $open, 'body' => 'x'));
@@ -167,6 +189,19 @@ web_request('POST', array('page' => 'ajax', 'action' => 'messages_send'), array(
 $r = web_ajax();
 pin('POST stores the reply and answers it', array(200, true, 'Fish & <chips>'), array($r['status'], $r['json']['ok'] ?? null, $r['json']['message']['body'] ?? null));
 pin('the stored text is the typed text', 'Fish & <chips>', $col("SELECT s_body FROM {$p}t_message WHERE fk_i_conversation_id = $open ORDER BY pk_i_id DESC LIMIT 1"));
+pin('and says it was not held', false, $r['json']['held'] ?? null);
+web_request('POST', array('page' => 'ajax', 'action' => 'messages_send'), array('id' => $held, 'body' => 'hold me') + test_csrf_fields());
+pin('a reply the site holds answers held', array(200, true), array(web_ajax()['status'], web_ajax()['json']['held'] ?? null));
+$count = static fn (): string => $col("SELECT COUNT(*) FROM {$p}t_message");
+$stored = $count();
+web_request('POST', array('page' => 'ajax', 'action' => 'messages_send'), array('id' => array($open), 'body' => 'A list') + test_csrf_fields());
+pin('a reply to an id sent as a list is not found', array(404, 'not_found'), array(web_ajax()['status'], web_ajax()['json']['error'] ?? null));
+web_request('POST', array('page' => 'ajax', 'action' => 'messages_send'), array('id' => $open, 'body' => array('A list')) + test_csrf_fields());
+pin('a body sent as a list is refused as empty', array(422, 'body'), array(web_ajax()['status'], web_ajax()['json']['error'] ?? null));
+pin('and neither is stored', $stored, $count());
+web_sign_in(null);
+web_request('POST', array('page' => 'ajax', 'action' => 'messages_send'), array('id' => $open, 'body' => 'Me too'));
+pin('a guest with no token gets 401 sign_in, not the token error', array(401, 'sign_in'), array(web_ajax()['status'], web_ajax()['json']['error'] ?? null));
 web_sign_in($third);
 web_request('POST', array('page' => 'ajax', 'action' => 'messages_send'), array('id' => $open, 'body' => 'Me too') + test_csrf_fields());
 pin('a stranger gets 404 not_found', array(404, 'not_found'), array(web_ajax()['status'], web_ajax()['json']['error'] ?? null));
@@ -189,11 +224,18 @@ pin('the seller of a held thread goes back to the inbox', osc_messaging_inbox_ur
 check('with an error flash', strpos($r['flashes'][0] ?? '', 'error:') === 0);
 pin('and no conversation reaches the view', array(null, null), array($r['view'], $r['conversation']));
 pin('and the held thread is untouched', $heldBefore, $unread($held));
+$keys = array('conversation', 'messages', 'names', 'title', 'item_url', 'can_send', 'my_block', 'their_block', 'conversations', 'older', 'role', 'their_unread');
+foreach ($keys as $key) {
+    View::getInstance()->_exportVariableToView($key, 'not set');
+}
 web_request('GET', array('page' => 'messages', 'id' => $open));
 $r = web_page($thread);
 pin('a party sees the thread', array(null, $open), array($r['redirect'], (int) ($r['conversation']['pk_i_id'] ?? 0)));
 check('in the conversation template', strpos((string) $r['view'], 'user-conversation') !== false, (string) $r['view']);
 pin('and it is marked read for them', '0', explode('/', $unread($open))[1]);
+$listed = array_column((array) View::getInstance()->_get('conversations'), 'unread', 'pk_i_id');
+pin('...before the list beside it is built', 0, $listed[$open] ?? null);
+pin('the thread page hands the template what it prints', array(), array_values(array_filter($keys, static fn (string $key): bool => View::getInstance()->_get($key) === 'not set')));
 
 harness_section('messenger rows and query count');
 $mia = seed_user($admin, 'mia', 'mia@example.test');
@@ -295,6 +337,37 @@ check('a listing visitors cannot see shows as removed, with no link to it', strp
     && strpos($html, 'class="oe-listing-link"') === false && strpos($html, 'href="' . osc_esc_html(osc_item_url_ns($bike)) . '"') === false);
 $admin->query("UPDATE {$p}t_item SET b_enabled = 1 WHERE pk_i_id = $bike");
 
+harness_section('the whole pages');
+$hooks = array();
+foreach (array('account_page_before', 'account_page_after') as $hook) {
+    osc_add_hook($hook, static function (string $page) use (&$hooks, $hook): void {
+        $hooks[] = "$hook $page";
+    });
+}
+$pages = array();
+foreach (array('1', '0') as $push) {
+    $set('enabled_push', $push);
+    $threadFor($mia, $miaThread);
+    $pages['thread' . $push] = $render('user-conversation-content.php');
+    $inboxFor($mia);
+    $pages['inbox' . $push] = $render('user-messages-content.php');
+}
+$inboxFor($third);
+$pages['empty'] = $render('user-messages-content.php');
+foreach (array('inbox', 'thread') as $page) {
+    [$on, $off] = array($pages[$page . '1'], $pages[$page . '0']);
+    check("the {$page} page loads messages.js with defer", preg_match('#<script src="[^"]*osclass/messages\.js[^"]*"\s+defer></script>#', $on) === 1);
+    check("the {$page} page loads push.js with defer only while push is on", preg_match('#<script src="[^"]*osclass/push\.js[^"]*"\s+defer></script>#', $on) === 1 && !str_contains($off, 'osclass/push.js'));
+    check("...after messages.js", strpos($on, 'osclass/messages.js') < strpos($on, 'osclass/push.js'));
+    check("the {$page} page includes the account nav", str_contains($on, 'class="oe-account-nav"'));
+}
+check('the chat pane opens with the thread, the empty pane only without one', str_contains($pages['thread1'], 'class="oe-messenger is-chat"')
+    && !str_contains($pages['inbox1'], 'is-chat') && str_contains($pages['inbox1'], 'oe-chat-empty')
+    && str_contains($pages['empty'], 'class="oe-messenger is-empty"') && !str_contains($pages['empty'], 'oe-chat-empty'));
+pin('the account hooks run in both pages', array(
+    'account_page_before user-conversation', 'account_page_after user-conversation', 'account_page_before user-messages', 'account_page_after user-messages',
+), array_slice($hooks, 0, 4));
+
 harness_section('contact form');
 // The hook fires on both paths; only the e-mail path is stopped here, before it sends.
 $mails = $hooks = 0;
@@ -329,6 +402,73 @@ pin('a user with the switch on starts a conversation and sends no e-mail', array
 pin('and the contact hook still fires for it', 3, $hooks);
 pin('and lands on the thread', osc_messaging_thread_url((int) $col("SELECT pk_i_id FROM {$p}t_conversation WHERE fk_i_item_id = $desk")), $r['redirect']);
 pin('the message is stored as typed', 'Still there & ready?', $col("SELECT m.s_body FROM {$p}t_message m JOIN {$p}t_conversation t ON t.pk_i_id = m.fk_i_conversation_id WHERE t.fk_i_item_id = $desk"));
+
+harness_section('served: headers and a refused token');
+$probe = stream_socket_server('tcp://127.0.0.1:0');
+$port  = (int) substr((string) strrchr((string) stream_socket_get_name($probe, false), ':'), 1);
+fclose($probe);
+$server = proc_open(
+    array(PHP_BINARY, '-S', '127.0.0.1:' . $port, __FILE__),
+    array(array('file', '/dev/null', 'r'), array('file', '/dev/null', 'w'), array('file', '/dev/null', 'w')),
+    $pipes,
+    null,
+    array('PATH' => (string) getenv('PATH')) + getenv()
+);
+/** One served request: [status, lower-cased headers, body]. */
+$served = static function (string $method, array $query, int $as, string $token, array $post = array(), array $head = array()) use ($port): array {
+    $context = stream_context_create(array('http' => array(
+        'method'        => $method,
+        'ignore_errors' => true,
+        'follow_location' => 0,
+        'header'        => implode("\r\n", array_merge(array('Host: localhost', 'Content-Type: application/x-www-form-urlencoded'), $head)),
+        'content'       => http_build_query($post),
+    )));
+    $url = 'http://127.0.0.1:' . $port . '/?' . http_build_query(array('db' => 'osc_models_messaging_web', 'as' => $as, 'token' => $token) + $query);
+    for ($try = 0; $try < 50; $try++) {
+        $stream = @fopen($url, 'rb', false, $context);
+        if ($stream !== false) {
+            $status  = 0;
+            $headers = array();
+            foreach (stream_get_meta_data($stream)['wrapper_data'] ?? array() as $line) {
+                if (preg_match('~^HTTP/\S+ (\d+)~', $line, $m)) {
+                    $status = (int) $m[1];
+                } elseif (str_contains($line, ':')) {
+                    [$k, $v] = explode(':', $line, 2);
+                    $headers[strtolower($k)] = trim($v);
+                }
+            }
+            $body = (string) stream_get_contents($stream);
+            fclose($stream);
+
+            return array($status, $headers, $body);
+        }
+        usleep(100000);
+    }
+
+    return array(0, array(), 'server did not start');
+};
+$activity = $svc->activity($seller);
+$tag      = MessagingService::activityTag($activity);
+[$status, $headers] = $served('GET', array('page' => 'ajax', 'action' => 'messages_check'), $seller, 'none');
+pin('messages_check sends its tag and is not stored', array(200, $tag, 'private, no-store'), array($status, $headers['etag'] ?? null, $headers['cache-control'] ?? null));
+[$status, $headers, $body] = $served('GET', array('page' => 'ajax', 'action' => 'messages_check'), $seller, 'none', array(), array('If-None-Match: ' . $tag));
+pin('...and its 304 is not stored either', array(304, $tag, 'private, no-store', ''), array($status, $headers['etag'] ?? null, $headers['cache-control'] ?? null, $body));
+$stored = $count();
+[$status, , $body] = $served('POST', array('page' => 'ajax', 'action' => 'messages_send'), $buyer, 'bad', array('id' => $open, 'body' => 'Sent with a bad token'));
+pin('a reply with a bad token ends with the CSRF error', array(200, 1), array($status, json_decode($body, true)['error'] ?? $body));
+pin('...and is not stored', $stored, $count());
+[$status, , $body] = $served('POST', array('page' => 'ajax', 'action' => 'messages_send'), $buyer, 'good', array('id' => $open, 'body' => 'Sent with the token'));
+pin('the same reply with the token is stored', array(200, true, $stored + 1), array($status, json_decode($body, true)['ok'] ?? $body, (int) $count()));
+$set('enabled_push', '1');
+$browsers = new \mindstellar\push\PushSubscriptions(new \mindstellar\model\KeyValue(), new \mindstellar\utility\SystemClock(), new \mindstellar\security\AddressGuard(static fn (string $host): array => array('142.250.1.1')));
+$endpoint = 'https://fcm.googleapis.com/fcm/send/abc';
+$browsers->add($buyer, $endpoint, 'Chrome');
+[, , $body] = $served('POST', array('page' => 'ajax', 'action' => 'push_unsubscribe'), $buyer, 'bad', array('endpoint' => $endpoint));
+pin('push_unsubscribe with a bad token ends with the CSRF error and keeps the browser', array(1, true), array(json_decode($body, true)['error'] ?? $body, $browsers->has($buyer)));
+[, , $body] = $served('POST', array('page' => 'ajax', 'action' => 'push_unsubscribe'), $buyer, 'good', array('endpoint' => $endpoint));
+pin('...with the token it drops it', array(true, false), array(json_decode($body, true)['ok'] ?? $body, $browsers->has($buyer)));
+proc_terminate($server);
+proc_close($server);
 
 $result = harness_result();
 ob_end_flush();

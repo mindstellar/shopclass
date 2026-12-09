@@ -3,22 +3,20 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 
+import { loadAdminJs } from '../lib/admin-js-context.mjs';
+
 const root = new URL('../..', import.meta.url).pathname;
-const full = readFileSync(root + 'oc-admin/themes/modern/js/ui-osc.js', 'utf8');
-const at = full.indexOf('window.osc = window.osc || {};\nosc.postJson');
-assert.ok(at > 0, 'osc.postJson is defined in ui-osc.js');
-const src = full.slice(at);
+// Runs: the whole of ui-osc.js, in a vm with an empty page and a fake fetch.
+const src = readFileSync(root + 'oc-admin/themes/modern/js/ui-osc.js', 'utf8');
 let sent;
 const run = (reply) => {
   sent = null;
-  const fetchFn = (url, opts) => { sent = { url, opts }; return reply instanceof Error ? Promise.reject(reply) : Promise.resolve({ text: () => Promise.resolve(reply === 'bad' ? '<html>' : JSON.stringify(reply)) }); };
-  const w = { osc: {} };
-  new Function('window', 'fetch', 'osc', src + '\nreturn window.osc;')(w, fetchFn, w.osc);
-  return w.osc;
+  const fetch = (url, opts) => { sent = { url, opts }; return reply instanceof Error ? Promise.reject(reply) : Promise.resolve({ text: () => Promise.resolve(reply === 'bad' ? '<html>' : JSON.stringify(reply)) }); };
+  return loadAdminJs(src, { fetch }).osc;
 };
 
 let osc = run({ ok: 1 });
-assert.deepEqual(await osc.postJson('/u', { a: '1' }), { ok: 1 });
+assert.deepEqual(JSON.parse(JSON.stringify(await osc.postJson('/u', { a: '1' }))), { ok: 1 });
 assert.equal(sent.url, '/u');
 assert.equal(sent.opts.method, 'POST');
 assert.equal(sent.opts.body.get('a'), '1');

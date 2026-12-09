@@ -11,8 +11,7 @@
 /**
  * Pins that request params sent as arrays (key[]=x) do not crash the reader with a TypeError.
  *
- * ListingInput gives a scalar field the empty string when it arrives as an array, and still
- * takes the per-locale title and description arrays. Params::getParamString() and
+ * ListingInput runs in tests/models/core/listing-input-arrays.php. Params::getParamString() and
  * getParamInt(), which the login, language, route and CSRF readers use, never return an array.
  *
  * DB-free.  Usage: php tests/unit/core/request-array-params.php
@@ -22,16 +21,6 @@ define('ABS_PATH', dirname(__DIR__, 3) . '/');
 
 require ABS_PATH . 'oc-includes/vendor/autoload.php';
 require_once __DIR__ . '/../../lib/harness.php';
-
-harness_section('ListingInput reads scalar fields as scalars');
-
-// build() needs the preferences table, so the reader is checked in the source.
-$src = file_get_contents(ABS_PATH . 'oc-includes/classes/listing/ListingInput.php');
-pin('the $get closure refuses an array for a scalar field', 1, preg_match(
-    '/\$get\s*=\s*static fn[^;]*is_scalar\(\$form\[\$key\]\)[^;]*\'title\', \'description\'/s',
-    $src
-));
-pin('ajax_photos is read from the form, not through $get', 1, preg_match('/\$ajax_photos\s*=\s*isset\(\$form\[\'ajax_photos\'\]\)/', $src));
 
 harness_section('Readers that took a scalar no longer take getParam');
 

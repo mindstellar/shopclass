@@ -120,12 +120,6 @@ pin('a variant is named by its options', 'S', osc_alert_criteria($alert($stockId
 check('a product alert never replays as a search', \mindstellar\search\AlertReplay::search($alert($stockId)) === null);
 
 harness_section('the hooks queue a job that mails once');
-$wiring = (string) file_get_contents(ABS_PATH . 'oc-includes/osclass/functions.php');
-check('functions.php wires both hooks', str_contains($wiring, "osc_add_hook('variant_stock_changed', array(\\mindstellar\\listing\\ProductAlerts::class, 'stockChanged'));")
-    && str_contains($wiring, "osc_add_hook('variant_price_changed', array(\\mindstellar\\listing\\ProductAlerts::class, 'priceChanged'));"));
-harness_reset_container();
-osc_add_hook('variant_stock_changed', [ProductAlerts::class, 'stockChanged']);
-osc_add_hook('variant_price_changed', [ProductAlerts::class, 'priceChanged']);
 $mails = [];
 $titles = [];
 $capture = static function (\mindstellar\mail\event\MailComposing $e) use (&$mails, &$titles): void {

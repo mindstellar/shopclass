@@ -124,23 +124,39 @@ foreach ($views as $file) {
 check('the scan actually found dialogs to check', $dialogs > 5);
 
 harness_section('a finished update stops being announced');
+require_once __DIR__ . '/../../lib/fake-key-value.php';
 
-// Source pins: both paths need a booted admin, so what is checked here is that the calls
-// that clear the badge are still in place.
-$installer = (string) file_get_contents(ABS_PATH . 'oc-includes/classes/market/Installer.php');
-pin('the installer re-counts after every success', 3, substr_count($installer, 'refreshUpdateCount()'));
-check(
-    'the re-count drops the plugin header cache first',
-    (bool) preg_match('/Plugins::\$plugins_infos = \[\];\s*\$recount\(\)/', $installer)
-);
+mkdir($base . 'demo');
+file_put_contents($base . 'demo/index.php', "<?php\n/*\nPlugin Name: Demo\nVersion: 1.0\n*/\n");
+$installer = \mindstellar\market\Installer::forPlugins();
+$backup    = new ReflectionMethod($installer, 'backupExisting');
+$backup->setAccessible(true);
+$backup->invoke($installer, 'demo', $base . 'demo');
+file_put_contents($base . 'demo/index.php', "<?php\n/*\nPlugin Name: Demo\nVersion: 2.0\n*/\n");
+pin('the header cache holds the newer version', '2.0', osc_plugin_get_info('demo/index.php')['version'] ?? null);
+osc_update_check_save('plugins', array('checked' => 1, 'count' => 5, 'to_update' => array('demo'), 'downloaded' => array()));
+$done = $installer->rollback('demo');
+pin('a rollback succeeds', true, $done['ok']);
+pin('...and re-counts the updates', array(0, array()), array(osc_update_check_state('plugins')['count'], osc_update_check_state('plugins')['to_update']));
+pin('...after dropping the header cache', '1.0', Plugins::$plugins_infos['demo/index.php']['version'] ?? null);
 
-$functions = (string) file_get_contents(ABS_PATH . 'oc-includes/osclass/functions.php');
-check(
-    'the core badge is dropped once the running version caught up',
-    (bool) preg_match(
-        "/version_compare\(\\\$package\['s_new_version'\], OSCLASS_VERSION, 'le'\)/",
-        $functions
-    )
-);
+// An update downloads from the catalog hosts only, so the step after the download runs on its own.
+$staged = $base . 'demo-staged';
+mkdir($staged);
+file_put_contents($staged . '/index.php', "<?php\n/*\nPlugin Name: Demo\nVersion: 3.0\n*/\n");
+osc_update_check_save('plugins', array('checked' => 1, 'count' => 5, 'to_update' => array('demo'), 'downloaded' => array()));
+$swapped = (new ReflectionMethod($installer, 'swap'))->invoke($installer, 'demo', $base . 'demo', $staged, '3.0');
+pin('an update puts the new files in place', array(true, '3.0'), array($swapped['ok'], $swapped['version']));
+pin('...and re-counts the updates too', array(0, array()), array(osc_update_check_state('plugins')['count'], osc_update_check_state('plugins')['to_update']));
+
+$core = static function (string $version): bool {
+    AdminToolbar::getInstance()->remove_menu('update_core');
+    osc_update_check_save('core', array('checked' => 7, 'available' => true, 'package' => array('s_new_version' => $version)));
+    osc_admin_toolbar_update_core(true);
+
+    return !empty(osc_update_check_state('core')['available']);
+};
+pin('a newer core is still announced', true, $core('99.0.0'));
+pin('the core badge is dropped once the running version caught up', array(false, 7), array($core(OSCLASS_VERSION), osc_update_check_state('core')['checked']));
 
 exit(harness_result());

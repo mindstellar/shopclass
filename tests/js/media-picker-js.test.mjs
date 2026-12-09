@@ -3,6 +3,7 @@ import { readFileSync } from 'node:fs';
 import vm from 'node:vm';
 import assert from 'node:assert/strict';
 
+// Runs: the whole file in a vm below.
 const code = readFileSync(new URL('../../oc-admin/themes/modern/js/media-picker.js', import.meta.url), 'utf8');
 
 class El {

@@ -177,12 +177,6 @@ pin('an empty PUT deletes the row', null, $row($sue));
 $call('PUT', 'account/cart', ['lines' => $lines([$teeV, 1])], $sueKey);
 $call('PUT', 'account/cart', ['lines' => $lines([$mugV, 1])], $tomKey);
 
-$wiring = (string) file_get_contents(ABS_PATH . 'oc-includes/osclass/functions.php');
-check('functions.php adds the export filter and the erase action', str_contains($wiring, "osc_add_filter('personal_data_export', array(\\mindstellar\\billing\\CartStore::class, 'export'));")
-    && str_contains($wiring, "osc_add_hook('delete_user', array(\\mindstellar\\billing\\CartStore::class, 'erase'));"));
-osc_add_filter('personal_data_export', [CartStore::class, 'export']);
-osc_add_hook('delete_user', [CartStore::class, 'erase']);
-
 $export = \mindstellar\privacy\PersonalData::export($sue);
 pin('the export carries the cart', [['lines' => $lines([$teeV, 1])]], $export['data']['saved_cart']['rows'] ?? null);
 User::getInstance()->deleteUser($sue);

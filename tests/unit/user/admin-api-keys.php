@@ -235,12 +235,17 @@ $seeded    = array();
 foreach ((new ReflectionClassConstant($migration, 'PREFERENCES'))->getValue() as $name => $type) {
     $seeded[$name] = array(mindstellar\apikey\ApiSettings::seedValue($name), $type);
 }
-preg_match_all("~\\('api', '([a-z_]+)', '([^']*)', '([A-Z]+)'\\)~", (string) file_get_contents(ABS_PATH . 'oc-includes/osclass/installer/basic_data.sql'), $rows, PREG_SET_ORDER);
+// What a fresh install writes: the installer's data, run on emptied tables.
+scratchdb_empty_tables($admin);
+mindstellar\database\Connection::getInstance()->executeScript(scratchdb_install_sql());
 $installed = array();
-foreach ($rows as $row) {
-    $installed[$row[1]] = array($row[2], $row[3]);
+foreach ($admin->query('SELECT s_name, s_value, e_type FROM ' . DB_TABLE_PREFIX . "t_preference WHERE s_section = 'api'")->fetch_all() as [$name, $value, $type]) {
+    $installed[$name] = array($value, $type);
 }
-pin('the migration and the installer seed the same rows', $seeded, $installed);
+ksort($installed);
+$sorted = $seeded;
+ksort($sorted);
+pin('the migration and the installer seed the same rows', $sorted, $installed);
 $defaults = array_keys(mindstellar\apikey\ApiSettings::DEFAULTS);
 $names    = array_keys($seeded);
 sort($defaults);

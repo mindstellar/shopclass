@@ -9,16 +9,38 @@
  */
 
 /**
- * Pins that "keep the photo at its full size" re-encodes rather than copies.
- *
- * A copy stored the upload byte for byte, so anything appended after the image survived
- * on disk under an image extension. Both upload paths now run the file back through
- * ResourceUploader::saveOriginal(), which writes only pixels.
+ * "Keep the photo at its full size" re-encodes the upload instead of copying it, so bytes
+ * appended after the image are dropped. Both upload paths, the listing photo and the form's
+ * staged upload, are run with such a file.
  *
  * DB-free.  Usage: php tests/unit/media/keep-original-reencode.php
  */
 
 error_reporting(E_ALL & ~E_DEPRECATED);
+
+if (PHP_SAPI === 'cli-server') {
+    // One listing-form upload, served so the script can send the photo as the request body.
+    require_once __DIR__ . '/../../lib/boot.php';
+    require_once __DIR__ . '/../../lib/fake-key-value.php';
+    require_once __DIR__ . '/../../lib/image-engine.php';
+    test_image_engine(false);
+    test_sign_in_user(array());
+    osc_set_preference('maxSizeKb', '2048');
+    osc_set_preference('allowedExt', 'jpg,png');
+    $_GET = array('page' => 'ajax', 'action' => 'ajax_upload', 'qqfile' => 'photo.jpg', 'qquuid' => 'u1');
+    Params::init();
+    ob_start();
+    (new CWebAjax())->doModel();
+    $answer = (array) json_decode((string) ob_get_clean(), true);
+    $temp   = osc_content_path() . 'uploads/temp/';
+    $staged = $temp . ($answer['uploadName'] ?? 'none');
+    echo json_encode(array(
+        'staged' => is_file($staged) ? base64_encode((string) file_get_contents($staged)) : null,
+        'files'  => array_values(array_diff(scandir($temp) ?: array(), array('.', '..'))),
+    ));
+
+    return;
+}
 
 require_once __DIR__ . '/../../lib/boot.php';
 require_once __DIR__ . '/../../lib/harness.php';
@@ -66,30 +88,18 @@ check('it is still a valid image', is_array(@getimagesize($out)), 'getimagesize 
 $size = @getimagesize($out);
 pin('the full size is kept, not resized', array(40, 30), array($size[0] ?? 0, $size[1] ?? 0));
 
-harness_section('Both upload paths re-encode');
-
-foreach (array(
-    'oc-includes/classes/listing/PhotoService.php',
-    'oc-includes/classes/core/storage/ResourceUploader.php',
-) as $file) {
-    $src = file_get_contents(ABS_PATH . $file);
-    // The raw upload temp must never be handed to osc_copy(). Copying a derived path
-    // ($tmpName . '_normal') is fine -- that file was written by the image processor.
-    check(
-        $file . ' never copies the raw upload anywhere',
-        preg_match('/osc_copy\(\s*\$tmp(Name|File)\s*,/', $src) !== 1,
-        'osc_copy() is still handed the raw upload temp'
-    );
+harness_section('The listing photo keeps a re-encoded original');
+foreach (array('keep_original_image' => '1', 'maxSizeKb' => '2048', 'allowedExt' => 'jpg,png', 'dimNormal' => '640x480', 'dimPreview' => '480x340', 'dimThumbnail' => '240x200') as $name => $value) {
+    osc_set_preference($name, $value);
 }
-
-// Both paths share the re-encode step through ResourceUploader::saveOriginal().
-$itemActionsSrc = file_get_contents(ABS_PATH . 'oc-includes/classes/listing/PhotoService.php');
-check(
-    'PhotoService.php delegates the original to ResourceUploader::saveOriginal()',
-    strpos($itemActionsSrc, "_original.' . \$extension") !== false
-    && strpos($itemActionsSrc, 'ResourceUploader::saveOriginal(') !== false,
-    'no ResourceUploader::saveOriginal() call found'
-);
+$upload = $dir . '/upload.jpg';
+copy($poly, $upload);
+$photos = new \mindstellar\listing\PhotoService();
+$photos->prepare(array('error' => array(UPLOAD_ERR_OK), 'tmp_name' => array($upload), 'size' => array(filesize($upload)), 'name' => array('upload.jpg'), 'type' => array('image/jpeg')));
+$kept = (new ReflectionProperty($photos, 'prepared'))->getValue($photos)[$upload]['files']['_original'] ?? '';
+check('PhotoService keeps an original of the full size', $kept !== '' && (@getimagesize($kept)[0] ?? 0) === 40, $kept);
+pin('...with no trailing bytes', false, $kept !== '' && str_contains((string) file_get_contents($kept), $marker));
+$photos->discardPrepared();
 
 $broken = $dir . '/broken.jpg';
 file_put_contents($broken, 'not a photo');
@@ -100,13 +110,28 @@ pin('and saveOriginal() says so', array(true, false), array(
     \mindstellar\storage\ResourceUploader::saveOriginal($broken, $dir . '/broken-original.jpg', 'jpg'),
 ));
 
-// The listing form's photo upload stages its copy the same way: upright, written once, the raw upload dropped.
-$ajax = (string) file_get_contents(ABS_PATH . 'oc-includes/osclass/classes/controller/CWebAjax.php');
-check(
-    'CWebAjax stages the upload through saveOriginal() once and drops the raw file',
-    preg_match('/ResourceUploader::saveOriginal\(\$temp \. \$filename, \$temp \. \'auto_\' \. \$filename,[^;]*;\s*@unlink\(\$temp \. \$filename\);/', $ajax) === 1
-    && substr_count($ajax, '\'auto_\' . $filename') === 2
+harness_section('The listing form\'s upload is staged re-encoded');
+$port   = 20000 + random_int(0, 9999);
+$server = proc_open(
+    array(PHP_BINARY, '-S', '127.0.0.1:' . $port, __FILE__),
+    array(array('file', '/dev/null', 'r'), array('file', '/dev/null', 'w'), array('file', '/dev/null', 'w')),
+    $pipes
 );
+$staged = null;
+$body   = (string) file_get_contents($poly);
+for ($try = 0; $try < 50 && $staged === null; $try++) {
+    $answer = @file_get_contents('http://127.0.0.1:' . $port . '/', false, stream_context_create(array('http' => array(
+        'method' => 'POST', 'header' => "Host: localhost\r\nContent-Type: application/octet-stream", 'content' => $body, 'ignore_errors' => true,
+    ))));
+    $staged = $answer === false ? null : json_decode($answer, true);
+    $staged === null && usleep(100000);
+}
+proc_terminate($server);
+proc_close($server);
+$bytes = base64_decode((string) ($staged['staged'] ?? ''), true);
+check('the staged copy is a whole image', is_string($bytes) && $bytes !== '' && is_array(@getimagesizefromstring($bytes)), json_encode($staged));
+pin('...with no trailing bytes', false, is_string($bytes) && str_contains($bytes, $marker));
+pin('...and it is the only file left of the upload', 1, count(array_filter($staged['files'] ?? array(), static fn (string $f): bool => str_starts_with($f, 'auto_') || str_starts_with($f, 'qqfile_'))));
 
 array_map('unlink', glob($dir . '/*'));
 @rmdir($dir);
