@@ -19,9 +19,11 @@ require_once __DIR__ . '/boot.php';
 require_once __DIR__ . '/admin-shell.php';
 
 // menus-browser.php assigns its view variables to this name; it is the list the real View reads.
+// phpcs:disable PHPCompatibility.FunctionDeclarations.NewClosure.ThisFoundOutsideClass
 (function (): void {
     $GLOBALS['categories_page_vars'] = &$this->aExported;
 })->call(View::getInstance());
+// phpcs:enable
 
 // With 'shell' the page head stands in the admin's frame, as the real header draws it; without it there is none.
 $GLOBALS['categories_page_shell'] = false;

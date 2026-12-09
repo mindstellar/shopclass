@@ -23,6 +23,8 @@ require_once __DIR__ . '/api-admin-kit.php';
 $admin = scratchdb_bootstrap($database);
 $admin->select_db($database);
 api_admin_env();
+// Load the settings now: a first read inside the transaction would open a snapshot (error 1020 on MariaDB 11.6+).
+osc_get_preference('currency');
 
 use mindstellar\billing\Document;
 use mindstellar\billing\DocumentStore;

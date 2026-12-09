@@ -44,24 +44,27 @@ test_instance(User::class, new class () extends User {
 });
 
 /** The real controller, with what it was told to do recorded. */
+final class ProfileProbe extends CWebUserNonSecure
+{
+    public array $log = [];
+
+    public function __construct()
+    {
+    }
+
+    public function do404()
+    {
+        $this->log[] = '404';
+    }
+
+    protected function redirectShopperHome(): void
+    {
+        $this->log[] = 'shopper';
+    }
+}
+
 $profile = static function (): array {
-    $probe = new class () extends CWebUserNonSecure {
-        public array $log = [];
-
-        public function __construct()
-        {
-        }
-
-        public function do404()
-        {
-            $this->log[] = '404';
-        }
-
-        protected function redirectShopperHome(): void
-        {
-            $this->log[] = 'shopper';
-        }
-    };
+    $probe = new ProfileProbe();
     (new ReflectionMethod(CWebUserNonSecure::class, 'publicProfile'))->invoke($probe);
 
     return $probe->log;
