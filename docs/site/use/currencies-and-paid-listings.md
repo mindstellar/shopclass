@@ -7,12 +7,39 @@ sidebar:
 
 ## Currencies
 
-**Listings → Currencies** lists the currencies sellers can price in. Each has a
-code, name and description; add the ones your market uses and delete the rest.
+**Listings → Currencies** (**Products → Currencies** in a shop) holds the money settings.
 
-The list shows how many listings use each currency, so you can see what is safe
-to remove. Deleting a currency that listings are priced in leaves those listings
-without a valid one. Check the count first.
+At the top, **Site currency** is the currency new listings start in. On a classifieds site,
+**Site fees are charged in** sets the currency of posting fees, promotions and packages;
+"Same as the site currency" follows the site currency. Both used to live on Main settings and
+Billing → Settings → Pricing, which now link here.
+
+A shop has one currency: orders, invoices and fees all use the site currency. Prices already
+saved, and orders already placed, keep theirs.
+
+The list has one row per currency, with a code, name, symbol and **Decimals**. Each row also shows:
+
+- **Payment methods**: the online methods that take the currency, and "None online" when there is
+  none. Bank transfer and cash on delivery take any currency and are listed after.
+- **Listings** (**Products** in a shop): how many are priced in it, linking to them.
+- **Offered to sellers** (classifieds only): switch a currency **Off** and it leaves the post form.
+  Listings already in it keep it and can be edited, but nobody can start a new one in it.
+  The site currency is always on. Switch it back **On** and it returns to the form.
+
+Two warnings appear here and on **Billing → Settings → Payment methods**:
+
+- No online payment method takes the currency that applies. Buyers or sellers can then pay only by
+  hand, or not at all.
+- In a shop, some products are priced outside the site currency. A cart cannot mix currencies, so
+  those products can only be bought on their own. Nothing is converted. Change their currency or
+  the site currency.
+
+In a shop the product form has no currency choice: new products take the site currency, shown
+beside the price. A product already in another currency keeps it, and can change only to the site
+currency. The admin form, imports and the API follow the same rule.
+
+Deleting a currency that listings are priced in leaves those listings
+without a valid one. Check the count first, or switch the currency off instead.
 
 Each currency has a **Decimals** number (0 to 4), filled in from the ISO 4217 list when you add
 it: 0 for yen or won, 3 for dinar, 2 for most others. Prices in that currency show and save with

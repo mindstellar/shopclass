@@ -14,7 +14,6 @@ namespace mindstellar\admin\form;
 use mindstellar\billing\Billing;
 use mindstellar\billing\CodAreas;
 use mindstellar\billing\Receipts;
-use mindstellar\currency\CurrencyCode;
 use mindstellar\currency\Money;
 use mindstellar\listing\ListingValidator;
 
@@ -149,17 +148,9 @@ final class BillingSettingsScreen
             ->number('billing_premium_days', __('Featured listing duration (days)'))
                 ->clampMin(1)
                 ->default(30)
-            ->text('billing_currency', __('Currency'), __('A 3-letter ISO 4217 code, e.g. USD, EUR.'))
-                ->default('USD')
-                ->width('num')
-                ->attrs(array('maxlength' => '3'))
-                ->required()
-                ->sanitize(static fn ($value) => strtoupper((string)$value))
-                ->validate(static function ($value) {
-                    return CurrencyCode::valid((string)$value)
-                        ? null
-                        : _m('Currency must be a 3-letter code, e.g. USD.');
-                })
+            ->custom('billing_currency_link', static function () {
+                echo MainSettingsScreen::currencyLink(__('Fees are charged in %1$s. Change it on %2$s.'), \mindstellar\currency\CurrencyService::feesCode());
+            }, __('Currency'))
             ->register();
 
         return self::PAGE_PRICING;
@@ -542,7 +533,7 @@ final class BillingSettingsScreen
     }
 
     /**
-     * The decimals of the billing currency, the site's when billing has none yet.
+     * The decimals of the currency that applies to fees: the site's currency in a shop.
      */
     private static function decimals(): int
     {

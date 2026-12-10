@@ -14,6 +14,7 @@ declare(strict_types=1);
 namespace mindstellar\listing\form;
 
 use ItemForm;
+use mindstellar\currency\CurrencyService;
 use mindstellar\fields\FieldTypeRegistry;
 use mindstellar\form\FormRegistry;
 use mindstellar\form\FormSettings;
@@ -59,6 +60,20 @@ final class ListingFormPrinter
         }
 
         return array($attributes, $words['help']);
+    }
+
+    /**
+     * The currencies the price field offers, CurrencyService::offeredFor() the listing's own.
+     *
+     * @param array<string,mixed>|null $item the listing being edited, null for a new one
+     *
+     * @return array<int,array<string,mixed>>
+     */
+    public static function currencies(?array $item): array
+    {
+        $own = trim((string) ($item['fk_c_currency_code'] ?? ''));
+
+        return array_values(CurrencyService::make()->offeredFor($own === '' ? null : $own));
     }
 
     /** Whether the post form shows a field: declared and not Off. */
@@ -128,10 +143,11 @@ final class ListingFormPrinter
                 break;
             case 'price':
                 ItemForm::price_input_text($item);
-                if (count(osc_get_currencies()) > 1) {
+                $currencies = self::currencies($item ?? (is_array(osc_item()) ? osc_item() : null));
+                if (count($currencies) > 1) {
                     echo '<label class="oe-sr-only" for="currency">' . osc_esc_html(__('Currency')) . '</label>';
                 }
-                ItemForm::currency_select(null, $item);
+                ItemForm::currency_select($currencies, $item);
                 break;
             case 'photos':
                 ItemForm::ajax_photos();

@@ -327,7 +327,6 @@ pin(
         'site_mode'                    => 'osclass/site_mode',
         'language'                     => 'osclass/language',
         'admin_language'               => 'osclass/admin_language',
-        'currency'                     => 'osclass/currency',
         'weekStart'                    => 'osclass/weekStart',
         'timezone'                     => 'osclass/timezone',
         'dateFormat'                   => 'osclass/dateFormat',
@@ -349,6 +348,11 @@ pin(
         'auto_security_updates'        => 'osclass/auto_security_updates',
     ),
     keymap(MainSettingsScreen::register())
+);
+pin(
+    'the money form on the Currencies screen',
+    array('currency' => 'osclass/currency') + (osc_is_shop_mode() ? array() : array('billing_currency' => 'osclass/billing_currency')),
+    keymap(MainSettingsScreen::registerMoney())
 );
 pin(
     'the comment screen, where the moderation count is the switch and not the box',
@@ -1139,27 +1143,12 @@ $pricing = array(
 seed_pref($admin, 'billing_enabled', '1', 'BOOLEAN');
 osc_reset_preferences();
 $run = drive('CAdminSettingsBilling', 'billing_pricing_post', array('billing_premium_enabled' => '1') + $pricing);
-pin('a currency is stored upper-cased', array('EUR', 'STRING'), pref($admin, 'billing_currency'));
+pin('the Pricing form does not own the currency: a posted one is not stored', array('USD', 'STRING'), pref($admin, 'billing_currency'));
 check('a save returns to the tab it came from', str_ends_with((string) end($run['redirects']), '&tab=pricing'), (string) end($run['redirects']));
 pin('a negative price is floored', array('0', 'INTEGER'), pref($admin, 'billing_slot_credits'));
 pin('and a zero quantity at one', array('1', 'INTEGER'), pref($admin, 'billing_slot_quantity'));
 pin('the products are registered again', array('billing:premium', 'billing:slot'), $run['effects']);
 
-$run = drive('CAdminSettingsBilling', 'billing_pricing_post', array('billing_currency' => 'e1') + $pricing);
-pin(
-    'a currency that is not three letters is refused',
-    array('warning:Currency must be a 3-letter code, e.g. USD.'),
-    flashed($run)
-);
-$run = drive('CAdminSettingsBilling', 'billing_pricing_post', array('billing_currency' => 'euro') + $pricing);
-pin(
-    'and one longer than the box allows is refused by the cap the box shows',
-    array('warning:Currency must be 3 characters or fewer'),
-    flashed($run)
-);
-pin('nothing is re-registered for a save that did not happen', array(), $run['effects']);
-pin('and the stored currency is untouched', array('EUR', 'STRING'), pref($admin, 'billing_currency'));
-pin('a refused save redraws its own tab', 'pricing', __get('billing_tab'));
 check('the cash on delivery areas script is not loaded on another tab', !in_array('admin-cod-areas', Scripts::getInstance()->queue ?? array(), true));
 
 $run = drive('CAdminSettingsBilling', 'billing_post', array('billing_enabled' => '1'));
@@ -1275,7 +1264,7 @@ osc_reset_preferences();
 $run = drive('CAdminSettingsBilling', 'billing');
 pin('a shop hides the credit tabs', array('switch', 'offline', 'receipts', 'shop', 'methods'), __get('billing_tabs'));
 $run = drive('CAdminSettingsBilling', 'billing_pricing_post', array('billing_currency' => 'GBP') + $pricing);
-pin('and their forms do not save, so what is stored is kept', array(array(), array('EUR', 'STRING'), array('settings/billing.php')), array($run['flashes'], pref($admin, 'billing_currency'), $run['views']));
+pin('and their forms do not save, so what is stored is kept', array(array(), array('USD', 'STRING'), array('settings/billing.php')), array($run['flashes'], pref($admin, 'billing_currency'), $run['views']));
 seed_pref($admin, 'site_mode', 'classifieds');
 osc_reset_preferences();
 drive('CAdminSettingsBilling', 'billing');
@@ -2325,7 +2314,7 @@ $screens = array(
     'settings/searches.php'     => array('CAdminSettingsLatestSearches.php', array('save_latest_searches', 'customPurge')),
     'settings/advanced.php'     => array('CAdminSettingsAdvanced.php', array('e_type', 's_host')),
     'settings/spamNbots.php'    => array('CAdminSettingsSpamnBots.php', array('akismetKey', 'login_throttle_window', 'throttle_send_friend')),
-    'settings/billing.php'      => array('CAdminSettingsBilling.php', array('billing_currency', 'billing_enabled')),
+    'settings/billing.php'      => array('CAdminSettingsBilling.php', array('billing_enabled', 'billing_slot_enabled')),
     'settings/keywordBlock.php' => array('CAdminSettingsKeywordBlock.php', array('report_threshold', 'report_autoblock')),
     'settings/permalinks.php'   => array(
         'CAdminSettingsPermalinks.php',

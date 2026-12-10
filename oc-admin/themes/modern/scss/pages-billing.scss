@@ -231,3 +231,131 @@
   color: var(--bs-secondary-color);
   padding: .375rem .75rem;
 }
+
+// Settings > Currencies: the money notes, the table's tags, switch and method lists.
+.money-form {
+  .form-row { max-width: 46rem; }
+  .field-select { max-width: 22rem; width: 100%; }
+}
+
+@media (max-width: 575.98px) {
+  .money-form .field-select { max-width: none; }
+}
+
+.money-notes {
+  display: flex;
+  flex-direction: column;
+  gap: .5rem;
+  margin-bottom: 1rem;
+
+  .money-note { margin: 0; }
+}
+
+.money-note {
+  align-items: flex-start;
+  background: var(--osc-bench-sunk);
+  border: 1px solid var(--osc-rule);
+  border-inline-start-width: 3px;
+  border-radius: 4px;
+  display: flex;
+  gap: .5rem;
+  margin: 0 0 1rem;
+  padding: .75rem 1rem;
+
+  > .bi { line-height: 1.5; }
+  p { margin: 0; }
+  p + p, ul + p { margin-top: .375rem; }
+  ul { margin: .375rem 0 0; padding-inline-start: 1.125rem; }
+  &.is-warn { border-inline-start-color: var(--bs-warning-border-subtle); }
+  &.is-warn > .bi { color: var(--bs-warning-text-emphasis); }
+  &.is-info > .bi { color: var(--bs-info-text-emphasis); }
+}
+
+.money-note-title { font-weight: 600; }
+
+.money-note-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: .5rem;
+  margin: .625rem 0 0;
+}
+
+.cur-table {
+  td { vertical-align: top; }
+}
+
+.cur-name { color: var(--osc-ink-muted); }
+
+.cur-tag {
+  border: 1px solid var(--osc-rule-strong);
+  border-radius: 3px;
+  color: var(--osc-ink-muted);
+  display: inline-block;
+  font-size: .75rem;
+  line-height: 1.4;
+  margin-inline-start: .375rem;
+  padding: 0 .375rem;
+  white-space: nowrap;
+}
+
+.cur-switch {
+  align-items: center;
+  display: flex;
+  gap: .5rem;
+  margin: 0;
+  min-height: 0;
+  padding-inline-start: 2.5em;
+
+  .form-check-label { white-space: nowrap; }
+}
+
+.cur-sub {
+  color: var(--osc-ink-muted);
+  display: block;
+  font-size: .8125rem;
+  margin-top: .125rem;
+}
+
+.cur-pay {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+
+  li { display: inline; white-space: nowrap; }
+  li + li::before { content: ", "; }
+}
+
+.cur-none {
+  color: var(--bs-warning-text-emphasis);
+
+  .bi { margin-inline-end: .25rem; }
+}
+
+// On a phone each currency is a card of labelled values, not the one-line list of other core tables.
+@media (max-width: 768px) {
+  #datatablesForm .table.cur-table:not(.media-grid):has(.col-bulkactions) {
+    tbody tr {
+      column-gap: 1rem;
+      padding-inline-start: .75rem;
+    }
+    .col-bulkactions {
+      flex-basis: 100%;
+      position: static;
+    }
+    td {
+      color: var(--osc-ink);
+      font-size: .8125rem;
+      order: 0;
+    }
+    .col-bulkactions + td:not(.col-image, .col-status) {
+      flex: 1 1 auto;
+      font-weight: 400;
+    }
+    td[data-col-name]::before,
+    .col-bulkactions + td:not(.col-image, .col-status) ~ td ~ td::before {
+      color: var(--osc-ink-muted);
+      content: attr(data-col-name) " ";
+      padding-inline-end: 0;
+    }
+  }
+}

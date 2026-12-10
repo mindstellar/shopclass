@@ -39,7 +39,8 @@ seed_currency($admin);
 $admin->query("INSERT IGNORE INTO {$p}t_currency (pk_c_code, s_name, s_description, b_enabled) VALUES ('EUR', 'Euro', '€', 1)");
 seed_country($admin, 'US', 'United States');
 $cat = seed_category($admin, 'Books', seed_category($admin, 'Media', null, $locale), $locale);
-foreach (['enableField#f_price@items' => '1', 'moderate_items' => '-1', 'items_wait_time' => '0', 'language' => 'en_US', 'currency' => 'USD', 'title_character_length' => '100', 'description_character_length' => '5000'] as $k => $v) {
+// EUR is the site currency, as a shop takes no other for a new product.
+foreach (['enableField#f_price@items' => '1', 'moderate_items' => '-1', 'items_wait_time' => '0', 'language' => 'en_US', 'currency' => 'EUR', 'title_character_length' => '100', 'description_character_length' => '5000'] as $k => $v) {
     Preference::getInstance()->set($k, $v);
 }
 scratchdb_forget_cache();
@@ -75,9 +76,9 @@ $edit = static function (int $id, array $extra) use ($service, $actor, $form): v
 $edit($free, ['price' => '7', 'currency' => 'EUR', 'product' => ['sell' => '1']]);
 $edit($free, ['price' => '0', 'currency' => 'EUR', 'product' => ['sell' => '1']]);
 pin('down to 0 keeps the currency', ['0', 'EUR'], $stored($free));
-$edit($none, ['price' => '0', 'currency' => 'USD']);
-pin('from no price to 0 stores it', ['0', 'USD'], $stored($none));
-$edit($none, ['price' => '', 'currency' => 'USD']);
+$edit($none, ['price' => '0', 'currency' => 'EUR']);
+pin('from no price to 0 stores it', ['0', 'EUR'], $stored($none));
+$edit($none, ['price' => '', 'currency' => 'EUR']);
 pin('back to no price clears it', [null, null], $stored($none));
 
 harness_section('what buyers and admins get');
@@ -85,6 +86,10 @@ $variant = (int) VariantStore::ofItem($free)[0]['pk_i_id'];
 $quote   = (new CartPricer())->quote([['variant' => $variant, 'qty' => 1]]);
 pin('the product can be bought', [[], 1, 'EUR', 0], [$quote->problems(), count($quote->lines()), $quote->currency(), $quote->total()]);
 pin('the price reads Free', 'Free', osc_format_price(0, '€', 'EUR'));
+// USD becomes the site currency, so only the listing keeps EUR from being deleted.
+Preference::getInstance()->set('currency', 'USD');
+scratchdb_forget_cache();
+osc_reset_preferences();
 $kept = false;
 try {
     CurrencyService::make()->delete('EUR');

@@ -154,7 +154,7 @@ final class RowVersions implements ResourceVersions
     {
         $keys = [];
         foreach (ExposedSettings::FIELDS as [$form, $field]) {
-            $page    = $form::register();
+            $page    = ExposedSettings::page($form);
             $section = (string) (osc_settings_page($page)['section'] ?? '');
             $spec    = SettingsPageRegistry::getInstance()->fields($page)[$field] ?? [];
             $name    = PreferenceStore::key($field, $spec);

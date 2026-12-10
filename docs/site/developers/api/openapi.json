@@ -23488,7 +23488,7 @@
             },
             "patch": {
                 "operationId": "patchAdminCurrenciesByCode",
-                "summary": "Rename a currency or change its symbol",
+                "summary": "Rename a currency, change its symbol or decimals, or offer it to sellers",
                 "tags": [
                     "Admin taxonomy"
                 ],
@@ -23985,7 +23985,7 @@
             },
             "delete": {
                 "operationId": "deleteAdminCurrenciesByCode",
-                "summary": "Delete a currency no listing uses and the site does not default to",
+                "summary": "Delete a currency no listing uses that is not the site or fees currency",
                 "tags": [
                     "Admin taxonomy"
                 ],
@@ -59695,15 +59695,53 @@
                         "minimum": 0,
                         "maximum": 4,
                         "description": "Digits after the point; left out, the ISO 4217 default for the code."
+                    },
+                    "offered": {
+                        "type": "boolean",
+                        "description": "Sellers may price new listings in it. Listings already in it keep it; the site currency is always offered."
                     }
                 },
                 "additionalProperties": false
+            },
+            "AdminCurrency": {
+                "type": "object",
+                "properties": {
+                    "code": {
+                        "type": "string",
+                        "pattern": "^[A-Z]{3}$"
+                    },
+                    "name": {
+                        "type": "string"
+                    },
+                    "symbol": {
+                        "type": [
+                            "string",
+                            "null"
+                        ]
+                    },
+                    "decimals": {
+                        "type": "integer",
+                        "minimum": 0,
+                        "maximum": 4
+                    },
+                    "offered": {
+                        "type": "boolean",
+                        "description": "Sellers may price new listings in it. Listings already in it keep it; the site currency is always offered."
+                    }
+                },
+                "required": [
+                    "code",
+                    "name",
+                    "symbol",
+                    "decimals",
+                    "offered"
+                ]
             },
             "CurrencyDocument": {
                 "type": "object",
                 "properties": {
                     "data": {
-                        "$ref": "#/components/schemas/Currency"
+                        "$ref": "#/components/schemas/AdminCurrency"
                     }
                 },
                 "required": [

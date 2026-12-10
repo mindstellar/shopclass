@@ -93,7 +93,7 @@ final class SiteController
 
     public function currencies(ApiCall $call): Response
     {
-        $rows = $this->api->currencies()->enabled();
+        $rows = $this->api->currencies()->offered();
         $serializer = new LocationSerializer();
 
         return Page::whole(array_map([$serializer, 'currency'], $rows), $this->api->links(), $call);

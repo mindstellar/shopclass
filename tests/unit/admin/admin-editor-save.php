@@ -52,7 +52,8 @@ seed_country($admin, 'US', 'United States');
 seed_country($admin, 'ES', 'Spain');
 seed_currency($admin, 'USD', 'US Dollar');
 seed_currency($admin, 'EUR', 'Euro');
-foreach (array('enableField#f_price@items' => '1', 'language' => 'en_US', 'admin_language' => 'en_US', 'admin_theme' => 'modern', 'version' => OSCLASS_VERSION) as $name => $value) {
+// EUR is the site currency, so moving the USD listing to it saves in a shop too.
+foreach (array('enableField#f_price@items' => '1', 'currency' => 'EUR', 'language' => 'en_US', 'admin_language' => 'en_US', 'admin_theme' => 'modern', 'version' => OSCLASS_VERSION) as $name => $value) {
     osc_set_preference($name, $value);
 }
 test_sign_in_admin(seed_admin($admin));

@@ -100,7 +100,7 @@ harness_section('the edit form and the list show it');
 $r = currencies(array(), array('type' => 'edit', 'code' => 'CHF'));
 pin('edit carries the stored 3', 3, (int) $r['currency']['i_decimals']);
 $r = currencies();
-check('the list has a Decimals column', str_contains($r['html'], '<th scope="col">Decimals</th>'));
+check('the list has a Decimals column', str_contains($r['html'], '<th scope="col" class="col-numeric">Decimals</th>'));
 check('and the JPY row shows 0', (bool) preg_match('/data-col-name="Decimals"[^>]*>\s*0\s*</', $r['html']), $r['html']);
 
 exit(harness_result());

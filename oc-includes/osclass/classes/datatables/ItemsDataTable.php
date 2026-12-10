@@ -13,6 +13,7 @@
  */
 
 use mindstellar\admin\ListPaging;
+use mindstellar\currency\CurrencyCode;
 use mindstellar\listing\ListingStatus;
 use mindstellar\search\SearchRunner;
 use mindstellar\utility\Sanitize;
@@ -66,6 +67,7 @@ class ItemsDataTable extends DataTable
             array(__('Active'), $text('b_active') === '' ? '' : $flag('b_active', true), array('b_active')),
             array(__('Block'), $text('b_enabled') === '' ? '' : $flag('b_enabled', false), array('b_enabled')),
             array(__('Spam'), $text('b_spam') === '' ? '' : $flag('b_spam', true), array('b_spam')),
+            array(__('Currency'), CurrencyCode::normalize($text('currency')) ?? '', array('currency')),
         );
         $keep = self::keptParams($params);
 
@@ -107,7 +109,7 @@ class ItemsDataTable extends DataTable
     private static function keptParams(array $params): array
     {
         $keep = array('page' => 'items');
-        foreach (array('status', 'iDisplayLength', 'sort', 'direction', 'shortcut-filter', 'sSearch', 'catId', 'country', 'countryId', 'region', 'regionId', 'city', 'cityId', 'user', 'userId', 'itemId', 'b_premium', 'b_active', 'b_enabled', 'b_spam') as $key) {
+        foreach (array('status', 'iDisplayLength', 'sort', 'direction', 'shortcut-filter', 'sSearch', 'catId', 'country', 'countryId', 'region', 'regionId', 'city', 'cityId', 'user', 'userId', 'itemId', 'b_premium', 'b_active', 'b_enabled', 'b_spam', 'currency') as $key) {
             if (isset($params[$key]) && is_scalar($params[$key]) && trim((string) $params[$key]) !== '') {
                 $keep[$key] = trim((string) $params[$key]);
             }
@@ -273,6 +275,10 @@ class ItemsDataTable extends DataTable
             }
             if ($k === 'b_spam' && $v != '') {
                 $this->mSearch->addFlag('b_spam', $sanitizer->int($v) === 1);
+                $this->withFilters = true;
+            }
+            if ($k === 'currency' && is_string($v) && ($code = CurrencyCode::normalize($v)) !== null) {
+                $this->mSearch->addConditions(Item::getInstance()->getTableName() . ".fk_c_currency_code = '" . $code . "'");
                 $this->withFilters = true;
             }
             if ($k === 'status' && $v === 'unpaid') {

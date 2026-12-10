@@ -402,6 +402,22 @@ final class ListingValidator
     }
 
     /**
+     * A listing is priced in one of the currencies it may use, CurrencyService::offeredFor().
+     *
+     * @param array<string,mixed> $offered those currencies, by upper-case code
+     *
+     * @return array<int,array{pointer:string,code:string,message:string}>
+     */
+    public function offeredCurrency(?string $code, array $offered): array
+    {
+        if ($code === null || $code === '' || isset($offered[strtoupper($code)])) {
+            return array();
+        }
+
+        return array(self::entry('/currency', 'invalid', _m('This currency is not offered.')));
+    }
+
+    /**
      * @param array<int,mixed> $rows
      * @param int[]            $photoIds
      *

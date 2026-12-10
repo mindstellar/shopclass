@@ -558,18 +558,18 @@ class ItemForm extends Form
     /**
      * Echo the currency select, or a hidden input when only one currency exists.
      *
-     * @param array<int,array<string,mixed>>|null $currencies Defaults to the enabled currencies
+     * @param array<int,array<string,mixed>>|null $currencies Defaults to the currencies the listing may be priced in
      * @param array<string,mixed>|null            $item       Defaults to the current item
      *
      * @return void
      */
     public static function currency_select($currencies = null, $item = null)
     {
-        if ($currencies == null) {
-            $currencies = osc_get_currencies();
-        }
         if ($item == null) {
             $item = osc_item();
+        }
+        if ($currencies == null) {
+            $currencies = ListingFormPrinter::currencies(is_array($item) ? $item : null);
         }
         if (Session::getInstance()->_getForm('currency') != '') {
             $item['fk_c_currency_code'] = Session::getInstance()->_getForm('currency');

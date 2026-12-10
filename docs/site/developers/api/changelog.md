@@ -75,6 +75,13 @@ None.
 
 ## Changes
 
+### v1: currencies offered to sellers
+
+Added to v1 on 2026-12-10.
+
+- `PATCH /admin/currencies/{code}` takes `offered` (boolean), and the admin currency answers carry it. `false` removes the currency from the post form and from `GET /currencies`; listings already in it keep it. Switching the site currency off is `409`.
+- A listing write that starts a listing in a currency that is not offered, or changes a listing to one, is `422` on `/currency`. In a shop only the site currency is offered. An edit that keeps the listing's currency passes.
+
 ### v1: webhooks while paused
 
 Added to v1 on 2026-12-10.

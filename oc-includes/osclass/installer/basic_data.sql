@@ -172,7 +172,7 @@ INSERT INTO /*TABLE_PREFIX*/t_preference VALUES
     ,('osclass', 'billing_premium_enabled', '0', 'BOOLEAN')
     ,('osclass', 'billing_premium_credits', '0', 'INTEGER')
     ,('osclass', 'billing_premium_days', '30', 'INTEGER')
-    ,('osclass', 'billing_currency', 'USD', 'STRING')
+    ,('osclass', 'billing_currency', '', 'STRING')
     ,('osclass', 'billing_offline_enabled', '0', 'BOOLEAN')
     ,('osclass', 'billing_offline_instructions', '', 'STRING')
     ,('osclass', 'billing_bump_enabled', '0', 'BOOLEAN')

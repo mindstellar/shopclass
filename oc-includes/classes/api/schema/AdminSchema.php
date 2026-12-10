@@ -37,7 +37,7 @@ final class AdminSchema
         'AdminUserPatch', 'UserPage',
         'AdminCategory', 'AdminCategoryInput', 'AdminCategoryPatch', 'AdminCategoryList', 'AdminCategoryDocument',
         'RegionInput', 'RegionPatch', 'AdminRegion', 'RegionDocument', 'CityInput', 'CityPatch', 'AdminCity', 'CityDocument',
-        'CityAreaInput', 'CityAreaPatch', 'CityAreaDocument', 'CurrencyInput', 'CurrencyPatch', 'CurrencyDocument',
+        'CityAreaInput', 'CityAreaPatch', 'CityAreaDocument', 'CurrencyInput', 'CurrencyPatch', 'AdminCurrency', 'CurrencyDocument',
         'AdminCustomField', 'AdminCustomFieldInput', 'AdminCustomFieldPatch', 'AdminCustomFieldDocument',
         'Settings', 'SettingsPatch', 'SettingsDocument',
         'ApiKey', 'ApiKeyInput', 'ApiKeyList', 'ApiKeyDocument',
@@ -64,6 +64,7 @@ final class AdminSchema
         $page   = $list;
         $id     = ['type' => 'integer', 'minimum' => 1];
         $decimals = ['type' => 'integer', 'minimum' => 0, 'maximum' => 4, 'description' => 'Digits after the point; left out, the ISO 4217 default for the code.'];
+        $offered  = ['type' => 'boolean', 'description' => 'Sellers may price new listings in it. Listings already in it keep it; the site currency is always offered.'];
         $name   = $text(100, 1);
         $names  = [
             'type'                 => 'object',
@@ -211,8 +212,15 @@ final class AdminSchema
                 'symbol' => $text(80),
                 'decimals' => $decimals,
             ], ['code', 'name']),
-            'CurrencyPatch'         => $input(['name' => $text(40, 1), 'symbol' => $text(80), 'decimals' => $decimals]),
-            'CurrencyDocument'      => $doc('Currency'),
+            'CurrencyPatch'         => $input(['name' => $text(40, 1), 'symbol' => $text(80), 'decimals' => $decimals, 'offered' => $offered]),
+            'AdminCurrency'         => Schema::object([
+                'code'     => ['type' => 'string', 'pattern' => CurrencyCode::PATTERN],
+                'name'     => ['type' => 'string'],
+                'symbol'   => Schema::nullable('string'),
+                'decimals' => ['type' => 'integer', 'minimum' => 0, 'maximum' => 4],
+                'offered'  => $offered,
+            ], ['code', 'name', 'symbol', 'decimals', 'offered']),
+            'CurrencyDocument'      => $doc('AdminCurrency'),
             'AdminCustomField'            => Schema::object([
                 'id'         => ['type' => 'integer'],
                 'slug'       => ['type' => 'string'],

@@ -74,7 +74,14 @@ check('the wrapper names the field and its declared width', str_contains($captur
 check('title is Required: mark and screen-reader text', str_contains($capture('title'), 'aria-hidden="true">*</span><span class="oe-sr-only"> Required</span>'));
 $out = $capture('price');
 check('an Optional field has no Required mark', !str_contains($out, 'oe-item-field__req') && !str_contains($out, 'Required'));
+$envMode = osc_is_shop_mode() ? 'shop' : 'classifieds';
+scratchdb_pin_site_mode($admin, 'classifieds');
+$out = $capture('price');
 check('price has a hidden Currency label for the select', str_contains($out, 'for="currency">Currency</label>') && str_contains($out, 'id="currency"'));
+scratchdb_pin_site_mode($admin, 'shop');
+$out = $capture('price');
+check('a shop has one currency: hidden, no select and no label', !str_contains($out, '<select') && !str_contains($out, 'for="currency"') && str_contains($out, 'type="hidden"'));
+scratchdb_pin_site_mode($admin, $envMode);
 $save('price', array(), array('mode' => 'required'));
 check('Required price gets the mark', str_contains($capture('price'), 'oe-item-field__req'));
 $save('contact_phone', array(), array('mode' => 'required'));

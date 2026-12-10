@@ -46,7 +46,7 @@ The interface has six methods:
 |---|---|
 | `getId()` | A permanent slug stored on every order, e.g. `'test'` |
 | `getName()` | The label at checkout and in the admin |
-| `getSupportedCurrencies()` | ISO 4217 codes. A malformed one makes `register()` throw |
+| `getSupportedCurrencies()` | ISO 4217 codes. A malformed one makes `register()` throw. Checkout matches it against the cart's currency in a shop (the site currency, as a shop has one), and against the package's currency, the fees currency, for a classifieds fee. `osc_billing_currency()` returns the one that applies |
 | `isConfigured()` | `false` keeps it listed in the admin but off the checkout |
 | `createCheckout(Order $order)` | A `CheckoutIntent`: a redirect, or markup to show |
 | `handleCallback(array $request)` | A `CallbackResult`: paid, failed, refunded or ignored |

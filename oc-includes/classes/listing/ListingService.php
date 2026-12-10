@@ -914,6 +914,7 @@ final class ListingService
         if ($this->validator->isSpam($aItem['title'], $aItem['description'], $aItem['contactName'], $aItem['contactEmail'], (string) ($aItem['s_ip'] ?? ''))) {
             $is_spam = 1;
         }
+        $errors = array_merge($errors, $this->validator->offeredCurrency(self::currencyFor($aItem), self::offeredFor(self::currencyFor($aItem), null)));
         [$meta, $metaErrors] = $this->customFields($aItem);
         $errors              = array_merge($errors, $metaErrors);
         $errors              = array_merge($errors, $this->productErrors($aItem, $actor));
@@ -1123,6 +1124,7 @@ final class ListingService
             $errors = array_merge($errors, $this->validator->contactWidths($aItem));
         }
 
+        $errors = array_merge($errors, $this->validator->offeredCurrency(self::currencyFor($aItem), self::offeredFor(self::currencyFor($aItem), $aItem['idItem'])));
         [$meta, $metaErrors] = $this->customFields($aItem);
         $errors              = array_merge($errors, $metaErrors);
         $errors              = array_merge($errors, $this->productErrors($aItem, $actor));
@@ -1408,6 +1410,23 @@ final class ListingService
     private static function withoutPhotosOff(array $data): array
     {
         return ListingForm::asked('photos') ? $data : array('photos' => array()) + $data;
+    }
+
+    /**
+     * The currencies a listing may be priced in, CurrencyService::offeredFor(), by code. The stored
+     * currency of $itemId is read only when $code is not allowed without it, so most saves cost no query.
+     *
+     * @return array<string,array<string,mixed>>
+     */
+    private static function offeredFor(?string $code, ?int $itemId): array
+    {
+        $service = CurrencyService::make();
+        $offered = $service->offeredFor(null);
+        if ($itemId === null || $code === null || isset($offered[strtoupper($code)])) {
+            return $offered;
+        }
+
+        return $service->offeredFor(ListingStore::find($itemId, array('fk_c_currency_code'))['fk_c_currency_code'] ?? null);
     }
 
     /**

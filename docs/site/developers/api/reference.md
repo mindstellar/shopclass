@@ -689,8 +689,8 @@ Answers: 200 OK (`SettingsDocument`); 400 Bad request; 401 No valid credential; 
 | DELETE | `/admin/cities/{id}` | admin | `admin:taxonomy` | Delete a city, its areas and the listings in it |
 | POST | `/admin/currencies` | admin | `admin:taxonomy` | Add a currency |
 | GET | `/admin/currencies/{code}` | admin | `admin:taxonomy` | One currency |
-| PATCH | `/admin/currencies/{code}` | admin | `admin:taxonomy` | Rename a currency or change its symbol |
-| DELETE | `/admin/currencies/{code}` | admin | `admin:taxonomy` | Delete a currency no listing uses and the site does not default to |
+| PATCH | `/admin/currencies/{code}` | admin | `admin:taxonomy` | Rename a currency, change its symbol or decimals, or offer it to sellers |
+| DELETE | `/admin/currencies/{code}` | admin | `admin:taxonomy` | Delete a currency no listing uses that is not the site or fees currency |
 | POST | `/admin/custom-fields` | admin | `admin:taxonomy` | Add a custom field |
 | GET | `/admin/custom-fields/{id}` | admin | `admin:taxonomy` | One custom field |
 | PATCH | `/admin/custom-fields/{id}` | admin | `admin:taxonomy` | Edit a custom field |
@@ -882,7 +882,7 @@ Answers: 200 OK (`CurrencyDocument`); 304 Not modified; 401 No valid credential;
 
 ### PATCH `/admin/currencies/{code}`
 
-Rename a currency or change its symbol
+Rename a currency, change its symbol or decimals, or offer it to sellers
 
 | Parameter | In | Type | Required | Notes |
 |---|---|---|---|---|
@@ -896,7 +896,7 @@ Answers: 200 OK (`CurrencyDocument`); 400 Bad request; 401 No valid credential; 
 
 ### DELETE `/admin/currencies/{code}`
 
-Delete a currency no listing uses and the site does not default to
+Delete a currency no listing uses that is not the site or fees currency
 
 | Parameter | In | Type | Required | Notes |
 |---|---|---|---|---|

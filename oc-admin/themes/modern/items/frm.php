@@ -464,7 +464,7 @@ osc_current_admin_theme_path('parts/header.php'); ?>
 
         echo '<div class="osc-editor-cols">';
         if (osc_price_enabled_at_items()) {
-            $currencies = osc_get_currencies();
+            $currencies = ListingFormPrinter::currencies($itemRecord);
             $itemPrice  = $itemTyped('price', $itemRecord['i_price'] ?? '');
             $currency   = $itemTyped(
                 'currency',

@@ -452,4 +452,28 @@ final class ListingStore extends Model
     {
         return self::table()->where('fk_c_currency_code', $code)->count() > 0;
     }
+
+    /**
+     * How many listings are priced in each currency, by upper-cased code. One grouped read on
+     * the currency index.
+     *
+     * @return array<string,int>
+     * @throws \mindstellar\database\DbException
+     */
+    public static function countByCurrency(): array
+    {
+        $counts = [];
+        $rows   = self::table()
+            ->select('fk_c_currency_code')
+            ->selectRaw('COUNT(*) AS n')
+            ->whereNotNull('fk_c_currency_code')
+            ->groupBy('fk_c_currency_code')
+            ->get();
+        foreach ($rows as $row) {
+            $code          = strtoupper((string) $row['fk_c_currency_code']);
+            $counts[$code] = ($counts[$code] ?? 0) + (int) $row['n'];
+        }
+
+        return $counts;
+    }
 }

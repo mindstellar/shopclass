@@ -161,15 +161,14 @@ function osc_billing_premium_days(): int
 }
 
 /**
- * ISO 4217 code credits are priced in, always upper-case.
+ * ISO 4217 code fees and credits are charged in, always upper-case. A shop has one currency, so
+ * there it is the site currency; a classifieds site uses its fees currency, else the site currency.
  *
  * @return string
  */
 function osc_billing_currency(): string
 {
-    $v = osc_get_preference('billing_currency', 'osclass');
-
-    return strtoupper($v === '' || $v === null ? 'USD' : (string) $v);
+    return \mindstellar\currency\CurrencyService::feesCode();
 }
 
 /**
@@ -779,7 +778,7 @@ function osc_billing_packages(): array
 }
 
 /**
- * The payment methods that can take a credit package, which is charged in the billing currency.
+ * The payment methods that take the billing currency, the one credit packages are charged in.
  *
  * @return array<string,\mindstellar\billing\PaymentGateway>
  */

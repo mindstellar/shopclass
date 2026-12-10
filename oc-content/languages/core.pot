@@ -66,6 +66,16 @@ msgid_plural "%1$d plugins do not say they work with %2$s:"
 msgstr[0] ""
 msgstr[1] ""
 
+#: oc-admin/themes/modern/parts/money-notes.php
+msgid ""
+"%1$d product is priced in %2$s, not the site currency. A cart cannot mix "
+"currencies."
+msgid_plural ""
+"%1$d products are priced in %2$s, not the site currency. A cart cannot mix "
+"currencies."
+msgstr[0] ""
+msgstr[1] ""
+
 #: oc-admin/themes/modern/fields/parts.php
 msgid "%1$d · %2$d selected"
 msgstr ""
@@ -104,6 +114,10 @@ msgstr ""
 msgid ""
 "%1$s answered 410 Gone, so the site stopped sending to it. Switch the "
 "endpoint on again in Settings, then API, if this was a mistake."
+msgstr ""
+
+#: oc-admin/themes/modern/settings/currencies.php
+msgid "%1$s cannot take %2$s."
 msgstr ""
 
 #: oc-admin/themes/modern/settings/locations/list.php
@@ -301,6 +315,11 @@ msgstr ""
 
 #: oc-includes/classes/admin/SystemChecks.php
 msgid "%1$s: %2$d, %3$s holds %4$d"
+msgstr ""
+
+#: oc-admin/themes/modern/settings/currencies.php
+#. under a currency's payment methods, a method that cannot take it, e.g. "PayPal: no INR".
+msgid "%1$s: no %2$s"
 msgstr ""
 
 #: oc-admin/themes/modern/comments/index.php
@@ -579,6 +598,12 @@ msgstr[1] ""
 msgid "%d listing is deleted, along with any expired or unapproved ones."
 msgid_plural ""
 "%d listings are deleted, along with any expired or unapproved ones."
+msgstr[0] ""
+msgstr[1] ""
+
+#: oc-admin/themes/modern/settings/currencies.php
+msgid "%d listing keeps it."
+msgid_plural "%d listings keep it."
 msgstr[0] ""
 msgstr[1] ""
 
@@ -1329,10 +1354,6 @@ msgstr ""
 msgid ""
 "<p>Your site at {WEB_LINK} has been updated automatically to Shopclass "
 "{VERSION}</p>"
-msgstr ""
-
-#: oc-includes/classes/admin/form/BillingSettingsScreen.php
-msgid "A 3-letter ISO 4217 code, e.g. USD, EUR."
 msgstr ""
 
 #: oc-admin/themes/modern/billing/package.php
@@ -2383,6 +2404,10 @@ msgstr ""
 msgid "All credits"
 msgstr ""
 
+#: oc-admin/themes/modern/settings/currencies.php
+msgid "All currencies"
+msgstr ""
+
 #: oc-includes/osclass/installer/gui/install.php
 msgid "All done"
 msgstr ""
@@ -2489,6 +2514,11 @@ msgstr ""
 msgid ""
 "Already refunded at the provider? Record it instead, so nothing is sent "
 "twice."
+msgstr ""
+
+#: oc-admin/themes/modern/settings/currencies.php
+#. under the site currency's online payment methods, the methods paid by hand, e.g. "Also Bank transfer, Cash on delivery".
+msgid "Also %s"
 msgstr ""
 
 #: oc-admin/themes/modern/categories/iframe.php
@@ -2719,6 +2749,7 @@ msgid "Applies with or without a payment plugin."
 msgstr ""
 
 #: oc-admin/themes/modern/parts/ui.php
+#: oc-admin/themes/modern/settings/currencies.php
 msgid "Apply"
 msgstr ""
 
@@ -4335,7 +4366,6 @@ msgid "Cocoa mass, sugar, cocoa butter, vanilla"
 msgstr ""
 
 #: oc-admin/gui/two_factor.php
-#: oc-admin/themes/modern/settings/currencies.php
 #: oc-admin/themes/modern/settings/locations/data.php
 msgid "Code"
 msgstr ""
@@ -5026,14 +5056,18 @@ msgstr ""
 
 #: oc-admin/themes/modern/settings/billing.php
 #: oc-admin/themes/modern/settings/currencies.php
+#: oc-includes/classes/admin/form/MainSettingsScreen.php
 #: oc-includes/osclass/classes/AdminMenu.php
 msgid "Currencies"
 msgstr ""
 
 #: oc-admin/themes/modern/billing/package.php
 #: oc-admin/themes/modern/items/frm.php
+#: oc-admin/themes/modern/settings/currencies.php
 #: oc-includes/classes/admin/form/BillingSettingsScreen.php
+#: oc-includes/classes/admin/form/MainSettingsScreen.php
 #: oc-includes/classes/listing/form/ListingFormPrinter.php
+#: oc-includes/osclass/classes/datatables/ItemsDataTable.php
 msgid "Currency"
 msgstr ""
 
@@ -5053,7 +5087,6 @@ msgstr ""
 msgid "Currency format: this field is required"
 msgstr ""
 
-#: oc-admin/themes/modern/settings/currencies.php
 #: oc-admin/themes/modern/settings/currency_form.php
 msgid "Currency symbol"
 msgstr ""
@@ -5362,10 +5395,6 @@ msgstr ""
 
 #: oc-includes/classes/admin/form/CommentSettingsScreen.php
 msgid "Default comment settings"
-msgstr ""
-
-#: oc-includes/classes/admin/form/MainSettingsScreen.php
-msgid "Default currency"
 msgstr ""
 
 #: oc-includes/classes/admin/form/MainSettingsScreen.php
@@ -5904,6 +5933,10 @@ msgstr ""
 
 #: oc-admin/themes/modern/billing/order.php
 msgid "Documents"
+msgstr ""
+
+#: oc-admin/themes/modern/settings/billing.php
+msgid "Does not take %s"
 msgstr ""
 
 #: oc-includes/osclass/installer/data/categories-classifieds.php
@@ -6846,6 +6879,14 @@ msgstr ""
 msgid "Feeding & Nursery"
 msgstr ""
 
+#: oc-includes/classes/admin/form/BillingSettingsScreen.php
+msgid "Fees are charged in %1$s. Change it on %2$s."
+msgstr ""
+
+#: oc-admin/themes/modern/settings/billing.php
+msgid "Fees currency"
+msgstr ""
+
 #: oc-includes/osclass/installer/data/fields-classifieds.php
 msgid "Female"
 msgstr ""
@@ -7450,6 +7491,10 @@ msgstr ""
 
 #: oc-includes/classes/admin/form/SpamSettingsScreen.php
 msgid "Google reCAPTCHA"
+msgstr ""
+
+#: oc-admin/themes/modern/settings/currencies.php
+msgid "Got it"
 msgstr ""
 
 #: oc-includes/classes/admin/form/BillingSettingsScreen.php
@@ -10117,6 +10162,10 @@ msgstr ""
 msgid "Monday"
 msgstr ""
 
+#: oc-includes/classes/admin/form/MainSettingsScreen.php
+msgid "Money on this site"
+msgstr ""
+
 #: oc-admin/themes/modern/settings/sitemap.php
 msgid "Monthly"
 msgstr ""
@@ -10276,7 +10325,6 @@ msgstr ""
 #: oc-admin/themes/modern/languages/index.php
 #: oc-admin/themes/modern/parts/market.php
 #: oc-admin/themes/modern/settings/api.php
-#: oc-admin/themes/modern/settings/currencies.php
 #: oc-admin/themes/modern/settings/currency_form.php
 #: oc-admin/themes/modern/settings/locations/form.php
 #: oc-admin/themes/modern/settings/locations/list.php
@@ -10551,6 +10599,12 @@ msgstr ""
 msgid "New listing, to the admin"
 msgstr ""
 
+#: oc-includes/classes/admin/form/MainSettingsScreen.php
+msgid ""
+"New listings start in it. The post form lists the currencies offered to "
+"sellers below."
+msgstr ""
+
 #: oc-includes/classes/admin/form/ApiSettingsScreen.php
 msgid "New listings, per user"
 msgstr ""
@@ -10589,6 +10643,12 @@ msgstr ""
 
 #: oc-admin/themes/modern/stats/items.php
 msgid "New products"
+msgstr ""
+
+#: oc-admin/themes/modern/settings/currencies.php
+msgid ""
+"New products take the site currency. A product in another currency keeps it, "
+"and its form shows the currency select."
 msgstr ""
 
 #: oc-admin/themes/modern/main/index.php
@@ -10907,6 +10967,25 @@ msgstr ""
 msgid "No official languages available."
 msgstr ""
 
+#: oc-admin/themes/modern/parts/money-notes.php
+msgid ""
+"No online payment method takes %s. Sellers can pay by bank transfer only."
+msgstr ""
+
+#: oc-admin/themes/modern/parts/money-notes.php
+msgid "No online payment method takes %s. Sellers cannot pay."
+msgstr ""
+
+#: oc-admin/themes/modern/parts/money-notes.php
+msgid ""
+"No online payment method takes %s. Shoppers can pay by bank transfer or cash "
+"on delivery only."
+msgstr ""
+
+#: oc-admin/themes/modern/parts/money-notes.php
+msgid "No online payment method takes %s. Shoppers cannot pay."
+msgstr ""
+
 #: oc-admin/themes/modern/billing/index.php
 msgid "No orders match this filter"
 msgstr ""
@@ -10941,6 +11020,10 @@ msgstr ""
 
 #: oc-admin/themes/modern/parts/market.php
 msgid "No plugins match your search."
+msgstr ""
+
+#: oc-admin/themes/modern/settings/currencies.php
+msgid "No prices change."
 msgstr ""
 
 #: oc-admin/themes/modern/items/index.php
@@ -11085,6 +11168,10 @@ msgstr ""
 
 #: oc-admin/themes/modern/categories/index.php
 msgid "None of them change."
+msgstr ""
+
+#: oc-admin/themes/modern/settings/currencies.php
+msgid "None online"
 msgstr ""
 
 #: oc-admin/themes/modern/billing/order.php
@@ -11468,6 +11555,7 @@ msgstr ""
 #: oc-admin/themes/modern/admins/two_factor.php
 #: oc-admin/themes/modern/appearance/dependencies.php
 #: oc-admin/themes/modern/settings/api.php
+#: oc-admin/themes/modern/settings/currencies.php
 #: oc-admin/themes/modern/users/frm.php
 #: oc-includes/classes/admin/ui/Picker.php
 #: oc-includes/classes/core/form/FormRegistry.php
@@ -11519,6 +11607,10 @@ msgstr ""
 msgid "Offer this package at checkout"
 msgstr ""
 
+#: oc-admin/themes/modern/settings/currencies.php
+msgid "Offered to sellers"
+msgstr ""
+
 #: oc-includes/osclass/installer/data/categories-shop.php
 msgid "Office"
 msgstr ""
@@ -11544,6 +11636,7 @@ msgid "Older than"
 msgstr ""
 
 #: oc-admin/themes/modern/admins/two_factor.php
+#: oc-admin/themes/modern/settings/currencies.php
 #: oc-admin/themes/modern/users/frm.php
 msgid "On"
 msgstr ""
@@ -11889,6 +11982,10 @@ msgstr ""
 
 #: oc-includes/classes/admin/form/BillingSettingsScreen.php
 msgid "Orders of this much or more ship free. 0 means never."
+msgstr ""
+
+#: oc-admin/themes/modern/settings/currencies.php
+msgid "Orders were already charged in %s. That does not change."
 msgstr ""
 
 #: oc-admin/themes/modern/media/index.php
@@ -12281,9 +12378,16 @@ msgstr ""
 msgid "Payment method"
 msgstr ""
 
+#: oc-admin/themes/modern/parts/money-notes.php
 #: oc-admin/themes/modern/settings/billing.php
+#: oc-admin/themes/modern/settings/currencies.php
 #: oc-includes/classes/admin/SettingsSearch.php
 msgid "Payment methods"
+msgstr ""
+
+#: oc-admin/themes/modern/settings/currencies.php
+msgid ""
+"Payment methods with no currency list of their own now take %1$s, not %2$s."
 msgstr ""
 
 #: oc-includes/classes/billing/Receipts.php
@@ -12294,6 +12398,10 @@ msgstr ""
 #: oc-includes/osclass/gui/billing/document.php
 #: oc-includes/osclass/gui/billing/receipt.php
 msgid "Payment reference"
+msgstr ""
+
+#: oc-admin/themes/modern/settings/currencies.php
+msgid "Payments now use the site currency, %s"
 msgstr ""
 
 #: oc-admin/themes/modern/billing/index.php
@@ -12620,6 +12728,10 @@ msgstr ""
 msgid "Posters must fill it in."
 msgstr ""
 
+#: oc-includes/classes/admin/form/MainSettingsScreen.php
+msgid "Posting fees, promotions and packages."
+msgstr ""
+
 #: oc-includes/osclass/installer/data/categories-classifieds.php
 msgid "Prams & Car Seats"
 msgstr ""
@@ -12812,6 +12924,14 @@ msgstr ""
 
 #: oc-admin/themes/modern/main/index.php
 msgid "Products by category"
+msgstr ""
+
+#: oc-includes/classes/admin/form/MainSettingsScreen.php
+msgid "Products, orders and invoices all use it. Shop mode has one currency."
+msgstr ""
+
+#: oc-admin/themes/modern/settings/currencies.php
+msgid "Products, past orders and invoices keep their amounts and currency."
 msgstr ""
 
 #: oc-admin/themes/modern/users/frm.php
@@ -13949,6 +14069,10 @@ msgstr ""
 msgid "Same as parent (%s)"
 msgstr ""
 
+#: oc-includes/classes/admin/form/MainSettingsScreen.php
+msgid "Same as the site currency (%s)"
+msgstr ""
+
 #: oc-includes/classes/admin/form/BillingSettingsScreen.php
 msgid "Same rules. Credit notes have their own numbers."
 msgstr ""
@@ -14014,6 +14138,7 @@ msgstr ""
 #: oc-includes/classes/admin/form/AdminAccountForm.php
 #: oc-includes/classes/admin/form/BanRuleForm.php
 #: oc-includes/classes/admin/form/BillingSettingsScreen.php
+#: oc-includes/classes/admin/form/MainSettingsScreen.php
 #: oc-includes/classes/admin/form/SitemapSettingsScreen.php
 #: oc-includes/classes/admin/form/SpamSettingsScreen.php
 #: oc-includes/osclass/classes/controller/admin/CAdminMessages.php
@@ -15157,6 +15282,12 @@ msgstr ""
 msgid "Show the price field on listings in this category"
 msgstr ""
 
+#: oc-admin/themes/modern/parts/money-notes.php
+msgid "Show the product"
+msgid_plural "Show the %d products"
+msgstr[0] ""
+msgstr[1] ""
+
 #: oc-admin/themes/modern/users/alerts.php
 msgid "Show them"
 msgstr ""
@@ -15336,8 +15467,22 @@ msgstr ""
 msgid "Site address"
 msgstr ""
 
+#: oc-admin/themes/modern/settings/billing.php
+#: oc-admin/themes/modern/settings/currencies.php
+#: oc-includes/classes/admin/form/MainSettingsScreen.php
+msgid "Site currency"
+msgstr ""
+
 #: oc-includes/osclass/classes/controller/admin/CAdminLanguages.php
 msgid "Site default"
+msgstr ""
+
+#: oc-admin/themes/modern/settings/currencies.php
+msgid "Site fees"
+msgstr ""
+
+#: oc-includes/classes/admin/form/MainSettingsScreen.php
+msgid "Site fees are charged in"
 msgstr ""
 
 #: oc-includes/osclass/classes/EmailVariables.php
@@ -15868,6 +16013,12 @@ msgstr ""
 msgid "Switched off on this site"
 msgstr ""
 
+#: oc-admin/themes/modern/settings/currencies.php
+msgid ""
+"Switching a currency off removes it from the post form. Listings that use it "
+"keep it."
+msgstr ""
+
 #: oc-includes/classes/admin/form/MainSettingsScreen.php
 msgid ""
 "Switching changes the wording, the admin menus, cart and checkout, and who "
@@ -15929,6 +16080,10 @@ msgstr ""
 
 #: oc-includes/osclass/installer/gui/install-site-type.php
 msgid "Take payments"
+msgstr ""
+
+#: oc-admin/themes/modern/settings/billing.php
+msgid "Takes %s"
 msgstr ""
 
 #: oc-admin/themes/modern/billing/order.php
@@ -16896,6 +17051,14 @@ msgstr ""
 msgid "The site could not be put in maintenance mode."
 msgstr ""
 
+#: oc-includes/classes/admin/form/MainSettingsScreen.php
+msgid "The site currency is %1$s. Change it on %2$s."
+msgstr ""
+
+#: oc-admin/themes/modern/settings/currencies.php
+msgid "The site currency is always on."
+msgstr ""
+
 #: oc-includes/classes/admin/form/ApiSettingsScreen.php
 msgid ""
 "The site downloads each photo itself. Only public addresses are fetched."
@@ -17541,6 +17704,12 @@ msgstr ""
 
 #: oc-includes/osclass/install-functions.php
 msgid "This server runs PHP %1$s. Shopclass needs PHP %2$s or newer"
+msgstr ""
+
+#: oc-admin/themes/modern/settings/currencies.php
+msgid ""
+"This shop had a separate billing currency, %s. Shop mode now has one "
+"currency."
 msgstr ""
 
 #: oc-includes/osclass/install-functions.php

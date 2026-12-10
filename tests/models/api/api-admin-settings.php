@@ -62,7 +62,7 @@ $pref     = static fn (string $name, string $section = 'osclass'): ?string => $a
 harness_section('settings: the screens the API serves');
 foreach (array_unique(array_column(ExposedSettings::FIELDS, 0)) as $screen) {
     try {
-        $fields = SettingsPageRegistry::getInstance()->fields($screen::register());
+        $fields = SettingsPageRegistry::getInstance()->fields(ExposedSettings::page($screen));
     } catch (Error $e) {
         $fields = $e->getMessage();
     }
@@ -94,7 +94,7 @@ osc_reset_preferences();
 pin('no stored secret is in the answer', [], array_values(array_filter($secrets, static fn (string $secret): bool => str_contains($json, $secret))));
 $fields = [];
 foreach (ExposedSettings::FIELDS as $member => [$form, $field]) {
-    $fields[$member] = SettingsPageRegistry::getInstance()->fields($form::register())[$field] ?? null;
+    $fields[$member] = SettingsPageRegistry::getInstance()->fields(ExposedSettings::page($form))[$field] ?? null;
 }
 pin('every exposed setting is a declared field of its form', [], array_keys(array_filter($fields, static fn ($f): bool => $f === null)));
 pin('none is a secret or password field', [], array_keys(array_filter($fields, static fn ($f): bool => in_array($f['type'] ?? '', ['secret', 'password'], true))));

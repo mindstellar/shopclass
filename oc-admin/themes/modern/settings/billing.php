@@ -62,6 +62,7 @@ if ($tab === 'shop' && osc_is_shop_mode()) {
         $groups = (array) (osc_settings_page($forms[$tab]['id'])['groups'] ?? array());
         osc_admin_settings_form($forms[$tab]['id'], array('titles' => count($groups) > 1) + $forms[$tab]);
     } elseif (empty($gateways)) {
+        osc_current_admin_theme_path('parts/money-notes.php');
         osc_admin_empty(array(
             'title'  => __('No payment methods installed'),
             'text'   => __('Shopclass never handles card details itself. To take payments, install a '
@@ -74,7 +75,9 @@ if ($tab === 'shop' && osc_is_shop_mode()) {
         ));
     } else { ?>
         <?php
+        $feesCode  = (string) __get('fees_code');
         $tableRows = array();
+        osc_current_admin_theme_path('parts/money-notes.php');
         foreach ($gateways as $gateway) {
             $ready = $gateway->isConfigured();
             $setup = osc_billing_gateway_setup_url($gateway);
@@ -90,6 +93,9 @@ if ($tab === 'shop' && osc_is_shop_mode()) {
                 'currencies' => \mindstellar\billing\PaymentGatewayRegistry::anyCurrency($gateway)
                     ? __('Any currency')
                     : (implode(', ', $gateway->getSupportedCurrencies()) ?: __('None declared')),
+                'takes' => \mindstellar\billing\PaymentGatewayRegistry::anyCurrency($gateway) || in_array($feesCode, $gateway->getSupportedCurrencies(), true)
+                    ? sprintf(__('Takes %s'), $feesCode)
+                    : sprintf(__('Does not take %s'), $feesCode),
                 'setup' => array('class' => 'text-end', 'render' => static function () use ($setup): void {
                     if ($setup !== '') { ?>
                         <a href="<?php echo osc_esc_html($setup); ?>"><?php _e('Set up'); ?></a>
@@ -101,6 +107,7 @@ if ($tab === 'shop' && osc_is_shop_mode()) {
             'status'     => array('label' => __('Status'), 'class' => 'col-status', 'col_name' => false),
             'name'       => __('Payment method'),
             'currencies' => __('Currencies'),
+            'takes'      => osc_is_shop_mode() ? __('Site currency') : __('Fees currency'),
             'setup'      => array('label' => __('Actions'), 'hide_label' => true, 'col_name' => false),
         ), $tableRows, array('stack' => true));
         ?>

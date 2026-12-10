@@ -222,14 +222,14 @@ Core defines 1316 helpers, 29 of them deprecated. Generated from the source; do 
 | `osc_billing_cod_enabled()` | Whether cash on delivery is offered at checkout. |
 | `osc_billing_cod_fee()` | The fee added to a cash on delivery order, in micros. |
 | `osc_billing_credits_enabled()` | Whether credits are in use: billing is on and the site is not a shop. Shoppers cannot post, so a shop hides packages, credits and paying to publish; their data stays. |
-| `osc_billing_currency()` | ISO 4217 code credits are priced in, always upper-case. |
+| `osc_billing_currency()` | ISO 4217 code fees and credits are charged in, always upper-case. A shop has one currency, so there it is the site currency; a classifieds site uses its fees currency, else the site currency. |
 | `osc_billing_feature(string $id)` | A registered billing feature by id, or null when nothing is registered under it. |
 | `osc_billing_features()` | Every registered billing feature, keyed by id. |
 | `osc_billing_free_live_listings()` | Free listing slots: how many of a seller's listings may be live (published, not yet expired -- see EntitlementStore::liveListings()) at once before a listing.slot entitlement is needed. 0 = unlimited, which is also what an unset preference reads as -- an upgraded install stays unlimited. |
 | `osc_billing_free_over()` | Subtotal from which delivery is free, in micros. 0 = never. |
 | `osc_billing_gateway_name(string $gatewayId)` | The gateway's display name for an order list, falling back to the stored id when the plugin that took the payment is no longer installed. An order that cost 0 has "No payment needed". |
 | `osc_billing_gateway_setup_url($gateway)` | Where an admin sets a payment method up, or '' when the gateway does not say. A gateway names it with an optional settingsUrl(): ?string method; one without it has no link. |
-| `osc_billing_gateways()` | The payment methods that can take a credit package, which is charged in the billing currency. |
+| `osc_billing_gateways()` | The payment methods that take the billing currency, the one credit packages are charged in. |
 | `osc_billing_highlight_credits()` | Credit price of highlighting a listing. |
 | `osc_billing_highlight_days()` | Days a highlight runs for. |
 | `osc_billing_highlight_enabled()` | Whether highlighting is registered as a purchasable upgrade at all. |

@@ -17,10 +17,13 @@ Older releases are archived in [ChangelogHistory.txt](ChangelogHistory.txt).
 - Forms has an All fields tab: every custom field, its type and the forms that use it.
 - The Forms side pane has a Preview tab that shows the form as posters see it.
 - Settings → API has a "Sign-ups, per address" limit; it was fixed at 5 an hour.
+- Listings → Currencies shows, for each currency, the payment methods that take it and the listings priced in it, and has an "Offered to sellers" switch.
+- Warnings on Currencies and Billing → Settings when no online payment method takes your currency, or products are priced outside the site currency.
 
 ### Breaking
 - While Photos is Off, no save adds photos: not the admin, an import, a plugin or the REST API. Set Photos to Optional to keep adding them.
 - While Price is Off, a price from an import, a plugin or the REST API is not saved, except an admin's price for a product. Set Price to Optional to keep saving it.
+- In a shop, `osc_billing_currency()` returns the site currency, not the stored billing currency, so payment plugins that read it charge in the site currency.
 
 ### Changed
 - Forms → Manage forms is redesigned: one list of forms, and one row and one editor for built-in and custom fields.
@@ -33,6 +36,10 @@ Older releases are archived in [ChangelogHistory.txt](ChangelogHistory.txt).
 - Storefront's post form puts half-width fields side by side on wide screens, such as Price, Name, E-mail and Phone.
 - Webhooks are sent right after the page or API answer on PHP-FPM and LiteSpeed, not up to a minute later.
 - A paused webhook endpoint keeps its events for 24 hours, up to 1,000, and sends them when you switch it on.
+- The site currency and the fees currency are set on Listings → Currencies; Main settings and Pricing link there.
+- A shop has one currency: the billing currency follows the site currency. Orders, packages and prices keep theirs.
+- In a shop the product form shows the currency choice only for a product already priced in another currency, and a save in any currency but the site one or the product's own is refused.
+- After the update every currency is offered to sellers, and an empty fees currency is saved as USD, the currency it was charged in.
 
 ### Fixed
 - "Only accept places from the list" no longer refuses a typed place when the site has no places to pick.
@@ -43,6 +50,7 @@ Older releases are archived in [ChangelogHistory.txt](ChangelogHistory.txt).
 - E-mail goes out when the SMTP port box is blank.
 - Page links on a public profile work with friendly URLs off.
 - Plugins → Disable says when a plugin was off already instead of counting it.
+- Stripe and Razorpay with an empty currency list were not offered in a shop whose currency was not USD.
 
 ### For developers
 - Themes print the whole post form with `osc_item_form_fields()` and style its classes; custom fields and the `item_form` and `item_edit` hooks come right after Description. See [Theme head](https://mindstellar.com/docs/developers/theme-head/).
@@ -52,6 +60,8 @@ Older releases are archived in [ChangelogHistory.txt](ChangelogHistory.txt).
 - REST API: `GET /forms/listing` returns the post form's built-in fields in order, with their words and mode; `GET /` links it as `listing_form`.
 - REST API: `POST /photos` and `POST /listings/{id}/photos` answer `422` while Photos is Off.
 - Translators: the Forms screens have about 125 new or changed strings.
+- REST API: `PATCH admin/currencies/{code}` takes `offered`, and the admin currency answers carry it.
+- Translators: "Default currency" is now "Site currency".
 
 ## Shopclass 7.1.7
 

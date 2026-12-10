@@ -16,6 +16,7 @@ if (!defined('ABS_PATH')) {
 use mindstellar\admin\form\BillingSettingsScreen;
 use mindstellar\admin\form\CoreSettings;
 use mindstellar\billing\PaymentGatewayRegistry;
+use mindstellar\currency\CurrencyService;
 
 /**
  * The billing switch, and the list of payment gateways installed on this site.
@@ -177,6 +178,11 @@ class CAdminSettingsBilling extends AdminSecBaseModel
         }
     }
 
+    private function tabIsMethods(): bool
+    {
+        return Params::getParamString('tab') === 'methods';
+    }
+
     /**
      * Exports the seven billing forms and the gateway list, then renders the billing view.
      *
@@ -202,6 +208,8 @@ class CAdminSettingsBilling extends AdminSecBaseModel
             unset($listed[\mindstellar\billing\gateway\CashOnDeliveryGateway::ID]);
         }
         $this->_exportVariableToView('gateways', $listed);
+        $this->_exportVariableToView('fees_code', CurrencyService::feesCode());
+        $this->_exportVariableToView('money_gaps', $this->tabIsMethods() ? CurrencyService::make()->moneyGaps() : array());
         $this->_exportVariableToView('billing_forms', BillingSettingsScreen::formVars($rejected, $values));
         $this->doView('settings/billing.php');
     }

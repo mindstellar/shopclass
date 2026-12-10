@@ -15,7 +15,7 @@ check out, and you ship the orders. It needs a theme made for shops, such as Ais
    in a shop and come back when you switch to classifieds. A classifieds site keeps the cart,
    orders and payment plugins too, but its billing **Orders** tab shows only the unpaid-order
    cancel days and the order number prefix.
-2. **Settings → Billing**: switch **Enable billing** on and set your currency.
+2. **Settings → Billing**: switch **Enable billing** on. Set your currency under **Products → Currencies**; a shop has one currency.
 3. **Settings → Billing → Shop** (called **Orders** on a classifieds site): set the delivery charge, the amount that makes delivery free,
    cash on delivery and its fee, how long unpaid orders wait before they are cancelled, how long a
    card payment holds the stock, and the order number prefix.
@@ -34,7 +34,7 @@ the side column jumps to each one.
 
 - **Product**: name, category and description.
 - **Photos**.
-- **Price and stock**: the price and currency. Switch on **Sell online** so buyers can add the
+- **Price and stock**: the price, in the site currency. The currency choice shows only for a product already priced in another one. Switch on **Sell online** so buyers can add the
   product to a cart, then set the old price, SKU and stock. With it off, buyers see the price and
   contact you.
 - **Options**: for sizes or colours (see below). Shown once **Sell online** is on.
