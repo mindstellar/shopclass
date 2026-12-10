@@ -27,6 +27,13 @@ msgstr[1] ""
 msgid "%1$d entries, %2$s"
 msgstr ""
 
+#: oc-includes/osclass/classes/controller/admin/settings/CAdminSettingsApi.php
+msgid "%1$d event is kept until %2$s. Switch the endpoint on to send it."
+msgid_plural ""
+"%1$d events are kept until %2$s. Switch the endpoint on to send them."
+msgstr[0] ""
+msgstr[1] ""
+
 #: oc-includes/classes/admin/SystemChecks.php
 msgid "%1$d failures per address in %2$d minutes"
 msgstr ""
@@ -6115,10 +6122,6 @@ msgstr ""
 msgid "ERROR: Some dependencies could not be loaded (%s)"
 msgstr ""
 
-#: oc-includes/classes/admin/form/ApiSettingsScreen.php
-msgid "Each address may also sign up %d times an hour."
-msgstr ""
-
 #: oc-admin/themes/modern/fields/index.php
 msgid "Each form is one section of the post-a-listing page."
 msgstr ""
@@ -6554,6 +6557,10 @@ msgstr ""
 
 #: oc-includes/osclass/installer/data/categories-classifieds.php
 msgid "Events & Photography"
+msgstr ""
+
+#: oc-includes/classes/webhook/Delivery.php
+msgid "Events are kept for 24 hours, up to 1,000."
 msgstr ""
 
 #: oc-admin/themes/modern/settings/api.php
@@ -15287,6 +15294,10 @@ msgstr ""
 
 #: oc-includes/classes/user/SignUpMail.php
 msgid "Sign-up e-mail"
+msgstr ""
+
+#: oc-includes/classes/admin/form/ApiSettingsScreen.php
+msgid "Sign-ups, per address"
 msgstr ""
 
 #: oc-includes/classes/admin/form/ApiSettingsScreen.php

@@ -211,6 +211,7 @@ INSERT INTO /*TABLE_PREFIX*/t_preference VALUES
     ,('api', 'api_webhooks_allow_private', '0', 'BOOLEAN')
     ,('api', 'api_password_grant', '1', 'BOOLEAN')
     ,('api', 'api_signups_per_hour', '100', 'INTEGER')
+    ,('api', 'api_signups_per_address', '5', 'INTEGER')
     ,('api', 'api_photo_fetches_per_hour', '30', 'INTEGER')
     ,('api', 'api_refresh_days', '30', 'INTEGER');
 

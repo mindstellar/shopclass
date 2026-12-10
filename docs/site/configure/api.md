@@ -124,7 +124,8 @@ Posting has its own hourly cap, set below.
 |---|---|---|
 | **New listings, per user** | `0` | user, an hour. `0` uses 30, or 10 while your listing form asks for a captcha. One address may post three times that. |
 | **Photos fetched by address, per user** | 30 | user, an hour |
-| **Sign-ups, whole site** | 100 | the site, an hour. Only sign-ups that pass every check count. Each address also gets 5. |
+| **Sign-ups, whole site** | 100 | the site, an hour. Only sign-ups that pass every check count. |
+| **Sign-ups, per address** | 5 | one address, an hour. The whole-site limit still applies. |
 
 Comments (20 an hour per user) have a fixed cap.
 
@@ -149,7 +150,7 @@ access token and a longer refresh token. Admins never sign in this way: they use
 | Setting | What it does |
 |---|---|
 | **Let users make personal API keys** | Off by default. Lets a user make a key for their own scripts. Each key must expire within a year, holds only some of the user's rights, and stops working when the password changes. Making one asks for the password again. |
-| **Allow sign-up through the API** | Off by default. Lets an app create accounts. It needs your site's registration on too. The new user gets the same activation e-mail as the sign-up form sends. Limited to 5 sign-ups an hour per address and **Sign-ups, whole site** for the site. |
+| **Allow sign-up through the API** | Off by default. Lets an app create accounts. It needs your site's registration on too. The new user gets the same activation e-mail as the sign-up form sends. Limited by **Sign-ups, per address** and **Sign-ups, whole site**. |
 | **App sign-in lasts** | 30 days by default. An app not used for this long must sign in again. |
 
 The API shows no captcha, so sign-up and posting have the hourly limits above instead.

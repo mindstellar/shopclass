@@ -95,6 +95,9 @@ every five minutes. Background jobs, such as order e-mails, run at most once a
 minute. Visitors do not wait for them. On PHP-FPM (the usual way a
 server runs PHP), the page is sent first and the jobs run after it.
 
+Webhook deliveries do not wait for that minute. On PHP-FPM and LiteSpeed they are sent right
+after the page that caused them.
+
 On other setups, ShopClass asks for its own `?page=cron` address instead.
 **This fails when your site sits behind a proxy** (a service such as a CDN in
 front of your server). The request goes to the proxy and never reaches your

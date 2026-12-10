@@ -91,6 +91,13 @@ pin('a test result neither counts nor clears', [7, 'HTTP 500'], [$tested->failur
 $on = $paused->withEnabled(true, 400);
 pin('switching it on clears the pause and the count', [true, false, 0, null], [$on->enabled(), $on->paused(), $on->failures(), $on->pausedReason()]);
 pin('switched off by hand is off, not paused', [false, false], [$on->withEnabled(false, 500)->enabled(), $on->withEnabled(false, 500)->paused()]);
+pin('a paused endpoint takes events for 24 hours; one off by hand or on keeps nothing', [200 + 86400, true, false, null, null], [
+    $paused->keepsUntil(),
+    $paused->receives(200 + 86399),
+    $paused->receives(200 + 86400),
+    $on->withEnabled(false, 500)->keepsUntil(),
+    $on->keepsUntil(),
+]);
 $back = Endpoint::fromStored($paused->id(), json_decode((string) json_encode($paused->toStored()), true), 3);
 pin('stored and read back, it is the same', [$paused->toArray(500), $paused->signingSecrets(500)], [$back->toArray(500), $back->signingSecrets(500)]);
 check('the stored secret is encrypted', !str_contains((string) json_encode($paused->toStored()), $paused->secret()));

@@ -452,9 +452,7 @@ final class Billing
      */
     public static function refundLockName(int $orderId): string
     {
-        $site = (defined('DB_NAME') ? DB_NAME : '') . '|' . DB_TABLE_PREFIX;
-
-        return 'osc_refund_' . substr(md5($site), 0, 12) . '_' . $orderId;
+        return Db::lockName('osc_refund_', (string) $orderId);
     }
 
     /**

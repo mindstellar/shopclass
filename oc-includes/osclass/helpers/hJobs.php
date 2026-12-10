@@ -369,12 +369,7 @@ function osc_auto_cron_dispatch(bool $responseSent = false): void
     }
     $jobsOnly = !_osc_auto_cron_due('tick', $window);
 
-    $finish = null;
-    if (function_exists('fastcgi_finish_request')) {
-        $finish = 'fastcgi_finish_request';
-    } elseif (function_exists('litespeed_finish_request')) {
-        $finish = 'litespeed_finish_request';
-    }
+    $finish = JobWorker::finishFunction();
 
     // The self request runs the whole cron, so it keeps the five-minute pace.
     if ($finish === null && $jobsOnly) {

@@ -13,6 +13,7 @@ declare(strict_types=1);
 namespace mindstellar\location;
 
 use mindstellar\database\Connection;
+use mindstellar\database\Db;
 use mindstellar\model\KeyValue;
 
 /**
@@ -164,9 +165,7 @@ final class LocationImportJob
      */
     public function lockName(string $code): string
     {
-        $site = (defined('DB_NAME') ? DB_NAME : '') . '|' . DB_TABLE_PREFIX;
-
-        return 'osc_location_import_' . substr(md5($site), 0, 12) . '_' . $this->key(strtoupper($code));
+        return Db::lockName('osc_location_import_', $this->key(strtoupper($code)));
     }
 
     /**

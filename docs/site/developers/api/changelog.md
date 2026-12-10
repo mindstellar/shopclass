@@ -75,6 +75,13 @@ None.
 
 ## Changes
 
+### v1: webhooks while paused
+
+Added to v1 on 2026-12-10.
+
+- A paused webhook endpoint keeps its events for 24 hours, at most 1000, and sends them in order when it is switched on. An endpoint switched off by hand keeps nothing.
+- Deliveries are sent right after the response on PHP-FPM and LiteSpeed.
+
 ### v1: orders that cost nothing
 
 Added to v1 on 2026-12-08.

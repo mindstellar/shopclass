@@ -115,11 +115,9 @@ class AdminNoticeFeed
         // Nested, because the CSRF guard holds the page in a buffer until its own shutdown function.
         register_shutdown_function(static function () use ($work): void {
             register_shutdown_function(static function () use ($work): void {
-                foreach (['fastcgi_finish_request', 'litespeed_finish_request'] as $finish) {
-                    if (function_exists($finish)) {
-                        $finish();
-                        break;
-                    }
+                $finish = \mindstellar\job\JobWorker::finishFunction();
+                if ($finish !== null) {
+                    $finish();
                 }
                 if (session_status() === PHP_SESSION_ACTIVE) {
                     session_write_close();

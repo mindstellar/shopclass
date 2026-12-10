@@ -32,7 +32,7 @@ final class RatePolicy
     /** The default of the photos-by-URL setting. */
     public const PHOTO_FETCHES_PER_HOUR = ApiSettings::DEFAULTS['api_photo_fetches_per_hour'];
 
-    /** Sign-ups allowed per address in an hour. */
+    /** The default of the per-address sign-up setting. */
     public const SIGN_UPS_PER_ADDRESS = ApiSettings::SIGN_UPS_PER_ADDRESS;
 
     /** The default of the site-wide sign-up setting. */
@@ -111,7 +111,7 @@ final class RatePolicy
      */
     public function signUp(string $ip): RateBucket
     {
-        return new RateBucket('api_register', AddressBucket::of($ip), self::SIGN_UPS_PER_ADDRESS, self::HOUR, true);
+        return new RateBucket('api_register', AddressBucket::of($ip), $this->settings->signUpsPerAddress(), self::HOUR, true);
     }
 
     /**

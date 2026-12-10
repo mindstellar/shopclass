@@ -245,15 +245,18 @@ foreach ($admin->query('SELECT s_name, s_value, e_type FROM ' . DB_TABLE_PREFIX 
 ksort($installed);
 $sorted = $seeded;
 ksort($sorted);
-pin('the migration and the installer seed the same rows', $sorted, $installed);
+// A setting added after the migration has no row on an upgraded site and reads its default.
+$added = array('api_signups_per_address');
+pin('the migration and the installer seed the same rows', $sorted, array_diff_key($installed, array_flip($added)));
 $defaults = array_keys(mindstellar\apikey\ApiSettings::DEFAULTS);
 $names    = array_keys($seeded);
 sort($defaults);
+$names = array_merge($names, $added);
 sort($names);
-pin('the migration seeds every ApiSettings default', $defaults, $names);
+pin('the migration seeds every ApiSettings default but the later ones', $defaults, $names);
 foreach (mindstellar\settings\SettingsPageRegistry::getInstance()->fields(mindstellar\admin\form\ApiSettingsScreen::register()) as $name => $field) {
     $default = is_bool($field['default']) ? (string) (int) $field['default'] : (string) $field['default'];
-    pin($name . ' is seeded with the form default', $default, $seeded[$name][0] ?? null);
+    pin($name . ' is seeded with the form default', $default, $installed[$name][0] ?? null);
     if (array_key_exists($name, mindstellar\apikey\ApiSettings::DEFAULTS)) {
         pin('...which is the ApiSettings default', mindstellar\apikey\ApiSettings::seedValue($name), $default);
     }

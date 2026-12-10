@@ -558,6 +558,14 @@ class Db
     }
 
     /**
+     * A named lock's name for this site's database and table prefix, since lock names are server-wide.
+     */
+    public static function lockName(string $prefix, string $key): string
+    {
+        return $prefix . substr(md5((defined('DB_NAME') ? DB_NAME : '') . '|' . DB_TABLE_PREFIX), 0, 12) . '_' . $key;
+    }
+
+    /**
      * Run $fn under a named lock on the shared connection; see Connection::withNamedLock().
      *
      * @param string        $name

@@ -172,6 +172,9 @@ is larger fails the job. Queue an id and read the rest when the job runs.
 Every `cron` run drains it, whichever tier it runs, and an empty queue costs one query.
 That is enough for most sites.
 
+Webhook deliveries (`api.webhook_` jobs) are also run right after the response that queued
+them, on PHP-FPM and LiteSpeed.
+
 To pick work up sooner than cron runs, add the worker on its own. `jobs:work` drains the
 queue and does nothing else, so it is safe to run every minute:
 

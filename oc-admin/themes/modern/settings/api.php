@@ -37,6 +37,7 @@ $hookSecret   = __get('api_webhook_secret');
 $hookEditing  = __get('api_webhook_editing');
 $hookEditing  = $hookEditing instanceof Endpoint ? $hookEditing : null;
 $deliveries   = (array) __get('api_webhook_deliveries');
+$hookKept     = (string) __get('api_webhook_kept');
 unset($hookEvents['ping']);
 
 $kind    = ($input['kind'] ?? CredentialKind::KEY) === CredentialKind::PUBLIC ? CredentialKind::PUBLIC : CredentialKind::KEY;
@@ -360,6 +361,9 @@ osc_current_admin_theme_path('parts/header.php'); ?>
         <?php osc_admin_section(sprintf(__('Edit %s'), $hookEditing->url()), array('id' => 'api-webhook-edit')); ?>
             <?php if ($hookEditing->paused()) { ?>
                 <?php osc_admin_callout('warning', sprintf(__('Paused: %s. Switch it on again once the receiver works.'), (string) $hookEditing->pausedReason()), array('class' => 'api-webhook-paused')); ?>
+                <?php if ($hookKept !== '') { ?>
+                    <p class="text-muted" id="api-webhook-kept"><?php echo osc_esc_html($hookKept); ?></p>
+                <?php } ?>
             <?php } ?>
             <?php osc_admin_form_open(array(
                 'name'   => 'api_webhook_edit_form',

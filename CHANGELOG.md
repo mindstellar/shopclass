@@ -16,6 +16,7 @@ Older releases are archived in [ChangelogHistory.txt](ChangelogHistory.txt).
 - New form asks for the form's categories in the same dialog.
 - Forms has an All fields tab: every custom field, its type and the forms that use it.
 - The Forms side pane has a Preview tab that shows the form as posters see it.
+- Settings → API has a "Sign-ups, per address" limit; it was fixed at 5 an hour.
 
 ### Breaking
 - While Photos is Off, no save adds photos: not the admin, an import, a plugin or the REST API. Set Photos to Optional to keep adding them.
@@ -30,11 +31,14 @@ Older releases are archived in [ChangelogHistory.txt](ChangelogHistory.txt).
 - Storefront's post form asks for a phone number unless Phone is Off in Listing basics.
 - The post form in Storefront, Folio and Glance follows Listing basics: its groups, headings and order, with custom fields right after Description.
 - Storefront's post form puts half-width fields side by side on wide screens, such as Price, Name, E-mail and Phone.
+- Webhooks are sent right after the page or API answer on PHP-FPM and LiteSpeed, not up to a minute later.
+- A paused webhook endpoint keeps its events for 24 hours, up to 1,000, and sends them when you switch it on.
 
 ### Fixed
 - "Only accept places from the list" no longer refuses a typed place when the site has no places to pick.
 - A place name with HTML in it is shown as text in the admin listings page.
 - Listings posted in the same second no longer show twice or go missing between search pages sorted by date.
+- On LiteSpeed, clearing the page cache after a change no longer delays the page.
 - The change e-mail page no longer shows which addresses have an account.
 - E-mail goes out when the SMTP port box is blank.
 - Page links on a public profile work with friendly URLs off.

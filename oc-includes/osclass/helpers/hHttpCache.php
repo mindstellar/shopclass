@@ -371,8 +371,9 @@ function osc_page_cache_purge_flush($http = null): void
             if (!osc_apply_filter('page_cache_purge_enabled', true)) {
                 return;
             }
-            if (function_exists('fastcgi_finish_request')) {
-                fastcgi_finish_request();
+            $finish = \mindstellar\job\JobWorker::finishFunction();
+            if ($finish !== null) {
+                $finish();
             }
             // Release the session lock: the visitor's next request should not wait for this.
             if (session_status() === PHP_SESSION_ACTIVE) {

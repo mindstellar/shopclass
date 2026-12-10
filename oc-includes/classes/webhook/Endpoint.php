@@ -30,6 +30,12 @@ final class Endpoint
     /** Consecutive failed deliveries that pause an endpoint. */
     public const PAUSE_AFTER = 8;
 
+    /** Seconds a paused endpoint keeps its events, to send them when it is switched on. */
+    public const KEEP_SECONDS = 86400;
+
+    /** Events a paused endpoint keeps at most; later ones are not queued for it. */
+    public const KEEP_MAX = 1000;
+
     private const SECRET_PURPOSE = 'webhook-secret';
 
     /**
@@ -150,6 +156,22 @@ final class Endpoint
     public function paused(): bool
     {
         return !$this->enabled && $this->pausedAt !== null;
+    }
+
+    /**
+     * Until when a paused endpoint keeps its events; null when it is not paused.
+     */
+    public function keepsUntil(): ?int
+    {
+        return $this->paused() ? (int) $this->pausedAt + self::KEEP_SECONDS : null;
+    }
+
+    /**
+     * Whether events are queued for it at $now: it is on, or paused and still keeping them.
+     */
+    public function receives(int $now): bool
+    {
+        return $this->enabled || ($this->keepsUntil() ?? 0) > $now;
     }
 
     public function subscribes(string $type): bool
@@ -324,10 +346,6 @@ final class Endpoint
     }
 
     /**
-     * A test delivery's outcome: shown as the last status, but it neither counts as a
-     * failure nor clears the count.
-     */
-    /**
      * The receiver said 410 Gone: the endpoint is switched off and counted as paused.
      */
     public function withGone(string $status, int $now): self
@@ -346,6 +364,10 @@ final class Endpoint
         return $copy;
     }
 
+    /**
+     * A test delivery's outcome: shown as the last status, but it neither counts as a
+     * failure nor clears the count.
+     */
     public function withTestResult(string $status, int $now): self
     {
         $copy              = clone $this;

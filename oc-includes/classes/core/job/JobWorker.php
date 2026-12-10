@@ -36,15 +36,19 @@ final class JobWorker
     /** @var string|null the .maintenance file read, when not the site's own */
     private static $maintenance = null;
 
+    /** @var array<string,true> type prefixes that already have an after-response run this request */
+    private static array $afterResponse = [];
+
     /**
      * Claim and run jobs until the queue is drained or the budget is spent.
      *
-     * @param int $maxSeconds wall-clock budget for this tick
-     * @param int $batch      jobs claimed per round
+     * @param int         $maxSeconds wall-clock budget for this tick
+     * @param int         $batch      jobs claimed per round
+     * @param string|null $typePrefix run only the types that start with this
      *
      * @return int how many jobs ran, whether they succeeded or not
      */
-    public static function run(int $maxSeconds = 20, int $batch = 20): int
+    public static function run(int $maxSeconds = 20, int $batch = 20, ?string $typePrefix = null): int
     {
         self::registerHandlers();
 
@@ -52,8 +56,15 @@ final class JobWorker
         if ($queue->count(JobQueue::STATUS_PENDING) === 0) {
             return 0;
         }
+        $only = $typePrefix;
         // Mid-restore other jobs would work on half-restored data, so only the restore goes on.
-        $only = self::restoring() ? self::RESTORE_TYPES : null;
+        // A run for one prefix then goes ahead only when that prefix is inside the restore types.
+        if (self::restoring()) {
+            if ($only !== null && !str_starts_with($only, self::RESTORE_TYPES)) {
+                return 0;
+            }
+            $only ??= self::RESTORE_TYPES;
+        }
 
         $start    = time();
         $ran      = 0;
@@ -87,6 +98,62 @@ final class JobWorker
         }
 
         return $ran;
+    }
+
+    /**
+     * The call that sends the response and lets the script go on: PHP-FPM's or LiteSpeed's.
+     *
+     * @return string|null null when this server has none
+     */
+    public static function finishFunction(): ?string
+    {
+        foreach (['fastcgi_finish_request', 'litespeed_finish_request'] as $name) {
+            if (function_exists($name)) {
+                return $name;
+            }
+        }
+
+        return null;
+    }
+
+    /**
+     * Run the due jobs of $typePrefix once this request's response has been sent, for at most $maxSeconds.
+     * Only one request runs them at a time; without PHP-FPM or LiteSpeed nothing happens and the jobs wait for the next run.
+     */
+    public static function afterResponse(string $typePrefix, int $maxSeconds = 10): void
+    {
+        if (isset(self::$afterResponse[$typePrefix])) {
+            return;
+        }
+        self::$afterResponse[$typePrefix] = true;
+
+        // Registered after the CSRF guard's shutdown function, which must finish the page first.
+        register_shutdown_function(static function () use ($typePrefix, $maxSeconds): void {
+            $finish = self::finishFunction();
+            if (defined('__FROM_CRON__') || $finish === null) {
+                return;
+            }
+            $finish();
+            // The visitor's next page must not wait for the session lock.
+            if (session_status() === PHP_SESSION_ACTIVE) {
+                session_write_close();
+            }
+            ignore_user_abort(true);
+            // Bounded, never 0: a job started near the end of the budget may run past it.
+            @set_time_limit($maxSeconds + 60);
+            // __FROM_CRON__ stays undefined: a run for another prefix later in this request would read it as a cron run and skip.
+            try {
+                // One sender per prefix: other pages skip their run, and other job types are not held back.
+                Db::withNamedLock(
+                    Db::lockName('osc_jobs_', substr(md5($typePrefix), 0, 12)),
+                    0,
+                    static fn (): int => self::run($maxSeconds, 20, $typePrefix),
+                    static fn (): int => 0
+                );
+            } catch (Throwable $e) {
+                error_log('Jobs ' . $typePrefix . '* after the response: ' . get_class($e) . ': ' . $e->getMessage());
+            }
+        });
     }
 
     /** Seconds a listener waits for a signal before it looks for due jobs anyway. */
