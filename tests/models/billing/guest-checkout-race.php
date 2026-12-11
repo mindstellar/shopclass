@@ -83,7 +83,11 @@ test_record_mail();
 
 $tee   = VariantStore::saveDefault(seed_item($admin, $cat, $sue, 'Tee', 10.0), ['i_stock' => 100]);
 $self  = __FILE__;
-$count = static fn (string $email): int => (int) $admin->query("SELECT COUNT(*) FROM {$p}t_billing_order WHERE fk_i_user_id = 0 AND JSON_VALUE(s_meta, '$._buyer.email') = '" . $admin->real_escape_string($email) . "'")->fetch_row()[0];
+// The e-mail is read in PHP: MySQL 5.7 has no JSON_VALUE().
+$count = static fn (string $email): int => count(array_filter(
+    $admin->query("SELECT s_meta FROM {$p}t_billing_order WHERE fk_i_user_id = 0")->fetch_all(),
+    static fn (array $row): bool => (json_decode((string) $row[0], true)['_buyer']['email'] ?? null) === $email
+));
 
 /**
  * Place a first order for $email, so its row exists, then hold that row while two children place.
