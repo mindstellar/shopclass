@@ -17,6 +17,8 @@
  * Usage: php tests/unit/search/search-rows-read.php
  */
 
+define('OSC_DEBUG_DB', true);
+
 require_once __DIR__ . '/../../lib/boot.php';
 require_once __DIR__ . '/../../lib/harness.php';
 require_once __DIR__ . '/../../lib/api-admin-kit.php';
@@ -64,23 +66,43 @@ scratchdb_forget_cache();
 osc_reset_preferences();
 $_COOKIE['oc_userLocale'] = 'en_US';
 
-// Index and table rows the app's connection read, and rows it sorted, while $run ran.
+// Index and table rows the SELECTs of $run read, and rows they sorted. Each one runs again on its own,
+// fewest of three: MySQL 8 adds its data dictionary reads to these counters whenever it reopens a
+// table that other databases pushed out of its cache, which happens at any time on a busy server.
 $server     = (string) (Db::select('SELECT VERSION() AS v')[0]['v'] ?? '');
 $oldPlanner = stripos($server, 'mariadb') !== false && version_compare(strtok($server, '-'), '10.3', '<');
 $work = static function (callable $run): array {
     $status = static fn (): array => array_column(Db::select("SHOW SESSION STATUS WHERE Variable_name LIKE 'Handler_read%' OR Variable_name = 'Sort_rows'"), 'Value', 'Variable_name');
+    $log    = LogDatabase::getInstance();
     scratchdb_forget_cache();
-    $before = $status();
+    $from   = count($log->messages ?? []);
     $result = $run();
-    $after  = $status();
     $read   = 0;
-    foreach ($after as $name => $value) {
-        if ($name !== 'Sort_rows') {
-            $read += (int) $value - (int) ($before[$name] ?? 0);
+    $sorted = 0;
+    foreach (array_slice($log->messages ?? [], $from) as $message) {
+        if (!preg_match('/^\s*SELECT\b/i', $message['query'])) {
+            continue;
         }
+        $best = null;
+        for ($try = 0; $try < 3; $try++) {
+            $before = $status();
+            Db::select($message['query']);
+            $after = $status();
+            $rows  = 0;
+            foreach ($after as $name => $value) {
+                if ($name !== 'Sort_rows') {
+                    $rows += (int) $value - (int) ($before[$name] ?? 0);
+                }
+            }
+            if ($best === null || $rows < $best[0]) {
+                $best = [$rows, (int) $after['Sort_rows'] - (int) $before['Sort_rows']];
+            }
+        }
+        $read   += $best[0];
+        $sorted += $best[1];
     }
 
-    return [$result, $read, (int) $after['Sort_rows'] - (int) $before['Sort_rows']];
+    return [$result, $read, $sorted];
 };
 
 harness_section('price sort');
