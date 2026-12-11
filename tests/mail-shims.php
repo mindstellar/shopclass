@@ -78,10 +78,10 @@ foreach ($added as $name) {
     pin($name . ' calls ' . $target . ' once with its arguments', array(array($target, $args)), $GLOBALS['mail_calls']);
     pin($name . ' returns what the method returns', $real[$target]['void'] ? null : $GLOBALS['mail_return'], $result);
 }
-pin('shims found', 38, $shims);
+pin('shims found', 39, $shims);
 
 harness_section('the hooks still name the old functions');
-pin('hooks registered', 29, count($GLOBALS['mail_hooks']));
+pin('hooks registered', 30, count($GLOBALS['mail_hooks']));
 pin('item inquiry hook', 'fn_email_item_inquiry', $GLOBALS['mail_hooks']['hook_email_item_inquiry']);
 pin('auto upgrade hook', 'fn_email_auto_upgrade', $GLOBALS['mail_hooks']['after_auto_upgrade']);
 

@@ -55,6 +55,7 @@ class EmailVariables
             'email_new_comment_user'                  => __('New comment on your listing'),
             'email_new_comment_admin'                 => __('New comment, to the admin'),
             'email_admin_new_item'                    => __('New listing, to the admin'),
+            'email_admin_edited_item'                 => __('Edited listing, to the admin'),
             'email_admin_new_user'                    => __('New user, to the admin'),
             'email_new_admin'                         => __('New admin account'),
             'email_warn_expiration'                   => __('Listing about to expire'),
@@ -345,6 +346,22 @@ class EmailVariables
                 '{ITEM_LINK}',
                 '{VALIDATION_LINK}',
                 '{VALIDATION_URL}'
+            ),
+            'email_admin_edited_item'                 => array(
+                '{EDIT_LINK}',
+                '{EDIT_URL}',
+                '{ITEM_DESCRIPTION_ALL_LANGUAGES}',
+                '{ITEM_DESCRIPTION}',
+                '{ITEM_COUNTRY}',
+                '{ITEM_PRICE}',
+                '{ITEM_REGION}',
+                '{ITEM_CITY}',
+                '{ITEM_ID}',
+                '{USER_NAME}',
+                '{USER_EMAIL}',
+                '{ITEM_TITLE}',
+                '{ITEM_URL}',
+                '{ITEM_LINK}'
             ),
             'email_item_validation_non_register_user' => array(
                 '{ITEM_DESCRIPTION_ALL_LANGUAGES}',

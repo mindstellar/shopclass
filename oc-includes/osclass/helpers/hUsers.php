@@ -468,11 +468,14 @@ function osc_user_list_items_pub_profile_url($page = '', $itemsPerPage = false)
         return $path;
     }
 
+    // Without friendly URLs the profile address already has a query string.
+    $glue = str_contains($path, '?') ? '&' : '?';
     if ($itemsPerPage) {
-        $path .= '?itemsPerPage=' . $itemsPerPage;
+        $path .= $glue . 'itemsPerPage=' . $itemsPerPage;
+        $glue  = '&';
     }
     if ($page) {
-        $path .= ($itemsPerPage ? '&' : '?') . 'iPage=' . $page;
+        $path .= $glue . 'iPage=' . $page;
     }
 
     return $path;
