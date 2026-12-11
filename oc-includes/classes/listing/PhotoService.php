@@ -383,7 +383,9 @@ final class PhotoService
                 if ($this->storedIds === array()) {
                     return array();
                 }
-                $listings = !$actor->isAdmin() && osc_moderate_admin_edit() ? new ListingService() : null;
+                // A listing waiting for payment is not waiting for the admin, as in ListingService::update().
+                $unpaid   = ListingStatus::isHeld(\Item::getInstance()->findByPrimaryKey($itemId) ?: array());
+                $listings = !$unpaid && !$actor->isAdmin() && osc_moderate_admin_edit() ? new ListingService() : null;
                 $listings?->disable($itemId);
                 $item = \Item::getInstance()->findByPrimaryKey($itemId);
                 if ($listings !== null && $item) {
