@@ -36,6 +36,10 @@ Step 3 is the interesting one: it is the same header, the same footer, the same
 typography and the same widgets as the rest of your site, wrapped around markup
 core owns. The whole theming job is CSS.
 
+The pages follow dark mode. Core's own page follows the visitor's system setting. Inside your
+chrome, `data-theme="dark"` on `<html>` turns them dark, `"auto"` follows the system setting, and
+any other value or none keeps them light.
+
 ## The class vocabulary
 
 Core's markup carries the classes below. **These names are a permanent contract**,

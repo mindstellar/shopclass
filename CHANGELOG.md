@@ -48,6 +48,7 @@ Older releases are archived in [ChangelogHistory.txt](ChangelogHistory.txt).
 - In a shop the product form shows the currency choice only for a product already priced in another currency, and a save in any currency but the site one or the product's own is refused.
 - After the update every currency is offered to sellers, and an empty fees currency is saved as USD, the currency it was charged in.
 - A free order needs an account, and a guest can hold one unpaid bank transfer order per e-mail.
+- Core's account pages follow dark mode.
 
 ### Fixed
 - "Only accept places from the list" no longer refuses a typed place when the site has no places to pick.
