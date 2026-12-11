@@ -18,6 +18,7 @@
 
 require_once __DIR__ . '/../../lib/boot.php';
 require_once __DIR__ . '/../../lib/harness.php';
+require_once __DIR__ . '/../../lib/seeds.php';
 require_once __DIR__ . '/../../lib/api-admin-kit.php';
 require_once __DIR__ . '/../../lib/mail-recorder.php';
 
@@ -116,7 +117,7 @@ $notices = static function (): array {
 harness_section('a request is stored with its buyer step and index row');
 $a    = $order();
 $teeA = $line($a, 'Tee');
-$r    = Returns::request($a, [$teeA => 2], 'damaged', "Two arrived torn.\r\nSee photos.");
+$r    = seed_return($a, [$teeA => 2], 'damaged', "Two arrived torn.\r\nSee photos.");
 pin('return 1, requested, the units, the reason and the note', [1, 'requested', [$teeA => 2], 'damaged', "Two arrived torn.\nSee photos."], [$r->n, $r->state, $r->lines, $r->reason, $r->note]);
 $stored = $fresh($a)->returns()[0] ?? null;
 pin('it is on the order', [1, 'requested'], [$stored?->n, $stored?->state]);
@@ -126,7 +127,7 @@ pin('the index row is open and requested', 'requested', $row(ReturnIndex::OPEN_G
 pin('its value names the return', 1, json_decode((string) ($row(ReturnIndex::OPEN_GROUP, $a)['value'] ?? ''), true)['n'] ?? null);
 pin('the event fired once, after the commit, with the stored return', [['requested', $a->getId(), 1, false, 'requested']], $events);
 check('the admin notice is up', in_array('order_return:' . $a->getId(), $notices(), true));
-pin('a second request while one is open', 'conflict open', $try(static fn () => Returns::request($fresh($a), [$teeA => 1], 'other', '')));
+pin('a second request while one is open', 'conflict open', $try(static fn () => seed_return($fresh($a), [$teeA => 1], 'other', '')));
 pin('so there is still one return', 1, count($fresh($a)->returns()));
 
 harness_section('a request that is wrong stores nothing');
@@ -134,22 +135,22 @@ $b    = $order();
 $teeB = $line($b, 'Tee');
 $mugB = $line($b, 'Mug');
 $events = [];
-pin('no line', 'invalid /lines:empty', $try(static fn () => Returns::request($b, [], 'damaged', '')));
-pin('a line of another order', 'invalid /lines/0/line_id:unknown', $try(static fn () => Returns::request($b, [$teeA => 1], 'damaged', '')));
-pin('0 units', 'invalid /lines/1/qty:minimum', $try(static fn () => Returns::request($b, [$teeB => 1, $mugB => 0], 'damaged', '')));
-pin('more units than shipped', 'invalid /lines/0/qty:maximum', $try(static fn () => Returns::request($b, [$teeB => 4], 'damaged', '')));
-pin('an unknown reason', 'invalid /reason:unknown', $try(static fn () => Returns::request($b, [$teeB => 1], 'bored', '')));
-pin('a 501-character note', 'invalid /note:maxLength', $try(static fn () => Returns::request($b, [$teeB => 1], 'other', str_repeat('é', 501))));
+pin('no line', 'invalid /lines:empty', $try(static fn () => seed_return($b, [], 'damaged', '')));
+pin('a line of another order', 'invalid /lines/0/line_id:unknown', $try(static fn () => seed_return($b, [$teeA => 1], 'damaged', '')));
+pin('0 units', 'invalid /lines/1/qty:minimum', $try(static fn () => seed_return($b, [$teeB => 1, $mugB => 0], 'damaged', '')));
+pin('more units than shipped', 'invalid /lines/0/qty:maximum', $try(static fn () => seed_return($b, [$teeB => 4], 'damaged', '')));
+pin('an unknown reason', 'invalid /reason:unknown', $try(static fn () => seed_return($b, [$teeB => 1], 'bored', '')));
+pin('a 501-character note', 'invalid /note:maxLength', $try(static fn () => seed_return($b, [$teeB => 1], 'other', str_repeat('é', 501))));
 pin('and the message names the limit', 'Keep the note to at most 500 characters', (static function () use ($b, $teeB): string {
     try {
-        Returns::request($b, [$teeB => 1], 'other', str_repeat('a', 501));
+        seed_return($b, [$teeB => 1], 'other', str_repeat('a', 501));
     } catch (\mindstellar\exception\InvalidException $e) {
         return $e->errors()[0]['message'] ?? '';
     }
 
     return '';
 })());
-pin('a 500-character note is fine', 'ok', $try(static fn () => Returns::request($b, [$teeB => 1], 'other', str_repeat('é', 500))));
+pin('a 500-character note is fine', 'ok', $try(static fn () => seed_return($b, [$teeB => 1], 'other', str_repeat('é', 500))));
 pin('only that one was stored', [1], array_map(static fn (ReturnRequest $x): int => $x->n, $fresh($b)->returns()));
 $closed = $order();
 OrderStore::withMeta($closed->getId(), static function (array $meta): array {
@@ -157,19 +158,19 @@ OrderStore::withMeta($closed->getId(), static function (array $meta): array {
 
     return $meta;
 });
-pin('a closed window', 'conflict not_allowed', $try(static fn () => Returns::request($fresh($closed), [$line($closed, 'Tee') => 1], 'other', '')));
+pin('a closed window', 'conflict not_allowed', $try(static fn () => seed_return($fresh($closed), [$line($closed, 'Tee') => 1], 'other', '')));
 pin('nothing stored, no index row', [[], null], [$fresh($closed)->returns(), $row(ReturnIndex::OPEN_GROUP, $closed)]);
-pin('an order that is gone', 'not found', $try(static fn () => Returns::request(new Order(999999, $sue, 'offline', null, 1, 'USD', 0, 'shipped'), [$teeB => 1], 'other', '')));
+pin('an order that is gone', 'not found', $try(static fn () => seed_return(new Order(999999, $sue, 'offline', null, 1, 'USD', 0, 'shipped'), [$teeB => 1], 'other', '')));
 
 harness_section('a guest order records the buyer as id 0');
 $g = $order(0);
-Returns::request($g, [$line($g, 'Mug') => 1], 'wrong_item', '');
+seed_return($g, [$line($g, 'Mug') => 1], 'wrong_item', '');
 pin('by buyer, id 0', ['buyer', 0], [$fresh($g)->returns()[0]->steps[0]['by'] ?? null, $fresh($g)->returns()[0]->steps[0]['id'] ?? null]);
 
 /** An order with return 1 moved into $state. */
 $in = static function (string $state) use ($order, $line, $fresh, $sue): Order {
     $o = $order();
-    Returns::request($o, [$line($o, 'Tee') => 1], 'changed_mind', '');
+    seed_return($o, [$line($o, 'Tee') => 1], 'changed_mind', '');
     match ($state) {
         'accepted'  => Returns::accept($fresh($o), 1, 7),
         'refused'   => Returns::refuse($fresh($o), 1, 'No.', 7),
@@ -234,7 +235,7 @@ pin('an unknown return', 'not found', $try(static fn () => Returns::accept($w, 9
 harness_section('accept checks the units again');
 $c    = $order();
 $teeC = $line($c, 'Tee');
-Returns::request($c, [$teeC => 2], 'damaged', '');
+seed_return($c, [$teeC => 2], 'damaged', '');
 Billing::refundPart($fresh($c), 0, [$teeC => 2], 'Refunded by hand', false, false);
 pin('a part refund of the same units in between makes Accept fail', 'conflict units', $try(static fn () => Returns::accept($fresh($c), 1, 7)));
 pin('the return still waits', 'requested', $fresh($c)->returns()[0]->state);
@@ -243,7 +244,7 @@ harness_section('events wait for the caller\'s commit, and a rollback sends none
 $e      = $order();
 $events = [];
 Db::transaction(static function () use ($e, $line, &$events): void {
-    Returns::request($e, [$line($e, 'Tee') => 1], 'other', '');
+    seed_return($e, [$line($e, 'Tee') => 1], 'other', '');
     pin('nothing fired inside the transaction', [], $events);
 });
 pin('it fired after the commit', 1, count($events));
@@ -280,9 +281,11 @@ pin('an unknown filter lists nothing', [], ReturnIndex::listed('bogus'));
 pin('each row carries its return', ['accepted', 1], [ReturnIndex::listed('accepted')[0]['return']->state ?? null, ReturnIndex::listed('accepted')[0]['return']->n ?? null]);
 $kv->set(ReturnIndex::OPEN_GROUP, (string) $order()->getId(), '{"n":1,"at":"2026-01-01 00:00:00"}', null, 'requested');
 $kv->set(ReturnIndex::OPEN_GROUP, '999999', '{"n":1,"at":"2026-01-01 00:00:00"}', null, 'requested');
-pin('stale rows count until seen', 4, ReturnIndex::counts()['open']);
-pin('the list leaves them out', 2, count(ReturnIndex::listed('open')));
-pin('and deletes them', ['open' => 2, 'requested' => 1, 'accepted' => 1], ReturnIndex::counts());
+pin('stale rows count until pruned', 4, ReturnIndex::counts()['open']);
+pin('the list leaves them out and keeps them', [2, 4], [count(ReturnIndex::listed('open')), ReturnIndex::counts()['open']]);
+ReturnIndex::prune();
+pin('prune deletes them and only them', ['open' => 2, 'requested' => 1, 'accepted' => 1], ReturnIndex::counts());
+pin('and keeps the closed rows', $sort([$req->getId(), $acc->getId(), $ref->getId(), $wd->getId()]), $sort($ids(ReturnIndex::listed('all'))));
 pin('instructions are plain text', 'Send to 1 Main St', (static function (): string {
     Preference::getInstance()->set(ReturnPolicy::NOTE_PREF, "Send to 1 Main St\x07");
 

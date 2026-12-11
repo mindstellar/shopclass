@@ -136,6 +136,66 @@ final class ReturnRequest
     }
 
     /**
+     * The admin history line of this return's step into $state.
+     *
+     * @param array<int,string> $titles Order line id => title
+     * @param string            $refund The credit note's amount and number, '' when there is none
+     */
+    public function adminStep(string $state, array $titles, string $refund = ''): string
+    {
+        return match ($state) {
+            self::REQUESTED => sprintf(__('Return %1$d asked: %2$s'), $this->n, $this->summary($titles)),
+            self::ACCEPTED  => sprintf(__('Return %d accepted'), $this->n),
+            self::REFUSED   => sprintf(__('Return %d refused'), $this->n),
+            self::WITHDRAWN => sprintf(__('Return %d withdrawn'), $this->n),
+            default         => $refund === '' ? sprintf(__('Return %d refunded'), $this->n) : sprintf(__('Return %1$d refunded: %2$s'), $this->n, $refund),
+        };
+    }
+
+    /**
+     * The shopper's word for a state, as the order list and the guest page print it.
+     */
+    public static function shopperLabel(string $state): string
+    {
+        return match ($state) {
+            self::REQUESTED => _m('Return asked'),
+            self::ACCEPTED  => _m('Return accepted'),
+            self::REFUSED   => _m('Return not accepted'),
+            self::WITHDRAWN => _m('Return withdrawn'),
+            self::REFUNDED  => _m('Return refunded'),
+            default         => $state,
+        };
+    }
+
+    /**
+     * The shopper's status block tone of a state: wait, ok, no or done.
+     */
+    public static function shopperTone(string $state): string
+    {
+        return match ($state) {
+            self::ACCEPTED => 'ok',
+            self::REFUSED  => 'no',
+            self::REFUNDED => 'done',
+            default        => 'wait',
+        };
+    }
+
+    /**
+     * The units asked, on one line: "2 × Tee, 1 × Mug".
+     *
+     * @param array<int,string> $titles Order line id => title; a line with none reads as its id
+     */
+    public function summary(array $titles): string
+    {
+        $parts = array();
+        foreach ($this->lines as $lineId => $qty) {
+            $parts[] = sprintf(/* translators: %1$d: how many units, %2$s: the item's title */ __('%1$d × %2$s'), $qty, $titles[$lineId] ?? '#' . $lineId);
+        }
+
+        return implode(', ', $parts);
+    }
+
+    /**
      * When the buyer asked.
      */
     public function askedAt(): string

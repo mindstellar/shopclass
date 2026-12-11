@@ -19,6 +19,7 @@ define('OC_ADMIN', true);
 
 require_once __DIR__ . '/../../lib/boot.php';
 require_once __DIR__ . '/../../lib/harness.php';
+require_once __DIR__ . '/../../lib/seeds.php';
 require_once __DIR__ . '/../../lib/admin-billing.php';
 
 use mindstellar\billing\Billing;
@@ -56,7 +57,7 @@ $make = static function (int $userId, string $name, string $title = 'Tee') use (
 };
 $line = static fn (Order $o): int => (int) OrderLineStore::itemLines($o->getId())[0]['id'];
 $ask  = static function (Order $o, string $reason = 'damaged') use ($line): Order {
-    Returns::request($o, [$line($o) => 1], $reason, '');
+    seed_return($o, [$line($o) => 1], $reason, '');
 
     return OrderStore::find($o->getId());
 };
@@ -107,13 +108,19 @@ check('the summary line counts open, waiting and accepted', str_contains($html, 
 harness_section('the rows');
 check('a guest row says Guest and escapes the name', str_contains($html, '&lt;b&gt;Anna&lt;/b&gt; Weber') && !str_contains($html, '<b>Anna</b>') && str_contains($html, 'Guest'));
 check('an account row links the user, not "Guest" twice', str_contains($html, 'page=users&amp;action=edit&amp;id=' . $jonas));
-check('each row has its items, reason, to refund and the order link', str_contains($html, 'Stoneware Mug × 1') && str_contains($html, 'Cotton Tee × 1') && str_contains($html, 'Damaged or faulty') && str_contains($html, 'Changed my mind') && str_contains($html, '12.00 USD'));
+check('each row has its items, reason, to refund and the order link', str_contains($html, '1 × Stoneware Mug') && str_contains($html, '1 × Cotton Tee') && str_contains($html, 'Damaged or faulty') && str_contains($html, 'Changed my mind') && str_contains($html, '12.00 USD'));
 check('the statuses are named', str_contains($html, 'Waiting for you') && str_contains($html, 'Accepted'));
 $html = $show('all');
 check('closed returns show their words under All returns', str_contains($html, 'Refused') && str_contains($html, 'Withdrawn') && str_contains($html, 'Refunded'));
 
-harness_section('when the tab hides');
+harness_section('a stale index row');
 $kv = new KeyValue();
+$kv->set(ReturnIndex::OPEN_GROUP, '999999', '{"n":1,"at":"2026-01-01 00:00:00"}', null, 'requested');
+pin('it counts until the tab is opened', 3, ReturnIndex::counts()['open']);
+$show();
+pin('opening the tab deletes it', [2, null], [ReturnIndex::counts()['open'], $kv->get(ReturnIndex::OPEN_GROUP, '999999')]);
+
+harness_section('when the tab hides');
 osc_set_preference(ReturnPolicy::DAYS_PREF, '0');
 osc_reset_preferences();
 check('with returns off but returns in the index the tab stays', str_contains(drive('')['html'], 'action=returns'));

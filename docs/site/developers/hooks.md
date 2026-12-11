@@ -224,6 +224,19 @@ that is rolled back never fires them. Do not rely on their order against those h
 a selection and a valid CSRF token. `plugin_bulk_enable`, `plugin_bulk_disable` and
 `plugin_bulk_uninstall` fire after core's own bulk actions, with the plugins that changed.
 
+## Typed events
+
+Some moments fire only a typed event, with no hook name. Listen with
+`\mindstellar\boot\CoreServices::dispatcher()->listen(EventClass::class, $callback)`; the callback
+gets the event object.
+
+| Event | Fires | Gives |
+|---|---|---|
+| `mindstellar\billing\event\ReturnRequested` (7.2+) | after a buyer's return request is stored | `orderId()`, `userId()` (0 for a guest), `n()` (the return's number on the order), `order()`, `request()` |
+| `mindstellar\billing\event\ReturnDecided` (7.2+) | after a return is accepted, refused, withdrawn or refunded | the same, and `state()`, one of the `ReturnRequest` constants |
+
+Both fire after the change is committed.
+
 ## Reference
 
 Every name core fires, with where it is fired and what it passes.
@@ -462,14 +475,14 @@ Core fires 675 names. Generated from the source; do not edit by hand.
 | `email_return_accepted_description_after` | event | `MailComposing` | `oc-includes/classes/core/mail/event/MailComposing.php` |
 | `email_return_accepted_title` | event | `MailComposing` | `oc-includes/classes/core/mail/event/MailComposing.php` |
 | `email_return_accepted_title_after` | event | `MailComposing` | `oc-includes/classes/core/mail/event/MailComposing.php` |
-| `email_return_asked_description` | event | `MailComposing` | `oc-includes/classes/core/mail/event/MailComposing.php` |
-| `email_return_asked_description_after` | event | `MailComposing` | `oc-includes/classes/core/mail/event/MailComposing.php` |
-| `email_return_asked_title` | event | `MailComposing` | `oc-includes/classes/core/mail/event/MailComposing.php` |
-| `email_return_asked_title_after` | event | `MailComposing` | `oc-includes/classes/core/mail/event/MailComposing.php` |
 | `email_return_refused_description` | event | `MailComposing` | `oc-includes/classes/core/mail/event/MailComposing.php` |
 | `email_return_refused_description_after` | event | `MailComposing` | `oc-includes/classes/core/mail/event/MailComposing.php` |
 | `email_return_refused_title` | event | `MailComposing` | `oc-includes/classes/core/mail/event/MailComposing.php` |
 | `email_return_refused_title_after` | event | `MailComposing` | `oc-includes/classes/core/mail/event/MailComposing.php` |
+| `email_return_requested_description` | event | `MailComposing` | `oc-includes/classes/core/mail/event/MailComposing.php` |
+| `email_return_requested_description_after` | event | `MailComposing` | `oc-includes/classes/core/mail/event/MailComposing.php` |
+| `email_return_requested_title` | event | `MailComposing` | `oc-includes/classes/core/mail/event/MailComposing.php` |
+| `email_return_requested_title_after` | event | `MailComposing` | `oc-includes/classes/core/mail/event/MailComposing.php` |
 | `email_send_friend_description` | filter | `s_text, $aItem` | `oc-includes/classes/core/mail/CoreEmails.php` |
 | `email_send_friend_description_after` | filter | `mail_beauty, $aItem` | `oc-includes/classes/core/mail/CoreEmails.php` |
 | `email_send_friend_title` | filter | `s_title, $aItem` | `oc-includes/classes/core/mail/CoreEmails.php` |

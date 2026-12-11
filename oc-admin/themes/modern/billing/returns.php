@@ -59,7 +59,7 @@ osc_admin_page(array(
         )); ?>
         <p class="billing-summary">
             <?php printf(
-                osc_esc_html(__('%1$s open · %2$s waiting for you · %3$s accepted')),
+                osc_esc_html(/* translators: each %s is a count of returns */ __('%1$s open · %2$s waiting for you · %3$s accepted')),
                 '<strong>' . number_format((int) ($counts['open'] ?? 0)) . '</strong>',
                 '<strong>' . number_format((int) ($counts['requested'] ?? 0)) . '</strong>',
                 '<strong>' . number_format((int) ($counts['accepted'] ?? 0)) . '</strong>'
@@ -78,13 +78,9 @@ osc_admin_page(array(
             $order  = $row['order'];
             $return = $row['return'];
             $user   = $users[$order->getUserId()] ?? null;
-            $items  = array();
             $known  = array();
             foreach ((array) ($titles[$order->getId()] ?? array()) as $line) {
                 $known[(int) $line['id']] = (string) $line['title'];
-            }
-            foreach ($return->lines as $lineId => $qty) {
-                $items[] = sprintf('%1$s × %2$d', $known[$lineId] ?? '#' . $lineId, $qty);
             }
             [$tone, $word] = array(ReturnRequest::adminBadge($return->state), ReturnRequest::adminLabel($return->state));
             $orderUrl      = $base . '&action=order&id=' . $order->getId();
@@ -101,7 +97,7 @@ osc_admin_page(array(
                         <span class="text-muted"><?php _e('Deleted user'); ?></span>
                     <?php }
                 }),
-                'items'  => implode(', ', $items),
+                'items'  => $return->summary($known),
                 'reason' => $return->reasonLabel(),
                 'refund' => isset($worth[$order->getId()]) ? osc_admin_money((int) $worth[$order->getId()], $order->getCurrency()) : '–',
                 'asked'  => array('html' => osc_admin_date($return->askedAt(), true)),

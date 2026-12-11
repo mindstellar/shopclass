@@ -221,4 +221,21 @@ if (!function_exists('seed_order')) {
     }
 }
 
+if (!function_exists('seed_return')) {
+    /**
+     * A return request as the buyer's form posts it, through Returns::requestFrom().
+     *
+     * @param array<int,int> $lines Order line id => units, in the order they are posted
+     */
+    function seed_return(\mindstellar\billing\Order $order, array $lines, string $reason, string $note): \mindstellar\billing\ReturnRequest
+    {
+        $rows = array();
+        foreach ($lines as $lineId => $qty) {
+            $rows[] = array('line_id' => $lineId, 'qty' => $qty);
+        }
+
+        return \mindstellar\billing\Returns::requestFrom($order, array('lines' => $rows, 'reason' => $reason, 'note' => $note));
+    }
+}
+
 /* file end: ./tests/lib/seeds.php */

@@ -284,11 +284,11 @@ foreach ($order->getMeta() as $key => $value) {
 $returnPanel = static function () use ($return, $returnDraft, $returnNote, $canRefundReturn, $rv, $order, $lines, $fulfil, $actorWord, $actionUrl): void {
     $id     = (int) $order->getId();
     $asked  = $return->step(ReturnRequest::REQUESTED);
-    $hint   = sprintf(__('Return %1$d · asked %2$s'), $return->n, substr((string) ($asked['at'] ?? ''), 0, 10));
-    $after  = isset($fulfil['delivered_at'], $asked['at']) ? (int) floor((strtotime((string) $asked['at']) - strtotime((string) $fulfil['delivered_at'])) / 86400) : -1;
-    if ($after >= 0) {
-        $hint .= ', ' . sprintf(_n('%d day after delivery', '%d days after delivery', $after), $after);
-    }
+    $askedOn = substr((string) ($asked['at'] ?? ''), 0, 10);
+    $after   = isset($fulfil['delivered_at'], $asked['at']) ? (int) floor((strtotime((string) $asked['at']) - strtotime((string) $fulfil['delivered_at'])) / 86400) : -1;
+    $hint    = $after >= 0
+        ? sprintf(/* translators: %1$d: the return's number, %2$s: the date it was asked, %3$d: days from delivery to the ask */ _n('Return %1$d · asked %2$s, %3$d day after delivery', 'Return %1$d · asked %2$s, %3$d days after delivery', $after), $return->n, $askedOn, $after)
+        : sprintf(/* translators: %1$d: the return's number, %2$s: the date it was asked */ __('Return %1$d · asked %2$s'), $return->n, $askedOn);
     [$tone, $word] = array(ReturnRequest::adminBadge($return->state), ReturnRequest::adminLabel($return->state));
     $step          = $return->state === ReturnRequest::REQUESTED ? null : $return->step($return->state);
     $byId          = array();
@@ -327,10 +327,10 @@ $returnPanel = static function () use ($return, $returnDraft, $returnNote, $canR
     $tableRows = array();
     foreach ($return->lines as $lineId => $qty) {
         $line  = $byId[$lineId] ?? array('title' => '#' . $lineId, 'sku' => '', 'qty' => $qty, 'unit' => 0);
-        $extra = array_filter(array(trim((string) ($line['sku'] ?? '')) !== '' ? sprintf(__('SKU %s'), $line['sku']) : ''));
+        $extra = array_filter(array(trim((string) ($line['sku'] ?? '')) !== '' ? sprintf(/* translators: %s: the item's stock code */ __('SKU %s'), $line['sku']) : ''));
         $tableRows[] = array(
             'item'   => array('html' => osc_esc_html((string) $line['title']) . ($extra !== array() ? '<div class="text-muted">' . osc_esc_html(implode(' · ', $extra)) . '</div>' : '')),
-            'asked'  => sprintf(__('%1$d of %2$d'), $qty, (int) $line['qty']),
+            'asked'  => sprintf(/* translators: %1$d: units the buyer asked to return, %2$d: units bought */ __('%1$d of %2$d'), $qty, (int) $line['qty']),
             'unit'   => osc_admin_money((int) $line['unit'], $order->getCurrency()),
             'amount' => osc_admin_money((int) $line['unit'] * $qty, $order->getCurrency()),
         );
@@ -347,8 +347,11 @@ $returnPanel = static function () use ($return, $returnDraft, $returnNote, $canR
             echo '<dl class="return-money">';
             foreach ((array) $returnDraft['data']['lines'] as $line) {
                 $kind = (string) ($line['kind'] ?? '');
-                $text = $kind === 'item' ? sprintf('%1$d × %2$s', (int) $line['qty'], (string) $line['title'])
-                    : (string) $line['title'] . (!empty($line['included']) ? ' (' . __('included') . ')' : '');
+                $text = match (true) {
+                    $kind === 'item'          => sprintf(/* translators: %1$d: how many units, %2$s: the item's title */ __('%1$d × %2$s'), (int) $line['qty'], (string) $line['title']),
+                    !empty($line['included']) => sprintf(__('%s (included)'), (string) $line['title']),
+                    default                   => (string) $line['title'],
+                };
                 echo '<dt>' . osc_esc_html($text) . '</dt><dd>' . osc_esc_html(osc_admin_money((int) $line['amount'], $order->getCurrency())) . '</dd>';
             }
             if ((int) $rv['shipping'] > 0) {
@@ -356,7 +359,9 @@ $returnPanel = static function () use ($return, $returnDraft, $returnNote, $canR
             }
             echo '<dt class="is-total">' . osc_esc_html(__('To refund')) . '</dt><dd class="is-total">' . osc_esc_html(osc_admin_money((int) $returnDraft['amount'], $order->getCurrency())) . '</dd></dl>';
         }
-        if ($canRefundReturn) {
+        if (!empty($rv['failed'])) {
+            echo '<p class="panel-subtitle">' . osc_esc_html(__('The refund preview is unavailable: the credit note could not be drawn. The error is in the PHP error log.')) . '</p>';
+        } elseif ($canRefundReturn) {
             echo '<p class="panel-subtitle">' . osc_esc_html(__('Refund now, or when the goods are back. The amount can be changed in the next step.')) . '</p>';
         } else {
             echo '<p class="panel-subtitle">' . osc_esc_html(__('These units can no longer be refunded as asked. Refuse this return, or use Refund part.')) . '</p>';
@@ -592,29 +597,18 @@ osc_admin_page(array(
                 }
                 $returnNotes = array();
                 foreach ($order->returns() as $ret) {
-                    $note       = null;
-                    $askedLines = array();
+                    $note = null;
                     foreach ($documents as $doc) {
                         if ($ret->documentId !== null && $doc->id === $ret->documentId) {
                             $note = $doc;
                             $returnNotes[$doc->id] = true;
                         }
                     }
-                    foreach ($ret->lines as $lineId => $qty) {
-                        $askedLines[] = sprintf('%1$d × %2$s', $qty, $lineTitles[$lineId] ?? '#' . $lineId);
-                    }
+                    $refund = $note === null ? '' : osc_admin_money($note->total, $note->currency) . ' (' . $note->number . ')';
                     foreach ($ret->steps as $step) {
                         $events[] = array(
                             'at'   => $step['at'],
-                            'what' => match ($step['state']) {
-                                ReturnRequest::REQUESTED => sprintf(__('Return %1$d asked: %2$s'), $ret->n, implode(', ', $askedLines)),
-                                ReturnRequest::ACCEPTED  => sprintf(__('Return %d accepted'), $ret->n),
-                                ReturnRequest::REFUSED   => sprintf(__('Return %d refused'), $ret->n),
-                                ReturnRequest::WITHDRAWN => sprintf(__('Return %d withdrawn'), $ret->n),
-                                default                  => $note === null
-                                    ? sprintf(__('Return %d refunded'), $ret->n)
-                                    : sprintf(__('Return %1$d refunded: %2$s'), $ret->n, osc_admin_money($note->total, $note->currency) . ' (' . $note->number . ')'),
-                            },
+                            'what' => $ret->adminStep($step['state'], $lineTitles, $refund),
                             'by'   => $actorWord($step),
                         );
                     }

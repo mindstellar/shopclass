@@ -16,6 +16,7 @@
 
 require_once __DIR__ . '/../../lib/boot.php';
 require_once __DIR__ . '/../../lib/harness.php';
+require_once __DIR__ . '/../../lib/seeds.php';
 require_once __DIR__ . '/../../lib/api-admin-kit.php';
 require_once __DIR__ . '/../../lib/mail-recorder.php';
 
@@ -85,13 +86,14 @@ $pref = static function (string $key, string $value): void {
 harness_section('who the helpers print for');
 $a   = $order($sue);
 $own = $draw($a, $sue);
-check('the owner gets the form', str_contains($own['form'], '<form class="osc-return') && str_contains($own['form'], 'value="return_ask"'));
+check('the owner gets the form', str_contains($own['form'], '<form class="osc-return') && str_contains($own['form'], 'value="return_request"'));
 pin('and no status block before a return', '', $own['status']);
 $x = test_html_xpath($own['form']);
 pin('the form lists each line with a box and a count up to what is left', [3, 1], [$x->query('//select[@name="qty[' . $line($a, 0) . ']"]/option')->length, $x->query('//select[@name="qty[' . $line($a, 1) . ']"]/option')->length]);
 pin('the five reasons are radio cards', ['damaged', 'wrong_item', 'not_as_described', 'changed_mind', 'other'], array_map(static fn (DOMElement $e): string => $e->getAttribute('value'), iterator_to_array($x->query('//div[@class="reasons"]/label/input[@type="radio"][@name="reason"]'))));
 check('the item title is escaped', str_contains($own['form'], 'Tee &lt;i&gt;blue&lt;/i&gt;') && !str_contains($own['form'], '<i>blue</i>'));
 check('an account form carries no key', $x->query('//input[@name="key"]')->length === 0);
+check('the form loads its script file and prints no inline script', str_contains($own['form'], 'osclass/return-form.js') && !preg_match('#<script>#', $own['form']));
 pin('another user gets nothing', ['', ''], array_values($draw($a, $ann)));
 pin('a visitor with no sign-in and no key gets nothing', ['', ''], array_values($draw($a, 0)));
 test_sign_in_admin(api_admin_seed_admin($admin, 'boss'));
@@ -107,7 +109,7 @@ pin('an unknown order prints nothing', ['', ''], (static function (): array {
 $g   = $order(0);
 $key = OrderLink::key($g);
 $gd  = $draw($g, 0, $key);
-check('the key holder gets the form, which carries the key', str_contains($gd['form'], 'value="return_ask"') && str_contains($gd['form'], 'name="key" value="' . osc_esc_html($key) . '"'));
+check('the key holder gets the form, which carries the key', str_contains($gd['form'], 'value="return_request"') && str_contains($gd['form'], 'name="key" value="' . osc_esc_html($key) . '"'));
 pin('another order\'s key gets nothing', ['', ''], array_values($draw($g, 0, OrderLink::key($order(0)))));
 pin('a signed-in user with no key gets nothing on a guest order', ['', ''], array_values($draw($g, $sue)));
 $pref(ReturnPolicy::DAYS_PREF, '0');
@@ -115,7 +117,7 @@ pin('returns off: nothing for the owner', ['', ''], array_values($draw($a, $sue)
 $pref(ReturnPolicy::DAYS_PREF, '14');
 
 harness_section('each state draws its block; the form only while the policy allows');
-Returns::request($a, [$line($a, 0) => 2], 'damaged', "Torn <b>here</b>\nand there");
+seed_return($a, [$line($a, 0) => 2], 'damaged', "Torn <b>here</b>\nand there");
 $asked = $draw($fresh($a), $sue);
 check('asked: the wait block with the units, the reason and Withdraw', str_contains($asked['status'], 'osc-return-status wait') && str_contains($asked['status'], '2 × Tee &lt;i&gt;blue&lt;/i&gt;')
     && str_contains($asked['status'], 'Damaged or faulty') && str_contains($asked['status'], 'value="return_withdraw"') && str_contains($asked['status'], 'name="n" value="1"'), $asked['status']);
@@ -134,22 +136,22 @@ check('refunded: the done block with the amount and the credit note', $cn !== nu
     && str_contains($done['status'], 'Credit note ' . $cn->number), $done['status']);
 $until = (int) ReturnPolicy::of($fresh($a))->until();
 check('the form\'s window date is short too, with the year only when it is another', str_contains($done['form'], 'You can ask until ' . date(date('Y', $until) === date('Y') ? 'j M' : 'j M Y', $until) . ','), $done['form']);
-check('the form is back for what is left', str_contains($done['form'], 'value="return_ask"') && test_html_xpath($done['form'])->query('//select[@name="qty[' . $line($a, 0) . ']"]/option')->length === 1);
+check('the form is back for what is left', str_contains($done['form'], 'value="return_request"') && test_html_xpath($done['form'])->query('//select[@name="qty[' . $line($a, 0) . ']"]/option')->length === 1);
 $b = $order($sue);
-Returns::request($b, [$line($b, 1) => 1], 'other', '');
+seed_return($b, [$line($b, 1) => 1], 'other', '');
 Returns::refuse($fresh($b), 1, "We cannot take <a href=x>mugs</a>\nSorry", 7);
 $no = $draw($fresh($b), $sue);
 check('refused: the no block with the answer, escaped', str_contains($no['status'], 'osc-return-status no') && str_contains($no['status'], "We cannot take &lt;a href=x&gt;mugs&lt;/a&gt;\nSorry") && !str_contains($no['status'], '<a href=x>'), $no['status']);
 $c = $order($sue);
-Returns::request($c, [$line($c, 1) => 1], 'other', '');
+seed_return($c, [$line($c, 1) => 1], 'other', '');
 Returns::withdraw($fresh($c), 1);
 pin('withdrawn: no block, the form again', ['', true], (static function () use ($draw, $fresh, $c, $sue): array {
     $got = $draw($fresh($c), $sue);
 
-    return [$got['status'], str_contains($got['form'], 'value="return_ask"')];
+    return [$got['status'], str_contains($got['form'], 'value="return_request"')];
 })());
 $late = $order($sue);
-Returns::request($late, [$line($late, 1) => 1], 'other', '');
+seed_return($late, [$line($late, 1) => 1], 'other', '');
 OrderStore::withMeta($late->getId(), static function (array $meta): array {
     $meta['_shipments'][0]['at'] = '2020-01-01 10:00:00';
 
@@ -157,5 +159,12 @@ OrderStore::withMeta($late->getId(), static function (array $meta): array {
 });
 $closed = $draw($fresh($late), $sue);
 pin('a closed window: the status block stays, no form', [true, ''], [str_contains($closed['status'], 'osc-return-status wait'), $closed['form']]);
+$pref(ReturnPolicy::DAYS_PREF, '0');
+pin('returns off: an open return keeps its block and Withdraw, a refused one shows nothing', [true, true, '', ''], (static function () use ($draw, $fresh, $late, $b, $sue): array {
+    $open = $draw($fresh($late), $sue);
+
+    return [str_contains($open['status'], 'osc-return-status wait'), str_contains($open['status'], 'value="return_withdraw"'), $open['form'], $draw($fresh($b), $sue)['status']];
+})());
+$pref(ReturnPolicy::DAYS_PREF, '14');
 
 exit(harness_result());

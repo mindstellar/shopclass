@@ -53,10 +53,10 @@ final class Receipts
     /** Job kind of the mail for one credit note that leaves part of an order's money unrefunded. */
     public const MAIL_PART_REFUNDED = 'part_refunded';
 
-    /** Job kinds of the mails for a return: asked (to the shop), accepted and refused (to the buyer). */
-    public const MAIL_RETURN_ASKED    = 'return_asked';
-    public const MAIL_RETURN_ACCEPTED = 'return_accepted';
-    public const MAIL_RETURN_REFUSED  = 'return_refused';
+    /** Job kinds of the mails for a return: requested (to the shop), accepted and refused (to the buyer). */
+    public const MAIL_RETURN_REQUESTED = 'return_requested';
+    public const MAIL_RETURN_ACCEPTED  = 'return_accepted';
+    public const MAIL_RETURN_REFUSED   = 'return_refused';
 
     /** Job kind of the mail with an invoice issued after the receipt went out. */
     public const MAIL_INVOICE = 'invoice';
@@ -431,7 +431,7 @@ final class Receipts
      */
     public static function onReturnRequested(ReturnRequested $event): void
     {
-        self::notifyReturn(self::MAIL_RETURN_ASKED, $event->orderId(), $event->n());
+        self::notifyReturn(self::MAIL_RETURN_REQUESTED, $event->orderId(), $event->n());
     }
 
     /**
@@ -482,7 +482,7 @@ final class Receipts
      */
     public static function sendReturnMail(string $kind, int $orderId, int $n): bool
     {
-        $state = array(self::MAIL_RETURN_ASKED => ReturnRequest::REQUESTED, self::MAIL_RETURN_ACCEPTED => ReturnRequest::ACCEPTED, self::MAIL_RETURN_REFUSED => ReturnRequest::REFUSED)[$kind] ?? null;
+        $state = array(self::MAIL_RETURN_REQUESTED => ReturnRequest::REQUESTED, self::MAIL_RETURN_ACCEPTED => ReturnRequest::ACCEPTED, self::MAIL_RETURN_REFUSED => ReturnRequest::REFUSED)[$kind] ?? null;
         $order = $state === null ? null : OrderStore::find($orderId);
         if ($order === null || !$order->isGoods()) {
             return true;
@@ -665,7 +665,7 @@ final class Receipts
                 self::MAIL_PART_SHIPPED  => self::sendPartShipped((int) $job->get('order_id'), (int) $job->get('n')),
                 self::MAIL_PART_REFUNDED => self::sendPartRefunded((int) $job->get('doc')),
                 self::MAIL_INVOICE       => self::sendLateInvoice((int) $job->get('doc')),
-                self::MAIL_RETURN_ASKED, self::MAIL_RETURN_ACCEPTED, self::MAIL_RETURN_REFUSED => self::sendReturnMail($kind, (int) $job->get('order_id'), (int) $job->get('n')),
+                self::MAIL_RETURN_REQUESTED, self::MAIL_RETURN_ACCEPTED, self::MAIL_RETURN_REFUSED => self::sendReturnMail($kind, (int) $job->get('order_id'), (int) $job->get('n')),
                 default                  => self::sendNotice($kind, (int) $job->get('order_id')),
             };
             if (!$sent) {

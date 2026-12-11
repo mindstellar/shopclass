@@ -155,7 +155,7 @@ pin('an accepted return carries the shop\'s instructions as plain text', ['Post 
 
 harness_section('a refunded return names its credit note');
 $t = $order($tom, TestGateway::ID);
-Returns::request($t, [$line($t, 'Mug') => 1], 'damaged', '');
+seed_return($t, [$line($t, 'Mug') => 1], 'damaged', '');
 Returns::accept($fresh($t), 1, 7);
 Returns::refund($fresh($t), 1, 0, [$line($t, 'Mug') => 1], 'Return 1', false, true, 7);
 $refunded = $call('GET', 'account/orders/' . $t->getId(), null, $tomKey);
@@ -192,6 +192,15 @@ pin('withdraw without the key: the 404', [$missing, 'requested'], [$refusal($gWi
 $gBack = $gWithdraw($g, ['key' => $key]);
 pin('with it: withdrawn, privately', [200, 'withdrawn', 'private, no-store'], [$gBack->status(), $gBack->body()['data']['returns'][0]['state'] ?? null, $gBack->header('Cache-Control')]);
 pin('again: 409', 409, $gWithdraw($g, ['key' => $key])->status());
+
+harness_section('returns switched off with a return open');
+$still = $order($tom);
+seed_return($still, [$line($still, 'Tee') => 1], 'damaged', '');
+$pref(ReturnPolicy::DAYS_PREF, '0');
+$open = $call('GET', 'account/orders/' . $still->getId(), null, $tomKey)->body()['data'] ?? [];
+pin('the open return is still listed, with Withdraw, and no new one is allowed', [false, ['requested'], true], [$open['return_policy']['allowed'] ?? null, array_column($open['returns'] ?? [], 'state'), $open['returns'][0]['can_withdraw'] ?? null]);
+pin('and the buyer can withdraw it', 200, $call('POST', 'account/orders/' . $still->getId() . '/returns/1/withdraw', [], $tomKey)->status());
+$pref(ReturnPolicy::DAYS_PREF, '14');
 
 harness_section('a page of orders costs no more queries with returns on');
 for ($i = 0; $i < 23; $i++) {

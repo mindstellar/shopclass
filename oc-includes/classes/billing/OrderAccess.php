@@ -18,7 +18,7 @@ namespace mindstellar\billing;
  */
 final class OrderAccess
 {
-    private function __construct(private bool $view, private bool $act, private bool $link)
+    private function __construct(private Order $order, private bool $view, private bool $act, private bool $link)
     {
     }
 
@@ -31,7 +31,28 @@ final class OrderAccess
         $owner = $userId > 0 && $userId === $order->getUserId();
         $link  = !$owner && $key !== '' && OrderLink::opens($order, $key);
 
-        return new self($owner || $link || $isAdmin, $owner || $link, $link);
+        return new self($order, $owner || $link || $isAdmin, $owner || $link, $link);
+    }
+
+    /**
+     * The access to order $orderId of a visitor who may act on it, or null when the order is
+     * missing or theirs neither by sign-in nor by $key. The caller holds the key with
+     * OrderLink::grant() when byLink().
+     *
+     * @param int    $userId the signed-in user, 0 for none
+     * @param string $key    the order key the visitor brought, '' for none
+     */
+    public static function resolve(int $orderId, int $userId, string $key = ''): ?self
+    {
+        $order  = $orderId > 0 ? OrderStore::find($orderId) : null;
+        $access = $order === null ? null : self::of($order, $userId, false, $key);
+
+        return $access !== null && $access->canAct() ? $access : null;
+    }
+
+    public function order(): Order
+    {
+        return $this->order;
     }
 
     public function canView(): bool

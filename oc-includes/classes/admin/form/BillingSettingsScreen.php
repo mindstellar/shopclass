@@ -498,14 +498,14 @@ final class BillingSettingsScreen
             $page
                 ->group(
                     __('Returns'),
-                    __('Shoppers ask to return items from a paid order. You accept or refuse each request, then refund it from the order.')
-                    . ' ' . __('The order pages must show the return form: core\'s pages and Aisle do, but a theme with its own order pages, such as Campus, does not yet.')
+                    __('Shoppers ask to return items from a paid order. You accept or refuse each request, then refund it from the order. The order pages must show the return form: core\'s pages and Aisle do, but a theme with its own order pages, such as Campus, does not yet.')
                 )
                 ->number(
                     ReturnPolicy::DAYS_PREF,
                     __('Days to ask for a return'),
-                    __('Counted from the delivery date, or from the last parcel sent. 0 keeps returns off.')
-                    . (Invoices::enabled() ? '' : ' ' . __('Invoices are off, and a return needs one, so nobody can ask until you turn invoices on.'))
+                    Invoices::enabled()
+                        ? __('Counted from the delivery date, or from the last parcel sent. 0 keeps returns off.')
+                        : __('Counted from the delivery date, or from the last parcel sent. 0 keeps returns off. Invoices are off, and a return needs one, so nobody can ask until you turn invoices on.')
                 )
                     ->set('min', 0)
                     ->set('max', ReturnPolicy::MAX_DAYS)

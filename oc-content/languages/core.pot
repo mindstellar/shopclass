@@ -46,6 +46,7 @@ msgstr[0] ""
 msgstr[1] ""
 
 #: oc-admin/themes/modern/billing/order.php
+#. %1$d: units the buyer asked to return, %2$d: units bought
 msgid "%1$d of %2$d"
 msgstr ""
 
@@ -78,6 +79,12 @@ msgstr[1] ""
 
 #: oc-admin/themes/modern/fields/parts.php
 msgid "%1$d · %2$d selected"
+msgstr ""
+
+#: oc-admin/themes/modern/billing/order.php
+#: oc-includes/classes/billing/ReturnRequest.php
+#. %1$d: how many units, %2$s: the item's title
+msgid "%1$d × %2$s"
 msgstr ""
 
 #: oc-admin/themes/modern/media/index.php
@@ -240,6 +247,7 @@ msgid "%1$s of %2$s selected"
 msgstr ""
 
 #: oc-admin/themes/modern/billing/returns.php
+#. each %s is a count of returns
 msgid "%1$s open · %2$s waiting for you · %3$s accepted"
 msgstr ""
 
@@ -471,12 +479,6 @@ msgstr[1] ""
 #: oc-includes/osclass/helpers/hAdminUi.php
 msgid "%d day"
 msgid_plural "%d days"
-msgstr[0] ""
-msgstr[1] ""
-
-#: oc-admin/themes/modern/billing/order.php
-msgid "%d day after delivery"
-msgid_plural "%d days after delivery"
 msgstr[0] ""
 msgstr[1] ""
 
@@ -4947,6 +4949,13 @@ msgid ""
 "returns off."
 msgstr ""
 
+#: oc-includes/classes/admin/form/BillingSettingsScreen.php
+msgid ""
+"Counted from the delivery date, or from the last parcel sent. 0 keeps "
+"returns off. Invoices are off, and a return needs one, so nobody can ask "
+"until you turn invoices on."
+msgstr ""
+
 #: oc-includes/classes/backup/BackupService.php
 msgid "Counting files"
 msgstr ""
@@ -8475,12 +8484,6 @@ msgstr ""
 
 #: oc-admin/themes/modern/billing/documents.php
 msgid "Invoices and credit notes"
-msgstr ""
-
-#: oc-includes/classes/admin/form/BillingSettingsScreen.php
-msgid ""
-"Invoices are off, and a return needs one, so nobody can ask until you turn "
-"invoices on."
 msgstr ""
 
 #: oc-includes/classes/core/utility/Utils.php
@@ -14181,17 +14184,24 @@ msgstr ""
 msgid "Result"
 msgstr ""
 
-#: oc-admin/themes/modern/billing/order.php
+#: oc-includes/classes/billing/ReturnRequest.php
 msgid "Return %1$d asked: %2$s"
 msgstr ""
 
-#: oc-admin/themes/modern/billing/order.php
+#: oc-includes/classes/billing/ReturnRequest.php
 msgid "Return %1$d refunded: %2$s"
 msgstr ""
 
 #: oc-admin/themes/modern/billing/order.php
+#. %1$d: the return's number, %2$s: the date it was asked
 msgid "Return %1$d · asked %2$s"
 msgstr ""
+
+#: oc-admin/themes/modern/billing/order.php
+msgid "Return %1$d · asked %2$s, %3$d day after delivery"
+msgid_plural "Return %1$d · asked %2$s, %3$d days after delivery"
+msgstr[0] ""
+msgstr[1] ""
 
 #: oc-admin/themes/modern/billing/order.php
 msgid "Return %1$d: %2$s"
@@ -14201,19 +14211,19 @@ msgstr ""
 msgid "Return %d"
 msgstr ""
 
-#: oc-admin/themes/modern/billing/order.php
+#: oc-includes/classes/billing/ReturnRequest.php
 msgid "Return %d accepted"
 msgstr ""
 
-#: oc-admin/themes/modern/billing/order.php
+#: oc-includes/classes/billing/ReturnRequest.php
 msgid "Return %d refunded"
 msgstr ""
 
-#: oc-admin/themes/modern/billing/order.php
+#: oc-includes/classes/billing/ReturnRequest.php
 msgid "Return %d refused"
 msgstr ""
 
-#: oc-admin/themes/modern/billing/order.php
+#: oc-includes/classes/billing/ReturnRequest.php
 msgid "Return %d withdrawn"
 msgstr ""
 
@@ -14364,6 +14374,7 @@ msgstr ""
 #: oc-admin/themes/modern/billing/order.php
 #: oc-includes/classes/billing/Receipts.php
 #: oc-includes/osclass/gui/billing/parts/line-name.php
+#. %s: the item's stock code
 msgid "SKU %s"
 msgstr ""
 
@@ -15515,7 +15526,9 @@ msgstr ""
 #: oc-includes/classes/admin/form/BillingSettingsScreen.php
 msgid ""
 "Shoppers ask to return items from a paid order. You accept or refuse each "
-"request, then refund it from the order."
+"request, then refund it from the order. The order pages must show the return "
+"form: core's pages and Aisle do, but a theme with its own order pages, such "
+"as Campus, does not yet."
 msgstr ""
 
 #: oc-includes/classes/admin/form/BillingSettingsScreen.php
@@ -17216,12 +17229,6 @@ msgstr ""
 msgid "The order could not be saved. Reload and try again."
 msgstr ""
 
-#: oc-includes/classes/admin/form/BillingSettingsScreen.php
-msgid ""
-"The order pages must show the return form: core's pages and Aisle do, but a "
-"theme with its own order pages, such as Campus, does not yet."
-msgstr ""
-
 #: oc-includes/classes/market/Installer.php
 msgid "The package archive is invalid or unsafe."
 msgstr ""
@@ -17301,6 +17308,12 @@ msgstr ""
 
 #: oc-includes/classes/billing/Billing.php
 msgid "The refund could not be started. Try again."
+msgstr ""
+
+#: oc-admin/themes/modern/billing/order.php
+msgid ""
+"The refund preview is unavailable: the credit note could not be drawn. The "
+"error is in the PHP error log."
 msgstr ""
 
 #: oc-admin/themes/modern/appearance/dependencies.php
@@ -20707,10 +20720,6 @@ msgstr ""
 
 #: oc-includes/classes/admin/SystemChecks.php
 msgid "in use"
-msgstr ""
-
-#: oc-admin/themes/modern/billing/order.php
-msgid "included"
 msgstr ""
 
 #: oc-includes/classes/admin/SystemChecks.php

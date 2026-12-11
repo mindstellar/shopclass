@@ -252,8 +252,8 @@ class CWebBilling extends WebSecBaseModel
      */
     private function returnView()
     {
-        $order = OrderStore::find(Params::getParamInt('id'));
-        if ($order === null || !ReturnPolicy::enabled() || !OrderAccess::of($order, (int) osc_logged_user_id(), false)->canAct()) {
+        $order = OrderAccess::resolve(Params::getParamInt('id'), (int) osc_logged_user_id())?->order();
+        if ($order === null || !ReturnPolicy::shown($order)) {
             $this->do404();
 
             return;
@@ -273,8 +273,8 @@ class CWebBilling extends WebSecBaseModel
     {
         osc_csrf_check();
 
-        $order = OrderStore::find(Params::getParamInt('id'));
-        if ($order === null || !OrderAccess::of($order, (int) osc_logged_user_id(), false)->canAct()) {
+        $order = OrderAccess::resolve(Params::getParamInt('id'), (int) osc_logged_user_id())?->order();
+        if ($order === null) {
             osc_add_flash_error_message(_m('That order no longer exists'));
         } else {
             try {

@@ -259,7 +259,7 @@ Core defines 1321 helpers, 29 of them deprecated. Generated from the source; do 
 | `osc_billing_premium_enabled()` | Whether featuring a listing is registered as a purchasable feature at all. |
 | `osc_billing_publish_url(int $itemId)` | The pay step for a held listing: the page where the seller pays for it and it goes live. |
 | `osc_billing_return_form(int $orderId)` | Print core's "Ask to return" form for an order: the lines with how many to return, the reason and a note. Prints nothing unless the visitor owns the order or holds its key and the order may be returned now. |
-| `osc_billing_return_status(int $orderId)` | Print core's return status block for an order: the newest return asked, accepted with the shop's instructions, refused with the shop's answer, or refunded with its credit note, and Withdraw while the shop has not answered. Prints nothing unless returns are on and the visitor owns the order or holds its key (the `key` parameter). |
+| `osc_billing_return_status(int $orderId)` | Print core's return status block for an order: the newest return asked, accepted with the shop's instructions, refused with the shop's answer, or refunded with its credit note, and Withdraw while the shop has not answered. Prints nothing unless returns are on, or that return is still open, and the visitor owns the order or holds its key (the `key` parameter). |
 | `osc_billing_runtime_credits()` | Credit price of the extra runtime. |
 | `osc_billing_runtime_days()` | Extra days over the category ceiling granted while the entitlement is held. |
 | `osc_billing_runtime_enabled()` | Whether extra listing runtime is registered as a purchasable limit at all. |

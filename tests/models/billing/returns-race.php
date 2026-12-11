@@ -19,6 +19,7 @@
 
 require_once __DIR__ . '/../../lib/boot.php';
 require_once __DIR__ . '/../../lib/harness.php';
+require_once __DIR__ . '/../../lib/seeds.php';
 require_once __DIR__ . '/../../lib/api-admin-kit.php';
 require_once __DIR__ . '/../../lib/mail-recorder.php';
 require_once __DIR__ . '/../../lib/race.php';
@@ -53,7 +54,7 @@ if (($_SERVER['argv'][2] ?? '') === '--return-child') {
             'refuse'   => Returns::refuse($order, 1, 'No.', 7),
             'accept'   => Returns::accept($order, 1, 7),
             'withdraw' => Returns::withdraw($order, 1),
-            'request'  => Returns::request($order, [(int) $lineId => 1], 'other', ''),
+            'request'  => seed_return($order, [(int) $lineId => 1], 'other', ''),
         };
         if ($out instanceof CallbackResult) {
             echo $out->getOutcome() === CallbackResult::OUTCOME_REFUNDED ? "refunded\n" : 'ignored ' . $out->getMessage() . "\n";
@@ -97,7 +98,7 @@ $order = static function (?string $state) use ($sue, $m): array {
     Shipments::add($o->getId(), null, 'Post', 'T1', '');
     $line = OrderLineStore::itemLines($o->getId())[0]['id'];
     if ($state !== null) {
-        Returns::request(OrderStore::find($o->getId()), [$line => 1], 'damaged', '');
+        seed_return(OrderStore::find($o->getId()), [$line => 1], 'damaged', '');
     }
     if ($state === 'accepted') {
         Returns::accept(OrderStore::find($o->getId()), 1, 7);

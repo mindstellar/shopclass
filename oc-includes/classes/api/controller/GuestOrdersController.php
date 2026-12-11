@@ -156,8 +156,7 @@ final class GuestOrdersController
      */
     private function open(ApiCall $call, string $key): Order
     {
-        $order = OrderStore::find($call->intArg());
-        $order = ProblemException::found($order !== null && OrderAccess::of($order, 0, false, $key)->byLink() ? $order : null, 'order');
+        $order = ProblemException::found(OrderAccess::resolve($call->intArg(), 0, $key)?->order(), 'order');
         OrderLink::grant($order, $key);
 
         return $order;

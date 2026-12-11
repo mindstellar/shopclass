@@ -20,7 +20,6 @@ use mindstellar\billing\Order;
 use mindstellar\billing\OrderAccess;
 use mindstellar\billing\OrderActions;
 use mindstellar\billing\OrderLink;
-use mindstellar\billing\OrderStore;
 use mindstellar\billing\Receipts;
 use mindstellar\billing\Returns;
 use mindstellar\container\Container;
@@ -51,7 +50,7 @@ class CWebBillingNonSecure extends BaseModel
         'guest_cancel'   => 'guestCancel',
         'guest_account'  => 'guestAccount',
         'guest_claim'    => 'guestClaim',
-        'return_ask'     => 'returnAsk',
+        'return_request'  => 'returnRequest',
         'return_withdraw' => 'returnWithdraw',
     ];
 
@@ -282,7 +281,7 @@ class CWebBillingNonSecure extends BaseModel
      * The buyer asks to return units: `line[id]` ticks a line, `qty[id]` says how many, plus `reason` and `note`.
      * A refused ask goes back with the reason.
      */
-    private function returnAsk(): void
+    private function returnRequest(): void
     {
         $order = $this->actingOrder();
         $qty   = Params::getParamArray('qty', false, false, false);
@@ -333,18 +332,16 @@ class CWebBillingNonSecure extends BaseModel
             $this->gone();
         }
         osc_csrf_check();
-        $id     = Params::getParamInt('id');
-        $order  = $id > 0 ? OrderStore::find($id) : null;
         $key    = Params::getParamString('key', false, false, false);
-        $access = $order === null ? null : OrderAccess::of($order, (int) osc_logged_user_id(), false, $key);
-        if ($order === null || $access === null || !$access->canAct()) {
+        $access = OrderAccess::resolve(Params::getParamInt('id'), (int) osc_logged_user_id(), $key);
+        if ($access === null) {
             $this->gone();
         }
         if ($access->byLink()) {
-            OrderLink::grant($order, $key);
+            OrderLink::grant($access->order(), $key);
         }
 
-        return $order;
+        return $access->order();
     }
 
     /**
@@ -381,14 +378,14 @@ class CWebBillingNonSecure extends BaseModel
      */
     private function linkedOrder(int $id): ?Order
     {
-        $order = $id > 0 ? OrderStore::find($id) : null;
-        $key   = Params::getParamString('key', false, false, false);
-        if ($order === null || !OrderAccess::of($order, 0, false, $key)->byLink()) {
+        $key    = Params::getParamString('key', false, false, false);
+        $access = OrderAccess::resolve($id, 0, $key);
+        if ($access === null) {
             return null;
         }
-        OrderLink::grant($order, $key);
+        OrderLink::grant($access->order(), $key);
 
-        return $order;
+        return $access->order();
     }
 
     /**

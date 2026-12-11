@@ -138,7 +138,7 @@ $ask = static fn (Order $o, array $qty, string $reason = 'damaged', string $note
 harness_section('an account owner asks');
 $a    = $order($sue);
 $teeA = $line($a, 'Tee');
-$good = $post('return_ask', $a, $ask($a, [$teeA => 2], 'damaged', 'Two torn'), $sue);
+$good = $post('return_request', $a, $ask($a, [$teeA => 2], 'damaged', 'Two torn'), $sue);
 parse_str((string) parse_url($good['headers']['location'] ?? '', PHP_URL_QUERY), $to);
 pin('a good post stores the request and goes to core\'s return page', [302, 1, 'requested', [$teeA => 2], 'Two torn', 'return', (string) $a->getId()], [
     $good['status'], $count($a), $fresh($a)->returns()[0]->state ?? null, $fresh($a)->returns()[0]->lines ?? null, $fresh($a)->returns()[0]->note ?? null, $to['action'] ?? '', $to['id'] ?? '',
@@ -146,29 +146,29 @@ pin('a good post stores the request and goes to core\'s return page', [302, 1, '
 pin('the buyer step names the owner', [['requested', 'buyer', $sue]], array_map(static fn (array $s): array => [$s['state'], $s['by'], $s['id']], $fresh($a)->returns()[0]->steps ?? []));
 $page = $follow($good, $sue);
 check('the page says it was sent and shows the request', str_contains($page, 'Your return request is sent.') && str_contains($page, 'osc-return-status wait') && str_contains($page, '2 × Tee'), substr(strip_tags($page), 0, 400));
-check('with Withdraw and no form while it is open', str_contains($page, 'value="return_withdraw"') && !str_contains($page, 'value="return_ask"'));
+check('with Withdraw and no form while it is open', str_contains($page, 'value="return_withdraw"') && !str_contains($page, 'value="return_request"'));
 
 harness_section('a refused post writes nothing');
 $b    = $order($sue);
 $teeB = $line($b, 'Tee');
-pin('a GET: the 404 page', [404, 0], [$site('/index.php?page=billing&action=return_ask&id=' . $b->getId() . '&line[' . $teeB . ']=1&qty[' . $teeB . ']=1&reason=damaged', [], $cookie($sue))['status'], $count($b)]);
+pin('a GET: the 404 page', [404, 0], [$site('/index.php?page=billing&action=return_request&id=' . $b->getId() . '&line[' . $teeB . ']=1&qty[' . $teeB . ']=1&reason=damaged', [], $cookie($sue))['status'], $count($b)]);
 pin('no CSRF token', 0, (static function () use ($post, $b, $ask, $teeB, $sue, $count): int {
-    $post('return_ask', $b, $ask($b, [$teeB => 1]), $sue, false);
+    $post('return_request', $b, $ask($b, [$teeB => 1]), $sue, false);
 
     return $count($b);
 })());
 $gone = $site('/index.php?page=billing&action=guest_order&id=' . PHP_INT_MAX . '&key=x');
 pin('another user\'s order: the same 404 page', [404, $gone['body'], 0], (static function () use ($post, $b, $ask, $teeB, $ann, $count): array {
-    $got = $post('return_ask', $b, $ask($b, [$teeB => 1]), $ann);
+    $got = $post('return_request', $b, $ask($b, [$teeB => 1]), $ann);
 
     return [$got['status'], $got['body'], $count($b)];
 })());
 pin('signed out with no key: the same', [404, $gone['body'], 0], (static function () use ($post, $b, $ask, $teeB, $count): array {
-    $got = $post('return_ask', $b, $ask($b, [$teeB => 1]), 0);
+    $got = $post('return_request', $b, $ask($b, [$teeB => 1]), 0);
 
     return [$got['status'], $got['body'], $count($b)];
 })());
-$many = $post('return_ask', $b, $ask($b, [$teeB => 4]), $sue);
+$many = $post('return_request', $b, $ask($b, [$teeB => 4]), $sue);
 pin('too many units: back to the form, nothing stored', [302, true, 0], [$many['status'], str_ends_with((string) ($many['headers']['location'] ?? ''), 'return=1#osc-return'), $count($b)]);
 check('with the reason', str_contains($follow($many, $sue), 'At most 3 can be returned'));
 OrderStore::withMeta($b->getId(), static function (array $meta): array {
@@ -176,19 +176,19 @@ OrderStore::withMeta($b->getId(), static function (array $meta): array {
 
     return $meta;
 });
-$late = $post('return_ask', $b, $ask($b, [$teeB => 1]), $sue);
+$late = $post('return_request', $b, $ask($b, [$teeB => 1]), $sue);
 pin('a closed window: nothing stored', [302, 0], [$late['status'], $count($b)]);
 check('the page says why and offers no form', (static function () use ($follow, $late, $sue): bool {
     $body = $follow($late, $sue);
 
-    return str_contains($body, 'The time to ask for a return has passed.') && str_contains($body, 'Returns for this order closed on') && !str_contains($body, 'value="return_ask"');
+    return str_contains($body, 'The time to ask for a return has passed.') && str_contains($body, 'Returns for this order closed on') && !str_contains($body, 'value="return_request"');
 })());
 
 harness_section('a guest asks by the key');
 $g    = $order(0);
 $teeG = $line($g, 'Tee');
 $key  = OrderLink::key($g);
-$byKey = $post('return_ask', $g, $ask($g, [$teeG => 1], 'wrong_item') + ['key' => $key], 0);
+$byKey = $post('return_request', $g, $ask($g, [$teeG => 1], 'wrong_item') + ['key' => $key], 0);
 parse_str((string) parse_url($byKey['headers']['location'] ?? '', PHP_URL_QUERY), $back);
 pin('the key asks and goes back to the order page with a key that opens it', [302, 1, 'guest_order', true], [$byKey['status'], $count($g), $back['action'] ?? '', OrderLink::opens($fresh($g), (string) ($back['key'] ?? ''))]);
 pin('the buyer step has id 0', [['requested', 'buyer', 0]], array_map(static fn (array $s): array => [$s['state'], $s['by'], $s['id']], $fresh($g)->returns()[0]->steps ?? []));
@@ -204,10 +204,10 @@ foreach ([
     'another order\'s key'  => [$h, ['key' => $key]],
     'a claimed order\'s old key' => [$claimed, ['key' => $oldKey]],
 ] as $what => [$target, $extra]) {
-    $got = $post('return_ask', $target, $ask($target, [$line($target, 'Tee') => 1]) + $extra, 0);
+    $got = $post('return_request', $target, $ask($target, [$line($target, 'Tee') => 1]) + $extra, 0);
     pin($what . ': the same 404 page, private, nothing stored', [404, $gone['body'], 'private, no-store', 0], [$got['status'], $got['body'], $got['headers']['cache-control'] ?? '', $count($target)]);
 }
-pin('signed in as someone else with no key: the same', [404, 0], [$post('return_ask', $h, $ask($h, [$teeH => 1]), $sue)['status'], $count($h)]);
+pin('signed in as someone else with no key: the same', [404, 0], [$post('return_request', $h, $ask($h, [$teeH => 1]), $sue)['status'], $count($h)]);
 
 harness_section('withdraw');
 $w = $post('return_withdraw', $a, ['n' => '1'], $sue);
@@ -221,7 +221,7 @@ pin('another order\'s key: the 404 page', [404, 'requested'], [$post('return_wit
 $gw = $post('return_withdraw', $g, ['n' => '1', 'key' => $key], 0);
 pin('the key holder withdraws', [302, 'withdrawn'], [$gw['status'], $fresh($g)->returns()[0]->state ?? null]);
 $c    = $order($sue);
-Returns::request($c, [$line($c, 'Mug') => 1], 'other', '');
+seed_return($c, [$line($c, 'Mug') => 1], 'other', '');
 Returns::accept($fresh($c), 1, 7);
 $cw = $post('return_withdraw', $c, ['n' => '1'], $sue);
 pin('after Accept it is refused', [302, 'accepted'], [$cw['status'], $fresh($c)->returns()[0]->state ?? null]);
@@ -233,7 +233,7 @@ $list   = $site('/index.php?page=billing&action=orders', [], $cookie($sue));
 check('the orders table shows the return state', str_contains($list['body'], 'Return accepted'), substr(strip_tags($list['body']), 0, 300));
 check('and Ask to return for an order that may be returned', str_contains($list['body'], 'action=return&amp;id=' . $fresh1->getId() . '"') && str_contains($list['body'], 'Ask to return'));
 $own = $site('/index.php?page=billing&action=return&id=' . $fresh1->getId(), [], $cookie($sue));
-pin('billing_return opens for the owner with the form', [200, true], [$own['status'], str_contains($own['body'], 'value="return_ask"')]);
+pin('billing_return opens for the owner with the form', [200, true], [$own['status'], str_contains($own['body'], 'value="return_request"')]);
 pin('it is a 404 for another user', 404, $site('/index.php?page=billing&action=return&id=' . $fresh1->getId(), [], $cookie($ann))['status']);
 pin('and for a guest order', 404, $site('/index.php?page=billing&action=return&id=' . $h->getId(), [], $cookie($sue))['status']);
 pin('signed out it asks for a sign-in', [302, true], (static function () use ($site, $fresh1): array {
@@ -243,18 +243,33 @@ pin('signed out it asks for a sign-in', [302, true], (static function () use ($s
 })());
 $hKey  = OrderLink::key($h);
 $plain = $site('/index.php?page=billing&action=guest_order&id=' . $h->getId() . '&key=' . rawurlencode($hKey));
-check('the guest page shows the window and Ask to return, not the form', str_contains($plain['body'], 'You can ask to return items until') && str_contains($plain['body'], 'return=1#osc-return') && !str_contains($plain['body'], 'value="return_ask"'));
+check('the guest page shows the window and Ask to return, not the form', str_contains($plain['body'], 'You can ask to return items until') && str_contains($plain['body'], 'return=1#osc-return') && !str_contains($plain['body'], 'value="return_request"'));
 $form = $site('/index.php?page=billing&action=guest_order&id=' . $h->getId() . '&key=' . rawurlencode($hKey) . '&return=1');
-check('with return=1 it shows the form with the key', str_contains($form['body'], 'value="return_ask"') && str_contains($form['body'], 'name="key" value="' . osc_esc_html($hKey) . '"'));
+check('with return=1 it shows the form with the key', str_contains($form['body'], 'value="return_request"') && str_contains($form['body'], 'name="key" value="' . osc_esc_html($hKey) . '"'));
 $pref = static function (string $value): void {
     osc_set_preference(ReturnPolicy::DAYS_PREF, $value);
     scratchdb_forget_cache();
     osc_reset_preferences();
 };
+$openO = $order($sue);
+seed_return($openO, [$line($openO, 'Tee') => 1], 'damaged', '');
+$openG = $order(0);
+$gKey  = OrderLink::key($openG);
+seed_return($openG, [$line($openG, 'Tee') => 1], 'damaged', '');
 $pref('0');
 $off = $site('/index.php?page=billing&action=guest_order&id=' . $h->getId() . '&key=' . rawurlencode($hKey) . '&return=1');
-check('returns off: no return block at all on the guest page', !str_contains($off['body'], 'class="osc-return') && !str_contains($off['body'], 'class="ret-window"') && !str_contains($off['body'], 'value="return_ask"'));
+check('returns off: no return block at all on the guest page', !str_contains($off['body'], 'class="osc-return') && !str_contains($off['body'], 'class="ret-window"') && !str_contains($off['body'], 'value="return_request"'));
 pin('and billing_return is a 404', 404, $site('/index.php?page=billing&action=return&id=' . $fresh1->getId(), [], $cookie($sue))['status']);
+$openPage = $site('/index.php?page=billing&action=return&id=' . $openO->getId(), [], $cookie($sue));
+pin('returns off with a return still open: its page opens with the status and Withdraw, and no form', [200, true, true, false], [
+    $openPage['status'], str_contains($openPage['body'], 'osc-return-status wait'), str_contains($openPage['body'], 'value="return_withdraw"'), str_contains($openPage['body'], 'value="return_request"'),
+]);
+$offList = $site('/index.php?page=billing&action=orders', [], $cookie($sue))['body'];
+check('the orders table keeps its status and the link to it', str_contains($offList, 'Return asked') && str_contains($offList, 'action=return&amp;id=' . $openO->getId() . '"'));
+$offGuest = $site('/index.php?page=billing&action=guest_order&id=' . $openG->getId() . '&key=' . rawurlencode($gKey))['body'];
+check('the guest page keeps the status with Withdraw and the key', str_contains($offGuest, 'osc-return-status wait') && str_contains($offGuest, 'value="return_withdraw"') && str_contains($offGuest, 'name="key" value="' . osc_esc_html($gKey) . '"'));
+$offW = $post('return_withdraw', $openO, ['n' => '1'], $sue);
+pin('and the buyer can still withdraw it', [302, 'withdrawn'], [$offW['status'], $fresh($openO)->returns()[0]->state ?? null]);
 $pref('14');
 
 harness_section('an admin session alone cannot act as the buyer');
@@ -276,10 +291,9 @@ test_sign_in_admin(0);
 $mine    = $order($sue);
 $guestO  = $order(0);
 $taken   = $order($sue);
-Returns::request($taken, [$line($taken, 'Mug') => 1], 'other', '');
+seed_return($taken, [$line($taken, 'Mug') => 1], 'other', '');
 foreach (['an account order' => $mine, 'a guest order' => $guestO] as $what => $target) {
-    $got = $asAdmin('/index.php', ['page' => 'billing', 'action' => 'return_ask', 'id' => (string) $target->getId()] + $ask($target, [$line($target, 'Tee') => 1]) + $bossCsrf);
-    echo $got["headers"]["location"] ?? "none", "\n";
+    $got = $asAdmin('/index.php', ['page' => 'billing', 'action' => 'return_request', 'id' => (string) $target->getId()] + $ask($target, [$line($target, 'Tee') => 1]) + $bossCsrf);
     pin($what . ': the admin is signed in, gets the 404 page and nothing is stored', ['1', 404, 0], [$got['headers']['x-test-admin'] ?? '', $got['status'], $count($target)]);
 }
 $wd = $asAdmin('/index.php', ['page' => 'billing', 'action' => 'return_withdraw', 'id' => (string) $taken->getId(), 'n' => '1'] + $bossCsrf);
@@ -295,7 +309,7 @@ $keys   = new ApiKeys(new ApiCredential(), new Scopes(), new SystemClock());
 $sueKey = $keys->create('key', 'sue', [Scopes::PUBLIC_READ, 'orders:read', 'orders:write'], KeyOwner::user($sue))->token();
 $web    = $order($sue);
 $api    = $order($sue);
-$post('return_ask', $web, $ask($web, [$line($web, 'Tee') => 2, $line($web, 'Mug') => 1], 'changed_mind', "Too big\nSorry"), $sue);
+$post('return_request', $web, $ask($web, [$line($web, 'Tee') => 2, $line($web, 'Mug') => 1], 'changed_mind', "Too big\nSorry"), $sue);
 api_admin_caller()('POST', 'account/orders/' . $api->getId() . '/returns', ['lines' => [['line_id' => $line($api, 'Tee'), 'qty' => 2], ['line_id' => $line($api, 'Mug'), 'qty' => 1]], 'reason' => 'changed_mind', 'note' => "Too big\nSorry"], $sueKey);
 $shape = static function (Order $o) use ($fresh, $line): array {
     $r = $fresh($o)->returns()[0] ?? null;

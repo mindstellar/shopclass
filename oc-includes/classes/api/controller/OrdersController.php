@@ -212,8 +212,6 @@ final class OrdersController
      */
     private function own(ApiCall $call): Order
     {
-        $order = OrderStore::find($call->intArg());
-
-        return ProblemException::found($order !== null && OrderAccess::of($order, $call->userId(), false)->canAct() ? $order : null, 'order');
+        return ProblemException::found(OrderAccess::resolve($call->intArg(), $call->userId())?->order(), 'order');
     }
 }

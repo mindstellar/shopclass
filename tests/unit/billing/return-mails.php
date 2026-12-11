@@ -16,6 +16,7 @@
 
 require_once __DIR__ . '/../../lib/boot.php';
 require_once __DIR__ . '/../../lib/harness.php';
+require_once __DIR__ . '/../../lib/seeds.php';
 require_once __DIR__ . '/../../lib/api-admin-kit.php';
 require_once __DIR__ . '/../../lib/mail-recorder.php';
 
@@ -82,7 +83,7 @@ $hostile = "Torn <script>alert(1)</script> & \"bad\"\nSecond line";
 
 harness_section('a request tells the shop once');
 $a = $order();
-Returns::request($a, [$line($a, $tee) => 2, $line($a, 'Mug') => 1], 'damaged', $hostile);
+seed_return($a, [$line($a, $tee) => 2, $line($a, 'Mug') => 1], 'damaged', $hostile);
 $sent = $mails();
 pin('one mail, to the shop address', ['owner@shop.test'], array_column($sent, 'to'));
 $body = $sent[0]['body'] ?? '';
@@ -111,7 +112,7 @@ pin('a replayed event sends nothing more', [], $mails());
 
 harness_section('a refusal sends the answer, not the accepted mail');
 $b = $order();
-Returns::request($b, [$line($b, $tee) => 1], 'other', '');
+seed_return($b, [$line($b, $tee) => 1], 'other', '');
 $mails();
 Returns::refuse($fresh($b), 1, "Not <u>ours</u>.\nSorry.", 7);
 $sent = $mails();
@@ -123,7 +124,7 @@ check('no instructions in it', !str_contains($body, 'Keep the receipt'));
 
 harness_section('an accepted return the shop then refuses');
 $c = $order();
-Returns::request($c, [$line($c, $tee) => 1], 'other', '');
+seed_return($c, [$line($c, $tee) => 1], 'other', '');
 Returns::accept($fresh($c), 1, 7);
 $mails();
 Returns::refuse($fresh($c), 1, 'It never came back.', 7);
@@ -132,7 +133,7 @@ check('the buyer gets the refused mail', count($sent) === 1 && str_contains($sen
 
 harness_section('a withdrawn return sends nothing');
 $d = $order();
-Returns::request($d, [$line($d, 'Mug') => 1], 'other', '');
+seed_return($d, [$line($d, 'Mug') => 1], 'other', '');
 $mails();
 Returns::withdraw($fresh($d), 1);
 pin('no mail', [], $mails());
@@ -140,7 +141,7 @@ pin('no job waits', 0, $queued());
 
 harness_section('a guest\'s link opens the order');
 $g = $order(0);
-Returns::request($g, [$line($g, 'Mug') => 1], 'wrong_item', '');
+seed_return($g, [$line($g, 'Mug') => 1], 'wrong_item', '');
 $mails();
 Returns::accept($fresh($g), 1, 7);
 $sent = $mails();
@@ -153,7 +154,7 @@ check('and no other order', !OrderAccess::of($fresh($a), 0, false, $key)->canAct
 
 harness_section('a failed send is queued and sent once');
 $e = $order();
-Returns::request($e, [$line($e, 'Mug') => 1], 'other', '');
+seed_return($e, [$line($e, 'Mug') => 1], 'other', '');
 $mails();
 TestMailer::$down = true;
 Returns::accept($fresh($e), 1, 7);
@@ -167,7 +168,7 @@ pin('a mail for a move that never happened is nothing to send', [true, []], [Rec
 
 harness_section('two senders of one mail');
 $f = $order();
-Returns::request($f, [$line($f, 'Mug') => 1], 'other', '');
+seed_return($f, [$line($f, 'Mug') => 1], 'other', '');
 Returns::accept($fresh($f), 1, 7);
 $mails();
 Billing::refundPart($fresh($f), 0, [], '', false, false);
@@ -189,7 +190,7 @@ $h      = $order();
 $before = $queued();
 try {
     Db::transaction(static function () use ($h, $line): void {
-        Returns::request($h, [$line($h, 'Mug') => 1], 'other', '');
+        seed_return($h, [$line($h, 'Mug') => 1], 'other', '');
         throw new RuntimeException('rolled back');
     });
 } catch (RuntimeException) {
@@ -198,7 +199,7 @@ pin('no mail, no job', [[], 0], [$mails(), $queued() - $before]);
 
 harness_section('a return refund sends the part-refund mail, once, and no return mail');
 $r = $order();
-Returns::request($r, [$line($r, $tee) => 1], 'damaged', '');
+seed_return($r, [$line($r, $tee) => 1], 'damaged', '');
 Returns::accept($fresh($r), 1, 7);
 $mails();
 Returns::refund($fresh($r), 1, 0, [$line($r, $tee) => 1], 'Return 1: damaged', false, false, 7);
@@ -210,15 +211,15 @@ check('not a return mail', !str_contains((string) ($sent[0]['subject'] ?? ''), '
 harness_section('the email_return_* filters change title and body');
 osc_add_filter('email_return_accepted_title', static fn ($t) => 'Hello! ' . $t);
 osc_add_filter('email_return_accepted_description', static fn ($t) => $t . '<p>Filtered tail</p>');
-osc_add_filter('email_return_asked_title_after', static fn ($t) => $t . ' [asked]');
+osc_add_filter('email_return_requested_title_after', static fn ($t) => $t . ' [asked]');
 osc_add_filter('email_return_refused_description_after', static fn ($t) => $t . '<p>After tail</p>');
 $i = $order();
-Returns::request($i, [$line($i, 'Mug') => 1], 'other', '');
+seed_return($i, [$line($i, 'Mug') => 1], 'other', '');
 $asked = $mails();
 Returns::accept($fresh($i), 1, 7);
 $accepted = $mails();
 $j = $order();
-Returns::request($j, [$line($j, 'Mug') => 1], 'other', '');
+seed_return($j, [$line($j, 'Mug') => 1], 'other', '');
 $mails();
 Returns::refuse($fresh($j), 1, 'No.', 7);
 $refused = $mails();

@@ -16,6 +16,7 @@
 
 require_once __DIR__ . '/../../lib/boot.php';
 require_once __DIR__ . '/../../lib/harness.php';
+require_once __DIR__ . '/../../lib/seeds.php';
 require_once __DIR__ . '/../../lib/api-admin-kit.php';
 require_once __DIR__ . '/../../lib/mail-recorder.php';
 
@@ -27,7 +28,6 @@ use mindstellar\billing\OrderLineStore;
 use mindstellar\billing\OrderStore;
 use mindstellar\billing\Receipts;
 use mindstellar\billing\ReturnPolicy;
-use mindstellar\billing\Returns;
 use mindstellar\billing\Shipments;
 
 $admin = api_admin_boot('osc_billing_return_policy');
@@ -145,7 +145,7 @@ check('and it says why', $policy($d, $day('2026-04-18 08:00:00'))->why() !== '')
 
 harness_section('one open return, and ten in all');
 $o = $shipped($order());
-Returns::request($o, [$line($o, 'Tee') => 1], 'damaged', '');
+seed_return($o, [$line($o, 'Tee') => 1], 'damaged', '');
 check('an open return blocks another', !$policy($fresh($o))->allowed());
 $ten = $shipped($order());
 OrderStore::withMeta($ten->getId(), static function (array $meta): array {

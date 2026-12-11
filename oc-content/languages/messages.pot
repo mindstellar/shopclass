@@ -13,10 +13,6 @@ msgstr ""
 msgid "\"%1$s\" extends this theme. Delete it first, or switch it to "
 msgstr ""
 
-#: oc-includes/osclass/gui/billing/parts/return-status.php
-msgid "%1$d × %2$s"
-msgstr ""
-
 #: oc-includes/osclass/gui/account/parts/item-row.php
 msgid "%1$s (%2$d credit)"
 msgid_plural "%1$s (%2$d credits)"
@@ -42,6 +38,7 @@ msgid "%1$s should look like %2$s."
 msgstr ""
 
 #: oc-includes/osclass/gui/billing/parts/return-status.php
+#. %1$s: the units asked, such as "2 × Tee", %2$s: the reason
 msgid "%1$s · %2$s. We will reply by e-mail."
 msgstr ""
 
@@ -193,6 +190,7 @@ msgid "%s currencies have been deleted"
 msgstr ""
 
 #: oc-includes/osclass/gui/billing/parts/return-form.php
+#. %s: the price of one unit
 msgid "%s each"
 msgstr ""
 
@@ -1764,7 +1762,6 @@ msgid "It appears on your public profile and in the address of your listings."
 msgstr ""
 
 #: oc-includes/osclass/gui/billing/guest-order-content.php
-#: oc-includes/osclass/gui/billing/parts/return-status.php
 msgid "Item"
 msgstr ""
 
@@ -3146,12 +3143,12 @@ msgstr ""
 msgid "Return %1$d of order #%2$d is refused. The buyer is told why."
 msgstr ""
 
-#: oc-includes/osclass/gui/billing/parts/order-list.php
+#: oc-includes/classes/billing/ReturnRequest.php
 #: oc-includes/osclass/gui/billing/parts/return-status.php
 msgid "Return accepted"
 msgstr ""
 
-#: oc-includes/osclass/gui/billing/parts/order-list.php
+#: oc-includes/classes/billing/ReturnRequest.php
 msgid "Return asked"
 msgstr ""
 
@@ -3163,13 +3160,17 @@ msgstr ""
 msgid "Return items"
 msgstr ""
 
-#: oc-includes/osclass/gui/billing/parts/order-list.php
+#: oc-includes/classes/billing/ReturnRequest.php
 #: oc-includes/osclass/gui/billing/parts/return-status.php
 msgid "Return not accepted"
 msgstr ""
 
-#: oc-includes/osclass/gui/billing/parts/order-list.php
+#: oc-includes/classes/billing/ReturnRequest.php
 msgid "Return refunded"
+msgstr ""
+
+#: oc-includes/classes/billing/ReturnRequest.php
+msgid "Return withdrawn"
 msgstr ""
 
 #: oc-includes/osclass/gui/billing/guest-order-content.php
@@ -5366,12 +5367,16 @@ msgid "You can ask to return items until %s."
 msgstr ""
 
 #: oc-includes/osclass/gui/billing/parts/return-form.php
-msgid "You can ask until %1$s, %2$d days after delivery."
-msgstr ""
+msgid "You can ask until %1$s, %2$d day after delivery."
+msgid_plural "You can ask until %1$s, %2$d days after delivery."
+msgstr[0] ""
+msgstr[1] ""
 
 #: oc-includes/osclass/gui/billing/parts/return-form.php
-msgid "You can ask until %1$s, %2$d days after it was sent."
-msgstr ""
+msgid "You can ask until %1$s, %2$d day after it was sent."
+msgid_plural "You can ask until %1$s, %2$d days after it was sent."
+msgstr[0] ""
+msgstr[1] ""
 
 #: oc-includes/classes/user/AddressBook.php
 msgid "You can keep up to %d addresses. Delete one first."
@@ -5879,6 +5884,7 @@ msgid "not published"
 msgstr ""
 
 #: oc-includes/osclass/gui/billing/parts/return-form.php
+#. after the how-many list; %d: the most units that can be returned
 msgid "of %d"
 msgstr ""
 

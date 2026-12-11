@@ -407,6 +407,17 @@ final class Order
     }
 
     /**
+     * The newest return, open or closed, or null. An open return is always the newest, as no other
+     * can be asked while it is open.
+     */
+    public function newestReturn(): ?ReturnRequest
+    {
+        $returns = $this->returns();
+
+        return $returns === array() ? null : $returns[count($returns) - 1];
+    }
+
+    /**
      * Return number $n of this order, or null.
      */
     public function returnNumber(int $n): ?ReturnRequest

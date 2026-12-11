@@ -16,6 +16,7 @@
 
 require_once __DIR__ . '/../../lib/boot.php';
 require_once __DIR__ . '/../../lib/harness.php';
+require_once __DIR__ . '/../../lib/seeds.php';
 require_once __DIR__ . '/../../lib/api-doubles.php';
 require_once __DIR__ . '/../../lib/api-admin-kit.php';
 
@@ -109,7 +110,7 @@ $mug  = $line($a, 'Mug');
 $note = 'Secret note text';
 
 harness_section('nobody subscribed');
-Returns::request($a, [$tee => 2], 'damaged', $note);
+seed_return($a, [$tee => 2], 'damaged', $note);
 pin('a request queues nothing', 0, count($jobs()));
 Returns::withdraw($fresh($a), 1);
 
@@ -118,7 +119,7 @@ harness_section('a request');
 WebhookServices::reset();
 $b = $order();
 $clearJobs();
-Returns::request($b, [$line($b, 'Tee') => 2, $line($b, 'Mug') => 1], 'damaged', $note);
+seed_return($b, [$line($b, 'Tee') => 2, $line($b, 'Mug') => 1], 'damaged', $note);
 $rows = $jobs();
 pin('one job', 1, count($rows));
 $body = $data($rows[0]);
@@ -149,7 +150,7 @@ foreach ([
 ] as $name => $move) {
     if ($name === 'refuse') {
         $b = $order();
-        Returns::request($b, [$line($b, 'Mug') => 1], 'other', '');
+        seed_return($b, [$line($b, 'Mug') => 1], 'other', '');
     }
     $clearJobs();
     $move();
@@ -161,12 +162,12 @@ foreach ([
     pin('no answer in the job', false, str_contains((string) $rows[0]['s_payload'], 'Secret answer'));
 }
 $c = $order();
-Returns::request($c, [$line($c, 'Tee') => 1], 'other', '');
+seed_return($c, [$line($c, 'Tee') => 1], 'other', '');
 $clearJobs();
 Returns::withdraw($fresh($c), 1);
 pin('a withdrawn return is decided too', ['withdrawn'], array_map(static fn (array $r): string => $data($r)['data']['return']['state'], $jobs()));
 $d = $order();
-Returns::request($d, [$line($d, 'Tee') => 1], 'other', '');
+seed_return($d, [$line($d, 'Tee') => 1], 'other', '');
 Returns::accept($fresh($d), 1, 7);
 $clearJobs();
 Returns::refund($fresh($d), 1, 0, [$line($d, 'Tee') => 1], 'Return 1', false, false, 7);
@@ -177,7 +178,7 @@ $e = $order();
 $clearJobs();
 $inside = null;
 Db::transaction(static function () use ($e, $line, $jobs, &$inside): void {
-    Returns::request($e, [$line($e, 'Tee') => 1], 'other', '');
+    seed_return($e, [$line($e, 'Tee') => 1], 'other', '');
     $inside = count($jobs());
 });
 pin('nothing queued inside the transaction, one after', [0, 1], [$inside, count($jobs())]);
@@ -185,7 +186,7 @@ $f = $order();
 $clearJobs();
 try {
     Db::transaction(static function () use ($f, $line): void {
-        Returns::request($f, [$line($f, 'Tee') => 1], 'other', '');
+        seed_return($f, [$line($f, 'Tee') => 1], 'other', '');
         throw new RuntimeException('rolled back');
     });
 } catch (RuntimeException) {
@@ -197,7 +198,7 @@ $manager->update($ep->id(), null, ['order.return_updated'], null, null);
 WebhookServices::reset();
 $g = $order();
 $clearJobs();
-Returns::request($g, [$line($g, 'Tee') => 1], 'other', '');
+seed_return($g, [$line($g, 'Tee') => 1], 'other', '');
 pin('a request is not sent to it', 0, count($jobs()));
 Returns::accept($fresh($g), 1, 7);
 pin('a decision is', 1, count($jobs()));

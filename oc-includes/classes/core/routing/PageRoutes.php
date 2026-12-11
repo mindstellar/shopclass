@@ -56,7 +56,7 @@ final class PageRoutes
                     'guest_cancel'   => 'CWebBillingNonSecure',
                     'guest_account'  => 'CWebBillingNonSecure',
                     'guest_claim'    => 'CWebBillingNonSecure',
-                    'return_ask'     => 'CWebBillingNonSecure',
+                    'return_request'  => 'CWebBillingNonSecure',
                     'return_withdraw' => 'CWebBillingNonSecure',
                 ),
             ),

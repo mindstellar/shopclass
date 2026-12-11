@@ -34,18 +34,9 @@ $returnTitles = array();
 foreach (OrderLineStore::ofOrder($returnOrder->getId()) as $returnLine) {
     $returnTitles[(int) $returnLine['id']] = (string) $returnLine['title'];
 }
-$returnWhat = array();
-foreach ($return->lines as $returnLineId => $returnQty) {
-    $returnWhat[] = sprintf(_m('%1$d × %2$s'), $returnQty, $returnTitles[$returnLineId] ?? _m('Item'));
-}
-$returnWhat  = implode(', ', $returnWhat);
+$returnWhat  = $return->summary($returnTitles);
 $returnMoney = static fn (int $micros, string $code): string => CurrencyService::make()->money($micros, $code, false, true);
-$returnKind  = array(
-    ReturnRequest::REQUESTED => 'wait',
-    ReturnRequest::ACCEPTED  => 'ok',
-    ReturnRequest::REFUSED   => 'no',
-    ReturnRequest::REFUNDED  => 'done',
-)[$return->state] ?? 'wait';
+$returnKind  = ReturnRequest::shopperTone($return->state);
 $returnIcon = array(
     'wait' => '<path d="M9 14 4 9l5-5"/><path d="M4 9h10a6 6 0 0 1 0 12h-3"/>',
     'ok'   => '<path d="m5 12 5 5 9-10"/>',
@@ -57,7 +48,7 @@ $returnIcon = array(
     <svg class="ico" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><?php echo $returnIcon; ?></svg>
     <?php if ($return->state === ReturnRequest::REQUESTED) { ?>
         <b><?php echo osc_esc_html(sprintf(_m('Return asked on %s'), ReturnView::date($return->askedAt()))); ?></b>
-        <p><?php echo osc_esc_html(sprintf(_m('%1$s · %2$s. We will reply by e-mail.'), $returnWhat, $return->reasonLabel())); ?></p>
+        <p><?php echo osc_esc_html(sprintf(/* translators: %1$s: the units asked, such as "2 × Tee", %2$s: the reason */ _m('%1$s · %2$s. We will reply by e-mail.'), $returnWhat, $return->reasonLabel())); ?></p>
         <?php if ($return->note !== '') { ?>
             <p class="note"><?php echo osc_esc_html($return->note); ?></p>
         <?php } ?>

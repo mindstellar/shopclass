@@ -268,7 +268,7 @@ final class OrderSerializer
 
             return $out;
         };
-        if (!ReturnPolicy::enabled()) {
+        if (!ReturnPolicy::shown($order)) {
             return array('return_policy' => array('allowed' => false, 'until' => null, 'lines' => array()), 'returns' => array());
         }
         $policy = ReturnPolicy::of($order, $docs);

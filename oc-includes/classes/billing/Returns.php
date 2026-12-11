@@ -41,31 +41,15 @@ final class Returns
     }
 
     /**
-     * The buyer asks to return units of an order that ReturnPolicy allows.
+     * The buyer asks to return units of an order that ReturnPolicy allows, as the web form and the
+     * API post it: `lines` [{line_id, qty}], `reason`, `note`. Pointers name the posted line's place,
+     * and a line named twice is refused.
      *
-     * @param array<int|string,int|string> $lines Order line id => units
+     * @param array<mixed> $input
      *
      * @throws InvalidException at `/lines`, `/lines/<i>/line_id`, `/lines/<i>/qty`, `/reason` or `/note`
      * @throws ConflictException `open` when a return is open, `not_allowed` when the policy refuses
      * @throws NotFoundException when the order is gone
-     */
-    public static function request(Order $order, array $lines, string $reason, string $note): ReturnRequest
-    {
-        $rows = array();
-        foreach ($lines as $lineId => $qty) {
-            $rows[] = array('line_id' => $lineId, 'qty' => $qty);
-        }
-
-        return self::ask($order, $rows, $reason, $note);
-    }
-
-    /**
-     * The buyer's ask as the web form and the API post it: `lines` [{line_id, qty}], `reason`, `note`.
-     * Pointers name the posted line's place, and a line named twice is refused.
-     *
-     * @param array<mixed> $input
-     *
-     * @throws InvalidException|ConflictException|NotFoundException as request()
      */
     public static function requestFrom(Order $order, array $input): ReturnRequest
     {
@@ -164,13 +148,18 @@ final class Returns
                         return CallbackResult::ignored(__('Only the units of this return can be refunded with it'));
                     }
                 }
+                // In the note's transaction the return must still be accepted, or a throw stores no note.
                 $onNote = static function (Document $note) use ($orderId, $n, $adminId): void {
-                    self::save($orderId, $n, static fn (Order $o, ?ReturnRequest $before): array => self::step(
-                        array('document_id' => $note->id) + ($before?->toArray() ?? array()),
-                        ReturnRequest::REFUNDED,
-                        OrderHistory::BY_ADMIN,
-                        $adminId
-                    ));
+                    self::save($orderId, $n, static function (Order $o, ?ReturnRequest $before) use ($note, $adminId): array {
+                        if ($before?->state === ReturnRequest::REFUNDED && $before->documentId === $note->id) {
+                            return $before->toArray();
+                        }
+                        if ($before === null || $before->state !== ReturnRequest::ACCEPTED) {
+                            throw new ConflictException(self::conflict('refund', (string) $before?->state), 'state');
+                        }
+
+                        return self::step(array('document_id' => $note->id) + $before->toArray(), ReturnRequest::REFUNDED, OrderHistory::BY_ADMIN, $adminId);
+                    });
                 };
 
                 return Billing::refundPart($fresh, $amount, $lines, $reason, $restock, $viaGateway, $onNote);
@@ -182,19 +171,23 @@ final class Returns
     /**
      * What refunding $return would make, drawn by the same composer as the credit note: the draft
      * for its units, capped at the $left still refundable, and the delivery that stays unrefunded.
+     * `failed` is true when the composer threw, which a DocumentComposing listener may do with any
+     * error; the error is logged and the admin is told the preview is unavailable.
      *
-     * @return array{draft:array<string,mixed>|null,amount:int,shipping:int}
+     * @return array{draft:array<string,mixed>|null,amount:int,shipping:int,failed:bool}
      */
     public static function refundPreview(Order $order, ReturnRequest $return, int $left): array
     {
         $id     = $order->getId();
         $draft  = null;
+        $failed = false;
         $amount = min($left, (int) Invoices::linesAmount($id, $return->lines));
         if ($amount > 0) {
             try {
                 $draft = Invoices::partDraft($order, $amount, $return->lines, '', array());
             } catch (Throwable $e) {
-                error_log(sprintf('Billing: the return draft of order #%d threw %s', $id, get_class($e)));
+                $failed = true;
+                error_log(sprintf('Billing: the return draft of order #%d threw %s: %s', $id, get_class($e), $e->getMessage()));
             }
         }
         $shipping = 0;
@@ -204,7 +197,7 @@ final class Returns
             }
         }
 
-        return array('draft' => $draft, 'amount' => $draft === null ? 0 : (int) $draft['amount'], 'shipping' => $shipping);
+        return array('draft' => $draft, 'amount' => $draft === null ? 0 : (int) $draft['amount'], 'shipping' => $shipping, 'failed' => $failed);
     }
 
     /**
@@ -360,6 +353,11 @@ final class Returns
             }
             $before = $at === null ? null : ReturnRequest::fromArray($list[$at]);
             $after  = ReturnRequest::fromArray($change($order, $before, $list));
+            if ($before !== null && $before->toArray() === $after->toArray()) {
+                $saved = $after;
+
+                return $meta;
+            }
             if ($at === null) {
                 $list[] = $after->toArray();
             } else {

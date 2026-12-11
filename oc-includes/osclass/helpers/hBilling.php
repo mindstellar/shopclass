@@ -932,8 +932,8 @@ function osc_billing_guest_account_offer(int $orderId): void
 /**
  * Print core's return status block for an order: the newest return asked, accepted with the shop's
  * instructions, refused with the shop's answer, or refunded with its credit note, and Withdraw while
- * the shop has not answered. Prints nothing unless returns are on and the visitor owns the order or
- * holds its key (the `key` parameter).
+ * the shop has not answered. Prints nothing unless returns are on, or that return is still open, and
+ * the visitor owns the order or holds its key (the `key` parameter).
  *
  * @param int $orderId
  *
@@ -942,11 +942,15 @@ function osc_billing_guest_account_offer(int $orderId): void
  */
 function osc_billing_return_status(int $orderId): void
 {
-    $returnOrder = \mindstellar\billing\ReturnView::order($orderId);
-    $returns     = $returnOrder?->returns() ?? array();
-    $return      = $returns === array() ? null : $returns[count($returns) - 1];
-    if ($returnOrder === null || $return === null || $return->state === \mindstellar\billing\ReturnRequest::WITHDRAWN) {
+    $returnKey    = Params::getParamString('key', false, false, false);
+    $returnAccess = \mindstellar\billing\OrderAccess::resolve($orderId, (int) osc_logged_user_id(), $returnKey);
+    $returnOrder  = $returnAccess?->order();
+    $return       = $returnOrder?->newestReturn();
+    if ($returnOrder === null || $return === null || $return->state === \mindstellar\billing\ReturnRequest::WITHDRAWN || !\mindstellar\billing\ReturnPolicy::shown($returnOrder)) {
         return;
+    }
+    if ($returnAccess->byLink()) {
+        \mindstellar\billing\OrderLink::grant($returnOrder, $returnKey);
     }
     require ABS_PATH . 'oc-includes/osclass/gui/billing/parts/return-status.php';
 }
@@ -963,10 +967,15 @@ function osc_billing_return_status(int $orderId): void
  */
 function osc_billing_return_form(int $orderId): void
 {
-    $returnOrder = \mindstellar\billing\ReturnView::order($orderId);
-    $policy      = $returnOrder === null ? null : \mindstellar\billing\ReturnPolicy::of($returnOrder);
+    $returnKey    = Params::getParamString('key', false, false, false);
+    $returnAccess = \mindstellar\billing\OrderAccess::resolve($orderId, (int) osc_logged_user_id(), $returnKey);
+    $returnOrder  = $returnAccess?->order();
+    $policy       = $returnOrder === null ? null : \mindstellar\billing\ReturnPolicy::of($returnOrder);
     if ($returnOrder === null || $policy === null || !$policy->allowed()) {
         return;
+    }
+    if ($returnAccess->byLink()) {
+        \mindstellar\billing\OrderLink::grant($returnOrder, $returnKey);
     }
     require ABS_PATH . 'oc-includes/osclass/gui/billing/parts/return-form.php';
 }

@@ -19,6 +19,7 @@
 
 require_once __DIR__ . '/../../lib/boot.php';
 require_once __DIR__ . '/../../lib/harness.php';
+require_once __DIR__ . '/../../lib/seeds.php';
 require_once __DIR__ . '/../../lib/api-admin-kit.php';
 require_once __DIR__ . '/../../lib/mail-recorder.php';
 
@@ -27,6 +28,7 @@ use mindstellar\billing\CallbackResult;
 use mindstellar\billing\CheckoutIntent;
 use mindstellar\billing\Document;
 use mindstellar\billing\DocumentStore;
+use mindstellar\billing\event\DocumentComposing;
 use mindstellar\billing\event\DocumentIssued;
 use mindstellar\billing\event\ReturnDecided;
 use mindstellar\billing\Order;
@@ -165,7 +167,7 @@ $asked = static function (array $units, string $gateway = 'offline', bool $accep
     foreach ($units as $title => $qty) {
         $lines[$line($o, $title)] = $qty;
     }
-    Returns::request($o, $lines, 'damaged', $note);
+    seed_return($o, $lines, 'damaged', $note);
     if ($accept) {
         Returns::accept($fresh($o), 1, 7);
     }
@@ -310,12 +312,29 @@ $e       = $order();
 Billing::refundPart($e, $m(5.5), [], 'Delivery', false, false);
 Billing::refundPart($fresh($e), 0, [$line($e, 'Mug') => 1], 'Mug', false, false);
 Billing::refundPart($fresh($e), 0, [$line($e, 'Tee') => 2], 'Tees', false, false);
-Returns::request($fresh($e), [$line($e, 'Tee') => 1], 'other', '');
+seed_return($fresh($e), [$line($e, 'Tee') => 1], 'other', '');
 Returns::accept($fresh($e), 1, 7);
 $r = Returns::refund($fresh($e), 1, 0, [$line($e, 'Tee') => 1], 'Return 1', false, false, 7);
 pin('refunded, the order closes, the hook ran once', [CallbackResult::OUTCOME_REFUNDED, Order::STATUS_REFUNDED, 1], [$r->getOutcome(), $fresh($e)->getStatus(), $refunds]);
 pin('the notes reach the paid amount', $m(44), DocumentStore::refundedTotal($e->getId()));
 pin('the return names the last note', $notes($e)[3]->id ?? -1, $ret($e)?->documentId);
+
+harness_section('the note is stored only while the return is still accepted');
+$moved = $asked(['Tee' => 1]);
+$flip  = static function (DocumentComposing $e) use ($moved): void {
+    if ($e->order()->getId() !== $moved->getId() || $e->type() !== Document::CREDIT_NOTE) {
+        return;
+    }
+    OrderStore::withMeta($moved->getId(), static function (array $meta): array {
+        $meta[OrderStore::RETURNS][0]['state'] = 'refused';
+
+        return $meta;
+    });
+};
+CoreServices::dispatcher()->listen(DocumentComposing::class, $flip);
+$r = Returns::refund($fresh($moved), 1, 0, [], 'Return 1', false, false, 7);
+CoreServices::dispatcher()->remove(DocumentComposing::class, $flip);
+pin('a return refused between the check and the note: no note, the return stays refused', [CallbackResult::OUTCOME_IGNORED, 0, 'refused'], [$r->getOutcome(), count($notes($moved)), $ret($moved)?->state]);
 
 if (!defined('MODELS_RUNNER')) {
     exit(harness_result());

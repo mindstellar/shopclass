@@ -66,10 +66,9 @@ foreach ($details['lines'] as $line) {
 $phone    = trim((string) ($order->fulfilment()['address']['phone'] ?? ''));
 $delivery = array_values(array_filter($details['address'], static fn (string $part): bool => $part !== $phone));
 $checkoutHtml = (string) __get('checkoutHtml');
-$returnRule   = ReturnPolicy::enabled() ? ReturnPolicy::of($order, $documents) : null;
+$returnRule   = ReturnPolicy::shown($order) ? ReturnPolicy::of($order, $documents) : null;
 $returnClosed = $returnRule !== null && !$returnRule->allowed() && $returnRule->until() !== null && time() > $returnRule->until();
-$returnAll    = $order->returns();
-$returnShown  = $returnAll !== [] && $returnAll[count($returnAll) - 1]->state !== ReturnRequest::WITHDRAWN;
+$returnShown  = !in_array($order->newestReturn()?->state, [null, ReturnRequest::WITHDRAWN], true);
 /** A pay or cancel post from this page: the order, its key and a CSRF token. */
 $post = static function (string $action, string $label, string $class) use ($order, $key): void {
     ?>

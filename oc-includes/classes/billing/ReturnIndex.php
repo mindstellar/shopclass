@@ -56,7 +56,7 @@ final class ReturnIndex
 
     /**
      * Returns for the admin list, newest asked first. A row whose order no longer holds that return
-     * is deleted when seen, since nothing else would ever remove it.
+     * is left out; prune() deletes it.
      *
      * @param string $show One of SHOW: open, requested (waiting for the shop), accepted, all
      *
@@ -67,31 +67,29 @@ final class ReturnIndex
         if (!in_array($show, self::SHOW, true)) {
             return array();
         }
-        $kv     = new KeyValue();
-        $groups = $show === 'all' ? array(self::OPEN_GROUP, self::DONE_GROUP) : array(self::OPEN_GROUP);
-        $rows   = array();
-        foreach ($groups as $group) {
-            foreach ($kv->group($group) as $key => $row) {
-                $rows[] = array($group, (string) $key, $row);
-            }
-        }
-        $orders = OrderStore::findMany(array_map(static fn (array $r): int => (int) $r[1], $rows));
-        $out    = array();
-        foreach ($rows as [$group, $key, $row]) {
-            $value  = json_decode((string) $row['value'], true);
-            $order  = $orders[(int) $key] ?? null;
-            $return = $order?->returnNumber((int) (is_array($value) ? ($value['n'] ?? 0) : 0));
-            if ($return === null || $return->isOpen() !== ($group === self::OPEN_GROUP)) {
-                $kv->delete($group, $key, $row['state'], $row['value']);
-                continue;
-            }
-            if (!in_array($show, ReturnRequest::OPEN, true) || $return->state === $show) {
-                $out[] = array('order' => $order, 'return' => $return);
+        $out = array();
+        foreach (self::rows($show === 'all' ? array(self::OPEN_GROUP, self::DONE_GROUP) : array(self::OPEN_GROUP)) as $row) {
+            if ($row['return'] !== null && (!in_array($show, ReturnRequest::OPEN, true) || $row['return']->state === $show)) {
+                $out[] = array('order' => $row['order'], 'return' => $row['return']);
             }
         }
         usort($out, static fn (array $a, array $b): int => array($b['return']->askedAt(), $b['order']->getId()) <=> array($a['return']->askedAt(), $a['order']->getId()));
 
         return array_slice($out, 0, max(1, $limit));
+    }
+
+    /**
+     * Delete the rows whose order no longer holds that return in that group, as when the order was
+     * deleted; nothing else would ever remove them.
+     */
+    public static function prune(): void
+    {
+        $kv = new KeyValue();
+        foreach (self::rows(array(self::OPEN_GROUP, self::DONE_GROUP)) as $row) {
+            if ($row['return'] === null) {
+                $kv->delete($row['group'], $row['key'], $row['state'], $row['value']);
+            }
+        }
     }
 
     /**
@@ -120,5 +118,33 @@ final class ReturnIndex
         $kv = new KeyValue();
 
         return $kv->group(self::OPEN_GROUP) !== array() || $kv->group(self::DONE_GROUP) !== array();
+    }
+
+    /**
+     * The rows of $groups with their order and return; the return is null when the order no longer
+     * holds it in that group.
+     *
+     * @param string[] $groups
+     *
+     * @return list<array{group:string,key:string,state:string|null,value:string|null,order:Order|null,return:ReturnRequest|null}>
+     */
+    private static function rows(array $groups): array
+    {
+        $kv   = new KeyValue();
+        $rows = array();
+        foreach ($groups as $group) {
+            foreach ($kv->group($group) as $key => $row) {
+                $rows[] = array('group' => $group, 'key' => (string) $key, 'state' => $row['state'], 'value' => $row['value']);
+            }
+        }
+        $orders = OrderStore::findMany(array_map(static fn (array $r): int => (int) $r['key'], $rows));
+        foreach ($rows as $i => $row) {
+            $value  = json_decode((string) $row['value'], true);
+            $order  = $orders[(int) $row['key']] ?? null;
+            $return = $order?->returnNumber((int) (is_array($value) ? ($value['n'] ?? 0) : 0));
+            $rows[$i] += array('order' => $order, 'return' => $return !== null && $return->isOpen() === ($row['group'] === self::OPEN_GROUP) ? $return : null);
+        }
+
+        return $rows;
     }
 }

@@ -81,7 +81,7 @@ the site is busy and moderate from the admin lists instead.
 
 ## Order e-mails
 
-A shop sends the buyer nine mails. Each goes once per order, except one per parcel, and a failed send is tried again later.
+A shop sends the buyer ten mails. Each goes once per order, except one per parcel and one per part refund, and a failed send is tried again later.
 
 - **Order received**: a bank transfer or cash on delivery order was placed. You get a new-order mail too.
 - **Order confirmation and receipt**: the order was paid. Turn it off with the **Receipt e-mail** setting under Billing.
@@ -89,11 +89,14 @@ A shop sends the buyer nine mails. Each goes once per order, except one per parc
 - **Shipped**: the last item went, with the carrier and tracking link.
 - **Delivered**: with a "Rate it" link for each product.
 - **Cancelled**: an unpaid order was cancelled.
+- **Part refunded**: the amount and the credit note link.
 - **Refunded**: the amount and how long it takes to show up.
 - **Return accepted**: the items and your return instructions.
 - **Return refused**: your answer.
 
 You get a **Return asked** mail when a buyer asks to return items. Withdrawing sends none. A return refund sends the part refund mail, not a second one.
+
+Besides the order words, the three return mails can use `{RETURN_LINES}` (the items, as a list), `{RETURN_REASON}`, `{RETURN_NOTE}` (the buyer's note), `{RETURN_INSTRUCTIONS}` (your return instructions) and `{RETURN_ANSWER}` (your answer to a refused return). The note, instructions and answer are plain text: they are escaped and keep their line breaks.
 
 ## New-message e-mail
 

@@ -38,14 +38,16 @@ $returnUntil = ReturnView::date((int) $policy->until());
 <form class="osc-return nocsrf" id="osc-return" method="post" action="<?php echo osc_esc_html(osc_base_url(true)); ?>" aria-labelledby="osc-return-h">
     <?php echo osc_csrf_token_form(); ?>
     <input type="hidden" name="page" value="billing">
-    <input type="hidden" name="action" value="return_ask">
+    <input type="hidden" name="action" value="return_request">
     <input type="hidden" name="id" value="<?php echo (int) $returnOrder->getId(); ?>">
     <?php if ($returnKey !== '') { ?>
         <input type="hidden" name="key" value="<?php echo osc_esc_html($returnKey); ?>">
     <?php } ?>
     <h3 id="osc-return-h"><?php echo osc_esc_html(_m('Ask to return')); ?></h3>
     <p><?php echo osc_esc_html(sprintf(
-        $returnOrder->getStatus() === Order::STATUS_DELIVERED ? _m('You can ask until %1$s, %2$d days after delivery.') : _m('You can ask until %1$s, %2$d days after it was sent.'),
+        $returnOrder->getStatus() === Order::STATUS_DELIVERED
+            ? /* translators: %1$s: the last day to ask, %2$d: the shop's return days */ _mn('You can ask until %1$s, %2$d day after delivery.', 'You can ask until %1$s, %2$d days after delivery.', ReturnPolicy::days())
+            : /* translators: %1$s: the last day to ask, %2$d: the shop's return days */ _mn('You can ask until %1$s, %2$d day after it was sent.', 'You can ask until %1$s, %2$d days after it was sent.', ReturnPolicy::days()),
         $returnUntil,
         ReturnPolicy::days()
     )); ?></p>
@@ -56,7 +58,7 @@ $returnUntil = ReturnView::date((int) $policy->until());
             $returnMax  = $returnLeft[$returnId];
             $returnOpts = is_array($returnLine['options'] ?? null) ? implode(' · ', array_map('strval', $returnLine['options'])) : '';
             $returnUnit = $returnMoney->money((int) $returnLine['unit'], $returnOrder->getCurrency(), false, true);
-            $returnUnit = (int) $returnLine['qty'] > 1 ? sprintf(_m('%s each'), $returnUnit) : $returnUnit; ?>
+            $returnUnit = (int) $returnLine['qty'] > 1 ? sprintf(/* translators: %s: the price of one unit */ _m('%s each'), $returnUnit) : $returnUnit; ?>
             <label class="ret-line">
                 <input type="checkbox" name="line[<?php echo $returnId; ?>]" value="1"<?php echo count($returnRows) === 1 ? ' checked' : ''; ?>>
                 <span><?php echo osc_esc_html((string) $returnLine['title']); ?><small><?php echo osc_esc_html(trim($returnOpts . ($returnOpts === '' ? '' : ' · ') . $returnUnit)); ?></small></span>
@@ -64,7 +66,7 @@ $returnUntil = ReturnView::date((int) $policy->until());
                     <?php for ($returnN = 1; $returnN <= $returnMax; $returnN++) { ?>
                         <option value="<?php echo $returnN; ?>"><?php echo $returnN; ?></option>
                     <?php } ?>
-                </select> <?php echo osc_esc_html(sprintf(_m('of %d'), $returnMax)); ?></span>
+                </select> <?php echo osc_esc_html(sprintf(/* translators: after the how-many list; %d: the most units that can be returned */ _m('of %d'), $returnMax)); ?></span>
             </label>
         <?php } ?>
     </fieldset>
@@ -86,4 +88,4 @@ $returnUntil = ReturnView::date((int) $policy->until());
         <p><?php echo osc_esc_html(_m('The shop replies by e-mail. If it accepts, you get the items\' price and tax back. Delivery is not refunded.')); ?></p>
     </div>
 </form>
-<?php ReturnView::script(); ?>
+<script src="<?php echo osc_esc_html(osc_asset_url_versioned(osc_assets_url('osclass/return-form.js'))); ?>" defer></script>

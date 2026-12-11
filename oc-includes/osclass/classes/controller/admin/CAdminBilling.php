@@ -59,6 +59,39 @@ class CAdminBilling extends AdminSecBaseModel
     /** Rows per page across the section. */
     private const PER_PAGE = 25;
 
+    /** Action => the method that answers it; any other action lists the orders. */
+    private const ACTIONS = array(
+        'order'                   => 'orderView',
+        'receipt'                 => 'receiptView',
+        'order_paid'              => 'orderPaidPost',
+        'order_link'              => 'orderLinkPost',
+        'order_ship'              => 'orderShipPost',
+        'order_processing'        => 'orderProcessingPost',
+        'order_shipment'          => 'orderShipmentPost',
+        'order_shipment_tracking' => 'orderShipmentTrackingPost',
+        'order_packed'            => 'orderPackedPost',
+        'order_tracking'          => 'orderTrackingPost',
+        'order_delivered'         => 'orderDeliveredPost',
+        'order_cancel'            => 'orderCancelPost',
+        'order_refund'            => 'orderRefundPost',
+        'order_refund_gateway'    => 'orderRefundGatewayPost',
+        'order_refund_part'       => 'orderRefundPartPost',
+        'returns'                 => 'returnsView',
+        'order_return_accept'     => 'orderReturnAcceptPost',
+        'order_return_refuse'     => 'orderReturnRefusePost',
+        'order_return_refund'     => 'orderReturnRefundPost',
+        'documents'               => 'documentsView',
+        'document'                => 'documentView',
+        'documents_csv'           => 'documentsCsv',
+        'credits'                 => 'creditsView',
+        'wallet'                  => 'walletView',
+        'wallet_adjust'           => 'walletAdjustPost',
+        'packages'                => 'packagesView',
+        'package'                 => 'packageView',
+        'package_post'            => 'packagePost',
+        'package_delete'          => 'packageDeletePost',
+    );
+
     /**
      * Let plugins hook the billing section before anything is dispatched.
      */
@@ -88,92 +121,8 @@ class CAdminBilling extends AdminSecBaseModel
             $this->redirectTo(osc_admin_base_url(true) . '?page=settings&action=billing');
         }
 
-        switch ($this->action) {
-            case ('order'):
-                $this->orderView();
-                break;
-            case ('receipt'):
-                $this->receiptView();
-                break;
-            case ('order_paid'):
-                $this->orderPaidPost();
-                break;
-            case ('order_link'):
-                $this->orderLinkPost();
-                break;
-            case ('order_ship'):
-                $this->orderShipPost();
-                break;
-            case ('order_processing'):
-                $this->orderProcessingPost();
-                break;
-            case ('order_shipment'):
-                $this->orderShipmentPost();
-                break;
-            case ('order_shipment_tracking'):
-                $this->orderShipmentTrackingPost();
-                break;
-            case ('order_packed'):
-                $this->orderPackedPost();
-                break;
-            case ('order_tracking'):
-                $this->orderTrackingPost();
-                break;
-            case ('order_delivered'):
-                $this->orderDeliveredPost();
-                break;
-            case ('order_cancel'):
-                $this->orderCancelPost();
-                break;
-            case ('order_refund'):
-                $this->orderRefundPost();
-                break;
-            case ('order_refund_gateway'):
-                $this->orderRefundGatewayPost();
-                break;
-            case ('order_refund_part'):
-                $this->orderRefundPartPost();
-                break;
-            case ('returns'):
-            case ('order_return_accept'):
-            case ('order_return_refuse'):
-            case ('order_return_refund'):
-                $this->returnsAction();
-                break;
-            case ('documents'):
-                $this->documentsView();
-                break;
-            case ('document'):
-                $this->documentView();
-                break;
-            case ('documents_csv'):
-                $this->documentsCsv();
-                break;
-            case ('credits'):
-                $this->creditsView();
-                break;
-            case ('wallet'):
-                $this->walletView();
-                break;
-            case ('wallet_adjust'):
-                $this->walletAdjustPost();
-                break;
-            case ('packages'):
-                $this->packagesView();
-                break;
-            case ('package'):
-                $this->packageView();
-                break;
-            case ('package_post'):
-                $this->packagePost();
-                break;
-            case ('package_delete'):
-                $this->packageDeletePost();
-                break;
-            default:
-                $this->ordersView();
-                break;
-        }
+        $method = self::ACTIONS[$this->action] ?? 'ordersView';
+        $this->$method();
     }
 
     /**
@@ -774,16 +723,15 @@ class CAdminBilling extends AdminSecBaseModel
     }
 
     /**
-     * The return the order page shows: the open one, else the newest. For one still open, the
+     * The return the order page shows: the newest, which is the open one if any. For one still open, the
      * credit note the refund would make, drawn by the same composer as the real note.
      *
      * @param array{left:int,rows:list<array{id:int,title:string,open:int}>} $docs
      */
     private function exportReturn(Order $order, array $docs): void
     {
-        $returns = $order->returns();
-        $return  = $order->openReturn() ?? ($returns === array() ? null : $returns[count($returns) - 1]);
-        $view    = array('return' => $return, 'draft' => null, 'amount' => 0, 'shipping' => 0, 'note' => null);
+        $return = $order->newestReturn();
+        $view   = array('return' => $return, 'draft' => null, 'amount' => 0, 'shipping' => 0, 'failed' => false, 'note' => null);
         if ($return !== null && $return->isOpen()) {
             $view = Returns::refundPreview($order, $return, $docs['left']) + $view;
         }
@@ -833,6 +781,7 @@ class CAdminBilling extends AdminSecBaseModel
     {
         $show = Params::getParamString('show');
         $show = in_array($show, ReturnIndex::SHOW, true) ? $show : 'open';
+        ReturnIndex::prune();
         $rows = ReturnIndex::listed($show);
 
         $orders = array_map(static fn (array $row): Order => $row['order'], $rows);
@@ -861,7 +810,7 @@ class CAdminBilling extends AdminSecBaseModel
      */
     private function orderRefundPartPost()
     {
-        $order = $this->postedGoodsOrder(false);
+        $order = $this->postedGoodsOrder();
         if ($order === null) {
             return;
         }
@@ -886,63 +835,72 @@ class CAdminBilling extends AdminSecBaseModel
     }
 
     /**
-     * The Returns tab, or one of the three posts that answer a return.
+     * Accept a return: the buyer is mailed the return instructions.
      *
      * @return void
      */
-    private function returnsAction()
+    private function orderReturnAcceptPost()
     {
-        if ($this->action === 'returns') {
-            $this->returnsView();
-        } else {
-            $this->orderReturnPost();
-        }
+        $this->orderReturnPost(static function (Order $order, int $n, int $admin): void {
+            Returns::accept($order, $n, $admin);
+            osc_add_flash_ok_message(sprintf(_m('Return %1$d of order #%2$d is accepted. The buyer is told how to send the items back.'), $n, $order->getId()), 'admin');
+        });
     }
 
     /**
-     * Accept or refuse a return, or refund an accepted one. The refund is the part refund with the
-     * return marked in its credit note's transaction; nothing moves money but this post.
+     * Refuse a return, with an answer for the buyer.
      *
      * @return void
      */
-    private function orderReturnPost()
+    private function orderReturnRefusePost()
     {
-        $order = $this->postedGoodsOrder(true);
+        $this->orderReturnPost(static function (Order $order, int $n, int $admin): void {
+            Returns::refuse($order, $n, Params::getParamString('answer'), $admin);
+            osc_add_flash_ok_message(sprintf(_m('Return %1$d of order #%2$d is refused. The buyer is told why.'), $n, $order->getId()), 'admin');
+        });
+    }
+
+    /**
+     * Refund an accepted return: the part refund, with the return marked in its credit note's
+     * transaction. Nothing else about a return moves money.
+     *
+     * @return void
+     */
+    private function orderReturnRefundPost()
+    {
+        $this->orderReturnPost(function (Order $order, int $n, int $admin): void {
+            ['amount' => $amount, 'lines' => $lines, 'reason' => $reason] = $this->refundInput($order, $this->orderUrl($order));
+            $result = Returns::refund($order, $n, $amount, $lines, $reason, Params::getParamInt('restock') === 1, Params::getParamInt('via') === 1, $admin);
+            $this->flashRefund($result, static fn (): string => sprintf(_m('Return %1$d of order #%2$d is refunded.'), $n, $order->getId()));
+        });
+    }
+
+    /**
+     * Run one answer to return `n` of the posted order, then go back to the order. A refusal is
+     * shown as a warning.
+     *
+     * @param callable(Order,int,int):void $answer
+     */
+    private function orderReturnPost(callable $answer): void
+    {
+        $order = $this->postedGoodsOrder();
         if ($order === null) {
             return;
         }
-        $back  = $this->orderUrl($order);
-        $n     = Params::getParamInt('n');
-        $admin = (int) osc_logged_admin_id();
-        $id    = $order->getId();
-
         try {
-            switch ($this->action) {
-                case 'order_return_accept':
-                    Returns::accept($order, $n, $admin);
-                    osc_add_flash_ok_message(sprintf(_m('Return %1$d of order #%2$d is accepted. The buyer is told how to send the items back.'), $n, $id), 'admin');
-                    break;
-                case 'order_return_refuse':
-                    Returns::refuse($order, $n, Params::getParamString('answer'), $admin);
-                    osc_add_flash_ok_message(sprintf(_m('Return %1$d of order #%2$d is refused. The buyer is told why.'), $n, $id), 'admin');
-                    break;
-                default:
-                    ['amount' => $amount, 'lines' => $lines, 'reason' => $reason] = $this->refundInput($order, $back);
-                    $result = Returns::refund($order, $n, $amount, $lines, $reason, Params::getParamInt('restock') === 1, Params::getParamInt('via') === 1, $admin);
-                    $this->flashRefund($result, static fn (): string => sprintf(_m('Return %1$d of order #%2$d is refunded.'), $n, $id));
-            }
+            $answer($order, Params::getParamInt('n'), (int) osc_logged_admin_id());
         } catch (RefusedException $e) {
             osc_add_flash_warning_message(osc_esc_html($e->getMessage()), 'admin');
         }
 
-        $this->redirectTo($back);
+        $this->redirectTo($this->orderUrl($order));
     }
 
     /**
      * The goods order a refund or return post names, once the post is allowed: POST only, a valid
-     * token, and not a demo site when $refuseDemo. Null after sending the visitor away.
+     * token, and not a demo site. Null after sending the visitor away.
      */
-    private function postedGoodsOrder(bool $refuseDemo): ?Order
+    private function postedGoodsOrder(): ?Order
     {
         $id   = Params::getParamInt('id');
         $back = osc_admin_billing_order_url($id);
@@ -959,7 +917,7 @@ class CAdminBilling extends AdminSecBaseModel
 
             return null;
         }
-        if ($refuseDemo && $this->refuseOnDemo($back)) {
+        if ($this->refuseOnDemo($back)) {
             return null;
         }
 

@@ -45,6 +45,15 @@ final class ReturnPolicy
         return osc_is_shop_mode() && osc_billing_enabled() && self::days() > 0;
     }
 
+    /**
+     * Whether the buyer sees the order's returns: returns are on, or one is still open, which stays
+     * in view with its withdraw and instructions after returns are switched off.
+     */
+    public static function shown(Order $order): bool
+    {
+        return self::enabled() || (osc_is_shop_mode() && osc_billing_enabled() && $order->openReturn() !== null);
+    }
+
     public static function days(): int
     {
         return min(self::MAX_DAYS, osc_get_int_preference(self::DAYS_PREF, 0, 0));

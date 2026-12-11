@@ -2039,7 +2039,7 @@ final class CoreEmails
     }
 
     /**
-     * Tell the shop a buyer asked to return items (`return_asked`), or the buyer how the shop
+     * Tell the shop a buyer asked to return items (`return_requested`), or the buyer how the shop
      * answered (`return_accepted`, `return_refused`).
      *
      * @param string        $kind
@@ -2247,7 +2247,7 @@ final class CoreEmails
         if ($howToPay !== null) {
             $extra['{PAYMENT_INSTRUCTIONS}'] = '<p><strong>' . osc_esc_html(__('How to pay')) . '</strong><br>' . nl2br(osc_esc_html($howToPay)) . '</p>';
         }
-        $mail = self::orderMail($order, $kind === 'admin_new_order' || $kind === 'return_asked', $extra, $visitor);
+        $mail = self::orderMail($order, $kind === 'admin_new_order' || $kind === 'return_requested', $extra, $visitor);
         if ($mail === null) {
             return;
         }
@@ -2429,7 +2429,7 @@ final class CoreEmails
                     __('Part of your order {ORDER_NUMBER} was refunded'),
                     __('<p>Hi {USER_NAME},</p><p>We refunded {REFUND_AMOUNT} for order {ORDER_NUMBER} to your original payment method ({PAYMENT_METHOD}). It can take 3-5 working days to show up.</p><p>{CREDIT_NOTE_LINK}</p><p>{ORDER_LINK}</p>'),
                 );
-            case 'return_asked':
+            case 'return_requested':
                 return array(
                     __('Return asked on order {ORDER_NUMBER}'),
                     __('<p>{USER_NAME} ({USER_EMAIL}) asked to return items from order {ORDER_NUMBER}.</p>{RETURN_LINES}<p>Reason: {RETURN_REASON}</p><p>{RETURN_NOTE}</p><p>{ORDER_LINK}</p>'),

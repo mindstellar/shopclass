@@ -20,6 +20,7 @@ define('OC_ADMIN', true);
 
 require_once __DIR__ . '/../../lib/boot.php';
 require_once __DIR__ . '/../../lib/harness.php';
+require_once __DIR__ . '/../../lib/seeds.php';
 require_once __DIR__ . '/../../lib/admin-billing.php';
 
 use mindstellar\billing\Billing;
@@ -130,7 +131,7 @@ $page  = static fn (Order $o): string => drive('order', [], ['id' => $o->getId()
 $post  = static fn (string $action, Order $o, array $more = [], bool $token = true, ?string $method = null): array => drive($action, ['id' => $o->getId(), 'n' => 1] + $more, [], $token, $method);
 $asked = static function (int $units = 1, string $gateway = 'offline', string $note = '') use ($make, $tee): Order {
     $o = $make($gateway);
-    Returns::request($o, [$tee($o) => $units], 'damaged', $note);
+    seed_return($o, [$tee($o) => $units], 'damaged', $note);
 
     return OrderStore::find($o->getId());
 };
@@ -193,8 +194,8 @@ check('the "send the money back through" box is there, ticked', (bool) preg_matc
 
 harness_section('Refuse');
 $r = $asked(1, 'offline', 'note');
-$page1 = $post('order_return_refuse', $r, ['answer' => '  '], false);
-pin('without the token nothing moves', 'requested', $state($r));
+$page1 = $post('order_return_refuse', $r, ['answer' => 'No thanks'], false);
+pin('without the token nothing moves, though the answer is good', 'requested', $state($r));
 $page1 = $post('order_return_refuse', $r, ['answer' => 'No thanks'], true, 'GET');
 pin('by GET nothing moves', 'requested', $state($r));
 test_sign_in_admin($moder, true);
@@ -286,10 +287,24 @@ harness_section('an order that is gone');
 $page1 = drive('order_return_accept', ['id' => 999999, 'n' => 1]);
 check('a missing order is told so', str_contains($say($page1), 'no longer exists'));
 
+harness_section('a refund preview that cannot be drawn');
+$broken = $asked(1);
+$post('order_return_accept', $broken);
+$throw = static function (\mindstellar\billing\event\DocumentComposing $e): void {
+    throw new RuntimeException('plugin bug');
+};
+\mindstellar\boot\CoreServices::dispatcher()->listen(\mindstellar\billing\event\DocumentComposing::class, $throw);
+$html = $page($broken);
+\mindstellar\boot\CoreServices::dispatcher()->remove(\mindstellar\billing\event\DocumentComposing::class, $throw);
+check('the panel says the preview is unavailable, with no amount and no Refund', str_contains($html, 'The refund preview is unavailable') && !str_contains($html, 'return-money') && !str_contains($html, 'order-return-refund-dialog'));
+
 harness_section('demo');
 $d = $asked(1);
+$dp = $make();
 define('DEMO', true);
 $page1 = $post('order_return_accept', $d);
 pin('a demo site refuses Accept', ['requested', true], [$state($d), str_contains($say($page1), \mindstellar\security\Demo::message())]);
+$page1 = $post('order_refund_part', $dp, ['amount' => '3.00', 'reason' => 'goodwill']);
+pin('and a plain part refund', [0, true], [count($notes($dp)), str_contains($say($page1), \mindstellar\security\Demo::message())]);
 
 exit(harness_result());
