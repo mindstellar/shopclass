@@ -75,11 +75,11 @@ foreach ($added as $name) {
     pin($name . ' calls ' . $target . ' once with its arguments', array(array($target, $args)), $GLOBALS['mail_calls']);
     pin($name . ' returns what the method returns', $real[$target]['void'] ? null : $GLOBALS['mail_return'], $result);
 }
-pin('shims found', 38, $shims);
+pin('shims found', 39, $shims);
 
 harness_section('the hooks still name the old functions');
 $hooks = array_map(static fn (array $byPriority): array => array_merge(...$byPriority), (new ReflectionProperty(Plugins::class, 'hooks'))->getValue());
-pin('hooks registered', 29, count($hooks));
+pin('hooks registered', 30, count($hooks));
 pin('item inquiry hook', array('fn_email_item_inquiry'), $hooks['hook_email_item_inquiry'] ?? null);
 pin('auto upgrade hook', array('fn_email_auto_upgrade'), $hooks['after_auto_upgrade'] ?? null);
 

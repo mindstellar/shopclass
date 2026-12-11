@@ -1303,13 +1303,81 @@ final class CoreEmails
      */
     public static function adminNewItem($item)
     {
+        $mail = self::adminItemMail('email_admin_new_item', $item);
+        if ($mail === null) {
+            return;
+        }
+        [$content, $words] = $mail;
+
+        $title = osc_apply_filter('email_admin_new_item_title_after', osc_mailBeauty(osc_apply_filter(
+            'email_title',
+            osc_apply_filter('email_admin_new_item_title', $content['s_title'], $item)
+        ), $words, $content['locale']), $item);
+        $body  = osc_apply_filter(
+            'email_admin_new_item_description_after',
+            osc_mailBeauty(
+                osc_apply_filter(
+                    'email_description',
+                    osc_apply_filter('email_admin_new_item_description', $content['s_text'], $item)
+                ),
+                $words,
+                $content['locale']
+            ),
+            $item
+        );
+
+        self::mailAdmins($title, $body, $content['locale']);
+    }
+
+    /**
+     * Notify every administrator that a member's edit is held until they approve it.
+     *
+     * @param array<string,mixed> $item Listing row; pk_i_id, s_secret, locale and the contact fields are read
+     *
+     * @return void
+     */
+    public static function adminEditedItem($item)
+    {
+        $mail = self::adminItemMail('email_admin_edited_item', $item);
+        if ($mail === null) {
+            return;
+        }
+        [$content, $words] = $mail;
+
+        $title = osc_apply_filter('email_admin_edited_item_title_after', osc_mailBeauty(osc_apply_filter(
+            'email_title',
+            osc_apply_filter('email_admin_edited_item_title', $content['s_title'], $item)
+        ), $words, $content['locale']), $item);
+        $body  = osc_apply_filter(
+            'email_admin_edited_item_description_after',
+            osc_mailBeauty(
+                osc_apply_filter(
+                    'email_description',
+                    osc_apply_filter('email_admin_edited_item_description', $content['s_text'], $item)
+                ),
+                $words,
+                $content['locale']
+            ),
+            $item
+        );
+
+        self::mailAdmins($title, $body, $content['locale']);
+    }
+
+    /**
+     * The template and placeholder words of an admin mail about a listing, or null with no template.
+     *
+     * @param array<string,mixed> $item
+     *
+     * @return array{0:array{s_title:string,s_text:string,locale:string},1:array<int,array<int,mixed>>}|null
+     */
+    private static function adminItemMail(string $name, $item): ?array
+    {
         View::getInstance()->_exportVariableToView('item', $item);
-        $title  = osc_item_title();
-        $locale = osc_current_user_locale();
-        $content = self::template('email_admin_new_item');
+        $content = self::template($name);
 
         if (null === $content) {
-            return;
+            return null;
         }
 
         $item_url  = osc_item_url();
@@ -1379,23 +1447,14 @@ final class CoreEmails
             $validation_url
         );
 
-        $title = osc_apply_filter('email_admin_new_item_title_after', osc_mailBeauty(osc_apply_filter(
-            'email_title',
-            osc_apply_filter('email_admin_new_item_title', $content['s_title'], $item)
-        ), $words, $content['locale']), $item);
-        $body  = osc_apply_filter(
-            'email_admin_new_item_description_after',
-            osc_mailBeauty(
-                osc_apply_filter(
-                    'email_description',
-                    osc_apply_filter('email_admin_new_item_description', $content['s_text'], $item)
-                ),
-                $words,
-                $content['locale']
-            ),
-            $item
-        );
+        return array($content, $words);
+    }
 
+    /**
+     * Send one mail to every administrator with an e-mail address.
+     */
+    private static function mailAdmins(string $title, string $body, string $locale): void
+    {
         $admins = Admin::getInstance()->listAll();
         foreach ($admins as $admin) {
             if (!empty($admin['s_email'])) {
@@ -1407,7 +1466,7 @@ final class CoreEmails
                     'body'     => $body,
                     'secret_link' => true,
                 );
-                osc_sendMail($emailParams + array('locale' => $content['locale']));
+                osc_sendMail($emailParams + array('locale' => $locale));
             }
         }
     }

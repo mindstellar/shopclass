@@ -58,6 +58,7 @@ Older releases are archived in [ChangelogHistory.txt](ChangelogHistory.txt).
 - The change e-mail page no longer shows which addresses have an account.
 - E-mail goes out when the SMTP port box is blank.
 - Page links on a public profile work with friendly URLs off.
+- A member's edit held for admin moderation now e-mails the admin, and the member sees one message after saving it (#626).
 - Plugins → Disable says when a plugin was off already instead of counting it.
 - Stripe and Razorpay with an empty currency list were not offered in a shop whose currency was not USD.
 

@@ -243,7 +243,7 @@ Every name core fires, with where it is fired and what it passes.
 
 <!-- generated:hooks -->
 
-Core fires 675 names. Generated from the source; do not edit by hand.
+Core fires 680 names. Generated from the source; do not edit by hand.
 
 ### Admin (82)
 
@@ -361,10 +361,14 @@ Core fires 675 names. Generated from the source; do not edit by hand.
 | `edit_comment` | action | `$id` | `oc-includes/classes/listing/moderation/CommentModeration.php` |
 | `enable_comment` | action | `$id` | `oc-includes/classes/listing/moderation/CommentModeration.php` |
 
-### Email (157)
+### Email (162)
 
 | Name | Kind | Arguments | Fired at |
 |---|---|---|---|
+| `email_admin_edited_item_description` | filter | `s_text, $item` | `oc-includes/classes/core/mail/CoreEmails.php` |
+| `email_admin_edited_item_description_after` | filter | `mail_beauty, $item` | `oc-includes/classes/core/mail/CoreEmails.php` |
+| `email_admin_edited_item_title` | filter | `s_title, $item` | `oc-includes/classes/core/mail/CoreEmails.php` |
+| `email_admin_edited_item_title_after` | filter | `mail_beauty, $item` | `oc-includes/classes/core/mail/CoreEmails.php` |
 | `email_admin_new_item_description` | filter | `s_text, $item` | `oc-includes/classes/core/mail/CoreEmails.php` |
 | `email_admin_new_item_description_after` | filter | `mail_beauty, $item` | `oc-includes/classes/core/mail/CoreEmails.php` |
 | `email_admin_new_item_title` | filter | `s_title, $item` | `oc-includes/classes/core/mail/CoreEmails.php` |
@@ -504,6 +508,7 @@ Core fires 675 names. Generated from the source; do not edit by hand.
 | `email_warn_expiration_description_after` | filter | `mail_beauty, $aItem` | `oc-includes/classes/core/mail/CoreEmails.php` |
 | `email_warn_expiration_title` | filter | `s_title, $aItem` | `oc-includes/classes/core/mail/CoreEmails.php` |
 | `email_warn_expiration_title_after` | filter | `mail_beauty, $aItem` | `oc-includes/classes/core/mail/CoreEmails.php` |
+| `hook_email_admin_edited_item` | action | `$item` | `oc-includes/classes/listing/ListingService.php` |
 | `hook_email_admin_new_item` | action | `$item` | `oc-includes/classes/listing/ListingService.php` |
 | `hook_email_admin_new_user` | action | `$user` | `oc-includes/classes/user/AccountService.php` |
 | `hook_email_alert_validation` | action | `find_by_primary_key, $email, $secret` | `oc-includes/osclass/helpers/hSearch.php` |

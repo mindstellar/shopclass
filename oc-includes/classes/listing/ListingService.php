@@ -703,6 +703,24 @@ final class ListingService
     }
 
     /**
+     * Mail the admins that a member's edit waits for their approval, when they get the
+     * new-listing mail. A mail that cannot be written is logged and the edit stays saved.
+     *
+     * @param array<string,mixed> $item the edited t_item row with its texts
+     */
+    public function notifyHeldEdit(array $item): void
+    {
+        if (!osc_notify_new_item()) {
+            return;
+        }
+        try {
+            ViewScope::withItem($item, static fn () => osc_run_hook('hook_email_admin_edited_item', $item));
+        } catch (\Throwable $e) {
+            error_log('Listing #' . $item['pk_i_id'] . ': the held-edit e-mail failed: ' . $e->getMessage());
+        }
+    }
+
+    /**
      * What follows a listing going live: the e-mails, the counters, the moderation hold and
      * `posted_item`. A new listing runs it when it is saved, a held one when it is published.
      *
@@ -1287,6 +1305,9 @@ final class ListingService
         $held = !$unpaid && (!$actor->isAdmin() || $import) && osc_moderate_admin_edit();
         if ($held && $this->disable($aItem['idItem'], $edited ?: null) && $edited) {
             $edited['b_enabled'] = '0';
+        }
+        if ($held && !$actor->isAdmin() && $edited) {
+            $this->notifyHeldEdit($edited);
         }
 
         osc_run_hook('edited_item', $edited);
