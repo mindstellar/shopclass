@@ -383,10 +383,13 @@ final class PhotoService
                 if ($this->storedIds === array()) {
                     return array();
                 }
-                if (!$actor->isAdmin() && osc_moderate_admin_edit()) {
-                    (new ListingService())->disable($itemId);
+                $listings = !$actor->isAdmin() && osc_moderate_admin_edit() ? new ListingService() : null;
+                $listings?->disable($itemId);
+                $item = \Item::getInstance()->findByPrimaryKey($itemId);
+                if ($listings !== null && $item) {
+                    $listings->notifyHeldEdit($item);
                 }
-                osc_run_hook('edited_item', \Item::getInstance()->findByPrimaryKey($itemId));
+                osc_run_hook('edited_item', $item);
 
                 return $this->storedIds;
             });

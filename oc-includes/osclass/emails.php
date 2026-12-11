@@ -243,6 +243,18 @@ function fn_email_admin_new_item($item)
 osc_add_hook('hook_email_admin_new_item', 'fn_email_admin_new_item');
 
 /**
+ * Notify every administrator that a member's edit waits for their approval.
+ *
+ * @see \mindstellar\mail\CoreEmails::adminEditedItem()
+ */
+function fn_email_admin_edited_item($item)
+{
+    \mindstellar\mail\CoreEmails::adminEditedItem($item);
+}
+
+osc_add_hook('hook_email_admin_edited_item', 'fn_email_admin_edited_item');
+
+/**
  * Email a guest poster the activation link for their new listing.
  *
  * @see \mindstellar\mail\CoreEmails::itemValidationNonRegisterUser()

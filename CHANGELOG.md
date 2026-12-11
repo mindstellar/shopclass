@@ -2,6 +2,13 @@
 
 Older releases are archived in [ChangelogHistory.txt](ChangelogHistory.txt).
 
+## Shopclass 7.1.8
+
+The admin hears about edits held for approval.
+
+### Fixed
+- A member's edit held for admin moderation now e-mails the admin, and the member sees one message after saving it (#626).
+
 ## Shopclass 7.1.7
 
 Free products can be bought, and an order that costs 0 needs no payment method.

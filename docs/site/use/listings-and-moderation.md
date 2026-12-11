@@ -32,7 +32,7 @@ Set them before you have users, not after.
 | **Allow attached files in contact publisher form** | Whether the contact form takes a file: a picture, PDF, text or office document, up to the size set in **Settings → General**. |
 | **An user has to wait *n* seconds between each listing added** | Rate limit on posting: the cheapest defence against a bulk poster. 0 means no wait. |
 | **Only allow registered users to contact publisher** | Whether the contact form needs an account. |
-| **Notify admin when a new listing is added** | An e-mail to you on every publish. Useful early, unbearable at volume. |
+| **Notify admin when a new listing is added** | An e-mail to you on every publish, and on every edit held for your approval. Useful early, unbearable at volume. |
 | **Enable the "send to a friend" form** | A sharing form on the listing page. |
 
 The posting forms mark a Required price, photos or location, and the web form, the admin,

@@ -157,6 +157,7 @@ action form_submit
 action form_submitted
 action header
 action help_box
+action hook_email_admin_edited_item
 action hook_email_admin_new_item
 action hook_email_admin_new_user
 action hook_email_alert_validation
@@ -404,6 +405,10 @@ filter custom_plugin_title
 filter datatable_comment_class
 filter datatable_listing_class
 filter datatable_user_class
+filter email_admin_edited_item_description
+filter email_admin_edited_item_description_after
+filter email_admin_edited_item_title
+filter email_admin_edited_item_title_after
 filter email_admin_new_item_description
 filter email_admin_new_item_description_after
 filter email_admin_new_item_title
