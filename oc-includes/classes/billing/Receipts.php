@@ -13,6 +13,8 @@ namespace mindstellar\billing;
 
 use mindstellar\billing\event\CheckoutFields;
 use mindstellar\billing\event\ReceiptComposing;
+use mindstellar\billing\event\ReturnDecided;
+use mindstellar\billing\event\ReturnRequested;
 use mindstellar\boot\CoreServices;
 use mindstellar\currency\CurrencyService;
 use mindstellar\location\LocationQuery;
@@ -51,8 +53,16 @@ final class Receipts
     /** Job kind of the mail for one credit note that leaves part of an order's money unrefunded. */
     public const MAIL_PART_REFUNDED = 'part_refunded';
 
+    /** Job kinds of the mails for a return: asked (to the shop), accepted and refused (to the buyer). */
+    public const MAIL_RETURN_ASKED    = 'return_asked';
+    public const MAIL_RETURN_ACCEPTED = 'return_accepted';
+    public const MAIL_RETURN_REFUSED  = 'return_refused';
+
     /** Job kind of the mail with an invoice issued after the receipt went out. */
     public const MAIL_INVOICE = 'invoice';
+
+    /** Order meta key holding when each return mail was sent, as `<n>:<kind>` => date. */
+    private const RETURN_MAILS = '_mail_returns';
 
     /** Preference: e-mail a receipt when an order is paid. On unless switched off. */
     public const PREF_EMAIL = 'billing_receipt_email';
@@ -417,6 +427,109 @@ final class Receipts
     }
 
     /**
+     * `ReturnRequested`: tell the shop a buyer asked to return items.
+     */
+    public static function onReturnRequested(ReturnRequested $event): void
+    {
+        self::notifyReturn(self::MAIL_RETURN_ASKED, $event->orderId(), $event->n());
+    }
+
+    /**
+     * `ReturnDecided`: tell the buyer when the shop accepted or refused. Withdrawn and refunded
+     * returns send nothing; a refund has its own mail.
+     */
+    public static function onReturnDecided(ReturnDecided $event): void
+    {
+        $kind = match ($event->state()) {
+            ReturnRequest::ACCEPTED => self::MAIL_RETURN_ACCEPTED,
+            ReturnRequest::REFUSED  => self::MAIL_RETURN_REFUSED,
+            default                 => null,
+        };
+        if ($kind !== null) {
+            self::notifyReturn($kind, $event->orderId(), $event->n());
+        }
+    }
+
+    /**
+     * Send one return mail, or queue it when that fails. Never throws.
+     */
+    private static function notifyReturn(string $kind, int $orderId, int $n): void
+    {
+        try {
+            if (self::sendReturnMail($kind, $orderId, $n)) {
+                return;
+            }
+        } catch (Throwable $e) {
+            self::logFailure($orderId, $e);
+        }
+
+        try {
+            osc_job_enqueue(
+                self::MAIL_JOB,
+                array('order_id' => $orderId, 'kind' => $kind, 'n' => $n),
+                array('unique_key' => 'order:' . $orderId . ':return:' . $n . ':' . $kind, 'delay' => 60)
+            );
+        } catch (Throwable $e) {
+            self::logFailure($orderId, $e);
+        }
+    }
+
+    /**
+     * Send one return mail, once per return and kind. The mail is claimed under the order's row
+     * lock first, so a retry or a second sender finds it taken.
+     *
+     * @return bool true when the mail went, or there is nothing to send; false to try again
+     */
+    public static function sendReturnMail(string $kind, int $orderId, int $n): bool
+    {
+        $state = array(self::MAIL_RETURN_ASKED => ReturnRequest::REQUESTED, self::MAIL_RETURN_ACCEPTED => ReturnRequest::ACCEPTED, self::MAIL_RETURN_REFUSED => ReturnRequest::REFUSED)[$kind] ?? null;
+        $order = $state === null ? null : OrderStore::find($orderId);
+        if ($order === null || !$order->isGoods()) {
+            return true;
+        }
+        $return = null;
+        foreach ($order->returns() as $entry) {
+            if ($entry->n === $n) {
+                $return = $entry;
+            }
+        }
+        if ($return === null || $return->step($state) === null) {
+            return true;
+        }
+        $key     = $n . ':' . $kind;
+        $claimed = false;
+        OrderStore::withMeta($orderId, static function (array $meta) use ($key, &$claimed): array {
+            $sent = is_array($meta[self::RETURN_MAILS] ?? null) ? $meta[self::RETURN_MAILS] : array();
+            if (!isset($sent[$key])) {
+                $sent[$key]              = date('Y-m-d H:i:s');
+                $meta[self::RETURN_MAILS] = $sent;
+                $claimed                 = true;
+            }
+
+            return $meta;
+        });
+        if (!$claimed) {
+            return true;
+        }
+
+        CoreEmails::resetOrderMailFailure();
+        CoreEmails::orderReturn($kind, $order, $return);
+        if (!CoreEmails::orderMailFailed()) {
+            return true;
+        }
+        OrderStore::withMeta($orderId, static function (array $meta) use ($key): array {
+            unset($meta[self::RETURN_MAILS][$key]);
+            if (($meta[self::RETURN_MAILS] ?? null) === array()) {
+                unset($meta[self::RETURN_MAILS]);
+            }
+
+            return $meta;
+        });
+
+        return false;
+    }
+
+    /**
      * Send one order mail, or queue it when that fails. Never throws.
      *
      * @param string $kind One of the MAIL_* constants
@@ -552,6 +665,7 @@ final class Receipts
                 self::MAIL_PART_SHIPPED  => self::sendPartShipped((int) $job->get('order_id'), (int) $job->get('n')),
                 self::MAIL_PART_REFUNDED => self::sendPartRefunded((int) $job->get('doc')),
                 self::MAIL_INVOICE       => self::sendLateInvoice((int) $job->get('doc')),
+                self::MAIL_RETURN_ASKED, self::MAIL_RETURN_ACCEPTED, self::MAIL_RETURN_REFUSED => self::sendReturnMail($kind, (int) $job->get('order_id'), (int) $job->get('n')),
                 default                  => self::sendNotice($kind, (int) $job->get('order_id')),
             };
             if (!$sent) {

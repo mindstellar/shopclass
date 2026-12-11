@@ -29,6 +29,8 @@ days it comes back if the problem is still there.
 To bring a hidden notice back sooner, open the Hidden list in the panel or on the Notices
 screen and choose **Show**.
 
+A buyer asking to return items adds the notice "Order #N: the buyer asked to return items." It clears when you accept or refuse the return, or the buyer withdraws it.
+
 ## The Notices screen
 
 **See all** opens **Notices**. The **Active** tab lists every notice with its full text, the

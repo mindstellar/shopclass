@@ -684,9 +684,7 @@ class AdminMenu
         $aMenu = $this->get_array_menu();
         [$current_menu, $current_submenu] = $this->currentIds();
 
-        $sMenu = '<!-- menu -->' . PHP_EOL;
-
-        $sMenu .= '<div class="px-1 pt-2">' .
+        $sMenu = '<div class="px-1 pt-2">' .
                   PHP_EOL;
         $sMenu .= '<ul id="dashboard-menu" class="oscmenu col-md-12 nav nav-pills flex-column">' .
                   PHP_EOL;

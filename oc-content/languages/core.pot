@@ -239,6 +239,10 @@ msgstr ""
 msgid "%1$s of %2$s selected"
 msgstr ""
 
+#: oc-admin/themes/modern/billing/returns.php
+msgid "%1$s open · %2$s waiting for you · %3$s accepted"
+msgstr ""
+
 #: oc-admin/themes/modern/billing/index.php
 msgid "%1$s order · %2$s paid · %3$s awaiting payment"
 msgid_plural "%1$s orders · %2$s paid · %3$s awaiting payment"
@@ -467,6 +471,12 @@ msgstr[1] ""
 #: oc-includes/osclass/helpers/hAdminUi.php
 msgid "%d day"
 msgid_plural "%d days"
+msgstr[0] ""
+msgstr[1] ""
+
+#: oc-admin/themes/modern/billing/order.php
+msgid "%d day after delivery"
+msgid_plural "%d days after delivery"
 msgstr[0] ""
 msgstr[1] ""
 
@@ -1268,6 +1278,19 @@ msgstr ""
 
 #: oc-includes/classes/core/mail/CoreEmails.php
 msgid ""
+"<p>Hi {USER_NAME},</p><p>We accepted your return for order {ORDER_NUMBER} "
+"from {WEB_TITLE}.</p>{RETURN_LINES}<p>{RETURN_INSTRUCTIONS}</p><p>We refund "
+"you when the items arrive.</p><p>{ORDER_LINK}</p>"
+msgstr ""
+
+#: oc-includes/classes/core/mail/CoreEmails.php
+msgid ""
+"<p>Hi {USER_NAME},</p><p>We could not accept your return for order "
+"{ORDER_NUMBER} from {WEB_TITLE}.</p><p>{RETURN_ANSWER}</p><p>{ORDER_LINK}</p>"
+msgstr ""
+
+#: oc-includes/classes/core/mail/CoreEmails.php
+msgid ""
 "<p>Hi {USER_NAME},</p><p>We refunded {REFUND_AMOUNT} for order "
 "{ORDER_NUMBER} to your original payment method ({PAYMENT_METHOD}). It can "
 "take 3-5 working days to show up.</p><p>{CREDIT_NOTE_LINK}</p><p>{ORDER_LINK}"
@@ -1362,6 +1385,13 @@ msgstr ""
 msgid ""
 "<p>Your site at {WEB_LINK} has been updated automatically to Shopclass "
 "{VERSION}</p>"
+msgstr ""
+
+#: oc-includes/classes/core/mail/CoreEmails.php
+msgid ""
+"<p>{USER_NAME} ({USER_EMAIL}) asked to return items from order "
+"{ORDER_NUMBER}.</p>{RETURN_LINES}<p>Reason: {RETURN_REASON}</"
+"p><p>{RETURN_NOTE}</p><p>{ORDER_LINK}</p>"
 msgstr ""
 
 #: oc-admin/themes/modern/billing/package.php
@@ -1589,7 +1619,12 @@ msgid "A record of admin and listing activity — who did what, and when. "
 msgstr ""
 
 #: oc-includes/classes/billing/Billing.php
+#: oc-includes/classes/billing/Returns.php
 msgid "A refund for this order is already running"
+msgstr ""
+
+#: oc-includes/classes/billing/Returns.php
+msgid "A refund for this order is running"
 msgstr ""
 
 #: oc-includes/classes/billing/Billing.php
@@ -1611,6 +1646,14 @@ msgid "A required PHP extension is missing: %s."
 msgid_plural "Required PHP extensions are missing: %s."
 msgstr[0] ""
 msgstr[1] ""
+
+#: oc-admin/themes/modern/billing/returns.php
+msgid "A return appears here when a shopper asks for one."
+msgstr ""
+
+#: oc-includes/classes/billing/ReturnPolicy.php
+msgid "A return for this order is already open."
+msgstr ""
 
 #: oc-admin/themes/modern/items/frm.php
 msgid "A row with no price sells at the product price."
@@ -1707,12 +1750,30 @@ msgid ""
 "big sites. 0 counts every product."
 msgstr ""
 
+#: oc-admin/themes/modern/billing/order.php
+msgid "Accept"
+msgstr ""
+
 #: oc-includes/classes/admin/form/BillingSettingsScreen.php
 msgid "Accept bank transfer / cash payment"
 msgstr ""
 
 #: oc-includes/classes/admin/form/BillingSettingsScreen.php
 msgid "Accept cash on delivery"
+msgstr ""
+
+#: oc-includes/classes/billing/Returns.php
+msgid "Accept this return before refunding it"
+msgstr ""
+
+#: oc-admin/themes/modern/billing/order.php
+msgid ""
+"Accept to send the buyer your return note. You refund later, when you choose."
+msgstr ""
+
+#: oc-admin/themes/modern/billing/returns.php
+#: oc-includes/classes/billing/ReturnRequest.php
+msgid "Accepted"
 msgstr ""
 
 #: oc-includes/classes/admin/form/PermalinkSettingsScreen.php
@@ -2441,6 +2502,10 @@ msgstr ""
 msgid "All packages"
 msgstr ""
 
+#: oc-admin/themes/modern/billing/returns.php
+msgid "All returns"
+msgstr ""
+
 #: oc-admin/themes/modern/appearance/customise.php
 #: oc-admin/themes/modern/tools/logs.php
 msgid "All sections"
@@ -2658,6 +2723,10 @@ msgstr ""
 #: oc-includes/classes/core/upgrade/Osclass.php
 msgid ""
 "Another upgrade is already running. Wait for it to finish, then try again."
+msgstr ""
+
+#: oc-admin/themes/modern/billing/order.php
+msgid "Answer to the buyer"
 msgstr ""
 
 #: oc-includes/osclass/classes/form/FieldForm.php
@@ -2890,6 +2959,11 @@ msgstr ""
 msgid "Ask for"
 msgstr ""
 
+#: oc-admin/themes/modern/billing/order.php
+#: oc-admin/themes/modern/billing/returns.php
+msgid "Asked"
+msgstr ""
+
 #: oc-admin/themes/modern/settings/api.php
 msgid "Asked again before a key is made."
 msgstr ""
@@ -2923,6 +2997,10 @@ msgstr ""
 #: oc-includes/osclass/install-functions.php
 msgid ""
 "At least PHP %s (PHP %s or higher recommended) is required to run Shopclass. "
+msgstr ""
+
+#: oc-includes/classes/billing/Returns.php
+msgid "At most %d can be returned"
 msgstr ""
 
 #: oc-includes/classes/billing/Billing.php
@@ -3324,6 +3402,7 @@ msgstr ""
 #: oc-admin/themes/modern/billing/order.php
 #: oc-admin/themes/modern/billing/package.php
 #: oc-admin/themes/modern/billing/packages.php
+#: oc-admin/themes/modern/billing/returns.php
 #: oc-admin/themes/modern/billing/wallet.php
 #: oc-admin/themes/modern/settings/billing.php
 #: oc-includes/classes/admin/LogView.php
@@ -3608,8 +3687,13 @@ msgid "Buy credits"
 msgstr ""
 
 #: oc-admin/themes/modern/billing/documents.php
+#: oc-admin/themes/modern/billing/returns.php
 #: oc-admin/themes/modern/messages/index.php
 msgid "Buyer"
+msgstr ""
+
+#: oc-admin/themes/modern/billing/order.php
+msgid "Buyer's note"
 msgstr ""
 
 #: oc-admin/themes/modern/items/frm.php
@@ -3685,6 +3769,7 @@ msgid "Can't write in config.php file. Check if the file is writable."
 msgstr ""
 
 #: oc-admin/themes/modern/appearance/customise.php
+#: oc-admin/themes/modern/billing/order.php
 #: oc-admin/themes/modern/categories/iframe.php
 #: oc-admin/themes/modern/categories/index.php
 #: oc-admin/themes/modern/comments/frm.php
@@ -3959,6 +4044,10 @@ msgstr ""
 msgid "Changed"
 msgstr ""
 
+#: oc-includes/classes/billing/ReturnRequest.php
+msgid "Changed my mind"
+msgstr ""
+
 #: oc-admin/themes/modern/settings/locations/preview.php
 msgid "Changes by level"
 msgstr ""
@@ -4100,13 +4189,25 @@ msgstr ""
 msgid "Choose a file"
 msgstr ""
 
+#: oc-includes/classes/billing/Returns.php
+msgid "Choose a reason"
+msgstr ""
+
 #: oc-admin/themes/modern/items/index.php
 #: oc-admin/themes/modern/users/index.php
 msgid "Choose an option"
 msgstr ""
 
+#: oc-includes/classes/billing/Returns.php
+msgid "Choose at least one item to return"
+msgstr ""
+
 #: oc-admin/themes/modern/fields/parts.php
 msgid "Choose categories"
+msgstr ""
+
+#: oc-includes/classes/billing/Returns.php
+msgid "Choose how many to return"
 msgstr ""
 
 #: oc-admin/themes/modern/parts/ui.php
@@ -4840,6 +4941,12 @@ msgstr ""
 msgid "Count listing views"
 msgstr ""
 
+#: oc-includes/classes/admin/form/BillingSettingsScreen.php
+msgid ""
+"Counted from the delivery date, or from the last parcel sent. 0 keeps "
+"returns off."
+msgstr ""
+
 #: oc-includes/classes/backup/BackupService.php
 msgid "Counting files"
 msgstr ""
@@ -5200,6 +5307,10 @@ msgstr ""
 msgid "Daily"
 msgstr ""
 
+#: oc-includes/classes/billing/ReturnRequest.php
+msgid "Damaged or faulty"
+msgstr ""
+
 #: oc-includes/osclass/installer/data/sample-shop.php
 msgid "Dark chocolate gift box"
 msgstr ""
@@ -5327,6 +5438,10 @@ msgstr ""
 #: oc-admin/themes/modern/items/frm.php
 msgid ""
 "Days from the publishing date, or a date like 2027-03-04. 0 never expires."
+msgstr ""
+
+#: oc-includes/classes/admin/form/BillingSettingsScreen.php
+msgid "Days to ask for a return"
 msgstr ""
 
 #: oc-admin/themes/modern/comments/frm.php
@@ -5701,6 +5816,7 @@ msgid "Deleted photos"
 msgstr ""
 
 #: oc-admin/themes/modern/billing/index.php
+#: oc-admin/themes/modern/billing/returns.php
 msgid "Deleted user"
 msgstr ""
 
@@ -5751,6 +5867,10 @@ msgstr ""
 
 #: oc-includes/classes/admin/form/BillingSettingsScreen.php
 msgid "Delivery charge"
+msgstr ""
+
+#: oc-admin/themes/modern/billing/order.php
+msgid "Delivery, not refunded"
 msgstr ""
 
 #: oc-includes/classes/billing/Receipts.php
@@ -6995,6 +7115,7 @@ msgstr ""
 
 #: oc-admin/themes/modern/billing/documents.php
 #: oc-admin/themes/modern/billing/index.php
+#: oc-admin/themes/modern/billing/returns.php
 #: oc-admin/themes/modern/fields/ui.php
 #: oc-admin/themes/modern/parts/ui.php
 #: oc-admin/themes/modern/settings/locations/data.php
@@ -7531,6 +7652,7 @@ msgstr ""
 
 #: oc-admin/themes/modern/billing/index.php
 #: oc-admin/themes/modern/billing/order.php
+#: oc-admin/themes/modern/billing/returns.php
 msgid "Guest"
 msgstr ""
 
@@ -8346,13 +8468,19 @@ msgid "Invoice number prefix"
 msgstr ""
 
 #: oc-admin/themes/modern/billing/documents.php
-#: oc-admin/themes/modern/billing/index.php
 #: oc-includes/classes/admin/form/BillingSettingsScreen.php
+#: oc-includes/osclass/classes/controller/admin/CAdminBilling.php
 msgid "Invoices"
 msgstr ""
 
 #: oc-admin/themes/modern/billing/documents.php
 msgid "Invoices and credit notes"
+msgstr ""
+
+#: oc-includes/classes/admin/form/BillingSettingsScreen.php
+msgid ""
+"Invoices are off, and a return needs one, so nobody can ask until you turn "
+"invoices on."
 msgstr ""
 
 #: oc-includes/classes/core/utility/Utils.php
@@ -8462,9 +8590,14 @@ msgid "Item expiration date"
 msgstr ""
 
 #: oc-admin/themes/modern/billing/order.php
+#: oc-admin/themes/modern/billing/returns.php
 #: oc-admin/themes/modern/stats/items.php
 #: oc-includes/osclass/classes/datatables/UsersDataTable.php
 msgid "Items"
+msgstr ""
+
+#: oc-includes/classes/billing/ReturnPolicy.php
+msgid "Items can be returned once the order is paid and shipped."
 msgstr ""
 
 #: oc-admin/themes/modern/appearance/menus.php
@@ -8473,6 +8606,12 @@ msgstr ""
 
 #: oc-includes/classes/admin/form/CleanupSettingsScreen.php
 msgid "Items removed per batch"
+msgstr ""
+
+#: oc-admin/themes/modern/billing/returns.php
+msgid ""
+"Items shoppers ask to send back. Accept or refuse each one on its order, and "
+"refund it there once the goods are back."
 msgstr ""
 
 #: oc-admin/themes/modern/categories/index.php
@@ -8586,6 +8725,14 @@ msgstr ""
 
 #: oc-includes/classes/admin/form/SpamSettingsScreen.php
 msgid "Keep records for"
+msgstr ""
+
+#: oc-includes/classes/billing/Returns.php
+msgid "Keep the answer to at most %d characters"
+msgstr ""
+
+#: oc-includes/classes/billing/Returns.php
+msgid "Keep the note to at most %d characters"
 msgstr ""
 
 #: oc-includes/classes/admin/form/MediaSettingsScreen.php
@@ -10385,6 +10532,10 @@ msgstr ""
 msgid "Name <em>(required)</em>"
 msgstr ""
 
+#: oc-includes/classes/billing/Returns.php
+msgid "Name each item once"
+msgstr ""
+
 #: oc-includes/classes/admin/ajax/FieldAjax.php
 msgid "Name for default locale is required."
 msgstr ""
@@ -11104,6 +11255,14 @@ msgstr ""
 msgid "No results for this filter"
 msgstr ""
 
+#: oc-admin/themes/modern/billing/returns.php
+msgid "No returns to show"
+msgstr ""
+
+#: oc-admin/themes/modern/billing/returns.php
+msgid "No returns yet"
+msgstr ""
+
 #: oc-includes/classes/admin/ui/PhotoGrid.php
 msgid "No room for more photos."
 msgstr ""
@@ -11227,6 +11386,10 @@ msgstr ""
 
 #: oc-includes/classes/admin/form/MediaSettingsScreen.php
 msgid "Normal size"
+msgstr ""
+
+#: oc-includes/classes/billing/ReturnRequest.php
+msgid "Not as described"
 msgstr ""
 
 #: oc-includes/classes/core/form/FormRegistry.php
@@ -11361,6 +11524,10 @@ msgstr ""
 msgid "Nothing is deleted. You can enable it again at any time."
 msgstr ""
 
+#: oc-includes/classes/billing/ReturnPolicy.php
+msgid "Nothing is left to return on this order."
+msgstr ""
+
 #: oc-admin/themes/modern/billing/order.php
 msgid ""
 "Nothing is sent to the payment provider. Refund the money there, this "
@@ -11369,6 +11536,12 @@ msgstr ""
 
 #: oc-admin/themes/modern/items/index.php
 msgid "Nothing is waiting for payment"
+msgstr ""
+
+#: oc-admin/themes/modern/billing/returns.php
+msgid ""
+"Nothing is waiting here. Refused, withdrawn and refunded returns show under "
+"All returns."
 msgstr ""
 
 #: oc-admin/themes/modern/tools/system-info/jobs.php
@@ -11625,6 +11798,10 @@ msgid "Off by default: it can be abused to send spam."
 msgstr ""
 
 #: oc-admin/themes/modern/billing/order.php
+msgid "Off for units that are damaged or not coming back."
+msgstr ""
+
+#: oc-admin/themes/modern/billing/order.php
 msgid "Off for units that were shipped and are not coming back."
 msgstr ""
 
@@ -11812,6 +11989,10 @@ msgstr ""
 msgid "Only the first %s are shown. Type more of the name to narrow it."
 msgstr ""
 
+#: oc-includes/classes/billing/Returns.php
+msgid "Only the units of this return can be refunded with it"
+msgstr ""
+
 #: oc-includes/classes/admin/form/MediaSettingsScreen.php
 msgid "Opacity"
 msgstr ""
@@ -11841,11 +12022,16 @@ msgstr ""
 msgid "Open menu"
 msgstr ""
 
+#: oc-admin/themes/modern/billing/returns.php
+msgid "Open returns"
+msgstr ""
+
 #: oc-admin/themes/modern/tools/backup.php
 msgid "Open storage settings"
 msgstr ""
 
 #: oc-includes/classes/billing/ListingCheckout.php
+#: oc-includes/classes/billing/Returns.php
 msgid "Open the order"
 msgstr ""
 
@@ -11952,6 +12138,7 @@ msgstr ""
 #: oc-admin/themes/modern/billing/documents.php
 #: oc-admin/themes/modern/billing/index.php
 #: oc-admin/themes/modern/billing/order.php
+#: oc-admin/themes/modern/billing/returns.php
 msgctxt "purchase order"
 msgid "Order"
 msgstr ""
@@ -11968,6 +12155,10 @@ msgstr ""
 
 #: oc-includes/classes/billing/ListingCheckout.php
 msgid "Order #%d was paid, but its listing did not publish."
+msgstr ""
+
+#: oc-includes/classes/billing/Returns.php
+msgid "Order #%d: the buyer asked to return items."
 msgstr ""
 
 #: oc-includes/classes/billing/Receipts.php
@@ -12010,12 +12201,14 @@ msgstr ""
 msgid "Ordered by"
 msgstr ""
 
-#: oc-admin/themes/modern/billing/documents.php
 #: oc-admin/themes/modern/billing/index.php
+#: oc-admin/themes/modern/billing/returns.php
 #: oc-admin/themes/modern/settings/billing.php
 #: oc-includes/classes/admin/form/BillingSettingsScreen.php
 #: oc-includes/classes/billing/ListingCheckout.php
+#: oc-includes/classes/billing/Returns.php
 #: oc-includes/osclass/classes/AdminMenu.php
+#: oc-includes/osclass/classes/controller/admin/CAdminBilling.php
 msgid "Orders"
 msgstr ""
 
@@ -12040,6 +12233,7 @@ msgid "Original size"
 msgstr ""
 
 #: oc-admin/themes/modern/messages/index.php
+#: oc-includes/classes/billing/ReturnRequest.php
 #: oc-includes/osclass/classes/AdminMenu.php
 msgid "Other"
 msgstr ""
@@ -13241,6 +13435,7 @@ msgid "Ready, built %s"
 msgstr ""
 
 #: oc-admin/themes/modern/billing/order.php
+#: oc-admin/themes/modern/billing/returns.php
 #: oc-admin/themes/modern/tools/system-info/jobs.php
 #: oc-includes/osclass/gui/billing/document.php
 msgid "Reason"
@@ -13381,6 +13576,12 @@ msgid ""
 msgstr ""
 
 #: oc-admin/themes/modern/billing/order.php
+msgid ""
+"Refund now, or when the goods are back. The amount can be changed in the "
+"next step."
+msgstr ""
+
+#: oc-admin/themes/modern/billing/order.php
 msgid "Refund order #%d?"
 msgstr ""
 
@@ -13390,6 +13591,10 @@ msgstr ""
 
 #: oc-admin/themes/modern/billing/order.php
 msgid "Refund part of order #%d"
+msgstr ""
+
+#: oc-admin/themes/modern/billing/order.php
+msgid "Refund return %1$d of order #%2$d"
 msgstr ""
 
 #: oc-admin/themes/modern/billing/order.php
@@ -13403,6 +13608,7 @@ msgstr ""
 #: oc-admin/themes/modern/billing/index.php
 #: oc-admin/themes/modern/billing/order.php
 #: oc-includes/classes/admin/LogView.php
+#: oc-includes/classes/billing/ReturnRequest.php
 #: oc-includes/osclass/gui/billing/receipt.php
 #. Activity log action label, as in "Deleted" a category.
 msgid "Refunded"
@@ -13439,11 +13645,23 @@ msgid ""
 "Check the credit notes."
 msgstr ""
 
+#: oc-admin/themes/modern/billing/order.php
+msgid "Refund…"
+msgstr ""
+
 #: oc-admin/themes/modern/fields/builtin_field.php
 msgid ""
 "Refuse a place typed by hand. Posters must pick their town or city from the "
 "suggestions, which the admin form has and themes that print the place field "
 "show."
+msgstr ""
+
+#: oc-admin/themes/modern/billing/order.php
+msgid "Refuse return"
+msgstr ""
+
+#: oc-includes/classes/billing/ReturnRequest.php
+msgid "Refused"
 msgstr ""
 
 #: oc-includes/classes/admin/SystemChecks.php
@@ -13458,6 +13676,16 @@ msgstr ""
 
 #: oc-includes/classes/admin/SystemChecks.php
 msgid "Refused writes, last 7 days"
+msgstr ""
+
+#: oc-admin/themes/modern/billing/returns.php
+msgid ""
+"Refused, withdrawn and refunded returns show under All returns and on each "
+"order."
+msgstr ""
+
+#: oc-admin/themes/modern/billing/order.php
+msgid "Refuse…"
 msgstr ""
 
 #: oc-includes/classes/market/Installer.php
@@ -13831,6 +14059,10 @@ msgstr ""
 msgid "Required only when…"
 msgstr ""
 
+#: oc-admin/themes/modern/billing/order.php
+msgid "Required. The buyer gets it by e-mail and sees it on the order."
+msgstr ""
+
 #: oc-admin/themes/modern/parts/market.php
 msgid "Requires"
 msgstr ""
@@ -13947,6 +14179,60 @@ msgstr ""
 
 #: oc-admin/themes/modern/tools/system-info/database.php
 msgid "Result"
+msgstr ""
+
+#: oc-admin/themes/modern/billing/order.php
+msgid "Return %1$d asked: %2$s"
+msgstr ""
+
+#: oc-admin/themes/modern/billing/order.php
+msgid "Return %1$d refunded: %2$s"
+msgstr ""
+
+#: oc-admin/themes/modern/billing/order.php
+msgid "Return %1$d · asked %2$s"
+msgstr ""
+
+#: oc-admin/themes/modern/billing/order.php
+msgid "Return %1$d: %2$s"
+msgstr ""
+
+#: oc-admin/themes/modern/billing/returns.php
+msgid "Return %d"
+msgstr ""
+
+#: oc-admin/themes/modern/billing/order.php
+msgid "Return %d accepted"
+msgstr ""
+
+#: oc-admin/themes/modern/billing/order.php
+msgid "Return %d refunded"
+msgstr ""
+
+#: oc-admin/themes/modern/billing/order.php
+msgid "Return %d refused"
+msgstr ""
+
+#: oc-admin/themes/modern/billing/order.php
+msgid "Return %d withdrawn"
+msgstr ""
+
+#: oc-includes/classes/core/mail/CoreEmails.php
+msgid "Return asked on order {ORDER_NUMBER}"
+msgstr ""
+
+#: oc-includes/classes/admin/form/BillingSettingsScreen.php
+msgid "Return instructions"
+msgstr ""
+
+#: oc-admin/themes/modern/billing/order.php
+msgid "Return request"
+msgstr ""
+
+#: oc-admin/themes/modern/billing/returns.php
+#: oc-includes/classes/admin/form/BillingSettingsScreen.php
+#: oc-includes/osclass/classes/controller/admin/CAdminBilling.php
+msgid "Returns"
 msgstr ""
 
 #: oc-admin/themes/modern/settings/api.php
@@ -14075,6 +14361,7 @@ msgstr ""
 msgid "SKU"
 msgstr ""
 
+#: oc-admin/themes/modern/billing/order.php
 #: oc-includes/classes/billing/Receipts.php
 #: oc-includes/osclass/gui/billing/parts/line-name.php
 msgid "SKU %s"
@@ -14841,6 +15128,12 @@ msgstr ""
 msgid "Sent"
 msgstr ""
 
+#: oc-includes/classes/admin/form/BillingSettingsScreen.php
+msgid ""
+"Sent to the buyer when you accept a return: where to send the goods and how. "
+"Plain text."
+msgstr ""
+
 #: oc-includes/osclass/helpers/hUtils.php
 msgid "Sep"
 msgstr ""
@@ -15220,6 +15513,12 @@ msgid "Shopclass version"
 msgstr ""
 
 #: oc-includes/classes/admin/form/BillingSettingsScreen.php
+msgid ""
+"Shoppers ask to return items from a paid order. You accept or refuse each "
+"request, then refund it from the order."
+msgstr ""
+
+#: oc-includes/classes/admin/form/BillingSettingsScreen.php
 msgid "Shops always take payments."
 msgstr ""
 
@@ -15232,6 +15531,7 @@ msgstr ""
 msgid "Short name: this field is required"
 msgstr ""
 
+#: oc-admin/themes/modern/billing/returns.php
 #: oc-admin/themes/modern/comments/index.php
 #: oc-admin/themes/modern/fields/all_fields.php
 #: oc-admin/themes/modern/parts/notices-panel.php
@@ -15662,6 +15962,12 @@ msgstr ""
 msgid "Some of the selected locations no longer exist"
 msgstr ""
 
+#: oc-includes/classes/billing/Returns.php
+msgid ""
+"Some of these units were refunded meanwhile. Refuse this return and ask the "
+"buyer to ask again."
+msgstr ""
+
 #: oc-includes/classes/core/security/AdminTwoFactor.php
 msgid ""
 "Someone typed your correct password on %1$s, then several wrong codes, from "
@@ -15830,6 +16136,7 @@ msgstr ""
 #: oc-admin/themes/modern/billing/index.php
 #: oc-admin/themes/modern/billing/order.php
 #: oc-admin/themes/modern/billing/packages.php
+#: oc-admin/themes/modern/billing/returns.php
 #: oc-admin/themes/modern/categories/index.php
 #: oc-admin/themes/modern/fields/submissions.php
 #: oc-admin/themes/modern/messages/thread.php
@@ -16229,6 +16536,10 @@ msgstr ""
 msgid "That form does not name a record that can be saved."
 msgstr ""
 
+#: oc-includes/classes/billing/Returns.php
+msgid "That item is not on this order"
+msgstr ""
+
 #: oc-admin/themes/modern/items/frm.php
 msgid "That makes %%d rows; an item has at most %d."
 msgstr ""
@@ -16243,6 +16554,10 @@ msgstr ""
 
 #: oc-includes/osclass/helpers/hSettings.php
 msgid "That record no longer exists, so nothing was saved."
+msgstr ""
+
+#: oc-includes/classes/billing/Returns.php
+msgid "That return does not exist"
 msgstr ""
 
 #: oc-includes/osclass/helpers/hSettings.php
@@ -16572,6 +16887,10 @@ msgid ""
 "add them later."
 msgstr ""
 
+#: oc-includes/classes/billing/Returns.php
+msgid "The buyer withdrew this return"
+msgstr ""
+
 #: oc-includes/classes/admin/SystemChecks.php
 msgid "The cache is working."
 msgstr ""
@@ -16897,6 +17216,12 @@ msgstr ""
 msgid "The order could not be saved. Reload and try again."
 msgstr ""
 
+#: oc-includes/classes/admin/form/BillingSettingsScreen.php
+msgid ""
+"The order pages must show the return form: core's pages and Aisle do, but a "
+"theme with its own order pages, such as Campus, does not yet."
+msgstr ""
+
 #: oc-includes/classes/market/Installer.php
 msgid "The package archive is invalid or unsafe."
 msgstr ""
@@ -17016,6 +17341,12 @@ msgstr ""
 msgid "The restore stopped."
 msgstr ""
 
+#: oc-admin/themes/modern/billing/order.php
+msgid ""
+"The returned units with their tax. Delivery is not refunded. Change it if "
+"you need to; changing a unit count clears it."
+msgstr ""
+
 #: oc-includes/classes/backup/BackupService.php
 msgid ""
 "The safety copy could not be put back. The site stays closed. Restore it "
@@ -17085,6 +17416,10 @@ msgstr ""
 msgid ""
 "The server stopped waiting before the work finished. Try again; if it keeps "
 "happening, ask your host to allow requests of up to five minutes."
+msgstr ""
+
+#: oc-includes/classes/billing/Returns.php
+msgid "The shop has already answered this return"
 msgstr ""
 
 #: oc-admin/themes/modern/settings/api.php
@@ -17194,6 +17529,10 @@ msgstr ""
 
 #: oc-admin/themes/modern/appearance/dependencies.php
 msgid "The theme is not active yet: a required plugin is still missing."
+msgstr ""
+
+#: oc-includes/classes/billing/ReturnPolicy.php
+msgid "The time to ask for a return has passed."
 msgstr ""
 
 #: oc-includes/classes/core/language/LanguageService.php
@@ -17374,6 +17713,12 @@ msgstr ""
 #: oc-admin/themes/modern/tools/system-info/jobs.php
 msgid ""
 "These stopped retrying. Fix the cause the reason names, then try them again."
+msgstr ""
+
+#: oc-admin/themes/modern/billing/order.php
+msgid ""
+"These units can no longer be refunded as asked. Refuse this return, or use "
+"Refund part."
 msgstr ""
 
 #: oc-admin/themes/modern/categories/index.php
@@ -17604,6 +17949,14 @@ msgstr ""
 msgid "This order cannot be refunded "
 msgstr ""
 
+#: oc-includes/classes/billing/ReturnPolicy.php
+msgid "This order cannot be returned online. Ask the shop for help."
+msgstr ""
+
+#: oc-includes/classes/billing/ReturnPolicy.php
+msgid "This order cannot take another return. Ask the shop for help."
+msgstr ""
+
 #: oc-includes/classes/billing/Billing.php
 msgid "This order has no invoice, so it can only be refunded in full"
 msgstr ""
@@ -17747,6 +18100,18 @@ msgid ""
 "This removes the widget from its section immediately and cannot be undone."
 msgstr ""
 
+#: oc-includes/classes/billing/Returns.php
+msgid "This return is already refunded"
+msgstr ""
+
+#: oc-includes/classes/billing/Returns.php
+msgid "This return was already answered"
+msgstr ""
+
+#: oc-includes/classes/billing/Returns.php
+msgid "This return was refused"
+msgstr ""
+
 #: oc-admin/themes/modern/appearance/customise.php
 msgid "This section has no settings."
 msgstr ""
@@ -17757,6 +18122,10 @@ msgstr ""
 
 #: oc-includes/osclass/install-functions.php
 msgid "This server runs PHP %1$s. Shopclass needs PHP %2$s or newer"
+msgstr ""
+
+#: oc-includes/classes/billing/ReturnPolicy.php
+msgid "This shop does not take returns online."
 msgstr ""
 
 #: oc-admin/themes/modern/settings/currencies.php
@@ -17973,6 +18342,11 @@ msgstr ""
 msgid ""
 "To make the directory writable under UNIX execute this command from the "
 "shell:"
+msgstr ""
+
+#: oc-admin/themes/modern/billing/order.php
+#: oc-admin/themes/modern/billing/returns.php
+msgid "To refund"
 msgstr ""
 
 #: oc-admin/themes/modern/billing/index.php
@@ -19198,6 +19572,11 @@ msgstr ""
 msgid "Waiting for payment"
 msgstr ""
 
+#: oc-admin/themes/modern/billing/returns.php
+#: oc-includes/classes/billing/ReturnRequest.php
+msgid "Waiting for you"
+msgstr ""
+
 #: oc-includes/classes/backup/BackupService.php
 msgid "Waiting to start"
 msgstr ""
@@ -19609,6 +19988,10 @@ msgid_plural "With their subcategories, that is %d categories."
 msgstr[0] ""
 msgstr[1] ""
 
+#: oc-includes/classes/billing/ReturnRequest.php
+msgid "Withdrawn"
+msgstr ""
+
 #: oc-includes/osclass/helpers/hSearch.php
 msgid "Within %s"
 msgstr ""
@@ -19670,12 +20053,20 @@ msgstr ""
 msgid "Wrap text, picture on the right"
 msgstr ""
 
+#: oc-includes/classes/billing/Returns.php
+msgid "Write an answer for the buyer"
+msgstr ""
+
 #: oc-includes/classes/admin/SystemChecks.php
 msgid "Writes strict SQL mode refused"
 msgstr ""
 
 #: oc-includes/classes/admin/form/ApiSettingsScreen.php
 msgid "Writes, per key or user"
+msgstr ""
+
+#: oc-includes/classes/billing/ReturnRequest.php
+msgid "Wrong item sent"
 msgstr ""
 
 #: oc-includes/osclass/installer/data/fields-classifieds.php
@@ -19812,6 +20203,10 @@ msgstr ""
 
 #: oc-includes/classes/admin/ui/Field.php
 msgid "Your admin language"
+msgstr ""
+
+#: oc-admin/themes/modern/billing/order.php
+msgid "Your answer"
 msgstr ""
 
 #: oc-admin/themes/modern/tools/backup.php
@@ -19955,6 +20350,14 @@ msgstr ""
 
 #: oc-includes/classes/billing/Receipts.php
 msgid "Your receipt from %1$s, order #%2$d"
+msgstr ""
+
+#: oc-includes/classes/core/mail/CoreEmails.php
+msgid "Your return for order {ORDER_NUMBER} was accepted"
+msgstr ""
+
+#: oc-includes/classes/core/mail/CoreEmails.php
+msgid "Your return for order {ORDER_NUMBER} was refused"
 msgstr ""
 
 #: oc-admin/themes/modern/appearance/menus.php
@@ -20304,6 +20707,10 @@ msgstr ""
 
 #: oc-includes/classes/admin/SystemChecks.php
 msgid "in use"
+msgstr ""
+
+#: oc-admin/themes/modern/billing/order.php
+msgid "included"
 msgstr ""
 
 #: oc-includes/classes/admin/SystemChecks.php

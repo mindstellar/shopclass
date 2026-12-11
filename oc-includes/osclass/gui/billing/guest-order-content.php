@@ -18,7 +18,11 @@ use mindstellar\billing\gateway\CashOnDeliveryGateway;
 use mindstellar\billing\Order;
 use mindstellar\billing\OrderLineStore;
 use mindstellar\billing\PaymentGatewayRegistry;
+use mindstellar\billing\OrderLink;
 use mindstellar\billing\Receipts;
+use mindstellar\billing\ReturnPolicy;
+use mindstellar\billing\ReturnRequest;
+use mindstellar\billing\ReturnView;
 
 /**
  * Core's page for a guest order, for themes with no guest order page: what was bought, where it
@@ -62,6 +66,10 @@ foreach ($details['lines'] as $line) {
 $phone    = trim((string) ($order->fulfilment()['address']['phone'] ?? ''));
 $delivery = array_values(array_filter($details['address'], static fn (string $part): bool => $part !== $phone));
 $checkoutHtml = (string) __get('checkoutHtml');
+$returnRule   = ReturnPolicy::enabled() ? ReturnPolicy::of($order, $documents) : null;
+$returnClosed = $returnRule !== null && !$returnRule->allowed() && $returnRule->until() !== null && time() > $returnRule->until();
+$returnAll    = $order->returns();
+$returnShown  = $returnAll !== [] && $returnAll[count($returnAll) - 1]->state !== ReturnRequest::WITHDRAWN;
 /** A pay or cancel post from this page: the order, its key and a CSRF token. */
 $post = static function (string $action, string $label, string $class) use ($order, $key): void {
     ?>
@@ -140,6 +148,20 @@ $post = static function (string $action, string $label, string $class) use ($ord
             </div>
         <?php } ?>
     </section>
+
+    <?php if ($returnRule !== null && ($returnShown || $returnRule->allowed() || $returnClosed)) { ?>
+        <section class="oe-panel oe-return-panel">
+            <?php osc_billing_return_status($order->getId()); ?>
+            <?php if ($returnRule->allowed() && Params::getParamString('return') === '1') {
+                osc_billing_return_form($order->getId());
+            } elseif ($returnRule->allowed()) { ?>
+                <p class="ret-window"><?php echo osc_esc_html(sprintf(_m('You can ask to return items until %s.'), ReturnView::date((int) $returnRule->until()))); ?></p>
+                <a class="oe-btn" href="<?php echo osc_esc_html(OrderLink::withQuery(OrderLink::page($order, $key), 'return=1') . '#osc-return'); ?>"><?php echo osc_esc_html(_m('Ask to return')); ?></a>
+            <?php } elseif ($returnClosed) { ?>
+                <p class="ret-window"><?php echo osc_esc_html(sprintf(_m('Returns for this order closed on %s.'), ReturnView::date((int) $returnRule->until()))); ?></p>
+            <?php } ?>
+        </section>
+    <?php } ?>
 
     <?php osc_billing_guest_account_offer($order->getId()); ?>
 

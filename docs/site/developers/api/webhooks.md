@@ -32,6 +32,8 @@ The site owner adds endpoints on **Settings → API → Webhooks**
 | `user.deleted` | A user is deleted. | `{"id": 23}` |
 | `message.created` | A message is sent, or a held one is released. Never while it is held. | `{"id": 9, "conversation_id": 4, "listing_id": 412, "sender_id": 23, "recipient_id": 31}` |
 | `conversation.reported` | A user reports a conversation. | `{"id": 4, "listing_id": 412, "reporter_id": 31, "reason": "scam"}`; the reason is `spam`, `scam`, `offensive` or `other` |
+| `order.return_requested` | A buyer asked to return items of an order. | `{"order": {"id": 5, "number": "…"}, "return": {"n": 1, "state": "requested", "reason": "damaged", "asked_at": "…", "decided_at": null, "lines": [{"line_id": 8, "title": "…", "sku": null, "qty": 1}]}}`; never the buyer's e-mail or note |
+| `order.return_updated` | A return was accepted, refused, withdrawn or refunded. | The same shape with the new `state`; never the answer |
 | `ping` | Someone presses **Send test**. Never subscribed to. | `{"endpoint_id": "…", "message": "…"}` |
 
 Plugins can add their own events, named `ext.<slug>.<name>`.

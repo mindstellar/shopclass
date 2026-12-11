@@ -19,6 +19,8 @@ use mindstellar\billing\Order;
 use mindstellar\billing\OrderStore;
 use mindstellar\billing\PaymentGatewayRegistry;
 use mindstellar\billing\Receipts;
+use mindstellar\billing\ReturnPolicy;
+use mindstellar\billing\ReturnRequest;
 use mindstellar\currency\CurrencyService;
 
 require_once dirname(__DIR__, 2) . '/page-fn.php';
@@ -58,6 +60,13 @@ $col = array(
 );
 $currencies = CurrencyService::make();
 $documents  = DocumentStore::forOrders(array_map(static fn (Order $o): int => $o->getId(), $orders));
+$returnsOn  = ReturnPolicy::enabled();
+$returnWord = array(
+    ReturnRequest::REQUESTED => _m('Return asked'),
+    ReturnRequest::ACCEPTED  => _m('Return accepted'),
+    ReturnRequest::REFUSED   => _m('Return not accepted'),
+    ReturnRequest::REFUNDED  => _m('Return refunded'),
+);
 ?>
 <div class="oe-scroll">
 <table class="oe-table">
@@ -111,6 +120,17 @@ $documents  = DocumentStore::forOrders(array_map(static fn (Order $o): int => $o
                 <?php foreach ($documents[$order->getId()] ?? array() as $document) { ?>
                     <a href="<?php echo osc_esc_html(DocumentPage::url($document, $order)); ?>"><?php echo osc_esc_html($document->number); ?></a>
                 <?php } ?>
+                <?php if ($returnsOn && $order->isGoods()) {
+                    $orderReturns = $order->returns();
+                    $newest       = $orderReturns === array() ? null : $orderReturns[count($orderReturns) - 1];
+                    if ($newest !== null && isset($returnWord[$newest->state])) { ?>
+                        <br><span class="oe-muted"><?php echo osc_esc_html($returnWord[$newest->state]); ?></span>
+                    <?php }
+                    if (ReturnPolicy::of($order, $documents[$order->getId()] ?? array())->allowed() || ($newest !== null && $newest->isOpen())) { ?>
+                        <a href="<?php echo osc_esc_html(osc_core_url('billing_return', array('id' => $order->getId()))); ?>"><?php
+                            echo osc_esc_html($newest !== null && $newest->isOpen() ? _m('See the return') : _m('Ask to return')); ?></a>
+                    <?php }
+                } ?>
                 <?php if ($order->buyerMayCancel()) { ?>
                     <form class="oe-inline-form nocsrf" method="post" action="<?php echo osc_esc_html(osc_base_url(true)); ?>">
                         <?php echo osc_csrf_token_form(); ?>

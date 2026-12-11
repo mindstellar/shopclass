@@ -711,6 +711,12 @@ dangerous should sit a misclick away from changing an email address.
 
 A guest has no account, so their order lives on a page opened by a private key, never by the id alone. Core's page is `gui/billing/guest-order-content.php`, linked by `osc_core_url('billing_guest_order', ['id' => $id])`; it follows the visitor's dark mode. A theme that draws its own order page declares `osc_add_theme_support('guest-orders')`, and `osc_billing_order_url()` then gives its pattern with `key` added. Without it, a guest goes to core's page. Print core's "Create an account" block on your page with `osc_billing_guest_account_offer($orderId)`; it prints nothing unless the request holds the order's key and sign-ups are on. Read the order with `GET guest/orders/{id}?key=`, and send the same headers core does: `private, no-store`, `no-referrer`, noindex.
 
+## Return pages
+
+When the shop takes returns, an order page prints core's return block with two helpers. `osc_billing_return_status($orderId)` prints the newest return's status block (`.osc-return-status`, with `wait`, `ok`, `no` or `done`) and a Withdraw button while the shop has not answered. `osc_billing_return_form($orderId)` prints the "Ask to return" form (`.osc-return`), only while the order may be returned. Both print nothing unless the visitor owns the order or holds its key, so call them with `function_exists()` on older cores. Place them in your order card and style `.ret-line`, `.ret-qty`, `.reasons`, `.ret-note` and `.ret-foot`; the form is a plain post and needs no script of yours. A guest's page keeps `key` in its links. Read the state in the API from the order's `return_policy` and `returns`. Without a theme page, `osc_core_url('billing_return', ['id' => $id])` is core's page for the owner.
+
+A theme that overrides the order pages and draws its own order card must call both helpers there, or its buyers have no way to ask for a return.
+
 ## Pages outside the account section
 
 `osc_gui_page_view()` does the same job for four pages that are not account pages:

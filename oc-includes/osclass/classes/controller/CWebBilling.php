@@ -24,6 +24,7 @@ use mindstellar\billing\OrderStore;
 use mindstellar\billing\PackageStore;
 use mindstellar\billing\PaymentGatewayRegistry;
 use mindstellar\billing\Receipts;
+use mindstellar\billing\ReturnPolicy;
 use mindstellar\billing\Wallet;
 use mindstellar\exception\ConflictException;
 use mindstellar\exception\ForbiddenException;
@@ -68,6 +69,7 @@ class CWebBilling extends WebSecBaseModel
         'user-billing-buy.php'    => 'buy-content.php',
         'user-billing-orders.php' => 'orders-content.php',
         'user-billing-publish.php' => 'publish-content.php',
+        'user-billing-return.php' => 'return-content.php',
     );
 
     /**
@@ -79,6 +81,7 @@ class CWebBilling extends WebSecBaseModel
         'user-billing-buy.php'    => 'billing/buy',
         'user-billing-orders.php' => 'billing/orders',
         'user-billing-publish.php' => 'billing/publish',
+        'user-billing-return.php' => 'billing/return',
     );
 
     /**
@@ -107,7 +110,7 @@ class CWebBilling extends WebSecBaseModel
     public function doModel()
     {
         // A shop has no credits or pay step; only the order pages stay.
-        if (osc_is_shop_mode() && !in_array($this->action, array('orders', 'receipt', 'document', 'cancel'), true)) {
+        if (osc_is_shop_mode() && !in_array($this->action, array('orders', 'receipt', 'document', 'cancel', 'return'), true)) {
             $this->do404();
 
             return;
@@ -132,6 +135,9 @@ class CWebBilling extends WebSecBaseModel
                 break;
             case ('cancel'):
                 $this->cancelPost();
+                break;
+            case ('return'):
+                $this->returnView();
                 break;
             case ('upgrade'):
                 $this->upgradePost();
@@ -236,6 +242,25 @@ class CWebBilling extends WebSecBaseModel
         }
 
         Receipts::render($order, osc_billing_orders_url(), _m('Back to your orders'));
+    }
+
+    /**
+     * Core's return page for one of the user's own orders, for themes with no order page of their
+     * own: the return's status and the form. Anyone else's order, or returns switched off, is a 404.
+     *
+     * @return void
+     */
+    private function returnView()
+    {
+        $order = OrderStore::find(Params::getParamInt('id'));
+        if ($order === null || !ReturnPolicy::enabled() || !OrderAccess::of($order, (int) osc_logged_user_id(), false)->canAct()) {
+            $this->do404();
+
+            return;
+        }
+
+        $this->_exportVariableToView('returnOrder', $order);
+        $this->doView('user-billing-return.php');
     }
 
     /**
@@ -785,6 +810,7 @@ class CWebBilling extends WebSecBaseModel
             'user-billing-buy.php'    => _m('Buy credits'),
             'user-billing-orders.php' => _m('Your orders'),
             'user-billing-publish.php' => _m('Publish your listing'),
+            'user-billing-return.php' => _m('Return items'),
         );
         $heading  = $headings[$file] ?? '';
 

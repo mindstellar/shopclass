@@ -18,6 +18,8 @@ use mindstellar\billing\event\CartProblems;
 use mindstellar\billing\GoodsCheckout;
 use mindstellar\billing\Order;
 use mindstellar\billing\OrderLineStore;
+use mindstellar\billing\ReturnRequest;
+use mindstellar\billing\Returns;
 
 /**
  * The component schemas of the cart quote and the account's orders. Schema lists them with its
@@ -28,7 +30,7 @@ final class OrderSchema
     /** Every component name, known without building a schema. */
     public const NAMES = [
         'Amount', 'CheckoutField', 'OrderField', 'OrderAddress', 'OrderAddressInput', 'OrderLineInput', 'OrderInput', 'GuestOrderInput',
-        'OrderLine', 'OrderShipment', 'OrderGateway', 'OrderInvoice', 'Order', 'OrderNext',
+        'OrderLine', 'OrderShipment', 'OrderGateway', 'OrderInvoice', 'Order', 'OrderReturn', 'ReturnInput', 'GuestReturnInput', 'OrderNext',
         'OrderDocument', 'OrderPage', 'OrderPlaced', 'GuestOrderPlaced', 'GuestOrderKey',
         'QuoteLine', 'QuoteMethod', 'QuoteAdjustment', 'QuoteTax', 'QuoteTotals', 'QuoteGateway', 'QuoteProblem',
         'Quote', 'QuoteDocument',
@@ -51,6 +53,19 @@ final class OrderSchema
             'currency'  => ['type' => 'string'],
             'formatted' => ['type' => 'string'],
         ], ['amount', 'currency', 'formatted']);
+        $returnLine  = Schema::object([
+            'line_id' => ['type' => 'integer'],
+            'title'   => ['type' => 'string'],
+            'qty'     => ['type' => 'integer'],
+        ], ['line_id', 'title', 'qty']);
+        $returnInput = [
+            'lines'  => ['type' => 'array', 'minItems' => 1, 'maxItems' => 50, 'items' => Schema::object([
+                'line_id' => ['type' => 'integer', 'minimum' => 1, 'description' => 'A line_id from the order\'s return_policy.lines.'],
+                'qty'     => ['type' => 'integer', 'minimum' => 1],
+            ], ['line_id', 'qty'])],
+            'reason' => ['type' => 'string', 'enum' => ReturnRequest::REASONS],
+            'note'   => $text(Returns::TEXT_MAX) + ['description' => 'Anything the shop should know; plain text.'],
+        ];
         $lineTax = $maybe(Schema::object([
             'included'  => ['type' => 'boolean', 'description' => 'True when the tax is already in the price.'],
             'base'      => $amount,
@@ -182,7 +197,35 @@ final class OrderSchema
                 'can_cancel'  => ['type' => 'boolean', 'description' => 'True while the buyer may cancel it: a pending bank transfer or cash on delivery order.'],
                 'pay_instructions' => Schema::nullable('string', 'How to pay a pending bank transfer order: the shop\'s instructions and the reference to quote.'),
                 'can_pay'     => ['type' => 'boolean', 'description' => 'True while the buyer may start paying again: a pending card order.'],
-            ], ['id', 'number', 'kind', 'label', 'status', 'buyer', 'placed_at', 'paid_at', 'total', 'lines', 'shipping', 'shipments', 'packed_at', 'gateway', 'receipt_url', 'documents', 'fields', 'refunded_total', 'can_cancel', 'pay_instructions', 'can_pay']),
+                'return_policy' => Schema::object([
+                    'allowed' => ['type' => 'boolean', 'description' => 'True while the buyer may ask to return items: a paid, shipped or delivered order with an invoice, inside the shop\'s return days, with no return open.'],
+                    'until'   => Schema::time('The last moment to ask; null before the order ships or while returns are off.'),
+                    'lines'   => ['type' => 'array', 'items' => $returnLine, 'description' => 'The units of each line that may be returned now: shipped and not refunded. Empty when not allowed.'],
+                ], ['allowed', 'until', 'lines']),
+                'returns'     => ['type' => 'array', 'items' => Schema::ref('OrderReturn'), 'description' => 'The order\'s returns, oldest first. Empty while returns are off.'],
+            ], ['id', 'number', 'kind', 'label', 'status', 'buyer', 'placed_at', 'paid_at', 'total', 'lines', 'shipping', 'shipments', 'packed_at', 'gateway', 'receipt_url', 'documents', 'fields', 'refunded_total', 'can_cancel', 'pay_instructions', 'can_pay', 'return_policy', 'returns']),
+            'OrderReturn' => Schema::object([
+                'n'            => ['type' => 'integer', 'description' => 'The return number on this order, from 1.'],
+                'state'        => ['type' => 'string', 'enum' => ReturnRequest::STATES],
+                'reason'       => ['type' => 'string', 'enum' => ReturnRequest::REASONS],
+                'reason_label' => ['type' => 'string'],
+                'note'         => ['type' => 'string', 'description' => 'What the buyer wrote; plain text.'],
+                'answer'       => Schema::nullable('string', 'The shop\'s answer to a refused return; plain text.'),
+                'asked_at'     => Schema::time(),
+                'decided_at'   => Schema::time('When the return last moved after it was asked; null while it waits.'),
+                'lines'        => ['type' => 'array', 'items' => $returnLine],
+                'instructions' => Schema::nullable('string', 'While accepted: what the shop asks the buyer to do, such as where to send the items; plain text.'),
+                'refund'       => $maybe(Schema::object([
+                    'amount' => $amount,
+                    'number' => ['type' => 'string', 'description' => 'The credit note\'s number.'],
+                    'url'    => ['type' => 'string', 'description' => 'The credit note\'s printable page.'],
+                ], ['amount', 'number', 'url']), 'Set once the return is refunded through a credit note.'),
+                'can_withdraw' => ['type' => 'boolean', 'description' => 'True while the shop has not answered.'],
+            ], ['n', 'state', 'reason', 'reason_label', 'note', 'answer', 'asked_at', 'decided_at', 'lines', 'instructions', 'refund', 'can_withdraw']) + ['description' => 'A return the buyer asked for. Delivery is never refunded.'],
+            'ReturnInput' => Schema::object($returnInput, ['lines', 'reason']),
+            'GuestReturnInput' => Schema::object($returnInput + [
+                'key' => $text(512) + ['description' => 'The order key from the order\'s e-mail link or the placing answer.'],
+            ], ['lines', 'reason']) + ['description' => 'A guest order is opened by its key alone; a wrong or missing key is a 404.'],
             'OrderNext' => Schema::object([
                 'kind'    => ['type' => 'string', 'enum' => ['redirect', 'html']],
                 'payload' => ['type' => 'string', 'description' => 'redirect: the URL to send the buyer to; the order\'s own page when no payment was needed. html: the gateway\'s own markup, to print as it is.'],

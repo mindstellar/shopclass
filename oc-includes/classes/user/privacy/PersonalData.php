@@ -100,7 +100,7 @@ class PersonalData
                     . 'record the business has its own obligation to hold, so it outlives the '
                     . 'account by design — which is also why the table carries no foreign key. A guest order '
                     . 'has no account: the e-mail, name and address typed at checkout are in its s_meta, and it '
-                    . 'joins the account that proves that e-mail.',
+                    . 'joins the account that proves that e-mail. A return keeps its reason, note and the shop\'s answer in the same s_meta.',
             ),
             't_billing_order_line' => array(
                 'user_key' => null,

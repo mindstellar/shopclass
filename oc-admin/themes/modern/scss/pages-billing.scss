@@ -359,3 +359,74 @@
     }
   }
 }
+
+// Orders > Return request, and the Returns tab.
+.return-lines {
+  margin: 0;
+}
+
+.return-note {
+  background: var(--osc-bench-sunk);
+  border-radius: 4px;
+  margin: 0;
+  overflow-wrap: anywhere;
+  padding: .625rem .75rem;
+  white-space: pre-line;
+}
+
+.return-actions {
+  align-items: center;
+  display: flex;
+  flex-wrap: wrap;
+  gap: .5rem;
+}
+
+.return-refuse {
+  border-top: 1px solid var(--osc-rule);
+  display: grid;
+  gap: .5rem;
+  margin-block-start: .25rem;
+  padding-block-start: .75rem;
+
+  &[hidden] {
+    display: none;
+  }
+
+  textarea {
+    min-height: 5rem;
+  }
+}
+
+.return-money {
+  display: grid;
+  font-variant-numeric: tabular-nums;
+  gap: .25rem 1rem;
+  grid-template-columns: minmax(0, 1fr) auto;
+  margin: 0 0 .75rem;
+  max-width: 26rem;
+
+  dt {
+    color: var(--osc-ink-muted);
+    font-weight: 400;
+  }
+
+  dd {
+    margin: 0;
+    text-align: end;
+  }
+
+  .is-total {
+    border-top: 1px solid var(--osc-rule);
+    color: var(--osc-ink);
+    font-weight: 600;
+    padding-top: .25rem;
+  }
+
+  .is-off {
+    text-decoration: line-through;
+  }
+}
+
+.returns-table td {
+  vertical-align: top;
+}

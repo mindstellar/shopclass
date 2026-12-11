@@ -40,10 +40,7 @@ osc_admin_page(array(
 <?php osc_current_admin_theme_path('parts/header.php'); ?>
 <?php osc_admin_body_open(); ?>
 
-    <?php osc_admin_tab_nav(array(
-        array('label' => __('Orders'), 'url' => $base, 'active' => false),
-        array('label' => __('Invoices'), 'url' => $base . '&action=documents', 'active' => true),
-    )); ?>
+    <?php osc_admin_tab_nav((array) __get('tabs')); ?>
 
     <?php osc_admin_toolbar_open(); ?>
         <?php osc_admin_list_filter(array(

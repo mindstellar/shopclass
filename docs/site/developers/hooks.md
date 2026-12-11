@@ -230,7 +230,7 @@ Every name core fires, with where it is fired and what it passes.
 
 <!-- generated:hooks -->
 
-Core fires 663 names. Generated from the source; do not edit by hand.
+Core fires 675 names. Generated from the source; do not edit by hand.
 
 ### Admin (82)
 
@@ -348,7 +348,7 @@ Core fires 663 names. Generated from the source; do not edit by hand.
 | `edit_comment` | action | `$id` | `oc-includes/classes/listing/moderation/CommentModeration.php` |
 | `enable_comment` | action | `$id` | `oc-includes/classes/listing/moderation/CommentModeration.php` |
 
-### Email (145)
+### Email (157)
 
 | Name | Kind | Arguments | Fired at |
 |---|---|---|---|
@@ -458,6 +458,18 @@ Core fires 663 names. Generated from the source; do not edit by hand.
 | `email_product_alert_description_after` | event | `MailComposing` | `oc-includes/classes/core/mail/event/MailComposing.php` |
 | `email_product_alert_title` | event | `MailComposing` | `oc-includes/classes/core/mail/event/MailComposing.php` |
 | `email_product_alert_title_after` | event | `MailComposing` | `oc-includes/classes/core/mail/event/MailComposing.php` |
+| `email_return_accepted_description` | event | `MailComposing` | `oc-includes/classes/core/mail/event/MailComposing.php` |
+| `email_return_accepted_description_after` | event | `MailComposing` | `oc-includes/classes/core/mail/event/MailComposing.php` |
+| `email_return_accepted_title` | event | `MailComposing` | `oc-includes/classes/core/mail/event/MailComposing.php` |
+| `email_return_accepted_title_after` | event | `MailComposing` | `oc-includes/classes/core/mail/event/MailComposing.php` |
+| `email_return_asked_description` | event | `MailComposing` | `oc-includes/classes/core/mail/event/MailComposing.php` |
+| `email_return_asked_description_after` | event | `MailComposing` | `oc-includes/classes/core/mail/event/MailComposing.php` |
+| `email_return_asked_title` | event | `MailComposing` | `oc-includes/classes/core/mail/event/MailComposing.php` |
+| `email_return_asked_title_after` | event | `MailComposing` | `oc-includes/classes/core/mail/event/MailComposing.php` |
+| `email_return_refused_description` | event | `MailComposing` | `oc-includes/classes/core/mail/event/MailComposing.php` |
+| `email_return_refused_description_after` | event | `MailComposing` | `oc-includes/classes/core/mail/event/MailComposing.php` |
+| `email_return_refused_title` | event | `MailComposing` | `oc-includes/classes/core/mail/event/MailComposing.php` |
+| `email_return_refused_title_after` | event | `MailComposing` | `oc-includes/classes/core/mail/event/MailComposing.php` |
 | `email_send_friend_description` | filter | `s_text, $aItem` | `oc-includes/classes/core/mail/CoreEmails.php` |
 | `email_send_friend_description_after` | filter | `mail_beauty, $aItem` | `oc-includes/classes/core/mail/CoreEmails.php` |
 | `email_send_friend_title` | filter | `s_title, $aItem` | `oc-includes/classes/core/mail/CoreEmails.php` |

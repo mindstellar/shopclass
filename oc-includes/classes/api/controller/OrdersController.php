@@ -26,6 +26,7 @@ use mindstellar\billing\Order;
 use mindstellar\billing\OrderAccess;
 use mindstellar\billing\OrderActions;
 use mindstellar\billing\OrderStore;
+use mindstellar\billing\Returns;
 use mindstellar\container\Container;
 use mindstellar\currency\CurrencyService;
 
@@ -180,6 +181,28 @@ final class OrdersController
     public function cancel(ApiCall $call): Response
     {
         return Response::ok($this->serializer->orders(array(OrderActions::cancelByBuyer($this->own($call))))[0]);
+    }
+
+    /**
+     * `POST account/orders/{id}/returns`: ask to return units of one of your shipped orders.
+     */
+    public function requestReturn(ApiCall $call): Response
+    {
+        $order = $this->own($call);
+        Returns::requestFrom($order, $call->input());
+
+        return $this->api->created($call, $this->serializer->orders(array(ProblemException::found(OrderStore::find($order->getId()), 'order')))[0], 'account/orders/' . $order->getId());
+    }
+
+    /**
+     * `POST account/orders/{id}/returns/{n}/withdraw`: take back a return the shop has not answered.
+     */
+    public function withdrawReturn(ApiCall $call): Response
+    {
+        $order = $this->own($call);
+        Returns::withdraw($order, $call->intArg('n'));
+
+        return Response::ok($this->serializer->orders(array(ProblemException::found(OrderStore::find($order->getId()), 'order')))[0]);
     }
 
     /**

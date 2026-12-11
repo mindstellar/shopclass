@@ -75,6 +75,15 @@ None.
 
 ## Changes
 
+### v1: returns
+
+Added to v1 on 2026-12-11.
+
+- Orders have `return_policy` (`allowed`, `until`, `lines` with `line_id` and `qty` still returnable) and `returns` (`n`, `state`, `reason`, `reason_label`, `note`, `answer`, `asked_at`, `decided_at`, `lines`, `instructions` while accepted, `refund`, `can_withdraw`).
+- `POST /account/orders/{id}/returns` and `/returns/{n}/withdraw`, and the same under `/guest/orders/{id}` with the order key in the body. `404` for an order the caller may not act on, `409` for a second open return or a late withdraw, `422` with pointers `/lines`, `/reason` and `/note`.
+- Webhook events `order.return_requested` and `order.return_updated`.
+- There are no admin routes to accept, refuse or refund a return.
+
 ### v1: guest orders
 
 Added to v1 on 2026-12-11.

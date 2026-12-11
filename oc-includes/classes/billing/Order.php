@@ -383,6 +383,44 @@ final class Order
     }
 
     /**
+     * The buyer's return requests, oldest first.
+     *
+     * @return list<ReturnRequest>
+     */
+    public function returns(): array
+    {
+        return array_map(static fn (array $entry): ReturnRequest => ReturnRequest::fromArray($entry), self::listMeta($this->meta(OrderStore::RETURNS)));
+    }
+
+    /**
+     * The return still waiting for the shop or for its refund, or null.
+     */
+    public function openReturn(): ?ReturnRequest
+    {
+        foreach ($this->returns() as $return) {
+            if ($return->isOpen()) {
+                return $return;
+            }
+        }
+
+        return null;
+    }
+
+    /**
+     * Return number $n of this order, or null.
+     */
+    public function returnNumber(int $n): ?ReturnRequest
+    {
+        foreach ($this->returns() as $return) {
+            if ($return->n === $n) {
+                return $return;
+            }
+        }
+
+        return null;
+    }
+
+    /**
      * When and by whom the order was marked packed, or null when it is not.
      *
      * @return array{at:string,by:string,id:int|null}|null

@@ -23,6 +23,9 @@ Older releases are archived in [ChangelogHistory.txt](ChangelogHistory.txt).
 - Order e-mails to a guest carry a private link to the order: pay again, cancel, open the invoice.
 - A guest can make an account from the order page; the orders placed with that e-mail join it once the e-mail is confirmed.
 - Billing → Orders shows guest orders as "Guest", finds them by the full e-mail, and can e-mail the order link again.
+- Returns: shoppers ask to return items from their order within a set number of days. Set the days under Billing → Settings → Shop; 0 keeps it off.
+- The admin accepts or refuses a return on the order and refunds it with a credit note; Orders has a Returns tab.
+- Guests ask for a return from their order link.
 
 ### Breaking
 - While Photos is Off, no save adds photos: not the admin, an import, a plugin or the REST API. Set Photos to Optional to keep adding them.
@@ -70,6 +73,9 @@ Older releases are archived in [ChangelogHistory.txt](ChangelogHistory.txt).
 - A payment gateway is offered to guests when it implements `GuestGateway`; `osc_billing_can_view_order()` and `osc_billing_order_key()` serve its return page.
 - REST API: `POST /guest/orders` places a guest order (limited per address and per e-mail, no captcha); `GET /guest/orders/{id}`, `POST /guest/orders/{id}/pay` and `/cancel` take the order key; `GET /` has `guest_checkout`; orders have `buyer`.
 - Themes: `osc_add_theme_support('guest-orders')` and `osc_billing_guest_account_offer()`.
+- REST API: orders have `return_policy` and `returns`; `POST account/orders/{id}/returns` and `/returns/{n}/withdraw`, and the same under `guest/orders/{id}` with the order key.
+- Webhook events `order.return_requested` and `order.return_updated`; typed events `ReturnRequested` and `ReturnDecided`.
+- Themes: `osc_billing_return_status()` and `osc_billing_return_form()` print core's return block for an order.
 
 ## Shopclass 7.1.7
 

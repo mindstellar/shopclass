@@ -15,6 +15,7 @@ namespace mindstellar\api\schema;
 use mindstellar\admin\ExposedSettings;
 use mindstellar\api\serializer\CustomFieldSerializer;
 use mindstellar\apikey\ApiKeyService;
+use mindstellar\billing\ReturnRequest;
 use mindstellar\comment\CommentStatus;
 use mindstellar\currency\CurrencyCode;
 use mindstellar\listing\VariantStore;
@@ -45,7 +46,7 @@ final class AdminSchema
         'Webhook', 'WebhookInput', 'WebhookPatch', 'WebhookList', 'WebhookDocument', 'WebhookTest', 'WebhookTestDocument',
         'WebhookDelivery', 'WebhookDeliveries', 'WebhookDeliveriesDocument', 'WebhookEvent', 'WebhookEventList',
         'WebhookMessage', 'WebhookDeleted', 'WebhookReport',
-        'WebhookMessageCreated', 'WebhookConversationReported', 'WebhookPing',
+        'WebhookMessageCreated', 'WebhookConversationReported', 'WebhookOrderReturn', 'WebhookPing',
     ];
 
     private function __construct()
@@ -382,6 +383,25 @@ final class AdminSchema
                 'reporter_id' => ['type' => 'integer'],
                 'reason'      => ['type' => 'string', 'enum' => MessagePolicy::REPORT_REASONS],
             ], ['id', 'listing_id', 'reporter_id', 'reason']),
+            'WebhookOrderReturn'        => Schema::object([
+                'order'  => Schema::object([
+                    'id'     => ['type' => 'integer'],
+                    'number' => ['type' => 'string'],
+                ], ['id', 'number']),
+                'return' => Schema::object([
+                    'n'          => ['type' => 'integer', 'description' => 'The return\'s number on the order, from 1.'],
+                    'state'      => ['type' => 'string', 'enum' => ReturnRequest::STATES],
+                    'reason'     => ['type' => 'string', 'enum' => ReturnRequest::REASONS],
+                    'asked_at'   => ['type' => ['string', 'null'], 'format' => 'date-time'],
+                    'decided_at' => ['type' => ['string', 'null'], 'format' => 'date-time', 'description' => 'When the shop or the buyer closed or answered it; null while it waits.'],
+                    'lines'      => ['type' => 'array', 'items' => Schema::object([
+                        'line_id' => ['type' => 'integer'],
+                        'title'   => ['type' => 'string'],
+                        'sku'     => ['type' => ['string', 'null']],
+                        'qty'     => ['type' => 'integer', 'minimum' => 1],
+                    ], ['line_id', 'title', 'sku', 'qty'])],
+                ], ['n', 'state', 'reason', 'asked_at', 'decided_at', 'lines']),
+            ], ['order', 'return']),
             'WebhookPing'               => Schema::object([
                 'endpoint_id' => ['type' => 'string'],
                 'message'     => ['type' => 'string'],

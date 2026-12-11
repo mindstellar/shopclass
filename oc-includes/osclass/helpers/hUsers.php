@@ -1269,7 +1269,7 @@ function osc_reset_users()
  */
 const OSC_SHOPPER_PAGES = array(
     'user'    => array('hide' => array('items', 'api_access', 'api_access_post', 'pub_profile')),
-    'billing' => array('keep' => array('orders', 'receipt', 'document', 'cancel')),
+    'billing' => array('keep' => array('orders', 'receipt', 'document', 'cancel', 'return')),
     'messages' => array('keep' => array()),
 );
 

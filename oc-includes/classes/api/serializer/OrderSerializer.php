@@ -24,6 +24,9 @@ use mindstellar\billing\OrderLineStore;
 use mindstellar\billing\PaymentGatewayRegistry;
 use mindstellar\billing\Quote;
 use mindstellar\billing\Receipts;
+use mindstellar\billing\ReturnPolicy;
+use mindstellar\billing\ReturnRequest;
+use mindstellar\billing\Returns;
 use mindstellar\currency\CurrencyService;
 
 /**
@@ -239,6 +242,70 @@ final class OrderSerializer
             'can_cancel'  => $order->buyerMayCancel(),
             'pay_instructions' => PaymentGatewayRegistry::getInstance()->instructions($order),
             'can_pay'     => $order->canPayAgain() && $gateway !== null && $gateway->isConfigured(),
+        ) + $this->returns($order, $lines, $docs);
+    }
+
+    /**
+     * The order's returns and whether the buyer may ask for one now, from what is already loaded.
+     * Both stay empty while returns are off.
+     *
+     * @param array<int,array<string,mixed>> $lines the order's stored lines
+     * @param list<Document>                 $docs  the order's invoice and credit notes
+     *
+     * @return array{return_policy:array<string,mixed>,returns:list<array<string,mixed>>}
+     */
+    private function returns(Order $order, array $lines, array $docs): array
+    {
+        $titles = array();
+        foreach ($lines as $line) {
+            $titles[(int) $line['id']] = (string) $line['title'];
+        }
+        $units = static function (array $qty) use ($titles): array {
+            $out = array();
+            foreach ($qty as $lineId => $n) {
+                $out[] = array('line_id' => (int) $lineId, 'title' => $titles[(int) $lineId] ?? '', 'qty' => (int) $n);
+            }
+
+            return $out;
+        };
+        if (!ReturnPolicy::enabled()) {
+            return array('return_policy' => array('allowed' => false, 'until' => null, 'lines' => array()), 'returns' => array());
+        }
+        $policy = ReturnPolicy::of($order, $docs);
+        $notes  = array();
+        foreach ($docs as $doc) {
+            $notes[$doc->id] = $doc;
+        }
+        $returns = array();
+        foreach ($order->returns() as $return) {
+            $note      = $return->documentId === null ? null : ($notes[$return->documentId] ?? null);
+            $returns[] = array(
+                'n'            => $return->n,
+                'state'        => $return->state,
+                'reason'       => $return->reason,
+                'reason_label' => $return->reasonLabel(),
+                'note'         => $return->note,
+                'answer'       => $return->answer !== '' ? $return->answer : null,
+                'asked_at'     => Format::time($return->askedAt()),
+                'decided_at'   => Format::time($return->decidedAt()),
+                'lines'        => $units($return->lines),
+                'instructions' => $return->state === ReturnRequest::ACCEPTED ? Returns::instructions() : null,
+                'refund'       => $note === null ? null : array(
+                    'amount' => $this->amount($note->total, $note->currency, false, true),
+                    'number' => $note->number,
+                    'url'    => DocumentPage::url($note, $order),
+                ),
+                'can_withdraw' => $return->state === ReturnRequest::REQUESTED,
+            );
+        }
+
+        return array(
+            'return_policy' => array(
+                'allowed' => $policy->allowed(),
+                'until'   => Format::timestamp($policy->until()),
+                'lines'   => $units($policy->lines()),
+            ),
+            'returns' => $returns,
         );
     }
 

@@ -700,6 +700,26 @@ final class PublicRoutes
                 response: 'OrderDocument',
                 errors: [404, 409]
             ),
+            'POST account/orders/{id}/returns' => RouteSpec::write(
+                handler: [OrdersController::class, 'requestReturn'],
+                tag: 'Orders',
+                summary: 'Ask to return items of one of your shipped or delivered orders, within the shop\'s return days. One open return per order; delivery is not refunded',
+                auth: RouteSpec::AUTH_USER,
+                scope: 'orders:write',
+                body: 'ReturnInput',
+                response: 'OrderDocument',
+                status: 201,
+                errors: [404, 409]
+            ),
+            'POST account/orders/{id}/returns/{n}/withdraw' => RouteSpec::write(
+                handler: [OrdersController::class, 'withdrawReturn'],
+                tag: 'Orders',
+                summary: 'Withdraw a return of one of your orders before the shop answers it',
+                auth: RouteSpec::AUTH_USER,
+                scope: 'orders:write',
+                response: 'OrderDocument',
+                errors: [404, 409]
+            ),
             'POST guest/orders' => RouteSpec::write(
                 handler: [GuestOrdersController::class, 'create'],
                 tag: 'Orders',
@@ -737,6 +757,29 @@ final class PublicRoutes
                 handler: [GuestOrdersController::class, 'cancel'],
                 tag: 'Orders',
                 summary: 'Cancel a pending guest bank transfer or cash on delivery order, by its key',
+                auth: RouteSpec::AUTH_NONE,
+                scope: null,
+                body: 'GuestOrderKey',
+                response: 'OrderDocument',
+                errors: [404, 409],
+                replayable: false
+            ),
+            'POST guest/orders/{id}/returns' => RouteSpec::write(
+                handler: [GuestOrdersController::class, 'requestReturn'],
+                tag: 'Orders',
+                summary: 'Ask to return items of a shipped or delivered guest order, by its key, within the shop\'s return days. One open return per order; delivery is not refunded',
+                auth: RouteSpec::AUTH_NONE,
+                scope: null,
+                body: 'GuestReturnInput',
+                response: 'OrderDocument',
+                status: 201,
+                errors: [404, 409],
+                replayable: false
+            ),
+            'POST guest/orders/{id}/returns/{n}/withdraw' => RouteSpec::write(
+                handler: [GuestOrdersController::class, 'withdrawReturn'],
+                tag: 'Orders',
+                summary: 'Withdraw a return of a guest order before the shop answers it, by its key',
                 auth: RouteSpec::AUTH_NONE,
                 scope: null,
                 body: 'GuestOrderKey',

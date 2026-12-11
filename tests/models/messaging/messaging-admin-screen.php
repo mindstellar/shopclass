@@ -165,6 +165,7 @@ $menu = html_of(static function (): void {
     $menu->renderAdminMenu();
 });
 check('the Messages entry is in a moderator\'s menu', str_contains($menu, '?page=messages'), $menu);
+check('the menu markup carries no HTML comment', !str_contains($menu, '<!--'));
 test_sign_in_admin($boss);
 
 $r = drive('settings_post', array('message_max_links' => '9'), false);

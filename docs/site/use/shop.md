@@ -109,6 +109,22 @@ A card payment that arrives after its order was cancelled is refunded by the pay
 Unpaid bank transfer and cash on delivery orders are cancelled after **Cancel unpaid orders after (days)**. A
 shopper may hold at most the number of open unpaid bank transfer orders you allow. Cash on delivery and card orders are not limited.
 
+### Returns
+
+Under **Billing → Settings → Shop**, **Days to ask for a return** sets how long a shopper has to ask. It is 0, which is off, until you set it. The days count from the day you marked the order delivered, or from the last parcel's date when you did not. **Return instructions** is what the shopper is told to do after you accept, such as the return address; it is shown as plain text.
+
+A shopper asks from the order page: they tick the items and how many, pick a reason and may add a note of up to 500 characters. A guest asks from the order link. Only a paid order that is shipped or delivered and has an invoice can be returned, so orders from before 7.1 or placed while invoices were off go through you by hand. An order has one open return at a time and at most 10 in all.
+
+The return form shows on core's order pages and on Aisle's. A theme that draws its own order pages, such as Campus, shows no way to ask yet, so keep returns off there.
+
+A new request shows a notice, a **Returns** tab with a count on the Billing lists, and a **Return request** panel on the order. You also get a mail. The shopper can withdraw until you answer.
+
+- **Accept** mails the shopper your instructions. Nothing is refunded yet.
+- **Refuse…** needs an answer of up to 500 characters, which is mailed to the shopper. You can refuse an accepted return too, if the goods never arrive.
+- **Refund…** is open once you accept. Press it when the goods arrive. It is the part refund described above: one credit note for the returned items and their tax, with the shipping left out. You can change the amount, and the items go back on sale only if you tick it. The shopper gets the part refund mail.
+
+A bank transfer or cash on delivery return is only recorded: send the money yourself. A return is never refunded by itself.
+
 ## 4. The order mails
 
 The buyer is e-mailed when an order is:
@@ -120,9 +136,11 @@ The buyer is e-mailed when an order is:
 5. **delivered**,
 6. **cancelled**,
 7. **partly refunded**, with the credit note link,
-8. **refunded**.
+8. **refunded**,
+9. **return accepted**, with your return instructions,
+10. **return refused**, with your answer.
 
-You get a "New order" mail for each order. A mail that cannot be sent waits on the job queue and
+You get a "New order" mail for each order and a "Return asked" mail for each return request. A mail that cannot be sent waits on the job queue and
 is tried again, once per order and kind. Developers change the wording with the `MailComposing`
 event; see [Order mails](/docs/developers/hooks/#order-mails).
 

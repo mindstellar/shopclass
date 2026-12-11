@@ -930,6 +930,48 @@ function osc_billing_guest_account_offer(int $orderId): void
 }
 
 /**
+ * Print core's return status block for an order: the newest return asked, accepted with the shop's
+ * instructions, refused with the shop's answer, or refunded with its credit note, and Withdraw while
+ * the shop has not answered. Prints nothing unless returns are on and the visitor owns the order or
+ * holds its key (the `key` parameter).
+ *
+ * @param int $orderId
+ *
+ * @return void
+ * @since 7.2.0
+ */
+function osc_billing_return_status(int $orderId): void
+{
+    $returnOrder = \mindstellar\billing\ReturnView::order($orderId);
+    $returns     = $returnOrder?->returns() ?? array();
+    $return      = $returns === array() ? null : $returns[count($returns) - 1];
+    if ($returnOrder === null || $return === null || $return->state === \mindstellar\billing\ReturnRequest::WITHDRAWN) {
+        return;
+    }
+    require ABS_PATH . 'oc-includes/osclass/gui/billing/parts/return-status.php';
+}
+
+/**
+ * Print core's "Ask to return" form for an order: the lines with how many to return, the reason
+ * and a note. Prints nothing unless the visitor owns the order or holds its key and the order may
+ * be returned now.
+ *
+ * @param int $orderId
+ *
+ * @return void
+ * @since 7.2.0
+ */
+function osc_billing_return_form(int $orderId): void
+{
+    $returnOrder = \mindstellar\billing\ReturnView::order($orderId);
+    $policy      = $returnOrder === null ? null : \mindstellar\billing\ReturnPolicy::of($returnOrder);
+    if ($returnOrder === null || $policy === null || !$policy->allowed()) {
+        return;
+    }
+    require ABS_PATH . 'oc-includes/osclass/gui/billing/parts/return-form.php';
+}
+
+/**
  * The admin page of one order.
  *
  * @param int $orderId
@@ -1685,6 +1727,7 @@ osc_register_render_target('billing/wallet', ABS_PATH . 'oc-includes/osclass/gui
 osc_register_render_target('billing/buy', ABS_PATH . 'oc-includes/osclass/gui/billing/buy-content.php');
 osc_register_render_target('billing/orders', ABS_PATH . 'oc-includes/osclass/gui/billing/orders-content.php');
 osc_register_render_target('billing/publish', ABS_PATH . 'oc-includes/osclass/gui/billing/publish-content.php');
+osc_register_render_target('billing/return', ABS_PATH . 'oc-includes/osclass/gui/billing/return-content.php');
 
 /**
  * A signed-in shopper's saved cart: `{variant, qty}` lines, no prices. Empty for a guest.

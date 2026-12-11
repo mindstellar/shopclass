@@ -22,6 +22,7 @@ use mindstellar\billing\OrderActions;
 use mindstellar\billing\OrderLink;
 use mindstellar\billing\OrderStore;
 use mindstellar\billing\Receipts;
+use mindstellar\billing\Returns;
 use mindstellar\container\Container;
 use mindstellar\exception\BlockedException;
 use mindstellar\exception\ConflictException;
@@ -32,9 +33,9 @@ use mindstellar\security\Csrf;
 use mindstellar\utility\AjaxResponse;
 
 /**
- * The billing routes that need no sign-in: the payment provider's server callback, and a guest's
- * checkout post and order pages. A guest order opens by its key alone, and every refusal of a
- * guest page is the same 404 page.
+ * The billing routes that need no sign-in: the payment provider's server callback, a guest's
+ * checkout post and order pages, and the return posts of an owner or a key holder. A guest order
+ * opens by its key alone, and every refusal of a guest page is the same 404 page.
  *
  * Class CWebBillingNonSecure
  */
@@ -50,6 +51,8 @@ class CWebBillingNonSecure extends BaseModel
         'guest_cancel'   => 'guestCancel',
         'guest_account'  => 'guestAccount',
         'guest_claim'    => 'guestClaim',
+        'return_ask'     => 'returnAsk',
+        'return_withdraw' => 'returnWithdraw',
     ];
 
     /**
@@ -273,6 +276,90 @@ class CWebBillingNonSecure extends BaseModel
             'heading' => $heading,
             'title'   => $heading . ' — ' . osc_page_title(),
         ]);
+    }
+
+    /**
+     * The buyer asks to return units: `line[id]` ticks a line, `qty[id]` says how many, plus `reason` and `note`.
+     * A refused ask goes back with the reason.
+     */
+    private function returnAsk(): void
+    {
+        $order = $this->actingOrder();
+        $qty   = Params::getParamArray('qty', false, false, false);
+        $lines = [];
+        foreach (array_keys(Params::getParamArray('line', false, false, false)) as $lineId) {
+            $lines[] = ['line_id' => $lineId, 'qty' => $qty[$lineId] ?? null];
+        }
+        $refused = true;
+        try {
+            Returns::requestFrom($order, [
+                'lines'  => $lines,
+                'reason' => Params::getParamString('reason'),
+                'note'   => Params::getParamString('note', false, false, false),
+            ]);
+            osc_add_flash_ok_message(_m('Your return request is sent. The shop replies by e-mail.'));
+            $refused = false;
+        } catch (InvalidException $e) {
+            osc_add_flash_warning_message(implode(' ', array_unique(array_column($e->errors(), 'message'))));
+        } catch (ConflictException|NotFoundException $e) {
+            osc_add_flash_warning_message($e->getMessage());
+        }
+        $this->redirectTo($this->orderPage($order, $refused));
+    }
+
+    /**
+     * The buyer takes back return `n` before the shop answers it.
+     */
+    private function returnWithdraw(): void
+    {
+        $order = $this->actingOrder();
+        try {
+            Returns::withdraw($order, Params::getParamInt('n'));
+            osc_add_flash_ok_message(_m('You withdrew your return request.'));
+        } catch (ConflictException|NotFoundException $e) {
+            osc_add_flash_warning_message($e->getMessage());
+        }
+        $this->redirectTo($this->orderPage($order, false));
+    }
+
+    /**
+     * The order a return post names, once its CSRF token passes and the owner is signed in or the
+     * post holds the order's key.
+     */
+    private function actingOrder(): Order
+    {
+        self::sendPrivateHeaders();
+        if (strtoupper((string) Params::getServerParam('REQUEST_METHOD')) !== 'POST') {
+            $this->gone();
+        }
+        osc_csrf_check();
+        $id     = Params::getParamInt('id');
+        $order  = $id > 0 ? OrderStore::find($id) : null;
+        $key    = Params::getParamString('key', false, false, false);
+        $access = $order === null ? null : OrderAccess::of($order, (int) osc_logged_user_id(), false, $key);
+        if ($order === null || $access === null || !$access->canAct()) {
+            $this->gone();
+        }
+        if ($access->byLink()) {
+            OrderLink::grant($order, $key);
+        }
+
+        return $order;
+    }
+
+    /**
+     * Where a return post goes back to: a guest order's page with its key, else the theme's order
+     * page, else core's return page. $form opens the form again.
+     */
+    private function orderPage(Order $order, bool $form): string
+    {
+        if ($order->isGuest()) {
+            $url = OrderLink::page($order, OrderLink::held($order));
+        } else {
+            $url = OrderLink::themePage($order->getId()) ?? osc_core_url('billing_return', ['id' => $order->getId()]);
+        }
+
+        return $form ? OrderLink::withQuery($url, 'return=1') . '#osc-return' : $url;
     }
 
     /**

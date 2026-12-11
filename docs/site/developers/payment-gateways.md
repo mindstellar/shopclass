@@ -235,6 +235,8 @@ so the admin's retry sends the same key. The order becomes refunded when the cre
 refund webhook that arrives later adds only the remainder. Guard the `implements` with
 `interface_exists()` if your plugin must run on older cores.
 
+A return is refunded through this same part refund, started by the admin's **Refund…** on an accepted return. Your `refundPart()` sees nothing new; the credit note is the return's.
+
 ## Invoices
 
 Core issues a numbered invoice after `markPaid()` and a credit note after each refund. A gateway

@@ -11,12 +11,14 @@
  */
 
 use mindstellar\admin\ui\Form;
+use mindstellar\billing\Document;
 use mindstellar\billing\DocumentPage;
 use mindstellar\billing\ListingCheckout;
 use mindstellar\billing\Order;
 use mindstellar\billing\OrderStock;
 use mindstellar\billing\OrderStore;
 use mindstellar\billing\Receipts;
+use mindstellar\billing\ReturnRequest;
 
 /** @var \mindstellar\billing\Order $order */
 $order   = __get('order');
@@ -106,6 +108,11 @@ $refundRows = is_array(__get('refundRows')) ? __get('refundRows') : array();
 $partly     = (bool) __get('partlyRefunded');
 $partGateway = is_object(__get('partGateway')) ? __get('partGateway') : null;
 $canRefundPart = $order->isPaid() && $order->getStatus() !== Order::STATUS_REFUNDED && $refundLeft > 0 && $refundRows !== array();
+$rv         = is_array(__get('returnView')) ? __get('returnView') : array();
+$return     = ($rv['return'] ?? null) instanceof ReturnRequest ? $rv['return'] : null;
+$returnDraft = is_array($rv['draft'] ?? null) ? $rv['draft'] : null;
+$returnNote = ($rv['note'] ?? null) instanceof Document ? $rv['note'] : null;
+$canRefundReturn = $return !== null && $return->state === ReturnRequest::ACCEPTED && $canRefundPart && $returnDraft !== null;
 $refundSent = $order->isPaid() && $order->meta(OrderStore::REFUND_REQUESTED) !== null;
 
 // The view layer hands back '' for anything exported as null, so "absent" has to be
@@ -273,6 +280,109 @@ foreach ($order->getMeta() as $key => $value) {
     }
 }
 
+// The return request panel: open returns first in the column, a closed one read-only after the summary.
+$returnPanel = static function () use ($return, $returnDraft, $returnNote, $canRefundReturn, $rv, $order, $lines, $fulfil, $actorWord, $actionUrl): void {
+    $id     = (int) $order->getId();
+    $asked  = $return->step(ReturnRequest::REQUESTED);
+    $hint   = sprintf(__('Return %1$d · asked %2$s'), $return->n, substr((string) ($asked['at'] ?? ''), 0, 10));
+    $after  = isset($fulfil['delivered_at'], $asked['at']) ? (int) floor((strtotime((string) $asked['at']) - strtotime((string) $fulfil['delivered_at'])) / 86400) : -1;
+    if ($after >= 0) {
+        $hint .= ', ' . sprintf(_n('%d day after delivery', '%d days after delivery', $after), $after);
+    }
+    [$tone, $word] = array(ReturnRequest::adminBadge($return->state), ReturnRequest::adminLabel($return->state));
+    $step          = $return->state === ReturnRequest::REQUESTED ? null : $return->step($return->state);
+    $byId          = array();
+    foreach ($lines as $line) {
+        $byId[(int) $line['id']] = $line;
+    }
+    $fields = static function (string $action) use ($id, $return): string {
+        return '<input type="hidden" name="page" value="billing"/><input type="hidden" name="action" value="' . osc_esc_html($action)
+            . '"/><input type="hidden" name="id" value="' . $id . '"/><input type="hidden" name="n" value="' . (int) $return->n . '"/>';
+    };
+
+    osc_admin_panel_open(__('Return request'), array('stack' => true, 'class' => $return->isOpen() ? 'billing-detail-next' : '', 'id' => 'order-return', 'hint' => $hint));
+
+    $rows = array(array(
+        'label' => __('Status'),
+        'value' => Form::statusBadge($tone, osc_esc_html($word))
+            . ($step !== null ? ' <span class="text-muted">' . osc_admin_date($step['at'], true) . ' · ' . osc_esc_html($actorWord($step)) . '</span>' : ''),
+        'html'  => true,
+    ), array('label' => __('Reason'), 'value' => $return->reasonLabel()));
+    if ($return->note !== '') {
+        $rows[] = array('label' => __('Buyer\'s note'), 'value' => '<p class="return-note">' . osc_esc_html($return->note) . '</p>', 'html' => true);
+    }
+    if ($return->answer !== '') {
+        $rows[] = array('label' => __('Your answer'), 'value' => '<p class="return-note">' . osc_esc_html($return->answer) . '</p>', 'html' => true);
+    }
+    if ($returnNote !== null) {
+        $rows[] = array(
+            'label' => __('Credit note'),
+            'value' => '<a href="' . osc_esc_html(DocumentPage::adminUrl($returnNote)) . '" target="_blank" rel="noopener">' . osc_esc_html($returnNote->number) . '</a> '
+                . osc_esc_html(osc_admin_money($returnNote->total, $returnNote->currency)),
+            'html'  => true,
+        );
+    }
+    osc_admin_definition($rows);
+
+    $tableRows = array();
+    foreach ($return->lines as $lineId => $qty) {
+        $line  = $byId[$lineId] ?? array('title' => '#' . $lineId, 'sku' => '', 'qty' => $qty, 'unit' => 0);
+        $extra = array_filter(array(trim((string) ($line['sku'] ?? '')) !== '' ? sprintf(__('SKU %s'), $line['sku']) : ''));
+        $tableRows[] = array(
+            'item'   => array('html' => osc_esc_html((string) $line['title']) . ($extra !== array() ? '<div class="text-muted">' . osc_esc_html(implode(' · ', $extra)) . '</div>' : '')),
+            'asked'  => sprintf(__('%1$d of %2$d'), $qty, (int) $line['qty']),
+            'unit'   => osc_admin_money((int) $line['unit'], $order->getCurrency()),
+            'amount' => osc_admin_money((int) $line['unit'] * $qty, $order->getCurrency()),
+        );
+    }
+    osc_admin_table(array(
+        'item'   => __('Item'),
+        'asked'  => array('label' => __('Asked'), 'numeric' => true),
+        'unit'   => array('label' => __('Unit'), 'numeric' => true),
+        'amount' => array('label' => __('Amount'), 'numeric' => true),
+    ), $tableRows, array('class' => 'return-lines', 'stack' => true));
+
+    if ($return->state === ReturnRequest::ACCEPTED) {
+        if ($returnDraft !== null) {
+            echo '<dl class="return-money">';
+            foreach ((array) $returnDraft['data']['lines'] as $line) {
+                $kind = (string) ($line['kind'] ?? '');
+                $text = $kind === 'item' ? sprintf('%1$d × %2$s', (int) $line['qty'], (string) $line['title'])
+                    : (string) $line['title'] . (!empty($line['included']) ? ' (' . __('included') . ')' : '');
+                echo '<dt>' . osc_esc_html($text) . '</dt><dd>' . osc_esc_html(osc_admin_money((int) $line['amount'], $order->getCurrency())) . '</dd>';
+            }
+            if ((int) $rv['shipping'] > 0) {
+                echo '<dt>' . osc_esc_html(__('Delivery, not refunded')) . '</dt><dd class="is-off">' . osc_esc_html(osc_admin_money((int) $rv['shipping'], $order->getCurrency())) . '</dd>';
+            }
+            echo '<dt class="is-total">' . osc_esc_html(__('To refund')) . '</dt><dd class="is-total">' . osc_esc_html(osc_admin_money((int) $returnDraft['amount'], $order->getCurrency())) . '</dd></dl>';
+        }
+        if ($canRefundReturn) {
+            echo '<p class="panel-subtitle">' . osc_esc_html(__('Refund now, or when the goods are back. The amount can be changed in the next step.')) . '</p>';
+        } else {
+            echo '<p class="panel-subtitle">' . osc_esc_html(__('These units can no longer be refunded as asked. Refuse this return, or use Refund part.')) . '</p>';
+        }
+    } elseif ($return->state === ReturnRequest::REQUESTED) {
+        echo '<p class="panel-subtitle">' . osc_esc_html(__('Accept to send the buyer your return note. You refund later, when you choose.')) . '</p>';
+    }
+
+    if ($return->isOpen()) {
+        echo '<div class="return-actions">';
+        if ($return->state === ReturnRequest::REQUESTED) {
+            echo '<form method="post" action="' . osc_esc_html($actionUrl) . '">' . $fields('order_return_accept') . '<button type="submit" class="btn btn-submit">' . osc_esc_html(__('Accept')) . '</button></form>';
+        } elseif ($canRefundReturn) {
+            echo '<button type="button" class="btn btn-submit" data-osc-dialog-open="#order-return-refund-dialog">' . osc_esc_html(__('Refund…')) . '</button>';
+        }
+        echo '<button type="button" class="btn btn-dim" data-osc-toggle="#return-refuse-box" aria-expanded="false" aria-controls="return-refuse-box">' . osc_esc_html(__('Refuse…')) . '</button></div>';
+        echo '<form class="return-refuse" id="return-refuse-box" method="post" action="' . osc_esc_html($actionUrl) . '" hidden>' . $fields('order_return_refuse')
+            . '<label class="form-label osc-field-required" for="return-refuse-answer">' . osc_esc_html(__('Answer to the buyer')) . '</label>'
+            . '<textarea id="return-refuse-answer" name="answer" class="form-control" maxlength="500" required></textarea>'
+            . '<div class="help-box">' . osc_esc_html(__('Required. The buyer gets it by e-mail and sees it on the order.')) . '</div>'
+            . '<div class="return-actions"><button type="submit" class="btn btn-danger">' . osc_esc_html(__('Refuse return')) . '</button>'
+            . '<button type="button" class="btn btn-dim" data-osc-toggle="#return-refuse-box">' . osc_esc_html(__('Cancel')) . '</button></div></form>';
+    }
+    osc_admin_panel_close();
+};
+
 osc_admin_page(array(
     'section' => __('Billing'),
     'title'   => __('Billing'),
@@ -283,9 +393,15 @@ osc_admin_page(array(
 <?php osc_current_admin_theme_path('parts/header.php'); ?>
 
     <?php osc_admin_body_open(array('layout' => 'split', 'class' => 'billing-detail-grid')); ?>
+        <?php if ($return !== null && $return->isOpen()) {
+            $returnPanel();
+        } ?>
         <?php osc_admin_panel_open(_x('Order', 'purchase order'), array('class' => 'billing-detail-summary')); ?>
             <?php osc_admin_definition($rows); ?>
         <?php osc_admin_panel_close(); ?>
+        <?php if ($return !== null && !$return->isOpen()) {
+            $returnPanel();
+        } ?>
 
         <?php if ($documents !== array()) { ?>
             <?php osc_admin_panel_open(__('Documents')); ?>
@@ -474,8 +590,37 @@ osc_admin_page(array(
                         'by'   => $actorWord($entry),
                     );
                 }
+                $returnNotes = array();
+                foreach ($order->returns() as $ret) {
+                    $note       = null;
+                    $askedLines = array();
+                    foreach ($documents as $doc) {
+                        if ($ret->documentId !== null && $doc->id === $ret->documentId) {
+                            $note = $doc;
+                            $returnNotes[$doc->id] = true;
+                        }
+                    }
+                    foreach ($ret->lines as $lineId => $qty) {
+                        $askedLines[] = sprintf('%1$d × %2$s', $qty, $lineTitles[$lineId] ?? '#' . $lineId);
+                    }
+                    foreach ($ret->steps as $step) {
+                        $events[] = array(
+                            'at'   => $step['at'],
+                            'what' => match ($step['state']) {
+                                ReturnRequest::REQUESTED => sprintf(__('Return %1$d asked: %2$s'), $ret->n, implode(', ', $askedLines)),
+                                ReturnRequest::ACCEPTED  => sprintf(__('Return %d accepted'), $ret->n),
+                                ReturnRequest::REFUSED   => sprintf(__('Return %d refused'), $ret->n),
+                                ReturnRequest::WITHDRAWN => sprintf(__('Return %d withdrawn'), $ret->n),
+                                default                  => $note === null
+                                    ? sprintf(__('Return %d refunded'), $ret->n)
+                                    : sprintf(__('Return %1$d refunded: %2$s'), $ret->n, osc_admin_money($note->total, $note->currency) . ' (' . $note->number . ')'),
+                            },
+                            'by'   => $actorWord($step),
+                        );
+                    }
+                }
                 foreach ($documents as $doc) {
-                    if ($doc->isCreditNote()) {
+                    if ($doc->isCreditNote() && !isset($returnNotes[$doc->id])) {
                         $events[] = array(
                             'at'   => $doc->date,
                             'what' => sprintf(__('Refunded %1$s (%2$s)'), osc_admin_money($doc->total, $doc->currency), $doc->number),
@@ -781,42 +926,45 @@ osc_admin_page(array(
         ));
     }
     if ($canRefundPart) {
-        ob_start(); ?>
+        // The fields of the part refund and of the return refund dialogs: $o sets what differs.
+        $refundFields = static function (string $prefix, array $o) use ($order, $refundRows, $partGateway): string {
+            ob_start(); ?>
         <div class="order-refund-part-fields">
             <?php osc_admin_text(array(
-                'id'    => 'refund-part-amount',
+                'id'    => $prefix . '-amount',
                 'name'  => 'amount',
                 'label' => sprintf(__('Amount (%s)'), $order->getCurrency()),
+                'value' => $o['amount'],
                 'attrs' => array('inputmode' => 'decimal', 'autocomplete' => 'off', 'placeholder' => __('Empty: the chosen units')),
-                'help'  => $lineTaxes !== array()
-                    ? __('Leave empty to refund the chosen units with their own tax.')
-                    : __('Leave empty to refund the chosen units with their share of tax.'),
+                'help'  => $o['amountHelp'],
             )); ?>
             <?php foreach ($refundRows as $row) {
                 osc_admin_number(array(
-                    'id'    => 'refund-part-qty-' . $row['id'],
+                    'id'    => $prefix . '-qty-' . $row['id'],
                     'name'  => 'qty[' . $row['id'] . ']',
                     'label' => sprintf(__('%1$s, units (up to %2$d)'), $row['title'], $row['open']),
-                    'attrs' => array('min' => 0, 'max' => $row['open'], 'step' => 1, 'placeholder' => '0'),
+                    'value' => isset($o['qty'][$row['id']]) ? (string) $o['qty'][$row['id']] : '',
+                    'attrs' => array('min' => 0, 'max' => $row['open'], 'step' => 1, 'placeholder' => '0') + ($o['clears'] ? array('data-osc-clears' => '#' . $prefix . '-amount') : array()),
                 ));
             } ?>
             <?php osc_admin_text(array(
-                'id'    => 'refund-part-reason',
+                'id'    => $prefix . '-reason',
                 'name'  => 'reason',
                 'label' => __('Reason'),
+                'value' => $o['reason'],
                 'attrs' => array('maxlength' => 200),
                 'help'  => __('Printed on the credit note.'),
             )); ?>
             <?php osc_admin_checkbox(array(
-                'id'      => 'refund-part-restock',
+                'id'      => $prefix . '-restock',
                 'name'    => 'restock',
                 'label'   => __('Put the units back in stock'),
-                'checked' => $shippedQty === array(),
-                'help'    => __('Off for units that were shipped and are not coming back.'),
+                'checked' => $o['restock'],
+                'help'    => $o['restockHelp'],
             )); ?>
             <?php if ($partGateway !== null) {
                 osc_admin_checkbox(array(
-                    'id'      => 'refund-part-via',
+                    'id'      => $prefix . '-via',
                     'name'    => 'via',
                     'label'   => sprintf(__('Send the money back through %s'), $partGateway->getName()),
                     'checked' => true,
@@ -826,7 +974,9 @@ osc_admin_page(array(
                 <p class="panel-subtitle"><?php _e('Nothing is sent to the payment provider. Refund the money there, this records it.'); ?></p>
             <?php } ?>
         </div>
-        <?php
+            <?php
+            return (string) ob_get_clean();
+        };
         osc_admin_confirm_dialog(array(
             'id'        => 'order-refund-part-dialog',
             'url'       => $actionUrl,
@@ -837,9 +987,50 @@ osc_admin_page(array(
             ),
             'title'     => sprintf(__('Refund part of order #%d'), $order->getId()),
             'text'      => __('This cannot be undone.'),
-            'body_html' => (string) ob_get_clean(),
+            'body_html' => $refundFields('refund-part', array(
+                'amount'      => '',
+                'amountHelp'  => $lineTaxes !== array()
+                    ? __('Leave empty to refund the chosen units with their own tax.')
+                    : __('Leave empty to refund the chosen units with their share of tax.'),
+                'qty'         => array(),
+                'clears'      => false,
+                'reason'      => '',
+                'restock'     => $shippedQty === array(),
+                'restockHelp' => __('Off for units that were shipped and are not coming back.'),
+            )),
             'confirm'   => __('Refund part'),
         ));
+        if ($canRefundReturn) {
+            $returnQty = array();
+            foreach ($refundRows as $row) {
+                if (isset($return->lines[$row['id']])) {
+                    $returnQty[$row['id']] = min($return->lines[$row['id']], $row['open']);
+                }
+            }
+            $decimals = \mindstellar\currency\Money::decimals($order->getCurrency());
+            osc_admin_confirm_dialog(array(
+                'id'        => 'order-return-refund-dialog',
+                'url'       => $actionUrl,
+                'fields'    => array(
+                    'page'   => 'billing',
+                    'action' => 'order_return_refund',
+                    'id'     => (int) $order->getId(),
+                    'n'      => $return->n,
+                ),
+                'title'     => sprintf(__('Refund return %1$d of order #%2$d'), $return->n, $order->getId()),
+                'text'      => __('This cannot be undone.'),
+                'body_html' => $refundFields('return-refund', array(
+                    'amount'      => number_format((int) $returnDraft['amount'] / \mindstellar\currency\Money::MICROS, $decimals, (string) (osc_locale_dec_point() ?: '.'), ''),
+                    'amountHelp'  => __('The returned units with their tax. Delivery is not refunded. Change it if you need to; changing a unit count clears it.'),
+                    'qty'         => $returnQty,
+                    'clears'      => true,
+                    'reason'      => sprintf(__('Return %1$d: %2$s'), $return->n, $return->reasonLabel()),
+                    'restock'     => false,
+                    'restockHelp' => __('Off for units that are damaged or not coming back.'),
+                )),
+                'confirm'   => __('Refund'),
+            ));
+        }
     }
     if ($canCancel) {
         osc_admin_confirm_dialog(array(

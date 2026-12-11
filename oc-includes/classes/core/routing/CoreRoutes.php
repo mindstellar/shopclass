@@ -361,6 +361,11 @@ class CoreRoutes
                 'params' => array('id' => array()),
                 'rule'   => false,
             ),
+            'billing_return' => array(
+                'to'     => array('page' => 'billing', 'action' => 'return'),
+                'params' => array('id' => array()),
+                'rule'   => false,
+            ),
             'billing_guest_order' => array(
                 'to'     => array('page' => 'billing', 'action' => 'guest_order'),
                 'params' => array('id' => array(), 'key' => array('enc' => 'raw')),

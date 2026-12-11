@@ -28,6 +28,8 @@ use mindstellar\billing\OrderLineStore;
 use mindstellar\billing\OrderLink;
 use mindstellar\billing\PaymentGatewayRegistry;
 use mindstellar\billing\Receipts;
+use mindstellar\billing\ReturnRequest;
+use mindstellar\billing\Returns;
 use mindstellar\boot\CoreServices;
 use mindstellar\container\Container;
 use mindstellar\currency\CurrencyService;
@@ -2037,6 +2039,21 @@ final class CoreEmails
     }
 
     /**
+     * Tell the shop a buyer asked to return items (`return_asked`), or the buyer how the shop
+     * answered (`return_accepted`, `return_refused`).
+     *
+     * @param string        $kind
+     * @param Order         $order
+     * @param ReturnRequest $return
+     *
+     * @return void
+     */
+    public static function orderReturn(string $kind, $order, ReturnRequest $return)
+    {
+        self::instance()->mailOrder($kind, $order, array(), null, $return);
+    }
+
+    /**
      * Send a guest the link that makes an account for their order's e-mail, or adds the order to
      * the account that has it. The text is the same either way.
      *
@@ -2194,9 +2211,10 @@ final class CoreEmails
         return $this->deliver(new MailComposing('listing_unpaid_reminder', $to, $name, $title, $body, $words, $htmlWords, null, null, $item, array($item), $content['locale']));
     }
 
-    public function mailOrder(string $kind, Order $order, array $parcel = array(), ?Document $document = null): void
+    public function mailOrder(string $kind, Order $order, array $parcel = array(), ?Document $document = null, ?ReturnRequest $return = null): void
     {
-        $extra = array();
+        $extra   = array();
+        $visitor = array();
         if ($kind === 'order_part_shipped') {
             $extra = self::parcelWords($order, $parcel);
         }
@@ -2221,12 +2239,15 @@ final class CoreEmails
             $extra += $last !== null ? self::noteWords($last) : array('{CREDIT_NOTE_LINK}' => '', '{CREDIT_NOTE_NUMBER}' => '');
         } elseif ($kind === 'order_part_refunded' && $document !== null) {
             $extra = array('{REFUND_AMOUNT}' => osc_esc_html(CurrencyService::make()->money($document->total, $document->currency))) + self::noteWords($document);
+        } elseif ($return !== null) {
+            $extra   = self::returnWords($order, $return);
+            $visitor = array('{RETURN_NOTE}', '{RETURN_INSTRUCTIONS}', '{RETURN_ANSWER}');
         }
         $howToPay = $kind === 'order_placed' ? PaymentGatewayRegistry::getInstance()->instructions($order) : null;
         if ($howToPay !== null) {
             $extra['{PAYMENT_INSTRUCTIONS}'] = '<p><strong>' . osc_esc_html(__('How to pay')) . '</strong><br>' . nl2br(osc_esc_html($howToPay)) . '</p>';
         }
-        $mail = self::orderMail($order, $kind === 'admin_new_order', $extra);
+        $mail = self::orderMail($order, $kind === 'admin_new_order' || $kind === 'return_asked', $extra, $visitor);
         if ($mail === null) {
             return;
         }
@@ -2258,6 +2279,31 @@ final class CoreEmails
         );
         [$title, $body] = self::orderTemplates('guest_account', $order);
         $this->deliver(new MailComposing('guest_account', $to, $name, $title, $body, $words, $htmlWords, $order, null, null, array($order)));
+    }
+
+    /**
+     * The placeholders of a return mail. The typed texts stay plain: the caller escapes them.
+     *
+     * @return array<string,string>
+     */
+    private static function returnWords(Order $order, ReturnRequest $return): array
+    {
+        $titles = array();
+        foreach (OrderLineStore::ofOrder($order->getId()) as $line) {
+            $titles[(int) $line['id']] = (string) $line['title'];
+        }
+        $list = '';
+        foreach ($return->lines as $lineId => $qty) {
+            $list .= '<li>' . osc_esc_html($titles[$lineId] ?? '') . ' &times; ' . $qty . '</li>';
+        }
+
+        return array(
+            '{RETURN_LINES}'        => $list === '' ? '' : '<ul>' . $list . '</ul>',
+            '{RETURN_REASON}'       => osc_esc_html($return->reasonLabel()),
+            '{RETURN_NOTE}'         => $return->note,
+            '{RETURN_INSTRUCTIONS}' => Returns::instructions(),
+            '{RETURN_ANSWER}'       => $return->answer,
+        );
     }
 
     /**
@@ -2383,6 +2429,21 @@ final class CoreEmails
                     __('Part of your order {ORDER_NUMBER} was refunded'),
                     __('<p>Hi {USER_NAME},</p><p>We refunded {REFUND_AMOUNT} for order {ORDER_NUMBER} to your original payment method ({PAYMENT_METHOD}). It can take 3-5 working days to show up.</p><p>{CREDIT_NOTE_LINK}</p><p>{ORDER_LINK}</p>'),
                 );
+            case 'return_asked':
+                return array(
+                    __('Return asked on order {ORDER_NUMBER}'),
+                    __('<p>{USER_NAME} ({USER_EMAIL}) asked to return items from order {ORDER_NUMBER}.</p>{RETURN_LINES}<p>Reason: {RETURN_REASON}</p><p>{RETURN_NOTE}</p><p>{ORDER_LINK}</p>'),
+                );
+            case 'return_accepted':
+                return array(
+                    __('Your return for order {ORDER_NUMBER} was accepted'),
+                    __('<p>Hi {USER_NAME},</p><p>We accepted your return for order {ORDER_NUMBER} from {WEB_TITLE}.</p>{RETURN_LINES}<p>{RETURN_INSTRUCTIONS}</p><p>We refund you when the items arrive.</p><p>{ORDER_LINK}</p>'),
+                );
+            case 'return_refused':
+                return array(
+                    __('Your return for order {ORDER_NUMBER} was refused'),
+                    __('<p>Hi {USER_NAME},</p><p>We could not accept your return for order {ORDER_NUMBER} from {WEB_TITLE}.</p><p>{RETURN_ANSWER}</p><p>{ORDER_LINK}</p>'),
+                );
             default:
                 return array(
                     __('New order {ORDER_NUMBER} on {WEB_TITLE}'),
@@ -2458,10 +2519,11 @@ final class CoreEmails
      * @param Order $order
      * @param bool  $toAdmin Send to the shop's contact address instead of the buyer
      * @param array<string,string> $extra More placeholders, already escaped HTML
+     * @param list<string> $visitor Keys of $extra that hold plain text a visitor typed, escaped here
      *
      * @return array<string,mixed>|null null when there is nobody to send to
      */
-    private static function orderMail(Order $order, bool $toAdmin, array $extra = array()): ?array
+    private static function orderMail(Order $order, bool $toAdmin, array $extra = array(), array $visitor = array()): ?array
     {
         $email = $order->buyerEmail();
         $uname = $order->buyerName();
@@ -2498,7 +2560,7 @@ final class CoreEmails
                 '{ORDER_URL}'      => $url,
                 '{ORDER_LINK}'     => '<a href="' . osc_esc_html($url) . '">' . osc_esc_html($url) . '</a>',
             ),
-            array('{USER_NAME}', '{USER_EMAIL}', '{PAYMENT_METHOD}')
+            array_merge(array('{USER_NAME}', '{USER_EMAIL}', '{PAYMENT_METHOD}'), $visitor)
         );
 
         return array('to' => $to, 'toName' => $toAdmin ? '' : $uname, 'words' => $words, 'htmlWords' => $htmlWords);

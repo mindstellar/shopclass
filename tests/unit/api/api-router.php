@@ -236,6 +236,8 @@ pin('the core table needs no database; every route names its auth and scope', [
     'POST account/orders'               => 'user orders:write',
     'POST account/orders/{id}/cancel'   => 'user orders:write',
     'POST account/orders/{id}/pay'      => 'user orders:write',
+    'POST account/orders/{id}/returns'  => 'user orders:write',
+    'POST account/orders/{id}/returns/{n}/withdraw' => 'user orders:write',
     'POST account/password'             => 'user account:write',
     'POST account/sign-out-everywhere'  => 'user account:write',
     'POST account/wishlist/{listing}'   => 'user wishlist:write',
@@ -244,6 +246,8 @@ pin('the core table needs no database; every route names its auth and scope', [
     'POST guest/orders'                 => 'none -',
     'POST guest/orders/{id}/cancel'     => 'none -',
     'POST guest/orders/{id}/pay'        => 'none -',
+    'POST guest/orders/{id}/returns'    => 'none -',
+    'POST guest/orders/{id}/returns/{n}/withdraw' => 'none -',
     'POST listings'                     => 'user listings:write',
     'POST listings/{id}/comments'       => 'user comments:write',
     'POST listings/{id}/photos'         => 'user listings:write',
@@ -326,7 +330,7 @@ pin('every admin route needs an admin key and names an admin scope', [
 ], $adminTable);
 $secret = array_keys(array_filter($coreTable->all(), static fn (RouteSpec $r): bool => !$r->replayable()));
 sort($secret);
-pin('answers holding a secret are never stored for an Idempotency-Key', ['POST account/keys', 'POST account/password', 'POST admin/keys', 'POST admin/keys/{id}/rotate', 'POST admin/webhooks', 'POST admin/webhooks/{webhook}/rotate-secret', 'POST auth/token', 'POST guest/orders', 'POST guest/orders/{id}/cancel', 'POST guest/orders/{id}/pay'], $secret);
+pin('answers holding a secret are never stored for an Idempotency-Key', ['POST account/keys', 'POST account/password', 'POST admin/keys', 'POST admin/keys/{id}/rotate', 'POST admin/webhooks', 'POST admin/webhooks/{webhook}/rotate-secret', 'POST auth/token', 'POST guest/orders', 'POST guest/orders/{id}/cancel', 'POST guest/orders/{id}/pay', 'POST guest/orders/{id}/returns', 'POST guest/orders/{id}/returns/{n}/withdraw'], $secret);
 $threwPublic = false;
 try {
     new RouteSpec('POST', 'x', RouteSpec::write([RouteSpec::class, 'key'], 'X', 'x', RouteSpec::AUTH_PUBLIC, null));

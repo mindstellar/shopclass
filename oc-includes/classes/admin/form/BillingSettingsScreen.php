@@ -14,7 +14,10 @@ namespace mindstellar\admin\form;
 use mindstellar\billing\Billing;
 use mindstellar\billing\CodAreas;
 use mindstellar\billing\GuestOrders;
+use mindstellar\billing\Invoices;
 use mindstellar\billing\Receipts;
+use mindstellar\billing\ReturnPolicy;
+use mindstellar\billing\Returns;
 use mindstellar\currency\Money;
 use mindstellar\listing\ListingValidator;
 
@@ -489,8 +492,35 @@ final class BillingSettingsScreen
                 ->sanitize(static fn ($value): string => trim(html_entity_decode((string) $value, ENT_QUOTES)))
                 ->validate(static fn ($value): ?string => preg_match('/^[A-Za-z0-9-]*$/', (string) $value)
                     ? null
-                    : _m('The order number prefix can only use letters, digits and dashes.'))
-            ->register();
+                    : _m('The order number prefix can only use letters, digits and dashes.'));
+
+        if (osc_is_shop_mode()) {
+            $page
+                ->group(
+                    __('Returns'),
+                    __('Shoppers ask to return items from a paid order. You accept or refuse each request, then refund it from the order.')
+                    . ' ' . __('The order pages must show the return form: core\'s pages and Aisle do, but a theme with its own order pages, such as Campus, does not yet.')
+                )
+                ->number(
+                    ReturnPolicy::DAYS_PREF,
+                    __('Days to ask for a return'),
+                    __('Counted from the delivery date, or from the last parcel sent. 0 keeps returns off.')
+                    . (Invoices::enabled() ? '' : ' ' . __('Invoices are off, and a return needs one, so nobody can ask until you turn invoices on.'))
+                )
+                    ->set('min', 0)
+                    ->set('max', ReturnPolicy::MAX_DAYS)
+                    ->sanitize(static fn ($value): int => max(0, min(ReturnPolicy::MAX_DAYS, (int) $value)))
+                    ->default(0)
+                ->textarea(
+                    ReturnPolicy::NOTE_PREF,
+                    __('Return instructions'),
+                    __('Sent to the buyer when you accept a return: where to send the goods and how. Plain text.')
+                )
+                    ->attrs(array('maxlength' => (string) Returns::INSTRUCTIONS_MAX, 'rows' => '4'))
+                    ->sanitize(static fn ($value): string => Receipts::plain(html_entity_decode((string) $value, ENT_QUOTES), Returns::INSTRUCTIONS_MAX, true));
+        }
+
+        $page->register();
 
         return self::PAGE_SHOP;
     }

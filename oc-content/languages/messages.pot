@@ -13,6 +13,10 @@ msgstr ""
 msgid "\"%1$s\" extends this theme. Delete it first, or switch it to "
 msgstr ""
 
+#: oc-includes/osclass/gui/billing/parts/return-status.php
+msgid "%1$d × %2$s"
+msgstr ""
+
 #: oc-includes/osclass/gui/account/parts/item-row.php
 msgid "%1$s (%2$d credit)"
 msgid_plural "%1$s (%2$d credits)"
@@ -37,8 +41,16 @@ msgstr ""
 msgid "%1$s should look like %2$s."
 msgstr ""
 
+#: oc-includes/osclass/gui/billing/parts/return-status.php
+msgid "%1$s · %2$s. We will reply by e-mail."
+msgstr ""
+
 #: oc-includes/classes/billing/GoodsCheckout.php
 msgid "%1$s × %2$d"
+msgstr ""
+
+#: oc-includes/osclass/gui/billing/parts/return-status.php
+msgid "%1$s. Send it back, and we refund %2$s when it arrives."
 msgstr ""
 
 #: oc-includes/osclass/gui/billing/slot-prompt.php
@@ -180,6 +192,10 @@ msgstr ""
 msgid "%s currencies have been deleted"
 msgstr ""
 
+#: oc-includes/osclass/gui/billing/parts/return-form.php
+msgid "%s each"
+msgstr ""
+
 #: oc-includes/osclass/classes/controller/CWebBilling.php
 msgid "%s extended on this listing"
 msgstr ""
@@ -265,6 +281,10 @@ msgstr ""
 
 #: oc-includes/osclass/classes/controller/admin/CAdminPages.php
 msgid "%s pages deleted"
+msgstr ""
+
+#: oc-includes/osclass/gui/billing/parts/return-status.php
+msgid "%s. Send it back, and we refund it when it arrives."
 msgstr ""
 
 #: oc-includes/classes/admin/form/StaticPageForm.php
@@ -525,6 +545,10 @@ msgstr ""
 msgid "All messages"
 msgstr ""
 
+#: oc-includes/osclass/gui/billing/return-content.php
+msgid "All your orders"
+msgstr ""
+
 #: oc-includes/osclass/classes/controller/admin/CAdminTools.php
 msgid "Already building."
 msgstr ""
@@ -570,6 +594,10 @@ msgstr ""
 msgid "Anyone with the link to this page can see this order. Do not share it."
 msgstr ""
 
+#: oc-includes/osclass/gui/billing/parts/return-form.php
+msgid "Anything we should know? (optional)"
+msgstr ""
+
 #: oc-includes/osclass/gui/account/user-api_access-content.php
 msgid ""
 "Apps you signed in to with this account, and keys you made for your own "
@@ -578,6 +606,12 @@ msgstr ""
 
 #: oc-includes/classes/user/AddressFormat.php
 msgid "Area"
+msgstr ""
+
+#: oc-includes/osclass/gui/billing/guest-order-content.php
+#: oc-includes/osclass/gui/billing/parts/order-list.php
+#: oc-includes/osclass/gui/billing/parts/return-form.php
+msgid "Ask to return"
 msgstr ""
 
 #: oc-includes/osclass/classes/controller/CWebMessages.php
@@ -741,6 +775,7 @@ msgstr ""
 #: oc-includes/osclass/gui/account/parts/messenger-chat.php
 #: oc-includes/osclass/gui/account/user-addresses-content.php
 #: oc-includes/osclass/gui/billing/parts/order-list.php
+#: oc-includes/osclass/gui/billing/parts/return-form.php
 #: oc-includes/osclass/gui/contact-message-content.php
 #: oc-includes/osclass/gui/user-delete_account-content.php
 msgid "Cancel"
@@ -1108,6 +1143,7 @@ msgid "Create one"
 msgstr ""
 
 #: oc-includes/osclass/gui/billing/guest-order-content.php
+#: oc-includes/osclass/gui/billing/parts/return-status.php
 msgid "Credit note %s"
 msgstr ""
 
@@ -1520,6 +1556,10 @@ msgstr ""
 msgid "Finish your account"
 msgstr ""
 
+#: oc-includes/osclass/gui/billing/parts/return-status.php
+msgid "For %1$s, on %2$s. Delivery is not refunded."
+msgstr ""
+
 #: oc-includes/osclass/helpers/hBilling.php
 msgid "For %d day"
 msgid_plural "For %d days"
@@ -1585,6 +1625,10 @@ msgstr ""
 msgid "General settings have been updated"
 msgstr ""
 
+#: oc-includes/osclass/gui/billing/parts/return-status.php
+msgid "Get help"
+msgstr ""
+
 #: oc-includes/osclass/gui/billing/slot-prompt.php
 #: oc-includes/osclass/gui/billing/wallet-content.php
 msgid "Get it free"
@@ -1633,6 +1677,10 @@ msgstr ""
 
 #: oc-includes/osclass/gui/billing/wallet-content.php
 msgid "History"
+msgstr ""
+
+#: oc-includes/osclass/gui/billing/parts/return-form.php
+msgid "How many of %s"
 msgstr ""
 
 #: oc-includes/osclass/gui/billing/guest-order-content.php
@@ -1716,6 +1764,7 @@ msgid "It appears on your public profile and in the address of your listings."
 msgstr ""
 
 #: oc-includes/osclass/gui/billing/guest-order-content.php
+#: oc-includes/osclass/gui/billing/parts/return-status.php
 msgid "Item"
 msgstr ""
 
@@ -2528,6 +2577,10 @@ msgid ""
 "added"
 msgstr ""
 
+#: oc-includes/osclass/gui/billing/return-content.php
+msgid "Order %1$s, placed %2$s"
+msgstr ""
+
 #: oc-includes/classes/billing/gateway/CashOnDeliveryGateway.php
 #: oc-includes/osclass/classes/controller/CWebBillingNonSecure.php
 msgid "Order %s"
@@ -2980,7 +3033,12 @@ msgstr ""
 
 #: oc-includes/osclass/gui/billing/guest-order-content.php
 #: oc-includes/osclass/gui/billing/parts/order-list.php
+#: oc-includes/osclass/gui/billing/parts/return-status.php
 msgid "Refunded"
+msgstr ""
+
+#: oc-includes/osclass/gui/billing/parts/return-status.php
+msgid "Refunded %s"
 msgstr ""
 
 #: oc-includes/classes/user/AccountService.php
@@ -3074,6 +3132,51 @@ msgid ""
 "the storage worker runs."
 msgstr ""
 
+#: oc-includes/osclass/classes/controller/admin/CAdminBilling.php
+msgid ""
+"Return %1$d of order #%2$d is accepted. The buyer is told how to send the "
+"items back."
+msgstr ""
+
+#: oc-includes/osclass/classes/controller/admin/CAdminBilling.php
+msgid "Return %1$d of order #%2$d is refunded."
+msgstr ""
+
+#: oc-includes/osclass/classes/controller/admin/CAdminBilling.php
+msgid "Return %1$d of order #%2$d is refused. The buyer is told why."
+msgstr ""
+
+#: oc-includes/osclass/gui/billing/parts/order-list.php
+#: oc-includes/osclass/gui/billing/parts/return-status.php
+msgid "Return accepted"
+msgstr ""
+
+#: oc-includes/osclass/gui/billing/parts/order-list.php
+msgid "Return asked"
+msgstr ""
+
+#: oc-includes/osclass/gui/billing/parts/return-status.php
+msgid "Return asked on %s"
+msgstr ""
+
+#: oc-includes/osclass/classes/controller/CWebBilling.php
+msgid "Return items"
+msgstr ""
+
+#: oc-includes/osclass/gui/billing/parts/order-list.php
+#: oc-includes/osclass/gui/billing/parts/return-status.php
+msgid "Return not accepted"
+msgstr ""
+
+#: oc-includes/osclass/gui/billing/parts/order-list.php
+msgid "Return refunded"
+msgstr ""
+
+#: oc-includes/osclass/gui/billing/guest-order-content.php
+#: oc-includes/osclass/gui/billing/return-content.php
+msgid "Returns for this order closed on %s."
+msgstr ""
+
 #: oc-includes/osclass/classes/controller/admin/CAdminLanguages.php
 msgid "Review e-mails"
 msgstr ""
@@ -3151,6 +3254,10 @@ msgstr ""
 msgid "See every order and its tracking"
 msgstr ""
 
+#: oc-includes/osclass/gui/billing/parts/order-list.php
+msgid "See the return"
+msgstr ""
+
 #: oc-includes/osclass/gui/account/parts/messenger-chat.php
 msgid "Seen"
 msgstr ""
@@ -3209,6 +3316,10 @@ msgstr ""
 msgid ""
 "Send one message without a file first and confirm your e-mail. After that "
 "you can attach files."
+msgstr ""
+
+#: oc-includes/osclass/gui/billing/parts/return-form.php
+msgid "Send request"
 msgstr ""
 
 #: oc-includes/osclass/gui/account/user-recover-content.php
@@ -4289,6 +4400,16 @@ msgstr ""
 msgid "The seller replies to this address."
 msgstr ""
 
+#: oc-includes/osclass/gui/billing/parts/return-form.php
+msgid ""
+"The shop replies by e-mail. If it accepts, you get the items' price and tax "
+"back. Delivery is not refunded."
+msgstr ""
+
+#: oc-includes/osclass/gui/billing/parts/return-status.php
+msgid "The shop's answer:"
+msgstr ""
+
 #: oc-includes/classes/billing/currency/CurrencyService.php
 msgid "The site currency is always offered."
 msgstr ""
@@ -5120,6 +5241,10 @@ msgstr ""
 msgid "Weight must be a whole number of grams, 0 or more."
 msgstr ""
 
+#: oc-includes/osclass/gui/billing/parts/return-form.php
+msgid "What do you want to send back?"
+msgstr ""
+
 #: oc-includes/osclass/gui/billing/wallet-content.php
 msgid "What happened"
 msgstr ""
@@ -5132,6 +5257,10 @@ msgstr ""
 
 #: oc-includes/osclass/gui/account/parts/messenger-chat.php
 msgid "Why are you reporting this conversation?"
+msgstr ""
+
+#: oc-includes/osclass/gui/billing/parts/return-form.php
+msgid "Why?"
 msgstr ""
 
 #: oc-includes/osclass/classes/controller/admin/CAdminAppearance.php
@@ -5148,6 +5277,10 @@ msgstr ""
 
 #: oc-includes/osclass/helpers/hUsers.php
 msgid "With photos only"
+msgstr ""
+
+#: oc-includes/osclass/gui/billing/parts/return-status.php
+msgid "Withdraw the request"
 msgstr ""
 
 #: oc-includes/classes/listing/ListingMailService.php
@@ -5226,6 +5359,18 @@ msgstr ""
 
 #: oc-includes/osclass/gui/account/parts/messenger-chat.php
 msgid "You blocked this conversation."
+msgstr ""
+
+#: oc-includes/osclass/gui/billing/guest-order-content.php
+msgid "You can ask to return items until %s."
+msgstr ""
+
+#: oc-includes/osclass/gui/billing/parts/return-form.php
+msgid "You can ask until %1$s, %2$d days after delivery."
+msgstr ""
+
+#: oc-includes/osclass/gui/billing/parts/return-form.php
+msgid "You can ask until %1$s, %2$d days after it was sent."
 msgstr ""
 
 #: oc-includes/classes/user/AddressBook.php
@@ -5361,6 +5506,10 @@ msgstr ""
 
 #: oc-includes/classes/content/comment/CommentService.php
 msgid "You need to be logged to rate"
+msgstr ""
+
+#: oc-includes/osclass/classes/controller/CWebBillingNonSecure.php
+msgid "You withdrew your return request."
 msgstr ""
 
 #: oc-includes/osclass/classes/controller/admin/CAdminMain.php
@@ -5639,6 +5788,10 @@ msgstr ""
 msgid "Your recent orders"
 msgstr ""
 
+#: oc-includes/osclass/classes/controller/CWebBillingNonSecure.php
+msgid "Your return request is sent. The shop replies by e-mail."
+msgstr ""
+
 #: oc-includes/osclass/gui/account/user-profile-content.php
 msgid ""
 "Your saved addresses, cart and messages are removed with it. This cannot be "
@@ -5723,6 +5876,10 @@ msgstr ""
 
 #: oc-includes/osclass/gui/item-comments-content.php
 msgid "not published"
+msgstr ""
+
+#: oc-includes/osclass/gui/billing/parts/return-form.php
+msgid "of %d"
 msgstr ""
 
 #: oc-includes/osclass/gui/item-comments-content.php

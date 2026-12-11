@@ -138,7 +138,9 @@ harness_section('at most one mail in 10 minutes');
 test_site_mails_clear();
 $again = $ask($gail, OrderLink::key($gail), test_csrf_fields());
 pin('a second post sends nothing', 0, count($mails()));
-pin('and answers the same', [302, $sent['headers']['location'] ?? ''], [$again['status'], $again['headers']['location'] ?? '']);
+parse_str((string) parse_url($again['headers']['location'] ?? '', PHP_URL_QUERY), $againBack);
+$keyless = static fn (array $q): array => array_diff_key($q, ['key' => 1]);
+pin('and answers the same', [302, $keyless($back), true], [$again['status'], $keyless($againBack), OrderLink::opens($gail, (string) ($againBack['key'] ?? ''))]);
 
 harness_section('at most five a day');
 $day = $place('day@example.com');

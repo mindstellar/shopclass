@@ -235,13 +235,15 @@ final class DocumentStore extends Model
     /**
      * Quantity refunded so far per order line, from the lines of the order's credit notes.
      *
+     * @param list<Document>|null $documents The order's documents when already loaded
+     *
      * @return array<int,int> line id => quantity
      */
-    public static function refundedQty(int $orderId): array
+    public static function refundedQty(int $orderId, ?array $documents = null): array
     {
         $qty = array();
-        foreach (self::forOrder($orderId) as $doc) {
-            if (!$doc->isCreditNote()) {
+        foreach ($documents ?? self::forOrder($orderId) as $doc) {
+            if (!$doc->isCreditNote() || $doc->orderId !== $orderId) {
                 continue;
             }
             foreach ((array) ($doc->data['lines'] ?? array()) as $line) {

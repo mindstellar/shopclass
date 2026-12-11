@@ -64,6 +64,9 @@ final class OrderStore extends Model
     /** s_meta key: the newest partial refund sent to the provider, {n, amount, done}. */
     public const PART_REFUND = '_part_refund';
 
+    /** s_meta key: the buyer's return requests, oldest first, see Order::returns(). */
+    public const RETURNS = '_returns';
+
     /** The search() filter of orders waiting to ship: paid and processing goods orders, and unpaid cash on delivery ones. */
     public const TO_SHIP = array('goods' => true, 'to_ship' => true);
 

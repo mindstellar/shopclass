@@ -38,10 +38,13 @@ use mindstellar\billing\event\OrderUrlResolving;
 use mindstellar\billing\event\PaymentKeysMissing;
 use mindstellar\billing\event\PaymentTestModes;
 use mindstellar\billing\event\ReceiptComposing;
+use mindstellar\billing\event\ReturnDecided;
+use mindstellar\billing\event\ReturnRequested;
 use mindstellar\billing\event\ShipmentAdded;
 use mindstellar\billing\event\TrackingUrlResolving;
 use mindstellar\billing\GoodsCheckout;
 use mindstellar\billing\ListingCheckout;
+use mindstellar\billing\Receipts;
 use mindstellar\container\Container;
 use mindstellar\event\Bridged;
 use mindstellar\event\Dispatcher;
@@ -157,6 +160,18 @@ final class CoreServices
         'email_admin_new_order_description' => MailComposing::class,
         'email_admin_new_order_title_after' => MailComposing::class,
         'email_admin_new_order_description_after' => MailComposing::class,
+        'email_return_asked_title' => MailComposing::class,
+        'email_return_asked_description' => MailComposing::class,
+        'email_return_asked_title_after' => MailComposing::class,
+        'email_return_asked_description_after' => MailComposing::class,
+        'email_return_accepted_title' => MailComposing::class,
+        'email_return_accepted_description' => MailComposing::class,
+        'email_return_accepted_title_after' => MailComposing::class,
+        'email_return_accepted_description_after' => MailComposing::class,
+        'email_return_refused_title' => MailComposing::class,
+        'email_return_refused_description' => MailComposing::class,
+        'email_return_refused_title_after' => MailComposing::class,
+        'email_return_refused_description_after' => MailComposing::class,
         'email_guest_account_title' => MailComposing::class,
         'email_guest_account_description' => MailComposing::class,
         'email_guest_account_title_after' => MailComposing::class,
@@ -270,6 +285,8 @@ final class CoreServices
         ));
         $events->listen(MessageSent::class, [PushNotifier::class, 'onMessageSent']);
         $events->listen(OrderPaid::class, [ListingCheckout::class, 'onOrderPaid']);
+        $events->listen(ReturnRequested::class, [Receipts::class, 'onReturnRequested']);
+        $events->listen(ReturnDecided::class, [Receipts::class, 'onReturnDecided']);
         $events->listen(OrderReturnUrlResolving::class, [ListingCheckout::class, 'onReturnUrl']);
         $bridge->claim(self::EVENT_HOOKS);
     }

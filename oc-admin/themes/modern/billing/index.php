@@ -60,11 +60,9 @@ osc_admin_page(array(
 <?php osc_current_admin_theme_path('parts/header.php'); ?>
 <?php osc_admin_body_open(); ?>
 
-    <?php if ((bool) __get('showDocuments')) {
-        osc_admin_tab_nav(array(
-            array('label' => __('Orders'), 'url' => $base, 'active' => true),
-            array('label' => __('Invoices'), 'url' => $base . '&action=documents', 'active' => false),
-        ));
+    <?php $tabs = (array) __get('tabs');
+    if (count($tabs) > 1) {
+        osc_admin_tab_nav($tabs);
     } ?>
 
     <?php osc_admin_toolbar_open(); ?>

@@ -25,13 +25,14 @@ use mindstellar\billing\OrderAccess;
 use mindstellar\billing\OrderActions;
 use mindstellar\billing\OrderLink;
 use mindstellar\billing\OrderStore;
+use mindstellar\billing\Returns;
 use mindstellar\container\Container;
 use mindstellar\currency\CurrencyService;
 use mindstellar\exception\InvalidException;
 
 /**
- * Guest orders: place one with no account, then read it, pay it again or cancel it by its key
- * alone. A missing order, an account order and a wrong key all answer the same 404, and a
+ * Guest orders: place one with no account, then read it, pay it again, cancel it or ask to return
+ * items by its key alone. A missing order, an account order and a wrong key all answer the same 404, and a
  * sign-in opens nothing here.
  */
 final class GuestOrdersController
@@ -124,6 +125,28 @@ final class GuestOrdersController
     public function cancel(ApiCall $call): Response
     {
         return self::private(Response::ok($this->serializer->orders([OrderActions::cancelByBuyer($this->open($call, self::bodyKey($call)))])[0]));
+    }
+
+    /**
+     * `POST guest/orders/{id}/returns`: ask to return units of a shipped guest order, by its key.
+     */
+    public function requestReturn(ApiCall $call): Response
+    {
+        $order = $this->open($call, self::bodyKey($call));
+        Returns::requestFrom($order, $call->input());
+
+        return self::private($this->api->created($call, $this->serializer->orders([ProblemException::found(OrderStore::find($order->getId()), 'order')])[0], 'guest/orders/' . $order->getId()));
+    }
+
+    /**
+     * `POST guest/orders/{id}/returns/{n}/withdraw`: take back a return the shop has not answered, by the key.
+     */
+    public function withdrawReturn(ApiCall $call): Response
+    {
+        $order = $this->open($call, self::bodyKey($call));
+        Returns::withdraw($order, $call->intArg('n'));
+
+        return self::private(Response::ok($this->serializer->orders([ProblemException::found(OrderStore::find($order->getId()), 'order')])[0]));
     }
 
     /**

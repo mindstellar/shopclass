@@ -1817,11 +1817,15 @@ Answers: 200 OK (`OpenApiDocument`); 304 Not modified; 422 Not valid; 429 Too ma
 | GET | `/account/orders/{id}` | user | `orders:read` | One of your orders |
 | POST | `/account/orders/{id}/cancel` | user | `orders:write` | Cancel one of your pending bank transfer or cash on delivery orders |
 | POST | `/account/orders/{id}/pay` | user | `orders:write` | Start paying one of your pending card orders again |
+| POST | `/account/orders/{id}/returns` | user | `orders:write` | Ask to return items of one of your shipped or delivered orders, within the shop's return days. One open return per order; delivery is not refunded |
+| POST | `/account/orders/{id}/returns/{n}/withdraw` | user | `orders:write` | Withdraw a return of one of your orders before the shop answers it |
 | GET | `/cart/quote` | public | `listings:read` | Price a cart: lines, shipping, fees and totals, worked out from the database |
 | POST | `/guest/orders` | none | - | Place an order with no account, under the typed e-mail. No captcha: limited to 30 tries and 10 orders an hour per address and 3 orders an hour per e-mail. An optional Idempotency-Key header of 16 to 64 random characters: the same key and e-mail return the same order, with the answer built again (no Idempotency-Replayed header) |
 | GET | `/guest/orders/{id}` | none | - | A guest order, opened by its key alone; a wrong key is a 404 |
 | POST | `/guest/orders/{id}/cancel` | none | - | Cancel a pending guest bank transfer or cash on delivery order, by its key |
 | POST | `/guest/orders/{id}/pay` | none | - | Start paying a pending guest card order again, by its key |
+| POST | `/guest/orders/{id}/returns` | none | - | Ask to return items of a shipped or delivered guest order, by its key, within the shop's return days. One open return per order; delivery is not refunded |
+| POST | `/guest/orders/{id}/returns/{n}/withdraw` | none | - | Withdraw a return of a guest order before the shop answers it, by its key |
 
 ### GET `/account/cart`
 
@@ -1903,6 +1907,31 @@ Start paying one of your pending card orders again
 
 Answers: 200 OK (`OrderPlaced`); 401 No valid credential; 403 Not allowed for this credential; 404 Not found; 409 Conflict; 429 Too many requests; 500 Server error; 503 Maintenance.
 
+### POST `/account/orders/{id}/returns`
+
+Ask to return items of one of your shipped or delivered orders, within the shop's return days. One open return per order; delivery is not refunded
+
+| Parameter | In | Type | Required | Notes |
+|---|---|---|---|---|
+| `id` | path | integer | yes |  |
+| `Idempotency-Key` | header | string | no | Up to 255 visible ASCII characters. A retry with the same key and body gets the first answer again, with Idempotency-Replayed: true. |
+
+Body: `ReturnInput` as JSON.
+
+Answers: 201 Created (`OrderDocument`); 400 Bad request; 401 No valid credential; 403 Not allowed for this credential; 404 Not found; 409 Conflict; 413 Body too large; 415 Unsupported content type; 422 Not valid; 429 Too many requests; 500 Server error; 503 Maintenance.
+
+### POST `/account/orders/{id}/returns/{n}/withdraw`
+
+Withdraw a return of one of your orders before the shop answers it
+
+| Parameter | In | Type | Required | Notes |
+|---|---|---|---|---|
+| `id` | path | integer | yes |  |
+| `n` | path | string | yes |  |
+| `Idempotency-Key` | header | string | no | Up to 255 visible ASCII characters. A retry with the same key and body gets the first answer again, with Idempotency-Replayed: true. |
+
+Answers: 200 OK (`OrderDocument`); 401 No valid credential; 403 Not allowed for this credential; 404 Not found; 409 Conflict; 429 Too many requests; 500 Server error; 503 Maintenance.
+
 ### GET `/cart/quote`
 
 Price a cart: lines, shipping, fees and totals, worked out from the database
@@ -1965,6 +1994,31 @@ Start paying a pending guest card order again, by its key
 Body: `GuestOrderKey` as JSON, optional.
 
 Answers: 200 OK (`OrderPlaced`); 400 Bad request; 404 Not found; 409 Conflict; 413 Body too large; 415 Unsupported content type; 422 Not valid; 429 Too many requests; 500 Server error; 503 Maintenance.
+
+### POST `/guest/orders/{id}/returns`
+
+Ask to return items of a shipped or delivered guest order, by its key, within the shop's return days. One open return per order; delivery is not refunded
+
+| Parameter | In | Type | Required | Notes |
+|---|---|---|---|---|
+| `id` | path | integer | yes |  |
+
+Body: `GuestReturnInput` as JSON.
+
+Answers: 201 Created (`OrderDocument`); 400 Bad request; 404 Not found; 409 Conflict; 413 Body too large; 415 Unsupported content type; 422 Not valid; 429 Too many requests; 500 Server error; 503 Maintenance.
+
+### POST `/guest/orders/{id}/returns/{n}/withdraw`
+
+Withdraw a return of a guest order before the shop answers it, by its key
+
+| Parameter | In | Type | Required | Notes |
+|---|---|---|---|---|
+| `id` | path | integer | yes |  |
+| `n` | path | string | yes |  |
+
+Body: `GuestOrderKey` as JSON, optional.
+
+Answers: 200 OK (`OrderDocument`); 400 Bad request; 404 Not found; 409 Conflict; 413 Body too large; 415 Unsupported content type; 422 Not valid; 429 Too many requests; 500 Server error; 503 Maintenance.
 
 ## Pages
 

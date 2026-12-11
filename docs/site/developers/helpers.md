@@ -23,7 +23,7 @@ New core code calls the services and models under `mindstellar\` instead; see
 
 <!-- generated:helpers -->
 
-Core defines 1319 helpers, 29 of them deprecated. Generated from the source; do not edit by hand.
+Core defines 1321 helpers, 29 of them deprecated. Generated from the source; do not edit by hand.
 
 ### alerts (1)
 
@@ -200,7 +200,7 @@ Core defines 1319 helpers, 29 of them deprecated. Generated from the source; do 
 | `osc_user_api_access_url()` | The account page listing the user's API sign-ins and personal keys, for a theme's account menu. |
 | `osc_webhook_emit(string $type, array $data, array $options = [])` | Queue a webhook event for every enabled endpoint that subscribes to it. A plugin's event is named `ext.<plugin-slug>.<name>` and registered on `api_webhook_events` first. |
 
-### hBilling (95)
+### hBilling (97)
 
 `oc-includes/osclass/helpers/hBilling.php`
 
@@ -258,6 +258,8 @@ Core defines 1319 helpers, 29 of them deprecated. Generated from the source; do 
 | `osc_billing_premium_days()` | Days a featured listing runs for. (int) '' is 0, so an unset preference defaults to 30. |
 | `osc_billing_premium_enabled()` | Whether featuring a listing is registered as a purchasable feature at all. |
 | `osc_billing_publish_url(int $itemId)` | The pay step for a held listing: the page where the seller pays for it and it goes live. |
+| `osc_billing_return_form(int $orderId)` | Print core's "Ask to return" form for an order: the lines with how many to return, the reason and a note. Prints nothing unless the visitor owns the order or holds its key and the order may be returned now. |
+| `osc_billing_return_status(int $orderId)` | Print core's return status block for an order: the newest return asked, accepted with the shop's instructions, refused with the shop's answer, or refunded with its credit note, and Withdraw while the shop has not answered. Prints nothing unless returns are on and the visitor owns the order or holds its key (the `key` parameter). |
 | `osc_billing_runtime_credits()` | Credit price of the extra runtime. |
 | `osc_billing_runtime_days()` | Extra days over the category ceiling granted while the entitlement is held. |
 | `osc_billing_runtime_enabled()` | Whether extra listing runtime is registered as a purchasable limit at all. |
