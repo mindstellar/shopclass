@@ -4,10 +4,13 @@ Older releases are archived in [ChangelogHistory.txt](ChangelogHistory.txt).
 
 ## Shopclass 7.1.8
 
-The admin hears about edits held for approval.
+The admin hears about edits held for approval, and e-mail works with a blank SMTP port.
 
 ### Fixed
 - A member's edit held for admin moderation now e-mails the admin, and the member sees one message after saving it (#626).
+- A blank SMTP port no longer stops all e-mail.
+- Page links of a public profile work with friendly URLs off.
+- The change e-mail page no longer shows which addresses have an account.
 
 ## Shopclass 7.1.7
 
