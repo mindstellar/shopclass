@@ -80,7 +80,7 @@ $accent = (string) ($receipt['accent'] ?? '#0b7269');
     <div class="rc-tools">
         <a href="<?php echo osc_esc_html($backUrl); ?>"><?php echo osc_esc_html($backLabel); ?></a>
         <?php foreach ($documents ?? array() as $document) { ?>
-            <a href="<?php echo osc_esc_html(\mindstellar\billing\DocumentPage::url($document)); ?>"><?php
+            <a href="<?php echo osc_esc_html(\mindstellar\billing\DocumentPage::url($document, $order)); ?>"><?php
                 echo osc_esc_html(sprintf($document->isCreditNote() ? __('Credit note %s') : __('Invoice %s'), $document->number)); ?></a>
         <?php } ?>
         <button type="button" class="rc-print" onclick="window.print()"><?php echo osc_esc_html(__('Print / Save as PDF')); ?></button>

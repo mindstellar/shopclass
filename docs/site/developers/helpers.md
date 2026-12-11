@@ -23,7 +23,7 @@ New core code calls the services and models under `mindstellar\` instead; see
 
 <!-- generated:helpers -->
 
-Core defines 1316 helpers, 29 of them deprecated. Generated from the source; do not edit by hand.
+Core defines 1319 helpers, 29 of them deprecated. Generated from the source; do not edit by hand.
 
 ### alerts (1)
 
@@ -200,7 +200,7 @@ Core defines 1316 helpers, 29 of them deprecated. Generated from the source; do 
 | `osc_user_api_access_url()` | The account page listing the user's API sign-ins and personal keys, for a theme's account menu. |
 | `osc_webhook_emit(string $type, array $data, array $options = [])` | Queue a webhook event for every enabled endpoint that subscribes to it. A plugin's event is named `ext.<plugin-slug>.<name>` and registered on `api_webhook_events` first. |
 
-### hBilling (92)
+### hBilling (95)
 
 `oc-includes/osclass/helpers/hBilling.php`
 
@@ -218,6 +218,7 @@ Core defines 1316 helpers, 29 of them deprecated. Generated from the source; do 
 | `osc_billing_bump_paused_reset()` | Forget the remembered free-bump answers, so the next check reads the database. |
 | `osc_billing_buy_url()` | Buy credits: packages plus the configured payment methods. |
 | `osc_billing_can_buy()` | Whether buying credits leads anywhere: a payment method is on and a package is for sale. Gateways are preference reads, so they gate the packages query. |
+| `osc_billing_can_view_order(int $orderId)` | Whether the visitor may see an order: the signed-in user who owns it, or the holder of its key (the `key` parameter). False for an unknown order. For a gateway's own return and pay pages. |
 | `osc_billing_card_hold_minutes()` | Minutes an unpaid card order keeps its stock before it is cancelled, 5 to 120. |
 | `osc_billing_cod_enabled()` | Whether cash on delivery is offered at checkout. |
 | `osc_billing_cod_fee()` | The fee added to a cash on delivery order, in micros. |
@@ -230,6 +231,7 @@ Core defines 1316 helpers, 29 of them deprecated. Generated from the source; do 
 | `osc_billing_gateway_name(string $gatewayId)` | The gateway's display name for an order list, falling back to the stored id when the plugin that took the payment is no longer installed. An order that cost 0 has "No payment needed". |
 | `osc_billing_gateway_setup_url($gateway)` | Where an admin sets a payment method up, or '' when the gateway does not say. A gateway names it with an optional settingsUrl(): ?string method; one without it has no link. |
 | `osc_billing_gateways()` | The payment methods that take the billing currency, the one credit packages are charged in. |
+| `osc_billing_guest_account_offer(int $orderId)` | Print core's "Create an account" block on a guest order page, for a theme to place: a form that mails the buyer a link to make an account or add the order to theirs. Prints nothing unless the request holds the order's key, the order is a guest order and the site takes sign-ups. |
 | `osc_billing_highlight_credits()` | Credit price of highlighting a listing. |
 | `osc_billing_highlight_days()` | Days a highlight runs for. |
 | `osc_billing_highlight_enabled()` | Whether highlighting is registered as a purchasable upgrade at all. |
@@ -241,10 +243,11 @@ Core defines 1316 helpers, 29 of them deprecated. Generated from the source; do 
 | `osc_billing_offline_enabled()` | Whether the bundled bank-transfer gateway is switched on. |
 | `osc_billing_offline_instructions()` | Admin-authored payment instructions shown on the offline checkout screen. |
 | `osc_billing_open_hold_orders()` | Most unpaid goods orders one buyer may hold at once, every gateway together. 0 means no limit. |
+| `osc_billing_order_key(int $orderId)` | The key that opens a guest order without a sign-in, for the return URL a gateway builds in createCheckout(). '' for an account order, an unknown one, or one this request did not place or open with its key. |
 | `osc_billing_order_number(int $orderId, ?string $prefix = null)` | An order's number as buyers see it: "#1042", or "#KC-1042" with a prefix. |
 | `osc_billing_order_prefix()` | Text printed before an order's id in its number, e.g. "KC-". Empty by default. |
-| `osc_billing_order_return_url(int $orderId)` | Where a payment gateway sends the buyer back after paying for an order. The orders list by default; a theme with its own order page returns that page through the filter. |
-| `osc_billing_order_url(int $orderId)` | The buyer's page for one order, as order e-mails link it. The `order_url` in the active theme's shopclass.json when it has one (its `order_url_friendly` when friendly URLs are on), else the order on the orders list; a theme can still return its own page through the filter. |
+| `osc_billing_order_return_url(int $orderId)` | Where a payment gateway sends the buyer back after paying for an order. The orders list by default; a theme with its own order page returns that page through the filter. A guest order goes to its own page, with its key only when this request placed it or holds its key. |
+| `osc_billing_order_url(int $orderId)` | The buyer's page for one order, as order e-mails link it. The `order_url` in the active theme's shopclass.json when it has one (its `order_url_friendly` when friendly URLs are on), else the order on the orders list; a theme can still return its own page through the filter. A guest order's URL carries its key only when this request placed the order or holds its key. |
 | `osc_billing_orders_url()` | The buyer's own past orders. |
 | `osc_billing_packages()` | The packages a buyer can choose from at checkout. |
 | `osc_billing_pay_at_post()` | Whether a listing over the free limit is held until its slot is paid, instead of refused. Needs credits (billing on, not a shop) and slot sales on; the billing_pay_at_post preference defaults to on. Set on the admin Billing &gt; Pricing screen. |

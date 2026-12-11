@@ -173,7 +173,9 @@ osc_admin_page(array(
                     <?php }
                 }),
                 'user' => array('render' => static function () use ($user, $order): void {
-                    if ($user !== null) { ?>
+                    if ($order->isGuest()) { ?>
+                        <?php echo osc_esc_html(__('Guest')); ?> <span class="text-muted"><?php echo osc_esc_html($order->buyerEmail()); ?></span>
+                    <?php } elseif ($user !== null) { ?>
                         <a href="<?php echo osc_esc_html(
                             osc_admin_base_url(true) . '?page=users&action=edit&id=' . $order->getUserId()
                         ); ?>"><?php echo osc_esc_html(\mindstellar\user\UserStore::displayName($user)); ?></a>

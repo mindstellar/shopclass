@@ -35,6 +35,7 @@ final class MailComposing extends Event implements Bridged
         'order_refunded',
         'order_part_refunded',
         'admin_new_order',
+        'guest_account',
         'product_alert',
         'listing_unpaid_reminder',
         'item_approved',

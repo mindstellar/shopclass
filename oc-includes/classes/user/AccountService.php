@@ -798,7 +798,7 @@ final class AccountService
     }
 
     /**
-     * Move the guest listings and alerts posted with this account's e-mail to the account.
+     * Move the guest listings, alerts and orders placed with this account's e-mail to the account.
      * Only for a confirmed address, or an account an admin made or activated.
      */
     public function claimGuestListings(int $userId): void
@@ -814,6 +814,7 @@ final class AccountService
                 $this->users->increaseNumItems($userId, $claimed);
             }
             UserStore::claimGuestAlerts($userId, (string) $user['s_email']);
+            \mindstellar\billing\GuestOrders::claim($userId, (string) $user['s_email']);
         } catch (\mindstellar\database\DbException $e) {
             trigger_error('Claiming guest listings failed: ' . $e->getMessage(), E_USER_WARNING);
         }

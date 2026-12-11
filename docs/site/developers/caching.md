@@ -74,6 +74,8 @@ through the `cache_relevant_cookies` filter.
 | Personalised, POST, or any allowlisted cookie present | `private, no-store` |
 | Region and city lookups for the location boxes | `public, max-age=300, s-maxage=300` |
 
+A guest order page, its invoice and the guest checkout answer carry the buyer's private link: they send `private, no-store`, `Referrer-Policy: no-referrer` and `X-Robots-Tag: noindex`, and are never cached.
+
 A plugin sends JSON that is the same for every visitor with `AjaxResponse::shared($data)`;
 `AjaxResponse::json()` stays `private, no-store`. A reply that also sets a cookie is always private.
 

@@ -48,6 +48,8 @@ Browsers a user turned notifications on for are exported as `push_subscriptions`
 
 Saved delivery addresses are exported as `addresses` and deleted with the account.
 
+A guest order keeps the typed e-mail, name and phone in the order's data, and an index from the e-mail to the guest's order ids in the key-value store. There is no erase tool for a guest yet; once the guest makes an account, those orders join it and come with its export.
+
 ## What this does and does not give you
 
 It gives you the mechanics: export and erasure, working, without a plugin.

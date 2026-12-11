@@ -16,8 +16,8 @@ use mindstellar\billing\CallbackResult;
 use mindstellar\billing\CheckoutIntent;
 use mindstellar\billing\event\CartFees;
 use mindstellar\billing\event\Line;
+use mindstellar\billing\GuestGateway;
 use mindstellar\billing\Order;
-use mindstellar\billing\PaymentGateway;
 use mindstellar\billing\Receipts;
 use mindstellar\currency\CurrencyService;
 
@@ -25,7 +25,7 @@ use mindstellar\currency\CurrencyService;
  * Cash on delivery: the buyer pays the courier. The admin ships the order unpaid, and marking
  * it delivered marks it paid. No callback. The fee from the settings is added as a `fee` line by feeLine().
  */
-final class CashOnDeliveryGateway implements PaymentGateway
+final class CashOnDeliveryGateway implements GuestGateway
 {
     public const ID = 'cod';
 

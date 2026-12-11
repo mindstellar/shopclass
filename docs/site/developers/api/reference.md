@@ -1818,6 +1818,10 @@ Answers: 200 OK (`OpenApiDocument`); 304 Not modified; 422 Not valid; 429 Too ma
 | POST | `/account/orders/{id}/cancel` | user | `orders:write` | Cancel one of your pending bank transfer or cash on delivery orders |
 | POST | `/account/orders/{id}/pay` | user | `orders:write` | Start paying one of your pending card orders again |
 | GET | `/cart/quote` | public | `listings:read` | Price a cart: lines, shipping, fees and totals, worked out from the database |
+| POST | `/guest/orders` | none | - | Place an order with no account, under the typed e-mail. No captcha: limited to 30 tries and 10 orders an hour per address and 3 orders an hour per e-mail. An optional Idempotency-Key header of 16 to 64 random characters: the same key and e-mail return the same order, with the answer built again (no Idempotency-Replayed header) |
+| GET | `/guest/orders/{id}` | none | - | A guest order, opened by its key alone; a wrong key is a 404 |
+| POST | `/guest/orders/{id}/cancel` | none | - | Cancel a pending guest bank transfer or cash on delivery order, by its key |
+| POST | `/guest/orders/{id}/pay` | none | - | Start paying a pending guest card order again, by its key |
 
 ### GET `/account/cart`
 
@@ -1917,6 +1921,50 @@ Price a cart: lines, shipping, fees and totals, worked out from the database
 | `If-None-Match` | header | string | no | An ETag from an earlier answer: 304 with no body while it still matches. |
 
 Answers: 200 OK (`QuoteDocument`); 304 Not modified; 401 No valid credential; 403 Not allowed for this credential; 422 Not valid; 429 Too many requests; 500 Server error; 503 Maintenance.
+
+### POST `/guest/orders`
+
+Place an order with no account, under the typed e-mail. No captcha: limited to 30 tries and 10 orders an hour per address and 3 orders an hour per e-mail. An optional Idempotency-Key header of 16 to 64 random characters: the same key and e-mail return the same order, with the answer built again (no Idempotency-Replayed header)
+
+Body: `GuestOrderInput` as JSON.
+
+Answers: 201 Created (`GuestOrderPlaced`); 400 Bad request; 403 Not allowed for this credential; 413 Body too large; 415 Unsupported content type; 422 Not valid; 429 Too many requests; 500 Server error; 503 Maintenance.
+
+### GET `/guest/orders/{id}`
+
+A guest order, opened by its key alone; a wrong key is a 404
+
+| Parameter | In | Type | Required | Notes |
+|---|---|---|---|---|
+| `id` | path | integer | yes |  |
+| `key` | query | string | no | The order key from the order's e-mail link or the placing answer. |
+| `If-None-Match` | header | string | no | An ETag from an earlier answer: 304 with no body while it still matches. |
+
+Answers: 200 OK (`OrderDocument`); 304 Not modified; 404 Not found; 422 Not valid; 429 Too many requests; 500 Server error; 503 Maintenance.
+
+### POST `/guest/orders/{id}/cancel`
+
+Cancel a pending guest bank transfer or cash on delivery order, by its key
+
+| Parameter | In | Type | Required | Notes |
+|---|---|---|---|---|
+| `id` | path | integer | yes |  |
+
+Body: `GuestOrderKey` as JSON, optional.
+
+Answers: 200 OK (`OrderDocument`); 400 Bad request; 404 Not found; 409 Conflict; 413 Body too large; 415 Unsupported content type; 422 Not valid; 429 Too many requests; 500 Server error; 503 Maintenance.
+
+### POST `/guest/orders/{id}/pay`
+
+Start paying a pending guest card order again, by its key
+
+| Parameter | In | Type | Required | Notes |
+|---|---|---|---|---|
+| `id` | path | integer | yes |  |
+
+Body: `GuestOrderKey` as JSON, optional.
+
+Answers: 200 OK (`OrderPlaced`); 400 Bad request; 404 Not found; 409 Conflict; 413 Body too large; 415 Unsupported content type; 422 Not valid; 429 Too many requests; 500 Server error; 503 Maintenance.
 
 ## Pages
 

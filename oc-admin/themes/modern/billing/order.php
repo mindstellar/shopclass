@@ -123,7 +123,7 @@ if ($gateway === null) {
     $gatewayWarning = sprintf(__('The %s payment plugin is not set up.'), $gatewayLabel);
 }
 $pluginsUrl = osc_admin_base_url(true) . '?page=plugins';
-$userName = $user !== null ? \mindstellar\user\UserStore::displayName($user) : __('this user');
+$userName = $user !== null ? \mindstellar\user\UserStore::displayName($user) : ($order->isGuest() ? ($order->buyerName() ?: $order->buyerEmail()) : __('this user'));
 
 $base       = osc_admin_base_url(true) . '?page=billing';
 $actionUrl  = osc_admin_base_url(true);
@@ -175,7 +175,13 @@ if ($listingId !== null) {
     );
 }
 
-if ($user !== null) {
+if ($order->isGuest()) {
+    $rows[] = array(
+        'label' => __('User'),
+        'value' => osc_esc_html(__('Guest')) . ' <span class="text-muted">' . osc_esc_html($order->buyerEmail()) . '</span>',
+        'html'  => true,
+    );
+} elseif ($user !== null) {
     $rows[] = array(
         'label' => __('User'),
         'value' => '<a href="' . osc_esc_html($base . '&action=wallet&userId=' . $order->getUserId()) . '">'
@@ -641,6 +647,18 @@ osc_admin_page(array(
                     <input type="hidden" name="action" value="order_paid"/>
                     <input type="hidden" name="id" value="<?php echo (int)$order->getId(); ?>"/>
                     <button type="submit" class="btn btn-submit"><?php _e('Mark as paid'); ?></button>
+                </form>
+            <?php osc_admin_panel_close(); ?>
+        <?php } ?>
+
+        <?php if ($order->isGuest()) { ?>
+            <?php osc_admin_panel_open(__('Order link')); ?>
+                <p class="panel-subtitle"><?php _e('Sends the order e-mail again to the guest, with a new link to the order. Earlier links keep working until they run out.'); ?></p>
+                <form method="post" action="<?php echo osc_esc_html($actionUrl); ?>">
+                    <input type="hidden" name="page" value="billing"/>
+                    <input type="hidden" name="action" value="order_link"/>
+                    <input type="hidden" name="id" value="<?php echo (int)$order->getId(); ?>"/>
+                    <button type="submit" class="btn btn-dim"><?php _e('E-mail the order link'); ?></button>
                 </form>
             <?php osc_admin_panel_close(); ?>
         <?php } ?>

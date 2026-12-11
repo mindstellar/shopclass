@@ -138,6 +138,27 @@ final class OrderStore extends Model
     }
 
     /**
+     * The orders with these ids, by id, in one read of the primary key; missing ids are left out.
+     *
+     * @param int[] $ids
+     *
+     * @return array<int,Order>
+     */
+    public static function findMany(array $ids): array
+    {
+        $ids = array_values(array_unique(array_filter(array_map('intval', $ids), static fn (int $id): bool => $id > 0)));
+        if ($ids === array()) {
+            return array();
+        }
+        $out = array();
+        foreach (self::table()->whereIn('pk_i_id', $ids)->get() as $row) {
+            $out[(int) $row['pk_i_id']] = Order::fromRow($row);
+        }
+
+        return $out;
+    }
+
+    /**
      * Remember the open order that will publish a held listing, until the hold ends.
      *
      * @param int $itemId
@@ -787,8 +808,34 @@ final class OrderStore extends Model
     }
 
     /**
+     * Give guest order $orderId to account $userId while it is still a guest order placed with
+     * $email, under its row lock, with a history entry by that buyer.
+     *
+     * @return bool whether this call joined it
+     * @throws DbException
+     */
+    public static function claimGuest(int $orderId, int $userId, string $email): bool
+    {
+        if ($userId <= 0) {
+            return false;
+        }
+
+        return (bool) Db::transaction(static function () use ($orderId, $userId, $email): bool {
+            $row   = Db::selectOne('SELECT * FROM ' . self::tableName() . ' WHERE pk_i_id = ? FOR UPDATE', array($orderId));
+            $order = $row === null ? null : Order::fromRow($row);
+            if ($order === null || !$order->isGuest() || Buyer::normalise($order->buyerEmail()) !== Buyer::normalise($email)) {
+                return false;
+            }
+            $meta = OrderHistory::append($order->getMeta(), $order->getStatus(), $order->getStatus(), array('by' => OrderHistory::BY_BUYER, 'id' => $userId));
+
+            return self::table()->where('pk_i_id', $orderId)->where('fk_i_user_id', 0)
+                ->update(array('fk_i_user_id' => $userId, 's_meta' => json_encode($meta))) === 1;
+        });
+    }
+
+    /**
      * One user's order history, newest first. Pass the last id of a page as $before for the
-     * next one.
+     * next one. User 0 has none: guest orders are never listed together.
      *
      * @param int      $userId
      * @param int      $limit
@@ -799,6 +846,9 @@ final class OrderStore extends Model
      */
     public static function forUser(int $userId, int $limit = 25, int $offset = 0, ?int $before = null): array
     {
+        if ($userId <= 0) {
+            return array();
+        }
         // Read through idx_user_status: walking the primary key backwards reads the whole table
         // for a buyer whose orders are old.
         $params = array($userId);
@@ -1007,7 +1057,7 @@ final class OrderStore extends Model
 
     /**
      * The oldest orders still waiting to ship, oldest first, each with its buyer's name (the
-     * username when no name is set; empty for a deleted account).
+     * username when no name is set; the typed name or e-mail for a guest; empty for a deleted account).
      *
      * @param int $limit
      *
@@ -1029,12 +1079,15 @@ final class OrderStore extends Model
         $orders = array_map(static fn (array $row): Order => Order::fromRow($row), array_slice($parts, 0, $limit));
 
         $names = array();
-        $users = array_values(array_unique(array_map(static fn (Order $o): int => $o->getUserId(), $orders)));
+        $users = array_values(array_unique(array_filter(array_map(static fn (Order $o): int => $o->getUserId(), $orders))));
         foreach ($users === array() ? array() : UserStore::byIds($users, array('pk_i_id', 's_username', 's_name')) as $row) {
             $names[(int) $row['pk_i_id']] = UserStore::displayName($row);
         }
 
-        return array_map(static fn (Order $o): array => array('order' => $o, 'buyer' => $names[$o->getUserId()] ?? ''), $orders);
+        return array_map(static fn (Order $o): array => array(
+            'order' => $o,
+            'buyer' => $o->isGuest() ? ($o->buyerName() ?: $o->buyerEmail()) : ($names[$o->getUserId()] ?? ''),
+        ), $orders);
     }
 
     /**
@@ -1151,8 +1204,9 @@ final class OrderStore extends Model
     }
 
     /**
-     * Orders whose number is $term, or whose account has a name, username or e-mail starting with it.
-     * Each user column is matched on its index, and the orders by idx_user_status.
+     * Orders whose number is $term, or whose account has a name, username or e-mail starting with it,
+     * or that a guest placed with $term as the full e-mail. Each user column is matched on its index,
+     * and the orders by idx_user_status or primary key.
      */
     private static function matchingBuyerOrId(QueryBuilder $q, string $term): QueryBuilder
     {
@@ -1167,10 +1221,15 @@ final class OrderStore extends Model
             )->limit(200)->get()
         );
 
-        return $q->whereGroup(static function (QueryBuilder $g) use ($id, $ids): QueryBuilder {
+        $guestIds = str_contains($term, '@') ? GuestOrders::idsFor($term) : array();
+
+        return $q->whereGroup(static function (QueryBuilder $g) use ($id, $ids, $guestIds): QueryBuilder {
             $g = $g->whereRaw('1 = 0');
             if ($id > 0) {
                 $g = $g->orWhere('pk_i_id', $id);
+            }
+            if ($guestIds !== array()) {
+                $g = $g->orWhereRaw('pk_i_id IN (' . implode(', ', array_fill(0, count($guestIds), '?')) . ')', $guestIds);
             }
 
             return $ids === array() ? $g : $g->orWhereRaw('fk_i_user_id IN (' . implode(', ', array_fill(0, count($ids), '?')) . ')', $ids);

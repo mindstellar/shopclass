@@ -13,6 +13,7 @@ namespace mindstellar\admin\form;
 
 use mindstellar\billing\Billing;
 use mindstellar\billing\CodAreas;
+use mindstellar\billing\GuestOrders;
 use mindstellar\billing\Receipts;
 use mindstellar\currency\Money;
 use mindstellar\listing\ListingValidator;
@@ -469,7 +470,16 @@ final class BillingSettingsScreen
                     __('Most unpaid bank transfer orders one buyer may hold at once. Cash on delivery and card orders are not limited. 0 means no limit.')
                 )
                     ->clampMin(0)
-                    ->default(3);
+                    ->default(3)
+                ->checkbox(
+                    GuestOrders::PREF,
+                    __('Let shoppers check out without an account'),
+                    trim((osc_theme_supports('guest-orders') ? '' : __('The active theme has no guest checkout, so this changes nothing there.') . ' ')
+                        . (osc_captcha_provider() === 'none'
+                            ? sprintf(__('No CAPTCHA is set up, so the checkout asks guests for none. Set one up under %s.'), osc_admin_captcha_settings_path())
+                            : ''))
+                )
+                    ->rowLabel(__('Guest checkout'));
         }
 
         $page

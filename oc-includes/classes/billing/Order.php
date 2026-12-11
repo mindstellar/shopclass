@@ -11,6 +11,8 @@
 
 namespace mindstellar\billing;
 
+use mindstellar\user\UserStore;
+
 /**
  * A payment intent: who is paying, how much, in which currency, through which gateway,
  * and how many credits are minted when it settles.
@@ -412,6 +414,49 @@ final class Order
     public function isGoods(): bool
     {
         return $this->meta('_kind') === self::KIND_GOODS;
+    }
+
+    /**
+     * Whether a guest placed it: a goods order with no account.
+     *
+     * @return bool
+     */
+    public function isGuest(): bool
+    {
+        return $this->userId === 0 && $this->isGoods();
+    }
+
+    /**
+     * The e-mail the order's mails go to: the one kept at placement, else the account's (for orders
+     * placed before the order kept one).
+     *
+     * @return string
+     */
+    public function buyerEmail(): string
+    {
+        return $this->buyer('email', 's_email');
+    }
+
+    /**
+     * The buyer's name, read as buyerEmail() reads the e-mail; may be empty.
+     *
+     * @return string
+     */
+    public function buyerName(): string
+    {
+        return $this->buyer('name', 's_name');
+    }
+
+    private function buyer(string $key, string $column): string
+    {
+        $buyer = $this->meta('_buyer');
+        $value = is_array($buyer) ? (string) ($buyer[$key] ?? '') : '';
+        if ($value !== '' || $this->userId <= 0) {
+            return $value;
+        }
+        $user = UserStore::find($this->userId);
+
+        return (string) ($user[$column] ?? '');
     }
 
     /**

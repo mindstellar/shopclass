@@ -197,6 +197,7 @@ INSERT INTO /*TABLE_PREFIX*/t_preference VALUES
     ,('osclass', 'billing_slot_enabled', '0', 'BOOLEAN')
     ,('osclass', 'billing_slot_credits', '0', 'INTEGER')
     ,('osclass', 'billing_slot_quantity', '1', 'INTEGER')
+    ,('osclass', 'billing_guest_checkout', '1', 'BOOLEAN')
     ,('api', 'api_enabled', '0', 'BOOLEAN')
     ,('api', 'api_rate_limit_default', '120', 'INTEGER')
     ,('api', 'api_rate_limit_anon', '60', 'INTEGER')

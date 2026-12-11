@@ -187,6 +187,8 @@ contact a seller (15), contact a user (15), send to a friend (5) and search aler
 sign-ups (10). 0 means no limit. Developers can still change them with the
 `action_throttle_limit` filter.
 
+Guest checkout has its own fixed limits, kept even when the counter cannot be read: 30 tries and 10 orders an hour per address, and 3 orders an hour per e-mail. The checkout form also asks for the captcha when one is set. The e-mail limits are soft: `name+1@` and `name+2@` count as two e-mails, so the per-address limit is the firm one.
+
 The same tab sets how many saved searches one user may keep (default 20, 0 means no limit).
 
 ## On-site messages

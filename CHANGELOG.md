@@ -19,6 +19,10 @@ Older releases are archived in [ChangelogHistory.txt](ChangelogHistory.txt).
 - Settings → API has a "Sign-ups, per address" limit; it was fixed at 5 an hour.
 - Listings → Currencies shows, for each currency, the payment methods that take it and the listings priced in it, and has an "Offered to sellers" switch.
 - Warnings on Currencies and Billing → Settings when no online payment method takes your currency, or products are priced outside the site currency.
+- Guest checkout: shoppers can order without an account. Switch it under Billing → Settings → Shop; new shops have it on.
+- Order e-mails to a guest carry a private link to the order: pay again, cancel, open the invoice.
+- A guest can make an account from the order page; the orders placed with that e-mail join it once the e-mail is confirmed.
+- Billing → Orders shows guest orders as "Guest", finds them by the full e-mail, and can e-mail the order link again.
 
 ### Breaking
 - While Photos is Off, no save adds photos: not the admin, an import, a plugin or the REST API. Set Photos to Optional to keep adding them.
@@ -40,6 +44,7 @@ Older releases are archived in [ChangelogHistory.txt](ChangelogHistory.txt).
 - A shop has one currency: the billing currency follows the site currency. Orders, packages and prices keep theirs.
 - In a shop the product form shows the currency choice only for a product already priced in another currency, and a save in any currency but the site one or the product's own is refused.
 - After the update every currency is offered to sellers, and an empty fees currency is saved as USD, the currency it was charged in.
+- A free order needs an account, and a guest can hold one unpaid bank transfer order per e-mail.
 
 ### Fixed
 - "Only accept places from the list" no longer refuses a typed place when the site has no places to pick.
@@ -62,6 +67,9 @@ Older releases are archived in [ChangelogHistory.txt](ChangelogHistory.txt).
 - Translators: the Forms screens have about 125 new or changed strings.
 - REST API: `PATCH admin/currencies/{code}` takes `offered`, and the admin currency answers carry it.
 - Translators: "Default currency" is now "Site currency".
+- A payment gateway is offered to guests when it implements `GuestGateway`; `osc_billing_can_view_order()` and `osc_billing_order_key()` serve its return page.
+- REST API: `POST /guest/orders` places a guest order (limited per address and per e-mail, no captcha); `GET /guest/orders/{id}`, `POST /guest/orders/{id}/pay` and `/cancel` take the order key; `GET /` has `guest_checkout`; orders have `buyer`.
+- Themes: `osc_add_theme_support('guest-orders')` and `osc_billing_guest_account_offer()`.
 
 ## Shopclass 7.1.7
 

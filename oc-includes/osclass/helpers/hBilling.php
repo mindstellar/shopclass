@@ -834,7 +834,8 @@ function osc_billing_orders_url(): string
 
 /**
  * Where a payment gateway sends the buyer back after paying for an order. The orders list by
- * default; a theme with its own order page returns that page through the filter.
+ * default; a theme with its own order page returns that page through the filter. A guest order
+ * goes to its own page, with its key only when this request placed it or holds its key.
  *
  * @param int $orderId
  *
@@ -842,6 +843,10 @@ function osc_billing_orders_url(): string
  */
 function osc_billing_order_return_url(int $orderId): string
 {
+    $order = \mindstellar\billing\OrderStore::find($orderId);
+    if ($order !== null && $order->isGuest()) {
+        return \mindstellar\billing\OrderLink::page($order, \mindstellar\billing\OrderLink::held($order, (string) Params::getParamString('key', false, false, false)), true);
+    }
     $event = new \mindstellar\billing\event\OrderReturnUrlResolving($orderId, osc_billing_orders_url());
     \mindstellar\boot\CoreServices::dispatcher()->dispatch($event);
 
@@ -852,6 +857,7 @@ function osc_billing_order_return_url(int $orderId): string
  * The buyer's page for one order, as order e-mails link it. The `order_url` in the active
  * theme's shopclass.json when it has one (its `order_url_friendly` when friendly URLs are on),
  * else the order on the orders list; a theme can still return its own page through the filter.
+ * A guest order's URL carries its key only when this request placed the order or holds its key.
  *
  * @param int $orderId
  *
@@ -859,19 +865,68 @@ function osc_billing_order_return_url(int $orderId): string
  */
 function osc_billing_order_url(int $orderId): string
 {
-    $pattern = defined('THEMES_PATH')
-        ? \mindstellar\market\PackageManifest::orderUrl(\mindstellar\market\PackageManifest::json(THEMES_PATH . osc_theme()), (bool) osc_rewrite_enabled())
-        : '';
-    if ($pattern === '') {
-        $url = osc_billing_orders_url() . '#order-' . $orderId;
-    } else {
-        $url = str_replace('{id}', (string) $orderId, $pattern);
-        $url = preg_match('#^https?://#i', $url) === 1 ? $url : osc_base_url() . ltrim($url, '/');
+    $order = \mindstellar\billing\OrderStore::find($orderId);
+    if ($order !== null && $order->isGuest()) {
+        return \mindstellar\billing\OrderLink::page($order, \mindstellar\billing\OrderLink::held($order, (string) Params::getParamString('key', false, false, false)));
     }
-    $event = new \mindstellar\billing\event\OrderUrlResolving($orderId, $url);
+    $event = new \mindstellar\billing\event\OrderUrlResolving($orderId, \mindstellar\billing\OrderLink::themePage($orderId) ?? osc_billing_orders_url() . '#order-' . $orderId);
     \mindstellar\boot\CoreServices::dispatcher()->dispatch($event);
 
     return $event->url();
+}
+
+/**
+ * Whether the visitor may see an order: the signed-in user who owns it, or the holder of its key
+ * (the `key` parameter). False for an unknown order. For a gateway's own return and pay pages.
+ *
+ * @param int $orderId
+ *
+ * @return bool
+ * @since 7.2.0
+ */
+function osc_billing_can_view_order(int $orderId): bool
+{
+    $order = \mindstellar\billing\OrderStore::find($orderId);
+
+    return $order !== null
+        && \mindstellar\billing\OrderAccess::of($order, (int) osc_logged_user_id(), false, (string) Params::getParamString('key', false, false, false))->canView();
+}
+
+/**
+ * The key that opens a guest order without a sign-in, for the return URL a gateway builds in
+ * createCheckout(). '' for an account order, an unknown one, or one this request did not place or open with its key.
+ *
+ * @param int $orderId
+ *
+ * @return string
+ * @since 7.2.0
+ */
+function osc_billing_order_key(int $orderId): string
+{
+    $order = \mindstellar\billing\OrderStore::find($orderId);
+
+    return $order === null ? '' : \mindstellar\billing\OrderLink::held($order, (string) Params::getParamString('key', false, false, false));
+}
+
+/**
+ * Print core's "Create an account" block on a guest order page, for a theme to place: a form that
+ * mails the buyer a link to make an account or add the order to theirs. Prints nothing unless the
+ * request holds the order's key, the order is a guest order and the site takes sign-ups.
+ *
+ * @param int $orderId
+ *
+ * @return void
+ * @since 7.2.0
+ */
+function osc_billing_guest_account_offer(int $orderId): void
+{
+    $offerOrder = \mindstellar\billing\OrderStore::find($orderId);
+    $offerKey   = (string) Params::getParamString('key', false, false, false);
+    if ($offerOrder === null || !\mindstellar\billing\GuestAccount::offered($offerOrder) || !\mindstellar\billing\OrderLink::opens($offerOrder, $offerKey)) {
+        return;
+    }
+    $offerSent = Params::getParamString('account') === 'sent';
+    require ABS_PATH . 'oc-includes/osclass/gui/billing/parts/guest-account-offer.php';
 }
 
 /**

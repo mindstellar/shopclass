@@ -12,6 +12,7 @@ declare(strict_types=1);
 
 namespace mindstellar\api\schema;
 
+use mindstellar\billing\Buyer;
 use mindstellar\billing\CartPricer;
 use mindstellar\billing\event\CartProblems;
 use mindstellar\billing\GoodsCheckout;
@@ -26,9 +27,9 @@ final class OrderSchema
 {
     /** Every component name, known without building a schema. */
     public const NAMES = [
-        'Amount', 'CheckoutField', 'OrderField', 'OrderAddress', 'OrderAddressInput', 'OrderLineInput', 'OrderInput',
+        'Amount', 'CheckoutField', 'OrderField', 'OrderAddress', 'OrderAddressInput', 'OrderLineInput', 'OrderInput', 'GuestOrderInput',
         'OrderLine', 'OrderShipment', 'OrderGateway', 'OrderInvoice', 'Order', 'OrderNext',
-        'OrderDocument', 'OrderPage', 'OrderPlaced',
+        'OrderDocument', 'OrderPage', 'OrderPlaced', 'GuestOrderPlaced', 'GuestOrderKey',
         'QuoteLine', 'QuoteMethod', 'QuoteAdjustment', 'QuoteTax', 'QuoteTotals', 'QuoteGateway', 'QuoteProblem',
         'Quote', 'QuoteDocument',
     ];
@@ -83,6 +84,16 @@ final class OrderSchema
             'delivered_at' => Schema::time(),
         ], ['method', 'label', 'address', 'carrier', 'tracking', 'tracking_url', 'shipped_at', 'delivered_at']), 'Null for a credits order.');
 
+        $orderInput = [
+            'lines'           => ['type' => 'array', 'minItems' => 1, 'maxItems' => CartPricer::MAX_LINES, 'items' => Schema::ref('OrderLineInput')],
+            'address'         => Schema::ref('OrderAddressInput'),
+            'shipping_method' => $text(64) + ['description' => 'Required when the cart ships; left out or empty when it does not.'],
+            'gateway'         => $text(64, 1) + ['description' => 'Required unless the quote says needs_payment false; then it is ignored.'],
+            'note'            => $text(500),
+            'coupon'          => $text(200) + ['description' => 'A coupon code, read as GET cart/quote reads it.'],
+            'fields'          => ['type' => 'object', 'additionalProperties' => $text(100), 'description' => 'Answers to the quote\'s checkout_fields, by field id. An id the checkout does not ask for is ignored.'],
+        ];
+
         return [
             'Amount' => $money + ['description' => 'An amount: a decimal string, its currency code and the site\'s formatting.'],
 
@@ -108,15 +119,9 @@ final class OrderSchema
                 'variant' => ['type' => 'integer', 'minimum' => 1],
                 'qty'     => ['type' => 'integer', 'minimum' => 1, 'maximum' => CartPricer::MAX_QTY],
             ], ['variant', 'qty']) + ['description' => 'A variant and a quantity. A price sent with it is ignored.'],
-            'OrderInput' => Schema::object([
-                'lines'           => ['type' => 'array', 'minItems' => 1, 'maxItems' => CartPricer::MAX_LINES, 'items' => Schema::ref('OrderLineInput')],
-                'address'         => Schema::ref('OrderAddressInput'),
-                'shipping_method' => $text(64) + ['description' => 'Required when the cart ships; left out or empty when it does not.'],
-                'gateway'         => $text(64, 1) + ['description' => 'Required unless the quote says needs_payment false; then it is ignored.'],
-                'note'            => $text(500),
-                'coupon'          => $text(200) + ['description' => 'A coupon code, read as GET cart/quote reads it.'],
-                'fields'          => ['type' => 'object', 'additionalProperties' => $text(100), 'description' => 'Answers to the quote\'s checkout_fields, by field id. An id the checkout does not ask for is ignored.'],
-            ], ['lines', 'address']) + ['description' => 'Prices, totals and stock are worked out on the server; an amount sent is ignored.'],
+            'OrderInput' => Schema::object($orderInput, ['lines', 'address']) + ['description' => 'Prices, totals and stock are worked out on the server; an amount sent is ignored.'],
+            'GuestOrderInput' => Schema::object(['email' => $text(Buyer::EMAIL_MAX, 3) + ['description' => 'The buyer\'s e-mail; the order\'s mails and its key go there.']] + $orderInput, ['email', 'lines', 'address'])
+                + ['description' => 'As OrderInput, with no saved address: address.id and address.save are refused. A free cart needs an account.'],
 
             'OrderLine' => Schema::object([
                 'kind'    => ['type' => 'string', 'enum' => OrderLineStore::KINDS],
@@ -157,6 +162,11 @@ final class OrderSchema
                 'kind'        => ['type' => 'string', 'enum' => ['goods', 'credits']],
                 'label'       => ['type' => 'string', 'description' => 'What the order is for: "Tee x 2 and 1 more".'],
                 'status'      => ['type' => 'string', 'enum' => Order::STATUSES],
+                'buyer'       => Schema::object([
+                    'email' => ['type' => 'string'],
+                    'name'  => ['type' => 'string'],
+                    'guest' => ['type' => 'boolean', 'description' => 'True for an order placed without an account.'],
+                ], ['email', 'name', 'guest']),
                 'placed_at'   => Schema::time(),
                 'paid_at'     => Schema::time(),
                 'total'       => $amount,
@@ -172,7 +182,7 @@ final class OrderSchema
                 'can_cancel'  => ['type' => 'boolean', 'description' => 'True while the buyer may cancel it: a pending bank transfer or cash on delivery order.'],
                 'pay_instructions' => Schema::nullable('string', 'How to pay a pending bank transfer order: the shop\'s instructions and the reference to quote.'),
                 'can_pay'     => ['type' => 'boolean', 'description' => 'True while the buyer may start paying again: a pending card order.'],
-            ], ['id', 'number', 'kind', 'label', 'status', 'placed_at', 'paid_at', 'total', 'lines', 'shipping', 'shipments', 'packed_at', 'gateway', 'receipt_url', 'documents', 'fields', 'refunded_total', 'can_cancel', 'pay_instructions', 'can_pay']),
+            ], ['id', 'number', 'kind', 'label', 'status', 'buyer', 'placed_at', 'paid_at', 'total', 'lines', 'shipping', 'shipments', 'packed_at', 'gateway', 'receipt_url', 'documents', 'fields', 'refunded_total', 'can_cancel', 'pay_instructions', 'can_pay']),
             'OrderNext' => Schema::object([
                 'kind'    => ['type' => 'string', 'enum' => ['redirect', 'html']],
                 'payload' => ['type' => 'string', 'description' => 'redirect: the URL to send the buyer to; the order\'s own page when no payment was needed. html: the gateway\'s own markup, to print as it is.'],
@@ -180,6 +190,15 @@ final class OrderSchema
             'OrderDocument' => Schema::object(['data' => Schema::ref('Order')], ['data']),
             'OrderPage'     => Schema::wholeList('Order'),
             'OrderPlaced'   => Schema::object(['data' => Schema::ref('Order'), 'next' => Schema::ref('OrderNext')], ['data', 'next']),
+            'GuestOrderPlaced' => Schema::object([
+                'data'      => Schema::ref('Order'),
+                'next'      => Schema::ref('OrderNext'),
+                'key'       => ['type' => 'string', 'description' => 'Opens the order on GET guest/orders/{id} and its pay and cancel routes. Keep it secret.'],
+                'order_url' => ['type' => 'string', 'description' => 'The order\'s page on the site, with its key.'],
+            ], ['data', 'next', 'key', 'order_url']),
+            'GuestOrderKey' => Schema::object([
+                'key' => $text(512) + ['description' => 'The order key from the order\'s e-mail link or the placing answer.'],
+            ]) + ['description' => 'A guest order is opened by its key alone; a wrong or missing key is a 404.'],
 
             'QuoteLine' => Schema::object([
                 'variant'    => ['type' => 'integer'],

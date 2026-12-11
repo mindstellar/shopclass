@@ -32,6 +32,8 @@ use mindstellar\billing\Shipments;
 use mindstellar\billing\Wallet;
 use mindstellar\boot\CoreServices;
 use mindstellar\currency\Money;
+use mindstellar\mail\CoreEmails;
+use mindstellar\model\KeyValue;
 use mindstellar\utility\Utils;
 
 /**
@@ -91,6 +93,9 @@ class CAdminBilling extends AdminSecBaseModel
                 break;
             case ('order_paid'):
                 $this->orderPaidPost();
+                break;
+            case ('order_link'):
+                $this->orderLinkPost();
                 break;
             case ('order_ship'):
                 $this->orderShipPost();
@@ -229,7 +234,7 @@ class CAdminBilling extends AdminSecBaseModel
         $this->_exportVariableToView('refundable', Billing::refundableGateway($order) !== null);
         $this->_exportVariableToView('dashboardUrl', Billing::dashboardUrl($order));
         $this->_exportVariableToView('entries', $this->ledgerForOrder($order->getId()));
-        $this->_exportVariableToView('balance', Wallet::balance($order->getUserId()));
+        $this->_exportVariableToView('balance', $order->isGuest() ? 0 : Wallet::balance($order->getUserId()));
         $this->_exportVariableToView('lines', $order->isGoods() ? OrderLineStore::ofOrder($order->getId()) : array());
         $this->_exportVariableToView('actors', $order->isGoods() ? $this->actorNames($order) : array());
         $this->exportDocuments($order);
@@ -256,6 +261,35 @@ class CAdminBilling extends AdminSecBaseModel
             osc_admin_billing_order_url($order->getId()),
             _m('Back to the order')
         );
+    }
+
+    /**
+     * Mail a guest order's buyer the order e-mail again, with a fresh link. Once a minute for an order.
+     *
+     * @return void
+     */
+    private function orderLinkPost()
+    {
+        osc_csrf_check();
+        $order = OrderStore::find(Params::getParamInt('id'));
+        if ($order === null || !$order->isGuest()) {
+            osc_add_flash_error_message(_m('That order no longer exists'), 'admin');
+            $this->redirectTo(osc_admin_base_url(true) . '?page=billing');
+
+            return;
+        }
+        if ($this->refuseOnDemo($this->orderUrl($order))) {
+            return;
+        }
+        $free = (new KeyValue())->claim('guest_order_link', (string) $order->getId(), time() + 60, 'sent');
+        if ($free) {
+            CoreEmails::orderPlaced($order);
+            osc_add_flash_ok_message(sprintf(_m('The order link was e-mailed to %s'), $order->buyerEmail()), 'admin');
+        } else {
+            osc_add_flash_warning_message(_m('The link was sent a moment ago. Try again in a minute'), 'admin');
+        }
+
+        $this->redirectTo($this->orderUrl($order));
     }
 
     /**
@@ -1157,7 +1191,9 @@ class CAdminBilling extends AdminSecBaseModel
     {
         $ids = array();
         foreach ($orders as $order) {
-            $ids[$order->getUserId()] = true;
+            if ($order->getUserId() > 0) {
+                $ids[$order->getUserId()] = true;
+            }
         }
         if ($ids === array()) {
             return array();

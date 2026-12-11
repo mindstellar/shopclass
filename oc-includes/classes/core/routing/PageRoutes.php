@@ -47,7 +47,16 @@ final class PageRoutes
             'item'     => 'CWebItem',
             'billing'  => array(
                 'controller' => 'CWebBilling',
-                'actions'    => array('callback' => 'CWebBillingNonSecure'),
+                'actions'    => array(
+                    'callback'       => 'CWebBillingNonSecure',
+                    'guest_checkout' => 'CWebBillingNonSecure',
+                    'guest_order'    => 'CWebBillingNonSecure',
+                    'guest_document' => 'CWebBillingNonSecure',
+                    'guest_pay'      => 'CWebBillingNonSecure',
+                    'guest_cancel'   => 'CWebBillingNonSecure',
+                    'guest_account'  => 'CWebBillingNonSecure',
+                    'guest_claim'    => 'CWebBillingNonSecure',
+                ),
             ),
             'resource' => 'CWebResource',
             'search'   => 'CWebSearch',

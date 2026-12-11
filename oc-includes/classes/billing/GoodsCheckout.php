@@ -75,6 +75,118 @@ final class GoodsCheckout
         if ($user === null) {
             throw new InvalidException('', 'unknown_user', _m('Sign in to place an order.'));
         }
+
+        $placed = $this->placeFor(Buyer::ofUser($user), $lines, $address, $shippingMethod, $gatewayId, $note, $coupon, $fields);
+
+        return array('order' => $placed['order'], 'next' => $placed['next']);
+    }
+
+    /**
+     * Place an order for a guest, as place() does, with the guest rules: no saved address, no free
+     * order, only gateways that implement GuestGateway, one unpaid bank transfer order per e-mail,
+     * and the GuestOrders limits. The order has user 0 and is listed under the guest's e-mail.
+     *
+     * @param string $ip        the client address the per-address limit counts
+     * @param string $requestId the caller's key for this placement, '' or 16 to 64 characters: a
+     *                          repeat with the same key and e-mail answers the first order and places nothing
+     *
+     * @return array{order:Order,next:CheckoutIntent}
+     * @throws InvalidException as place(), and '' guest_off, `/request_id` minLength or maxLength, `/address/id` and `/address/save` unknown,
+     *                          `/lines` account_needed, `/gateway` too_many_open, '' already_placed
+     * @throws \mindstellar\exception\BlockedException over a GuestOrders limit, or when its counter cannot be reached
+     * @throws \mindstellar\database\DbException
+     */
+    public function placeGuest(Buyer $guest, string $ip, array $lines, array $address, string $shippingMethod, string $gatewayId, string $note = '', ?string $coupon = null, array $fields = array(), string $requestId = ''): array
+    {
+        if (!$guest->isGuest() || !GuestOrders::enabled()) {
+            throw new InvalidException('', 'guest_off', _m('Sign in to place an order.'));
+        }
+        if ($requestId !== '' && (strlen($requestId) < GuestOrders::REQUEST_ID_MIN || strlen($requestId) > GuestOrders::REQUEST_ID_MAX)) {
+            throw new InvalidException('/request_id', strlen($requestId) < GuestOrders::REQUEST_ID_MIN ? 'minLength' : 'maxLength', _m('The order could not be read. Reload the page and try again.'));
+        }
+        $first = GuestOrders::once($requestId, $guest);
+        if ($first !== null) {
+            OrderLink::grant($first);
+
+            return array('order' => $first, 'next' => self::nextFor($first));
+        }
+        GuestOrders::allow($guest, $ip);
+        if (($address['id'] ?? null) !== null && $address['id'] !== '') {
+            throw new InvalidException('/address/id', 'unknown', _m('Sign in to use a saved address.'));
+        }
+        if (($address['save'] ?? false) !== false) {
+            throw new InvalidException('/address/save', 'unknown', _m('Sign in to save an address.'));
+        }
+
+        $placed = $this->placeFor($guest, $lines, $address, $shippingMethod, $gatewayId, $note, $coupon, $fields, $requestId, $ip);
+
+        return array('order' => $placed['order'], 'next' => $placed['next']);
+    }
+
+    /**
+     * A guest's order fields (the API's GuestOrderInput, or the web checkout's `order` JSON) read
+     * into placeGuest()'s arguments, so both doors take the same shape.
+     *
+     * @param array<mixed> $order
+     *
+     * @return array{lines:list<array{variant:int,qty:int}>,address:array<string,mixed>,shipping_method:string,gateway:string,note:string,coupon:?string,fields:array<string,string>}
+     * @throws InvalidException `/order` invalid when it is not an order
+     */
+    public static function readOrder(array $order): array
+    {
+        $lines   = $order['lines'] ?? null;
+        $address = $order['address'] ?? [];
+        $fields  = $order['fields'] ?? [];
+        $texts   = [];
+        foreach (['shipping_method', 'gateway', 'note', 'coupon'] as $name) {
+            $texts[$name] = $order[$name] ?? '';
+        }
+        $read = [];
+        foreach (is_array($lines) && array_is_list($lines) ? $lines : [null] as $line) {
+            $read[] = is_array($line) && is_int($line['variant'] ?? null) && is_int($line['qty'] ?? null)
+                ? ['variant' => $line['variant'], 'qty' => $line['qty']]
+                : null;
+        }
+        if (in_array(null, $read, true) || !is_array($address) || !is_array($fields) || count(array_filter($texts, 'is_string')) !== count($texts)) {
+            throw new InvalidException('/order', 'invalid', _m('The order could not be read. Reload the page and try again.'));
+        }
+
+        return [
+            'lines'           => $read,
+            'address'         => array_filter($address, static fn ($value): bool => is_scalar($value) || $value === null),
+            'shipping_method' => $texts['shipping_method'],
+            'gateway'         => $texts['gateway'],
+            'note'            => $texts['note'],
+            'coupon'          => $texts['coupon'] === '' ? null : $texts['coupon'],
+            'fields'          => array_filter($fields, 'is_string'),
+        ];
+    }
+
+    /**
+     * How to go on with an order a repeated request placed before.
+     */
+    private static function nextFor(Order $order): CheckoutIntent
+    {
+        $next = $order->isPending() ? Billing::checkout($order) : null;
+
+        return $next ?? CheckoutIntent::redirect(osc_billing_order_return_url($order->getId()));
+    }
+
+    /**
+     * Place the order for $buyer, as place() describes.
+     *
+     * @param array<int,mixed>    $lines
+     * @param array<string,mixed> $address
+     * @param array<string,mixed> $fields
+     *
+     * @return array{order:Order,next:CheckoutIntent}
+     * @throws InvalidException
+     * @throws \mindstellar\database\DbException
+     */
+    private function placeFor(Buyer $buyer, array $lines, array $address, string $shippingMethod, string $gatewayId, string $note, ?string $coupon, array $fields, string $requestId = '', string $ip = ''): array
+    {
+        $userId = $buyer->userId;
+        $guest  = $buyer->isGuest();
         if (!osc_billing_enabled()) {
             throw new InvalidException('/gateway', 'unavailable', _m('This payment method is not available.'));
         }
@@ -110,14 +222,22 @@ final class GoodsCheckout
             $errors[] = array('pointer' => '/shipping_method', 'code' => 'unknown', 'message' => _m('Choose a delivery method.'));
         }
         $free     = !$quote->needsPayment();
-        $gateways = $free ? array() : self::gateways($quote);
+        if ($free && $guest && $quote->lines() !== array()) {
+            $errors[] = array('pointer' => '/lines', 'code' => 'account_needed', 'message' => _m('Free orders need an account. Sign in or create one.'));
+        }
+        $gateways = $free ? array() : self::gateways($quote, $guest);
         if (!$free && $gatewayId === '') {
             $errors[] = array('pointer' => '/gateway', 'code' => 'required', 'message' => _m('Choose a payment method.'));
         } elseif (!$free && !isset($gateways[$gatewayId])) {
             $errors[] = array('pointer' => '/gateway', 'code' => 'unavailable', 'message' => _m('This payment method is not available.'));
         }
-        if (isset($gateways[$gatewayId]) && $gatewayId === gateway\OfflineGateway::ID && self::holdsTooMany($userId)) {
-            $errors[] = array('pointer' => '/gateway', 'code' => 'too_many_open', 'message' => _m('Pay for or cancel your open bank transfer orders first.'));
+        if (isset($gateways[$gatewayId]) && $gatewayId === gateway\OfflineGateway::ID) {
+            $open = $guest ? self::guestHold($buyer->email) : null;
+            if ($open !== null) {
+                $errors[] = $open;
+            } elseif (!$guest && self::holdsTooMany($userId)) {
+                $errors[] = array('pointer' => '/gateway', 'code' => 'too_many_open', 'message' => _m('Pay for or cancel your open bank transfer orders first.'));
+            }
         }
         $given = $quote->cart()['fields'] ?? array();
         foreach ($quote->checkoutFields() as $field) {
@@ -148,12 +268,12 @@ final class GoodsCheckout
             '_kind'     => Order::KIND_GOODS,
             '_label'    => self::label($quote->lines()),
             '_shipping' => array('method' => $chosen['id'] ?? null, 'label' => $chosen['label'] ?? null),
-            '_buyer'    => array(
-                'email' => (string) ($user['s_email'] ?? ''),
-                'name'  => (string) ($user['s_name'] ?? ''),
-                'phone' => (string) ($user['s_phone_mobile'] ?? ''),
-            ),
+            '_buyer'    => $buyer->meta(),
         );
+        if ($guest) {
+            $meta['_buyer']['name']  = $meta['_buyer']['name'] !== '' ? $meta['_buyer']['name'] : $address['name'];
+            $meta['_buyer']['phone'] = $meta['_buyer']['phone'] !== '' ? $meta['_buyer']['phone'] : $address['phone'];
+        }
         if ($ships) {
             $meta['_address'] = $address;
         } elseif ($address['country'] !== '' || $address['state'] !== '') {
@@ -166,13 +286,30 @@ final class GoodsCheckout
         if ($note !== '') {
             $meta['_note'] = $note;
         }
-        $order = Db::transaction(static function () use ($userId, $gatewayId, $quote, $meta, $free, $events): Order {
+        $first = null;
+        $order = Db::transaction(static function () use ($buyer, $requestId, $ip, $userId, $gatewayId, $quote, $meta, $free, $events, &$first): Order {
+            // A guest's locks come first: a plain read before them would make a stock lock fail on MariaDB's snapshot isolation.
+            if ($buyer->isGuest()) {
+                $first = GuestOrders::keep($requestId, $buyer);
+                if ($first !== null) {
+                    return $first;
+                }
+                GuestOrders::lock($buyer->email, $ip);
+            }
             if ($free) {
                 self::limitFree($userId);
             }
             $order = OrderStore::create($userId, $free ? Order::NO_PAYMENT : $gatewayId, $quote->total(), $quote->currency(), 0, $meta);
             OrderLineStore::add($order->getId(), self::lines($quote));
             self::hold($order->getId(), $quote);
+            if ($buyer->isGuest()) {
+                $open = $gatewayId === gateway\OfflineGateway::ID ? self::guestHold($buyer->email) : null;
+                if ($open !== null) {
+                    throw InvalidException::all(array($open));
+                }
+                GuestOrders::take($buyer, $ip);
+                GuestOrders::remember($order, $requestId);
+            }
             if ($free) {
                 Db::afterCommit(static fn () => $events->dispatch(new OrderPlaced($order->getId(), $userId)));
                 if (!Billing::markPaid($order)) {
@@ -185,6 +322,12 @@ final class GoodsCheckout
             return $order;
         });
 
+        if ($guest) {
+            OrderLink::grant($first ?? $order);
+        }
+        if ($first !== null) {
+            return array('order' => $first, 'next' => self::nextFor($first));
+        }
         $intent = $free ? CheckoutIntent::redirect(osc_billing_order_return_url($order->getId())) : Billing::checkout($order);
         if ($intent === null) {
             // The buyer never saw this order placed, so no cancel mail goes for it.
@@ -274,16 +417,35 @@ final class GoodsCheckout
      * The payment methods a quote may pay through, by id. Cash on delivery needs something to
      * deliver, to an address inside the areas set for it.
      *
+     * @param bool $guest for a buyer with no account: only the gateways that serve a guest (GuestGateway)
+     *                    while guest checkout is on; with it off a guest must sign in first, so all are listed
+     *
      * @return array<string,PaymentGateway>
      */
-    public static function gateways(Quote $quote): array
+    public static function gateways(Quote $quote, bool $guest = false): array
     {
         $gateways = PaymentGatewayRegistry::getInstance()->available($quote->currency());
         if (!$quote->needsShipping() || !CodAreas::allows($quote->cart()['address'] ?? array())) {
             unset($gateways[gateway\CashOnDeliveryGateway::ID]);
         }
 
-        return $gateways;
+        return $guest && GuestOrders::enabled() ? array_filter($gateways, static fn (PaymentGateway $gateway): bool => $gateway instanceof GuestGateway) : $gateways;
+    }
+
+    /**
+     * The refusal for a guest e-mail that already holds BANK_OPEN unpaid bank transfer orders, or null.
+     *
+     * @return array{pointer:string,code:string,message:string}|null
+     */
+    private static function guestHold(string $email): ?array
+    {
+        $open = GuestOrders::openHolds($email);
+        if ($open['count'] < GuestOrders::BANK_OPEN) {
+            return null;
+        }
+        $number = $open['order'] !== null ? Receipts::number($open['order']) : '';
+
+        return array('pointer' => '/gateway', 'code' => 'too_many_open', 'message' => sprintf(_m('This e-mail already has an unpaid bank transfer order (%s). Pay for it or cancel it first. The link is in the e-mail we sent you.'), $number));
     }
 
     /**

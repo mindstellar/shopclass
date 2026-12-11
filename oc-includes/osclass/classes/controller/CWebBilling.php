@@ -18,12 +18,14 @@ use mindstellar\billing\Feature;
 use mindstellar\billing\FeatureRegistry;
 use mindstellar\billing\ItemUpgradeStore;
 use mindstellar\billing\ListingCheckout;
-use mindstellar\billing\Order;
+use mindstellar\billing\OrderAccess;
+use mindstellar\billing\OrderActions;
 use mindstellar\billing\OrderStore;
 use mindstellar\billing\PackageStore;
 use mindstellar\billing\PaymentGatewayRegistry;
 use mindstellar\billing\Receipts;
 use mindstellar\billing\Wallet;
+use mindstellar\exception\ConflictException;
 use mindstellar\exception\ForbiddenException;
 use mindstellar\exception\InvalidException;
 
@@ -247,12 +249,15 @@ class CWebBilling extends WebSecBaseModel
         osc_csrf_check();
 
         $order = OrderStore::find(Params::getParamInt('id'));
-        if ($order === null || $order->getUserId() !== (int) osc_logged_user_id()) {
+        if ($order === null || !OrderAccess::of($order, (int) osc_logged_user_id(), false)->canAct()) {
             osc_add_flash_error_message(_m('That order no longer exists'));
-        } elseif ($order->buyerMayCancel() && OrderStore::cancel($order->getId(), Order::STATUS_PENDING)) {
-            osc_add_flash_ok_message(sprintf(_m('Order %s is cancelled'), Receipts::number($order)));
         } else {
-            osc_add_flash_warning_message(_m('Only an unpaid bank transfer or cash on delivery order can be cancelled'));
+            try {
+                OrderActions::cancelByBuyer($order);
+                osc_add_flash_ok_message(sprintf(_m('Order %s is cancelled'), Receipts::number($order)));
+            } catch (ConflictException) {
+                osc_add_flash_warning_message(_m('Only an unpaid bank transfer or cash on delivery order can be cancelled'));
+            }
         }
 
         $this->redirectTo(osc_billing_orders_url());

@@ -361,6 +361,29 @@ class CoreRoutes
                 'params' => array('id' => array()),
                 'rule'   => false,
             ),
+            'billing_guest_order' => array(
+                'to'     => array('page' => 'billing', 'action' => 'guest_order'),
+                'params' => array('id' => array(), 'key' => array('enc' => 'raw')),
+                'rule'   => false,
+            ),
+            'billing_guest_document' => array(
+                'to'     => array('page' => 'billing', 'action' => 'guest_document'),
+                'params' => array('id' => array(), 'key' => array('enc' => 'raw')),
+                'rule'   => false,
+            ),
+            'billing_guest_checkout' => array(
+                'to'   => array('page' => 'billing', 'action' => 'guest_checkout'),
+                'rule' => false,
+            ),
+            'billing_guest_account' => array(
+                'to'   => array('page' => 'billing', 'action' => 'guest_account'),
+                'rule' => false,
+            ),
+            'billing_guest_claim' => array(
+                'to'     => array('page' => 'billing', 'action' => 'guest_claim'),
+                'params' => array('t' => array('enc' => 'raw')),
+                'rule'   => false,
+            ),
             'billing_account_upgrade' => array(
                 'to'     => array('page' => 'billing', 'action' => 'account_upgrade'),
                 'params' => array('feature' => array('enc' => 'raw')),

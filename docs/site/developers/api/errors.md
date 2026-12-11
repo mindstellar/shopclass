@@ -90,6 +90,7 @@ A `422 validation_failed` lists every problem at once in `errors`:
 | `too_many_open` | The buyer already holds the most unpaid bank transfer orders the shop allows. |
 | `too_many_free` | The buyer placed 20 orders with a total of 0 in the last 24 hours. |
 | `not_listed` | The site takes only places from its list, and this typed place is not one of them. Send `city_id` (or `region_id`, `country`) instead. |
+| `account_needed` | A guest cannot place this order: a cart that costs 0 needs an account. |
 
 Plugin endpoints may add `ext_<slug>_<name>` codes. Treat an unknown code as `invalid`.
 

@@ -85,7 +85,9 @@ $documents  = DocumentStore::forOrders(array_map(static fn (Order $o): int => $o
                     $itemId = (int) $order->listingId();
                     $state  = OrderStore::listingState($itemId);
                     $link   = $state === 'held' ? osc_billing_publish_url($itemId) : ($state === 'live' ? osc_item_url_ns($itemId) : ''); ?>
-                    <br><span class="oe-muted"><?php if ($link !== '') { ?><a href="<?php echo osc_esc_html($link); ?>"><?php echo osc_esc_html($order->getLabel()); ?></a><?php } else { echo osc_esc_html($order->getLabel()); } ?></span>
+                    <br><span class="oe-muted"><?php if ($link !== '') { ?><a href="<?php echo osc_esc_html($link); ?>"><?php echo osc_esc_html($order->getLabel()); ?></a><?php } else {
+                    echo osc_esc_html($order->getLabel());
+                    } ?></span>
                 <?php } ?>
             </td>
             <td class="oe-num oe-bill-num" data-label="<?php echo osc_esc_html($col['amount']); ?>">
@@ -107,7 +109,7 @@ $documents  = DocumentStore::forOrders(array_map(static fn (Order $o): int => $o
                     <a href="<?php echo osc_esc_html(Receipts::url($order->getId())); ?>"><?php echo osc_esc_html($order->isFree() || isset($documents[$order->getId()]) ? _m('Receipt') : _m('Invoice')); ?></a>
                 <?php } ?>
                 <?php foreach ($documents[$order->getId()] ?? array() as $document) { ?>
-                    <a href="<?php echo osc_esc_html(DocumentPage::url($document)); ?>"><?php echo osc_esc_html($document->number); ?></a>
+                    <a href="<?php echo osc_esc_html(DocumentPage::url($document, $order)); ?>"><?php echo osc_esc_html($document->number); ?></a>
                 <?php } ?>
                 <?php if ($order->buyerMayCancel()) { ?>
                     <form class="oe-inline-form nocsrf" method="post" action="<?php echo osc_esc_html(osc_base_url(true)); ?>">

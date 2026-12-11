@@ -19,7 +19,6 @@ use mindstellar\location\LocationQuery;
 use mindstellar\mail\CoreEmails;
 use RuntimeException;
 use Throwable;
-use User;
 
 /**
  * Payment receipts: the e-mail a buyer gets when an order is paid, and the printable page.
@@ -370,7 +369,7 @@ final class Receipts
             return true;
         }
         $html = '<p>' . osc_esc_html(sprintf(__('The invoice for your order %1$s from %2$s is ready.'), $vars['label'], $vars['site'])) . '</p>'
-                . '<p><a href="' . osc_esc_html(DocumentPage::url($document)) . '">'
+                . '<p><a href="' . osc_esc_html(DocumentPage::url($document, $order)) . '">'
                 . osc_esc_html(sprintf(__('View invoice %s'), $document->number)) . '</a></p>';
         $params = array(
             'from'      => _osc_from_email_aux(),
@@ -510,7 +509,7 @@ final class Receipts
         $invoice = DocumentStore::invoiceOf($order->getId());
         if ($invoice !== null) {
             $vars['invoice_number'] = $invoice->number;
-            $vars['invoice_url']    = DocumentPage::url($invoice);
+            $vars['invoice_url']    = DocumentPage::url($invoice, $order);
         }
 
         $params = array(
@@ -585,11 +584,7 @@ final class Receipts
      */
     public static function canView(Order $order, int $userId, bool $isAdmin): bool
     {
-        if (!self::available($order)) {
-            return false;
-        }
-
-        return $isAdmin || ($userId > 0 && $userId === $order->getUserId());
+        return self::available($order) && OrderAccess::of($order, $userId, $isAdmin)->canView();
     }
 
     /**
@@ -629,10 +624,9 @@ final class Receipts
      */
     public static function vars(Order $order): array
     {
-        $user  = User::getInstance()->findByPrimaryKey($order->getUserId());
-        $user  = is_array($user) ? $user : array();
-        $paid  = $order->getPaidDate() ?? $order->getDate();
-        $buyer = $order->meta('_buyer');
+        $paid = $order->getPaidDate() ?? $order->getDate();
+        $name = $order->buyerName();
+        $page = OrderLink::mailPage($order);
 
         return array(
             'site'     => osc_page_title(),
@@ -644,11 +638,12 @@ final class Receipts
             'amount'   => CurrencyService::make()->money($order->getAmount(), $order->getCurrency()),
             'method'   => osc_billing_gateway_name($order->getGateway()),
             'ref'      => (string) $order->getExternalRef(),
-            'email'    => (string) ($user['s_email'] ?? ''),
-            'name'     => (string) ($user['s_name'] ?? ''),
-            'greet'    => (string) ((is_array($buyer) ? ($buyer['name'] ?? '') : '') ?: ($user['s_name'] ?? '')),
-            'url'      => self::url($order->getId()),
-            'order_url' => osc_billing_order_url($order->getId()),
+            'email'    => $order->buyerEmail(),
+            'name'     => $name,
+            'greet'    => $name,
+            // A guest cannot open the receipt page, so its order page stands in.
+            'url'      => $order->isGuest() ? $page : self::url($order->getId()),
+            'order_url' => $page,
             'wallet'   => osc_billing_credits_enabled() ? osc_billing_wallet_url() : '',
             'business' => self::businessDetails(),
             'refunded' => $order->getStatus() === Order::STATUS_REFUNDED,
@@ -971,9 +966,11 @@ final class Receipts
             $html .= '<p>' . osc_esc_html(__('We will send you another e-mail when your order ships.')) . '</p>';
         }
         $html .= '<p style="margin-top:24px"><a href="' . osc_esc_html($vars['order_url']) . '">'
-                 . osc_esc_html(__('See your order')) . '</a></p>'
-                 . '<p><a href="' . osc_esc_html($vars['url']) . '">'
-                 . osc_esc_html(__('View or print your receipt')) . '</a></p>';
+                 . osc_esc_html(__('See your order')) . '</a></p>';
+        if ($vars['url'] !== $vars['order_url']) {
+            $html .= '<p><a href="' . osc_esc_html($vars['url']) . '">'
+                     . osc_esc_html(__('View or print your receipt')) . '</a></p>';
+        }
         if (($vars['invoice_url'] ?? '') !== '') {
             $html .= '<p><a href="' . osc_esc_html($vars['invoice_url']) . '">'
                      . osc_esc_html(sprintf(__('View invoice %s'), $vars['invoice_number'])) . '</a></p>';

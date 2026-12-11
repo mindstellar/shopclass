@@ -22,6 +22,7 @@ use mindstellar\api\controller\CartController;
 use mindstellar\api\controller\CategoriesController;
 use mindstellar\api\controller\CommentsController;
 use mindstellar\api\controller\ConversationsController;
+use mindstellar\api\controller\GuestOrdersController;
 use mindstellar\api\controller\ListingsController;
 use mindstellar\api\controller\ListingWritesController;
 use mindstellar\api\controller\LocationsController;
@@ -698,6 +699,50 @@ final class PublicRoutes
                 scope: 'orders:write',
                 response: 'OrderDocument',
                 errors: [404, 409]
+            ),
+            'POST guest/orders' => RouteSpec::write(
+                handler: [GuestOrdersController::class, 'create'],
+                tag: 'Orders',
+                summary: 'Place an order with no account, under the typed e-mail. No captcha: limited to 30 tries and 10 orders an hour per address and 3 orders an hour per e-mail. An optional Idempotency-Key header of 16 to 64 random characters: the same key and e-mail return the same order, with the answer built again (no Idempotency-Replayed header)',
+                auth: RouteSpec::AUTH_NONE,
+                scope: null,
+                body: 'GuestOrderInput',
+                response: 'GuestOrderPlaced',
+                status: 201,
+                errors: [403, 429],
+                replayable: false
+            ),
+            'GET guest/orders/{id}' => RouteSpec::read(
+                handler: [GuestOrdersController::class, 'show'],
+                tag: 'Orders',
+                summary: 'A guest order, opened by its key alone; a wrong key is a 404',
+                response: 'OrderDocument',
+                query: ['key' => ['type' => 'string', 'maxLength' => 512, 'description' => 'The order key from the order\'s e-mail link or the placing answer.']],
+                errors: [404],
+                auth: RouteSpec::AUTH_NONE,
+                scope: null
+            ),
+            'POST guest/orders/{id}/pay' => RouteSpec::write(
+                handler: [GuestOrdersController::class, 'pay'],
+                tag: 'Orders',
+                summary: 'Start paying a pending guest card order again, by its key',
+                auth: RouteSpec::AUTH_NONE,
+                scope: null,
+                body: 'GuestOrderKey',
+                response: 'OrderPlaced',
+                errors: [404, 409, 429],
+                replayable: false
+            ),
+            'POST guest/orders/{id}/cancel' => RouteSpec::write(
+                handler: [GuestOrdersController::class, 'cancel'],
+                tag: 'Orders',
+                summary: 'Cancel a pending guest bank transfer or cash on delivery order, by its key',
+                auth: RouteSpec::AUTH_NONE,
+                scope: null,
+                body: 'GuestOrderKey',
+                response: 'OrderDocument',
+                errors: [404, 409],
+                replayable: false
             ),
             'GET account/cart' => RouteSpec::read(
                 handler: [CartController::class, 'show'],

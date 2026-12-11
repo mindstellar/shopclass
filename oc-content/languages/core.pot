@@ -1295,6 +1295,14 @@ msgstr ""
 
 #: oc-includes/classes/core/mail/CoreEmails.php
 msgid ""
+"<p>Hi {USER_NAME},</p><p>You asked to keep order {ORDER_NUMBER} in an "
+"account. Open this link within 24 hours to finish: {ACCOUNT_LINK}</p><p>If "
+"you already have an account with this e-mail, the link adds your orders to "
+"it. If you did not ask for this, ignore this e-mail.</p>"
+msgstr ""
+
+#: oc-includes/classes/core/mail/CoreEmails.php
+msgid ""
 "<p>Hi {USER_NAME},</p><p>You have a new message about {ITEM_TITLE}.</"
 "p><p>{MESSAGE_LINK}</p>"
 msgstr ""
@@ -6135,6 +6143,10 @@ msgstr ""
 msgid "E-mail rule"
 msgstr ""
 
+#: oc-admin/themes/modern/billing/order.php
+msgid "E-mail the order link"
+msgstr ""
+
 #: oc-includes/classes/admin/form/ItemSettingsScreen.php
 msgid "E-mail the owner when a listing is approved"
 msgstr ""
@@ -7044,6 +7056,14 @@ msgstr ""
 msgid "Find one in Browse, or upload its zip file."
 msgstr ""
 
+#: oc-includes/classes/core/mail/CoreEmails.php
+msgid "Finish your account"
+msgstr ""
+
+#: oc-includes/classes/core/mail/CoreEmails.php
+msgid "Finish your account at {WEB_TITLE}"
+msgstr ""
+
 #: oc-includes/classes/backup/BackupService.php
 msgid "Finishing"
 msgstr ""
@@ -7507,6 +7527,15 @@ msgstr ""
 
 #: oc-admin/themes/modern/media/index.php
 msgid "Grid"
+msgstr ""
+
+#: oc-admin/themes/modern/billing/index.php
+#: oc-admin/themes/modern/billing/order.php
+msgid "Guest"
+msgstr ""
+
+#: oc-includes/classes/admin/form/BillingSettingsScreen.php
+msgid "Guest checkout"
 msgstr ""
 
 #: oc-includes/classes/admin/form/MainSettingsScreen.php
@@ -8918,6 +8947,10 @@ msgstr ""
 
 #: oc-includes/classes/admin/form/ApiSettingsScreen.php
 msgid "Let new listings name photos by web address"
+msgstr ""
+
+#: oc-includes/classes/admin/form/BillingSettingsScreen.php
+msgid "Let shoppers check out without an account"
 msgstr ""
 
 #: oc-includes/classes/admin/form/ApiSettingsScreen.php
@@ -10717,6 +10750,12 @@ msgstr ""
 msgid "No"
 msgstr ""
 
+#: oc-includes/classes/admin/form/BillingSettingsScreen.php
+msgid ""
+"No CAPTCHA is set up, so the checkout asks guests for none. Set one up under "
+"%s."
+msgstr ""
+
 #: oc-admin/themes/modern/settings/api.php
 msgid "No active keys."
 msgstr ""
@@ -11953,6 +11992,10 @@ msgstr ""
 
 #: oc-includes/classes/billing/Invoices.php
 msgid "Order invoice"
+msgstr ""
+
+#: oc-admin/themes/modern/billing/order.php
+msgid "Order link"
 msgstr ""
 
 #: oc-includes/classes/admin/form/BillingSettingsScreen.php
@@ -14783,6 +14826,12 @@ msgstr ""
 msgid "Sending…"
 msgstr ""
 
+#: oc-admin/themes/modern/billing/order.php
+msgid ""
+"Sends the order e-mail again to the guest, with a new link to the order. "
+"Earlier links keep working until they run out."
+msgstr ""
+
 #: oc-admin/themes/modern/emails/frm.php
 msgid "Sends what is on screen now. Placeholders are not filled in."
 msgstr ""
@@ -16367,6 +16416,10 @@ msgstr ""
 
 #: oc-admin/themes/modern/appearance/index.php
 msgid "The active theme extends this one. Deleting it would leave "
+msgstr ""
+
+#: oc-includes/classes/admin/form/BillingSettingsScreen.php
+msgid "The active theme has no guest checkout, so this changes nothing there."
 msgstr ""
 
 #: oc-admin/themes/modern/settings/comments.php

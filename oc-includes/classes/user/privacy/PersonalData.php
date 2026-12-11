@@ -98,7 +98,9 @@ class PersonalData
                 'erase'    => self::ERASE_RETAINED,
                 'why'      => 'What they paid. Kept after the account goes: a sale is an accounting '
                     . 'record the business has its own obligation to hold, so it outlives the '
-                    . 'account by design — which is also why the table carries no foreign key.',
+                    . 'account by design — which is also why the table carries no foreign key. A guest order '
+                    . 'has no account: the e-mail, name and address typed at checkout are in its s_meta, and it '
+                    . 'joins the account that proves that e-mail.',
             ),
             't_billing_order_line' => array(
                 'user_key' => null,
@@ -168,7 +170,8 @@ class PersonalData
                     . 'exported as pending_email_change and deleted with the account. The wishlist is kept here too; '
                     . 'it is exported as wishlist and deleted with the account. So is the saved cart, as saved_cart, and the address book, as addresses. '
                     . 'Browsers asked to notify about new messages are exported as push_subscriptions and deleted '
-                    . 'with the account.',
+                    . 'with the account. Guest orders are listed under a hash of the e-mail they were placed with '
+                    . '(group guest_orders) until they join an account.',
             ),
             't_item_report_log' => array(
                 'user_key' => null,

@@ -230,7 +230,7 @@ Every name core fires, with where it is fired and what it passes.
 
 <!-- generated:hooks -->
 
-Core fires 659 names. Generated from the source; do not edit by hand.
+Core fires 663 names. Generated from the source; do not edit by hand.
 
 ### Admin (82)
 
@@ -348,7 +348,7 @@ Core fires 659 names. Generated from the source; do not edit by hand.
 | `edit_comment` | action | `$id` | `oc-includes/classes/listing/moderation/CommentModeration.php` |
 | `enable_comment` | action | `$id` | `oc-includes/classes/listing/moderation/CommentModeration.php` |
 
-### Email (141)
+### Email (145)
 
 | Name | Kind | Arguments | Fired at |
 |---|---|---|---|
@@ -377,6 +377,10 @@ Core fires 659 names. Generated from the source; do not edit by hand.
 | `email_comment_validated_title` | filter | `s_title, $aComment` | `oc-includes/classes/core/mail/CoreEmails.php` |
 | `email_comment_validated_title_after` | filter | `mail_beauty, $aComment` | `oc-includes/classes/core/mail/CoreEmails.php` |
 | `email_description` | filter | `apply_filter` | `oc-includes/classes/core/mail/CoreEmails.php` |
+| `email_guest_account_description` | event | `MailComposing` | `oc-includes/classes/core/mail/event/MailComposing.php` |
+| `email_guest_account_description_after` | event | `MailComposing` | `oc-includes/classes/core/mail/event/MailComposing.php` |
+| `email_guest_account_title` | event | `MailComposing` | `oc-includes/classes/core/mail/event/MailComposing.php` |
+| `email_guest_account_title_after` | event | `MailComposing` | `oc-includes/classes/core/mail/event/MailComposing.php` |
 | `email_item_approved_description` | event | `MailComposing` | `oc-includes/classes/core/mail/event/MailComposing.php` |
 | `email_item_approved_description_after` | event | `MailComposing` | `oc-includes/classes/core/mail/event/MailComposing.php` |
 | `email_item_approved_title` | event | `MailComposing` | `oc-includes/classes/core/mail/event/MailComposing.php` |

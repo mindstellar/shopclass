@@ -205,6 +205,7 @@ pin('the core table needs no database; every route names its auth and scope', [
     'GET currencies'                    => 'public listings:read',
     'GET custom-fields'                 => 'public listings:read',
     'GET forms/listing'                 => 'public listings:read',
+    'GET guest/orders/{id}'             => 'none -',
     'GET listings'                      => 'public listings:read',
     'GET listings/{id}'                 => 'public listings:read',
     'GET listings/{id}/comments'        => 'public listings:read',
@@ -240,6 +241,9 @@ pin('the core table needs no database; every route names its auth and scope', [
     'POST account/wishlist/{listing}'   => 'user wishlist:write',
     'POST auth/sign-out'                => 'user -',
     'POST auth/token'                   => 'none -',
+    'POST guest/orders'                 => 'none -',
+    'POST guest/orders/{id}/cancel'     => 'none -',
+    'POST guest/orders/{id}/pay'        => 'none -',
     'POST listings'                     => 'user listings:write',
     'POST listings/{id}/comments'       => 'user comments:write',
     'POST listings/{id}/photos'         => 'user listings:write',
@@ -322,7 +326,7 @@ pin('every admin route needs an admin key and names an admin scope', [
 ], $adminTable);
 $secret = array_keys(array_filter($coreTable->all(), static fn (RouteSpec $r): bool => !$r->replayable()));
 sort($secret);
-pin('answers holding a secret are never stored for an Idempotency-Key', ['POST account/keys', 'POST account/password', 'POST admin/keys', 'POST admin/keys/{id}/rotate', 'POST admin/webhooks', 'POST admin/webhooks/{webhook}/rotate-secret', 'POST auth/token'], $secret);
+pin('answers holding a secret are never stored for an Idempotency-Key', ['POST account/keys', 'POST account/password', 'POST admin/keys', 'POST admin/keys/{id}/rotate', 'POST admin/webhooks', 'POST admin/webhooks/{webhook}/rotate-secret', 'POST auth/token', 'POST guest/orders', 'POST guest/orders/{id}/cancel', 'POST guest/orders/{id}/pay'], $secret);
 $threwPublic = false;
 try {
     new RouteSpec('POST', 'x', RouteSpec::write([RouteSpec::class, 'key'], 'X', 'x', RouteSpec::AUTH_PUBLIC, null));

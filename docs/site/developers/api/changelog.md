@@ -75,6 +75,15 @@ None.
 
 ## Changes
 
+### v1: guest orders
+
+Added to v1 on 2026-12-11.
+
+- `POST /guest/orders` places an order with no account: `email` plus the `POST /account/orders` fields, with no `address.id` or `address.save`. No captcha; it is limited to 30 tries and 10 orders an hour per address and 3 an hour per e-mail, and `429` has `Retry-After`. `403` `feature_disabled` when the shop has guest checkout off. The answer adds `key` and `order_url`, and is never stored for replay. An `Idempotency-Key` must be 16 to 64 characters (else `400` `invalid_header`): the same key and e-mail return the same order, with the answer built again.
+- `GET /guest/orders/{id}?key=`, `POST /guest/orders/{id}/pay` and `/cancel` take the order key and need no credential; a wrong key, a missing order and an order that joined an account are all `404`. Pay starts at most 20 payments an hour per order, counted with the guest order page.
+- `GET /` (site) has `guest_checkout`.
+- Every order has `buyer` (`email`, `name`, `guest`).
+
 ### v1: currencies offered to sellers
 
 Added to v1 on 2026-12-10.

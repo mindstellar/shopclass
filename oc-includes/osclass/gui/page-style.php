@@ -499,6 +499,33 @@ if (!defined('ABS_PATH')) {
   @media (prefers-reduced-motion:reduce){
     .oe-page .oe-typing-bubble > i{animation:none;opacity:.6;}
   }
+  .oe-page .oe-thanks{
+    display:flex;gap:10px;align-items:center;margin:0 0 8px;padding:12px 16px;border-radius:6px;font-weight:600;
+    background:color-mix(in srgb,var(--oe-success) 12%,var(--oe-bench));color:var(--oe-success);
+    border:1px solid color-mix(in srgb,var(--oe-success) 30%,var(--oe-bench));
+  }
+  .oe-page .oe-sent{margin:0 0 20px;color:var(--oe-ink-muted);font-size:.9375rem;overflow-wrap:anywhere;}
+  .oe-page .oe-facts{display:flex;flex-wrap:wrap;gap:8px 32px;margin:0 0 16px;}
+  .oe-page .oe-facts dt{color:var(--oe-ink-muted);font-size:.8125rem;}
+  .oe-page .oe-facts dd{margin:0;font-weight:600;}
+  .oe-page .oe-guest .oe-table tfoot td{font-weight:600;border-bottom:0;}
+  .oe-page .oe-addr{margin:16px 0 0;font-size:.9375rem;overflow-wrap:anywhere;}
+  .oe-page .oe-addr b{display:block;font-size:.8125rem;color:var(--oe-ink-muted);font-weight:500;}
+  .oe-page .oe-guest .oe-panel h2{margin:0 0 6px;}
+  .oe-page .oe-guest .oe-panel p{margin:0 0 12px;max-width:60ch;}
+  .oe-page .oe-guest .oe-panel .oe-addr{margin:16px 0 0;}
+  .oe-page .oe-guest .oe-inline-form{display:contents;}
+  .oe-page .osc-claim-list{list-style:none;margin:0 0 14px;padding:0;display:grid;gap:4px;font-size:.9375rem;}
+  .oe-page .osc-claim-list li{display:flex;gap:8px;align-items:center;}
+  .oe-page .osc-claim-tick{flex:none;color:var(--oe-success);}
+  .oe-page .osc-claim.sent{display:grid;grid-template-columns:auto minmax(0,1fr);column-gap:14px;}
+  .oe-page .osc-claim.sent > *,.oe-page .osc-claim.sent .oe-inline-form > *{grid-column:2;}
+  .oe-page .osc-claim.sent > .osc-claim-ico{grid-column:1;grid-row:1 / span 3;width:28px;height:28px;color:var(--oe-success);}
+  .oe-page .oe-private{color:var(--oe-ink-muted);font-size:.875rem;margin:0;}
+  @media (max-width:40rem){
+    .oe-page:has(.oe-guest) .oe-band{padding:14px 16px;}
+    .oe-page .oe-guest .oe-panel{padding:16px;}
+  }
   .oe-page .oe-ref{font-size:.8125rem;color:var(--oe-ink-muted);margin:16px 0 0;}
   .oe-page .oe-ref code{
     font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
@@ -518,6 +545,30 @@ if (!defined('ABS_PATH')) {
     font-size:.8125rem;line-height:1.5;color:var(--oe-ink-muted);
   }
 }
+/* A guest order page follows dark mode: the system setting in core's own shell, the theme's
+   data-theme inside a theme's chrome. Unlayered, so it beats the shell's own light background. */
+@media (prefers-color-scheme:dark){
+  :root:not([data-theme]) body.oe-page:has(.oe-guest){
+    --oe-bench-warm:#161b22;--oe-bench:#1c222b;--oe-bench-sunk:#242b35;--oe-rule:#333c48;
+    --oe-ink:#e8ecf1;--oe-ink-muted:#a3adba;--oe-teal:#4fc1b4;--oe-teal-deep:#73d0c5;--oe-on-teal:#0b1714;
+    --oe-success:#5fd07f;--oe-warning:#e3c65a;--oe-danger:#ff7b72;
+    background:var(--oe-bench-warm);color-scheme:dark;
+  }
+  :root[data-theme="auto"] .oe-guest{
+    --oe-bench-warm:#161b22;--oe-bench:#1c222b;--oe-bench-sunk:#242b35;--oe-rule:#333c48;
+    --oe-ink:#e8ecf1;--oe-ink-muted:#a3adba;--oe-teal:#4fc1b4;--oe-teal-deep:#73d0c5;--oe-on-teal:#0b1714;
+    --oe-success:#5fd07f;--oe-warning:#e3c65a;--oe-danger:#ff7b72;
+  }
+  :root:not([data-theme]) body.oe-page .oe-guest .oe-btn:not(.oe-secondary),:root[data-theme="auto"] .oe-guest .oe-btn:not(.oe-secondary){color:var(--oe-on-teal);}
+  :root:not([data-theme]) body.oe-page .oe-guest .oe-badge,:root[data-theme="auto"] .oe-guest .oe-badge{background:color-mix(in srgb,currentColor 18%,var(--oe-bench));}
+}
+:root[data-theme="dark"] .oe-guest{
+  --oe-bench-warm:#161b22;--oe-bench:#1c222b;--oe-bench-sunk:#242b35;--oe-rule:#333c48;
+  --oe-ink:#e8ecf1;--oe-ink-muted:#a3adba;--oe-teal:#4fc1b4;--oe-teal-deep:#73d0c5;--oe-on-teal:#0b1714;
+  --oe-success:#5fd07f;--oe-warning:#e3c65a;--oe-danger:#ff7b72;
+}
+:root[data-theme="dark"] .oe-guest .oe-btn:not(.oe-secondary){color:var(--oe-on-teal);}
+:root[data-theme="dark"] .oe-guest .oe-badge{background:color-mix(in srgb,currentColor 18%,var(--oe-bench));}
 .oe-btn-danger,.oe-btn.oe-btn-danger{
   background:var(--oe-danger,#c22826);background-image:none;border:1px solid var(--oe-danger,#c22826);
   border-radius:4px;padding:9px 18px;font:inherit;font-size:.9375rem;font-weight:500;

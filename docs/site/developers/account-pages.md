@@ -707,6 +707,10 @@ before: the consolidation is core's fallback shape, not a rule imposed on themes
 Deleting an account stays on its own page. It is destructive and irreversible, and nothing
 dangerous should sit a misclick away from changing an email address.
 
+## Guest order pages
+
+A guest has no account, so their order lives on a page opened by a private key, never by the id alone. Core's page is `gui/billing/guest-order-content.php`, linked by `osc_core_url('billing_guest_order', ['id' => $id])`; it follows the visitor's dark mode. A theme that draws its own order page declares `osc_add_theme_support('guest-orders')`, and `osc_billing_order_url()` then gives its pattern with `key` added. Without it, a guest goes to core's page. Print core's "Create an account" block on your page with `osc_billing_guest_account_offer($orderId)`; it prints nothing unless the request holds the order's key and sign-ups are on. Read the order with `GET guest/orders/{id}?key=`, and send the same headers core does: `private, no-store`, `no-referrer`, noindex.
+
 ## Pages outside the account section
 
 `osc_gui_page_view()` does the same job for four pages that are not account pages:

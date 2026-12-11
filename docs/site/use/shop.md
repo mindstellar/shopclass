@@ -78,9 +78,17 @@ A number beside **Billing** and **Orders** counts the orders waiting to ship, an
 
 To ship an order in parts, open it and use **Ship this order** (**Send another parcel** after the first): set the quantity in **Send now** for each line and add the carrier and tracking. The order stays **Processing** until the last item ships, then becomes **Shipped**. Each parcel keeps its own tracking, which you can edit. **Mark packed** is a note for you; it changes no status and sends no mail. The order page also lists its status history. Orders from before 7.1 have none.
 
+### Guest orders
+
+Under **Billing → Settings → Shop**, **Let shoppers check out without an account** lets a shopper order with an e-mail address alone. It needs a theme with its own guest checkout, such as Aisle 1.5; the settings say when the active theme has none. New shops have it on; a shop updated from an earlier version has it off until you tick it. Set up a captcha under **Settings → Security → Captcha** to keep bots off the checkout form.
+
+A guest order shows as **Guest** with the e-mail in the list and on the order page. Search finds it by order number or by the full e-mail, not by part of it. Every mail to the guest carries a private link to the order, where they can pay again, cancel and open the invoice. The link works for 180 days from the mail. **E-mail the order link** sends the order mail again with a new link, once a minute; earlier links keep working until their 180 days run out. Opening the page does not make a link last longer. Guest pages use the REST API, so a theme's guest checkout needs the API switched on.
+
+Guests pay by bank transfer, cash on delivery and the payment plugins that serve guests. A guest cannot place a free order, buy a download, or hold more than one unpaid bank transfer order per e-mail. Each address can place 10 orders an hour and each e-mail 3. A guest can make an account from the order page; once the e-mail is confirmed, the orders placed with it join the account and the old link stops working. When an account with that e-mail exists already, the orders join it only after the buyer signs in to it.
+
 ### Orders that cost nothing
 
-When the total is 0, from free products or a 100% coupon, the buyer is asked for no payment method. This counts delivery, fees and tax too, so a free product with paid delivery is paid as usual. The order is **Paid** as soon as it is placed and goes on like any other: stock, mails, downloads and shipping. Its payment method reads **No payment needed**, and it gets a receipt but no invoice. This works with no payment method set up.
+When the total is 0, from free products or a 100% coupon, the buyer (who needs an account) is asked for no payment method. This counts delivery, fees and tax too, so a free product with paid delivery is paid as usual. The order is **Paid** as soon as it is placed and goes on like any other: stock, mails, downloads and shipping. Its payment method reads **No payment needed**, and it gets a receipt but no invoice. This works with no payment method set up.
 
 To take one back, open it and use **Cancel order**. It shows as **Cancelled** (the list keeps it under the **Refunded** filter), units not shipped go back on sale and the buyer gets the cancelled mail. One buyer can place 20 such orders in 24 hours.
 

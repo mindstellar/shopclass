@@ -25,6 +25,7 @@ use mindstellar\billing\DocumentStore;
 use mindstellar\billing\ListingCheckout;
 use mindstellar\billing\Order;
 use mindstellar\billing\OrderLineStore;
+use mindstellar\billing\OrderLink;
 use mindstellar\billing\PaymentGatewayRegistry;
 use mindstellar\billing\Receipts;
 use mindstellar\boot\CoreServices;
@@ -2036,6 +2037,20 @@ final class CoreEmails
     }
 
     /**
+     * Send a guest the link that makes an account for their order's e-mail, or adds the order to
+     * the account that has it. The text is the same either way.
+     *
+     * @param Order  $order
+     * @param string $url the signed link
+     *
+     * @return void
+     */
+    public static function guestAccount($order, $url)
+    {
+        self::instance()->mailGuestAccount($order, (string) $url);
+    }
+
+    /**
      * Tell the shop owner a goods order came in that is paid or will be paid on delivery.
      *
      * @param Order $order
@@ -2225,6 +2240,26 @@ final class CoreEmails
         $this->deliver(new MailComposing($kind, $mail['to'], $mail['toName'], $title, $body, $mail['words'], $mail['htmlWords'], $order, null, null, array($order)));
     }
 
+    public function mailGuestAccount(Order $order, string $url): void
+    {
+        $to = $order->buyerEmail();
+        if ($to === '') {
+            return;
+        }
+        $name = $order->buyerName();
+        [$words, $htmlWords] = self::words(
+            array(
+                '{USER_NAME}'    => $name !== '' ? $name : $to,
+                '{ORDER_NUMBER}' => Receipts::number($order),
+                '{ACCOUNT_URL}'  => osc_esc_html($url),
+                '{ACCOUNT_LINK}' => '<a href="' . osc_esc_html($url) . '">' . osc_esc_html(__('Finish your account')) . '</a>',
+            ),
+            array('{USER_NAME}')
+        );
+        [$title, $body] = self::orderTemplates('guest_account', $order);
+        $this->deliver(new MailComposing('guest_account', $to, $name, $title, $body, $words, $htmlWords, $order, null, null, array($order)));
+    }
+
     /**
      * The number and link of a credit note, as escaped HTML for the refund mails.
      *
@@ -2286,6 +2321,11 @@ final class CoreEmails
                 return array(
                     __('We received your order {ORDER_NUMBER}'),
                     __('<p>Hi {USER_NAME},</p><p>Thank you for your order from {WEB_TITLE}. We have it and will get it ready once your payment ({PAYMENT_METHOD}) is in.</p>{ORDER_LINES}{ORDER_ADDRESS}<p>{ORDER_LINK}</p>'),
+                );
+            case 'guest_account':
+                return array(
+                    __('Finish your account at {WEB_TITLE}'),
+                    __('<p>Hi {USER_NAME},</p><p>You asked to keep order {ORDER_NUMBER} in an account. Open this link within 24 hours to finish: {ACCOUNT_LINK}</p><p>If you already have an account with this e-mail, the link adds your orders to it. If you did not ask for this, ignore this e-mail.</p>'),
                 );
             case 'order_shipped':
                 return array(
@@ -2423,11 +2463,8 @@ final class CoreEmails
      */
     private static function orderMail(Order $order, bool $toAdmin, array $extra = array()): ?array
     {
-        $user  = User::getInstance()->findByPrimaryKey($order->getUserId());
-        $buyer = $order->meta('_buyer');
-        $buyer = is_array($buyer) ? $buyer : array();
-        $email = (string) ($buyer['email'] ?? (is_array($user) ? ($user['s_email'] ?? '') : ''));
-        $uname = (string) ($buyer['name'] ?? (is_array($user) ? ($user['s_name'] ?? '') : ''));
+        $email = $order->buyerEmail();
+        $uname = $order->buyerName();
         $to    = $toAdmin ? self::adminAddress() : $email;
         if ($to === '') {
             return null;
@@ -2436,7 +2473,7 @@ final class CoreEmails
         $details  = Receipts::details($order);
         $url      = $toAdmin
             ? osc_admin_billing_order_url($order->getId())
-            : osc_billing_order_url($order->getId());
+            : OrderLink::mailPage($order);
         $tracking = '';
         if ($details['carrier'] !== '' || $details['tracking'] !== '' || $details['tracking_url'] !== '') {
             $tracking = '<p>'

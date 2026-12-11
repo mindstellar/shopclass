@@ -557,6 +557,7 @@ final class Schema
                 'max_lines' => ['type' => 'integer', 'description' => 'The most lines a cart takes.'],
                 'max_qty'   => ['type' => 'integer', 'description' => 'The most of one variant a cart line takes.'],
             ], ['max_lines', 'max_qty']) + ['description' => 'The limits a cart is held to.'],
+            'guest_checkout' => ['type' => 'boolean', 'description' => 'Whether shoppers may place orders without an account.'],
             'links'          => ['type' => 'object', 'additionalProperties' => ['type' => 'string']],
         ], ['name', 'translations', 'url', 'mode', 'api_version', 'default_locale', 'locales', 'features', 'api', 'links']);
     }

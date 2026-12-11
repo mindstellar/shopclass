@@ -20,6 +20,7 @@ use mindstellar\api\serializer\Format;
 use mindstellar\api\serializer\LocationSerializer;
 use mindstellar\apikey\ApiSettings;
 use mindstellar\billing\CartPricer;
+use mindstellar\billing\GuestOrders;
 use mindstellar\form\FormSettings;
 
 /**
@@ -85,6 +86,7 @@ final class SiteController
                 'max_lines' => CartPricer::MAX_LINES,
                 'max_qty'   => CartPricer::MAX_QTY,
             ],
+            'guest_checkout' => GuestOrders::enabled(),
             'links'          => $links,
         ];
 

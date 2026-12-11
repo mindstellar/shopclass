@@ -15,10 +15,24 @@ use mindstellar\billing\Billing;
 use mindstellar\billing\CallbackResult;
 use mindstellar\billing\CheckoutIntent;
 use mindstellar\billing\DashboardLinkGateway;
+use mindstellar\billing\GuestGateway;
 use mindstellar\billing\Order;
 use mindstellar\billing\OrderStore;
 use mindstellar\billing\PartialRefundableGateway;
 use mindstellar\security\SigningKey;
+
+// Cores before Shopclass 7.2 have no guest checkout, so there the marker means nothing.
+if (interface_exists(GuestGateway::class)) {
+    /** Lets checkout offer this gateway to guests. */
+    interface ServesGuests extends GuestGateway
+    {
+    }
+} else {
+    /** Lets checkout offer this gateway to guests. */
+    interface ServesGuests
+    {
+    }
+}
 
 /**
  * A payment gateway that moves no money. The test checkout page plays the provider:
@@ -26,7 +40,7 @@ use mindstellar\security\SigningKey;
  * core's webhook route uses. It also accepts full and partial refunds from the admin order screen, and
  * links each order to its test checkout page as its dashboard.
  */
-final class TestGateway implements PartialRefundableGateway, DashboardLinkGateway
+final class TestGateway implements PartialRefundableGateway, DashboardLinkGateway, ServesGuests
 {
     /** Gateway id stored on every order. */
     public const ID = 'test';
