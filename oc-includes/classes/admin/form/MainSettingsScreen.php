@@ -11,6 +11,7 @@
 
 namespace mindstellar\admin\form;
 
+use mindstellar\admin\review\ReviewMail;
 use mindstellar\base\SettingsScreen;
 use mindstellar\currency\CurrencyService;
 use mindstellar\security\Demo;
@@ -88,6 +89,42 @@ final class MainSettingsScreen extends SettingsScreen
         }
 
         $form
+            ->group(__('Admin e-mail'))
+            ->radio('admin_review_mail', __('Send admin e-mails'), array(
+                'each' => __('Each time'),
+                'hourly' => __('One summary per hour'),
+                'off' => __('Off'),
+            ), __('One summary per hour needs Automatic cron below or a cron job.'))
+                ->default('each')
+            ->number('admin_review_mail_max', __('Most e-mails per hour, per kind'), __('More go into the next summary. 0 sends every one.'))
+                ->set('min', 0)
+                ->set('max', ReviewMail::FLOOD_CAP)
+                ->sanitize(static fn ($value) => min(ReviewMail::FLOOD_CAP, max(0, (int) $value)))
+                ->default(ReviewMail::FLOOD)
+            ->custom('notify_row_open', static function () {
+                osc_admin_form_row_open(__('E-mail admin whenever'));
+            })
+                ->set('row', false)
+            ->checkbox('notify_new_item', osc_mode_text(__('Notify admin when a new listing is added'), __('Notify admin when a new product is added')))
+                ->set('row', false)
+                ->default(true)
+            ->checkbox('notify_new_comment', __('A new comment is posted'))
+                ->set('row', false)
+                ->default(true)
+            ->checkbox('notify_new_user', __('When a new user is registered'))
+                ->set('row', false)
+                ->default(true)
+            ->checkbox('notify_review_listings', osc_mode_text(__('Reported listings and listings hidden by the keyword filter'), __('Reported products and products hidden by the keyword filter')))
+                ->set('row', false)
+                ->default(true)
+            ->checkbox('notify_review_messages', __('Held messages and reported conversations'))
+                ->set('row', false)
+                ->default(true)
+            ->custom('notify_row_close', static function () {
+                osc_admin_form_row_close();
+            })
+                ->set('row', false)
+            ->group()
             ->radio('site_mode', __('Site is a'), array(
                 SiteMode::CLASSIFIEDS => array(
                     'label'       => __('Classifieds site'),
@@ -247,6 +284,17 @@ final class MainSettingsScreen extends SettingsScreen
             })
                 ->set('row', false)
             ->register();
+    }
+
+    /**
+     * The quiet line the Listings, Comments and Users screens show where the admin e-mail
+     * switches used to be.
+     */
+    public static function mailPointer(): void
+    {
+        $link = '<a href="' . osc_esc_html(osc_admin_base_url(true) . '?page=settings') . '">'
+            . osc_esc_html(__('Settings → General')) . '</a>';
+        echo '<div class="help-box">' . sprintf(osc_esc_html(__('Admin e-mails are set in %s.')), $link) . '</div>';
     }
 
     /**

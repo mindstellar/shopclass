@@ -324,6 +324,13 @@ pin(
         'pageTitle'                    => 'osclass/pageTitle',
         'pageDesc'                     => 'osclass/pageDesc',
         'contactEmail'                 => 'osclass/contactEmail',
+        'admin_review_mail'            => 'osclass/admin_review_mail',
+        'admin_review_mail_max'        => 'osclass/admin_review_mail_max',
+        'notify_new_item'              => 'osclass/notify_new_item',
+        'notify_new_comment'           => 'osclass/notify_new_comment',
+        'notify_new_user'              => 'osclass/notify_new_user',
+        'notify_review_listings'       => 'osclass/notify_review_listings',
+        'notify_review_messages'       => 'osclass/notify_review_messages',
         'site_mode'                    => 'osclass/site_mode',
         'language'                     => 'osclass/language',
         'admin_language'               => 'osclass/admin_language',
@@ -364,7 +371,6 @@ pin(
         'moderate_comments'          => 'osclass/moderate_comments',
         'num_moderate_comments'      => '(not stored)',
         'comments_per_page'          => 'osclass/comments_per_page',
-        'notify_new_comment'         => 'osclass/notify_new_comment',
         'notify_new_comment_user'    => 'osclass/notify_new_comment_user',
     ),
     keymap(CommentSettingsScreen::register())
@@ -385,7 +391,6 @@ pin(
         'item_attachment'             => 'osclass/item_attachment',
         'enable_send_friend'          => 'osclass/enable_send_friend',
         'reg_user_can_send_friend'    => 'osclass/reg_user_can_send_friend',
-        'notify_new_item'             => 'osclass/notify_new_item',
         'notify_contact_item'         => 'osclass/notify_contact_item',
         'notify_contact_friends'      => 'osclass/notify_contact_friends',
         'warn_expiration'             => 'osclass/warn_expiration',
@@ -406,7 +411,6 @@ pin(
         'enabled_user_validation'   => 'osclass/enabled_user_validation',
         'enabled_messaging'         => 'osclass/enabled_messaging',
         'enabled_push'              => 'osclass/enabled_push',
-        'notify_new_user'           => 'osclass/notify_new_user',
         'username_blacklist'        => 'osclass/username_blacklist',
     ),
     keymap(UserSettingsScreen::register())
@@ -780,7 +784,6 @@ pin('moderation on stores the count, not the tick', array('3', 'STRING'), pref($
 check('and the box beside it is no preference of its own', pref($admin, 'num_moderate_comments') === null);
 pin('the page size lands', array('25', 'INTEGER'), pref($admin, 'comments_per_page'));
 pin('and the switches beside it', array('1', 'BOOLEAN'), pref($admin, 'enabled_comments'));
-pin('an unticked one stores a zero', array('0', 'BOOLEAN'), pref($admin, 'notify_new_comment'));
 
 $run = drive('CAdminSettingsComments', 'comments_post', array('moderate_comments' => '') + $comments);
 pin('moderation off is the -1 every reader understands', array('-1', 'STRING'), pref($admin, 'moderate_comments'));

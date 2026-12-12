@@ -110,6 +110,8 @@ pin('stored where the screens store them', ['Our shop', '25', '300'], [$pref('pa
 pin('settings of a form that were not sent keep their values', ['owner@example.test', '1'], [$pref('contactEmail'), $pref('enabled_comments')]);
 $r = $call('PATCH', 'admin/settings', ['comments_enabled' => false], $boss);
 pin('a switch turned off', [false, '0'], [$r->body()['data']['comments_enabled'] ?? null, $pref('enabled_comments')]);
+$r = $call('PATCH', 'admin/settings', ['comments_notify_admin' => false], $boss);
+pin('the comment mail switch, now on General, round-trips', [false, '0'], [$r->body()['data']['comments_notify_admin'] ?? null, $pref('notify_new_comment')]);
 pin('a value the schema refuses is 422', 422, $call('PATCH', 'admin/settings', ['api_rate_limit_default' => 0], $boss)->status());
 pin('the API switch cannot be reached', 422, $call('PATCH', 'admin/settings', ['api_enabled' => false], $boss)->status());
 pin('nor a secret', 422, $call('PATCH', 'admin/settings', ['mailserver_password' => 'x'], $boss)->status());

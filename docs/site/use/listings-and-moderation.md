@@ -29,7 +29,6 @@ Set them before you have users, not after.
 | **Allow attached files in contact publisher form** | Whether the contact form takes a file: a picture, PDF, text or office document, up to the size set in **Settings → General**. |
 | **An user has to wait *n* seconds between each listing added** | Rate limit on posting: the cheapest defence against a bulk poster. 0 means no wait. |
 | **Only allow registered users to contact publisher** | Whether the contact form needs an account. |
-| **Notify admin when a new listing is added** | An e-mail to you on every publish, and on every edit held for your approval. Useful early, unbearable at volume. |
 | **Enable the "send to a friend" form** | A sharing form on the listing page. |
 
 Whether price, photos, location, contact name and phone are Required, Optional or Off
@@ -67,6 +66,8 @@ The bell, the Listings menu and the top bar count what waits for you:
 | Comments waiting for review | Bell, **Comments** sub-item, top bar **New comments** |
 | Held messages and reported conversations | Bell, **Messages** sub-item (while messaging is on) |
 | Returns to answer and orders to ship | Bell, **Billing** menu and **Orders** sub-item (shop mode) |
+
+Listings, comments, messages and new users can also reach you by e-mail, each time or as one summary per hour. Set it in **Settings → General → Admin e-mail**: see [e-mail templates and alerts](/docs/use/emails-and-alerts/).
 
 Orders to ship is always current. The other numbers can lag a change by up to a minute. Moderators see only the counts for screens they can open.
 
@@ -130,9 +131,9 @@ and on what terms:
   threshold next to it: **Moderated comments** (the number of previously
   approved comments an author needs before theirs appear without review).
 - **Comments per page**: break comments into pages, with *n* per page.
-- **Notifications**: e-mail the admin when **a new comment is posted**, and
-  e-mail the listing's owner when **there's a new comment on his listing**.
-  There is no separate notification for a comment held for moderation.
+- **Notifications**: e-mail the listing's owner when **there's a new comment on
+  his listing**. The mail to you about a new comment is set in **Settings →
+  General → Admin e-mail**; a held comment mails like any other.
 
 Comments are moderated from the **Listings → Comments** screen, with the
 same enable/disable/spam/delete actions as listings.
@@ -152,7 +153,6 @@ account, enable or disable one, edit its details, or add a user yourself.
 - **Anyone can register**: the master switch for sign-up.
 - **Users need to validate their account**: e-mail confirmation before the
   account works.
-- **When a new user is registered**: notify the admin.
 - **Username blacklist**: words a username may not contain, separated by commas.
 - **Users can message sellers on the site**: off by default. When on, a
   signed-in visitor's contact-seller form starts a conversation instead of an

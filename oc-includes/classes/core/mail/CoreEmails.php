@@ -18,6 +18,8 @@ namespace mindstellar\mail;
 
 use Admin;
 use Item;
+use mindstellar\admin\review\ReviewMail;
+use mindstellar\admin\review\ReviewRecipients;
 use mindstellar\billing\Billing;
 use mindstellar\billing\Document;
 use mindstellar\billing\DocumentPage;
@@ -972,14 +974,7 @@ final class CoreEmails
         );
 
         if (osc_notify_contact_friends()) {
-            $admins      = Admin::getInstance()->listAll();
-            $adminEmails = array();
-            foreach ($admins as $admin) {
-                if (!empty($admin['s_email'])) {
-                    $adminEmails[] = $admin['s_email'];
-                }
-            }
-            $emailParams['add_bcc'] = $adminEmails;
+            $emailParams['add_bcc'] = array_column(ReviewRecipients::everyone(), 'email');
         }
 
         osc_sendMail($emailParams + array('locale' => $content['locale']));
@@ -1080,14 +1075,7 @@ final class CoreEmails
         );
 
         if (osc_notify_contact_item()) {
-            $admins      = Admin::getInstance()->listAll();
-            $adminEmails = array();
-            foreach ($admins as $admin) {
-                if (!empty($admin['s_email'])) {
-                    $adminEmails[] = $admin['s_email'];
-                }
-            }
-            $emailParams['add_bcc'] = $adminEmails;
+            $emailParams['add_bcc'] = array_column(ReviewRecipients::everyone(), 'email');
         }
 
         if (osc_item_attachment()) {
@@ -1172,18 +1160,15 @@ final class CoreEmails
             $aItem
         );
 
-        $admins = Admin::getInstance()->listAll();
-        foreach ($admins as $admin) {
-            if (!empty($admin['s_email'])) {
-                $emailParams = array(
-                    'from'     => self::fromAddress(),
-                    'to'       => $admin['s_email'],
-                    'to_name'  => __('Admin'),
-                    'subject'  => $title_email,
-                    'body'     => $body_email,
-                );
-                osc_sendMail($emailParams + array('locale' => $content['locale']));
-            }
+        foreach (ReviewRecipients::forPage(ReviewMail::page('comment.new')) as $admin) {
+            $emailParams = array(
+                'from'     => self::fromAddress(),
+                'to'       => $admin['email'],
+                'to_name'  => __('Admin'),
+                'subject'  => $title_email,
+                'body'     => $body_email,
+            );
+            osc_sendMail($emailParams + array('locale' => $content['locale']));
         }
     }
 
@@ -1455,19 +1440,16 @@ final class CoreEmails
      */
     private static function mailAdmins(string $title, string $body, string $locale): void
     {
-        $admins = Admin::getInstance()->listAll();
-        foreach ($admins as $admin) {
-            if (!empty($admin['s_email'])) {
-                $emailParams = array(
-                    'from'     => self::fromAddress(),
-                    'to'       => $admin['s_email'],
-                    'to_name'  => __('Admin'),
-                    'subject'  => $title,
-                    'body'     => $body,
-                    'secret_link' => true,
-                );
-                osc_sendMail($emailParams + array('locale' => $locale));
-            }
+        foreach (ReviewRecipients::forPage(ReviewMail::page('listing.new')) as $admin) {
+            $emailParams = array(
+                'from'     => self::fromAddress(),
+                'to'       => $admin['email'],
+                'to_name'  => __('Admin'),
+                'subject'  => $title,
+                'body'     => $body,
+                'secret_link' => true,
+            );
+            osc_sendMail($emailParams + array('locale' => $locale));
         }
     }
 
@@ -1638,18 +1620,15 @@ final class CoreEmails
                 $user
             );
 
-            $admins = Admin::getInstance()->listAll();
-            foreach ($admins as $admin) {
-                if (!empty($admin['s_email'])) {
-                    $emailParams = array(
-                        'from'     => self::fromAddress(),
-                        'to'       => $admin['s_email'],
-                        'to_name'  => osc_page_title(),
-                        'subject'  => $title,
-                        'body'     => $body,
-                    );
-                    osc_sendMail($emailParams + array('locale' => $content['locale']));
-                }
+            foreach (ReviewRecipients::forPage(ReviewMail::page('user.new')) as $admin) {
+                $emailParams = array(
+                    'from'     => self::fromAddress(),
+                    'to'       => $admin['email'],
+                    'to_name'  => osc_page_title(),
+                    'subject'  => $title,
+                    'body'     => $body,
+                );
+                osc_sendMail($emailParams + array('locale' => $content['locale']));
             }
         }
     }
@@ -1728,14 +1707,7 @@ final class CoreEmails
         );
 
         if (osc_notify_contact_item()) {
-            $admins      = Admin::getInstance()->listAll();
-            $adminEmails = array();
-            foreach ($admins as $admin) {
-                if (!empty($admin['s_email'])) {
-                    $adminEmails[] = $admin['s_email'];
-                }
-            }
-            $emailParams['add_bcc'] = $adminEmails;
+            $emailParams['add_bcc'] = array_column(ReviewRecipients::everyone(), 'email');
         }
 
         osc_sendMail($emailParams + array('locale' => $content['locale']));
@@ -2543,6 +2515,80 @@ final class CoreEmails
     }
 
     /**
+     * Tell the admins one thing waits for them. The note's text comes from a visitor and is escaped here.
+     *
+     * @param string                        $label What waits, such as "Reported listing"
+     * @param array{text:string,path:string} $note  Short plain text and the admin URL part, such as `?page=items`
+     * @param string                        $page  Admin page it is on; a moderator gets the mail only if they can open it
+     *
+     * @return bool false when a mail failed
+     */
+    public static function adminReview(string $label, array $note, string $page): bool
+    {
+        return self::instance()->mailAdminReview($label, $note, $page);
+    }
+
+    /**
+     * @param array{text:string,path:string} $note
+     */
+    private function mailAdminReview(string $label, array $note, string $page): bool
+    {
+        $link = $note['path'] === '' ? '' : osc_admin_base_url(true) . $note['path'];
+        [$words, $htmlWords] = self::words(
+            array(
+                '{REVIEW_KIND}' => $label,
+                '{REVIEW_TEXT}' => (string) $note['text'],
+                '{REVIEW_URL}'  => osc_esc_html($link),
+                '{REVIEW_LINK}' => '<a href="' . osc_esc_html($link) . '">' . osc_esc_html($link) . '</a>',
+            ),
+            array('{REVIEW_KIND}', '{REVIEW_TEXT}')
+        );
+
+        return $this->toAdmins('admin_review_item', 'email_admin_review_item', $words, $htmlWords, ReviewRecipients::forPage($page));
+    }
+
+    /**
+     * Send the summary of review items.
+     *
+     * @param string                                 $list       HTML list of items new since the last summary, already escaped
+     * @param string                                 $counts     HTML list of what waits now, already escaped
+     * @param int                                    $n          Items in $list
+     * @param list<array{email:string,name:string}>  $recipients from ReviewRecipients
+     *
+     * @return bool false when a mail failed
+     */
+    public static function adminReviewSummary(string $list, string $counts, int $n, array $recipients): bool
+    {
+        [$words, $htmlWords] = self::words(
+            array('{REVIEW_LIST}' => $list, '{REVIEW_COUNTS}' => $counts, '{REVIEW_COUNT}' => (string) $n),
+            array()
+        );
+
+        return self::instance()->toAdmins('admin_review_summary', 'email_admin_review_summary', $words, $htmlWords, $recipients);
+    }
+
+    /**
+     * One admin mail from $template to each recipient.
+     *
+     * @param list<array{email:string,name:string}> $recipients
+     *
+     * @return bool false when a mail failed or the template is missing
+     */
+    private function toAdmins(string $kind, string $template, array $words, array $htmlWords, array $recipients): bool
+    {
+        $content = self::template($template);
+        if (null === $content) {
+            return false;
+        }
+        $ok = true;
+        foreach ($recipients as $admin) {
+            $ok = $this->deliver(new MailComposing($kind, $admin['email'], $admin['name'], $content['s_title'], $content['s_text'], $words, $htmlWords, null, null, null, array(), $content['locale'])) && $ok;
+        }
+
+        return $ok;
+    }
+
+    /**
      * Let listeners shape the mail, send it unless one suppressed it, and announce the result. A
      * failed order mail is flagged for the caller.
      *
@@ -2678,18 +2724,14 @@ final class CoreEmails
             $result
         );
 
-        $admins = Admin::getInstance()->listAll();
-        foreach ($admins as $admin) {
-            if (!empty($admin['s_email']) && ($admin['b_moderator'] == 0)) {
-                $emailParams = array(
-                    'from'     => self::fromAddress(),
-                    'to'       => $admin['s_email'],
-                    'to_name'  => osc_page_title(),
-                    'subject'  => $title,
-                    'body'     => $body,
-                );
-                osc_sendMail($emailParams);
-            }
+        foreach (ReviewRecipients::administrators() as $admin) {
+            osc_sendMail(array(
+                'from'     => self::fromAddress(),
+                'to'       => $admin['email'],
+                'to_name'  => osc_page_title(),
+                'subject'  => $title,
+                'body'     => $body,
+            ));
         }
     }
 

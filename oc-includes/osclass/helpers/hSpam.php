@@ -91,6 +91,11 @@ function osc_keyword_spam_enforce($item)
 
     ItemModerationLog::getInstance()->add($itemId, 'keyword', $hit['keyword'], $hit['field'], 'spam');
     \mindstellar\admin\review\ReviewQueue::getInstance()->changed('listing.flagged');
+    \mindstellar\admin\review\ReviewMail::getInstance()->notifyGeneric(
+        'listing.flagged',
+        $itemId,
+        static fn (): array => ['text' => (string) ($item['s_title'] ?? '') . ' (' . $hit['keyword'] . ')', 'path' => '?page=items&action=item_edit&id=' . $itemId]
+    );
 }
 
 /**
@@ -153,6 +158,15 @@ function osc_item_report_record($id, $as)
 
     ItemReport::getInstance()->log($id, $as);
     \mindstellar\admin\review\ReviewQueue::getInstance()->changed('listing.reported');
+    \mindstellar\admin\review\ReviewMail::getInstance()->notifyGeneric(
+        'listing.reported',
+        $id,
+        static function () use ($id, $as): array {
+            $row = Item::getInstance()->findByPrimaryKey($id);
+
+            return ['text' => (string) ($row['s_title'] ?? '') . ' (' . $as . ')', 'path' => '?page=items&action=item_edit&id=' . (int) $id];
+        }
+    );
 
     if (!osc_report_autoblock_enabled()) {
         return;

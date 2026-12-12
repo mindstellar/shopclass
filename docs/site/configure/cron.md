@@ -143,7 +143,8 @@ Plugins add their own jobs through the `cron_hourly`, `cron_daily` and
 ## Background jobs want their own line
 
 Some slow work runs in the background: moving uploaded images to remote storage,
-emptying a large category, or work a plugin adds. Every cron run also works
+emptying a large category, the hourly [admin e-mail summary](/docs/use/emails-and-alerts/#notifications-to-you),
+or work a plugin adds. Every cron run also works
 through this queue. To pick new work up within a minute, add a second line that
 does only this work:
 

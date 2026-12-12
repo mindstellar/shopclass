@@ -42,6 +42,8 @@ final class MailComposing extends Event implements Bridged
         'product_alert',
         'listing_unpaid_reminder',
         'item_approved',
+        'admin_review_item',
+        'admin_review_summary',
         'new_message',
     ];
 

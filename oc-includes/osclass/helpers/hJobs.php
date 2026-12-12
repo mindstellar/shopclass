@@ -276,6 +276,7 @@ osc_add_hook('register_jobs', static function () {
     \mindstellar\listing\ListingHoldJobs::registerJobs();
     \mindstellar\listing\ListingCounters::registerJobs();
     \mindstellar\listing\ProductAlerts::registerJobs();
+    \mindstellar\admin\review\ReviewMail::registerJobs();
     \mindstellar\webhook\Delivery::register();
     osc_job_register_handler(
         \mindstellar\messaging\MessageNotifier::JOB,

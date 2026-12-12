@@ -57,7 +57,7 @@ final class ExposedSettings
         'comments_captcha'             => [CommentSettingsScreen::class, 'enabled_recaptcha_comments', ['type' => 'boolean']],
         'comments_ratings'             => [CommentSettingsScreen::class, 'comment_ratings', ['type' => 'boolean']],
         'comments_per_page'            => [CommentSettingsScreen::class, 'comments_per_page', ['type' => 'integer', 'minimum' => 0, 'description' => '0 shows every comment.']],
-        'comments_notify_admin'        => [CommentSettingsScreen::class, 'notify_new_comment', ['type' => 'boolean']],
+        'comments_notify_admin'        => [MainSettingsScreen::class, 'notify_new_comment', ['type' => 'boolean']],
         'comments_notify_seller'       => [CommentSettingsScreen::class, 'notify_new_comment_user', ['type' => 'boolean']],
         'api_cors_origins'             => [ApiSettingsScreen::class, 'api_cors_origins', ['type' => 'string', 'maxLength' => 4000, 'description' => 'One origin per line.']],
         'api_rate_limit_default'       => [ApiSettingsScreen::class, 'api_rate_limit_default', ['type' => 'integer', 'minimum' => 1]],

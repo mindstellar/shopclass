@@ -69,15 +69,37 @@ is how core finds the template, so it cannot be changed.
 
 ## Notifications to you
 
-Several settings decide when the admin gets mail:
+**Settings → General → Admin e-mail** decides when the admin hears about things that wait for review.
 
-- **Listings → Settings → notify admin when a new listing is added**
-- **Users → Settings → when a new user is registered**
-- **Settings → Comments → Notifications**: when a comment is posted, and when
-  one is held for moderation
+**Send admin e-mails**:
 
-All of these are useful in week one and unbearable at volume. Turn them off when
-the site is busy and moderate from the admin lists instead.
+- **Each time**: one mail per item, as it happens. This is the default.
+- **One summary per hour**: no single mails. One hour after the first item, you get one mail with the items since the last summary and what still waits. Summaries are a background job (`review.summary`), so they need **Automatic cron** or a [cron job](/docs/configure/cron/).
+- **Off**: no review e-mails. The bell and the counts in the admin still work.
+
+**Most e-mails per hour, per kind** (default 10, 0 sends every one). In Each time mode, a kind past the limit stops mailing one by one. The rest go into the next summary.
+
+**E-mail admin whenever** has five switches:
+
+| Switch | Mails you when |
+|---|---|
+| Notify admin when a new listing is added | A listing is published, and when an edit is held for approval. |
+| A new comment is posted | A comment is posted, held or not. |
+| When a new user is registered | A new account is made or activated. |
+| Reported listings and listings hidden by the keyword filter | A visitor reports a listing, or the keyword filter hides one. On for new sites, off after an upgrade. |
+| Held messages and reported conversations | A message is held or a conversation is reported. On for new sites, off after an upgrade. The mail names the sender and the listing, never the message. |
+
+A listing that is reported many times, or a message or conversation that waits, mails once a day at most.
+
+Moderators only get mail about pages they can open. The new-user mail goes to full administrators only.
+
+New listings, edits, comments and users keep their own templates in Each time mode. Reports, keyword hits and held messages use `email_admin_review_item`. In a summary, every kind is one line of `email_admin_review_summary`.
+
+Plugins on the old admin e-mail hooks still run for each item while its switch is on, in every mode. The mode only changes core's own mail.
+
+The new e-mails are the templates `email_admin_review_item` and `email_admin_review_summary`. Besides the common placeholders, the item mail has `{REVIEW_KIND}`, `{REVIEW_TEXT}`, `{REVIEW_LINK}` and `{REVIEW_URL}`. The summary has `{REVIEW_LIST}`, `{REVIEW_COUNTS}` and `{REVIEW_COUNT}`.
+
+All of this is useful in week one and unbearable at volume. Switch to the hourly summary when the site is busy.
 
 ## Order e-mails
 

@@ -57,6 +57,8 @@ class EmailVariables
             'email_admin_new_item'                    => __('New listing, to the admin'),
             'email_admin_edited_item'                 => __('Edited listing, to the admin'),
             'email_admin_new_user'                    => __('New user, to the admin'),
+            'email_admin_review_item'                 => __('Waiting for review, to the admin'),
+            'email_admin_review_summary'              => __('Summary of what waits for review, to the admin'),
             'email_new_admin'                         => __('New admin account'),
             'email_warn_expiration'                   => __('Listing about to expire'),
             'email_listing_unpaid_reminder'           => __('Unpaid listing reminder'),
@@ -135,6 +137,13 @@ class EmailVariables
             '{CURRENT_DATE}'                   => __('Current date'),
             '{HOUR}'                           => __('Hour'),
             '{IP_ADDRESS}'                     => __('User ip address'),
+            '{REVIEW_KIND}'                    => __('What waits for review'),
+            '{REVIEW_TEXT}'                    => __('Short description of the item'),
+            '{REVIEW_LINK}'                    => __('Link to the item in the admin.'),
+            '{REVIEW_URL}'                     => __('Url of the item in the admin.'),
+            '{REVIEW_LIST}'                    => __('List of items new since the last summary'),
+            '{REVIEW_COUNTS}'                  => __('List of what waits for you now, with links'),
+            '{REVIEW_COUNT}'                   => __('Number of items listed'),
             '{COMMENT_AUTHOR}'                 => __('Comment author name'),
             '{COMMENT_EMAIL}'                  => __('Comment author email'),
             '{COMMENT_TITLE}'                  => __('Comment title'),
@@ -440,6 +449,17 @@ class EmailVariables
                 '{ITEM_ID}',
                 '{ITEM_URL}',
                 '{ITEM_LINK}'
+            ),
+            'email_admin_review_item'                 => array(
+                '{REVIEW_KIND}',
+                '{REVIEW_TEXT}',
+                '{REVIEW_LINK}',
+                '{REVIEW_URL}'
+            ),
+            'email_admin_review_summary'              => array(
+                '{REVIEW_LIST}',
+                '{REVIEW_COUNTS}',
+                '{REVIEW_COUNT}'
             )
         );
 

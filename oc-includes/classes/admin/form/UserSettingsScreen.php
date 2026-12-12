@@ -53,9 +53,10 @@ final class UserSettingsScreen extends SettingsScreen
                 osc_admin_form_row_close();
             })
                 ->set('row', false)
-            ->checkbox('notify_new_user', __('When a new user is registered'))
-                ->rowLabel(__('Admin notifications'))
-                ->set('id', 'notify_new_user')
+            ->custom('notify_pointer', static function () {
+                MainSettingsScreen::mailPointer();
+            })
+                ->set('row', false)
             ->text('username_blacklist', __('Username blacklist'), __('List of terms not allowed in usernames, separated by commas'))
                 ->set('id', 'username_blacklist')
                 ->width('key')

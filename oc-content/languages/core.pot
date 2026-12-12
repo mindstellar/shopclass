@@ -668,6 +668,12 @@ msgid_plural "%d more changes"
 msgstr[0] ""
 msgstr[1] ""
 
+#: oc-includes/classes/admin/review/ReviewMail.php
+msgid "%d more not shown"
+msgid_plural "%d more not shown"
+msgstr[0] ""
+msgstr[1] ""
+
 #: oc-includes/osclass/classes/datatables/LogsDataTable.php
 msgid "%d more step"
 msgid_plural "%d more steps"
@@ -1591,7 +1597,7 @@ msgstr ""
 msgid "A new category has been added"
 msgstr ""
 
-#: oc-includes/classes/admin/form/CommentSettingsScreen.php
+#: oc-includes/classes/admin/form/MainSettingsScreen.php
 msgid "A new comment is posted"
 msgstr ""
 
@@ -2337,6 +2343,14 @@ msgstr ""
 msgid "Admin default"
 msgstr ""
 
+#: oc-includes/classes/admin/form/MainSettingsScreen.php
+msgid "Admin e-mail"
+msgstr ""
+
+#: oc-includes/classes/admin/form/MainSettingsScreen.php
+msgid "Admin e-mails are set in %s."
+msgstr ""
+
 #: oc-admin/themes/modern/settings/api.php
 msgid "Admin key: acts as you, with the scopes below"
 msgstr ""
@@ -2345,10 +2359,6 @@ msgstr ""
 msgid ""
 "Admin keys act as you, with the scopes you give them. Public keys only read "
 "public data and are safe to put in an app or a web page."
-msgstr ""
-
-#: oc-includes/classes/admin/form/UserSettingsScreen.php
-msgid "Admin notifications"
 msgstr ""
 
 #: oc-admin/themes/modern/tools/system-info/security.php
@@ -2361,6 +2371,10 @@ msgstr ""
 
 #: oc-admin/themes/modern/tools/system-info/security.php
 msgid "Admin password reset"
+msgstr ""
+
+#: oc-includes/classes/admin/review/ReviewMail.php
+msgid "Admin review summary e-mail"
 msgstr ""
 
 #: oc-admin/themes/modern/parts/header.php
@@ -6312,7 +6326,7 @@ msgstr ""
 msgid "E-mail a receipt when an order is paid"
 msgstr ""
 
-#: oc-includes/classes/admin/form/CommentSettingsScreen.php
+#: oc-includes/classes/admin/form/MainSettingsScreen.php
 msgid "E-mail admin whenever"
 msgstr ""
 
@@ -6386,6 +6400,10 @@ msgstr ""
 msgid ""
 "Each section is a place your theme renders widgets. Drag a type in from the "
 "right, and drag widgets to reorder them or move them between sections."
+msgstr ""
+
+#: oc-includes/classes/admin/form/MainSettingsScreen.php
+msgid "Each time"
 msgstr ""
 
 #: oc-includes/classes/admin/form/BillingSettingsScreen.php
@@ -6526,8 +6544,16 @@ msgstr ""
 msgid "Edited"
 msgstr ""
 
+#: oc-includes/classes/admin/review/ReviewMail.php
+msgid "Edited listing"
+msgstr ""
+
 #: oc-includes/osclass/classes/EmailVariables.php
 msgid "Edited listing, to the admin"
+msgstr ""
+
+#: oc-includes/classes/admin/review/ReviewMail.php
+msgid "Edited product"
 msgstr ""
 
 #: oc-includes/osclass/classes/datatables/ItemsDataTable.php
@@ -7785,6 +7811,10 @@ msgstr ""
 #: oc-admin/themes/modern/messages/tabs.php
 #: oc-admin/themes/modern/messages/thread.php
 msgid "Held"
+msgstr ""
+
+#: oc-includes/classes/admin/form/MainSettingsScreen.php
+msgid "Held messages and reported conversations"
 msgstr ""
 
 #: oc-admin/themes/modern/parts/ui.php
@@ -9258,6 +9288,10 @@ msgstr ""
 msgid "Link to pay for the listing"
 msgstr ""
 
+#: oc-includes/osclass/classes/EmailVariables.php
+msgid "Link to the item in the admin."
+msgstr ""
+
 #: oc-includes/classes/admin/form/SpamSettingsScreen.php
 msgid "Links allowed in a message"
 msgstr ""
@@ -9271,11 +9305,19 @@ msgid "List"
 msgstr ""
 
 #: oc-includes/osclass/classes/EmailVariables.php
+msgid "List of items new since the last summary"
+msgstr ""
+
+#: oc-includes/osclass/classes/EmailVariables.php
 msgid "List of listings, used when send alerts"
 msgstr ""
 
 #: oc-includes/classes/admin/form/UserSettingsScreen.php
 msgid "List of terms not allowed in usernames, separated by commas"
+msgstr ""
+
+#: oc-includes/osclass/classes/EmailVariables.php
+msgid "List of what waits for you now, with links"
 msgstr ""
 
 #: oc-includes/classes/admin/SystemChecks.php
@@ -9370,6 +9412,10 @@ msgstr ""
 #: oc-admin/themes/modern/tools/system-info/database.php
 #: oc-includes/classes/search/FacetJobs.php
 msgid "Listing filter index"
+msgstr ""
+
+#: oc-includes/classes/admin/review/ReviewMail.php
+msgid "Listing hidden by the keyword filter"
 msgstr ""
 
 #: oc-includes/osclass/classes/EmailVariables.php
@@ -10225,6 +10271,10 @@ msgstr ""
 msgid "Message"
 msgstr ""
 
+#: oc-includes/classes/admin/review/ReviewMail.php
+msgid "Message held for review"
+msgstr ""
+
 #: oc-includes/classes/admin/form/PermalinkSettingsScreen.php
 msgid "Message thread"
 msgstr ""
@@ -10432,6 +10482,10 @@ msgstr ""
 msgid "More address detail"
 msgstr ""
 
+#: oc-includes/classes/admin/form/MainSettingsScreen.php
+msgid "More go into the next summary. 0 sends every one."
+msgstr ""
+
 #: oc-includes/osclass/installer/gui/install-database.php
 msgid "More options"
 msgstr ""
@@ -10442,6 +10496,10 @@ msgstr ""
 
 #: oc-admin/themes/modern/parts/market.php
 msgid "Most downloaded"
+msgstr ""
+
+#: oc-includes/classes/admin/form/MainSettingsScreen.php
+msgid "Most e-mails per hour, per kind"
 msgstr ""
 
 #: oc-includes/classes/admin/form/BillingSettingsScreen.php
@@ -10801,6 +10859,10 @@ msgstr ""
 msgid "New backup codes"
 msgstr ""
 
+#: oc-includes/classes/admin/review/ReviewMail.php
+msgid "New comment"
+msgstr ""
+
 #: oc-includes/osclass/classes/EmailVariables.php
 msgid "New comment on your listing"
 msgstr ""
@@ -10837,6 +10899,7 @@ msgid "New key"
 msgstr ""
 
 #: oc-admin/themes/modern/stats/items.php
+#: oc-includes/classes/admin/review/ReviewMail.php
 msgid "New listing"
 msgstr ""
 
@@ -10886,6 +10949,10 @@ msgid ""
 "yourself."
 msgstr ""
 
+#: oc-includes/classes/admin/review/ReviewMail.php
+msgid "New product"
+msgstr ""
+
 #: oc-admin/themes/modern/stats/items.php
 msgid "New products"
 msgstr ""
@@ -10908,6 +10975,10 @@ msgstr ""
 msgid ""
 "New themes show up here as they are published. You can also upload one "
 "yourself."
+msgstr ""
+
+#: oc-includes/classes/admin/review/ReviewMail.php
+msgid "New user"
 msgstr ""
 
 #: oc-includes/osclass/classes/EmailVariables.php
@@ -11706,11 +11777,11 @@ msgstr ""
 msgid "Notifications"
 msgstr ""
 
-#: oc-includes/classes/admin/form/ItemSettingsScreen.php
+#: oc-includes/classes/admin/form/MainSettingsScreen.php
 msgid "Notify admin when a new listing is added"
 msgstr ""
 
-#: oc-includes/classes/admin/form/ItemSettingsScreen.php
+#: oc-includes/classes/admin/form/MainSettingsScreen.php
 msgid "Notify admin when a new product is added"
 msgstr ""
 
@@ -11757,6 +11828,10 @@ msgstr ""
 #: oc-includes/classes/admin/form/KeywordBlockSettingsScreen.php
 msgid ""
 "Number of distinct reporters (one vote per person) that auto-hides a listing."
+msgstr ""
+
+#: oc-includes/osclass/classes/EmailVariables.php
+msgid "Number of items listed"
 msgstr ""
 
 #: oc-includes/classes/admin/form/ItemSettingsScreen.php
@@ -11830,6 +11905,7 @@ msgstr ""
 #: oc-admin/themes/modern/settings/api.php
 #: oc-admin/themes/modern/settings/currencies.php
 #: oc-admin/themes/modern/users/frm.php
+#: oc-includes/classes/admin/form/MainSettingsScreen.php
 #: oc-includes/classes/admin/ui/Picker.php
 #: oc-includes/classes/core/form/FormRegistry.php
 msgid "Off"
@@ -11963,6 +12039,14 @@ msgstr ""
 #: oc-admin/themes/modern/fields/builtin_field.php
 #: oc-admin/themes/modern/fields/iframe.php
 msgid "One short line shown under the field."
+msgstr ""
+
+#: oc-includes/classes/admin/form/MainSettingsScreen.php
+msgid "One summary per hour"
+msgstr ""
+
+#: oc-includes/classes/admin/form/MainSettingsScreen.php
+msgid "One summary per hour needs Automatic cron below or a cron job."
 msgstr ""
 
 #: oc-includes/classes/admin/form/LatestSearchSettingsScreen.php
@@ -13185,6 +13269,10 @@ msgstr ""
 msgid "Product details"
 msgstr ""
 
+#: oc-includes/classes/admin/review/ReviewMail.php
+msgid "Product hidden by the keyword filter"
+msgstr ""
+
 #: oc-admin/themes/modern/main/index.php
 msgid "Product statistics"
 msgstr ""
@@ -14059,6 +14147,14 @@ msgstr ""
 msgid "Reported by %s"
 msgstr ""
 
+#: oc-includes/classes/admin/review/ReviewMail.php
+msgid "Reported conversation"
+msgstr ""
+
+#: oc-includes/classes/admin/review/ReviewMail.php
+msgid "Reported listing"
+msgstr ""
+
 #: oc-admin/themes/modern/items/reported.php
 #: oc-admin/themes/modern/main/index.php
 #: oc-includes/osclass/classes/AdminMenu.php
@@ -14066,11 +14162,23 @@ msgstr ""
 msgid "Reported listings"
 msgstr ""
 
+#: oc-includes/classes/admin/form/MainSettingsScreen.php
+msgid "Reported listings and listings hidden by the keyword filter"
+msgstr ""
+
+#: oc-includes/classes/admin/review/ReviewMail.php
+msgid "Reported product"
+msgstr ""
+
 #: oc-admin/themes/modern/items/reported.php
 #: oc-admin/themes/modern/main/index.php
 #: oc-includes/osclass/classes/AdminMenu.php
 #: oc-includes/osclass/classes/Cleanup.php
 msgid "Reported products"
+msgstr ""
+
+#: oc-includes/classes/admin/form/MainSettingsScreen.php
+msgid "Reported products and products hidden by the keyword filter"
 msgstr ""
 
 #: oc-includes/osclass/classes/AdminMenu.php
@@ -15126,6 +15234,10 @@ msgstr ""
 msgid "Send admin a copy to \"share product\" email"
 msgstr ""
 
+#: oc-includes/classes/admin/form/MainSettingsScreen.php
+msgid "Send admin e-mails"
+msgstr ""
+
 #: oc-admin/themes/modern/billing/order.php
 msgid "Send another parcel"
 msgstr ""
@@ -15347,6 +15459,10 @@ msgstr ""
 #: oc-includes/osclass/gui/admin/settings-page.php
 #: oc-includes/osclass/helpers/hSettings.php
 msgid "Settings"
+msgstr ""
+
+#: oc-includes/classes/admin/form/MainSettingsScreen.php
+msgid "Settings → General"
 msgstr ""
 
 #: oc-admin/themes/modern/billing/order.php
@@ -15590,6 +15706,10 @@ msgstr ""
 
 #: oc-includes/classes/admin/form/BillingSettingsScreen.php
 msgid "Shops always take payments."
+msgstr ""
+
+#: oc-includes/osclass/classes/EmailVariables.php
+msgid "Short description of the item"
 msgstr ""
 
 #: oc-admin/themes/modern/languages/frm.php
@@ -16385,6 +16505,10 @@ msgstr ""
 
 #: oc-admin/themes/modern/fields/index.php
 msgid "Summary"
+msgstr ""
+
+#: oc-includes/osclass/classes/EmailVariables.php
+msgid "Summary of what waits for review, to the admin"
 msgstr ""
 
 #: oc-includes/osclass/helpers/hUtils.php
@@ -19126,6 +19250,10 @@ msgid "Url for edit listing"
 msgstr ""
 
 #: oc-includes/osclass/classes/EmailVariables.php
+msgid "Url of the item in the admin."
+msgstr ""
+
+#: oc-includes/osclass/classes/EmailVariables.php
 msgid "Url to pay for the listing"
 msgstr ""
 
@@ -19647,6 +19775,10 @@ msgstr ""
 msgid "Waiting for payment"
 msgstr ""
 
+#: oc-includes/osclass/classes/EmailVariables.php
+msgid "Waiting for review, to the admin"
+msgstr ""
+
 #: oc-admin/themes/modern/billing/returns.php
 #: oc-includes/classes/billing/ReturnRequest.php
 msgid "Waiting for you"
@@ -19912,6 +20044,10 @@ msgstr ""
 msgid "What uses the key, such as \"Mobile app\" or \"Stock sync\"."
 msgstr ""
 
+#: oc-includes/osclass/classes/EmailVariables.php
+msgid "What waits for review"
+msgstr ""
+
 #: oc-includes/osclass/gui/billing/receipt.php
 msgid "What was bought"
 msgstr ""
@@ -19937,7 +20073,7 @@ msgstr ""
 msgid "When"
 msgstr ""
 
-#: oc-includes/classes/admin/form/UserSettingsScreen.php
+#: oc-includes/classes/admin/form/MainSettingsScreen.php
 msgid "When a new user is registered"
 msgstr ""
 

@@ -125,13 +125,16 @@ final class ItemSettingsScreen extends SettingsScreen
 
         self::rowOpen($form, 'notify', __('Notifications'));
         $form
-            ->checkbox('notify_new_item', osc_mode_text(__('Notify admin when a new listing is added'), __('Notify admin when a new product is added')))
-                ->set('row', false)
             ->checkbox('notify_contact_item', __('Send admin a copy of the "contact publisher" email'))
                 ->set('row', false)
             ->checkbox('notify_contact_friends', osc_mode_text(__('Send admin a copy to "share listing" email'), __('Send admin a copy to "share product" email')))
                 ->set('row', false);
         self::rowClose($form, 'notify');
+        $form
+            ->custom('notify_pointer', static function () {
+                MainSettingsScreen::mailPointer();
+            })
+                ->set('row', false);
 
         $form
             ->number(

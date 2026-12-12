@@ -78,6 +78,7 @@ use mindstellar\messaging\event\MessageSent;
 use mindstellar\messaging\InboxQuery;
 use mindstellar\messaging\LiveNotifier;
 use mindstellar\messaging\MessageNotifier;
+use mindstellar\messaging\MessageReviewMail;
 use mindstellar\messaging\MessageStore;
 use mindstellar\messaging\MessagingService;
 use mindstellar\messaging\PushNotifier;
@@ -189,6 +190,14 @@ final class CoreServices
         'email_item_approved_description' => MailComposing::class,
         'email_item_approved_title_after' => MailComposing::class,
         'email_item_approved_description_after' => MailComposing::class,
+        'email_admin_review_item_title' => MailComposing::class,
+        'email_admin_review_item_description' => MailComposing::class,
+        'email_admin_review_item_title_after' => MailComposing::class,
+        'email_admin_review_item_description_after' => MailComposing::class,
+        'email_admin_review_summary_title' => MailComposing::class,
+        'email_admin_review_summary_description' => MailComposing::class,
+        'email_admin_review_summary_title_after' => MailComposing::class,
+        'email_admin_review_summary_description_after' => MailComposing::class,
         'email_new_message_title' => MailComposing::class,
         'email_new_message_description' => MailComposing::class,
         'email_new_message_title_after' => MailComposing::class,
@@ -291,6 +300,8 @@ final class CoreServices
         $events->listen(OrderReturnUrlResolving::class, [ListingCheckout::class, 'onReturnUrl']);
         $events->listen(MessageHeld::class, [ReviewQueue::class, 'onMessageHeld']);
         $events->listen(ConversationReported::class, [ReviewQueue::class, 'onConversationReported']);
+        $events->listen(MessageHeld::class, [MessageReviewMail::class, 'onMessageHeld']);
+        $events->listen(ConversationReported::class, [MessageReviewMail::class, 'onConversationReported']);
         $events->listen(ReturnRequested::class, [ReviewQueue::class, 'onReturnRequested']);
         $events->listen(ReturnDecided::class, [ReviewQueue::class, 'onReturnDecided']);
         $bridge->claim(self::EVENT_HOOKS);

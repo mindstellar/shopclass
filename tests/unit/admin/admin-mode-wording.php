@@ -127,7 +127,7 @@ check('product settings never say listing', stripos($shopSettings, 'listing') ==
 check('shop mode hides the posting and e-mail confirmation rows', strpos($shopSettings, 'reg_user_post') === false && strpos($shopSettings, 'moderate_items') === false);
 $shopMain = $mainSettings();
 check('general settings name the map on products', str_contains($shopMain, 'Map on products'));
-check('general settings never say listing', stripos($shopMain, 'listing') === false);
+check('general settings never say listing', stripos(str_replace('notify_review_listings', '', $shopMain), 'listing') === false);
 
 harness_section('admin views pick wording by mode');
 // Each view keeps its classifieds text and adds a shop variant through osc_mode_text().

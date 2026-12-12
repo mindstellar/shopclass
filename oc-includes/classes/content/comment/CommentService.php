@@ -183,6 +183,7 @@ final class CommentService
             if ($status === SavedComment::LIVE && $actor->userId() !== null) {
                 UserStore::addComment($actor->userId());
             }
+            $mail['commentId'] = $id;
             ViewScope::withItem($mail['item'], static function () use ($mail, $status, $actor): void {
                 if ($status === SavedComment::LIVE && $actor->userId() !== null && osc_notify_new_comment_user()) {
                     osc_run_hook('hook_email_new_comment_user', $mail);

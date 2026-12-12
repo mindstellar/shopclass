@@ -34,6 +34,7 @@ tests/unit/admin/admin-form-labels.php rule
 tests/unit/admin/admin-form-store.php rule
 tests/unit/admin/admin-login-page.php rule
 tests/unit/admin/admin-settings-routes.php rule
+tests/unit/admin/review-mail-settings.php runs
 tests/unit/admin/settings-screen-forms.php rule
 tests/unit/api/api-openapi.php rule
 tests/unit/api/api-tokens.php rule

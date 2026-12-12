@@ -26,6 +26,9 @@ Older releases are archived in [ChangelogHistory.txt](ChangelogHistory.txt).
 - Returns: shoppers ask to return items from their order within a set number of days. Set the days under Billing → Settings → Shop; 0 keeps it off.
 - The admin accepts or refuses a return on the order and refunds it with a credit note; Orders has a Returns tab.
 - Guests ask for a return from their order link.
+- Settings → General has an Admin e-mail block: mail the admin each time, once an hour in one summary, or not at all, with a limit per kind each hour.
+- The admin can be e-mailed about reported listings, keyword-hidden listings, held messages and reported conversations; on for new sites, off after an update.
+- Two new e-mail templates, "Admin review item" and "Admin review summary", in English until translated.
 
 ### Breaking
 - While Photos is Off, no save adds photos: not the admin, an import, a plugin or the REST API. Set Photos to Optional to keep adding them.
@@ -38,6 +41,8 @@ Older releases are archived in [ChangelogHistory.txt](ChangelogHistory.txt).
 - The Price, Photos, Location and "Name is required" choices moved from Listings → Settings to Listing basics; your settings carry over.
 - "Only places from the list" is now called "Only accept places from the list".
 - A Required name applies to every listing without an owner, imports included.
+- The new listing, new comment and new user admin e-mail switches moved to Settings → General → Admin e-mail; your settings carry over.
+- Moderators get admin e-mail only about pages they can open; the new-user e-mail goes to administrators only.
 - A value sent for a field that is Off is ignored, and an edit keeps the stored one.
 - Storefront's post form asks for a phone number unless Phone is Off in Listing basics.
 - The post form in Storefront, Folio and Glance follows Listing basics: its groups, headings and order, with custom fields right after Description.
@@ -82,6 +87,8 @@ Older releases are archived in [ChangelogHistory.txt](ChangelogHistory.txt).
 - Typed events `ReturnRequested` and `ReturnDecided`. See [Hooks](https://mindstellar.com/docs/developers/hooks/#typed-events).
 - Themes: `osc_billing_return_status()` and `osc_billing_return_form()` print core's return block for an order.
 - Theme catalogue: `index.json` and package files carry `parent_theme` (null when none).
+- `hook_email_admin_new_item`, `hook_email_admin_edited_item`, `hook_email_new_comment_admin` and `hook_email_admin_new_user` still fire for each item while their switch is on; core's own mail on them follows the Admin e-mail mode.
+- New job `review.summary` sends the hourly admin summary.
 
 ## Shopclass 7.1.7
 

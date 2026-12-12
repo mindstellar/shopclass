@@ -237,13 +237,20 @@ gets the event object.
 
 Both fire after the change is committed.
 
+## Admin e-mail hooks
+
+`hook_email_admin_new_item`, `hook_email_admin_edited_item`, `hook_email_new_comment_admin` and
+`hook_email_admin_new_user` fire for each item while their switch under Settings → General → Admin e-mail
+is on, in every mode. Core's own listener on them follows the mode: it mails now, adds the item to the hourly
+summary, or does nothing when the mode is Off.
+
 ## Reference
 
 Every name core fires, with where it is fired and what it passes.
 
 <!-- generated:hooks -->
 
-Core fires 680 names. Generated from the source; do not edit by hand.
+Core fires 688 names. Generated from the source; do not edit by hand.
 
 ### Admin (82)
 
@@ -361,7 +368,7 @@ Core fires 680 names. Generated from the source; do not edit by hand.
 | `edit_comment` | action | `$id` | `oc-includes/classes/listing/moderation/CommentModeration.php` |
 | `enable_comment` | action | `$id` | `oc-includes/classes/listing/moderation/CommentModeration.php` |
 
-### Email (162)
+### Email (170)
 
 | Name | Kind | Arguments | Fired at |
 |---|---|---|---|
@@ -377,6 +384,14 @@ Core fires 680 names. Generated from the source; do not edit by hand.
 | `email_admin_new_order_description_after` | event | `MailComposing` | `oc-includes/classes/core/mail/event/MailComposing.php` |
 | `email_admin_new_order_title` | event | `MailComposing` | `oc-includes/classes/core/mail/event/MailComposing.php` |
 | `email_admin_new_order_title_after` | event | `MailComposing` | `oc-includes/classes/core/mail/event/MailComposing.php` |
+| `email_admin_review_item_description` | event | `MailComposing` | `oc-includes/classes/core/mail/event/MailComposing.php` |
+| `email_admin_review_item_description_after` | event | `MailComposing` | `oc-includes/classes/core/mail/event/MailComposing.php` |
+| `email_admin_review_item_title` | event | `MailComposing` | `oc-includes/classes/core/mail/event/MailComposing.php` |
+| `email_admin_review_item_title_after` | event | `MailComposing` | `oc-includes/classes/core/mail/event/MailComposing.php` |
+| `email_admin_review_summary_description` | event | `MailComposing` | `oc-includes/classes/core/mail/event/MailComposing.php` |
+| `email_admin_review_summary_description_after` | event | `MailComposing` | `oc-includes/classes/core/mail/event/MailComposing.php` |
+| `email_admin_review_summary_title` | event | `MailComposing` | `oc-includes/classes/core/mail/event/MailComposing.php` |
+| `email_admin_review_summary_title_after` | event | `MailComposing` | `oc-includes/classes/core/mail/event/MailComposing.php` |
 | `email_admin_user_registration_title` | filter | `s_title, $user` | `oc-includes/classes/core/mail/CoreEmails.php` |
 | `email_admin_user_registration_title_after` | filter | `mail_beauty, $user` | `oc-includes/classes/core/mail/CoreEmails.php` |
 | `email_admin_user_regsitration_description` | filter | `s_text, $user` | `oc-includes/classes/core/mail/CoreEmails.php` |

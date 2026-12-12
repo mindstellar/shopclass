@@ -230,6 +230,9 @@ The settings you can read and change:
 Never exposed: keys, passwords, webhook secrets, the switch that turns the API off, and
 the private-network switch for webhooks. Those stay on the screen.
 
+`comments_notify_admin` is the "A new comment is posted" switch, now under Settings → General → Admin e-mail.
+The Admin e-mail mode and hourly limit are not exposed.
+
 ```bash
 curl -X PATCH $API/admin/settings -H "Authorization: Bearer $KEY" \
   -H "Content-Type: application/merge-patch+json" \
