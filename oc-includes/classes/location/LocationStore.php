@@ -142,8 +142,8 @@ final class LocationStore
             . ' FROM ' . DB_TABLE_PREFIX . 't_city c'
             . ' JOIN ' . DB_TABLE_PREFIX . 't_region r ON r.pk_i_id = c.fk_i_region_id'
             . ' WHERE c.i_source_id IN (' . implode(',', array_fill(0, count($sourceIds), '?')) . ')'
-            . ' AND r.fk_c_country_code = ?',
-            array_merge($sourceIds, array($countryCode))
+            . ' AND (c.fk_c_country_code = ? OR c.fk_c_country_code IS NULL) AND r.fk_c_country_code = ?',
+            array_merge($sourceIds, array($countryCode, $countryCode))
         );
     }
 

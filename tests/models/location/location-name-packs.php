@@ -68,6 +68,7 @@ $store = new LocationNameStore();
 $store->set('city', $typed, 'el_GR', 'My Megara');
 $row  = static fn (string $type, int $id, string $slug, string $name, float $lat = 37.0, float $lng = 23.0): array => array(
     'type' => $type, 'id' => $id, 'slug' => $slug, 'latitude' => sprintf('%.6f', $lat), 'longitude' => sprintf('%.6f', $lng), 'name' => $name);
+$admin->query("UPDATE {$p}t_city SET fk_c_country_code = NULL WHERE pk_i_id = $piraeus");
 $rows = array(
     $row('country', 41, 'greece', 'Ελλάδα'),
     $row('region', 100, 'attica', 'Αττική'),
@@ -106,7 +107,7 @@ check('one pass is enough', $result['done']);
 pin('the country', array('gr' => 'Ελλάδα'), $store->names('country', array('GR'), 'el_GR'));
 pin('the regions', array('Αττική', 'Κρήτη'), array_values($store->names('region', array($attica, $crete), 'el_GR')));
 pin('a city that matches by id and slug', 'Αθήνα', $el($athens));
-pin('a city that matches by id and position', 'Πειραιάς', $el($piraeus));
+pin('a legacy city with a null country matches by region, id and position', 'Πειραιάς', $el($piraeus));
 pin('a city with the same id but another slug and position', null, $el($wrong));
 pin('a city with the same id, another slug and no position', null, $el($noPos));
 pin('a name an admin typed is kept', 'My Megara', $el($typed));
@@ -119,6 +120,7 @@ pin('slugs stay as they were', 'athens', $admin->query("SELECT s_slug FROM {$p}t
 pin('stored names stay as they were', 'Athens', $admin->query("SELECT s_name FROM {$p}t_city WHERE pk_i_id = $athens")->fetch_row()[0]);
 check('the site knows it has names now', osc_get_preference('location_names') === '1');
 
+$admin->query("UPDATE {$p}t_city SET fk_c_country_code = 'GR' WHERE pk_i_id = $piraeus");
 harness_section('a later release');
 $rows[4]['name'] = 'Αθήναι';
 $rows[5]['name'] = 'Πειραιεύς';
