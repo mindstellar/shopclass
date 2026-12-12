@@ -214,9 +214,10 @@ final class LocationNameQuery
             $places .= ' FORCE INDEX (idx_s_name)';
         }
         $names = LocationNameStore::tableName() . ' n';
-        // Keep the lookup column bare on the probed side of each join.
+        // Keep the lookup column bare on the probed side of each join. The ascii id takes on that
+        // column's collation, which is not the same on every site.
         $join = ' ON n.e_place_type = ? AND n.fk_c_locale_code = ? AND n.s_place_id = '
-            . ($translated || $country ? $key : "CAST($key AS CHAR CHARACTER SET utf8mb4) COLLATE utf8mb4_general_ci");
+            . ($translated || $country ? $key : "CAST($key AS CHAR CHARACTER SET ascii)");
         $from = $translated
             ? $names . ' FORCE INDEX (idx_locale_places) STRAIGHT_JOIN ' . $places . $join
             : $places . ' LEFT JOIN ' . $names . $join;
