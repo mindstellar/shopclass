@@ -28,10 +28,13 @@ $shape = static fn (): string => (string) preg_replace('/ AUTO_INCREMENT=\d+/', 
 
 seed_locale($admin, 'el_GR', 'Greek');
 $fresh = $shape();
-$admin->query("ALTER TABLE $table DROP COLUMN s_pack_name");
+$city = DB_TABLE_PREFIX . 't_city';
+$admin->query("ALTER TABLE $city DROP INDEX idx_country_name");
+$admin->query("ALTER TABLE $table DROP INDEX idx_locale_places, DROP COLUMN s_pack_name");
 $admin->query("INSERT INTO $table (e_place_type, s_place_id, fk_c_locale_code, s_name) VALUES ('country', 'gr', 'el_GR', 'Hellas')");
 
 $mig->up($conn);
+pin('city paging index installed', 2, $admin->query("SHOW INDEX FROM $city WHERE Key_name='idx_country_name'")->num_rows);
 pin('an upgraded table is the same as a new one', $fresh, $shape());
 pin('a name saved before counts as typed by an admin', null, $admin->query("SELECT s_pack_name FROM $table")->fetch_row()[0]);
 $mig->up($conn);

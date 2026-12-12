@@ -33,5 +33,18 @@ return new class () implements MigrationInterface {
         if ($found === null) {
             $conn->execute('ALTER TABLE ' . $table . ' ADD COLUMN s_pack_name VARCHAR(100) NULL');
         }
+        if ($conn->selectOne(
+            'SELECT 1 FROM information_schema.STATISTICS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = ? AND INDEX_NAME = ?',
+            [$table, 'idx_locale_places']
+        ) === null) {
+            $conn->execute('ALTER TABLE ' . $table . ' ADD INDEX idx_locale_places (e_place_type, fk_c_locale_code, s_name, s_place_id, s_pack_name)');
+        }
+        $city = DB_TABLE_PREFIX . 't_city';
+        if ($conn->selectOne(
+            'SELECT 1 FROM information_schema.STATISTICS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = ? AND INDEX_NAME = ?',
+            [$city, 'idx_country_name']
+        ) === null) {
+            $conn->execute('ALTER TABLE ' . $city . ' ADD INDEX idx_country_name (fk_c_country_code, s_name)');
+        }
     }
 };

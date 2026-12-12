@@ -35,6 +35,20 @@ Column names follow a typed prefix: `i_` integer, `s_` string, `d_` decimal,
 `fk_i_category_id` is a foreign key to a category id. See
 [coding style](/docs/developers/coding-style/).
 
+## Editing place names
+
+Use `mindstellar\location\LocationNameQuery::page()` on a query instance to
+list countries, regions or cities in one language. It returns up to 50
+rows. Pass the returned `next` or `previous` cursor with the same filters.
+Prefix search lists stored names first, then matches in the displayed
+names without duplicates. The `changed` filter selects local edits.
+`changes($locale)` yields those edits across all three types.
+
+Pass the local place ID and locale to `LocationService::saveName()` or
+`resetName()` on a service instance. Reset restores the catalog spelling
+or removes the translation when none exists. It refuses a name already
+displayed by an active sibling. Neither operation changes the slug.
+
 ## Generating a diagram
 
 The authoritative schema is

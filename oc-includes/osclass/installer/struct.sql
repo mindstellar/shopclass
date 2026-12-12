@@ -101,6 +101,7 @@ CREATE TABLE /*TABLE_PREFIX*/t_city (
         INDEX idx_s_name (s_name),
         INDEX idx_s_slug (s_slug),
         INDEX idx_region_name (fk_i_region_id, s_name),
+        INDEX idx_country_name (fk_c_country_code, s_name),
         -- See t_region: unique per country, so two countries may legitimately carry
         -- the same upstream id without one import overwriting the other's rows.
         UNIQUE KEY uq_city_source (fk_c_country_code, i_source_id),
@@ -128,6 +129,8 @@ CREATE TABLE /*TABLE_PREFIX*/t_location_name (
 
         PRIMARY KEY (e_place_type, s_place_id, fk_c_locale_code),
         INDEX idx_type_name (e_place_type, s_name),
+        INDEX fk_c_locale_code (fk_c_locale_code),
+        INDEX idx_locale_places (e_place_type, fk_c_locale_code, s_name, s_place_id, s_pack_name),
         FOREIGN KEY (fk_c_locale_code) REFERENCES /*TABLE_PREFIX*/t_locale (pk_c_code) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARACTER SET 'utf8mb4' COLLATE 'utf8mb4_general_ci';
 

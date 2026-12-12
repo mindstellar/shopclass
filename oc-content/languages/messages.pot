@@ -595,6 +595,10 @@ msgstr ""
 msgid "An upgrade is running. Try again when it has finished."
 msgstr ""
 
+#: oc-includes/classes/location/LocationService.php
+msgid "Another place in this list already shows that name."
+msgstr ""
+
 #: oc-includes/osclass/gui/billing/guest-order-content.php
 msgid "Anyone with the link to this page can see this order. Do not share it."
 msgstr ""

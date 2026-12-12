@@ -20,13 +20,16 @@ require_once __DIR__ . '/../../lib/boot.php';
 require_once __DIR__ . '/../../lib/scratchdb.php';
 require_once __DIR__ . '/../../lib/harness.php';
 
+use mindstellar\exception\RefusedException;
 use mindstellar\location\LocationCatalog;
 use mindstellar\location\LocationImporter;
 use mindstellar\location\LocationImportJob;
 use mindstellar\location\LocationNameImporter;
+use mindstellar\location\LocationNameQuery;
 use mindstellar\location\LocationNamesJob;
 use mindstellar\location\LocationNamesRun;
 use mindstellar\location\LocationNameStore;
+use mindstellar\location\LocationService;
 
 $admin = scratchdb_session('osc_models_location_name_packs');
 $p     = DB_TABLE_PREFIX;
@@ -197,6 +200,44 @@ $small = harness_query_count(static fn () => (new LocationNameImporter(true))->i
 $large = harness_query_count(static fn () => (new LocationNameImporter(true))->import($file(array_slice($many, 0, 400)), 'GR', 'el_GR'));
 pin('the number of queries does not grow with the rows', $small, $large);
 
+harness_section('editing and exporting place names');
+$editor = new LocationService();
+$query = new LocationNameQuery();
+$page = $query->page('el_GR', 'city', 'GR', 'Village');
+pin('fifty per page', 50, count($page['rows']));
+$next = $query->page('el_GR', 'city', 'GR', 'Village', false, $page['next']);
+pin('pages do not overlap', [], array_intersect(array_column($page['rows'], 'id'), array_column($next['rows'], 'id')));
+pin('previous retraces next', $page, $query->page('el_GR', 'city', 'GR', 'Village', false, $next['previous']));
+pin('search the shown spelling', 50, count($query->page('el_GR', 'city', '', 'Χωριό')['rows']));
+pin('scope to the country', [], $query->page('el_GR', 'city', 'CY', 'Χωριό')['rows']);
+pin('country and source id identify a city', 'athens', $query->source('city', 'GR', 1, 'el_GR')['slug']);
+pin('legacy cities use the region country', $piraeus, (int) $query->page('el_GR', 'city', 'GR', 'Pireas')['rows'][0]['id']);
+pin('region search', 'Attica', $query->page('el_GR', 'region', 'GR', 'Αττ')['rows'][0]['stored']);
+$editor->saveName('country', 'gr', 'el_GR', 'Hellas');
+pin('find the country by the name shown', 'Hellas', $query->page('el_GR', 'country', '', 'Hell')['rows'][0]['name']);
+$editor->resetName('country', 'GR', 'el_GR');
+pin('reset with no catalog removes the name', null, $query->place('country', 'GR', 'el_GR')['name']);
+$editor->saveName('city', $athens, 'el_GR', 'Αθηναι');
+pin('an accent changes a name', 1, count($query->page('el_GR', 'city', 'GR', 'Athens', true)['rows']));
+$editor->saveName('city', $own, 'el_GR', 'Αθήναι');
+foreach ([
+    'refuse a reset to a sibling name' => fn () => $editor->resetName('city', $athens, 'el_GR'),
+    'check the language' => fn () => $editor->saveName('city', $athens, 'de_DE', 'Test'),
+    'check the length' => fn () => $editor->saveName('city', $athens, 'el_GR', str_repeat('Χ', 101)),
+] as $label => $attempt) {
+    try {
+        $attempt();
+        check($label, false);
+    } catch (RefusedException $e) {
+        check($label, $e->getMessage() !== '');
+    }
+}
+pin('refusal keeps the override', 'Αθηναι', $el($athens));
+$editor->resetName('city', $own, 'el_GR');
+$editor->resetName('city', $athens, 'el_GR');
+pin('reset restores the catalog spelling', 'Αθήναι', $el($athens));
+pin('reset excluded from export', [], array_filter(iterator_to_array($query->changes('el_GR')), static fn ($r) => $r['slug'] === 'athens'));
+
 harness_section('the job and the run');
 $manifest = array('version' => 'x', 'license' => '', 'countries' => array(), 'names' => array('el' => array('file' => 'names/el.json', 'sha' => '')));
 $web      = sys_get_temp_dir() . '/loc-names-web-' . getmypid();
@@ -273,6 +314,27 @@ $admin->query("DELETE FROM {$p}t_location_name WHERE CAST(s_name AS BINARY) = CA
 $import()->start($entry);
 for ($i = 0; $i < 30 && !($step = $import()->step('GR'))['done']; $i++);
 check('an import still works when the names cannot be reached', $step['ok'] && $step['done'], json_encode($step));
+
+harness_section('paging across stored and translated matches');
+$expected = [];
+for ($i = 0; $i < 65; $i++) {
+    $id = $city($attica, ($i < 48 ? 'Test' : 'Other') . " $i", null, "test-$i");
+    $store->set('city', $id, 'el_GR', "Test edit $i");
+    $expected[] = $id;
+}
+$first = $query->page('el_GR', 'city', 'GR', 'Test', true);
+$last = $query->page('el_GR', 'city', 'GR', 'Test', true, $first['next']);
+pin('stored matches precede the translated ones', [48, 2], array_values(array_count_values(array_column($first['rows'], 'phase'))));
+pin('no duplicate matches', [15, ''], [count($last['rows']), $last['next']]);
+pin('previous crosses back to the stored matches', $first, $query->page('el_GR', 'city', 'GR', 'Test', true, $last['previous']));
+$exported = [];
+foreach ($query->changes('el_GR') as $row) {
+    if ($row['type'] === 'city' && str_starts_with($row['name'], 'Test edit ')) {
+        $exported[] = (int) $row['id'];
+    }
+}
+sort($exported);
+pin('export walks all pages of edits once', $expected, $exported);
 
 array_map('unlink', $files);
 array_map('unlink', array($web . '/names/el/GR.ndjson', $web . '/manifest.json'));
