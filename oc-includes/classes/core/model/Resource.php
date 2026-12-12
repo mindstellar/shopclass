@@ -11,6 +11,7 @@
 namespace mindstellar\model;
 
 use mindstellar\base\Model;
+use mindstellar\cache\CacheManager;
 use Throwable;
 
 /**
@@ -124,7 +125,9 @@ class Resource extends Model
             ->orderBy('pk_i_id', 'ASC')
             ->get();
 
-        osc_cache_set($key, $rows, OSC_CACHE_TTL);
+        if (CacheManager::mayStore()) {
+            osc_cache_set($key, $rows, OSC_CACHE_TTL);
+        }
 
         return $rows;
     }
@@ -378,7 +381,7 @@ class Resource extends Model
      */
     public function primeOwnerCache(string $ownerType, array $ownerIds): void
     {
-        if (!self::isValidOwnerType($ownerType)) {
+        if (!self::isValidOwnerType($ownerType) || !CacheManager::mayStore()) {
             return;
         }
 

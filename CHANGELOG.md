@@ -2,6 +2,13 @@
 
 Older releases are archived in [ChangelogHistory.txt](ChangelogHistory.txt).
 
+## Shopclass 7.1.9
+
+A change rolled back by the database is no longer served from a shared cache.
+
+### Fixed
+- With a shared object cache, a change rolled back by the database (such as a custom field group) is no longer served from the cache.
+
 ## Shopclass 7.1.8
 
 The admin hears about edits held for approval, and e-mail works with a blank SMTP port.
