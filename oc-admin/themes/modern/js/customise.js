@@ -12,6 +12,7 @@
  * plain text reach the preview frame at once by postMessage, and anything else reloads the
  * frame once the draft is saved.
  */
+/* global osc */
 (function () {
     'use strict';
 
@@ -276,6 +277,22 @@
         renderList({ref: ref, act: act});
         structural();
     }
+
+    // The list element stays; renderList only refills it, so the one binding lasts.
+    osc.sortable(list, {
+        handle: '.cz-grip',
+        draggable: '.cz-row',
+        onEnd: function (e) {
+            if (e.oldIndex === e.newIndex) {
+                return;
+            }
+            var all = current();
+            var row = all.splice(e.oldIndex, 1)[0];
+            all.splice(e.newIndex, 0, row);
+            renderList({ref: row.ref, act: 'grip'});
+            structural();
+        }
+    });
 
     list.addEventListener('click', function (e) {
         var btn = e.target.closest('[data-act]');
