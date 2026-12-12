@@ -26,6 +26,9 @@ class Plugins
     private static $enabled;
     /** @var list<array{0:string,1:string}> */
     private static array $owners = array();
+
+    private static bool $loaded = false;
+
     /** @var array<string,array<int,array<int|string,array{0:string,1:string}>>> */
     private static array $hookOwners = array();
 
@@ -600,6 +603,15 @@ class Plugins
                 }
             }
         }
+        self::$loaded = true;
+    }
+
+    /**
+     * Whether the active plugins have been loaded in this request.
+     */
+    public static function loaded(): bool
+    {
+        return self::$loaded;
     }
 
     /**

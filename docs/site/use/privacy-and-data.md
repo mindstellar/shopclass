@@ -15,7 +15,7 @@ which has always existed, and **export**, added in **6.2.0**.
 
 A signed-in user follows the link on their account page and receives everything
 the site holds about them as **JSON**: profile, listings, comments, saved
-searches, orders, credit history and any e-mail change still waiting for confirmation.
+searches, orders, credit history, the roles they hold and any e-mail change still waiting for confirmation.
 Data a plugin keeps is included only if that plugin supports the export.
 
 Two details worth knowing:
@@ -47,6 +47,8 @@ That map is the honest answer when somebody asks what you hold about them.
 Browsers a user turned notifications on for are exported as `push_subscriptions` (the browser type and when it was last seen, not the push address) and deleted with the account.
 
 Saved delivery addresses are exported as `addresses` and deleted with the account.
+
+The roles a user holds are exported and deleted with the account.
 
 A guest order keeps the typed e-mail, name and phone in the order's data, and an index from the e-mail to the guest's order ids in the key-value store. There is no erase tool for a guest yet; once the guest makes an account, those orders join it and come with its export.
 

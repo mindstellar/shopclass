@@ -23,7 +23,7 @@ New core code calls the services and models under `mindstellar\` instead; see
 
 <!-- generated:helpers -->
 
-Core defines 1321 helpers, 29 of them deprecated. Generated from the source; do not edit by hand.
+Core defines 1323 helpers, 29 of them deprecated. Generated from the source; do not edit by hand.
 
 ### alerts (1)
 
@@ -1399,7 +1399,7 @@ Core defines 1321 helpers, 29 of them deprecated. Generated from the source; do 
 | `osc_unregister_script($id)` | Remove script from the queue, so it will not be loaded |
 | `osc_unregister_style($id)` | Remove style from the queue, so it will not be loaded |
 
-### hUsers (81)
+### hUsers (83)
 
 `oc-includes/osclass/helpers/hUsers.php`
 
@@ -1446,6 +1446,7 @@ Core defines 1321 helpers, 29 of them deprecated. Generated from the source; do 
 | `osc_prepare_user_info()` | Gets next user in users array |
 | `osc_push_enabled()` | Whether browser notifications for new messages are on: the switch, messaging, and a site address browsers accept for push (https://, or localhost while testing). |
 | `osc_push_public_key()` | The site's push key (base64url) for the browser to subscribe with; '' while push is off. |
+| `osc_register_user_role(string $id, array $spec)` | Register a user role. Call it inside a `register_user_roles` hook; anywhere else it does nothing. `$spec` keys: `label` and `about` (a string or a closure that gives one), `plugin` (shown as "From &lt;plugin&gt;") and `public` (bool, whether the API shows the role to everyone). |
 | `osc_reset_users()` | Rewinds the user loop, so osc_prepare_user_info() can be read again. |
 | `osc_resolve_web_user()` | Resolve the current front-end user for this request, or null. |
 | `osc_run_web_user_identity()` | Resolve front-end identity early in the bootstrap so the historical Session::_get('userId') readers see a cookie-authenticated user even before any osc_is_web_user_logged_in() call. No-op — and no session, no DB query — for an anonymous, cookieless visitor, which keeps such requests cacheable. |
@@ -1466,6 +1467,7 @@ Core defines 1321 helpers, 29 of them deprecated. Generated from the source; do 
 | `osc_user_country()` | Gets country of current user |
 | `osc_user_email()` | Gets email of current user |
 | `osc_user_field($field, $locale = '')` | Gets a specific field from current user |
+| `osc_user_has_role(string $role, ?int $userId = null)` | Whether a user holds a role: a plugin has registered it, an admin gave it, and the account is confirmed and not blocked. |
 | `osc_user_id()` | Gets id of current user |
 | `osc_user_info($locale = '')` | Gets description/information of current user |
 | `osc_user_is_company()` | Gets type (company/user) of current user |

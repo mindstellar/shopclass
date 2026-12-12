@@ -164,6 +164,21 @@ account, enable or disable one, edit its details, or add a user yourself.
 - **Send browser notifications for new messages**: each user then turns them
   on per browser from their messages page. The site must use HTTPS.
 
+### Roles
+
+A plugin can add roles, such as teacher. The Roles section, the filter and the badges appear only once a plugin
+has added a role.
+
+- To give a role, open the user (**Users → Edit**), tick it under **Roles** and save. Untick it to take it away.
+  Only a full admin can do this, not a moderator. A change works on the user's next page load, and only while the
+  account is active and not blocked.
+- The **Users** list has a role filter (any role, one role, or no role) and shows a badge for each role a user holds.
+- **Users → Settings → Roles** lists each role, who added it and how many users hold it. Each role also has a
+  "how users get it" choice: only the admin, users ask and the admin approves, or open to everyone. For now only
+  the first has any effect: users cannot yet ask for or take a role themselves.
+- If a plugin is turned off, its roles give nothing and are marked "plugin is off" on the user's page. They come
+  back when the plugin does. Untick one there to remove it for good.
+
 ### Ban rules
 
 **Users → Ban rules** blocks registrations and posts matching a pattern: an

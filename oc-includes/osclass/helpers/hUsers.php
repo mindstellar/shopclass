@@ -1477,3 +1477,36 @@ Plugins::addHook('user_menu_filter', 'osc_shopper_user_menu', 20);
 // The sign-in and register forms carry the page to return to.
 Plugins::addHook('user_login_form', 'osc_login_return_field');
 Plugins::addHook('user_register_form', 'osc_login_return_field');
+
+/**
+ * Register a user role. Call it inside a `register_user_roles` hook; anywhere else it does nothing.
+ * `$spec` keys: `label` and `about` (a string or a closure that gives one), `plugin` (shown as "From <plugin>")
+ * and `public` (bool, whether the API shows the role to everyone).
+ *
+ * @param string              $id   2 to 32 lowercase letters, digits or underscores, starting with a letter.
+ * @param array<string,mixed> $spec
+ *
+ * @return void
+ */
+function osc_register_user_role(string $id, array $spec): void
+{
+    \mindstellar\container\Container::root()->get(\mindstellar\user\role\UserRoles::class)->register($id, $spec);
+}
+
+/**
+ * Whether a user holds a role: a plugin has registered it, an admin gave it, and the account is confirmed and
+ * not blocked.
+ *
+ * @param string   $role   The role id, as the plugin registered it.
+ * @param int|null $userId The user; null is the signed-in user, and false when nobody is signed in.
+ *
+ * @return bool
+ */
+function osc_user_has_role(string $role, ?int $userId = null): bool
+{
+    if ($userId === null) {
+        $userId = osc_is_web_user_logged_in() ? (int) osc_logged_user_id() : 0;
+    }
+
+    return $userId > 0 && \mindstellar\container\Container::root()->get(\mindstellar\user\role\RolePolicy::class)->holds($userId, $role);
+}

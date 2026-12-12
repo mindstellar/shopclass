@@ -444,6 +444,12 @@ final class Schema
             ], ['country', 'region', 'city']),
             'listings_count' => ['type' => 'integer'],
             'registered_at'  => self::time(),
+            'roles'          => [
+                'type'        => 'array',
+                'items'       => ['type' => 'string'],
+                'readOnly'    => true,
+                'description' => 'Ids of the roles the user holds, such as teacher; [] when none. Only held roles, whether or not the account is active; a role asked for or refused is never listed. The public sees only roles a plugin marks public. Set only by an admin on the site.',
+            ],
             'email'          => $private('string'),
             'phone_land'     => $private('string'),
             'phone_mobile'   => $private('string'),

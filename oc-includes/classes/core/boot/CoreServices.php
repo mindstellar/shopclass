@@ -88,6 +88,13 @@ use mindstellar\push\PushSubscriptions;
 use mindstellar\push\Vapid;
 use mindstellar\push\WebPushSender;
 use mindstellar\security\AddressGuard;
+use mindstellar\user\role\event\RolesCollecting;
+use mindstellar\user\role\RolePolicy;
+use mindstellar\user\role\RoleService;
+use mindstellar\user\role\RoleSettings;
+use mindstellar\user\role\UserRoles;
+use mindstellar\user\role\UserRoleStore;
+use mindstellar\user\UserQuery;
 use mindstellar\utility\Clock;
 use mindstellar\utility\SystemClock;
 use mindstellar\widgets\event\CustomiserPublished;
@@ -214,6 +221,7 @@ final class CoreServices
         'variant_stock_changed' => VariantStockChanged::class,
         'customiser_published' => CustomiserPublished::class,
         'translation_load_after' => TranslationLoaded::class,
+        'register_user_roles' => RolesCollecting::class,
     ];
 
     private function __construct()
@@ -234,6 +242,7 @@ final class CoreServices
         $c->set(GoodsCheckout::class, static fn (Container $c): GoodsCheckout => new GoodsCheckout($c->get(CartPricer::class), $c->get(DispatcherInterface::class)));
         $c->set(CoreEmails::class, static fn (Container $c): CoreEmails => new CoreEmails($c->get(DispatcherInterface::class)));
         $c->set(Clock::class, static fn (): Clock => new SystemClock());
+        self::registerRoles($c);
         $c->set(LocationNameStore::class, static fn (): LocationNameStore => new LocationNameStore());
         $c->set(LocationNames::class, static fn (Container $c): LocationNames => new LocationNames($c->get(LocationNameStore::class)));
         $c->set(MessageStore::class, static fn (): MessageStore => new MessageStore());
@@ -305,6 +314,25 @@ final class CoreServices
         $events->listen(ReturnRequested::class, [ReviewQueue::class, 'onReturnRequested']);
         $events->listen(ReturnDecided::class, [ReviewQueue::class, 'onReturnDecided']);
         $bridge->claim(self::EVENT_HOOKS);
+    }
+
+    /**
+     * The role registry and the services that read it. A test that swaps the registry calls this again.
+     */
+    public static function registerRoles(Container $c): void
+    {
+        $c->set(UserRoles::class, static fn (Container $c): UserRoles => new UserRoles($c->get(DispatcherInterface::class)));
+        $c->set(UserRoleStore::class, static fn (): UserRoleStore => new UserRoleStore());
+        $c->set(RolePolicy::class, static fn (Container $c): RolePolicy => new RolePolicy($c->get(UserRoles::class), $c->get(UserRoleStore::class)));
+        $c->set(RoleService::class, static fn (Container $c): RoleService => new RoleService(
+            $c->get(UserRoles::class),
+            $c->get(UserRoleStore::class),
+            $c->get(RolePolicy::class),
+            $c->get(DispatcherInterface::class),
+            $c->get(Clock::class),
+            new UserQuery()
+        ));
+        $c->set(RoleSettings::class, static fn (Container $c): RoleSettings => new RoleSettings($c->get(UserRoles::class)));
     }
 
     /**

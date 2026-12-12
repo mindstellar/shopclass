@@ -833,6 +833,12 @@ msgstr[1] ""
 msgid "%d unsaved changes"
 msgstr ""
 
+#: oc-includes/classes/admin/form/UserSettingsScreen.php
+msgid "%d user holds it"
+msgid_plural "%d users hold it"
+msgstr[0] ""
+msgstr[1] ""
+
 #: oc-includes/classes/admin/DatabaseTools.php
 msgid ""
 "%d values of the newest listings are missing from it, likely written to the "
@@ -1717,6 +1723,10 @@ msgstr ""
 
 #: oc-includes/classes/billing/ReturnPolicy.php
 msgid "A return for this order is already open."
+msgstr ""
+
+#: oc-admin/themes/modern/users/frm.php
+msgid "A role gives this user extra things to do, such as posting courses."
 msgstr ""
 
 #: oc-admin/themes/modern/items/frm.php
@@ -2840,6 +2850,10 @@ msgstr ""
 msgid "Any region"
 msgstr ""
 
+#: oc-admin/themes/modern/users/index.php
+msgid "Any role"
+msgstr ""
+
 #: oc-admin/themes/modern/items/index.php
 msgid "Any seller"
 msgstr ""
@@ -2858,6 +2872,10 @@ msgstr ""
 
 #: oc-includes/classes/admin/form/UserSettingsScreen.php
 msgid "Anyone can register"
+msgstr ""
+
+#: oc-includes/classes/admin/form/UserSettingsScreen.php
+msgid "Anyone can take it at sign-up or in My account, with no check."
 msgstr ""
 
 #: oc-includes/classes/admin/form/ApiSettingsScreen.php
@@ -7570,6 +7588,10 @@ msgstr ""
 msgid "From"
 msgstr ""
 
+#: oc-includes/classes/admin/form/UserSettingsScreen.php
+msgid "From %s"
+msgstr ""
+
 #: oc-includes/classes/backup/Manifest.php
 msgid "From Shopclass %s. Updates run after the restore."
 msgstr ""
@@ -8118,6 +8140,10 @@ msgstr ""
 
 #: oc-includes/classes/admin/SystemChecks.php
 msgid "How to set up cron"
+msgstr ""
+
+#: oc-includes/classes/admin/form/UserSettingsScreen.php
+msgid "How users get it"
 msgstr ""
 
 #: oc-includes/osclass/installer/data/fields-classifieds.php
@@ -8878,6 +8904,12 @@ msgstr ""
 
 #: oc-includes/classes/admin/SystemChecks.php
 msgid "Keeps data between requests"
+msgstr ""
+
+#: oc-admin/themes/modern/users/frm.php
+msgid ""
+"Kept for when the plugin is turned on again. It gives nothing while the "
+"plugin is off. Untick to remove it."
 msgstr ""
 
 #: oc-admin/themes/modern/settings/locations/preview.php
@@ -11368,6 +11400,14 @@ msgstr ""
 msgid "No payment methods installed"
 msgstr ""
 
+#: oc-includes/classes/admin/form/UserSettingsScreen.php
+msgid "No plugin has added a role yet."
+msgstr ""
+
+#: oc-includes/classes/user/role/RoleService.php
+msgid "No plugin has added this role."
+msgstr ""
+
 #: oc-admin/themes/modern/plugins/index.php
 msgid "No plugins installed"
 msgstr ""
@@ -11431,6 +11471,10 @@ msgstr ""
 msgid "No returns yet"
 msgstr ""
 
+#: oc-admin/themes/modern/users/index.php
+msgid "No role"
+msgstr ""
+
 #: oc-includes/classes/admin/ui/PhotoGrid.php
 msgid "No room for more photos."
 msgstr ""
@@ -11479,6 +11523,10 @@ msgstr ""
 
 #: oc-includes/classes/admin/ajax/UpdateAjax.php
 msgid "No update available"
+msgstr ""
+
+#: oc-includes/classes/admin/form/UserSettingsScreen.php
+msgid "No user holds it yet"
 msgstr ""
 
 #: oc-admin/themes/modern/users/index.php
@@ -12094,6 +12142,10 @@ msgid ""
 "Only %s of disk space is left. Uploads and backups fail when it runs out."
 msgstr ""
 
+#: oc-includes/classes/user/role/RoleService.php
+msgid "Only a full admin can give or take roles."
+msgstr ""
+
 #: oc-includes/classes/billing/Billing.php
 msgid "Only a paid order can be refunded"
 msgstr ""
@@ -12165,6 +12217,10 @@ msgid ""
 "files in it, and it brings back the admin passwords and keys it holds."
 msgstr ""
 
+#: oc-includes/classes/admin/form/UserSettingsScreen.php
+msgid "Only the admin gives it"
+msgstr ""
+
 #: oc-admin/themes/modern/settings/locations.php
 #: oc-admin/themes/modern/settings/locations/list.php
 msgid "Only the first %s are shown. Type more of the name to narrow it."
@@ -12172,6 +12228,10 @@ msgstr ""
 
 #: oc-includes/classes/billing/Returns.php
 msgid "Only the units of this return can be refunded with it"
+msgstr ""
+
+#: oc-includes/classes/admin/form/UserSettingsScreen.php
+msgid "Only you give it, on the user's edit page."
 msgstr ""
 
 #: oc-includes/classes/admin/form/MediaSettingsScreen.php
@@ -12217,6 +12277,10 @@ msgstr ""
 
 #: oc-admin/themes/modern/tools/backup.php
 msgid "Open the site again"
+msgstr ""
+
+#: oc-includes/classes/admin/form/UserSettingsScreen.php
+msgid "Open to everyone"
 msgstr ""
 
 #: oc-includes/classes/admin/form/BillingSettingsScreen.php
@@ -13099,6 +13163,10 @@ msgstr ""
 #: oc-includes/classes/admin/SystemChecks.php
 #: oc-includes/osclass/classes/AdminMenu.php
 msgid "Plugins"
+msgstr ""
+
+#: oc-includes/classes/admin/form/UserSettingsScreen.php
+msgid "Plugins add roles. Choose how users get each one."
 msgstr ""
 
 #: oc-admin/themes/modern/plugins/index.php
@@ -14472,6 +14540,19 @@ msgstr ""
 
 #: oc-includes/osclass/installer/data/categories-classifieds.php
 msgid "Rideshare & Travel"
+msgstr ""
+
+#: oc-admin/themes/modern/users/index.php
+msgid "Role"
+msgstr ""
+
+#: oc-admin/themes/modern/users/frm.php
+#: oc-includes/classes/admin/form/UserSettingsScreen.php
+msgid "Roles"
+msgstr ""
+
+#: oc-admin/themes/modern/users/frm.php
+msgid "Roles work only once the account is active and not blocked."
 msgstr ""
 
 #: oc-includes/classes/market/Installer.php
@@ -17813,6 +17894,10 @@ msgid ""
 "The user connected, but isn't allowed to write to this database. Grant it "
 msgstr ""
 
+#: oc-includes/classes/user/role/RoleService.php
+msgid "The user was not found."
+msgstr ""
+
 #: oc-admin/themes/modern/users/frm.php
 msgid "The username is NOT available"
 msgstr ""
@@ -19087,6 +19172,10 @@ msgstr ""
 msgid "Unsubscribe link."
 msgstr ""
 
+#: oc-admin/themes/modern/users/frm.php
+msgid "Untick to take a role away. It works on their next page load."
+msgstr ""
+
 #: oc-admin/themes/modern/appearance/widgets.php
 msgid "Unused: %s"
 msgstr ""
@@ -19569,6 +19658,16 @@ msgstr ""
 #: oc-includes/osclass/classes/AdminMenu.php
 #: oc-includes/osclass/classes/controller/admin/CAdminMedia.php
 msgid "Users"
+msgstr ""
+
+#: oc-includes/classes/admin/form/UserSettingsScreen.php
+msgid ""
+"Users ask at sign-up or in My account. You approve or refuse in Users → "
+"Requests."
+msgstr ""
+
+#: oc-includes/classes/admin/form/UserSettingsScreen.php
+msgid "Users ask, admin approves"
 msgstr ""
 
 #: oc-includes/classes/admin/form/UserSettingsScreen.php
@@ -21239,6 +21338,10 @@ msgstr ""
 
 #: oc-includes/classes/admin/SystemChecks.php
 msgid "php.ini"
+msgstr ""
+
+#: oc-admin/themes/modern/users/frm.php
+msgid "plugin is off"
 msgstr ""
 
 #: oc-admin/themes/modern/parts/market.php

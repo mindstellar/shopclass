@@ -13,6 +13,10 @@ declare(strict_types=1);
 namespace mindstellar\admin\form;
 
 use mindstellar\base\SettingsScreen;
+use mindstellar\container\Container;
+use mindstellar\user\role\RoleSettings;
+use mindstellar\user\role\UserRoles;
+use mindstellar\user\role\UserRoleStore;
 
 /**
  * The user settings screen (Users > Settings).
@@ -26,6 +30,9 @@ final class UserSettingsScreen extends SettingsScreen
     protected static function declareFields(): void
     {
         CoreSettings::page(self::PAGE_ID, __('User Settings'))
+            ->onAfterSave(static function () {
+                self::saveRoleModes();
+            })
             ->group(__('User Settings'))
             ->custom('settings_row_open', static function () {
                 osc_admin_form_row_open(__('Settings'));
@@ -66,7 +73,78 @@ final class UserSettingsScreen extends SettingsScreen
                         explode(',', (string)$value)
                     ));
                 })
+            ->group(__('Roles'))
+            ->custom('role_modes', static function () {
+                self::roleRows();
+            })
+                ->set('row', false)
             ->register();
+    }
+
+    /**
+     * Store the mode picked for each role. A moderator saves nothing.
+     */
+    private static function saveRoleModes(): void
+    {
+        if (osc_is_moderator()) {
+            return;
+        }
+        $posted = \Params::getParamArray('role_mode');
+        Container::root()->get(RoleSettings::class)->save(array_map('strval', array_filter($posted, 'is_scalar')));
+    }
+
+    /**
+     * One row per registered role: the mode, how many users hold it, and a line saying what the mode means.
+     */
+    private static function roleRows(): void
+    {
+        $c     = Container::root();
+        $roles = $c->get(UserRoles::class);
+        if (!$roles->any()) {
+            echo '<p class="help-box">' . osc_esc_html(__('No plugin has added a role yet.')) . '</p>';
+
+            return;
+        }
+        $settings = $c->get(RoleSettings::class);
+        $counts   = $c->get(UserRoleStore::class)->counts();
+        $labels   = array(
+            RoleSettings::ADMIN => __('Only the admin gives it'),
+            RoleSettings::ASK   => __('Users ask, admin approves'),
+            RoleSettings::OPEN  => __('Open to everyone'),
+        );
+        $help = array(
+            RoleSettings::ADMIN => __("Only you give it, on the user's edit page."),
+            RoleSettings::ASK   => __('Users ask at sign-up or in My account. You approve or refuse in Users → Requests.'),
+            RoleSettings::OPEN  => __('Anyone can take it at sign-up or in My account, with no check.'),
+        );
+
+        echo '<p class="help-box" style="margin-block-end:.75rem">'
+            . osc_esc_html(__('Plugins add roles. Choose how users get each one.')) . '</p>';
+        foreach ($roles->all() as $role) {
+            $id      = osc_esc_html($role->id);
+            $mode    = $settings->mode($role->id);
+            $held    = $counts[$role->id] ?? 0;
+            $options = '';
+            $lines   = '';
+            foreach ($labels as $value => $text) {
+                $options .= '<option value="' . $value . '"' . ($value === $mode ? ' selected' : '') . '>' . osc_esc_html($text) . '</option>';
+                $lines   .= '<div class="help-box osc-role-help" data-mode="' . $value . '"' . ($value === $mode ? '' : ' hidden') . '>'
+                    . osc_esc_html($help[$value]) . '</div>';
+            }
+            if ($held > 0) {
+                $count = '<a href="' . osc_esc_html(osc_admin_base_url(true) . '?page=users&role=' . rawurlencode($role->id)) . '">'
+                    . osc_esc_html(sprintf(_n('%d user holds it', '%d users hold it', $held), $held)) . '</a>';
+            } else {
+                $count = osc_esc_html(__('No user holds it yet'));
+            }
+            echo '<div class="form-row osc-role-row"><div class="form-label"><label for="mode_' . $id . '">'
+                . osc_esc_html($role->label())
+                . ($role->plugin !== '' ? '<small>' . osc_esc_html(sprintf(__('From %s'), $role->plugin)) . '</small>' : '')
+                . '</label></div><div class="form-controls"><label class="visually-hidden" for="mode_' . $id . '">'
+                . osc_esc_html(__('How users get it')) . '</label><select id="mode_' . $id . '" name="role_mode[' . $id
+                . ']" class="form-select form-select-sm" data-osc-role-mode>' . $options . '</select><span class="osc-role-held">'
+                . $count . '</span>' . $lines . '</div></div>';
+        }
     }
 
     /**

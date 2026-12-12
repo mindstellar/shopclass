@@ -26,5 +26,16 @@ osc_admin_page(array(
 osc_current_admin_theme_path('parts/header.php'); ?>
 <?php osc_admin_body_open(array('id' => 'user-settings')); ?>
     <?php osc_admin_settings_form($form['id'], $form); ?>
+    <script>
+        document.querySelectorAll('[data-osc-role-mode]').forEach(function (select) {
+            function show() {
+                select.closest('.form-controls').querySelectorAll('.osc-role-help').forEach(function (line) {
+                    line.hidden = line.dataset.mode !== select.value;
+                });
+            }
+            select.addEventListener('change', show);
+            show();
+        });
+    </script>
 <?php osc_admin_body_close(); ?>
 <?php osc_current_admin_theme_path('parts/footer.php'); ?>

@@ -134,6 +134,12 @@ class PersonalData
                 'erase'    => self::ERASE_CASCADE,
                 'why'      => 'What their credits bought them.',
             ),
+            't_user_role' => array(
+                'user_key' => 'fk_i_user_id',
+                'export'   => true,
+                'erase'    => self::ERASE_CASCADE,
+                'why'      => 'The roles they hold.',
+            ),
             't_form_submission' => array(
                 'user_key' => 'fk_i_user_id',
                 'export'   => true,

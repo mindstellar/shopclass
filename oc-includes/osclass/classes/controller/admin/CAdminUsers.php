@@ -22,6 +22,7 @@ use mindstellar\admin\form\CoreSettings;
 use mindstellar\admin\form\UserSettingsScreen;
 use mindstellar\admin\ListPaging;
 use mindstellar\auth\Actor;
+use mindstellar\container\Container;
 use mindstellar\database\DbException;
 use mindstellar\exception\InvalidException;
 use mindstellar\exception\RefusedException;
@@ -29,6 +30,8 @@ use mindstellar\search\UserAlerts;
 use mindstellar\security\BanRuleStore;
 use mindstellar\user\AccountInput;
 use mindstellar\user\AccountService;
+use mindstellar\user\role\RolePolicy;
+use mindstellar\user\role\RoleService;
 
 /**
  * Class CAdminUsers
@@ -214,6 +217,7 @@ class CAdminUsers extends AdminSecBaseModel
 
         $this->_exportVariableToView('actions', $actions);
         $this->_exportVariableToView('userMoves', $this->userStateMoves($aUser));
+        $this->_exportVariableToView('userRoles', $this->userRoleView((int) $aUser['pk_i_id']));
 
         $this->_exportVariableToView('user', $aUser);
         $this->_exportVariableToView('countries', $aCountries);
@@ -239,15 +243,48 @@ class CAdminUsers extends AdminSecBaseModel
         // Admin edits any user; the avatar owner is the edited user's id.
         $this->handleAvatarUpload($userId);
 
+        // A post without the Roles section (a moderator's form, a plugin, an old tab) gives and takes nothing.
+        if (($success === 1 || $success === 2) && Params::getParamString('roles_shown') === '1' && !$this->isModerator()) {
+            $this->saveRoles($userId);
+        }
+
         if ($success === 1) {
             osc_add_flash_ok_message(_m('The user has been updated'), 'admin');
         } elseif ($success === 2) {
             osc_add_flash_ok_message(_m('The user has been updated and activated'), 'admin');
         } else {
-            osc_add_flash_error_message($success);
+            osc_add_flash_error_message($success, 'admin');
             $this->redirectTo(osc_admin_base_url(true) . '?page=users&action=edit&id=' . $userId);
         }
         $this->redirectTo(osc_admin_base_url(true) . '?page=users');
+    }
+
+    /**
+     * Make the user's held roles the ticked boxes; a refusal of the role service is a flash error.
+     */
+    private function saveRoles(int $userId): void
+    {
+        $ticked = array_values(array_filter(Params::getParamArray('roles'), 'is_string'));
+        try {
+            Container::root()->get(RoleService::class)->setHeld($userId, $ticked, $this->actor());
+        } catch (RefusedException $e) {
+            osc_add_flash_error_message($e->getMessage(), 'admin');
+        }
+    }
+
+    /**
+     * The editor's role badges and, for a full admin only, its tick boxes.
+     *
+     * @return array{badges:list<string>,choices:list<array{id:string,label:string,plugin:string,held:bool,off:bool}>}
+     */
+    private function userRoleView(int $userId): array
+    {
+        $view = Container::root()->get(RolePolicy::class)->forEditor($userId);
+        if ($this->isModerator()) {
+            $view['choices'] = array();
+        }
+
+        return $view;
     }
 
     /**

@@ -33,15 +33,8 @@ osc_admin_page(array(
     ),
 ));
 
-//customize Head
-/**
- * Emit the user list's script: autocomplete on the user filter fields.
- *
- * @return void
- */
-function customHead()
-{
-    ?>
+// Autocomplete on the user filter fields.
+osc_add_hook('admin_header', static function () { ?>
     <script type="text/javascript">
         document.addEventListener('DOMContentLoaded', function () {
             // users autocomplete
@@ -66,10 +59,7 @@ function customHead()
             });
         });
     </script>
-    <?php
-}
-
-osc_add_hook('admin_header', 'customHead', 10);
+<?php }, 10);
 
 $aData          = __get('aData');
 $aRawRows       = __get('aRawRows');
@@ -82,6 +72,21 @@ $sort      = in_array($sort, array_keys($columns), true) ? $sort : '';
 $direction = in_array($direction, array('asc', 'desc'), true) ? $direction : '';
 $rows        = $aData['aRows'];
 $withFilters = __get('withFilters');
+$roleList    = \mindstellar\container\Container::root()->get(\mindstellar\user\role\UserRoles::class);
+$roleFields  = array();
+if ($roleList->any()) {
+    $roleOptions         = $roleList->labels();
+    $roleOptions['none'] = __('No role');
+    $roleFields[]        = array(
+        'type'        => 'select',
+        'name'        => 'role',
+        'id'          => 'fRole',
+        'label'       => __('Role'),
+        'placeholder' => __('Any role'),
+        'options'     => $roleOptions,
+        'value'       => Params::getParamString('role'),
+    );
+}
 ?>
 <?php osc_current_admin_theme_path('parts/header.php'); ?>
     <?php osc_admin_body_open(array('class' => 'relative')); ?>
@@ -91,7 +96,7 @@ $withFilters = __get('withFilters');
                 'active'   => $withFilters,
                 'advanced' => '#display-filters',
                 'reset'    => osc_admin_base_url(true) . '?page=users',
-                'fields'   => array(
+                'fields'   => array_merge($roleFields, array(
                     array(
                         'type'        => 'search',
                         'name'        => 'user',
@@ -106,7 +111,7 @@ $withFilters = __get('withFilters');
                         'id'    => 'fUserId',
                         'value' => Params::getParam('userId'),
                     ),
-                ),
+                )),
                 'bulk'     => array(
                     'options' => __get('bulk_options'),
                     'form'    => 'datatablesForm',
@@ -148,6 +153,9 @@ osc_admin_pagination($aData);
                     <input type="hidden" name="iDisplayLength" value="<?php echo $iDisplayLength; ?>"/>
                     <input type="hidden" name="sort" value="<?php echo osc_esc_html($sort); ?>"/>
                     <input type="hidden" name="direction" value="<?php echo osc_esc_html($direction); ?>"/>
+                    <?php if ($roleFields !== array() && Params::getParamString('role') !== '') { ?>
+                        <input type="hidden" name="role" value="<?php echo osc_esc_html(Params::getParamString('role')); ?>"/>
+                    <?php } ?>
                     <div class="form-horizontal">
                         <div class="row row-cols-lg-2">
                             <div class="col-lg-6">

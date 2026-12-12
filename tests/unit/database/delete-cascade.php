@@ -387,6 +387,12 @@ seed_exec(
     'i',
     array($owner)
 );
+seed_exec(
+    $admin,
+    "INSERT INTO {$prefix}t_user_role (fk_i_user_id, s_role, s_state, dt_date) VALUES (?, 'teacher', 'held', NOW())",
+    'i',
+    array($owner)
+);
 // t_billing_ledger and t_billing_order carry no foreign key at all, and deliberately
 // nothing cleans them up either: the audit trail has to outlive the account it
 // describes (see struct.sql's own comment on t_billing_ledger), so a row still
@@ -418,6 +424,7 @@ pin('their form submissions went with them', 0, $rows('t_form_submission', "fk_i
 pin('and their submission id is gone', 0, $rows('t_form_submission', "pk_i_id = $ownerSubmission"));
 pin('their profile went with them', 0, $rows('t_user_description', "fk_i_user_id = $owner"));
 pin('their pending email change went with them', 0, $rows('t_key_value', "s_group = 'email_change' AND s_key = '$owner'"));
+pin('their roles went with them', 0, $rows('t_user_role', "fk_i_user_id = $owner"));
 pin('their wallet went with them', 0, $rows('t_billing_wallet', "fk_i_user_id = $owner"));
 pin('their entitlements went with them', 0, $rows('t_user_entitlement', "fk_i_user_id = $owner"));
 pin('their ledger history survives -- deliberately, it is the audit trail', 1, $rows('t_billing_ledger', "fk_i_user_id = $owner"));

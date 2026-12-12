@@ -412,11 +412,11 @@ class User extends DAO
 
             ItemComment::getInstance()->delete(array('fk_i_user_id' => $id));
 
-            // All three cascade, and stay listed for installs whose foreign keys were
+            // All four cascade, and stay listed for installs whose foreign keys were
             // never created. t_billing_ledger and t_billing_order are deliberately left
             // alone: the accounting record has to outlive the account, so neither has a
             // foreign key.
-            $dependents = array('t_user_description', 't_alerts', 't_form_submission');
+            $dependents = array('t_user_description', 't_alerts', 't_form_submission', 't_user_role');
 
             // The user's own t_resource rows (avatars) go in the same transaction; their
             // stored files are removed only after the outermost transaction commits.
@@ -633,6 +633,21 @@ class User extends DAO
         if (is_array($fields) && count($fields) > 0) {
             $clauses = array();
             foreach ($fields as $k => $v) {
+                // Role filters: users holding one role, or holding none of a list of roles.
+                if ($k === 'role' && is_string($v)) {
+                    [$sql, $values] = \mindstellar\user\role\UserRoleStore::heldClause($v);
+                    $clauses[]      = $sql;
+                    array_push($params, ...$values);
+                    continue;
+                }
+                if ($k === 'role_none' && is_array($v)) {
+                    $none = \mindstellar\user\role\UserRoleStore::noneClause(array_values(array_filter($v, 'is_string')));
+                    if ($none !== null) {
+                        $clauses[] = $none[0];
+                        array_push($params, ...$none[1]);
+                    }
+                    continue;
+                }
                 // A structured condition: one bound value tested against one or more
                 // columns. Anything beyond equality has to arrive this way -- the admin
                 // search used to pass whole SQL fragments as the array key, which the

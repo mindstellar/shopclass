@@ -389,6 +389,24 @@ class Form
     }
 
     /**
+     * Role names as small badges. Labels print escaped; an empty list prints nothing.
+     *
+     * @param list<string> $labels
+     */
+    public static function roleBadges(array $labels): string
+    {
+        if ($labels === array()) {
+            return '';
+        }
+        $html = '';
+        foreach ($labels as $label) {
+            $html .= '<span class="osc-role-badge">' . osc_esc_html((string)$label) . '</span>';
+        }
+
+        return '<span class="osc-role-badges">' . $html . '</span>';
+    }
+
+    /**
      * A warning or note box. Body of osc_admin_callout(), which documents the arguments.
      *
      * @param array<string,mixed> $opts

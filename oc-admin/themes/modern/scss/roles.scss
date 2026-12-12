@@ -1,0 +1,69 @@
+// Role badges beside a user's name, the Roles tick boxes and the settings rows.
+// Quiet on purpose: teal is for actions.
+.osc-role-badge {
+  align-items: center;
+  background: var(--osc-bench-sunk);
+  border: 1px solid var(--osc-rule);
+  border-radius: 999px;
+  color: var(--osc-ink-emphasis);
+  display: inline-flex;
+  font-size: .75rem;
+  font-weight: 600;
+  gap: .25rem;
+  line-height: 1.5;
+  padding: .05rem .45rem;
+  vertical-align: .1em;
+  white-space: nowrap;
+}
+
+.osc-role-badges {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: .25rem;
+  margin-inline-start: .4rem;
+}
+
+// A role whose plugin is off is shown greyed.
+.osc-role-check {
+  &.is-off {
+    color: var(--osc-ink-muted);
+
+    input { opacity: .5; }
+  }
+
+  small {
+    color: var(--osc-ink-muted);
+    margin-inline-start: .35rem;
+  }
+}
+
+.osc-role-off-tag {
+  background: var(--osc-bench-sunk);
+  border-radius: .25rem;
+  color: var(--osc-ink-muted);
+  display: inline-block;
+  font-size: .75rem;
+  margin-inline-start: .4rem;
+  padding: 0 .4rem;
+}
+
+// Users > Settings: one row per role.
+.osc-role-row {
+  .form-label small {
+    color: var(--osc-ink-muted);
+    display: block;
+    font-weight: 400;
+    margin-block-start: .15rem;
+  }
+
+  .osc-role-held {
+    color: var(--osc-ink-muted);
+    font-size: .8125rem;
+    margin-inline-start: .6rem;
+  }
+
+  .form-select {
+    display: inline-block;
+    max-inline-size: 22rem;
+  }
+}

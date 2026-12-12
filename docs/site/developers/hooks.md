@@ -250,7 +250,7 @@ Every name core fires, with where it is fired and what it passes.
 
 <!-- generated:hooks -->
 
-Core fires 688 names. Generated from the source; do not edit by hand.
+Core fires 689 names. Generated from the source; do not edit by hand.
 
 ### Admin (82)
 
@@ -941,7 +941,7 @@ Core fires 688 names. Generated from the source; do not edit by hand.
 | `theme_screenshot_url` | filter | `$url, $theme` | `oc-includes/osclass/helpers/hTheme.php` |
 | `theme_url` | filter | `$script` | `oc-includes/osclass/classes/Scripts.php` |
 
-### User (44)
+### User (45)
 
 | Name | Kind | Arguments | Fired at |
 |---|---|---|---|
@@ -966,6 +966,7 @@ Core fires 688 names. Generated from the source; do not edit by hand.
 | `manage_user_search_with_filters` | filter | `value` | `oc-includes/osclass/classes/datatables/UsersDataTable.php` |
 | `more_actions_manage_users` | filter | `$options_more, $aRow` | `oc-includes/osclass/classes/datatables/UsersDataTable.php` |
 | `pre_user_post` | action | none | `oc-includes/classes/user/AccountService.php` |
+| `register_user_roles` | event | `RolesCollecting` | `oc-includes/classes/user/role/event/RolesCollecting.php` |
 | `user_add_flash_error` | filter | `$flash` | `oc-includes/classes/user/AccountService.php` |
 | `user_avatar_form` | action | `$profileUser` | `oc-includes/osclass/gui/account/user-profile-content.php` |
 | `user_bulk_filter` | filter | `$bulk_options` | `oc-includes/osclass/classes/controller/admin/CAdminUsers.php` |

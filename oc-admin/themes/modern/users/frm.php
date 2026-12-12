@@ -173,7 +173,9 @@ if ($tab === 'profile') {
     UserForm::primary_input_hidden($user);
 
     if ($aux['edit']) {
-        $userMoves = (array) __get('userMoves'); ?>
+        $userMoves = (array) __get('userMoves');
+        $userRoles = (array) __get('userRoles') + array('badges' => array(), 'choices' => array());
+        $anyHeld   = in_array(true, array_column($userRoles['choices'], 'held'), true); ?>
         <input type="hidden" name="b_enabled" value="<?php echo (int) $user['b_enabled']; ?>"/>
         <input type="hidden" name="b_active" value="<?php echo (int) $user['b_active']; ?>"/>
         <?php osc_admin_form_section(__('Account')); ?>
@@ -185,6 +187,7 @@ if ($tab === 'profile') {
             array('label' => __('Status'), 'html' => true, 'value' => '<div class="user-editor-status">'
                 . \mindstellar\admin\ui\Form::statusBadge(!empty($user['b_active']) ? 'active' : 'inactive', osc_esc_html(!empty($user['b_active']) ? __('Active') : __('Inactive')))
                 . \mindstellar\admin\ui\Form::statusBadge(!empty($user['b_enabled']) ? 'active' : 'blocked', osc_esc_html(!empty($user['b_enabled']) ? __('Can sign in') : __('Blocked')))
+                . \mindstellar\admin\ui\Form::roleBadges($userRoles['badges'])
                 . '</div>'),
             array('label' => __('Registered'), 'html' => true, 'value' => osc_admin_date((string) $user['dt_reg_date'])),
             array('label' => __('Last seen'), 'html' => true, 'value' => $lastSeen),
@@ -202,6 +205,34 @@ if ($tab === 'profile') {
                 } ?>
             </div>
         <?php osc_admin_form_row_close(); ?>
+        <?php if ($userRoles['choices'] !== array()) { ?>
+            <?php osc_admin_form_section(__('Roles')); ?>
+            <?php osc_admin_form_row_open('', array('label_html' => '<span id="user-roles-label">' . osc_esc_html(__('Roles')) . '</span>')); ?>
+                <input type="hidden" name="roles_shown" value="1"/>
+                <div role="group" aria-labelledby="user-roles-label">
+                    <?php foreach ($userRoles['choices'] as $choice) { ?>
+                        <div class="form-label-checkbox osc-role-check<?php echo $choice['off'] ? ' is-off' : ''; ?>">
+                            <label>
+                                <input type="checkbox" name="roles[]" value="<?php echo osc_esc_html($choice['id']); ?>"<?php echo $choice['held'] ? ' checked' : ''; ?>/>
+                                <?php echo osc_esc_html($choice['label']); ?>
+                                <?php if ($choice['off']) { ?>
+                                    <span class="osc-role-off-tag"><?php _e('plugin is off'); ?></span>
+                                <?php } elseif ($choice['plugin'] !== '') { ?><small><?php echo osc_esc_html($choice['plugin']); ?></small><?php } ?>
+                            </label>
+                            <?php if ($choice['off']) { ?>
+                                <div class="help-box"><?php _e('Kept for when the plugin is turned on again. It gives nothing while the plugin is off. Untick to remove it.'); ?></div>
+                            <?php } ?>
+                        </div>
+                    <?php } ?>
+                </div>
+                <div class="help-box"><?php echo osc_esc_html($anyHeld
+                    ? __('Untick to take a role away. It works on their next page load.')
+                    : __('A role gives this user extra things to do, such as posting courses.')); ?></div>
+                <?php if (empty($user['b_active']) || empty($user['b_enabled'])) { ?>
+                    <div class="help-box"><?php _e('Roles work only once the account is active and not blocked.'); ?></div>
+                <?php } ?>
+            <?php osc_admin_form_row_close(); ?>
+        <?php } ?>
     <?php } ?>
 
     <?php osc_admin_form_section(__('Profile')); ?>

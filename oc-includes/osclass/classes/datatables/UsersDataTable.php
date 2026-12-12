@@ -21,6 +21,10 @@
  * @author     Shopclass
  */
 use mindstellar\admin\ListPaging;
+use mindstellar\admin\ui\Form;
+use mindstellar\container\Container;
+use mindstellar\user\role\RolePolicy;
+use mindstellar\user\role\UserRoles;
 
 class UsersDataTable extends DataTable
 {
@@ -126,6 +130,11 @@ class UsersDataTable extends DataTable
         return array('columns' => $columns, 'op' => 'LIKE', 'value' => $value);
     }
 
+    private function roles(): UserRoles
+    {
+        return Container::root()->get(UserRoles::class);
+    }
+
     /**
      * Derives page, start, limit, ordering and the search conditions from the request params.
      *
@@ -198,6 +207,16 @@ class UsersDataTable extends DataTable
             $this->withFilters          = true;
         }
 
+        # condition for role: a registered id, or "none"; anything else is ignored
+        $role = isset($_get['role']) && is_string($_get['role']) ? $_get['role'] : '';
+        if ($role === 'none' && $this->roles()->any()) {
+            $this->conditions['role_none'] = array_keys($this->roles()->all());
+            $this->withFilters             = true;
+        } elseif ($role !== '' && $this->roles()->has($role)) {
+            $this->conditions['role'] = $role;
+            $this->withFilters        = true;
+        }
+
         # condition enabled
         if (isset($_get['b_enabled']) && $_get['b_enabled'] != '') {
             $this->conditions['b_enabled'] = $_get['b_enabled'];
@@ -225,6 +244,11 @@ class UsersDataTable extends DataTable
     {
         if (!empty($users)) {
             $csrf_token_url = osc_csrf_token_url();
+            $held           = array();
+            $policy         = Container::root()->get(RolePolicy::class);
+            if ($this->roles()->any()) {
+                $held = $policy->rolesOfMany(array_map('intval', array_column($users, 'pk_i_id')));
+            }
             foreach ($users as $aRow) {
                 $row          = array();
                 $options      = array();
@@ -297,7 +321,9 @@ class UsersDataTable extends DataTable
                 $row['status']        = $status['text'];
                 $row['email']         =
                     '<a href="' . osc_admin_base_url(true) . '?page=items&userId=' . $aRow['pk_i_id'] . '&user='
-                    . rawurlencode($aRow['s_name']) . '">' . osc_esc_html($aRow['s_email']) . '</a>' . $actions;
+                    . rawurlencode($aRow['s_name']) . '">' . osc_esc_html($aRow['s_email']) . '</a>'
+                    . Form::roleBadges(array_values($policy->labelsFor($held[(int) $aRow['pk_i_id']] ?? array())))
+                    . $actions;
                 $row['username']      = osc_esc_html($aRow['s_username']);
                 $row['name']          = osc_esc_html($aRow['s_name']);
                 $row['date']          = osc_admin_date($aRow['dt_reg_date']);

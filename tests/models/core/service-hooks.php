@@ -90,7 +90,7 @@ $record = static function (callable $fn) use (&$trace): array {
         $trace = null;
     }
 
-    return array_values(array_filter($seen, static fn (string $h): bool => !in_array($h, ['invalidate_item_cache', 'invalidate_user_cache', 'moderator_access'], true)));
+    return array_values(array_filter($seen, static fn (string $h): bool => !in_array($h, ['invalidate_item_cache', 'invalidate_user_cache', 'moderator_access', 'register_user_roles'], true)));
 };
 $asUser = static function (?int $userId): void {
     \mindstellar\api\identity\WebIdentity::forget();

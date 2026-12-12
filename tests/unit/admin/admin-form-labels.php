@@ -42,7 +42,8 @@ foreach ($files as $file) {
     foreach ($rows as $row) {
         $args     = $row[1];
         $hasLabel = !preg_match("/^\s*(''|\"\")\s*(,|$)/", $args) || str_contains($args, 'label_html');
-        if (!$hasLabel || !preg_match($controlPattern, $row[2]) || str_contains($args, "'for'")) {
+        // A group of boxes is named by the row label through aria-labelledby instead.
+        if (!$hasLabel || !preg_match($controlPattern, $row[2]) || str_contains($args, "'for'") || str_contains($row[2], 'role="group" aria-labelledby=')) {
             continue;
         }
         $unlabelled[] = $file . ': ' . trim(preg_replace('/\s+/', ' ', $args));

@@ -929,6 +929,19 @@ CREATE TABLE /*TABLE_PREFIX*/t_user_entitlement (
         FOREIGN KEY (fk_i_user_id) REFERENCES /*TABLE_PREFIX*/t_user (pk_i_id) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARACTER SET 'utf8mb4' COLLATE 'utf8mb4_general_ci';
 
+-- Which roles a user holds, asked for or was refused. A plugin registers the role ids.
+CREATE TABLE /*TABLE_PREFIX*/t_user_role (
+    fk_i_user_id INT UNSIGNED NOT NULL,
+    s_role VARCHAR(32) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+    s_state VARCHAR(8) CHARACTER SET ascii COLLATE ascii_bin NOT NULL DEFAULT 'held',
+    dt_date DATETIME NOT NULL,
+    s_note VARCHAR(500) NULL,
+
+        PRIMARY KEY (fk_i_user_id, s_role),
+        INDEX idx_state_role (s_state, s_role, fk_i_user_id),
+        FOREIGN KEY (fk_i_user_id) REFERENCES /*TABLE_PREFIX*/t_user (pk_i_id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARACTER SET 'utf8mb4' COLLATE 'utf8mb4_general_ci';
+
 -- The price list an admin sells credits from. A row here is edited and removed by an
 -- admin, not appended to like the ledger, so it carries no history requirement.
 CREATE TABLE /*TABLE_PREFIX*/t_billing_package (

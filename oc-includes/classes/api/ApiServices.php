@@ -77,6 +77,8 @@ use mindstellar\messaging\ConversationStore;
 use mindstellar\moderation\ListingModeration;
 use mindstellar\pages\PageQuery;
 use mindstellar\user\AccountService;
+use mindstellar\user\role\RolePolicy;
+use mindstellar\user\role\UserRoles;
 use mindstellar\user\UserQuery;
 use mindstellar\utility\Clock;
 use mindstellar\webhook\WebhookServices;
@@ -339,7 +341,12 @@ final class ApiServices
      */
     public function userSerializer(): UserSerializer
     {
-        return $this->once(__FUNCTION__, fn (): UserSerializer => new UserSerializer($this->links(), $this->extensions()));
+        return $this->once(__FUNCTION__, fn (): UserSerializer => new UserSerializer(
+            $this->links(),
+            $this->extensions(),
+            Container::root()->get(RolePolicy::class),
+            Container::root()->get(UserRoles::class)
+        ));
     }
 
     /**

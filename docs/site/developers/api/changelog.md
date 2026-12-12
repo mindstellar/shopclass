@@ -75,6 +75,12 @@ None.
 
 ## Changes
 
+### v1: user roles
+
+Added to v1 on 2026-12-12.
+
+- The user object has `roles`, a list of role ids the user holds (`[]` when none). It is read-only: no route writes it. The public view lists only roles a plugin marks public.
+
 ### v1: returns
 
 Added to v1 on 2026-12-11.
