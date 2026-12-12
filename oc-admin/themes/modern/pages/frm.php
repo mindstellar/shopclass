@@ -111,7 +111,7 @@ if (Session::getInstance()->_getForm('s_internal_name') != '') {
 }
 // A language that is off but holds this page's text gets a tab too: the website still shows
 // that text when a visitor's language has none.
-$pageOffLocales = \mindstellar\admin\form\StaticPageForm::offLocales(is_array($page) ? $page : array());
+$pageOffLocales = \mindstellar\admin\ui\Field::offLocales((array)($page['locale'] ?? array()), array('s_title', 's_text'));
 $pageEditLocales = \mindstellar\admin\ui\Field::siteLocales();
 foreach ($pageOffLocales as $code => $name) {
     $pageEditLocales[] = array('pk_c_code' => $code, 's_name' => $name);
@@ -126,16 +126,7 @@ foreach ($pageEditLocales as $pageLocale) {
     $pageTitles[$code]   = osc_apply_filter('admin_page_title', $title, $page, $pageLocale);
     $pageBodies[$code]   = osc_apply_filter('admin_page_description', $description, $page, $pageLocale);
 }
-$pageMainCode = (string) array_key_first($pageLocales);
-$pageNotes    = array();
-foreach ($pageOffLocales as $code => $name) {
-    $pageLocales[$code] = sprintf(__('%s · off'), $name);
-    $pageCopy           = array(array($code . '#s_title', $pageMainCode . '#s_title'), array($code . '#s_text', $pageMainCode . '#s_text'));
-    $pageNotes[$code]   = '<p class="form-text page-off-locale">'
-        . osc_esc_html(__('This language is off on the site. Visitors see this text when their language has none.'))
-        . ' <button type="button" class="btn btn-dim btn-sm" data-osc-copy="' . osc_esc_html((string) json_encode($pageCopy)) . '">'
-        . osc_esc_html(sprintf(__('Copy to %s'), $pageLocales[$pageMainCode] ?? $pageMainCode)) . '</button></p>';
-}
+[$pageLocales, $pageNotes] = \mindstellar\admin\ui\Field::offLocaleTabs($pageLocales, $pageOffLocales, array('%s#s_title', '%s#s_text'));
 
 // Editor images go to the media library (unattached, reusable), so the flow works on
 // unsaved pages and the same images are pickable elsewhere.

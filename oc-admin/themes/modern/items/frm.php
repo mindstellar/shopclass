@@ -149,7 +149,13 @@ $itemTitles  = array();
 $itemBodies  = array();
 $sessionTitles = Session::getInstance()->_getForm('title');
 $sessionBodies = Session::getInstance()->_getForm('description');
-foreach (osc_get_locales() as $itemLocale) {
+// A language that is off but holds this listing's text gets a tab too, with a note.
+$itemOffLocales  = \mindstellar\admin\ui\Field::offLocales((array)($itemRecord['locale'] ?? array()), array('s_title', 's_description'));
+$itemEditLocales = \mindstellar\admin\ui\Field::siteLocales();
+foreach ($itemOffLocales as $code => $name) {
+    $itemEditLocales[] = array('pk_c_code' => $code, 's_name' => $name);
+}
+foreach ($itemEditLocales as $itemLocale) {
     $code               = $itemLocale['pk_c_code'];
     $itemLocales[$code] = $itemLocale['s_name'];
     // Named before the filter runs, because the hook reference is generated from these
@@ -159,6 +165,7 @@ foreach (osc_get_locales() as $itemLocale) {
     $itemTitles[$code]  = osc_apply_filter('admin_item_title', $title, $itemRecord, $itemLocale);
     $itemBodies[$code]  = osc_apply_filter('admin_item_description', $description, $itemRecord, $itemLocale);
 }
+[$itemLocales, $itemNotes] = \mindstellar\admin\ui\Field::offLocaleTabs($itemLocales, $itemOffLocales, array('title[%s]', 'description[%s]'));
 
 // Photos uploaded before the save and refused by it: they are still in uploads/temp/ and
 // still posted, so the grid draws them again. Each name is checked the way the save checks
@@ -363,6 +370,7 @@ osc_current_admin_theme_path('parts/header.php'); ?>
         'required'       => true,
         'translate'      => true,
         'locales'        => $itemLocales,
+        'locale_notes'   => $itemNotes,
         'value'          => $itemTitles,
         'error'          => $itemErrors['title'] ?? '',
         'class'          => 'osc-editor-title',
