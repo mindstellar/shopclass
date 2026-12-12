@@ -26,6 +26,8 @@ use mindstellar\location\LocationAdminView;
 use mindstellar\location\LocationCatalog;
 use mindstellar\location\LocationImporter;
 use mindstellar\location\LocationImportJob;
+use mindstellar\location\LocationNamesJob;
+use mindstellar\location\LocationNamesRun;
 use mindstellar\location\LocationNameStore;
 use mindstellar\location\LocationQuery;
 use mindstellar\location\LocationService;
@@ -66,52 +68,7 @@ class CAdminSettingsLocations extends AdminSecBaseModel
      */
     public function doModel()
     {
-        switch (Params::getParamString('type')) {
-            case ('add_country'):
-                $this->guard();
-                $this->addCountry();
-                break;
-            case ('edit_country'):
-                $this->guard();
-                $this->editCountry();
-                break;
-            case ('delete_country'):
-                $this->guard();
-                $this->deleteLocations('country');
-                break;
-            case ('add_region'):
-                $this->guard();
-                $this->addRegion();
-                break;
-            case ('edit_region'):
-                $this->guard();
-                $this->editRegion();
-                break;
-            case ('delete_region'):
-                $this->guard();
-                $this->deleteLocations('region');
-                break;
-            case ('add_city'):
-                $this->guard();
-                $this->addCity();
-                break;
-            case ('edit_city'):
-                $this->guard();
-                $this->editCity();
-                break;
-            case ('delete_city'):
-                $this->guard();
-                $this->deleteLocations('city');
-                break;
-            case ('locations_import'):
-                $this->guard();
-                $this->importLocation();
-                break;
-            case ('locations_preview'):
-                $this->guard();
-                $this->previewLocation();
-                break;
-        }
+        $this->runWrite();
 
         $partial = Params::getParamString('partial');
         $tab     = Params::getParamString('tab') === 'data' ? 'data' : 'browse';
@@ -161,6 +118,65 @@ class CAdminSettingsLocations extends AdminSecBaseModel
         }
 
         $this->doView('settings/locations.php');
+    }
+
+    /**
+     * Run the write a form asked for with `type`, if any. Each write answers the request itself.
+     *
+     * @return void
+     */
+    private function runWrite(): void
+    {
+        switch (Params::getParamString('type')) {
+            case ('add_country'):
+                $this->guard();
+                $this->addCountry();
+                break;
+            case ('edit_country'):
+                $this->guard();
+                $this->editCountry();
+                break;
+            case ('delete_country'):
+                $this->guard();
+                $this->deleteLocations('country');
+                break;
+            case ('add_region'):
+                $this->guard();
+                $this->addRegion();
+                break;
+            case ('edit_region'):
+                $this->guard();
+                $this->editRegion();
+                break;
+            case ('delete_region'):
+                $this->guard();
+                $this->deleteLocations('region');
+                break;
+            case ('add_city'):
+                $this->guard();
+                $this->addCity();
+                break;
+            case ('edit_city'):
+                $this->guard();
+                $this->editCity();
+                break;
+            case ('delete_city'):
+                $this->guard();
+                $this->deleteLocations('city');
+                break;
+            case ('locations_import'):
+                $this->guard();
+                $this->importLocation();
+                break;
+            case ('locations_preview'):
+                $this->guard();
+                $this->previewLocation();
+                break;
+            case ('locations_names'):
+                $this->guard();
+                $this->fillNames();
+                break;
+        }
     }
 
     /**
@@ -289,7 +305,7 @@ class CAdminSettingsLocations extends AdminSecBaseModel
                 }
                 $form['record'] = $record;
                 $locales        = osc_get_locales();
-                $form['names']  = $record === null || count($locales) < 2 ? array() : LocationAdminView::nameFields(
+                $form['names']  = $record === null || !LocationAdminView::hasNameFields($locales) ? array() : LocationAdminView::nameFields(
                     $locales,
                     (new LocationNameStore())->all($level, $record['id']),
                     osc_language()
@@ -720,6 +736,66 @@ class CAdminSettingsLocations extends AdminSecBaseModel
     }
 
     /**
+     * Fill one language's place names from the catalog, for every installed country
+     * (`location` is the language code).
+     *
+     * @return void
+     */
+    private function fillNames(): void
+    {
+        $locale    = Params::getParamString('location');
+        $languages = array_column(osc_get_locales(), 's_name', 'pk_c_code');
+        if (!isset($languages[$locale]) || (new LocationCatalog())->namesLanguage($locale) === null) {
+            $this->respond('error', _m('The catalog has no place names in this language'), $this->dataUrl());
+        }
+        $codes = array_map('strtoupper', array_keys((new LocationQuery())->countriesWithRegions()));
+
+        if ($this->batched()) {
+            $this->releaseSession();
+            $result = (new LocationNamesJob())->run($locale, $codes, Params::getParamInt('batch'));
+            $this->resumeSession();
+            if (!$result['done']) {
+                $this->respond('ok', '', $this->dataUrl(), array('more' => true, 'progress' => $result['progress']));
+            }
+        } else {
+            $this->allowLongRun();
+            $this->releaseSession();
+            $run    = new LocationNamesRun();
+            $result = $run->step($run->start(array($locale), $codes));
+            $this->resumeSession();
+        }
+        if ($result['read'] === 0 && $result['failed'] !== array()) {
+            $this->respond('error', _m('The place names could not be read from the catalog. Try again in a few minutes.'), $this->dataUrl());
+        }
+        $message = LocationAdminView::namesReport((string) $languages[$locale], $result['report']);
+        if ($result['failed'] !== array()) {
+            $message .= ' ' . sprintf(_m('Some countries could not be read: %s.'), implode(', ', $result['failed']));
+        }
+        $this->respond($result['failed'] === array() ? 'ok' : 'warning', $message, $this->dataUrl());
+    }
+
+    /**
+     * The site languages the catalog has place names for, with how many names each has here.
+     *
+     * @return array<int,array{code:string,name:string,count:int}>
+     */
+    private function nameLanguages(LocationCatalog $catalog): array
+    {
+        $counts    = null;
+        $languages = array();
+        foreach (osc_get_locales() as $locale) {
+            $code = (string) $locale['pk_c_code'];
+            if ($catalog->namesLanguage($code) === null) {
+                continue;
+            }
+            $counts ??= (new LocationNameStore())->counts();
+            $languages[] = array('code' => $code, 'name' => (string) $locale['s_name'], 'count' => $counts[$code] ?? 0);
+        }
+
+        return $languages;
+    }
+
+    /**
      * What the Data tab shows: the catalog with its filter, whether it could be read, the
      * release, the counts recalculation and a preview waiting to be shown.
      *
@@ -768,6 +844,7 @@ class CAdminSettingsLocations extends AdminSecBaseModel
             'find'      => $filter['find'],
             'show'      => $filter['show'],
             'preview'   => $preview,
+            'languages' => $reachable && $counts['installed'] > 0 ? $this->nameLanguages($catalog) : array(),
             'recalc'    => LocationAdminView::recalcProgress(
                 \mindstellar\location\LocationRecountJobs::pending(),
                 (int) osc_get_preference('location_todo')

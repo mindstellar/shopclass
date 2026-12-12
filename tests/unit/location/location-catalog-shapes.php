@@ -126,6 +126,13 @@ check('the settlement count survives as rows', $mt['rows'] === 121);
 check('the region count survives, for the add form\'s import offer', $mt['regions'] === 69);
 check('an older manifest without region counts reads as 0', LocationCatalog::normalizeManifest($legacyManifest)['countries'][0]['regions'] === 0);
 
+check('a manifest without place names reads as none', $norm['names'] === array());
+check(
+    'the index of each language is kept, with its checksum',
+    LocationCatalog::normalizeManifest($manifest + array('names' => array('el' => array('file' => 'names/el.json', 'sha256' => 'abc', 'rows' => 5), 'fr' => 'bad')))['names']
+        === array('el' => array('file' => 'names/el.json', 'sha' => 'abc'))
+);
+
 // The published manifest describes four formats per country with a checksum and a byte
 // count for each; two are read. Carrying the rest is pure per-read cost.
 check(

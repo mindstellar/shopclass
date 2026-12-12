@@ -1138,6 +1138,10 @@ msgstr[1] ""
 msgid "%s oz"
 msgstr ""
 
+#: oc-admin/themes/modern/settings/locations/data.php
+msgid "%s place names"
+msgstr ""
+
 #: oc-admin/themes/modern/stats/users.php
 msgid "%s products per user"
 msgstr ""
@@ -7191,6 +7195,20 @@ msgstr ""
 msgid "Fill in the host, database name and username first."
 msgstr ""
 
+#: oc-admin/themes/modern/settings/locations/data.php
+msgid "Fill names"
+msgstr ""
+
+#: oc-admin/themes/modern/settings/locations/data.php
+msgid "Fill names in %s"
+msgstr ""
+
+#: oc-admin/themes/modern/settings/locations/data.php
+msgid ""
+"Fill the names of your installed places in the other languages of your site. "
+"Names you typed yourself are never changed."
+msgstr ""
+
 #: oc-includes/classes/admin/form/BillingSettingsScreen.php
 msgid ""
 "Filled into a product saved without a location. Products already saved keep "
@@ -7203,6 +7221,10 @@ msgstr ""
 
 #: oc-admin/themes/modern/items/frm.php
 msgid "Filled with your shop name. You can change it."
+msgstr ""
+
+#: oc-admin/themes/modern/settings/locations/data.php
+msgid "Filling…"
 msgstr ""
 
 #: oc-admin/themes/modern/billing/documents.php
@@ -8948,6 +8970,7 @@ msgid "Land & Plots"
 msgstr ""
 
 #: oc-admin/themes/modern/fields/ui.php
+#: oc-admin/themes/modern/settings/locations/data.php
 #: oc-includes/classes/admin/LogView.php
 #: oc-includes/classes/admin/form/PermalinkSettingsScreen.php
 #: oc-includes/classes/core/mail/CoreEmails.php
@@ -10712,6 +10735,10 @@ msgstr ""
 #: oc-includes/osclass/classes/form/LanguageForm.php
 #: oc-includes/osclass/classes/form/UserForm.php
 msgid "Name: this field is required"
+msgstr ""
+
+#: oc-admin/themes/modern/settings/locations/data.php
+msgid "Names"
 msgstr ""
 
 #: oc-admin/themes/modern/settings/locations.php
@@ -12967,6 +12994,10 @@ msgstr ""
 
 #: oc-admin/themes/modern/items/frm.php
 msgid "Picking a user fills the contact fields below. The product belongs to"
+msgstr ""
+
+#: oc-admin/themes/modern/settings/locations/data.php
+msgid "Place names per language"
 msgstr ""
 
 #: oc-includes/classes/admin/form/BillingSettingsScreen.php

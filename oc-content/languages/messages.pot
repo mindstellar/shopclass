@@ -33,6 +33,13 @@ msgstr ""
 msgid "%1$s is longer than %2$d characters."
 msgstr ""
 
+#: oc-includes/classes/location/LocationAdminView.php
+msgid ""
+"%1$s place names: %2$s filled, %3$s corrected, %4$s already set, %5$s "
+"skipped because another place in the region has the same name, %6$s not "
+"matched."
+msgstr ""
+
 #: oc-includes/classes/user/AddressFormat.php
 msgid "%1$s should look like %2$s."
 msgstr ""
@@ -3479,6 +3486,10 @@ msgstr ""
 msgid "So you know later what uses it."
 msgstr ""
 
+#: oc-includes/osclass/classes/controller/admin/settings/CAdminSettingsLocations.php
+msgid "Some countries could not be read: %s."
+msgstr ""
+
 #: oc-includes/classes/core/security/MessageHold.php
 msgid ""
 "Someone, hopefully you, wrote a message on %s and gave this e-mail address."
@@ -3912,6 +3923,10 @@ msgid "The catalog has no country with the code %s. Add it by hand instead."
 msgstr ""
 
 #: oc-includes/osclass/classes/controller/admin/settings/CAdminSettingsLocations.php
+msgid "The catalog has no place names in this language"
+msgstr ""
+
+#: oc-includes/osclass/classes/controller/admin/settings/CAdminSettingsLocations.php
 msgid "The catalog has no such country"
 msgstr ""
 
@@ -4318,6 +4333,12 @@ msgstr ""
 
 #: oc-includes/classes/listing/category/CategoryPicture.php
 msgid "The picture needs an address that starts with http://, https:// or /."
+msgstr ""
+
+#: oc-includes/osclass/classes/controller/admin/settings/CAdminSettingsLocations.php
+msgid ""
+"The place names could not be read from the catalog. Try again in a few "
+"minutes."
 msgstr ""
 
 #: oc-includes/osclass/classes/controller/admin/CAdminPlugins.php

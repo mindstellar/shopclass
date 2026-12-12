@@ -27,6 +27,24 @@ out.
 
 The tab also shows the date of the catalog, and a **Check for updates** button.
 
+#### Place names per language
+
+A site with more than one language gets a **Place names per language** section.
+Press **Fill names** beside a language, and ShopClass fills the names of your
+installed places in it: visitors who read Greek see *Αθήνα* instead of *Athens*.
+Installing or updating a country fills its names too, in every language of the
+site.
+
+- A name you typed yourself is never changed.
+- A name that came from the catalog is corrected, or removed, when a later release does so.
+- A name is skipped when another place in the same region already shows it. That
+  place keeps its stored name, for example *Aach (Konstanz)*.
+- Slugs do not change.
+- If you clear a name that came from the catalog, the next fill adds it again. To
+  keep the stored name, type it in the field.
+
+There are no files for English: the stored names are the English ones.
+
 #### Listing counts
 
 The number of listings shown for each place can go wrong after an import or a
@@ -59,7 +77,7 @@ hidden.
 Add or edit a country, region or city to see a **Names per language** section. It has one field per
 enabled site language, with the site's default language first. Visitors reading
 the site in a language see that language's name. A blank field uses the stored
-name. The section is hidden when the site has only one language.
+name. The section is hidden when English is the site's only language.
 
 Deleting a language and adding it again wipes the place names saved in it.
 
@@ -114,6 +132,7 @@ php oc-cli.php location:status                    # what is installed, and wheth
 php oc-cli.php location:update --country=IN       # install or update one country
 php oc-cli.php location:update --all              # update every country already installed
 php oc-cli.php location:update --country=IN --dry-run
+php oc-cli.php location:names --locale=el_GR      # fill place names in one language
 ```
 
 :::note[`--all` does not mean "all countries"]

@@ -124,6 +124,7 @@ CREATE TABLE /*TABLE_PREFIX*/t_location_name (
     s_place_id VARCHAR(12) NOT NULL,
     fk_c_locale_code CHAR(5) NOT NULL,
     s_name VARCHAR(100) NOT NULL,
+    b_pack TINYINT(1) NOT NULL DEFAULT 0,
 
         PRIMARY KEY (e_place_type, s_place_id, fk_c_locale_code),
         INDEX idx_type_name (e_place_type, s_name),

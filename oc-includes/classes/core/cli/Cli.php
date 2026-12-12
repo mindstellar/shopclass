@@ -87,6 +87,7 @@ class Cli
         'market:update'       => ['cmdMarketUpdate', 'Update installed packages from the catalog (<slug>|--all [--type=plugin|theme])'],
         'location:status'     => ['cmdLocationStatus', 'Show installed location data against the published catalog'],
         'location:update'     => ['cmdLocationUpdate', 'Install or update country locations (--country=IN|--all) [--dry-run]'],
+        'location:names'      => ['cmdLocationNames', 'Fill place names in another language (--locale=el_GR) [--country=GR] [--dry-run]'],
         'doctor'              => ['cmdDoctor', 'Run environment and health checks'],
         'version'             => ['cmdVersion', 'Print the installed Shopclass version'],
         'help'                => ['cmdHelp', 'Show this help'],
@@ -2191,6 +2192,12 @@ class Cli
             if (!$dryRun && $row['sha'] !== '') {
                 $catalog->markInstalled($row['code'], $row['sha']);
             }
+            if (!$dryRun) {
+                $names = (new \mindstellar\location\LocationNamesRun($catalog))->afterImport(array($row['code']));
+                if (array_sum($names) > 0) {
+                    $this->out('  names    ' . $this->nameCounts($names) . "\n");
+                }
+            }
         }
 
         if ($dryRun) {
@@ -2198,6 +2205,69 @@ class Cli
         }
 
         return $failed > 0 ? 1 : 0;
+    }
+
+    /**
+     * Fill the place names of one language from the catalog, for every installed country or one.
+     *
+     * @param array<string, mixed> $args
+     *
+     * @return int Exit code; 1 when any country failed
+     */
+    private function cmdLocationNames(array $args): int
+    {
+        $locale = isset($args['locale']) && is_string($args['locale']) ? $args['locale'] : '';
+        if ($locale === '') {
+            $this->err("Usage: location:names --locale=el_GR [--country=GR] [--dry-run]\n");
+
+            return 2;
+        }
+        if (!in_array($locale, \OSCLocale::getInstance()->listAllCodes(), true)) {
+            $this->err(sprintf("The language '%s' is not installed.\n", $locale));
+
+            return 1;
+        }
+        $catalog = new \mindstellar\location\LocationCatalog();
+        if ($catalog->namesLanguage($locale) === null) {
+            $this->err(sprintf("The catalog has no place names for '%s'.\n", $locale));
+
+            return 1;
+        }
+        $country   = isset($args['country']) && is_string($args['country']) ? strtoupper($args['country']) : '';
+        $installed = array_map('strtoupper', array_keys((new \mindstellar\location\LocationQuery())->countriesWithRegions()));
+        $codes     = $country === '' ? $installed : array_intersect($installed, array($country));
+        if ($codes === array()) {
+            $this->err($country === '' ? "No countries are installed yet.\n" : sprintf("The country '%s' is not installed.\n", $country));
+
+            return 1;
+        }
+        $dryRun = array_key_exists('dry-run', $args);
+        $run    = new \mindstellar\location\LocationNamesRun($catalog, $dryRun);
+        $result = $run->step($run->start(array($locale), $codes));
+        $this->out(sprintf("%s: %s\n", $locale, $this->nameCounts($result['report'])));
+        if ($result['failed'] !== array()) {
+            $this->err(sprintf("Could not be read: %s\n", implode(', ', $result['failed'])));
+        }
+        if ($dryRun) {
+            $this->out("Nothing was written. Re-run without --dry-run to apply.\n");
+        }
+
+        return $result['failed'] === array() ? 0 : 1;
+    }
+
+    /**
+     * @param array<string, int> $counts see LocationNameImporter::EMPTY_REPORT
+     */
+    private function nameCounts(array $counts): string
+    {
+        return sprintf(
+            '%d filled, %d corrected, %d already set, %d skipped (same name twice in a region), %d not matched',
+            $counts['filled'],
+            $counts['updated'],
+            $counts['already'],
+            $counts['clash'],
+            $counts['unmatched']
+        );
     }
 
     /**

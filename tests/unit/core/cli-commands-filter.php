@@ -91,7 +91,7 @@ pin('the core commands, in help order', array(
     'user:create-admin', 'user:reset-password', 'user:2fa-off', 'api:key:create', 'api:key:list', 'api:key:revoke',
     'plugin:list', 'plugin:install', 'plugin:activate',
     'plugin:deactivate', 'theme:list', 'theme:activate', 'market:refresh', 'market:search', 'market:info',
-    'market:install', 'market:update', 'location:status', 'location:update', 'doctor', 'version', 'help',
+    'market:install', 'market:update', 'location:status', 'location:update', 'location:names', 'doctor', 'version', 'help',
 ), array_keys($commands->getValue($cli)));
 foreach ($commands->getValue($cli) as $name => $spec) {
     check("$name has a handler", method_exists($cli, $spec[0]));
