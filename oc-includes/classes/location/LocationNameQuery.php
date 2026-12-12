@@ -22,6 +22,11 @@ final class LocationNameQuery
 {
     public const SIZE = 50;
 
+    /** @param int $sortLimit with more catalog names than this, walk the places in name order instead of sorting the names */
+    public function __construct(private readonly int $sortLimit = 2000)
+    {
+    }
+
     /** Country code => stored name for the filter. */
     public function countries(): array
     {
@@ -31,29 +36,48 @@ final class LocationNameQuery
     /**
      * One page in either direction. Pass next or previous back unchanged with the same filters.
      * Prefix matches in stored names come first, then translations whose stored name did not match.
+     * Sort 'named' lists places with a catalog name first, 'missing' those without one. Each group
+     * keeps the order above.
      *
      * @return array{rows:list<array<string,mixed>>,next:string,previous:string}
      */
-    public function page(string $locale, string $type, string $country = '', string $prefix = '', bool $changed = false, string $cursor = ''): array
+    public function page(string $locale, string $type, string $country = '', string $prefix = '', bool $changed = false, string $cursor = '', string $sort = ''): array
     {
         $mark = json_decode((string) base64_decode($cursor, true), true);
         if (!is_array($mark) || count($mark) !== 4 || !array_is_list($mark)
-            || !is_bool($mark[0]) || !is_bool($mark[1]) || !is_string($mark[2]) || !is_string($mark[3])) {
+            || !is_bool($mark[0]) || !is_int($mark[1]) || !is_string($mark[2]) || !is_string($mark[3])) {
             $mark = null;
         }
         $hasCursor = $mark !== null;
         $back = $mark[0] ?? false;
-        $phases = $prefix === '' ? [$changed] : [false, true];
-        $rows = [];
-        foreach ($back ? array_reverse($phases) : $phases as $translated) {
-            if ($mark !== null && $mark[1] !== $translated) {
+        $groups = match ($sort) {
+            'named' => [true, false],
+            'missing' => [false, true],
+            default => [null],
+        };
+        $named = $sort === '' ? 0 : $this->namedCount($locale, $type);
+        $phases = [];
+        foreach ($groups as $packed) {
+            if ($packed === true && $named === 0) {
                 continue;
             }
-            $rows = array_merge($rows, $this->slice($locale, $type, $country, $prefix, $changed, $translated, $mark, $back, self::SIZE + 1 - count($rows)));
+            foreach ($prefix === '' ? [$changed] : [false, true] as $translated) {
+                $phases[] = [count($phases), $translated, $packed];
+            }
+        }
+        $rows = [];
+        foreach ($back ? array_reverse($phases) : $phases as [$phase, $translated, $packed]) {
+            if ($mark !== null && $mark[1] !== $phase) {
+                continue;
+            }
+            $byNames = $packed === true && !$translated && $prefix === '' && $named <= $this->sortLimit;
+            foreach ($this->slice($locale, $type, $country, $prefix, $changed, $translated, $mark, $back, self::SIZE + 1 - count($rows), $packed, $byNames) as $row) {
+                $rows[] = ['phase' => $phase] + $row;
+            }
             if (count($rows) > self::SIZE) {
                 break;
             }
-            // The second range starts without a boundary but keeps the same direction.
+            // The next range starts without a boundary but keeps the same direction.
             $mark = null;
         }
         $more = count($rows) > self::SIZE;
@@ -62,7 +86,7 @@ final class LocationNameQuery
             $rows = array_reverse($rows);
         }
         $token = static fn (array $r, bool $reverse): string => base64_encode((string) json_encode([
-            $reverse, (bool) $r['phase'], (string) $r['sort_name'], (string) $r['sort_id'],
+            $reverse, $r['phase'], (string) $r['sort_name'], (string) $r['sort_id'],
         ], JSON_UNESCAPED_UNICODE));
 
         return [
@@ -133,11 +157,24 @@ final class LocationNameQuery
         return false;
     }
 
-    /** Two indexed prefix probes instead of an OR across the place and translation tables. */
-    private function slice(string $locale, string $type, string $country, string $prefix, bool $changed, bool $translated, ?array $mark, bool $back, int $limit): array
+    /** Places of this type with a catalog name in this language, counted no further than needed. */
+    private function namedCount(string $locale, string $type): int
     {
-        $split = !$translated && $type === 'city' && $country !== '';
-        [$select, $from, $key] = $this->parts($type, $translated, $split, $country === '');
+        return (int) Db::selectOne('SELECT COUNT(*) AS c FROM (SELECT 1 FROM ' . LocationNameStore::tableName()
+            . ' FORCE INDEX (idx_locale_places) WHERE e_place_type = ? AND fk_c_locale_code = ? AND s_pack_name IS NOT NULL'
+            . ' LIMIT ' . ($this->sortLimit + 1) . ') t', [$type, $locale])['c'];
+    }
+
+    /**
+     * Two indexed prefix probes instead of an OR across the place and translation tables.
+     *
+     * @param ?bool $packed  true for places with a catalog name, false for those without, null for all
+     * @param bool  $byNames start from the names, for a language with too few to find along the places
+     */
+    private function slice(string $locale, string $type, string $country, string $prefix, bool $changed, bool $translated, ?array $mark, bool $back, int $limit, ?bool $packed = null, bool $byNames = false): array
+    {
+        $split = !$translated && !$byNames && $type === 'city' && $country !== '';
+        [$select, $from, $key] = $this->parts($type, $translated || $byNames, $split, $country === '');
         $params = [$type, $locale];
         $where = ['1=1'];
         $name = $translated ? 'n.s_name' : 'p.s_name';
@@ -147,6 +184,9 @@ final class LocationNameQuery
         if ($country !== '' && !$split) {
             $where[] = $this->countryTest($type);
             array_push($params, ...$this->countryValues($type, $country));
+        }
+        if ($packed !== null) {
+            $where[] = 'n.s_pack_name IS ' . ($packed ? 'NOT NULL' : 'NULL');
         }
         if ($changed) {
             $where[] = 'n.s_name IS NOT NULL AND (n.s_pack_name IS NULL OR CAST(n.s_name AS BINARY) <> CAST(n.s_pack_name AS BINARY))';
@@ -165,7 +205,7 @@ final class LocationNameQuery
             $params[] = !$translated && $type !== 'country' ? (int) $mark[3] : $mark[3];
         }
         $order = " ORDER BY sort_name$dir, sort_id$dir LIMIT $limit";
-        $sql = $select . ", $id AS sort_id, $name AS sort_name, " . (int) $translated . ' AS phase'
+        $sql = $select . ", $id AS sort_id, $name AS sort_name"
             . $from . ' WHERE ' . implode(' AND ', $where);
         if ($split) {
             // Each range stays in country/name order. Merge at most two pages, including legacy cities.
@@ -220,7 +260,8 @@ final class LocationNameQuery
             . ($translated || $country ? $key : "CAST($key AS CHAR CHARACTER SET ascii)");
         $from = $translated
             ? $names . ' FORCE INDEX (idx_locale_places) STRAIGHT_JOIN ' . $places . $join
-            : $places . ' LEFT JOIN ' . $names . $join;
+            // Without the hint, a language with no names makes MariaDB read and sort every place.
+            : $places . ' LEFT JOIN ' . $names . ' FORCE INDEX (PRIMARY)' . $join;
         if ($city) {
             $from .= ' STRAIGHT_JOIN ' . DB_TABLE_PREFIX . 't_region r ON r.pk_i_id = p.fk_i_region_id';
         }

@@ -42,6 +42,8 @@ list countries, regions or cities in one language. It returns up to 50
 rows. Pass the returned `next` or `previous` cursor with the same filters.
 Prefix search lists stored names first, then matches in the displayed
 names without duplicates. The `changed` filter selects local edits.
+Pass `sort: 'named'` to list places with a Wikidata name first, or
+`'missing'` to list those without one first.
 `changes($locale)` yields those edits across all three types.
 
 Pass the local place ID and locale to `LocationService::saveName()` or

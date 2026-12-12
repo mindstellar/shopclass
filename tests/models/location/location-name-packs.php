@@ -208,6 +208,38 @@ pin('fifty per page', 50, count($page['rows']));
 $next = $query->page('el_GR', 'city', 'GR', 'Village', false, $page['next']);
 pin('pages do not overlap', [], array_intersect(array_column($page['rows'], 'id'), array_column($next['rows'], 'id')));
 pin('previous retraces next', $page, $query->page('el_GR', 'city', 'GR', 'Village', false, $next['previous']));
+$walk = static function (array $args, string $sort, LocationNameQuery $query): array {
+    $pages = array();
+    $cursor = '';
+    do {
+        $pages[] = $query->page(...$args, cursor: $cursor, sort: $sort);
+        $cursor = end($pages)['next'];
+    } while ($cursor !== '' && count($pages) < 50);
+    for ($i = count($pages) - 1; $i > 0; $i--) {
+        if ($query->page(...$args, cursor: $pages[$i]['previous'], sort: $sort)['rows'] !== $pages[$i - 1]['rows']) {
+            return array('previous does not retrace page ' . $i);
+        }
+    }
+
+    return array_merge(...array_column($pages, 'rows'));
+};
+$ids = static fn (array $rows): array => array_map('strval', array_column($rows, 'id'));
+foreach (array(
+    'cities of a country' => array('el_GR', 'city', 'GR'),
+    'all cities' => array('el_GR', 'city'),
+    'regions' => array('el_GR', 'region'),
+    'countries' => array('el_GR', 'country'),
+    'a search' => array('el_GR', 'city', 'GR', 'Village'),
+    'a language with no names' => array('en_US', 'city', 'GR'),
+) as $label => $args) {
+    $plain = $walk($args, '', $query);
+    $named = array_values(array_filter($plain, static fn (array $r): bool => $r['pack'] !== null));
+    $missing = array_values(array_filter($plain, static fn (array $r): bool => $r['pack'] === null));
+    foreach (array('sorting the names' => $query, 'walking the places' => new LocationNameQuery(0)) as $way => $by) {
+        pin("named first, $way: $label", $ids(array_merge($named, $missing)), $ids($walk($args, 'named', $by)));
+        pin("missing first, $way: $label", $ids(array_merge($missing, $named)), $ids($walk($args, 'missing', $by)));
+    }
+}
 pin('search the shown spelling', 50, count($query->page('el_GR', 'city', '', 'Χωριό')['rows']));
 pin('scope to the country', [], $query->page('el_GR', 'city', 'CY', 'Χωριό')['rows']);
 pin('country and source id identify a city', 'athens', $query->source('city', 'GR', 1, 'el_GR')['slug']);
