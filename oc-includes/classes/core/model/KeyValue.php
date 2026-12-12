@@ -226,6 +226,20 @@ final class KeyValue extends Model
     }
 
     /**
+     * Change only the state of a key, keeping its value, expiry and times.
+     *
+     * @return int rows changed: 0 when there is no such key, or it is already in that state
+     * @throws \InvalidArgumentException on a malformed group, key or state
+     * @throws \mindstellar\database\DbException
+     */
+    public function updateState(string $group, string $key, ?string $state): int
+    {
+        self::check($group, $key, $state);
+
+        return $this->table()->where('s_group', $group)->where('s_key', $key)->update(['s_state' => $state]);
+    }
+
+    /**
      * Move a live key's expiry.
      *
      * @param int|null $expiresAt Unix time; null keeps it until deleted

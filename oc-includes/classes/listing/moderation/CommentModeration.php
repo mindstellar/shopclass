@@ -15,6 +15,7 @@ namespace mindstellar\moderation;
 
 use Item;
 use ItemComment;
+use mindstellar\admin\review\ReviewQueue;
 use mindstellar\exception\InvalidException;
 use mindstellar\exception\NotFoundException;
 use mindstellar\utility\DeferredMail;
@@ -56,6 +57,7 @@ final class CommentModeration
                 $this->notifyAuthor($id);
             }
             osc_run_hook('activate_comment', $id);
+            ReviewQueue::getInstance()->changed('comment.pending');
 
             return $updated;
         });
@@ -71,6 +73,7 @@ final class CommentModeration
         return (bool) DeferredMail::transaction(function () use ($id): bool {
             $updated = (bool) $this->comments->update(['b_active' => 0], ['pk_i_id' => $id]);
             osc_run_hook('deactivate_comment', $id);
+            ReviewQueue::getInstance()->changed('comment.pending');
 
             return $updated;
         });
@@ -90,6 +93,7 @@ final class CommentModeration
                 $this->notifyAuthor($id);
             }
             osc_run_hook('enable_comment', $id);
+            ReviewQueue::getInstance()->changed('comment.pending');
 
             return $updated;
         });
@@ -105,6 +109,7 @@ final class CommentModeration
         return (bool) DeferredMail::transaction(function () use ($id): bool {
             $updated = (bool) $this->comments->update(['b_enabled' => 0], ['pk_i_id' => $id]);
             osc_run_hook('disable_comment', $id);
+            ReviewQueue::getInstance()->changed('comment.pending');
 
             return $updated;
         });
@@ -191,6 +196,7 @@ final class CommentModeration
         return (bool) DeferredMail::transaction(function () use ($id): bool {
             $deleted = (bool) $this->comments->deleteByPrimaryKey($id);
             osc_run_hook('delete_comment', $id);
+            ReviewQueue::getInstance()->changed('comment.pending');
 
             return $deleted;
         });

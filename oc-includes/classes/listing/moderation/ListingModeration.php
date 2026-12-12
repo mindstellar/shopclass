@@ -86,13 +86,13 @@ final class ListingModeration
         $row     = Db::stringifyRow($row);
         $at      = date('Y-m-d H:i:s', $this->clock->now());
         $changed = (bool) DeferredMail::transaction(static function () use ($action, $id, $row, $at): bool {
-            $awaits = in_array($action, ['activate', 'enable'], true) && ListingApproval::awaits($id);
+            $why    = in_array($action, ['activate', 'enable'], true) ? ListingApproval::why($id) : null;
             $result = self::change($action, $id, $row, new ListingService(), $at);
             if ($result === false) {
                 throw new \RuntimeException('The listing could not be changed.');
             }
-            if ($result === true && $awaits) {
-                ListingApproval::approved($id);
+            if ($result === true && $why !== null) {
+                ListingApproval::approved($id, $why);
             }
 
             return $result === true;

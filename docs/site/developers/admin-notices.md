@@ -75,6 +75,30 @@ and drops the oldest.
 Hiding a notice lasts 7 days, per admin. When a notice is cleared or its check stops firing, every
 admin's hide ends too, so a later return shows at once.
 
+## Core's review rows
+
+Core registers one standing check per kind of item that waits for the admin, with the id
+`review:<kind>`. The `review:` prefix is core's: do not use it for your own ids.
+A row shows only while its count is above 0. A moderator sees only the kinds whose page they may open.
+
+| Kind | Row text | Links to |
+|---|---|---|
+| `listing.held` | N listings wait for approval | `?page=items&waiting=1` |
+| `listing.flagged` | N listings hidden by the keyword filter | `?page=items&action=items_reported` |
+| `listing.reported` | N reported listings | `?page=items&action=items_reported` |
+| `comment.pending` | N comments wait for review | `?page=comments` |
+| `message.held` | N messages held for review | `?page=messages` |
+| `conversation.reported` | N reported conversations | `?page=messages&action=reported` |
+| `order.return` | N returns to answer | `?page=billing&action=returns` |
+| `order.to_ship` | N orders to ship | `?page=billing&toShip=1` |
+
+The message kinds show while messaging is on. The two order kinds show in shop mode with billing on.
+The counts come from one row in the [key-value store](/docs/developers/kv-store/) (group `review`, key `counts`),
+rebuilt at most once a minute and when something changes. `order.to_ship` is counted on each read.
+
+Core no longer raises the one-off `order_return:<id>` notice; the `order.return` row replaces it.
+One raised before the update is cleared when its return is answered.
+
 ## Text that needs a translation
 
 Plugins load before translations. A `__()` call at file load returns English. Pass a callable

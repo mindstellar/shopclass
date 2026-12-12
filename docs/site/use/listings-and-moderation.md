@@ -50,6 +50,26 @@ The listings list filters by status, so the moderation queue is a filter
 rather than a separate screen. Work through the ones awaiting validation,
 then the reported ones.
 
+**Listings → Manage listings** has a **Waiting for approval** filter, in the filter dialog. The bell
+and the **Manage listings** badge open the list with it on. It shows the listings held by
+**Hold new listings for admin moderation** or **Hold edited listings for admin moderation**.
+An edited listing shows *Edited, waits for approval* as the reason it is hidden. A listing that
+waits for its owner's e-mail confirmation is not in this filter.
+
+When you approve a held edit, the owner gets the "Your listing is approved" e-mail, as for a new listing.
+
+The bell, the Listings menu and the top bar count what waits for you:
+
+| Count | Where |
+|---|---|
+| Listings waiting for approval | Bell, **Listings** menu, **Manage listings** sub-item |
+| Listings hidden by the keyword filter, and reported listings not marked as spam | Bell, **Reported listings** sub-item, top bar **Spam** |
+| Comments waiting for review | Bell, **Comments** sub-item, top bar **New comments** |
+| Held messages and reported conversations | Bell, **Messages** sub-item (while messaging is on) |
+| Returns to answer and orders to ship | Bell, **Billing** menu and **Orders** sub-item (shop mode) |
+
+Orders to ship is always current. The other numbers can lag a change by up to a minute. Moderators see only the counts for screens they can open.
+
 Actions apply in bulk to selected listings: enable, disable, mark as spam,
 delete.
 

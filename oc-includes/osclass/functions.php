@@ -624,7 +624,7 @@ function osc_admin_toolbar_logout()
  */
 function osc_admin_toolbar_comments()
 {
-    $total = ItemComment::getInstance()->countAll('( c.b_active = 0 OR c.b_enabled = 0 OR c.b_spam = 1 )');
+    $total = \mindstellar\admin\review\ReviewQueue::getInstance()->counts()['comment.pending'] ?? 0;
     if ($total > 0) {
         $label = __('New comments');
         $title = '<i class="bi bi-chat-left-text" aria-hidden="true"></i>'
@@ -643,13 +643,13 @@ function osc_admin_toolbar_comments()
 }
 
 /**
- * Add a toolbar counter for listings marked as spam, when there are any.
+ * Add a toolbar counter for reported or keyword-hidden listings, when there are any.
  *
  * @return void
  */
 function osc_admin_toolbar_spam()
 {
-    $total = Item::getInstance()->countByMarkas('spam');
+    $total = \mindstellar\admin\review\ReviewQueue::reportedListings(\mindstellar\admin\review\ReviewQueue::getInstance()->counts());
     if ($total > 0) {
         $label = __('Spam');
         $title = '<i class="bi bi-shield-exclamation" aria-hidden="true"></i>'
@@ -660,7 +660,7 @@ function osc_admin_toolbar_spam()
             array(
                 'id'    => 'spam',
                 'title' => $title,
-                'href'  => osc_admin_base_url(true) . '?page=items&action=items_reported&sort=spam',
+                'href'  => osc_admin_base_url(true) . '?page=items&action=items_reported',
                 'meta'  => array('class' => 'action-btn ', 'title' => $label)
             )
         );

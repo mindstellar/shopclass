@@ -33,6 +33,7 @@ Older releases are archived in [ChangelogHistory.txt](ChangelogHistory.txt).
 - In a shop, `osc_billing_currency()` returns the site currency, not the stored billing currency, so payment plugins that read it charge in the site currency.
 
 ### Changed
+- The top bar's Spam count now counts reported and keyword-hidden listings, as the bell does, not every listing marked as spam.
 - Forms → Manage forms is redesigned: one list of forms, and one row and one editor for built-in and custom fields.
 - The Price, Photos, Location and "Name is required" choices moved from Listings → Settings to Listing basics; your settings carry over.
 - "Only places from the list" is now called "Only accept places from the list".

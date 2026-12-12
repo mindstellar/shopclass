@@ -68,6 +68,7 @@ class ItemsDataTable extends DataTable
             array(__('Block'), $text('b_enabled') === '' ? '' : $flag('b_enabled', false), array('b_enabled')),
             array(__('Spam'), $text('b_spam') === '' ? '' : $flag('b_spam', true), array('b_spam')),
             array(__('Currency'), CurrencyCode::normalize($text('currency')) ?? '', array('currency')),
+            array(__('Waiting for approval'), $text('waiting') === '1' ? __('ON') : '', array('waiting')),
         );
         $keep = self::keptParams($params);
 
@@ -109,7 +110,7 @@ class ItemsDataTable extends DataTable
     private static function keptParams(array $params): array
     {
         $keep = array('page' => 'items');
-        foreach (array('status', 'iDisplayLength', 'sort', 'direction', 'shortcut-filter', 'sSearch', 'catId', 'country', 'countryId', 'region', 'regionId', 'city', 'cityId', 'user', 'userId', 'itemId', 'b_premium', 'b_active', 'b_enabled', 'b_spam', 'currency') as $key) {
+        foreach (array('status', 'iDisplayLength', 'sort', 'direction', 'shortcut-filter', 'sSearch', 'catId', 'country', 'countryId', 'region', 'regionId', 'city', 'cityId', 'user', 'userId', 'itemId', 'b_premium', 'b_active', 'b_enabled', 'b_spam', 'currency', 'waiting') as $key) {
             if (isset($params[$key]) && is_scalar($params[$key]) && trim((string) $params[$key]) !== '') {
                 $keep[$key] = trim((string) $params[$key]);
             }
@@ -283,6 +284,10 @@ class ItemsDataTable extends DataTable
             }
             if ($k === 'status' && $v === 'unpaid') {
                 $this->mSearch->addConditions(ListingStatus::heldSql(Item::getInstance()->getTableName() . '.'));
+                $this->withFilters = true;
+            }
+            if ($k === 'waiting' && $v === '1') {
+                $this->mSearch->addConditions(\mindstellar\moderation\ListingReviewQuery::waitingSql(Item::getInstance()->getTableName()));
                 $this->withFilters = true;
             }
             if ($k === 'user' && $v != '') {
@@ -636,9 +641,9 @@ class ItemsDataTable extends DataTable
             'date'       => 'dt_pub_date',
             'expiration' => 'dt_expiration'
         );
-        // Reported at all, for any reason.
-        $anyReport = 's.i_num_spam > 0 OR s.i_num_bad_classified > 0 OR s.i_num_repeated > 0'
-            . ' OR s.i_num_offensive > 0 OR s.i_num_expired > 0';
+        // Reported at all, for any reason, or hidden by the keyword filter.
+        $anyReport = \mindstellar\moderation\ListingReviewQuery::ANY_REPORT
+            . ' OR ' . \mindstellar\moderation\ListingReviewQuery::flaggedSql(Item::getInstance()->getTableName());
 
         // column sort. Sorting by one report type also narrows to it.
         if (!array_key_exists($sort, $arraySortColumns)) {
@@ -902,6 +907,10 @@ class ItemsDataTable extends DataTable
     private function reasonCell($itemId)
     {
         $modLog = ItemModerationLog::getInstance()->latestForItem($itemId);
+        $since  = $modLog === null ? null : (int) strtotime((string) $modLog['dt_date']);
+        if (\mindstellar\moderation\ListingApproval::editWaitsSince((int) $itemId, $since)) {
+            return \mindstellar\admin\ui\Form::statusBadge('spam', osc_esc_html(__('Edited, waits for approval')));
+        }
         if ($modLog === null) {
             return '';
         }

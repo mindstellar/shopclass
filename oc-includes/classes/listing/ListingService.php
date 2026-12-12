@@ -13,6 +13,7 @@
 
 namespace mindstellar\listing;
 
+use mindstellar\admin\review\ReviewQueue;
 use mindstellar\auth\Actor;
 use mindstellar\category\CategoryStore;
 use mindstellar\currency\CurrencyService;
@@ -251,6 +252,9 @@ final class ListingService
                     );
                 $result = $this->items->deleteByPrimaryKey($itemId, $actor);
                 if ($result !== false) {
+                    foreach (array('listing.held', 'listing.flagged', 'listing.reported') as $kind) {
+                        ReviewQueue::getInstance()->changed($kind);
+                    }
                     osc_run_hook('after_delete_item', $itemId, $item);
                 }
 
@@ -367,6 +371,7 @@ final class ListingService
         // updated correctly
         if ($result == 1) {
             osc_run_hook('enable_item', $id);
+            ReviewQueue::getInstance()->changed('listing.flagged');
             $item = $this->items->findByPrimaryKey($id);
             if (osc_item_is_counted(array('b_enabled' => 1) + $item)) {
                 ListingStats::increase($item);
@@ -517,6 +522,8 @@ final class ListingService
             } else {
                 osc_run_hook('item_spam_off', $id);
             }
+            // A spam mark moves a listing between the reported and keyword-hidden counts.
+            ReviewQueue::getInstance()->changed('listing.reported');
 
             $before = osc_item_is_counted($item);
             $after  = osc_item_is_counted(array('b_spam' => $on ? 1 : 0) + $item);
@@ -749,8 +756,11 @@ final class ListingService
         if ($held) {
             $this->disable($item['pk_i_id'], $item);
         }
-        if ($held || $active === 'INACTIVE') {
-            ListingApproval::await((int) $item['pk_i_id']);
+        if ($held) {
+            ListingApproval::await((int) $item['pk_i_id'], ListingApproval::POST);
+            ReviewQueue::getInstance()->changed('listing.held');
+        } elseif ($active === 'INACTIVE') {
+            ListingApproval::await((int) $item['pk_i_id'], ListingApproval::VALIDATE);
         }
 
         // Listeners may read the new listing through osc_item_*().
@@ -1305,6 +1315,13 @@ final class ListingService
         $held = !$unpaid && (!$actor->isAdmin() || $import) && osc_moderate_admin_edit();
         if ($held && $this->disable($aItem['idItem'], $edited ?: null) && $edited) {
             $edited['b_enabled'] = '0';
+        }
+        if ($held && $edited) {
+            // Only a live listing's edit waits as an edit; one waiting as a new post keeps that reason.
+            if ((int) ($old_item['b_enabled'] ?? 0) === 1 && ListingApproval::why((int) $aItem['idItem']) === null) {
+                ListingApproval::await((int) $aItem['idItem'], ListingApproval::EDIT);
+            }
+            ReviewQueue::getInstance()->changed('listing.held');
         }
         if ($held && !$actor->isAdmin() && $edited) {
             $this->notifyHeldEdit($edited);

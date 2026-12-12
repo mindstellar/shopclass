@@ -90,6 +90,7 @@ function osc_keyword_spam_enforce($item)
     $listings->disable($itemId);
 
     ItemModerationLog::getInstance()->add($itemId, 'keyword', $hit['keyword'], $hit['field'], 'spam');
+    \mindstellar\admin\review\ReviewQueue::getInstance()->changed('listing.flagged');
 }
 
 /**
@@ -151,6 +152,7 @@ function osc_item_report_record($id, $as)
     }
 
     ItemReport::getInstance()->log($id, $as);
+    \mindstellar\admin\review\ReviewQueue::getInstance()->changed('listing.reported');
 
     if (!osc_report_autoblock_enabled()) {
         return;
@@ -191,6 +193,7 @@ function osc_item_report_record($id, $as)
 function osc_item_report_clear($id)
 {
     ItemReport::getInstance()->clear((int)$id);
+    \mindstellar\admin\review\ReviewQueue::getInstance()->changed('listing.reported');
 }
 
 osc_add_hook('posted_item', 'osc_keyword_spam_enforce', 8);

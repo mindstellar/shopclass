@@ -12,6 +12,7 @@ declare(strict_types=1);
 
 namespace mindstellar\moderation;
 
+use mindstellar\admin\review\ReviewQueue;
 use mindstellar\auth\Actor;
 use mindstellar\database\Db;
 use mindstellar\event\DispatcherInterface;
@@ -63,6 +64,7 @@ final class MessageModeration
             $recipientId    = ConversationStore::otherParty($conversation, $senderId);
             $started        = (string) $conversation['s_state'] === 'held';
             $this->messages->setState($messageId, 'sent');
+            ReviewQueue::getInstance()->changed('message.held');
             $this->conversations->touch($conversationId, (string) ConversationStore::sideOf($conversation, $recipientId), $now);
             if ($started) {
                 $this->conversations->setState($conversationId, 'open');
@@ -95,6 +97,7 @@ final class MessageModeration
             [, $conversation] = $this->lockHeld($messageId);
             $conversationId   = (int) $conversation['pk_i_id'];
             $this->messages->setState($messageId, 'removed');
+            ReviewQueue::getInstance()->changed('message.held');
             if ((string) $conversation['s_state'] === 'held' && $this->messages->liveCount($conversationId) === 0) {
                 $this->conversations->setState($conversationId, 'closed');
             }
@@ -114,6 +117,7 @@ final class MessageModeration
         Db::transaction(function () use ($conversationId): void {
             $this->lockReported($conversationId);
             $this->conversations->setState($conversationId, 'closed');
+            ReviewQueue::getInstance()->changed('conversation.reported');
         });
     }
 
@@ -131,6 +135,7 @@ final class MessageModeration
         Db::transaction(function () use ($conversationId): void {
             $this->lockReported($conversationId);
             $this->conversations->clearReport($conversationId);
+            ReviewQueue::getInstance()->changed('conversation.reported');
         });
     }
 

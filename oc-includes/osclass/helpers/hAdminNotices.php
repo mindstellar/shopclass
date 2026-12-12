@@ -141,3 +141,7 @@ if (!function_exists('osc_admin_bell_name')) {
         return sprintf(__('Notices, %s'), osc_admin_notice_name($count, $action));
     }
 }
+
+osc_add_hook('init_admin', static function (): void {
+    \mindstellar\admin\review\ReviewChecks::register();
+});

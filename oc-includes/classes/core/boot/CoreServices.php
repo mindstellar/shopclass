@@ -12,6 +12,7 @@ declare(strict_types=1);
 
 namespace mindstellar\boot;
 
+use mindstellar\admin\review\ReviewQueue;
 use mindstellar\billing\CartPricer;
 use mindstellar\billing\event\CarriersListing;
 use mindstellar\billing\event\CartDiscountLines;
@@ -288,6 +289,10 @@ final class CoreServices
         $events->listen(ReturnRequested::class, [Receipts::class, 'onReturnRequested']);
         $events->listen(ReturnDecided::class, [Receipts::class, 'onReturnDecided']);
         $events->listen(OrderReturnUrlResolving::class, [ListingCheckout::class, 'onReturnUrl']);
+        $events->listen(MessageHeld::class, [ReviewQueue::class, 'onMessageHeld']);
+        $events->listen(ConversationReported::class, [ReviewQueue::class, 'onConversationReported']);
+        $events->listen(ReturnRequested::class, [ReviewQueue::class, 'onReturnRequested']);
+        $events->listen(ReturnDecided::class, [ReviewQueue::class, 'onReturnDecided']);
         $bridge->claim(self::EVENT_HOOKS);
     }
 

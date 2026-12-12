@@ -393,26 +393,18 @@ final class Returns
     }
 
     /**
-     * After the commit: the typed event, and the admin notice raised on a request and cleared once answered.
+     * After the commit: the typed event. An answer also clears the order_return notice that
+     * versions before the review queue raised.
      */
     private static function announce(Order $order, ?ReturnRequest $before, ReturnRequest $after): void
     {
-        $notice = 'order_return:' . $order->getId();
         if ($before === null) {
-            AdminNotices::getInstance()->raise('info', sprintf(__('Order #%d: the buyer asked to return items.'), $order->getId()), array(
-                'id'         => $notice,
-                'link'       => '?page=billing&action=order&id=' . $order->getId(),
-                'link_label' => __('Open the order'),
-                'menu'       => 'billing',
-                'submenu'    => 'billing_orders',
-                'source'     => __('Orders'),
-            ));
             CoreServices::dispatcher()->dispatch(new ReturnRequested($order->getId(), $order->getUserId(), $after->n));
 
             return;
         }
         if ($before->state === ReturnRequest::REQUESTED) {
-            AdminNotices::getInstance()->clear($notice);
+            AdminNotices::getInstance()->clear('order_return:' . $order->getId());
         }
         CoreServices::dispatcher()->dispatch(new ReturnDecided($order->getId(), $order->getUserId(), $after->n, $after->state));
     }

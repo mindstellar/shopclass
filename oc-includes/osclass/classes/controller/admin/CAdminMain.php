@@ -51,15 +51,11 @@ class CAdminMain extends AdminSecBaseModel
                 $this->_exportVariableToView('numUsers', User::getInstance()->count());
                 $this->_exportVariableToView('numItems', Item::getInstance()->count());
 
-                // At-a-glance moderation counters for the dashboard. Each is a single
-                // indexed COUNT on a boolean column, cheap enough to run on load.
-                $this->_exportVariableToView(
-                    'numPendingComments',
-                    ItemComment::getInstance()->countAll('( c.b_active = 0 OR c.b_enabled = 0 OR c.b_spam = 1 )')
-                );
-                $this->_exportVariableToView('numReportedItems', Item::getInstance()->countByMarkas('spam'));
+                $counts = \mindstellar\admin\review\ReviewQueue::getInstance()->counts();
+                $this->_exportVariableToView('numPendingComments', $counts['comment.pending'] ?? 0);
+                $this->_exportVariableToView('numReportedItems', \mindstellar\admin\review\ReviewQueue::reportedListings($counts));
 
-                $this->exportToShip();
+                $this->exportToShip($counts['order.to_ship'] ?? 0);
 
                 // stats
                 $items       = array();
@@ -128,13 +124,13 @@ class CAdminMain extends AdminSecBaseModel
      *
      * @return void
      */
-    private function exportToShip(): void
+    private function exportToShip(int $count): void
     {
         if (!osc_is_shop_mode() || !osc_billing_enabled() || osc_is_moderator()) {
             return;
         }
         $this->_exportVariableToView('toShip', array(
-            'count'  => \mindstellar\billing\OrderStore::toShipCount(),
+            'count'  => $count,
             'orders' => \mindstellar\billing\OrderStore::oldestToShip(5),
         ));
     }

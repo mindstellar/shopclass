@@ -22,6 +22,7 @@ require_once __DIR__ . '/../../lib/seeds.php';
 require_once __DIR__ . '/../../lib/api-admin-kit.php';
 require_once __DIR__ . '/../../lib/mail-recorder.php';
 
+use mindstellar\admin\AdminNotices;
 use mindstellar\admin\AdminNoticeStore;
 use mindstellar\billing\Billing;
 use mindstellar\billing\event\ReturnDecided;
@@ -126,7 +127,7 @@ pin('the reason has its label', 'Damaged or faulty', $stored?->reasonLabel());
 pin('the index row is open and requested', 'requested', $row(ReturnIndex::OPEN_GROUP, $a)['state'] ?? null);
 pin('its value names the return', 1, json_decode((string) ($row(ReturnIndex::OPEN_GROUP, $a)['value'] ?? ''), true)['n'] ?? null);
 pin('the event fired once, after the commit, with the stored return', [['requested', $a->getId(), 1, false, 'requested']], $events);
-check('the admin notice is up', in_array('order_return:' . $a->getId(), $notices(), true));
+check('no one-off admin notice is raised any more', !in_array('order_return:' . $a->getId(), $notices(), true));
 pin('a second request while one is open', 'conflict open', $try(static fn () => seed_return($fresh($a), [$teeA => 1], 'other', '')));
 pin('so there is still one return', 1, count($fresh($a)->returns()));
 
@@ -197,6 +198,10 @@ foreach ($moves as $name => $move) {
     foreach (ReturnRequest::STATES as $state) {
         $o      = $in($state);
         pin("starts $state", $state, $o->returns()[0]->state);
+        if ($state === 'requested') {
+            AdminNotices::getInstance()->raise('info', 'Raised before the update', ['id' => 'order_return:' . $o->getId()]);
+            check('an old notice row is up', in_array('order_return:' . $o->getId(), $notices(), true));
+        }
         $events = [];
         $result = $try(static fn () => $move($o));
         $to     = $allowed[$name][$state] ?? null;

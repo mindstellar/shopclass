@@ -68,6 +68,9 @@ class AdminMenu
     /** @var array<string,string>|null active plugin folder => name, for entries that move into Plugins */
     private $activeNames = null;
 
+    /** @var array<string,\mindstellar\admin\review\ReviewKind> the review kinds this admin may open, by id */
+    private array $reviewKinds = array();
+
     /**
      * Start with an empty menu tree.
      */
@@ -243,7 +246,7 @@ class AdminMenu
         // off the switch lives under Settings instead (see below), so this is reversible.
         if (osc_billing_enabled()) {
             // Orders waiting to ship show as a badge; Orders then opens on the To ship list.
-            $toShip = $this->ordersToShip();
+            $toShip = $this->reviewCounts()['order.to_ship'] ?? 0;
             $this->add_menu(
                 __('Billing'),
                 osc_admin_base_url(true) . '?page=billing',
@@ -251,7 +254,6 @@ class AdminMenu
                 'administrator',
                 'bi bi-receipt'
             );
-            $this->aMenu['billing']['count'] = $toShip;
             $this->add_submenu(
                 'billing',
                 __('Orders'),
@@ -262,7 +264,6 @@ class AdminMenu
                 null,
                 array(osc_admin_base_url(true) . '?page=billing')
             );
-            $this->aMenu['billing']['sub']['billing_orders']['count'] = $toShip;
             if (osc_billing_credits_enabled()) {
                 $this->add_submenu(
                     'billing',
@@ -472,6 +473,7 @@ class AdminMenu
             'tools_logs',
             'administrator'
         );
+        $this->addReviewBadges();
         // Snapshot what core registered, so the renderer can tell a plugin's or a theme's
         // entries from ours. Both arrive after this line — plugins on the hook below, the
         // admin theme's functions.php once oc-load has finished here.
@@ -499,13 +501,42 @@ class AdminMenu
     }
 
     /**
-     * Orders waiting to ship, for the badge. Zero for a moderator, who cannot open Billing.
-     *
-     * @return int
+     * Counts of what waits for review, on each menu and the sub-item that opens each kind.
      */
-    private function ordersToShip(): int
+    private function addReviewBadges(): void
     {
-        return osc_is_moderator() || !osc_is_shop_mode() ? 0 : \mindstellar\billing\OrderStore::toShipCount();
+        foreach ($this->reviewCounts() as $id => $n) {
+            $kind = $this->reviewKinds[$id];
+            if ($n <= 0 || !isset($this->aMenu[$kind->menu])) {
+                continue;
+            }
+            $this->aMenu[$kind->menu]['count'] = ($this->aMenu[$kind->menu]['count'] ?? 0) + $n;
+            if (isset($this->aMenu[$kind->menu]['sub'][$kind->submenu])) {
+                $this->aMenu[$kind->menu]['sub'][$kind->submenu]['count'] = ($this->aMenu[$kind->menu]['sub'][$kind->submenu]['count'] ?? 0) + $n;
+            }
+        }
+    }
+
+    /**
+     * The review counts of the kinds this admin may open; a moderator gets only those whose page
+     * they can open. Empty outside the admin panel.
+     *
+     * @return array<string,int>
+     */
+    private function reviewCounts(): array
+    {
+        if (!defined('OC_ADMIN') || !OC_ADMIN) {
+            return array();
+        }
+        $queue  = \mindstellar\admin\review\ReviewQueue::getInstance();
+        $counts = $queue->counts();
+        $out    = array();
+        foreach ($queue->visible((bool) osc_is_moderator()) as $kind) {
+            $this->reviewKinds[$kind->id] = $kind;
+            $out[$kind->id]               = $counts[$kind->id] ?? 0;
+        }
+
+        return $out;
     }
 
     /**

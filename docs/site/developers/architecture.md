@@ -103,7 +103,7 @@ namespace and stay in `oc-includes/osclass/classes/`: all of `controller`, `acti
 | Namespace | Folder (in `oc-includes/`) | Holds |
 |---|---|---|
 | `actions` | `osclass/classes/actions/` | `ItemActions`, `UserActions`: old wrappers kept for plugins; each calls a service |
-| `admin` | `classes/admin/` | Admin panel code: ajax actions (`ajax/`), settings screens (`form/`), shared form and editor parts (`ui/`), stats, system checks |
+| `admin` | `classes/admin/` | Admin panel code: ajax actions (`ajax/`), settings screens (`form/`), shared form and editor parts (`ui/`), the review queue (`review/`), stats, system checks |
 | `api` | `classes/api/` | The REST API: HTTP only, no rules of its own. Core never uses it, so it can be switched off |
 | `apikey` | `classes/user/apikey/` | API keys, sign-in tokens and scopes. Core manages them (settings, CLI, account pages) even with the API off, so they are not under `api` |
 | `auth` | `classes/user/auth/` | Signing in and out, re-asking for a password, and `Actor`: who is acting |

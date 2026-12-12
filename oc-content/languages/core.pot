@@ -464,6 +464,12 @@ msgid_plural ""
 msgstr[0] ""
 msgstr[1] ""
 
+#: oc-includes/classes/admin/review/ReviewKinds.php
+msgid "%d comment waits for review"
+msgid_plural "%d comments wait for review"
+msgstr[0] ""
+msgstr[1] ""
+
 #: oc-includes/classes/core/job/JobWorker.php
 msgid "%d continuing"
 msgstr ""
@@ -606,6 +612,12 @@ msgid_plural "%d listings end today."
 msgstr[0] ""
 msgstr[1] ""
 
+#: oc-includes/classes/admin/review/ReviewKinds.php
+msgid "%d listing hidden by the keyword filter"
+msgid_plural "%d listings hidden by the keyword filter"
+msgstr[0] ""
+msgstr[1] ""
+
 #: oc-admin/themes/modern/categories/index.php
 msgid "%d listing is deleted, along with any expired or unapproved ones."
 msgid_plural ""
@@ -623,6 +635,18 @@ msgstr[1] ""
 msgid "%d listing stops showing on your site, and sellers can't post here."
 msgid_plural ""
 "%d listings stop showing on your site, and sellers can't post here."
+msgstr[0] ""
+msgstr[1] ""
+
+#: oc-includes/classes/admin/review/ReviewKinds.php
+msgid "%d listing waits for approval"
+msgid_plural "%d listings wait for approval"
+msgstr[0] ""
+msgstr[1] ""
+
+#: oc-includes/classes/admin/review/ReviewKinds.php
+msgid "%d message held for review"
+msgid_plural "%d messages held for review"
 msgstr[0] ""
 msgstr[1] ""
 
@@ -678,6 +702,12 @@ msgid_plural "%d of them change."
 msgstr[0] ""
 msgstr[1] ""
 
+#: oc-includes/classes/admin/review/ReviewKinds.php
+msgid "%d order to ship"
+msgid_plural "%d orders to ship"
+msgstr[0] ""
+msgstr[1] ""
+
 #: oc-includes/osclass/installer/gui/install-requirements.php
 msgid "%d other check passed."
 msgid_plural "%d other checks passed."
@@ -692,6 +722,18 @@ msgstr ""
 msgid "%d per page"
 msgstr ""
 
+#: oc-includes/classes/admin/review/ReviewKinds.php
+msgid "%d reported conversation"
+msgid_plural "%d reported conversations"
+msgstr[0] ""
+msgstr[1] ""
+
+#: oc-includes/classes/admin/review/ReviewKinds.php
+msgid "%d reported listing"
+msgid_plural "%d reported listings"
+msgstr[0] ""
+msgstr[1] ""
+
 #: oc-admin/themes/modern/fields/parts.php
 msgid "%d required"
 msgstr ""
@@ -699,6 +741,12 @@ msgstr ""
 #: oc-admin/themes/modern/parts/header.php
 msgid "%d results"
 msgstr ""
+
+#: oc-includes/classes/admin/review/ReviewKinds.php
+msgid "%d return to answer"
+msgid_plural "%d returns to answer"
+msgstr[0] ""
+msgstr[1] ""
 
 #: oc-includes/classes/admin/SystemChecks.php
 msgid "%d s"
@@ -3410,6 +3458,7 @@ msgstr ""
 #: oc-includes/classes/admin/LogView.php
 #: oc-includes/classes/admin/SettingsSearch.php
 #: oc-includes/classes/admin/form/BillingSettingsScreen.php
+#: oc-includes/classes/admin/review/ReviewKinds.php
 #: oc-includes/osclass/classes/AdminMenu.php
 msgid "Billing"
 msgstr ""
@@ -6481,6 +6530,10 @@ msgstr ""
 msgid "Edited listing, to the admin"
 msgstr ""
 
+#: oc-includes/osclass/classes/datatables/ItemsDataTable.php
+msgid "Edited, waits for approval"
+msgstr ""
+
 #: oc-includes/osclass/installer/data/sample-classifieds.php
 msgid ""
 "Eight months old and good with children. Looking for a family with a garden."
@@ -9399,6 +9452,7 @@ msgstr ""
 #: oc-admin/themes/modern/settings/locations/list.php
 #: oc-admin/themes/modern/users/frm.php
 #: oc-includes/classes/admin/SettingsSearch.php
+#: oc-includes/classes/admin/review/ReviewKinds.php
 #: oc-includes/osclass/classes/AdminMenu.php
 #: oc-includes/osclass/classes/controller/admin/CAdminMedia.php
 #: oc-includes/osclass/helpers/hSearch.php
@@ -12038,7 +12092,6 @@ msgid "Open storage settings"
 msgstr ""
 
 #: oc-includes/classes/billing/ListingCheckout.php
-#: oc-includes/classes/billing/Returns.php
 msgid "Open the order"
 msgstr ""
 
@@ -12164,10 +12217,6 @@ msgstr ""
 msgid "Order #%d was paid, but its listing did not publish."
 msgstr ""
 
-#: oc-includes/classes/billing/Returns.php
-msgid "Order #%d: the buyer asked to return items."
-msgstr ""
-
 #: oc-includes/classes/billing/Receipts.php
 msgid "Order %1$s, paid on %2$s by %3$s."
 msgstr ""
@@ -12213,7 +12262,6 @@ msgstr ""
 #: oc-admin/themes/modern/settings/billing.php
 #: oc-includes/classes/admin/form/BillingSettingsScreen.php
 #: oc-includes/classes/billing/ListingCheckout.php
-#: oc-includes/classes/billing/Returns.php
 #: oc-includes/osclass/classes/AdminMenu.php
 #: oc-includes/osclass/classes/controller/admin/CAdminBilling.php
 msgid "Orders"
@@ -13162,6 +13210,7 @@ msgstr ""
 #: oc-admin/themes/modern/settings/locations.php
 #: oc-admin/themes/modern/settings/locations/form.php
 #: oc-admin/themes/modern/settings/locations/list.php
+#: oc-includes/classes/admin/review/ReviewKinds.php
 #: oc-includes/osclass/classes/AdminMenu.php
 msgid "Products"
 msgstr ""
@@ -14247,6 +14296,10 @@ msgstr ""
 #: oc-includes/classes/admin/form/BillingSettingsScreen.php
 #: oc-includes/osclass/classes/controller/admin/CAdminBilling.php
 msgid "Returns"
+msgstr ""
+
+#: oc-includes/classes/admin/review/ReviewChecks.php
+msgid "Review"
 msgstr ""
 
 #: oc-admin/themes/modern/settings/api.php
@@ -19581,6 +19634,11 @@ msgstr ""
 
 #: oc-admin/themes/modern/tools/system-info/jobs.php
 msgid "Waiting and running"
+msgstr ""
+
+#: oc-admin/themes/modern/items/index.php
+#: oc-includes/osclass/classes/datatables/ItemsDataTable.php
+msgid "Waiting for approval"
 msgstr ""
 
 #: oc-admin/themes/modern/items/index.php

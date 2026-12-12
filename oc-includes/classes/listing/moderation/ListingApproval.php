@@ -12,17 +12,27 @@ declare(strict_types=1);
 
 namespace mindstellar\moderation;
 
+use mindstellar\admin\review\ReviewQueue;
 use mindstellar\listing\ListingStore;
 use mindstellar\mail\CoreEmails;
 use mindstellar\model\KeyValue;
 
 /**
- * A listing's first approval: one posted to wait for moderation keeps a marker in t_key_value
- * until it first goes live. When an admin made it live, the owner is told, once.
+ * A listing waiting for approval keeps a marker in t_key_value until it goes live, with why it
+ * waits as the row's state. When an admin made it live, the owner is told, once.
  */
 final class ListingApproval
 {
-    private const GROUP = 'listing_approval';
+    public const GROUP = 'listing_approval';
+
+    /** A new listing held for the admin. Old markers with no state are these too. */
+    public const POST = 'post';
+
+    /** A live listing whose edit is held for the admin. */
+    public const EDIT = 'edit';
+
+    /** A new listing waiting for its owner's e-mail confirmation. */
+    public const VALIDATE = 'validate';
 
     /** How long a marker waits for an approval before the daily clean-up drops it. */
     private const TTL = 365 * 86400;
@@ -31,16 +41,39 @@ final class ListingApproval
     {
     }
 
-    /** Note that a new listing waits for moderation and has never been live. */
-    public static function await(int $id): void
+    /**
+     * Note that a listing waits for approval, and why: self::POST, self::EDIT or self::VALIDATE.
+     *
+     * @throws \InvalidArgumentException on another reason
+     */
+    public static function await(int $id, string $why = self::POST): void
     {
-        (new KeyValue())->set(self::GROUP, (string) $id, null, time() + self::TTL);
+        if (!in_array($why, [self::POST, self::EDIT, self::VALIDATE], true)) {
+            throw new \InvalidArgumentException('A listing waits for a post, an edit or a validation.');
+        }
+        (new KeyValue())->set(self::GROUP, (string) $id, null, time() + self::TTL, $why);
     }
 
-    /** Whether the listing waits for its first approval. */
-    public static function awaits(int $id): bool
+    /** Why the listing waits, or null when it does not. */
+    public static function why(int $id): ?string
     {
-        return (new KeyValue())->get(self::GROUP, (string) $id) !== null;
+        $row = (new KeyValue())->get(self::GROUP, (string) $id);
+
+        return $row === null ? null : ($row['state'] ?? self::POST);
+    }
+
+    /**
+     * Whether the listing waits for an edit held at or after $since, a Unix time; any held edit
+     * when $since is null.
+     */
+    public static function editWaitsSince(int $id, ?int $since): bool
+    {
+        $row = (new KeyValue())->get(self::GROUP, (string) $id);
+        if ($row === null || $row['state'] !== self::EDIT) {
+            return false;
+        }
+
+        return $since === null || $since <= ($row['updated'] ?? $row['created']);
     }
 
     /**
@@ -52,23 +85,28 @@ final class ListingApproval
     {
         $id  = (int) $id;
         $row = ListingStore::find($id, ['b_active', 'b_enabled']);
-        if ($row !== null && self::live($row)) {
-            (new KeyValue())->delete(self::GROUP, (string) $id);
+        if ($row === null || !self::live($row)) {
+            return;
+        }
+        if ((new KeyValue())->delete(self::GROUP, (string) $id) > 0) {
+            ReviewQueue::getInstance()->changed('listing.held');
         }
     }
 
     /**
-     * An admin made a listing that waited for its first approval live: fire `item_approved` and
-     * e-mail the owner while moderation and the owner switch are on.
+     * An admin made a listing that waited for approval live: fire `item_approved` and e-mail the
+     * owner while the owner switch and the moderation it waited for are on.
+     *
+     * @param string $why why() as read before the listing went live
      */
-    public static function approved(int $id): void
+    public static function approved(int $id, string $why): void
     {
         $item = \Item::getInstance()->findByPrimaryKey($id);
         if (!is_array($item) || !self::live($item)) {
             return;
         }
         osc_run_hook('item_approved', $id);
-        if (self::moderated() && osc_notify_item_approved()) {
+        if ((self::moderated() || ($why === self::EDIT && osc_moderate_admin_edit())) && osc_notify_item_approved()) {
             CoreEmails::itemApproved($item);
         }
     }

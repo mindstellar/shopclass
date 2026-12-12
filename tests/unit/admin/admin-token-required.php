@@ -78,6 +78,8 @@ $state = static function () use ($admin): array {
 
     return array_column($admin->query("CHECKSUM TABLE $tables")->fetch_all(), 1, 0) + array('files' => $files);
 };
+// An admin page may write the review counts snapshot on its first read; that is not a change made by the action.
+\mindstellar\admin\review\ReviewQueue::getInstance()->counts();
 $before  = $state();
 $changed = static fn (): array => array_keys(array_filter($state(), static fn ($now, string $name): bool => $now !== $before[$name], ARRAY_FILTER_USE_BOTH));
 $refused = array(array('error:Probable invalid request.'), array());

@@ -35,8 +35,9 @@ $goods = static function (string $gateway, float $units = 10) use ($m, $tom): Or
     return OrderStore::create($tom, $gateway, $m($units), 'USD', 0, ['_kind' => Order::KIND_GOODS, '_label' => 'Tee']);
 };
 
-/** The sidebar entries Billing and Orders, as the menu holds them. */
+/** The sidebar entries Billing and Orders, as the menu holds them, drawn in a new request. */
 $menu = static function (): array {
+    test_instance(\mindstellar\admin\review\ReviewQueue::class, new \mindstellar\admin\review\ReviewQueue());
     $m = new AdminMenu();
     $m->init();
     $all = $m->get_array_menu();
