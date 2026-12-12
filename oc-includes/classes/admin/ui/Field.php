@@ -509,6 +509,8 @@ class Field
                 echo '<div class="field-translate-panel" id="'
                     . osc_esc_html(self::localePanelId($id, $code)) . '"'
                     . ($opens ? '' : ' hidden') . '>';
+                // Caller-built markup at the top of one locale's panel, already escaped.
+                echo (string)($spec['locale_notes'][$code] ?? '');
             }
             $subId = self::idFor($sub);
             if ($stacked) {

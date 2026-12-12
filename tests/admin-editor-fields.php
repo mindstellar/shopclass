@@ -151,6 +151,20 @@ class Category
     }
 }
 
+/** The page editor names a language that is off from its row. */
+class OSCLocale
+{
+    public static function getInstance(): self
+    {
+        return new self();
+    }
+
+    public function findByCode($code)
+    {
+        return array(array('pk_c_code' => $code, 's_name' => $code === 'en_US' ? 'English (US)' : $code));
+    }
+}
+
 /** Only the site currency is read, by the price block. */
 class Preference
 {
@@ -390,7 +404,7 @@ if (!function_exists('osc_current_admin_locale')) {
 if (!function_exists('osc_language')) {
     function osc_language()
     {
-        return 'en_US';
+        return $GLOBALS['fixtureLanguage'] ?? 'en_US';
     }
 }
 if (!function_exists('osc_csrf_token_url')) {
@@ -536,6 +550,26 @@ function render_screen(string $screen): string
     osc_add_hook('page_meta', static function () {
         echo '<input type="text" name="plugin_meta_probe" value="from-a-plugin"/>';
     });
+
+    // English (UK) is the only language on; the page was written while English (US) was, and
+    // a Spanish row is there but empty.
+    if ($screen === 'page-edit-off') {
+        $GLOBALS['fixtureLocales']  = array(array('pk_c_code' => 'en_GB', 's_name' => 'English (UK)'));
+        $GLOBALS['fixtureLanguage'] = 'en_GB';
+        $view->_exportVariableToView('page', array(
+            'locale' => array(
+                'en_US' => array('s_title' => 'About us', 's_text' => '<p>Who we are.</p>'),
+                'es_ES' => array('s_title' => '', 's_text' => '<p> </p>'),
+            ),
+        ) + $GLOBALS['fixturePage']);
+        $view->_exportVariableToView('templates', array());
+        $view->_exportVariableToView('registeredTemplates', array());
+
+        ob_start();
+        include ABS_PATH . 'oc-admin/themes/modern/pages/frm.php';
+
+        return (string)ob_get_clean();
+    }
 
     $page = $screen === 'page-edit' ? $GLOBALS['fixturePage'] : array();
     if (str_starts_with($screen, 'page-builder')) {
@@ -919,6 +953,83 @@ foreach (array('page-edit', 'page-add') as $screen) {
     pin_field($screen, 'plugin_meta_probe', 'text', 'from-a-plugin');
     $probeParent = dom($screen)->query('//input[@name="plugin_meta_probe"]')->item(0)?->parentNode;
     pin("$screen: page_meta output sits in a plain block div", array('div', ''), array($probeParent?->nodeName, $probeParent instanceof DOMElement ? $probeParent->getAttribute('class') : null));
+}
+
+harness_section('a language that is off but holds the page text gets a tab');
+
+$off = dom('page-edit-off');
+pin(
+    'page-edit-off: the tabs are the main language, then the off one marked off',
+    array('English (UK)', 'English (US) · off'),
+    array_map(
+        static fn ($a) => trim(preg_replace('/\s*\(Your admin language\)/', '', $a->textContent)),
+        iterator_to_array($off->query('//*[contains(@class,"field-translate")]/*[contains(@class,"osc-tab")]/ul/li/a'))
+    )
+);
+pin_field('page-edit-off', 'en_US#s_title', 'text', 'About us');
+pin_field('page-edit-off', 'en_US#s_text', 'textarea', '<p>Who we are.</p>');
+pin_field('page-edit-off', 'en_GB#s_title', 'text', '');
+pin('page-edit-off: an off language with no text gets no control', 0, count(controls('page-edit-off', 'es_ES#s_title')));
+$note = $off->query('//p[contains(@class,"page-off-locale")]');
+pin('page-edit-off: one note, in the off tab', 1, $note->length);
+check(
+    'page-edit-off: the note sits in the English (US) panel',
+    $note->length === 1 && str_contains($note->item(0)->parentNode->getAttribute('id'), 'en_US')
+);
+check(
+    'page-edit-off: the note says the language is off',
+    str_contains(screen('page-edit-off'), 'This language is off on the site. Visitors see this text when their language has none.')
+);
+$copy = $off->query('//button[@data-osc-copy]');
+pin(
+    'page-edit-off: the copy button names the main language and copies title and body into it',
+    array('Copy to English (UK)', array(array('en_US#s_title', 'en_GB#s_title'), array('en_US#s_text', 'en_GB#s_text'))),
+    $copy->length === 1
+        ? array(trim($copy->item(0)->textContent), json_decode($copy->item(0)->getAttribute('data-osc-copy'), true))
+        : null
+);
+pin('page-edit: no note when every language with text is on', 0, dom('page-edit')->query('//p[contains(@class,"page-off-locale")]')->length);
+
+harness_section('the copy button, driven in a browser');
+
+$chrome = test_browser();
+if ($chrome === '' && (string)getenv('CI') !== '') {
+    check('a browser is available to drive the copy button', false, 'no Chrome or Chromium on PATH');
+}
+if ($chrome === '' || !is_file(ABS_PATH . 'oc-includes/assets/tinymce/tinymce.min.js')) {
+    echo "  (skipped: needs Chrome and a built oc-includes/assets/tinymce)\n";
+} else {
+    $dir = sys_get_temp_dir() . '/osc-page-copy-' . getmypid();
+    @mkdir($dir, 0700, true);
+    $scripts = '';
+    foreach (array('oc-includes/assets/tinymce/tinymce.min.js', 'oc-admin/themes/modern/js/ui-osc.js', 'oc-admin/themes/modern/js/editor.js', 'tests/lib/page-copy-driver.js') as $js) {
+        $scripts .= '<script src="file://' . ABS_PATH . $js . '"></script>';
+    }
+    file_put_contents($dir . '/page.html', '<!doctype html><html><head><meta charset="utf-8"></head><body>'
+        . screen('page-edit-off') . '<pre id="osc-out"></pre>' . $scripts . '</body></html>');
+    $out = (string)shell_exec(escapeshellarg($chrome)
+        . ' --headless=new --disable-gpu --no-sandbox --disable-dev-shm-usage --allow-file-access-from-files'
+        . ' --user-data-dir=' . escapeshellarg($dir . '/profile')
+        . ' --virtual-time-budget=10000 --dump-dom ' . escapeshellarg('file://' . $dir . '/page.html') . ' 2>/dev/null');
+    shell_exec('rm -rf ' . escapeshellarg($dir));
+    $copied = preg_match('#<pre id="osc-out">([A-Za-z0-9+/=]+)</pre>#', $out, $m)
+        ? json_decode((string)base64_decode($m[1], true), true) : null;
+    pin(
+        'clicking it fills the main language through the rich-text editor and shows that tab',
+        array(
+            'before'   => array('title' => '', 'editor' => true),
+            'title'    => 'About us',
+            'body'     => '<p>Who we are.</p>',
+            'textarea' => '<p>Who we are.</p>',
+            'shown'    => 2,
+        ),
+        is_array($copied) ? array_merge($copied, array('shown' => count($copied['shown']))) : $copied
+    );
+    check(
+        'and the shown panels are the main language\'s',
+        is_array($copied) && $copied['shown'] !== array()
+            && array_filter($copied['shown'], static fn ($id) => !str_contains($id, 'en_GB')) === array()
+    );
 }
 
 harness_section('no field is disabled, on any screen');

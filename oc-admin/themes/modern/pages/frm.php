@@ -109,7 +109,14 @@ $pageInternalName = $page['s_internal_name'] ?? '';
 if (Session::getInstance()->_getForm('s_internal_name') != '') {
     $pageInternalName = Session::getInstance()->_getForm('s_internal_name');
 }
-foreach (\mindstellar\admin\ui\Field::siteLocales() as $pageLocale) {
+// A language that is off but holds this page's text gets a tab too: the website still shows
+// that text when a visitor's language has none.
+$pageOffLocales = \mindstellar\admin\form\StaticPageForm::offLocales(is_array($page) ? $page : array());
+$pageEditLocales = \mindstellar\admin\ui\Field::siteLocales();
+foreach ($pageOffLocales as $code => $name) {
+    $pageEditLocales[] = array('pk_c_code' => $code, 's_name' => $name);
+}
+foreach ($pageEditLocales as $pageLocale) {
     $code                = $pageLocale['pk_c_code'];
     $pageLocales[$code]  = $pageLocale['s_name'];
     // Named before the filter runs, because the hook reference is generated from these
@@ -118,6 +125,16 @@ foreach (\mindstellar\admin\ui\Field::siteLocales() as $pageLocale) {
     $description         = $pageSubmitted[$code]['s_text'] ?? $page['locale'][$code]['s_text'] ?? '';
     $pageTitles[$code]   = osc_apply_filter('admin_page_title', $title, $page, $pageLocale);
     $pageBodies[$code]   = osc_apply_filter('admin_page_description', $description, $page, $pageLocale);
+}
+$pageMainCode = (string) array_key_first($pageLocales);
+$pageNotes    = array();
+foreach ($pageOffLocales as $code => $name) {
+    $pageLocales[$code] = sprintf(__('%s · off'), $name);
+    $pageCopy           = array(array($code . '#s_title', $pageMainCode . '#s_title'), array($code . '#s_text', $pageMainCode . '#s_text'));
+    $pageNotes[$code]   = '<p class="form-text page-off-locale">'
+        . osc_esc_html(__('This language is off on the site. Visitors see this text when their language has none.'))
+        . ' <button type="button" class="btn btn-dim btn-sm" data-osc-copy="' . osc_esc_html((string) json_encode($pageCopy)) . '">'
+        . osc_esc_html(sprintf(__('Copy to %s'), $pageLocales[$pageMainCode] ?? $pageMainCode)) . '</button></p>';
 }
 
 // Editor images go to the media library (unattached, reusable), so the flow works on
@@ -185,6 +202,7 @@ osc_current_admin_theme_path('parts/header.php'); ?>
         'layout'         => 'stacked',
         'translate'      => true,
         'locales'        => $pageLocales,
+        'locale_notes'   => $pageNotes,
         'value'          => $pageTitles,
         'error'          => $pageErrors['s_title'] ?? '',
         'class'          => 'osc-editor-title',

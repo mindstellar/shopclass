@@ -648,6 +648,67 @@ $seeded = $admin->query('SELECT s_type FROM ' . DB_TABLE_PREFIX . "t_widget WHER
 pin('...and keeps its text as a Page text block', array(array('core.page_text')), $seeded);
 $admin->query('DELETE FROM ' . DB_TABLE_PREFIX . "t_widget WHERE s_location = 'page.$pageId'");
 
+harness_section('a page whose text is in a language that is off');
+
+// English (UK) is the only language on; the page was written while English (US) was.
+seed_locale($admin, 'en_GB', 'English (UK)');
+$admin->query('UPDATE ' . DB_TABLE_PREFIX . "t_locale SET b_enabled = 0 WHERE pk_c_code IN ('en_US', 'es_ES')");
+View::getInstance()->_erase('locales');
+$oldPageId = seed_page($admin, 'old-page', 'Old page', 0);
+seed_exec(
+    $admin,
+    "INSERT INTO {$prefix}t_pages_description (fk_i_pages_id, fk_c_locale_code, s_title, s_text) VALUES (?, ?, '', '')",
+    'is',
+    array($oldPageId, 'es_ES')
+);
+pin(
+    'the off language with text is offered, the empty one is not',
+    array('en_US' => 'English'),
+    \mindstellar\admin\form\StaticPageForm::offLocales(Page::getInstance()->findByPrimaryKey($oldPageId))
+);
+
+// The form is declared once a request, for the page being saved; each save here is a new request.
+$newRequest = static function (): void {
+    $registry = \mindstellar\settings\SettingsPageRegistry::getInstance();
+    $entries  = new ReflectionProperty($registry, 'entries');
+    $declared = $entries->getValue($registry);
+    unset($declared[\mindstellar\admin\form\StaticPageForm::PAGE_ID]);
+    $entries->setValue($registry, $declared);
+};
+$newRequest();
+
+$offPost = array(
+    'page'            => 'pages',
+    'action'          => 'edit_post',
+    'id'              => (string)$oldPageId,
+    's_internal_name' => 'old-page',
+    'en_GB#s_title'   => 'Old page (UK)',
+    'en_GB#s_text'    => '<p>Copied over.</p>',
+    'en_US#s_title'   => 'Old page, edited',
+    'en_US#s_text'    => '<p>Edited while off.</p>',
+);
+$result = drive('CAdminPages', $offPost, array('page' => 'pages', 'action' => 'edit_post'));
+pin('it saves', array(array('ok', 'The page has been updated')), $result['flashes']);
+pin(
+    'the main language is stored',
+    array('s_title' => 'Old page (UK)', 's_text' => '<p>Copied over.</p>'),
+    only(locale_row($admin, 't_pages_description', 'fk_i_pages_id', $oldPageId, 'en_GB'), array('s_title', 's_text'))
+);
+pin(
+    'and the edit to the off language is stored too',
+    array('s_title' => 'Old page, edited', 's_text' => '<p>Edited while off.</p>'),
+    only(locale_row($admin, 't_pages_description', 'fk_i_pages_id', $oldPageId, 'en_US'), array('s_title', 's_text'))
+);
+
+unset($offPost['en_US#s_title'], $offPost['en_US#s_text']);
+$newRequest();
+drive('CAdminPages', $offPost, array('page' => 'pages', 'action' => 'edit_post'));
+pin(
+    'a save that does not post the off language keeps its text',
+    array('s_title' => 'Old page, edited', 's_text' => '<p>Edited while off.</p>'),
+    only(locale_row($admin, 't_pages_description', 'fk_i_pages_id', $oldPageId, 'en_US'), array('s_title', 's_text'))
+);
+
 exit(harness_result());
 
 /* file end: ./tests/admin-editor-save.php */

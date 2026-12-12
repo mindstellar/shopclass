@@ -72,6 +72,7 @@ final class StaticPageForm
         self::$currentName = '';
         self::$failure     = array();
 
+        $row = array();
         if ($id !== null) {
             $row               = Page::getInstance()->findByPrimaryKey($id);
             self::$indelible   = isset($row['b_indelible']) && $row['b_indelible'] == 1;
@@ -85,6 +86,13 @@ final class StaticPageForm
         $locales = array();
         foreach (\mindstellar\admin\ui\Field::siteLocales() as $locale) {
             $locales[(string)$locale['pk_c_code']] = (string)$locale['s_name'];
+        }
+        // The editor shows these too, so an edit to them is saved. Only when posted: a form
+        // drawn without them must not blank their text.
+        foreach (self::offLocales($row) as $code => $name) {
+            if (Params::existParam($code . '#s_title')) {
+                $locales[$code] = $name;
+            }
         }
 
         osc_admin_form(self::PAGE_ID)
@@ -167,6 +175,37 @@ final class StaticPageForm
             static fn (string $name): bool => !WebThemes::getInstance()->isValidPage($name)
                 || isset(Page::getInstance()->findByInternalName($name)['pk_i_id'])
         ));
+    }
+
+    /**
+     * The languages that are off on the site but hold text for this page. The website still
+     * shows that text when the visitor's language has none, so the editor offers it too.
+     *
+     * @param array<string,mixed> $page A Page::findByPrimaryKey() row
+     *
+     * @return array<string,string> locale code => locale name
+     */
+    public static function offLocales(array $page): array
+    {
+        $on = array();
+        foreach (\mindstellar\admin\ui\Field::siteLocales() as $locale) {
+            $on[(string)$locale['pk_c_code']] = true;
+        }
+        $off = array();
+        foreach ((array)($page['locale'] ?? array()) as $code => $row) {
+            $code = (string)$code;
+            if (isset($on[$code])) {
+                continue;
+            }
+            $text = (string)($row['s_title'] ?? '') . (string)($row['s_text'] ?? '');
+            if (trim(\mindstellar\utility\Sanitize::stripTags($text, '<img>')) === '') {
+                continue;
+            }
+            $found      = \OSCLocale::getInstance()->findByCode($code);
+            $off[$code] = (string)($found[0]['s_name'] ?? $code);
+        }
+
+        return $off;
     }
 
     /**

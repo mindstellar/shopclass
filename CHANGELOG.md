@@ -8,6 +8,7 @@ A change rolled back by the database is no longer served from a shared cache.
 
 ### Fixed
 - With a shared object cache, a change rolled back by the database (such as a custom field group) is no longer served from the cache.
+- Pages → Edit shows page text written in a language that is now off, with a button to copy it to the main language (#626).
 
 ## Shopclass 7.1.8
 
