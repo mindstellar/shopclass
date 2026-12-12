@@ -119,4 +119,6 @@ foreach ($caches as $label => $cache) {
     CacheGroup::forgetGenerations();
 }
 
-exit(harness_result());
+if (!defined('MODELS_RUNNER')) {
+    exit(harness_result());
+}
