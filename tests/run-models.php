@@ -56,9 +56,7 @@ require_once __DIR__ . '/lib/harness.php';
 $admin = scratchdb_bootstrap(MODELS_RUNNER_DB);
 scratchdb_create($admin, MODELS_RUNNER_DB);
 
-register_shutdown_function(static function () use ($admin) {
-    $admin->query('DROP DATABASE IF EXISTS `' . MODELS_RUNNER_DB . '`');
-});
+scratchdb_drop_on_exit($admin, MODELS_RUNNER_DB);
 
 // Model files run in this scope, so the runner's own state uses names no model file uses.
 $runnerStart   = microtime(true);

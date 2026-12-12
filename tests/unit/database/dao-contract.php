@@ -73,6 +73,7 @@ define('DB_PASSWORD', $pass);
 define('DB_NAME', $scratch);
 
 require ABS_PATH . 'oc-includes/vendor/autoload.php';
+require_once __DIR__ . '/../../lib/scratchdb.php';
 // Composer's autoloader covers classes only. Models whose bodies have moved to
 // the parameterized query layer call the osc_db_* helpers, which oc-load.php
 // would normally have loaded, so a standalone script has to require them itself.
@@ -165,6 +166,7 @@ if (!$admin->query("CREATE DATABASE `$scratch` DEFAULT CHARACTER SET utf8mb4")) 
     exit(2);
 }
 $admin->select_db($scratch);
+scratchdb_drop_on_exit($admin, $scratch);
 
 // Runs: the schema is built in the scratch database.
 $struct = file_get_contents(ABS_PATH . 'oc-includes/osclass/installer/struct.sql');
@@ -340,9 +342,6 @@ pin('count() === "0" (string, NOT int 0) on an emptied table', '0', $region->cou
 /* ----------------------------------------------------------------------------
  * Teardown.
  * ------------------------------------------------------------------------- */
-$admin->query("DROP DATABASE IF EXISTS `$scratch`");
-$admin->close();
-
 echo "\n----------------------------------------\n";
 echo "RESULT: {$GLOBALS['okCount']} passed, {$GLOBALS['failCount']} failed\n";
 exit($GLOBALS['failCount'] === 0 ? 0 : 1);

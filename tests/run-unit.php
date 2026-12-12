@@ -143,7 +143,24 @@ foreach ($failed as $name => $out) {
     echo "\n########## $name ##########\n" . $out . "\n";
 }
 printf("\n%d files, %d passed, %d failed, %.1fs\n", $done, $passed, count($failed), microtime(true) - $start);
+$left = scratchLeftover();
+if ($left !== null && $left > 0) {
+    printf("%d osc_* scratch databases are left on the test server.\n", $left);
+}
 exit($failed === array() ? 0 : 1);
+
+/** How many osc_* databases the test server holds, or null when it cannot be asked. */
+function scratchLeftover(): ?int
+{
+    mysqli_report(MYSQLI_REPORT_OFF);
+    $db = @new mysqli(getenv('DRIFT_DB_HOST') ?: '127.0.0.1', getenv('DRIFT_DB_USER') ?: 'root', getenv('DRIFT_DB_PASS') ?: 'root', '', (int) (getenv('DRIFT_DB_PORT') ?: 33061));
+    if ($db->connect_errno) {
+        return null;
+    }
+    $row = $db->query("SELECT COUNT(*) FROM information_schema.schemata WHERE schema_name LIKE 'osc\\_%'");
+
+    return $row ? (int) $row->fetch_row()[0] : null;
+}
 
 /**
  * Whether the file has an exit() or die() whose argument is not empty, a number or a string:

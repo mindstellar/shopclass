@@ -100,6 +100,9 @@ temporary site folder. A test runs the real code and sets state with the product
 "Undefined constant DB_HOST" means the test read a table without a database: add
 `lib/scratchdb.php` and a `scratchdb_session()`.
 
+A test drops its own scratch database when it ends. Set `OSC_TEST_KEEP_DB=1` to keep it for
+debugging. A test that creates a database itself calls `scratchdb_drop_on_exit()`; race children never do.
+
 Define a constant such as `OC_ADMIN` above the require to change a default. A test that must run
 without the boot (the installer, an old site) may fake a core function in one form only: a
 comment starting `Local fake:` that says why, the real parameters, no `function_exists`, no `eval()`.

@@ -92,6 +92,7 @@ if ($admin->connect_errno) {
     exit(2);
 }
 foreach (array($freshDb, $upgradeDb) as $db) {
+    register_shutdown_function(static fn () => $admin->query("DROP DATABASE IF EXISTS `$db`"));
     $admin->query("DROP DATABASE IF EXISTS `$db`");
     if (!$admin->query("CREATE DATABASE `$db` DEFAULT CHARACTER SET utf8mb4")) {
         fwrite(STDERR, "cannot create $db: " . $admin->error . "\n");
@@ -150,9 +151,6 @@ $b = dump_schema($host, $user, $pass, $upgradeDb, $port);
 $reconciled = str_replace('/*TABLE_PREFIX*/', DB_TABLE_PREFIX, $currentStruct);
 $leftover   = $upgrade->updateDB($reconciled);
 $pending    = array_values($leftover[1]);
-
-$admin->query("DROP DATABASE IF EXISTS `$freshDb`");
-$admin->query("DROP DATABASE IF EXISTS `$upgradeDb`");
 
 if ($a === $b && $pending === array()) {
     echo "OK — migrations alone reproduce struct.sql, and the reconciler has nothing left to do.\n";
