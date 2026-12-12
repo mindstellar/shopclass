@@ -45,7 +45,7 @@ $pass    = $pass === false ? 'root' : $pass;
 $user    = getenv('DRIFT_DB_USER') ?: 'root';
 $admin->query("DROP DATABASE IF EXISTS `$scratch`");
 $admin->query("CREATE DATABASE `$scratch` CHARACTER SET utf8mb4");
-register_shutdown_function(static fn () => $admin->query("DROP DATABASE IF EXISTS `$scratch`"));
+scratchdb_drop_on_exit($admin, $scratch);
 
 /** A free local TCP port. */
 function budget_port(): int

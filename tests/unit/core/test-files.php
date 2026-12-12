@@ -257,6 +257,9 @@ function scratchdb_bootstrap(string $name): object
 function scratchdb_create(object $admin, string $name): void
 {
 }
+function scratchdb_drop_on_exit(object $admin, string $name): void
+{
+}
 PHP);
 
 /** The model tests a run started, in order. */

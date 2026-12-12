@@ -29,6 +29,7 @@ foreach (array('DB_HOST', 'DB_USER', 'DB_PASSWORD', 'DB_NAME') as $c) {
 }
 require_once ABS_PATH . 'oc-includes/vendor/autoload.php';
 require_once __DIR__ . '/../../lib/harness.php';
+require_once __DIR__ . '/../../lib/scratchdb.php';
 
 use mindstellar\database\ConnectionManager;
 
@@ -45,9 +46,7 @@ $name = 'osc_connect_setup_' . getmypid();
 mysqli_report(MYSQLI_REPORT_ERROR | MYSQLI_REPORT_STRICT);
 $admin = new mysqli($host, $user, $pass, '', $port);
 $admin->query("CREATE DATABASE `$name`");
-register_shutdown_function(static function () use ($admin, $name) {
-    $admin->query("DROP DATABASE IF EXISTS `$name`");
-});
+scratchdb_drop_on_exit($admin, $name);
 
 /** A fixed server mode, so the relaxed branch has all five modes to strip; put back after. */
 $previousMode = $admin->query('SELECT @@GLOBAL.sql_mode')->fetch_row()[0];

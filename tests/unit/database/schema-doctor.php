@@ -28,6 +28,7 @@ define('DB_TABLE_PREFIX', 'oc_');
 
 require ABS_PATH . 'oc-includes/vendor/autoload.php';
 require_once __DIR__ . '/../../lib/harness.php';
+require_once __DIR__ . '/../../lib/scratchdb.php';
 
 use mindstellar\database\Connection;
 use mindstellar\database\SchemaDoctor;
@@ -42,6 +43,7 @@ $root = new mysqli($host, $user, $pass, '', $port);
 $root->query('DROP DATABASE IF EXISTS `' . $db . '`');
 $root->query('CREATE DATABASE `' . $db . '`');
 $root->select_db($db);
+scratchdb_drop_on_exit($root, $db);
 
 /** Load struct.sql, so the fixture starts exactly as a fresh install does. */
 // Runs: the schema is built in the scratch database.
@@ -155,7 +157,5 @@ pin(
     array('oc_t_widget.i_order'),
     $of($doctor(), SchemaDoctor::COLUMN_TYPE)
 );
-
-$root->query('DROP DATABASE `' . $db . '`');
 
 exit(harness_result());

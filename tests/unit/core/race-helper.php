@@ -24,9 +24,7 @@ $admin  = scratchdb_bootstrap($dbName);
 $admin->query("DROP DATABASE IF EXISTS `$dbName`");
 $admin->query("CREATE DATABASE `$dbName`");
 $admin->select_db($dbName);
-register_shutdown_function(static function () use ($admin, $dbName) {
-    $admin->query("DROP DATABASE IF EXISTS `$dbName`");
-});
+scratchdb_drop_on_exit($admin, $dbName);
 $admin->query('CREATE TABLE race_probe (id INT PRIMARY KEY, n INT NOT NULL) ENGINE=InnoDB');
 $admin->query('INSERT INTO race_probe VALUES (1, 0), (2, 0)');
 

@@ -37,7 +37,7 @@ $env     = array(
     'OSC_ADMIN_PASSWORD'     => 'cli-install-1',
     'PATH'                   => (string) getenv('PATH'),
 );
-register_shutdown_function(static fn () => $admin->query("DROP DATABASE IF EXISTS `$scratch`"));
+scratchdb_drop_on_exit($admin, $scratch);
 
 /** An empty database. */
 $fresh = static function () use ($admin, $scratch): void {

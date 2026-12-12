@@ -353,6 +353,25 @@ if (!function_exists('scratchdb_drop')) {
     }
 }
 
+if (!function_exists('scratchdb_drop_on_exit')) {
+    /**
+     * Drop a database this process created when the process ends, also after a failure or exit().
+     * Set OSC_TEST_KEEP_DB=1 to keep it for debugging. Child processes never call this.
+     *
+     * @param mysqli $admin
+     * @param string $scratch
+     */
+    function scratchdb_drop_on_exit(mysqli $admin, string $scratch): void
+    {
+        if (getenv('OSC_TEST_KEEP_DB') !== false && getenv('OSC_TEST_KEEP_DB') !== '' && getenv('OSC_TEST_KEEP_DB') !== '0') {
+            return;
+        }
+        register_shutdown_function(static function () use ($admin, $scratch) {
+            @$admin->query("DROP DATABASE IF EXISTS `$scratch`");
+        });
+    }
+}
+
 if (!function_exists('scratchdb_register_services')) {
     /**
      * Listing code reads the place-name resolver from the site container, as the booted site has it.
@@ -394,9 +413,7 @@ if (!function_exists('scratchdb_session')) {
         $admin = scratchdb_bootstrap($scratch);
         scratchdb_register_services();
         scratchdb_create($admin, $scratch);
-        register_shutdown_function(static function () use ($admin, $scratch) {
-            $admin->query("DROP DATABASE IF EXISTS `$scratch`");
-        });
+        scratchdb_drop_on_exit($admin, $scratch);
 
         return $admin;
     }
