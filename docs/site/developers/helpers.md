@@ -49,7 +49,7 @@ Core defines 1321 helpers, 29 of them deprecated. Generated from the source; do 
 |---|---|
 | `osc_admin_toolbar_comments()` | Add a toolbar counter for comments awaiting moderation, when there are any. |
 | `osc_admin_toolbar_logout()` | Add logout link |
-| `osc_admin_toolbar_spam()` | Add a toolbar counter for listings marked as spam, when there are any. |
+| `osc_admin_toolbar_spam()` | Add a toolbar counter for reported or keyword-hidden listings, when there are any. |
 | `osc_admin_toolbar_update_core($force = false)` | Add the toolbar entry announcing a core update, when one is recorded as available. |
 | `osc_admin_toolbar_update_counter(string $kind, bool $force = false)` | Add a toolbar counter for plugin, theme or language updates, when any are available. |
 | `osc_admin_toolbar_update_languages($force = false)` | Toolbar counter for language updates; see osc_admin_toolbar_update_counter(). |
