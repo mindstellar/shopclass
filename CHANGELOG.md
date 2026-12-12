@@ -69,6 +69,7 @@ Older releases are archived in [ChangelogHistory.txt](ChangelogHistory.txt).
 - A member's edit held for admin moderation now e-mails the admin, and the member sees one message after saving it (#626).
 - Plugins → Disable says when a plugin was off already instead of counting it.
 - Stripe and Razorpay with an empty currency list were not offered in a shop whose currency was not USD.
+- With a shared object cache, a change rolled back by the database (such as a custom field group) is no longer served from the cache.
 
 ### For developers
 - Themes print the whole post form with `osc_item_form_fields()` and style its classes; custom fields and the `item_form` and `item_edit` hooks come right after Description. See [Theme head](https://mindstellar.com/docs/developers/theme-head/).
