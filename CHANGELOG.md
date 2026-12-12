@@ -58,6 +58,7 @@ Older releases are archived in [ChangelogHistory.txt](ChangelogHistory.txt).
 - On LiteSpeed, clearing the page cache after a change no longer delays the page.
 - The change e-mail page no longer shows which addresses have an account.
 - E-mail goes out when the SMTP port box is blank.
+- On Customise, sections and blocks can be reordered by dragging, with a mouse or by touch.
 - Page links on a public profile work with friendly URLs off.
 - A member's edit held for admin moderation now e-mails the admin, and the member sees one message after saving it (#626).
 - Plugins → Disable says when a plugin was off already instead of counting it.
