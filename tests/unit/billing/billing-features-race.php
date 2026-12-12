@@ -18,9 +18,10 @@
 require_once __DIR__ . '/../../lib/boot.php';
 require_once __DIR__ . '/../../lib/harness.php';
 require_once __DIR__ . '/../../lib/api-admin-kit.php';
+require_once __DIR__ . '/../../lib/scratchdb.php';
 require_once __DIR__ . '/../../lib/race.php';
 
-$dbName = 'osc_billing_features_race';
+$dbName = scratchdb_name('osc_billing_features_race');
 $admin  = api_admin_boot($dbName);
 $p      = DB_TABLE_PREFIX;
 $child  = __DIR__ . '/../../lib/billing-features-child.php';

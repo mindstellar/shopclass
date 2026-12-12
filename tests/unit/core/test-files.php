@@ -254,6 +254,10 @@ function scratchdb_bootstrap(string $name): object
         }
     };
 }
+function scratchdb_name(string $base): string
+{
+    return $base;
+}
 function scratchdb_create(object $admin, string $name): void
 {
 }

@@ -28,7 +28,7 @@ require_once __DIR__ . '/../../lib/seeds.php';
 require_once __DIR__ . '/../../lib/stops-at-redirect.php';
 require_once __DIR__ . '/../../lib/admin-shell.php';
 
-const SCRATCH = 'osc_admin_customise_page';
+define('SCRATCH', scratchdb_name('osc_admin_customise_page'));
 
 $admin = scratchdb_session(SCRATCH);
 require_once __DIR__ . '/../../lib/customiser-kit.php';

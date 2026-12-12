@@ -30,7 +30,7 @@ use mindstellar\database\Db;
 use mindstellar\listing\ListingInput;
 use mindstellar\listing\ListingService;
 
-const PRODUCT_DB = 'osc_models_product_form_currency';
+define('PRODUCT_DB', scratchdb_name('osc_models_product_form_currency'));
 editor_database(PRODUCT_DB);
 api_admin_env();
 

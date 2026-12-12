@@ -24,7 +24,7 @@ require_once __DIR__ . '/../../lib/scratchdb.php';
 require_once __DIR__ . '/../../lib/seeds.php';
 require_once __DIR__ . '/../../lib/stops-at-redirect.php';
 
-const SCRATCH = 'osc_admin_token_required';
+define('SCRATCH', scratchdb_name('osc_admin_token_required'));
 const ID      = 1;
 
 /** Controller => its page, the actions that only show something, and those that answer with JSON. */

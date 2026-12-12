@@ -25,7 +25,7 @@ require_once __DIR__ . '/../../lib/harness.php';
 use mindstellar\admin\DatabaseTools;
 use mindstellar\database\Connection;
 
-$scratch = 'osc_backup_restore_' . getmypid();
+$scratch = scratchdb_name('osc_backup_restore_' . getmypid());
 $admin   = scratchdb_session($scratch);
 $table   = 'oc_t_backup_probe';
 $rows    = 4000;

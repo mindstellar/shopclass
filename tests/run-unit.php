@@ -145,7 +145,7 @@ foreach ($failed as $name => $out) {
 printf("\n%d files, %d passed, %d failed, %.1fs\n", $done, $passed, count($failed), microtime(true) - $start);
 $left = scratchLeftover();
 if ($left !== null && $left > 0) {
-    printf("%d osc_* scratch databases are left on the test server.\n", $left);
+    printf("%d osc_* scratch databases of this checkout are left on the test server.\n", $left);
 }
 exit($failed === array() ? 0 : 1);
 
@@ -157,7 +157,12 @@ function scratchLeftover(): ?int
     if ($db->connect_errno) {
         return null;
     }
-    $row = $db->query("SELECT COUNT(*) FROM information_schema.schemata WHERE schema_name LIKE 'osc\\_%'");
+    $lib = __DIR__ . '/lib/scratchdb.php';
+    if (is_file($lib)) {
+        require_once $lib;
+    }
+    $tag = function_exists('scratchdb_tag') ? scratchdb_tag() : '';
+    $row = $db->query("SELECT COUNT(*) FROM information_schema.schemata WHERE schema_name LIKE 'osc\\_%" . ($tag === '' ? '' : '\\_' . $tag) . "'");
 
     return $row ? (int) $row->fetch_row()[0] : null;
 }

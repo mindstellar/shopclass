@@ -23,7 +23,7 @@ use mindstellar\database\Connection;
 use mindstellar\database\SchemaReconciler;
 use mindstellar\migration\MigrationRunner;
 
-$scratch = 'osc_schema_repair_' . getmypid();
+$scratch = scratchdb_name('osc_schema_repair_' . getmypid());
 $admin   = scratchdb_session($scratch);
 
 $conn = Connection::getInstance();

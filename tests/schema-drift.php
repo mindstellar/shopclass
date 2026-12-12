@@ -66,8 +66,10 @@ $user = getenv('DRIFT_DB_USER') ?: 'root';
 $pass = getenv('DRIFT_DB_PASS');
 $pass = ($pass === false) ? '' : $pass;
 
-$freshDb   = 'osc_drift_fresh';
-$upgradeDb = 'osc_drift_upgrade';
+require_once __DIR__ . '/lib/scratchdb.php';
+
+$freshDb   = scratchdb_name('osc_drift_fresh');
+$upgradeDb = scratchdb_name('osc_drift_upgrade');
 
 // These are only needed so the DB classes have their default-arg constants defined;
 // every connection below passes host/user/pass/db explicitly. ConnectionManager reads

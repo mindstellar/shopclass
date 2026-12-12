@@ -35,6 +35,47 @@ if (!defined('BCRYPT_COST')) {
     define('BCRYPT_COST', 4);
 }
 
+if (!function_exists('scratchdb_tag')) {
+    /**
+     * This checkout's database-name tag: OSC_TEST_DB_TAG when set (empty means none),
+     * else the first six hex chars of sha1(repo root).
+     */
+    function scratchdb_tag(): string
+    {
+        $env = getenv('OSC_TEST_DB_TAG');
+        if ($env !== false) {
+            return (string)preg_replace('/[^A-Za-z0-9]/', '', $env);
+        }
+        $root = dirname(__DIR__, 2);
+
+        return substr(sha1((string)(realpath($root) ?: $root)), 0, 6);
+    }
+}
+
+if (!function_exists('scratchdb_name')) {
+    /**
+     * Tag a scratch database name with this checkout, so suites running from
+     * two checkouts at once never share a database.
+     *
+     * The tag is the first six hex chars of sha1(repo root) and can be set with
+     * OSC_TEST_DB_TAG (empty means no tag). A name that already carries the tag
+     * comes back unchanged, so a name handed to a child process stays exact.
+     *
+     * @param string $base Test's base database name
+     *
+     * @return string Tagged name, at most 64 characters
+     */
+    function scratchdb_name(string $base): string
+    {
+        $tag = scratchdb_tag();
+        if ($tag === '' || str_ends_with($base, '_' . $tag)) {
+            return $base;
+        }
+
+        return substr($base, 0, 63 - strlen($tag)) . '_' . $tag;
+    }
+}
+
 if (!function_exists('scratchdb_bootstrap')) {
     /**
      * Define the constants the DB classes need, load the autoloader and the
@@ -410,7 +451,8 @@ if (!function_exists('scratchdb_session')) {
             return $admin;
         }
 
-        $admin = scratchdb_bootstrap($scratch);
+        $scratch = scratchdb_name($scratch);
+        $admin   = scratchdb_bootstrap($scratch);
         scratchdb_register_services();
         scratchdb_create($admin, $scratch);
         scratchdb_drop_on_exit($admin, $scratch);

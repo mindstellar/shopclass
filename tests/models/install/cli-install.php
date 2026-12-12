@@ -21,7 +21,7 @@ require_once __DIR__ . '/../../lib/boot.php';
 require_once __DIR__ . '/../../lib/scratchdb.php';
 require_once __DIR__ . '/../../lib/harness.php';
 
-$scratch = 'osc_models_cli_install';
+$scratch = scratchdb_name('osc_models_cli_install');
 $admin   = scratchdb_bootstrap($scratch);
 $pass    = getenv('DRIFT_DB_PASS');
 $env     = array(

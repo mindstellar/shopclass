@@ -20,7 +20,7 @@ define('OC_ADMIN', true);
 
 require_once __DIR__ . '/../../lib/editor-screens.php';
 
-const WORDS_DB = 'osc_admin_item_form_words';
+define('WORDS_DB', scratchdb_name('osc_admin_item_form_words'));
 editor_database(WORDS_DB);
 
 $names = array('title', 'description', 'price', 'photos', 'location', 'contact_name', 'contact_email', 'contact_phone');

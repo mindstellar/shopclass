@@ -36,8 +36,8 @@ use mindstellar\messaging\MessagingService;
 $child = ($argv[1] ?? '') === 'captcha';
 if ($child) {
     require_once __DIR__ . '/../../lib/scratchdb.php';
-    $admin = scratchdb_bootstrap('osc_models_messages_page');
-    $admin->select_db('osc_models_messages_page');
+    $admin = scratchdb_bootstrap(scratchdb_name('osc_models_messages_page'));
+    $admin->select_db(scratchdb_name('osc_models_messages_page'));
     scratchdb_register_services();
     api_admin_env();
 } else {

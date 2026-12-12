@@ -423,7 +423,7 @@ $served = static function (string $method, array $query, int $as, string $token,
         'header'        => implode("\r\n", array_merge(array('Host: localhost', 'Content-Type: application/x-www-form-urlencoded'), $head)),
         'content'       => http_build_query($post),
     )));
-    $url = 'http://127.0.0.1:' . $port . '/?' . http_build_query(array('db' => 'osc_models_messaging_web', 'as' => $as, 'token' => $token) + $query);
+    $url = 'http://127.0.0.1:' . $port . '/?' . http_build_query(array('db' => DB_NAME, 'as' => $as, 'token' => $token) + $query);
     for ($try = 0; $try < 50; $try++) {
         $stream = @fopen($url, 'rb', false, $context);
         if ($stream !== false) {

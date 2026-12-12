@@ -28,7 +28,7 @@ require_once __DIR__ . '/../../lib/seeds.php';
 require_once __DIR__ . '/../../lib/stops-at-redirect.php';
 require_once __DIR__ . '/../../lib/customiser-kit.php';
 
-const SCRATCH = 'osc_widgets_toggle';
+define('SCRATCH', scratchdb_name('osc_widgets_toggle'));
 
 $admin = scratchdb_session(SCRATCH);
 customiser_kit_declare();

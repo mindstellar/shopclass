@@ -36,7 +36,7 @@ define('OC_ADMIN', true);
 require_once __DIR__ . '/../../lib/editor-screens.php';
 require_once __DIR__ . '/../../lib/page-in-chrome.php';
 
-const EDITOR_DB = 'osc_admin_editor_fields';
+define('EDITOR_DB', scratchdb_name('osc_admin_editor_fields'));
 editor_database(EDITOR_DB);
 
 /* ----------------------------------------------------------------------------
@@ -387,7 +387,7 @@ foreach (array('page-edit', 'page-add') as $screen) {
 harness_section('a language that is off but holds the page text gets a tab');
 
 // Its own database: English (UK) is the only language on, English (US) and Spanish are off.
-const OFF_DB = 'osc_admin_editor_fields_off';
+define('OFF_DB', scratchdb_name('osc_admin_editor_fields_off'));
 $offAdmin = editor_database(OFF_DB);
 seed_locale($offAdmin, 'en_GB', 'English (UK)');
 $offAdmin->query('UPDATE ' . DB_TABLE_PREFIX . "t_locale SET b_enabled = 0 WHERE pk_c_code IN ('en_US', 'es_ES')");

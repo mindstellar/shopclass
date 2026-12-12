@@ -29,7 +29,8 @@ require_once __DIR__ . '/../../lib/role-kit.php';
 
 use mindstellar\user\role\UserRoleStore;
 
-const ROLES_T5_DB = 'osc_models_roles_t5';
+require_once __DIR__ . '/../../lib/scratchdb.php';
+define('ROLES_T5_DB', scratchdb_name('osc_models_roles_t5'));
 
 /** One request to the Users screen. */
 function users_request(string $action, array $post = array(), array $query = array(), bool $token = true): array

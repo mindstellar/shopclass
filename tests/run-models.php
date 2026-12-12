@@ -35,8 +35,6 @@
  */
 
 define('MODELS_RUNNER', true);
-define('MODELS_RUNNER_DB', 'osc_models_suite');
-
 require_once __DIR__ . '/lib/test-files.php';
 
 test_files_require_clean(__DIR__);
@@ -52,6 +50,8 @@ require_once __DIR__ . '/lib/boot.php';
 require_once __DIR__ . '/lib/fresh-request.php';
 require_once __DIR__ . '/lib/scratchdb.php';
 require_once __DIR__ . '/lib/harness.php';
+
+define('MODELS_RUNNER_DB', scratchdb_name('osc_models_suite'));
 
 $admin = scratchdb_bootstrap(MODELS_RUNNER_DB);
 scratchdb_create($admin, MODELS_RUNNER_DB);

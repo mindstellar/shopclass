@@ -63,7 +63,8 @@ if ($pass === false) {
 // default mysqli TCP port at our container. Raw admin connections pass $port too.
 ini_set('mysqli.default_port', (string) $port);
 
-$scratch = 'osc_dao_contract';
+require_once __DIR__ . '/../../lib/scratchdb.php';
+$scratch = scratchdb_name('osc_dao_contract');
 
 // Default-arg constants for the DB classes; every DAO connection resolves to
 // the singleton built from these.
@@ -73,7 +74,6 @@ define('DB_PASSWORD', $pass);
 define('DB_NAME', $scratch);
 
 require ABS_PATH . 'oc-includes/vendor/autoload.php';
-require_once __DIR__ . '/../../lib/scratchdb.php';
 // Composer's autoloader covers classes only. Models whose bodies have moved to
 // the parameterized query layer call the osc_db_* helpers, which oc-load.php
 // would normally have loaded, so a standalone script has to require them itself.

@@ -19,7 +19,7 @@ require_once __DIR__ . '/../../lib/harness.php';
 require_once __DIR__ . '/../../lib/scratchdb.php';
 require_once __DIR__ . '/../../lib/race.php';
 
-$dbName = 'osc_race_helper';
+$dbName = scratchdb_name('osc_race_helper');
 $admin  = scratchdb_bootstrap($dbName);
 $admin->query("DROP DATABASE IF EXISTS `$dbName`");
 $admin->query("CREATE DATABASE `$dbName`");

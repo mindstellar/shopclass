@@ -22,7 +22,7 @@ require_once __DIR__ . '/../../lib/boot.php';
 require_once __DIR__ . '/../../lib/scratchdb.php';
 require_once __DIR__ . '/../../lib/harness.php';
 
-$scratch = 'osc_cli_backup_' . getmypid();
+$scratch = scratchdb_name('osc_cli_backup_' . getmypid());
 $admin   = scratchdb_session($scratch);
 
 require_once __DIR__ . '/../../lib/fake-s3.php';

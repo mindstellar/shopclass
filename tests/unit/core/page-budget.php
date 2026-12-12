@@ -36,7 +36,7 @@ const PAGES = array(
 );
 
 $update  = in_array('--update', $argv, true);
-$scratch = 'osc_page_budget';
+$scratch = scratchdb_name('osc_page_budget');
 $admin   = scratchdb_bootstrap($scratch);
 $host    = getenv('DRIFT_DB_HOST') ?: '127.0.0.1';
 $port    = (int) (getenv('DRIFT_DB_PORT') ?: 33061);

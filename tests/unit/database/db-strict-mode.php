@@ -396,6 +396,7 @@ $installerDir = ABS_PATH . 'oc-includes/osclass/installer/';
 
 /** A freshly created database plus a Connection whose session is strict. */
 $strictConnection = static function (string $name) use ($admin): \mindstellar\database\Connection {
+    $name = scratchdb_name($name);
     $admin->query("DROP DATABASE IF EXISTS `$name`");
     $admin->query("CREATE DATABASE `$name` DEFAULT CHARACTER SET utf8mb4");
     scratchdb_drop_on_exit($admin, $name);

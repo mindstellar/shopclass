@@ -56,7 +56,7 @@ if (api_admin_isolated(__FILE__)) {
     return;
 }
 
-$dbName = 'osc_models_guest_checkout_race';
+$dbName = scratchdb_name('osc_models_guest_checkout_race');
 $admin  = api_admin_boot($dbName);
 scratchdb_pin_site_mode($admin, 'shop');
 $p = DB_TABLE_PREFIX;

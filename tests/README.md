@@ -103,6 +103,11 @@ temporary site folder. A test runs the real code and sets state with the product
 A test drops its own scratch database when it ends. Set `OSC_TEST_KEEP_DB=1` to keep it for
 debugging. A test that creates a database itself calls `scratchdb_drop_on_exit()`; race children never do.
 
+Scratch database names carry a tag of the checkout (`osc_x_1a2b3c`, from the repo path), so suites
+run from two worktrees at once never share a database. Build a name with `scratchdb_name('osc_x')`;
+`scratchdb_session()` and `api_admin_boot()` do it for you. A child process uses the exact name
+its parent gives it. Set `OSC_TEST_DB_TAG` to choose the tag (empty means no tag).
+
 Define a constant such as `OC_ADMIN` above the require to change a default. A test that must run
 without the boot (the installer, an old site) may fake a core function in one form only: a
 comment starting `Local fake:` that says why, the real parameters, no `function_exists`, no `eval()`.
