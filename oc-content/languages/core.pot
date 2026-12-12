@@ -9744,6 +9744,7 @@ msgid "Log in"
 msgstr ""
 
 #: oc-includes/osclass/classes/controller/admin/CAdminUsers.php
+#: oc-includes/osclass/classes/datatables/ItemsDataTable.php
 #: oc-includes/osclass/classes/datatables/UsersDataTable.php
 msgid "Log in as user"
 msgstr ""
