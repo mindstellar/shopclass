@@ -81,6 +81,7 @@ Older releases are archived in [ChangelogHistory.txt](ChangelogHistory.txt).
 - Webhook events `order.return_requested` and `order.return_updated`.
 - Typed events `ReturnRequested` and `ReturnDecided`. See [Hooks](https://mindstellar.com/docs/developers/hooks/#typed-events).
 - Themes: `osc_billing_return_status()` and `osc_billing_return_form()` print core's return block for an order.
+- Theme catalogue: `index.json` and package files carry `parent_theme` (null when none).
 
 ## Shopclass 7.1.7
 

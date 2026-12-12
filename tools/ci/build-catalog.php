@@ -77,6 +77,7 @@ const THEME_FIELDS = [
     'tested_up_to'     => 'Tested up to',
     'requires_php'     => 'Requires PHP',
     'modes'            => 'Modes',
+    'parent_theme'     => 'Parent Theme',
 ];
 
 function printUsage(): void
@@ -1156,6 +1157,12 @@ function buildPackageEntry(
     // Without a declaration `modes` is only the ["classifieds"] default, so say which it is.
     $modesDeclared = array_key_exists('modes', $packageJson) || trim((string) ($header['modes'] ?? '')) !== '';
 
+    // The same rule core applies to a child theme's header: a package name other than the theme itself.
+    $parentTheme = (string) ($header['parent_theme'] ?? '');
+    if ($parentTheme === $slug || preg_match('/^(?!\.+$)[a-zA-Z0-9._-]+$/', $parentTheme) !== 1) {
+        $parentTheme = '';
+    }
+
     $categories = array_values(array_unique(array_map('strval', $manifest['categories'] ?? [])));
     sort($categories, SORT_STRING);
     $tags = array_values(array_unique(array_map('strval', $manifest['tags'] ?? [])));
@@ -1194,6 +1201,9 @@ function buildPackageEntry(
         'tested_max'       => $range['tested_max'],
         'versions'         => $versionsOut,
     ];
+    if ($type === 'theme') {
+        $package['parent_theme'] = $parentTheme !== '' ? $parentTheme : null;
+    }
 
     $summary = sprintf(
         '%s (%s, %s): %d version(s) resolved%s',
@@ -1234,7 +1244,7 @@ function buildIndexJson(array $packages): array
 {
     $out = [];
     foreach ($packages as $slug => $pkg) {
-        $out[] = [
+        $entry = [
             'slug'             => $slug,
             'name'             => $pkg['name'],
             'short_description' => $pkg['short_description'],
@@ -1250,6 +1260,10 @@ function buildIndexJson(array $packages): array
             'requires_min'     => $pkg['requires_min'],
             'tested_max'       => $pkg['tested_max'],
         ];
+        if (array_key_exists('parent_theme', $pkg)) {
+            $entry['parent_theme'] = $pkg['parent_theme'];
+        }
+        $out[] = $entry;
     }
     usort($out, static fn ($a, $b) => strcmp($a['slug'], $b['slug']));
 
