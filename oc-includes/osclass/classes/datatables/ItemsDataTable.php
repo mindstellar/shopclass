@@ -338,6 +338,7 @@ class ItemsDataTable extends DataTable
     {
         if (!empty($items)) {
             $csrf_token_url = osc_csrf_token_url();
+            $canOpenUsers   = !osc_is_moderator() || in_array('users', \mindstellar\admin\ModeratorAccess::pages(), true);
             foreach ($items as $aRow) {
                 View::getInstance()->_exportVariableToView('item', $aRow);
                 $row     = array();
@@ -406,6 +407,12 @@ class ItemsDataTable extends DataTable
                 if (ItemResource::getInstance()->countResources($aRow['pk_i_id']) > 0) {
                     $options[] = '<a href="' . osc_admin_base_url(true) . '?page=media&amp;action=list&amp;resourceId='
                         . $aRow['pk_i_id'] . '">' . __('View media') . '</a>';
+                }
+
+                if ((int) $aRow['fk_i_user_id'] > 0 && $canOpenUsers) {
+                    $options[] = '<a href="' . osc_admin_base_url(true) . '?page=users&amp;action=user_login&amp;id='
+                        . (int) $aRow['fk_i_user_id'] . '&amp;' . $csrf_token_url . '" target="_blank">'
+                        . __('Log in as user') . '</a>';
                 }
 
                 $options_more = osc_apply_filter('more_actions_manage_items', $options_more, $aRow);
