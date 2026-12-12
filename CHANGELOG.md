@@ -50,6 +50,7 @@ Older releases are archived in [ChangelogHistory.txt](ChangelogHistory.txt).
 - After the update every currency is offered to sellers, and an empty fees currency is saved as USD, the currency it was charged in.
 - A free order needs an account, and a guest can hold one unpaid bank transfer order per e-mail.
 - Core's account pages follow dark mode.
+- Listings screen: each listing with an owner has a "Log in as user" link in its row actions.
 
 ### Fixed
 - "Only accept places from the list" no longer refuses a typed place when the site has no places to pick.
