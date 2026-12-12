@@ -1011,6 +1011,50 @@
         }
     });
 
+    // A button that copies one locale's controls into another's. data-osc-copy holds
+    // [[fromName, toName], ...]; the text is not saved until the form is.
+    document.addEventListener('click', function (e) {
+        var button = e.target.closest ? e.target.closest('[data-osc-copy]') : null;
+        var form = button ? button.closest('form') : null;
+        if (!form) {
+            return;
+        }
+        var pairs;
+        try {
+            pairs = JSON.parse(button.getAttribute('data-osc-copy') || '[]');
+        } catch {
+            return;
+        }
+        var editorOf = function (field) {
+            return typeof tinymce !== 'undefined' && field.id ? tinymce.get(field.id) : null;
+        };
+        var target = null;
+        pairs.forEach(function (pair) {
+            var from = form.elements.namedItem(pair[0]);
+            var to = form.elements.namedItem(pair[1]);
+            if (!from || !to) {
+                return;
+            }
+            var source = editorOf(from);
+            var value = source ? source.getContent() : from.value;
+            var dest = editorOf(to);
+            if (dest) {
+                dest.setContent(value);
+                dest.save();
+            } else {
+                to.value = value;
+            }
+            to.dispatchEvent(new Event('input', { bubbles: true }));
+            target = target || to;
+        });
+        // Show the language the text went to.
+        var panel = target ? target.closest('.field-translate-panel') : null;
+        var tab = panel ? form.querySelector('.osc-tab a[href="#' + CSS.escape(panel.id) + '"]') : null;
+        if (tab) {
+            tab.click();
+        }
+    });
+
     document.addEventListener('DOMContentLoaded', function () {
         mountRichtext(document);
         revealErrors();

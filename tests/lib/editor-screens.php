@@ -72,7 +72,7 @@ $GLOBALS['fixturePage'] = array(
 );
 
 /** Make the database the screens are drawn from. Name it after the test. */
-function editor_database(string $database): void
+function editor_database(string $database): mysqli
 {
     $admin = scratchdb_session($database);
     seed_locale($admin, 'en_US', 'English');
@@ -103,6 +103,8 @@ function editor_database(string $database): void
     ) as $name => $value) {
         osc_set_preference($name, $value);
     }
+
+    return $admin;
 }
 
 /** The markup of one screen, drawn by tests/lib/editor-screen-child.php from that database. */
@@ -209,6 +211,13 @@ function render_screen(string $screen): string
     });
 
     $page = $screen === 'page-edit' ? $GLOBALS['fixturePage'] : array();
+    // Text written while English (US) was on; the Spanish row is there but empty.
+    if ($screen === 'page-edit-off') {
+        $page = array('locale' => array(
+            'en_US' => array('s_title' => 'About us', 's_text' => '<p>Who we are.</p>'),
+            'es_ES' => array('s_title' => '', 's_text' => '<p> </p>'),
+        )) + $GLOBALS['fixturePage'];
+    }
     if (str_starts_with($screen, 'page-builder')) {
         osc_register_page_template('builder', array('builder' => true, 'label' => 'Page builder', 'render' => static function () {}));
         $isNew = ($screen === 'page-builder-new');

@@ -384,6 +384,88 @@ foreach (array('page-edit', 'page-add') as $screen) {
     pin("$screen: page_meta output sits in a plain block div", array('div', ''), array($probeParent?->nodeName, $probeParent instanceof DOMElement ? $probeParent->getAttribute('class') : null));
 }
 
+harness_section('a language that is off but holds the page text gets a tab');
+
+// Its own database: English (UK) is the only language on, English (US) and Spanish are off.
+const OFF_DB = 'osc_admin_editor_fields_off';
+$offAdmin = editor_database(OFF_DB);
+seed_locale($offAdmin, 'en_GB', 'English (UK)');
+$offAdmin->query('UPDATE ' . DB_TABLE_PREFIX . "t_locale SET b_enabled = 0 WHERE pk_c_code IN ('en_US', 'es_ES')");
+osc_set_preference('language', 'en_GB');
+$offHtml = editor_screen(OFF_DB, 'page-edit-off');
+$off     = test_html_xpath($offHtml);
+$offControl = static function (string $name) use ($off): array {
+    return iterator_to_array($off->query('//*[@name="' . $name . '"]'));
+};
+
+pin(
+    'page-edit-off: the tabs are the main language, then the off one marked off',
+    array('English (UK)', 'English · off'),
+    array_map(
+        static fn ($a) => trim(preg_replace('/\s*\(Your admin language\)/', '', $a->textContent)),
+        iterator_to_array($off->query('//*[contains(@class,"field-translate")]/*[contains(@class,"osc-tab")]/ul/li/a'))
+    )
+);
+pin('page-edit-off: the off title is drawn with its text', array('About us'), array_map(static fn ($n) => $n->getAttribute('value'), $offControl('en_US#s_title')));
+pin('page-edit-off: so is the off body', 1, count($offControl('en_US#s_text')));
+pin('page-edit-off: the main title starts empty', array(''), array_map(static fn ($n) => $n->getAttribute('value'), $offControl('en_GB#s_title')));
+pin('page-edit-off: an off language with no text gets no control', 0, count($offControl('es_ES#s_title')));
+$note = $off->query('//p[contains(@class,"page-off-locale")]');
+pin('page-edit-off: one note', 1, $note->length);
+check(
+    'page-edit-off: it sits in the English (US) panel and says the language is off',
+    $note->length === 1 && str_contains($note->item(0)->parentNode->getAttribute('id'), 'en_US')
+        && str_contains($offHtml, 'This language is off on the site. Visitors see this text when their language has none.')
+);
+$copy = $off->query('//button[@data-osc-copy]');
+pin(
+    'page-edit-off: the copy button names the main language and copies title and body into it',
+    array('Copy to English (UK)', array(array('en_US#s_title', 'en_GB#s_title'), array('en_US#s_text', 'en_GB#s_text'))),
+    $copy->length === 1
+        ? array(trim($copy->item(0)->textContent), json_decode($copy->item(0)->getAttribute('data-osc-copy'), true))
+        : null
+);
+pin('page-edit: no note when every language with text is on', 0, dom('page-edit')->query('//p[contains(@class,"page-off-locale")]')->length);
+
+// In Chrome with the rich-text editor: the button fills the main language and shows its tab.
+$copied = chrome_page_reading(
+    (string) preg_replace('~<script\b.*?</script>~s', '', $offHtml),
+    array('../../../../oc-includes/assets/tinymce/tinymce.min.js', 'ui-osc.js', 'editor.js'),
+    <<<'JS'
+window.addEventListener('load', function () {
+    var tries = 0;
+    function field(name) { return document.querySelector('[name="' + name + '"]'); }
+    function run() {
+        var body = field('en_GB#s_text');
+        var dest = window.tinymce ? window.tinymce.get(body.id) : null;
+        var source = window.tinymce ? window.tinymce.get(field('en_US#s_text').id) : null;
+        if (!(dest && dest.initialized && source && source.initialized) && tries++ < 40) {
+            setTimeout(run, 100);
+            return;
+        }
+        document.querySelector('[data-osc-copy]').click();
+        document.getElementById('osc-out').textContent = JSON.stringify({
+            editor: !!dest,
+            title: field('en_GB#s_title').value,
+            body: dest ? dest.getContent() : '',
+            textarea: body.value,
+            shown: Array.prototype.slice.call(document.querySelectorAll('.field-translate-panel'))
+                .filter(function (panel) { return !panel.hidden; })
+                .map(function (panel) { return panel.id.indexOf('en_GB') !== -1; })
+        });
+    }
+    run();
+});
+JS
+);
+if ($copied !== null) {
+    pin(
+        'clicking Copy fills the main language through the rich-text editor and shows that tab',
+        array('editor' => true, 'title' => 'About us', 'body' => '<p>Who we are.</p>', 'textarea' => '<p>Who we are.</p>', 'shown' => array(true, true)),
+        $copied
+    );
+}
+
 harness_section('no field is disabled, on any screen');
 
 // A disabled control is left out of the POST entirely, so a field marked read-only that
