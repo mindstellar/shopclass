@@ -142,8 +142,48 @@ final class LocationStore
             . ' FROM ' . DB_TABLE_PREFIX . 't_city c'
             . ' JOIN ' . DB_TABLE_PREFIX . 't_region r ON r.pk_i_id = c.fk_i_region_id'
             . ' WHERE c.i_source_id IN (' . implode(',', array_fill(0, count($sourceIds), '?')) . ')'
-            . ' AND r.fk_c_country_code = ?',
-            array_merge($sourceIds, array($countryCode))
+            . ' AND (c.fk_c_country_code = ? OR c.fk_c_country_code IS NULL) AND r.fk_c_country_code = ?',
+            array_merge($sourceIds, array($countryCode, $countryCode))
+        );
+    }
+
+    /**
+     * Active cities of these regions whose stored name is one of these.
+     *
+     * @param int[]    $regionIds
+     * @param string[] $names
+     *
+     * @return array<int,array<string,mixed>> pk_i_id, fk_i_region_id, s_name
+     * @throws \mindstellar\database\DbException
+     */
+    public static function citiesNamed(array $regionIds, array $names): array
+    {
+        if ($regionIds === array() || $names === array()) {
+            return array();
+        }
+
+        return Db::select(
+            'SELECT pk_i_id, fk_i_region_id, s_name FROM ' . DB_TABLE_PREFIX . 't_city'
+            . ' WHERE fk_i_region_id IN (' . implode(',', array_fill(0, count($regionIds), '?')) . ')'
+            . ' AND s_name IN (' . implode(',', array_fill(0, count($names), '?')) . ') AND b_active = 1',
+            array_merge($regionIds, $names)
+        );
+    }
+
+    /**
+     * A page of a country's cities that have a source id, in source id order.
+     *
+     * @param int $after the last source id already seen
+     *
+     * @return array<int,array<string,mixed>> pk_i_id, i_source_id
+     * @throws \mindstellar\database\DbException
+     */
+    public static function citySources(string $countryCode, int $after, int $limit): array
+    {
+        return Db::select(
+            'SELECT pk_i_id, i_source_id FROM ' . DB_TABLE_PREFIX . 't_city'
+            . ' WHERE fk_c_country_code = ? AND i_source_id > ? ORDER BY i_source_id LIMIT ' . $limit,
+            array($countryCode, $after)
         );
     }
 

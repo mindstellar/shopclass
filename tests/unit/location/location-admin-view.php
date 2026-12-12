@@ -289,7 +289,8 @@ pin('names: only the default is marked', array(true, false, false), array_column
 pin('names: rtl from s_direction', array(false, true, false), array_column($fields, 'rtl'));
 pin('names: stored values fill their field, the rest are blank', array('', '', 'Bayern'), array_column($fields, 'value'));
 pin('names: label is the language name', 'Deutsch', $fields[2]['label']);
-pin('names: one language shows no section', array(), LocationAdminView::nameFields(array($locales[1]), array('de_DE' => 'Bayern'), 'de_DE'));
+pin('names: English alone shows no section', array(), LocationAdminView::nameFields(array(array('pk_c_code' => 'en_US', 's_name' => 'English')), array(), 'en_US'));
+pin('names: another language alone does, since the catalog can fill it', 1, count(LocationAdminView::nameFields(array(array('pk_c_code' => 'de_DE', 's_name' => 'Deutsch')), array(), 'de_DE')));
 
 $renderRaw = static function (array $form) use ($list): string {
     view_vars(array('locations' => $list(), 'locationForm' => $form));
@@ -368,6 +369,11 @@ pin('data: row buttons post through two shared forms', 2, $x->query('//form[cont
 pin('data: no empty row while something shows', 1, $x->query('//tr[@data-loc-catalog-empty][@hidden]')->length);
 pin('data: progress hidden with nothing queued', 1, $x->query('//*[@data-loc-recalc-progress][@hidden]')->length);
 pin('data: the release date is shown', 1, $x->query('//*[contains(@class,"loc-release")]//time[@datetime="2026-08-22"]')->length);
+
+pin('data: no names table on a site with one language', 0, $x->query('//table[contains(@class,"loc-names-table")]')->length);
+$x = $render('data', array('locationData' => $dataModel(array('languages' => array(array('code' => 'el_GR', 'name' => 'Greek', 'count' => 1234))))));
+pin('data: a language offers to fill its names, posting its code', 'el_GR', $x->query('//tr[@data-code="el_GR"]//button[@form="loc-names-form"]')->item(0)?->getAttribute('value'));
+pin('data: and shows how many it has', 1, $x->query('//tr[@data-code="el_GR"]/td[contains(., "1,234")]')->length);
 
 $x = $render('data', array('locationData' => $dataModel(array('find' => 'zzz', 'show' => 'all'))));
 pin('data: the empty row shows when nothing matches', 0, $x->query('//tr[@data-loc-catalog-empty][@hidden]')->length);

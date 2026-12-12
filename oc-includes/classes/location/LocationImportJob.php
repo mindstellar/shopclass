@@ -19,6 +19,7 @@ use mindstellar\model\KeyValue;
 /**
  * One country's import split over several web requests, so none runs into a host's gateway timeout.
  * start() downloads the country; each step() imports about BATCH_SECONDS of it and keeps its place in t_key_value.
+ * Once the places are in, further steps fill their names in the site's other languages.
  */
 final class LocationImportJob
 {
@@ -33,6 +34,9 @@ final class LocationImportJob
     /** How long a finished job still answers a repeated last batch. */
     private const KEEP_FINISHED = 600;
 
+    /** Times the same batch of names is tried before the import ends without the rest of them. */
+    private const NAME_TRIES = 2;
+
     /** Seconds a batch waits for one already running for the same country. */
     private const LOCK_WAIT = 5;
 
@@ -42,7 +46,8 @@ final class LocationImportJob
     public function __construct(
         private bool $dryRun = false,
         ?callable $fetch = null,
-        private KeyValue $kv = new KeyValue()
+        private KeyValue $kv = new KeyValue(),
+        private LocationNamesRun $names = new LocationNamesRun()
     ) {
         $this->fetch = $fetch ?? static fn (array $entry, string $path): bool => self::download($entry, $path);
     }
@@ -112,6 +117,9 @@ final class LocationImportJob
             if (!empty($job['finished'])) {
                 return array('ok' => true, 'done' => true, 'progress' => 1.0, 'report' => (array) $job['report'], 'entry' => (array) $job['entry']);
             }
+            if (isset($job['names'])) {
+                return $this->nameStep($code, $job, $seconds);
+            }
             // A cleaned-out upload folder only costs the download again.
             if (!is_file((string) $job['path']) && !($this->fetch)($job['entry'], (string) $job['path'])) {
                 return array('ok' => false, 'done' => true, 'progress' => 0.0, 'error' => 'could not download ' . (string) $job['entry']['file']);
@@ -133,14 +141,63 @@ final class LocationImportJob
             }
             if ($batch['done']) {
                 $this->forget($code);
-                $this->save($code, array('finished' => true, 'entry' => $job['entry'], 'report' => $report, 'path' => ''), self::KEEP_FINISHED);
                 if (!$this->dryRun && (string) ($job['entry']['sha'] ?? '') !== '') {
                     (new LocationCatalog())->markInstalled($code, (string) $job['entry']['sha']);
                 }
+                if (!$this->dryRun && LocationNamesRun::siteLocales() !== array()) {
+                    // Saved before any names are fetched, so a slow catalog cannot lose the finished import.
+                    $this->save($code, array('entry' => $job['entry'], 'report' => $report, 'path' => '', 'names' => array()), self::KEEP);
+
+                    return array('ok' => true, 'done' => false, 'progress' => 0.99);
+                }
+                $this->finish($code, $job['entry'], $report);
             }
 
             return array('ok' => true, 'done' => (bool) $batch['done'], 'progress' => (float) $batch['progress'], 'report' => $report, 'entry' => (array) $job['entry']);
         });
+    }
+
+    /**
+     * Fill names for one batch. The country is already imported, so a failure here only ends the job.
+     *
+     * @param array<string,mixed> $job
+     *
+     * @return array{ok:bool, done:bool, progress:float, report?:array<string,mixed>, entry?:array<string,mixed>}
+     */
+    private function nameStep(string $code, array $job, float $seconds): array
+    {
+        $tries = (int) ($job['tries'] ?? 0);
+        $names = array('done' => true);
+        if ($tries < self::NAME_TRIES) {
+            // Counted first: a batch the host kills never gets to count itself.
+            $this->save($code, array('tries' => $tries + 1) + $job, self::KEEP);
+            try {
+                $state = (array) $job['names'];
+                $state = $state === array() ? $this->names->start(LocationNamesRun::siteLocales(), array($code)) : $state;
+                $names = $this->names->step($state, microtime(true) + $seconds);
+            } catch (\Throwable $e) {
+                error_log('Shopclass place names: ' . $e->getMessage());
+            }
+        }
+        if (!$names['done']) {
+            $this->save($code, array('names' => $names, 'tries' => 0) + $job, self::KEEP);
+
+            return array('ok' => true, 'done' => false, 'progress' => 0.99);
+        }
+        $this->finish($code, (array) $job['entry'], (array) $job['report']);
+
+        return array('ok' => true, 'done' => true, 'progress' => 1.0, 'report' => (array) $job['report'], 'entry' => (array) $job['entry']);
+    }
+
+    /**
+     * Keep a short marker that answers the last batch when it is asked for again.
+     *
+     * @param array<string,mixed> $entry
+     * @param array<string,mixed> $report
+     */
+    private function finish(string $code, array $entry, array $report): void
+    {
+        $this->save($code, array('finished' => true, 'entry' => $entry, 'report' => $report, 'path' => ''), self::KEEP_FINISHED);
     }
 
     /**

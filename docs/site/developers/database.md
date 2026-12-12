@@ -24,7 +24,7 @@ $prefix = DB_TABLE_PREFIX;             // in raw SQL
 | `t_resource` | Uploaded files: listing photos (owner type `item`), avatars, page and settings images. Read listing photos with the `osc_*resource*` helpers. |
 | `t_category` / `t_category_description` | The category tree and its translations. |
 | `t_country`, `t_region`, `t_city` | [Location data](/docs/configure/locations/). |
-| `t_location_name` | Country, region and city names per language. Write it with `mindstellar\location\LocationNameStore`; read a name with `osc_location_name()`. |
+| `t_location_name` | Country, region and city names per language. `s_pack_name` stores the latest catalog spelling or NULL. Only a byte-for-byte match with `s_name` follows catalog updates. Write it with `mindstellar\location\LocationNameStore`; read a name with `osc_location_name()`. |
 | `t_user` | Accounts, with `t_admin` for admin users. |
 | `t_preference` | Every setting, grouped by section: the row that decides how the site behaves. After writing it with raw SQL, call `osc_reset_preferences()`. |
 | `t_pages` | Static pages. |
@@ -34,6 +34,20 @@ Column names follow a typed prefix: `i_` integer, `s_` string, `d_` decimal,
 `b_` boolean, `dt_` datetime, `pk_` primary key, `fk_` foreign key, so
 `fk_i_category_id` is a foreign key to a category id. See
 [coding style](/docs/developers/coding-style/).
+
+## Editing place names
+
+Use `mindstellar\location\LocationNameQuery::page()` on a query instance to
+list countries, regions or cities in one language. It returns up to 50
+rows. Pass the returned `next` or `previous` cursor with the same filters.
+Prefix search lists stored names first, then matches in the displayed
+names without duplicates. The `changed` filter selects local edits.
+`changes($locale)` yields those edits across all three types.
+
+Pass the local place ID and locale to `LocationService::saveName()` or
+`resetName()` on a service instance. Reset restores the catalog spelling
+or removes the translation when none exists. It refuses a name already
+displayed by an active sibling. Neither operation changes the slug.
 
 ## Generating a diagram
 

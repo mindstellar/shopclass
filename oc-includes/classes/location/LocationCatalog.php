@@ -58,7 +58,7 @@ final class LocationCatalog
      *
      * @param bool $refresh bypass the cache and re-fetch
      *
-     * @return array{version:string,license:string,countries:array<int,array<string,mixed>>}|null
+     * @return array{version:string,license:string,countries:array<int,array<string,mixed>>,names?:array<string,array{file:string,sha:string}>}|null
      *               null when it cannot be fetched and nothing is cached
      */
     public function manifest(bool $refresh = false): ?array
@@ -140,8 +140,8 @@ final class LocationCatalog
      *
      * @param array<string,mixed> $data a decoded manifest, either generation
      *
-     * @return array{version:string,license:string,countries:array<int,array<string,mixed>>}
-     *               the canonical shape: version, license, and a countries list
+     * @return array{version:string,license:string,countries:array<int,array<string,mixed>>,names?:array<string,array{file:string,sha:string}>}
+     *               the canonical shape: version, license, a countries list and the languages with names
      */
     public static function normalizeManifest(array $data): array
     {
@@ -192,11 +192,84 @@ final class LocationCatalog
             $countries[] = $country;
         }
 
+        $names = array();
+        foreach (is_array($data['names'] ?? null) ? $data['names'] : array() as $language => $entry) {
+            if (is_array($entry) && is_string($entry['file'] ?? null)) {
+                $names[(string) $language] = array('file' => $entry['file'], 'sha' => (string) ($entry['sha256'] ?? ''));
+            }
+        }
+
         return array(
             'version'   => (string) ($data['version'] ?? ''),
             'license'   => (string) ($data['license'] ?? ''),
             'countries' => $countries,
+            'names'     => $names,
         );
+    }
+
+    /**
+     * The catalog language with the place names for a site language, like el for el_GR.
+     *
+     * @param string $locale
+     *
+     * @return string|null null for English, which the stored names are in, and when the catalog has none
+     */
+    public function namesLanguage(string $locale): ?string
+    {
+        $offered            = $this->manifest()['names'] ?? array();
+        [$language, $place] = explode('_', strtolower($locale)) + array('', '');
+        if ($language === 'en') {
+            return null;
+        }
+        $tries = match ($language) {
+            'zh'    => array(in_array($place, array('tw', 'hk', 'mo'), true) ? 'zh-hant' : 'zh-hans'),
+            'no'    => array('nb'),
+            default => array($language . '-' . $place, $language),
+        };
+        foreach ($tries as $try) {
+            if (isset($offered[$try])) {
+                return $try;
+            }
+        }
+
+        return null;
+    }
+
+    /**
+     * The names files the catalog has for a site language.
+     *
+     * @param string $locale
+     *
+     * @return array<string,array{file:string,sha:string,rows:int}>|null country code => file; null when the
+     *                                                                   list cannot be read
+     */
+    public function namesIndex(string $locale): ?array
+    {
+        $language = $this->namesLanguage($locale);
+        if ($language === null) {
+            return array();
+        }
+        $entry = $this->manifest()['names'][$language];
+        $body  = osc_file_get_contents($this->fileUrl($entry['file']), null, true, self::TIMEOUT);
+        if (!is_string($body) || ($entry['sha'] !== '' && !hash_equals($entry['sha'], hash('sha256', $body)))) {
+            return null;
+        }
+        $rows = json_decode($body, true)['countries'] ?? null;
+        if (!is_array($rows)) {
+            return null;
+        }
+        $files = array();
+        foreach ($rows as $row) {
+            if (is_array($row) && isset($row['code'], $row['file'])) {
+                $files[(string) $row['code']] = array(
+                    'file' => (string) $row['file'],
+                    'sha'  => (string) ($row['sha256'] ?? ''),
+                    'rows' => (int) ($row['rows'] ?? 0),
+                );
+            }
+        }
+
+        return $files;
     }
 
     /**

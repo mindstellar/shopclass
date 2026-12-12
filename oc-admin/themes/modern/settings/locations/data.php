@@ -210,6 +210,52 @@ if ($data['release'] !== '') {
         <?php } ?>
     <?php osc_admin_section_close(); ?>
 
+    <?php if (($data['languages'] ?? array()) !== array()) {
+        osc_admin_section(__('Place names per language'), array(
+            'class' => 'loc-section loc-names-fill',
+            'intro' => __('Fill the names of your installed places in the other languages of your site. Names you typed yourself are never changed.'),
+            'attrs' => array('aria-label' => __('Place names per language')),
+        ));
+        $nameRows = array();
+        foreach ($data['languages'] as $language) {
+            $nameRows[] = array(
+                'attrs' => array('data-code' => $language['code']),
+                'cells' => array(
+                    'code'     => $language['code'],
+                    'language' => $language['name'],
+                    'names'    => number_format($language['count']),
+                    'actions'  => array('render' => static function () use ($language): void { ?>
+                        <button type="submit" class="loc-row-action" form="loc-names-form" name="location"
+                                value="<?php echo osc_esc_html($language['code']); ?>" data-loc-catalog-action
+                                data-loc-busy="<?php echo osc_esc_html(__('Filling…')); ?>"
+                                data-loc-job-name="<?php echo osc_esc_html(sprintf(__('%s place names'), $language['name'])); ?>"
+                                aria-label="<?php echo osc_esc_html(sprintf(__('Fill names in %s'), $language['name'])); ?>">
+                            <i class="bi bi-translate" aria-hidden="true"></i><?php _e('Fill names'); ?>
+                        </button>
+                    <?php }),
+                ),
+            );
+        } ?>
+        <div class="loc-table-wrap">
+            <?php osc_admin_table(array(
+                'code'     => array('label' => __('Code'), 'class' => 'loc-col-code', 'td_class' => 'osc-mono', 'col_name' => false),
+                'language' => array('label' => __('Language'), 'td_class' => 'loc-col-country', 'col_name' => false),
+                'names'    => array('label' => __('Names'), 'numeric' => true, 'class' => 'loc-col-cities', 'col_name' => false),
+                'actions'  => array('label' => __('Actions'), 'hide_label' => true, 'td_class' => 'loc-col-actions', 'col_name' => false),
+            ), $nameRows, array('class' => 'loc-names-table', 'wrap' => false)); ?>
+        </div>
+        <?php osc_admin_form_open(array(
+            'page'       => 'settings',
+            'action'     => 'locations',
+            'id'         => 'loc-names-form',
+            'fields'     => array('type' => 'locations_names', 'tab' => 'data'),
+            'class'      => 'loc-catalog-form',
+            'horizontal' => false,
+        ));
+        osc_admin_form_close(null, array('horizontal' => false));
+        osc_admin_section_close();
+    } ?>
+
     <?php osc_admin_section(__('Listing counts'), array(
         'class' => 'loc-section loc-recalc',
         'intro' => __('The number of listings shown for each location can drift after an import or a bulk change. Recalculating counts them again; the site stays online meanwhile.'),

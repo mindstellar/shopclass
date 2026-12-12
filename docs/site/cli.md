@@ -121,6 +121,7 @@ php oc-cli.php api:key:revoke 4
 |---|---|
 | `location:status` | Show installed location data against the published catalog. |
 | `location:update --country=IN\|--all [--dry-run]` | Install or update country locations. `--all` means *every country already installed here*, not all 250 in the catalog. |
+| `location:names --locale=el_GR [--country=GR] [--dry-run]` | Fill the names of installed places in one language. Names typed by an admin are kept. |
 
 See [installing locations](/docs/configure/locations/).
 

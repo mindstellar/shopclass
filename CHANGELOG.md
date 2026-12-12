@@ -28,6 +28,7 @@ Older releases are archived in [ChangelogHistory.txt](ChangelogHistory.txt).
 - Guests ask for a return from their order link.
 - Settings → General has an Admin e-mail block: mail the admin each time, once an hour in one summary, or not at all, with a limit per kind each hour.
 - The admin can be e-mailed about reported listings, keyword-hidden listings, held messages and reported conversations; on for new sites, off after an update.
+- Place names in other languages: press "Fill names" beside a language under Locations → Data, or run `location:names`. Installing or updating a country fills them too, and names you typed are kept.
 - Two new e-mail templates, "Admin review item" and "Admin review summary", in English until translated.
 
 ### Breaking
