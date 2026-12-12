@@ -95,7 +95,7 @@ $path = $file($rows);
 $el   = static fn (int $id): ?string => $store->names('city', array($id), 'el_GR')[(string) $id] ?? null;
 
 harness_section('a dry run counts and writes nothing');
-$want = array('filled' => 7, 'updated' => 0, 'already' => 1, 'clash' => 2, 'unmatched' => 3);
+$want = array('filled' => 7, 'updated' => 0, 'already' => 1, 'clash' => 2, 'unmatched' => 3, 'changed' => 0);
 pin('the counts', $want, (new LocationNameImporter(true))->import($path, 'GR', 'el_GR')['report']);
 pin('only the typed name is stored', array('el_GR' => 1), $store->counts());
 
@@ -126,10 +126,13 @@ $store->set('city', $piraeus, 'el_GR', 'My Piraeus');
 $report = (new LocationNameImporter())->import($file($rows), 'GR', 'el_GR')['report'];
 pin('corrects a name that came from the catalog', 'Αθήναι', $el($athens));
 pin('keeps one an admin changed since', 'My Piraeus', $el($piraeus));
+pin('one revised catalog spelling behind an override', 1, $report['changed']);
+pin('the revised spelling is available for reset', 'Πειραιεύς', $store->withSource('city', [$piraeus], 'el_GR')[$piraeus]['pack']);
 pin('and counts them', array(0, 1), array($report['filled'], $report['updated']));
 (new \mindstellar\location\LocationService())->editCity($athens, 'Athens', 'athens', array('el_GR' => 'Αθήναι'));
-pin('saving the edit form with the name unchanged keeps it a catalog name', true, $store->withSource('city', array($athens), 'el_GR')[(string) $athens]['pack']);
+pin('saving the edit form with the name unchanged keeps it a catalog name', 'Αθήναι', $store->withSource('city', array($athens), 'el_GR')[(string) $athens]['pack']);
 $again = (new LocationNameImporter())->import($files[1], 'GR', 'el_GR')['report'];
+pin('a repeated fill reports no revised overrides', 0, $again['changed']);
 pin('the same file again changes nothing', array(0, 0), array($again['filled'], $again['updated']));
 
 harness_section('names that move between places');
@@ -160,6 +163,16 @@ pin('and they go: the country, a region and three cities', 5, (new LocationNameI
 pin('a name still listed stays', array('Αθήναι', 'Αττική'), array($el($athens), $store->names('region', array($attica), 'el_GR')[(string) $attica]));
 pin('a withdrawn one goes back to the stored name', array(null, null, array()), array($el($agios), $el($y), $store->names('country', array('GR'), 'el_GR')));
 pin('typed names stay', array('Typed', 'My Megara'), array($el($z), $el($typed)));
+
+pin('withdrawal clears the catalog behind an override', null, $store->withSource('city', [$z], 'el_GR')[$z]['pack']);
+$store->fill('city', 'el_GR', [$z => 'typed']);
+$move([23 => 'Y']);
+pin('case alone protects an override', 'Typed', $el($z));
+pin('an override keeps even a conflicting catalog spelling', 'Y', $store->withSource('city', [$z], 'el_GR')[$z]['pack']);
+$store->set('city', $z, 'el_GR', 'Y');
+$move([23 => 'Ω']);
+pin('matching the catalog resumes updates', 'Ω', $el($z));
+$store->set('city', $z, 'el_GR', 'Typed');
 
 harness_section('a large file, in parts');
 $many = array();
@@ -209,7 +222,7 @@ pin('a language the catalog lacks has none', null, $catalog->namesLanguage('de_D
 pin('the files of a language', array('GR', 'CY'), array_keys($catalog->namesIndex('el_GR')));
 pin('only other languages of the site are filled', array('el_GR'), LocationNamesRun::siteLocales());
 
-$admin->query("DELETE FROM {$p}t_location_name WHERE b_pack = 1");
+$admin->query("DELETE FROM {$p}t_location_name WHERE CAST(s_name AS BINARY) = CAST(s_pack_name AS BINARY)");
 $job   = static fn (int $batch): array => (new LocationNamesJob(new LocationNamesRun(new LocationCatalog())))->run('el_GR', array('GR', 'CY', 'US'), $batch, 0.0);
 $steps = 0;
 do {
@@ -223,7 +236,7 @@ pin('the last step asked for again gives the same answer', $state['report'], $jo
 pin('no downloaded file is left', array(), glob(osc_uploads_path() . 'locations-*.ndjson'));
 
 harness_section('after a country import');
-$admin->query("DELETE FROM {$p}t_location_name WHERE b_pack = 1");
+$admin->query("DELETE FROM {$p}t_location_name WHERE CAST(s_name AS BINARY) = CAST(s_pack_name AS BINARY)");
 $data = array('code' => 'GR', 'name' => 'Greece', 'slug' => 'greece', 'regions' => array(array('id' => 101, 'name' => 'Crete', 'slug' => 'crete', 'settlements' => array_map(
     static fn (int $i): array => array('id' => 5000 + $i, 'name' => "Village $i", 'slug' => "village-$i"),
     range(1, 1200)
@@ -254,7 +267,7 @@ unlink($web . '/names/el.json');
 $state = (new LocationNamesRun(new LocationCatalog()))->step((new LocationNamesRun(new LocationCatalog()))->start(array('el_GR'), array('GR')));
 pin('a list that cannot be read counts as a failure, and removes nothing', array(array('el_GR'), 0, 1203), array($state['failed'], $state['read'], $store->counts()['el_GR']));
 proc_terminate($server);
-$admin->query("DELETE FROM {$p}t_location_name WHERE b_pack = 1");
+$admin->query("DELETE FROM {$p}t_location_name WHERE CAST(s_name AS BINARY) = CAST(s_pack_name AS BINARY)");
 $import()->start($entry);
 for ($i = 0; $i < 30 && !($step = $import()->step('GR'))['done']; $i++);
 check('an import still works when the names cannot be reached', $step['ok'] && $step['done'], json_encode($step));

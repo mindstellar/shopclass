@@ -498,7 +498,7 @@ final class LocationAdminView
      */
     public static function namesReport(string $language, array $report): string
     {
-        return sprintf(
+        $message = sprintf(
             _m('%1$s place names: %2$s filled, %3$s corrected, %4$s already set, %5$s skipped because another place in the region has the same name, %6$s not matched.'),
             $language,
             number_format($report['filled']),
@@ -507,6 +507,8 @@ final class LocationAdminView
             number_format($report['clash']),
             number_format($report['unmatched'])
         );
+
+        return ($report['changed'] ?? 0) > 0 ? $message . ' ' . sprintf(_m('The catalog spelling changed for %s of your edits.'), number_format($report['changed'])) : $message;
     }
 
     /**

@@ -31,7 +31,7 @@ final class LocationNameImporter
     /** Characters t_location_name.s_name holds. */
     private const MAX_NAME = 100;
 
-    public const EMPTY_REPORT = ['filled' => 0, 'updated' => 0, 'already' => 0, 'clash' => 0, 'unmatched' => 0];
+    public const EMPTY_REPORT = ['filled' => 0, 'updated' => 0, 'already' => 0, 'clash' => 0, 'unmatched' => 0, 'changed' => 0];
 
     /**
      * @param bool $dryRun count everything, write nothing
@@ -150,15 +150,15 @@ final class LocationNameImporter
      */
     private function drop(string $type, string $locale, array $ids): int
     {
-        $ids = $ids === [] ? [] : array_keys(array_filter(
+        $packed = array_filter(
             $this->store->withSource($type, $ids, $locale),
-            static fn (array $name): bool => $name['pack']
-        ));
+            static fn (array $name): bool => $name['pack'] !== null
+        );
         if (!$this->dryRun) {
-            $this->store->dropPacked($type, $locale, $ids);
+            $this->store->dropPacked($type, $locale, array_keys($packed));
         }
 
-        return count($ids);
+        return count(array_filter($packed, static fn (array $name): bool => $name['name'] === $name['pack']));
     }
 
     /**
@@ -236,17 +236,29 @@ final class LocationNameImporter
      * @param array<int|string,string> $names place id => name
      * @param array<string,int>        $report
      *
-     * @return array{names:array<int|string,string>,stored:array<string,array{name:string,pack:bool}>}
+     * @return array{names:array<int|string,string>,stored:array<string,array{name:string,pack:?string}>}
      */
     private function wanted(string $type, string $locale, array $names, array &$report): array
     {
         $stored = $this->store->withSource($type, array_keys($names), $locale);
+        $behind = [];
         foreach ($names as $id => $name) {
             $have = $stored[(string) $id] ?? null;
-            if ($have !== null && (!$have['pack'] || $have['name'] === $name)) {
-                $report['already']++;
-                unset($names[$id]);
+            if ($have === null || ($have['name'] === $have['pack'] && $have['name'] !== $name)) {
+                continue;
             }
+            // An override keeps its displayed name, so its catalog spelling cannot cause a clash.
+            if ($have['pack'] !== $name) {
+                $behind[$id] = $name;
+                if ($have['pack'] !== null) {
+                    $report['changed']++;
+                }
+            }
+            $report['already']++;
+            unset($names[$id]);
+        }
+        if (!$this->dryRun && $behind !== []) {
+            $this->store->fill($type, $locale, $behind);
         }
 
         return ['names' => $names, 'stored' => $stored];
@@ -358,7 +370,7 @@ final class LocationNameImporter
 
     /**
      * @param array<int|string,string>                        $names  place id => name
-     * @param array<string,array{name:string,pack:bool}> $stored what those places have now
+     * @param array<string,array{name:string,pack:?string}> $stored what those places have now
      * @param array<string,int>                               $report
      */
     private function write(string $type, string $locale, array $names, array $stored, array &$report): void

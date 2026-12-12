@@ -28,12 +28,12 @@ $shape = static fn (): string => (string) preg_replace('/ AUTO_INCREMENT=\d+/', 
 
 seed_locale($admin, 'el_GR', 'Greek');
 $fresh = $shape();
-$admin->query("ALTER TABLE $table DROP COLUMN b_pack");
+$admin->query("ALTER TABLE $table DROP COLUMN s_pack_name");
 $admin->query("INSERT INTO $table (e_place_type, s_place_id, fk_c_locale_code, s_name) VALUES ('country', 'gr', 'el_GR', 'Hellas')");
 
 $mig->up($conn);
 pin('an upgraded table is the same as a new one', $fresh, $shape());
-pin('a name saved before counts as typed by an admin', '0', (string) $admin->query("SELECT b_pack FROM $table")->fetch_row()[0]);
+pin('a name saved before counts as typed by an admin', null, $admin->query("SELECT s_pack_name FROM $table")->fetch_row()[0]);
 $mig->up($conn);
 pin('a second run changes nothing', $fresh, $shape());
 

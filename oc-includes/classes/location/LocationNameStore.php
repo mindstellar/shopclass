@@ -122,8 +122,7 @@ final class LocationNameStore
             's_place_id'       => $key,
             'fk_c_locale_code' => $locale,
             's_name'           => $name,
-            'b_pack'           => 0,
-        ], ['s_name', 'b_pack']);
+        ], ['s_name']);
         $this->changed();
     }
 
@@ -140,12 +139,14 @@ final class LocationNameStore
         foreach (array_chunk($names, 500, true) as $chunk) {
             $params = [];
             foreach ($chunk as $id => $name) {
-                array_push($params, $type, $this->key($type, $id), $locale, $name);
+                array_push($params, $type, $this->key($type, $id), $locale, $name, $name);
             }
             Db::execute(
-                'INSERT INTO ' . self::tableName() . ' (e_place_type, s_place_id, fk_c_locale_code, s_name, b_pack) VALUES '
-                . implode(',', array_fill(0, count($chunk), '(?, ?, ?, ?, 1)'))
-                . ' ON DUPLICATE KEY UPDATE s_name = IF(b_pack = 1, VALUES(s_name), s_name)',
+                'INSERT INTO ' . self::tableName() . ' (e_place_type, s_place_id, fk_c_locale_code, s_name, s_pack_name) VALUES '
+                . implode(',', array_fill(0, count($chunk), '(?, ?, ?, ?, ?)'))
+                // MySQL evaluates assignments left to right. Compare with the previous spelling first.
+                . ' ON DUPLICATE KEY UPDATE s_name = IF(CAST(s_name AS BINARY) = CAST(s_pack_name AS BINARY), VALUES(s_name), s_name),'
+                . ' s_pack_name = VALUES(s_pack_name)',
                 $params
             );
         }
@@ -155,11 +156,11 @@ final class LocationNameStore
     }
 
     /**
-     * Names in one language, and whether each came from the catalog.
+     * Shown and catalog spellings in one language.
      *
      * @param array<int,int|string> $ids
      *
-     * @return array<string,array{name:string,pack:bool}> id => name; places with no row are left out
+     * @return array<string,array{name:string,pack:?string}> id => name; places with no row are left out
      */
     public function withSource(string $type, array $ids, string $locale): array
     {
@@ -169,11 +170,11 @@ final class LocationNameStore
         $keys  = array_map(fn ($id): string => $this->key($type, $id), $ids);
         $names = [];
         foreach (Db::select(
-            'SELECT s_place_id, s_name, b_pack FROM ' . self::tableName()
+            'SELECT s_place_id, s_name, s_pack_name FROM ' . self::tableName()
             . ' WHERE e_place_type = ? AND s_place_id IN (' . implode(',', array_fill(0, count($keys), '?')) . ') AND fk_c_locale_code = ?',
             [$type, ...$keys, $locale]
         ) as $row) {
-            $names[(string) $row['s_place_id']] = ['name' => (string) $row['s_name'], 'pack' => (int) $row['b_pack'] === 1];
+            $names[(string) $row['s_place_id']] = ['name' => (string) $row['s_name'], 'pack' => $row['s_pack_name']];
         }
 
         return $names;
@@ -210,11 +211,15 @@ final class LocationNameStore
     public function dropPacked(string $type, string $locale, array $ids): void
     {
         foreach (array_chunk($ids, 500) as $chunk) {
-            Db::execute(
-                'DELETE FROM ' . self::tableName() . ' WHERE e_place_type = ? AND s_place_id IN ('
-                . implode(',', array_fill(0, count($chunk), '?')) . ') AND fk_c_locale_code = ? AND b_pack = 1',
-                [$type, ...array_map(fn ($id): string => $this->key($type, $id), $chunk), $locale]
-            );
+            $where = ' WHERE e_place_type = ? AND s_place_id IN ('
+                . implode(',', array_fill(0, count($chunk), '?')) . ') AND fk_c_locale_code = ?';
+            $params = [$type, ...array_map(fn ($id): string => $this->key($type, $id), $chunk), $locale];
+            Db::transaction(static function () use ($where, $params): void {
+                Db::execute('DELETE FROM ' . self::tableName() . $where
+                    . ' AND CAST(s_name AS BINARY) = CAST(s_pack_name AS BINARY)', $params);
+                Db::execute('UPDATE ' . self::tableName() . ' SET s_pack_name = NULL' . $where
+                    . ' AND CAST(s_name AS BINARY) <> CAST(s_pack_name AS BINARY)', $params);
+            });
         }
         if ($ids !== []) {
             $this->changed();

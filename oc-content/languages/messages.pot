@@ -3930,6 +3930,10 @@ msgstr ""
 msgid "The catalog has no such country"
 msgstr ""
 
+#: oc-includes/classes/location/LocationAdminView.php
+msgid "The catalog spelling changed for %s of your edits."
+msgstr ""
+
 #: oc-includes/classes/content/comment/CommentService.php
 msgid "The comment doesn't exist"
 msgstr ""

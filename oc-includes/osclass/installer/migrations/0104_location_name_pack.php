@@ -12,8 +12,8 @@ use mindstellar\database\Connection;
 use mindstellar\migration\MigrationInterface;
 
 /**
- * Add t_location_name.b_pack, which marks a name that came from the location catalog. Names
- * saved before this were typed by an admin, so they keep the default 0. Safe to re-run.
+ * Add t_location_name.s_pack_name, the last name from the location catalog. Names
+ * saved before this were typed by an admin, so they keep the default NULL. Safe to re-run.
  *
  * @title Mark place names that come from the catalog
  */
@@ -28,10 +28,10 @@ return new class () implements MigrationInterface {
         $table = DB_TABLE_PREFIX . 't_location_name';
         $found = $conn->selectOne(
             'SELECT 1 FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = ? AND COLUMN_NAME = ?',
-            array($table, 'b_pack')
+            array($table, 's_pack_name')
         );
         if ($found === null) {
-            $conn->execute('ALTER TABLE ' . $table . ' ADD COLUMN b_pack TINYINT(1) NOT NULL DEFAULT 0');
+            $conn->execute('ALTER TABLE ' . $table . ' ADD COLUMN s_pack_name VARCHAR(100) NULL');
         }
     }
 };

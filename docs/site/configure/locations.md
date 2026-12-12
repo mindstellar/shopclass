@@ -35,7 +35,7 @@ installed places in it: visitors who read Greek see *Αθήνα* instead of *Ath
 Installing or updating a country fills its names too, in every language of the
 site.
 
-- A name you typed yourself is never changed.
+- Your spelling stays in use while it differs from the catalog, including case and accents. Matching the catalog spelling resumes automatic updates. The report flags changes to catalog spellings behind your edits.
 - A name that came from the catalog is corrected, or removed, when a later release does so.
 - A name is skipped when another place in the same region already shows it. That
   place keeps its stored name, for example *Aach (Konstanz)*.

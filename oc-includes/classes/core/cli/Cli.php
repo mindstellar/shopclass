@@ -2260,7 +2260,7 @@ class Cli
      */
     private function nameCounts(array $counts): string
     {
-        return sprintf(
+        $message = sprintf(
             '%d filled, %d corrected, %d already set, %d skipped (same name twice in a region), %d not matched',
             $counts['filled'],
             $counts['updated'],
@@ -2268,6 +2268,8 @@ class Cli
             $counts['clash'],
             $counts['unmatched']
         );
+
+        return ($counts['changed'] ?? 0) > 0 ? $message . ' ' . sprintf('catalog spelling changed for %d of your edits', $counts['changed']) : $message;
     }
 
     /**
