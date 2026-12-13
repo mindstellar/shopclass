@@ -277,6 +277,7 @@ $refusals = [
 ];
 foreach ($refusals as $label => $actor) {
     pin($label, ForbiddenException::DISABLED, $refusal(static fn () => $post($actor, [], new ListingService())));
+    pin("$label, at ListingPolicy::mayPost() itself", ListingPolicy::SHOP_MODE, ListingPolicy::mayPost($actor, 'shop@example.test'));
 }
 check('a guest actor keeps no role', Actor::guest()->postingAs('teacher')->postingRole() === null);
 $store->remove($taken, 'teacher');

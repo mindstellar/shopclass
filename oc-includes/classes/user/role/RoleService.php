@@ -495,14 +495,14 @@ final class RoleService
     }
 
     /**
-     * Dispatch once the write commits. A listener that throws is logged, so the saved change still reads as done.
+     * Dispatch once the write commits. A listener's exception is logged, so the saved change still reads as done; an Error is a bug and is not caught.
      */
     private function fire(Event $event): void
     {
         Db::afterCommit(function () use ($event): void {
             try {
                 $this->events->dispatch($event);
-            } catch (\Throwable $e) {
+            } catch (\Exception $e) {
                 error_log('Role event ' . $event::class . ' listener failed: ' . $e->getMessage());
             }
         });

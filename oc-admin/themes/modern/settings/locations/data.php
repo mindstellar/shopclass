@@ -254,7 +254,9 @@ if ($data['release'] !== '') {
         ));
         osc_admin_form_close(null, array('horizontal' => false));
         osc_admin_section_close();
-    } ?>
+    } elseif (!empty($data['reachable']) && (int) ($data['counts']['installed'] ?? 0) > 0) { ?>
+        <p class="form-text loc-names-hint"><?php _e('To fill place names in another language, turn that language on under Languages.'); ?></p>
+    <?php } ?>
 
     <?php osc_admin_section(__('Listing counts'), array(
         'class' => 'loc-section loc-recalc',

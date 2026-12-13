@@ -61,8 +61,12 @@ foreach ([ListingRole::GROUP, ListingStore::KEPT_OFF, ListingApproval::GROUP] as
 $enabled = static fn (int $id): int => (int) $admin->query("SELECT b_enabled FROM {$p}t_item WHERE pk_i_id = $id")->fetch_row()[0];
 $accounts = new AccountService();
 $migration = require ABS_PATH . 'oc-includes/osclass/installer/migrations/0107_account_blocks.php';
+$markers = static fn (): int => (int) $admin->query("SELECT COUNT(*) FROM {$p}t_key_value WHERE s_group = 'account.blocked_listing'")->fetch_row()[0];
 $migration->up(Connection::getInstance());
+check('one run marks the listing past the first 500-row page', ListingStore::blockedByAccount($second));
+$marked = $markers();
 $migration->up(Connection::getInstance());
+pin('a second run adds no markers', $marked, $markers());
 pin('the upgrade does not publish any listings', [0, 0, 0], array_map($enabled, [$first, $second, $manual]));
 check('a disabled listing owned by an active user has no marker', !ListingStore::blockedByAccount($manual));
 check('an enabled listing has no marker', !ListingStore::blockedByAccount($visible));

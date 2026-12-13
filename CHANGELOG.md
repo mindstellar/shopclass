@@ -67,7 +67,7 @@ Older releases are archived in [ChangelogHistory.txt](ChangelogHistory.txt).
 - A free order needs an account, and a guest can hold one unpaid bank transfer order per e-mail.
 - Core's account pages follow dark mode.
 - Listings screen: each listing with an owner has a "Log in as user" link in its row actions.
-- Appearance menu: Customise comes right after Manage themes and names the active theme; the theme settings page it edits has no separate entry.
+- Appearance menu: Customise comes right after Manage themes and names the active theme; the theme settings page it edits has no separate entry when Customise covers every field.
 - My account menu: Addresses shows once an address is saved, Credits only for a user with a listing or credits, and a shopper's Alerts only while they follow a product. The pages still open by their URL.
 - My account menu: in a shop, every signed-in user gets Your orders.
 - Messages, a conversation and API access have their own page titles.
@@ -114,16 +114,16 @@ Older releases are archived in [ChangelogHistory.txt](ChangelogHistory.txt).
 - `hook_email_admin_new_item`, `hook_email_admin_edited_item`, `hook_email_new_comment_admin` and `hook_email_admin_new_user` still fire for each item while their switch is on; core's own mail on them follows the Admin e-mail mode.
 - New job `review.summary` sends the hourly admin summary.
 - Register a role with `osc_register_user_role()` in the `register_user_roles` hook, check it with `osc_user_has_role()`, and set `posts_products`, `link`, `link_label` and `note_hint`. See [User roles](https://mindstellar.com/docs/developers/user-roles/).
-- Typed events `RoleRequested`, `RoleRequestDecided` and `UserRoleChanged`.
+- Typed events `RoleRequested`, `RoleRequestDecided` and `UserRoleChanged`. See [Hooks](https://mindstellar.com/docs/developers/hooks/#typed-events).
 - `Actor::postingAs($role)` lets server code post a product as a role holder in a shop; the product is saved disabled until the plugin calls `ListingService::enable()`.
 - A post made as a role keeps sanitised HTML in its description.
 - Plugins add Needs your review kinds on the `admin_review_kinds` event and call `osc_review_changed()` when one changes. See [Needs your review](https://mindstellar.com/docs/developers/review-kinds/).
 - Themes with their own sign-up or profile pages include the role parts and style the `oe-role*` classes. See [Account pages](https://mindstellar.com/docs/developers/account-pages/).
 - Themes print the account menu with `osc_account_nav()` and style its `oe-account-nav*` classes. Its markup is now a `<details>` with one `<ul>` per group, so `.oe-account-nav > ul` rules need updating. See [Account pages](https://mindstellar.com/docs/developers/account-pages/#extending-the-account-nav).
-- `user_menu_filter` entries take optional `group`, `group_label`, `order`, `icon`, `roles`, `audience` and `match` keys.
+- `user_menu_filter` entries take optional `group`, `group_label`, `order`, `icon`, `badge`, `contexts`, `roles` and `match` keys.
 - The account menu drops an entry with the same class and url as an earlier one, sorts entries by group and `order`, and draws no link whose url is not http, https or relative. `osc_account_nav_items()` returns the same list.
 - The `user_menu` hook prints in the last list before log out.
-- A seller-only account menu entry sets `'audience' => 'seller'`; core no longer reads `OSC_SHOPPER_HIDDEN_MENU`.
+- `OSC_SHOPPER_HIDDEN_MENU` still hides its account menu entries from a shopper when they have no `audience` key.
 - Translators: "Emails when a product you follow is back in stock or drops in price." is now "Emails about products you follow."
 - Translators: the role screens and the two role e-mail templates are new strings.
 

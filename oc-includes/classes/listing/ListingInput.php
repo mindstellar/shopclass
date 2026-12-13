@@ -229,8 +229,8 @@ final class ListingInput
     }
 
     /**
-     * The listing data with photos the caller keeps outside the listing, for the photo minimum.
-     * Only server code sets this; no form or API field reaches it.
+     * Count $count photos that server code stores outside the listing, such as a course cover, toward
+     * the category's photo minimum. No form or API field can set this count.
      *
      * @param array<string,mixed> $data
      *

@@ -10,7 +10,7 @@
 
 /**
  * Alerts on the account menu: a shopper gets it only while following a product (a saved search
- * does not count, nor an unsubscribed alert); a classifieds user always gets it.
+ * does not count, nor an unsubscribed alert), and a failed read throws; a classifieds user always gets it.
  * Usage: php tests/unit/user/account-nav-alerts.php
  */
 
@@ -40,6 +40,17 @@ $product = Alerts::getInstance()->createAlert($uid, 'sam@example.test', '{"produ
 check('following a product: Alerts', $hasAlerts());
 Alerts::getInstance()->unsub((int) $product);
 check('unsubscribed again: no Alerts', !$hasAlerts());
+$p = DB_TABLE_PREFIX;
+$admin->query("RENAME TABLE {$p}t_alerts TO {$p}t_alerts_gone");
+try {
+    $hasAlerts();
+    $thrown = 'nothing';
+} catch (\mindstellar\database\DbException $e) {
+    $thrown = 'DbException';
+} finally {
+    $admin->query("RENAME TABLE {$p}t_alerts_gone TO {$p}t_alerts");
+}
+pin('an alerts read that fails is an error, not a quiet "no alerts"', 'DbException', $thrown);
 
 harness_section('classifieds');
 $mode('classifieds');

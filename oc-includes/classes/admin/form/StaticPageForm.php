@@ -89,7 +89,7 @@ final class StaticPageForm
         }
         // The editor shows these too, so an edit to them is saved. Only when posted: a form
         // drawn without them must not blank their text.
-        foreach (\mindstellar\admin\ui\Field::offLocales((array)($row['locale'] ?? array()), array('s_title', 's_text')) as $code => $name) {
+        foreach (\mindstellar\admin\ui\Field::offLocales((array)($row['locale'] ?? array()), \mindstellar\admin\ui\Field::PAGE_TEXT) as $code => $name) {
             if (Params::existParam($code . '#s_title')) {
                 $locales[$code] = $name;
             }

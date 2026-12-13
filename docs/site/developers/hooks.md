@@ -263,8 +263,11 @@ gets the event object.
 | `mindstellar\listing\event\ListingEnabling` (7.2+) | [before a disabled listing goes live](#keep-a-listing-disabled) | `itemId()`, `veto($reason)`, `reason()` |
 | `mindstellar\billing\event\ReturnRequested` (7.2+) | after a buyer's return request is stored | `orderId()`, `userId()` (0 for a guest), `n()` (the return's number on the order), `order()`, `request()` |
 | `mindstellar\billing\event\ReturnDecided` (7.2+) | after a return is accepted, refused, withdrawn or refunded | the same, and `state()`, one of the `ReturnRequest` constants |
+| `mindstellar\user\role\event\RoleRequested` (7.2+) | after a user's role request starts to wait for an answer | `userId()`, `roleId()`, `note()` |
+| `mindstellar\user\role\event\RoleRequestDecided` (7.2+) | after a role request is approved, refused or cancelled | `userId()`, `roleId()`, `outcome()` (one of its `APPROVED`, `REFUSED`, `CANCELLED` constants), `reason()`, `adminId()` |
+| `mindstellar\user\role\event\UserRoleChanged` (7.2+) | after a user is given a role or loses it | `userId()`, `roleId()`, `held()`, `adminId()` |
 
-`ReturnRequested` and `ReturnDecided` fire after commit.
+`ReturnRequested`, `ReturnDecided` and the three role events fire after commit.
 
 ## Admin e-mail hooks
 

@@ -294,7 +294,7 @@ class CategoryForm extends Form
         $locales = \mindstellar\admin\ui\Field::siteFirst($locales);
         $current_locale_code = \mindstellar\admin\ui\Field::openLocaleOf($locales);
         // A language that is off but holds this category's text gets a tab too, with a note.
-        $off = \mindstellar\admin\ui\Field::offLocales((array)($category['locale'] ?? array()), array('s_name', 's_description'), $locales);
+        $off = \mindstellar\admin\ui\Field::offLocales((array)($category['locale'] ?? array()), \mindstellar\admin\ui\Field::CATEGORY_TEXT, $locales);
         [$labels, $notes] = \mindstellar\admin\ui\Field::offLocaleTabs(
             array_column($locales, 's_name', 'pk_c_code'),
             $off,

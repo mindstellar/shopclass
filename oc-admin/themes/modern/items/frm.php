@@ -153,7 +153,7 @@ $itemBodies  = array();
 $sessionTitles = Session::getInstance()->_getForm('title');
 $sessionBodies = Session::getInstance()->_getForm('description');
 // A language that is off but holds this listing's text gets a tab too, with a note.
-$itemOffLocales  = \mindstellar\admin\ui\Field::offLocales((array)($itemRecord['locale'] ?? array()), array('s_title', 's_description'));
+$itemOffLocales  = \mindstellar\admin\ui\Field::offLocales((array)($itemRecord['locale'] ?? array()), \mindstellar\admin\ui\Field::LISTING_TEXT);
 $itemEditLocales = \mindstellar\admin\ui\Field::siteLocales();
 foreach ($itemOffLocales as $code => $name) {
     $itemEditLocales[] = array('pk_c_code' => $code, 's_name' => $name);

@@ -111,7 +111,7 @@ if (Session::getInstance()->_getForm('s_internal_name') != '') {
 }
 // A language that is off but holds this page's text gets a tab too: the website still shows
 // that text when a visitor's language has none.
-$pageOffLocales = \mindstellar\admin\ui\Field::offLocales((array)($page['locale'] ?? array()), array('s_title', 's_text'));
+$pageOffLocales = \mindstellar\admin\ui\Field::offLocales((array)($page['locale'] ?? array()), \mindstellar\admin\ui\Field::PAGE_TEXT);
 $pageEditLocales = \mindstellar\admin\ui\Field::siteLocales();
 foreach ($pageOffLocales as $code => $name) {
     $pageEditLocales[] = array('pk_c_code' => $code, 's_name' => $name);

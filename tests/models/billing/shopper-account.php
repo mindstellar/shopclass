@@ -204,6 +204,13 @@ $admin->query("UPDATE {$p}t_alerts SET dt_unsub_date = NOW() WHERE fk_i_user_id 
 check('unsubscribed product alerts and saved searches do not add the menu entry', !$hasAlerts());
 $admin->query("DELETE FROM {$p}t_alerts WHERE fk_i_user_id = {$amy}");
 
+$menuHas = static fn (string $class): bool => in_array($class, array_column(osc_account_nav_items(), 'class'), true);
+check('no saved address, no Addresses entry', !$menuHas('opt_addresses'));
+(new \mindstellar\user\AddressBook())->add($amy, ['name' => 'Amy', 'phone' => '+1 555 010 0199', 'line1' => '1 Main St', 'city' => 'Austin', 'state' => 'Texas', 'postcode' => '73301', 'country' => 'US']);
+check('one saved address adds Addresses', $menuHas('opt_addresses'));
+\mindstellar\billing\Wallet::credit($amy, 5);
+check('a shopper holding credits gets no Credits entry', !$menuHas('opt_billing_wallet'));
+
 $dash = $drive('TestShopperUser', 'user', 'dashboard');
 pin('the dashboard renders', [null, 'user-dashboard.php'], [$dash['redirect'], $dash['view']]);
 $exported = View::getInstance()->_get('orders');
@@ -242,6 +249,7 @@ osc_set_preference('site_mode', 'classifieds', 'osclass', 'STRING');
 osc_reset_preferences();
 $signIn($amy);
 check('Amy is no shopper', !osc_is_shopper());
+check('...and outside a shop her credits show the Credits entry', $menuHas('opt_billing_wallet'));
 foreach ($views as $name => $view) {
     [$class, $page, $action, $get, $post] = $hidden[$name];
     $r = $drive($class, $page, $action, $get, $post);

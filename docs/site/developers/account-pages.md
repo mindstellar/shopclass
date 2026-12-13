@@ -324,8 +324,8 @@ With e-mail validation on, a new account lands on the home page after it is vali
 - **Almost no JavaScript.** The profile form calls
   `UserForm::location_javascript()` so the region list follows the country
   without a reload. A listing list prints one line that asks before a link
-  marked `data-osc-confirm` is followed. The account menu prints a few lines that close it
-  while its toggle shows. Every page works without them.
+  marked `data-osc-confirm` is followed. The account menu loads `account-nav.css` and
+  `account-nav.js` once, which close it while its toggle shows. Every page works without them.
 - The default styles print once in the header. The opt-in layout also loads
   `account-layout.css` and `account-layout.js` on the pages that use it.
 
@@ -370,8 +370,7 @@ ignores them:
 | `badge` | Optional short text or count beside the label. |
 | `contexts` | Optional list of context IDs in which to show the entry. |
 | `roles` | Shown only to a signed-in user who holds at least one of these registered roles. |
-| `audience` | `seller` hides the entry from a shopper, `shopper` shows it only to one; `all` is the default. |
-| `match` | Pages that make this entry current: `route:<name>`, `<location>/<section>`, or `<location>/*` for any section. The first entry in menu order whose rule fits wins; a `/*` rule counts only when no other fits. Core's entries carry their own rules, and a theme can add a rule to one, such as `route:my-order` on `opt_billing_orders`. |
+| `match` | Pages that make this entry current: `route:<name>` or `<location>/<section>`. The first entry in menu order whose rule fits wins. Core's entries carry their own rules, and a theme can add a rule to one, such as `route:my-order` on `opt_billing_orders`. |
 
 An entry with the same `class` and `url` as an earlier one is dropped, so two sources of one
 entry show once. Entries are then sorted by group and `order`: an entry with neither lands in the
@@ -383,9 +382,10 @@ Themes print `osc_account_nav()`. A theme that must draw its own markup reads th
 `osc_account_nav_items()`: the filtered entries in menu order, each with a `current` flag for the
 page being shown.
 
-In shop mode core drops the public profile entry for everyone, and a shopper loses the entries
-marked `audience: seller`: Your listings, Messages, Credits, Buy credits and API access. Every
-signed-in user gets `opt_billing_orders` (Your orders) while billing is on. A shopper gets Alerts
+In shop mode core drops the public profile entry for everyone, and a shopper loses the seller
+entries: Your listings, Messages, Credits, Buy credits and API access. Every
+signed-in user gets `opt_billing_orders` (Your orders) while billing is on. A shopper also loses any
+entry whose `class` is in `OSC_SHOPPER_HIDDEN_MENU`. A shopper gets Alerts
 only while they follow a product. Addresses shows once the user has saved an address; the page
 stays open by its URL. In classifieds mode Credits shows to a user with a listing or with credits
 held or owed. With credits on sale it comes with Buy credits; without, a user with a listing

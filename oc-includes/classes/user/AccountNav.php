@@ -22,9 +22,9 @@ use mindstellar\utility\Utils;
 /**
  * The one "My account" menu: the `user_menu_filter` entries with who may see each, sorted into
  * groups, and the markup every theme places. An entry is `name`, `url`, `class` plus the optional
- * `group`, `group_label`, `order`, `icon`, `badge`, `roles`, `audience`, `contexts` and `match` keys.
- * `match` lists the pages the entry is current on: `route:<name>`, `<location>/<section>` or
- * `<location>/*` (any section, weaker than a named one).
+ * `group`, `group_label`, `order`, `icon`, `badge`, `contexts`, `roles` and `match` keys.
+ * `match` lists the pages the entry is current on: `route:<name>` or `<location>/<section>`.
+ * Core's own entries also use `audience` and `<location>/*`, which stay undocumented for now.
  */
 final class AccountNav
 {
@@ -57,26 +57,7 @@ final class AccountNav
         'opt_billing_wallet' => ['billing/*'],
     ];
 
-    /** Icon name => SVG shapes on a 24-unit grid, drawn with the text colour. The set is closed: an unknown name draws no icon. */
-    public const ICONS = [
-        'home'       => '<path d="M3 10.5 12 3l9 7.5"/><path d="M5 9.5V21h14V9.5"/>',
-        'message'    => '<path d="M21 12a8 8 0 0 1-11.8 7.05L3 21l1.95-6.2A8 8 0 1 1 21 12z"/>',
-        'receipt'    => '<path d="M6 3h12v18l-3-2-3 2-3-2-3 2z"/><path d="M9 8h6M9 12h6"/>',
-        'bell'       => '<path d="M6 16v-5a6 6 0 0 1 12 0v5l2 2H4z"/><path d="M10 21h4"/>',
-        'box'        => '<path d="M3 7.5 12 3l9 4.5v9L12 21l-9-4.5z"/><path d="M3 7.5 12 12l9-4.5M12 12v9"/>',
-        'eye'        => '<path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>',
-        'card'       => '<rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 10h18"/>',
-        'user'       => '<circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/>',
-        'lock'       => '<rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/>',
-        'pin'        => '<path d="M12 21s-7-6.2-7-12a7 7 0 0 1 14 0c0 5.8-7 12-7 12z"/><circle cx="12" cy="9" r="2.5"/>',
-        'key'        => '<circle cx="8" cy="15" r="4"/><path d="m11 12 9-9M16 7l3 3"/>',
-        'logout'     => '<path d="M9 4H5v16h4"/><path d="m14 8 4 4-4 4M18 12H9"/>',
-        'calendar'   => '<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/>',
-        'graduation' => '<path d="m2 9 10-5 10 5-10 5z"/><path d="M6 11v5c0 1.5 2.7 3 6 3s6-1.5 6-3v-5"/>',
-        'heart'      => '<path d="M12 20s-8-4.7-8-10.5A4.5 4.5 0 0 1 12 7a4.5 4.5 0 0 1 8 2.5C20 15.3 12 20 12 20z"/>',
-    ];
-
-    /** Whether this request printed the icon sprite and the phone script. */
+    /** Whether this request printed the icon sprite and the menu's stylesheet and script. */
     private static bool $printed = false;
 
     /** @var Closure(int,string):bool */
@@ -96,6 +77,7 @@ final class AccountNav
      * product, the only alerts their alerts page lists.
      *
      * @return list<array<string,mixed>>
+     * @throws DbException when the shopper's alerts cannot be read
      */
     public static function coreItems(): array
     {
@@ -271,9 +253,9 @@ final class AccountNav
     }
 
     /**
-     * The menu's markup. The first call of a request also prints the icon sprite and the script
-     * that folds the menu into one row while the theme shows its toggle. The `user_menu` hook
-     * prints in the last list before log out, where the old single list fired it.
+     * The menu's markup. The first call of a request also loads account-nav.css and account-nav.js,
+     * which fold the menu into one row while the theme shows its toggle, and prints the icon sprite.
+     * The `user_menu` hook prints in the last list before log out, where the old single list fired it.
      *
      * @param array<string,mixed> $options account layout settings for this page
      */
@@ -281,7 +263,11 @@ final class AccountNav
     {
         $items = $this->items(null, true, $options);
         $icons = ($options['icons'] ?? true) !== false;
-        if ($items === []) {
+        // Plugins written for the old menu echo an <li> on this hook.
+        ob_start();
+        osc_run_hook('user_menu');
+        $hooked = (string) ob_get_clean();
+        if ($items === [] && trim($hooked) === '') {
             return '';
         }
         $groups  = $this->groups($items);
@@ -312,10 +298,7 @@ final class AccountNav
             }
             $list = '<ul class="oe-account-nav-list" data-group="' . osc_esc_html($key) . '">' . self::entries($group['items'], $icons);
             if ($key === $hookIn) {
-                // Plugins written for the old menu echo an <li> on this hook.
-                ob_start();
-                osc_run_hook('user_menu');
-                $list .= ob_get_clean();
+                $list .= $hooked;
             }
             if ($key === self::MAIN) {
                 $html .= $list . '</ul>';
@@ -331,7 +314,9 @@ final class AccountNav
 
         if (!self::$printed) {
             self::$printed = true;
-            $html = self::sprite() . $html . self::script();
+            $asset = static fn (string $file): string => osc_esc_html(osc_asset_url_versioned(osc_assets_url('osclass/' . $file)));
+            $html  = '<link rel="stylesheet" href="' . $asset('account-nav.css') . '">' . AccountNavIcons::sprite() . $html
+                . '<script src="' . $asset('account-nav.js') . '"></script>';
         }
 
         return $html;
@@ -347,10 +332,7 @@ final class AccountNav
             if (empty($item['name']) || empty($item['url']) || !self::safeUrl((string) $item['url'])) {
                 continue;
             }
-            $icon = $icons && is_string($item['icon'] ?? null) && isset(self::ICONS[$item['icon']])
-                ? '<svg class="oe-nav-icon" width="18" height="18" aria-hidden="true" focusable="false"><use href="#oe-i-'
-                    . $item['icon'] . '"/></svg>'
-                : '';
+            $icon  = $icons ? AccountNavIcons::icon($item['icon'] ?? null) : '';
             $badge = $item['badge'] ?? '';
             $badge = (is_string($badge) || is_int($badge)) && $badge !== ''
                 ? '<span class="oe-account-nav-badge">' . osc_esc_html((string) $badge) . '</span>'
@@ -372,28 +354,6 @@ final class AccountNav
         }
 
         return !preg_match('/^\s*([a-z][a-z0-9+.-]*):/i', $url, $m) || in_array(strtolower($m[1]), ['http', 'https'], true);
-    }
-
-    private static function sprite(): string
-    {
-        $symbols = '';
-        foreach (self::ICONS as $name => $shapes) {
-            $symbols .= '<symbol id="oe-i-' . $name . '" viewBox="0 0 24 24" fill="none" stroke="currentColor"'
-                . ' stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">' . $shapes . '</symbol>';
-        }
-
-        // The toggle stays hidden unless the theme shows it, so the script never folds the menu on a theme that does not style it.
-        return '<style>:where(.oe-account-nav-toggle){display:none}</style>'
-            . '<svg xmlns="http://www.w3.org/2000/svg" width="0" height="0" aria-hidden="true"'
-            . ' style="position:absolute;width:0;height:0;overflow:hidden">' . $symbols . '</svg>';
-    }
-
-    /** Closes the menu when its toggle is shown (a narrow screen) and opens it when the toggle is hidden. */
-    private static function script(): string
-    {
-        return '<script>(function(){function f(){document.querySelectorAll("details.oe-account-nav-menu").forEach(function(d){'
-            . 'var t=d.querySelector(".oe-account-nav-toggle"),n=!!t&&getComputedStyle(t).display!=="none";'
-            . 'if(d.oeNarrow!==n){d.oeNarrow=n;d.open=!n;}});}f();addEventListener("resize",f);})();</script>';
     }
 
     /**
@@ -432,19 +392,10 @@ final class AccountNav
         return false;
     }
 
+    /** @throws DbException */
     private static function hasProductAlerts(int $userId): bool
     {
-        if ($userId <= 0) {
-            return false;
-        }
-
-        try {
-            return AlertStore::hasForUser($userId, \Alerts::PRODUCT);
-        } catch (DbException $e) {
-            error_log('Shopclass product alert lookup failed: ' . $e->getMessage());
-
-            return false;
-        }
+        return $userId > 0 && AlertStore::hasForUser($userId, \Alerts::PRODUCT);
     }
 
     /**

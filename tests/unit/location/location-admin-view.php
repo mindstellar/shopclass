@@ -371,9 +371,11 @@ pin('data: progress hidden with nothing queued', 1, $x->query('//*[@data-loc-rec
 pin('data: the release date is shown', 1, $x->query('//*[contains(@class,"loc-release")]//time[@datetime="2026-08-22"]')->length);
 
 pin('data: no names table on a site with one language', 0, $x->query('//table[contains(@class,"loc-names-table")]')->length);
+pin('...but one line says how to get it', 1, $x->query('//p[contains(@class,"loc-names-hint")]')->length);
 $x = $render('data', array('locationData' => $dataModel(array('languages' => array(array('code' => 'el_GR', 'name' => 'Greek', 'count' => 1234))))));
 pin('data: a language offers to fill its names, posting its code', 'el_GR', $x->query('//tr[@data-code="el_GR"]//button[@form="loc-names-form"]')->item(0)?->getAttribute('value'));
 pin('data: and shows how many it has', 1, $x->query('//tr[@data-code="el_GR"]/td[contains(., "1,234")]')->length);
+pin('data: no hint beside the table', 0, $x->query('//p[contains(@class,"loc-names-hint")]')->length);
 
 $x = $render('data', array('locationData' => $dataModel(array('find' => 'zzz', 'show' => 'all'))));
 pin('data: the empty row shows when nothing matches', 0, $x->query('//tr[@data-loc-catalog-empty][@hidden]')->length);

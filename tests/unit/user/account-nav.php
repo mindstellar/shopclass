@@ -29,9 +29,10 @@ test_sign_in_user(array('pk_i_id' => '7'));
 
 $GLOBALS['extra'] = array();
 osc_add_filter('user_menu_filter', static fn ($options) => array_merge($options, $GLOBALS['extra']));
-osc_add_hook('user_menu', static function (): void {
+$GLOBALS['hooked'] = static function (): void {
     echo '<li class="opt_hooked"><a href="#">Hooked</a></li>';
-});
+};
+osc_add_hook('user_menu', $GLOBALS['hooked']);
 
 $classes = static fn (array $items): array => array_map(static fn ($e) => $e['class'] ?? '', $items);
 $nav     = static fn (array $extra, ?Closure $holds = null): array
@@ -174,7 +175,13 @@ pin('each core entry has its icon, and the sprite holds it', array(true, 1), arr
     $xpath->query('//li[@class="opt_dashboard"]//svg[@class="oe-nav-icon"]/use[@href="#oe-i-home"]')->length === 1,
     $xpath->query('//symbol[@id="oe-i-home"]')->length,
 ));
-check('the sprite and the script come once per page', !str_contains(osc_account_nav(), '<symbol') && !str_contains(osc_account_nav(), '<script'));
+pin('the first menu loads the stylesheet and the script from files, with no inline style or script', [1, 1, 0, 0], [
+    $xpath->query('//link[@rel="stylesheet"][contains(@href, "osclass/account-nav.css")]')->length,
+    $xpath->query('//script[contains(@src, "osclass/account-nav.js")]')->length,
+    $xpath->query('//style')->length,
+    $xpath->query('//script[not(@src)]')->length,
+]);
+check('the sprite and the files come once per page', !preg_match('/<symbol|<script|<link/', osc_account_nav()));
 
 $GLOBALS['extra'] = array(
     array('name' => '<b>Mine</b>', 'url' => 'x" onclick="y', 'class' => 'opt_x', 'icon' => 'nope'),
@@ -197,7 +204,13 @@ pin('one group draws no heading', array(0, 3), array($xpath->query('//h3')->leng
 osc_remove_filter('user_menu_filter', $keepMain);
 $empty = static fn () => array();
 osc_add_filter('user_menu_filter', $empty, 99);
-pin('no entries draw nothing', '', osc_account_nav());
+pin('with no entries, a `user_menu` entry is still drawn', ['opt_hooked'], array_map(
+    static fn ($n) => $n->getAttribute('class'),
+    iterator_to_array(test_html_xpath(osc_account_nav())->query('//li'))
+));
+osc_remove_hook('user_menu', $GLOBALS['hooked']);
+pin('no entries and no hook output draw nothing', '', osc_account_nav());
+osc_add_hook('user_menu', $GLOBALS['hooked']);
 osc_remove_filter('user_menu_filter', $empty);
 
 harness_section('account layout menu');

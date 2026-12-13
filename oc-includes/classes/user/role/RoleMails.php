@@ -13,6 +13,7 @@ declare(strict_types=1);
 namespace mindstellar\user\role;
 
 use mindstellar\container\Container;
+use mindstellar\database\DbException;
 use mindstellar\mail\CoreEmails;
 use mindstellar\user\role\event\RoleRequestDecided;
 use mindstellar\user\UserStore;
@@ -23,7 +24,7 @@ use mindstellar\user\UserStore;
 final class RoleMails
 {
     /**
-     * `RoleRequestDecided`: mail the user once the answer is committed. Never throws.
+     * `RoleRequestDecided`: mail the user once the answer is committed. A failed read is logged; the mailer reports its own failures.
      */
     public static function onRoleRequestDecided(RoleRequestDecided $event): void
     {
@@ -46,7 +47,7 @@ final class RoleMails
             $row   = $c->get(UserRoleStore::class)->detailsOf($event->userId())[$event->roleId()] ?? null;
             $again = $c->get(RolePolicy::class)->askAgainAt($row['date'] ?? date('Y-m-d H:i:s'));
             CoreEmails::roleRefused($user, $role, $event->reason(), $again, $locale);
-        } catch (\Throwable $e) {
+        } catch (DbException $e) {
             error_log('RoleMails: ' . $e->getMessage());
         }
     }

@@ -262,3 +262,5 @@
 @media (scripting: none) {
   .oe-page .oe-account-layout .oe-account-nav-menu:not([open]) .oe-account-nav-toggle { display: flex; }
 }
+/* While the layout's own button shows, it is the only menu toggle. */
+.oe-page .oe-account-layout:has(.oe-account-toggle[data-enabled]) .oe-account-nav .oe-account-nav-toggle { display: none; }

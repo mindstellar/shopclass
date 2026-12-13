@@ -18806,6 +18806,12 @@ msgstr ""
 msgid "To"
 msgstr ""
 
+#: oc-admin/themes/modern/settings/locations/data.php
+msgid ""
+"To fill place names in another language, turn that language on under "
+"Languages."
+msgstr ""
+
 #: oc-includes/osclass/installer/gui/install-finish.php
 msgid "To finish later"
 msgstr ""

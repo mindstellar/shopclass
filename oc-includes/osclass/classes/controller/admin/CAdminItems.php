@@ -446,7 +446,7 @@ class CAdminItems extends AdminSecBaseModel
         osc_csrf_check();
         // The editor shows a language that is off when it holds this listing's text, so an edit to it is kept.
         $stored   = $this->itemManager->findByPrimaryKey(Params::getParamInt('id'));
-        $offCodes = array_keys(\mindstellar\admin\ui\Field::offLocales((array)($stored['locale'] ?? array()), array('s_title', 's_description')));
+        $offCodes = array_keys(\mindstellar\admin\ui\Field::offLocales((array)($stored['locale'] ?? array()), \mindstellar\admin\ui\Field::LISTING_TEXT));
         $formData = ListingInput::read(true, false, null, $offCodes);
         $meta     = Params::getParam('meta');
         ListingInput::keep($formData, $meta);

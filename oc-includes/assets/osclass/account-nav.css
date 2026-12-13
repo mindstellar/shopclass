@@ -1,0 +1,11 @@
+/*
+ * This file is part of Shopclass (Mindstellar).
+ * Copyright (c) 2026 Navjot Tomer (Mindstellar) and contributors
+ *
+ * Distributed under the GNU General Public License v3.0 or later. See LICENSE.
+ *
+ * SPDX-License-Identifier: GPL-3.0-or-later
+ */
+
+/* The menu toggle stays hidden unless the theme shows it, so account-nav.js never folds a menu the theme does not style. */
+:where(.oe-account-nav-toggle) { display: none; }

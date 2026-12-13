@@ -32,7 +32,7 @@ foreach (\mindstellar\admin\ui\Field::siteLocales() as $emailLocale) {
     $emailLocales[$emailLocale['pk_c_code']] = $emailLocale['s_name'];
 }
 // A language that is off but holds this template's text gets a tab too, with a note.
-$emailOffLocales = \mindstellar\admin\ui\Field::offLocales((array)($email['locale'] ?? array()), array('s_title', 's_text'));
+$emailOffLocales = \mindstellar\admin\ui\Field::offLocales((array)($email['locale'] ?? array()), \mindstellar\admin\ui\Field::PAGE_TEXT);
 [$emailLocales, $emailNotes] = \mindstellar\admin\ui\Field::offLocaleTabs($emailLocales, $emailOffLocales, array('%s#s_title', '%s#s_text'));
 foreach (array_keys($emailLocales) as $code) {
     $emailSubjects[$code] = $emailSubmitted[$code]['s_title'] ?? $email['locale'][$code]['s_title'] ?? '';

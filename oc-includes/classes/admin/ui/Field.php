@@ -738,6 +738,13 @@ class Field
         return self::openLocale(array_column($localeRows, 's_name', 'pk_c_code'));
     }
 
+    /** The text fields offLocales() reads for each record type; the editor and its save path both use them. */
+    public const LISTING_TEXT = array('s_title', 's_description');
+
+    public const PAGE_TEXT = array('s_title', 's_text');
+
+    public const CATEGORY_TEXT = array('s_name', 's_description');
+
     /** The languages on for the website, site default first. */
     public static function siteLocales(): array
     {
