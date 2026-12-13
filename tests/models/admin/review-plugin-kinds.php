@@ -131,6 +131,39 @@ pin('after osc_review_changed() the next read counts again', 5, review_kit_queue
 osc_review_changed('kit.nobody');
 pin('an unknown kind does nothing', true, !isset(review_kit_queue()->counts()['kit.nobody']));
 
+harness_section('a plugin screen added on admin_menu_init');
+$screenKind = static function (mindstellar\admin\review\event\ReviewKindsCollecting $event): void {
+    $event->add(new mindstellar\admin\review\ReviewKind(
+        id: 'kit.screen',
+        text: static fn (int $n): string => $n . ' kit screen waits',
+        link: '?page=plugins&action=renderplugin&route=kit-screen',
+        menu: 'plugins',
+        submenu: 'kit-screen',
+        page: 'plugins',
+        source: 'Kit',
+        type: mindstellar\admin\review\ReviewKind::WARNING,
+        count: static fn (): int => 2,
+    ));
+};
+$screenEntry = static function (): void {
+    Plugins::runAs('plugin', 'kit', static function (): void {
+        AdminMenu::getInstance()->add_submenu('plugins', 'Kit screen', osc_admin_base_url(true) . '?page=plugins&action=renderplugin&route=kit-screen', 'kit-screen', 'administrator');
+    });
+};
+osc_add_hook('admin_review_kinds', $screenKind);
+osc_add_hook('admin_menu_init', $screenEntry);
+review_kit_queue();
+$menu = AdminMenu::getInstance();
+$menu->clear_menu();
+$menu->init();
+pin('the entry the plugin added on the hook gets its count', 2, $menu->get_array_menu()['plugins']['sub']['kit-screen']['count'] ?? 0);
+$entries = array_column($menu->pluginGroups(['kit' => 'Kit'])[0]['entries'] ?? [], 'count', 'id');
+pin('the plugin group in the sidebar keeps it', 2, $entries['kit-screen'] ?? null);
+osc_remove_hook('admin_menu_init', $screenEntry);
+osc_remove_hook('admin_review_kinds', $screenKind);
+$menu->clear_menu();
+review_kit_queue();
+
 harness_section('the kind\'s mail');
 $reset = static function () use ($admin, $p): void {
     $admin->query("DELETE FROM {$p}t_key_value WHERE s_group IN ('review_feed', 'review_mailed')");

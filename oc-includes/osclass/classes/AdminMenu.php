@@ -468,7 +468,6 @@ class AdminMenu
             'tools_logs',
             'administrator'
         );
-        $this->addReviewBadges();
         // Snapshot what core registered, so the renderer can tell a plugin's or a theme's
         // entries from ours. Both arrive after this line — plugins on the hook below, the
         // admin theme's functions.php once oc-load has finished here.
@@ -477,6 +476,8 @@ class AdminMenu
         }
 
         osc_run_hook('admin_menu_init');
+        // After the hook, so entries plugins add there get their counts too.
+        $this->addReviewBadges();
     }
 
     /**
@@ -1080,7 +1081,7 @@ class AdminMenu
      *
      * @param array<string,string> $names active plugin folder => plugin name
      *
-     * @return array<int,array{plugin:string,title:string,entries:array<int,array{title:string,url:string,id:string,capability:string}>}>
+     * @return array<int,array{plugin:string,title:string,entries:array<int,array{title:string,url:string,id:string,capability:string,count:int}>}>
      */
     public function pluginGroups(array $names, bool $isModerator = false): array
     {
@@ -1096,7 +1097,7 @@ class AdminMenu
                 }
                 $title = strpos((string) $key, 'settings-page-') === 0 ? __('Settings') : $entry[0];
 
-                $groups[$slug]['entries'][] = array('title' => $title, 'url' => $entry[1], 'id' => $entry[2], 'capability' => (string) ($entry[4] ?? $entry[3]));
+                $groups[$slug]['entries'][] = array('title' => $title, 'url' => $entry[1], 'id' => $entry[2], 'capability' => (string) ($entry[4] ?? $entry[3]), 'count' => (int) ($entry['count'] ?? 0));
             }
         }
         $out = array();
@@ -1126,7 +1127,7 @@ class AdminMenu
         foreach ($this->pluginGroups($names, $isModerator) as $group) {
             $sub['divider_plugin_' . $group['plugin']] = array(osc_esc_html($group['title']), 'divider_plugin_' . $group['plugin'], 'plugins');
             foreach ($group['entries'] as $entry) {
-                $sub['plugin_entry_' . $entry['id']] = array($entry['title'], $entry['url'], $entry['id'], 'plugins', $entry['capability']);
+                $sub['plugin_entry_' . $entry['id']] = array($entry['title'], $entry['url'], $entry['id'], 'plugins', $entry['capability'], 'count' => $entry['count']);
             }
         }
 
