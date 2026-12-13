@@ -25,7 +25,7 @@ if (!defined('ABS_PATH')) {
 
         <p class="oe-muted"><?php echo osc_esc_html(
             osc_is_shopper()
-                ? _m('Emails when a product you follow is back in stock or drops in price.')
+                ? _m('Emails about products you follow.')
                 : (osc_is_shop_mode()
                     ? _m('Emails when a saved search has a new product, or a product you follow is back in stock or drops in price.')
                     : _m('A saved search that emails you when a new listing matches it.'))

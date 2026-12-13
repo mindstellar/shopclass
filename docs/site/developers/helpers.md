@@ -23,7 +23,7 @@ New core code calls the services and models under `mindstellar\` instead; see
 
 <!-- generated:helpers -->
 
-Core defines 1324 helpers, 29 of them deprecated. Generated from the source; do not edit by hand.
+Core defines 1325 helpers, 29 of them deprecated. Generated from the source; do not edit by hand.
 
 ### alerts (1)
 
@@ -1452,7 +1452,7 @@ Core defines 1324 helpers, 29 of them deprecated. Generated from the source; do 
 | `osc_resolve_web_user()` | Resolve the current front-end user for this request, or null. |
 | `osc_run_web_user_identity()` | Resolve front-end identity early in the bootstrap so the historical Session::_get('userId') readers see a cookie-authenticated user even before any osc_is_web_user_logged_in() call. No-op — and no session, no DB query — for an anonymous, cookieless visitor, which keeps such requests cacheable. |
 | `osc_shopper_page_hidden(string $page, string $action)` | Whether a page is a seller page a shopper does not get. |
-| `osc_shopper_user_menu($options)` | The account menu in shop mode: no public profile entry for anyone. A shopper also loses the seller entries and gets "Your orders" when no one else added it. |
+| `osc_shopper_user_menu($options)` | The account menu in shop mode: no public profile entry for anyone, and "Your orders" for every signed-in user when no one else added it. |
 | `osc_total_users($condition = '')` | Gets number of users |
 | `osc_user()` | Gets user array from view |
 | `osc_user_access_date()` | Gets last access date |
@@ -1490,13 +1490,14 @@ Core defines 1324 helpers, 29 of them deprecated. Generated from the source; do 
 | `osc_web_user_apply_identity($user)` | Populate the request-scoped identity for the given user. |
 | `osc_web_user_login($user, $remember = false)` | Log a front-end user in by issuing the signed identity cookie. |
 
-### hUtils (53)
+### hUtils (54)
 
 `oc-includes/osclass/helpers/hUtils.php`
 
 | Helper | What it does |
 |---|---|
-| `osc_account_nav_items(?array $items = null, bool $markCurrent = true)` | The account nav entries after `user_menu_filter`, log out last, each with a `current` flag for the page being shown. Themes draw their own markup from this list. |
+| `osc_account_nav()` | The account menu's markup, grouped, with the current entry marked. Every theme prints this where its account pages place the menu and styles core's classes. |
+| `osc_account_nav_items(?array $items = null, bool $markCurrent = true)` | The account nav entries after `user_menu_filter`: shown once, only to who may see them, sorted by group and `order`, log out last, each with a `current` flag for the page shown. Themes print osc_account_nav(); this list is for one that must draw its own markup. |
 | `osc_add_route($id, $regexp, $url, $file, $user_menu = false, $location = 'custom', $section = 'custom', $title = 'Custom')` | Register a file-backed custom route. |
 | `osc_add_route_hook($id, $regexp, $url)` | Register a controller route dispatched by class instead of by file. |
 | `osc_admin_cookie_path()` | The URL path of the admin, e.g. /oc-admin/ or /sub/oc-admin/, for cookies only the admin reads. |

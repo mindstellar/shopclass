@@ -550,8 +550,8 @@ msgstr ""
 msgid "Alert id isn't in the correct format"
 msgstr ""
 
+#: oc-includes/classes/user/AccountNav.php
 #: oc-includes/osclass/helpers/hTheme.php
-#: oc-includes/osclass/helpers/hUtils.php
 msgid "Alerts"
 msgstr ""
 
@@ -1255,8 +1255,8 @@ msgstr ""
 msgid "Custom URL removed from the sitemap"
 msgstr ""
 
+#: oc-includes/classes/user/AccountNav.php
 #: oc-includes/osclass/helpers/hTheme.php
-#: oc-includes/osclass/helpers/hUtils.php
 msgid "Dashboard"
 msgstr ""
 
@@ -1426,7 +1426,7 @@ msgid "Email too long."
 msgstr ""
 
 #: oc-includes/osclass/gui/account/user-alerts-content.php
-msgid "Emails when a product you follow is back in stock or drops in price."
+msgid "Emails about products you follow."
 msgstr ""
 
 #: oc-includes/osclass/gui/account/user-alerts-content.php
@@ -1976,7 +1976,7 @@ msgstr ""
 msgid "Location"
 msgstr ""
 
-#: oc-includes/osclass/helpers/hUtils.php
+#: oc-includes/classes/user/AccountNav.php
 msgid "Log out"
 msgstr ""
 
@@ -2038,6 +2038,10 @@ msgstr ""
 
 #: oc-includes/osclass/gui/account/user-public-profile-content.php
 msgid "Member since %s"
+msgstr ""
+
+#: oc-includes/classes/user/AccountNav.php
+msgid "Menu"
 msgstr ""
 
 #: oc-includes/osclass/classes/controller/admin/CAdminAppearance.php
@@ -2993,7 +2997,7 @@ msgstr ""
 msgid "Processing"
 msgstr ""
 
-#: oc-includes/osclass/helpers/hUtils.php
+#: oc-includes/classes/user/AccountNav.php
 msgid "Profile"
 msgstr ""
 
@@ -3005,7 +3009,7 @@ msgstr ""
 msgid "Province"
 msgstr ""
 
-#: oc-includes/osclass/helpers/hUtils.php
+#: oc-includes/classes/user/AccountNav.php
 msgid "Public profile"
 msgstr ""
 
@@ -3365,6 +3369,10 @@ msgstr ""
 msgid "Seller limit settings have been updated"
 msgstr ""
 
+#: oc-includes/classes/user/AccountNav.php
+msgid "Selling"
+msgstr ""
+
 #: oc-includes/osclass/gui/account/parts/messenger-chat.php
 #: oc-includes/osclass/gui/item-send-friend-content.php
 msgid "Send"
@@ -3412,6 +3420,10 @@ msgstr ""
 
 #: oc-includes/osclass/classes/controller/CWebContact.php
 msgid "Send your message"
+msgstr ""
+
+#: oc-includes/classes/user/AccountNav.php
+msgid "Settings"
 msgstr ""
 
 #: oc-includes/osclass/classes/controller/admin/settings/CAdminSettingsCustom.php
@@ -3509,8 +3521,8 @@ msgstr ""
 msgid "Sign out of all devices"
 msgstr ""
 
+#: oc-includes/classes/user/AccountNav.php
 #: oc-includes/osclass/helpers/hTheme.php
-#: oc-includes/osclass/helpers/hUtils.php
 msgid "Sign-in details"
 msgstr ""
 
@@ -5693,7 +5705,7 @@ msgstr ""
 msgid "Your Akismet key has been updated"
 msgstr ""
 
-#: oc-includes/osclass/gui/account/nav.php
+#: oc-includes/classes/user/AccountNav.php
 #: oc-includes/osclass/helpers/hTheme.php
 msgid "Your account"
 msgstr ""
@@ -5849,10 +5861,10 @@ msgstr ""
 msgid "Your listing will be published after an admin approves the changes."
 msgstr ""
 
+#: oc-includes/classes/user/AccountNav.php
 #: oc-includes/osclass/gui/account/user-dashboard-content.php
 #: oc-includes/osclass/gui/billing/publish-content.php
 #: oc-includes/osclass/helpers/hTheme.php
-#: oc-includes/osclass/helpers/hUtils.php
 msgid "Your listings"
 msgstr ""
 

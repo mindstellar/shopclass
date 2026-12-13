@@ -160,19 +160,22 @@ function osc_push_public_key(): string
 }
 
 /*
- * "Messages" on the account menu, with the unread count while there is one; a shopper's menu drops
- * it (OSC_SHOPPER_HIDDEN_MENU). Plugins::addHook() because this file loads before hPlugins.php.
+ * "Messages" on the account menu, with the unread count while there is one; a shopper does not
+ * get it. Plugins::addHook() because this file loads before hPlugins.php.
  */
 Plugins::addHook('user_menu_filter', static function ($options) {
     $options = is_array($options) ? $options : array();
-    if (!osc_messaging_enabled() || osc_logged_user_id() <= 0) {
+    if (!osc_messaging_enabled() || osc_logged_user_id() <= 0 || osc_is_shopper()) {
         return $options;
     }
     $unread    = osc_messaging_unread_count();
     $options[] = array(
-        'name'  => $unread > 0 ? sprintf(_m('Messages (%d)'), $unread) : _m('Messages'),
-        'url'   => osc_messaging_inbox_url(),
-        'class' => 'opt_messages',
+        'name'     => $unread > 0 ? sprintf(_m('Messages (%d)'), $unread) : _m('Messages'),
+        'url'      => osc_messaging_inbox_url(),
+        'class'    => 'opt_messages',
+        'order'    => 20,
+        'icon'     => 'message',
+        'audience' => 'seller',
     );
 
     return $options;
@@ -1265,7 +1268,7 @@ function osc_reset_users()
 
 /**
  * Seller pages a shopper is sent to the dashboard from, by page: the actions hidden, or the only
- * actions kept. A new seller page goes here and in OSC_SHOPPER_HIDDEN_MENU below.
+ * actions kept. A new seller page goes here, and its menu entry gets `'audience' => 'seller'`.
  */
 const OSC_SHOPPER_PAGES = array(
     'user'    => array('hide' => array('items', 'api_access', 'api_access_post', 'pub_profile')),
@@ -1294,7 +1297,7 @@ function osc_shopper_page_hidden(string $page, string $action): bool
     return in_array($action, $rule['hide'], true);
 }
 
-/** Account menu entries a shopper does not get, by class. */
+/** Account menu classes a shopper does not get. Kept for plugins that read it; core entries now use `audience`. */
 const OSC_SHOPPER_HIDDEN_MENU = array(
     'opt_items',
     'opt_publicprofile',
@@ -1305,8 +1308,8 @@ const OSC_SHOPPER_HIDDEN_MENU = array(
 );
 
 /**
- * The account menu in shop mode: no public profile entry for anyone. A shopper also loses the
- * seller entries and gets "Your orders" when no one else added it.
+ * The account menu in shop mode: no public profile entry for anyone, and "Your orders" for every
+ * signed-in user when no one else added it.
  *
  * @param mixed $options the user_menu_filter list
  *
@@ -1318,17 +1321,20 @@ function osc_shopper_user_menu($options)
         return $options;
     }
 
-    $shopper = osc_is_shopper();
-    $options = array_values(array_filter($options, static function ($entry) use ($shopper): bool {
-        $class = is_array($entry) ? (string) ($entry['class'] ?? '') : '';
-
-        return $class !== 'opt_publicprofile' && !($shopper && in_array($class, OSC_SHOPPER_HIDDEN_MENU, true));
-    }));
-    if (!$shopper) {
-        return $options;
-    }
-    if (osc_billing_enabled() && !in_array('opt_billing_orders', array_column($options, 'class'), true)) {
-        $options[] = array('name' => _m('Your orders'), 'url' => osc_billing_orders_url(), 'class' => 'opt_billing_orders');
+    $options = array_values(array_filter(
+        $options,
+        static fn ($entry): bool => !is_array($entry) || ($entry['class'] ?? '') !== 'opt_publicprofile'
+    ));
+    if (osc_is_web_user_logged_in() && osc_billing_enabled()
+        && !in_array('opt_billing_orders', array_column($options, 'class'), true)
+    ) {
+        $options[] = array(
+            'name'  => _m('Your orders'),
+            'url'   => osc_billing_orders_url(),
+            'class' => 'opt_billing_orders',
+            'order' => 30,
+            'icon'  => 'receipt',
+        );
     }
 
     return $options;
@@ -1461,10 +1467,25 @@ function osc_address_save_field(array $opts = array()): void
         . osc_esc_html(_m('Save this address to my address book')) . '</span></label>';
 }
 
+/*
+ * "Addresses" on the account menu once the user has saved one: checkout saves the first, and a shop
+ * that ships nothing never asks for one. The page itself stays open by its URL.
+ */
 Plugins::addHook('user_menu_filter', static function ($options) {
     $options = is_array($options) ? $options : array();
-    if (osc_logged_user_id() > 0 && osc_address_book_enabled() && !in_array('opt_addresses', array_column($options, 'class'), true)) {
-        $options[] = array('name' => _m('Addresses'), 'url' => osc_user_addresses_url(), 'class' => 'opt_addresses');
+    $userId  = (int) osc_logged_user_id();
+    if ($userId <= 0 || !osc_address_book_enabled() || in_array('opt_addresses', array_column($options, 'class'), true)) {
+        return $options;
+    }
+    if ((new \mindstellar\user\AddressBook())->all($userId) !== array()) {
+        $options[] = array(
+            'name'  => _m('Addresses'),
+            'url'   => osc_user_addresses_url(),
+            'class' => 'opt_addresses',
+            'group' => 'account',
+            'order' => 30,
+            'icon'  => 'pin',
+        );
     }
 
     return $options;

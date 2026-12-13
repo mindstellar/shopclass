@@ -9,8 +9,9 @@
  */
 
 /**
- * The account menu for a shopper: seller entries gone, "Your orders" once, plugin entries kept;
- * an admin session and classifieds mode keep the list untouched. DB-free.
+ * The account menu filter in shop mode: no public profile entry, and "Your orders" once for every
+ * signed-in user; classifieds mode keeps the list untouched. Who sees an entry by `audience` is
+ * pinned in account-nav.php. DB-free: the menu already holds Addresses, so the address book is not read.
  * Usage: php tests/unit/user/shopper-menu.php
  */
 
@@ -34,6 +35,7 @@ $menu = [
     ['name' => 'Buy credits', 'url' => 'b', 'class' => 'opt_billing_buy'],
     ['name' => 'API access', 'url' => 'k', 'class' => 'opt_api_access'],
     ['name' => 'No class', 'url' => 'n'],
+    ['name' => 'Addresses', 'url' => 'ad', 'class' => 'opt_addresses'],
 ];
 $classes = static fn (array $list): array => array_map(static fn ($e) => $e['class'] ?? '', $list);
 $run     = static function (array $state, array $list): array {
@@ -46,38 +48,32 @@ $run     = static function (array $state, array $list): array {
 
     return osc_apply_filter('user_menu_filter', $list);
 };
+$addresses = end($menu);
 $noOrders = array_values(array_filter($menu, static fn ($e) => ($e['class'] ?? '') !== 'opt_billing_orders'));
 $twice    = array_merge($menu, [['name' => 'Orders (core)', 'url' => 'co', 'class' => 'opt_billing_orders']]);
 
 harness_section('Shop mode, signed-in user');
-$out = $run([], $menu);
-pin(
-    'the five seller entries are gone; Alerts, for followed products, and the rest are kept in order',
-    ['opt_dashboard', 'opt_alerts', 'opt_account', 'opt_signin', 'opt_logout', 'opt_wishlist', 'opt_billing_orders', '', 'opt_addresses'],
-    $classes($out)
-);
-pin('Aisle\'s own Your orders is kept', 'Orders (Aisle)', $out[6]['name']);
+$noProfile = array_values(array_filter($classes($menu), static fn ($c) => $c !== 'opt_publicprofile'));
+$out       = $run([], $menu);
+pin('only the public profile entry is gone; the rest keep their order', $noProfile, $classes($out));
+pin('the theme\'s own Your orders is kept', 'Orders (Aisle)', $out[array_search('opt_billing_orders', $classes($out), true)]['name']);
 $out = $run([], $noOrders);
 pin('core adds Your orders when nobody did', 'opt_billing_orders', end($out)['class']);
-pin('...with its url', osc_billing_orders_url(), end($out)['url']);
+pin('...with its url, order and icon', [osc_billing_orders_url(), 30, 'receipt'], [end($out)['url'], end($out)['order'] ?? null, end($out)['icon'] ?? null]);
+check('...for everyone who sees it', !isset(end($out)['audience']));
+$out = $run(['admin' => true], $noOrders);
+check('an admin session gets it too', in_array('opt_billing_orders', $classes($out), true));
 $out = $run([], $menu);
 pin('core adds no second Your orders', 1, count(array_filter($out, static fn ($e) => ($e['class'] ?? '') === 'opt_billing_orders')));
 $out = $run(['billing' => false], $noOrders);
 check('a shop sells whatever the billing setting says, so it adds Your orders', in_array('opt_billing_orders', $classes($out), true));
 
-// Core's API and billing entries come from listeners like this one, which run before the shopper filter.
-$late = static fn (array $options): array => array_merge($options, [['name' => 'API access', 'url' => 'k', 'class' => 'opt_api_access']]);
-osc_add_filter('user_menu_filter', $late);
-pin('a seller entry that another listener adds is gone too', ['opt_dashboard', 'opt_addresses', 'opt_billing_orders'], $classes($run([], [$menu[0]])));
-osc_remove_filter('user_menu_filter', $late);
-
 harness_section('Everyone else');
-$noProfile = array_values(array_filter($classes($menu), static fn ($c) => $c !== 'opt_publicprofile'));
-pin('an admin session in shop mode loses only the public profile entry, and core adds the address book', array_merge($noProfile, ['opt_addresses']), $classes($run(['admin' => true], $menu)));
+pin('a guest in shop mode loses only the public profile entry and gets no Your orders', $classes($run(['user' => false], $noOrders)),
+    array_values(array_filter($classes($noOrders), static fn ($c) => $c !== 'opt_publicprofile')));
 pin('classifieds mode keeps every entry', $classes($menu), $classes($run(['mode' => 'classifieds'], $menu)));
-pin('a guest in shop mode loses only the public profile entry', $noProfile, $classes($run(['user' => false], $menu)));
 pin('classifieds mode keeps two entries that share a class', count($twice), count($run(['mode' => 'classifieds'], $twice)));
-pin('an entry that is not an array is kept', 'x', $run([], ['x'])[0]);
+pin('an entry that is not an array is kept', 'x', $run([], ['x', $addresses])[0]);
 
 exit(harness_result());
 

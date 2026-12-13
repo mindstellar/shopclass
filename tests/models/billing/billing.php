@@ -2534,11 +2534,16 @@ pin('a listing.no_wait entitlement waives the wait entirely', 0, osc_items_wait_
  * ------------------------------------------------------------------------- */
 harness_section('hBilling: wallet/buy links appear only where they lead somewhere');
 
-$menuClasses = static function (): array {
+// The links are a seller's: one listing and no credits.
+$menuSeller = seed_user($admin, 'menuseller', 'menuseller@example.test');
+seed_item($admin, $categoryId, $menuSeller, 'Menu seller listing');
+$menuClasses = static function (int $userId = -1) use ($menuSeller): array {
+    \Session::getInstance()->_setEphemeral('userId', $userId < 0 ? $menuSeller : $userId);
     $out = array();
     foreach (osc_apply_filter('user_menu_filter', array()) as $option) {
         $out[] = $option['class'];
     }
+    \Session::getInstance()->_setEphemeral('userId', 0);
 
     return $out;
 };
@@ -2567,6 +2572,7 @@ pin(
     array('opt_billing_wallet', 'opt_billing_buy'),
     $menuClasses()
 );
+pin('...but not to a user with no listing and no credits', array(), $menuClasses(0));
 
 osc_set_preference(Billing::PREF_ENABLED, '0', Billing::PREF_GROUP, 'BOOLEAN');
 osc_reset_preferences();
@@ -2907,7 +2913,7 @@ check('with slots on sale, the limit message names buying one', strpos($defaultL
 $enabledPackages = array_column(PackageStore::enabled(), 'pk_i_id');
 $packageTable    = DB_TABLE_PREFIX . 't_billing_package';
 $admin->query("UPDATE $packageTable SET b_enabled = 0");
-$menuLinks = array_column((array) osc_apply_filter('user_menu_filter', array()), 'class');
+$menuLinks = $menuClasses();
 pin('with nothing to buy credits with and no credits held, the Credits link still leads to the account upgrades', array(false, true), array(
     osc_billing_can_buy(),
     in_array('opt_billing_wallet', $menuLinks, true),

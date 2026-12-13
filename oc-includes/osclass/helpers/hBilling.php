@@ -1770,30 +1770,27 @@ if (!function_exists('osc_billing_gateway_setup_url')) {
 }
 
 /*
- * Wallet/buy links on the account menu. This runs through the same 'user_menu_filter'
- * a theme's own account sidebar already applies its options through (see
- * osc_private_user_menu()), so it reaches every theme without either of them editing
- * the other -- no theme file has to know billing exists.
+ * Credits links on the account menu, for a seller: a user with a listing or with credits held or
+ * owed. Upgrade offers are site-wide, so they do not make a buyer a seller.
  */
 osc_add_hook('user_menu_filter', static function (array $options): array {
-    if (!osc_billing_credits_enabled()) {
+    if (!osc_billing_credits_enabled() || osc_is_shopper()) {
+        return $options;
+    }
+    $userId = (int) osc_logged_user_id();
+    $held   = osc_user_credits() !== 0;
+    if (!$held && ($userId <= 0 || (int) \Item::getInstance()->countByUserID($userId) === 0)) {
         return $options;
     }
 
-    // Both entries used to appear on the billing switch alone, so a site that enabled
-    // billing only to cap listings gave every seller two links to "no payment method is
-    // set up yet". Offer them only where they lead somewhere.
+    $entry  = array('group' => 'selling', 'icon' => 'card', 'audience' => 'seller');
+    $wallet = array('name' => _m('Credits'), 'url' => osc_billing_wallet_url(), 'class' => 'opt_billing_wallet', 'order' => 30);
+    // Buying is offered only where it leads somewhere; held credits or a free upgrade still need the wallet.
     if (osc_billing_can_buy()) {
-        $options[] = array('name' => _m('Credits'), 'url' => osc_billing_wallet_url(), 'class' => 'opt_billing_wallet');
-        $options[] = array('name' => _m('Buy credits'), 'url' => osc_billing_buy_url(), 'class' => 'opt_billing_buy');
-
-        return $options;
-    }
-
-    // No credits on sale, but credits held (or owed) need somewhere to be read, and a free
-    // account upgrade needs somewhere to be taken.
-    if (osc_user_credits() !== 0 || osc_account_upgrade_offers((int) osc_logged_user_id()) !== array()) {
-        $options[] = array('name' => _m('Credits'), 'url' => osc_billing_wallet_url(), 'class' => 'opt_billing_wallet');
+        $options[] = $wallet + $entry;
+        $options[] = array('name' => _m('Buy credits'), 'url' => osc_billing_buy_url(), 'class' => 'opt_billing_buy', 'order' => 31) + $entry;
+    } elseif ($held || osc_account_upgrade_offers($userId) !== array()) {
+        $options[] = $wallet + $entry;
     }
 
     return $options;

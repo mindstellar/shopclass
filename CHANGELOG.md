@@ -36,6 +36,7 @@ Older releases are archived in [ChangelogHistory.txt](ChangelogHistory.txt).
 - Role requests show in Needs your review, with an admin e-mail switch, "A user asks for a role", under Settings → General → Admin e-mail.
 - In a shop, users holding a role a plugin marks as allowed to post products can post products.
 - Two new e-mail templates, "Role request approved" and "Role request refused", in English until translated.
+- My account has one grouped menu on every theme: Menu, Selling and Settings, with an icon on each entry and a Menu row on phones.
 
 ### Breaking
 - While Photos is Off, no save adds photos: not the admin, an import, a plugin or the REST API. Set Photos to Optional to keep adding them.
@@ -65,6 +66,9 @@ Older releases are archived in [ChangelogHistory.txt](ChangelogHistory.txt).
 - Core's account pages follow dark mode.
 - Listings screen: each listing with an owner has a "Log in as user" link in its row actions.
 - Appearance menu: Customise comes right after Manage themes and names the active theme; the theme settings page it edits has no separate entry.
+- My account menu: Addresses shows once an address is saved, Credits only for a user with a listing or credits, and a shopper's Alerts only while they follow a product. The pages still open by their URL.
+- My account menu: in a shop, every signed-in user gets Your orders.
+- Messages, a conversation and API access have their own page titles.
 
 ### Fixed
 - The page, e-mail template, listing and category editors show text written in a language that is now off, with a button to copy it to the main language (#626).
@@ -108,6 +112,12 @@ Older releases are archived in [ChangelogHistory.txt](ChangelogHistory.txt).
 - A post made as a role keeps sanitised HTML in its description.
 - Plugins add Needs your review kinds on the `admin_review_kinds` event and call `osc_review_changed()` when one changes. See [Needs your review](https://mindstellar.com/docs/developers/review-kinds/).
 - Themes with their own sign-up or profile pages include the role parts and style the `oe-role*` classes. See [Account pages](https://mindstellar.com/docs/developers/account-pages/).
+- Themes print the account menu with `osc_account_nav()` and style its `oe-account-nav*` classes. Its markup is now a `<details>` with one `<ul>` per group, so `.oe-account-nav > ul` rules need updating. See [Account pages](https://mindstellar.com/docs/developers/account-pages/#extending-the-account-nav).
+- `user_menu_filter` entries take optional `group`, `group_label`, `order`, `icon`, `roles`, `audience` and `match` keys.
+- The account menu drops an entry with the same class and url as an earlier one, sorts entries by group and `order`, and draws no link whose url is not http, https or relative. `osc_account_nav_items()` returns the same list.
+- The `user_menu` hook prints in the last list before log out.
+- A seller-only account menu entry sets `'audience' => 'seller'`; core no longer reads `OSC_SHOPPER_HIDDEN_MENU`.
+- Translators: "Emails when a product you follow is back in stock or drops in price." is now "Emails about products you follow."
 - Translators: the role screens and the two role e-mail templates are new strings.
 
 ## Shopclass 7.1.7

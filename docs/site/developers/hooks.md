@@ -988,8 +988,8 @@ Core fires 698 names. Generated from the source; do not edit by hand.
 | `user_info` | filter | `$info, $userId, $locale` | `oc-includes/osclass/helpers/hUsers.php` |
 | `user_login_form` | action | none | `oc-includes/osclass/gui/account/user-login-content.php` |
 | `user_login_form_after` | action | none | `oc-includes/osclass/gui/account/user-login-content.php` |
-| `user_menu` | action | none | `oc-includes/osclass/gui/account/nav.php` |
-| `user_menu_filter` | filter | `$items` | `oc-includes/osclass/helpers/hUtils.php` |
+| `user_menu` | action | none | `oc-includes/classes/user/AccountNav.php` |
+| `user_menu_filter` | filter | `$items` | `oc-includes/classes/user/AccountNav.php` |
 | `user_profile_form` | action | `$user` | `oc-admin/themes/modern/users/frm.php` |
 | `user_profile_info` | filter | `s_info, pk_i_id, fk_c_locale_code` | `oc-includes/osclass/classes/controller/CWebUser.php` |
 | `user_register_completed` | action | `$userId` | `oc-includes/classes/user/AccountService.php` |

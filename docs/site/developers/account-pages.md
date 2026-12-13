@@ -58,7 +58,12 @@ you override. A bare `.oe-list-item {}` loses to core's `.oe-page .oe-list-item 
 | `.oe-h1` | the page heading | exactly one per page |
 | `.oe-account` | an account page: content column then nav | two children, content **first** in source order |
 | `.oe-account-main` | the content column of `.oe-account` | the page's own markup, nothing else |
-| `.oe-account-nav` | the account section nav | a `<nav>` holding an `<h2>` and one `<ul>`; the current entry carries `aria-current="page"` |
+| `.oe-account-nav` | the account menu, drawn by `osc_account_nav()` | a `<nav>` holding an `<h2>` and a `<details class="oe-account-nav-menu" open>`; the current link carries `aria-current="page"` |
+| `.oe-account-nav-toggle` | the menu's `<summary>`: "Menu" and the current page's name in a `<b>` | hidden by core's sheet above 60rem; while it shows, the menu starts closed |
+| `.oe-account-nav-list` | one group's `<ul>`, `data-group` naming the group (`""` for the main one) | each `<li>` carries the entry's `class`; the link holds an optional `svg.oe-nav-icon` and a `<span>` |
+| `.oe-account-nav-section` | a `<div>` around a group other than the main one | holds an `h3.oe-account-nav-heading` only when the menu has two groups or more |
+| `.oe-account-nav-end` | the last `<ul>`, also `.oe-account-nav-list` | holds only log out |
+| `.oe-nav-icon` | an entry's icon | 18px, drawn in `currentColor`; size, recolour or hide it with CSS |
 | `.oe-form-page` | a page that is one form: sign in, register, reset | no nav beside it |
 | `.oe-contact` | the contact page | holds `.oe-contact-main` and, when filled, `.oe-contact-aside` |
 
@@ -227,44 +232,74 @@ With e-mail validation on, a new account lands on the home page after it is vali
 - **Almost no JavaScript.** The profile form calls
   `UserForm::location_javascript()` so the region list follows the country
   without a reload. A listing list prints one line that asks before a link
-  marked `data-osc-confirm` is followed. Both pages work without them.
+  marked `data-osc-confirm` is followed. The account menu prints a few lines that close it
+  while its toggle shows. Every page works without them.
 - **No assets.** One small stylesheet, printed inline once per request through
   the `header` hook. Nothing to enqueue, nothing to cache-bust.
 - **No layout opinions you cannot undo.** Every rule is one class deep.
 
 ## Extending the account nav
 
-The nav is built from the same `user_menu_filter` list `osc_private_user_menu()`
-uses, and fires the `user_menu` hook, so a plugin that already adds an account
-entry appears in it with no change. Core's own credits links arrive that way.
+Every theme prints `osc_account_nav()` where its account pages place the menu, and styles
+core's classes. Core's own pages do the same. The menu is built from the `user_menu_filter`
+list `osc_private_user_menu()` uses, and fires the `user_menu` hook in the last list before
+log out, so a plugin that already adds an entry appears in it with no change.
+
+The markup is `nav.oe-account-nav > h2 + details > summary`, then one `<ul>` per group (Selling,
+Settings and plugin groups sit in a `div.oe-account-nav-section` with an `<h3>`), and log out in
+the last `<ul>`. Each link holds an icon `<svg>` and a `<span>`. A theme rule written for the old
+single list, such as `.oe-account-nav > ul`, needs to drop the `>`.
 
 ```php
 osc_add_filter('user_menu_filter', function ($options) {
     $options[] = array(
-        'name'  => __('My orders', 'my-plugin'),
-        'url'   => osc_route_url('my-orders'),
-        'class' => 'opt_my_orders',
+        'name'        => __('Teaching', 'my-plugin'),
+        'url'         => osc_route_url('my-teaching'),
+        'class'       => 'opt_my_teaching',
+        'group'       => 'teaching',
+        'group_label' => __('Teaching', 'my-plugin'),
+        'icon'        => 'graduation',
+        'roles'       => array('my_teacher'),
+        'match'       => array('route:my-teaching', 'route:my-teaching-edit'),
     );
 
     return $options;
 });
 ```
 
-The `opt_logout` entry is always moved last, whatever the filter returns.
+`name`, `url` and `class` are all an entry needs. The other keys are optional, and an older core
+ignores them:
 
-A theme that draws its own nav reads the same list from `osc_account_nav_items()`: the
-filtered entries, log out last, each with a `current` flag for the page being shown.
+| Key | Meaning |
+|---|---|
+| `group` | `''` (main, the default), `selling`, `account`, or your own key. Groups come main, Selling, plugin groups (first seen first), Settings, then log out. |
+| `group_label` | The heading of your own group; the first entry that gives one wins. |
+| `order` | Place inside the group, default 50. Core uses 10, 20, 30… Equal orders keep the filter's order. |
+| `icon` | One of `home`, `message`, `receipt`, `bell`, `box`, `eye`, `card`, `user`, `lock`, `pin`, `key`, `logout`, `calendar`, `graduation`, `heart`. The set is closed: any other name draws no icon. |
+| `roles` | Shown only to a signed-in user who holds at least one of these registered roles. |
+| `audience` | `seller` hides the entry from a shopper, `shopper` shows it only to one; `all` is the default. |
+| `match` | Pages that make this entry current: `route:<name>`, `<location>/<section>`, or `<location>/*` for any section. The first entry in menu order whose rule fits wins; a `/*` rule counts only when no other fits. Core's entries carry their own rules, and a theme can add a rule to one, such as `route:my-order` on `opt_billing_orders`. |
 
-In shop mode core drops the seller entries from a shopper's menu: `opt_items`,
-`opt_publicprofile`, `opt_billing_wallet`, `opt_billing_buy`, `opt_api_access` and
-`opt_messages`, and adds `opt_billing_orders` (Your orders) when billing is on. A shopper
-keeps `opt_alerts`: the alerts page lists only the products they follow, each with its
-product. It does
-this in one `user_menu_filter` callback at priority 20, so plugin entries stay. In every
-mode an entry whose `class` is already in the list is dropped, so two sources of one entry
-show once. `osc_is_shopper()` is true for a signed-in user with no admin session in shop
-mode; use it to guard hard-coded links in your own account chrome. A seller page a shopper
-opens redirects to the dashboard.
+An entry with the same `class` and `url` as an earlier one is dropped, so two sources of one
+entry show once. Entries are then sorted by group and `order`: an entry with neither lands in the
+main group at 50, above Selling and Settings. The `opt_logout` entry is always last. A group
+heading prints only when the menu has two groups or more. An entry whose `url` has a scheme other
+than `http` or `https` is not drawn.
+
+Themes print `osc_account_nav()`. A theme that must draw its own markup reads the same list from
+`osc_account_nav_items()`: the filtered entries in menu order, each with a `current` flag for the
+page being shown.
+
+In shop mode core drops the public profile entry for everyone, and a shopper loses the entries
+marked `audience: seller`: Your listings, Messages, Credits, Buy credits and API access. Every
+signed-in user gets `opt_billing_orders` (Your orders) while billing is on. A shopper gets Alerts
+only while they follow a product. Addresses shows once the user has saved an address; the page
+stays open by its URL. In classifieds mode Credits shows to a user with a listing or with credits
+held or owed. With credits on sale it comes with Buy credits; without, a user with a listing
+also gets Credits while a free account upgrade is on offer.
+`osc_is_shopper()` is true for a signed-in user with no admin session in shop mode; use it to
+guard hard-coded links in your own account chrome. A seller page a shopper opens redirects to
+the dashboard.
 
 ## Adding to a page
 

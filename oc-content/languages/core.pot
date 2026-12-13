@@ -1822,6 +1822,10 @@ msgstr ""
 msgid "API"
 msgstr ""
 
+#: oc-includes/osclass/functions.php
+msgid "API access"
+msgstr ""
+
 #: oc-admin/themes/modern/users/frm.php
 msgid "About"
 msgstr ""
@@ -4940,6 +4944,7 @@ msgid "Contract"
 msgstr ""
 
 #: oc-admin/themes/modern/messages/thread.php
+#: oc-includes/osclass/functions.php
 msgid "Conversation"
 msgstr ""
 
@@ -10432,6 +10437,7 @@ msgstr ""
 #: oc-includes/classes/admin/form/SpamSettingsScreen.php
 #: oc-includes/osclass/classes/AdminMenu.php
 #: oc-includes/osclass/classes/Breadcrumb.php
+#: oc-includes/osclass/functions.php
 msgid "Messages"
 msgstr ""
 

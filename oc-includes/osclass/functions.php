@@ -236,7 +236,14 @@ function meta_title()
                 case ('addresses_post'):
                     $text = __('Addresses');
                     break;
+                case ('api_access'):
+                case ('api_access_post'):
+                    $text = __('API access');
+                    break;
             }
+            break;
+        case ('messages'):
+            $text = Params::getParamInt('id') > 0 ? __('Conversation') : __('Messages');
             break;
         case ('billing'):
             switch ($section) {

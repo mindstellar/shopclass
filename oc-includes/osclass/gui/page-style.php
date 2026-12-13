@@ -214,11 +214,33 @@ $darkSet = '--oe-bench-warm:#161b22;--oe-bench:#1c222b;--oe-bench-sunk:#242b35;-
   }
   .oe-page .oe-account-nav ul{list-style:none;margin:0;padding:0;}
   .oe-page .oe-account-nav a{
-    display:block; padding:8px 10px; margin-inline:-10px; border-radius:4px;
+    display:flex; align-items:center; gap:10px; padding:8px 10px; margin-inline:-10px; border-radius:4px;
     text-decoration:none; color:inherit;
   }
   .oe-page .oe-account-nav a:hover{background:var(--oe-bench-sunk);text-decoration:underline;}
   .oe-page .oe-account-nav [aria-current]{background:var(--oe-bench-sunk);font-weight:600;}
+  .oe-page .oe-nav-icon{inline-size:18px;block-size:18px;flex:none;color:var(--oe-ink-muted);}
+  .oe-page .oe-account-nav [aria-current] .oe-nav-icon{color:var(--oe-teal);}
+  .oe-page .oe-account-nav-heading{
+    font-size:.75rem; font-weight:600; letter-spacing:.06em; text-transform:uppercase;
+    color:var(--oe-ink-muted); margin:16px 0 4px;
+  }
+  .oe-page .oe-account-nav-end{margin-block-start:8px;padding-block-start:8px;border-block-start:1px solid var(--oe-rule);}
+  .oe-page .oe-account-nav-toggle{display:none;}
+  @media (max-width:60rem){
+    .oe-page .oe-account-nav{order:-1;}
+    .oe-page .oe-account-nav h2{display:none;}
+    .oe-page .oe-account-nav-toggle{
+      display:flex; align-items:center; gap:8px; cursor:pointer; list-style:none;
+      padding:10px 12px; border:1px solid var(--oe-rule); border-radius:6px; background:var(--oe-bench);
+    }
+    .oe-page .oe-account-nav-toggle::-webkit-details-marker{display:none;}
+    .oe-page .oe-account-nav-toggle > span{color:var(--oe-ink-muted);}
+    .oe-page .oe-account-nav-toggle::after{content:"";margin-inline-start:auto;inline-size:8px;block-size:8px;
+      border:solid currentColor;border-width:0 2px 2px 0;transform:rotate(45deg);}
+    .oe-page .oe-account-nav-menu[open] > .oe-account-nav-toggle{margin-block-end:8px;}
+    .oe-page .oe-account-nav-menu[open] > .oe-account-nav-toggle::after{transform:rotate(-135deg);}
+  }
   .oe-page .flashmessage{
     border:1px solid var(--oe-rule); border-radius:6px; background:var(--oe-bench);
     padding:12px 16px; margin:0 0 20px;
