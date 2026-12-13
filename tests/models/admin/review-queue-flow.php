@@ -46,7 +46,9 @@ use mindstellar\billing\Shipments;
 use mindstellar\comment\CommentService;
 use mindstellar\container\Container;
 use mindstellar\event\DispatcherInterface;
+use mindstellar\listing\event\ListingEnabling;
 use mindstellar\listing\ListingCounters;
+use mindstellar\listing\ListingHoldJobs;
 use mindstellar\listing\ListingInput;
 use mindstellar\listing\ListingService;
 use mindstellar\messaging\event\MessageSending;
@@ -300,12 +302,41 @@ check('the Listings list with the waiting filter draws', $r['html'] !== '');
 check('it lists the held post and the held edit', str_contains($r['html'], 'Red coupe') && str_contains($r['html'], 'Blue sedan, new tyres'), substr($r['html'], 0, 200));
 check('and not the live listing', !str_contains($r['html'], 'Green estate'));
 
+harness_section('a plugin holds the listing');
+$hold = static fn (ListingEnabling $event) => $event->veto('Approval <required>.');
+$events->listen(ListingEnabling::class, $hold);
+$items = static fn () => (new class () extends CAdminItems {
+    use StopsAtRedirect;
+})->doModel();
+$_SERVER['HTTP_REFERER'] = osc_admin_base_url(true) . '?page=items';
+$single = test_admin_request($items, 'items', 'status', ['id' => $held, 'value' => 'ENABLE']);
+pin('a refused enable shows the reason', ['error:Approval &lt;required&gt;.'], $single['messages']);
+$bulk = static fn () => test_admin_request($items, 'items', 'bulk_actions', ['bulk_actions' => 'enable_all', 'id' => [$held, $live]]);
+pin('all refused shows only one warning', ['warning:Approval &lt;required&gt;.'], $bulk()['messages']);
+$unpaid = seed_item($admin, $cat, $seller, 'Unpaid', active: 0, enabled: 0);
+$admin->query("UPDATE {$p}t_item SET dt_first_pub_date = NULL WHERE pk_i_id = {$unpaid}");
+ListingHoldJobs::queue($unpaid, 7);
+$free = test_admin_request($items, 'items', 'publish_free', ['id' => $unpaid]);
+pin('publishing without charge shows the escaped veto', ['error:Approval &lt;required&gt;.'], $free['messages']);
+$events->remove(ListingEnabling::class, $hold);
+$conflict = test_admin_request($items, 'items', 'bulk_actions', ['bulk_actions' => 'enable_all', 'id' => [$unpaid]]);
+pin('a payment hold gives the count without a veto warning', ['ok:0 listings have been enabled'], $conflict['messages']);
+$state('the reviews are still waiting', $want);
+
 harness_section('dealing with each');
 $moderation = ListingModeration::make();
-check('the admin enables the held post', $moderation->apply('enable', $held, 1, ''));
+$holdEdit = static function (ListingEnabling $event) use ($live): void {
+    if ($event->itemId() === $live) {
+        $event->veto('Approval <required>.');
+    }
+};
+$events->listen(ListingEnabling::class, $holdEdit);
+pin('a partial enable reports the count and the warning', ['ok:1 listing has been enabled', 'warning:Approval &lt;required&gt;.'], $bulk()['messages']);
+$events->remove(ListingEnabling::class, $holdEdit);
 $want['listing.held'] = 1;
 $state('post approved', $want);
 check('the admin enables the held edit', $moderation->apply('enable', $live, 1, ''));
+pin('already enabled gives a count', ['ok:0 listings have been enabled'], $bulk()['messages']);
 $want['listing.held'] = 0;
 $state('edit approved', $want);
 $service->spam($flagged, false);

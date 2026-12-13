@@ -19,6 +19,7 @@ use mindstellar\exception\BlockedException;
 use mindstellar\exception\ForbiddenException;
 use mindstellar\exception\InvalidException;
 use mindstellar\exception\RefusedException;
+use mindstellar\listing\ListingEnableVetoException;
 use mindstellar\listing\ListingInput;
 use mindstellar\listing\ListingMailService;
 use mindstellar\listing\ListingNotices;
@@ -322,7 +323,11 @@ class ItemActions
      */
     public function enable($id)
     {
-        return (new ListingService())->enable((int) $id);
+        try {
+            return (new ListingService())->enable((int) $id);
+        } catch (ListingEnableVetoException) {
+            return false;
+        }
     }
 
     /**

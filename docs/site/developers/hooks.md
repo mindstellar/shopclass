@@ -224,6 +224,34 @@ that is rolled back never fires them. Do not rely on their order against those h
 a selection and a valid CSRF token. `plugin_bulk_enable`, `plugin_bulk_disable` and
 `plugin_bulk_uninstall` fire after core's own bulk actions, with the plugins that changed.
 
+## Keep a listing disabled
+
+In 7.2+, core sends `ListingEnabling` before enabling a disabled listing. This includes
+individual and bulk moderation, the admin API, account and category restores, and publication
+of listings held for payment. Subscribe by class.
+
+```php
+use mindstellar\boot\CoreServices;
+use mindstellar\listing\event\ListingEnabling;
+
+CoreServices::dispatcher()->listen(ListingEnabling::class, static function (ListingEnabling $event) {
+    if (my_plugin_needs_review($event->itemId())) {
+        $event->veto(__('Approve the course first.', 'my_plugin'));
+    }
+});
+```
+
+The first veto stops the remaining listeners. Give a plain-text reason for the admin.
+The listing stays disabled, `enable_item` does not fire and publication spends no credits.
+The admin API returns 409. A bulk action counts only changes it made. If unblocking a user
+hits a veto, the next unblock retries that listing.
+
+Record approval before calling `ListingService::enable($id)`. A veto throws
+`mindstellar\listing\ListingEnableVetoException`, a subclass of `ConflictException`. The older
+`ItemActions::enable()` returns false on a veto. Repeating an enable on a live listing
+fires `enable_item` without a new veto check. Keep listeners read-only as they can run
+inside a transaction.
+
 ## Typed events
 
 Some moments fire only a typed event, with no hook name. Listen with
@@ -232,10 +260,11 @@ gets the event object.
 
 | Event | Fires | Gives |
 |---|---|---|
+| `mindstellar\listing\event\ListingEnabling` (7.2+) | [before a disabled listing goes live](#keep-a-listing-disabled) | `itemId()`, `veto($reason)`, `reason()` |
 | `mindstellar\billing\event\ReturnRequested` (7.2+) | after a buyer's return request is stored | `orderId()`, `userId()` (0 for a guest), `n()` (the return's number on the order), `order()`, `request()` |
 | `mindstellar\billing\event\ReturnDecided` (7.2+) | after a return is accepted, refused, withdrawn or refunded | the same, and `state()`, one of the `ReturnRequest` constants |
 
-Both fire after the change is committed.
+`ReturnRequested` and `ReturnDecided` fire after commit.
 
 ## Admin e-mail hooks
 

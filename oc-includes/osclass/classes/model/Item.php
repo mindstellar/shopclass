@@ -14,6 +14,7 @@
 
 use mindstellar\container\Container;
 use mindstellar\database\Db;
+use mindstellar\listing\ListingService;
 use mindstellar\listing\ListingStats;
 use mindstellar\listing\ListingStatus;
 use mindstellar\location\LocationNames;
@@ -1137,14 +1138,15 @@ class Item extends DAO
         if (empty($aIds)) {
             return false;
         }
-        // $aIds are already (int)-cast with an empty guard, so the IN list is a
-        // safe literal; $enable binds through a placeholder ((int)-cast to keep the
-        // legacy %d truncation).
-        $sql = 'UPDATE ' . DB_TABLE_PREFIX . 't_item SET b_enabled = ? WHERE '
-            . DB_TABLE_PREFIX . 't_item.fk_i_category_id IN (' . implode(',', $aIds) . ')';
-
         try {
-            Db::execute($sql, array((int)$enable));
+            if ((int) $enable === 1) {
+                ListingService::enableInCategories($aIds, false);
+            } else {
+                Db::execute(
+                    'UPDATE ' . DB_TABLE_PREFIX . 't_item SET b_enabled = ? WHERE fk_i_category_id IN (' . implode(',', $aIds) . ')',
+                    array((int) $enable)
+                );
+            }
             $result = true;
         } catch (\mindstellar\database\DbException $e) {
             $result = false;

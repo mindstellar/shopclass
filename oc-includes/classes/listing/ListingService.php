@@ -15,6 +15,7 @@ namespace mindstellar\listing;
 
 use mindstellar\admin\review\ReviewQueue;
 use mindstellar\auth\Actor;
+use mindstellar\boot\CoreServices;
 use mindstellar\category\CategoryStore;
 use mindstellar\currency\CurrencyService;
 use mindstellar\database\Db;
@@ -23,6 +24,7 @@ use mindstellar\exception\ForbiddenException;
 use mindstellar\exception\InvalidException;
 use mindstellar\exception\RefusedException;
 use mindstellar\fields\FieldQuery;
+use mindstellar\listing\event\ListingEnabling;
 use mindstellar\listing\form\ListingForm;
 use mindstellar\location\LocationService;
 use mindstellar\moderation\ListingApproval;
@@ -361,14 +363,55 @@ final class ListingService
     }
 
     /**
-     * Put a listing back on the site after moderation. A listing waiting for payment is left
-     * alone: only publish() puts it live. Fires `enable_item`.
+     * @param int[] $categoryIds
+     */
+    public static function enableInCategories(array $categoryIds, bool $restore = true): void
+    {
+        if (!$categoryIds) {
+            return;
+        }
+
+        $after = 0;
+        do {
+            $ids = ListingStore::disabledInCategories($categoryIds, $restore, $after, 500);
+            $allowed = [];
+            foreach ($ids as $id) {
+                if (self::vetoOf($id) === null) {
+                    $allowed[] = $id;
+                }
+                $after = $id;
+            }
+            ListingStore::enableListings($allowed, $categoryIds);
+        } while (count($ids) === 500);
+
+        if ($restore) {
+            ListingStore::forgetCategoryBlock($categoryIds);
+        }
+    }
+
+    private static function vetoOf(int $id): ?string
+    {
+        return CoreServices::dispatcher()->dispatch(new ListingEnabling($id))->reason();
+    }
+
+    /**
+     * Enable a listing after moderation. Held listings still need publish().
+     *
+     * @throws ListingEnableVetoException when a plugin refuses the change
      */
     public function enable(int $id): bool
     {
         $row = ListingStore::find($id, array('b_enabled', 'b_active', 'dt_first_pub_date'), Db::inTransaction());
-        if ($row !== null && ListingHoldJobs::holds($id, Db::stringifyRow($row))) {
+        if ($row === null || ListingHoldJobs::holds($id, Db::stringifyRow($row))) {
             return false;
+        }
+        if ((int) $row['b_enabled'] === 1) {
+            osc_run_hook('enable_item', $id);
+
+            return true;
+        }
+        if (($reason = self::vetoOf($id)) !== null) {
+            throw new ListingEnableVetoException($reason);
         }
         $result = $this->items->update(
             array('b_enabled' => 1),
@@ -779,19 +822,28 @@ final class ListingService
     /**
      * Put a held listing live: it starts its run now, takes its moderation status from its
      * owner, and gets the e-mails and `posted_item` a new listing gets. A listing that is not
-     * held, or that another call published first, is left alone. It charges nothing: a seller
-     * pays through ListingCheckout::publish(), which calls it.
+     * held, or that another call published first, is left alone. ListingCheckout::publish()
+     * supplies the charge for a paying seller.
+     *
+     * @param \Closure():void|null $charge spend the seller's credits after all checks, before publishing
+     * @throws ListingEnableVetoException before any credits are spent
      *
      * @return bool whether this call published it
      */
-    public function publish(int $id, Actor $actor): bool
+    public function publish(int $id, Actor $actor, ?\Closure $charge = null): bool
     {
-        return (bool) DeferredMail::transaction(function () use ($id, $actor): bool {
+        return (bool) DeferredMail::transaction(function () use ($id, $actor, $charge): bool {
             $row = ListingStore::lockForWrite($id);
             if ($row === null || !ListingStatus::isHeld(Db::stringifyRow($row))) {
                 return false;
             }
-            // Before any read: the worker may be claiming these jobs right now.
+            if (($reason = self::vetoOf($id)) !== null) {
+                throw new ListingEnableVetoException($reason);
+            }
+            if ($charge !== null) {
+                $charge();
+            }
+            // The worker may be claiming these jobs right now.
             ListingHoldJobs::cancel($id);
             $ownerId = (int) $row['fk_i_user_id'];
             $active  = ListingPolicy::newListingStatus($ownerId > 0 ? Actor::user($ownerId) : Actor::guest());

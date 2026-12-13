@@ -71,8 +71,9 @@ Listings, comments, messages and new users can also reach you by e-mail, each ti
 
 Orders to ship is always current. The other numbers can lag a change by up to a minute. Moderators see only the counts for screens they can open.
 
-Actions apply in bulk to selected listings: enable, disable, mark as spam,
-delete.
+You can enable, disable, mark as spam or delete selected listings in bulk.
+If a plugin blocks **Enable**, you see its reason. The success count includes
+only the listings that changed.
 
 :::danger[Delete is permanent]
 The admin says so plainly: *this permanently deletes the listing and its

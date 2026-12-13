@@ -30,12 +30,15 @@ require_once __DIR__ . '/../../lib/stops-at-redirect.php';
 
 use mindstellar\auth\Actor;
 use mindstellar\billing\CartPricer;
+use mindstellar\boot\CoreServices;
 use mindstellar\container\Container;
 use mindstellar\exception\ForbiddenException;
 use mindstellar\exception\RefusedException;
+use mindstellar\listing\event\ListingEnabling;
 use mindstellar\listing\ListingInput;
 use mindstellar\listing\ListingPolicy;
 use mindstellar\listing\ListingService;
+use mindstellar\listing\ListingStore;
 use mindstellar\listing\VariantStore;
 use mindstellar\moderation\ListingApproval;
 use mindstellar\moderation\ListingModeration;
@@ -202,10 +205,61 @@ $service->disable($approved);
 $accounts->enable($teacher, $boss);
 pin('a plugin can keep an already blocked product hidden', '0', $row($approved)['b_enabled']);
 
+harness_section('a plugin can keep its product off until approval');
+$enabled = [];
+osc_add_hook('enable_item', static function ($id) use (&$enabled): void {
+    $enabled[] = (int) $id;
+});
+$seen = [];
+$hold = static function (ListingEnabling $event) use ($course, $row, &$seen): void {
+    if ($event->itemId() === $course) {
+        $seen[] = $row($course)['b_enabled'];
+        $event->veto('This course needs review.');
+    }
+};
+CoreServices::dispatcher()->listen(ListingEnabling::class, $hold);
+pin('a direct enable reports the reason', 'refused: This course needs review.', $refusal(static fn () => $service->enable($course)));
+pin('the admin gets the reason', 'refused: This course needs review.', $refusal(static fn () => $moderation->apply('enable', $course, 1, '')));
+pin('the old item action returns false on a veto', false, (new ItemActions())->enable($course));
+pin('each check saw the disabled product', ['0', '0', '0'], $seen);
+pin('a veto writes nothing and fires no enable hook', ['0', []], [$row($course)['b_enabled'], $enabled]);
+CoreServices::dispatcher()->remove(ListingEnabling::class, $hold);
 check('the plugin puts it live', $service->enable($course));
+pin('the approved product fires the enable hook once', [$course], $enabled);
+$teacherCount = static fn (): int => (int) $admin->query("SELECT i_items FROM {$p}t_user WHERE pk_i_id = $teacher")->fetch_row()[0];
+$beforeRepeat = $teacherCount();
+check('repeating enable through the old item action still succeeds', (new ItemActions())->enable($course));
+pin('a repeated enable does not count the listing twice', $beforeRepeat, $teacherCount());
+pin('the repeat still fires the compatibility hook', [$course, $course], $enabled);
 $quote = (new CartPricer())->quote([['variant' => $variant, 'qty' => 1]]);
 pin('then it can be bought at its price', [[], 25 * 1000000], [$quote->problems(), (int) ($quote->lines()[0]['unit'] ?? 0)]);
 pin('an admin product goes live as before', '1', $row($post(Actor::admin(1, T6_IP), [], new ListingService()))['b_enabled']);
+
+harness_section('retry a vetoed account restore');
+$retry = seed_item($admin, $cat, $other, 'Waiting for review');
+$visible = seed_item($admin, $cat, $other, 'No veto');
+$heldAfterVeto = seed_item($admin, $cat, $other, 'Moderated after a veto');
+$accounts->disable($other, $boss);
+$holdRestore = static function (ListingEnabling $event) use ($retry, $heldAfterVeto): void {
+    if (in_array($event->itemId(), [$retry, $heldAfterVeto], true)) {
+        $event->veto('Review in progress.');
+    }
+};
+CoreServices::dispatcher()->listen(ListingEnabling::class, $holdRestore);
+$accounts->enable($other, $boss);
+CoreServices::dispatcher()->remove(ListingEnabling::class, $holdRestore);
+pin('only vetoed listings stay off', ['0', '0', '1'], [$row($retry)['b_enabled'], $row($heldAfterVeto)['b_enabled'], $row($visible)['b_enabled']]);
+pin('only vetoed markers remain', [true, true, false], [
+    ListingStore::blockedByAccount($retry),
+    ListingStore::blockedByAccount($heldAfterVeto),
+    ListingStore::blockedByAccount($visible),
+]);
+$moderation->apply('disable', $heldAfterVeto, 1, '');
+check('a later admin hold cancels the retry', !ListingStore::blockedByAccount($heldAfterVeto));
+$accounts->disable($other, $boss);
+$accounts->enable($other, $boss);
+pin('the next unblock retries only the pending restore', ['1', '0'], [$row($retry)['b_enabled'], $row($heldAfterVeto)['b_enabled']]);
+check('a successful retry clears the marker', !ListingStore::blockedByAccount($retry));
 
 harness_section('who is refused');
 $before = $count();

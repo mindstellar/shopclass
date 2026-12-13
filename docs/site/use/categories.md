@@ -89,7 +89,7 @@ can go wrong in between after an import or a direct database change.
 
 | Action | What happens to listings in it |
 |---|---|
-| **Disable** | The category, **every subcategory at any depth** and their listings stop appearing on the front end. Nothing is destroyed, and enabling it brings it all back. |
+| **Disable** | The category, **every subcategory at any depth** and their listings stop appearing on the front end. Enabling it restores the listings it hid. Listings disabled separately or held by a plugin stay disabled. |
 | **Delete** | The category is removed **along with its subcategories and every listing in them**, including expired and unapproved ones. |
 
 Disabling a category that has subcategories or listings asks first and says

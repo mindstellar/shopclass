@@ -126,6 +126,12 @@ final class ListingStore extends Model
         return array_map('intval', array_column($hidden, 'pk_i_id'));
     }
 
+    /** Retry this listing on the next unblock of the same owner. */
+    public static function keepAccountBlock(int $itemId, int $userId): void
+    {
+        (new KeyValue())->set(self::ACCOUNT_BLOCK, (string) $itemId, (string) $userId);
+    }
+
     public static function blockedByAccount(int $itemId): bool
     {
         return (new KeyValue())->get(self::ACCOUNT_BLOCK, (string) $itemId) !== null;
@@ -353,30 +359,60 @@ final class ListingStore extends Model
     }
 
     /**
-     * Switch on the listings in these categories, except those rememberOffInCategories() noted,
-     * and forget the notes.
-     *
+     * @deprecated 7.2 Use ListingService::enableInCategories().
      * @param int[] $categoryIds
-     *
-     * @throws \mindstellar\database\DbException
      */
     public static function enableInCategories(array $categoryIds): void
     {
-        $ids = array_values(array_map('intval', $categoryIds));
-        if ($ids === array()) {
-            return;
+        ListingService::enableInCategories($categoryIds);
+    }
+
+    /**
+     * Restoring a category skips listings that were already disabled. Direct bulk enables include them.
+     *
+     * @param int[] $categoryIds
+     * @return list<int>
+     */
+    public static function disabledInCategories(array $categoryIds, bool $restore, int $after, int $limit): array
+    {
+        $in = implode(',', array_fill(0, count($categoryIds), '?'));
+        $args = array_values($categoryIds);
+        $where = 'i.b_enabled = 0 AND i.fk_i_category_id IN (' . $in . ')';
+        if ($restore) {
+            $where .= ' AND NOT EXISTS (SELECT 1 FROM ' . DB_TABLE_PREFIX . KeyValue::TABLE
+                . ' k WHERE k.s_group = ? AND CAST(k.s_key AS UNSIGNED) = i.pk_i_id)';
+            $args[] = self::KEPT_OFF;
         }
-        $in = implode(',', array_fill(0, count($ids), '?'));
-        $kv = DB_TABLE_PREFIX . KeyValue::TABLE;
-        Db::execute(
-            'UPDATE ' . self::tableName() . ' i SET i.b_enabled = 1 WHERE i.b_enabled = 0 AND i.fk_i_category_id IN (' . $in . ')'
-            . ' AND NOT EXISTS (SELECT 1 FROM ' . $kv . ' k WHERE k.s_group = ? AND CAST(k.s_key AS UNSIGNED) = i.pk_i_id)',
-            array_merge($ids, array(self::KEPT_OFF))
+        $args[] = $after;
+        $rows = Db::select(
+            'SELECT i.pk_i_id FROM ' . self::tableName() . ' i WHERE ' . $where
+            . ' AND i.pk_i_id > ? ORDER BY i.pk_i_id LIMIT ' . $limit,
+            $args
         );
+
+        return array_map('intval', array_column($rows, 'pk_i_id'));
+    }
+
+    /**
+     * @param int[] $ids
+     * @param int[] $categoryIds
+     */
+    public static function enableListings(array $ids, array $categoryIds): void
+    {
+        if ($ids) {
+            self::table()->whereIn('pk_i_id', $ids)->whereIn('fk_i_category_id', $categoryIds)
+                ->where('b_enabled', 0)->update(['b_enabled' => 1]);
+        }
+    }
+
+    /** @param int[] $categoryIds */
+    public static function forgetCategoryBlock(array $categoryIds): void
+    {
+        $in = implode(',', array_fill(0, count($categoryIds), '?'));
         Db::execute(
-            'DELETE k FROM ' . $kv . ' k JOIN ' . self::tableName() . ' i ON CAST(k.s_key AS UNSIGNED) = i.pk_i_id'
+            'DELETE k FROM ' . DB_TABLE_PREFIX . KeyValue::TABLE . ' k JOIN ' . self::tableName() . ' i ON CAST(k.s_key AS UNSIGNED) = i.pk_i_id'
             . ' WHERE k.s_group = ? AND i.fk_i_category_id IN (' . $in . ')',
-            array_merge(array(self::KEPT_OFF), $ids)
+            array_merge(array(self::KEPT_OFF), array_values($categoryIds))
         );
     }
 

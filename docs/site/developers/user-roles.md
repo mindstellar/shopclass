@@ -168,6 +168,9 @@ $saved = (new ListingService())->create($data, $actor);
 - An edit as the role keeps the product live; core does not hold it. To review edits, disable the product on
   `edited_item` and enable it again when you approve.
 
+To keep a product off until approval, [veto an enable request](/docs/developers/hooks/#keep-a-listing-disabled)
+while your plugin still has it under review.
+
 Credits and paying to publish are off in shop mode, so a role post is not metered.
 
 ## When the plugin is off

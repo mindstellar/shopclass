@@ -24,6 +24,7 @@ if (api_admin_isolated(__FILE__)) {
 use mindstellar\api\Response;
 use mindstellar\billing\Order;
 use mindstellar\billing\OrderStore;
+use mindstellar\listing\event\ListingEnabling;
 use mindstellar\listing\ListingHoldJobs;
 
 $admin = api_admin_boot('osc_models_api_admin_listings');
@@ -178,6 +179,11 @@ osc_add_hook('posted_item', static function () use (&$posted): void {
 $ledgerBefore = $ledger();
 $open = OrderStore::create($ann, 'offline', 100, 'USD', 3, ['_kind' => Order::KIND_LISTING, '_item' => $held2]);
 OrderStore::linkListing($held2, $open->getId(), time() + 86400);
+$stop = static fn (ListingEnabling $event) => $event->veto('Approval required.');
+\mindstellar\boot\CoreServices::dispatcher()->listen(\mindstellar\listing\event\ListingEnabling::class, $stop);
+$result = $call('POST', 'admin/listings/' . $held2 . '/publish', null, $boss);
+\mindstellar\boot\CoreServices::dispatcher()->remove(\mindstellar\listing\event\ListingEnabling::class, $stop);
+pin('publish respects a veto before enabling', [409, '0', 0], [$result->status(), $row($held2)['b_enabled'], $posted]);
 $r = $call('POST', 'admin/listings/' . $held2 . '/publish', null, $boss);
 $h = $row($held2);
 pin('the open order is no longer linked to the published listing', null, OrderStore::listingOrder($held2));
@@ -209,6 +215,16 @@ pin('asking again changes nothing: no hook, no log', [0, 1], [$fired['activate_i
 pin('approving a blocked listing is 409', '409 conflict', api_admin_code($call('PATCH', 'admin/listings/' . $blocked, ['approved' => true], $boss)));
 $before = $row($blocked)['i_price'];
 pin('an edit sent with a refused status change is 409 and saves nothing', ['409 conflict', $before], [api_admin_code($call('PATCH', 'admin/listings/' . $blocked, ['price' => '4321', 'approved' => true], $boss)), $row($blocked)['i_price']]);
+$stop = static function (ListingEnabling $event) use ($blocked): void {
+    if ($event->itemId() === $blocked) {
+        $event->veto('Approval required.');
+    }
+};
+\mindstellar\boot\CoreServices::dispatcher()->listen(\mindstellar\listing\event\ListingEnabling::class, $stop);
+$result = $call('PATCH', 'admin/listings/' . $blocked, ['blocked' => false, 'price' => '123'], $boss);
+\mindstellar\boot\CoreServices::dispatcher()->remove(\mindstellar\listing\event\ListingEnabling::class, $stop);
+pin('vetoed unblock rejects the whole edit', ['409 conflict', '0', $before], [api_admin_code($result), $row($blocked)['b_enabled'], $row($blocked)['i_price']]);
+pin('no enable hook or log for a veto', [0, []], [$fired['enable_item'] ?? 0, $logs('enable', $blocked)]);
 $edits = $fired['edited_item'] ?? 0;
 pin('an empty PATCH saves nothing and fires no edit hook', [200, $edits], [$call('PATCH', 'admin/listings/' . $live, [], $boss)->status(), $fired['edited_item'] ?? 0]);
 $fired = [];

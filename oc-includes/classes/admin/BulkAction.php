@@ -60,6 +60,23 @@ final class BulkAction
             return 0;
         }
 
+        $changed = self::countChanges($ids, $action);
+        osc_add_flash_ok_message(
+            ($changed === 0 && $none !== null) ? $none : sprintf(_mn($one, $many, $changed), $changed),
+            'admin'
+        );
+
+        return $changed;
+    }
+
+    /**
+     * Run the action on each selected id, leaving feedback to the caller.
+     *
+     * @param array<mixed> $ids
+     * @param callable(int):bool $action
+     */
+    public static function countChanges(array $ids, callable $action): int
+    {
         $changed = 0;
         foreach ($ids as $raw) {
             $id = (int)$raw;
@@ -76,11 +93,6 @@ final class BulkAction
                 }
             }
         }
-
-        osc_add_flash_ok_message(
-            ($changed === 0 && $none !== null) ? $none : sprintf(_mn($one, $many, $changed), $changed),
-            'admin'
-        );
 
         return $changed;
     }

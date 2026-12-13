@@ -22,6 +22,7 @@ use mindstellar\exception\NotFoundException;
 use mindstellar\exception\RefusedException;
 use mindstellar\job\CategoryJobs;
 use mindstellar\listing\ListingCountStore;
+use mindstellar\listing\ListingService;
 use mindstellar\listing\ListingStore;
 use mindstellar\routing\ReservedSlugs;
 use mindstellar\utility\DeferredMail;
@@ -627,7 +628,7 @@ final class CategoryService
      */
     private static function listingsOn(array $ids): void
     {
-        ListingStore::enableInCategories($ids);
+        ListingService::enableInCategories($ids);
         osc_run_hook('items_bulk_enabled_by_category', $ids, 1);
     }
 

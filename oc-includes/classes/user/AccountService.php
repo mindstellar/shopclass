@@ -25,6 +25,7 @@ use mindstellar\exception\ConflictException;
 use mindstellar\exception\ForbiddenException;
 use mindstellar\exception\InvalidException;
 use mindstellar\exception\NotFoundException;
+use mindstellar\listing\ListingEnableVetoException;
 use mindstellar\listing\ListingService;
 use mindstellar\listing\ListingStore;
 use mindstellar\location\LocationService;
@@ -984,7 +985,11 @@ final class AccountService
         $listings = $this->listings ??= new ListingService();
         if ($restore) {
             foreach (ListingStore::releaseAccountBlock($userId) as $id) {
-                $listings->enable($id);
+                try {
+                    $listings->enable($id);
+                } catch (ListingEnableVetoException) {
+                    ListingStore::keepAccountBlock($id, $userId);
+                }
             }
         } else {
             foreach (ListingStore::markAccountBlock($userId) as $id) {

@@ -35,8 +35,11 @@ use mindstellar\billing\OrderStore;
 use mindstellar\billing\PackageStore;
 use mindstellar\billing\PaymentGatewayRegistry;
 use mindstellar\billing\Wallet;
+use mindstellar\boot\CoreServices;
+use mindstellar\exception\ConflictException;
 use mindstellar\exception\ForbiddenException;
 use mindstellar\exception\InvalidException;
+use mindstellar\listing\event\ListingEnabling;
 
 /** A gateway paid by hand, with instructions to show again. */
 final class WireListingGateway implements \mindstellar\billing\PaymentGateway
@@ -203,7 +206,20 @@ pin("another seller's listing is refused", ForbiddenException::NOT_OWNER, $throw
 harness_section('Pay step: publish');
 
 [$uid, $live, $held] = $seller(5);
+$spent = 0;
+$trackSpend = static function () use (&$spent): void {
+    $spent++;
+};
+osc_add_hook('billing_feature_applied', $trackSpend);
+$stop = static fn (ListingEnabling $event) => $event->veto('Approval required.');
+CoreServices::dispatcher()->listen(ListingEnabling::class, $stop);
+$result = ListingCheckout::publish($held, Actor::user($uid));
+CoreServices::dispatcher()->remove(ListingEnabling::class, $stop);
+pin('a veto fires no billing hooks', 0, $spent);
+pin('a listing veto precedes any spend', ['refused', 5, 0, null], [$result['reason'], Wallet::balance($uid), $debits($uid), $row($held)['dt_first_pub_date']]);
 $r = ListingCheckout::publish($held, Actor::user($uid));
+osc_remove_hook('billing_feature_applied', $trackSpend);
+pin('publishing without a veto fires the billing hook', 1, $spent);
 pin('five credits publish it', [true, null], [$r['published'], $r['reason']]);
 pin('and say where it landed', ListingCheckout::LANDING_LIVE, $r['landing']);
 pin('the listing is live', ['1', '1'], [$row($held)['b_enabled'], $row($held)['b_active']]);
@@ -569,6 +585,18 @@ pin('paid with credits: both jobs gone', [2, 0], [$before, $holdJobs($held)]);
 Billing::markPaid(ListingCheckout::startOrder($held, $uid, $pkg, 'lcgw')['order']);
 pin('paid by an order: both jobs gone', [true, 0], [$row($held)['dt_first_pub_date'] !== null, $holdJobs($held)]);
 [$uid, , $held] = $queued(0);
+$before = $row($held);
+CoreServices::dispatcher()->listen(ListingEnabling::class, $stop);
+$reason = null;
+try {
+    ListingCheckout::publishFree($held, Actor::admin(1));
+} catch (ConflictException $e) {
+    $reason = $e->getMessage();
+} finally {
+    CoreServices::dispatcher()->remove(ListingEnabling::class, $stop);
+}
+pin('free publication throws the veto reason', 'Approval required.', $reason);
+pin('the listing stays held with its reminder and expiry jobs', [$before, 2], [$row($held), $holdJobs($held)]);
 pin('published free by an admin: both jobs gone', [true, 0], [ListingCheckout::publishFree($held, Actor::admin(1)), $holdJobs($held)]);
 [$uid, , $held] = $queued(0);
 (new \mindstellar\listing\ListingService())->delete($held, $secret($held), Actor::user($uid));

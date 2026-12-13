@@ -913,6 +913,24 @@ check('enableByCategory returns a truthy result on success', $enRet !== false, d
 pin('both items in the category were disabled', 0, (int) $admin->query("SELECT SUM(b_enabled) s FROM $itemTable WHERE fk_i_category_id = $bulkCat")->fetch_assoc()['s']);
 pin('the announce hook fired with the int category ids', array((int) $bulkCat), $hookSeen['ids']);
 pin('...and the new enable value', 0, $hookSeen['enable']);
+$extra = array_fill(0, 499, "($bulkCat, NOW(), 'bulk@example.test', 0)");
+$admin->query("INSERT INTO $itemTable (fk_i_category_id, dt_pub_date, s_contact_email, b_enabled) VALUES " . implode(',', $extra));
+$seenIds = [];
+$pending = [$bulk1 => true];
+$hold = static function (\mindstellar\listing\event\ListingEnabling $event) use (&$seenIds, &$pending): void {
+    $seenIds[] = $event->itemId();
+    if (isset($pending[$event->itemId()])) {
+        $event->veto('Approval required.');
+    }
+};
+\mindstellar\boot\CoreServices::dispatcher()->listen(\mindstellar\listing\event\ListingEnabling::class, $hold);
+$model->enableByCategory(1, [$bulkCat]);
+pin('each listing is checked across both pages', [501, 501], [count($seenIds), count(array_unique($seenIds))]);
+pin('category enable honours each veto', [(string) $bulk1], array_column($admin->query("SELECT pk_i_id FROM $itemTable WHERE fk_i_category_id = $bulkCat AND b_enabled = 0")->fetch_all(MYSQLI_ASSOC), 'pk_i_id'));
+$pending = [];
+check('an approval takes effect in the same request', (new \mindstellar\listing\ListingService())->enable($bulk1));
+pin('a single enable checks the same id again', $bulk1, end($seenIds));
+\mindstellar\boot\CoreServices::dispatcher()->remove(\mindstellar\listing\event\ListingEnabling::class, $hold);
 pin('an empty id list short-circuits to false without a query', false, $model->enableByCategory(1, array()));
 
 /* ----------------------------------------------------------------------------

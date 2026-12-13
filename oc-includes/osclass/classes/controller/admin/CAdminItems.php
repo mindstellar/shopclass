@@ -30,6 +30,7 @@ use mindstellar\exception\InvalidException;
 use mindstellar\exception\RefusedException;
 use mindstellar\install\SampleData;
 use mindstellar\listing\ListingCounters;
+use mindstellar\listing\ListingEnableVetoException;
 use mindstellar\listing\ListingInput;
 use mindstellar\listing\ListingService;
 use mindstellar\listing\ListingStatus;
@@ -106,42 +107,30 @@ class CAdminItems extends AdminSecBaseModel
     private function bulkActions(): void
     {
         osc_csrf_check();
-        $moderate = static function (string $action) {
-            $moderation = ListingModeration::make();
-            $adminId    = (int) osc_logged_admin_id();
-
-            return static function ($id) use ($moderation, $action, $adminId): bool {
-                try {
-                    return $moderation->apply($action, (int) $id, $adminId, '');
-                } catch (RefusedException $e) {
-                    return false;
-                }
-            };
-        };
         switch (Params::getParam('bulk_actions')) {
             case 'enable_all':
-                BulkAction::apply($moderate('enable'), '%d listing has been enabled', '%d listings have been enabled');
+                $this->bulkModerate('enable', static fn (int $n) => _mn('%d listing has been enabled', '%d listings have been enabled', $n));
                 break;
             case 'disable_all':
-                BulkAction::apply($moderate('disable'), '%d listing has been disabled', '%d listings have been disabled');
+                $this->bulkModerate('disable', static fn (int $n) => _mn('%d listing has been disabled', '%d listings have been disabled', $n));
                 break;
             case 'activate_all':
-                BulkAction::apply($moderate('activate'), '%d listing has been activated', '%d listings have been activated');
+                $this->bulkModerate('activate', static fn (int $n) => _mn('%d listing has been activated', '%d listings have been activated', $n));
                 break;
             case 'deactivate_all':
-                BulkAction::apply($moderate('deactivate'), '%d listing has been deactivated', '%d listings have been deactivated');
+                $this->bulkModerate('deactivate', static fn (int $n) => _mn('%d listing has been deactivated', '%d listings have been deactivated', $n));
                 break;
             case 'premium_all':
-                BulkAction::apply($moderate('premium'), '%d listing has been marked as premium', '%d listings have been marked as premium');
+                $this->bulkModerate('premium', static fn (int $n) => _mn('%d listing has been marked as premium', '%d listings have been marked as premium', $n));
                 break;
             case 'depremium_all':
-                BulkAction::apply($moderate('unpremium'), '%d listing is no longer premium', '%d listings are no longer premium');
+                $this->bulkModerate('unpremium', static fn (int $n) => _mn('%d listing is no longer premium', '%d listings are no longer premium', $n));
                 break;
             case 'spam_all':
-                BulkAction::apply($moderate('spam'), '%d listing has been marked as spam', '%d listings have been marked as spam');
+                $this->bulkModerate('spam', static fn (int $n) => _mn('%d listing has been marked as spam', '%d listings have been marked as spam', $n));
                 break;
             case 'despam_all':
-                BulkAction::apply($moderate('unspam'), '%d listing is no longer marked as spam', '%d listings are no longer marked as spam');
+                $this->bulkModerate('unspam', static fn (int $n) => _mn('%d listing is no longer marked as spam', '%d listings are no longer marked as spam', $n));
                 break;
             case 'delete_all':
                 $manager = $this->itemManager;
@@ -198,6 +187,37 @@ class CAdminItems extends AdminSecBaseModel
                 break;
         }
         $this->redirectTo(Params::getServerParam('HTTP_REFERER', false, false));
+    }
+
+    /** @param \Closure(int):string $message */
+    private function bulkModerate(string $action, \Closure $message): void
+    {
+        $ids = Params::getParamArray('id');
+        if ($ids === []) {
+            return;
+        }
+
+        $warnings = [];
+        $moderation = ListingModeration::make();
+        $adminId = (int) osc_logged_admin_id();
+        $apply = static function ($id) use ($moderation, $action, $adminId, &$warnings): bool {
+            try {
+                return $moderation->apply($action, (int) $id, $adminId, '');
+            } catch (ListingEnableVetoException $e) {
+                $warnings[$e->getMessage() ?: _m('That change could not be applied.')] = true;
+
+                return false;
+            } catch (RefusedException $e) {
+                return false;
+            }
+        };
+        $count = BulkAction::countChanges($ids, $apply);
+        if ($count || !$warnings) {
+            osc_add_flash_ok_message(sprintf($message($count), $count), 'admin');
+        }
+        foreach (array_keys($warnings) as $message) {
+            osc_add_flash_warning_message(osc_esc_html($message), 'admin');
+        }
     }
 
     /**
@@ -279,10 +299,14 @@ class CAdminItems extends AdminSecBaseModel
             return false;
         }
 
-        if (ListingCheckout::publishFree($id, Actor::admin((int) osc_logged_admin_id()))) {
-            osc_add_flash_ok_message(_m('The listing is published; the seller was not charged'), 'admin');
-        } else {
-            osc_add_flash_error_message(_m('The listing is not waiting for payment'), 'admin');
+        try {
+            if (ListingCheckout::publishFree($id, Actor::admin((int) osc_logged_admin_id()))) {
+                osc_add_flash_ok_message(_m('The listing is published; the seller was not charged'), 'admin');
+            } else {
+                osc_add_flash_error_message(_m('The listing is not waiting for payment'), 'admin');
+            }
+        } catch (ConflictException $e) {
+            osc_add_flash_error_message(osc_esc_html($e->getMessage()), 'admin');
         }
         $back = (string) Params::getServerParam('HTTP_REFERER', false, false);
         $this->redirectTo($back !== '' ? $back : osc_admin_base_url(true) . '?page=items');
@@ -981,7 +1005,7 @@ class CAdminItems extends AdminSecBaseModel
             ListingModeration::make()->apply($action, $id, (int) osc_logged_admin_id(), '');
             osc_add_flash_ok_message($done, 'admin');
         } catch (ConflictException $e) {
-            osc_add_flash_error_message($e->getMessage() !== '' ? $e->getMessage() : $conflict, 'admin');
+            osc_add_flash_error_message($e->getMessage() !== '' ? osc_esc_html($e->getMessage()) : $conflict, 'admin');
         } catch (RefusedException | RuntimeException $e) {
             osc_add_flash_error_message(_m('That change could not be applied.'), 'admin');
         }

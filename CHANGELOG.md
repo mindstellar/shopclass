@@ -5,6 +5,7 @@ Older releases are archived in [ChangelogHistory.txt](ChangelogHistory.txt).
 ## Shopclass 7.2.0
 
 ### New
+- Plugins can prevent a listing from going live before approval with the `ListingEnabling` event.
 - Themes can set one layout for account and billing pages, with responsive menus, role-based views and sidebar widgets.
 - Sites behind Cloudflare, a load balancer or nginx can list their proxies in `OSC_TRUSTED_PROXIES` to get the real visitor IP.
 - Categories can have a picture, chosen in the edit panel with the media picker; themes show it with `osc_category_picture_url()` and the REST API's `include=cover` returns it first.

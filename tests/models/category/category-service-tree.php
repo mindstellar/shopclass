@@ -174,6 +174,24 @@ $service->setEnabled($a1x, false, ['fk_i_parent_id' => $a1a]);
 $service->setEnabled($a1, false, ['fk_i_parent_id' => $b]);
 $service->setEnabled($a1, true, ['fk_i_parent_id' => $b]);
 pin('a nested switch-off comes back on with its parent, the lone one stays off', ['0', '1'], $col("SELECT b_enabled FROM {$p}t_item WHERE pk_i_id IN ({$deep[0]}, {$deep[1]}) ORDER BY pk_i_id"));
+$service->setEnabled($a1, false, ['fk_i_parent_id' => $b]);
+$seen = [];
+$hold = static function (\mindstellar\listing\event\ListingEnabling $event) use ($deep, &$seen): void {
+    $seen[] = $event->itemId();
+    if ($event->itemId() === $deep[1]) {
+        $event->veto('Approval required.');
+    }
+};
+\mindstellar\boot\CoreServices::dispatcher()->listen(\mindstellar\listing\event\ListingEnabling::class, $hold);
+$service->setEnabled($a1, true, ['fk_i_parent_id' => $b]);
+pin('a veto only skips the refused listing', ['0', '0', '1'], $col("SELECT b_enabled FROM {$p}t_item WHERE pk_i_id IN ({$deep[0]}, {$deep[1]}, $inA1) ORDER BY pk_i_id"));
+check('a separate hold needs no enable check', !in_array($deep[0], $seen, true));
+$seen = [];
+\mindstellar\listing\ListingStore::enableInCategories([$a1x]);
+\mindstellar\boot\CoreServices::dispatcher()->remove(\mindstellar\listing\event\ListingEnabling::class, $hold);
+check('the old store entry point also honours a veto', in_array($deep[1], $seen, true)
+    && $one("SELECT b_enabled FROM {$p}t_item WHERE pk_i_id = {$deep[1]}") === '0');
+$admin->query("UPDATE {$p}t_item SET b_enabled = 1 WHERE pk_i_id = {$deep[1]}");
 $admin->query("UPDATE {$p}t_item SET b_enabled = 1 WHERE pk_i_id = {$deep[0]}");
 $service->move($b2, $off, 0);
 pin('moved under a disabled parent, it is switched off', '0', $one("SELECT b_enabled FROM {$p}t_category WHERE pk_i_id = $b2"));
