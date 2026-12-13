@@ -285,6 +285,18 @@ $sidebar-rail: 4rem;
     }
   }
 
+  // A quiet note beside a label, such as the theme Customise edits.
+  .submenu-hint {
+    color: var(--osc-ink-muted);
+    font-size: .75rem;
+    font-weight: 400;
+    margin-inline-start: .4rem;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
   // A section subhead, not a link, and it has to be unmistakably the former: four
   // signals carry it, because weight alone did not. A hairline above — the same thing a
   // group boundary looks like between the top-level bands, so the menu says it one way

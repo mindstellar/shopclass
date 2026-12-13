@@ -64,6 +64,7 @@ Older releases are archived in [ChangelogHistory.txt](ChangelogHistory.txt).
 - A free order needs an account, and a guest can hold one unpaid bank transfer order per e-mail.
 - Core's account pages follow dark mode.
 - Listings screen: each listing with an owner has a "Log in as user" link in its row actions.
+- Appearance menu: Customise comes right after Manage themes and names the active theme; the theme settings page it edits has no separate entry.
 
 ### Fixed
 - The page, e-mail template, listing and category editors show text written in a language that is now off, with a button to copy it to the main language (#626).
