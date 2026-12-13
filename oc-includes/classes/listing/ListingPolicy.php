@@ -13,7 +13,11 @@ declare(strict_types=1);
 namespace mindstellar\listing;
 
 use mindstellar\auth\Actor;
+use mindstellar\container\Container;
+use mindstellar\exception\ForbiddenException;
 use mindstellar\security\ActionThrottle;
+use mindstellar\user\role\RolePolicy;
+use mindstellar\user\role\UserRoles;
 
 /**
  * Who may see, change and post listings, for the web pages and the API alike.
@@ -127,6 +131,8 @@ final class ListingPolicy
     /**
      * Whether this actor may post a listing with this contact e-mail. Admins always may.
      *
+     * In shop mode only a user posting as a held role that posts products may.
+     *
      * @return string ALLOWED, SHOP_MODE, REGISTERED_ONLY, BANNED_EMAIL or BANNED_IP
      */
     public static function mayPost(Actor $actor, string $email): string
@@ -134,7 +140,7 @@ final class ListingPolicy
         if ($actor->isAdmin()) {
             return self::ALLOWED;
         }
-        if (osc_is_shop_mode()) {
+        if (osc_is_shop_mode() && !self::postsAsRole($actor)) {
             return self::SHOP_MODE;
         }
         if (self::requiresSignIn($actor)) {
@@ -146,6 +152,64 @@ final class ListingPolicy
             2       => self::BANNED_IP,
             default => self::ALLOWED,
         };
+    }
+
+    /**
+     * Whether the site's mode lets this actor edit or delete the listing, or its photos; canManage() is checked
+     * apart. In shop mode only an admin, or the owner posting as the held role the product was posted as, may.
+     * A listing that does not exist is ALLOWED here, for the caller's own not-found answer.
+     *
+     * @return string ALLOWED or SHOP_MODE
+     */
+    public static function mayChange(int $itemId, Actor $actor): string
+    {
+        if ($actor->isAdmin() || !osc_is_shop_mode()) {
+            return self::ALLOWED;
+        }
+        $item = ListingStore::find($itemId, ['pk_i_id', 'fk_i_user_id']);
+        if ($item === null) {
+            return self::ALLOWED;
+        }
+        $role = $actor->postingRole();
+
+        return self::isOwner($item, $actor) && $role !== null && ListingRole::of($itemId) === $role && self::postsAsRole($actor)
+            ? self::ALLOWED
+            : self::SHOP_MODE;
+    }
+
+    /**
+     * Refuse an edit or delete of the listing, or of its photos, that mayChange() refuses.
+     *
+     * @throws ForbiddenException
+     */
+    public static function checkChange(int $itemId, Actor $actor): void
+    {
+        if (self::mayChange($itemId, $actor) !== self::ALLOWED) {
+            throw new ForbiddenException(self::changeRefusal(), ForbiddenException::DISABLED);
+        }
+    }
+
+    /**
+     * The message for an edit or delete mayChange() refuses.
+     */
+    public static function changeRefusal(): string
+    {
+        return _m('Only the shop owner can change or delete products');
+    }
+
+    /**
+     * Whether the actor is a user posting as a role registered to post products, which they hold now.
+     */
+    public static function postsAsRole(Actor $actor): bool
+    {
+        $role   = $actor->postingRole();
+        $userId = $actor->userId();
+        if ($role === null || $userId === null) {
+            return false;
+        }
+        $c = Container::root();
+
+        return ($c->get(UserRoles::class)->get($role)->postsProducts ?? false) && $c->get(RolePolicy::class)->holds($userId, $role);
     }
 
     /**

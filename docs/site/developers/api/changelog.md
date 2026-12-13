@@ -80,6 +80,7 @@ None.
 Added to v1 on 2026-12-12.
 
 - The user object has `roles`, a list of role ids the user holds (`[]` when none). It is read-only: no route writes it. The public view lists only roles a plugin marks public.
+- In shop mode `PATCH /listings/{id}`, `DELETE /listings/{id}`, `POST /listings/{id}/photos` and `DELETE /listings/{id}/photos/{photo}` answer `403 feature_disabled` for a user. Before, the owner could call them.
 
 ### v1: returns
 

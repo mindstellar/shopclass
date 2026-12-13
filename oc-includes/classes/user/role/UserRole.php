@@ -25,9 +25,18 @@ final class UserRole
 
     private \Closure $about;
 
+    private ?\Closure $link;
+
+    private ?\Closure $linkLabel;
+
+    private ?\Closure $noteHint;
+
     /**
-     * @param \Closure():string $label
-     * @param \Closure():string $about
+     * @param \Closure():string      $label
+     * @param \Closure():string      $about
+     * @param bool                   $postsProducts holders may post products in shop mode, through server code naming the role
+     * @param (\Closure():string)|null $link        where a holder starts
+     * @param (\Closure():string)|null $noteHint    the line under the request's note box
      *
      * @throws InvalidArgumentException on a bad id
      */
@@ -36,13 +45,20 @@ final class UserRole
         \Closure $label,
         \Closure $about,
         public readonly string $plugin = '',
-        public readonly bool $public = false
+        public readonly bool $public = false,
+        public readonly bool $postsProducts = false,
+        ?\Closure $link = null,
+        ?\Closure $linkLabel = null,
+        ?\Closure $noteHint = null
     ) {
         if (preg_match(self::ID_PATTERN, $id) !== 1) {
             throw new InvalidArgumentException('A role id is 2 to 32 letters, digits or underscores, starting with a letter: "' . $id . '"');
         }
         $this->label = $label;
-        $this->about = $about;
+        $this->about     = $about;
+        $this->link      = $link;
+        $this->linkLabel = $linkLabel;
+        $this->noteHint  = $noteHint;
     }
 
     public function label(): string
@@ -53,5 +69,23 @@ final class UserRole
     public function about(): string
     {
         return (string) ($this->about)();
+    }
+
+    /**
+     * The URL where a holder starts; '' when the plugin gave none.
+     */
+    public function link(): string
+    {
+        return $this->link === null ? '' : (string) ($this->link)();
+    }
+
+    public function linkLabel(): string
+    {
+        return $this->linkLabel === null ? __('Open') : (string) ($this->linkLabel)();
+    }
+
+    public function noteHint(): string
+    {
+        return $this->noteHint === null ? '' : (string) ($this->noteHint)();
     }
 }

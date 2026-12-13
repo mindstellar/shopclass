@@ -10,7 +10,7 @@ check out, and you ship the orders. It needs a theme made for shops, such as Ais
 
 ## 1. Turn it on
 
-1. **Settings → General → Site is a**: pick **Shop**. In shop mode only admins add products.
+1. **Settings → General → Site is a**: pick **Shop**. In shop mode only admins add products, and so do users holding a [role](/docs/use/listings-and-moderation/#roles) that a plugin marks as allowed to post products, such as a teacher posting courses. Only they can edit or delete products.
    A shop also sells digital goods. Credit packages, credits and paying to publish are hidden
    in a shop and come back when you switch to classifieds. A classifieds site keeps the cart,
    orders and payment plugins too, but its billing **Orders** tab shows only the unpaid-order

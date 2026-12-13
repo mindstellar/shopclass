@@ -46,6 +46,7 @@ INSERT INTO /*TABLE_PREFIX*/t_preference VALUES
     ,('osclass', 'admin_review_mail_max', '10', 'INTEGER')
     ,('osclass', 'notify_review_listings', '1', 'BOOLEAN')
     ,('osclass', 'notify_review_messages', '1', 'BOOLEAN')
+    ,('osclass', 'notify_review_roles', '1', 'BOOLEAN')
     ,('osclass', 'notify_new_comment_user', '0', 'BOOLEAN')
     ,('osclass', 'enabled_recaptcha_items', '0', 'BOOLEAN')
     ,('osclass', 'enabled_recaptcha_comments', '0', 'BOOLEAN')

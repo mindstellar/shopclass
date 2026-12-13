@@ -145,3 +145,32 @@ if (!function_exists('osc_admin_bell_name')) {
 osc_add_hook('init_admin', static function (): void {
     \mindstellar\admin\review\ReviewChecks::register();
 });
+
+if (!function_exists('osc_review_changed')) {
+    /**
+     * Tell Needs your review that something of a plugin's kind started or stopped waiting, so the counts are
+     * read again. With $text, the admins are also mailed as the kind's switch says; an unknown kind does nothing.
+     *
+     * @param string      $kind      The kind's id, such as `lms.course`.
+     * @param int         $subjectId What waits; one e-mail per subject a day.
+     * @param string|null $text      One plain line for the e-mail, such as "Algebra 101 waits for approval".
+     */
+    function osc_review_changed(string $kind, int $subjectId = 0, ?string $text = null): void
+    {
+        $queue = \mindstellar\admin\review\ReviewQueue::getInstance();
+        try {
+            $found = $queue->kind($kind);
+        } catch (\Throwable $e) {
+            error_log('osc_review_changed: ' . $e->getMessage());
+
+            return;
+        }
+        if ($found === null) {
+            return;
+        }
+        $queue->changed($kind);
+        if ($text !== null) {
+            \mindstellar\admin\review\ReviewMail::getInstance()->notifyGeneric($kind, $subjectId, static fn (): array => ['text' => $text, 'path' => $found->link]);
+        }
+    }
+}

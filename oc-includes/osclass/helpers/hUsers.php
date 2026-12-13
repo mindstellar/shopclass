@@ -1480,8 +1480,9 @@ Plugins::addHook('user_register_form', 'osc_login_return_field');
 
 /**
  * Register a user role. Call it inside a `register_user_roles` hook; anywhere else it does nothing.
- * `$spec` keys: `label` and `about` (a string or a closure that gives one), `plugin` (shown as "From <plugin>")
- * and `public` (bool, whether the API shows the role to everyone).
+ * `$spec` keys: `label` and `about` (a string or a closure that gives one), `plugin` (shown as "From <plugin>"),
+ * `public` (bool, whether the API shows the role to everyone), `posts_products` (bool, holders may post products
+ * in shop mode), `link` and `link_label` (where a holder starts), and `note_hint` (the line under the request's note box).
  *
  * @param string              $id   2 to 32 lowercase letters, digits or underscores, starting with a letter.
  * @param array<string,mixed> $spec

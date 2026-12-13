@@ -16,6 +16,12 @@
   white-space: nowrap;
 }
 
+.osc-role-badge.is-asked {
+  background: transparent;
+  border-style: dashed;
+  color: var(--osc-ink-muted);
+}
+
 .osc-role-badges {
   display: inline-flex;
   flex-wrap: wrap;
@@ -66,4 +72,132 @@
     display: inline-block;
     max-inline-size: 22rem;
   }
+}
+
+// One open request, above the Roles tick boxes and in the Requests tab.
+.osc-role-reqs {
+  display: grid;
+  gap: .5rem;
+  list-style: none;
+  margin: 0 0 .75rem;
+  max-inline-size: 46rem;
+  padding: 0;
+}
+
+.osc-role-req {
+  align-items: start;
+  background: var(--osc-bench);
+  border: 1px solid var(--osc-rule);
+  border-inline-start: 3px solid var(--osc-warning);
+  border-radius: .375rem;
+  display: grid;
+  gap: .35rem 1rem;
+  grid-template-columns: minmax(0, 1fr) auto;
+  padding: .7rem .9rem;
+}
+
+.osc-role-req-head {
+  color: var(--osc-ink);
+  font-weight: 600;
+  margin: 0;
+
+  time {
+    color: var(--osc-ink-muted);
+    font-weight: 400;
+    margin-inline-start: .35rem;
+  }
+}
+
+.osc-role-req-note {
+  color: var(--osc-ink);
+  font-size: .875rem;
+  grid-column: 1;
+  margin: 0;
+  white-space: pre-line;
+
+  &::before,
+  &::after { color: var(--osc-ink-muted); }
+  &::before { content: "\201C"; }
+  &::after { content: "\201D"; }
+}
+
+.osc-role-req-none {
+  color: var(--osc-ink-muted);
+  font-size: .875rem;
+  font-style: italic;
+  grid-column: 1;
+  margin: 0;
+}
+
+.osc-role-req-acts {
+  align-items: start;
+  display: flex;
+  gap: .4rem;
+  grid-column: 2;
+  grid-row: 1 / span 2;
+}
+
+.osc-role-refuse {
+  border-block-start: 1px solid var(--osc-rule);
+  display: grid;
+  gap: .4rem;
+  grid-column: 1 / -1;
+  margin-block-start: .2rem;
+  padding-block-start: .6rem;
+
+  label { font-size: .875rem; font-weight: 600; }
+  textarea { min-block-size: 4.5rem; }
+  .help-box { margin: 0; }
+}
+
+.osc-role-refuse-acts {
+  align-items: center;
+  display: flex;
+  flex-wrap: wrap;
+  gap: .4rem;
+}
+
+// The Requests tab table: two lines of note at most, buttons on one row.
+.osc-clamp-2 {
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  color: var(--osc-ink);
+  display: -webkit-box;
+  font-size: .875rem;
+  max-inline-size: 28rem;
+  overflow: hidden;
+}
+
+.osc-row-btns {
+  display: flex;
+  flex-wrap: wrap;
+  gap: .35rem;
+  justify-content: flex-end;
+}
+
+td.osc-row-btns-cell {
+  text-align: end;
+  white-space: nowrap;
+}
+
+.osc-user-cell {
+  strong a { color: var(--osc-ink); }
+  small { color: var(--osc-ink-muted); display: block; }
+}
+
+.osc-quiet-line {
+  color: var(--osc-ink-muted);
+  margin: 0;
+}
+
+@media (max-width: 767.98px) {
+  .osc-role-req { grid-template-columns: minmax(0, 1fr); }
+
+  .osc-role-req-acts {
+    grid-column: 1;
+    grid-row: auto;
+  }
+
+  td.osc-row-btns-cell { text-align: start; }
+  .osc-row-btns { justify-content: flex-start; }
 }

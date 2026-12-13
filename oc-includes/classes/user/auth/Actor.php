@@ -23,6 +23,9 @@ final class Actor
     private ?int $userId;
     private ?int $adminId;
 
+    /** The role server code posts as; see postingAs(). */
+    private ?string $role = null;
+
     public function __construct(?int $userId, ?int $adminId, private string $ip = '', private string $secret = '')
     {
         $this->userId  = $userId !== null && $userId > 0 ? $userId : null;
@@ -138,6 +141,30 @@ final class Actor
         $copy->secret = $secret;
 
         return $copy;
+    }
+
+    /**
+     * The same signed-in user, posting as one of their roles. Only server code that names the role builds it;
+     * an actor with no user keeps no role.
+     *
+     * @api
+     */
+    public function postingAs(string $roleId): self
+    {
+        $copy       = clone $this;
+        $copy->role = $this->userId !== null && $roleId !== '' ? $roleId : null;
+
+        return $copy;
+    }
+
+    /**
+     * The role postingAs() named, or null.
+     *
+     * @api
+     */
+    public function postingRole(): ?string
+    {
+        return $this->role;
     }
 
     /** @api */

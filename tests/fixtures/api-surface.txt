@@ -174,5 +174,7 @@ mindstellar\auth\Actor::public adminId(): ?int
 mindstellar\auth\Actor::public ip(): string
 mindstellar\auth\Actor::public isAdmin(): bool
 mindstellar\auth\Actor::public isGuest(): bool
+mindstellar\auth\Actor::public postingAs(string $roleId): self
+mindstellar\auth\Actor::public postingRole(): ?string
 mindstellar\auth\Actor::public userId(): ?int
 mindstellar\webhook\Events::PLUGIN_TYPE = "/^ext\\.[a-z0-9][a-z0-9_-]{0,39}\\.[a-z0-9][a-z0-9_.]{0,59}$/D"

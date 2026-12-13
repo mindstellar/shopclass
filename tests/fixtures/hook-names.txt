@@ -32,6 +32,7 @@ action admin_pages_table
 action admin_payment_keys_missing
 action admin_post
 action admin_profile_form
+action admin_review_kinds
 action admin_rules_table
 action admin_scripts_loaded
 action admin_signout_all_after
@@ -175,6 +176,14 @@ action email_return_requested_description
 action email_return_requested_description_after
 action email_return_requested_title
 action email_return_requested_title_after
+action email_role_approved_description
+action email_role_approved_description_after
+action email_role_approved_title
+action email_role_approved_title_after
+action email_role_refused_description
+action email_role_refused_description_after
+action email_role_refused_title
+action email_role_refused_title_after
 action enable_comment
 action enable_item
 action enable_user

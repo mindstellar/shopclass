@@ -57,11 +57,15 @@ class CWebRegister extends BaseModel
                 osc_csrf_check();
                 $userActions = new UserActions(false);
                 $success     = $userActions->add();
+                $roleLine    = $userActions->signUpRoleMode !== null ? \mindstellar\user\role\RoleService::signUpMessage($userActions->signUpRoleMode) : '';
                 if ($success == 1) {
                     if (\mindstellar\mail\Mailer::secretLinksBlocked()) {
                         osc_add_flash_warning_message(_m('The user has been created, but the activation email could not be sent. Please contact the site.'));
                     } else {
                         osc_add_flash_ok_message(_m('The user has been created. An activation email has been sent'));
+                    }
+                    if ($roleLine !== '') {
+                        osc_add_flash_ok_message($roleLine);
                     }
                     // A checkout or listing page sent them here; the validate link takes them back.
                     $return = osc_login_return_path();
@@ -71,6 +75,9 @@ class CWebRegister extends BaseModel
                     $this->redirectTo($return !== '' ? osc_user_login_url($return) : osc_base_url());
                 } elseif ($success == 2) {
                     osc_add_flash_ok_message(_m('Your account has been created successfully'));
+                    if ($roleLine !== '') {
+                        osc_add_flash_ok_message($roleLine);
+                    }
                     Params::setParam('action', 'login_post');
                     Params::setParam('email', Params::getParamString('s_email'));
                     Params::setParam('password', Params::getParamString('s_password', false, false));

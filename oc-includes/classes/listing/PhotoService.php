@@ -372,12 +372,15 @@ final class PhotoService
      * @param array<string,array<int,mixed>> $files a $_FILES entry
      *
      * @return int[] the photos stored; none when the listing has as many as it may hold, or Photos is set to Off
+     *
+     * @throws \mindstellar\exception\ForbiddenException when ListingPolicy::mayChange() refuses the actor
      */
     public function add(int $itemId, array $files, Actor $actor): array
     {
         if (!ListingForm::asked('photos')) {
             return array();
         }
+        ListingPolicy::checkChange($itemId, $actor);
 
         return self::cleanUpOnFailure($this, function () use ($itemId, $files, $actor): array {
             $this->prepare($files, self::room($itemId, ListingStore::ownerId($itemId)));
@@ -408,6 +411,8 @@ final class PhotoService
      * of that listing; with $code, only when the code matches the photo's own.
      *
      * @return bool false when there is no such photo, or its row could not be deleted
+     *
+     * @throws \mindstellar\exception\ForbiddenException when ListingPolicy::mayChange() refuses the actor
      */
     public function delete(int $photoId, ?int $itemId, Actor $actor, ?string $code = null): bool
     {
@@ -418,6 +423,7 @@ final class PhotoService
         ) {
             return false;
         }
+        ListingPolicy::checkChange((int) $resource['fk_i_item_id'], $actor);
 
         // One transaction, so the files go only when the row is gone too.
         try {

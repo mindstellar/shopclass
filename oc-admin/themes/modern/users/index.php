@@ -90,6 +90,12 @@ if ($roleList->any()) {
 ?>
 <?php osc_current_admin_theme_path('parts/header.php'); ?>
     <?php osc_admin_body_open(array('class' => 'relative')); ?>
+        <?php if (is_int(__get('roleRequestCount'))) {
+            osc_admin_tab_nav(array(
+                array('label' => __('All users'), 'url' => osc_admin_base_url(true) . '?page=users', 'active' => true),
+                array('label' => __('Requests'), 'url' => osc_admin_base_url(true) . '?page=users&requests=1', 'count' => (int) __get('roleRequestCount')),
+            ));
+        } ?>
         <?php osc_admin_list_filter(array(
                 'page'     => 'users',
                 'id'       => 'shortcut-filters',

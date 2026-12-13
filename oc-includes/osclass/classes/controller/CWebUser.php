@@ -15,6 +15,7 @@
 use mindstellar\admin\ListPaging;
 use mindstellar\auth\Actor;
 use mindstellar\billing\OrderStore;
+use mindstellar\container\Container;
 use mindstellar\exception\BlockedException;
 use mindstellar\exception\InvalidException;
 use mindstellar\exception\RefusedException;
@@ -24,6 +25,10 @@ use mindstellar\search\UserAlerts;
 use mindstellar\user\AccountInput;
 use mindstellar\user\AccountService;
 use mindstellar\user\AddressBook;
+use mindstellar\user\role\RolePolicy;
+use mindstellar\user\role\RoleService;
+use mindstellar\user\role\UserRoles;
+use mindstellar\user\role\UserRoleStore;
 use mindstellar\user\Usernames;
 use mindstellar\utility\AjaxResponse;
 
@@ -39,6 +44,9 @@ class CWebUser extends WebSecBaseModel
         'dashboard'            => 'dashboard',
         'profile'              => 'profile',
         'profile_post'         => 'profilePost',
+        'role_ask_post'        => 'roleAskPost',
+        'role_cancel_post'     => 'roleCancelPost',
+        'role_take_post'       => 'roleTakePost',
         'alerts'               => 'alerts',
         'change_email'         => 'changeEmailForm',
         'change_email_post'    => 'changeEmailPost',
@@ -156,8 +164,96 @@ class CWebUser extends WebSecBaseModel
         $this->_exportVariableToView('regions', $aRegions);
         $this->_exportVariableToView('cities', $aCities);
         $this->_exportVariableToView('locales', OSCLocale::getInstance()->listAllEnabled());
+        $this->_exportVariableToView('user_roles', $this->accountRoles((int) $aUser['pk_i_id']));
 
         $this->doView(osc_locate_template(array('user-profile.php'), 'user-profile'));
+    }
+
+    /**
+     * The "Your roles" block's rows. A refused row also says whether it may be asked for again now
+     * (`ask_again`) or after its wait (`ask_wait`).
+     *
+     * @return list<array<string,mixed>>
+     */
+    private function accountRoles(int $userId): array
+    {
+        $c = Container::root();
+        if (!$c->get(UserRoles::class)->any()) {
+            return array();
+        }
+        $policy = $c->get(RolePolicy::class);
+        $rows   = $policy->forAccount($userId);
+        foreach ($rows as $i => $row) {
+            $why                   = $row['state'] === UserRoleStore::REFUSED ? $policy->mayAsk($userId, $row['id']) : RolePolicy::NOT_OFFERED;
+            $rows[$i]['ask_again'] = $why === '';
+            $rows[$i]['ask_wait']  = $why === RolePolicy::TOO_SOON;
+        }
+
+        return $rows;
+    }
+
+    /**
+     * Ask for a role, with an optional note.
+     */
+    private function roleAskPost(): void
+    {
+        $note = Params::getParamString('role_note', false, false);
+        $this->roleChange(
+            static function (RoleService $roles, int $userId, string $roleId, Actor $by) use ($note): bool {
+                $roles->ask($userId, $roleId, $note, $by);
+
+                return true;
+            },
+            _m('Your request is sent. You will get an e-mail with the answer.'),
+            ''
+        );
+    }
+
+    /**
+     * Withdraw a request that waits.
+     */
+    private function roleCancelPost(): void
+    {
+        $this->roleChange(
+            static fn (RoleService $roles, int $userId, string $roleId, Actor $by): bool => $roles->cancel($userId, $roleId, $by),
+            _m('Your request is cancelled.'),
+            _m('That request is not waiting any more.')
+        );
+    }
+
+    /**
+     * Take a role that is open to everyone.
+     */
+    private function roleTakePost(): void
+    {
+        $this->roleChange(
+            static fn (RoleService $roles, int $userId, string $roleId, Actor $by): bool => $roles->takeOpen($userId, $roleId, $by),
+            _m('The role is yours. You can start right away.'),
+            _m('You already have this role.')
+        );
+    }
+
+    /**
+     * Run one role change for the signed-in user, never for a user named in the request, then go back
+     * to the profile with a message.
+     *
+     * @param callable(RoleService, int, string, Actor): bool $change
+     */
+    private function roleChange(callable $change, string $done, string $nothing): void
+    {
+        osc_csrf_check();
+        $userId = (int) osc_logged_user_id();
+        try {
+            $changed = $change(Container::root()->get(RoleService::class), $userId, Params::getParamString('role'), Actor::fromSession(false));
+            if ($changed) {
+                osc_add_flash_ok_message($done);
+            } else {
+                osc_add_flash_warning_message($nothing);
+            }
+        } catch (RefusedException $e) {
+            osc_add_flash_error_message($e->getMessage());
+        }
+        $this->redirectTo(osc_user_profile_url());
     }
 
     /**

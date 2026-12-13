@@ -236,6 +236,8 @@ curl -X DELETE $API/listings/412 -H "Authorization: Bearer $TOKEN"
 
 `204`, no body. The listing and its photos are removed as the web delete does it.
 
+In shop mode a user's `PATCH /listings/{id}`, `DELETE /listings/{id}` and photo add or remove on a product answer `403 feature_disabled`: only an admin changes products there.
+
 ## Publish a listing
 
 A listing with `status: "unpaid"` waits for payment. `POST /listings/{id}/publish` puts it live. Only its owner may call it, with a credential that holds both `listings:write` and `orders:write`: either path spends money.

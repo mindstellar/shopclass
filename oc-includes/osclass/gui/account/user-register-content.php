@@ -33,6 +33,43 @@ if (!defined('ABS_PATH')) {
         <?php osc_gui_field('s_password', _m('Password'), UserForm::password_text(...)); ?>
         <?php osc_gui_field('s_password2', _m('Repeat password'), UserForm::check_password_text(...)); ?>
 
+        <?php
+        $signUpRoles = \mindstellar\container\Container::root()->get(\mindstellar\user\role\RolePolicy::class)->forSignUp();
+        if ($signUpRoles !== array()) {
+            $keptRole   = (string) Session::getInstance()->_getForm('user_signup_role');
+            $keptNote   = (string) Session::getInstance()->_getForm('user_signup_role_note');
+            $pickedRole = in_array($keptRole, array_column($signUpRoles, 'id'), true) ? $keptRole : 'member';
+            ?>
+            <fieldset class="oe-role-pick">
+                <legend><?php echo osc_esc_html(_m('I am signing up as')); ?></legend>
+                <label class="oe-role-choice"><input type="radio" name="signup_role" value="member"<?php
+                    echo $pickedRole === 'member' ? ' checked' : ''; ?>><b><?php echo osc_esc_html(_m('Member')); ?></b><small><?php
+                    echo osc_esc_html(_m('A normal account.')); ?></small></label>
+                <?php foreach ($signUpRoles as $signUpRole) { ?>
+                    <label class="oe-role-choice"><input type="radio" name="signup_role" value="<?php echo osc_esc_html($signUpRole['id']); ?>"<?php
+                        echo $pickedRole === $signUpRole['id'] ? ' checked' : ''; ?>><b><?php echo osc_esc_html($signUpRole['label']); ?></b><?php
+                        if ($signUpRole['about'] !== '') { ?><small><?php echo osc_esc_html($signUpRole['about']); ?></small><?php } ?></label>
+                <?php } ?>
+            </fieldset>
+            <?php foreach ($signUpRoles as $signUpRole) {
+                if ($signUpRole['mode'] === \mindstellar\user\role\RoleSettings::ASK) {
+                    $roleNote = array(
+                        'name'  => 'signup_role_note',
+                        'role'  => $signUpRole['id'],
+                        'value' => $pickedRole === $signUpRole['id'] ? $keptNote : '',
+                        'hint'  => $signUpRole['note_hint'],
+                        'max'   => \mindstellar\user\role\RoleService::NOTE_MAX,
+                        'error' => $pickedRole === $signUpRole['id'] && mb_strlen(trim($keptNote)) > \mindstellar\user\role\RoleService::NOTE_MAX
+                            ? _m('Keep the note to 500 characters.') : '',
+                    );
+                    require __DIR__ . '/parts/role-note.php';
+                } else { ?>
+                    <p class="oe-role-ok" data-role-ok="<?php echo osc_esc_html($signUpRole['id']); ?>"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 12 5 5 9-10"/></svg><?php
+                        echo osc_esc_html(_m('You can start right away.')); ?></p>
+                <?php }
+            }
+        } ?>
+
         <?php osc_run_hook('user_register_form'); ?>
         <?php if (osc_captcha_enabled()) {
             osc_show_captcha('register');

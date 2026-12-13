@@ -55,6 +55,14 @@ final class MainSettingsScreen extends SettingsScreen
      */
     private static array $shown = array();
 
+    /**
+     * The switches of plugin review kinds, by field name: [section, preference]. They are saved
+     * to the plugin's own preference after the page saves.
+     *
+     * @var array<string,array{0:string,1:string}>
+     */
+    private static array $pluginSwitches = array();
+
     protected static function declareFields(): void
     {
         $shop = osc_is_shop_mode();
@@ -64,6 +72,7 @@ final class MainSettingsScreen extends SettingsScreen
             // are queued for their map positions once per provider.
             ->onAfterSave(static function ($values) {
                 self::saveSingleSiteText((array) $values);
+                self::savePluginSwitches((array) $values);
                 osc_update_check_save('core', array('checked' => 0));
                 \mindstellar\listing\ListingGeocode::queueForNewProvider();
             });
@@ -119,7 +128,9 @@ final class MainSettingsScreen extends SettingsScreen
                 ->default(true)
             ->checkbox('notify_review_messages', __('Held messages and reported conversations'))
                 ->set('row', false)
-                ->default(true)
+                ->default(true);
+        self::declareReviewSwitches($form);
+        $form
             ->custom('notify_row_close', static function () {
                 osc_admin_form_row_close();
             })
@@ -284,6 +295,44 @@ final class MainSettingsScreen extends SettingsScreen
             })
                 ->set('row', false)
             ->register();
+    }
+
+    /**
+     * @param array<string,mixed> $values
+     */
+    private static function savePluginSwitches(array $values): void
+    {
+        foreach (self::$pluginSwitches as $field => [$section, $name]) {
+            osc_set_preference($name, !empty($values[$field]) ? '1' : '0', $section, 'BOOLEAN');
+        }
+    }
+
+    /**
+     * The switches of the kinds that are not core's old ones: role requests while a role is registered, and each
+     * plugin kind that has a mail switch, saved to the plugin's own preference.
+     */
+    private static function declareReviewSwitches(\mindstellar\admin\ui\FormSpec $form): void
+    {
+        self::$pluginSwitches = array();
+        foreach (\mindstellar\admin\review\ReviewQueue::getInstance()->allKinds() as $kind) {
+            if ($kind->mailPref === null) {
+                continue;
+            }
+            [$section, $name] = $kind->mailPref;
+            if ($kind->id === 'role.request') {
+                $form->checkbox($name, __('A user asks for a role'), __('Role requests are answered in Users → Requests.'))
+                    ->set('row', false)
+                    ->default(true);
+                continue;
+            }
+            $field = 'review_mail_' . str_replace('.', '_', $kind->id);
+            $form->checkbox($field, $kind->mailLabel())
+                ->set('label_html', osc_esc_html($kind->mailLabel()) . ' <span class="text-muted">(' . osc_esc_html($kind->source) . ')</span>')
+                ->set('row', false)
+                ->persist(false)
+                ->default((bool) getPreference($name, $section));
+            self::$pluginSwitches[$field] = array($section, $name);
+        }
     }
 
     /**

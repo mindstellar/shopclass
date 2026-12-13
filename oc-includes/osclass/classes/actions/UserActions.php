@@ -32,6 +32,9 @@ class UserActions
     public $is_admin;
     public $manager;
 
+    /** After add(): the mode ("ask" or "open") of the role the sign-up form picked, or null. */
+    public ?string $signUpRoleMode = null;
+
     /**
      * UserActions constructor.
      *
@@ -63,6 +66,8 @@ class UserActions
         } catch (ForbiddenException $e) {
             return $e->getMessage();
         }
+
+        $this->signUpRoleMode = $account['role'] ?? null;
 
         return $account['active'] ? 2 : 1;
     }

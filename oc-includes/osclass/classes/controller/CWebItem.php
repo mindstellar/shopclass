@@ -285,6 +285,7 @@ class CWebItem extends BaseModel
      */
     private function itemEdit(): void
     {
+        $this->turnAwayInShop();
         $secret = Params::getParamString('secret');
         $id     = Params::getParamInt('id');
         $item   = $this->editable($id, $secret);
@@ -329,6 +330,7 @@ class CWebItem extends BaseModel
      */
     private function itemEditPost(): ?bool
     {
+        $this->turnAwayInShop();
         // SAVE form data before CSRF CHECK
         $formData = ListingInput::read(false, false);
         $meta     = Params::getParam('meta');
@@ -462,6 +464,7 @@ class CWebItem extends BaseModel
      */
     private function deleteItem(): void
     {
+        $this->turnAwayInShop();
         $actor    = Actor::visitor(Params::getParamString('secret'));
         $item     = $this->itemManager->findByPrimaryKey(Params::getParamInt('id'));
         $item     = is_array($item) && isset($item['pk_i_id']) ? $item : null;
@@ -515,6 +518,10 @@ class CWebItem extends BaseModel
         $actor = Actor::visitorOrAdmin($secret);
         if (!ListingPolicy::canManage($aItem, $actor)) {
             osc_add_flash_error_message(_m("The listing doesn't belong to you"));
+            $this->redirectTo(osc_item_edit_url($secret, $item));
+        }
+        if (ListingPolicy::mayChange((int) $item, $actor) !== ListingPolicy::ALLOWED) {
+            osc_add_flash_warning_message(ListingPolicy::changeRefusal());
             $this->redirectTo(osc_item_edit_url($secret, $item));
         }
 
@@ -1139,6 +1146,18 @@ class CWebItem extends BaseModel
         Session::getInstance()->_setForm('commentTitle', trim(\mindstellar\utility\Sanitize::stripTags($input['title'])));
         Session::getInstance()->_setForm('commentBody', trim(\mindstellar\utility\Sanitize::stripTags($input['body'])));
         Session::getInstance()->_setForm('commentRating', (string) (int) $input['rating']);
+    }
+
+    /**
+     * Turn away an edit or delete ListingPolicy::mayChange() refuses. This form never posts as a role, so in shop
+     * mode only a plugin's own form changes a user's product.
+     */
+    private function turnAwayInShop(): void
+    {
+        if (ListingPolicy::mayChange(Params::getParamInt('id'), Actor::visitor()) !== ListingPolicy::ALLOWED) {
+            osc_add_flash_warning_message(ListingPolicy::changeRefusal());
+            $this->redirectTo($this->user !== null ? osc_user_list_items_url() : osc_base_url());
+        }
     }
 
     /**

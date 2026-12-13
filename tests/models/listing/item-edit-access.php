@@ -21,6 +21,8 @@ require_once __DIR__ . '/../../lib/scratchdb.php';
 require_once __DIR__ . '/../../lib/harness.php';
 
 $admin = scratchdb_session('osc_models_item_edit_access');
+// A shop's public form edits no listing, so the edit screen is checked on a classifieds site.
+scratchdb_pin_site_mode($admin, 'classifieds');
 
 use mindstellar\auth\Actor;
 use mindstellar\listing\ListingPolicy;

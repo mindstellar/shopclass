@@ -32,6 +32,9 @@ use mindstellar\user\AccountInput;
 use mindstellar\user\AccountService;
 use mindstellar\user\role\RolePolicy;
 use mindstellar\user\role\RoleService;
+use mindstellar\user\role\UserRole;
+use mindstellar\user\role\UserRoles;
+use mindstellar\user\role\UserRoleStore;
 
 /**
  * Class CAdminUsers
@@ -65,7 +68,13 @@ class CAdminUsers extends AdminSecBaseModel
         'create_ban_rule_post' => 'createBanRulePost',
         'delete_ban_rule'      => 'deleteBanRules',
         'user_login'           => 'signInAsUser',
+        'role_approve'         => 'roleApprove',
+        'role_refuse'          => 'roleRefuse',
+        'role_approve_bulk'    => 'roleApproveBulk',
     );
+
+    /** Rows per page on the Requests tab. */
+    private const REQUESTS_PER_PAGE = 50;
 
     //specific for this class
     private $userManager;
@@ -218,6 +227,10 @@ class CAdminUsers extends AdminSecBaseModel
         $this->_exportVariableToView('actions', $actions);
         $this->_exportVariableToView('userMoves', $this->userStateMoves($aUser));
         $this->_exportVariableToView('userRoles', $this->userRoleView((int) $aUser['pk_i_id']));
+        $requests = $this->isModerator() ? array() : Container::root()->get(RolePolicy::class)->requestsOf((int) $aUser['pk_i_id']);
+        $refusing = Params::getParamString('refuse');
+        $this->_exportVariableToView('roleRequests', $requests);
+        $this->_exportVariableToView('roleRefusing', in_array($refusing, array_column($requests, 'role'), true) ? $refusing : '');
 
         $this->_exportVariableToView('user', $aUser);
         $this->_exportVariableToView('countries', $aCountries);
@@ -285,6 +298,153 @@ class CAdminUsers extends AdminSecBaseModel
         }
 
         return $view;
+    }
+
+    /**
+     * Approve one role request.
+     */
+    private function roleApprove(): void
+    {
+        $this->roleAnswer(
+            static fn (RoleService $roles, int $userId, string $roleId, Actor $by): bool => $roles->approve($userId, $roleId, $by),
+            _m('The request was approved. The user got an e-mail.')
+        );
+    }
+
+    /**
+     * Refuse one role request, with the optional reason the user is shown.
+     */
+    private function roleRefuse(): void
+    {
+        $reason = (string) Params::getParamString('reason', false, false, false);
+        $this->roleAnswer(
+            static fn (RoleService $roles, int $userId, string $roleId, Actor $by): bool => $roles->refuse($userId, $roleId, $reason, $by),
+            _m('The request was refused. The user got an e-mail.')
+        );
+    }
+
+    /**
+     * Answer one request with $answer, flash the outcome and go back. A refused reason reopens its box.
+     *
+     * @param callable(RoleService, int, string, Actor): bool $answer
+     */
+    private function roleAnswer(callable $answer, string $done): void
+    {
+        osc_csrf_check();
+        $userId = Params::getParamInt('user');
+        $roleId = Params::getParamString('role');
+        $back   = $this->roleReturnUrl($userId);
+        try {
+            if ($answer(Container::root()->get(RoleService::class), $userId, $roleId, $this->actor())) {
+                osc_add_flash_ok_message($done, 'admin');
+            } else {
+                osc_add_flash_error_message(_m('No request waits for this role. It may have been answered already.'), 'admin');
+            }
+        } catch (InvalidException $e) {
+            osc_add_flash_error_message($e->getMessage(), 'admin');
+            $back = $this->roleReturnUrl($userId, $e->errors()[0]['pointer'] === '/note' ? $roleId : '');
+        } catch (RefusedException $e) {
+            osc_add_flash_error_message($e->getMessage(), 'admin');
+        }
+        $this->redirectTo($back);
+    }
+
+    /**
+     * Approve the ticked requests, each posted as "userId:role".
+     */
+    private function roleApproveBulk(): void
+    {
+        osc_csrf_check();
+        $pairs = array();
+        foreach (Params::getParamArray('req') as $pair) {
+            $parts = is_string($pair) ? explode(':', $pair, 2) : array();
+            if (count($parts) === 2 && preg_match('/^[1-9][0-9]{0,9}$/', $parts[0]) === 1 && preg_match(UserRole::ID_PATTERN, $parts[1]) === 1) {
+                $pairs[] = array((int) $parts[0], $parts[1]);
+            }
+        }
+        $done = 0;
+        try {
+            $done = Container::root()->get(RoleService::class)->approveMany($pairs, $this->actor());
+        } catch (RefusedException $e) {
+            osc_add_flash_error_message($e->getMessage(), 'admin');
+        }
+        if ($done > 0) {
+            osc_add_flash_ok_message(sprintf(
+                _mn('%d request approved. The user got an e-mail.', '%d requests approved. Each user got an e-mail.', $done),
+                $done
+            ), 'admin');
+        } elseif (Params::getParamArray('req') !== array()) {
+            osc_add_flash_error_message(_m('No request was approved. They may have been answered already.'), 'admin');
+        } else {
+            osc_add_flash_error_message(_m('Tick the requests to approve first.'), 'admin');
+        }
+        $this->redirectTo($this->roleReturnUrl(0));
+    }
+
+    /**
+     * Where a role answer goes back to: the user's edit page, or the Requests tab. Nothing else is taken from the post.
+     */
+    private function roleReturnUrl(int $userId, string $refuse = ''): string
+    {
+        $base = osc_admin_base_url(true) . '?page=users';
+        if ($userId > 0 && Params::getParamString('return') === 'edit') {
+            return $base . '&action=edit&id=' . $userId . ($refuse !== '' ? '&refuse=' . rawurlencode($refuse) : '');
+        }
+        $filter = Params::getParamString('return_role');
+
+        return $base . '&requests=1' . (Container::root()->get(UserRoles::class)->has($filter) ? '&role=' . rawurlencode($filter) : '');
+    }
+
+    /**
+     * How many role requests wait, for the Users tabs; null when the tabs are not shown (no role, or a moderator).
+     */
+    private function roleRequestCount(): ?int
+    {
+        $roles = Container::root()->get(UserRoles::class);
+        if ($this->isModerator() || !$roles->any()) {
+            return null;
+        }
+
+        return Container::root()->get(UserRoleStore::class)->countWaiting(array_keys($roles->all()));
+    }
+
+    /**
+     * The Requests tab: waiting requests, oldest first, optionally of one role.
+     */
+    private function roleRequests(int $count): void
+    {
+        $roles  = Container::root()->get(UserRoles::class);
+        $store  = Container::root()->get(UserRoleStore::class);
+        $ids    = array_keys($roles->all());
+        $filter = Params::getParamString('role');
+        $filter = in_array($filter, $ids, true) ? $filter : null;
+        $page   = ListPaging::page();
+        $total  = $filter === null ? $count : $store->countWaiting($ids, $filter);
+        $rows   = $store->waiting($ids, $filter, self::REQUESTS_PER_PAGE, ListPaging::start($page, self::REQUESTS_PER_PAGE));
+
+        $pastEnd = ListPaging::pastEndUrl(count($rows), $total, self::REQUESTS_PER_PAGE, $page);
+        if ($pastEnd !== null) {
+            $this->redirectTo($pastEnd);
+
+            return;
+        }
+        $labels = $roles->labels();
+        foreach ($rows as &$row) {
+            $row['label'] = $labels[$row['role']] ?? $row['role'];
+        }
+        unset($row);
+
+        $this->_exportVariableToView('requestRows', $rows);
+        $this->_exportVariableToView('requestCount', $count);
+        $this->_exportVariableToView('requestPaging', array(
+            'iTotalDisplayRecords' => $total,
+            'iDisplayLength'       => self::REQUESTS_PER_PAGE,
+            'iPage'                => $page,
+            'aRows'                => $rows,
+        ));
+        $this->_exportVariableToView('roleLabels', $labels);
+        $this->_exportVariableToView('roleFilter', (string) $filter);
+        $this->doView('users/requests.php');
     }
 
     /**
@@ -778,6 +938,14 @@ class CAdminUsers extends AdminSecBaseModel
      */
     private function users(): void
     {
+        $requestCount = $this->roleRequestCount();
+        if ($requestCount !== null && Params::getParamString('requests') === '1') {
+            $this->roleRequests($requestCount);
+
+            return;
+        }
+        $this->_exportVariableToView('roleRequestCount', $requestCount);
+
         if (Params::getParam('action') != '') {
             osc_run_hook('user_bulk_' . Params::getParam('action'), Params::getParam('id'));
         }

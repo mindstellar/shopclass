@@ -13,22 +13,34 @@ declare(strict_types=1);
 namespace mindstellar\admin\review;
 
 use mindstellar\admin\ModeratorAccess;
+use mindstellar\admin\review\event\ReviewKindsCollecting;
 use mindstellar\billing\OrderStore;
 use mindstellar\billing\ReturnIndex;
+use mindstellar\container\Container;
+use mindstellar\event\DispatcherInterface;
 use mindstellar\messaging\ConversationStore;
 use mindstellar\messaging\MessageStore;
 use mindstellar\moderation\ListingReviewQuery;
+use mindstellar\user\role\UserRoles;
+use mindstellar\user\role\UserRoleStore;
 
 /**
  * The kinds of things core counts for the admin, limited to the ones this site has.
  */
 final class ReviewKinds
 {
+    /** Ids core uses, on any site, or keeps for its own mails; a plugin's kind may not take one. */
+    private const CORE_IDS = [
+        'listing.held', 'listing.flagged', 'listing.reported', 'listing.new', 'listing.edited', 'comment.pending',
+        'comment.new', 'user.new', 'message.held', 'conversation.reported', 'order.return', 'order.to_ship', 'role.request',
+    ];
+
     /** @var array<string,ReviewKind>|null */
     private ?array $shown = null;
 
     /**
-     * The kinds this site shows, by id: message kinds while messaging is on, order kinds in a shop.
+     * The kinds this site shows, by id: message kinds while messaging is on, order kinds in a shop, role
+     * requests while a role is registered, and the kinds plugins add on `admin_review_kinds`.
      *
      * @return array<string,ReviewKind>
      */
@@ -135,12 +147,60 @@ final class ReviewKinds
                 true
             );
         }
-        $this->shown = [];
+        $roles = Container::root()->get(UserRoles::class);
+        if ($roles->any()) {
+            $kinds[] = new ReviewKind(
+                id: 'role.request',
+                text: static fn (int $n): string => sprintf(_n('%d role request waits', '%d role requests wait', $n), $n),
+                link: '?page=users&requests=1',
+                menu: 'users',
+                submenu: 'users_manage',
+                page: 'users',
+                source: __('Users'),
+                type: ReviewKind::WARNING,
+                count: static fn (): int => Container::root()->get(UserRoleStore::class)->countWaiting(array_keys($roles->all())),
+                adminsOnly: true,
+                mailPref: ['osclass', 'notify_review_roles'],
+                mailLabel: static fn (): string => __('Role request')
+            );
+        }
+        $shown = [];
         foreach ($kinds as $kind) {
-            $this->shown[$kind->id] = $kind;
+            $shown[$kind->id] = $kind;
+        }
+        foreach ($this->pluginKinds() as $kind) {
+            $shown[$kind->id] ??= $kind;
+        }
+        // Plugins that are not loaded yet may still add kinds, so an early read is not kept.
+        if (\Plugins::loaded()) {
+            $this->shown = $shown;
         }
 
-        return $this->shown;
+        return $shown;
+    }
+
+    /**
+     * @return list<ReviewKind> the kinds plugins added that are fit to show
+     */
+    private function pluginKinds(): array
+    {
+        $event = new ReviewKindsCollecting();
+        try {
+            Container::root()->get(DispatcherInterface::class)->dispatch($event);
+        } catch (\Throwable $e) {
+            error_log('ReviewKinds: admin_review_kinds failed: ' . $e->getMessage());
+        }
+        $out = [];
+        foreach ($event->kinds() as $kind) {
+            if (!preg_match('/^[a-z][a-z0-9_]*\.[a-z][a-z0-9_]*$/', $kind->id) || in_array($kind->id, self::CORE_IDS, true)
+                || !str_starts_with($kind->link, '?') || isset($out[$kind->id])) {
+                error_log('ReviewKinds: the kind "' . $kind->id . '" was left out: a plugin kind needs an id like plugin.thing that core does not use, a link starting with "?", and may be added once.');
+                continue;
+            }
+            $out[$kind->id] = $kind->forPlugin();
+        }
+
+        return array_values($out);
     }
 
     /**
@@ -156,6 +216,6 @@ final class ReviewKinds
         }
         $pages = ModeratorAccess::pages();
 
-        return array_values(array_filter($kinds, static fn (ReviewKind $kind): bool => in_array($kind->page, $pages, true)));
+        return array_values(array_filter($kinds, static fn (ReviewKind $kind): bool => !$kind->adminsOnly && in_array($kind->page, $pages, true)));
     }
 }

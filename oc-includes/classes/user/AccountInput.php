@@ -31,6 +31,9 @@ final class AccountInput
     /** Fields only the admin's user form posts. */
     private const ADMIN_FIELDS = ['s_email', 's_username', 'b_enabled', 'b_active'];
 
+    /** The largest sign-up note, JSON-encoded, that keepSignUp() keeps. */
+    private const NOTE_KEEP_BYTES = 2400;
+
     private function __construct()
     {
     }
@@ -68,11 +71,16 @@ final class AccountInput
     {
         $clean   = new Sanitize();
         $session = Session::getInstance();
-        $session->_setForm('user_s_name', $clean->string((string) $form['s_name']));
+        // Plain text: the form escapes what it prints, so an encoded name would show its entities.
+        $session->_setForm('user_s_name', html_entity_decode((string) $form['s_name'], ENT_QUOTES | ENT_HTML5, 'UTF-8'));
         $session->_setForm('user_s_username', $clean->username((string) $form['s_username']));
         $session->_setForm('user_s_email', $clean->email((string) $form['s_email']));
         $session->_setForm('user_s_phone_land', $clean->phone((string) $form['s_phone_land']));
         $session->_setForm('user_s_phone_mobile', $clean->phone((string) $form['s_phone_mobile']));
+        $session->_setForm('user_signup_role', (string) ($form['signup_role'] ?? ''));
+        // The kept form rides in a cookie of about 3.8 KB; a note too big for it is left out, so the rest comes back.
+        $note = (string) ($form['signup_role_note'] ?? '');
+        $session->_setForm('user_signup_role_note', strlen((string) json_encode($note)) <= self::NOTE_KEEP_BYTES ? $note : '');
     }
 
     /**
@@ -113,7 +121,8 @@ final class AccountInput
     }
 
     /**
-     * signUp() from plain values in the form's field names.
+     * signUp() from plain values in the form's field names. `signup_role` is the role picked on the
+     * form ('' or "member" for none) and `signup_role_note` its note, kept as plain text.
      *
      * @param array<string,mixed> $values
      *
@@ -125,7 +134,9 @@ final class AccountInput
             's_email'     => self::text($values, 's_email'),
             's_username'  => self::text($values, 's_username'),
             's_password'  => self::raw($values, 's_password'),
-            's_password2' => self::raw($values, 's_password2'),
+            's_password2'      => self::raw($values, 's_password2'),
+            'signup_role'      => self::text($values, 'signup_role'),
+            'signup_role_note' => self::raw($values, 'signup_role_note'),
         ] + self::fromArray($values, false);
     }
 

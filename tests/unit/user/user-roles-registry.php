@@ -45,6 +45,25 @@ check('employer defaults: not public', $e instanceof UserRole && !$e->public);
 pin('labels() in registry order', ['teacher' => 'Teacher', 'employer' => 'Employer'], $roles->labels());
 check('has() and any()', $roles->has('teacher') && !$roles->has('nobody') && $roles->any());
 
+harness_section('The request and posting keys');
+pin('teacher posts products', true, $t->postsProducts);
+pin('teacher link', 'https://example.test/teach', $t->link());
+pin('teacher link label, given as a string', 'Go to Teaching', $t->linkLabel());
+pin('teacher note hint', 'What you teach and for how long.', $t->noteHint());
+pin('employer does not post products', false, $e->postsProducts);
+pin('no link is empty', '', $e->link());
+pin('no link label is "Open"', 'Open', $e->linkLabel());
+pin('no hint is empty', '', $e->noteHint());
+$truthy = static function (): void {
+    osc_register_user_role('poster', array('posts_products' => 1, 'link' => '', 'note_hint' => fn () => 'Hint <b>'));
+};
+role_kit_unload();
+osc_add_hook(UserRoles::HOOK, $truthy);
+$poster = role_kit_reset()->get('poster');
+check('a truthy posts_products counts', $poster instanceof UserRole && $poster->postsProducts === true);
+pin('a hint closure is read as given', 'Hint <b>', $poster->noteHint());
+osc_remove_hook(UserRoles::HOOK, $truthy);
+
 harness_section('A typed listener');
 role_kit_unload();
 $roles = role_kit_reset();

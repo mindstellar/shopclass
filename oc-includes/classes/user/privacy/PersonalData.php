@@ -138,7 +138,7 @@ class PersonalData
                 'user_key' => 'fk_i_user_id',
                 'export'   => true,
                 'erase'    => self::ERASE_CASCADE,
-                'why'      => 'The roles they hold.',
+                'why'      => 'The roles they hold and the ones they asked for.',
             ),
             't_form_submission' => array(
                 'user_key' => 'fk_i_user_id',

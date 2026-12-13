@@ -89,7 +89,7 @@ final class UserRoles
     /**
      * Add a role from $spec while the hook runs; outside it, or with a bad id, nothing is added and it is logged.
      *
-     * @param array<string,mixed> $spec label, about, plugin, public
+     * @param array<string,mixed> $spec label, about, plugin, public, posts_products, link, link_label, note_hint
      */
     public function register(string $id, array $spec): void
     {
@@ -104,7 +104,11 @@ final class UserRoles
                 self::text($spec['label'] ?? $id),
                 self::text($spec['about'] ?? ''),
                 (string) ($spec['plugin'] ?? ''),
-                !empty($spec['public'])
+                !empty($spec['public']),
+                !empty($spec['posts_products']),
+                isset($spec['link']) ? self::text($spec['link']) : null,
+                isset($spec['link_label']) ? self::text($spec['link_label']) : null,
+                isset($spec['note_hint']) ? self::text($spec['note_hint']) : null
             ));
         } catch (InvalidArgumentException $e) {
             error_log($e->getMessage());

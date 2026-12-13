@@ -186,12 +186,15 @@ VariantStore::saveDefault($cap, ['i_stock' => 3]);
 $r        = $post($annK, ['product' => ['listing' => $cap, 'kind' => 'price']]);
 $capAlert = (int) ($r->body()['data']['id'] ?? 0);
 pin('a price alert on it goes under the listing\'s price', '20.00', $r->body()['data']['product']['below'] ?? null);
-$owner = $keys->create('key', 'owner', ['listings:write'], \mindstellar\apikey\KeyOwner::user($sue))->token();
+$owner = osc_is_shop_mode()
+    ? api_admin_key(api_admin_seed_admin($admin, 'boss'))
+    : $keys->create('key', 'owner', ['listings:write'], \mindstellar\apikey\KeyOwner::user($sue))->token();
+$editPath = osc_is_shop_mode() ? 'admin/listings/' : 'listings/';
 $mails = [];
-pin('the edit is saved', 200, $call('PATCH', 'listings/' . $cap, ['price' => '25'], $owner)->status());
+pin('the edit is saved', 200, $call('PATCH', $editPath . $cap, ['price' => '25'], $owner)->status());
 osc_job_run(5);
 pin('a rise of the listing\'s price sends nothing', [[], true], [$mails, $live($capAlert)]);
-$call('PATCH', 'listings/' . $cap, ['price' => '15'], $owner);
+$call('PATCH', $editPath . $cap, ['price' => '15'], $owner);
 osc_job_run(5);
 pin('a drop of the listing\'s price mails it', [[$capAlert, $cap, 'price', osc_format_price($micros(15))]], $mails);
 

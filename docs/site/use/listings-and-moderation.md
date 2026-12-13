@@ -166,18 +166,34 @@ account, enable or disable one, edit its details, or add a user yourself.
 
 ### Roles
 
-A plugin can add roles, such as teacher. The Roles section, the filter and the badges appear only once a plugin
-has added a role.
+A plugin can add roles, such as teacher. The Roles section, the filter, the Requests tab and the badges appear
+only once a plugin has added a role.
 
 - To give a role, open the user (**Users → Edit**), tick it under **Roles** and save. Untick it to take it away.
   Only a full admin can do this, not a moderator. A change works on the user's next page load, and only while the
   account is active and not blocked.
 - The **Users** list has a role filter (any role, one role, or no role) and shows a badge for each role a user holds.
-- **Users → Settings → Roles** lists each role, who added it and how many users hold it. Each role also has a
-  "how users get it" choice: only the admin, users ask and the admin approves, or open to everyone. For now only
-  the first has any effect: users cannot yet ask for or take a role themselves.
+- **Users → Settings → Roles** lists each role, who added it and how many users hold it. Each role has a
+  "how users get it" choice:
+  - **Only the admin gives it**: you give it on the user's edit page.
+  - **Users ask, admin approves**: users ask at sign-up or in My account, with an optional note of up to 500
+    characters. You answer, and the user gets an e-mail either way.
+  - **Open to everyone**: anyone can take it at sign-up or in My account, with no check.
 - If a plugin is turned off, its roles give nothing and are marked "plugin is off" on the user's page. They come
   back when the plugin does. Untick one there to remove it for good.
+
+#### Answering requests
+
+A role request counts in **Needs your review** (the bell and a badge on **Users**), and in the Admin e-mail
+block, which has its own switch, "A user asks for a role". Only full admins see and answer requests, not moderators.
+
+- **Users → Requests** lists who asks for what, with the note and the date. Filter by role, press **Approve**, or tick
+  several rows and use the bulk **Approve**.
+- **Refuse** opens the user's edit page. The reason is optional: the user sees it in My account and in the e-mail.
+  They can ask again after 30 days.
+- On the edit page the request shows above the role tick boxes. Ticking the role there and saving also approves it.
+- A request from an account that is not confirmed yet shows only after the user confirms.
+- If you switch a role back to "Only the admin gives it", requests already made stay and can still be answered.
 
 ### Ban rules
 

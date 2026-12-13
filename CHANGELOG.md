@@ -30,11 +30,18 @@ Older releases are archived in [ChangelogHistory.txt](ChangelogHistory.txt).
 - The admin can be e-mailed about reported listings, keyword-hidden listings, held messages and reported conversations; on for new sites, off after an update.
 - Place names in other languages: press "Fill names" beside a language under Locations → Data, or run `location:names`. Installing or updating a country fills them too, and names you typed are kept.
 - Two new e-mail templates, "Admin review item" and "Admin review summary", in English until translated.
+- User roles: a plugin can add a role such as teacher. You give it on the user's edit page, and the Users list can filter by role.
+- Each role is set to "Only the admin gives it", "Users ask, admin approves" or "Open to everyone" under Users → Settings → Roles.
+- Users ask for a role at sign-up or in My account → Your roles, with an optional note. You answer in Users → Requests or on the user's edit page, and the user gets an e-mail.
+- Role requests show in Needs your review, with an admin e-mail switch, "A user asks for a role", under Settings → General → Admin e-mail.
+- In a shop, users holding a role a plugin marks as allowed to post products can post products.
+- Two new e-mail templates, "Role request approved" and "Role request refused", in English until translated.
 
 ### Breaking
 - While Photos is Off, no save adds photos: not the admin, an import, a plugin or the REST API. Set Photos to Optional to keep adding them.
 - While Price is Off, a price from an import, a plugin or the REST API is not saved, except an admin's price for a product. Set Price to Optional to keep saving it.
 - In a shop, `osc_billing_currency()` returns the site currency, not the stored billing currency, so payment plugins that read it charge in the site currency.
+- In a shop, only admins, and role holders for products they posted as that role, can edit or delete a product or its photos. A seller who owned a product no longer can, on the site or over the REST API (`403 feature_disabled`).
 
 ### Changed
 - The top bar's Spam count now counts reported and keyword-hidden listings, as the bell does, not every listing marked as spam.
@@ -94,6 +101,12 @@ Older releases are archived in [ChangelogHistory.txt](ChangelogHistory.txt).
 - Theme catalogue: `index.json` and package files carry `parent_theme` (null when none).
 - `hook_email_admin_new_item`, `hook_email_admin_edited_item`, `hook_email_new_comment_admin` and `hook_email_admin_new_user` still fire for each item while their switch is on; core's own mail on them follows the Admin e-mail mode.
 - New job `review.summary` sends the hourly admin summary.
+- Register a role with `osc_register_user_role()` in the `register_user_roles` hook, check it with `osc_user_has_role()`, and set `posts_products`, `link`, `link_label` and `note_hint`. See [User roles](https://mindstellar.com/docs/developers/user-roles/).
+- Typed events `RoleRequested`, `RoleRequestDecided` and `UserRoleChanged`.
+- `Actor::postingAs($role)` lets server code post a product as a role holder in a shop; the product is saved disabled until the plugin calls `ListingService::enable()`.
+- Plugins add Needs your review kinds on the `admin_review_kinds` event and call `osc_review_changed()` when one changes. See [Needs your review](https://mindstellar.com/docs/developers/review-kinds/).
+- Themes with their own sign-up or profile pages include the role parts and style the `oe-role*` classes. See [Account pages](https://mindstellar.com/docs/developers/account-pages/).
+- Translators: the role screens and the two role e-mail templates are new strings.
 
 ## Shopclass 7.1.7
 

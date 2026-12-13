@@ -24,6 +24,8 @@ require_once __DIR__ . '/../../lib/seeds.php';
 require_once __DIR__ . '/../../lib/stops-at-redirect.php';
 require_once __DIR__ . '/../../lib/admin-shell.php';
 require_once __DIR__ . '/../../lib/page-in-chrome.php';
+require_once __DIR__ . '/../../lib/role-kit.php';
+require_once __DIR__ . '/../../lib/review-kit.php';
 
 use mindstellar\admin\ExposedSettings;
 
@@ -180,6 +182,41 @@ $api->save(array('comments_notify_admin' => false));
 pin('and writes it', '0', rm_pref($admin, 'notify_new_comment'));
 $api->save(array('comments_notify_admin' => true));
 pin('and writes it back', '1', rm_pref($admin, 'notify_new_comment'));
+
+harness_section('role requests and plugin kinds');
+// The screen is declared once per process, so each draw below starts from an empty registry.
+$redeclare = static function (): void {
+    $fresh = (new ReflectionClass(mindstellar\settings\SettingsPageRegistry::class))->newInstanceWithoutConstructor();
+    mindstellar\container\Container::root()->set(mindstellar\settings\SettingsPageRegistry::class, static fn () => $fresh);
+};
+$redeclare();
+role_kit_unload();
+review_kit_unload();
+$html = rm_drive('CAdminSettingsMain', '')['drawn'];
+check('with no role there is no role switch and no help line', !str_contains($html, 'notify_review_roles') && !str_contains($html, 'Role requests are answered'));
+role_kit_load();
+review_kit_load();
+$redeclare();
+$html = rm_drive('CAdminSettingsMain', '')['drawn'];
+check('with a role registered the switch shows, ticked', (bool) preg_match('/name="notify_review_roles"[^>]*value="1"[^>]*checked/', $html));
+check('with its help line', str_contains($html, 'A user asks for a role') && str_contains($html, 'Role requests are answered in Users'));
+check('the plugin kind has a switch, named with its source', str_contains($html, 'Kit thing') && str_contains($html, '(Kit plugin)'));
+$plugin = static function () use ($admin): ?string {
+    $row = $admin->query("SELECT s_value FROM " . DB_TABLE_PREFIX . "t_preference WHERE s_section = 'kit' AND s_name = 'notify_thing'")->fetch_row();
+
+    return $row === null ? null : (string) $row[0];
+};
+rm_drive('CAdminSettingsMain', 'update', array('notify_review_roles' => '1', 'review_mail_kit_thing' => '1') + $main);
+pin('the plugin kind\'s switch saves to the plugin\'s own preference', '1', $plugin());
+pin('and the role switch to the core one', '1', rm_pref($admin, 'notify_review_roles'));
+rm_drive('CAdminSettingsMain', 'update', array('notify_review_roles' => '1') + $main);
+pin('unticking the plugin switch stores 0', '0', $plugin());
+rm_drive('CAdminSettingsMain', 'update', array('review_mail_kit_other' => '1', 'notify_other' => '1') + $main);
+$nobody = $admin->query("SELECT COUNT(*) FROM " . DB_TABLE_PREFIX . "t_preference WHERE s_name IN ('review_mail_kit_other', 'notify_other')")->fetch_row();
+pin('a posted switch for a kind nobody registered stores nothing', 0, (int) $nobody[0]);
+role_kit_unload();
+review_kit_unload();
+$redeclare();
 
 harness_section('a moderator');
 test_sign_in_admin($modId, true);

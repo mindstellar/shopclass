@@ -123,6 +123,10 @@ msgid ""
 "endpoint on again in Settings, then API, if this was a mistake."
 msgstr ""
 
+#: oc-includes/classes/admin/review/ReviewMail.php
+msgid "%1$s asks for the role %2$s"
+msgstr ""
+
 #: oc-admin/themes/modern/settings/currencies.php
 msgid "%1$s cannot take %2$s."
 msgstr ""
@@ -754,6 +758,12 @@ msgid_plural "%d returns to answer"
 msgstr[0] ""
 msgstr[1] ""
 
+#: oc-includes/classes/admin/review/ReviewKinds.php
+msgid "%d role request waits"
+msgid_plural "%d role requests wait"
+msgstr[0] ""
+msgstr[1] ""
+
 #: oc-includes/classes/admin/SystemChecks.php
 msgid "%d s"
 msgstr ""
@@ -902,6 +912,10 @@ msgstr ""
 
 #: oc-includes/classes/market/Compatibility.php
 msgid "%s and newer"
+msgstr ""
+
+#: oc-admin/themes/modern/users/frm.php
+msgid "%s asked"
 msgstr ""
 
 #: oc-includes/osclass/helpers/hSettings.php
@@ -1772,6 +1786,10 @@ msgstr ""
 msgid "A statement in the backup failed."
 msgstr ""
 
+#: oc-includes/classes/admin/form/MainSettingsScreen.php
+msgid "A user asks for a role"
+msgstr ""
+
 #: oc-includes/classes/admin/form/SpamSettingsScreen.php
 msgid ""
 "A user with this many cannot save another until one is deleted. 0 means no "
@@ -1983,6 +2001,7 @@ msgstr ""
 #: oc-admin/themes/modern/settings/currencies.php
 #: oc-admin/themes/modern/settings/currency_form.php
 #: oc-admin/themes/modern/users/index.php
+#: oc-admin/themes/modern/users/requests.php
 msgid "Add"
 msgstr ""
 
@@ -2609,6 +2628,11 @@ msgstr ""
 msgid "All the plugins this theme needs are active."
 msgstr ""
 
+#: oc-admin/themes/modern/users/index.php
+#: oc-admin/themes/modern/users/requests.php
+msgid "All users"
+msgstr ""
+
 #: oc-includes/osclass/installer/data/fields-shop.php
 msgid "Allergens"
 msgstr ""
@@ -2807,6 +2831,10 @@ msgid ""
 "Another upgrade is already running. Wait for it to finish, then try again."
 msgstr ""
 
+#: oc-admin/themes/modern/users/requests.php
+msgid "Answer"
+msgstr ""
+
 #: oc-admin/themes/modern/billing/order.php
 msgid "Answer to the buyer"
 msgstr ""
@@ -2851,6 +2879,7 @@ msgid "Any region"
 msgstr ""
 
 #: oc-admin/themes/modern/users/index.php
+#: oc-admin/themes/modern/users/requests.php
 msgid "Any role"
 msgstr ""
 
@@ -2927,6 +2956,11 @@ msgstr ""
 #: oc-admin/themes/modern/items/index.php
 #: oc-admin/themes/modern/users/index.php
 msgid "Apply filters"
+msgstr ""
+
+#: oc-admin/themes/modern/users/frm.php
+#: oc-admin/themes/modern/users/requests.php
+msgid "Approve"
 msgstr ""
 
 #: oc-admin/themes/modern/tools/system-info/security.php
@@ -3051,6 +3085,7 @@ msgstr ""
 
 #: oc-admin/themes/modern/billing/order.php
 #: oc-admin/themes/modern/billing/returns.php
+#: oc-admin/themes/modern/users/requests.php
 msgid "Asked"
 msgstr ""
 
@@ -3060,6 +3095,14 @@ msgstr ""
 
 #: oc-admin/themes/modern/settings/api.php
 msgid "Asked again before an endpoint is added."
+msgstr ""
+
+#: oc-admin/themes/modern/users/requests.php
+msgid "Asks for"
+msgstr ""
+
+#: oc-admin/themes/modern/users/frm.php
+msgid "Asks for the role %s"
 msgstr ""
 
 #: oc-includes/classes/admin/form/ItemSettingsScreen.php
@@ -3875,6 +3918,7 @@ msgstr ""
 #: oc-admin/themes/modern/settings/locations/form.php
 #: oc-admin/themes/modern/settings/media.php
 #: oc-admin/themes/modern/tools/backup.php
+#: oc-admin/themes/modern/users/frm.php
 #: oc-includes/classes/admin/form/AdminAccountForm.php
 #: oc-includes/osclass/classes/controller/admin/CAdminItems.php
 #: oc-includes/osclass/classes/controller/admin/CAdminUsers.php
@@ -5513,6 +5557,10 @@ msgstr ""
 
 #: oc-includes/osclass/classes/form/LanguageForm.php
 msgid "Date format: this field is required"
+msgstr ""
+
+#: oc-includes/osclass/classes/EmailVariables.php
+msgid "Date from which the role can be asked for again"
 msgstr ""
 
 #: oc-includes/classes/billing/Receipts.php
@@ -8877,6 +8925,10 @@ msgstr ""
 msgid "Keep the answer to at most %d characters"
 msgstr ""
 
+#: oc-includes/classes/user/role/RoleService.php
+msgid "Keep the note to 500 characters."
+msgstr ""
+
 #: oc-includes/classes/billing/Returns.php
 msgid "Keep the note to at most %d characters"
 msgstr ""
@@ -8887,6 +8939,10 @@ msgstr ""
 
 #: oc-includes/classes/admin/form/MediaSettingsScreen.php
 msgid "Keep the photo at its full size."
+msgstr ""
+
+#: oc-includes/classes/user/role/RoleService.php
+msgid "Keep the reason to 500 characters."
 msgstr ""
 
 #: oc-includes/osclass/classes/form/CategoryForm.php
@@ -9348,11 +9404,19 @@ msgid "Link label"
 msgstr ""
 
 #: oc-includes/osclass/classes/EmailVariables.php
+msgid "Link to My account"
+msgstr ""
+
+#: oc-includes/osclass/classes/EmailVariables.php
 msgid "Link to pay for the listing"
 msgstr ""
 
 #: oc-includes/osclass/classes/EmailVariables.php
 msgid "Link to the item in the admin."
+msgstr ""
+
+#: oc-includes/osclass/classes/EmailVariables.php
+msgid "Link where a holder of the role starts"
 msgstr ""
 
 #: oc-includes/classes/admin/form/SpamSettingsScreen.php
@@ -10103,6 +10167,7 @@ msgid "Manage themes"
 msgstr ""
 
 #: oc-admin/themes/modern/users/index.php
+#: oc-admin/themes/modern/users/requests.php
 #: oc-includes/osclass/classes/AdminMenu.php
 msgid "Manage users"
 msgstr ""
@@ -10655,6 +10720,10 @@ msgid ""
 "target=\"_blank\" rel=\"noopener\">ISO 4217</a>"
 msgstr ""
 
+#: oc-includes/classes/core/mail/CoreEmails.php
+msgid "My account"
+msgstr ""
+
 #: oc-includes/osclass/classes/Breadcrumb.php
 msgid "My alerts"
 msgstr ""
@@ -10733,6 +10802,10 @@ msgstr ""
 
 #: oc-includes/osclass/classes/EmailVariables.php
 msgid "Name of the friend who wants send"
+msgstr ""
+
+#: oc-includes/osclass/classes/EmailVariables.php
+msgid "Name of the role"
 msgstr ""
 
 #: oc-admin/themes/modern/plugins/index.php
@@ -11353,6 +11426,11 @@ msgstr ""
 msgid "No more than the %s credits currently held."
 msgstr ""
 
+#: oc-admin/themes/modern/users/frm.php
+#: oc-admin/themes/modern/users/requests.php
+msgid "No note"
+msgstr ""
+
 #: oc-admin/themes/modern/languages/index.php
 msgid "No official languages available."
 msgstr ""
@@ -11473,6 +11551,10 @@ msgstr ""
 
 #: oc-admin/themes/modern/users/index.php
 msgid "No role"
+msgstr ""
+
+#: oc-admin/themes/modern/users/requests.php
+msgid "No role requests wait. New ones show here and in Needs your review."
 msgstr ""
 
 #: oc-includes/classes/admin/ui/PhotoGrid.php
@@ -11699,6 +11781,10 @@ msgstr ""
 
 #: oc-admin/themes/modern/media/index.php
 msgid "Not used in a page"
+msgstr ""
+
+#: oc-admin/themes/modern/users/requests.php
+msgid "Note"
 msgstr ""
 
 #: oc-includes/osclass/installer/data/categories-shop.php
@@ -12240,6 +12326,7 @@ msgstr ""
 
 #: oc-admin/themes/modern/appearance/menus.php
 #: oc-admin/themes/modern/billing/credits.php
+#: oc-includes/classes/user/role/UserRole.php
 msgid "Open"
 msgstr ""
 
@@ -13901,11 +13988,20 @@ msgstr ""
 msgid "Refund…"
 msgstr ""
 
+#: oc-admin/themes/modern/users/frm.php
+#: oc-admin/themes/modern/users/requests.php
+msgid "Refuse"
+msgstr ""
+
 #: oc-admin/themes/modern/fields/builtin_field.php
 msgid ""
 "Refuse a place typed by hand. Posters must pick their town or city from the "
 "suggestions, which the admin form has and themes that print the place field "
 "show."
+msgstr ""
+
+#: oc-admin/themes/modern/users/frm.php
+msgid "Refuse request"
 msgstr ""
 
 #: oc-admin/themes/modern/billing/order.php
@@ -14297,6 +14393,12 @@ msgstr ""
 msgid "Repository"
 msgstr ""
 
+#: oc-admin/themes/modern/users/frm.php
+#: oc-admin/themes/modern/users/index.php
+#: oc-admin/themes/modern/users/requests.php
+msgid "Requests"
+msgstr ""
+
 #: oc-includes/classes/admin/form/CommentSettingsScreen.php
 msgid "Require a CAPTCHA to post a comment"
 msgstr ""
@@ -14543,7 +14645,28 @@ msgid "Rideshare & Travel"
 msgstr ""
 
 #: oc-admin/themes/modern/users/index.php
+#: oc-admin/themes/modern/users/requests.php
 msgid "Role"
+msgstr ""
+
+#: oc-includes/classes/admin/review/ReviewKinds.php
+msgid "Role request"
+msgstr ""
+
+#: oc-includes/osclass/classes/EmailVariables.php
+msgid "Role request approved"
+msgstr ""
+
+#: oc-includes/osclass/classes/EmailVariables.php
+msgid "Role request refused"
+msgstr ""
+
+#: oc-admin/themes/modern/users/requests.php
+msgid "Role requests"
+msgstr ""
+
+#: oc-includes/classes/admin/form/MainSettingsScreen.php
+msgid "Role requests are answered in Users → Requests."
 msgstr ""
 
 #: oc-admin/themes/modern/users/frm.php
@@ -15165,6 +15288,7 @@ msgid "Select"
 msgstr ""
 
 #: oc-admin/themes/modern/settings/locations/list.php
+#: oc-admin/themes/modern/users/requests.php
 #: oc-includes/classes/admin/ui/Form.php
 #: oc-includes/osclass/classes/controller/admin/CAdminLanguages.php
 msgid "Select %s"
@@ -15211,6 +15335,7 @@ msgstr ""
 msgid "Select a region..."
 msgstr ""
 
+#: oc-admin/themes/modern/users/requests.php
 #: oc-includes/classes/admin/ui/Form.php
 msgid "Select all"
 msgstr ""
@@ -15571,6 +15696,7 @@ msgstr ""
 #: oc-admin/themes/modern/settings/storage.php
 #: oc-admin/themes/modern/users/ban.php
 #: oc-admin/themes/modern/users/index.php
+#: oc-admin/themes/modern/users/requests.php
 #: oc-includes/classes/admin/SystemChecks.php
 #: oc-includes/classes/admin/form/ItemSettingsScreen.php
 #: oc-includes/classes/admin/form/UserSettingsScreen.php
@@ -17785,6 +17911,14 @@ msgid ""
 "mode in Settings, General once the problem is fixed."
 msgstr ""
 
+#: oc-includes/osclass/classes/EmailVariables.php
+msgid "The site's answer to a refused request, empty when none was given"
+msgstr ""
+
+#: oc-includes/classes/core/mail/CoreEmails.php
+msgid "The site's answer:"
+msgstr ""
+
 #: oc-admin/themes/modern/settings/sitemap.php
 msgid ""
 "The sitemap index is served at %s and always reflects the current site "
@@ -18043,6 +18177,12 @@ msgstr ""
 #: oc-admin/themes/modern/categories/index.php
 msgid "They all match this one now."
 msgstr ""
+
+#: oc-admin/themes/modern/users/frm.php
+msgid "They can ask again after %1$d day, on %2$s."
+msgid_plural "They can ask again after %1$d days, on %2$s."
+msgstr[0] ""
+msgstr[1] ""
 
 #: oc-admin/themes/modern/categories/index.php
 msgid "They have no listings now. New listings get it from now on."
@@ -18437,6 +18577,10 @@ msgstr ""
 msgid "This return was refused"
 msgstr ""
 
+#: oc-includes/classes/user/role/RoleService.php
+msgid "This role cannot be asked for."
+msgstr ""
+
 #: oc-admin/themes/modern/appearance/customise.php
 msgid "This section has no settings."
 msgstr ""
@@ -18581,6 +18725,10 @@ msgstr ""
 msgid "Tick what to put back."
 msgstr ""
 
+#: oc-admin/themes/modern/users/frm.php
+msgid "Ticking %s here also approves the request."
+msgstr ""
+
 #: oc-includes/classes/admin/form/MediaSettingsScreen.php
 msgid "Tiled across the photo"
 msgstr ""
@@ -18704,6 +18852,10 @@ msgstr ""
 #: oc-includes/classes/admin/ajax/LocationAjax.php
 #: oc-includes/osclass/classes/controller/admin/settings/CAdminSettingsLocations.php
 msgid "Too many locations selected"
+msgstr ""
+
+#: oc-includes/classes/user/role/RoleService.php
+msgid "Too many role changes. Try again later."
 msgstr ""
 
 #: oc-admin/themes/modern/appearance/dependencies.php
@@ -19484,6 +19636,7 @@ msgstr ""
 #: oc-admin/themes/modern/media/index.php
 #: oc-admin/themes/modern/settings/api.php
 #: oc-admin/themes/modern/users/index.php
+#: oc-admin/themes/modern/users/requests.php
 #: oc-includes/classes/admin/LogView.php
 #: oc-includes/osclass/classes/datatables/ItemsDataTable.php
 #: oc-includes/osclass/classes/form/UserForm.php
@@ -19652,9 +19805,11 @@ msgstr ""
 #: oc-admin/themes/modern/users/ban_frm.php
 #: oc-admin/themes/modern/users/frm.php
 #: oc-admin/themes/modern/users/index.php
+#: oc-admin/themes/modern/users/requests.php
 #: oc-admin/themes/modern/users/settings.php
 #: oc-includes/classes/admin/SettingsSearch.php
 #: oc-includes/classes/admin/form/ApiSettingsScreen.php
+#: oc-includes/classes/admin/review/ReviewKinds.php
 #: oc-includes/osclass/classes/AdminMenu.php
 #: oc-includes/osclass/classes/controller/admin/CAdminMedia.php
 msgid "Users"
@@ -19697,6 +19852,12 @@ msgstr ""
 #: oc-includes/classes/admin/form/MainSettingsScreen.php
 msgid ""
 "Users sign up and post listings. Buyers contact the seller; there is no cart."
+msgstr ""
+
+#: oc-admin/themes/modern/users/requests.php
+msgid ""
+"Users who asked for a role. Approve to give it, or refuse with a reason they "
+"are shown."
 msgstr ""
 
 #: oc-admin/themes/modern/users/ban.php
@@ -20293,6 +20454,10 @@ msgstr ""
 msgid "Why hidden"
 msgstr ""
 
+#: oc-admin/themes/modern/users/frm.php
+msgid "Why not? %s sees this in the e-mail and in My account."
+msgstr ""
+
 #: oc-admin/themes/modern/appearance/widgets.php
 msgid "Widget %d"
 msgstr ""
@@ -20448,6 +20613,10 @@ msgstr ""
 msgid "You add the products. Buyers pay through a cart and checkout."
 msgstr ""
 
+#: oc-includes/classes/user/role/RoleService.php
+msgid "You already have this role."
+msgstr ""
+
 #: oc-admin/themes/modern/plugins/index.php
 msgid ""
 "You are about to delete the files of the plugin. Do you want to continue?"
@@ -20458,8 +20627,18 @@ msgid ""
 "You can also download the zip file and upload it under Plugins, Add plugin."
 msgstr ""
 
+#: oc-includes/classes/user/role/RoleService.php
+msgid "You can ask for this role again %d day after it was refused."
+msgid_plural "You can ask for this role again %d days after it was refused."
+msgstr[0] ""
+msgstr[1] ""
+
 #: oc-includes/osclass/installer/gui/install-target.php
 msgid "You can change all of this later in Settings."
+msgstr ""
+
+#: oc-includes/classes/user/role/RoleService.php
+msgid "You can only change your own roles."
 msgstr ""
 
 #: oc-admin/themes/modern/tools/locations.php
@@ -20474,6 +20653,11 @@ msgstr ""
 
 #: oc-includes/classes/admin/ajax/SystemAjax.php
 msgid "You don't have the necessary permissions"
+msgstr ""
+
+#: oc-includes/classes/user/role/RoleService.php
+msgid ""
+"You have already asked for this role. You will get an e-mail with the answer."
 msgstr ""
 
 #: oc-admin/themes/modern/pages/frm.php
@@ -20714,6 +20898,10 @@ msgstr ""
 
 #: oc-includes/classes/core/mail/CoreEmails.php
 msgid "Your return for order {ORDER_NUMBER} was refused"
+msgstr ""
+
+#: oc-includes/classes/user/role/RoleService.php
+msgid "Your roles changed meanwhile. Reload the page and try again."
 msgstr ""
 
 #: oc-admin/themes/modern/appearance/menus.php

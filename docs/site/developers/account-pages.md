@@ -121,6 +121,17 @@ you override. A bare `.oe-list-item {}` loses to core's `.oe-page .oe-list-item 
 | `.oe-input` | a control core renders itself | absent on controls `UserForm` renders (see below) |
 | `.oe-hint` | help text under a field | bound with `aria-describedby` |
 | `.oe-field-error` | why a field was refused | also carries `.oe-hint`; the control has `aria-invalid` |
+| `.oe-role-pick` | the sign-up form's "I am signing up as" choice | a `<fieldset>` of `.oe-role-choice` labels; drawn only when a role can be asked for or taken at sign-up |
+| `.oe-role-choice` | one choice in `.oe-role-pick` | a `<label>` holding the `signup_role` radio, a `<b>` name and a `<small>` line |
+| `.oe-role-ok` | the "You can start right away." line of a role open to take | a `<p>` with `data-role-ok` set to the role id |
+| `.oe-role-more` | the optional note box of a role request | printed by `gui/account/parts/role-note.php`; holds a label, a textarea, a hint with a counter and a one-line note |
+| `.oe-roles` | the "Your roles" block on the profile page | printed by `gui/account/parts/roles.php`; an `<h2>`, a line and one `.oe-role-list` |
+| `.oe-role-list` | the roles in that block | a `<ul>` of `.oe-role-item` |
+| `.oe-role-item` | one role | an `<h3>` with the label, the role's about line, then its actions |
+| `.oe-role-state` | the user's state of a role, inside the `<h3>` | also carries `held`, `asked` or `refused` |
+| `.oe-role-act` | a role's buttons and its "Asked on" line | small POST forms; a link for a held role |
+| `.oe-role-ask` | the Ask button and the note box it opens | a `<details>`; its `<form>` holds an `.oe-role-more` |
+| `.oe-role-reason` | the site's answer to a refused request, or the user's note | a `<p>` with a `<b>` heading line |
 | `.oe-profile-head` | the top of a public profile | holds the `.oe-avatar`, an `.oe-meta` line, and the owner's Edit button |
 | `.oe-dialog-close` | a dialog's close button | carries `data-osc-dialog-close` |
 | `.oe-contact-open` | the profile head's Message button | a link to `#oe-contact-dialog` |
@@ -271,6 +282,31 @@ osc_add_hook('account_page_before', function ($page) {
 ```
 
 `account_page_after` is the same, at the foot of the column.
+
+## Roles on the sign-up and profile pages
+
+While a plugin registers a role that users can ask for or take (see [user roles](/docs/developers/user-roles/)),
+core's two pages draw the role parts:
+
+- **Sign-up** adds an "I am signing up as" fieldset (`.oe-role-pick`) after the password fields. It posts
+  `signup_role` (`member` or a role id) and, for a role in "ask" mode, `signup_role_note`. Each "ask" role gets an
+  optional note box printed by `gui/account/parts/role-note.php`; an "open" role gets a line "You can start right
+  away." The script `role-note.js` only counts characters and shows the box of the picked role; with no script every
+  box shows and posts, and the server uses the one for the picked role.
+- **Profile** adds the "Your roles" block (`gui/account/parts/roles.php`) before the profile form. Each action is
+  a small POST form to `page=user` with the `role_ask_post`, `role_cancel_post` or `role_take_post` action and the
+  role id, checked for CSRF like the other account forms. The user is always the signed-in one.
+
+A theme that draws its own `user-profile.php` includes `parts/roles.php` where the block should go; it prints
+nothing when the site offers no role. A theme with its own `user-register.php` copies the whole role block of
+`gui/account/user-register-content.php`, PHP included, not only its CSS. It draws the roles
+`RolePolicy::forSignUp()` returns; the server drops any other `signup_role`. Each "ask" role includes
+`parts/role-note.php`, with `$roleNote` set first (see the comment at the top of the file). Without these parts the
+"ask" and "open" modes do nothing on that theme. Style the classes in the table above; core adds no wording about
+what a role is for.
+
+A theme that prints a kept sign-up value itself, such as `Session::_getForm('user_s_name')`, passes it through
+`osc_esc_html()`: the kept text is stored as typed.
 
 ## The profile form
 

@@ -250,9 +250,9 @@ Every name core fires, with where it is fired and what it passes.
 
 <!-- generated:hooks -->
 
-Core fires 689 names. Generated from the source; do not edit by hand.
+Core fires 698 names. Generated from the source; do not edit by hand.
 
-### Admin (82)
+### Admin (83)
 
 | Name | Kind | Arguments | Fired at |
 |---|---|---|---|
@@ -297,6 +297,7 @@ Core fires 689 names. Generated from the source; do not edit by hand.
 | `admin_payment_test_modes` | event | `PaymentTestModes` | `oc-includes/classes/billing/event/PaymentTestModes.php` |
 | `admin_post` | action | none | `oc-includes/osclass/classes/controller/admin/CAdminPlugins.php` |
 | `admin_profile_form` | action | `__get` | `oc-includes/classes/admin/form/AdminAccountForm.php` |
+| `admin_review_kinds` | event | `ReviewKindsCollecting` | `oc-includes/classes/admin/review/event/ReviewKindsCollecting.php` |
 | `admin_rules_table` | action | `$dummy` | `oc-includes/osclass/classes/datatables/BanRulesDataTable.php` |
 | `admin_scripts_loaded` | action | none | `oc-includes/osclass/helpers/hTheme.php` |
 | `admin_signout_all_after` | action | `$adminId` | `oc-includes/classes/user/auth/SignOut.php` |
@@ -368,7 +369,7 @@ Core fires 689 names. Generated from the source; do not edit by hand.
 | `edit_comment` | action | `$id` | `oc-includes/classes/listing/moderation/CommentModeration.php` |
 | `enable_comment` | action | `$id` | `oc-includes/classes/listing/moderation/CommentModeration.php` |
 
-### Email (170)
+### Email (178)
 
 | Name | Kind | Arguments | Fired at |
 |---|---|---|---|
@@ -502,6 +503,14 @@ Core fires 689 names. Generated from the source; do not edit by hand.
 | `email_return_requested_description_after` | event | `MailComposing` | `oc-includes/classes/core/mail/event/MailComposing.php` |
 | `email_return_requested_title` | event | `MailComposing` | `oc-includes/classes/core/mail/event/MailComposing.php` |
 | `email_return_requested_title_after` | event | `MailComposing` | `oc-includes/classes/core/mail/event/MailComposing.php` |
+| `email_role_approved_description` | event | `MailComposing` | `oc-includes/classes/core/mail/event/MailComposing.php` |
+| `email_role_approved_description_after` | event | `MailComposing` | `oc-includes/classes/core/mail/event/MailComposing.php` |
+| `email_role_approved_title` | event | `MailComposing` | `oc-includes/classes/core/mail/event/MailComposing.php` |
+| `email_role_approved_title_after` | event | `MailComposing` | `oc-includes/classes/core/mail/event/MailComposing.php` |
+| `email_role_refused_description` | event | `MailComposing` | `oc-includes/classes/core/mail/event/MailComposing.php` |
+| `email_role_refused_description_after` | event | `MailComposing` | `oc-includes/classes/core/mail/event/MailComposing.php` |
+| `email_role_refused_title` | event | `MailComposing` | `oc-includes/classes/core/mail/event/MailComposing.php` |
+| `email_role_refused_title_after` | event | `MailComposing` | `oc-includes/classes/core/mail/event/MailComposing.php` |
 | `email_send_friend_description` | filter | `s_text, $aItem` | `oc-includes/classes/core/mail/CoreEmails.php` |
 | `email_send_friend_description_after` | filter | `mail_beauty, $aItem` | `oc-includes/classes/core/mail/CoreEmails.php` |
 | `email_send_friend_title` | filter | `s_title, $aItem` | `oc-includes/classes/core/mail/CoreEmails.php` |

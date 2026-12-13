@@ -46,6 +46,7 @@ $profileInfoField = static function (string $code, string $label) use ($profileU
     <div class="oe-account-main">
         <?php osc_show_flash_message(); ?>
         <?php osc_run_hook('account_page_before', 'user-profile'); ?>
+        <?php require __DIR__ . '/parts/roles.php'; ?>
 
         <form action="<?php echo osc_esc_html(osc_base_url(true)); ?>" method="post"
               enctype="multipart/form-data">

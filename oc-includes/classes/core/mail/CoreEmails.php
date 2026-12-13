@@ -2515,6 +2515,102 @@ final class CoreEmails
     }
 
     /**
+     * Tell a user an admin approved their role request.
+     *
+     * @param array<string,mixed> $user User row; s_name and s_email are read
+     * @param string              $label The role's name
+     * @param string              $url   Where a holder starts; '' for My account
+     * @param string              $link  Text of that link; used with $url
+     * @param string|null         $locale The language of the mail; the current one when null
+     *
+     * @return bool false when the mailer refused it
+     */
+    public static function roleApproved(array $user, string $label, string $url, string $link, ?string $locale = null): bool
+    {
+        $content = self::template('email_role_approved', $locale);
+
+        return self::instance()->mailRole('role_approved', $content, $user, array(
+            '{ROLE}'      => $label,
+            '{ROLE_LINK}' => self::roleLink($url, $link, self::coreIn($content['locale'] ?? '')),
+        ));
+    }
+
+    /**
+     * Tell a user an admin refused their role request.
+     *
+     * @param array<string,mixed> $user   User row; s_name and s_email are read
+     * @param string              $label  The role's name
+     * @param string              $reason The admin's reason; '' when none was given
+     * @param string              $again  The date they may ask again, already formatted
+     * @param string|null         $locale The language of the mail; the current one when null
+     *
+     * @return bool false when the mailer refused it
+     */
+    public static function roleRefused(array $user, string $label, string $reason, string $again, ?string $locale = null): bool
+    {
+        $content = self::template('email_role_refused', $locale);
+        $domain  = self::coreIn($content['locale'] ?? '');
+        $answer  = '';
+        if ($reason !== '') {
+            $answer = '<p>' . osc_esc_html(__('The site\'s answer:', $domain)) . '</p>'
+                . '<p style="margin:0 0 14px;padding:12px 14px;background:#f4f5f7;border-left:3px solid #c22826;border-radius:4px;">'
+                . nl2br(osc_esc_html($reason)) . '</p>';
+        }
+
+        return self::instance()->mailRole('role_refused', $content, $user, array(
+            '{ROLE}'           => $label,
+            '{ROLE_ANSWER}'    => $answer,
+            '{ASK_AGAIN_DATE}' => osc_esc_html($again),
+            '{ACCOUNT_LINK}'   => self::roleLink('', '', $domain),
+        ));
+    }
+
+    private static function roleLink(string $url, string $label, string $domain): string
+    {
+        if ($url === '') {
+            $url   = osc_user_dashboard_url();
+            $label = __('My account', $domain);
+        }
+
+        return '<a href="' . osc_esc_html($url) . '">' . osc_esc_html($label) . '</a>';
+    }
+
+    /**
+     * The gettext domain with core's strings in the mail's language, for words a mail adds to its template.
+     */
+    private static function coreIn(string $locale): string
+    {
+        static $loaded = array();
+        if (preg_match('/^[a-z]{2,3}_[A-Z]{2}$/', $locale) !== 1) {
+            return 'core';
+        }
+        $domain = 'mail_' . $locale;
+        $loaded[$domain] ??= \Translation::getInstance()->_load(osc_translations_path() . $locale . '/core.mo', $domain);
+
+        return $domain;
+    }
+
+    /**
+     * @param array{s_title:string,s_text:string,locale:string}|null $content
+     * @param array<string,mixed>                                    $user
+     * @param array<string,string>                                   $extra   Placeholders; {ROLE} is plain text, the rest is HTML already escaped
+     */
+    private function mailRole(string $kind, ?array $content, array $user, array $extra): bool
+    {
+        $to = (string) ($user['s_email'] ?? '');
+        if ($to === '' || null === $content) {
+            return true;
+        }
+        $name = (string) ($user['s_name'] ?? '');
+        [$words, $htmlWords] = self::words(
+            array('{USER_NAME}' => $name !== '' ? $name : $to) + $extra,
+            array('{USER_NAME}', '{ROLE}')
+        );
+
+        return $this->deliver(new MailComposing($kind, $to, $name, $content['s_title'], $content['s_text'], $words, $htmlWords, null, null, null, array($user), $content['locale']));
+    }
+
+    /**
      * Tell the admins one thing waits for them. The note's text comes from a visitor and is escaped here.
      *
      * @param string                        $label What waits, such as "Reported listing"

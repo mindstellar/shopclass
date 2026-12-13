@@ -30,6 +30,8 @@ mkdir($dfRoot . 'photos');
 mkdir($dfRoot . 'avatars');
 
 $admin = api_admin_boot('osc_models_delete_files_commit');
+// A shop's owner deletes and edits no listing from the public side.
+scratchdb_pin_site_mode($admin, 'classifieds');
 
 use mindstellar\auth\Actor;
 use mindstellar\database\Db;

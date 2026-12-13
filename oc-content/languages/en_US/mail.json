@@ -156,6 +156,18 @@
             "s_internal_name": "email_admin_review_summary",
             "s_title": "{WEB_TITLE} - Waiting for your review: {REVIEW_COUNT}",
             "s_description": "<p>Dear {WEB_TITLE} admin,<\/p><p>New since the last summary:<\/p>{REVIEW_LIST}<p>Waiting for you now:<\/p>{REVIEW_COUNTS}<p>Regards,<\/p><p>{WEB_LINK}<\/p>"
+        },
+        {
+            "fk_i_page_id": 28,
+            "s_internal_name": "email_role_approved",
+            "s_title": "{WEB_TITLE} - Your request was approved",
+            "s_description": "<p>Hi {USER_NAME},<\/p><p>Your request to be a <b>{ROLE}<\/b> on {WEB_TITLE} was approved.<\/p><p>You can start now: {ROLE_LINK}<\/p><p>Regards,<\/p><p>{WEB_LINK}<\/p>"
+        },
+        {
+            "fk_i_page_id": 29,
+            "s_internal_name": "email_role_refused",
+            "s_title": "{WEB_TITLE} - Your request was not approved",
+            "s_description": "<p>Hi {USER_NAME},<\/p><p>Your request to be a <b>{ROLE}<\/b> on {WEB_TITLE} was not approved.<\/p>{ROLE_ANSWER}<p>You can ask again from {ASK_AGAIN_DATE} in {ACCOUNT_LINK}.<\/p><p>Regards,<\/p><p>{WEB_LINK}<\/p>"
         }
     ]
 }

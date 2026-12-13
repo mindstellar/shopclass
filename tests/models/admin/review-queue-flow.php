@@ -224,7 +224,23 @@ $other  = $post($boss, 'Green estate');
 $held   = $step('a held post', 'listing.held', 1, static fn (): int => $memberPost('Red coupe'));
 osc_set_preference('moderate_admin_post', '0', 'osclass', 'BOOLEAN');
 osc_reset_preferences();
-$step('a held edit', 'listing.held', 2, static fn () => $service->update(ListingInput::fromArray(['id' => (string) $live, 'title' => ['en_US' => 'Blue sedan, new tyres']] + $form('Blue sedan, new tyres'), $member, false), $member));
+/** The owner's edit; a shop refuses it, so the edit runs as on a classifieds site. */
+$ownerEdit = static function (int $id, string $title) use ($service, $form, $member, $shop) {
+    $mode = osc_site_mode();
+    if ($shop) {
+        osc_set_preference('site_mode', 'classifieds');
+        osc_reset_preferences();
+    }
+    try {
+        return $service->update(ListingInput::fromArray(['id' => (string) $id, 'title' => ['en_US' => $title]] + $form($title), $member, false), $member);
+    } finally {
+        if ($shop) {
+            osc_set_preference('site_mode', $mode);
+            osc_reset_preferences();
+        }
+    }
+};
+$step('a held edit', 'listing.held', 2, static fn () => $ownerEdit($live, 'Blue sedan, new tyres'));
 $flagged = $step('a keyword hit', 'listing.flagged', 1, static fn (): int => $memberPost('Casino night'));
 $step('a first report', 'listing.reported', 1, static fn () => $service->mark($other, 'spam'));
 $comment = $step('a held comment', 'comment.pending', 1, static fn (): int => (new CommentService())->post($other, ['author_name' => 'Ann', 'author_email' => 'a@example.test', 'title' => 'Hi', 'body' => 'Nice'], Actor::visitor())->id());
@@ -323,7 +339,6 @@ $approvedTo = static function (): array {
 
     return array_values($to);
 };
-$ownerEdit = static fn (int $id, string $title) => $service->update(ListingInput::fromArray(['id' => (string) $id, 'title' => ['en_US' => $title]] + $form($title), $member, false), $member);
 osc_set_preference('notify_item_approved', '1', 'osclass', 'BOOLEAN');
 osc_reset_preferences();
 $wagon = seed_item($admin, $cat, $seller, 'White wagon');

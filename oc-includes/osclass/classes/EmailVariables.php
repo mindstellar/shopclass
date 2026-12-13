@@ -63,6 +63,8 @@ class EmailVariables
             'email_warn_expiration'                   => __('Listing about to expire'),
             'email_listing_unpaid_reminder'           => __('Unpaid listing reminder'),
             'email_item_approved'                     => __('Listing approved'),
+            'email_role_approved'                     => __('Role request approved'),
+            'email_role_refused'                      => __('Role request refused'),
             'alert_email_hourly'                      => __('Search alert, hourly'),
             'alert_email_daily'                       => __('Search alert, daily'),
             'alert_email_weekly'                      => __('Search alert, weekly'),
@@ -144,6 +146,11 @@ class EmailVariables
             '{REVIEW_LIST}'                    => __('List of items new since the last summary'),
             '{REVIEW_COUNTS}'                  => __('List of what waits for you now, with links'),
             '{REVIEW_COUNT}'                   => __('Number of items listed'),
+            '{ROLE}'                           => __('Name of the role'),
+            '{ROLE_LINK}'                      => __('Link where a holder of the role starts'),
+            '{ROLE_ANSWER}'                    => __('The site\'s answer to a refused request, empty when none was given'),
+            '{ASK_AGAIN_DATE}'                 => __('Date from which the role can be asked for again'),
+            '{ACCOUNT_LINK}'                   => __('Link to My account'),
             '{COMMENT_AUTHOR}'                 => __('Comment author name'),
             '{COMMENT_EMAIL}'                  => __('Comment author email'),
             '{COMMENT_TITLE}'                  => __('Comment title'),
@@ -449,6 +456,18 @@ class EmailVariables
                 '{ITEM_ID}',
                 '{ITEM_URL}',
                 '{ITEM_LINK}'
+            ),
+            'email_role_approved'                     => array(
+                '{USER_NAME}',
+                '{ROLE}',
+                '{ROLE_LINK}'
+            ),
+            'email_role_refused'                      => array(
+                '{USER_NAME}',
+                '{ROLE}',
+                '{ROLE_ANSWER}',
+                '{ASK_AGAIN_DATE}',
+                '{ACCOUNT_LINK}'
             ),
             'email_admin_review_item'                 => array(
                 '{REVIEW_KIND}',

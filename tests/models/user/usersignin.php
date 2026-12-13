@@ -325,7 +325,7 @@ $admin->query("UPDATE {$p}t_user SET b_enabled = 1 WHERE pk_i_id = $uma");
 scratchdb_forget_cache();
 osc_remove_hook('hook_email_user_forgot_password', $resetListen);
 \mindstellar\user\AccountInput::keepSignUp(['s_name' => ' Uma <b>', 's_username' => 'Uma Two', 's_email' => ' uma@example.test ', 's_phone_land' => '', 's_phone_mobile' => '555 0100', 's_password' => 'secret']);
-pin('a refused sign-up keeps the form, escaped and trimmed as before, and never the password', [' Uma &lt;b&gt;', 'uma@example.test', ''], [
+pin('a refused sign-up keeps the form as plain text (the form escapes it), and never the password', [' Uma <b>', 'uma@example.test', ''], [
     Session::getInstance()->_getForm('user_s_name'), Session::getInstance()->_getForm('user_s_email'), Session::getInstance()->_getForm('s_password'),
 ]);
 Session::getInstance()->_clearVariables();

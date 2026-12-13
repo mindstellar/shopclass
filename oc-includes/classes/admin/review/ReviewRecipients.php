@@ -19,6 +19,9 @@ use mindstellar\admin\ModeratorAccess;
  */
 final class ReviewRecipients
 {
+    /** A page no moderator can open, for a kind only full admins are told about. */
+    public const ADMINS_ONLY = '(administrators)';
+
     /**
      * Every administrator, and the moderators who can open $page.
      *

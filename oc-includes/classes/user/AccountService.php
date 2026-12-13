@@ -18,6 +18,7 @@ namespace mindstellar\user;
 use mindstellar\auth\Actor;
 use mindstellar\auth\Reauth;
 use mindstellar\auth\SignOut;
+use mindstellar\container\Container;
 use mindstellar\database\Db;
 use mindstellar\exception\BlockedException;
 use mindstellar\exception\ConflictException;
@@ -29,6 +30,7 @@ use mindstellar\location\LocationService;
 use mindstellar\moderation\StatusFlags;
 use mindstellar\security\ActionToken;
 use mindstellar\security\RateLimit;
+use mindstellar\user\role\RoleService;
 use mindstellar\utility\DeferredMail;
 use mindstellar\utility\Sanitize;
 
@@ -85,15 +87,17 @@ final class AccountService
     private \User $users;
     private Sanitize $sanitize;
     private ?ListingService $listings;
+    private ?RoleService $roles;
 
     /**
      * Each collaborator defaults to the one the site uses; tests pass their own.
      */
-    public function __construct(?\User $users = null, ?Sanitize $sanitize = null, ?ListingService $listings = null)
+    public function __construct(?\User $users = null, ?Sanitize $sanitize = null, ?ListingService $listings = null, ?RoleService $roles = null)
     {
         $this->users    = $users ?? \User::getInstance();
         $this->sanitize = $sanitize ?? new Sanitize();
         $this->listings = $listings;
+        $this->roles    = $roles;
     }
 
     /**
@@ -102,7 +106,8 @@ final class AccountService
      * sign-ups switched on, fires `before_user_register`, and is refused for a banned e-mail
      * or address. Fires `register_email_taken`, the `user_add_flash_error` filter and
      * `user_register_failed` on a refusal; otherwise `pre_user_post`, the new-user e-mail
-     * hooks and `user_register_completed`.
+     * hooks and `user_register_completed`. A visitor's form may pick a role in "ask" or "open"
+     * mode (`signup_role`, `signup_role_note`), written with the account.
      *
      * @param array<string,mixed> $form
      * @param bool                $captchaPassed false when the form's captcha was not solved
@@ -114,7 +119,8 @@ final class AccountService
      * @param (callable():void)|null $accepted called once the form passed every check, before anything is made;
      *                                           it may throw to refuse, for a taken e-mail too
      *
-     * @return array{id:int,active:bool} active is false while the activation link waits
+     * @return array{id:int,active:bool,role:?string} active is false while the activation link waits; role is the
+     *         mode ("ask" or "open") of the role picked on the form, or null
      * @throws InvalidException with the form's messages, one per line
      * @throws ForbiddenException DISABLED when sign-ups are off, BANNED for a ban rule
      */
@@ -135,7 +141,7 @@ final class AccountService
      *
      * @param array<string,mixed> $form as for register(), without the passwords
      *
-     * @return array{id:int,active:bool} active is always true
+     * @return array{id:int,active:bool,role:?string} active is always true; role is always null
      * @throws InvalidException with the form's messages, one per line
      * @throws ForbiddenException DISABLED when sign-ups are off, BANNED for a ban rule
      */
@@ -156,7 +162,7 @@ final class AccountService
      *
      * @param array<string,mixed> $form
      *
-     * @return array{id:int,active:bool}
+     * @return array{id:int,active:bool,role:?string}
      */
     private function create(array $form, Actor $actor, bool $captchaPassed, bool $hideTaken, ?callable $accepted, bool $verified): array
     {
@@ -202,6 +208,14 @@ final class AccountService
             $flash  .= $tooLong;
             $codes[] = 11;
         }
+        $signUpRole = null;
+        if (!$admin && !$verified) {
+            try {
+                $signUpRole = $this->roles()->validateSignUp(self::formText($form, 'signup_role'), self::formText($form, 'signup_role_note'));
+            } catch (InvalidException $e) {
+                $refuse((string) ($e->errors()[0]['message'] ?? $e->getMessage()), 14);
+            }
+        }
         $taken = false;
         if ($this->users->findByEmail($input['s_email']) != false) {
             osc_run_hook('register_email_taken', $input['s_email']);
@@ -240,7 +254,7 @@ final class AccountService
             }
             osc_run_hook('user_register_failed', [3]);
 
-            return ['id' => 0, 'active' => !osc_user_validation_enabled()];
+            return ['id' => 0, 'active' => !osc_user_validation_enabled(), 'role' => $signUpRole['mode'] ?? null];
         }
 
         osc_run_hook('pre_user_post');
@@ -256,7 +270,7 @@ final class AccountService
             // A hidden sign-up sends from the queue, so a new e-mail answers as fast as a taken one.
             $send = $hidden ? [SignUpMail::class, 'queue'] : null;
 
-            return DeferredMail::transaction(function () use ($input, $info, $username, $activation, $admin, $actor, $hidden, $verified, &$failed): array {
+            return DeferredMail::transaction(function () use ($input, $info, $username, $activation, $admin, $actor, $hidden, $verified, $signUpRole, &$failed): array {
                 $userId = (int) $this->users->insertGetId($input);
                 if ($userId <= 0) {
                     trigger_error('User insert produced no row; registration aborted.', E_USER_WARNING);
@@ -305,15 +319,29 @@ final class AccountService
                         osc_run_hook('validate_user', $user);
                     }
                 }
+                if ($signUpRole !== null) {
+                    $this->roles()->atSignUp($userId, $signUpRole['id'], (string) $signUpRole['note']);
+                }
                 osc_run_hook('user_register_completed', $userId);
 
-                return ['id' => $userId, 'active' => $active];
+                return ['id' => $userId, 'active' => $active, 'role' => $signUpRole['mode'] ?? null];
             }, $send);
         } catch (InvalidException $e) {
             osc_run_hook('user_register_failed', [$failed]);
 
             throw $e;
         }
+    }
+
+    /** @param array<string,mixed> $form */
+    private static function formText(array $form, string $key): string
+    {
+        return is_string($form[$key] ?? null) ? $form[$key] : '';
+    }
+
+    private function roles(): RoleService
+    {
+        return $this->roles ??= Container::root()->get(RoleService::class);
     }
 
     /**
@@ -750,6 +778,7 @@ final class AccountService
                 $this->eachListing($userId, 'enable');
             }
             $this->claimGuestListings($userId);
+            $this->roles()->accountActive($userId);
             osc_run_hook('activate_user', $user);
 
             return true;
@@ -787,6 +816,7 @@ final class AccountService
                 return false;
             }
             $this->claimGuestListings($userId);
+            $this->roles()->accountActive($userId);
 
             return true;
         });

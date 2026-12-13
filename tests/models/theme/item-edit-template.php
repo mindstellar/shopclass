@@ -35,6 +35,8 @@ final class ItemEditPage extends CWebItem
 }
 
 $admin = scratchdb_session('osc_models_item_edit_template');
+// A shop's public form edits no listing.
+scratchdb_pin_site_mode($admin, 'classifieds');
 seed_locale($admin);
 seed_country($admin);
 seed_currency($admin);

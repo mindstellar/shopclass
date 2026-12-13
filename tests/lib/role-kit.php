@@ -9,14 +9,16 @@
  */
 
 /**
- * For tests that need user roles: role_kit_load() registers `teacher` (public, plugin
- * "LMS") and `employer` (not public, plugin "Jobs") through the real hook, role_kit_unload() is the plugins
- * being off. Both start the registry afresh. Load it after boot.php.
+ * For tests that need user roles: role_kit_load() registers `teacher` (public, plugin "LMS", posts products,
+ * with a link and a note hint) and `employer` (not public, plugin "Jobs") through the real hook,
+ * role_kit_unload() is the plugins being off. Both start the registry afresh. role_kit_mode() sets how users
+ * get a role. Load it after boot.php.
  */
 
 use mindstellar\boot\CoreServices;
 use mindstellar\container\Container;
 use mindstellar\event\DispatcherInterface;
+use mindstellar\user\role\RoleSettings;
 use mindstellar\user\role\UserRoles;
 
 /**
@@ -32,6 +34,10 @@ function role_kit_callback(): Closure
             'about'          => fn () => 'Post and sell your own courses.',
             'plugin'         => 'LMS',
             'public'         => true,
+            'posts_products' => true,
+            'link'           => fn () => 'https://example.test/teach',
+            'link_label'     => 'Go to Teaching',
+            'note_hint'      => 'What you teach and for how long.',
         ));
         osc_register_user_role('employer', array(
             'label'  => fn () => 'Employer',
@@ -68,4 +74,12 @@ function role_kit_unload(): UserRoles
     osc_remove_hook(UserRoles::HOOK, role_kit_callback());
 
     return role_kit_reset();
+}
+
+/**
+ * Set how users get a role: RoleSettings::ADMIN, ASK or OPEN.
+ */
+function role_kit_mode(string $roleId, string $mode): void
+{
+    osc_set_preference('mode_' . $roleId, $mode, RoleSettings::SECTION, 'STRING');
 }

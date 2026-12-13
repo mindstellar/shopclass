@@ -51,6 +51,8 @@ require_once __DIR__ . '/../../lib/seeds.php';
 require_once __DIR__ . '/../../lib/stops-at-redirect.php';
 require_once __DIR__ . '/../../lib/admin-shell.php';
 require_once __DIR__ . '/../../lib/page-in-chrome.php';
+require_once __DIR__ . '/../../lib/role-kit.php';
+require_once __DIR__ . '/../../lib/review-kit.php';
 
 use mindstellar\admin\form\AdvancedSettingsScreen;
 use mindstellar\admin\form\CommentSettingsScreen;
@@ -356,6 +358,25 @@ pin(
     ),
     keymap(MainSettingsScreen::register())
 );
+// The screen is declared once per process, so the next two draws start from an empty registry.
+$freshRegistry = static function (): void {
+    $fresh = (new ReflectionClass(SettingsPageRegistry::class))->newInstanceWithoutConstructor();
+    mindstellar\container\Container::root()->set(SettingsPageRegistry::class, static fn () => $fresh);
+};
+$freshRegistry();
+role_kit_load();
+review_kit_load();
+pin(
+    'with a role and a plugin review kind the screen gains the role switch and the plugin\'s, which is saved after the form',
+    array(
+        'notify_review_roles'     => 'osclass/notify_review_roles',
+        'review_mail_kit_thing'   => '(not stored)',
+    ),
+    array_intersect_key(keymap(MainSettingsScreen::register()), array_flip(array('notify_review_roles', 'review_mail_kit_thing')))
+);
+role_kit_unload();
+review_kit_unload();
+$freshRegistry();
 pin(
     'the money form on the Currencies screen',
     array('currency' => 'osclass/currency') + (osc_is_shop_mode() ? array() : array('billing_currency' => 'osclass/billing_currency')),

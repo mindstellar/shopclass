@@ -567,8 +567,8 @@ final class ListingInput
             $aItem['catId'] = 0;
         }
 
-        // Only an admin sells a listing; for anyone else the member is ignored.
-        $product = $admin ? self::product($form['product'] ?? null, $decimals, $formUnit) : null;
+        // Only an admin, or server code posting as a role, sells a listing; ListingService decides what a role keeps.
+        $product = $admin || $actor->postingRole() !== null ? self::product($form['product'] ?? null, $decimals, $formUnit) : null;
         if ($product !== null) {
             $aItem['product'] = $product;
         }

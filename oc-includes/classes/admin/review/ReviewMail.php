@@ -12,10 +12,14 @@ declare(strict_types=1);
 
 namespace mindstellar\admin\review;
 
+use mindstellar\container\Container;
 use mindstellar\job\JobQueue;
 use mindstellar\mail\CoreEmails;
 use mindstellar\model\KeyValue;
 use mindstellar\security\RateLimit;
+use mindstellar\user\role\event\RoleRequested;
+use mindstellar\user\role\UserRoles;
+use mindstellar\user\UserStore;
 use mindstellar\utility\Clock;
 use mindstellar\utility\SystemClock;
 
@@ -86,7 +90,53 @@ final class ReviewMail
     /** The admin page a kind is dealt on, as ModeratorAccess::pages() names it. */
     public static function page(string $kind): string
     {
-        return self::KINDS[$kind]['page'] ?? '';
+        return self::spec($kind)['page'] ?? '';
+    }
+
+    /** Whether only full admins get the kind's mails. */
+    public static function adminsOnly(string $kind): bool
+    {
+        return self::spec($kind)['adminsOnly'] ?? false;
+    }
+
+    /**
+     * A user asked for a role: mail the admins "name asks for the role". The note stays out of the mail.
+     */
+    public static function onRoleRequested(RoleRequested $event): void
+    {
+        self::getInstance()->notifyGeneric('role.request', crc32($event->userId() . ':' . $event->roleId()), static function () use ($event): array {
+            $user = UserStore::find($event->userId());
+            $role = Container::root()->get(UserRoles::class)->get($event->roleId());
+
+            return [
+                'text' => sprintf(__('%1$s asks for the role %2$s'), (string) ($user['s_name'] ?? ''), $role === null ? $event->roleId() : $role->label()),
+                'path' => '?page=users&requests=1',
+            ];
+        });
+    }
+
+    /**
+     * Where a kind's mail switch is and how it is shown: core's fixed kinds first, then the kinds on the
+     * review queue. Null for a kind nobody registered.
+     *
+     * @return array{pref:?array{0:string,1:string},page:string,generic:bool,adminsOnly:bool}|null
+     */
+    private static function spec(string $kind): ?array
+    {
+        if (isset(self::KINDS[$kind])) {
+            $spec = self::KINDS[$kind];
+
+            return ['pref' => ['osclass', $spec['pref']], 'page' => $spec['page'], 'generic' => $spec['generic'], 'adminsOnly' => false];
+        }
+        try {
+            $found = ReviewQueue::getInstance()->kind($kind);
+        } catch (\Throwable $e) {
+            self::log($kind . ' not looked up', $e);
+
+            return null;
+        }
+
+        return $found === null ? null : ['pref' => $found->mailPref, 'page' => $found->page, 'generic' => true, 'adminsOnly' => $found->adminsOnly];
     }
 
     /**
@@ -115,7 +165,7 @@ final class ReviewMail
         try {
             if (!$this->direct($kind, $now)) {
                 $this->feed($kind, $key, $describe, $now);
-            } elseif (!CoreEmails::adminReview(self::label($kind), self::note($describe()), self::page($kind))) {
+            } elseif (!CoreEmails::adminReview(self::label($kind), self::note($describe()), self::adminsOnly($kind) ? ReviewRecipients::ADMINS_ONLY : self::page($kind))) {
                 throw new \RuntimeException('the mail failed');
             }
         } catch (\Throwable $e) {
@@ -172,10 +222,11 @@ final class ReviewMail
             $data = json_decode((string) $row['value'], true);
             $kind = is_array($data) ? (string) ($data['kind'] ?? '') : '';
             // A row from after the run started may hold a change this run did not read.
-            if (isset(self::KINDS[$kind]) && (int) ($data['at'] ?? 0) > $start) {
+            $spec = self::spec($kind);
+            if ($spec !== null && (int) ($data['at'] ?? 0) > $start) {
                 continue;
             }
-            if (!isset(self::KINDS[$kind]) || !getBoolPreference(self::KINDS[$kind]['pref'])) {
+            if ($spec === null || $spec['pref'] === null || !self::prefOn($spec['pref'])) {
                 $this->store->delete(self::FEED, (string) $key, null, (string) $row['value']);
                 continue;
             }
@@ -209,7 +260,7 @@ final class ReviewMail
         try {
             $recipients = $moderators ? ReviewRecipients::moderators() : ReviewRecipients::administrators();
             if ($moderators) {
-                $rows = array_values(array_filter($rows, static fn (array $row): bool => ReviewRecipients::moderatorsMayOpen(self::page($row['kind']))));
+                $rows = array_values(array_filter($rows, static fn (array $row): bool => !self::adminsOnly($row['kind']) && ReviewRecipients::moderatorsMayOpen(self::page($row['kind']))));
             }
             if ($rows === [] || $recipients === []) {
                 return true;
@@ -274,20 +325,28 @@ final class ReviewMail
     /** Whether the mode and the kind's switch let a mail or row be written. */
     private function wanted(string $kind, bool $generic): bool
     {
-        $spec = self::KINDS[$kind] ?? null;
+        $spec = self::spec($kind);
         if ($spec === null || $spec['generic'] !== $generic) {
             self::log($kind . ' is not a ' . ($generic ? 'generic' : 'legacy') . ' kind');
 
             return false;
         }
 
-        return self::mode() !== self::OFF && getBoolPreference($spec['pref']);
+        return self::mode() !== self::OFF && $spec['pref'] !== null && self::prefOn($spec['pref']);
     }
 
     /** Whether a mail goes now: each-time mode, within the kind's hourly limit. */
     private function direct(string $kind, int $now): bool
     {
         return self::mode() === self::EACH && RateLimit::hit('review_mail', $kind, self::max(), 3600, true, $now);
+    }
+
+    /**
+     * @param array{0:string,1:string} $pref
+     */
+    private static function prefOn(array $pref): bool
+    {
+        return (bool) getPreference($pref[1], $pref[0]);
     }
 
     private static function mode(): string
@@ -331,8 +390,19 @@ final class ReviewMail
             'listing.reported'      => osc_mode_text(__('Reported listing'), __('Reported product')),
             'message.held'          => __('Message held for review'),
             'conversation.reported' => __('Reported conversation'),
-            default                 => $kind,
+            default                 => self::registeredLabel($kind),
         };
+    }
+
+    private static function registeredLabel(string $kind): string
+    {
+        try {
+            $found = ReviewQueue::getInstance()->kind($kind);
+
+            return $found === null ? $kind : $found->mailLabel();
+        } catch (\Throwable) {
+            return $kind;
+        }
     }
 
     private static function log(string $message, ?\Throwable $e = null): void

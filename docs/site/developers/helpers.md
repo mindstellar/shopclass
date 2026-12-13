@@ -23,7 +23,7 @@ New core code calls the services and models under `mindstellar\` instead; see
 
 <!-- generated:helpers -->
 
-Core defines 1323 helpers, 29 of them deprecated. Generated from the source; do not edit by hand.
+Core defines 1324 helpers, 29 of them deprecated. Generated from the source; do not edit by hand.
 
 ### alerts (1)
 
@@ -105,7 +105,7 @@ Core defines 1323 helpers, 29 of them deprecated. Generated from the source; do 
 | `osc_remove_admin_submenu_divider($menu_id, $submenu_id)` | Remove submenu divider with id $submenu_id under menu id $menu_id |
 | `osc_remove_admin_submenu_page($menu_id, $submenu_id)` | Remove submenu with id $submenu_id under menu id $menu_id |
 
-### hAdminNotices (7)
+### hAdminNotices (8)
 
 `oc-includes/osclass/helpers/hAdminNotices.php`
 
@@ -118,6 +118,7 @@ Core defines 1323 helpers, 29 of them deprecated. Generated from the source; do 
 | `osc_admin_notice_viewer()` | Who is looking at the notices. The role is read once a request. |
 | `osc_admin_notices()` | The notices of the signed-in admin. |
 | `osc_clear_admin_notice(string $id)` | Remove a notice for every admin. |
+| `osc_review_changed(string $kind, int $subjectId = 0, ?string $text = null)` | Tell Needs your review that something of a plugin's kind started or stopped waiting, so the counts are read again. With $text, the admins are also mailed as the kind's switch says; an unknown kind does nothing. |
 
 ### hAdminUi (54)
 
@@ -1446,7 +1447,7 @@ Core defines 1323 helpers, 29 of them deprecated. Generated from the source; do 
 | `osc_prepare_user_info()` | Gets next user in users array |
 | `osc_push_enabled()` | Whether browser notifications for new messages are on: the switch, messaging, and a site address browsers accept for push (https://, or localhost while testing). |
 | `osc_push_public_key()` | The site's push key (base64url) for the browser to subscribe with; '' while push is off. |
-| `osc_register_user_role(string $id, array $spec)` | Register a user role. Call it inside a `register_user_roles` hook; anywhere else it does nothing. `$spec` keys: `label` and `about` (a string or a closure that gives one), `plugin` (shown as "From &lt;plugin&gt;") and `public` (bool, whether the API shows the role to everyone). |
+| `osc_register_user_role(string $id, array $spec)` | Register a user role. Call it inside a `register_user_roles` hook; anywhere else it does nothing. `$spec` keys: `label` and `about` (a string or a closure that gives one), `plugin` (shown as "From &lt;plugin&gt;"), `public` (bool, whether the API shows the role to everyone), `posts_products` (bool, holders may post products in shop mode), `link` and `link_label` (where a holder starts), and `note_hint` (the line under the request's note box). |
 | `osc_reset_users()` | Rewinds the user loop, so osc_prepare_user_info() can be read again. |
 | `osc_resolve_web_user()` | Resolve the current front-end user for this request, or null. |
 | `osc_run_web_user_identity()` | Resolve front-end identity early in the bootstrap so the historical Session::_get('userId') readers see a cookie-authenticated user even before any osc_is_web_user_logged_in() call. No-op — and no session, no DB query — for an anonymous, cookieless visitor, which keeps such requests cacheable. |

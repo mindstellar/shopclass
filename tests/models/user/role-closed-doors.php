@@ -34,6 +34,7 @@ use mindstellar\apikey\ApiSettings;
 use mindstellar\auth\Actor;
 use mindstellar\user\AccountInput;
 use mindstellar\user\AccountService;
+use mindstellar\user\role\RoleSettings;
 use mindstellar\user\role\UserRoleStore;
 
 $admin = api_admin_boot('osc_models_roles_t8_doors');
@@ -90,6 +91,15 @@ $unknown = $answer($call('POST', 'users', $signup('ned', ['zz_unknown' => ['teac
 pin('roles is answered as any unknown member', $pointer($unknown, 'zz_unknown', 'roles'), $sent);
 pin('no row for anyone', $before, $rows());
 
+role_kit_mode('teacher', RoleSettings::ASK);
+foreach (['signup_role' => 'teacher', 'signup_role_note' => 'I teach'] as $member => $value) {
+    $sent    = $answer($call('POST', 'users', $signup('nia' . strlen($member), [$member => $value])));
+    $unknown = $answer($call('POST', 'users', $signup('nib' . strlen($member), ['zz_unknown' => $value])));
+    pin("$member is answered as any unknown member", $pointer($unknown, 'zz_unknown', $member), $sent);
+}
+pin('no row for anyone with teacher open to ask', $before, $rows());
+role_kit_mode('teacher', RoleSettings::ADMIN);
+
 harness_section('PATCH /admin/users/{id}');
 $sent    = $answer($call('PATCH', 'admin/users/' . $tom, ['name' => 'Tom', 'roles' => ['employer', 'teacher']], $boss));
 $unknown = $answer($call('PATCH', 'admin/users/' . $tom, ['name' => 'Tom', 'zz_unknown' => ['employer']], $boss));
@@ -128,6 +138,16 @@ $sent = test_public_request(static fn () => (new class () extends CWebRegister {
 $web = (int) ($admin->query("SELECT pk_i_id FROM {$p}t_user WHERE s_email = 'web@example.test'")->fetch_row()[0] ?? 0);
 check('the account is made', $web > 0);
 pin('with no role row', $before, $rows());
+role_kit_mode('teacher', RoleSettings::ASK);
+test_public_request(static fn () => (new class () extends CWebRegister {
+    use StopsAtRedirect;
+})->doModel(), ['page' => 'register', 'action' => 'register_post'], [
+    's_name' => 'Web2', 's_email' => 'web2@example.test', 's_username' => 'webuser2', 's_password' => 'Web-pass-9', 's_password2' => 'Web-pass-9',
+    'roles'  => ['teacher'], 'role' => 'teacher', 'signup_role' => ['teacher'], 's_state' => 'held',
+]);
+check('with teacher open to ask, the account is made', (int) ($admin->query("SELECT pk_i_id FROM {$p}t_user WHERE s_email = 'web2@example.test'")->fetch_row()[0] ?? 0) > 0);
+pin('and roles[], role, signup_role[] and s_state write no row', $before, $rows());
+role_kit_mode('teacher', RoleSettings::ADMIN);
 
 harness_section('AccountInput');
 foreach ([false, true] as $asAdmin) {

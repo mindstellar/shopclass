@@ -360,6 +360,7 @@ pin('cash on delivery is a gateway', true, isset(PaymentGatewayRegistry::getInst
 pin('but not one a listing order offers', [false, true], [isset(ListingCheckout::gateways()['cod']), isset(ListingCheckout::gateways()['lcgw'])]);
 pin('nor takes', '/gateway unavailable', $refusal(fn () => ListingCheckout::startOrder($held, $uid, $pkg, 'cod')));
 osc_set_preference('billing_cod_enabled', '0', 'osclass', 'BOOLEAN');
+osc_set_preference('site_mode', 'classifieds', 'osclass', 'STRING');
 osc_reset_preferences();
 
 [$uid, , $held] = $seller(5);

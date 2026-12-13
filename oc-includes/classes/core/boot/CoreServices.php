@@ -12,6 +12,8 @@ declare(strict_types=1);
 
 namespace mindstellar\boot;
 
+use mindstellar\admin\review\event\ReviewKindsCollecting;
+use mindstellar\admin\review\ReviewMail;
 use mindstellar\admin\review\ReviewQueue;
 use mindstellar\billing\CartPricer;
 use mindstellar\billing\event\CarriersListing;
@@ -88,7 +90,10 @@ use mindstellar\push\PushSubscriptions;
 use mindstellar\push\Vapid;
 use mindstellar\push\WebPushSender;
 use mindstellar\security\AddressGuard;
+use mindstellar\user\role\event\RoleRequestDecided;
+use mindstellar\user\role\event\RoleRequested;
 use mindstellar\user\role\event\RolesCollecting;
+use mindstellar\user\role\RoleMails;
 use mindstellar\user\role\RolePolicy;
 use mindstellar\user\role\RoleService;
 use mindstellar\user\role\RoleSettings;
@@ -197,6 +202,14 @@ final class CoreServices
         'email_item_approved_description' => MailComposing::class,
         'email_item_approved_title_after' => MailComposing::class,
         'email_item_approved_description_after' => MailComposing::class,
+        'email_role_approved_title' => MailComposing::class,
+        'email_role_approved_description' => MailComposing::class,
+        'email_role_approved_title_after' => MailComposing::class,
+        'email_role_approved_description_after' => MailComposing::class,
+        'email_role_refused_title' => MailComposing::class,
+        'email_role_refused_description' => MailComposing::class,
+        'email_role_refused_title_after' => MailComposing::class,
+        'email_role_refused_description_after' => MailComposing::class,
         'email_admin_review_item_title' => MailComposing::class,
         'email_admin_review_item_description' => MailComposing::class,
         'email_admin_review_item_title_after' => MailComposing::class,
@@ -222,6 +235,7 @@ final class CoreServices
         'customiser_published' => CustomiserPublished::class,
         'translation_load_after' => TranslationLoaded::class,
         'register_user_roles' => RolesCollecting::class,
+        'admin_review_kinds' => ReviewKindsCollecting::class,
     ];
 
     private function __construct()
@@ -313,6 +327,10 @@ final class CoreServices
         $events->listen(ConversationReported::class, [MessageReviewMail::class, 'onConversationReported']);
         $events->listen(ReturnRequested::class, [ReviewQueue::class, 'onReturnRequested']);
         $events->listen(ReturnDecided::class, [ReviewQueue::class, 'onReturnDecided']);
+        $events->listen(RoleRequested::class, [ReviewQueue::class, 'onRoleRequested']);
+        $events->listen(RoleRequestDecided::class, [ReviewQueue::class, 'onRoleRequestDecided']);
+        $events->listen(RoleRequested::class, [ReviewMail::class, 'onRoleRequested']);
+        $events->listen(RoleRequestDecided::class, [RoleMails::class, 'onRoleRequestDecided']);
         $bridge->claim(self::EVENT_HOOKS);
     }
 
@@ -323,14 +341,21 @@ final class CoreServices
     {
         $c->set(UserRoles::class, static fn (Container $c): UserRoles => new UserRoles($c->get(DispatcherInterface::class)));
         $c->set(UserRoleStore::class, static fn (): UserRoleStore => new UserRoleStore());
-        $c->set(RolePolicy::class, static fn (Container $c): RolePolicy => new RolePolicy($c->get(UserRoles::class), $c->get(UserRoleStore::class)));
+        $c->set(RolePolicy::class, static fn (Container $c): RolePolicy => new RolePolicy(
+            $c->get(UserRoles::class),
+            $c->get(UserRoleStore::class),
+            $c->get(RoleSettings::class),
+            $c->get(Clock::class)
+        ));
         $c->set(RoleService::class, static fn (Container $c): RoleService => new RoleService(
             $c->get(UserRoles::class),
             $c->get(UserRoleStore::class),
             $c->get(RolePolicy::class),
+            $c->get(RoleSettings::class),
             $c->get(DispatcherInterface::class),
             $c->get(Clock::class),
-            new UserQuery()
+            new UserQuery(),
+            new KeyValue()
         ));
         $c->set(RoleSettings::class, static fn (Container $c): RoleSettings => new RoleSettings($c->get(UserRoles::class)));
     }

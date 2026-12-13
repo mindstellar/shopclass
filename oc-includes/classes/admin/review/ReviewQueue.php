@@ -17,6 +17,8 @@ use mindstellar\billing\event\ReturnRequested;
 use mindstellar\database\Db;
 use mindstellar\messaging\event\ConversationReported;
 use mindstellar\messaging\event\MessageHeld;
+use mindstellar\user\role\event\RoleRequestDecided;
+use mindstellar\user\role\event\RoleRequested;
 
 /**
  * Where everything that waits for the admin reports itself. Sources call changed() when an item
@@ -123,6 +125,32 @@ final class ReviewQueue
     public function visible(bool $moderator): array
     {
         return $this->kinds->visible($moderator);
+    }
+
+    /**
+     * Every kind this site shows, whoever may open it.
+     *
+     * @return array<string,ReviewKind>
+     */
+    public function allKinds(): array
+    {
+        return $this->kinds->shown();
+    }
+
+    /** A kind this site shows, or null. */
+    public function kind(string $id): ?ReviewKind
+    {
+        return $this->kinds->shown()[$id] ?? null;
+    }
+
+    public static function onRoleRequested(RoleRequested $event): void
+    {
+        self::getInstance()->changed('role.request');
+    }
+
+    public static function onRoleRequestDecided(RoleRequestDecided $event): void
+    {
+        self::getInstance()->changed('role.request');
     }
 
     public static function onMessageHeld(MessageHeld $event): void

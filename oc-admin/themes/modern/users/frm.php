@@ -175,7 +175,15 @@ if ($tab === 'profile') {
     if ($aux['edit']) {
         $userMoves = (array) __get('userMoves');
         $userRoles = (array) __get('userRoles') + array('badges' => array(), 'choices' => array());
-        $anyHeld   = in_array(true, array_column($userRoles['choices'], 'held'), true); ?>
+        $anyHeld   = in_array(true, array_column($userRoles['choices'], 'held'), true);
+        $requests  = (array) __get('roleRequests');
+        $refusing  = (string) __get('roleRefusing');
+        $editUrl   = osc_admin_base_url(true) . '?page=users&action=edit&id=' . (int) $user['pk_i_id'];
+        $asked     = '';
+        foreach ($requests as $req) {
+            $asked .= '<span class="osc-role-badge is-asked">' . osc_esc_html(sprintf(__('%s asked'), $req['label'])) . '</span>';
+        }
+        $badges = \mindstellar\admin\ui\Form::roleBadges($userRoles['badges']) . ($asked !== '' ? '<span class="osc-role-badges">' . $asked . '</span>' : ''); ?>
         <input type="hidden" name="b_enabled" value="<?php echo (int) $user['b_enabled']; ?>"/>
         <input type="hidden" name="b_active" value="<?php echo (int) $user['b_active']; ?>"/>
         <?php osc_admin_form_section(__('Account')); ?>
@@ -187,7 +195,7 @@ if ($tab === 'profile') {
             array('label' => __('Status'), 'html' => true, 'value' => '<div class="user-editor-status">'
                 . \mindstellar\admin\ui\Form::statusBadge(!empty($user['b_active']) ? 'active' : 'inactive', osc_esc_html(!empty($user['b_active']) ? __('Active') : __('Inactive')))
                 . \mindstellar\admin\ui\Form::statusBadge(!empty($user['b_enabled']) ? 'active' : 'blocked', osc_esc_html(!empty($user['b_enabled']) ? __('Can sign in') : __('Blocked')))
-                . \mindstellar\admin\ui\Form::roleBadges($userRoles['badges'])
+                . $badges
                 . '</div>'),
             array('label' => __('Registered'), 'html' => true, 'value' => osc_admin_date((string) $user['dt_reg_date'])),
             array('label' => __('Last seen'), 'html' => true, 'value' => $lastSeen),
@@ -207,6 +215,49 @@ if ($tab === 'profile') {
         <?php osc_admin_form_row_close(); ?>
         <?php if ($userRoles['choices'] !== array()) { ?>
             <?php osc_admin_form_section(__('Roles')); ?>
+            <?php if ($requests !== array()) { ?>
+                <?php osc_admin_form_row_open('', array('label_html' => '<span id="role-reqs-label">' . osc_esc_html(__('Requests')) . '</span>')); ?>
+                    <ul class="osc-role-reqs" role="group" aria-labelledby="role-reqs-label">
+                        <?php foreach ($requests as $req) {
+                            $open = $req['role'] === $refusing;
+                            $key  = osc_esc_html($req['role']); ?>
+                            <li class="osc-role-req" id="role-req-<?php echo $key; ?>">
+                                <p class="osc-role-req-head"><?php echo osc_esc_html(sprintf(__('Asks for the role %s'), $req['label'])); ?> <?php echo osc_admin_date($req['date']); ?></p>
+                                <?php if ($req['note'] !== '') { ?>
+                                    <p class="osc-role-req-note"><?php echo osc_esc_html($req['note']); ?></p>
+                                <?php } else { ?>
+                                    <p class="osc-role-req-none"><?php _e('No note'); ?></p>
+                                <?php } ?>
+                                <div class="osc-role-req-acts">
+                                    <button type="submit" class="btn btn-sm btn-submit" form="role-approve-<?php echo $key; ?>"<?php echo $open ? ' disabled' : ''; ?>><?php _e('Approve'); ?></button>
+                                    <?php if (!$open) { ?>
+                                        <a class="btn btn-sm btn-dim" href="<?php echo osc_esc_html($editUrl . '&refuse=' . rawurlencode($req['role']) . '#role-req-' . $req['role']); ?>"><?php _e('Refuse'); ?></a>
+                                    <?php } ?>
+                                </div>
+                                <?php if ($open) { ?>
+                                    <div class="osc-role-refuse">
+                                        <label for="role-why-<?php echo $key; ?>"><?php echo osc_esc_html(sprintf(
+                                            __('Why not? %s sees this in the e-mail and in My account.'),
+                                            (string) ($user['s_name'] !== '' ? $user['s_name'] : $user['s_email'])
+                                        )); ?></label>
+                                        <textarea id="role-why-<?php echo $key; ?>" name="reason" form="role-refuse-<?php echo $key; ?>" class="form-control form-control-sm" rows="3"
+                                                  maxlength="<?php echo \mindstellar\user\role\RoleService::NOTE_MAX; ?>"></textarea>
+                                        <div class="help-box"><?php echo osc_esc_html(sprintf(
+                                            _n('They can ask again after %1$d day, on %2$s.', 'They can ask again after %1$d days, on %2$s.', \mindstellar\user\role\RolePolicy::WAIT_DAYS),
+                                            \mindstellar\user\role\RolePolicy::WAIT_DAYS,
+                                            date(osc_admin_date_format(true), time() + \mindstellar\user\role\RolePolicy::WAIT_DAYS * 86400)
+                                        )); ?></div>
+                                        <div class="osc-role-refuse-acts">
+                                            <button type="submit" class="btn btn-sm osc-btn-danger" form="role-refuse-<?php echo $key; ?>"><?php _e('Refuse request'); ?></button>
+                                            <a class="btn btn-sm btn-dim" href="<?php echo osc_esc_html($editUrl); ?>"><?php _e('Cancel'); ?></a>
+                                        </div>
+                                    </div>
+                                <?php } ?>
+                            </li>
+                        <?php } ?>
+                    </ul>
+                <?php osc_admin_form_row_close(); ?>
+            <?php } ?>
             <?php osc_admin_form_row_open('', array('label_html' => '<span id="user-roles-label">' . osc_esc_html(__('Roles')) . '</span>')); ?>
                 <input type="hidden" name="roles_shown" value="1"/>
                 <div role="group" aria-labelledby="user-roles-label">
@@ -225,9 +276,15 @@ if ($tab === 'profile') {
                         </div>
                     <?php } ?>
                 </div>
-                <div class="help-box"><?php echo osc_esc_html($anyHeld
-                    ? __('Untick to take a role away. It works on their next page load.')
-                    : __('A role gives this user extra things to do, such as posting courses.')); ?></div>
+                <?php if ($requests !== array()) {
+                    foreach ($requests as $req) { ?>
+                        <div class="help-box"><?php echo osc_esc_html(sprintf(__('Ticking %s here also approves the request.'), $req['label'])); ?></div>
+                    <?php }
+                } else { ?>
+                    <div class="help-box"><?php echo osc_esc_html($anyHeld
+                        ? __('Untick to take a role away. It works on their next page load.')
+                        : __('A role gives this user extra things to do, such as posting courses.')); ?></div>
+                <?php } ?>
                 <?php if (empty($user['b_active']) || empty($user['b_enabled'])) { ?>
                     <div class="help-box"><?php _e('Roles work only once the account is active and not blocked.'); ?></div>
                 <?php } ?>
@@ -326,6 +383,18 @@ if ($tab === 'profile') {
     osc_admin_form_close(array(
         array('label' => $aux['btn_text'], 'type' => 'submit', 'variant' => 'primary'),
     ));
+    // Approve and Refuse post their own forms, which cannot sit inside the profile form.
+    foreach ($aux['edit'] ? (array) __get('roleRequests') : array() as $req) {
+        foreach (array('approve', 'refuse') as $answer) { ?>
+            <form id="role-<?php echo $answer; ?>-<?php echo osc_esc_html($req['role']); ?>" action="<?php echo osc_esc_html(osc_admin_base_url(true)); ?>" method="post">
+                <input type="hidden" name="page" value="users"/>
+                <input type="hidden" name="action" value="role_<?php echo $answer; ?>"/>
+                <input type="hidden" name="user" value="<?php echo (int) $user['pk_i_id']; ?>"/>
+                <input type="hidden" name="role" value="<?php echo osc_esc_html($req['role']); ?>"/>
+                <input type="hidden" name="return" value="edit"/>
+            </form>
+        <?php }
+    }
 } else {
     if ($aux['alerts'] === array()) { ?>
         <p class="text-muted"><?php _e('This user has no alerts.'); ?></p>

@@ -139,6 +139,12 @@ msgid_plural "%d plugins have been uninstalled"
 msgstr[0] ""
 msgstr[1] ""
 
+#: oc-includes/osclass/classes/controller/admin/CAdminUsers.php
+msgid "%d request approved. The user got an e-mail."
+msgid_plural "%d requests approved. Each user got an e-mail."
+msgstr[0] ""
+msgstr[1] ""
+
 #: oc-includes/osclass/gui/item-comments-content.php
 msgid "%d star"
 msgid_plural "%d stars"
@@ -304,6 +310,10 @@ msgstr ""
 msgid "%s: this listing needs a title"
 msgstr ""
 
+#: oc-includes/osclass/gui/account/parts/role-note.php
+msgid "(optional)"
+msgstr ""
+
 #: oc-includes/osclass/classes/controller/CWebItem.php
 msgid "<a href=\"%s\">Click here to sign-in</a>"
 msgstr ""
@@ -365,6 +375,10 @@ msgid ""
 "can switch over."
 msgstr ""
 
+#: oc-includes/osclass/gui/account/user-register-content.php
+msgid "A normal account."
+msgstr ""
+
 #: oc-includes/classes/admin/form/StaticPageForm.php
 msgid "A page needs a title in at least one language."
 msgstr ""
@@ -372,6 +386,10 @@ msgstr ""
 #: oc-includes/classes/listing/PhotoService.php
 msgid ""
 "A photo could not be saved. Check that the uploads folder can be written to."
+msgstr ""
+
+#: oc-includes/osclass/gui/account/parts/roles.php
+msgid "A role lets you do more on this site."
 msgstr ""
 
 #: oc-includes/osclass/gui/account/user-alerts-content.php
@@ -617,10 +635,22 @@ msgstr ""
 msgid "Area"
 msgstr ""
 
+#: oc-includes/osclass/gui/account/parts/roles.php
+msgid "Ask"
+msgstr ""
+
+#: oc-includes/osclass/gui/account/parts/roles.php
+msgid "Ask again"
+msgstr ""
+
 #: oc-includes/osclass/gui/billing/guest-order-content.php
 #: oc-includes/osclass/gui/billing/parts/order-list.php
 #: oc-includes/osclass/gui/billing/parts/return-form.php
 msgid "Ask to return"
+msgstr ""
+
+#: oc-includes/osclass/gui/account/parts/roles.php
+msgid "Asked on %s"
 msgstr ""
 
 #: oc-includes/osclass/classes/controller/CWebMessages.php
@@ -782,6 +812,7 @@ msgid "CEP"
 msgstr ""
 
 #: oc-includes/osclass/gui/account/parts/messenger-chat.php
+#: oc-includes/osclass/gui/account/parts/roles.php
 #: oc-includes/osclass/gui/account/user-addresses-content.php
 #: oc-includes/osclass/gui/billing/parts/order-list.php
 #: oc-includes/osclass/gui/billing/parts/return-form.php
@@ -796,6 +827,10 @@ msgstr ""
 
 #: oc-includes/osclass/gui/billing/parts/order-list.php
 msgid "Cancel order %s?"
+msgstr ""
+
+#: oc-includes/osclass/gui/account/parts/roles.php
+msgid "Cancel request"
 msgstr ""
 
 #: oc-includes/osclass/gui/billing/guest-order-content.php
@@ -1703,6 +1738,10 @@ msgid ""
 "<em>Friendly URLs</em>"
 msgstr ""
 
+#: oc-includes/osclass/gui/account/user-register-content.php
+msgid "I am signing up as"
+msgstr ""
+
 #: oc-includes/osclass/classes/controller/CWebItem.php
 #: oc-includes/osclass/gui/billing/publish-content.php
 msgid "If it is not paid for by %s, this listing will be deleted."
@@ -1778,6 +1817,10 @@ msgstr ""
 
 #: oc-includes/osclass/gui/account/user-login-content.php
 msgid "Keep me signed in"
+msgstr ""
+
+#: oc-includes/osclass/gui/account/user-register-content.php
+msgid "Keep the note to 500 characters."
 msgstr ""
 
 #: oc-includes/osclass/gui/billing/parts/guest-account-offer.php
@@ -1987,6 +2030,10 @@ msgstr ""
 
 #: oc-includes/osclass/classes/controller/admin/settings/CAdminSettingsMedia.php
 msgid "Media config has been updated"
+msgstr ""
+
+#: oc-includes/osclass/gui/account/user-register-content.php
+msgid "Member"
 msgstr ""
 
 #: oc-includes/osclass/gui/account/user-public-profile-content.php
@@ -2232,6 +2279,14 @@ msgid "No region was selected"
 msgstr ""
 
 #: oc-includes/osclass/classes/controller/admin/CAdminUsers.php
+msgid "No request waits for this role. It may have been answered already."
+msgstr ""
+
+#: oc-includes/osclass/classes/controller/admin/CAdminUsers.php
+msgid "No request was approved. They may have been answered already."
+msgstr ""
+
+#: oc-includes/osclass/classes/controller/admin/CAdminUsers.php
 msgid "No rules have been deleted"
 msgstr ""
 
@@ -2299,6 +2354,10 @@ msgstr ""
 
 #: oc-includes/osclass/classes/controller/admin/CAdminUsers.php
 msgid "No users have been signed out"
+msgstr ""
+
+#: oc-includes/osclass/gui/account/parts/roles.php
+msgid "Not approved"
 msgstr ""
 
 #: oc-includes/osclass/classes/controller/CWebBilling.php
@@ -2491,6 +2550,10 @@ msgstr ""
 
 #: oc-includes/classes/listing/ListingService.php
 msgid "Only the shop owner can add products"
+msgstr ""
+
+#: oc-includes/classes/listing/ListingPolicy.php
+msgid "Only the shop owner can change or delete products"
 msgstr ""
 
 #: oc-includes/osclass/classes/controller/CWebUserNonSecure.php
@@ -3330,6 +3393,7 @@ msgid ""
 "you can attach files."
 msgstr ""
 
+#: oc-includes/osclass/gui/account/parts/roles.php
 #: oc-includes/osclass/gui/billing/parts/return-form.php
 msgid "Send request"
 msgstr ""
@@ -3551,6 +3615,10 @@ msgstr ""
 msgid "Star ratings are turned off on this site"
 msgstr ""
 
+#: oc-includes/osclass/gui/account/parts/roles.php
+msgid "Start"
+msgstr ""
+
 #: oc-includes/classes/user/AddressFormat.php
 msgid "State"
 msgstr ""
@@ -3611,6 +3679,10 @@ msgstr ""
 
 #: oc-includes/osclass/gui/account/user-profile-content.php
 msgid "Telephone"
+msgstr ""
+
+#: oc-includes/osclass/gui/account/parts/role-note.php
+msgid "Tell us about yourself"
 msgstr ""
 
 #: oc-includes/osclass/classes/controller/AdminSecBaseModel.php
@@ -3789,6 +3861,10 @@ msgstr ""
 
 #: oc-includes/osclass/classes/controller/admin/CAdminItems.php
 msgid "That photo could not be removed."
+msgstr ""
+
+#: oc-includes/osclass/classes/controller/CWebUser.php
+msgid "That request is not waiting any more."
 msgstr ""
 
 #: oc-includes/osclass/classes/controller/admin/settings/CAdminSettingsCustom.php
@@ -4393,9 +4469,21 @@ msgstr ""
 msgid "The report has been cleared"
 msgstr ""
 
+#: oc-includes/osclass/classes/controller/admin/CAdminUsers.php
+msgid "The request was approved. The user got an e-mail."
+msgstr ""
+
 #: oc-includes/classes/core/exception/InvalidException.php
 #: oc-includes/classes/listing/category/CategoryService.php
 msgid "The request was refused."
+msgstr ""
+
+#: oc-includes/osclass/classes/controller/admin/CAdminUsers.php
+msgid "The request was refused. The user got an e-mail."
+msgstr ""
+
+#: oc-includes/osclass/classes/controller/CWebUser.php
+msgid "The role is yours. You can start right away."
 msgstr ""
 
 #: oc-includes/osclass/classes/controller/admin/CAdminItems.php
@@ -4440,6 +4528,10 @@ msgstr ""
 msgid "The shop's answer:"
 msgstr ""
 
+#: oc-includes/osclass/gui/account/parts/role-note.php
+msgid "The site checks this before you can start."
+msgstr ""
+
 #: oc-includes/classes/billing/currency/CurrencyService.php
 msgid "The site currency is always offered."
 msgstr ""
@@ -4451,6 +4543,10 @@ msgstr ""
 #: oc-includes/osclass/gui/account/parts/messenger-chat.php
 msgid ""
 "The site team reviews it. Neither of you can write while it is under review."
+msgstr ""
+
+#: oc-includes/osclass/gui/account/parts/roles.php
+msgid "The site’s answer, %s"
 msgstr ""
 
 #: oc-includes/classes/user/AccountService.php
@@ -4916,6 +5012,10 @@ msgstr ""
 msgid "This was not me, delete it"
 msgstr ""
 
+#: oc-includes/osclass/classes/controller/admin/CAdminUsers.php
+msgid "Tick the requests to approve first."
+msgstr ""
+
 #: oc-includes/osclass/gui/item-comments-content.php
 msgid "Title"
 msgstr ""
@@ -5194,6 +5294,10 @@ msgstr ""
 msgid "Waiting for the payment to be confirmed."
 msgstr ""
 
+#: oc-includes/osclass/gui/account/parts/roles.php
+msgid "Waiting for the site"
+msgstr ""
+
 #: oc-includes/classes/core/security/MessageHold.php
 msgid ""
 "We already e-mailed a link to %s. That link still works and sends your "
@@ -5247,6 +5351,10 @@ msgstr ""
 msgid ""
 "We tried to sent you an e-mail, but it failed. Please, contact an "
 "administrator"
+msgstr ""
+
+#: oc-includes/classes/user/role/RoleService.php
+msgid "We will e-mail you when your request is answered."
 msgstr ""
 
 #: oc-includes/classes/listing/ListingMailService.php
@@ -5337,6 +5445,10 @@ msgstr ""
 msgid "You"
 msgstr ""
 
+#: oc-includes/osclass/classes/controller/CWebUser.php
+msgid "You already have this role."
+msgstr ""
+
 #: oc-includes/osclass/classes/controller/CWebBilling.php
 msgid "You already have this upgrade"
 msgstr ""
@@ -5391,6 +5503,10 @@ msgstr ""
 msgid "You blocked this conversation."
 msgstr ""
 
+#: oc-includes/osclass/gui/account/parts/roles.php
+msgid "You can ask again on %s."
+msgstr ""
+
 #: oc-includes/osclass/gui/billing/guest-order-content.php
 msgid "You can ask to return items until %s."
 msgstr ""
@@ -5423,6 +5539,11 @@ msgstr ""
 msgid ""
 "You can only rotate your own keys and public keys. Revoke this one and make "
 "a new key instead."
+msgstr ""
+
+#: oc-includes/classes/user/role/RoleService.php
+#: oc-includes/osclass/gui/account/user-register-content.php
+msgid "You can start right away."
 msgstr ""
 
 #: oc-includes/osclass/classes/controller/CWebItem.php
@@ -5509,6 +5630,10 @@ msgstr ""
 
 #: oc-includes/classes/billing/GoodsCheckout.php
 msgid "You have placed too many free orders today. Try again tomorrow."
+msgstr ""
+
+#: oc-includes/osclass/gui/account/parts/roles.php
+msgid "You have this role"
 msgstr ""
 
 #: oc-includes/classes/admin/form/StaticPageForm.php
@@ -5776,6 +5901,10 @@ msgstr ""
 msgid "Your next listing is free to post."
 msgstr ""
 
+#: oc-includes/osclass/gui/account/parts/roles.php
+msgid "Your note"
+msgstr ""
+
 #: oc-includes/osclass/classes/controller/CWebBilling.php
 #: oc-includes/osclass/helpers/hUsers.php
 msgid "Your orders"
@@ -5822,8 +5951,20 @@ msgstr ""
 msgid "Your recent orders"
 msgstr ""
 
+#: oc-includes/osclass/classes/controller/CWebUser.php
+msgid "Your request is cancelled."
+msgstr ""
+
+#: oc-includes/osclass/classes/controller/CWebUser.php
+msgid "Your request is sent. You will get an e-mail with the answer."
+msgstr ""
+
 #: oc-includes/osclass/classes/controller/CWebBillingNonSecure.php
 msgid "Your return request is sent. The shop replies by e-mail."
+msgstr ""
+
+#: oc-includes/osclass/gui/account/parts/roles.php
+msgid "Your roles"
 msgstr ""
 
 #: oc-includes/osclass/gui/account/user-profile-content.php
