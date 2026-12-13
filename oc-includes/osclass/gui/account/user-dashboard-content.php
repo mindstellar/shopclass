@@ -20,9 +20,8 @@ if (!defined('ABS_PATH')) {
  */
 
 $dashboardShopper = osc_is_shopper();
+require __DIR__ . '/parts/frame-open.php';
 ?>
-<div class="oe-account">
-    <div class="oe-account-main">
         <?php osc_show_flash_message(); ?>
         <?php osc_run_hook('account_page_before', 'user-dashboard'); ?>
 
@@ -63,7 +62,4 @@ $dashboardShopper = osc_is_shopper();
         <?php osc_run_hook('user_dashboard'); ?>
 
         <?php osc_run_hook('account_page_after', 'user-dashboard'); ?>
-    </div>
-
-    <?php require __DIR__ . '/nav.php'; ?>
-</div>
+<?php require __DIR__ . '/parts/frame-close.php'; ?>

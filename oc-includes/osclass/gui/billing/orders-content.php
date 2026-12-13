@@ -29,6 +29,7 @@ use mindstellar\billing\OrderStore;
  */
 
 require_once dirname(__DIR__) . '/page-fn.php';
+require dirname(__DIR__) . '/account/parts/frame-open.php';
 
 $perPage = 25;
 
@@ -51,8 +52,6 @@ if (!osc_is_web_user_logged_in()) {
 
 $shopper = osc_is_shopper() || !osc_billing_credits_enabled();
 ?>
-<div class="oe-account">
-<div class="oe-account-main">
 <?php osc_run_hook('account_page_before', 'billing-orders'); ?>
 <div class="oe-bill">
 
@@ -91,7 +90,4 @@ $shopper = osc_is_shopper() || !osc_billing_credits_enabled();
 <?php } ?>
 </div>
 <?php osc_run_hook('account_page_after', 'billing-orders'); ?>
-</div>
-
-<?php require ABS_PATH . 'oc-includes/osclass/gui/account/nav.php'; ?>
-</div>
+<?php require dirname(__DIR__) . '/account/parts/frame-close.php'; ?>

@@ -60,6 +60,9 @@ osc_add_theme_support('chrome', array(
 ));
 ```
 
+The [shared account layout](/docs/developers/account-pages/#one-layout-for-account-and-billing-pages)
+also brings billing pages into your chrome. With that support enabled, you can omit the `account` flag.
+
 ## Rendering chrome yourself
 
 ```php
@@ -105,7 +108,9 @@ drop core's sheets:
 osc_add_theme_support('core-styles', false);
 ```
 
-Core then prints neither sheet on a page rendered inside your chrome. Core's own
+This disables the fallback page and comment sheets inside your chrome.
+Opting in to `account-layout` still loads `account-layout.css` and `account-layout.js`
+for the menu and sidebar controls. Core's own
 standalone page, shown when a theme has no chrome, keeps its styles either way.
 `osc_core_styles_enabled()` tells you which applies. Older cores ignore the
 declaration and keep printing their styles.

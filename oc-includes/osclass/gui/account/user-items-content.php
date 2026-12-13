@@ -29,9 +29,8 @@ if (osc_billing_pay_at_post() || Item::getInstance()->countItemTypesByUserID((in
     $itemsTabs['unpaid'] = _m('Waiting for payment');
 }
 $listingLimit = osc_user_listing_limit();
+require __DIR__ . '/parts/frame-open.php';
 ?>
-<div class="oe-account">
-    <div class="oe-account-main">
         <?php osc_show_flash_message(); ?>
         <?php osc_run_hook('account_page_before', 'user-items'); ?>
 
@@ -80,7 +79,4 @@ $listingLimit = osc_user_listing_limit();
         } ?>
 
         <?php osc_run_hook('account_page_after', 'user-items'); ?>
-    </div>
-
-    <?php require __DIR__ . '/nav.php'; ?>
-</div>
+<?php require __DIR__ . '/parts/frame-close.php'; ?>

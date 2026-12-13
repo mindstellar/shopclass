@@ -41,9 +41,8 @@ if (osc_is_change_password_page()) {
 $signinFocus = static function (string $section) use ($folioSignin): string {
     return $section === $folioSignin ? ' autofocus' : '';
 };
+require __DIR__ . '/parts/frame-open.php';
 ?>
-<div class="oe-account">
-    <div class="oe-account-main">
         <?php osc_show_flash_message(); ?>
         <?php osc_run_hook('account_page_before', 'user-signin'); ?>
 
@@ -120,7 +119,4 @@ $signinFocus = static function (string $section) use ($folioSignin): string {
         <?php osc_gui_panel_close(); ?>
 
         <?php osc_run_hook('account_page_after', 'user-signin'); ?>
-    </div>
-
-    <?php require __DIR__ . '/nav.php'; ?>
-</div>
+<?php require __DIR__ . '/parts/frame-close.php'; ?>

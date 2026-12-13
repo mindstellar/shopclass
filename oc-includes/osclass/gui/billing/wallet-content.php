@@ -30,6 +30,7 @@ use mindstellar\billing\Wallet;
  */
 
 require_once dirname(__DIR__) . '/page-fn.php';
+require dirname(__DIR__) . '/account/parts/frame-open.php';
 
 $perPage = 25;
 
@@ -68,8 +69,6 @@ $col = array(
     'date'   => _m('Date'),
 );
 ?>
-<div class="oe-account">
-<div class="oe-account-main">
 <?php osc_run_hook('account_page_before', 'billing-wallet'); ?>
 <div class="oe-bill">
 
@@ -168,7 +167,4 @@ $col = array(
 <?php } ?>
 </div>
 <?php osc_run_hook('account_page_after', 'billing-wallet'); ?>
-</div>
-
-<?php require ABS_PATH . 'oc-includes/osclass/gui/account/nav.php'; ?>
-</div>
+<?php require dirname(__DIR__) . '/account/parts/frame-close.php'; ?>

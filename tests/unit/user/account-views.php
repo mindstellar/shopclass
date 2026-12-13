@@ -10,7 +10,7 @@
 
 /**
  * Rules for core's fallback account pages, and the flash message they print. The class names the
- * partials emit are a published contract: each is styled in gui/page-style.php and documented in
+ * partials emit are a published contract: each is styled by core and documented in
  * docs/site/developers/account-pages.md. No partial carries an HTML comment, and the "You are
  * writing as" line lives in one file. tests/models/user/account-pages.php draws the pages.
  *
@@ -23,6 +23,7 @@ require_once __DIR__ . '/../../lib/harness.php';
 $guiDir    = ABS_PATH . 'oc-includes/osclass/gui/';
 $accountIn = $guiDir . 'account/';
 $style     = file_get_contents($guiDir . 'page-style.php');
+$style    .= file_get_contents(ABS_PATH . 'oc-includes/assets/osclass/account-layout.css');
 $doc       = file_get_contents(ABS_PATH . 'docs/site/developers/account-pages.md');
 
 harness_section('the published class vocabulary');
@@ -54,7 +55,7 @@ sort($emitted);
 check('the partials emit .oe-* classes at all', $emitted !== array());
 
 foreach ($emitted as $class) {
-    check("gui/page-style.php styles .{$class}", strpos($style, '.' . $class) !== false);
+    check("core styles .{$class}", strpos($style, '.' . $class) !== false);
     check("account-pages.md documents .{$class}", strpos($doc, '`.' . $class . '`') !== false);
 }
 

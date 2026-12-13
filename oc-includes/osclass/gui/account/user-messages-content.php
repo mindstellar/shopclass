@@ -18,9 +18,8 @@ if (!defined('ABS_PATH')) {
  */
 
 $messengerEmpty = (array) View::getInstance()->_get('conversations') === array();
+require __DIR__ . '/parts/frame-open.php';
 ?>
-<div class="oe-account">
-    <div class="oe-account-main">
         <?php osc_show_flash_message(); ?>
         <?php osc_run_hook('account_page_before', 'user-messages'); ?>
 
@@ -38,7 +37,4 @@ $messengerEmpty = (array) View::getInstance()->_get('conversations') === array()
         <?php } ?>
 
         <?php osc_run_hook('account_page_after', 'user-messages'); ?>
-    </div>
-
-    <?php require __DIR__ . '/nav.php'; ?>
-</div>
+<?php require __DIR__ . '/parts/frame-close.php'; ?>

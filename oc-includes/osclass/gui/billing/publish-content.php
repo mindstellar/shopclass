@@ -27,6 +27,7 @@ use mindstellar\currency\CurrencyService;
  */
 
 require_once ABS_PATH . 'oc-includes/osclass/gui/page-fn.php';
+require dirname(__DIR__) . '/account/parts/frame-open.php';
 
 $payItem  = __get('item');
 $payState = __get('state');
@@ -54,8 +55,6 @@ if ($payReady) {
     $payHowTo    = $payOrder === null ? null : PaymentGatewayRegistry::getInstance()->instructions($payOrder);
 }
 ?>
-<div class="oe-account">
-<div class="oe-account-main">
 <?php osc_run_hook('account_page_before', 'billing-publish'); ?>
 <div class="oe-bill oe-bill-publish">
 
@@ -204,7 +203,4 @@ if ($payReady) {
 <?php } ?>
 </div>
 <?php osc_run_hook('account_page_after', 'billing-publish'); ?>
-</div>
-
-<?php require ABS_PATH . 'oc-includes/osclass/gui/account/nav.php'; ?>
-</div>
+<?php require dirname(__DIR__) . '/account/parts/frame-close.php'; ?>

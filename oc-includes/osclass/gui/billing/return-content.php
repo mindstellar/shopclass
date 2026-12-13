@@ -29,9 +29,8 @@ if (!$returnPage instanceof Order) {
     return;
 }
 $returnRule = ReturnPolicy::of($returnPage);
+require dirname(__DIR__) . '/account/parts/frame-open.php';
 ?>
-<div class="oe-account">
-<div class="oe-account-main">
 <div class="oe-bill">
     <?php osc_show_flash_message(); ?>
     <?php osc_gui_panel_open('', 'oe-bill-card oe-return-panel', '', 'div'); ?>
@@ -47,7 +46,4 @@ $returnRule = ReturnPolicy::of($returnPage);
     <?php osc_gui_panel_close('div'); ?>
     <p class="oe-muted oe-bill-sub"><a href="<?php echo osc_esc_html(osc_billing_orders_url()); ?>"><?php echo osc_esc_html(_m('All your orders')); ?></a></p>
 </div>
-</div>
-
-<?php require ABS_PATH . 'oc-includes/osclass/gui/account/nav.php'; ?>
-</div>
+<?php require dirname(__DIR__) . '/account/parts/frame-close.php'; ?>

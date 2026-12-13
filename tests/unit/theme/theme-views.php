@@ -96,11 +96,10 @@ $reserved = osc_theme_view_names();
 $lost = array_values(array_diff($legacy, $reserved));
 pin('no name reserved in 6.2 has been dropped', array(), $lost);
 
-// What 6.3 adds, enumerated rather than counted: each is a view core now renders
-// when the theme ships none, so each has to be reserved.
+// Include the shared layout so a static page cannot select it as a template.
 pin(
     'and the additions are exactly the views core took over',
-    array('contact-message', 'user-change_username', 'user-custom', 'user-delete_account', 'user-public-profile'),
+    array('contact-message', 'account-layout', 'user-change_username', 'user-custom', 'user-delete_account', 'user-public-profile'),
     array_values(array_diff($reserved, $legacy))
 );
 

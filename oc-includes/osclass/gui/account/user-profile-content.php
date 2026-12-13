@@ -41,9 +41,8 @@ $profileInfoField = static function (string $code, string $label) use ($profileU
         UserForm::info_textarea('s_info', $code, (string) ($profileUser['locale'][$code]['s_info'] ?? ''));
     });
 };
+require __DIR__ . '/parts/frame-open.php';
 ?>
-<div class="oe-account">
-    <div class="oe-account-main">
         <?php osc_show_flash_message(); ?>
         <?php osc_run_hook('account_page_before', 'user-profile'); ?>
         <?php require __DIR__ . '/parts/roles.php'; ?>
@@ -205,7 +204,4 @@ $profileInfoField = static function (string $code, string $label) use ($profileU
         <?php } ?>
 
         <?php osc_run_hook('account_page_after', 'user-profile'); ?>
-    </div>
-
-    <?php require __DIR__ . '/nav.php'; ?>
-</div>
+<?php require __DIR__ . '/parts/frame-close.php'; ?>

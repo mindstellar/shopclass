@@ -420,31 +420,11 @@ function osc_gui_view(string $themeView, string $contentFile, array $opts = arra
     require_once ABS_PATH . 'oc-includes/osclass/gui/page-fn.php';
 
     if ($themeView !== '') {
-        $themes = WebThemes::getInstance();
-        if (file_exists($themes->getCurrentThemePath() . $themeView)) {
-            require $themes->getCurrentThemePath() . $themeView;
+        $view = WebThemes::getInstance()->viewPath($themeView);
+        if ($view !== null) {
+            require $view;
 
             return;
-        }
-
-        // A child theme inherits its parent's views, and osc_current_web_theme_path()
-        // has always resolved them that way. What is deliberately NOT walked is the
-        // setGuiTheme() fallback at the end of that walk: it is a bundled theme the
-        // site is not running, and rendering its view here is the blank-or-foreign
-        // page this fallback exists to replace.
-        $info = $themes->loadThemeInfo($themes->getCurrentTheme());
-        if (is_array($info) && !empty($info['template'])
-            && \mindstellar\utility\Validate::packageName((string) $info['template'])
-        ) {
-            $parentPath = osc_themes_path() . $info['template'] . '/';
-            if (file_exists($parentPath . $themeView)) {
-                // Required from the parent's directory without becoming the parent:
-                // osc_theme_asset_url() resolves each asset on its own, so the parent's
-                // view already gets the parent's files, and the child keeps its own.
-                require $parentPath . $themeView;
-
-                return;
-            }
         }
     }
 
@@ -460,7 +440,8 @@ function osc_gui_view(string $themeView, string $contentFile, array $opts = arra
         // The sheet belongs in <head>, and every bundled theme runs this hook
         // there. The call after osc_get_header() covers a theme that does not:
         // print-once makes whichever ran second a no-op.
-        $styled = osc_core_styles_enabled();
+        $account = \mindstellar\theme\AccountLayout::prepare($contentFile, $opts);
+        $styled  = osc_core_styles_enabled();
         if ($styled) {
             osc_add_hook('header', static function () use ($tone) {
                 osc_gui_print_style($tone);
@@ -469,6 +450,12 @@ function osc_gui_view(string $themeView, string $contentFile, array $opts = arra
         osc_get_header();
         if ($styled) {
             osc_gui_print_style($tone);
+        }
+        if ($account !== null) {
+            $account->render();
+            osc_get_footer();
+
+            return;
         }
         echo '<div class="oe-page"><div class="oe-doc">';
         if ($heading !== '') {
@@ -596,6 +583,10 @@ function osc_gui_account_view(string $themeView): bool
     }
 
     $opts = $pages[$themeView];
+    if (!in_array($themeView, ['user-login.php', 'user-register.php', 'user-recover.php',
+        'user-forgot_password.php', 'user-public-profile.php'], true)) {
+        $opts['account'] = $opts['content'] ?? basename($themeView, '.php');
+    }
     unset($opts['content']);
     $opts['title'] = trim($opts['heading'] . ' — ' . osc_page_title(), ' —');
 

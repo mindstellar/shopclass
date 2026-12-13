@@ -65,9 +65,8 @@ if (!isset($addrCountries[$addrCountry])) {
     $addrCountry = (string) array_key_first($addrCountries);
 }
 $addrFormat = \mindstellar\user\AddressFormat::for($addrCountry);
+require __DIR__ . '/parts/frame-open.php';
 ?>
-<div class="oe-account">
-    <div class="oe-account-main">
         <?php osc_show_flash_message(); ?>
         <?php osc_run_hook('account_page_before', 'user-addresses'); ?>
 
@@ -167,7 +166,4 @@ $addrFormat = \mindstellar\user\AddressFormat::for($addrCountry);
 
         <?php osc_address_form_script();
         osc_run_hook('account_page_after', 'user-addresses'); ?>
-    </div>
-
-    <?php require __DIR__ . '/nav.php'; ?>
-</div>
+<?php require __DIR__ . '/parts/frame-close.php'; ?>

@@ -767,6 +767,10 @@ msgstr ""
 msgid "Both rules can not be empty"
 msgstr ""
 
+#: oc-includes/classes/core/theme/AccountLayout.php
+msgid "Breadcrumbs"
+msgstr ""
+
 #: oc-includes/osclass/gui/account/parts/messenger-list.php
 #: oc-includes/osclass/gui/account/user-alerts-content.php
 msgid "Browse listings"
@@ -1026,6 +1030,7 @@ msgstr ""
 msgid "Clear location"
 msgstr ""
 
+#: oc-includes/osclass/gui/account/layout.php
 #: oc-includes/osclass/gui/account/parts/messenger-chat.php
 #: oc-includes/osclass/gui/account/user-public-profile-content.php
 msgid "Close"
@@ -2041,6 +2046,7 @@ msgid "Member since %s"
 msgstr ""
 
 #: oc-includes/classes/user/AccountNav.php
+#: oc-includes/osclass/gui/account/layout.php
 msgid "Menu"
 msgstr ""
 
@@ -3687,6 +3693,10 @@ msgstr ""
 
 #: oc-includes/osclass/classes/controller/admin/CAdminMain.php
 msgid "Subscribed"
+msgstr ""
+
+#: oc-includes/classes/core/theme/AccountLayout.php
+msgid "Switch view"
 msgstr ""
 
 #: oc-includes/osclass/gui/account/user-profile-content.php

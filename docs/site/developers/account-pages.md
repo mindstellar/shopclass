@@ -5,16 +5,8 @@ sidebar:
   order: 22
 ---
 
-Sixteen views make up the account section: the dashboard, the seller's
-listings, alerts, the inbox, a conversation, the profile form, the three settings pages, sign in, register,
-the two password-reset steps, a member's public page, the slot a plugin's
-account page renders into, and API access.
-
-A theme that ships all sixteen never sees any of this. A theme that ships none
-of them used to produce **blank pages**: core asked for a file, found nothing,
-and printed an empty document.
-
-Core now has a fallback page for every one of them.
+Core supplies the account, sign-in and public profile pages a theme leaves out.
+You can change the layout across signed-in pages with one theme declaration.
 
 ## What decides who renders
 
@@ -32,13 +24,98 @@ So adding a view to your theme takes the page back, at any time, with no
 migration. Deleting one hands it to core. There is no registration step and
 nothing to declare.
 
-Step 3 is the interesting one: it is the same header, the same footer, the same
-typography and the same widgets as the rest of your site, wrapped around markup
-core owns. The whole theming job is CSS.
+In step 3, core uses the shared account layout if the theme opts in.
+Sign-in, registration, password recovery and public profiles keep their own layout.
 
 The pages follow dark mode. Core's own page follows the visitor's system setting. Inside your
 chrome, `data-theme="dark"` on `<html>` turns them dark, `"auto"` follows the system setting, and
 any other value or none keeps them light.
+
+## One layout for account and billing pages
+
+In a theme with [chrome](/docs/developers/theme-chrome/), add this to `functions.php`.
+
+```php
+osc_add_theme_support('account-layout', [
+    'navigation' => 'sidebar',
+    'mobile'     => 'drawer',
+    'identity'   => true,
+    'collapse'   => true,
+    'width'      => 'wide',
+    'pages'      => [
+        'user-profile' => ['navigation' => 'tabs'],
+        'user-signin'  => ['position' => 'right'],
+    ],
+]);
+```
+
+Use `osc_add_theme_support('account-layout', true)` for the defaults.
+Core keeps the forms, errors and page hooks. A full theme view still wins.
+For billing, an active theme's `user-billing-*.php` wins, then the shared layout
+takes precedence over the generic `user-custom.php` wrapper.
+
+| Option | Choices |
+|---|---|
+| `navigation` | `sidebar` (default), `tabs`, `dropdown` or `none`. The last hides the entire sidebar, including its widgets. |
+| `position` | `left` (default) or `right` for the desktop sidebar |
+| `mobile` | `dropdown` (default), `tabs` or `drawer` at 60rem and below |
+| `width` | `normal` (default), `wide` or `full` |
+| `sticky`, `collapse` | Set either to `true` to pin the desktop sidebar or let the user collapse it. |
+| `identity`, `subtitle` | Set `identity` to `true` for the name and available avatar. The subtitle defaults to the selected context label. |
+| `icons` | Set to `false` to hide menu icons. |
+| `menu` | A registered menu location. Its top-level links appear first. Matching account links keep their permissions and active state. Other allowed entries follow. |
+| `widgets` | A registered widget location to render after the menu |
+| `heading` | A replacement title or `false` to omit the heading and its links |
+| `breadcrumbs`, `actions` | Lists of links with `label` and `url`, above and beside the title respectively |
+
+Use the filename without `.php` as the key under `pages`. The three sign-in settings
+share `user-signin`. Billing uses `billing-wallet`, `billing-buy`, `billing-orders`,
+`billing-publish` and `billing-return`. Page settings override the selected context,
+which overrides the theme defaults.
+
+### Switch between account views
+
+The `account_layout` filter receives the theme settings and page key before the header.
+A plugin can select a context for the current route. Each context links to its own
+destination and can supply layout options such as `menu`.
+
+```php
+osc_add_filter('account_layout', static function (array $layout, string $page): array {
+    $layout['contexts']['personal'] = [
+        'label' => __('Personal', 'jobs'), 'url' => osc_user_profile_url(),
+    ];
+    $layout['contexts']['hiring'] = [
+        'label' => __('Hiring', 'jobs'), 'url' => osc_user_dashboard_url(),
+        'role' => 'jobs_employer', 'menu' => 'employer',
+    ];
+    $layout['context'] = $page === 'user-dashboard' ? 'hiring' : 'personal';
+
+    return $layout;
+});
+```
+
+Core removes contexts whose role the user lacks. It shows the switch only when at
+least two remain. Check permissions in the destination controller too.
+
+### Supply your own markup
+
+Add one `account-layout.php` to the child or parent theme to replace the default
+layout. Use `$account->page` for the page key. The `navigation`, `position`, `mobile`
+and `width` keys in `$account->options` always have resolved values. Other settings
+are optional. Read only the documented keys and escape values you print. For example,
+a theme can put the heading above the account menu.
+
+```php
+<?php
+$account->heading();
+$account->navigation();
+$account->content();
+```
+
+Call `$account->identity()` and `$account->widgets()` where needed. Core prints
+content once even if the template omits or repeats the call. Keep the default
+sidebar and button markup from `oc-includes/osclass/gui/account/layout.php`
+if you want the built-in drawer and collapse controls.
 
 ## The class vocabulary
 
@@ -46,8 +123,8 @@ Core's markup carries the classes below. **These names are a permanent contract*
 the same promise as the `osc_*` helpers and the admin's class names. You can
 restyle them freely; they will not be renamed or removed.
 
-Every rule core ships is scoped `.oe-page .name`, so match that specificity when
-you override. A bare `.oe-list-item {}` loses to core's `.oe-page .oe-list-item {}`.
+The base sheet uses `.oe-page .name`. The shared layout adds more specific
+selectors under `.oe-account-layout`. A bare `.oe-list-item {}` loses to core's `.oe-page .oe-list-item {}`.
 
 ### Structure
 
@@ -55,11 +132,18 @@ you override. A bare `.oe-list-item {}` loses to core's `.oe-page .oe-list-item 
 |---|---|---|
 | `.oe-page` | everything core renders | the outermost element; present on every fallback page |
 | `.oe-doc` | the page's column inside `.oe-page` | core bounds and pads it; neutralise both if your own spine already does |
-| `.oe-h1` | the page heading | exactly one per page |
-| `.oe-account` | an account page: content column then nav | two children, content **first** in source order |
+| `.oe-h1` | the page heading | one by default, optional in the shared layout |
+| `.oe-account` | the account page | content first by default, sidebar first in the opt-in layout |
+| `.oe-account-layout` | the opt-in wrapper | uses the shared `--oe-*` and `--osc-*` design variables |
+| `.oe-account-aside` | optional sidebar | identity, menu and widgets |
+| `.oe-account-toggle` | sidebar button | shown for drawer or collapse |
+| `.oe-account-close` | drawer close button | shown inside the open drawer |
+| `.oe-account-identity`, `.oe-account-switch`, `.oe-account-widgets` | optional sidebar sections | name, context links and widget area |
+| `.oe-account-heading`, `.oe-account-crumbs`, `.oe-account-actions` | optional page header | title, breadcrumb and action links |
+| `.oe-account-nav-badge` | optional menu badge | text after the link label |
 | `.oe-account-main` | the content column of `.oe-account` | the page's own markup, nothing else |
 | `.oe-account-nav` | the account menu, drawn by `osc_account_nav()` | a `<nav>` holding an `<h2>` and a `<details class="oe-account-nav-menu" open>`; the current link carries `aria-current="page"` |
-| `.oe-account-nav-toggle` | the menu's `<summary>`: "Menu" and the current page's name in a `<b>` | hidden by core's sheet above 60rem; while it shows, the menu starts closed |
+| `.oe-account-nav-toggle` | the menu's `<summary>`: "Menu" and the current page's name in a `<b>` | visible for dropdown navigation, including desktop dropdowns |
 | `.oe-account-nav-list` | one group's `<ul>`, `data-group` naming the group (`""` for the main one) | each `<li>` carries the entry's `class`; the link holds an optional `svg.oe-nav-icon` and a `<span>` |
 | `.oe-account-nav-section` | a `<div>` around a group other than the main one | holds an `h3.oe-account-nav-heading` only when the menu has two groups or more |
 | `.oe-account-nav-end` | the last `<ul>`, also `.oe-account-nav-list` | holds only log out |
@@ -234,9 +318,8 @@ With e-mail validation on, a new account lands on the home page after it is vali
   without a reload. A listing list prints one line that asks before a link
   marked `data-osc-confirm` is followed. The account menu prints a few lines that close it
   while its toggle shows. Every page works without them.
-- **No assets.** One small stylesheet, printed inline once per request through
-  the `header` hook. Nothing to enqueue, nothing to cache-bust.
-- **No layout opinions you cannot undo.** Every rule is one class deep.
+- The default styles print once in the header. The opt-in layout also loads
+  `account-layout.css` and `account-layout.js` on the pages that use it.
 
 ## Extending the account nav
 
@@ -276,6 +359,8 @@ ignores them:
 | `group_label` | The heading of your own group; the first entry that gives one wins. |
 | `order` | Place inside the group, default 50. Core uses 10, 20, 30… Equal orders keep the filter's order. |
 | `icon` | One of `home`, `message`, `receipt`, `bell`, `box`, `eye`, `card`, `user`, `lock`, `pin`, `key`, `logout`, `calendar`, `graduation`, `heart`. The set is closed: any other name draws no icon. |
+| `badge` | Optional short text or count beside the label. |
+| `contexts` | Optional list of context IDs in which to show the entry. |
 | `roles` | Shown only to a signed-in user who holds at least one of these registered roles. |
 | `audience` | `seller` hides the entry from a shopper, `shopper` shows it only to one; `all` is the default. |
 | `match` | Pages that make this entry current: `route:<name>`, `<location>/<section>`, or `<location>/*` for any section. The first entry in menu order whose rule fits wins; a `/*` rule counts only when no other fits. Core's entries carry their own rules, and a theme can add a rule to one, such as `route:my-order` on `opt_billing_orders`. |
@@ -303,9 +388,10 @@ the dashboard.
 
 ## Adding to a page
 
-Every account page fires two actions inside its content column. The argument is
-the page: `user-dashboard`, `user-items`, `user-alerts`, `user-profile`,
-`user-signin`, `user-custom`, `user-api_access`, `user-messages`, `user-conversation`, `user-delete_account`, and on the credits pages
+These pages fire two actions inside the content column. Each receives the page key.
+
+`user-dashboard`, `user-items`, `user-alerts`, `user-profile`,
+`user-signin`, `user-custom`, `user-addresses`, `user-api_access`, `user-messages`, `user-conversation`, `user-delete_account`, and on the credits pages
 `billing-wallet`, `billing-buy`, `billing-orders` or `billing-publish`.
 
 ```php

@@ -782,7 +782,7 @@ class CWebBilling extends WebSecBaseModel
 
     /**
      * Whether the theme asks for the credits pages inside its chrome rather than its
-     * user-custom.php: it declares chrome with 'account' => true. A probed header.php and
+     * user-custom.php: it declares 'account-layout' or chrome with 'account' => true. A probed header.php and
      * footer.php are not that request, and neither is chrome declared for other pages.
      *
      * @return bool
@@ -791,7 +791,8 @@ class CWebBilling extends WebSecBaseModel
     {
         $declared = osc_theme_supports('chrome');
 
-        return is_array($declared) && !empty($declared['account']) && osc_theme_has_chrome();
+        return ((is_array($declared) && !empty($declared['account'])) || \mindstellar\theme\AccountLayout::enabled())
+            && osc_theme_has_chrome();
     }
 
     /**
@@ -815,6 +816,7 @@ class CWebBilling extends WebSecBaseModel
         $heading  = $headings[$file] ?? '';
 
         return array(
+            'account' => substr($file, 5, -4),
             'heading' => $heading,
             'title'   => trim($heading . ' — ' . osc_page_title(), ' —'),
             'tone'    => 'info',

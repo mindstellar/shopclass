@@ -15,11 +15,12 @@ namespace mindstellar\user;
 use Closure;
 use mindstellar\container\Container;
 use mindstellar\user\role\RolePolicy;
+use mindstellar\utility\Utils;
 
 /**
  * The one "My account" menu: the `user_menu_filter` entries with who may see each, sorted into
  * groups, and the markup every theme places. An entry is `name`, `url`, `class` plus the optional
- * `group`, `group_label`, `order`, `icon`, `roles`, `audience` and `match` keys.
+ * `group`, `group_label`, `order`, `icon`, `badge`, `roles`, `audience`, `contexts` and `match` keys.
  * `match` lists the pages the entry is current on: `route:<name>`, `<location>/<section>` or
  * `<location>/*` (any section, weaker than a named one).
  */
@@ -122,13 +123,14 @@ final class AccountNav
      *
      * @param array<int,mixed>|null $base the entries to filter, or null for core's list
      * @param bool                  $markCurrent false skips the `current` flags
+     * @param array<string,mixed>   $options account layout settings for this page
      *
      * @return list<array<string,mixed>>
      */
-    public function items(?array $base = null, bool $markCurrent = true): array
+    public function items(?array $base = null, bool $markCurrent = true, array $options = []): array
     {
-        $items = $base ?? self::coreItems();
-        $items = osc_apply_filter('user_menu_filter', $items);
+        $base ??= self::coreItems();
+        $items = osc_apply_filter('user_menu_filter', $base);
         if (!is_array($items)) {
             return [];
         }
@@ -144,6 +146,7 @@ final class AccountNav
             $class = (string) ($item['class'] ?? '');
             $key   = $class . "\n" . (string) ($item['url'] ?? '');
             if (($class !== '' && isset($seen[$key])) || !self::audienceAllows($item, $shopper)
+                || (!empty($item['contexts']) && !in_array($options['context'] ?? '', (array) $item['contexts'], true))
                 || !$this->rolesAllow($item, $userId)
             ) {
                 continue;
@@ -163,9 +166,69 @@ final class AccountNav
         // usort is stable, so entries with the same group and order keep the filter's order.
         usort($kept, static fn (array $a, array $b): int => [$rank[self::groupOf($a)], self::orderOf($a)]
             <=> [$rank[self::groupOf($b)], self::orderOf($b)]);
-        $items = $kept;
+        $menu = $options['menu'] ?? '';
+        $links = is_string($menu) && $menu !== '' && $kept !== [] ? osc_menu($menu) : [];
+        if ($links) {
+            $kept = self::withMenu($links, $kept, array_merge($base, $items));
+        }
 
-        return $markCurrent ? $this->markCurrent($items) : $items;
+        return $markCurrent ? $this->markCurrent($kept, $links !== []) : $kept;
+    }
+
+    /**
+     * Pin the menu's top-level links in the main group. Preserve each matching entry's
+     * icon and page rules, and leave links outside the menu in their original groups.
+     *
+     * @param array<int,array<string,mixed>> $links
+     * @param list<array<string,mixed>> $visible
+     * @param array<mixed> $registered entries before and after the plugin filter
+     * @return list<array<string,mixed>>
+     */
+    private static function withMenu(array $links, array $visible, array $registered): array
+    {
+        // A link copied into Appearance must not restore a hidden entry. Some core links
+        // are registered only when the current account has access.
+        $known = [];
+        foreach (array_merge(array_column($registered, 'url'), [
+            osc_user_alerts_url(), osc_messaging_inbox_url(), osc_user_addresses_url(), osc_user_api_access_url(),
+            osc_billing_orders_url(), osc_billing_wallet_url(), osc_billing_buy_url(),
+        ]) as $url) {
+            $known[self::linkKey((string) $url)] = true;
+        }
+        $byUrl = [];
+        foreach ($visible as $index => $item) {
+            $byUrl[self::linkKey((string) ($item['url'] ?? ''))] ??= $index;
+        }
+
+        $pinned = [];
+        foreach ($links as $link) {
+            $key = self::linkKey($link['url']);
+            if (isset($pinned[$key])) {
+                continue;
+            }
+            if (isset($byUrl[$key])) {
+                $index = $byUrl[$key];
+                $item  = $visible[$index];
+                if (self::groupOf($item) === self::END) {
+                    continue;
+                }
+                unset($visible[$index]);
+            } elseif (isset($known[$key])) {
+                continue;
+            } else {
+                $item = ['url' => $link['url']];
+            }
+            $item['name']  = $link['label'];
+            $item['group'] = self::MAIN;
+            $pinned[$key]  = $item;
+        }
+
+        return array_merge(array_values($pinned), $visible);
+    }
+
+    private static function linkKey(string $url): string
+    {
+        return Utils::toSitePath(explode('#', $url, 2)[0]);
     }
 
     /**
@@ -209,10 +272,13 @@ final class AccountNav
      * The menu's markup. The first call of a request also prints the icon sprite and the script
      * that folds the menu into one row while the theme shows its toggle. The `user_menu` hook
      * prints in the last list before log out, where the old single list fired it.
+     *
+     * @param array<string,mixed> $options account layout settings for this page
      */
-    public function render(): string
+    public function render(array $options = []): string
     {
-        $items = $this->items();
+        $items = $this->items(null, true, $options);
+        $icons = ($options['icons'] ?? true) !== false;
         if ($items === []) {
             return '';
         }
@@ -239,10 +305,10 @@ final class AccountNav
         foreach ($groups as $key => $group) {
             $key = (string) $key;
             if ($key === self::END) {
-                $html .= '<ul class="oe-account-nav-list oe-account-nav-end">' . self::entries($group['items']) . '</ul>';
+                $html .= '<ul class="oe-account-nav-list oe-account-nav-end">' . self::entries($group['items'], $icons) . '</ul>';
                 continue;
             }
-            $list = '<ul class="oe-account-nav-list" data-group="' . osc_esc_html($key) . '">' . self::entries($group['items']);
+            $list = '<ul class="oe-account-nav-list" data-group="' . osc_esc_html($key) . '">' . self::entries($group['items'], $icons);
             if ($key === $hookIn) {
                 // Plugins written for the old menu echo an <li> on this hook.
                 ob_start();
@@ -272,28 +338,37 @@ final class AccountNav
     /**
      * @param list<array<string,mixed>> $items
      */
-    private static function entries(array $items): string
+    private static function entries(array $items, bool $icons): string
     {
         $html = '';
         foreach ($items as $item) {
             if (empty($item['name']) || empty($item['url']) || !self::safeUrl((string) $item['url'])) {
                 continue;
             }
-            $icon = is_string($item['icon'] ?? null) && isset(self::ICONS[$item['icon']])
+            $icon = $icons && is_string($item['icon'] ?? null) && isset(self::ICONS[$item['icon']])
                 ? '<svg class="oe-nav-icon" width="18" height="18" aria-hidden="true" focusable="false"><use href="#oe-i-'
                     . $item['icon'] . '"/></svg>'
                 : '';
+            $badge = $item['badge'] ?? '';
+            $badge = (is_string($badge) || is_int($badge)) && $badge !== ''
+                ? '<span class="oe-account-nav-badge">' . osc_esc_html((string) $badge) . '</span>'
+                : '';
             $html .= '<li class="' . osc_esc_html((string) ($item['class'] ?? '')) . '"><a href="'
                 . osc_esc_html((string) $item['url']) . '"' . (!empty($item['current']) ? ' aria-current="page"' : '') . '>'
-                . $icon . '<span>' . osc_esc_html((string) $item['name']) . '</span></a></li>';
+                . $icon . '<span>' . osc_esc_html((string) $item['name']) . '</span>' . $badge . '</a></li>';
         }
 
         return $html;
     }
 
     /** A relative url, or one on http or https. */
-    private static function safeUrl(string $url): bool
+    public static function safeUrl(string $url): bool
     {
+        $url = html_entity_decode($url, ENT_QUOTES | ENT_HTML5, 'UTF-8');
+        if (trim($url) === '' || preg_match('/[\x00-\x1f\x7f\\\\]/', $url)) {
+            return false;
+        }
+
         return !preg_match('/^\s*([a-z][a-z0-9+.-]*):/i', $url, $m) || in_array(strtolower($m[1]), ['http', 'https'], true);
     }
 
@@ -393,7 +468,7 @@ final class AccountNav
      *
      * @return list<array<string,mixed>>
      */
-    private function markCurrent(array $items): array
+    private function markCurrent(array $items, bool $matchUrl): array
     {
         $here = null;
         foreach ([false, true] as $wild) {
@@ -403,6 +478,15 @@ final class AccountNav
                         $here = $k;
                         break 3;
                     }
+                }
+            }
+        }
+        if ($here === null && $matchUrl) {
+            $path = (string) \Params::getServerParam('REQUEST_URI', false, false, false);
+            foreach ($items as $k => $item) {
+                if ($path !== '' && self::linkKey((string) ($item['url'] ?? '')) === $path) {
+                    $here = $k;
+                    break;
                 }
             }
         }

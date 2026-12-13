@@ -250,7 +250,7 @@ Every name core fires, with where it is fired and what it passes.
 
 <!-- generated:hooks -->
 
-Core fires 698 names. Generated from the source; do not edit by hand.
+Core fires 699 names. Generated from the source; do not edit by hand.
 
 ### Admin (83)
 
@@ -635,10 +635,11 @@ Core fires 698 names. Generated from the source; do not edit by hand.
 | `sitemap_url_entry` | filter | `array, $type` | `oc-includes/osclass/classes/Sitemap.php` |
 | `sql_search_item_conditions` | filter | `value` | `oc-includes/classes/search/query/PluginClauses.php` |
 
-### Other (258)
+### Other (259)
 
 | Name | Kind | Arguments | Fired at |
 |---|---|---|---|
+| `account_layout` | filter | `$base, $page` | `oc-includes/classes/core/theme/AccountLayout.php` |
 | `account_page_after` | action | `text` | `oc-includes/osclass/gui/account/user-addresses-content.php` |
 | `account_page_before` | action | `text` | `oc-includes/osclass/gui/account/user-addresses-content.php` |
 | `account_upgrade_offers` | filter | `$offers, $userId` | `oc-includes/osclass/helpers/hBilling.php` |
@@ -989,7 +990,7 @@ Core fires 698 names. Generated from the source; do not edit by hand.
 | `user_login_form` | action | none | `oc-includes/osclass/gui/account/user-login-content.php` |
 | `user_login_form_after` | action | none | `oc-includes/osclass/gui/account/user-login-content.php` |
 | `user_menu` | action | none | `oc-includes/classes/user/AccountNav.php` |
-| `user_menu_filter` | filter | `$items` | `oc-includes/classes/user/AccountNav.php` |
+| `user_menu_filter` | filter | `$base` | `oc-includes/classes/user/AccountNav.php` |
 | `user_profile_form` | action | `$user` | `oc-admin/themes/modern/users/frm.php` |
 | `user_profile_info` | filter | `s_info, pk_i_id, fk_c_locale_code` | `oc-includes/osclass/classes/controller/CWebUser.php` |
 | `user_register_completed` | action | `$userId` | `oc-includes/classes/user/AccountService.php` |

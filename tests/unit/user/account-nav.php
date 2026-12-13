@@ -197,4 +197,55 @@ osc_add_filter('user_menu_filter', $empty, 99);
 pin('no entries draw nothing', '', osc_account_nav());
 osc_remove_filter('user_menu_filter', $empty);
 
+harness_section('account layout menu');
+foreach (["\0javascript:alert(1)", "java\tscript:1", "java\nscript:1", ' javascript:1', 'javascript&colon;1', 'java&#9;script:1', '\\hidden', '  '] as $bad) {
+    check('unsafe or empty href rejected', !AccountNav::safeUrl($bad));
+}
+check('protocol-relative plugin link', AccountNav::safeUrl('//example.test/account'));
+check('relative and absolute hrefs work', AccountNav::safeUrl('/help') && AccountNav::safeUrl('https://example.test/help'));
+$link = static fn (string $url, string $label): array => ['type' => 'link', 'url' => $url, 'label' => $label];
+osc_add_theme_support('menus', [
+    'desk' => ['label' => 'Desk', 'depth' => 1, 'default' => [
+        $link('/courses', 'Classes'),
+        $link(osc_user_profile_url(), 'Personal details'),
+        $link(osc_user_profile_url(), 'Duplicate'),
+        $link('/index.php?page=custom&route=help', 'Help'),
+        $link('/teach#more', 'Teach'),
+        $link('/returns', 'Returns'),
+        $link(osc_user_addresses_url(), 'Addresses'),
+        $link(osc_user_logout_url(), 'Move logout'),
+    ]],
+]);
+$GLOBALS['extra'] = [
+    ['name' => 'Courses', 'class' => 'opt_courses', 'url' => '/courses', 'contexts' => ['student'], 'badge' => '<b>4</b>'],
+    ['url' => '/teach'] + $teacher,
+    ['name' => 'Returns', 'url' => '/returns', 'audience' => 'shopper'],
+    ['name' => 'Unlisted', 'url' => '/other', 'badge' => 12],
+];
+$menu = new AccountNav(static fn () => false);
+$opts = ['menu' => 'desk', 'context' => 'student', 'icons' => false];
+test_visit(['page' => 'user', 'action' => 'profile']);
+$drawn = test_html_xpath($menu->render($opts));
+$labels = array_column($menu->items(null, true, $opts), 'name');
+pin('translated pins first, remaining links grouped, logout last', [
+    'Classes', 'Personal details', 'Help', 'Dashboard', 'Alerts', 'Unlisted', 'Your listings', 'Public profile', 'Sign-in details', 'Log out',
+], $labels);
+pin('profile keeps its active rule and only appears once', ['Personal details', 1], [
+    $drawn->query('//a[@aria-current="page"]')->item(0)?->textContent,
+    $drawn->query('//li[@class="opt_account"]')->length,
+]);
+pin('icons can be hidden and badges are text', [0, '<b>4</b>', '12', 0], [
+    $drawn->query('//a/svg')->length,
+    $drawn->query('//span[@class="oe-account-nav-badge"]')->item(0)?->textContent,
+    $drawn->query('//span[@class="oe-account-nav-badge"]')->item(1)?->textContent,
+    $drawn->query('//span[@class="oe-account-nav-badge"]/*')->length,
+]);
+$opts['context'] = 'instructor';
+test_visit(['page' => 'custom', 'route' => 'help']);
+$drawn = test_html_xpath($menu->render($opts));
+pin('a pinned entry stays hidden outside its context', 0, $drawn->query('//a[contains(@href, "/courses")]')->length);
+pin('a custom menu link marks the current location', 'Help', $drawn->query('//a[@aria-current="page"]')->item(0)?->textContent);
+osc_add_filter('user_menu_filter', static fn ($rows) => array_filter($rows, static fn ($row) => ($row['class'] ?? '') !== 'opt_account'), 99);
+check('pins cannot restore a core link removed by a filter', !in_array('Personal details', array_column($menu->items(null, true, $opts), 'name'), true));
+
 exit(harness_result());

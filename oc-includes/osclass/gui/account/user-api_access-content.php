@@ -25,9 +25,8 @@ $apiNewKey    = (string) __get('api_new_key');
 $apiDate      = static function ($time): string {
     return $time === null ? '' : (string) osc_format_date(date('Y-m-d H:i:s', (int) strtotime((string) $time)));
 };
+require __DIR__ . '/parts/frame-open.php';
 ?>
-<div class="oe-account">
-    <div class="oe-account-main">
         <?php osc_show_flash_message(); ?>
         <?php osc_run_hook('account_page_before', 'user-api_access'); ?>
 
@@ -110,7 +109,4 @@ $apiDate      = static function ($time): string {
         <?php } ?>
 
         <?php osc_run_hook('account_page_after', 'user-api_access'); ?>
-    </div>
-
-    <?php require __DIR__ . '/nav.php'; ?>
-</div>
+<?php require __DIR__ . '/parts/frame-close.php'; ?>
