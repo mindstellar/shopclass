@@ -49,6 +49,9 @@ $admin->query("INSERT INTO {$p}t_item (fk_i_user_id, fk_i_category_id, dt_pub_da
 $second = $hidden($inactive);
 $manual = $hidden($other);
 $visible = seed_item($admin, $cat, $blocked);
+$offCategory = seed_category($admin, 'Archived');
+$archived = seed_item($admin, $offCategory, $blocked, 'Archived listing', 10, 1, 0);
+$admin->query("UPDATE {$p}t_category SET b_enabled = 0 WHERE pk_i_id = $offCategory");
 $holds = [];
 foreach ([ListingRole::GROUP, ListingStore::KEPT_OFF, ListingApproval::GROUP] as $group) {
     $id = $hidden($blocked);
@@ -65,6 +68,7 @@ check('a disabled listing owned by an active user has no marker', !ListingStore:
 check('an enabled listing has no marker', !ListingStore::blockedByAccount($visible));
 $accounts->enable($blocked, $boss);
 pin('unblocking restores the ordinary listing', 1, $enabled($first));
+pin('unblocking cannot restore a listing in a disabled category', 0, $enabled($archived));
 pin('known independent holds survive the upgrade', [0, 0, 0], array_map($enabled, $holds));
 check('restoration consumes the marker', !ListingStore::blockedByAccount($first));
 $accounts->activate($inactive, $boss);

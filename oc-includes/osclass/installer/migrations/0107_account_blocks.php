@@ -28,9 +28,10 @@ return new class () implements MigrationInterface {
             $rows = $conn->select(
                 "SELECT i.pk_i_id, i.fk_i_user_id FROM {$p}t_item i"
                 . " JOIN {$p}t_user u ON u.pk_i_id = i.fk_i_user_id"
+                . " JOIN {$p}t_category c ON c.pk_i_id = i.fk_i_category_id AND c.b_enabled = 1"
                 . ' WHERE i.pk_i_id > ? AND i.b_enabled = 0 AND (u.b_enabled = 0 OR u.b_active = 0)'
                 . " AND NOT EXISTS (SELECT 1 FROM {$p}t_key_value k"
-                . " WHERE k.s_group IN ('listing_role', 'listing_approval', 'category.kept_off')"
+                . " WHERE k.s_group IN ('listing_role', 'listing_approval', 'category.kept_off', 'account.blocked_listing')"
                 . ' AND k.s_key = CAST(i.pk_i_id AS CHAR CHARACTER SET utf8mb4) COLLATE utf8mb4_bin)'
                 . ' ORDER BY i.pk_i_id LIMIT ' . self::BATCH,
                 [$after]

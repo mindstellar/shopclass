@@ -160,9 +160,14 @@ $moderated = seed_item($admin, $cat, $teacher, 'Hidden before account block', 5.
 $heldDuringBlock = seed_item($admin, $cat, $teacher, 'Held while blocked');
 $adminHold = seed_item($admin, $cat, $teacher, 'Moderated during the block');
 $apiHold = seed_item($admin, $cat, $teacher, 'API hold during the block');
+$transferred = seed_item($admin, $cat, $teacher, 'Transferred during a block');
 check('role before block', osc_user_has_role('teacher', $teacher));
 $accounts->disable($teacher, $boss);
 pin('an ordinary listing follows the account block', '0', $row($ordinary)['b_enabled']);
+$admin->query("UPDATE " . DB_TABLE_PREFIX . "t_item SET fk_i_user_id = $other WHERE pk_i_id = $transferred");
+$accounts->disable($other, $boss);
+$accounts->enable($other, $boss);
+pin('a new owner does not inherit the previous owner’s restoration marker', '0', $row($transferred)['b_enabled']);
 $moderation = ListingModeration::make();
 $moderation->apply('disable', $adminHold, 1, '');
 $moderation->applyFlags($apiHold, ['blocked' => true], 1, '');
