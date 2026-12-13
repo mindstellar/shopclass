@@ -264,6 +264,7 @@ osc_add_hook('register_jobs', static function () {
     \mindstellar\job\CategoryJobs::register();
     \mindstellar\job\CleanupJobs::register();
     \mindstellar\location\LocationRecountJobs::register();
+    \mindstellar\location\LocationNamesJob::register();
     \mindstellar\search\AlertJobs::register();
     \mindstellar\search\FacetJobs::registerJobs();
     \mindstellar\backup\BackupJobs::register();

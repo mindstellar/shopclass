@@ -14,7 +14,8 @@ sign-up or in My account.
 ## Register a role
 
 Register inside the `register_user_roles` hook. Core fires it once, the first time roles are read, after
-plugins are loaded.
+plugins are loaded. A nested read during
+registration returns the roles collected so far.
 
 ```php
 osc_add_hook('register_user_roles', function () {
@@ -34,13 +35,13 @@ such as `lms_teacher`. The `RolesCollecting` event behind the hook is internal.
 
 | Key | Meaning |
 |---|---|
-| id | 2 to 32 lowercase letters, digits or underscores, starting with a letter. |
+| id | 2 to 32 lowercase letters, digits or underscores, starting with a letter. `member` is reserved for normal signups. |
 | `label` | The name shown to admins. A string, or a closure that gives one (read when shown, so it follows the locale). |
 | `about` | One line on what the role gives. String or closure. |
 | `plugin` | Shown as "From LMS" next to the role. |
 | `public` | `true` to show the role to everyone in the API. Default `false`. |
 | `posts_products` | `true` when holders may post products in shop mode. See [Post as a role](#post-as-a-role). Default `false`. |
-| `link` | Where a holder starts, such as the plugin's page. A URL string, or a closure that gives one. Shown in My account once the user holds the role, and in the approval mail; without it both point to My account. |
+| `link` | Where a holder starts, such as the plugin's page. A URL string, or a closure that gives one. Without a URL, My account omits the link and the approval mail links to My account. |
 | `link_label` | The text of that link. String or closure. Default "Open". |
 | `note_hint` | The line under the request's note box, such as "What you teach and for how long." String or closure. |
 
@@ -56,8 +57,9 @@ if (osc_user_has_role('teacher')) {            // the signed-in user
 osc_user_has_role('teacher', $userId);         // any user
 ```
 
-`osc_user_has_role(string $role, ?int $userId = null)` is `true` only when the role is registered, an admin
-gave it, and the account is confirmed and not blocked. It is `false` for a visitor who is not signed in.
+`osc_user_has_role(string $role, ?int $userId = null)` checks whether a confirmed, enabled user holds a
+registered role. Users can receive a grant, have a request approved or take an open role.
+With no user ID it checks the current session and returns `false` for guests.
 
 ## In core code
 
@@ -67,8 +69,9 @@ plugins use the two helpers above.
 - `UserRoles` holds the registered roles.
 - `RolePolicy::holds()`, `rolesOf()` and `rolesOfMany()` read held roles. `rolesOfMany()` reads a page of users
   in one query.
-- `RoleService::give()`, `take()` and `setHeld()` are the only writers. They take an `Actor` and refuse anyone
-  who is not a full admin (a moderator is refused). Each change is logged and fires the `UserRoleChanged` event.
+- `RoleService::give()`, `take()` and `setHeld()` require a full admin. `takeOpen()` lets a user
+  take an open role. The editor saves all checkbox changes in one transaction. Listeners
+  receive `UserRoleChanged` after commit.
 
 ## React to a role change
 
@@ -94,12 +97,13 @@ section `user_roles`. Core reads it on the server for every request, so a form c
 
 ### Asking
 
-A user asks at sign-up (the "I am signing up as" choice, fields `signup_role` and `signup_role_note`) or from
-**My account → Your roles**. One role can be picked at sign-up; others are asked for later.
+At sign-up, send the selected ID in `signup_role` and its note in `signup_role_note[role_id]`.
+For example, use `signup_role_note[teacher]` for the `teacher` role. Themes with a single
+`signup_role_note` field still work. Users can request additional roles from **My account → Your roles**.
 
 - The note is optional, plain text, at most 500 characters. A longer note is refused, not cut.
 - A request waits as a `t_user_role` row with state `asked`. Asked at sign-up, it counts only once the account is
-  confirmed. A sign-up with an e-mail that is already taken writes nothing.
+  confirmed and enabled. A sign-up with an e-mail that is already taken writes nothing.
 - The user can cancel an asked request. A refused user can ask again after 30 days.
 - An admin approves or refuses in **Users → Requests** or on the user's edit page. A refusal may carry a reason,
   which the user sees in My account and in the mail. Giving the role on the edit page also approves an open request.
@@ -116,7 +120,7 @@ Both events are typed, with no `osc_add_hook` name. Listen on the dispatcher, as
 
 | Event | When | Methods |
 |---|---|---|
-| `RoleRequested` | A request starts to count: asked by an active account, or the account was confirmed. | `userId()`, `roleId()`, `note()` |
+| `RoleRequested` | A confirmed, enabled user asks for a role or a pending signup first meets both conditions. | `userId()`, `roleId()`, `note()` |
 | `RoleRequestDecided` | An admin answered, or the user cancelled. `cancelled` also covers a request closed when the user took the role in open mode; `adminId()` is 0 then. | `userId()`, `roleId()`, `outcome()` (`approved`, `refused`, `cancelled`), `reason()`, `adminId()` |
 
 `UserRoleChanged` still fires whenever a role becomes held, by approval, a give or taking an open role.
@@ -152,7 +156,8 @@ $saved = (new ListingService())->create($data, $actor);
 - The post is allowed only while the user holds the role now, read from the database. In classifieds mode the role
   makes no difference.
 - The product is saved disabled, outside core's approval list, with no new-listing mail and no hold. Your plugin
-  puts it live with `ListingService::enable()` when it approves.
+  puts it live with `ListingService::enable()` when it approves. Unblocking a seller restores
+  only listings hidden by that block. A separate moderation decision keeps the listing hidden.
 - A role post takes the price and the default sell row from `product`. Options and stock stay admin-only.
 - The description of a role post keeps sanitised HTML, as an admin's does, so a plugin can offer a rich text editor.
 - In shop mode only an admin, or the owner posting as the held role the product was posted as, edits or deletes a

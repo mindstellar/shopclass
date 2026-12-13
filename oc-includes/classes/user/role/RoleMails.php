@@ -39,13 +39,13 @@ final class RoleMails
             }
             $locale = osc_language();
             if ($event->outcome() === RoleRequestDecided::APPROVED) {
-                CoreEmails::roleApproved($user, $role->label(), $role->link(), $role->linkLabel(), $locale);
+                CoreEmails::roleApproved($user, $role, $locale);
 
                 return;
             }
             $row   = $c->get(UserRoleStore::class)->detailsOf($event->userId())[$event->roleId()] ?? null;
             $again = $c->get(RolePolicy::class)->askAgainAt($row['date'] ?? date('Y-m-d H:i:s'));
-            CoreEmails::roleRefused($user, $role->label(), $event->reason(), osc_format_date(date('Y-m-d', $again)), $locale);
+            CoreEmails::roleRefused($user, $role, $event->reason(), $again, $locale);
         } catch (\Throwable $e) {
             error_log('RoleMails: ' . $e->getMessage());
         }

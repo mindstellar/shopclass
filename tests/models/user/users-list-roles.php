@@ -26,6 +26,7 @@ if (api_admin_isolated(__FILE__)) {
 }
 require_once __DIR__ . '/../../lib/stops-at-redirect.php';
 
+use mindstellar\user\role\UserRoles;
 use mindstellar\user\role\UserRoleStore;
 
 $admin = api_admin_boot('osc_models_roles_t6');
@@ -90,6 +91,8 @@ pin('and counts two', 2, $total);
 pin('role=none lists users with no held role, the asked one included', $users(...range(6, 30)), $names);
 pin('and counts 25', 25, $total);
 check('role=none counts as a filter', $table->withFilters());
+$select = test_html_xpath($page(['role' => 'none']));
+pin('older links still select No role', 'No role', trim((string) $select->evaluate('string(//select[@id="fRole"]/option[@selected])')));
 foreach (array('role=bogus' => array('role' => 'bogus'), 'role[]=x' => array('role' => array('x')), 'role=' => array('role' => '')) as $label => $q) {
     [$names, $total, $table] = $list($q);
     pin($label . ' is ignored and lists everyone', 30, count($names));
@@ -126,13 +129,27 @@ pin('a user with no role shows none', '', $row($html, 'u7@example.test'));
 harness_section('the page');
 $html = $page(array('role' => 'teacher', 'sort' => 'email', 'direction' => 'asc', 'iDisplayLength' => '2'));
 check('the select has Any role, both roles and No role', str_contains($html, '<option value="">Any role</option>')
-    && str_contains($html, 'value="teacher"') && str_contains($html, 'value="employer"') && str_contains($html, 'value="none"'));
+    && str_contains($html, 'value="teacher"') && str_contains($html, 'value="employer"') && str_contains($html, 'value="-"'));
 check('teacher is the selected option', (bool) preg_match('~<option value="teacher"\s+selected~', $html));
 check('the page 2 link keeps role and sort', (bool) preg_match('~href="[^"]*role=teacher[^"]*iPage=2|href="[^"]*iPage=2[^"]*role=teacher~', $html));
 check('the per-page form keeps the role', str_contains($html, '<input type="hidden" name="role" value="teacher"/>'));
 check('Reset filters is shown and leaves the role out', (bool) preg_match('~osc-filter-reset"\s+href="[^"]*page=users"~', $html));
 $html = $page(array());
 check('with no filter there is no Reset', !str_contains($html, 'osc-filter-reset'));
+
+harness_section('a plugin role named none');
+$none = static fn () => osc_register_user_role('none', ['label' => 'Plugin role']);
+osc_add_hook(UserRoles::HOOK, $none);
+role_kit_reset();
+$store->put($ids[7], 'none', 'held', null, $now);
+$html = $page(['role' => 'none']);
+$select = test_html_xpath($html);
+pin('the plugin role is selected', 'Plugin role', trim((string) $select->evaluate('string(//select[@id="fRole"]/option[@value="none"][@selected])')));
+pin('the no-role filter remains available', 'No role', trim((string) $select->evaluate('string(//select[@id="fRole"]/option[@value="-"])')));
+pin('the plugin role finds its holder', $users(7), $list(['role' => 'none'])[0]);
+pin('the no-role filter excludes the holder', $users(6, ...range(8, 30)), $list(['role' => '-'])[0]);
+osc_remove_hook(UserRoles::HOOK, $none);
+role_kit_reset();
 
 harness_section('cost');
 $cost = static function (int $rows): int {

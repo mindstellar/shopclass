@@ -226,8 +226,13 @@ class CAdminUsers extends AdminSecBaseModel
 
         $this->_exportVariableToView('actions', $actions);
         $this->_exportVariableToView('userMoves', $this->userStateMoves($aUser));
-        $this->_exportVariableToView('userRoles', $this->userRoleView((int) $aUser['pk_i_id']));
-        $requests = $this->isModerator() ? array() : Container::root()->get(RolePolicy::class)->requestsOf((int) $aUser['pk_i_id']);
+        $roles = Container::root()->get(RolePolicy::class)->forEditor((int) $aUser['pk_i_id']);
+        $moderator = $this->isModerator();
+        $this->_exportVariableToView('userRoles', [
+            'badges' => $roles['badges'],
+            'choices' => $moderator ? [] : $roles['choices'],
+        ]);
+        $requests = $moderator ? [] : $roles['requests'];
         $refusing = Params::getParamString('refuse');
         $this->_exportVariableToView('roleRequests', $requests);
         $this->_exportVariableToView('roleRefusing', in_array($refusing, array_column($requests, 'role'), true) ? $refusing : '');
@@ -283,21 +288,6 @@ class CAdminUsers extends AdminSecBaseModel
         } catch (RefusedException $e) {
             osc_add_flash_error_message($e->getMessage(), 'admin');
         }
-    }
-
-    /**
-     * The editor's role badges and, for a full admin only, its tick boxes.
-     *
-     * @return array{badges:list<string>,choices:list<array{id:string,label:string,plugin:string,held:bool,off:bool}>}
-     */
-    private function userRoleView(int $userId): array
-    {
-        $view = Container::root()->get(RolePolicy::class)->forEditor($userId);
-        if ($this->isModerator()) {
-            $view['choices'] = array();
-        }
-
-        return $view;
     }
 
     /**

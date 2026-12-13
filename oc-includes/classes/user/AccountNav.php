@@ -14,6 +14,8 @@ namespace mindstellar\user;
 
 use Closure;
 use mindstellar\container\Container;
+use mindstellar\database\DbException;
+use mindstellar\search\AlertStore;
 use mindstellar\user\role\RolePolicy;
 use mindstellar\utility\Utils;
 
@@ -50,7 +52,7 @@ final class AccountNav
         'opt_addresses'      => ['user/addresses', 'user/addresses_post'],
         'opt_api_access'     => ['user/api_access', 'user/api_access_post'],
         'opt_billing_buy'    => ['billing/buy', 'billing/checkout'],
-        'opt_billing_orders' => ['billing/orders', 'billing/receipt'],
+        'opt_billing_orders' => ['billing/orders', 'billing/receipt', 'billing/return'],
         // The wallet has no action of its own: CWebBilling shows it for any other billing page.
         'opt_billing_wallet' => ['billing/*'],
     ];
@@ -436,7 +438,13 @@ final class AccountNav
             return false;
         }
 
-        return \Alerts::getInstance()->findByUserByType($userId, \Alerts::PRODUCT) !== array();
+        try {
+            return AlertStore::hasForUser($userId, \Alerts::PRODUCT);
+        } catch (DbException $e) {
+            error_log('Shopclass product alert lookup failed: ' . $e->getMessage());
+
+            return false;
+        }
     }
 
     /**

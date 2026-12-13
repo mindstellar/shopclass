@@ -121,6 +121,23 @@ pin('no Customise, and every settings page keeps its entry',
     appearance_ids($menu));
 check('no hint anywhere', !str_contains(sidebar($menu), 'submenu-hint'));
 
+harness_section('Partial customisers keep access to the whole page');
+
+osc_register_settings_page('shelf-full', [
+    'title' => 'Full settings', 'menu' => 'appearance',
+    'fields' => [...$tone, ['name' => 'tagline', 'type' => 'text', 'label' => 'Tagline']],
+]);
+osc_register_settings_page('shelf-secret', [
+    'title' => 'Private settings', 'menu' => 'appearance',
+    'fields' => [...$tone, ['name' => 'key', 'type' => 'secret', 'label' => 'Key', 'write_only' => true]],
+]);
+foreach (['shelf-full' => ['tone'], 'shelf-secret' => ['tone', 'key']] as $page => $fields) {
+    $menu = build(static fn () => osc_add_theme_support('customiser', ['settings' => ['page' => $page, 'fields' => $fields]]));
+    $ids = appearance_ids($menu);
+    check("Customise and $page are both reachable", in_array('appearance_customise', $ids, true) && in_array("settings-page-$page", $ids, true));
+}
+\mindstellar\theme\ThemeSupports::getInstance()->remove('customiser');
+
 harness_section('A child theme hides a parent entry');
 
 osc_set_preference('theme', 'shelf-kid');

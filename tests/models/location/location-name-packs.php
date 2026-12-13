@@ -21,15 +21,19 @@ require_once __DIR__ . '/../../lib/scratchdb.php';
 require_once __DIR__ . '/../../lib/harness.php';
 
 use mindstellar\exception\RefusedException;
+use mindstellar\job\JobQueue;
+use mindstellar\job\JobWorker;
 use mindstellar\location\LocationCatalog;
 use mindstellar\location\LocationImporter;
 use mindstellar\location\LocationImportJob;
 use mindstellar\location\LocationNameImporter;
+use mindstellar\location\LocationNameIndex;
 use mindstellar\location\LocationNameQuery;
 use mindstellar\location\LocationNamesJob;
 use mindstellar\location\LocationNamesRun;
 use mindstellar\location\LocationNameStore;
 use mindstellar\location\LocationService;
+use mindstellar\location\LocationStore;
 
 $admin = scratchdb_session('osc_models_location_name_packs');
 $p     = DB_TABLE_PREFIX;
@@ -99,7 +103,7 @@ $path = $file($rows);
 $el   = static fn (int $id): ?string => $store->names('city', array($id), 'el_GR')[(string) $id] ?? null;
 
 harness_section('a dry run counts and writes nothing');
-$want = array('filled' => 7, 'updated' => 0, 'already' => 1, 'clash' => 2, 'unmatched' => 3, 'changed' => 0);
+$want = array('filled' => 7, 'updated' => 0, 'already' => 1, 'clash' => 2, 'unmatched' => 3, 'changed' => 0, 'skipped' => 0);
 pin('the counts', $want, (new LocationNameImporter(true))->import($path, 'GR', 'el_GR')['report']);
 pin('only the typed name is stored', array('el_GR' => 1), $store->counts());
 
@@ -123,7 +127,6 @@ pin('slugs stay as they were', 'athens', $admin->query("SELECT s_slug FROM {$p}t
 pin('stored names stay as they were', 'Athens', $admin->query("SELECT s_name FROM {$p}t_city WHERE pk_i_id = $athens")->fetch_row()[0]);
 check('the site knows it has names now', osc_get_preference('location_names') === '1');
 
-$admin->query("UPDATE {$p}t_city SET fk_c_country_code = 'GR' WHERE pk_i_id = $piraeus");
 harness_section('a later release');
 $rows[4]['name'] = 'Αθήναι';
 $rows[5]['name'] = 'Πειραιεύς';
@@ -165,6 +168,8 @@ $store->set('city', $z, 'el_GR', 'Typed');
 $keep = $file(array($row('region', 100, 'attica', 'Αττική'), $row('settlement', 1, 'athens', 'Αθήναι')));
 pin('a dry run counts them', 5, (new LocationNameImporter(true))->prune($keep, 'GR', 'el_GR')['removed']);
 pin('and they go: the country, a region and three cities', 5, (new LocationNameImporter())->prune($keep, 'GR', 'el_GR')['removed']);
+pin('withdrawal clears the catalog behind a legacy city override', null, $store->withSource('city', [$piraeus], 'el_GR')[$piraeus]['pack']);
+pin('the legacy override survives withdrawal', 'My Piraeus', $el($piraeus));
 pin('a name still listed stays', array('Αθήναι', 'Αττική'), array($el($athens), $store->names('region', array($attica), 'el_GR')[(string) $attica]));
 pin('a withdrawn one goes back to the stored name', array(null, null, array()), array($el($agios), $el($y), $store->names('country', array('GR'), 'el_GR')));
 pin('typed names stay', array('Typed', 'My Megara'), array($el($z), $el($typed)));
@@ -270,6 +275,93 @@ $editor->resetName('city', $athens, 'el_GR');
 pin('reset restores the catalog spelling', 'Αθήναι', $el($athens));
 pin('reset excluded from export', [], array_filter(iterator_to_array($query->changes('el_GR')), static fn ($r) => $r['slug'] === 'athens'));
 
+harness_section('pruning a large pack across requests');
+$admin->query("INSERT INTO {$p}t_city (fk_i_region_id, fk_c_country_code, s_name, i_source_id)
+    SELECT $attica, 'GR', CONCAT('Extra ', i_source_id), 10000 + i_source_id
+    FROM {$p}t_city WHERE fk_c_country_code = 'GR' AND i_source_id BETWEEN 5001 AND 6200");
+// End the first 2,000-city page between two old rows with the same source ID.
+$boundary = LocationStore::citySources('GR', 0, 2000)[1999];
+$legacy = (int) $boundary['pk_i_id'];
+$admin->query("UPDATE {$p}t_city SET fk_c_country_code = NULL WHERE pk_i_id = $legacy");
+$twin = $city($attica, 'Twin', (int) $boundary['i_source_id'], 'twin');
+$admin->query("UPDATE {$p}t_city SET fk_c_country_code = NULL WHERE pk_i_id = $twin");
+$store->fill('city', 'el_GR', [$legacy => 'Previous', $twin => 'Twin']);
+$pruning = (new LocationNameImporter())->prune($big, 'GR', 'el_GR', 0, microtime(true));
+check('an expired deadline stops indexing before removing any names', !$pruning['done'] && $pruning['removed'] === 0 && $el($legacy) === 'Previous');
+$pruning = (new LocationNameImporter())->prune($big, 'GR', 'el_GR', 0, microtime(true));
+check('a page stops before the last city and keeps the index', !$pruning['done'] && $pruning['after'] > 0 && is_file($big . '.ids'));
+pin('pruning pauses between the twins', [$legacy, null, 'Twin'], [$pruning['afterId'], $el($legacy), $el($twin)]);
+for ($i = 0; !$pruning['done'] && $i < 10; $i++) {
+    $pruning = (new LocationNameImporter())->prune($big, 'GR', 'el_GR', $pruning['after'], microtime(true), $pruning['afterId']);
+}
+check('a resumed prune removes the second spelling through its region', $pruning['done'] && $el($twin) === null);
+pin('the second page withdraws one more name', 1, $pruning['removed']);
+pin('pruning keeps the non-English name of the last village', 'Χωριό 1200', $query->source('city', 'GR', 6200, 'el_GR')['name'] ?? null);
+
+check('a finished prune removes its index', !is_file($big . '.ids'));
+$admin->query("DELETE FROM {$p}t_city WHERE i_source_id BETWEEN 15001 AND 16200");
+
+harness_section('blank lines and newer row types in a place name pack');
+$untracked = $region('Untracked', null);
+$store->fill('region', 'el_GR', [$untracked => 'Previous region']);
+$mixed = $file([['type' => 'district'], $row('country', 41, 'greece', 'Ελλάδα'), ...$many]);
+file_put_contents($mixed, "  \n", FILE_APPEND);
+$report = (new LocationNameImporter())->import($mixed, 'GR', 'el_GR')['report'];
+pin('unsupported rows and blank lines are counted', 2, $report['skipped']);
+(new LocationNameImporter())->prune($mixed, 'GR', 'el_GR');
+pin('a region with no source cannot match a country row', [], $store->names('region', [$untracked], 'el_GR'));
+pin('the listed country keeps its spelling', ['gr' => 'Ελλάδα'], $store->names('country', ['GR'], 'el_GR'));
+
+$sparse = $file([]);
+file_put_contents($sparse, str_repeat("\n", 8192) . '{"type":"settlement","id":99}' . "\n"
+    . str_repeat('{"type":"district"}' . "\n", 8192) . '{"type":"settlement","id":1}');
+foreach (['blank lines', 'unsupported rows'] as $kind) {
+    $index = new LocationNameIndex($sparse);
+    check("a long run of $kind respects the deadline", !$index->ready(microtime(true)));
+    $index->close(true);
+}
+$index = new LocationNameIndex($sparse);
+check('a sparse pack resumes after both skipped stretches', $index->ready(null));
+pin('the resumed block stays sorted', [[], []], [$index->missing([1]), $index->missing([99])]);
+$index->close(false);
+
+$blocks = $file([$row('region', 2147483647, 'first', 'First')]);
+file_put_contents($blocks, str_repeat(file_get_contents($big), 7), FILE_APPEND);
+file_put_contents($blocks, json_encode($row('settlement', 1, 'last', 'Last')), FILE_APPEND);
+$index = new LocationNameIndex($blocks);
+check('one batch leaves the next block for later', !$index->ready(microtime(true)));
+$index->close(true);
+$index = new LocationNameIndex($blocks);
+check('the next request completes the index', $index->ready(null));
+pin('range lookup spans blocks and keeps region and city IDs distinct', [2], $index->missing([-2147483647, 1, 2147483647, 6200]));
+$index->close(true);
+file_put_contents($blocks . '.ids', 'cut');
+try {
+    (new LocationNameImporter())->prune($blocks, 'GR', 'el_GR');
+    check('an incomplete index stops pruning', false);
+} catch (RuntimeException $e) {
+    check('an incomplete index stops pruning and is discarded', !is_file($blocks . '.ids'));
+}
+
+$invalid = $file([['id' => '1x'] + $row('settlement', 1, 'athens', 'Invalid')]);
+$report = (new LocationNameImporter())->import($invalid, 'GR', 'el_GR')['report'];
+pin('a malformed source ID is skipped during import', 1, $report['skipped']);
+try {
+    (new LocationNameImporter())->prune($invalid, 'GR', 'el_GR');
+    check('a malformed source ID cannot update a different city', false);
+} catch (RuntimeException $e) {
+    check('a malformed source ID cannot update a different city', $e->getMessage() === 'invalid place source ID');
+}
+
+$cut = $file($rows);
+file_put_contents($cut, '{"type":"settlement","id":', FILE_APPEND);
+try {
+    (new LocationNameImporter())->prune($cut, 'GR', 'el_GR');
+    check('an incomplete row stops withdrawals', false);
+} catch (RuntimeException $e) {
+    check('an incomplete row stops withdrawals', !is_file($cut . '.ids') && $query->source('city', 'GR', 6200, 'el_GR')['name'] === 'Χωριό 1200');
+}
+
 harness_section('the job and the run');
 $manifest = array('version' => 'x', 'license' => '', 'countries' => array(), 'names' => array('el' => array('file' => 'names/el.json', 'sha' => '')));
 $web      = sys_get_temp_dir() . '/loc-names-web-' . getmypid();
@@ -299,6 +391,8 @@ pin('only other languages of the site are filled', array('el_GR'), LocationNames
 
 $admin->query("DELETE FROM {$p}t_location_name WHERE CAST(s_name AS BINARY) = CAST(s_pack_name AS BINARY)");
 $job   = static fn (int $batch): array => (new LocationNamesJob(new LocationNamesRun(new LocationCatalog())))->run('el_GR', array('GR', 'CY', 'US'), $batch, 0.0);
+$abandoned = osc_uploads_path() . 'locations-' . getmypid() . '.ndjson.ids';
+touch($abandoned, time() - 90000);
 $steps = 0;
 do {
     $state = $job($steps);
@@ -308,6 +402,7 @@ check('the job works through the files in steps', $steps >= 4 && $steps < 20, (s
 pin('and adds the counts up', 1200, $state['report']['filled']);
 pin('a file that cannot be read is named, and stops nothing', array('CY'), $state['failed']);
 pin('the last step asked for again gives the same answer', $state['report'], $job($steps)['report']);
+pin('no abandoned or finished index is left', [], glob(osc_uploads_path() . 'locations-*.ndjson.ids'));
 pin('no downloaded file is left', array(), glob(osc_uploads_path() . 'locations-*.ndjson'));
 
 harness_section('after a country import');
@@ -325,6 +420,23 @@ for ($i = 0; $i < 30 && !($step = $import()->step('GR'))['done']; $i++);
 check('the import ends well', $step['ok'] && $step['done'] && isset($step['report']['cities']), json_encode($step));
 pin('and the names are in', 1203, $store->counts()['el_GR']);
 
+harness_section('non-batched web install');
+mkdir($web . '/data');
+copy($source, $web . '/data/GR.ndjson');
+mkdir($web . '/json');
+file_put_contents($web . '/json/GR.json', json_encode($data));
+$admin->query("DELETE FROM {$p}t_location_name WHERE CAST(s_name AS BINARY) = CAST(s_pack_name AS BINARY)");
+check('the country installs before the translations', osc_install_json_locations('GR'));
+pin('the request leaves the typed names alone', 3, $store->counts()['el_GR']);
+pin('one job follows the country import', 1, JobQueue::getInstance()->stats(LocationNamesJob::TYPE)['pending']);
+JobWorker::run(30, 1, LocationNamesJob::TYPE);
+pin('the worker fills the names', 1203, $store->counts()['el_GR']);
+pin('the worker drains the job', 0, JobQueue::getInstance()->stats(LocationNamesJob::TYPE)['pending']);
+unlink($web . '/data/GR.ndjson');
+unlink($web . '/json/GR.json');
+rmdir($web . '/data');
+rmdir($web . '/json');
+
 $killed = $import();
 $killed->start($entry);
 for ($i = 0; $i < 30; $i++) {
@@ -334,8 +446,12 @@ for ($i = 0; $i < 30; $i++) {
         break;
     }
 }
+$stopped = tempnam(sys_get_temp_dir(), 'loc-stopped-');
+touch($stopped . '.ids');
+$job['names']['path'] = $stopped;
 $admin->query("UPDATE {$p}t_key_value SET s_value = '" . $admin->real_escape_string((string) json_encode(array('tries' => 2) + $job)) . "' WHERE s_group = 'location_import' AND s_key = 'GR'");
 $step = $import()->step('GR');
+check('a cancelled import removes the names and index', !is_file($stopped) && !is_file($stopped . '.ids'));
 check('names that never finish do not hold up the import', $step['ok'] && $step['done'] && isset($step['report']['cities']), json_encode($step));
 
 unlink($web . '/names/el.json');

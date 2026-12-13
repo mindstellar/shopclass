@@ -140,7 +140,9 @@ final class JobWorker
             }
             ignore_user_abort(true);
             // Bounded, never 0: a job started near the end of the budget may run past it.
-            @set_time_limit($maxSeconds + 60);
+            if (function_exists('set_time_limit')) {
+                @set_time_limit($maxSeconds + 60);
+            }
             // __FROM_CRON__ stays undefined: a run for another prefix later in this request would read it as a cron run and skip.
             try {
                 // One sender per prefix: other pages skip their run, and other job types are not held back.

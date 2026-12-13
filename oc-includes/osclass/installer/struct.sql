@@ -939,6 +939,8 @@ CREATE TABLE /*TABLE_PREFIX*/t_user_role (
 
         PRIMARY KEY (fk_i_user_id, s_role),
         INDEX idx_state_role (s_state, s_role, fk_i_user_id),
+        INDEX idx_request_date (s_state, dt_date, fk_i_user_id, s_role),
+        INDEX idx_role_request_date (s_state, s_role, dt_date, fk_i_user_id),
         FOREIGN KEY (fk_i_user_id) REFERENCES /*TABLE_PREFIX*/t_user (pk_i_id) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARACTER SET 'utf8mb4' COLLATE 'utf8mb4_general_ci';
 

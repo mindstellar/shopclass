@@ -15,6 +15,9 @@ namespace mindstellar\location;
 use mindstellar\database\Connection;
 use mindstellar\database\Db;
 use mindstellar\database\DbException;
+use mindstellar\job\Job;
+use mindstellar\job\JobRegistry;
+use mindstellar\job\JobWorker;
 use mindstellar\model\KeyValue;
 
 /**
@@ -23,6 +26,8 @@ use mindstellar\model\KeyValue;
  */
 final class LocationNamesJob
 {
+    public const TYPE = 'location.names';
+
     private const GROUP = 'location_names';
 
     /** An abandoned job is forgotten after a day. */
@@ -38,6 +43,39 @@ final class LocationNamesJob
         private readonly LocationNamesRun $run = new LocationNamesRun(),
         private readonly KeyValue $kv = new KeyValue()
     ) {
+    }
+
+    /** A non-batched country install finishes its names on the normal job queue. */
+    public static function register(): void
+    {
+        JobRegistry::register(self::TYPE, static function (Job $job): void {
+            $code = (string) $job->get('code');
+            $run = new LocationNamesRun();
+            $state = $job->get('state') ?? $run->start(LocationNamesRun::siteLocales(), [$code]);
+            $state = $run->step($state, microtime(true) + LocationImportJob::BATCH_SECONDS);
+            if (!$state['done']) {
+                $job->repeat(['code' => $code, 'state' => $state]);
+            }
+        });
+        JobRegistry::describe(self::TYPE, __('Place names per language'), static fn (array $p): string => (string) ($p['code'] ?? ''));
+    }
+
+    /** The country is installed even when its optional names cannot be queued. */
+    public static function queueCountry(string $code): void
+    {
+        try {
+            if (LocationNamesRun::siteLocales() === []) {
+                return;
+            }
+            if (osc_job_enqueue(self::TYPE, ['code' => $code], ['unique_key' => $code]) === 0) {
+                error_log('Shopclass place names: could not queue ' . $code);
+
+                return;
+            }
+            JobWorker::afterResponse(self::TYPE);
+        } catch (\Throwable $e) {
+            error_log('Shopclass place names: ' . $e->getMessage());
+        }
     }
 
     /**

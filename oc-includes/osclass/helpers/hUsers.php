@@ -1297,7 +1297,7 @@ function osc_shopper_page_hidden(string $page, string $action): bool
     return in_array($action, $rule['hide'], true);
 }
 
-/** Account menu classes a shopper does not get. Kept for plugins that read it; core entries now use `audience`. */
+/** Seller entries in older account menus that do not specify an audience. */
 const OSC_SHOPPER_HIDDEN_MENU = array(
     'opt_items',
     'opt_publicprofile',
@@ -1321,10 +1321,16 @@ function osc_shopper_user_menu($options)
         return $options;
     }
 
-    $options = array_values(array_filter(
-        $options,
-        static fn ($entry): bool => !is_array($entry) || ($entry['class'] ?? '') !== 'opt_publicprofile'
-    ));
+    $shopper = osc_is_shopper();
+    $options = array_values(array_filter($options, static function ($entry) use ($shopper): bool {
+        if (!is_array($entry)) {
+            return true;
+        }
+        $class = $entry['class'] ?? '';
+
+        return $class !== 'opt_publicprofile'
+            && (!$shopper || isset($entry['audience']) || !in_array($class, OSC_SHOPPER_HIDDEN_MENU, true));
+    }));
     if (osc_is_web_user_logged_in() && osc_billing_enabled()
         && !in_array('opt_billing_orders', array_column($options, 'class'), true)
     ) {
@@ -1516,8 +1522,7 @@ function osc_register_user_role(string $id, array $spec): void
 }
 
 /**
- * Whether a user holds a role: a plugin has registered it, an admin gave it, and the account is confirmed and
- * not blocked.
+ * Whether a confirmed, enabled user holds a registered role through a grant, an approved request or taking an open role.
  *
  * @param string   $role   The role id, as the plugin registered it.
  * @param int|null $userId The user; null is the signed-in user, and false when nobody is signed in.

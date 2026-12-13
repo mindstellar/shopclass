@@ -303,13 +303,13 @@ pin('but not announced before the account is confirmed', [], $events);
 role_kit_mode('employer', RoleSettings::ASK);
 $service()->ask($ola, 'employer', 'second', Actor::user($ola));
 pin('nor is a second request', [], $events);
-$service()->accountActive($ola);
+$service()->accountStateChanged($ola);
 pin('accountActive on a still unconfirmed account fires nothing', [], $events);
 $admin->query("UPDATE {$p}t_user SET b_active = 1 WHERE pk_i_id = $ola");
-$service()->accountActive($ola);
+$service()->accountStateChanged($ola);
 pin('once confirmed, one event per waiting request', [['requested', $ola, 'employer', 'second'], ['requested', $ola, 'teacher', 'from sign-up']], $events);
 $events = [];
-$service()->accountActive($ola);
+$service()->accountStateChanged($ola);
 pin('a second accountActive fires none', [], $events);
 role_kit_mode('employer', RoleSettings::OPEN);
 
@@ -317,7 +317,7 @@ $pat = seed_user($admin, 'pat', 'pat@example.test');
 $service()->atSignUp($pat, 'teacher', '');
 pin('a confirmed sign-up is announced at once', [['requested', $pat, 'teacher', '']], $events);
 $events = [];
-$service()->accountActive($pat);
+$service()->accountStateChanged($pat);
 pin('and accountActive adds nothing', [], $events);
 
 $quin = seed_user($admin, 'quin', 'quin@example.test', 0);
@@ -374,6 +374,12 @@ $service()->ask($uma, 'teacher', '', Actor::user($uma));
 $service()->refuse($uma, 'teacher', 'Show us a course outline.', $boss);
 $view = array_column($policy()->forAccount($uma), null, 'id')['teacher'];
 pin('refused: reason, date and ask-again date', ['refused', 'Show us a course outline.', '2026-12-20 10:00:00', '2027-01-19 10:00:00'], [$view['state'], $view['note'], $view['date'], $view['again']]);
+pin('a new refusal is in the waiting period', [false, true], [$view['ask_again'] ?? null, $view['ask_wait'] ?? null]);
+$time = $at('2027-01-19 10:00:00');
+$view = array_column($policy()->forAccount($uma), null, 'id')['teacher'];
+pin('the retry opens at the end of the wait', [true, false], [$view['ask_again'] ?? null, $view['ask_wait'] ?? null]);
+$time = $at('2026-12-20 10:00:00');
+pin('account retry flags cost one role read', 1, harness_query_count(static fn () => $policy()->forAccount($uma)));
 pin('the plugin link and labels come along', ['https://example.test/teach', 'Go to Teaching', 'What you teach and for how long.', 'Teacher', 'Post and sell your own courses.'], [$view['link'], $view['link_label'], $view['note_hint'], $view['label'], $view['about']]);
 role_kit_mode('teacher', RoleSettings::ADMIN);
 pin('a held role in admin mode still shows', 'held', $states($hal)['teacher']);
@@ -389,6 +395,8 @@ pin('in open mode a refusal shows as can be taken', 'can_take', (static function
 
     return $states($u)['employer'];
 })());
+pin('admin badges and requests cost one role read', 1, harness_query_count(static fn () => $policy()->forEditor($ann)));
+pin('the editor includes pending requests', $policy()->requestsOf($ann), $policy()->forEditor($ann)['requests'] ?? null);
 pin('requestsOf lists waiting requests of registered roles', [['role' => 'teacher', 'label' => 'Teacher', 'note' => 'I teach maths.', 'date' => '2026-12-01 10:00:00']], $policy()->requestsOf($ann));
 pin('requestsOf of a held role is empty', [], $policy()->requestsOf($hal));
 role_kit_unload();
@@ -418,7 +426,7 @@ $thrown   = static function (callable $call): string {
 
     return '';
 };
-pin('outside a transaction the confirmation still reads as done', '', $thrown(static fn () => $service()->accountActive($val)));
+pin('outside a transaction the confirmation still reads as done', '', $thrown(static fn () => $service()->accountStateChanged($val)));
 pin('inside one the cancel still reads as done', '', $thrown(static fn () => $service()->cancel($val, 'teacher', Actor::user($val))));
 pin('and the row is gone', [], $rows($val));
 $throwing = false;

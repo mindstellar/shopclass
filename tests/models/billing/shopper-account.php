@@ -192,12 +192,16 @@ $doc     = $drive('TestShopperBilling', 'billing', 'document', ['id' => (string)
 check('her invoice renders', $invoice !== null && $doc['redirect'] === null && str_contains($doc['drawn'], $invoice->number));
 
 $product = \mindstellar\search\AlertEnvelope::product($held, null, 'stock');
-seed_alert($admin, 'amy@example.test', ['fk_i_user_id' => $amy, 's_search' => $product, 'e_type' => 'INSTANT']);
+seed_alert($admin, 'amy@example.test', ['fk_i_user_id' => $amy, 's_search' => $product, 'e_type' => Alerts::PRODUCT]);
 seed_alert($admin, 'amy@example.test', ['fk_i_user_id' => $amy, 's_search' => '{"v":2,"params":{}}']);
 $alerts = $drive('TestShopperUser', 'user', 'alerts');
 pin('her alerts page renders', [null, 'user-alerts.php'], [$alerts['redirect'], $alerts['view']]);
 $exported = View::getInstance()->_get('alerts');
 pin('with only the product she follows, and no product card while it is not live', [[$product], [[]]], [array_column((array) $exported, 's_search'), array_column((array) $exported, 'items')]);
+$hasAlerts = static fn (): bool => in_array('opt_alerts', array_column(osc_account_nav_items(), 'class'), true);
+check('the shopper menu shows product alerts', $hasAlerts());
+$admin->query("UPDATE {$p}t_alerts SET dt_unsub_date = NOW() WHERE fk_i_user_id = {$amy} AND e_type = 'CUSTOM'");
+check('unsubscribed product alerts and saved searches do not add the menu entry', !$hasAlerts());
 $admin->query("DELETE FROM {$p}t_alerts WHERE fk_i_user_id = {$amy}");
 
 $dash = $drive('TestShopperUser', 'user', 'dashboard');

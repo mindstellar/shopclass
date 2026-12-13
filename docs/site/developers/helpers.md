@@ -1468,7 +1468,7 @@ Core defines 1325 helpers, 29 of them deprecated. Generated from the source; do 
 | `osc_user_country()` | Gets country of current user |
 | `osc_user_email()` | Gets email of current user |
 | `osc_user_field($field, $locale = '')` | Gets a specific field from current user |
-| `osc_user_has_role(string $role, ?int $userId = null)` | Whether a user holds a role: a plugin has registered it, an admin gave it, and the account is confirmed and not blocked. |
+| `osc_user_has_role(string $role, ?int $userId = null)` | Whether a confirmed, enabled user holds a registered role through a grant, an approved request or taking an open role. |
 | `osc_user_id()` | Gets id of current user |
 | `osc_user_info($locale = '')` | Gets description/information of current user |
 | `osc_user_is_company()` | Gets type (company/user) of current user |

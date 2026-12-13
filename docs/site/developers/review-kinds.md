@@ -71,6 +71,38 @@ osc_review_changed('lms.course', $courseId, 'Algebra 101 waits for approval'); /
 mailed, as the kind's switch and the **Send admin e-mails** mode say, with at most one mail per subject a day. A kind
 this site does not show does nothing. The helper needs Shopclass 7.2, so guard the call with `function_exists()`.
 
+## Example for a plugin that collects applications
+
+This plugin tracks new submissions to one form. Replace `42` with the form ID.
+The bell opens the same list the count reads. The plugin calls `osc_review_changed()`
+after a submission. Call it again if your plugin changes a submission's status.
+
+```php
+use mindstellar\admin\review\event\ReviewKindsCollecting;
+use mindstellar\admin\review\ReviewKind;
+use mindstellar\model\FormSubmission;
+
+$formId = 42;
+osc_add_hook('admin_review_kinds', static function (ReviewKindsCollecting $event) use ($formId) {
+    $event->add(new ReviewKind(
+        id: 'applications.new',
+        text: static fn (int $n) => sprintf(_n('%d new application', '%d new applications', $n, 'applications'), $n),
+        link: '?page=cfields&action=submissions&status=new&form_id=' . $formId,
+        menu: 'forms',
+        submenu: 'items_form_submissions',
+        page: 'cfields',
+        source: __('Applications', 'applications'),
+        type: ReviewKind::INFO,
+        count: static fn () => (new FormSubmission())->countByForm($formId, 'new'),
+    ));
+});
+osc_add_hook('form_submitted', static function ($submissionId, $form) use ($formId) {
+    if ((int) $form['pk_i_id'] === $formId && function_exists('osc_review_changed')) {
+        osc_review_changed('applications.new');
+    }
+}, 10, 2);
+```
+
 ## The admin's switch
 
 A kind with a `mailPref` gets a switch under **Settings → General → Admin e-mail**, named by `mailLabel` with the

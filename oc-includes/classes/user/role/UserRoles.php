@@ -49,6 +49,9 @@ final class UserRoles
         if ($this->roles !== null) {
             return $this->roles;
         }
+        if ($this->collecting !== null) {
+            return $this->collecting->roles();
+        }
         $event            = new RolesCollecting();
         $this->collecting = $event;
         try {

@@ -113,7 +113,7 @@ role_kit_mode('employer', RoleSettings::ADMIN);
 $html = $form();
 check('the sign-up form draws', str_contains($html, 'name="action" value="register_post"'), substr($html, 0, 300));
 $x = $xpath($html);
-check('no role field with every role in admin mode', $x->query('//fieldset[@class="oe-role-pick"] | //input[@name="signup_role"] | //textarea[@name="signup_role_note"]')->length === 0);
+check('no role field with every role in admin mode', $x->query('//fieldset[@class="oe-role-pick"] | //input[@name="signup_role"] | //textarea[starts-with(@name,"signup_role_note")]')->length === 0);
 
 role_kit_mode('teacher', RoleSettings::ASK);
 role_kit_mode('employer', RoleSettings::OPEN);
@@ -122,7 +122,7 @@ pin('Member is picked, then each role', ['member', 'teacher', 'employer'], array
 pin('Member is ticked', ['member'], array_map(static fn ($n) => $n->getAttribute('value'), iterator_to_array($x->query('//input[@name="signup_role"][@checked]'))));
 pin('each choice shows its label and about line', ['Member|A normal account.', 'Teacher|Post and sell your own courses.', 'Employer|Post jobs.'], array_map(static fn ($n) => $x->query('b', $n)->item(0)?->textContent . '|' . $x->query('small', $n)->item(0)?->textContent, iterator_to_array($x->query('//label[@class="oe-role-choice"]'))));
 pin('the note box belongs to the ask role only', ['teacher'], array_map(static fn ($n) => $n->getAttribute('data-role-note'), iterator_to_array($x->query('//*[@data-role-note]'))));
-pin('the note box is named signup_role_note and carries the hint', ['signup_role_note', 'What you teach and for how long.'], [
+pin('the note box identifies the ask role and carries the hint', ['signup_role_note[teacher]', 'What you teach and for how long.'], [
     (string) $x->query('//*[@data-role-note="teacher"]//textarea')->item(0)?->getAttribute('name'),
     trim((string) $x->query('//*[@data-role-note="teacher"]//span[@class="oe-hint"]/span[1]')->item(0)?->textContent),
 ]);
@@ -142,6 +142,11 @@ osc_remove_hook(UserRoles::HOOK, $evilRole);
 role_kit_reset();
 
 harness_section('Member, or nothing picked');
+$member = static fn () => osc_register_user_role('member', ['label' => 'Plugin member']);
+osc_add_hook(UserRoles::HOOK, $member);
+role_kit_reset();
+role_kit_mode('member', RoleSettings::OPEN);
+pin('only one Member choice', 1, $xpath($form())->query('//input[@name="signup_role"][@value="member"]')->length);
 $before = $allRows();
 foreach (['Member' => ['signup_role' => 'member'], 'no signup_role' => []] as $label => $more) {
     $sent = $signUp($more);
@@ -151,6 +156,8 @@ foreach (['Member' => ['signup_role' => 'member'], 'no signup_role' => []] as $l
     check("$label: no role line in the message", !str_contains(implode(' ', $sent['messages']), 'request') && !str_contains(implode(' ', $sent['messages']), 'right away'));
 }
 pin('no row for anyone', $before, $allRows());
+osc_remove_hook(UserRoles::HOOK, $member);
+role_kit_reset();
 
 harness_section('ask, with validation on');
 $requested = [];
@@ -253,7 +260,7 @@ $x = $xpath($form());
 pin('the form comes back with the e-mail, role and note', [$sent['email'], 'teacher', $long], [
     (string) $x->query('//input[@name="s_email"]')->item(0)?->getAttribute('value'),
     (string) $x->query('//input[@name="signup_role"][@checked]')->item(0)?->getAttribute('value'),
-    (string) $x->query('//textarea[@name="signup_role_note"]')->item(0)?->textContent,
+    (string) $x->query('//*[@data-role-note="teacher"]//textarea')->item(0)?->textContent,
 ]);
 pin('the name comes back as typed', 'Ana López', (string) $x->query('//input[@name="s_name"]')->item(0)?->getAttribute('value'));
 pin('the note box shows the error', 'Keep the note to 500 characters.', trim((string) $x->query('//*[@data-role-note="teacher"]//*[contains(@class,"oe-field-error")]')->item(0)?->textContent));
@@ -262,7 +269,7 @@ $x    = $xpath($form());
 pin('a note too big to keep is left out, and the rest comes back', [$sent['email'], 'teacher', ''], [
     (string) $x->query('//input[@name="s_email"]')->item(0)?->getAttribute('value'),
     (string) $x->query('//input[@name="signup_role"][@checked]')->item(0)?->getAttribute('value'),
-    (string) $x->query('//textarea[@name="signup_role_note"]')->item(0)?->textContent,
+    (string) $x->query('//*[@data-role-note="teacher"]//textarea')->item(0)?->textContent,
 ]);
 $sent = $signUp(['signup_role' => 'employer', 'signup_role_note' => $long]);
 check('a long note sent with an open role is ignored', $idOf($sent['email']) > 0 && $rows($idOf($sent['email'])) === ['employer' => ['held', null]], json_encode($sent['messages']));
@@ -277,6 +284,14 @@ harness_section('a bad token');
 $sent = $signUp(['signup_role' => 'teacher', 'signup_role_note' => 'Hi'], 'bad');
 pin('no account', 0, $idOf($sent['email']));
 pin('no row', $before, $allRows());
+
+harness_section('multiple approval roles without JavaScript');
+role_kit_mode('employer', RoleSettings::ASK);
+$sent = $signUp(['signup_role' => 'teacher', 'signup_role_note' => ['teacher' => 'My course', 'employer' => 'Other role']]);
+pin('the first role gets its own note', ['teacher' => ['asked', 'My course']], $rows($idOf($sent['email'])));
+$sent = $signUp(['signup_role' => 'employer', 'signup_role_note' => ['teacher' => 'Other role']]);
+pin('a missing note stays empty', ['employer' => ['asked', null]], $rows($idOf($sent['email'])));
+role_kit_mode('employer', RoleSettings::OPEN);
 
 harness_section('a taken e-mail, answered as new');
 $owner = seed_user($admin, 'owner', 'owner@example.test');
@@ -300,6 +315,23 @@ $verified = (new AccountService())->registerVerified([
 ], Actor::guest('192.0.2.44'));
 check('a verified sign-up makes the account', $verified['id'] > 0);
 pin('with no row', [], $rows($verified['id']));
+
+harness_section('confirmed while blocked');
+$requested = [];
+$sent      = $signUp(['signup_role' => 'teacher', 'signup_role_note' => 'My course']);
+$blocked   = $idOf($sent['email']);
+$service   = new AccountService();
+$boss      = Actor::admin($bossId);
+$service->disable($blocked, $boss);
+$run(['page' => 'register', 'action' => 'validate', 'id' => $blocked, 'code' => $codes[$sent['email']] ?? '']);
+$signOut();
+pin('the blocked account is confirmed', '1', (string) $admin->query("SELECT b_active FROM {$p}t_user WHERE pk_i_id = $blocked")->fetch_row()[0]);
+pin('confirmation waits while the account is blocked', [], $requested);
+$service->enable($blocked, $boss);
+pin('unblocking delivers the request', [[$blocked, 'teacher', 'My course']], $requested);
+$service->disable($blocked, $boss);
+$service->enable($blocked, $boss);
+pin('unblocking again does not repeat the request', 1, count($requested));
 
 if (!defined('MODELS_RUNNER')) {
     exit(harness_result());

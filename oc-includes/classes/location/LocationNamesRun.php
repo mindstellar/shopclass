@@ -38,6 +38,7 @@ final class LocationNamesRun
      */
     public function start(array $locales, array $codes): array
     {
+        LocationImportJob::purgeOldFiles();
         $locales = array_values(array_filter($locales, fn (string $locale): bool => $this->catalog->namesLanguage($locale) !== null));
         $none    = $locales === [] || $codes === [];
 
@@ -134,7 +135,7 @@ final class LocationNamesRun
             if ($state['prune'] === null) {
                 $part = $importer->import($state['path'], $file['code'], $locale, $state['offset'], $deadline);
                 foreach ($part['report'] as $key => $count) {
-                    $state['report'][$key] += $count;
+                    $state['report'][$key] = ($state['report'][$key] ?? 0) + $count;
                 }
                 $state['offset'] = $part['offset'];
                 $state['prune']  = $part['done'] ? 0 : null;
@@ -142,9 +143,14 @@ final class LocationNamesRun
                     return $state;
                 }
             }
-            $part = $importer->prune($file['file'] === '' ? null : $state['path'], $file['code'], $locale, $state['prune'], $deadline);
+            $path = $file['file'] === '' ? null : $state['path'];
+            if ($path !== null && (filesize($path) !== $state['offset'] || ($state['offset'] === 0 && $file['rows'] > 0))) {
+                throw new \RuntimeException('incomplete downloaded names file');
+            }
+            $part = $importer->prune($path, $file['code'], $locale, $state['prune'], $deadline, $state['pruneId'] ?? 0);
             $state['report']['updated'] += $part['removed'];
             $state['prune']              = $part['after'];
+            $state['pruneId']            = $part['afterId'];
             if (!$part['done']) {
                 return $state;
             }
@@ -153,16 +159,24 @@ final class LocationNamesRun
             error_log('Shopclass place names, ' . $locale . ' ' . $file['code'] . ': ' . $e->getMessage());
             $state['failed'][] = $file['code'];
         }
-        if ($state['path'] !== '') {
-            @unlink($state['path']);
-        }
+        self::discard($state['path']);
         $state['rows'] += $file['rows'];
         $state['at']++;
         $state['path']   = '';
         $state['offset'] = 0;
         $state['prune']  = null;
+        $state['pruneId'] = 0;
 
         return $state;
+    }
+
+    /** Remove both files when a run ends or is abandoned. */
+    public static function discard(string $path): void
+    {
+        if ($path !== '') {
+            @unlink($path);
+            @unlink($path . '.ids');
+        }
     }
 
     /**

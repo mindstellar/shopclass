@@ -33,6 +33,9 @@ final class LanguageService
     /** Translation files a language is installed with, fetched from the i18n repository. */
     public const FILES = array('locale.json', 'mail.json', 'theme.po', 'core.po', 'messages.po', 'theme.mo', 'core.mo', 'messages.mo');
 
+    /** Locale codes accepted for downloads and catalogue paths. */
+    public const LOCALE_PATTERN = '/^[a-z]{2,3}(_[A-Z]{2})?$/D';
+
     public function __construct(private OSCLocale $locales, private Page $pages)
     {
     }
@@ -144,7 +147,7 @@ final class LanguageService
     {
         $source = self::sourceFolder($code, $path);
         // The code names a folder, so only a locale code such as "en" or "en_US" is taken.
-        if (!preg_match('/^[a-z]{2,3}(_[A-Z]{2})?$/D', $code) || $source === null) {
+        if (!preg_match(self::LOCALE_PATTERN, $code) || $source === null) {
             return null;
         }
         $fetch ??= 'osc_file_get_contents';

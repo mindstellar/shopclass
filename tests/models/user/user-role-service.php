@@ -28,6 +28,7 @@ if (api_admin_isolated(__FILE__)) {
 use mindstellar\auth\Actor;
 use mindstellar\boot\CoreServices;
 use mindstellar\container\Container;
+use mindstellar\database\DbException;
 use mindstellar\exception\ForbiddenException;
 use mindstellar\exception\InvalidException;
 use mindstellar\exception\NotFoundException;
@@ -167,6 +168,25 @@ pin('nothing else ticked takes both', ['given' => [], 'taken' => ['teacher', 'em
 $store->put($dan, 'ghost', 'held', null, $now);
 pin('an unticked role whose plugin is off is taken', ['given' => [], 'taken' => ['ghost']], $service()->setHeld($dan, ['pilot'], $by));
 pin('and its row is gone', ['pilot' => ['held', null]], $rows($dan));
+
+harness_section('a failed role save');
+$events = [];
+$before = $logs($dan);
+$admin->query("CREATE TRIGGER {$p}stop_role_save BEFORE DELETE ON {$p}t_user_role
+               FOR EACH ROW SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'blocked by test'");
+$failed = false;
+try {
+    // Give teacher, then fail taking the unregistered pilot role.
+    $service()->setHeld($dan, ['teacher'], $by);
+} catch (DbException $e) {
+    $failed = true;
+} finally {
+    $admin->query("DROP TRIGGER {$p}stop_role_save");
+}
+check('the second change failed', $failed);
+pin('both role changes roll back', ['pilot' => ['held', null]], $rows($dan));
+pin('no event escaped', [], $events);
+pin('no role log escaped', $before, $logs($dan));
 
 harness_section('take of a role whose plugin is off');
 role_kit_unload();

@@ -226,7 +226,7 @@ selectors under `.oe-account-layout`. A bare `.oe-list-item {}` loses to core's 
 | `.oe-role-list` | the roles in that block | a `<ul>` of `.oe-role-item` |
 | `.oe-role-item` | one role | an `<h3>` with the label, the role's about line, then its actions |
 | `.oe-role-state` | the user's state of a role, inside the `<h3>` | also carries `held`, `asked` or `refused` |
-| `.oe-role-act` | a role's buttons and its "Asked on" line | small POST forms; a link for a held role |
+| `.oe-role-act` | a role's buttons and its "Asked on" line | small POST forms; a link for a held role if the plugin supplies a URL |
 | `.oe-role-ask` | the Ask button and the note box it opens | a `<details>`; its `<form>` holds an `.oe-role-more` |
 | `.oe-role-reason` | the site's answer to a refused request, or the user's note | a `<p>` with a `<b>` heading line |
 | `.oe-profile-head` | the top of a public profile | holds the `.oe-avatar`, an `.oe-meta` line, and the owner's Edit button |
@@ -418,10 +418,11 @@ While a plugin registers a role that users can ask for or take (see [user roles]
 core's two pages draw the role parts:
 
 - **Sign-up** adds an "I am signing up as" fieldset (`.oe-role-pick`) after the password fields. It posts
-  `signup_role` (`member` or a role id) and, for a role in "ask" mode, `signup_role_note`. Each "ask" role gets an
-  optional note box printed by `gui/account/parts/role-note.php`; an "open" role gets a line "You can start right
-  away." The script `role-note.js` only counts characters and shows the box of the picked role; with no script every
-  box shows and posts, and the server uses the one for the picked role.
+  `signup_role`. The value `member` is reserved for a normal account. For an "ask" role, name the optional
+  note box by role ID, such as `signup_role_note[teacher]`. Without JavaScript all boxes post together.
+  Core keeps only the selected role's note. Themes with one box can still post `signup_role_note` as text.
+  The script `role-note.js` counts characters and shows the selected role's box or "You can start right away"
+  for an open role.
 - **Profile** adds the "Your roles" block (`gui/account/parts/roles.php`) before the profile form. Each action is
   a small POST form to `page=user` with the `role_ask_post`, `role_cancel_post` or `role_take_post` action and the
   role id, checked for CSRF like the other account forms. The user is always the signed-in one.

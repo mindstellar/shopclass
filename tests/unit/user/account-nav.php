@@ -141,7 +141,10 @@ pin('...which still hold', array('opt_billing_orders'), $current());
 $GLOBALS['extra'] = array(
     array('name' => 'Credits', 'url' => 'c', 'class' => 'opt_billing_wallet'),
     array('name' => 'Buy', 'url' => 'b', 'class' => 'opt_billing_buy', 'order' => 60),
+    array('name' => 'Orders', 'url' => 'o', 'class' => 'opt_billing_orders'),
 );
+test_visit(array('page' => 'billing', 'action' => 'return'));
+pin('a return belongs to orders, not credits', array('opt_billing_orders'), $current());
 test_visit(array('page' => 'billing', 'action' => 'buy'));
 pin('a named section beats an earlier `/*` rule', array('opt_billing_buy'), $current());
 test_visit(array('page' => 'billing', 'action' => 'history'));

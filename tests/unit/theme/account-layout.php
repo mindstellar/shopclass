@@ -78,7 +78,10 @@ osc_add_filter('account_layout', static function (array $options, string $page):
     return $options;
 });
 foreach (['email', 'password', 'username'] as $which) {
+    test_visit(['page' => 'user', 'action' => "change_$which"]);
     $html = $view("user-change_$which.php");
+    $form = test_html_xpath($html)->query('//input[@autofocus]/ancestor::form/input[@name="action"]');
+    pin("only the $which form gets focus", [1, "change_{$which}_post"], [$form->length, $form->item(0)?->getAttribute('value')]);
     pin('one account frame', 1, substr_count($html, 'class="oe-account"'));
     pin('one navigation', 1, substr_count($html, 'class="oe-account-nav"'));
     pin('one heading', 1, substr_count($html, '<h1'));

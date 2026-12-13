@@ -122,7 +122,7 @@ final class AccountInput
 
     /**
      * signUp() from plain values in the form's field names. `signup_role` is the role picked on the
-     * form ('' or "member" for none) and `signup_role_note` its note, kept as plain text.
+     * form ('' or "member" for none). A theme with one note box can still send a scalar.
      *
      * @param array<string,mixed> $values
      *
@@ -130,13 +130,16 @@ final class AccountInput
      */
     public static function signUpFromArray(array $values): array
     {
+        $role  = self::text($values, 'signup_role');
+        $notes = $values['signup_role_note'] ?? '';
+
         return [
-            's_email'     => self::text($values, 's_email'),
-            's_username'  => self::text($values, 's_username'),
-            's_password'  => self::raw($values, 's_password'),
+            's_email'          => self::text($values, 's_email'),
+            's_username'       => self::text($values, 's_username'),
+            's_password'       => self::raw($values, 's_password'),
             's_password2'      => self::raw($values, 's_password2'),
-            'signup_role'      => self::text($values, 'signup_role'),
-            'signup_role_note' => self::raw($values, 'signup_role_note'),
+            'signup_role'      => $role,
+            'signup_role_note' => is_array($notes) ? self::raw($notes, $role) : (string) $notes,
         ] + self::fromArray($values, false);
     }
 
@@ -161,7 +164,7 @@ final class AccountInput
     }
 
     /**
-     * A scalar value as sent, for a password.
+     * A scalar value as sent, for a password or note.
      *
      * @param array<string,mixed> $values
      */

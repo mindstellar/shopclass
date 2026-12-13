@@ -26,8 +26,8 @@ return new class () implements MigrationInterface {
      */
     public function up(Connection $conn): void
     {
-        $p = DB_TABLE_PREFIX;
-        foreach (array(
+        $p         = DB_TABLE_PREFIX;
+        $templates = array(
             'email_role_approved' => array(
                 '{WEB_TITLE} - Your request was approved',
                 '<p>Hi {USER_NAME},</p><p>Your request to be a <b>{ROLE}</b> on {WEB_TITLE} was approved.</p><p>You can start now: {ROLE_LINK}</p><p>Regards,</p><p>{WEB_LINK}</p>',
@@ -36,9 +36,20 @@ return new class () implements MigrationInterface {
                 '{WEB_TITLE} - Your request was not approved',
                 '<p>Hi {USER_NAME},</p><p>Your request to be a <b>{ROLE}</b> on {WEB_TITLE} was not approved.</p>{ROLE_ANSWER}<p>You can ask again from {ASK_AGAIN_DATE} in {ACCOUNT_LINK}.</p><p>Regards,</p><p>{WEB_LINK}</p>',
             ),
-        ) as $name => [$title, $text]) {
-            $id = $conn->scalar('SELECT pk_i_id FROM ' . $p . 't_pages WHERE s_internal_name = ?', [$name]);
-            if ($id === null || $id === false) {
+        );
+        foreach ($templates as $name => [$title, $text]) {
+            $page = $conn->selectOne(
+                'SELECT pk_i_id, b_indelible FROM ' . $p . 't_pages WHERE s_internal_name = ? ORDER BY b_indelible LIMIT 1',
+                [$name]
+            );
+            if ($page !== null && (int) $page['b_indelible'] !== 1) {
+                error_log('Shopclass skipped the email template "' . $name . '". Rename page #'
+                    . $page['pk_i_id'] . ' in Pages to free the internal name. Role mail will use the bundled text.');
+
+                continue;
+            }
+            $id = $page['pk_i_id'] ?? null;
+            if ($id === null) {
                 $id = $conn->insertGetId(
                     'INSERT INTO ' . $p . 't_pages (s_internal_name, b_indelible, dt_pub_date) VALUES (?, 1, NOW())',
                     [$name]

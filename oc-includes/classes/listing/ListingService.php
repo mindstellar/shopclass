@@ -100,14 +100,14 @@ final class ListingService
 
     /**
      * Refuse a post ListingPolicy::mayPost() refuses. A caller may ask before it reads the
-     * listing; create() then does not ask again for the same actor and e-mail.
+     * listing. A role grant can change between calls, so only ordinary posts reuse the result.
      *
      * @throws ForbiddenException
      */
     public function mayPost(Actor $actor, string $email): void
     {
         $key = implode('|', array((string) $actor->userId(), (string) $actor->adminId(), (string) $actor->postingRole(), $actor->ip(), $email));
-        if ($this->allowed === $key) {
+        if ($actor->postingRole() === null && $this->allowed === $key) {
             return;
         }
         $refusal = ListingPolicy::mayPost($actor, $email);
@@ -276,14 +276,16 @@ final class ListingService
      * @param int|string                $id
      * @param array<string,mixed>|null $item the listing as Item::findByPrimaryKey() gives it, when the caller has it
      */
-    public function disable(int|string $id, ?array $item = null): bool
+    public function disable(int|string $id, ?array $item = null, bool $accountBlock = false): bool
     {
         $result = $this->items->update(
             array('b_enabled' => 0),
             array('pk_i_id' => $id)
         );
 
-        // updated correctly
+        if (!$accountBlock) {
+            ListingStore::forgetAccountBlock((int) $id);
+        }
         if ($result == 1) {
             osc_run_hook('disable_item', $id);
             if ($item === null) {
@@ -984,6 +986,10 @@ final class ListingService
         $code     = osc_genRandomPassword();
         $hold     = false;
         $rolePost = self::rolePost($actor);
+        // A pre_item_add listener may have changed the grant since validation.
+        if (!$rolePost && !$actor->isAdmin() && osc_is_shop_mode()) {
+            throw new ForbiddenException(self::refusalMessage(ListingPolicy::SHOP_MODE), ForbiddenException::DISABLED);
+        }
         if ($rolePost) {
             $active = 'ACTIVE';
         }

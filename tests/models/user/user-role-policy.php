@@ -27,6 +27,7 @@ if (api_admin_isolated(__FILE__)) {
 
 use mindstellar\auth\Actor;
 use mindstellar\container\Container;
+use mindstellar\database\Db;
 use mindstellar\user\role\RolePolicy;
 use mindstellar\user\role\RoleService;
 use mindstellar\user\role\UserRoleStore;
@@ -76,6 +77,18 @@ role_kit_load();
 check('unblocking brings it back on the next request', $policy()->holds($cat, 'teacher'));
 pin('with no role write', 1, $rowCount($cat));
 check('a user id with no account holds nothing', !$policy()->holds(99999, 'teacher'));
+
+harness_section('transaction reads');
+Db::beginTransaction();
+try {
+    Db::execute("UPDATE {$p}t_user SET b_enabled = 0 WHERE pk_i_id = ?", [$cat]);
+    check('a transaction sees the block despite a cached grant', !$policy()->holds($cat, 'teacher'));
+    $policy()->forget($cat);
+    check('a cold lookup sees the block', !$policy()->holds($cat, 'teacher'));
+} finally {
+    Db::rollBack();
+}
+check('a rollback leaves no cached refusal', $policy()->holds($cat, 'teacher'));
 
 harness_section('rolesOfMany');
 pin(

@@ -54,7 +54,7 @@ if (!defined('ABS_PATH')) {
             <?php foreach ($signUpRoles as $signUpRole) {
                 if ($signUpRole['mode'] === \mindstellar\user\role\RoleSettings::ASK) {
                     $roleNote = array(
-                        'name'  => 'signup_role_note',
+                        'role_label' => $signUpRole['label'],
                         'role'  => $signUpRole['id'],
                         'value' => $pickedRole === $signUpRole['id'] ? $keptNote : '',
                         'hint'  => $signUpRole['note_hint'],

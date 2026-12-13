@@ -40,7 +40,7 @@ seed_locale($admin);
 seed_locale($admin, 'fr_FR', 'French');
 $admin->query("DELETE FROM {$p}t_admin");
 $bossId = seed_admin($admin, 'boss', ['s_email' => 'boss@example.test']);
-foreach (['language' => 'en_US', 'version' => OSCLASS_VERSION, 'admin_theme' => 'modern', 'date_format' => 'j F Y'] as $k => $v) {
+foreach (['language' => 'en_US', 'version' => OSCLASS_VERSION, 'admin_theme' => 'modern', 'dateFormat' => 'j F Y', 'admin_language' => 'en_US'] as $k => $v) {
     Preference::getInstance()->set($k, $v);
 }
 $admin->query("DELETE FROM {$p}t_job_queue");
@@ -162,10 +162,52 @@ harness_section('the language');
 $admin->query("UPDATE {$p}t_pages_description d JOIN {$p}t_pages g ON g.pk_i_id = d.fk_i_pages_id SET d.s_title = 'Demande acceptee' WHERE g.s_internal_name = 'email_role_approved' AND d.fk_c_locale_code = 'fr_FR'");
 Preference::getInstance()->set('language', 'fr_FR');
 osc_reset_preferences();
-$max = $asked('Max');
+$months = ['janvier', 'février', 'mars', 'avril', 'mai', 'juin', 'juillet', 'août', 'septembre', 'octobre', 'novembre', 'décembre'];
+osc_add_hook('translation_load_after', static function (Translation $translation, string $locale) use ($months): void {
+    if ($locale !== 'fr_FR') {
+        return;
+    }
+    $core = ['My account' => ['Mon compte'], "The site's answer:" => ['Réponse du site :']];
+    foreach ($months as $i => $month) {
+        $core[date('F', mktime(12, 0, 0, $i + 1, 1))] = [$month];
+    }
+    $translation->_get()->loadTranslations(['domain' => 'core', 'messages' => ['' => $core]]);
+    $translation->_get()->loadTranslations(['domain' => 'tours', 'messages' => ['' => [
+        'Tour guide' => ['Guide touristique'], 'Open tours' => ['Voir les visites'],
+    ]]]);
+});
+osc_add_hook(\mindstellar\user\role\UserRoles::HOOK, static function (): void {
+    osc_register_user_role('guide', [
+        'label'      => fn () => __('Tour guide', 'tours'),
+        'about'      => fn () => 'Guide.',
+        'plugin'     => 'Tours',
+        'link'       => fn () => 'https://example.test/tours',
+        'link_label' => fn () => __('Open tours', 'tours'),
+    ]);
+});
+role_kit_reset();
+role_kit_mode('guide', RoleSettings::ASK);
+$english = Translation::init();
+pin('the admin uses English', 'en_US', osc_current_admin_locale());
+$max = $user('Max');
+$service()->ask($max, 'guide', '', Actor::user($max));
 test_record_mail();
-$service()->approve($max, 'teacher', $boss);
+$service()->approve($max, 'guide', $boss);
 pin('the mail is written in the site language', 'Demande acceptee', TestMailer::$sent[0]['subject'] ?? '');
+$body = TestMailer::$sent[0]['body'] ?? '';
+check('the approved role and link use the plugin translation', str_contains($body, '<b>Guide touristique</b>') && str_contains($body, '>Voir les visites</a>'), $body);
+$mia = $user('Mia');
+$service()->ask($mia, 'guide', '', Actor::user($mia));
+test_record_mail();
+$service()->refuse($mia, 'guide', 'Non.', $boss);
+$body = TestMailer::$sent[0]['body'] ?? '';
+check('the refused role uses the plugin translation', str_contains($body, '<b>Guide touristique</b>'), $body);
+check('the answer heading and account link use the core translation', str_contains($body, 'Réponse du site :') && str_contains($body, '>Mon compte</a>'), $body);
+$date = strtotime($on);
+$frenchDate = date('j', $date) . ' ' . $months[date('n', $date) - 1] . ' ' . date('Y', $date);
+check('the retry date uses the French month name', str_contains($body, $frenchDate), $body);
+check('the original translator is restored', Translation::getInstance() === $english);
+pin('the admin still sees English dates', date('j F Y', $date), osc_format_date($on));
 
 if (!defined('MODELS_RUNNER')) {
     exit(harness_result());

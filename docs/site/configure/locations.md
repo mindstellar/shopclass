@@ -29,11 +29,12 @@ The tab also shows the date of the catalog, and a **Check for updates** button.
 
 #### Place names per language
 
-A site with more than one language gets a **Place names per language** section.
+The **Place names per language** section appears when the catalog offers names
+for at least one enabled site language.
 Press **Fill names** beside a language, and ShopClass fills the names of your
 installed places in it: visitors who read Greek see *Αθήνα* instead of *Athens*.
-Installing or updating a country fills its names too, in every language of the
-site.
+Installing or updating a country fills its names in all supported site languages.
+If you install without JavaScript, the site queues this step as a background job.
 
 - Your spelling stays in use while it differs from the catalog, including case and accents. Matching the catalog spelling resumes automatic updates. The report flags changes to catalog spellings behind your edits.
 - A name that came from the catalog is corrected, or removed, when a later release does so.

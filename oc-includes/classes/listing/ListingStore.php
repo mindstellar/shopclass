@@ -24,6 +24,8 @@ final class ListingStore extends Model
 {
     protected const TABLE = 't_item';
 
+    private const ACCOUNT_BLOCK = 'account.blocked_listing';
+
     /** Key-value group of listings that were off on their own when their category was switched off. */
     public const KEPT_OFF = 'category.kept_off';
 
@@ -77,6 +79,62 @@ final class ListingStore extends Model
         $rows = Db::select('SELECT pk_i_id FROM ' . DB_TABLE_PREFIX . 't_item WHERE fk_i_user_id = ? ORDER BY pk_i_id FOR UPDATE', array($userId));
 
         return array_map('intval', array_column($rows, 'pk_i_id'));
+    }
+
+    /**
+     * Record only listings that are live before the block. The account and its listings
+     * are locked by the caller. A repeated block leaves earlier markers intact.
+     *
+     * @return int[] listings to disable
+     */
+    public static function markAccountBlock(int $userId): array
+    {
+        $rows = self::table()->select('pk_i_id')->where('fk_i_user_id', $userId)
+            ->where('b_enabled', 1)->orderBy('pk_i_id')->get();
+        if ($rows !== []) {
+            Db::execute(
+                'INSERT INTO ' . DB_TABLE_PREFIX . KeyValue::TABLE . ' (s_group, s_key, s_value, dt_created)'
+                . ' SELECT ?, CAST(pk_i_id AS CHAR), ?, ? FROM ' . self::tableName()
+                . ' WHERE fk_i_user_id = ? AND b_enabled = 1'
+                . ' ON DUPLICATE KEY UPDATE s_value = ?',
+                [self::ACCOUNT_BLOCK, (string) $userId, gmdate('Y-m-d H:i:s'), $userId, (string) $userId]
+            );
+        }
+
+        return array_map('intval', array_column($rows, 'pk_i_id'));
+    }
+
+    /**
+     * Consume the markers in the caller's transaction. A reassigned listing cannot
+     * inherit a previous owner's permission to restore it.
+     *
+     * @return int[] listings to enable
+     */
+    public static function releaseAccountBlock(int $userId): array
+    {
+        $join = ' FROM ' . self::tableName() . ' i JOIN ' . DB_TABLE_PREFIX . KeyValue::TABLE . ' k'
+            . ' ON k.s_group = ? AND k.s_key = CAST(i.pk_i_id AS CHAR CHARACTER SET utf8mb4) COLLATE utf8mb4_bin'
+            . ' WHERE i.fk_i_user_id = ? AND k.s_value = ?';
+        $params = [self::ACCOUNT_BLOCK, $userId, (string) $userId];
+        $rows = Db::select('SELECT i.pk_i_id, i.b_enabled' . $join . ' ORDER BY i.pk_i_id', $params);
+        if ($rows !== []) {
+            Db::execute('DELETE k' . $join, $params);
+        }
+
+        $hidden = array_filter($rows, static fn (array $row): bool => !(int) $row['b_enabled']);
+
+        return array_map('intval', array_column($hidden, 'pk_i_id'));
+    }
+
+    public static function blockedByAccount(int $itemId): bool
+    {
+        return (new KeyValue())->get(self::ACCOUNT_BLOCK, (string) $itemId) !== null;
+    }
+
+    /** An independent moderation decision supersedes the account block. */
+    public static function forgetAccountBlock(int $itemId): bool
+    {
+        return (new KeyValue())->delete(self::ACCOUNT_BLOCK, (string) $itemId) > 0;
     }
 
     /**

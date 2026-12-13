@@ -72,6 +72,10 @@ Older releases are archived in [ChangelogHistory.txt](ChangelogHistory.txt).
 - Messages, a conversation and API access have their own page titles.
 
 ### Fixed
+- Unblocking a seller keeps moderated listings and products awaiting approval hidden.
+- Account and role changes take effect immediately, including during a listing submission.
+- Sign-up keeps the selected role’s note when JavaScript is off.
+- The role request queue and place name imports handle large datasets more efficiently.
 - The page, e-mail template, listing and category editors show text written in a language that is now off, with a button to copy it to the main language (#626).
 - "Only accept places from the list" no longer refuses a typed place when the site has no places to pick.
 - A place name with HTML in it is shown as text in the admin listings page.

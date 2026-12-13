@@ -38,8 +38,11 @@ use mindstellar\listing\ListingPolicy;
 use mindstellar\listing\ListingService;
 use mindstellar\listing\VariantStore;
 use mindstellar\moderation\ListingApproval;
+use mindstellar\moderation\ListingModeration;
 use mindstellar\moderation\ListingReviewQuery;
+use mindstellar\user\AccountService;
 use mindstellar\user\role\RolePolicy;
+use mindstellar\user\role\RoleService;
 use mindstellar\user\role\UserRoleStore;
 
 $admin = api_admin_boot('osc_models_roles2_t6');
@@ -147,6 +150,53 @@ pin('no admin or validation mail', [0, 0, []], [$fired['hook_email_admin_new_ite
 pin('posted_item fired once', 1, $fired['posted_item']);
 $variant = (int) VariantStore::defaultRow($course)['pk_i_id'];
 pin('it cannot be bought while disabled', ['not_buyable'], array_column((new CartPricer())->quote([['variant' => $variant, 'qty' => 1]])->problems(), 'code'));
+harness_section('account state preserves plugin approval');
+$accounts = new AccountService();
+$boss = Actor::admin(api_admin_seed_admin($admin, 'owner'), T6_IP);
+$approved = $post($as($teacher));
+$service->enable($approved);
+$ordinary = seed_item($admin, $cat, $teacher, 'Visible');
+$moderated = seed_item($admin, $cat, $teacher, 'Hidden before account block', 5.0, 1, 0);
+$heldDuringBlock = seed_item($admin, $cat, $teacher, 'Held while blocked');
+$adminHold = seed_item($admin, $cat, $teacher, 'Moderated during the block');
+$apiHold = seed_item($admin, $cat, $teacher, 'API hold during the block');
+check('role before block', osc_user_has_role('teacher', $teacher));
+$accounts->disable($teacher, $boss);
+pin('an ordinary listing follows the account block', '0', $row($ordinary)['b_enabled']);
+$moderation = ListingModeration::make();
+$moderation->apply('disable', $adminHold, 1, '');
+$moderation->applyFlags($apiHold, ['blocked' => true], 1, '');
+$service->disable($heldDuringBlock);
+$accounts->disable($teacher, $boss);
+pin('approved product hidden with its owner', '0', $row($approved)['b_enabled']);
+check('blocked owner immediately loses role access', !osc_user_has_role('teacher', $teacher));
+$accounts->enable($teacher, $boss);
+check('unblocked owner regains role access', osc_user_has_role('teacher', $teacher));
+pin('a repeated block still restores an ordinary listing', '1', $row($ordinary)['b_enabled']);
+pin('unblocking respects an earlier admin decision', '0', $row($moderated)['b_enabled']);
+pin('an explicit hold during the block stops restoration', '0', $row($heldDuringBlock)['b_enabled']);
+pin('bulk moderation during the block survives restoration', '0', $row($adminHold)['b_enabled']);
+pin('an explicit blocked flag survives restoration', '0', $row($apiHold)['b_enabled']);
+pin('approved product returns', '1', $row($approved)['b_enabled']);
+pin('unblocking cannot approve a product', '0', $row($course)['b_enabled']);
+pin('pending product stays unbuyable', ['not_buyable'], array_column((new CartPricer())->quote([['variant' => $variant, 'qty' => 1]])->problems(), 'code'));
+$accounts->deactivate($teacher, $boss);
+check('deactivation invalidates role access', !osc_user_has_role('teacher', $teacher));
+$accounts->activate($teacher, $boss);
+pin('reactivation restores only approved products', ['0', '1'], [$row($course)['b_enabled'], $row($approved)['b_enabled']]);
+
+$accounts->disable($teacher, $boss);
+$service->enable($approved);
+$service->disable($approved);
+$accounts->enable($teacher, $boss);
+pin('a later moderation decision survives account restoration', '0', $row($approved)['b_enabled']);
+
+$service->enable($approved);
+$accounts->disable($teacher, $boss);
+$service->disable($approved);
+$accounts->enable($teacher, $boss);
+pin('a plugin can keep an already blocked product hidden', '0', $row($approved)['b_enabled']);
+
 check('the plugin puts it live', $service->enable($course));
 $quote = (new CartPricer())->quote([['variant' => $variant, 'qty' => 1]]);
 pin('then it can be bought at its price', [[], 25 * 1000000], [$quote->problems(), (int) ($quote->lines()[0]['unit'] ?? 0)]);
@@ -182,6 +232,22 @@ harness_section('the memo carries the role');
 $memo = new ListingService();
 $post($as($teacher), [], $memo);
 pin('a plain create by the same user on the same service is refused', ForbiddenException::DISABLED, $refusal(static fn () => $post(Actor::user($teacher, T6_IP), [], $memo)));
+
+$roles = Container::root()->get(RoleService::class);
+$mayPost = static fn () => $memo->mayPost($as($teacher), 'shop@example.test');
+pin('the current grant permits a post', 'allowed', $refusal($mayPost));
+$roles->take($teacher, 'teacher', $boss);
+pin('the same permission check sees the revocation', ForbiddenException::DISABLED, $refusal($mayPost));
+pin('a reused service rechecks revoked role access', ForbiddenException::DISABLED, $refusal(static fn () => $post($as($teacher), [], $memo)));
+$roles->give($teacher, 'teacher', $boss);
+
+$revoke = static fn () => $roles->take($teacher, 'teacher', $boss);
+osc_add_hook('pre_item_add', $revoke);
+$before = $count();
+pin('a grant removed before insertion stops the post', ForbiddenException::DISABLED, $refusal(static fn () => $post($as($teacher))));
+pin('the interrupted post leaves no product', $before, $count());
+osc_remove_hook('pre_item_add', $revoke);
+$roles->give($teacher, 'teacher', $boss);
 
 harness_section('bans still apply');
 pin('a banned address', ForbiddenException::BANNED, $refusal(static fn () => $post($as($teacher, 'teacher', '192.0.2.99'), [], new ListingService())));

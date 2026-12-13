@@ -27,6 +27,7 @@ use mindstellar\user\role\event\RoleRequestDecided;
 use mindstellar\user\role\event\RoleRequested;
 use mindstellar\user\role\event\UserRoleChanged;
 use mindstellar\user\UserQuery;
+use mindstellar\user\UserStore;
 use mindstellar\utility\Clock;
 
 /**
@@ -71,7 +72,11 @@ final class RoleService
     {
         $adminId = $this->fullAdmin($by);
 
-        return $this->giveAs($userId, $roleId, $adminId, $by, $this->store->rowsOf($userId));
+        if (!$this->roles->has($roleId)) {
+            throw new InvalidException('/role', 'unknown', __('No plugin has added this role.'));
+        }
+
+        return Db::transaction(fn (): bool => $this->giveAs($userId, $roleId, $adminId, $by, $this->lockedRows($userId)));
     }
 
     /**
@@ -85,7 +90,7 @@ final class RoleService
     {
         $adminId = $this->fullAdmin($by);
 
-        return $this->takeAs($userId, $roleId, $adminId, $by, $this->store->rowsOf($userId));
+        return Db::transaction(fn (): bool => $this->takeAs($userId, $roleId, $adminId, $by, $this->store->rowsOf($userId)));
     }
 
     /**
@@ -97,30 +102,43 @@ final class RoleService
      * @return array{given:list<string>,taken:list<string>}
      *
      * @throws ForbiddenException when $by is not a full admin
-     * @throws NotFoundException  when a role is to be given to a user that does not exist
+     * @throws NotFoundException  when the user does not exist
      */
     public function setHeld(int $userId, array $ticked, Actor $by): array
     {
         $adminId = $this->fullAdmin($by);
-        $rows    = $this->store->rowsOf($userId);
-        $out     = ['given' => [], 'taken' => []];
         $known   = array_keys($this->roles->all());
-        foreach ($known as $roleId) {
-            if (in_array($roleId, $ticked, true)) {
-                if ($this->giveAs($userId, $roleId, $adminId, $by, $rows)) {
-                    $out['given'][] = $roleId;
+
+        return Db::transaction(function () use ($userId, $ticked, $by, $adminId, $known): array {
+            $rows = $this->lockedRows($userId);
+            $out  = ['given' => [], 'taken' => []];
+            foreach ($known as $roleId) {
+                if (in_array($roleId, $ticked, true)) {
+                    if ($this->giveAs($userId, $roleId, $adminId, $by, $rows)) {
+                        $out['given'][] = $roleId;
+                    }
+                } elseif ($this->takeAs($userId, $roleId, $adminId, $by, $rows)) {
+                    $out['taken'][] = $roleId;
                 }
-            } elseif ($this->takeAs($userId, $roleId, $adminId, $by, $rows)) {
-                $out['taken'][] = $roleId;
             }
-        }
-        foreach (array_diff(array_map('strval', array_keys($rows)), $known) as $roleId) {
-            if (!in_array($roleId, $ticked, true) && $this->takeAs($userId, $roleId, $adminId, $by, $rows)) {
-                $out['taken'][] = $roleId;
+            foreach (array_diff(array_map('strval', array_keys($rows)), $known, $ticked) as $roleId) {
+                if ($this->takeAs($userId, $roleId, $adminId, $by, $rows)) {
+                    $out['taken'][] = $roleId;
+                }
             }
+
+            return $out;
+        });
+    }
+
+    /** @return array<string,string> Role states after locking the account for the whole edit. */
+    private function lockedRows(int $userId): array
+    {
+        if (!UserStore::lock($userId)) {
+            throw new NotFoundException(__('The user was not found.'));
         }
 
-        return $out;
+        return $this->store->rowsOf($userId);
     }
 
     /**
@@ -238,19 +256,15 @@ final class RoleService
         }
     }
 
-    /**
-     * The account was just confirmed or activated: requests it made before start to wait, once.
-     */
-    public function accountActive(int $userId): void
+    /** Forget cached roles on every transition. Only a live account announces its sign-up role. */
+    public function accountStateChanged(int $userId): void
     {
-        if (!$this->live($userId)) {
-            return;
-        }
-        $open = $this->kv->get(self::UNANNOUNCED, (string) $userId)['value'] ?? null;
-        if ($this->kv->delete(self::UNANNOUNCED, (string) $userId) === 0) {
-            return;
-        }
         $this->policy->forget($userId);
+        $announcement = $this->kv->get(self::UNANNOUNCED, (string) $userId);
+        if ($announcement === null || !$this->live($userId) || $this->kv->delete(self::UNANNOUNCED, (string) $userId) === 0) {
+            return;
+        }
+        $open = $announcement['value'];
         foreach ($this->store->detailsOf($userId) as $roleId => $row) {
             if (!$this->roles->has($roleId)) {
                 continue;
@@ -362,7 +376,7 @@ final class RoleService
 
     /**
      * Make an open role held, from no row or from the state $from. A request it replaces counts as cancelled.
-     * Runs inside a transaction; an account not confirmed yet hears of it in accountActive().
+     * Runs inside a transaction; an account not confirmed yet hears of it in accountStateChanged().
      */
     private function writeOpen(int $userId, string $roleId, ?string $from, Actor $by): bool
     {
@@ -407,43 +421,36 @@ final class RoleService
      */
     private function giveAs(int $userId, string $roleId, int $adminId, Actor $by, array $rows): bool
     {
-        if (!$this->roles->has($roleId)) {
-            throw new InvalidException('/role', 'unknown', __('No plugin has added this role.'));
-        }
         $state = $rows[$roleId] ?? null;
         if ($state === UserRoleStore::HELD) {
             return false;
         }
-        if ($state === UserRoleStore::ASKED && $this->approveAs($userId, $roleId, $adminId, $by)) {
-            return true;
+        if ($state === UserRoleStore::ASKED) {
+            return $this->writeApproval($userId, $roleId, $adminId, $by);
         }
-        if (!$this->users->exists($userId)) {
-            throw new NotFoundException(__('The user was not found.'));
-        }
-        $now = $this->now();
-        Db::transaction(function () use ($userId, $roleId, $now, $adminId, $by): void {
-            $this->store->put($userId, $roleId, UserRoleStore::HELD, null, $now);
-            $this->changed($userId, $roleId, true, $adminId, $by);
-        });
+        $this->store->put($userId, $roleId, UserRoleStore::HELD, null, $this->now());
+        $this->changed($userId, $roleId, true, $adminId, $by);
 
         return true;
     }
 
     private function approveAs(int $userId, string $roleId, int $adminId, Actor $by): bool
     {
-        $now = $this->now();
+        return Db::transaction(fn (): bool => $this->writeApproval($userId, $roleId, $adminId, $by));
+    }
 
-        return Db::transaction(function () use ($userId, $roleId, $now, $adminId, $by): bool {
-            if (!$this->store->move($userId, $roleId, UserRoleStore::ASKED, UserRoleStore::HELD, null, $now)) {
-                return false;
-            }
-            $this->policy->forget($userId);
-            $this->log($userId, 'role_approve', $roleId, $by);
-            $this->fire(new RoleRequestDecided($userId, $roleId, RoleRequestDecided::APPROVED, '', $adminId));
-            $this->fire(new UserRoleChanged($userId, $roleId, true, $adminId));
+    /** Approve one request in the caller's transaction. */
+    private function writeApproval(int $userId, string $roleId, int $adminId, Actor $by): bool
+    {
+        if (!$this->store->move($userId, $roleId, UserRoleStore::ASKED, UserRoleStore::HELD, null, $this->now())) {
+            return false;
+        }
+        $this->policy->forget($userId);
+        $this->log($userId, 'role_approve', $roleId, $by);
+        $this->fire(new RoleRequestDecided($userId, $roleId, RoleRequestDecided::APPROVED, '', $adminId));
+        $this->fire(new UserRoleChanged($userId, $roleId, true, $adminId));
 
-            return true;
-        });
+        return true;
     }
 
     /**
@@ -451,18 +458,12 @@ final class RoleService
      */
     private function takeAs(int $userId, string $roleId, int $adminId, Actor $by, array $rows): bool
     {
-        if (($rows[$roleId] ?? null) !== UserRoleStore::HELD) {
+        if (($rows[$roleId] ?? null) !== UserRoleStore::HELD || !$this->store->removeIn($userId, $roleId, UserRoleStore::HELD)) {
             return false;
         }
+        $this->changed($userId, $roleId, false, $adminId, $by);
 
-        return Db::transaction(function () use ($userId, $roleId, $adminId, $by): bool {
-            if (!$this->store->removeIn($userId, $roleId, UserRoleStore::HELD)) {
-                return false;
-            }
-            $this->changed($userId, $roleId, false, $adminId, $by);
-
-            return true;
-        });
+        return true;
     }
 
     private function changed(int $userId, string $roleId, bool $held, int $adminId, Actor $by): void
@@ -473,7 +474,7 @@ final class RoleService
     }
 
     /**
-     * Fire RoleRequested now when the account is live; otherwise accountActive() fires it later.
+     * Fire RoleRequested now when the account is live; otherwise accountStateChanged() fires it later.
      */
     private function announce(int $userId, string $roleId, string $note): void
     {

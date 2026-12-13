@@ -173,18 +173,29 @@ final class LocationStore
     /**
      * A page of a country's cities that have a source id, in source id order.
      *
+     * A GR city with a GR region and a city with no country in a GR region
+     * both belong to Greece. Keep the two ranges separate so each reads at
+     * most one page before the final merge.
+     *
      * @param int $after the last source id already seen
+     * @param int $afterId local city ID, to resume between duplicate legacy source IDs
      *
      * @return array<int,array<string,mixed>> pk_i_id, i_source_id
      * @throws \mindstellar\database\DbException
      */
-    public static function citySources(string $countryCode, int $after, int $limit): array
+    public static function citySources(string $countryCode, int $after, int $limit, int $afterId = 0): array
     {
-        return Db::select(
-            'SELECT pk_i_id, i_source_id FROM ' . DB_TABLE_PREFIX . 't_city'
-            . ' WHERE fk_c_country_code = ? AND i_source_id > ? ORDER BY i_source_id LIMIT ' . $limit,
-            array($countryCode, $after)
-        );
+        // Both engines can otherwise rescan and sort the entire country on each page.
+        $cities = 'SELECT c.pk_i_id AS pk_i_id, c.i_source_id AS i_source_id FROM ' . DB_TABLE_PREFIX . 't_city c FORCE INDEX (uq_city_source)'
+            . ' STRAIGHT_JOIN ' . DB_TABLE_PREFIX . 't_region r FORCE INDEX (PRIMARY) ON r.pk_i_id = c.fk_i_region_id'
+            . ' WHERE r.fk_c_country_code = ? AND (c.i_source_id > ? OR (c.i_source_id = ? AND c.pk_i_id > ?))';
+        $params = [$countryCode, $after, $afterId > 0 ? $after : null, $afterId];
+        // A source ID is unique per country only when the country code is present.
+        $page = ' ORDER BY i_source_id, pk_i_id LIMIT ' . $limit;
+        $current = $cities . ' AND c.fk_c_country_code = ? ORDER BY i_source_id LIMIT ' . $limit;
+        $legacy = $cities . ' AND c.fk_c_country_code IS NULL' . $page;
+
+        return Db::select("($current) UNION ALL ($legacy)$page", [...$params, $countryCode, ...$params]);
     }
 
     /**

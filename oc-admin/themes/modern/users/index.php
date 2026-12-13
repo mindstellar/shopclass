@@ -75,16 +75,16 @@ $withFilters = __get('withFilters');
 $roleList    = \mindstellar\container\Container::root()->get(\mindstellar\user\role\UserRoles::class);
 $roleFields  = array();
 if ($roleList->any()) {
-    $roleOptions         = $roleList->labels();
-    $roleOptions['none'] = __('No role');
-    $roleFields[]        = array(
+    $roleOptions = $roleList->labels();
+    $roleOptions[UsersDataTable::NO_ROLE] = __('No role');
+    $roleFields[] = array(
         'type'        => 'select',
         'name'        => 'role',
         'id'          => 'fRole',
         'label'       => __('Role'),
         'placeholder' => __('Any role'),
         'options'     => $roleOptions,
-        'value'       => Params::getParamString('role'),
+        'value'       => UsersDataTable::roleFilter(Params::getParamString('role')),
     );
 }
 ?>

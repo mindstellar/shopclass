@@ -184,6 +184,7 @@ final class LocationImportJob
 
             return array('ok' => true, 'done' => false, 'progress' => 0.99);
         }
+        LocationNamesRun::discard((string) ($job['names']['path'] ?? ''));
         $this->finish($code, (array) $job['entry'], (array) $job['report']);
 
         return array('ok' => true, 'done' => true, 'progress' => 1.0, 'report' => (array) $job['report'], 'entry' => (array) $job['entry']);
@@ -228,9 +229,10 @@ final class LocationImportJob
     /**
      * Delete country files an abandoned job left behind.
      */
-    private static function purgeOldFiles(): void
+    public static function purgeOldFiles(): void
     {
-        foreach (glob(osc_uploads_path() . 'locations-*.ndjson') ?: array() as $file) {
+        $pattern = osc_uploads_path() . 'locations-*.ndjson';
+        foreach (array_merge(glob($pattern) ?: [], glob($pattern . '.ids') ?: []) as $file) {
             if (@filemtime($file) < time() - self::KEEP) {
                 @unlink($file);
             }

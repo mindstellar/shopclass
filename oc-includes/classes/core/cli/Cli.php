@@ -344,7 +344,7 @@ class Cli
 
         // A language that is not bundled is downloaded first, as the web installer does.
         if (!isset(osc_listLocales()[$locale])) {
-            $published = preg_match('/^[a-z]{2,3}(_[A-Z]{2})?$/D', (string) $locale) ? LanguageService::published() : array();
+            $published = preg_match(LanguageService::LOCALE_PATTERN, (string) $locale) ? LanguageService::published() : array();
             if (!isset($published[$locale])) {
                 $this->err(sprintf(
                     "The language %s is not bundled and %s.\n",

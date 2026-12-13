@@ -61,4 +61,17 @@ Translation::init();
 pin('a reload fires it again, so the layer is not lost', 2, count($seen));
 pin('...and the text stays replaced', 'Change', $text('Edit'));
 
+$original = Translation::getInstance();
+check('a language without a country can render mail', Translation::inLocale('en', static fn () => Translation::getInstance() !== $original));
+$other = osc_current_ui_locale() === 'fr_FR' ? 'en_US' : 'fr_FR';
+try {
+    Translation::inLocale($other, static function () use ($original): void {
+        check('another language has its own translator', Translation::getInstance() !== $original);
+        throw new RuntimeException('The plugin could not resolve its label.');
+    });
+} catch (RuntimeException $e) {
+    pin('the callback error reaches the caller', 'The plugin could not resolve its label.', $e->getMessage());
+}
+check('a failed callback restores the UI translator', Translation::getInstance() === $original);
+
 exit(harness_result());

@@ -51,9 +51,9 @@ final class UserStore extends Model
      *
      * @throws \mindstellar\database\DbException
      */
-    public static function lock(int $id): void
+    public static function lock(int $id): bool
     {
-        Db::select('SELECT pk_i_id FROM ' . self::tableName() . ' WHERE pk_i_id = ? FOR UPDATE', array($id));
+        return Db::selectOne('SELECT pk_i_id FROM ' . self::tableName() . ' WHERE pk_i_id = ? FOR UPDATE', array($id)) !== null;
     }
 
     /**

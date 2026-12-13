@@ -19,7 +19,8 @@ use InvalidArgumentException;
  */
 final class UserRole
 {
-    public const ID_PATTERN = '/^[a-z][a-z0-9_]{1,31}$/';
+    /** Sign-up forms use "member" for an account without a role. */
+    public const ID_PATTERN = '/^(?!member$)[a-z][a-z0-9_]{1,31}$/D';
 
     private \Closure $label;
 
@@ -52,7 +53,7 @@ final class UserRole
         ?\Closure $noteHint = null
     ) {
         if (preg_match(self::ID_PATTERN, $id) !== 1) {
-            throw new InvalidArgumentException('A role id is 2 to 32 letters, digits or underscores, starting with a letter: "' . $id . '"');
+            throw new InvalidArgumentException('A role id is 2 to 32 letters, digits or underscores, starting with a letter. "member" is reserved. Got "' . $id . '"');
         }
         $this->label = $label;
         $this->about     = $about;

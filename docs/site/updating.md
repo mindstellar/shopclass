@@ -221,8 +221,19 @@ php oc-cli.php db:upgrade
 ```
 
 `db:upgrade` runs the pending migrations and nothing else. Run it again to finish
-an interrupted update. If the database is still missing a table, column or index
+an interrupted update. If the upgrade reports a conflicting index name,
+rename the index before retrying. If the database is still missing a table, column or index
 afterwards, `php oc-cli.php db:repair` (or **Tools → System info → Database**) adds it.
+
+Shopclass 7.1 did not record why each listing was disabled when its owner was blocked
+or inactive. On upgrade, those listings remain hidden until the owner is enabled and
+active. Unblocking restores them as in 7.1, except for known approval, payment and
+category holds. Check older listings before unblocking if you also hid them manually.
+
+If a page already uses `email_role_approved` or `email_role_refused` as its internal name,
+the upgrade leaves it alone and logs the page ID. The affected role email uses the
+bundled English text. Renaming the page later frees the name but does not create an
+editable email template. A completed migration does not run again on the next update.
 
 The update builds the filter index inline for up to 5,000 listings (at most 20 seconds). The rest is built by
 a background job, which large sites wait on cron or the worker to run (automatic cron runs it every five minutes). Until the index is ready, custom-field and option filters give complete results but run

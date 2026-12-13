@@ -1,0 +1,75 @@
+<?php
+/*
+ * This file is part of Shopclass (Mindstellar).
+ * Copyright (c) 2026 Navjot Tomer (Mindstellar) and contributors
+ *
+ * Distributed under the GNU General Public License v3.0 or later. See LICENSE.
+ *
+ * SPDX-License-Identifier: GPL-3.0-or-later
+ */
+
+/**
+ * Unblocking an account after a 7.1 upgrade restores its listings, except known holds.
+ *
+ * Usage: php tests/run-models.php account-block-migration
+ */
+
+require_once __DIR__ . '/../../lib/boot.php';
+require_once __DIR__ . '/../../lib/harness.php';
+require_once __DIR__ . '/../../lib/api-admin-kit.php';
+require_once __DIR__ . '/../../lib/seeds.php';
+
+if (api_admin_isolated(__FILE__)) {
+    return;
+}
+
+use mindstellar\auth\Actor;
+use mindstellar\database\Connection;
+use mindstellar\listing\ListingRole;
+use mindstellar\listing\ListingStore;
+use mindstellar\model\KeyValue;
+use mindstellar\moderation\ListingApproval;
+use mindstellar\user\AccountService;
+
+$admin = api_admin_boot('osc_models_upgrade_account_block');
+$p = DB_TABLE_PREFIX;
+seed_locale($admin);
+seed_currency($admin);
+$cat = seed_category($admin, 'Tools');
+$boss = Actor::admin(api_admin_seed_admin($admin, 'owner'), '192.0.2.2');
+$blocked = seed_user($admin, 'bob', 'bob@example.test', 1, 0);
+$inactive = seed_user($admin, 'kim', 'kim@example.test', 0, 1);
+$other = seed_user($admin);
+$hidden = static fn (int $owner): int => seed_item($admin, $cat, $owner, 'Hidden', 10, 1, 0);
+$first = $hidden($blocked);
+// Put the inactive user's listing on a second migration page.
+$bulk = seed_user($admin, 'bulk', 'bulk@example.test', 1, 0);
+$admin->query("INSERT INTO {$p}t_item (fk_i_user_id, fk_i_category_id, dt_pub_date, s_contact_email, b_enabled) VALUES "
+    . implode(',', array_fill(0, 500, "($bulk, $cat, NOW(), 'bulk@example.test', 0)")));
+$second = $hidden($inactive);
+$manual = $hidden($other);
+$visible = seed_item($admin, $cat, $blocked);
+$holds = [];
+foreach ([ListingRole::GROUP, ListingStore::KEPT_OFF, ListingApproval::GROUP] as $group) {
+    $id = $hidden($blocked);
+    (new KeyValue())->set($group, (string) $id, 'held');
+    $holds[] = $id;
+}
+$enabled = static fn (int $id): int => (int) $admin->query("SELECT b_enabled FROM {$p}t_item WHERE pk_i_id = $id")->fetch_row()[0];
+$accounts = new AccountService();
+$migration = require ABS_PATH . 'oc-includes/osclass/installer/migrations/0107_account_blocks.php';
+$migration->up(Connection::getInstance());
+$migration->up(Connection::getInstance());
+pin('the upgrade does not publish any listings', [0, 0, 0], array_map($enabled, [$first, $second, $manual]));
+check('a disabled listing owned by an active user has no marker', !ListingStore::blockedByAccount($manual));
+check('an enabled listing has no marker', !ListingStore::blockedByAccount($visible));
+$accounts->enable($blocked, $boss);
+pin('unblocking restores the ordinary listing', 1, $enabled($first));
+pin('known independent holds survive the upgrade', [0, 0, 0], array_map($enabled, $holds));
+check('restoration consumes the marker', !ListingStore::blockedByAccount($first));
+$accounts->activate($inactive, $boss);
+pin('reactivation restores a listing hidden before upgrade', 1, $enabled($second));
+
+if (!defined('MODELS_RUNNER')) {
+    exit(harness_result());
+}

@@ -7,9 +7,9 @@ export default async function (context, file) {
     const shown = (el) => !!el && !el.hidden && el.getBoundingClientRect().height > 0;
     return {
       teacherBox: shown(box('teacher')),
-      employerBox: shown(box('employer')),
+      writerBox: shown(box('writer')),
       okLine: shown(document.querySelector('[data-role-ok="employer"]')),
-      posted: [...new FormData(document.querySelector('form')).entries()].filter(([k]) => k === 'signup_role_note').map(([, v]) => v),
+      posted: [...new FormData(document.querySelector('form')).entries()].filter(([k]) => k.startsWith('signup_role_note[')).map(([, v]) => v),
       counter: document.querySelector('[data-role-note="teacher"] [data-max]').textContent,
     };
   });
@@ -30,6 +30,10 @@ export default async function (context, file) {
   const off = await context.newPage();
   await off.setJavaScriptEnabled(false);
   await off.goto('file://' + file);
+  await off.click('input[value="teacher"]');
+  await off.type('[data-role-note="teacher"] textarea', 'My course');
+  await off.type('[data-role-note="writer"] textarea', 'My story');
   out.noScript = await read(off);
+  out.noScript.query = await off.evaluate(() => new URLSearchParams(new FormData(document.querySelector('form'))).toString());
   return JSON.stringify(out);
 }

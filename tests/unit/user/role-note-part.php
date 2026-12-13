@@ -40,7 +40,7 @@ check('the label is escaped', str_contains($html, '&lt;img src=x onerror=alert(1
 check('the check line is escaped', str_contains($html, '&lt;img src=x onerror=alert(1)&gt; check'));
 check('the error is escaped', str_contains($html, '&lt;img src=x onerror=alert(1)&gt; error'));
 check('a kept note is escaped inside the textarea', str_contains($html, '&lt;script&gt;alert(2)&lt;/script&gt;</textarea>') && !str_contains($html, '<script>alert(2)'));
-check('the field takes the name it is given', str_contains($html, 'name="signup_role_note"'));
+check('a theme passing the old sign-up name gets a separate field per role', str_contains($html, 'name="signup_role_note[teacher]"'));
 check('the note is limited to 500 characters', str_contains($html, 'maxlength="500"'));
 check('the box belongs to its role', str_contains($html, 'data-role-note="teacher"'));
 check('the counter starts at the length of the kept note', str_contains($html, '25 / 500'));
@@ -60,5 +60,10 @@ preg_match_all('/\bid="([^"]+)"/', $one . $two, $ids);
 check('every id is unique across both boxes', count($ids[1]) === count(array_unique($ids[1])), implode(',', $ids[1]));
 check('each label points at its own textarea', preg_match('/for="([^"]+)"/', $two, $f) === 1 && str_contains($two, 'id="' . $f[1] . '"'));
 check('the script is added once, not once per box', substr_count($one . $two, 'role-note.js') === 1);
+
+require_once __DIR__ . '/../../lib/role-kit.php';
+role_kit_load();
+$legacy = role_note_draw(['name' => 'signup_role_note', 'role' => 'teacher']);
+check('theme fields without an explicit role label identify the role without scripts', str_contains($legacy, '<noscript>Teacher'));
 
 exit(harness_result());

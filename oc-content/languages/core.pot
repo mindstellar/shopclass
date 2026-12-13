@@ -13162,6 +13162,7 @@ msgid "Picking a user fills the contact fields below. The product belongs to"
 msgstr ""
 
 #: oc-admin/themes/modern/settings/locations/data.php
+#: oc-includes/classes/location/LocationNamesJob.php
 msgid "Place names per language"
 msgstr ""
 

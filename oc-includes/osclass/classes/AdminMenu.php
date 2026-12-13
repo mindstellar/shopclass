@@ -481,9 +481,9 @@ class AdminMenu
 
     /**
      * Put Customise right after Manage themes, with the active theme's name as its hint. The
-     * settings page the customiser edits loses its own entry but still opens by its URL.
+     * settings page keeps its entry if it has fields outside the customiser.
      *
-     * @param array{settings:array{page:string}} $spec
+     * @param array{settings:array{page:string,fields:string[]}} $spec
      */
     private function addCustomise(array $spec): void
     {
@@ -508,7 +508,10 @@ class AdminMenu
         $page = $spec['settings']['page'];
         $menu = $page === '' ? '' : (string) (osc_settings_page($page)['menu'] ?? '');
         if ($menu !== '') {
-            $this->remove_submenu($menu, 'settings-page-' . $page);
+            $fields = \mindstellar\settings\SettingsPageRegistry::getInstance()->fields($page);
+            if (array_diff(array_keys($fields), $spec['settings']['fields']) === []) {
+                $this->remove_submenu($menu, 'settings-page-' . $page);
+            }
         }
     }
 

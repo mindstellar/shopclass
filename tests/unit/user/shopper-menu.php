@@ -53,9 +53,13 @@ $noOrders = array_values(array_filter($menu, static fn ($e) => ($e['class'] ?? '
 $twice    = array_merge($menu, [['name' => 'Orders (core)', 'url' => 'co', 'class' => 'opt_billing_orders']]);
 
 harness_section('Shop mode, signed-in user');
-$noProfile = array_values(array_filter($classes($menu), static fn ($c) => $c !== 'opt_publicprofile'));
-$out       = $run([], $menu);
-pin('only the public profile entry is gone; the rest keep their order', $noProfile, $classes($out));
+$out = $run([], $menu);
+pin('legacy entries hide seller pages for shoppers', [
+    'opt_dashboard', 'opt_alerts', 'opt_account', 'opt_signin', 'opt_logout', 'opt_wishlist', 'opt_billing_orders', '', 'opt_addresses',
+], $classes($out));
+$explicit = $run([], [['name' => 'Shop offers', 'url' => 'shop', 'class' => 'opt_items', 'audience' => 'all'], $addresses]);
+check('an explicit audience takes priority over a legacy class', in_array('opt_items', $classes($explicit), true));
+check('an admin can still see listings', in_array('opt_items', $classes($run(['admin' => true], $menu)), true));
 pin('the theme\'s own Your orders is kept', 'Orders (Aisle)', $out[array_search('opt_billing_orders', $classes($out), true)]['name']);
 $out = $run([], $noOrders);
 pin('core adds Your orders when nobody did', 'opt_billing_orders', end($out)['class']);

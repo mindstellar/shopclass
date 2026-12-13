@@ -25,6 +25,7 @@ if (api_admin_isolated(__FILE__)) {
 }
 
 use mindstellar\database\Connection;
+use mindstellar\mail\CoreEmails;
 
 $admin = api_admin_boot('osc_models_review_role_mail_migration');
 $p     = DB_TABLE_PREFIX;
@@ -70,7 +71,32 @@ seed_locale($admin, 'fr_FR', 'French');
 $admin->query("UPDATE {$p}t_pages_description d JOIN {$p}t_pages g ON g.pk_i_id = d.fk_i_pages_id SET d.s_text = 'My own words' WHERE g.s_internal_name = 'email_admin_new_item'");
 $mig  = require ABS_PATH . 'oc-includes/osclass/installer/migrations/0105_role_request_mails.php';
 $conn = Connection::getInstance();
+
+harness_section('a page already uses the second template name');
+$admin->query("INSERT INTO {$p}t_pages (s_internal_name, b_indelible, dt_pub_date) VALUES ('email_role_refused', 0, NOW())");
+$page = $admin->insert_id;
+$admin->query("INSERT INTO {$p}t_pages_description (fk_i_pages_id, fk_c_locale_code, s_title, s_text) VALUES ($page, 'en_US', 'My page', 'Keep this')");
+$log = tempnam(sys_get_temp_dir(), 'role-mail-');
+$previous = ini_set('error_log', $log);
+try {
+    $mig->up($conn);
+    $warning = (string) file_get_contents($log);
+} finally {
+    ini_set('error_log', (string) $previous);
+    unlink($log);
+}
+check('the warning identifies the page to rename', str_contains($warning, 'email_role_refused') && str_contains($warning, '#' . $page) && str_contains(strtolower($warning), 'rename'), $warning);
+pin('the page keeps its text', ['My page', 'Keep this'], $texts('email_role_refused'));
+pin('no template text is added to the page', 1, $count('email_role_refused'));
+pin('the other template is installed in both languages', 2, $count('email_role_approved'));
+pin('the ordinary page has no mail fingerprint', 0, (int) $conn->scalar("SELECT COUNT(*) FROM {$p}t_key_value WHERE s_group = 'email_template_hash' AND s_key LIKE '$page:%'"));
+pin('the switch is installed', '0', $switch());
+pin('mail uses bundled text while the name is taken', Page::bundledEmailTemplates()['email_role_refused'] + ['locale' => 'en_US'], CoreEmails::template('email_role_refused', 'fr_FR'));
+
+harness_section('retry after renaming the page');
+$admin->query("UPDATE {$p}t_pages SET s_internal_name = 'my_page' WHERE pk_i_id = $page");
 $mig->up($conn);
+pin('a retry preserves the renamed page', ['My page', 'Keep this'], $texts('my_page'));
 pin('an edited text elsewhere is kept', 'My own words', $texts('email_admin_new_item')[1] ?? null);
 foreach ($names as $name) {
     pin("$name is stored once per enabled language", 2, $count($name));

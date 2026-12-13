@@ -31,7 +31,7 @@ final class LocationNameImporter
     /** Characters t_location_name.s_name holds. */
     private const MAX_NAME = 100;
 
-    public const EMPTY_REPORT = ['filled' => 0, 'updated' => 0, 'already' => 0, 'clash' => 0, 'unmatched' => 0, 'changed' => 0];
+    public const EMPTY_REPORT = ['filled' => 0, 'updated' => 0, 'already' => 0, 'clash' => 0, 'unmatched' => 0, 'changed' => 0, 'skipped' => 0];
 
     /**
      * @param bool $dryRun count everything, write nothing
@@ -66,11 +66,14 @@ final class LocationNameImporter
                 $read = 0;
                 while ($read < self::CHUNK && ($line = fgets($handle)) !== false) {
                     $read++;
-                    $row  = json_decode($line, true);
-                    $type = is_array($row) ? ($row['type'] ?? '') : '';
-                    $name = is_array($row) ? trim((string) ($row['name'] ?? '')) : '';
-                    if (isset($rows[$type]) && $name !== '' && mb_strlen($name) <= self::MAX_NAME) {
-                        $rows[$type][(int) ($row['id'] ?? 0)] = ['name' => $name] + $row;
+                    $row = LocationNameIndex::decode($line);
+                    if ($row === null) {
+                        $report['skipped']++;
+                        continue;
+                    }
+                    $name = trim((string) ($row['name'] ?? ''));
+                    if ($name !== '' && mb_strlen($name) <= self::MAX_NAME) {
+                        $rows[$row['type']][$row['id']] = ['name' => $name] + $row;
                     }
                 }
                 $this->countries($rows['country'], $code, $locale, $report);
@@ -90,57 +93,50 @@ final class LocationNameImporter
      * withdrawn goes back to its stored name. Run it once the whole file is in.
      *
      * @param string|null $path  the file that was imported; null when the catalog has none for the country now
-     * @param int         $after where the last call stopped, 0 to start
+     * @param int         $after last source ID already seen
+     * @param int         $afterId local key for legacy cities with the same source ID
      *
-     * @return array{after:int,done:bool,removed:int}
+     * @return array{after:int,afterId:int,done:bool,removed:int}
      */
-    public function prune(?string $path, string $code, string $locale, int $after = 0, ?float $deadline = null): array
+    public function prune(?string $path, string $code, string $locale, int $after = 0, ?float $deadline = null, int $afterId = 0): array
     {
-        $listed  = $path === null ? ['country' => [], 'region' => [], 'settlement' => []] : self::listedIds($path);
+        $listed = $path === null ? null : new LocationNameIndex($path);
+        $keep = false;
         $removed = 0;
-        if ($after === 0) {
-            $regions = array_column(LocationStore::regionsOf($code), 'i_source_id', 'pk_i_id');
-            $removed += $this->drop(LocationNameStore::REGION, $locale, array_keys(array_filter(
-                $regions,
-                static fn ($source): bool => !isset($listed['region'][(int) $source])
-            )));
-            $removed += $listed['country'] === [] ? $this->drop(LocationNameStore::COUNTRY, $locale, [strtolower($code)]) : 0;
-        }
-        do {
-            $rows = LocationStore::citySources($code, $after, self::PRUNE_CHUNK);
-            $gone = [];
-            foreach ($rows as $row) {
-                $after = (int) $row['i_source_id'];
-                if (!isset($listed['settlement'][$after])) {
-                    $gone[] = (int) $row['pk_i_id'];
+        try {
+            if ($listed !== null && !$listed->ready($deadline)) {
+                $keep = true;
+
+                return ['after' => $after, 'afterId' => $afterId, 'done' => false, 'removed' => 0];
+            }
+            if ($after === 0) {
+                $regions = [];
+                foreach (LocationStore::regionsOf($code) as $region) {
+                    // A region with no source ID cannot be listed, even when the country is.
+                    $regions[(int) $region['pk_i_id']] = $region['i_source_id'] === null ? PHP_INT_MIN : -(int) $region['i_source_id'];
+                }
+                $removed += $this->drop(LocationNameStore::REGION, $locale, $listed?->missing($regions) ?? array_keys($regions));
+                if ($listed === null || $listed->missing([0]) !== []) {
+                    $removed += $this->drop(LocationNameStore::COUNTRY, $locale, [strtolower($code)]);
                 }
             }
-            $removed += $this->drop(LocationNameStore::CITY, $locale, $gone);
-            $done     = count($rows) < self::PRUNE_CHUNK;
-        } while (!$done && ($deadline === null || microtime(true) < $deadline));
+            do {
+                $rows = LocationStore::citySources($code, $after, self::PRUNE_CHUNK, $afterId);
+                $cities = [];
+                foreach ($rows as $row) {
+                    $after = (int) $row['i_source_id'];
+                    $afterId = (int) $row['pk_i_id'];
+                    $cities[$afterId] = $after;
+                }
+                $removed += $this->drop(LocationNameStore::CITY, $locale, $listed?->missing($cities) ?? array_keys($cities));
+                $done     = count($rows) < self::PRUNE_CHUNK;
+            } while (!$done && ($deadline === null || microtime(true) < $deadline));
+            $keep = !$done;
 
-        return ['after' => $after, 'done' => $done, 'removed' => $removed];
-    }
-
-    /**
-     * @return array<string,array<int,true>> row type => source ids in the file
-     */
-    private static function listedIds(string $path): array
-    {
-        $listed = ['country' => [], 'region' => [], 'settlement' => []];
-        $handle = @fopen($path, 'rb');
-        if ($handle === false) {
-            throw new \RuntimeException('could not read the downloaded names file');
+            return ['after' => $after, 'afterId' => $afterId, 'done' => $done, 'removed' => $removed];
+        } finally {
+            $listed?->close($keep);
         }
-        while (($line = fgets($handle)) !== false) {
-            $row = json_decode($line, true);
-            if (is_array($row) && isset($row['type'], $row['id'], $listed[$row['type']])) {
-                $listed[$row['type']][(int) $row['id']] = true;
-            }
-        }
-        fclose($handle);
-
-        return $listed;
     }
 
     /**

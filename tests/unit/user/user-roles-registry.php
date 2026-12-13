@@ -74,6 +74,23 @@ CoreServices::dispatcher()->listen(RolesCollecting::class, $listener);
 check('a listener on the event adds a role', $roles->has('tutor'));
 CoreServices::dispatcher()->remove(RolesCollecting::class, $listener);
 
+harness_section('A plugin checks registered roles before adding one');
+$roles = role_kit_reset();
+$hits = 0;
+$nested = static function () use ($roles, &$hits): void {
+    if (++$hits > 1) {
+        return;
+    }
+    osc_register_user_role('first', ['label' => 'First']);
+    if ($roles->has('first')) {
+        osc_register_user_role('second', ['label' => 'Second']);
+    }
+};
+osc_add_hook(UserRoles::HOOK, $nested);
+pin('a nested read sees the roles added so far', ['first', 'second'], array_keys($roles->all()));
+pin('registration ran once', 1, $hits);
+osc_remove_hook(UserRoles::HOOK, $nested);
+
 harness_section('Text is read when shown');
 $calls = 0;
 role_kit_unload();

@@ -28,6 +28,8 @@ use mindstellar\user\role\UserRoles;
 
 class UsersDataTable extends DataTable
 {
+    public const NO_ROLE = '-';
+
     /**
      * Header column id => the t_user column it sorts by.
      *
@@ -130,7 +132,13 @@ class UsersDataTable extends DataTable
         return array('columns' => $columns, 'op' => 'LIKE', 'value' => $value);
     }
 
-    private function roles(): UserRoles
+    /** Accept older "none" links when no plugin uses that role ID. */
+    public static function roleFilter(string $role): string
+    {
+        return $role === 'none' && !self::roles()->has($role) ? self::NO_ROLE : $role;
+    }
+
+    private static function roles(): UserRoles
     {
         return Container::root()->get(UserRoles::class);
     }
@@ -207,12 +215,11 @@ class UsersDataTable extends DataTable
             $this->withFilters          = true;
         }
 
-        # condition for role: a registered id, or "none"; anything else is ignored
-        $role = isset($_get['role']) && is_string($_get['role']) ? $_get['role'] : '';
-        if ($role === 'none' && $this->roles()->any()) {
-            $this->conditions['role_none'] = array_keys($this->roles()->all());
+        $role = isset($_get['role']) && is_string($_get['role']) ? self::roleFilter($_get['role']) : '';
+        if ($role === self::NO_ROLE && self::roles()->any()) {
+            $this->conditions['role_none'] = array_keys(self::roles()->all());
             $this->withFilters             = true;
-        } elseif ($role !== '' && $this->roles()->has($role)) {
+        } elseif ($role !== '' && self::roles()->has($role)) {
             $this->conditions['role'] = $role;
             $this->withFilters        = true;
         }
@@ -246,7 +253,7 @@ class UsersDataTable extends DataTable
             $csrf_token_url = osc_csrf_token_url();
             $held           = array();
             $policy         = Container::root()->get(RolePolicy::class);
-            if ($this->roles()->any()) {
+            if (self::roles()->any()) {
                 $held = $policy->rolesOfMany(array_map('intval', array_column($users, 'pk_i_id')));
             }
             foreach ($users as $aRow) {

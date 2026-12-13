@@ -26,6 +26,7 @@ use mindstellar\exception\ForbiddenException;
 use mindstellar\exception\InvalidException;
 use mindstellar\exception\NotFoundException;
 use mindstellar\listing\ListingService;
+use mindstellar\listing\ListingStore;
 use mindstellar\location\LocationService;
 use mindstellar\moderation\StatusFlags;
 use mindstellar\security\ActionToken;
@@ -770,15 +771,15 @@ final class AccountService
             UserStore::lockOwned($userId);
             UserStore::lockGuestListings((string) $user['s_email']);
             $this->users->update(['b_active' => 1], ['pk_i_id' => $userId]);
+            $this->roles()->accountStateChanged($userId);
             if (!$actor->isAdmin()) {
                 osc_run_hook('hook_email_admin_new_user', $user);
             }
             \Log::getInstance()->insertLog('user', 'activate', $userId, $user['s_email'], $actor->logRole(), $actor->logId());
             if ((int) $user['b_enabled'] === 1) {
-                $this->eachListing($userId, 'enable');
+                $this->syncListings($userId, true);
             }
             $this->claimGuestListings($userId);
-            $this->roles()->accountActive($userId);
             osc_run_hook('activate_user', $user);
 
             return true;
@@ -815,8 +816,8 @@ final class AccountService
             if (!$updated) {
                 return false;
             }
+            $this->roles()->accountStateChanged($userId);
             $this->claimGuestListings($userId);
-            $this->roles()->accountActive($userId);
 
             return true;
         });
@@ -857,7 +858,7 @@ final class AccountService
      */
     public function deactivate(int $userId, Actor $actor): bool
     {
-        return $this->setState($userId, $actor, 'b_active', 0, 'deactivate', 'b_enabled', 'disable', static fn (array $user) => osc_run_hook('deactivate_user', $user));
+        return $this->setState($userId, $actor, 'b_active', 0, 'deactivate', 'b_enabled', static fn (array $user) => osc_run_hook('deactivate_user', $user));
     }
 
     /**
@@ -867,7 +868,7 @@ final class AccountService
      */
     public function enable(int $userId, Actor $actor): bool
     {
-        return $this->setState($userId, $actor, 'b_enabled', 1, 'enable', 'b_active', 'enable', static fn (array $user) => osc_run_hook('enable_user', $user));
+        return $this->setState($userId, $actor, 'b_enabled', 1, 'enable', 'b_active', static fn (array $user) => osc_run_hook('enable_user', $user));
     }
 
     /**
@@ -877,7 +878,7 @@ final class AccountService
      */
     public function disable(int $userId, Actor $actor): bool
     {
-        return $this->setState($userId, $actor, 'b_enabled', 0, 'disable', 'b_active', 'disable', static fn (array $user) => osc_run_hook('disable_user', $user));
+        return $this->setState($userId, $actor, 'b_enabled', 0, 'disable', 'b_active', static fn (array $user) => osc_run_hook('disable_user', $user));
     }
 
     /**
@@ -952,22 +953,22 @@ final class AccountService
     /**
      * @param string $column     the state column to set
      * @param string $other      the column that must be 1 for the listings to follow
-     * @param string   $itemAction ListingService's method for each listing
      * @param callable $hook       fires the state's hook with the user row
      */
-    private function setState(int $userId, Actor $actor, string $column, int $value, string $logAction, string $other, string $itemAction, callable $hook): bool
+    private function setState(int $userId, Actor $actor, string $column, int $value, string $logAction, string $other, callable $hook): bool
     {
         $user = $this->users->findByPrimaryKey($userId);
         if (!$user) {
             return false;
         }
 
-        return (bool) DeferredMail::transaction(function () use ($userId, $user, $actor, $column, $value, $logAction, $other, $itemAction, $hook): bool {
+        return (bool) DeferredMail::transaction(function () use ($userId, $user, $actor, $column, $value, $logAction, $other, $hook): bool {
             UserStore::lockOwned($userId);
             $this->users->update([$column => $value], ['pk_i_id' => $userId]);
+            $this->roles()->accountStateChanged($userId);
             \Log::getInstance()->insertLog('user', $logAction, $userId, $user['s_email'], $actor->logRole(), $actor->logId());
             if ((int) $user[$other] === 1) {
-                $this->eachListing($userId, $itemAction);
+                $this->syncListings($userId, $value === 1);
             }
             $hook($user);
 
@@ -978,11 +979,17 @@ final class AccountService
     /**
      * Run a listing action on each of the user's listings. The caller has taken UserStore::lockOwned().
      */
-    private function eachListing(int $userId, string $action): void
+    private function syncListings(int $userId, bool $restore): void
     {
         $listings = $this->listings ??= new ListingService();
-        foreach (\Item::getInstance()->findByUserID($userId) as $item) {
-            $listings->$action((int) $item['pk_i_id']);
+        if ($restore) {
+            foreach (ListingStore::releaseAccountBlock($userId) as $id) {
+                $listings->enable($id);
+            }
+        } else {
+            foreach (ListingStore::markAccountBlock($userId) as $id) {
+                $listings->disable($id, accountBlock: true);
+            }
         }
     }
 

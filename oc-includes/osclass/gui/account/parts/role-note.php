@@ -24,6 +24,12 @@ $roleNoteFirst = $GLOBALS['oe_role_note_seq'] === 1;
 $roleNote   = (array) ($roleNote ?? array());
 $noteName   = (string) ($roleNote['name'] ?? 'signup_role_note');
 $noteRole   = (string) ($roleNote['role'] ?? '');
+$noteRoleLabel = '';
+if ($noteName === 'signup_role_note' && $noteRole !== '') {
+    $noteName .= '[' . $noteRole . ']';
+    $noteRoleLabel = $roleNote['role_label'] ?? \mindstellar\container\Container::root()
+        ->get(\mindstellar\user\role\UserRoles::class)->get($noteRole)?->label() ?? '';
+}
 $noteValue  = (string) ($roleNote['value'] ?? '');
 $noteMax    = max(1, (int) ($roleNote['max'] ?? 500));
 $noteLabel  = (string) ($roleNote['label'] ?? '') !== '' ? (string) $roleNote['label'] : _m('Tell us about yourself');
@@ -35,6 +41,9 @@ $noteCount  = mb_strlen($noteValue);
 ?>
 <div class="oe-role-more" data-role-note="<?php echo osc_esc_html($noteRole); ?>">
     <label for="<?php echo osc_esc_html($noteId); ?>"><?php
+        if ($noteRoleLabel !== '') {
+            echo '<noscript>' . osc_esc_html($noteRoleLabel) . ' — </noscript>';
+        }
         echo osc_esc_html($noteLabel); ?> <span class="oe-muted"><?php echo osc_esc_html(_m('(optional)')); ?></span></label>
     <textarea id="<?php echo osc_esc_html($noteId); ?>" name="<?php echo osc_esc_html($noteName); ?>"
               maxlength="<?php echo $noteMax; ?>" rows="4"

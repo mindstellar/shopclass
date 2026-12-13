@@ -27,8 +27,6 @@ use mindstellar\user\AccountService;
 use mindstellar\user\AddressBook;
 use mindstellar\user\role\RolePolicy;
 use mindstellar\user\role\RoleService;
-use mindstellar\user\role\UserRoles;
-use mindstellar\user\role\UserRoleStore;
 use mindstellar\user\Usernames;
 use mindstellar\utility\AjaxResponse;
 
@@ -164,32 +162,9 @@ class CWebUser extends WebSecBaseModel
         $this->_exportVariableToView('regions', $aRegions);
         $this->_exportVariableToView('cities', $aCities);
         $this->_exportVariableToView('locales', OSCLocale::getInstance()->listAllEnabled());
-        $this->_exportVariableToView('user_roles', $this->accountRoles((int) $aUser['pk_i_id']));
+        $this->_exportVariableToView('user_roles', Container::root()->get(RolePolicy::class)->forAccount((int) $aUser['pk_i_id']));
 
         $this->doView(osc_locate_template(array('user-profile.php'), 'user-profile'));
-    }
-
-    /**
-     * The "Your roles" block's rows. A refused row also says whether it may be asked for again now
-     * (`ask_again`) or after its wait (`ask_wait`).
-     *
-     * @return list<array<string,mixed>>
-     */
-    private function accountRoles(int $userId): array
-    {
-        $c = Container::root();
-        if (!$c->get(UserRoles::class)->any()) {
-            return array();
-        }
-        $policy = $c->get(RolePolicy::class);
-        $rows   = $policy->forAccount($userId);
-        foreach ($rows as $i => $row) {
-            $why                   = $row['state'] === UserRoleStore::REFUSED ? $policy->mayAsk($userId, $row['id']) : RolePolicy::NOT_OFFERED;
-            $rows[$i]['ask_again'] = $why === '';
-            $rows[$i]['ask_wait']  = $why === RolePolicy::TOO_SOON;
-        }
-
-        return $rows;
     }
 
     /**

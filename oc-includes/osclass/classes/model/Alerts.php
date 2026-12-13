@@ -14,6 +14,7 @@
 
 use mindstellar\database\Db;
 use mindstellar\search\AlertEnvelope;
+use mindstellar\search\AlertStore;
 
 /**
  * Alerts DAO
@@ -292,15 +293,8 @@ class Alerts extends DAO
      */
     public function findByUserByType($userId, $type, $unsub = false)
     {
-        $query = Db::table($this->getTableName())
-            ->where('e_type', $type)
-            ->where('fk_i_user_id', $userId);
-        if (!$unsub) {
-            $query = $query->whereRaw('dt_unsub_date IS NULL');
-        }
-
         try {
-            $rows = $query->get();
+            $rows = AlertStore::forUser((int) $userId, (string) $type, (bool) $unsub);
         } catch (\mindstellar\database\DbException $e) {
             return array();
         }

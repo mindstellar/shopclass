@@ -127,7 +127,7 @@ $service()->ask($gil, 'teacher', '', Actor::user($gil));
 review_kit_queue()->changed('role.request');
 pin('a not-confirmed account is not counted', 0, $count());
 $admin->query("UPDATE {$p}t_user SET b_active = 1 WHERE pk_i_id = $gil");
-$service()->accountActive($gil);
+$service()->accountStateChanged($gil);
 pin('it counts once the account is confirmed', 1, $count());
 $service()->cancel($gil, 'teacher', Actor::user($gil));
 $hal = $user('hal');

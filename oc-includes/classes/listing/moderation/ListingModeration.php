@@ -127,6 +127,11 @@ final class ListingModeration
         if ($row === null) {
             throw new NotFoundException(_m('No such listing.'));
         }
+        // An account block is temporary. An explicit listing block must outlast it.
+        if (!empty($flags['blocked']) && !(int) $row['b_enabled'] && ListingStore::blockedByAccount($id)) {
+            $row['b_enabled'] = 1;
+        }
+
         return StatusFlags::run($flags, Db::stringifyRow($row), self::FLAG_ACTIONS, fn (string $action) => $this->apply($action, $id, $adminId, $note));
     }
 
@@ -188,11 +193,15 @@ final class ListingModeration
         }
         $is = static fn (string $column, int $value): bool => (int) $row[$column] === $value;
 
+        if ($action === 'disable' && $is('b_enabled', 0)) {
+            return ListingStore::forgetAccountBlock($id) ?: null;
+        }
+
         return match ($action) {
             'activate'   => ($is('b_active', 1) ? null : self::activate($id, $row, $listings)),
             'deactivate' => ($is('b_active', 0) ? null : $listings->deactivate($id)),
             'enable'     => ($is('b_enabled', 1) ? null : $listings->enable($id)),
-            'disable'    => ($is('b_enabled', 0) ? null : $listings->disable($id)),
+            'disable'    => $listings->disable($id),
             'spam'       => ($is('b_spam', 1) ? null : $listings->spam($id, true)),
             'unspam'     => ($is('b_spam', 0) ? null : $listings->spam($id, false)),
             'premium'    => ($is('b_premium', 1) ? null : $listings->premium($id, true)),
