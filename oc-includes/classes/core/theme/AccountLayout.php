@@ -12,6 +12,8 @@ declare(strict_types=1);
 
 namespace mindstellar\theme;
 
+use mindstellar\boot\CoreServices;
+use mindstellar\theme\event\AccountLayoutResolving;
 use mindstellar\user\AccountNav;
 use WebThemes;
 
@@ -45,9 +47,9 @@ final class AccountLayout
         }
         $page    = $opts['account'];
         $support = osc_theme_supports('account-layout');
-        $base    = is_array($support) ? $support : [];
-        $options = osc_apply_filter('account_layout', $base, $page);
-        $options = self::resolve(is_array($options) ? $options : $base, $page);
+        $event   = new AccountLayoutResolving($page, is_array($support) ? $support : []);
+        CoreServices::dispatcher()->dispatch($event);
+        $options = self::resolve($event->options(), $page);
         osc_enqueue_style('osc-account-layout', osc_asset_url_versioned(osc_assets_url('osclass/account-layout.css')));
         osc_register_script('osc-account-layout', osc_asset_url_versioned(osc_assets_url('osclass/account-layout.js')));
         osc_enqueue_script('osc-account-layout');

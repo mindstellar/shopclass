@@ -14,6 +14,9 @@
  */
 declare(strict_types=1);
 
+use mindstellar\boot\CoreServices;
+use mindstellar\theme\event\AccountLayoutResolving;
+
 require_once __DIR__ . '/../../lib/boot.php';
 require_once __DIR__ . '/../../lib/harness.php';
 
@@ -102,6 +105,29 @@ pin('billing hooks run once', [['account_page_before', 'billing-publish'], ['acc
 $delete = $view('user-delete_account.php');
 check('hidden title and nav keep the warning and form', !str_contains($delete, '<h1') && !str_contains($delete, 'oe-account-aside')
     && str_contains($delete, 'cannot be undone') && str_contains($delete, 'value="delete_post"'));
+
+harness_section('layout listeners');
+check('legacy filter adds the page breadcrumb', str_contains($view(), '>user-signin</a>'));
+CoreServices::dispatcher()->listen(AccountLayoutResolving::class, static function (AccountLayoutResolving $event): void {
+    if ($event->page() === 'user-signin') {
+        $options = $event->options();
+        $options['heading'] = 'Security settings';
+        $event->setOptions($options);
+    }
+}, 10);
+$html = $view();
+check('typed listener sets the heading and keeps the legacy breadcrumb',
+    str_contains($html, '>Security settings</h1>') && str_contains($html, '>user-signin</a>'));
+$received = null;
+osc_add_filter('account_layout', static function (array $options) use (&$received): bool {
+    $received = $options['heading'] ?? null;
+
+    return false;
+}, 20);
+$html = $view();
+pin('later filter receives the typed change', 'Security settings', $received);
+check('invalid filter result keeps earlier options',
+    str_contains($html, '>Security settings</h1>') && str_contains($html, '>user-signin</a>'));
 
 harness_section('theme layout, full overrides, and fallbacks');
 file_put_contents($base . 'account-layout.php', '<article><?php $account->content(); $account->content(); ?></article>');

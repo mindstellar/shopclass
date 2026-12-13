@@ -639,7 +639,7 @@ Core fires 699 names. Generated from the source; do not edit by hand.
 
 | Name | Kind | Arguments | Fired at |
 |---|---|---|---|
-| `account_layout` | filter | `$base, $page` | `oc-includes/classes/core/theme/AccountLayout.php` |
+| `account_layout` | event | `AccountLayoutResolving` | `oc-includes/classes/core/theme/event/AccountLayoutResolving.php` |
 | `account_page_after` | action | `text` | `oc-includes/osclass/gui/account/user-addresses-content.php` |
 | `account_page_before` | action | `text` | `oc-includes/osclass/gui/account/user-addresses-content.php` |
 | `account_upgrade_offers` | filter | `$offers, $userId` | `oc-includes/osclass/helpers/hBilling.php` |

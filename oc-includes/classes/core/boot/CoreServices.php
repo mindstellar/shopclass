@@ -90,6 +90,7 @@ use mindstellar\push\PushSubscriptions;
 use mindstellar\push\Vapid;
 use mindstellar\push\WebPushSender;
 use mindstellar\security\AddressGuard;
+use mindstellar\theme\event\AccountLayoutResolving;
 use mindstellar\user\role\event\RoleRequestDecided;
 use mindstellar\user\role\event\RoleRequested;
 use mindstellar\user\role\event\RolesCollecting;
@@ -234,6 +235,7 @@ final class CoreServices
         'variant_stock_changed' => VariantStockChanged::class,
         'customiser_published' => CustomiserPublished::class,
         'translation_load_after' => TranslationLoaded::class,
+        'account_layout' => AccountLayoutResolving::class,
         'register_user_roles' => RolesCollecting::class,
         'admin_review_kinds' => ReviewKindsCollecting::class,
     ];

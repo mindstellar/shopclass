@@ -75,12 +75,17 @@ which overrides the theme defaults.
 
 ### Switch between account views
 
-The `account_layout` filter receives the theme settings and page key before the header.
+Core dispatches `AccountLayoutResolving` before the header, then applies context
+and page overrides.
 A plugin can select a context for the current route. Each context links to its own
 destination and can supply layout options such as `menu`.
 
 ```php
-osc_add_filter('account_layout', static function (array $layout, string $page): array {
+use mindstellar\boot\CoreServices;
+use mindstellar\theme\event\AccountLayoutResolving;
+
+CoreServices::dispatcher()->listen(AccountLayoutResolving::class, static function (AccountLayoutResolving $event): void {
+    $layout = $event->options();
     $layout['contexts']['personal'] = [
         'label' => __('Personal', 'jobs'), 'url' => osc_user_profile_url(),
     ];
@@ -88,11 +93,14 @@ osc_add_filter('account_layout', static function (array $layout, string $page): 
         'label' => __('Hiring', 'jobs'), 'url' => osc_user_dashboard_url(),
         'role' => 'jobs_employer', 'menu' => 'employer',
     ];
-    $layout['context'] = $page === 'user-dashboard' ? 'hiring' : 'personal';
-
-    return $layout;
+    $layout['context'] = $event->page() === 'user-dashboard' ? 'hiring' : 'personal';
+    $event->setOptions($layout);
 });
 ```
+
+Existing `osc_add_filter('account_layout', $callback)` callbacks still receive
+`($options, $page)`. Return an array to update the options. Any other return
+value leaves earlier changes intact.
 
 Core removes contexts whose role the user lacks. It shows the switch only when at
 least two remain. Check permissions in the destination controller too.
