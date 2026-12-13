@@ -214,6 +214,16 @@ $admin->query("INSERT INTO {$p}t_item_variant (fk_i_item_id, s_options, i_price,
 $edit($course, $as($teacher), 'Bake bread at home again');
 pin('an edit keeps the rows an admin set', 2, count(VariantStore::ofItem($course)));
 
+harness_section('a role post keeps rich text, cleaned');
+$markup = '<p><strong>Bold</strong> and <em>soft</em></p><ul><li>One</li></ul><a href="https://example.test/x">a link</a>'
+    . '<script>alert(1)</script><img src="x.png" onerror="alert(2)"><a href="javascript:alert(3)">bad</a>';
+$body   = static fn (int $id): string => (string) ($admin->query("SELECT s_description FROM {$p}t_item_description WHERE fk_i_item_id = $id")->fetch_row()[0] ?? '');
+$rich   = $body($post($as($teacher), ['description' => ['en_US' => $markup]], new ListingService()));
+pin('bold, a list and a link survive', [true, true, true], [str_contains($rich, '<strong>Bold</strong>'), str_contains($rich, '<ul><li>One</li></ul>'), str_contains($rich, 'href="https://example.test/x"')]);
+pin('no script, handler or javascript: link', [false, false, false], [str_contains($rich, '<script'), str_contains($rich, 'onerror'), str_contains($rich, 'javascript:')]);
+$plainInput = ListingInput::fromArray($form(['description' => ['en_US' => $markup]]), Actor::user($teacher, T6_IP), true);
+pin('a plain user post is still stripped to text', false, str_contains((string) $plainInput['description']['en_US'], '<'));
+
 harness_section('the owner\'s plain edit and delete are closed in shop mode');
 pin('a plain edit by the owner', ForbiddenException::DISABLED, $refusal(static fn () => $edit($course, Actor::user($teacher, T6_IP), 'Plain')));
 pin('a plain delete by the owner', ForbiddenException::DISABLED, $refusal(static fn () => (new ListingService())->delete($course, $secret($course), Actor::user($teacher, T6_IP))));
@@ -263,6 +273,8 @@ $saved = $row($plain);
 pin('a role post is a plain listing', ['1', '0', false], [$saved['b_enabled'], $saved['b_active'], VariantStore::isBuyable($plain)]);
 pin('with the usual mails', [1, 1], [$fired['hook_email_admin_new_item'], $fired['hook_email_item_validation']]);
 pin('an employer posting as teacher posts as any user', 'allowed', $refusal(static fn () => $post($as($employer), [], new ListingService())));
+$plainId = $post(Actor::user($employer, T6_IP), ['description' => ['en_US' => $markup]], new ListingService());
+pin('a plain user post keeps no markup', [false, false], [str_contains($body($plainId), '<'), str_contains($body($plainId), 'alert')]);
 $edit($plain, Actor::user($teacher, T6_IP), 'Plain edit');
 pin('the owner edits with no role', 'Plain edit', $title($plain));
 

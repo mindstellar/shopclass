@@ -154,6 +154,7 @@ $saved = (new ListingService())->create($data, $actor);
 - The product is saved disabled, outside core's approval list, with no new-listing mail and no hold. Your plugin
   puts it live with `ListingService::enable()` when it approves.
 - A role post takes the price and the default sell row from `product`. Options and stock stay admin-only.
+- The description of a role post keeps sanitised HTML, as an admin's does, so a plugin can offer a rich text editor.
 - In shop mode only an admin, or the owner posting as the held role the product was posted as, edits or deletes a
   product or its photos. The public edit form, `PATCH /listings/{id}`, `DELETE /listings/{id}` and the photo routes
   refuse everyone else. Your plugin must build the actor in the same way for its own edits.

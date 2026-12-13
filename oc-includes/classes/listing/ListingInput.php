@@ -438,9 +438,10 @@ final class ListingInput
         // every tag -- is off on that path; osc_sanitize_html() is what keeps it safe, an
         // allow-list of exactly what the toolbars emit. Without it a description was stored
         // as submitted, and a <script> in one ran for every visitor who opened the listing.
-        // The plain-textarea path keeps stripping everything, as it always has.
+        // The plain-textarea path keeps stripping everything, as it always has. Server code
+        // posting as a role, such as a course editor, takes the rich path too.
         $aItem['description']  =
-            (osc_tinymce_frontend() || (defined('OC_ADMIN') && OC_ADMIN))
+            (osc_tinymce_frontend() || (defined('OC_ADMIN') && OC_ADMIN) || $actor->postingRole() !== null)
                 ? osc_sanitize_html($form['description'] ?? '')
                 : $get('description');
         // Text is kept only in the site's languages; any other key would be quoted in a message.

@@ -105,6 +105,7 @@ Older releases are archived in [ChangelogHistory.txt](ChangelogHistory.txt).
 - Register a role with `osc_register_user_role()` in the `register_user_roles` hook, check it with `osc_user_has_role()`, and set `posts_products`, `link`, `link_label` and `note_hint`. See [User roles](https://mindstellar.com/docs/developers/user-roles/).
 - Typed events `RoleRequested`, `RoleRequestDecided` and `UserRoleChanged`.
 - `Actor::postingAs($role)` lets server code post a product as a role holder in a shop; the product is saved disabled until the plugin calls `ListingService::enable()`.
+- A post made as a role keeps sanitised HTML in its description.
 - Plugins add Needs your review kinds on the `admin_review_kinds` event and call `osc_review_changed()` when one changes. See [Needs your review](https://mindstellar.com/docs/developers/review-kinds/).
 - Themes with their own sign-up or profile pages include the role parts and style the `oe-role*` classes. See [Account pages](https://mindstellar.com/docs/developers/account-pages/).
 - Translators: the role screens and the two role e-mail templates are new strings.
