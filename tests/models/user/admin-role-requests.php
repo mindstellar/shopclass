@@ -31,7 +31,8 @@ use mindstellar\boot\CoreServices;
 use mindstellar\user\role\event\RoleRequestDecided;
 use mindstellar\user\role\UserRoleStore;
 
-const ROLES2_T7_DB = 'osc_models_roles2_t7';
+require_once __DIR__ . '/../../lib/scratchdb.php';
+define('ROLES2_T7_DB', scratchdb_name('osc_models_roles2_t7'));
 
 /** One request to the Users screen. */
 function t7_users_request(string $action, array $post = array(), array $query = array(), bool $token = true): array
