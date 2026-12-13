@@ -4,7 +4,7 @@ Older releases are archived in [ChangelogHistory.txt](ChangelogHistory.txt).
 
 ## Shopclass 7.1.9
 
-A change rolled back by the database is no longer served from a shared cache.
+A change rolled back by the database is no longer served from a shared cache, and editors show text written in a language that is now off.
 
 ### Fixed
 - With a shared object cache, a change rolled back by the database (such as a custom field group) is no longer served from the cache.
