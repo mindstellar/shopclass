@@ -208,6 +208,10 @@ $gone = (int) mindstellar\listing\PhotoStore::ofItems(array($two))[0]['pk_i_id']
 pin('a photo is removed', true, (new mindstellar\listing\PhotoService())->delete($gone, $two, $adminActor));
 pin('then an edit with one left is refused', array('/photos' => 'Add at least 2 photos.'), $editPhotos(0));
 pin('and one new upload makes it two again', array('saved', 2), array($editPhotos(1), $photosOf($two)));
+$private = static fn (array $form): mixed => $outcome(static fn () => $service->create(ListingInput::withPrivatePhotos(ListingInput::fromArray($form, $adminActor, true), 1), $adminActor));
+pin('a photo the caller keeps private counts toward the minimum', 'saved', $private($form($withPhotos(1))));
+pin('but not without one the listing gets', array('/photos' => 'Add at least 2 photos.'), $private($form($withPhotos(0))));
+pin('a form field of the same name counts for nothing', array('/photos' => 'Add at least 2 photos.'), $outcome(static fn () => $service->create(ListingInput::fromArray($form(array('privatePhotos' => '5')), $adminActor, true), $adminActor)));
 $setPref(array('enableField#images@items' => '0'));
 pin('photos off ask for none, whatever the minimum', array(0, 'saved'), array(osc_item_photos_min(), $post(0)));
 $setPref(array('enableField#images@items' => '1', 'item_photos_min' => '0'));

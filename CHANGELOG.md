@@ -93,6 +93,7 @@ Older releases are archived in [ChangelogHistory.txt](ChangelogHistory.txt).
 
 ### For developers
 - Themes print the whole post form with `osc_item_form_fields()` and style its classes; custom fields and the `item_form` and `item_edit` hooks come right after Description. See [Theme head](https://mindstellar.com/docs/developers/theme-head/).
+- `ListingInput::withPrivatePhotos($data, $count)` lets server code count photos it keeps outside the listing toward the photo minimum.
 - Core now reads Listing basics and only writes the old preference keys, except `item_place_style` and `item_place_from_list`, which are read until Location is saved in Listing basics.
 - Post-form field wrappers carry `oe-item-field--full` or `oe-item-field--half` plus the admin's CSS classes; `osc_register_field_type()` takes a default `width`.
 - Custom-field help lines now have an id, and the field's `aria-describedby` points to it.

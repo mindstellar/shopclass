@@ -229,6 +229,21 @@ final class ListingInput
     }
 
     /**
+     * The listing data with photos the caller keeps outside the listing, for the photo minimum.
+     * Only server code sets this; no form or API field reaches it.
+     *
+     * @param array<string,mixed> $data
+     *
+     * @return array<string,mixed>
+     */
+    public static function withPrivatePhotos(array $data, int $count): array
+    {
+        $data['privatePhotos'] = max(0, $count);
+
+        return $data;
+    }
+
+    /**
      * Days a new listing runs: the category's days plus the owner's listing.runtime extra.
      * '' means unlimited; a category of 0 days never expires and is never raised.
      */

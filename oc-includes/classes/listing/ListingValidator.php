@@ -251,7 +251,7 @@ final class ListingValidator
             return array();
         }
         $itemId = (int) ($aItem['idItem'] ?? 0);
-        $count  = $itemId > 0 ? PhotoService::count($itemId) : 0;
+        $count  = ($itemId > 0 ? PhotoService::count($itemId) : 0) + (int) ($aItem['privatePhotos'] ?? 0);
         $files  = $aItem['photos'] ?? null;
         if (is_array($files) && is_array($files['error'] ?? null)) {
             foreach ($files['error'] as $key => $error) {
