@@ -9,7 +9,7 @@
  */
 
 /**
- * The listing and page editors of the admin, each drawn in a process of its own: both views
+ * The listing, page, e-mail and category editors of the admin, each drawn in a process of its own: both views
  * declare global functions of the same names, so a second include would stop.
  *
  * Call editor_database() first, then editor_screen().
@@ -148,7 +148,7 @@ function builder_summary(string $screen): array
 /**
  * Draw one of the four screens, the way its controller draws it.
  *
- * @param string $screen One of item-add, item-edit, page-add, page-edit
+ * @param string $screen One of item-add, item-edit, page-add, page-edit, email-edit, category-edit, or one of those with -off
  *
  * @return string
  */
@@ -179,6 +179,40 @@ function render_screen(string $screen): string
     }
     if (str_ends_with($screen, '-shop')) {
         $screen = substr($screen, 0, -5);
+    }
+
+    // Text written while English (US) was on; the Spanish row is there but empty.
+    if ($screen === 'item-edit-off') {
+        $GLOBALS['fixtureItem']['locale'] = array(
+            'en_US' => array('s_title' => 'A red bicycle', 's_description' => '<p>Barely used.</p>'),
+            'es_ES' => array('s_title' => '', 's_description' => ''),
+        );
+        $screen = 'item-edit';
+    }
+    if ($screen === 'email-edit-off' || $screen === 'email-edit') {
+        $view->_exportVariableToView('email', array(
+            'pk_i_id'         => 5,
+            's_internal_name' => 'email_alert_validation',
+            'locale'          => array(
+                'en_US' => array('s_title' => 'Your alert', 's_text' => '<p>Confirm it.</p>'),
+                'es_ES' => array('s_title' => '', 's_text' => ''),
+            ),
+        ));
+
+        return html_of(static fn () => osc_current_admin_theme_path('emails/frm.php'));
+    }
+    if ($screen === 'category-edit-off' || $screen === 'category-edit') {
+        return html_of(static function (): void {
+            echo '<form>';
+            CategoryForm::multilanguage_name_description(osc_get_locales(), array(
+                'pk_i_id' => 12,
+                'locale'  => array(
+                    'en_US' => array('s_name' => 'Bikes', 's_slug' => 'bikes', 's_description' => 'Two wheels.'),
+                    'es_ES' => array('s_name' => '', 's_slug' => '', 's_description' => ''),
+                ),
+            ));
+            echo '</form>';
+        });
     }
 
     if ($screen === 'item-add' || $screen === 'item-edit') {

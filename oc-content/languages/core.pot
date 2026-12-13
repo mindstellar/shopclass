@@ -1198,7 +1198,7 @@ msgid_plural "%s users keep their account but lose their location."
 msgstr[0] ""
 msgstr[1] ""
 
-#: oc-admin/themes/modern/pages/frm.php
+#: oc-includes/classes/admin/ui/Field.php
 msgid "%s · off"
 msgstr ""
 
@@ -4975,7 +4975,7 @@ msgstr ""
 msgid "Copy"
 msgstr ""
 
-#: oc-admin/themes/modern/pages/frm.php
+#: oc-includes/classes/admin/ui/Field.php
 msgid "Copy to %s"
 msgstr ""
 
@@ -18388,7 +18388,7 @@ msgstr ""
 msgid "This key is valid"
 msgstr ""
 
-#: oc-admin/themes/modern/pages/frm.php
+#: oc-includes/classes/admin/ui/Field.php
 msgid ""
 "This language is off on the site. Visitors see this text when their language "
 "has none."

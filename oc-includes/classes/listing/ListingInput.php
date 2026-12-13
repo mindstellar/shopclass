@@ -34,13 +34,15 @@ final class ListingInput
      * @param bool       $admin an admin posts: the owner comes from ownerId or the contact e-mail,
      *                          a new listing is active, and the expiry has no ceiling
      * @param Actor|null $actor who posts; the request's signed-in admin or user when null
+     * @param array<int,string> $offLocales languages that are off but kept when posted: the
+     *                          admin editor shows the ones that hold the listing's text
      *
      * @return array<string,mixed>
      */
-    public static function read(bool $admin, bool $isAdd, ?Actor $actor = null): array
+    public static function read(bool $admin, bool $isAdd, ?Actor $actor = null, array $offLocales = array()): array
     {
         $actor ??= self::sessionActor($admin);
-        $data  = self::build(Params::getParamsAsArray('', false), $actor, $isAdd, Params::getFiles('photos'), true);
+        $data  = self::build(Params::getParamsAsArray('', false), $actor, $isAdd, Params::getFiles('photos'), true, $offLocales);
         // A signed-in seller's form posts their name and e-mail in hidden fields; plugins reading
         // the request get the account's own values instead.
         if (($data['userId'] ?? null) !== null) {
@@ -378,10 +380,11 @@ final class ListingInput
      * @param array<string,mixed> $form     the request, or the values given
      * @param array<string,mixed> $files    photos in the $_FILES shape
      * @param bool                $formUnit weights are in the form's unit (ounces on an imperial site), not grams
+     * @param array<int,string>   $offLocales languages kept although they are off
      *
      * @return array<string,mixed>
      */
-    private static function build(array $form, Actor $actor, bool $isAdd, array $files, bool $formUnit = false): array
+    private static function build(array $form, Actor $actor, bool $isAdd, array $files, bool $formUnit = false, array $offLocales = array()): array
     {
         $admin = $actor->isAdmin();
         $get   = static fn (string $key): mixed => isset($form[$key])
@@ -441,7 +444,7 @@ final class ListingInput
                 ? osc_sanitize_html($form['description'] ?? '')
                 : $get('description');
         // Text is kept only in the site's languages; any other key would be quoted in a message.
-        $enabled = array_flip(array_column(osc_get_locales(), 'pk_c_code'));
+        $enabled = array_flip(array_merge(array_column(osc_get_locales(), 'pk_c_code'), $offLocales));
         foreach (array('title', 'description') as $key) {
             if (is_array($aItem[$key]) && $enabled !== array()) {
                 $aItem[$key] = array_intersect_key($aItem[$key], $enabled);

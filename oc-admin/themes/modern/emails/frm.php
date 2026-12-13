@@ -29,8 +29,12 @@ $emailLocales  = array();
 $emailSubjects = array();
 $emailBodies   = array();
 foreach (\mindstellar\admin\ui\Field::siteLocales() as $emailLocale) {
-    $code                 = $emailLocale['pk_c_code'];
-    $emailLocales[$code]  = $emailLocale['s_name'];
+    $emailLocales[$emailLocale['pk_c_code']] = $emailLocale['s_name'];
+}
+// A language that is off but holds this template's text gets a tab too, with a note.
+$emailOffLocales = \mindstellar\admin\ui\Field::offLocales((array)($email['locale'] ?? array()), array('s_title', 's_text'));
+[$emailLocales, $emailNotes] = \mindstellar\admin\ui\Field::offLocaleTabs($emailLocales, $emailOffLocales, array('%s#s_title', '%s#s_text'));
+foreach (array_keys($emailLocales) as $code) {
     $emailSubjects[$code] = $emailSubmitted[$code]['s_title'] ?? $email['locale'][$code]['s_title'] ?? '';
     $emailBodies[$code]   = $emailSubmitted[$code]['s_text'] ?? $email['locale'][$code]['s_text'] ?? '';
 }
@@ -69,6 +73,7 @@ osc_current_admin_theme_path('parts/header.php'); ?>
         'layout'         => 'stacked',
         'translate'      => true,
         'locales'        => $emailLocales,
+        'locale_notes'   => $emailNotes,
         'value'          => $emailSubjects,
         'error'          => $emailErrors['s_title'] ?? '',
         'class'          => 'osc-editor-title',

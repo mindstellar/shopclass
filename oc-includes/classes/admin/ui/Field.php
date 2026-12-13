@@ -745,6 +745,68 @@ class Field
     }
 
     /**
+     * The languages that are off on the site but hold a record's text. The website still
+     * shows that text when the visitor's language has none, so an editor offers it too.
+     *
+     * @param array<string,mixed> $texts  locale code => that locale's stored row
+     * @param array<int,string>   $fields the row's text fields
+     * @param array<int,array<string,mixed>>|null $on the languages on, as locale rows; the site's when null
+     *
+     * @return array<string,string> locale code => locale name
+     */
+    public static function offLocales(array $texts, array $fields, ?array $on = null): array
+    {
+        $on  = array_flip(array_map('strval', array_column($on ?? self::siteLocales(), 'pk_c_code')));
+        $off = array();
+        foreach ($texts as $code => $row) {
+            $code = (string)$code;
+            if (isset($on[$code]) || !is_array($row)) {
+                continue;
+            }
+            $text = '';
+            foreach ($fields as $field) {
+                $text .= (string)($row[$field] ?? '');
+            }
+            if (trim(\mindstellar\utility\Sanitize::stripTags($text, '<img>')) === '') {
+                continue;
+            }
+            $found      = \OSCLocale::getInstance()->findByCode($code);
+            $off[$code] = (string)($found[0]['s_name'] ?? $code);
+        }
+
+        return $off;
+    }
+
+    /**
+     * Tab labels and panel notes for offLocales(): each is marked off and its panel gets a
+     * note with a button that copies its controls into the main language.
+     *
+     * @param array<string,string> $locales code => name of the languages on, main language first
+     * @param array<string,string> $off     from offLocales()
+     * @param array<int,string>    $names   each control's posted name, %s standing for the code
+     *
+     * @return array{0:array<string,string>,1:array<string,string>} every label by code, and the notes by code
+     */
+    public static function offLocaleTabs(array $locales, array $off, array $names): array
+    {
+        $main  = (string)array_key_first($locales);
+        $notes = array();
+        foreach ($off as $code => $name) {
+            $locales[$code] = sprintf(__('%s · off'), $name);
+            $pairs          = array();
+            foreach ($names as $pattern) {
+                $pairs[] = array(sprintf($pattern, $code), sprintf($pattern, $main));
+            }
+            $notes[$code] = '<p class="form-text osc-off-locale">'
+                . osc_esc_html(__('This language is off on the site. Visitors see this text when their language has none.'))
+                . ' <button type="button" class="btn btn-dim btn-sm" data-osc-copy="' . osc_esc_html((string)json_encode($pairs)) . '">'
+                . osc_esc_html(sprintf(__('Copy to %s'), $locales[$main] ?? $main)) . '</button></p>';
+        }
+
+        return array($locales, $notes);
+    }
+
+    /**
      * A locale list with the site's default language first and the rest in their order.
      * Takes a code => name map or a list of locale rows (with 'pk_c_code').
      *

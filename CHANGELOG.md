@@ -66,7 +66,7 @@ Older releases are archived in [ChangelogHistory.txt](ChangelogHistory.txt).
 - Listings screen: each listing with an owner has a "Log in as user" link in its row actions.
 
 ### Fixed
-- Pages → Edit shows page text written in a language that is now off, with a button to copy it to the main language (#626).
+- The page, e-mail template, listing and category editors show text written in a language that is now off, with a button to copy it to the main language (#626).
 - "Only accept places from the list" no longer refuses a typed place when the site has no places to pick.
 - A place name with HTML in it is shown as text in the admin listings page.
 - Listings posted in the same second no longer show twice or go missing between search pages sorted by date.

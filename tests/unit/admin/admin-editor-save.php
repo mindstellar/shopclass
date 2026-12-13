@@ -479,7 +479,7 @@ seed_exec(
 pin(
     'the off language with text is offered, the empty one is not',
     array('en_US' => 'English'),
-    \mindstellar\admin\form\StaticPageForm::offLocales(Page::getInstance()->findByPrimaryKey($oldPageId))
+    \mindstellar\admin\ui\Field::offLocales(Page::getInstance()->findByPrimaryKey($oldPageId)['locale'], array('s_title', 's_text'))
 );
 
 // The form is declared once a request, for the page being saved; each save here is a new request.
@@ -522,6 +522,47 @@ pin(
     'a save that does not post the off language keeps its text',
     array('s_title' => 'Old page, edited', 's_text' => '<p>Edited while off.</p>'),
     only(locale_row($admin, 't_pages_description', 'fk_i_pages_id', $oldPageId, 'en_US'), array('s_title', 's_text'))
+);
+
+harness_section('a listing whose text is in a language that is off');
+
+// Still English (UK) only. The listing was written in English (US) and Spanish, both off now.
+$offItem = array(
+    'title'       => array('en_GB' => 'A blue bicycle (UK)', 'en_US' => 'A blue bicycle, edited'),
+    'description' => array('en_GB' => '<p>Copied over.</p>', 'en_US' => '<p>Edited while off.</p>'),
+) + $itemPost;
+$result = drive('CAdminItems', $offItem, array('page' => 'items', 'action' => 'item_edit_post'));
+pin('it saves', array('ok:Changes saved'), $result['messages']);
+pin(
+    'the main language is stored',
+    array('s_title' => 'A blue bicycle (UK)', 's_description' => '<p>Copied over.</p>'),
+    only(locale_row($admin, 't_item_description', 'fk_i_item_id', $itemId, 'en_GB'), array('s_title', 's_description'))
+);
+pin(
+    'and the edit to the off language is stored too',
+    array('s_title' => 'A blue bicycle, edited', 's_description' => '<p>Edited while off.</p>'),
+    only(locale_row($admin, 't_item_description', 'fk_i_item_id', $itemId, 'en_US'), array('s_title', 's_description'))
+);
+pin(
+    'an off language not posted keeps its text',
+    array('s_title' => 'Una bici azul', 's_description' => '<p>El cuerpo editado.</p>'),
+    only(locale_row($admin, 't_item_description', 'fk_i_item_id', $itemId, 'es_ES'), array('s_title', 's_description'))
+);
+
+seed_locale($admin, 'de_DE', 'Deutsch');
+$admin->query('UPDATE ' . DB_TABLE_PREFIX . "t_locale SET b_enabled = 0 WHERE pk_c_code = 'de_DE'");
+$offItem['title']       = array('en_GB' => 'A blue bicycle (UK)', 'de_DE' => 'Nicht hier');
+$offItem['description'] = array('en_GB' => '<p>Copied over.</p>', 'de_DE' => '<p>Nicht hier.</p>');
+drive('CAdminItems', $offItem, array('page' => 'items', 'action' => 'item_edit_post'));
+pin(
+    'a language the listing has no text in is still dropped',
+    0,
+    (int)$admin->query('SELECT COUNT(*) FROM ' . DB_TABLE_PREFIX . "t_item_description WHERE fk_i_item_id = $itemId AND fk_c_locale_code = 'de_DE'")->fetch_row()[0]
+);
+pin(
+    'and a save that does not post the off language keeps its text',
+    array('s_title' => 'A blue bicycle, edited', 's_description' => '<p>Edited while off.</p>'),
+    only(locale_row($admin, 't_item_description', 'fk_i_item_id', $itemId, 'en_US'), array('s_title', 's_description'))
 );
 
 exit(harness_result());
