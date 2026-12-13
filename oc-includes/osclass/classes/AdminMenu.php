@@ -355,15 +355,10 @@ class AdminMenu
             'administrator'
         );
         // Shown only for a theme that declares a customiser, which it does on init.
-        osc_add_hook('init_admin', static function () {
-            if (osc_customiser_spec() !== null) {
-                AdminMenu::getInstance()->add_submenu(
-                    'appearance',
-                    __('Customise'),
-                    osc_admin_base_url(true) . '?page=appearance&action=customise',
-                    'appearance_customise',
-                    'administrator'
-                );
+        osc_add_hook('init_admin', function (): void {
+            $spec = osc_customiser_spec();
+            if ($spec !== null) {
+                $this->addCustomise($spec);
             }
         });
 
@@ -482,6 +477,39 @@ class AdminMenu
         }
 
         osc_run_hook('admin_menu_init');
+    }
+
+    /**
+     * Put Customise right after Manage themes, with the active theme's name as its hint. The
+     * settings page the customiser edits loses its own entry but still opens by its URL.
+     *
+     * @param array{settings:array{page:string}} $spec
+     */
+    private function addCustomise(array $spec): void
+    {
+        $this->add_submenu(
+            'appearance',
+            __('Customise'),
+            osc_admin_base_url(true) . '?page=appearance&action=customise',
+            'appearance_customise',
+            'administrator'
+        );
+        $sub   = $this->aMenu['appearance']['sub'];
+        $entry = $sub['appearance_customise'];
+        unset($sub['appearance_customise']);
+        $info          = WebThemes::getInstance()->loadThemeInfo(osc_theme());
+        $entry['hint'] = is_array($info) && ($info['name'] ?? '') !== '' ? (string) $info['name'] : (string) osc_theme();
+        $at            = array_search('appearance_manage', array_keys($sub), true);
+        $at            = $at === false ? 0 : $at + 1;
+        $this->aMenu['appearance']['sub'] = array_slice($sub, 0, $at, true) + array('appearance_customise' => $entry)
+            + array_slice($sub, $at, null, true);
+        $this->aCoreSubmenus['appearance'][] = 'appearance_customise';
+
+        $page = $spec['settings']['page'];
+        $menu = $page === '' ? '' : (string) (osc_settings_page($page)['menu'] ?? '');
+        if ($menu !== '') {
+            $this->remove_submenu($menu, 'settings-page-' . $page);
+        }
     }
 
     /**
@@ -1431,7 +1459,9 @@ class AdminMenu
                 $str       .= '<li><a class="nav-link py-1 ' . ($isCurrent ? 'sub-active' : '')
                               . '" id="' . $arrSubMenu[2] . '" href="' . $arrSubMenu[1] . '"'
                               . ($isCurrent ? ' aria-current="page"' : '') . '>'
-                              . $arrSubMenu[0] . self::countBadge($arrSubMenu['count'] ?? 0)
+                              . $arrSubMenu[0]
+                              . (($arrSubMenu['hint'] ?? '') !== '' ? ' <span class="submenu-hint">' . osc_esc_html($arrSubMenu['hint']) . '</span>' : '')
+                              . self::countBadge($arrSubMenu['count'] ?? 0)
                               . '</a></li>' . PHP_EOL;
             }
         }
