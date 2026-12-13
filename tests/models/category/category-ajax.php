@@ -242,6 +242,19 @@ $r2 = seed_category($admin, 'Root two', null, $locale);
 $r3 = seed_category($admin, 'Root three', $r2, $locale);
 $r1 = seed_category($admin, 'Root one', $r3, $locale);
 
+harness_section('a name in a language that is off');
+// The drawer shows a language that is off when the category has text in it.
+$admin->query("UPDATE {$p}t_locale SET b_enabled = 0 WHERE pk_c_code = 'de_DE'");
+$admin->query("UPDATE {$p}t_category_description SET s_name = 'Alpha eins', s_description = 'Alt' WHERE fk_i_category_id = $a1 AND fk_c_locale_code = 'de_DE'");
+View::getInstance()->_erase('locales');
+$deName = static fn (): array => $admin->query("SELECT s_name, s_description FROM {$p}t_category_description WHERE fk_i_category_id = $a1 AND fk_c_locale_code = 'de_DE'")->fetch_row() ?? [];
+$r = $call('editPost', ['id' => (string) $a1, $locale . '#s_name' => 'Alpha uno', 'de_DE#s_name' => 'Alpha eins, neu', 'de_DE#s_description' => 'Neu', 'b_price_enabled' => '1']);
+pin('an edit to the off language is saved', [0, ['Alpha eins, neu', 'Neu']], [$r['error'] ?? null, $deName()]);
+$r = $call('editPost', ['id' => (string) $a1, $locale . '#s_name' => 'Alpha uno', 'b_price_enabled' => '1']);
+pin('a save that does not post it keeps its text', [0, ['Alpha eins, neu', 'Neu']], [$r['error'] ?? null, $deName()]);
+$admin->query("UPDATE {$p}t_locale SET b_enabled = 1 WHERE pk_c_code = 'de_DE'");
+View::getInstance()->_erase('locales');
+
 harness_section('enable');
 $r = $call('enable', ['id' => (string) $r2, 'enabled' => '0']);
 pin('a string id disables the subtree', [true, 0, 0], [isset($r['ok']), $on($r2), $on($r1)]);

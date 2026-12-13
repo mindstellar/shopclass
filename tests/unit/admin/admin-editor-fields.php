@@ -384,7 +384,7 @@ foreach (array('page-edit', 'page-add') as $screen) {
     pin("$screen: page_meta output sits in a plain block div", array('div', ''), array($probeParent?->nodeName, $probeParent instanceof DOMElement ? $probeParent->getAttribute('class') : null));
 }
 
-harness_section('a language that is off but holds the page text gets a tab');
+harness_section('a language that is off but holds the text gets a tab');
 
 // Its own database: English (UK) is the only language on, English (US) and Spanish are off.
 const OFF_DB = 'osc_admin_editor_fields_off';
@@ -392,40 +392,58 @@ $offAdmin = editor_database(OFF_DB);
 seed_locale($offAdmin, 'en_GB', 'English (UK)');
 $offAdmin->query('UPDATE ' . DB_TABLE_PREFIX . "t_locale SET b_enabled = 0 WHERE pk_c_code IN ('en_US', 'es_ES')");
 osc_set_preference('language', 'en_GB');
-$offHtml = editor_screen(OFF_DB, 'page-edit-off');
-$off     = test_html_xpath($offHtml);
-$offControl = static function (string $name) use ($off): array {
-    return iterator_to_array($off->query('//*[@name="' . $name . '"]'));
-};
 
-pin(
-    'page-edit-off: the tabs are the main language, then the off one marked off',
-    array('English (UK)', 'English · off'),
-    array_map(
-        static fn ($a) => trim(preg_replace('/\s*\(Your admin language\)/', '', $a->textContent)),
-        iterator_to_array($off->query('//*[contains(@class,"field-translate")]/*[contains(@class,"osc-tab")]/ul/li/a'))
-    )
+// Per editor: the off language's controls and their values, then the main language's names.
+$offEditors = array(
+    'page-edit-off'     => array(array('en_US#s_title' => 'About us', 'en_US#s_text' => '<p>Who we are.</p>'), array('en_GB#s_title', 'en_GB#s_text')),
+    'item-edit-off'     => array(array('title[en_US]' => 'A red bicycle', 'description[en_US]' => '<p>Barely used.</p>'), array('title[en_GB]', 'description[en_GB]')),
+    'email-edit-off'    => array(array('en_US#s_title' => 'Your alert', 'en_US#s_text' => '<p>Confirm it.</p>'), array('en_GB#s_title', 'en_GB#s_text')),
+    'category-edit-off' => array(array('en_US#s_name' => 'Bikes', 'en_US#s_description' => 'Two wheels.'), array('en_GB#s_name', 'en_GB#s_description')),
 );
-pin('page-edit-off: the off title is drawn with its text', array('About us'), array_map(static fn ($n) => $n->getAttribute('value'), $offControl('en_US#s_title')));
-pin('page-edit-off: so is the off body', 1, count($offControl('en_US#s_text')));
-pin('page-edit-off: the main title starts empty', array(''), array_map(static fn ($n) => $n->getAttribute('value'), $offControl('en_GB#s_title')));
-pin('page-edit-off: an off language with no text gets no control', 0, count($offControl('es_ES#s_title')));
-$note = $off->query('//p[contains(@class,"page-off-locale")]');
-pin('page-edit-off: one note', 1, $note->length);
-check(
-    'page-edit-off: it sits in the English (US) panel and says the language is off',
-    $note->length === 1 && str_contains($note->item(0)->parentNode->getAttribute('id'), 'en_US')
-        && str_contains($offHtml, 'This language is off on the site. Visitors see this text when their language has none.')
-);
-$copy = $off->query('//button[@data-osc-copy]');
-pin(
-    'page-edit-off: the copy button names the main language and copies title and body into it',
-    array('Copy to English (UK)', array(array('en_US#s_title', 'en_GB#s_title'), array('en_US#s_text', 'en_GB#s_text'))),
-    $copy->length === 1
-        ? array(trim($copy->item(0)->textContent), json_decode($copy->item(0)->getAttribute('data-osc-copy'), true))
-        : null
-);
-pin('page-edit: no note when every language with text is on', 0, dom('page-edit')->query('//p[contains(@class,"page-off-locale")]')->length);
+$offScreens = array();
+foreach ($offEditors as $screen => [$offFields, $mainNames]) {
+    $offHtml = $offScreens[$screen] = editor_screen(OFF_DB, $screen);
+    $off     = test_html_xpath($offHtml);
+    $valueOf = static function (string $name) use ($off): array {
+        return array_map(
+            static fn ($n) => $n->nodeName === 'textarea' ? $n->textContent : $n->getAttribute('value'),
+            iterator_to_array($off->query('//*[@name="' . $name . '"]'))
+        );
+    };
+    pin(
+        "$screen: the tabs are the main language, then the off one marked off",
+        array('English (UK)', 'English · off'),
+        array_map(
+            static fn ($a) => trim(preg_replace('/\s*\(Your admin language\)/', '', $a->textContent)),
+            iterator_to_array($off->query('//*[contains(@class,"osc-tab")][ul/li/a[contains(., "· off")]]/ul/li/a'))
+        )
+    );
+    foreach ($offFields as $name => $value) {
+        pin("$screen: $name is drawn with its text", array($value), $valueOf($name));
+    }
+    pin("$screen: the main language starts empty", array(''), $valueOf($mainNames[0]));
+    pin("$screen: an off language with no text gets no control", array(), $valueOf(str_replace('en_GB', 'es_ES', $mainNames[0])));
+    $note = $off->query('//p[contains(@class,"osc-off-locale")]');
+    pin("$screen: one note", 1, $note->length);
+    check(
+        "$screen: it sits in the English (US) panel and says the language is off",
+        $note->length === 1 && str_contains($note->item(0)->parentNode->getAttribute('id'), 'en_US')
+            && str_contains($offHtml, 'This language is off on the site. Visitors see this text when their language has none.')
+    );
+    $copy = $off->query('//button[@data-osc-copy]');
+    pin(
+        "$screen: the copy button names the main language and copies each field into it",
+        array('Copy to English (UK)', array_map(null, array_keys($offFields), $mainNames)),
+        $copy->length === 1
+            ? array(trim($copy->item(0)->textContent), json_decode($copy->item(0)->getAttribute('data-osc-copy'), true))
+            : null
+    );
+}
+foreach (array('page-edit', 'item-edit', 'email-edit', 'category-edit') as $screen) {
+    $onHtml = in_array($screen, array('page-edit', 'item-edit'), true) ? screen($screen) : editor_screen(EDITOR_DB, $screen);
+    pin("$screen: no note when every language with text is on", 0, test_html_xpath($onHtml)->query('//p[contains(@class,"osc-off-locale")]')->length);
+}
+$offHtml = $offScreens['page-edit-off'];
 
 // In Chrome with the rich-text editor: the button fills the main language and shows its tab.
 $copied = chrome_page_reading(

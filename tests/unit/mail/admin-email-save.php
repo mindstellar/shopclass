@@ -115,4 +115,22 @@ pin(
     array_values(array_filter($pages->calls, static fn ($call) => $call[0] === 'updateInternalName'))
 );
 
+// The editor shows a language that is off when the template has text in it. The save takes
+// whatever locales are posted, so that edit is kept and a locale not posted is left alone.
+$pages = $recorder();
+CAdminEmails::save(4, CAdminEmails::descriptions(array(
+    'en_GB#s_title' => 'Hi',
+    'en_GB#s_text'  => '<p>Copied over.</p>',
+    'en_US#s_title' => 'Hi, edited while off',
+    'en_US#s_text'  => '<p>Edited while off.</p>',
+)), $pages);
+pin(
+    'an off language that is posted is written; one not posted is not touched',
+    array(
+        array('updateDescription', 4, 'en_GB', 'Hi', '<p>Copied over.</p>'),
+        array('updateDescription', 4, 'en_US', 'Hi, edited while off', '<p>Edited while off.</p>'),
+    ),
+    $pages->calls
+);
+
 exit(harness_result());
