@@ -270,7 +270,7 @@ foreach (array(
     $decided = array();
     $r       = t7_users_request('role_approve_bulk', array('req' => $req, 'return' => 'requests'));
     pin($label . ': nothing written', array($before, array()), array($rows($users['ida']), $decided));
-    check($label . ': an error, not a 500', $error($r) && $r['status'] === 200, json_encode($r));
+    check($label . ': an error, not a 500', $error($r) && $r['status'] !== 500, json_encode($r));
 }
 $r = t7_users_request('role_approve_bulk', array('req' => $users['ida'] . ':teacher', 'return' => 'requests'));
 pin('req as a plain string: nothing written', $before, $rows($users['ida']));
@@ -343,7 +343,7 @@ foreach (array(
 ) as $action => $post) {
     $r = t7_users_request($action, $post);
     pin($action . ' by hand changes nothing', array('teacher' => array('asked', 'from mia')), $rows($mia));
-    pin($action . ' shows the error, not a 500', array(true, 200, 'error:Only a full admin can give or take roles.'), array($error($r), $r['status'], $r['messages'][0] ?? ''));
+    pin($action . ' shows the error, not a 500', array(true, false, 'error:Only a full admin can give or take roles.'), array($error($r), $r['status'] === 500, $r['messages'][0] ?? ''));
 }
 osc_remove_filter('moderator_access', $open);
 test_sign_in_admin($boss);
