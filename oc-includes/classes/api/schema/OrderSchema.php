@@ -302,6 +302,7 @@ final class OrderSchema
                 'lines'            => ['type' => 'array', 'items' => Schema::ref('QuoteLine')],
                 'needs_shipping'   => ['type' => 'boolean', 'description' => 'False when every line is a download: no address, delivery or cash on delivery.'],
                 'needs_payment'    => ['type' => 'boolean', 'description' => 'False when the total is 0: the order takes no gateway and is paid as soon as it is placed.'],
+                'needs_account'    => $maybe(Schema::object(['message' => ['type' => 'string']], ['message']), 'Set for a guest cart that cannot be ordered without an account (a free order, or a plugin\'s rule); null otherwise. The message tells the shopper to sign in or create one.'),
                 'shipping_methods' => ['type' => 'array', 'items' => Schema::ref('QuoteMethod')],
                 'shipping'         => $maybe(Schema::object(['method' => ['type' => 'string'], 'amount' => $amount], ['method', 'amount']), 'The chosen method: the one asked for, or the first one offered when it is not.'),
                 'discounts'        => ['type' => 'array', 'items' => Schema::ref('QuoteAdjustment')],
@@ -313,7 +314,7 @@ final class OrderSchema
                 'problems'         => ['type' => 'array', 'items' => Schema::ref('QuoteProblem')],
                 'checkout_fields'  => ['type' => 'array', 'items' => Schema::ref('CheckoutField'), 'maxItems' => 8, 'description' => 'Extra text fields to ask the buyer for before placing the order.'],
                 'open_orders'      => Schema::object(['count' => ['type' => 'integer'], 'limit' => ['type' => 'integer']], ['count', 'limit']) + ['description' => 'Only for a signed-in buyer: their unpaid bank transfer orders and the most they may hold. A limit of 0 means none.'],
-            ], ['currency', 'lines', 'needs_shipping', 'needs_payment', 'shipping_methods', 'shipping', 'discounts', 'taxes', 'fees', 'totals', 'free_over', 'gateways', 'problems', 'checkout_fields']),
+            ], ['currency', 'lines', 'needs_shipping', 'needs_payment', 'needs_account', 'shipping_methods', 'shipping', 'discounts', 'taxes', 'fees', 'totals', 'free_over', 'gateways', 'problems', 'checkout_fields']),
             'QuoteDocument' => Schema::object(['data' => Schema::ref('Quote')], ['data']),
         ];
     }

@@ -177,6 +177,11 @@ $card    = OrderStore::create(0, 'card', 1_000_000, 'USD', 0, ['_kind' => Order:
 OrderLineStore::add($card->getId(), [['kind' => 'item', 'item_id' => 1, 'variant_id' => $tee, 'title' => 'Tee', 'qty' => 1, 'unit' => 1_000_000, 'amount' => 1_000_000]]);
 $cardKey = OrderLink::key($fresh($card));
 check('a pending card order offers Pay now', str_contains($open($card->getId(), $cardKey)['body'], 'value="guest_pay"'));
+pin('Pay now is pressed only with pay=1', [false, true], [
+    str_contains($open($card->getId(), $cardKey)['body'], 'data-osc-autopay'),
+    str_contains($open($card->getId(), $cardKey, '&placed=1&pay=1')['body'], 'data-osc-autopay'),
+]);
+pin('pay=1 presses nothing on an order with no Pay now', false, str_contains($open($cod->getId(), $key, '&pay=1')['body'], 'data-osc-autopay'));
 $noCsrf = $action('guest_pay', $card, $cardKey, []);
 pin('without the CSRF token it is not sent to pay', false, str_starts_with($noCsrf['headers']['location'] ?? '', 'https://pay.example.test/'));
 pin('without the key: the 404 page', 404, $action('guest_pay', $card, null, test_csrf_fields())['status']);

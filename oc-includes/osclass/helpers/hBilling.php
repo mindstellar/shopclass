@@ -930,6 +930,41 @@ function osc_billing_guest_account_offer(int $orderId): void
 }
 
 /**
+ * Whether this visitor may check out with no account: guest checkout is on and nobody is signed in.
+ *
+ * @return bool
+ * @since 7.2.0
+ */
+function osc_billing_guest_checkout_enabled(): bool
+{
+    return \mindstellar\billing\GuestOrders::enabled() && !osc_is_web_user_logged_in();
+}
+
+/**
+ * Print core's guest checkout fields inside a theme's checkout form: the sign-in line, the E-mail
+ * field, the "needs an account" notice and the security check, and enqueue the script behind them
+ * (osc-guest-checkout, window.oscGuestCheckout). Prints nothing unless osc_billing_guest_checkout_enabled().
+ *
+ * @param array<string,mixed> $opts `part`: '' for all, or one of 'signin', 'email', 'notice' (the
+ *                                  account notice and the security check) to place each piece apart;
+ *                                  `return`: where Sign in comes back to, this page by default
+ *
+ * @return void
+ * @since 7.2.0
+ */
+function osc_billing_guest_checkout_fields(array $opts = array()): void
+{
+    $guestPart = (string) ($opts['part'] ?? '');
+    if (!osc_billing_guest_checkout_enabled() || !in_array($guestPart, array('', 'signin', 'email', 'notice'), true)) {
+        return;
+    }
+    osc_enqueue_script('osc-guest-checkout');
+    $guestReturn  = (string) ($opts['return'] ?? Params::getServerParam('REQUEST_URI', false, false));
+    $guestCaptcha = in_array($guestPart, array('', 'notice'), true) ? (string) osc_captcha_widget_html('checkout') : '';
+    require ABS_PATH . 'oc-includes/osclass/gui/billing/parts/checkout-guest.php';
+}
+
+/**
  * Print core's return status block for an order: the newest return asked, accepted with the shop's
  * instructions, refused with the shop's answer, or refunded with its credit note, and Withdraw while
  * the shop has not answered. Prints nothing unless returns are on, or that return is still open, and

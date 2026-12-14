@@ -50,8 +50,9 @@ if (!defined('ABS_PATH')) {
  */
 
 // The one dark token set. It is printed once per condition that turns it on, for core's account
-// pages (.oe-account), its sign-in forms (.oe-form-page) and the guest order pages (.oe-guest).
-$darkOn  = '.oe-account,.oe-form-page,.oe-guest';
+// pages (.oe-account), its sign-in forms (.oe-form-page), the guest order pages (.oe-guest) and
+// the guest checkout fields (.osc-guest-checkout).
+$darkOn  = '.oe-account,.oe-form-page,.oe-guest,.osc-guest-checkout';
 $darkSet = '--oe-bench-warm:#161b22;--oe-bench:#1c222b;--oe-bench-sunk:#242b35;--oe-rule:#333c48;'
     . '--oe-ink:#e8ecf1;--oe-ink-muted:#a3adba;--oe-teal:#4fc1b4;--oe-teal-deep:#73d0c5;--oe-on-teal:#0b1714;'
     . '--oe-success:#5fd07f;--oe-warning:#e3c65a;--oe-danger:#ff7b72;--oe-danger-deep:#ffa198;--oe-on-danger:#1f0a09;'
@@ -610,6 +611,22 @@ $darkSet = '--oe-bench-warm:#161b22;--oe-bench:#1c222b;--oe-bench-sunk:#242b35;-
   .oe-page .osc-claim.sent{display:grid;grid-template-columns:auto minmax(0,1fr);column-gap:14px;}
   .oe-page .osc-claim.sent > *,.oe-page .osc-claim.sent .oe-inline-form > *{grid-column:2;}
   .oe-page .osc-claim.sent > .osc-claim-ico{grid-column:1;grid-row:1 / span 3;width:28px;height:28px;color:var(--oe-success);}
+  .osc-guest-checkout{display:grid;gap:14px;}
+  .osc-guest-checkout [hidden]{display:none;}
+  .osc-guest-checkout-signin{display:flex;flex-wrap:wrap;gap:6px 14px;align-items:center;justify-content:space-between;margin:0;padding:12px 16px;border-radius:6px;background:var(--oe-bench-sunk);font-size:.875rem;}
+  .osc-guest-checkout-signin a{font-weight:600;}
+  .osc-guest-checkout-email{display:grid;gap:6px;}
+  .osc-guest-checkout-label{font-size:.875rem;font-weight:600;}
+  .osc-guest-checkout-email .oe-input{max-width:none;}
+  .osc-guest-checkout-email .oe-input[aria-invalid="true"]{border-color:var(--oe-danger);}
+  .osc-guest-checkout-help{color:var(--oe-ink-muted);font-size:.8125rem;}
+  .osc-guest-checkout-err{color:var(--oe-danger);font-size:.8125rem;}
+  .osc-guest-checkout-notice{display:grid;gap:10px;padding:14px;border:1px solid var(--oe-rule);border-radius:6px;background:var(--oe-bench);font-size:.875rem;}
+  .osc-guest-checkout-notice p{margin:0;color:var(--oe-ink-muted);}
+  .osc-guest-checkout-notice .oe-actions{margin:0;gap:8px;}
+  .osc-guest-checkout-captcha{display:grid;gap:6px;}
+  .osc-guest-checkout-captcha-label{font-size:.8125rem;font-weight:600;}
+  .osc-guest-checkout-bank-off{display:block;color:var(--oe-ink-muted);font-size:.8125rem;}
   .oe-page .oe-private{color:var(--oe-ink-muted);font-size:.875rem;margin:0;}
   .oe-page .oe-return-panel{display:grid;gap:14px;}
   .oe-page .oe-return-panel > .oe-btn{justify-self:start;color:var(--oe-on-teal);}

@@ -17177,12 +17177,14 @@ msgstr ""
 msgid "The active theme"
 msgstr ""
 
-#: oc-admin/themes/modern/appearance/index.php
-msgid "The active theme extends this one. Deleting it would leave "
+#: oc-includes/classes/admin/form/BillingSettingsScreen.php
+msgid ""
+"The active theme does not place the guest checkout, so this changes nothing "
+"there."
 msgstr ""
 
-#: oc-includes/classes/admin/form/BillingSettingsScreen.php
-msgid "The active theme has no guest checkout, so this changes nothing there."
+#: oc-admin/themes/modern/appearance/index.php
+msgid "The active theme extends this one. Deleting it would leave "
 msgstr ""
 
 #: oc-admin/themes/modern/settings/comments.php

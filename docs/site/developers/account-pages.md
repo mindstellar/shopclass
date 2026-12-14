@@ -877,9 +877,26 @@ before: the consolidation is core's fallback shape, not a rule imposed on themes
 Deleting an account stays on its own page. It is destructive and irreversible, and nothing
 dangerous should sit a misclick away from changing an email address.
 
-## Guest order pages
+## Guest checkout and order pages
 
-A guest has no account, so their order lives on a page opened by a private key, never by the id alone. Core's page is `gui/billing/guest-order-content.php`, linked by `osc_core_url('billing_guest_order', ['id' => $id])`; it follows the visitor's dark mode. A theme that draws its own order page declares `osc_add_theme_support('guest-orders')`, and `osc_billing_order_url()` then gives its pattern with `key` added. Without it, a guest goes to core's page. Print core's "Create an account" block on your page with `osc_billing_guest_account_offer($orderId)`; it prints nothing unless the request holds the order's key and sign-ups are on. Read the order with `GET guest/orders/{id}?key=`, and send the same headers core does: `private, no-store`, `no-referrer`, noindex.
+A guest has no account, so their order lives on a page opened by a private key, never by the id alone.
+
+**Checkout.** Place `osc_billing_guest_checkout_fields()` inside your checkout form; it prints the sign-in line, the E-mail field, the "needs an account" notice and the security check, and enqueues the `osc-guest-checkout` script. It prints nothing unless `osc_billing_guest_checkout_enabled()` is true. To place the pieces apart, call it once per piece with `['part' => 'signin']`, `'email'` and `'notice'` (the notice and the security check); place all three, or guests cannot order. Declare `osc_add_theme_support('guest-checkout')` to say your theme places them; without it the Shop settings screen warns the admin. Your script keeps the signed-in path and hands a guest's Place order to core through `window.oscGuestCheckout`, the supported script surface:
+
+```js
+const r = await window.oscGuestCheckout.place(form, payload); // r.go is a URL, or r.errors is [{pointer, message}] (r.status on a non-422 answer)
+window.oscGuestCheckout.quote(form, quote);                  // {blocked: true} when the quote has needs_account
+```
+
+`place()` checks the e-mail and the security check, posts to core, follows a gateway redirect or the order link on this site, and turns off bank transfer when the buyer holds too many open orders. Hide your Place order button when `quote()` says `blocked`. A plugin makes a guest cart need an account by calling `needAccount($message)` on the `CartProblems` event; the quote then has `needs_account: {message}`.
+
+Style these classes; the `data-guest-*` attributes are for the script only: `osc-guest-checkout` (each piece's box), `osc-guest-checkout-signin`, `osc-guest-checkout-email`, `osc-guest-checkout-label`, `osc-guest-checkout-help`, `osc-guest-checkout-err`, `osc-guest-checkout-notice`, `osc-guest-checkout-captcha`, `osc-guest-checkout-captcha-label`, and `osc-guest-checkout-bank-off`, the note the script adds to the bank transfer choice when it is turned off.
+
+**Order page.** A guest's link always opens core's page, `gui/billing/guest-order-content.php`, inside your header and footer. Style its `.oe-*` classes; do not draw your own, check the key or send the headers. With `pay=1` it presses Pay now at once, for a gateway that draws its own form. A gateway's return to it goes through `OrderReturnUrlResolving`. The link is `osc_core_url('billing_guest_order', ['id' => $id])`. Print "Create an account" on your own signed-in page with `osc_billing_guest_account_offer($orderId)` only if you show guest orders there; it prints nothing unless the request holds the order's key and sign-ups are on.
+
+**Order actions.** `osc_enqueue_script('osc-order-actions')` loads pay and cancel for your order cards, for buyers and guests. Mark them up with `[data-orders]`, `[data-order]`, `[data-pay-order]`, `[data-cancel-order]`, `[data-pay-intent]` and `[data-status-pill]`; messages arrive as an `osc:toast` event. Buy again stays in your theme.
+
+**Account menu.** Name your order page in `shopclass.json` `order_url` (for example `route=aisle-order`) and core marks "Your orders" current on it. No menu filter is needed.
 
 ## Return pages
 

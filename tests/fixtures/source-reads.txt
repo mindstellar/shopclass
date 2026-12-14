@@ -6,7 +6,9 @@ tests/js/forms-builtin-order-js.test.mjs runs
 tests/js/forms-fields-js.test.mjs runs
 tests/js/forms-list-js.test.mjs runs
 tests/js/forms-pane-js.test.mjs runs
+tests/js/guest-checkout-js.test.mjs runs
 tests/js/install-runner-js.test.mjs runs
+tests/js/order-actions-js.test.mjs runs
 tests/js/market-detail-requires-js.test.mjs runs
 tests/js/market-inline-update-js.test.mjs runs
 tests/js/media-picker-js.test.mjs runs

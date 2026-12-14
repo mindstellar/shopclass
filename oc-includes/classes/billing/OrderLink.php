@@ -95,24 +95,21 @@ final class OrderLink
     }
 
     /**
-     * A guest order's page with $key ('' for none). The theme's page and URL events count only
-     * when the theme declares `guest-orders`, since an older theme's page asks a guest to sign in.
+     * A guest order's page with $key ('' for none): core's page, which opens in the theme's header
+     * and footer. The theme's order URL and OrderUrlResolving are for signed-in buyers only.
      *
-     * @param bool $return true to run the return URL event a gateway's return uses
+     * @param bool $return true for a gateway's return URL, which OrderReturnUrlResolving may change
      */
     public static function page(Order $order, string $key, bool $return = false): string
     {
-        $core = osc_core_url('billing_guest_order', ['id' => $order->getId()]);
-        if (!osc_theme_supports('guest-orders')) {
-            return self::withQuery($core, $key === '' ? '' : 'key=' . rawurlencode($key));
+        $url = osc_core_url('billing_guest_order', ['id' => $order->getId()]);
+        if ($return) {
+            $event = new event\OrderReturnUrlResolving($order->getId(), $url);
+            \mindstellar\boot\CoreServices::dispatcher()->dispatch($event);
+            $url = $event->url();
         }
-        $url   = self::themePage($order->getId()) ?? $core;
-        $event = $return
-            ? new event\OrderReturnUrlResolving($order->getId(), $url)
-            : new event\OrderUrlResolving($order->getId(), $url);
-        \mindstellar\boot\CoreServices::dispatcher()->dispatch($event);
 
-        return self::withQuery($event->url(), $key === '' ? '' : 'key=' . rawurlencode($key));
+        return self::withQuery($url, $key === '' ? '' : 'key=' . rawurlencode($key));
     }
 
     /**

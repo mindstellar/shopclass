@@ -1104,6 +1104,10 @@ msgstr ""
 msgid "Comments"
 msgstr ""
 
+#: oc-includes/osclass/gui/billing/parts/checkout-guest.php
+msgid "Complete the security check, then place your order."
+msgstr ""
+
 #: oc-includes/osclass/classes/controller/admin/CAdminPlugins.php
 msgid "Configuration was saved"
 msgstr ""
@@ -1230,6 +1234,7 @@ msgstr ""
 msgid "Create account"
 msgstr ""
 
+#: oc-includes/osclass/gui/billing/parts/checkout-guest.php
 #: oc-includes/osclass/gui/billing/parts/guest-account-offer.php
 #: oc-includes/osclass/helpers/hTheme.php
 msgid "Create an account"
@@ -1428,6 +1433,7 @@ msgid "Download your data"
 msgstr ""
 
 #: oc-includes/classes/user/AccountService.php
+#: oc-includes/osclass/gui/billing/parts/checkout-guest.php
 msgid "E-mail"
 msgstr ""
 
@@ -1537,6 +1543,10 @@ msgstr ""
 #: oc-includes/classes/billing/Buyer.php
 #: oc-includes/classes/listing/ListingMailService.php
 msgid "Enter a valid e-mail address"
+msgstr ""
+
+#: oc-includes/osclass/gui/billing/parts/checkout-guest.php
+msgid "Enter a valid e-mail address."
 msgstr ""
 
 #: oc-includes/osclass/classes/controller/CWebSearch.php
@@ -1678,7 +1688,7 @@ msgid ""
 "Free bumps are paused: you have %1$d live listings and your limit is %2$d."
 msgstr ""
 
-#: oc-includes/classes/billing/GoodsCheckout.php
+#: oc-includes/classes/billing/CartPricer.php
 msgid "Free orders need an account. Sign in or create one."
 msgstr ""
 
@@ -1749,6 +1759,10 @@ msgstr ""
 
 #: oc-includes/osclass/classes/controller/CWebItem.php
 msgid "Great! We've just updated your listing"
+msgstr ""
+
+#: oc-includes/osclass/gui/billing/parts/checkout-guest.php
+msgid "Have an account? Sign in for a faster checkout."
 msgstr ""
 
 #: oc-includes/classes/admin/form/PermalinkSettingsScreen.php
@@ -2416,6 +2430,10 @@ msgstr ""
 
 #: oc-includes/osclass/gui/account/parts/roles.php
 msgid "Not approved"
+msgstr ""
+
+#: oc-includes/osclass/gui/billing/parts/checkout-guest.php
+msgid "Not available: this e-mail has an unpaid bank transfer order."
 msgstr ""
 
 #: oc-includes/osclass/classes/controller/CWebBilling.php
@@ -3375,6 +3393,10 @@ msgstr ""
 msgid "Searching…"
 msgstr ""
 
+#: oc-includes/osclass/gui/billing/parts/checkout-guest.php
+msgid "Security check"
+msgstr ""
+
 #: oc-includes/osclass/gui/account/user-dashboard-content.php
 msgid "See all of your listings"
 msgstr ""
@@ -3513,9 +3535,15 @@ msgstr ""
 #: oc-includes/osclass/gui/account/user-register-content.php
 #: oc-includes/osclass/gui/billing/guest-claim-content.php
 #: oc-includes/osclass/gui/billing/guest-gone-content.php
+#: oc-includes/osclass/gui/billing/parts/checkout-guest.php
 #: oc-includes/osclass/gui/item-comments-content.php
 #: oc-includes/osclass/helpers/hTheme.php
 msgid "Sign in"
+msgstr ""
+
+#: oc-includes/osclass/gui/billing/parts/checkout-guest.php
+msgid ""
+"Sign in or create an account to get these items. Your cart stays as it is."
 msgstr ""
 
 #: oc-includes/osclass/gui/billing/buy-content.php
@@ -5147,6 +5175,10 @@ msgstr ""
 msgid "Too many tries from your connection. Please try again later."
 msgstr ""
 
+#: oc-includes/osclass/gui/billing/parts/checkout-guest.php
+msgid "Too many tries. Wait a minute and try again."
+msgstr ""
+
 #: oc-includes/classes/user/auth/Reauth.php
 msgid "Too many wrong passwords. Try again later."
 msgstr ""
@@ -5378,6 +5410,10 @@ msgstr ""
 msgid "We could not finish your account"
 msgstr ""
 
+#: oc-includes/osclass/gui/billing/parts/checkout-guest.php
+msgid "We could not place your order. Please try again."
+msgstr ""
+
 #: oc-includes/classes/core/security/MessageHold.php
 msgid "We could not send the confirmation e-mail. Please try again later."
 msgstr ""
@@ -5537,6 +5573,10 @@ msgstr ""
 
 #: oc-includes/osclass/classes/controller/admin/CAdminAppearance.php
 msgid "You are not allowed to add this widget type"
+msgstr ""
+
+#: oc-includes/osclass/gui/billing/parts/checkout-guest.php
+msgid "You are offline. Check your connection and try again."
 msgstr ""
 
 #: oc-includes/osclass/gui/billing/slot-prompt.php
@@ -5973,6 +6013,10 @@ msgstr ""
 
 #: oc-includes/osclass/gui/account/parts/roles.php
 msgid "Your note"
+msgstr ""
+
+#: oc-includes/osclass/gui/billing/parts/checkout-guest.php
+msgid "Your order updates and a link to this order go here. No account needed."
 msgstr ""
 
 #: oc-includes/osclass/classes/controller/CWebBilling.php

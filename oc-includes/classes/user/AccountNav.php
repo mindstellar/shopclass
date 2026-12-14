@@ -15,6 +15,7 @@ namespace mindstellar\user;
 use Closure;
 use mindstellar\container\Container;
 use mindstellar\database\DbException;
+use mindstellar\market\PackageManifest;
 use mindstellar\search\AlertStore;
 use mindstellar\user\role\RolePolicy;
 use mindstellar\utility\Utils;
@@ -139,6 +140,9 @@ final class AccountNav
             if (isset(self::CORE_MATCH[$class])) {
                 $item['match'] = array_merge((array) ($item['match'] ?? []), self::CORE_MATCH[$class]);
             }
+            if ($class === 'opt_billing_orders' && ($route = self::themeOrderRoute()) !== '') {
+                $item['match'][] = 'route:' . $route;
+            }
             // Lists from older themes give log out no group.
             if ($class === 'opt_logout' && !isset($item['group'])) {
                 $item['group'] = self::END;
@@ -208,6 +212,17 @@ final class AccountNav
         }
 
         return array_merge(array_values($pinned), $visible);
+    }
+
+    /** The `route` the active theme's `order_url` names, or '' when it names none. */
+    private static function themeOrderRoute(): string
+    {
+        $url = defined('THEMES_PATH') ? PackageManifest::orderUrl(PackageManifest::json(THEMES_PATH . osc_theme())) : '';
+        if (preg_match('/[?&]route=([\w\-]+)/', $url, $m) !== 1) {
+            return '';
+        }
+
+        return $m[1];
     }
 
     private static function linkKey(string $url): string

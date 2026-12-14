@@ -35,6 +35,7 @@ final class Quote
      * @param array<string,mixed>                $cart            what the cart filters were given
      * @param array{item?:array<int,LineTax>,shipping?:array<string,LineTax>} $lineTax checked line tax
      * @param list<array{id:string,label:string,required:bool,max:int,help:string,invoice:bool,autocomplete:string}> $checkoutFields the extra fields the checkout asks for
+     * @param string|null                        $needsAccount    why a guest must sign in first, or null
      */
     public function __construct(
         private string $currency,
@@ -47,7 +48,8 @@ final class Quote
         private array $problems,
         private array $cart,
         private array $lineTax = array(),
-        private array $checkoutFields = array()
+        private array $checkoutFields = array(),
+        private ?string $needsAccount = null
     ) {
     }
 
@@ -179,6 +181,15 @@ final class Quote
     public function problems(): array
     {
         return $this->problems;
+    }
+
+    /**
+     * Why a guest cannot order this cart without an account, as the shopper reads it; null for
+     * a signed-in buyer or a cart a guest may order.
+     */
+    public function needsAccount(): ?string
+    {
+        return $this->needsAccount;
     }
 
     /**

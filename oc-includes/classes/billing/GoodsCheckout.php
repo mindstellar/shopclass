@@ -222,8 +222,8 @@ final class GoodsCheckout
             $errors[] = array('pointer' => '/shipping_method', 'code' => 'unknown', 'message' => _m('Choose a delivery method.'));
         }
         $free     = !$quote->needsPayment();
-        if ($free && $guest && $quote->lines() !== array()) {
-            $errors[] = array('pointer' => '/lines', 'code' => 'account_needed', 'message' => _m('Free orders need an account. Sign in or create one.'));
+        if ($guest && $quote->needsAccount() !== null) {
+            $errors[] = array('pointer' => '/lines', 'code' => 'account_needed', 'message' => $quote->needsAccount());
         }
         $gateways = $free ? array() : self::gateways($quote, $guest);
         if (!$free && $gatewayId === '') {

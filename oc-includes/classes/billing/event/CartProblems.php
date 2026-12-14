@@ -32,6 +32,8 @@ final class CartProblems extends CartEvent implements Bridged
     /** @var mixed list of {code, pointer, message} */
     private $problems = [];
 
+    private ?string $accountMessage = null;
+
     public static function legacyNames(): array
     {
         return ['cart_problems'];
@@ -48,6 +50,27 @@ final class CartProblems extends CartEvent implements Bridged
         }
         $this->problems   = is_array($this->problems) ? $this->problems : [];
         $this->problems[] = $entry;
+    }
+
+    /**
+     * Say a guest must sign in or create an account before ordering this cart. The message is
+     * shown to the shopper; a guest cart carrying it cannot be placed.
+     *
+     * @throws \InvalidArgumentException when the message is empty or longer than MAX_TEXT
+     */
+    public function needAccount(string $message): void
+    {
+        $message = Utils::oneLine($message);
+        if ($message === '' || mb_strlen($message, 'UTF-8') > self::MAX_TEXT) {
+            throw new \InvalidArgumentException('The account message must be 1-' . self::MAX_TEXT . ' characters.');
+        }
+        $this->accountMessage ??= $message;
+    }
+
+    /** The message set by needAccount(), or null. */
+    public function accountMessage(): ?string
+    {
+        return $this->accountMessage;
     }
 
     /**

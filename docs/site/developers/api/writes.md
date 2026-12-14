@@ -518,6 +518,7 @@ Before checkout a shopper may add `country` (two letters), `state` and `city` (u
 |---|---|
 | `needs_shipping` | `false` when every line is a download: no address, delivery or cash on delivery. |
 | `needs_payment` | `false` when the total is 0: ask for no payment method and leave `gateway` out of the order. |
+| `needs_account` | `{message}` for a guest cart that cannot be ordered without an account (a free order, or a plugin's rule), else `null`. `POST /guest/orders` refuses it with `account_needed` on `/lines`. |
 | `free_over` | `{amount, remaining}`: free delivery from this subtotal and what is left to reach it, or `null`. A delivery plugin may set its own. |
 | `taxes[].included` | `true` for tax already in the prices: shown, not added to `total`. |
 | `totals.tax` / `totals.tax_included` | Tax added on top of the prices, and tax already in them. |

@@ -155,7 +155,7 @@ harness_section('the order URL');
 $visit(0, $key);
 $core = osc_core_url('billing_guest_order', ['id' => $order->getId()]);
 $url  = osc_billing_order_url($order->getId());
-check('a theme without guest-orders: core\'s guest page', str_starts_with($url, $core . '&key='));
+check('a guest order: core\'s guest page', str_starts_with($url, $core . '&key='));
 check('with a key that opens the order', OrderLink::opens($order, $keyOf($url)));
 $theme = osc_themes_path() . 'guesty/';
 @mkdir($theme, 0777, true);
@@ -163,7 +163,7 @@ file_put_contents($theme . 'shopclass.json', json_encode(['order_url' => 'index.
 osc_set_preference('theme', 'guesty');
 osc_reset_preferences();
 $url = osc_billing_order_url($order->getId());
-check('still core\'s page while the theme does not declare guest-orders, though it has a pattern', str_starts_with($url, $core . '&key='));
+check('still core\'s page when the theme has an order pattern', str_starts_with($url, $core . '&key=') && OrderLink::opens($order, $keyOf($url)));
 $seen = [];
 $spy  = static function (OrderUrlResolving|OrderReturnUrlResolving $e) use (&$seen): void {
     $seen[] = $e::class;
@@ -171,25 +171,19 @@ $spy  = static function (OrderUrlResolving|OrderReturnUrlResolving $e) use (&$se
 CoreServices::dispatcher()->listen(OrderUrlResolving::class, $spy);
 CoreServices::dispatcher()->listen(OrderReturnUrlResolving::class, $spy);
 osc_billing_order_url($order->getId());
-osc_billing_order_return_url($order->getId());
-pin('and no theme listener is asked', [], $seen);
-osc_add_theme_support('guest-orders');
-$url = osc_billing_order_url($order->getId());
-check('declared: the theme\'s pattern with the key', str_starts_with($url, 'http://localhost/index.php?page=custom&route=order&id=' . $order->getId() . '&key='));
-check('the key opens the order', OrderLink::opens($order, $keyOf($url)));
-pin('the theme\'s listener is asked', [OrderUrlResolving::class], $seen);
 $return = osc_billing_order_return_url($order->getId());
-check('the return URL is the theme\'s page with the key, after its listener', str_starts_with($return, 'http://localhost/index.php?page=custom&route=order&id=' . $order->getId() . '&key=') && OrderLink::opens($order, $keyOf($return)));
-pin('which is asked too', [OrderUrlResolving::class, OrderReturnUrlResolving::class], $seen);
+pin('only the return URL event is asked for a guest order', [OrderReturnUrlResolving::class], $seen);
+check('the return URL is core\'s page too', str_starts_with($return, $core . '&key=') && OrderLink::opens($order, $keyOf($return)));
+$seen = [];
+pin('a signed-in buyer\'s order follows the theme\'s pattern', 'http://localhost/index.php?page=custom&route=order&id=' . $mine->getId(), osc_billing_order_url($mine->getId()));
+pin('and its listener is asked', [OrderUrlResolving::class], $seen);
 CoreServices::dispatcher()->listen(OrderUrlResolving::class, static function (OrderUrlResolving $e): void {
     $e->setUrl('https://shop.test/orders/' . $e->orderId() . '#top');
 });
-$url = osc_billing_order_url($order->getId());
-check('the key goes in after the listener\'s change, before the fragment', str_starts_with($url, 'https://shop.test/orders/' . $order->getId() . '?key=') && str_ends_with($url, '#top') && OrderLink::opens($order, $keyOf(substr($url, 0, -4))));
+check('a listener changes only the signed-in buyer\'s URL', osc_billing_order_url($mine->getId()) === 'https://shop.test/orders/' . $mine->getId() . '#top' && str_starts_with(osc_billing_order_url($order->getId()), $core . '&key='));
 pin('an account order\'s URL takes no key', '', $keyOf(osc_billing_order_url($mine->getId())));
 check('and is the listener\'s URL as before', osc_billing_order_url($mine->getId()) === 'https://shop.test/orders/' . $mine->getId() . '#top');
 pin('an account order\'s return URL is the orders list as before', osc_billing_orders_url(), osc_billing_order_return_url($mine->getId()));
-osc_remove_theme_support('guest-orders');
 
 harness_section('the document URL');
 $doc  = static fn (Order $o): Document => new Document(77, Document::INVOICE, 'INV-1', date('Y-m-d H:i:s'), $o->getId(), 0, 'USD', []);

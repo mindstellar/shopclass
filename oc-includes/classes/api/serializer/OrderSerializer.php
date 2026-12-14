@@ -112,6 +112,7 @@ final class OrderSerializer
             'lines'            => $lines,
             'needs_shipping'   => $quote->needsShipping(),
             'needs_payment'    => $quote->needsPayment(),
+            'needs_account'    => $quote->needsAccount() === null ? null : array('message' => $quote->needsAccount()),
             'shipping_methods' => array_map(static fn (array $m): array => array(
                 'id'     => (string) $m['id'],
                 'label'  => (string) $m['label'],

@@ -69,10 +69,12 @@ $checkoutHtml = (string) __get('checkoutHtml');
 $returnRule   = ReturnPolicy::shown($order) ? ReturnPolicy::of($order, $documents) : null;
 $returnClosed = $returnRule !== null && !$returnRule->allowed() && $returnRule->until() !== null && time() > $returnRule->until();
 $returnShown  = !in_array($order->newestReturn()?->state, [null, ReturnRequest::WITHDRAWN], true);
+// pay=1 comes from checkout when the gateway draws its own form: Pay now is pressed for the guest.
+$autoPay = Params::getParamString('pay') === '1' && $checkoutHtml === '' && $order->canPayAgain();
 /** A pay or cancel post from this page: the order, its key and a CSRF token. */
-$post = static function (string $action, string $label, string $class) use ($order, $key): void {
+$post = static function (string $action, string $label, string $class) use ($order, $key, $autoPay): void {
     ?>
-    <form class="oe-inline-form nocsrf" method="post" action="<?php echo osc_esc_html(osc_base_url(true)); ?>">
+    <form class="oe-inline-form nocsrf" method="post" action="<?php echo osc_esc_html(osc_base_url(true)); ?>"<?php echo $autoPay && $action === 'guest_pay' ? ' data-osc-autopay' : ''; ?>>
         <?php echo osc_csrf_token_form(); ?>
         <input type="hidden" name="page" value="billing">
         <input type="hidden" name="action" value="<?php echo osc_esc_html($action); ?>">
@@ -166,3 +168,6 @@ $post = static function (string $action, string $label, string $class) use ($ord
 
     <p class="oe-private"><?php echo osc_esc_html(_m('Anyone with the link to this page can see this order. Do not share it.')); ?></p>
 </div>
+<?php if ($autoPay) { ?>
+    <script>(function(f){if(f){f.submit();}})(document.querySelector("form[data-osc-autopay]"));</script>
+<?php }
