@@ -127,7 +127,9 @@ class ItemResource
             // A failed read is not memoized, so the next call retries.
             return array();
         }
-        osc_cache_set($key, $rows, OSC_CACHE_TTL);
+        if (\mindstellar\cache\CacheManager::mayStore()) {
+            osc_cache_set($key, $rows, OSC_CACHE_TTL);
+        }
 
         return $rows;
     }

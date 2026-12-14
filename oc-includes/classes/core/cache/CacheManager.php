@@ -52,6 +52,16 @@ final class CacheManager
     }
 
     /**
+     * Whether a value read from the database now may be stored in a shared cache. Not inside
+     * a transaction: a rollback drops nothing from the cache, so rows that were never saved
+     * would be served to other requests.
+     */
+    public static function mayStore(): bool
+    {
+        return !\mindstellar\database\Db::inTransaction() || !self::isShared();
+    }
+
+    /**
      * @deprecated 7.0.0 Use getInstance(); it returns the shared instance, not a new one.
      */
     public static function newInstance(): CacheDriver

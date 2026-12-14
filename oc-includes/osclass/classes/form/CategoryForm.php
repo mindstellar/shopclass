@@ -293,6 +293,16 @@ class CategoryForm extends Form
         $content = array();
         $locales = \mindstellar\admin\ui\Field::siteFirst($locales);
         $current_locale_code = \mindstellar\admin\ui\Field::openLocaleOf($locales);
+        // A language that is off but holds this category's text gets a tab too, with a note.
+        $off = \mindstellar\admin\ui\Field::offLocales((array)($category['locale'] ?? array()), array('s_name', 's_description'), $locales);
+        [$labels, $notes] = \mindstellar\admin\ui\Field::offLocaleTabs(
+            array_column($locales, 's_name', 'pk_c_code'),
+            $off,
+            array('%s#s_name', '%s#s_description')
+        );
+        foreach ($off as $code => $name) {
+            $locales[] = array('pk_c_code' => $code, 's_name' => $labels[$code]);
+        }
         foreach ($locales as $locale) {
             $value         = isset($category['locale'][$locale['pk_c_code']])
                 ? $category['locale'][$locale['pk_c_code']]['s_name'] : '';
@@ -307,6 +317,7 @@ class CategoryForm extends Form
                 ? $category['locale'][$locale['pk_c_code']]['s_description'] : '';
             $contentTemp = '<div id="' . ($category['pk_i_id'] ?? 'new') . '-' . $locale['pk_c_code']
                 . '" class="category-details-form">';
+            $contentTemp .= $notes[$locale['pk_c_code']] ?? '';
             $contentTemp .= '<div class="form-controls"><label>' . __('Name') . '</label><input id="'
                 . $name . '" type="text" name="' . $name . '" value="'
                 . osc_esc_html(\mindstellar\utility\Escape::htmlEntities($value, ENT_COMPAT, 'UTF-8', false)) . '"/></div>';

@@ -61,6 +61,7 @@ if (!function_exists('osc_admin_field')) {
      *   'translate' => true expands the field over 'locales' (text, textarea, richtext)
      *   'translate_name' => how one locale's name is spelled, %s standing for the code
      *                  ('title[%s]'). Absent, it is the name with the code appended.
+     *   'locale_notes' => code => escaped markup shown at the top of that locale's panel
      *   'preset', 'height', 'media', 'upload_url', 'config' => a richtext field's editor
      *   'prefix'    => leading words that belong to the field, e.g. "Break comments into"
      *   'suffix'    => trailing words that belong to the field, e.g. "listings at most"

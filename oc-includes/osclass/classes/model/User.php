@@ -180,7 +180,9 @@ class User extends DAO
         }
 
         $user = $this->extendData(Db::stringifyRow($rows[0]), $locale);
-        osc_cache_set($key, $user, OSC_CACHE_TTL);
+        if (\mindstellar\cache\CacheManager::mayStore()) {
+            osc_cache_set($key, $user, OSC_CACHE_TTL);
+        }
 
         return $user;
     }

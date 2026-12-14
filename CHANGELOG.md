@@ -2,6 +2,14 @@
 
 Older releases are archived in [ChangelogHistory.txt](ChangelogHistory.txt).
 
+## Shopclass 7.1.9
+
+A change rolled back by the database is no longer served from a shared cache, and editors show text written in a language that is now off.
+
+### Fixed
+- With a shared object cache, a change rolled back by the database (such as a custom field group) is no longer served from the cache.
+- The page, e-mail template, listing and category editors show text written in a language that is now off, with a button to copy it to the main language (#626).
+
 ## Shopclass 7.1.8
 
 The admin hears about edits held for approval, and e-mail works with a blank SMTP port.

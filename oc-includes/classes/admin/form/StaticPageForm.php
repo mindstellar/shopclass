@@ -72,6 +72,7 @@ final class StaticPageForm
         self::$currentName = '';
         self::$failure     = array();
 
+        $row = array();
         if ($id !== null) {
             $row               = Page::getInstance()->findByPrimaryKey($id);
             self::$indelible   = isset($row['b_indelible']) && $row['b_indelible'] == 1;
@@ -85,6 +86,13 @@ final class StaticPageForm
         $locales = array();
         foreach (\mindstellar\admin\ui\Field::siteLocales() as $locale) {
             $locales[(string)$locale['pk_c_code']] = (string)$locale['s_name'];
+        }
+        // The editor shows these too, so an edit to them is saved. Only when posted: a form
+        // drawn without them must not blank their text.
+        foreach (\mindstellar\admin\ui\Field::offLocales((array)($row['locale'] ?? array()), array('s_title', 's_text')) as $code => $name) {
+            if (Params::existParam($code . '#s_title')) {
+                $locales[$code] = $name;
+            }
         }
 
         osc_admin_form(self::PAGE_ID)

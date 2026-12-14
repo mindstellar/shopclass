@@ -109,7 +109,14 @@ $pageInternalName = $page['s_internal_name'] ?? '';
 if (Session::getInstance()->_getForm('s_internal_name') != '') {
     $pageInternalName = Session::getInstance()->_getForm('s_internal_name');
 }
-foreach (\mindstellar\admin\ui\Field::siteLocales() as $pageLocale) {
+// A language that is off but holds this page's text gets a tab too: the website still shows
+// that text when a visitor's language has none.
+$pageOffLocales = \mindstellar\admin\ui\Field::offLocales((array)($page['locale'] ?? array()), array('s_title', 's_text'));
+$pageEditLocales = \mindstellar\admin\ui\Field::siteLocales();
+foreach ($pageOffLocales as $code => $name) {
+    $pageEditLocales[] = array('pk_c_code' => $code, 's_name' => $name);
+}
+foreach ($pageEditLocales as $pageLocale) {
     $code                = $pageLocale['pk_c_code'];
     $pageLocales[$code]  = $pageLocale['s_name'];
     // Named before the filter runs, because the hook reference is generated from these
@@ -119,6 +126,7 @@ foreach (\mindstellar\admin\ui\Field::siteLocales() as $pageLocale) {
     $pageTitles[$code]   = osc_apply_filter('admin_page_title', $title, $page, $pageLocale);
     $pageBodies[$code]   = osc_apply_filter('admin_page_description', $description, $page, $pageLocale);
 }
+[$pageLocales, $pageNotes] = \mindstellar\admin\ui\Field::offLocaleTabs($pageLocales, $pageOffLocales, array('%s#s_title', '%s#s_text'));
 
 // Editor images go to the media library (unattached, reusable), so the flow works on
 // unsaved pages and the same images are pickable elsewhere.
@@ -185,6 +193,7 @@ osc_current_admin_theme_path('parts/header.php'); ?>
         'layout'         => 'stacked',
         'translate'      => true,
         'locales'        => $pageLocales,
+        'locale_notes'   => $pageNotes,
         'value'          => $pageTitles,
         'error'          => $pageErrors['s_title'] ?? '',
         'class'          => 'osc-editor-title',

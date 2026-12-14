@@ -168,7 +168,8 @@ final class CacheGroup
 
     /**
      * The cached value, or what $load returns, stored for $ttl seconds (OSC_CACHE_TTL when
-     * null). A null from $load (a failed query) is returned but not stored.
+     * null). A null from $load (a failed query) is returned but not stored, and so is a load
+     * inside a transaction on a shared cache, which could still be rolled back.
      *
      * @param string   $group
      * @param string   $key   unique within the group
@@ -194,8 +195,8 @@ final class CacheGroup
         $value = $cache->get($full, $found);
         if (!$found) {
             $value = $load();
-            if ($value === null) {
-                return null;
+            if ($value === null || !CacheManager::mayStore()) {
+                return $value;
             }
             $cache->set($full, $value, $ttl);
         }
