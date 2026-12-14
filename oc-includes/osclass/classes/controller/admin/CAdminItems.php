@@ -936,8 +936,10 @@ class CAdminItems extends AdminSecBaseModel
      */
     private function itemErrors(array $refused, array $data): array
     {
-        $titles = array();
-        foreach (osc_get_locales() as $locale) {
+        $titles  = array();
+        $locales = osc_get_locales();
+        // One language: the validator's own line already says it plainly.
+        foreach (count($locales) > 1 ? $locales : array() as $locale) {
             $code = $locale['pk_c_code'];
             if (trim(\mindstellar\utility\Sanitize::stripTags((string)($data['title'][$code] ?? ''))) !== '') {
                 $titles = array();

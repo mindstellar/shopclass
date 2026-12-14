@@ -71,6 +71,24 @@ final class ListingValidator
     }
 
     /**
+     * Whether per-language messages name the language: only when the site has several
+     * or the listing was sent in several.
+     *
+     * @param array<string,mixed> $aItem
+     */
+    private static function namesLocales(array $aItem): bool
+    {
+        if (count((array) $aItem['title'] + (array) $aItem['description']) > 1) {
+            return true;
+        }
+        try {
+            return count(osc_get_locales()) > 1;
+        } catch (\Throwable) {
+            return true;
+        }
+    }
+
+    /**
      * The length of a title or description as the poster typed it. Params::purifyText()
      * stores "&" as "&amp;" and "<" as "&lt;", so counting the stored text refused a title
      * the form's own maxlength had let through.
@@ -117,19 +135,21 @@ final class ListingValidator
         }
 
         // One title is enough, but a too-long one is refused in every language.
+        $named    = self::namesLocales($aItem);
+        $say      = static fn (string $plain, string $inLocale, $key): string => $named ? sprintf($inLocale, osc_locale_name_of((string) $key)) : $plain;
         $maxTitle = osc_max_characters_per_title();
         $tooLong  = array();
         $tooShort = array();
         $hasTitle = false;
         foreach ($aItem['title'] as $key => $value) {
             if (!self::fitsTitle($value, $maxTitle)) {
-                $tooLong[] = self::entry('/title/' . $key, 'too_long', sprintf(_m('Title too long (%s).'), osc_locale_name_of((string) $key)));
+                $tooLong[] = self::entry('/title/' . $key, 'too_long', $say(_m('Title too long.'), _m('Title too long (%s).'), $key));
             } elseif (osc_validate_text($value)) {
                 $hasTitle = true;
             } elseif (trim((string) $value) === '') {
-                $tooShort[] = self::entry('/title/' . $key, 'required', sprintf(_m('Add a title (%s).'), osc_locale_name_of((string) $key)));
+                $tooShort[] = self::entry('/title/' . $key, 'required', $say(_m('Add a title.'), _m('Add a title (%s).'), $key));
             } else {
-                $tooShort[] = self::entry('/title/' . $key, 'too_short', sprintf(_m('Title too short (%s).'), osc_locale_name_of((string) $key)));
+                $tooShort[] = self::entry('/title/' . $key, 'too_short', $say(_m('Title too short.'), _m('Title too short (%s).'), $key));
             }
         }
         $errors = array_merge($errors, $hasTitle || $tooLong !== array() ? array() : $tooShort, $tooLong);
@@ -143,12 +163,12 @@ final class ListingValidator
                 break;
             }
             if (trim((string) $value) === '') {
-                $descErrors[] = self::entry('/description/' . $key, 'required', sprintf(_m('Add a description (%s).'), osc_locale_name_of((string) $key)));
+                $descErrors[] = self::entry('/description/' . $key, 'required', $say(_m('Add a description.'), _m('Add a description (%s).'), $key));
             } elseif (!osc_validate_text($value, 3)) {
-                $descErrors[] = self::entry('/description/' . $key, 'too_short', sprintf(_m('Description too short (%s).'), osc_locale_name_of((string) $key)));
+                $descErrors[] = self::entry('/description/' . $key, 'too_short', $say(_m('Description too short.'), _m('Description too short (%s).'), $key));
             }
             if (!$fits) {
-                $descErrors[] = self::entry('/description/' . $key, 'too_long', sprintf(_m('Description too long (%s).'), osc_locale_name_of((string) $key)));
+                $descErrors[] = self::entry('/description/' . $key, 'too_long', $say(_m('Description too long.'), _m('Description too long (%s).'), $key));
             }
         }
         $errors = array_merge($errors, $descErrors);
