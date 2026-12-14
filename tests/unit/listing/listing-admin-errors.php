@@ -58,34 +58,10 @@ pin('the form is told the field of each listed line, in order', array('/descript
 pin('beside the lines it lists', array('Description too short (English).', 'City too short.', 'City too short.'), array_values(array_filter($errors, 'is_int', ARRAY_FILTER_USE_KEY)));
 
 harness_section('the listing form names a language only when there are several');
-function osc_max_characters_per_title()
-{
-    return 100;
+foreach (array('title_character_length' => '100', 'description_character_length' => '5000', 'maxSizeKb' => '2048', 'item_photos_min' => '0', 'item_required_location' => 'none') as $name => $value) {
+    osc_set_preference($name, $value);
 }
-function osc_max_characters_per_description()
-{
-    return 5000;
-}
-function osc_max_size_kb()
-{
-    return 2048;
-}
-function osc_item_photos_min(): int
-{
-    return 0;
-}
-function osc_item_price_required(): bool
-{
-    return false;
-}
-function osc_item_required_location(): string
-{
-    return 'none';
-}
-function osc_item_place_from_list(): bool
-{
-    return false;
-}
+osc_reset_preferences();
 $messages = static function (array $locales): array {
     View::getInstance()->_exportVariableToView('locales', $locales);
     $code    = $locales[0]['pk_c_code'];
