@@ -1890,6 +1890,10 @@ msgstr ""
 msgid "Keep the note to 500 characters."
 msgstr ""
 
+#: oc-includes/osclass/gui/billing/guest-order-content.php
+msgid "Keep the order"
+msgstr ""
+
 #: oc-includes/osclass/gui/billing/parts/guest-account-offer.php
 msgid ""
 "Keep this order and your next ones in one place. We e-mail you a link to set "
@@ -5540,6 +5544,10 @@ msgstr ""
 
 #: oc-includes/osclass/gui/account/user-public-profile-content.php
 msgid "Write to %s"
+msgstr ""
+
+#: oc-includes/osclass/gui/billing/guest-order-content.php
+msgid "Yes, cancel the order"
 msgstr ""
 
 #: oc-includes/classes/messaging/MessageTime.php

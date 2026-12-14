@@ -71,6 +71,8 @@ $returnClosed = $returnRule !== null && !$returnRule->allowed() && $returnRule->
 $returnShown  = !in_array($order->newestReturn()?->state, [null, ReturnRequest::WITHDRAWN], true);
 // pay=1 comes from checkout when the gateway draws its own form: Pay now is pressed for the guest.
 $autoPay = Params::getParamString('pay') === '1' && $checkoutHtml === '' && $order->canPayAgain();
+// Cancel takes two presses: the first comes back with cancel=1 and asks to confirm.
+$askCancel = Params::getParamString('cancel') === '1' && $order->buyerMayCancel();
 /** A pay or cancel post from this page: the order, its key and a CSRF token. */
 $post = static function (string $action, string $label, string $class) use ($order, $key, $autoPay): void {
     ?>
@@ -135,7 +137,7 @@ $post = static function (string $action, string $label, string $class) use ($ord
             <p class="oe-addr"><b><?php echo osc_esc_html(_m('How to pay')); ?></b><?php echo nl2br(osc_esc_html($howToPay)); ?></p>
         <?php } ?>
         <?php if ($documents !== [] || $order->canPayAgain() || $order->buyerMayCancel()) { ?>
-            <div class="oe-actions">
+            <div class="oe-actions" id="osc-cancel">
                 <?php if ($order->canPayAgain()) {
                     $post('guest_pay', _m('Pay now'), 'oe-btn');
                 } ?>
@@ -143,9 +145,12 @@ $post = static function (string $action, string $label, string $class) use ($ord
                     <a class="oe-btn oe-secondary" href="<?php echo osc_esc_html(DocumentPage::url($document, $order)); ?>"><?php
                         echo osc_esc_html($document->isCreditNote() ? sprintf(_m('Credit note %s'), $document->number) : _m('Invoice')); ?></a>
                 <?php } ?>
-                <?php if ($order->buyerMayCancel()) {
-                    $post('guest_cancel', _m('Cancel order'), 'oe-btn oe-secondary');
-                } ?>
+                <?php if ($askCancel) {
+                    $post('guest_cancel', _m('Yes, cancel the order'), 'oe-btn oe-secondary'); ?>
+                    <a class="oe-btn oe-secondary" href="<?php echo osc_esc_html(OrderLink::page($order, $key)); ?>"><?php echo osc_esc_html(_m('Keep the order')); ?></a>
+                <?php } elseif ($order->buyerMayCancel()) { ?>
+                    <a class="oe-btn oe-secondary" href="<?php echo osc_esc_html(OrderLink::withQuery(OrderLink::page($order, $key), 'cancel=1') . '#osc-cancel'); ?>"><?php echo osc_esc_html(_m('Cancel order')); ?></a>
+                <?php } ?>
             </div>
         <?php } ?>
     </section>

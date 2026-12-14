@@ -107,7 +107,10 @@ check('with its number, e-mail, line, total and address', str_contains($page['bo
 pin('the three headers are sent', ['private, no-store', 'no-referrer', 'noindex'], [$page['headers']['cache-control'] ?? '', $page['headers']['referrer-policy'] ?? '', $page['headers']['x-robots-tag'] ?? '']);
 pin('no thank-you line without placed=1', false, str_contains($page['body'], 'Thank you, your order is placed.'));
 pin('placed=1 shows it', true, str_contains($open($cod->getId(), $key, '&placed=1')['body'], 'Thank you, your order is placed.'));
-check('a cash on delivery order can be cancelled from it, not paid', str_contains($page['body'], 'value="guest_cancel"') && !str_contains($page['body'], 'value="guest_pay"'));
+check('a cash on delivery order offers Cancel, not Pay now', str_contains($page['body'], '>Cancel order<') && !str_contains($page['body'], 'value="guest_pay"'));
+pin('the first press only asks: no cancel post yet', [false, true], [str_contains($page['body'], 'value="guest_cancel"'), str_contains($page['body'], 'cancel=1#osc-cancel')]);
+$asked = $open($cod->getId(), $key, '&cancel=1')['body'];
+check('cancel=1 asks to confirm, with the post and a way back', str_contains($asked, 'value="guest_cancel"') && str_contains($asked, 'Yes, cancel the order') && str_contains($asked, 'Keep the order'));
 check('and the page has no script', !str_contains($page['body'], '<script'));
 
 harness_section('every refusal is the same 404 page');
@@ -147,7 +150,8 @@ $refused = $site('/index.php?page=billing&action=guest_document&id=' . (int) $do
 pin('another guest order\'s key: the same 404 page', [404, $gone['body']], [$refused['status'], $refused['body']]);
 $paidPage = $open($paid->getId(), OrderLink::key($fresh($paid)));
 check('the order page links the invoice with the key', str_contains($paidPage['body'], 'action=guest_document&amp;id=' . (int) $doc?->id . '&amp;key='));
-check('and offers no cancel for a paid order', !str_contains($paidPage['body'], 'value="guest_cancel"'));
+check('and offers no cancel for a paid order, even with cancel=1', !str_contains($paidPage['body'], '>Cancel order<')
+    && !str_contains($open($paid->getId(), OrderLink::key($fresh($paid)), '&cancel=1')['body'], 'value="guest_cancel"'));
 
 harness_section('cancel');
 $before = $stock();
