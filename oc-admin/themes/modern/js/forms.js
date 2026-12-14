@@ -590,13 +590,16 @@
         return fromHtml(html);
     }
 
-    // Gives row the name, type, pill and sub line of fresh, keeping its own sub line when fresh has none.
+    // Gives row the name, type, pill and sub line of fresh. A built-in row loses its sub line when fresh has none.
     function patchRow(row, fresh) {
         row.classList.toggle('is-off', fresh.classList.contains('is-off'));
         row.querySelector('.fb-name b').textContent = fresh.querySelector('.fb-name b').textContent;
         var sub = fresh.querySelector('.fb-name small');
+        var old = row.querySelector('.fb-name small');
+        if (!sub && old && row.dataset.fbField) {
+            old.remove();
+        }
         if (sub) {
-            var old = row.querySelector('.fb-name small');
             if (old) {
                 old.textContent = sub.textContent;
             } else {

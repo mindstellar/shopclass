@@ -19,6 +19,7 @@ define('OSCLASS_VERSION', '7.1.0');
 
 require_once __DIR__ . '/../../lib/boot.php';
 require_once __DIR__ . '/../../lib/harness.php';
+require_once __DIR__ . '/../../lib/wait-port.php';
 
 use mindstellar\upgrade\Upgrade;
 use mindstellar\upgrade\UpgradePackage;
@@ -70,9 +71,7 @@ $zip->close();
 
 $port = 18000 + random_int(0, 999);
 $server = proc_open([PHP_BINARY, '-S', '127.0.0.1:' . $port, '-t', $serve], [['pipe', 'r'], ['file', '/dev/null', 'w'], ['file', '/dev/null', 'w']], $pipes);
-for ($i = 0; $i < 50 && !@fsockopen('127.0.0.1', $port); $i++) {
-    usleep(100000);
-}
+test_wait_for_port($port);
 
 file_put_contents($site . '/index.php', 'old');
 touch($site . '/index.php', time() - 3600);

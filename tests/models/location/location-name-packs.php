@@ -19,6 +19,7 @@
 require_once __DIR__ . '/../../lib/boot.php';
 require_once __DIR__ . '/../../lib/scratchdb.php';
 require_once __DIR__ . '/../../lib/harness.php';
+require_once __DIR__ . '/../../lib/wait-port.php';
 
 use mindstellar\exception\RefusedException;
 use mindstellar\job\JobQueue;
@@ -375,11 +376,9 @@ file_put_contents($web . '/names/el.json', $index);
 file_put_contents($web . '/manifest.json', json_encode(array('version' => 'x', 'countries' => array(array(
     'code' => 'GR', 'name' => 'Greece', 'files' => array('data' => 'data/GR.ndjson', 'json' => 'json/GR.json'), 'sha256' => array(), 'regions' => 1, 'settlements' => 1,
 )), 'names' => array('el' => array('file' => 'names/el.json', 'sha256' => hash('sha256', $index))))));
-$port   = 20000 + getmypid() % 20000;
+$port   = test_free_port();
 $server = proc_open(array(PHP_BINARY, '-S', "127.0.0.1:$port", '-t', $web), array(array('file', '/dev/null', 'r'), array('file', '/dev/null', 'w'), array('file', '/dev/null', 'w')), $pipes);
-for ($i = 0; $i < 50 && !@fsockopen('127.0.0.1', $port); $i++) {
-    usleep(100000);
-}
+test_wait_for_port($port);
 osc_add_filter('locations_json_url', static fn (): string => "http://127.0.0.1:$port/manifest.json");
 $catalog = new LocationCatalog();
 $catalog->manifest(true);

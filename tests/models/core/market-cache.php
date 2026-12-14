@@ -19,6 +19,7 @@
 require_once __DIR__ . '/../../lib/boot.php';
 require_once __DIR__ . '/../../lib/scratchdb.php';
 require_once __DIR__ . '/../../lib/harness.php';
+require_once __DIR__ . '/../../lib/wait-port.php';
 
 use mindstellar\database\Connection;
 
@@ -51,9 +52,7 @@ $sock = stream_socket_server('tcp://127.0.0.1:0');
 $port = (int) substr((string) stream_socket_get_name($sock, false), strrpos((string) stream_socket_get_name($sock, false), ':') + 1);
 fclose($sock);
 $server = proc_open(array(PHP_BINARY, '-S', '127.0.0.1:' . $port, '-t', $web), array(0 => array('file', '/dev/null', 'r'), 1 => array('file', '/dev/null', 'a'), 2 => array('file', '/dev/null', 'a')), $pipes);
-for ($i = 0; $i < 100 && !@fsockopen('127.0.0.1', $port, $errno, $errstr, 0.1); $i++) {
-    usleep(30000);
-}
+test_wait_for_port($port);
 $base = static fn (): string => 'http://127.0.0.1:' . $port . '/';
 osc_add_filter('market_catalog_primary_base', $base);
 osc_add_filter('market_catalog_mirror_base', $base);

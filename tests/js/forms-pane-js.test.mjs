@@ -188,6 +188,19 @@ try {
     assert.equal(await page.$eval('#fb-pane-title', (h) => h.textContent), 'Remark');
   });
 
+  await test('a built-in save with no rule text clears the one the row showed', async (page) => {
+    await open(page, 'Note');
+    await page.evaluate(() => {
+      document.querySelector('.fb-row[data-fb-field="note"] .fb-name').insertAdjacentHTML('beforeend', '<small>at least 2</small>');
+      document.querySelector('[name="mode"][value="optional"]').click();
+      window.__replies.form_builtin_field_post = { ok: 'Saved', chip: '<li class="fb-row" data-fb-builtin="alpha" data-fb-field="note"><button class="fb-grip"></button><button class="fb-open"><span class="fb-name"><b>Note</b></span><span class="fb-type"></span><span class="osc-status status-new">Optional</span></button></li>' };
+    });
+    await page.click('button[type="submit"]');
+    await page.waitForFunction(() => window.__posts.length === 1);
+    await page.waitForFunction(() => document.querySelector('form.fb-form .fb-save-note').textContent === 'Saved');
+    assert.equal(await page.$eval('.fb-row[data-fb-field="note"] .fb-name', (n) => n.querySelector('small')), null);
+  });
+
   await test('a custom field save posts to field_categories_post and patches every copy of the row', async (page) => {
     await open(page, 'Colour');
     await page.evaluate(() => {
