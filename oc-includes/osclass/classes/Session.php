@@ -388,10 +388,12 @@ class Session
      * @param string $value
      * @param string $type  'error' | 'ok' | …
      * @param bool   $dismissible false for a message that shows no dismiss button
+     * @param string $topic       what the message is about, e.g. 'listing:12'; the page the visitor
+     *                            lands on can then skip a second message about the same thing
      *
      * @return void
      */
-    public function _setMessage($key, $value, $type, bool $dismissible = true)
+    public function _setMessage($key, $value, $type, bool $dismissible = true, string $topic = '')
     {
         // Flash messages live in a request-scoped store (see below), never $_SESSION, so
         // adding one does not start a session. They are carried across the following
@@ -400,7 +402,20 @@ class Session
         if (!$dismissible) {
             $message['dismissible'] = false;
         }
+        if ($topic !== '') {
+            $message['topic'] = $topic;
+        }
         $this->messages[$key][] = $message;
+    }
+
+    /**
+     * Whether a message about $topic is already queued in a bucket.
+     */
+    public function _hasTopic(string $key, string $topic): bool
+    {
+        $queued = $this->messages[$key] ?? array();
+
+        return is_array($queued) && in_array($topic, array_column($queued, 'topic'), true);
     }
 
     /**
@@ -547,10 +562,17 @@ class Session
         }
         [$bucket, $message] = $queue[$next];
         $line = function_exists('__') ? __('…and %d more') : '…and %d more';
-        $kept[$bucket][] = array(
+        $more = array(
             'msg'  => sprintf($line, $left),
             'type' => is_array($message) ? ($message['type'] ?? '') : '',
         );
+        foreach (array_slice($queue, $next) as [, $hidden]) {
+            if (is_array($hidden) && !empty($hidden['topic'])) {
+                $more['topic'] = $hidden['topic'];
+                break;
+            }
+        }
+        $kept[$bucket][] = $more;
 
         return $kept;
     }

@@ -202,4 +202,40 @@ pin('a seller in quota goes to the category page', osc_search_url(['sCategory' =
 check('with the published notice', $flashed($within, 'Your listing has been published'));
 pin('item_post_redirect_url saw it once', 1, $redirects);
 
+harness_section('the listing page after a held post or edit says it once');
+/** Open the listing's page on top of what the last request flashed; every message now queued. */
+$pageOn = static function (int $id): array {
+    $notice = new ReflectionMethod('CWebItem', 'flashStatusNotice');
+    $notice->setAccessible(true);
+    $notice->invoke((new ReflectionClass('TestGateItem'))->newInstanceWithoutConstructor(), Item::getInstance()->findByPrimaryKey($id));
+    $queued = Session::getInstance()->_getMessage('pubMessages');
+    Session::getInstance()->_dropMessage('pubMessages');
+
+    return is_array($queued) ? array_column($queued, 'msg') : [];
+};
+$signIn(seed_user($admin, 'cat', 'cat@example.test'));
+osc_set_preference('moderate_admin_post', '1', 'osclass', 'BOOLEAN');
+osc_set_preference('moderate_admin_edit', '1', 'osclass', 'BOOLEAN');
+osc_reset_preferences();
+$toListing = static fn ($url, $id) => 'https://listing.test/' . $id;
+osc_add_filter('item_post_redirect_url', $toListing);
+$new   = $drive('item_add_post', $fields(['contactEmail' => 'cat@example.test']));
+$newId = (int) $admin->query("SELECT MAX(pk_i_id) FROM {$p}t_item")->fetch_row()[0];
+pin('a held new listing is sent to its own page', 'https://listing.test/' . $newId, $new['redirect']);
+pin('which adds nothing to the held notice', 1, count($pageOn($newId)));
+osc_remove_filter('item_post_redirect_url', $toListing);
+
+$reword = static fn ($text) => str_replace('approves the changes', 'okays the changes', (string) $text);
+osc_add_filter('gettext', $reword);
+$secret = (string) $admin->query("SELECT s_secret FROM {$p}t_item WHERE pk_i_id = $newId")->fetch_row()[0];
+$admin->query("UPDATE {$p}t_item SET b_enabled = 1, b_active = 1 WHERE pk_i_id = $newId");
+$edit = $drive('item_edit_post', $fields(['id' => (string) $newId, 'secret' => $secret, 'title' => ['en_US' => 'Red hatchback, new tyres']]));
+osc_remove_filter('gettext', $reword);
+check('a held edit says it waits, in the translated words', $flashed($edit, 'okays the changes'));
+pin('and its page adds nothing, whatever the wording', 1, count($pageOn($newId)));
+
+$signIn(null, $adm);
+Session::getInstance()->_setMessage('pubMessages', 'Saved', 'ok', true, 'listing:' . $newId);
+check('an admin viewing it still gets the admin note', in_array(_m("The listing hasn't been enabled. Please enable it in order to make it public"), $pageOn($newId), true));
+
 exit(harness_result());

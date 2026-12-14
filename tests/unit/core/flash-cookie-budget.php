@@ -89,6 +89,31 @@ pin('...and the line is the second bucket\'s only entry, in its type', array(arr
 $gap = Session::fitFlashMessages(array('pubMessages' => array($msg('first'), $msg(str_repeat('w', 3000)), $msg('third'), $msg('fourth'))));
 pin('nothing after the first message that does not fit is kept', array($msg('first'), $msg('…and 3 more')), $gap['pubMessages'] ?? null);
 
+harness_section('a message topic');
+
+$session = new Session();
+$session->_setMessage('pubMessages', 'Held', 'ok', true, 'listing:7');
+$session->_setMessage('pubMessages', 'Plain', 'ok');
+pin('is stored on the message', 'listing:7', $session->_getMessage('pubMessages')[0]['topic'] ?? null);
+pin('and left off a message without one', false, isset($session->_getMessage('pubMessages')[1]['topic']));
+check('is found by _hasTopic', $session->_hasTopic('pubMessages', 'listing:7'));
+check('...but not for another subject', !$session->_hasTopic('pubMessages', 'listing:8') && !$session->_hasTopic('adminMessages', 'listing:7'));
+
+$store = new ReflectionMethod(Session::class, 'encodeSignedStore');
+$store->setAccessible(true);
+$read = new ReflectionMethod(Session::class, 'decodeSignedStore');
+$read->setAccessible(true);
+$trip = static fn (array $m): array => $read->invoke($session, 'oc_flash', $store->invoke($session, 'oc_flash', $m, 300));
+pin('survives the signed cookie', 'listing:7', $trip(array('pubMessages' => array(array('msg' => 'Held', 'type' => 'ok', 'topic' => 'listing:7'))))['pubMessages'][0]['topic'] ?? null);
+
+$held = array('msg' => 'Held', 'type' => 'ok', 'topic' => 'listing:7');
+$fit  = Session::fitFlashMessages(array('pubMessages' => array_merge(array($held), array_map(static fn ($i) => $msg(str_repeat('x', 200)), range(1, 40)))));
+pin('survives the budget cut', 'listing:7', $fit['pubMessages'][0]['topic'] ?? null);
+$fit  = Session::fitFlashMessages(array('pubMessages' => array_merge(array_map(static fn ($i) => $msg(str_repeat('x', 200)), range(1, 40)), array($held))));
+pin('the "…and N more" line takes the topic of what it hides', 'listing:7', end($fit['pubMessages'])['topic'] ?? null);
+$fit  = Session::fitFlashMessages(array('pubMessages' => array($held + array('msg' => str_repeat('Long ', 2000)))));
+pin('a single cut message keeps it', 'listing:7', $fit['pubMessages'][0]['topic'] ?? null);
+
 exit(harness_result());
 
 /* file end: ./tests/unit/core/flash-cookie-budget.php */

@@ -110,7 +110,7 @@ $notice = static function (array $item): array {
 $held  = (array) Item::getInstance()->findByPrimaryKey($id);
 $saved = _m('Your listing will be published after an admin approves the changes.');
 Session::getInstance()->_dropMessage('pubMessages');
-osc_add_flash_ok_message($saved);
+Session::getInstance()->_setMessage('pubMessages', $saved, 'ok', true, 'listing:' . $id);
 pin('the save\'s message is the only one', [$saved], $notice($held));
 pin('opened later, the page still says it waits', 1, count($notice($held)));
 

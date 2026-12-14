@@ -263,7 +263,13 @@ class CWebItem extends BaseModel
         if ($saved->needsValidation()) {
             osc_add_flash_ok_message(_m('Check your inbox to validate your listing'));
         } elseif (osc_moderate_admin_post()) {
-            osc_add_flash_ok_message(_m('Your listing will be published after an admin approves it.'));
+            Session::getInstance()->_setMessage(
+                'pubMessages',
+                _m('Your listing will be published after an admin approves it.'),
+                'ok',
+                true,
+                'listing:' . $saved->id()
+            );
         } else {
             osc_add_flash_ok_message(_m('Your listing has been published'));
         }
@@ -379,7 +385,13 @@ class CWebItem extends BaseModel
                     return null;
                 }
                 if (osc_moderate_admin_edit()) {
-                    osc_add_flash_ok_message(self::heldEditLine());
+                    Session::getInstance()->_setMessage(
+                        'pubMessages',
+                        _m('Your listing will be published after an admin approves the changes.'),
+                        'ok',
+                        true,
+                        'listing:' . $id
+                    );
                 } else {
                     osc_add_flash_ok_message(_m("Great! We've just updated your listing"));
                 }
@@ -926,30 +938,12 @@ class CWebItem extends BaseModel
                         ? _m("The listing hasn't been enabled. Please enable it in order to make it public")
                         : _m('The listing is marked as spam. Unmark it in order to make it public')
                 );
-            } elseif (!self::flashQueued(self::heldEditLine())) {
+            } elseif (!Session::getInstance()->_hasTopic('pubMessages', 'listing:' . $item['pk_i_id'])) {
                 osc_add_flash_warning_message(
                     _m('The listing has been blocked or is awaiting moderation from the admin')
                 );
             }
         }
-    }
-
-    /**
-     * What an owner is told when their edit waits for the admin.
-     */
-    private static function heldEditLine(): string
-    {
-        return _m('Your listing will be published after an admin approves the changes.');
-    }
-
-    /**
-     * Whether a message is already waiting to be shown, so the page does not say the same thing twice.
-     */
-    private static function flashQueued(string $message): bool
-    {
-        $queued = Session::getInstance()->_getMessage('pubMessages');
-
-        return is_array($queued) && in_array($message, array_column($queued, 'msg'), true);
     }
 
     /**
