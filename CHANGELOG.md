@@ -73,6 +73,7 @@ Older releases are archived in [ChangelogHistory.txt](ChangelogHistory.txt).
 - Messages, a conversation and API access have their own page titles.
 
 ### Fixed
+- The Language updates link in the admin toolbar opens a note on the Languages screen with an Update button for each language, and a deleted language no longer stays in the count (#627).
 - On a site with one language, listing title and description messages no longer add the language name, such as "(English (United Kingdom))" (#627).
 - Unblocking a seller keeps moderated listings and products awaiting approval hidden.
 - Account and role changes take effect immediately, including during a listing submission.

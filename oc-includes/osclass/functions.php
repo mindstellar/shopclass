@@ -771,7 +771,7 @@ function osc_admin_toolbar_update_counter(string $kind, bool $force = false): vo
     $entries = array(
         'plugins'   => array('update_plugin', __('Plugin updates'), 'bi-plug', '?page=plugins#update-plugins'),
         'themes'    => array('update_theme', __('Theme updates'), 'bi-brush', '?page=appearance'),
-        'languages' => array('update_language', __('Language updates'), 'bi-translate', '?page=languages'),
+        'languages' => array('update_language', __('Language updates'), 'bi-translate', '?page=languages#language-updates'),
     );
     [$id, $label, $icon, $query] = $entries[$kind];
     $total = osc_update_check_count($kind, $force);
