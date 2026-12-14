@@ -57,6 +57,65 @@ $errors = $summary(array('en_US' => ''), array(
 pin('the form is told the field of each listed line, in order', array('/description', '/city', '/city'), View::getInstance()->_get('editorErrorFields'));
 pin('beside the lines it lists', array('Description too short (English).', 'City too short.', 'City too short.'), array_values(array_filter($errors, 'is_int', ARRAY_FILTER_USE_KEY)));
 
+harness_section('the listing form names a language only when there are several');
+function osc_max_characters_per_title()
+{
+    return 100;
+}
+function osc_max_characters_per_description()
+{
+    return 5000;
+}
+function osc_max_size_kb()
+{
+    return 2048;
+}
+function osc_item_photos_min(): int
+{
+    return 0;
+}
+function osc_item_price_required(): bool
+{
+    return false;
+}
+function osc_item_required_location(): string
+{
+    return 'none';
+}
+function osc_item_place_from_list(): bool
+{
+    return false;
+}
+$messages = static function (array $locales): array {
+    View::getInstance()->_exportVariableToView('locales', $locales);
+    $code    = $locales[0]['pk_c_code'];
+    $notices = array();
+    $found   = array();
+    $data    = array(
+        'photos' => array(), 'title' => array($code => ''), 'description' => array($code => ''),
+        'catId' => 0, 'price' => null, 'countryName' => '', 'regionName' => '', 'cityName' => '',
+        'cityArea' => '', 'address' => '', 'contactPhone' => '',
+    );
+    foreach ((new ListingValidator())->common($data, $notices, false) as $error) {
+        if (str_starts_with($error['pointer'], '/title/') || str_starts_with($error['pointer'], '/description/')) {
+            $found[] = $error['message'];
+        }
+    }
+
+    return $found;
+};
+$uk    = array('pk_c_code' => 'en_GB', 's_name' => 'English (United Kingdom)');
+$hindi = array('pk_c_code' => 'hi_IN', 's_name' => 'Hindi (India)');
+pin('one language: no name', array('Add a title.', 'Add a description.'), $messages(array($uk)));
+pin('two languages: each is named', array('Add a title (English (United Kingdom)).', 'Add a description (English (United Kingdom)).'), $messages(array($uk, $hindi)));
+View::getInstance()->_exportVariableToView('locales', array($uk));
+$errors = $summary(array('en_GB' => ''), array(ListingValidator::entry('/title/en_GB', 'required', 'Add a title.')));
+pin('one language: the admin form shows the plain line', array('Add a title.'), array_values($errors));
+View::getInstance()->_exportVariableToView('locales', array(
+    array('pk_c_code' => 'en_US', 's_name' => 'English'),
+    $hindi,
+));
+
 harness_section('locale names');
 pin('a locale is named, not coded', 'Hindi (India)', osc_locale_name_of('hi_IN'));
 pin('an unknown one keeps its code', 'xx_XX', osc_locale_name_of('xx_XX'));

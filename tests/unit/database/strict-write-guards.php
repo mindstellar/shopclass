@@ -607,7 +607,7 @@ $lastTitle = static function () use ($admin, $prefix): string {
 $before = $itemCount();
 pin(
     'a 150-character title is refused by name',
-    "Title too long (English).\n",
+    "Title too long.\n",
     $publish(array('title' => array('en_US' => $longTitle)))
 );
 pin('and no listing was written', $before, $itemCount());
@@ -679,7 +679,7 @@ $editItemAs = static function (array $overrides, bool $isAdmin = false) use ($it
 $rowBefore = $itemRow();
 pin(
     'an over-long title is refused on edit too',
-    "Title too long (English).\n",
+    "Title too long.\n",
     $editItemAs(array('title' => array('en_US' => $longTitle)))
 );
 pin('and the listing is untouched', $rowBefore, $itemRow());
