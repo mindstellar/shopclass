@@ -187,13 +187,7 @@ final class LanguageService
         $mails   = $this->importMails($fetch(osc_get_i18n_repository_url(self::sourceFolder($code, $path) . 'mail.json')));
         $failed  = self::downloadFiles($code, $fetch, $path);
         if ($failed !== null) {
-            $pending = osc_update_check_state('languages');
-            if (($k = array_search($code, $pending['to_update'], true)) !== false) {
-                unset($pending['to_update'][$k]);
-                $pending['to_update'] = array_values($pending['to_update']);
-                $pending['count']     = count($pending['to_update']);
-                osc_update_check_save('languages', $pending);
-            }
+            self::dropPendingUpdate($code);
         }
 
         return array('saved' => true, 'mail' => $mails !== null, 'failed' => $failed, 'kept' => $mails['kept'] ?? array(), 'refused' => null);
@@ -324,6 +318,7 @@ final class LanguageService
             return self::FAILED;
         }
         osc_purge_page_cache('language');
+        self::dropPendingUpdate($code);
 
         return osc_deleteDir(osc_translations_path() . $code) ? self::DELETED : self::DIR_KEPT;
     }
@@ -358,6 +353,20 @@ final class LanguageService
         \Log::getInstance()->insertLog('language', 'save_failed', 0, $code . ': ' . $this->locales->getErrorDesc(), 'admin', 0);
 
         return false;
+    }
+
+    /**
+     * Take a language off the saved pending-update list, so the toolbar count matches the languages screen.
+     */
+    private static function dropPendingUpdate(string $code): void
+    {
+        $pending = osc_update_check_state('languages');
+        if (($k = array_search($code, $pending['to_update'], true)) !== false) {
+            unset($pending['to_update'][$k]);
+            $pending['to_update'] = array_values($pending['to_update']);
+            $pending['count']     = count($pending['to_update']);
+            osc_update_check_save('languages', $pending);
+        }
     }
 
     /**

@@ -2523,6 +2523,10 @@ msgid ""
 "day before."
 msgstr ""
 
+#: oc-includes/osclass/classes/controller/admin/CAdminLanguages.php
+msgid "An update is ready for %s."
+msgstr ""
+
 #: oc-admin/themes/modern/appearance/index.php
 msgid "An update is ready for this theme. "
 msgstr ""
