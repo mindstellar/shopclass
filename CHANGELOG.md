@@ -2,6 +2,13 @@
 
 Older releases are archived in [ChangelogHistory.txt](ChangelogHistory.txt).
 
+## Shopclass 7.1.10
+
+A site with one language no longer names it in listing form messages.
+
+### Fixed
+- On a site with one language, listing title and description messages no longer add the language name, such as "(English (United Kingdom))" (#627).
+
 ## Shopclass 7.1.9
 
 A change rolled back by the database is no longer served from a shared cache, and editors show text written in a language that is now off.
