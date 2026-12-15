@@ -401,12 +401,6 @@ class ItemForm extends Form
             $title = (isset($item) && isset($item['locale'][$locale['pk_c_code']])
                 && isset($item['locale'][$locale['pk_c_code']]['s_title']))
                 ? $item['locale'][$locale['pk_c_code']]['s_title'] : '';
-            if (Session::getInstance()->_getForm('title') != '') {
-                $title_ = Session::getInstance()->_getForm('title');
-                if ($title_[$locale['pk_c_code']] != '') {
-                    $title = $title_[$locale['pk_c_code']];
-                }
-            }
             self::title_input('title', $locale['pk_c_code'], $title);
             echo '</div>';
             echo '<div class="description">';
@@ -414,12 +408,6 @@ class ItemForm extends Form
             $description = (isset($item) && isset($item['locale'][$locale['pk_c_code']])
                 && isset($item['locale'][$locale['pk_c_code']]['s_description']))
                 ? $item['locale'][$locale['pk_c_code']]['s_description'] : '';
-            if (Session::getInstance()->_getForm('description') != '') {
-                $description_ = Session::getInstance()->_getForm('description');
-                if ($description_[$locale['pk_c_code']] != '') {
-                    $description = $description_[$locale['pk_c_code']];
-                }
-            }
             self::description_textarea('description', $locale['pk_c_code'], $description);
             echo '</div>';
             if ($num_locales > 1) {
@@ -442,7 +430,9 @@ class ItemForm extends Form
      */
     public static function title_input($name, $locale = null, $value = '')
     {
-        parent::generic_input_text($name . '[' . self::field_locale($locale) . ']', $value, osc_max_characters_per_title());
+        $locale = self::field_locale($locale);
+        $value  = self::kept_text($name, $locale) ?? $value;
+        parent::generic_input_text($name . '[' . $locale . ']', $value, osc_max_characters_per_title());
 
         return true;
     }
@@ -466,6 +456,22 @@ class ItemForm extends Form
         // being browsed in, so an edit updates the translation it shows instead of
         // copying it into a second one.
         return osc_is_edit_page() ? osc_item_content_locale() : osc_current_user_locale();
+    }
+
+    /**
+     * What a refused save posted for one language of the title or description, so the
+     * poster gets their text back instead of the stored one or an empty box.
+     *
+     * @return string|null null when nothing was kept for that language
+     */
+    private static function kept_text(string $name, string $locale): ?string
+    {
+        $kept = Session::getInstance()->_getForm($name);
+        if (!is_array($kept) || !isset($kept[$locale]) || !is_string($kept[$locale]) || $kept[$locale] === '') {
+            return null;
+        }
+
+        return $kept[$locale];
     }
 
     /**
@@ -498,6 +504,8 @@ class ItemForm extends Form
     public static function description_textarea($name, $locale = null, $value = '')
     {
         $locale              = self::field_locale($locale);
+        $kept                = self::kept_text($name, $locale);
+        $value               = $kept === null ? $value : osc_esc_html($kept);
         $attributes['id']    = self::locale_field_id($name, $locale);
         $options['sanitize'] = null;
         $field               = $name . '[' . $locale . ']';

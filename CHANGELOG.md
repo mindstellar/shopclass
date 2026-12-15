@@ -4,10 +4,13 @@ Older releases are archived in [ChangelogHistory.txt](ChangelogHistory.txt).
 
 ## Shopclass 7.1.11
 
-The language update in the admin toolbar now leads to a working Update button.
+Language updates open a working Update button, a refused listing save keeps what the poster typed, rich-text descriptions lose their extra blank lines, and the admin "Remember me" starts unticked.
 
 ### Fixed
 - The Language updates link in the admin toolbar opens a note on the Languages screen with an Update button for each language, and a deleted language no longer stays in the count (#627).
+- A listing save refused for a too-long description (or any other reason) keeps the title and description the poster typed (#630).
+- A description written in the rich editor no longer shows an extra blank line between paragraphs on the listing page (#630).
+- The admin login page no longer ticks "Remember me" by default (#629).
 
 ## Shopclass 7.1.10
 
