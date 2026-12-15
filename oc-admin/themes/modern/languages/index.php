@@ -53,6 +53,7 @@ $aData          = __get('aLanguages');
 osc_current_admin_theme_path('parts/header.php');
 ?>
 <?php osc_admin_body_open(array('class' => 'relative')); ?>
+    <?php echo __get('sLanguageUpdates'); ?>
     <form id="datatablesForm" action="<?php echo osc_admin_base_url(true); ?>" method="post" data-dialog-open="false">
         <input type="hidden" name="page" value="languages" />
         <?php osc_admin_bulk_actions(array('options' => __get('bulk_options'))); ?>

@@ -2,6 +2,13 @@
 
 Older releases are archived in [ChangelogHistory.txt](ChangelogHistory.txt).
 
+## Shopclass 7.1.11
+
+The language update in the admin toolbar now leads to a working Update button.
+
+### Fixed
+- The Language updates link in the admin toolbar opens a note on the Languages screen with an Update button for each language, and a deleted language no longer stays in the count (#627).
+
 ## Shopclass 7.1.10
 
 A site with one language no longer names it in listing form messages.
