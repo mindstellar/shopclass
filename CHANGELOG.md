@@ -9,6 +9,7 @@ A refused listing save keeps the title and description, and rich-text descriptio
 ### Fixed
 - A listing save refused for a too-long description (or any other reason) keeps the title and description the poster typed (#630).
 - A description written in the rich editor no longer shows an extra blank line between paragraphs on the listing page (#630).
+- The admin login page no longer ticks "Remember me" by default (#629).
 
 ## Shopclass 7.1.10
 

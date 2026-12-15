@@ -51,7 +51,7 @@ if (!defined('ABS_PATH')) {
     <?php } ?>
     <div class="checkbox mb-3">
         <label>
-            <input name="remember" type="checkbox" id="remember" value="1" checked> <?php _e('Remember me'); ?>
+            <input name="remember" type="checkbox" id="remember" value="1"> <?php _e('Remember me'); ?>
         </label>
     </div>
     <div class="mb-3">
