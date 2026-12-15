@@ -220,6 +220,7 @@ $remembered = $valueOf($set, 'oc_admin_login_redirect');
 pin('the login form remembers the referer on the admin path', [200, ['/oc-admin/']], [$code, $paths($set, 'oc_admin_login_redirect')]);
 
 [$code, , $set, $body] = $call('/oc-admin/index.php?page=login');
+check('the admin "Remember me" box starts unticked', preg_match('/<input[^>]*name="remember"[^>]*>/', $body, $box) === 1 && !preg_match('/\\bchecked\\b/', $box[0]), $box[0] ?? '');
 $csrf = [];
 foreach (['CSRFName', 'CSRFToken'] as $field) {
     if (preg_match('/name=[\'"]' . $field . '[\'"] value=[\'"]([^\'"]*)/', $body, $m) === 1) {

@@ -1009,7 +1009,7 @@ class CWebItem extends BaseModel
             }
             if (isset($item['locale'][$k]['s_description'])) {
                 $item['locale'][$k]['s_description'] =
-                    nl2br(osc_apply_filter('item_description', $v['s_description']));
+                    self::descriptionHtml((string) osc_apply_filter('item_description', $v['s_description']));
             }
         }
 
@@ -1173,6 +1173,19 @@ class CWebItem extends BaseModel
     private function listingData(array $data): array
     {
         return ListingInput::withMeta($data);
+    }
+
+    /**
+     * A description with its line breaks shown. Rich editor markup already breaks at its
+     * block tags, so a <br /> next to one would add a blank line.
+     */
+    private static function descriptionHtml(string $text): string
+    {
+        $blocks = '(?:p|div|ul|ol|li|h[1-6]|blockquote|pre|table|thead|tbody|tr|td|th|hr)\b';
+        $html   = nl2br($text);
+        $html   = preg_replace('#<br />(\s*</?' . $blocks . ')#i', '$1', $html) ?? $html;
+
+        return preg_replace('#(</' . $blocks . '[^>]*>\s*|<hr\b[^>]*>\s*)<br />#i', '$1', $html) ?? $html;
     }
 
     /**

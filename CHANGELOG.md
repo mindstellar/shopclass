@@ -73,6 +73,9 @@ Older releases are archived in [ChangelogHistory.txt](ChangelogHistory.txt).
 - Messages, a conversation and API access have their own page titles.
 
 ### Fixed
+- A listing save refused for a too-long description (or any other reason) keeps the title and description the poster typed (#630).
+- A description written in the rich editor no longer shows an extra blank line between paragraphs on the listing page (#630).
+- The admin login page no longer ticks "Remember me" by default (#629).
 - A listing held for approval no longer shows two "waiting for the admin" messages when its page opens after the save, in any language.
 - The Language updates link in the admin toolbar opens a note on the Languages screen with an Update button for each language, and a deleted language no longer stays in the count (#627).
 - On a site with one language, listing title and description messages no longer add the language name, such as "(English (United Kingdom))" (#627).
