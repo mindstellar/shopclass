@@ -94,10 +94,10 @@ check('then "N more not shown"', str_contains($boss, '7 more not shown'), $boss)
 check('the subject counts every row', str_contains(TestMailer::$sent[0]['subject'] ?? '', '57'), TestMailer::$sent[0]['subject'] ?? '');
 check('the link is built from the admin address of the run', str_contains($boss, osc_esc_html(osc_admin_base_url(true) . '?page=items&id=1')), $boss);
 check('row text is escaped', !str_contains($boss, '<script>') && str_contains($boss, '&lt;script&gt;'), $boss);
-check('the waiting counts are there with their link', str_contains($boss, '1 listing waits for approval') && str_contains($boss, 'http://localhost/oc-admin/index.php?page=items&amp;waiting=1'), $boss);
+check('the waiting counts are there with their link', str_contains($boss, '1 new or edited listing waits for approval') && str_contains($boss, 'http://localhost/oc-admin/index.php?page=items&amp;waiting=1'), $boss);
 check('the administrators see the new user', str_contains($boss, 'Newbie'), $boss);
 check('the moderator copy has no user row', !str_contains($mod, 'Newbie') && !str_contains($mod, 'New user'), $mod);
-check('the moderator copy has the listings', str_contains($mod, 'Car number 55') && str_contains($mod, '1 listing waits for approval'), $mod);
+check('the moderator copy has the listings', str_contains($mod, 'Car number 55') && str_contains($mod, '1 new or edited listing waits for approval'), $mod);
 $left = array_column($admin->query("SELECT s_key FROM {$p}t_key_value WHERE s_group = 'review_feed' ORDER BY s_key")->fetch_all(), 0);
 pin('only rows written during the run are left', ['listing.new:500', 'listing.new:55'], $left);
 pin('a row written during the run queues the next summary', 1, $one("SELECT COUNT(*) FROM {$p}t_job_queue WHERE s_type = 'review.summary' AND s_status = 'pending'"));

@@ -74,7 +74,7 @@ ReviewChecks::register($n, new ReviewQueue(), false);
 $got = $rows($n, false);
 $registered = static fn (AdminNotices $n): array => array_keys((new ReflectionProperty($n, 'checks'))->getValue($n));
 pin('the ids', ['review:comment.pending', 'review:conversation.reported', 'review:listing.flagged', 'review:listing.held', 'review:listing.reported', 'review:message.held'], array_keys($got));
-pin('plural text and link: held', ['3 listings wait for approval', '?page=items&waiting=1', 'warning'], $got['review:listing.held']);
+pin('plural text and link: held', ['3 new or edited listings wait for approval', '?page=items&waiting=1', 'warning'], $got['review:listing.held']);
 pin('plural text: flagged', '2 listings hidden by the keyword filter', $got['review:listing.flagged'][0]);
 pin('singular text: reported', '1 reported listing', $got['review:listing.reported'][0]);
 pin('reported link', '?page=items&action=items_reported', $got['review:listing.reported'][1]);
@@ -118,7 +118,7 @@ KeyValue::$calls = 0;
 $n = $service();
 ReviewChecks::register($n, new ReviewQueue(), false);
 $got = $rows($n, false);
-pin('the seeded numbers are shown, not rebuilt ones', '3 listings wait for approval', $got['review:listing.held'][0] ?? '');
+pin('the seeded numbers are shown, not rebuilt ones', '3 new or edited listings wait for approval', $got['review:listing.held'][0] ?? '');
 check('no lock was taken', !isset(KeyValue::$rows['review']['counts:lock']));
 
 unlink($logFile);

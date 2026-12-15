@@ -49,7 +49,7 @@ final readonly class ReviewKind
     ) {
     }
 
-    /** The bell line for $n waiting, such as "3 listings wait for approval". */
+    /** The bell line for $n waiting, such as "3 new or edited listings wait for approval". */
     public function text(int $n): string
     {
         return ($this->text)($n);

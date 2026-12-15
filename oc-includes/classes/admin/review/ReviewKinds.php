@@ -54,7 +54,7 @@ final class ReviewKinds
         $kinds    = [
             new ReviewKind(
                 'listing.held',
-                static fn (int $n): string => sprintf(_n('%d listing waits for approval', '%d listings wait for approval', $n), $n),
+                static fn (int $n): string => sprintf(_n('%d new or edited listing waits for approval', '%d new or edited listings wait for approval', $n), $n),
                 '?page=items&waiting=1',
                 'items',
                 'items_manage',

@@ -83,7 +83,7 @@ A row shows only while its count is above 0. A moderator sees only the kinds who
 
 | Kind | Row text | Links to |
 |---|---|---|
-| `listing.held` | N listings wait for approval | `?page=items&waiting=1` |
+| `listing.held` | N new or edited listings wait for approval | `?page=items&waiting=1` |
 | `listing.flagged` | N listings hidden by the keyword filter | `?page=items&action=items_reported` |
 | `listing.reported` | N reported listings | `?page=items&action=items_reported` |
 | `comment.pending` | N comments wait for review | `?page=comments` |

@@ -57,8 +57,8 @@ osc_remove_filter('moderator_access', $drop);
 
 harness_section('what a kind says');
 $shown = $kinds->shown();
-pin('the bell line is singular for one', '1 listing waits for approval', $shown['listing.held']->text(1));
-pin('and plural for more', '3 listings wait for approval', $shown['listing.held']->text(3));
+pin('the bell line is singular for one', '1 new or edited listing waits for approval', $shown['listing.held']->text(1));
+pin('and plural for more', '3 new or edited listings wait for approval', $shown['listing.held']->text(3));
 pin('held listings open the waiting filter', '?page=items&waiting=1', $shown['listing.held']->link);
 pin('to ship is counted live, not kept', [true, false], [$shown['order.to_ship']->live, $shown['order.return']->live]);
 pin('order kinds are info, listing kinds warnings', [ReviewKind::INFO, ReviewKind::WARNING], [$shown['order.return']->type, $shown['listing.reported']->type]);
