@@ -603,6 +603,36 @@ class CAdminLanguages extends AdminSecBaseModel
     }
 
     /**
+     * The link that installs a language's update from the translation repository.
+     */
+    private static function updateUrl(string $code): string
+    {
+        return osc_admin_base_url(true) . '?page=languages&amp;action=import_locations&amp;language='
+            . osc_esc_html(urlencode($code)) . '&amp;' . osc_csrf_token_url();
+    }
+
+    /**
+     * The note above the languages table naming each installed language with an update, each with
+     * its Update button; empty when there is none. The toolbar's language count links here.
+     *
+     * @param array<int,array<string,mixed>> $locales  t_locale rows
+     * @param mixed                          $toUpdate the saved pending-update list of locale codes
+     */
+    public static function updateNotice(array $locales, $toUpdate): string
+    {
+        $lines = '';
+        foreach ($locales as $locale) {
+            $code = (string) ($locale['pk_c_code'] ?? '');
+            if (is_array($toUpdate) && in_array($code, $toUpdate, true)) {
+                $lines .= '<p>' . sprintf(__('An update is ready for %s.'), osc_esc_html((string) ($locale['s_name'] ?? $code)))
+                    . ' <a class="btn btn-primary btn-sm" href="' . self::updateUrl($code) . '">' . __('Update') . '</a></p>';
+            }
+        }
+
+        return $lines === '' ? '' : \mindstellar\admin\ui\Form::callout('info', $lines, array('html' => true, 'id' => 'language-updates'));
+    }
+
+    /**
      * The languages table.
      */
     private function languages(): void
@@ -622,9 +652,11 @@ class CAdminLanguages extends AdminSecBaseModel
 
         $p_iPage = ListPaging::page();
 
-        $array = self::tablePage(OSCLocale::getInstance()->listAll(), ListPaging::start($p_iPage, $limit), $limit);
+        $locales = OSCLocale::getInstance()->listAll();
+        $array   = self::tablePage($locales, ListPaging::start($p_iPage, $limit), $limit);
         // ----
         $aLanguagesToUpdate = osc_update_check_state('languages')['to_update'];
+        $this->_exportVariableToView('sLanguageUpdates', self::updateNotice($locales, $aLanguagesToUpdate));
         $bLanguagesToUpdate = is_array($aLanguagesToUpdate);
         // ----
         $aData = array();
@@ -635,10 +667,7 @@ class CAdminLanguages extends AdminSecBaseModel
 
             $options   = array();
             if ($bLanguagesToUpdate && in_array($l['pk_c_code'], $aLanguagesToUpdate)) {
-                $options[] = '<a class="strong" href="' . osc_admin_base_url(true)
-                             . '?page=languages&amp;action=import_locations&amp;language=' . $l['pk_c_code']
-                             . '&amp;' . osc_csrf_token_url()
-                             . '">' . __('Update') . '</a>';
+                $options[] = '<a class="strong" href="' . self::updateUrl($l['pk_c_code']) . '">' . __('Update') . '</a>';
             }
             $options[] = '<a href="' . osc_admin_base_url(true) . '?page=languages&amp;action=edit&amp;id='
                          . $l['pk_c_code']
