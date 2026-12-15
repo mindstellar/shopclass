@@ -2,6 +2,14 @@
 
 Older releases are archived in [ChangelogHistory.txt](ChangelogHistory.txt).
 
+## Shopclass 7.1.11
+
+A refused listing save keeps the title and description, and rich-text descriptions no longer show a blank line between paragraphs.
+
+### Fixed
+- A listing save refused for a too-long description (or any other reason) keeps the title and description the poster typed (#630).
+- A description written in the rich editor no longer shows an extra blank line between paragraphs on the listing page (#630).
+
 ## Shopclass 7.1.10
 
 A site with one language no longer names it in listing form messages.
