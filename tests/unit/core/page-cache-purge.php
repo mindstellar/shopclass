@@ -20,9 +20,7 @@ define('WEB_PATH', 'https://shop.example.test/');
 
 require_once __DIR__ . '/../../lib/boot.php';
 require_once __DIR__ . '/../../lib/harness.php';
-
-use Symfony\Component\HttpClient\MockHttpClient;
-use Symfony\Component\HttpClient\Response\MockResponse;
+require_once __DIR__ . '/../../lib/fake-http.php';
 
 $GLOBALS['fired']     = array();
 $GLOBALS['listeners'] = array();
@@ -61,21 +59,13 @@ function purges(): array
     return $GLOBALS['fired'];
 }
 
-/** A mock client that records every request and answers $status. */
-function recorder(array &$requests, int $status): MockHttpClient
+/** A fake client that records every request into $requests and answers $status (0: no answer). */
+function recorder(array &$requests, int $status): FakeHttp
 {
-    return new MockHttpClient(static function (string $method, string $url, array $options) use (&$requests, $status) {
-        $requests[] = array(
-            'method'   => $method,
-            'url'      => $url,
-            'headers'  => $options['headers'] ?? array(),
-            'no_proxy' => $options['no_proxy'] ?? null,
-        );
+    return new FakeHttp(static function (array $request) use (&$requests, $status): int {
+        $requests[] = $request;
 
-        // 0 stands for no answer at all: the connection failed.
-        return $status === 0
-            ? new MockResponse('', array('error' => 'Connection refused'))
-            : new MockResponse('', array('http_code' => $status));
+        return $status;
     });
 }
 
@@ -194,9 +184,9 @@ pin('...a PURGE', 'PURGE', $requests[0]['method'] ?? null);
 pin('...to that URL', 'http://127.0.0.1/index.php', $requests[0]['url'] ?? null);
 check(
     '...with the site host',
-    in_array('Host: shop.example.test', $requests[0]['headers'] ?? array(), true)
+    ($requests[0]['headers']['Host'] ?? null) === 'shop.example.test'
 );
-pin('...never through a proxy', '*', $requests[0]['no_proxy'] ?? null);
+pin('...never through a proxy', true, $requests[0]['options']['no_proxy'] ?? null);
 pin('...and nothing logged on 200', '', (string)file_get_contents($log));
 
 fresh();

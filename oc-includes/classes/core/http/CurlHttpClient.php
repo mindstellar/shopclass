@@ -15,7 +15,7 @@ namespace mindstellar\http;
 use mindstellar\utility\Curl;
 
 /**
- * The real client: HTTPS only, certificates checked, no redirects or cookies, short timeouts,
+ * The real client: HTTPS only (http:// only when a caller sets allow_http for its own server), certificates checked, no redirects or cookies, short timeouts,
  * and an answer cut off past max_bytes.
  */
 final class CurlHttpClient implements HttpClient
@@ -24,7 +24,7 @@ final class CurlHttpClient implements HttpClient
     public const TIMEOUT         = 15;
     public const MAX_BYTES       = 1048576;
 
-    private const METHODS = ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'HEAD'];
+    private const METHODS = ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'HEAD', 'PURGE'];
 
     /** @var \Closure(array<int,mixed>):array{ok:bool,status:int,errno:int} */
     private \Closure $transport;
@@ -108,8 +108,10 @@ final class CurlHttpClient implements HttpClient
         if (!in_array($method, self::METHODS, true)) {
             throw new \InvalidArgumentException('Unsupported HTTP method');
         }
-        if (strtolower((string) parse_url($url, PHP_URL_SCHEME)) !== 'https' || (string) parse_url($url, PHP_URL_HOST) === '') {
-            throw new \InvalidArgumentException('Only https:// URLs can be requested');
+        $allowHttp = ($options['allow_http'] ?? false) === true;
+        $scheme    = strtolower((string) parse_url($url, PHP_URL_SCHEME));
+        if (($scheme !== 'https' && !($allowHttp && $scheme === 'http')) || (string) parse_url($url, PHP_URL_HOST) === '') {
+            throw new \InvalidArgumentException($allowHttp ? 'Only http:// and https:// URLs can be requested' : 'Only https:// URLs can be requested');
         }
 
         $lines = ['Expect:'];
@@ -131,7 +133,7 @@ final class CurlHttpClient implements HttpClient
             CURLOPT_URL               => $url,
             CURLOPT_CUSTOMREQUEST     => $method,
             CURLOPT_HTTPHEADER        => $lines,
-            CURLOPT_PROTOCOLS         => CURLPROTO_HTTPS,
+            CURLOPT_PROTOCOLS         => $allowHttp ? CURLPROTO_HTTP | CURLPROTO_HTTPS : CURLPROTO_HTTPS,
             CURLOPT_REDIR_PROTOCOLS   => CURLPROTO_HTTPS,
             CURLOPT_FOLLOWLOCATION    => false,
             CURLOPT_MAXREDIRS         => 0,
@@ -174,6 +176,11 @@ final class CurlHttpClient implements HttpClient
             }
             $curl[CURLOPT_RESOLVE] = [$entry];
             // A proxy from the environment would resolve the host itself and skip the pin.
+            $curl[CURLOPT_PROXY]   = '';
+            $curl[CURLOPT_NOPROXY] = '*';
+        }
+        // For a local or private address: never through a proxy from the environment.
+        if (($options['no_proxy'] ?? false) === true) {
             $curl[CURLOPT_PROXY]   = '';
             $curl[CURLOPT_NOPROXY] = '*';
         }

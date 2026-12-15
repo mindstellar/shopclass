@@ -18,9 +18,9 @@ namespace mindstellar\http;
 interface HttpClient
 {
     /**
-     * @param string               $method  GET, POST, PUT, PATCH, DELETE or HEAD
+     * @param string               $method  GET, POST, PUT, PATCH, DELETE, HEAD or PURGE
      * @param array<string,string> $headers name => value
-     * @param array<string,mixed>  $options connect_timeout and timeout in seconds, max_bytes for the answer
+     * @param array<string,mixed>  $options connect_timeout and timeout in seconds, max_bytes for the answer, allow_http to permit http:// URLs, no_proxy to skip any proxy
      *
      * @return array{status:int,headers:array<string,string>,body:string} header names lower-cased
      * @throws HttpException when no answer came back, or it was larger than max_bytes

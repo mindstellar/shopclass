@@ -24,13 +24,12 @@ define('ABS_PATH', dirname(__DIR__, 3) . '/');
 
 require_once ABS_PATH . 'oc-includes/vendor/autoload.php';
 require_once __DIR__ . '/../../lib/harness.php';
+require_once __DIR__ . '/../../lib/fake-http.php';
 
 use mindstellar\live\LiveChannel;
 use mindstellar\live\LiveStatus;
 use mindstellar\live\NchanPublisher;
 use mindstellar\live\NullPublisher;
-use Symfony\Component\HttpClient\MockHttpClient;
-use Symfony\Component\HttpClient\Response\MockResponse;
 
 /** A status that records calls instead of writing the table. */
 final class LpStatus extends LiveStatus
@@ -77,41 +76,36 @@ pin('no subscribe URL', null, $null->subscribeUrl('user-7'));
 pin('mode is off', 'off', $null->mode());
 
 harness_section('NchanPublisher request');
-$seen   = [];
-$client = new MockHttpClient(static function (string $method, string $url, array $options) use (&$seen): MockResponse {
-    $seen[] = ['method' => $method, 'url' => $url, 'body' => $options['body'] ?? null, 'headers' => $options['headers'] ?? []];
-
-    return new MockResponse('', ['http_code' => 202]);
-});
+$client = new FakeHttp(202);
 $status = new LpStatus();
 $pub    = new NchanPublisher('http://127.0.0.1:8090/live/pub/', '/live/sub/', $status, $client);
 $note   = ['kind' => 'sent', 'conversation' => 7, 'message' => 12];
 pin('a 2xx answer is a success', true, $pub->publish('user-7', $note));
+$seen = $client->requests;
 pin('one POST to the channel', ['POST', 'http://127.0.0.1:8090/live/pub/user-7'], [$seen[0]['method'] ?? '', $seen[0]['url'] ?? '']);
 pin('the whole body is the note, nothing else', '{"kind":"sent","conversation":7,"message":12}', $seen[0]['body'] ?? '');
-pin('sent as JSON', true, in_array('Content-Type: application/json', $seen[0]['headers'] ?? [], true));
+pin('sent as JSON', 'application/json', $seen[0]['headers']['Content-Type'] ?? null);
+pin('never through a proxy', true, $seen[0]['options']['no_proxy'] ?? null);
 pin('status told ok', ['ok'], $status->calls);
 pin('mode is nchan', 'nchan', $pub->mode());
 pin('subscribe URL', '/live/sub/user-7', $pub->subscribeUrl('user-7'));
 
 harness_section('bad channels');
-$seen = [];
+$client->requests = [];
 foreach (['user-', 'user-7/../x', 'conv-7', 'user-7 ', "user-7\n", '../user-7', ''] as $bad) {
     pin('refused: ' . json_encode($bad), [false, null], [$pub->publish($bad, $note), $pub->subscribeUrl($bad)]);
 }
-pin('and no request was made', [], $seen);
+pin('and no request was made', [], $client->requests);
 
 harness_section('failures');
 $status = new LpStatus();
-$pub    = new NchanPublisher('http://127.0.0.1:8090/live/pub', '/live/sub', $status, new MockHttpClient(new MockResponse('', ['http_code' => 500])));
+$pub    = new NchanPublisher('http://127.0.0.1:8090/live/pub', '/live/sub', $status, new FakeHttp(500));
 pin('a 500 is false', false, $pub->publish('user-7', $note));
 pin('and recorded as failed', ['failed'], $status->calls);
 pin('a trailing slash is optional', '/live/sub/user-7', $pub->subscribeUrl('user-7'));
 
 $status = new LpStatus();
-$pub    = new NchanPublisher('http://127.0.0.1:8090/live/pub/', '/live/sub/', $status, new MockHttpClient(static function (): MockResponse {
-    throw new \RuntimeException('boom');
-}));
+$pub    = new NchanPublisher('http://127.0.0.1:8090/live/pub/', '/live/sub/', $status, new FakeHttp(0));
 pin('a throwing client is false, not an exception', false, $pub->publish('user-7', $note));
 pin('and recorded as failed', ['failed'], $status->calls);
 

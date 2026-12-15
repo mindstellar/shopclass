@@ -10,8 +10,8 @@
 
 namespace mindstellar\cache;
 
-use Symfony\Component\HttpClient\HttpClient;
-use Symfony\Contracts\HttpClient\HttpClientInterface;
+use mindstellar\http\CurlHttpClient;
+use mindstellar\http\HttpClient;
 
 /**
  * Clears a local nginx page cache with one PURGE request, as the Docker image's
@@ -19,10 +19,9 @@ use Symfony\Contracts\HttpClient\HttpClientInterface;
  */
 final class PagePurge
 {
-    /** @var HttpClientInterface|null */
-    private $http;
+    private ?HttpClient $http;
 
-    public function __construct(?HttpClientInterface $http = null)
+    public function __construct(?HttpClient $http = null)
     {
         $this->http = $http;
     }
@@ -40,14 +39,10 @@ final class PagePurge
     public function purge(string $url, string $host): bool
     {
         // Never through a proxy: the purge address is on this machine.
-        $options = array('timeout' => 2, 'max_duration' => 2, 'max_redirects' => 0, 'no_proxy' => '*');
-        if ($host !== '') {
-            $options['headers'] = array('Host' => $host);
-        }
+        $options = array('timeout' => 2, 'allow_http' => true, 'no_proxy' => true, 'max_bytes' => 65536);
+        $headers = $host !== '' ? array('Host' => $host) : array();
         try {
-            $response = ($this->http ?? HttpClient::create())->request('PURGE', $url, $options);
-            $status   = $response->getStatusCode();
-            unset($response);
+            $status = ($this->http ??= new CurlHttpClient())->send('PURGE', $url, $headers, null, $options)['status'];
         } catch (\Throwable $e) {
             error_log('Page cache purge to ' . $url . ' failed: ' . $e->getMessage());
 

@@ -28,6 +28,7 @@ define('DB_TABLE_PREFIX', 'sc_');
 require_once __DIR__ . '/../../lib/boot.php';
 require_once __DIR__ . '/../../lib/harness.php';
 require_once __DIR__ . '/../../lib/fake-s3.php';
+require_once __DIR__ . '/../../lib/fake-http.php';
 
 use mindstellar\backup\BackupBucket;
 use mindstellar\backup\BackupJobs;
@@ -38,8 +39,6 @@ use mindstellar\database\Connection;
 use mindstellar\database\DbException;
 use mindstellar\job\Job;
 use mindstellar\storage\S3Storage;
-use Symfony\Component\HttpClient\MockHttpClient;
-use Symfony\Component\HttpClient\Response\MockResponse;
 
 /** Records what would run, and fails on the statements it is told to. */
 final class FakeConnection extends Connection
@@ -335,10 +334,10 @@ harness_section('A backup to the bucket');
 $s3      = new FakeS3Client();
 $anon    = array();
 $anonAns = 403;
-$http    = new MockHttpClient(static function (string $method, string $url) use (&$anon, &$anonAns): MockResponse {
-    $anon[] = $method . ' ' . $url;
+$http    = new FakeHttp(static function (array $request) use (&$anon, &$anonAns): int {
+    $anon[] = $request['method'] . ' ' . $request['url'];
 
-    return new MockResponse('', array('http_code' => $anonAns));
+    return $anonAns;
 });
 $bucket  = new S3Storage(array('endpoint' => 'https://s3.example', 'bucket' => 'shop-backups', 'access_key' => 'k', 'secret_key' => 's', 'client' => $s3, 'http' => $http));
 osc_set_preference('storage_s3_bucket', 'shop-backups');

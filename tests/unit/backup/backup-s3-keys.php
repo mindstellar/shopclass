@@ -26,15 +26,13 @@ error_reporting(E_ALL & ~E_DEPRECATED);
 require_once __DIR__ . '/../../lib/boot.php';
 require_once __DIR__ . '/../../lib/harness.php';
 require_once __DIR__ . '/../../lib/fake-s3.php';
+require_once __DIR__ . '/../../lib/fake-http.php';
 
 use AsyncAws\S3\S3Client;
 use mindstellar\backup\BackupBucket;
 use mindstellar\backup\BackupStore;
 use mindstellar\database\Connection;
 use mindstellar\storage\S3Storage;
-use Symfony\Component\HttpClient\Exception\TimeoutException;
-use Symfony\Component\HttpClient\MockHttpClient;
-use Symfony\Component\HttpClient\Response\MockResponse;
 
 BackupBucket::useBase('https://www.example.com/');
 $ownFolder = 'www.example.com-2a0b0c8e';
@@ -306,10 +304,10 @@ harness_section('An upload readable without signing is flagged');
 
 $heads = array();
 $open  = 200;
-$http  = new MockHttpClient(static function (string $method, string $url, array $options) use (&$heads, &$open): MockResponse {
-    $heads[] = array('method' => $method, 'url' => $url, 'headers' => implode("\n", (array) ($options['headers'] ?? array())), 'timeout' => $options['max_duration'] ?? null);
+$http  = new FakeHttp(static function (array $request) use (&$heads, &$open): int {
+    $heads[] = array('method' => $request['method'], 'url' => $request['url'], 'headers' => implode("\n", array_keys($request['headers'])), 'timeout' => $request['options']['timeout'] ?? null);
 
-    return new MockResponse('', array('http_code' => $open));
+    return $open;
 });
 $vhost = new S3Storage(array('endpoint' => 'https://s3.example', 'bucket' => 'shop-backups', 'client' => $client, 'http' => $http));
 pin('an object that answers 200 unsigned is public', true, $vhost->publiclyReadable('backups/www.example.com/a.zip'));
@@ -339,9 +337,7 @@ osc_set_preference('storage_s3_bucket', 'shop-backups');
 $open = 403;
 pin('a later private answer clears the flag', false, BackupBucket::checkPublic($vhost, 'k.zip'));
 pin('...so the page does not warn', false, BackupBucket::flaggedPublic());
-$http2 = new MockHttpClient(static function (): MockResponse {
-    throw new TimeoutException('Idle timeout reached');
-});
+$http2 = new FakeHttp(0);
 pin('a check that times out counts as private', false, (new S3Storage(array('endpoint' => 'https://s3.example', 'bucket' => 'b', 'client' => $client, 'http' => $http2)))->publiclyReadable('k'));
 pin('an adapter without the check is never flagged', false, BackupBucket::checkPublic(new stdClass(), 'k'));
 

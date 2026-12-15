@@ -30,6 +30,7 @@ if (api_admin_isolated(__FILE__)) {
 }
 require_once __DIR__ . '/../../lib/stops-at-redirect.php';
 require_once __DIR__ . '/../../lib/fake-s3.php';
+require_once __DIR__ . '/../../lib/fake-http.php';
 require_once __DIR__ . '/../../lib/builtin-server.php';
 
 use mindstellar\backup\BackupBucket;
@@ -220,7 +221,7 @@ check('with the switch off again the page offers Restore', str_contains($page, '
 harness_section('Bucket backups');
 
 $s3     = new FakeS3Client();
-$http   = new Symfony\Component\HttpClient\MockHttpClient(static fn () => new Symfony\Component\HttpClient\Response\MockResponse('', array('http_code' => 403)));
+$http   = new FakeHttp(403);
 $bucket = new S3Storage(array('endpoint' => 'https://s3.example', 'bucket' => 'shop-backups', 'access_key' => 'k', 'secret_key' => 's', 'client' => $s3, 'http' => $http));
 osc_set_preference('storage_s3_bucket', 'shop-backups');
 BackupBucket::useBase('https://shop.example/');

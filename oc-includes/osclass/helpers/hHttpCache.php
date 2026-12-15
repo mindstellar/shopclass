@@ -354,7 +354,7 @@ function osc_page_cache_purge_url(): string
  * reasons, then, when OSC_PAGE_CACHE_PURGE_URL is set (the Docker image), clear nginx's
  * own cache there. Runs at shutdown, after the response has gone; never throws.
  *
- * @param \Symfony\Contracts\HttpClient\HttpClientInterface|null $http for tests
+ * @param \mindstellar\http\HttpClient|null $http for tests
  *
  * @return void
  */

@@ -26,13 +26,12 @@ $scratch = scratchdb_name('osc_cli_backup_' . getmypid());
 $admin   = scratchdb_session($scratch);
 
 require_once __DIR__ . '/../../lib/fake-s3.php';
+require_once __DIR__ . '/../../lib/fake-http.php';
 
 use mindstellar\backup\BackupBucket;
 use mindstellar\backup\BackupStore;
 use mindstellar\cli\BackupCommands;
 use mindstellar\storage\S3Storage;
-use Symfony\Component\HttpClient\MockHttpClient;
-use Symfony\Component\HttpClient\Response\MockResponse;
 
 const TEST_ACCESS_KEY = 'AKIACLITESTKEY0001';
 const TEST_SECRET_KEY = 'cli-test-secret-9f8e7d6c';
@@ -243,7 +242,7 @@ $bucket = new S3Storage(array(
     'access_key' => TEST_ACCESS_KEY,
     'secret_key' => TEST_SECRET_KEY,
     'client'     => $client,
-    'http'       => new MockHttpClient(new MockResponse('', array('http_code' => 403))),
+    'http'       => new FakeHttp(403),
 ));
 BackupBucket::use($bucket);
 BackupBucket::useBase('');

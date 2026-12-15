@@ -21,6 +21,7 @@
 require_once __DIR__ . '/../../lib/boot.php';
 require_once __DIR__ . '/../../lib/harness.php';
 require_once __DIR__ . '/../../lib/api-admin-kit.php';
+require_once __DIR__ . '/../../lib/fake-http.php';
 
 if (api_admin_isolated(__FILE__)) {
     return;
@@ -39,8 +40,6 @@ use mindstellar\messaging\MessagingService;
 use mindstellar\model\KeyValue;
 use mindstellar\moderation\MessageModeration;
 use mindstellar\utility\Clock;
-use Symfony\Component\HttpClient\MockHttpClient;
-use Symfony\Component\HttpClient\Response\MockResponse;
 
 $admin = api_admin_boot('osc_models_messaging_live');
 $p = DB_TABLE_PREFIX;
@@ -232,8 +231,8 @@ $old = ini_set('error_log', $log);
 $kv  = new KeyValue();
 $kv->delete(LiveStatus::GROUP, LiveStatus::KEY);
 $status = new LiveStatus($kv, new MlClock());
-$bad    = new NchanPublisher('http://x/live/pub/', '/live/sub/', $status, new MockHttpClient(static fn () => new MockResponse('', ['http_code' => 500])));
-$good   = new NchanPublisher('http://x/live/pub/', '/live/sub/', $status, new MockHttpClient(static fn () => new MockResponse('', ['http_code' => 200])));
+$bad    = new NchanPublisher('http://x/live/pub/', '/live/sub/', $status, new FakeHttp(500));
+$good   = new NchanPublisher('http://x/live/pub/', '/live/sub/', $status, new FakeHttp(200));
 $lines  = static fn (): int => count(array_filter(explode("\n", (string) file_get_contents($log)), static fn ($l) => $l !== ''));
 pin('nothing published yet', null, $status->last());
 $bad->publish('user-1', ['kind' => 'read', 'conversation' => 1]);

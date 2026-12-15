@@ -12,8 +12,8 @@ declare(strict_types=1);
 
 namespace mindstellar\live;
 
-use Symfony\Component\HttpClient\HttpClient;
-use Symfony\Contracts\HttpClient\HttpClientInterface;
+use mindstellar\http\CurlHttpClient;
+use mindstellar\http\HttpClient;
 
 /**
  * Publishes to nchan's loopback publisher with one short POST. A slow or dead server costs the
@@ -24,7 +24,7 @@ final class NchanPublisher implements LivePublisher
     private string $publishUrl;
     private string $subscribeUrl;
 
-    public function __construct(string $publishUrl, string $subscribeUrl, private LiveStatus $status, private ?HttpClientInterface $http = null)
+    public function __construct(string $publishUrl, string $subscribeUrl, private LiveStatus $status, private ?HttpClient $http = null)
     {
         $this->publishUrl   = rtrim($publishUrl, '/') . '/';
         $this->subscribeUrl = rtrim($subscribeUrl, '/') . '/';
@@ -36,16 +36,13 @@ final class NchanPublisher implements LivePublisher
             return false;
         }
         try {
-            $response = ($this->http ??= HttpClient::create())->request('POST', $this->publishUrl . $channel, [
-                'headers'       => ['Content-Type' => 'application/json'],
-                'body'          => json_encode($note, JSON_THROW_ON_ERROR),
-                'timeout'       => 1,
-                'max_duration'  => 1,
-                'max_redirects' => 0,
-                'no_proxy'      => '*',
-            ]);
-            $code = $response->getStatusCode();
-            unset($response);
+            $code = ($this->http ??= new CurlHttpClient())->send(
+                'POST',
+                $this->publishUrl . $channel,
+                ['Content-Type' => 'application/json'],
+                json_encode($note, JSON_THROW_ON_ERROR),
+                ['timeout' => 1, 'connect_timeout' => 1, 'allow_http' => true, 'no_proxy' => true, 'max_bytes' => 65536]
+            )['status'];
         } catch (\Throwable $e) {
             $this->status->failed($e->getMessage());
 

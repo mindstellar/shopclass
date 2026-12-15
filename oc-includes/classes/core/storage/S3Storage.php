@@ -15,7 +15,9 @@ use AsyncAws\S3\Exception\NoSuchKeyException;
 use AsyncAws\S3\Input\GetObjectRequest;
 use AsyncAws\S3\S3Client;
 use DateTimeImmutable;
-use Symfony\Component\HttpClient\HttpClient;
+use mindstellar\http\CurlHttpClient;
+use mindstellar\http\HttpClient;
+use Symfony\Component\HttpClient\HttpClient as SymfonyHttpClient;
 use Symfony\Contracts\HttpClient\Exception\TimeoutExceptionInterface;
 use Throwable;
 
@@ -61,8 +63,8 @@ class S3Storage implements StorageAdapter
     /** Whether the client was handed in, so a copy keeps it. */
     private bool $injected = false;
 
-    /** @var object|null an HttpClientInterface for the unsigned check, for tests */
-    private ?object $http = null;
+    /** @var HttpClient|null a core HttpClient for the unsigned check, for tests */
+    private ?HttpClient $http = null;
 
     /** Seconds a request may take; 0 leaves the client's own limits. */
     private float $timeout = 0.0;
@@ -82,7 +84,7 @@ class S3Storage implements StorageAdapter
      *     signed_urls?: bool,
      *     signed_ttl?: int (clamped to 60..604800 seconds),
      *     client?: object (a ready client, for tests),
-     *     http?: object (an HttpClientInterface for unsigned requests, for tests)
+     *     http?: HttpClient (a core HttpClient for unsigned requests, for tests)
      */
     public function __construct(array $config)
     {
@@ -97,7 +99,7 @@ class S3Storage implements StorageAdapter
         $this->signedTtl = max(60, min(604800, (int) ($config['signed_ttl'] ?? 900)));
         $this->client = isset($config['client']) && is_object($config['client']) ? $config['client'] : null;
         $this->injected = $this->client !== null;
-        $this->http = isset($config['http']) && is_object($config['http']) ? $config['http'] : null;
+        $this->http = ($config['http'] ?? null) instanceof HttpClient ? $config['http'] : null;
     }
 
     /**
@@ -353,12 +355,12 @@ class S3Storage implements StorageAdapter
     public function publiclyReadable(string $key, float $timeout = 3.0): bool
     {
         try {
-            $http = $this->http ?? HttpClient::create();
-            $status = $http->request('HEAD', $this->endpointUrl($key), array(
+            $status = ($this->http ?? new CurlHttpClient())->send('HEAD', $this->endpointUrl($key), array(), null, array(
                 'timeout' => $timeout,
-                'max_duration' => $timeout,
-                'max_redirects' => 0,
-            ))->getStatusCode();
+                'connect_timeout' => $timeout,
+                'allow_http' => true,
+                'max_bytes' => 65536,
+            ))['status'];
 
             return $status >= 200 && $status < 300;
         } catch (Throwable $e) {
@@ -794,7 +796,7 @@ class S3Storage implements StorageAdapter
     {
         if ($this->client === null) {
             $http = $this->timeout > 0
-                ? HttpClient::create(['timeout' => $this->timeout, 'max_duration' => $this->timeout])
+                ? SymfonyHttpClient::create(['timeout' => $this->timeout, 'max_duration' => $this->timeout])
                 : null;
             // @phpstan-ignore argument.type (the client takes a bool for pathStyleEndpoint)
             $this->client = new S3Client([

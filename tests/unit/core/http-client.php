@@ -55,6 +55,11 @@ pin('a caller user agent is kept, not doubled', 1, count(preg_grep('/^user-agent
 pin('HEAD asks for no body', true, CurlHttpClient::options('HEAD', 'https://example.com/', [], null, [], $buffer)[CURLOPT_NOBODY]);
 
 pin('http:// is refused', 'refused', $refused(fn () => CurlHttpClient::options('GET', 'http://example.com/', [], null, [], $buffer)));
+$local = CurlHttpClient::options('PURGE', 'http://127.0.0.1/x', [], null, ['allow_http' => true, 'no_proxy' => true], $buffer);
+pin('PURGE over http works when allow_http is set', 'PURGE', $local[CURLOPT_CUSTOMREQUEST]);
+pin('...allowing http and https', CURLPROTO_HTTP | CURLPROTO_HTTPS, $local[CURLOPT_PROTOCOLS]);
+pin('...and no_proxy skips any proxy', '*', $local[CURLOPT_NOPROXY]);
+pin('allow_http still refuses file://', 'refused', $refused(fn () => CurlHttpClient::options('GET', 'file:///etc/passwd', [], null, ['allow_http' => true], $buffer)));
 pin('file:// is refused', 'refused', $refused(fn () => CurlHttpClient::options('GET', 'file:///etc/passwd', [], null, [], $buffer)));
 pin('a URL with no host is refused', 'refused', $refused(fn () => CurlHttpClient::options('GET', 'https:///x', [], null, [], $buffer)));
 pin('an unknown method is refused', 'refused', $refused(fn () => CurlHttpClient::options('TRACE', 'https://example.com/', [], null, [], $buffer)));
