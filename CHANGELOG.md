@@ -2,6 +2,10 @@
 
 Older releases are archived in [ChangelogHistory.txt](ChangelogHistory.txt).
 
+## Shopclass 7.3.0
+
+Shopclass 7.3 is in development.
+
 ## Shopclass 7.2.0.beta1
 
 **Shopclass 7.2 puts everything that waits for you in one place.** Needs your review gathers listings, comments, messages, reports, returns and role requests; shops gain guest checkout and returns; plugins can add user roles such as teacher; and the listing form is set up under Forms.
