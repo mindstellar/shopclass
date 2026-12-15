@@ -52,15 +52,13 @@ Older releases are archived in [ChangelogHistory.txt](ChangelogHistory.txt).
 
 ### Fixed
 - A listing held for approval no longer shows two "waiting for the admin" messages after the save, in any language.
-- Unblocking a seller keeps listings and products awaiting approval hidden.
+- Unblocking a seller no longer puts back online the listings you had switched off yourself.
 - Listings posted in the same second no longer show twice or go missing between search pages sorted by date.
 - "Only accept places from the list" no longer refuses a typed place when the site has no places to pick.
 - A place name with HTML in it shows as text on the admin listings page.
 - On LiteSpeed, clearing the page cache after a change no longer delays the page.
 - Stripe and Razorpay with an empty currency list are offered in a shop whose currency is not USD.
 - Plugins → Disable says when a plugin was off already instead of counting it.
-- Command-line runs no longer log "parent menu does not exist" for theme or plugin admin pages.
-- An empty flash message no longer prints "Array", and an empty end of a custom-field range adds no URL segment.
 - Every fix from 7.1.1 to 7.1.11 is included.
 
 ### For developers
@@ -72,7 +70,7 @@ Older releases are archived in [ChangelogHistory.txt](ChangelogHistory.txt).
 - Themes print the post form with `osc_item_form_fields()`. See [Theme head](https://mindstellar.com/docs/developers/theme-head/).
 - `ListingInput::withPrivatePhotos()` counts photos a plugin keeps outside the listing. See [Importing listings](https://mindstellar.com/docs/developers/importing-listings/).
 - REST API: guest orders, returns, `GET /forms/listing`, offered currencies and category covers. See the [API changelog](https://mindstellar.com/docs/developers/api/changelog/).
-- New helper `osc_category_picture_url()`; the theme catalogue carries `parent_theme`; the `review.summary` job sends the hourly admin summary.
+- New helper `osc_category_picture_url()`; the `review.summary` job sends the hourly admin summary.
 - Translators: about 380 new strings in core.pot and 150 in messages.pot.
 
 ## Shopclass 7.1.7
