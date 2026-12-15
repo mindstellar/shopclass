@@ -24,7 +24,7 @@ final class HookBridge
     /** @var array<string,class-string<Bridged>> hook name => the event class that owns it */
     private array $owners = [];
 
-    /** @var array<string,true> every name any bridge owns, so Plugins can skip the container for the rest */
+    /** @var array<string,class-string<Bridged>> Only the keys matter here. Each bridge checks its own owners. */
     private static array $claimed = [];
 
     /** @var array<string,array<int,array<int,mixed>>> hook name => priority => callbacks added before start-up and not added to the dispatcher yet */
@@ -66,14 +66,18 @@ final class HookBridge
      */
     public function claim(array $map): void
     {
-        foreach ($map as $name => $eventClass) {
-            $owner = $this->owners[$name] ?? null;
-            if ($owner !== null && $owner !== $eventClass) {
-                throw new \LogicException(sprintf('The hook "%s" is already owned by %s.', $name, $owner));
+        if ($this->owners === []) {
+            $this->owners = $map;
+        } else {
+            foreach ($map as $name => $eventClass) {
+                $owner = $this->owners[$name] ?? null;
+                if ($owner !== null && $owner !== $eventClass) {
+                    throw new \LogicException(sprintf('The hook "%s" is already owned by %s.', $name, $owner));
+                }
             }
+            $this->owners += $map;
         }
-        $this->owners += $map;
-        self::$claimed += array_fill_keys(array_keys($map), true);
+        self::$claimed += $map;
         if ($this === self::active()) {
             $active = (array) \Plugins::getActive();
             foreach ($map as $name => $unused) {
@@ -136,7 +140,7 @@ final class HookBridge
         }
         foreach ($eventClass::legacyNames() as $name) {
             $this->owners[$name]  = $eventClass;
-            self::$claimed[$name] = true;
+            self::$claimed[$name] = $eventClass;
             if ($this === self::active()) {
                 foreach (\Plugins::detach($name) as $priority => $callbacks) {
                     foreach ($callbacks as $fn) {

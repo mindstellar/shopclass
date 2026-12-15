@@ -405,25 +405,19 @@ class Plugins
 
             return;
         }
-        $found_plugin = false;
-        if (isset(self::$hooks[$hook])) {
+        if (!isset(self::$hooks[$hook])) {
+            self::$hooks[$hook] = [$priority => [$function]];
+        } else {
             foreach (self::$hooks[$hook] as $bucket) {
-                foreach ($bucket as $fxName) {
-                    if ($fxName === $function) {
-                        $found_plugin = true;
-                        break 2;
-                    }
+                if (in_array($function, $bucket, true)) {
+                    return;
                 }
             }
-        }
-        if (!$found_plugin) {
             self::$hooks[$hook][$priority][] = $function;
-            $owner = self::currentOwner();
-            if ($owner !== null) {
-                self::$hookOwners[$hook][$priority][array_key_last(self::$hooks[$hook][$priority])] = $owner;
-            }
-            // Sorted here, once per registration, so firing a hook never sorts.
             ksort(self::$hooks[$hook], SORT_NUMERIC);
+        }
+        if (self::$owners !== []) {
+            self::$hookOwners[$hook][$priority][array_key_last(self::$hooks[$hook][$priority])] = self::currentOwner();
         }
     }
 

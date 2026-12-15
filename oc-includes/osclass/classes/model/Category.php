@@ -33,6 +33,7 @@ class Category extends DAO
 
     private $language;
     private $tree;
+    private ?bool $treeIncludesEmpty = null;
     private $categories;
     private $categoriesEnabled;
 
@@ -88,11 +89,14 @@ class Category extends DAO
      */
     public function toTree(bool $empty = true)
     {
-        // Only the rows are cached; the tree is rebuilt from them, which is faster than reading three copies.
+        // Only the rows are shared. Keep the tree and its indexes together for this request.
         if (!$this->categoriesEnabled) {
             $this->enabledGeneration = \mindstellar\cache\CacheGroup::generation('category');
             $this->categoriesEnabled = \mindstellar\cache\CacheGroup::remember('category', 'enabled:' . $this->language, fn (): array => $this->listEnabled()) ?? array();
+        } elseif ($this->treeIncludesEmpty === $empty) {
+            return $this->tree;
         }
+        $this->treeIncludesEmpty = $empty;
         $this->tree       = array();
         $this->categories = array();
         $this->relation   = array();
@@ -457,9 +461,10 @@ class Category extends DAO
             }
             $category['locale'] = $row;
 
-            // if it exists in the $categories array, we copy the row data
+            // The next tree read must restore the original rows after this locale lookup.
             if (array_key_exists($categoryID, $this->categories)) {
                 $this->categories[$categoryID] = $category;
+                $this->treeIncludesEmpty = null;
             }
             return self::inLocale($category, $locale);
         }) ?? false;

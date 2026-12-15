@@ -393,7 +393,11 @@ $freshEmpty = new Preference();
 pin('a fresh instance constructed over an empty table has an empty cache', '', $freshEmpty->get('anything', 'osclass'));
 
 $seedPref('osclass', 'fromConstructor', 'seenAtConstruction');
+$seedPref('7', '42', 'stored');
+$revision = Preference::revision();
 $freshLoaded = new Preference();
+pin('loading the map advances the revision once', $revision + 1, Preference::revision());
+pin('numeric section and key keep their indexes', [42 => 'stored'], $freshLoaded->getSection('7'));
 pin(
     'a fresh instance constructed after seeding loads the row at construction time',
     'seenAtConstruction',
@@ -411,6 +415,13 @@ pin(
     'notSeenYet',
     $freshLoaded->findValueByName('afterConstruction')
 );
+
+$freshLoaded->set('42', 'override', '7');
+$freshLoaded->set('9', 'local', '7');
+$revision = Preference::revision();
+$freshLoaded->toArray();
+pin('a reload advances the revision once', $revision + 1, Preference::revision());
+pin('a reload replaces stored values and keeps local keys', [42 => 'stored', 9 => 'local'], $freshLoaded->getSection('7'));
 
 check(
     'nothing above touched the process-wide singleton',

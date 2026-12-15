@@ -103,14 +103,8 @@ class Preference extends DAO
      */
     private function merge(array $map): void
     {
-        // Merges into the existing map rather than replacing it, so a key
-        // removed from the table since the last load stays cached until it is
-        // overwritten by name.
-        foreach ($map as $section => $values) {
-            foreach ($values as $name => $value) {
-                $this->pref[$section][$name] = $value;
-            }
-        }
+        // Reloads keep keys that are absent from the table. The first load can use the map as is.
+        $this->pref = $this->pref ? array_replace_recursive($this->pref, $map) : $map;
         ++self::$revision;
     }
 

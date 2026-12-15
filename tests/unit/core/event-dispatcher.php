@@ -473,6 +473,20 @@ $events->dispatch(new EdWords());
 pin('removing it from one name removes it from both', ['old', 'old'], $runs);
 check('and neither name lists it', !in_array($typed, Plugins::callbacks('ed_words'), true) && !in_array($typed, Plugins::callbacks('ed_ping'), true));
 
+$other = new HookBridge(new Dispatcher(new Container()));
+$other->claim(['ed_words' => EdWords::class]);
+check('a new bridge keeps names claimed by the first', HookBridge::claims('ed_ping'));
+$thrown = false;
+try {
+    $other->claim(['ed_ping' => EdWords::class, 'ed_words' => EdRival::class]);
+} catch (LogicException $e) {
+    $thrown = true;
+}
+check('a later map cannot change a hook owner', $thrown);
+pin('a conflicting map adds none of its names', ['ed_words' => EdWords::class], $other->owners());
+$other->claim(['ed_ping' => EdWords::class]);
+pin('a second map extends the first', ['ed_words' => EdWords::class, 'ed_ping' => EdWords::class], $other->owners());
+
 Container::use($root);
 
 /**

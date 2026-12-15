@@ -165,15 +165,16 @@ $catExists = static function (int $id) use ($countWhere, $catTable): bool {
 };
 
 /* ----------------------------------------------------------------------------
- * The read fixture: a small enabled tree plus one disabled root, all seeded
- * BEFORE the first Category::getInstance() so the one-time snapshot captures
- * them. i_position is made distinct so the ORDER BY i_position ASC pins are
- * deterministic (seed_category defaults every row to 0).
+ * Start with an empty tree, then seed five enabled categories and one disabled root.
+ * Distinct sibling positions keep the order deterministic.
  *
  *   Vehicles(root,pos0)                Property(root,pos1)     Hidden(root,disabled)
  *     Cars(pos0)  -> Sedans(pos0)
  *     Bikes(pos1)
  * ------------------------------------------------------------------------- */
+$emptyTree = $freshCategory();
+pin('a site with no categories has an empty tree', [], $emptyTree->toTree());
+
 $vehicles = seed_category($admin, 'Vehicles', null, $locale);
 $cars     = seed_category($admin, 'Cars', $vehicles, $locale);
 $sedans   = seed_category($admin, 'Sedans', $cars, $locale);
@@ -188,6 +189,8 @@ $setPosition($bikes, 1);
 $setPosition($hidden, 2);
 $seedStats($cars, 5);   // Cars has an item count; the rest have no listings (i_num_items 0)
 
+$cache->flush();
+pin('an empty snapshot retries after categories arrive', ['Vehicles', 'Property'], array_column($emptyTree->toTree(), 's_name'));
 $model = $freshCategory();
 
 /* ----------------------------------------------------------------------------
@@ -293,6 +296,20 @@ pin('an in-tree findByPrimaryKey() costs zero queries', 0, harness_query_count(s
 pin('a repeat in-tree findByPrimaryKey() also costs zero queries (per-id cache)', 0, harness_query_count(static function () use ($m, $vehicles) {
     $m->findByPrimaryKey($vehicles);
 }));
+
+$full = $m->toTree();
+pin('both roots have no listings', [], $m->toTree(false));
+pin('a repeated filtered tree stays empty', [], $m->toTree(false));
+pin('toSubTree restores the full branch after filtering', $full[0]['categories'], $m->toSubTree($vehicles));
+pin('toTree restores the full roots after filtering', $full, $m->toTree());
+
+// A name of "0" survives the enabled query, but mergeLocales leaves its locale for a later lookup.
+seed_exec($admin, "UPDATE $descTable SET s_name = '0' WHERE fk_i_category_id = ?", 'i', [$bikes]);
+$m = $freshCategory();
+$branch = $m->toSubTree($vehicles);
+pin('a lookup adds the missing locale', '0', $m->findByPrimaryKey($bikes, $locale)['locale'][$locale]['s_name']);
+pin('the next subtree still comes from the original rows', $branch, $m->toSubTree($vehicles));
+seed_exec($admin, "UPDATE $descTable SET s_name = 'Bikes' WHERE fk_i_category_id = ?", 'i', [$bikes]);
 
 harness_section('Category: tree cache — a disabled category is not in the snapshot');
 
