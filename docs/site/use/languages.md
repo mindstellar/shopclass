@@ -42,6 +42,10 @@ Content language tabs list the site default first and open on it. Pages,
 e-mail templates and custom fields get a tab for each language that is on for
 the website.
 
+Text saved in a language that is now off still shows in the page, e-mail
+template, listing and category editors, on a tab marked **· off**. **Copy to**
+puts it in the main language's tab.
+
 If the default is empty or its language folder is missing, Shopclass uses
 en_US, else the first language that is on.
 

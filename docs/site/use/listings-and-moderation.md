@@ -71,6 +71,8 @@ Listings, comments, messages and new users can also reach you by e-mail, each ti
 
 Orders to ship is always current. The other numbers can lag a change by up to a minute. Moderators see only the counts for screens they can open.
 
+A listing with an owner has a **Log in as user** link in its row, for admins who can open **Users**.
+
 You can enable, disable, mark as spam or delete selected listings in bulk.
 If a plugin blocks **Enable**, you see its reason. The success count includes
 only the listings that changed.
@@ -113,7 +115,7 @@ Two things worth knowing:
 - Reports are keyed by visitor IP. If your site sits behind a reverse proxy
   or CDN (a service that sits in front of your server), it must pass the
   real client IP through, or every report looks like it came from the same
-  person. See the [caching contract](/docs/developers/caching/).
+  person. See [behind a proxy or Cloudflare](/docs/deploy/security/#behind-a-proxy-or-cloudflare).
 - A high report count is a signal, not a verdict. Competitors report each
   other.
 
@@ -164,6 +166,11 @@ account, enable or disable one, edit its details, or add a user yourself.
   covered in [spam and abuse](/docs/use/spam-and-abuse/).
 - **Send browser notifications for new messages**: each user then turns them
   on per browser from their messages page. The site must use HTTPS.
+
+Core draws one **My account** menu on every theme, in groups: the main pages, **Selling** and
+**Settings**. Some entries show only when they apply: **Addresses** once an address is saved,
+**Credits** for a user with a listing or credits, and a shopper's **Alerts** while they follow a
+product. In a shop every signed-in user gets **Your orders**. The pages still open by their link.
 
 ### Roles
 

@@ -87,6 +87,9 @@ here: decide the listing id yourself, and only pass photo files your plugin down
 
 ## Other helpers
 
+- `ListingInput::withPrivatePhotos($data, $count)` counts photos your plugin keeps outside the
+  listing, such as a course cover, toward the photo minimum. Wrap the data from
+  `ListingInput::fromArray()` before `ListingService::create()` or `update()`. No form or API field sets it.
 - `Params::withRequest($values, $fn)` runs `$fn` with the request params replaced by
   `$values`, then puts the real ones back. Use it for other code that reads the request.
 - `\mindstellar\location\LocationImporter::normalizeKey($name)` gives a place name the key core matches

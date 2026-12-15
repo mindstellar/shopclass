@@ -4,136 +4,76 @@ Older releases are archived in [ChangelogHistory.txt](ChangelogHistory.txt).
 
 ## Shopclass 7.2.0
 
+**Shopclass 7.2 puts everything that waits for you in one place.** Needs your review gathers listings, comments, messages, reports, returns and role requests; shops gain guest checkout and returns; plugins can add user roles such as teacher; and the listing form is set up under Forms.
+
 ### New
-- Plugins can prevent a listing from going live before approval with the `ListingEnabling` event.
-- Themes can set one layout for account and billing pages, with responsive menus, role-based views and sidebar widgets.
-- Sites behind Cloudflare, a load balancer or nginx can list their proxies in `OSC_TRUSTED_PROXIES` to get the real visitor IP.
-- Categories can have a picture, chosen in the edit panel with the media picker; themes show it with `osc_category_picture_url()` and the REST API's `include=cover` returns it first.
-- When moderation is on, the owner gets a "Your listing is approved" e-mail once an admin approves the listing; switch it off under Listings → Settings, edit it under Settings → E-mail templates.
-- Forms → Manage forms has a Listing basics form: change the label, help text and placeholder of each built-in listing field, per language.
-- Price, Photos, contact name and phone can be Required, Optional or Off in Listing basics; Location can be Required or Optional, City area and Address Optional or Off.
-- Drag the fields in Listing basics, or use the arrow keys, to set the order of the post form.
-- Each post-form field, built-in or custom, has a Width (Auto, Full or Half) and a CSS class box.
-- Forms → Manage forms has an Add field box: type a name and pick a type, or reuse a field you already have.
-- New form asks for the form's categories in the same dialog.
-- Forms has an All fields tab: every custom field, its type and the forms that use it.
-- The Forms side pane has a Preview tab that shows the form as posters see it.
-- Settings → API has a "Sign-ups, per address" limit; it was fixed at 5 an hour.
-- Listings → Currencies shows, for each currency, the payment methods that take it and the listings priced in it, and has an "Offered to sellers" switch.
-- Warnings on Currencies and Billing → Settings when no online payment method takes your currency, or products are priced outside the site currency.
-- Guest checkout: shoppers can order without an account. Switch it under Billing → Settings → Shop; new shops have it on.
-- Order e-mails to a guest carry a private link to the order: pay again, cancel, open the invoice.
-- A guest can make an account from the order page; the orders placed with that e-mail join it once the e-mail is confirmed.
-- Billing → Orders shows guest orders as "Guest", finds them by the full e-mail, and can e-mail the order link again.
-- Returns: shoppers ask to return items from their order within a set number of days. Set the days under Billing → Settings → Shop; 0 keeps it off.
-- The admin accepts or refuses a return on the order and refunds it with a credit note; Orders has a Returns tab.
-- Guests ask for a return from their order link.
-- Settings → General has an Admin e-mail block: mail the admin each time, once an hour in one summary, or not at all, with a limit per kind each hour.
-- The admin can be e-mailed about reported listings, keyword-hidden listings, held messages and reported conversations; on for new sites, off after an update.
-- Place names in other languages: press "Fill names" beside a language under Locations → Data, or run `location:names`. Installing or updating a country fills them too, and names you typed are kept.
-- Two new e-mail templates, "Admin review item" and "Admin review summary", in English until translated.
-- User roles: a plugin can add a role such as teacher. You give it on the user's edit page, and the Users list can filter by role.
-- Each role is set to "Only the admin gives it", "Users ask, admin approves" or "Open to everyone" under Users → Settings → Roles.
-- Users ask for a role at sign-up or in My account → Your roles, with an optional note. You answer in Users → Requests or on the user's edit page, and the user gets an e-mail.
-- Role requests show in Needs your review, with an admin e-mail switch, "A user asks for a role", under Settings → General → Admin e-mail.
-- In a shop, users holding a role a plugin marks as allowed to post products can post products.
-- Two new e-mail templates, "Role request approved" and "Role request refused", in English until translated.
-- My account has one grouped menu on every theme: Menu, Selling and Settings, with an icon on each entry and a Menu row on phones.
+- **Needs your review**: everything waiting for you is counted in the bell, the sidebar badges, the top bar and the dashboard, and Listings has a Waiting for approval filter.
+- **Admin e-mail** (Settings → General): mail each time, one summary an hour, or not at all, now also for reported listings, keyword hits, held messages and reported conversations.
+- **User roles**: a plugin adds a role such as teacher; you give it on the user's page, and Users filters by role.
+- **Role requests**: users ask for a role at sign-up or in My account, and you approve or refuse it from Needs your review or Users → Requests; the user gets an e-mail.
+- **One account menu**: My account has the same grouped menu on every theme (Menu, Selling, Settings), with icons, a Menu button on phones, and entries that show only when they apply.
+- **Guest checkout**: shoppers buy with an e-mail address, pay, cancel or open the invoice from a private order link, and can make an account later. Turn it on under Billing → Settings → Shop; new shops have it on.
+- **Returns**: shoppers and guests ask to return delivered items within the days you set, and you accept, refuse or refund them from the order. Orders has a Returns tab.
+- **Currencies in one place**: Listings → Currencies sets the site and fees currency, shows which payment methods take each currency, and has an Offered to sellers switch.
+- **Listing basics** (Forms → Manage forms): set each built-in post-form field's label, help text, placeholder, Required/Optional/Off, order, width and CSS class, per language.
+- **Forms screen redesigned**: one list of forms, one editor for every field, Add field with search, an All fields tab and a Preview tab.
+- **Place names in other languages**: press Fill names under Locations → Data or run `location:names`; installing a country fills them, and names you typed are kept.
+- **Listing approved e-mail**: the owner is told when you approve a listing that waited for moderation (Listings → Settings).
+- **Category pictures**, chosen with the media picker in the category panel.
+- **Trusted proxies**: list Cloudflare, a load balancer or nginx in `OSC_TRUSTED_PROXIES` to get the real visitor IP.
 
 ### Breaking
-- While Photos is Off, no save adds photos: not the admin, an import, a plugin or the REST API. Set Photos to Optional to keep adding them.
-- While Price is Off, a price from an import, a plugin or the REST API is not saved, except an admin's price for a product. Set Price to Optional to keep saving it.
-- In a shop, `osc_billing_currency()` returns the site currency, not the stored billing currency, so payment plugins that read it charge in the site currency.
-- In a shop, only admins, and role holders for products they posted as that role, can edit or delete a product or its photos. A seller who owned a product no longer can, on the site or over the REST API (`403 feature_disabled`).
+- Shopclass 7.2 needs PHP 8.2 or newer, as 7.1 did.
+- The new account menu needs theme releases made for 7.2: update Aisle, Campus and Storefront together with core.
+- While Photos is Off in Listing basics, no save adds photos, also from imports, plugins and the REST API.
+- While Price is Off, no price is saved from imports, plugins or the REST API, except an admin's price for a product.
+- In a shop, `osc_billing_currency()` returns the site currency, so payment plugins charge in it.
+- In a shop, only admins and role holders, for products they posted as that role, can edit or delete a product; its old seller no longer can (REST API `403 feature_disabled`).
+- Themes that style `.oe-account-nav > ul` must update: the account menu is now a `<details>` with one `<ul>` per group.
+
+### Security
+- The visitor IP is read from forwarded headers only when the request comes from a proxy listed in `OSC_TRUSTED_PROXIES`; behind Cloudflare only `CF-Connecting-IP` is read.
 
 ### Changed
-- The top bar's Spam count now counts reported and keyword-hidden listings, as the bell does, not every listing marked as spam.
-- Forms → Manage forms is redesigned: one list of forms, and one row and one editor for built-in and custom fields.
-- The Price, Photos, Location and "Name is required" choices moved from Listings → Settings to Listing basics; your settings carry over.
-- "Only places from the list" is now called "Only accept places from the list".
-- A Required name applies to every listing without an owner, imports included.
-- The new listing, new comment and new user admin e-mail switches moved to Settings → General → Admin e-mail; your settings carry over.
-- Moderators get admin e-mail only about pages they can open; the new-user e-mail goes to administrators only.
-- A value sent for a field that is Off is ignored, and an edit keeps the stored one.
-- Storefront's post form asks for a phone number unless Phone is Off in Listing basics.
-- The post form in Storefront, Folio and Glance follows Listing basics: its groups, headings and order, with custom fields right after Description.
-- Storefront's post form puts half-width fields side by side on wide screens, such as Price, Name, E-mail and Phone.
-- Webhooks are sent right after the page or API answer on PHP-FPM and LiteSpeed, not up to a minute later.
-- A paused webhook endpoint keeps its events for 24 hours, up to 1,000, and sends them when you switch it on.
-- The site currency and the fees currency are set on Listings → Currencies; Main settings and Pricing link there.
-- A shop has one currency: the billing currency follows the site currency. Orders, packages and prices keep theirs.
-- In a shop the product form shows the currency choice only for a product already priced in another currency, and a save in any currency but the site one or the product's own is refused.
-- After the update every currency is offered to sellers, and an empty fees currency is saved as USD, the currency it was charged in.
-- A free order needs an account, and a guest can hold one unpaid bank transfer order per e-mail.
+- The Price, Photos, Location and "Name is required" choices moved from Listings → Settings to Listing basics, and the new listing, comment and user admin e-mail switches to Settings → General → Admin e-mail; your settings carry over.
+- Moderators get admin e-mail only about pages they can open, and the new-user e-mail goes to administrators only.
+- The top bar's Spam count now counts reported and keyword-hidden listings.
+- The post form in Storefront, Folio and Glance follows Listing basics: its groups, headings and order.
+- A shop has one currency: payments follow the site currency. After the update every currency is offered to sellers, and an empty fees currency is saved as USD.
+- Webhooks are sent right after the page or API answer, and a paused endpoint keeps its events for 24 hours (up to 1,000).
+- Settings → API has a "Sign-ups, per address" limit; it was fixed at 5 an hour.
+- Appearance: Customise comes right after Manage themes and names the active theme, and sections and blocks can be dragged with a mouse or by touch.
+- The Listings screen has a "Log in as user" link for each listing with an owner.
 - Core's account pages follow dark mode.
-- Listings screen: each listing with an owner has a "Log in as user" link in its row actions.
-- Appearance menu: Customise comes right after Manage themes and names the active theme; the theme settings page it edits has no separate entry when Customise covers every field.
-- My account menu: Addresses shows once an address is saved, Credits only for a user with a listing or credits, and a shopper's Alerts only while they follow a product. The pages still open by their URL.
-- My account menu: in a shop, every signed-in user gets Your orders.
-- Messages, a conversation and API access have their own page titles.
+
+### Performance
+- The admin bell, badges, top bar and dashboard read cached review counts instead of counting on every page.
+- Place name and city lookups use their indexes on any database collation.
 
 ### Fixed
-- A listing save refused for a too-long description (or any other reason) keeps the title and description the poster typed (#630).
-- A description written in the rich editor no longer shows an extra blank line between paragraphs on the listing page (#630).
-- The admin login page no longer ticks "Remember me" by default (#629).
-- A listing held for approval no longer shows two "waiting for the admin" messages when its page opens after the save, in any language.
-- The Language updates link in the admin toolbar opens a note on the Languages screen with an Update button for each language, and a deleted language no longer stays in the count (#627).
-- On a site with one language, listing title and description messages no longer add the language name, such as "(English (United Kingdom))" (#627).
-- Unblocking a seller keeps moderated listings and products awaiting approval hidden.
-- Account and role changes take effect immediately, including during a listing submission.
-- Sign-up keeps the selected role’s note when JavaScript is off.
-- The role request queue and place name imports handle large datasets more efficiently.
-- The page, e-mail template, listing and category editors show text written in a language that is now off, with a button to copy it to the main language (#626).
-- "Only accept places from the list" no longer refuses a typed place when the site has no places to pick.
-- A place name with HTML in it is shown as text in the admin listings page.
+- A listing held for approval no longer shows two "waiting for the admin" messages after the save, in any language.
+- Unblocking a seller keeps listings and products awaiting approval hidden.
 - Listings posted in the same second no longer show twice or go missing between search pages sorted by date.
+- "Only accept places from the list" no longer refuses a typed place when the site has no places to pick.
+- A place name with HTML in it shows as text on the admin listings page.
 - On LiteSpeed, clearing the page cache after a change no longer delays the page.
-- The change e-mail page no longer shows which addresses have an account.
-- E-mail goes out when the SMTP port box is blank.
-- On Customise, sections and blocks can be reordered by dragging, with a mouse or by touch.
-- Page links on a public profile work with friendly URLs off.
-- A member's edit held for admin moderation now e-mails the admin, and the member sees one message after saving it (#626).
+- Stripe and Razorpay with an empty currency list are offered in a shop whose currency is not USD.
 - Plugins → Disable says when a plugin was off already instead of counting it.
-- Stripe and Razorpay with an empty currency list were not offered in a shop whose currency was not USD.
-- With a shared object cache, a change rolled back by the database (such as a custom field group) is no longer served from the cache.
+- Command-line runs no longer log "parent menu does not exist" for theme or plugin admin pages.
+- An empty flash message no longer prints "Array", and an empty end of a custom-field range adds no URL segment.
+- Every fix from 7.1.1 to 7.1.11 is included.
 
 ### For developers
-- Themes print the whole post form with `osc_item_form_fields()` and style its classes; custom fields and the `item_form` and `item_edit` hooks come right after Description. See [Theme head](https://mindstellar.com/docs/developers/theme-head/).
-- `ListingInput::withPrivatePhotos($data, $count)` lets server code count photos it keeps outside the listing toward the photo minimum.
-- Core now reads Listing basics and only writes the old preference keys, except `item_place_style` and `item_place_from_list`, which are read until Location is saved in Listing basics.
-- Post-form field wrappers carry `oe-item-field--full` or `oe-item-field--half` plus the admin's CSS classes; `osc_register_field_type()` takes a default `width`.
-- Custom-field help lines now have an id, and the field's `aria-describedby` points to it.
-- REST API: `GET /forms/listing` returns the post form's built-in fields in order, with their words and mode; `GET /` links it as `listing_form`.
-- REST API: `POST /photos` and `POST /listings/{id}/photos` answer `422` while Photos is Off.
-- Translators: the Forms screens have about 125 new or changed strings.
-- REST API: `PATCH admin/currencies/{code}` takes `offered`, and the admin currency answers carry it.
-- Translators: "Default currency" is now "Site currency".
-- A payment gateway is offered to guests when it implements `GuestGateway`; `osc_billing_can_view_order()` and `osc_billing_order_key()` serve its return page.
-- REST API: `POST /guest/orders` places a guest order (limited per address and per e-mail, no captcha); `GET /guest/orders/{id}`, `POST /guest/orders/{id}/pay` and `/cancel` take the order key; `GET /` has `guest_checkout`; orders have `buyer`.
-- Themes: `osc_add_theme_support('guest-checkout')` and `osc_billing_guest_account_offer()`.
-- Themes: `osc_billing_guest_checkout_fields()` and `window.oscGuestCheckout` place the guest checkout, the `osc-order-actions` script does pay and cancel, and a guest's link always opens core's order page; `OrderUrlResolving` no longer changes it, `OrderReturnUrlResolving` still does. See [Account pages](https://mindstellar.com/docs/developers/account-pages/).
-- A plugin calls `CartProblems::needAccount()` to make a guest cart need an account; `GET /cart/quote` has `needs_account`.
-- REST API: orders have `return_policy` and `returns`.
-- REST API: `POST account/orders/{id}/returns` and `/returns/{n}/withdraw`, and the same under `guest/orders/{id}` with the order key.
-- Webhook events `order.return_requested` and `order.return_updated`.
-- Typed events `ReturnRequested` and `ReturnDecided`. See [Hooks](https://mindstellar.com/docs/developers/hooks/#typed-events).
-- Themes: `osc_billing_return_status()` and `osc_billing_return_form()` print core's return block for an order.
-- Theme catalogue: `index.json` and package files carry `parent_theme` (null when none).
-- `hook_email_admin_new_item`, `hook_email_admin_edited_item`, `hook_email_new_comment_admin` and `hook_email_admin_new_user` still fire for each item while their switch is on; core's own mail on them follows the Admin e-mail mode.
-- New job `review.summary` sends the hourly admin summary.
-- Register a role with `osc_register_user_role()` in the `register_user_roles` hook, check it with `osc_user_has_role()`, and set `posts_products`, `link`, `link_label` and `note_hint`. See [User roles](https://mindstellar.com/docs/developers/user-roles/).
-- Typed events `RoleRequested`, `RoleRequestDecided` and `UserRoleChanged`. See [Hooks](https://mindstellar.com/docs/developers/hooks/#typed-events).
-- `Actor::postingAs($role)` lets server code post a product as a role holder in a shop; the product is saved disabled until the plugin calls `ListingService::enable()`.
-- A post made as a role keeps sanitised HTML in its description.
-- Plugins add Needs your review kinds on the `admin_review_kinds` event and call `osc_review_changed()` when one changes. See [Needs your review](https://mindstellar.com/docs/developers/review-kinds/).
-- Themes with their own sign-up or profile pages include the role parts and style the `oe-role*` classes. See [Account pages](https://mindstellar.com/docs/developers/account-pages/).
-- Themes print the account menu with `osc_account_nav()` and style its `oe-account-nav*` classes. Its markup is now a `<details>` with one `<ul>` per group, so `.oe-account-nav > ul` rules need updating. See [Account pages](https://mindstellar.com/docs/developers/account-pages/#extending-the-account-nav).
-- `user_menu_filter` entries take optional `group`, `group_label`, `order`, `icon`, `badge`, `contexts`, `roles` and `match` keys.
-- The account menu drops an entry with the same class and url as an earlier one, sorts entries by group and `order`, and draws no link whose url is not http, https or relative. `osc_account_nav_items()` returns the same list.
-- The `user_menu` hook prints in the last list before log out.
-- `OSC_SHOPPER_HIDDEN_MENU` still hides its account menu entries from a shopper when they have no `audience` key.
-- Translators: "Emails when a product you follow is back in stock or drops in price." is now "Emails about products you follow."
-- Translators: the role screens and the two role e-mail templates are new strings.
+- Typed events `ListingEnabling` (veto a listing going live), `ReturnRequested`, `ReturnDecided`, `RoleRequested`, `RoleRequestDecided`, `UserRoleChanged` and `AccountLayoutResolving`. See [Hooks](https://mindstellar.com/docs/developers/hooks/#typed-events).
+- Plugins add Needs your review kinds on `admin_review_kinds` and call `osc_review_changed()`. See [Needs your review](https://mindstellar.com/docs/developers/review-kinds/).
+- Register roles with `osc_register_user_role()`, check them with `osc_user_has_role()`, and post as a role with `Actor::postingAs()`. See [User roles](https://mindstellar.com/docs/developers/user-roles/).
+- Themes print the account menu with `osc_account_nav()`, may add one `account-layout.php`, and place guest checkout with `osc_billing_guest_checkout_fields()` and returns with `osc_billing_return_form()`. See [Account pages](https://mindstellar.com/docs/developers/account-pages/).
+- Payment gateways serve guests by implementing `GuestGateway`. See [Payment gateways](https://mindstellar.com/docs/developers/payment-gateways/).
+- Themes print the post form with `osc_item_form_fields()`. See [Theme head](https://mindstellar.com/docs/developers/theme-head/).
+- `ListingInput::withPrivatePhotos()` counts photos a plugin keeps outside the listing. See [Importing listings](https://mindstellar.com/docs/developers/importing-listings/).
+- REST API: guest orders, returns, `GET /forms/listing`, offered currencies and category covers. See the [API changelog](https://mindstellar.com/docs/developers/api/changelog/).
+- New helper `osc_category_picture_url()`; the theme catalogue carries `parent_theme`; the `review.summary` job sends the hourly admin summary.
+- Translators: about 380 new strings in core.pot and 150 in messages.pot.
 
 ## Shopclass 7.1.7
 

@@ -147,7 +147,9 @@ How much of a menu shows depends on the theme. If your theme names where it show
 
 If your theme supports it, **Appearance → Customise** edits the home page with a
 live preview beside the controls. A theme that does not support it has no
-Customise entry; use **Manage widgets** instead.
+Customise entry; use **Manage widgets** instead. Customise comes right after
+**Manage themes**, with the active theme's name beside it. The theme's own
+settings page that Customise edits has no menu entry of its own.
 
 - **Sections.** The home page is a list of sections. Reorder them, hide one with
   the eye, remove it, or add another from the types the theme allows. Click a
