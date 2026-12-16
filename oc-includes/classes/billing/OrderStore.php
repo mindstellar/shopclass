@@ -1203,7 +1203,7 @@ final class OrderStore extends Model
             $q = $q->whereRaw('1 = 0');
         }
         if (!empty($filters['to_ship'])) {
-            $q = $q->whereRaw('s_meta NOT LIKE ?', array('%"_ships":false%'));
+            $q = $q->whereRaw("COALESCE(s_meta, '') NOT LIKE ?", array('%"_ships":false%'));
         }
 
         return $q;
