@@ -40,7 +40,6 @@ the cache (neither serve nor store) when a request carries any of them:
 |---|---|---|
 | `osclass` | a PHP session starts (login, a form write) | session-bound output |
 | `oc_cache_bypass` | front-end or admin login / remember-me | logged-in user or admin |
-| `oc_userLocale` | a visitor switches language | changes the rendered language |
 | `oc_theme` | an admin previews a theme (any visitor on a demo site) | changes the rendered theme |
 | `oc_admin_browsing` | admin login, renewed while the admin session lives | an admin's preview (maintenance, test-mode gateways) |
 
@@ -49,6 +48,10 @@ Front-end and admin identity (`oc_userId`, `oc_userSecret`, `oc_adminId`) are ke
 proxy config can hardcode. `oc_cache_bypass` is the fixed-name flag core sets in
 lockstep with login so the edge has one stable name to match. A rule written
 against the key names never fires.
+
+The language is not a cookie. It is in the URL (`/es/…`, or `?lang=es` with
+friendly URLs off), so keep the full request URI, query string included, in the
+cache key. The old `oc_userLocale` cookie is ignored since 7.3.0.
 
 **Every other cookie is irrelevant and must not affect caching**, including
 analytics cookies (`_ga`, `_gid`, `_fbp`, …) and the theme's `cookies_consent`.

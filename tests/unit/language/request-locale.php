@@ -174,11 +174,12 @@ pin('a GET never reads the Referer', 'en_US', request_locale_visit('contact', 'G
 harness_section('a GET with no language');
 pin('is the default language', 'en_US', request_locale_visit('contact')['locale']);
 $_COOKIE['oc_userLocale'] = 'es_ES';
-pin('the old cookie still answers in this phase', 'es_ES', request_locale_visit('contact')['locale']);
-pin('the URL wins over the old cookie', 'en_GB', request_locale_visit('en-gb/contact')['locale']);
-$_COOKIE['oc_userLocale'] = '../../etc';
-pin('a cookie that is no enabled language is ignored', 'en_US', request_locale_visit('contact')['locale']);
+pin('an old language cookie is ignored', 'en_US', request_locale_visit('contact')['locale']);
+pin('the URL still decides with one', 'en_GB', request_locale_visit('en-gb/contact')['locale']);
 unset($_COOKIE['oc_userLocale']);
+Session::getInstance()->_setEphemeral('userLocale', 'es_ES');
+pin('so is a language in the session', 'en_US', request_locale_visit('contact')['locale']);
+Session::getInstance()->_setEphemeral('userLocale', '');
 
 harness_section('explicit switches');
 request_locale_visit('es/contact');
@@ -205,13 +206,11 @@ osc_set_current_user_locale('en_GB');
 pin('with nothing in the URL it answers', 'en_GB', osc_current_user_locale());
 pin('run() still wins over it', 'es_ES', RequestLocale::run('es_ES', static fn (): string => osc_current_user_locale()));
 
-harness_section('the fallback is found once');
+harness_section('a preferred language lasts one request');
 request_locale_visit('contact');
-$_COOKIE['oc_userLocale'] = 'es_ES';
-pin('the first answer', 'en_US', osc_current_user_locale());
-pin('is kept for the request', 'en_US', osc_current_user_locale());
-pin('the next request reads it again', 'es_ES', request_locale_visit('contact')['locale']);
-unset($_COOKIE['oc_userLocale']);
+osc_set_current_user_locale('es_ES');
+pin('it answers in this request', 'es_ES', osc_current_user_locale());
+pin('the next request is the default again', 'en_US', request_locale_visit('contact')['locale']);
 
 harness_section('the admin keeps its own language');
 $_SERVER['REQUEST_URI'] = REL_WEB_URL . 'es/contact';

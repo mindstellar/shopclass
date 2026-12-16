@@ -65,7 +65,7 @@ final class AjaxResponse
     public static function localized($data): void
     {
         $perVisitor = preg_grep('/^Set-Cookie:/i', headers_list()) !== array();
-        $cookies    = function_exists('osc_cache_relevant_cookies') ? osc_cache_relevant_cookies() : array('oc_userLocale', 'osclass');
+        $cookies    = function_exists('osc_cache_relevant_cookies') ? osc_cache_relevant_cookies() : array('osclass');
         foreach ($cookies as $name) {
             if (isset($_COOKIE[$name]) && $_COOKIE[$name] !== '') {
                 $perVisitor = true;

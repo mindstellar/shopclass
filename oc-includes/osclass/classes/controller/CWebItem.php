@@ -960,12 +960,6 @@ class CWebItem extends BaseModel
             return;
         }
 
-        // Until the cookie retires, a `?lang=` choice (prefix or code) is remembered for the next page.
-        $lang = RequestLocale::fromUrl();
-        if ($lang !== null && Params::getParamString('lang') !== '') {
-            osc_set_current_user_locale($lang);
-        }
-
         $item = osc_apply_filter(
             'pre_show_item',
             $this->itemManager->findByPrimaryKey($id)

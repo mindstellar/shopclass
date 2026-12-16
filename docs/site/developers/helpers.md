@@ -554,7 +554,7 @@ Core defines 1330 helpers, 30 of them deprecated. Generated from the source; do 
 
 | Helper | What it does |
 |---|---|
-| `osc_cache_relevant_cookies()` | The cookie names that mean "this response is personalized" — core's PHP session, an admin preview, the chosen front-end locale, a theme preview, and the fixed-name cache-bypass flag Cookie::set() writes whenever the visitor carries identity state (front-end user, admin). |
+| `osc_cache_relevant_cookies()` | The cookie names that mean "this response is personalized" — core's PHP session, an admin preview, a theme preview, and the fixed-name cache-bypass flag Cookie::set() writes whenever the visitor carries identity state (front-end user, admin). The front-end language is not a cookie: the URL decides it, so it is in the cache key. |
 | `osc_etag_matches(string $header, string $etag)` | Whether a conditional header names $etag: `*`, or any tag in the list, weak or strong. |
 | `osc_etag_tags(string $header)` | The tags in an If-Match or If-None-Match header, quoted, with any `W/` removed. A proxy that compresses the answer (nginx gzip, Cloudflare) weakens the tag it passes on. |
 | `osc_mark_response_cacheable($cacheable = true)` | Declare the current response a public, cacheable read page. |
@@ -770,7 +770,7 @@ Core defines 1330 helpers, 30 of them deprecated. Generated from the source; do 
 | `osc_locale_text_direction()` | Gets current locale's test direction |
 | `osc_locale_thousands_sep()` | Gets current locale's thousands separator |
 | `osc_priv_count_locales()` | Private function to count locales |
-| `osc_set_current_user_locale($locale)` | **Deprecated 7.3.0 The URL decides the language. Use Translation::inLocale() for a temporary switch.** Remember the visitor's front-end language in the `oc_userLocale` cookie, and use it for the rest of this request when the URL names no language. A language in the URL still wins. |
+| `osc_set_current_user_locale($locale)` | **Deprecated 7.3.0 The URL decides the language. Use Translation::inLocale() for a temporary switch.** Use $locale for the rest of this request when the URL names no language. A language in the URL still wins, and nothing is remembered for the next request. |
 
 ### hLocation (31)
 

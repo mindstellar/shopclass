@@ -78,12 +78,7 @@ class CWebPage extends BaseModel
         // export $page content to View
         $this->_exportVariableToView('page', $page);
         \mindstellar\language\LanguageAlternates::forPage($page);
-        // The URL already set the language. Until the cookie retires, a `?lang=` choice (prefix or
-        // code) is remembered for the next page, except in the block editor's preview.
         $lang = Params::getParamString('lang') !== '' ? (string) RequestLocale::fromUrl() : '';
-        if ($lang !== '' && !(function_exists('osc_customiser_preview') && osc_customiser_preview())) {
-            osc_set_current_user_locale($lang);
-        }
 
         // A static page is reachable by id and by slug, and per-locale under a
         // language prefix. Point each at itself in the language it was asked for,

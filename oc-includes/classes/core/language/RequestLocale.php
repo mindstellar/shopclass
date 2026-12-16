@@ -14,20 +14,16 @@ namespace mindstellar\language;
 
 use mindstellar\routing\ReservedSlugs;
 use mindstellar\utility\Escape;
-use mindstellar\utility\Validate;
 
 /**
  * The front-end language of this request, decided once from the URL: a path prefix (`/es/…`),
  * then `?lang=<prefix>`, then for a POST the `lang` field or a same-host Referer.
  *
- * With nothing in the URL the old `oc_userLocale` cookie, then the session, then the default
- * language answer. Old forms (a locale code, a renamed or disabled prefix) are recorded as
- * redirect candidates.
+ * With nothing in the URL it is the default language, whatever cookies or the session say. Old
+ * forms (a locale code, a renamed or disabled prefix) are recorded as redirect candidates.
  */
 final class RequestLocale
 {
-    private const COOKIE = 'oc_userLocale';
-
     /** The old `xx_YY/` path prefix of item and page permalinks. */
     private const LEGACY_PATH = '/^[a-z]{2}_[A-Z]{2}$/D';
 
@@ -152,11 +148,11 @@ final class RequestLocale
     }
 
     /**
-     * The language of this request: an explicit switch, then the URL, then the old fallbacks.
+     * The language of this request: an explicit switch, then the URL, then the default language.
      */
     public static function current(): string
     {
-        return self::$explicit ?? self::$fromUrl ?? (self::$fallback ??= self::fallback());
+        return self::$explicit ?? self::$fromUrl ?? (self::$fallback ??= (string) osc_language());
     }
 
     /** The language the URL asked for, or null when it said nothing. */
@@ -356,23 +352,5 @@ final class RequestLocale
         $rest  = substr($relative, $cut);
 
         return [$first, str_starts_with($rest, '/') ? substr($rest, 1) : $rest];
-    }
-
-    /**
-     * The language when the URL says nothing: the old cookie, then the session, then the
-     * default. current() asks once per request.
-     */
-    private static function fallback(): string
-    {
-        $cookie = $_COOKIE[self::COOKIE] ?? null;
-        if (is_string($cookie) && $cookie !== '' && (new Validate())->localeCode($cookie)) {
-            return $cookie;
-        }
-        $session = \Session::getInstance()->_get('userLocale');
-        if (is_string($session) && $session !== '' && (new Validate())->localeCode($session)) {
-            return $session;
-        }
-
-        return (string) osc_language();
     }
 }

@@ -30,7 +30,6 @@ itself (`osc_cache_relevant_cookies()`, filterable via `cache_relevant_cookies`)
 |---|---|---|
 | `osclass` (session) | a PHP session physically starts (login, a form write) | session-bound output |
 | `oc_cache_bypass` | front-end or admin login / remember-me | logged-in user or admin |
-| `oc_userLocale` | a visitor switches language (`?lang=`) | changes the rendered language |
 | `oc_theme` | an admin previews a theme (any visitor on a demo site) | changes the rendered theme |
 | `oc_admin_browsing` | admin login, renewed while the admin session lives | an admin's preview (maintenance, test-mode gateways) |
 
@@ -44,6 +43,10 @@ third-party client-set cookies (`_ga`, `_gid`, `_gat_*`, `_gcl_*`, `__gads`, `__
 and the theme's `cookies_consent`. The server never reads them, so they never change output.
 Keying the cache on cookie *presence* would let a single Analytics cookie defeat the cache for
 every real visitor; that is why the decision is a fixed **allowlist of names**, not "any cookie."
+
+The front-end language is not a cookie. It is in the URL (a path prefix such as `/es/`, or
+`?lang=es` with friendly URLs off), so it is already part of the cache key. The old
+`oc_userLocale` cookie, still in some browsers for up to a day, is ignored and does not bypass.
 
 **Stability guarantee:** these names are fixed and contain no `md5(WEB_PATH)`/domain hash. Core
 will not rename or add a personalization cookie without updating `osc_cache_relevant_cookies()`,
@@ -126,7 +129,7 @@ The full reference is `.docker/nginx/microcache.conf`. The essence:
     # Bypass ONLY on core's cache-relevant cookies; ignore _ga / __gads / consent / everything else.
     map $http_cookie $mc_private {
         default 0;
-        "~(^|;\s*)(oc_cache_bypass|oc_userLocale|oc_theme|oc_admin_browsing|osclass|PHPSESSID)=" 1;
+        "~(^|;\s*)(oc_cache_bypass|oc_theme|oc_admin_browsing|osclass|PHPSESSID)=" 1;
     }
 
     # location ~ \.php$
@@ -147,13 +150,12 @@ nginx caches only `GET`/`HEAD` by default, so no method gate is needed. Because 
 never stored even without the cookie bypass -- the bypass exists for the *serve* decision, which
 nginx makes before the app runs and so cannot base on response headers.
 
-## 7. Known limitation: locale
+## 7. Languages
 
-`oc_userLocale` is treated as personalized, so a visitor who switches language bypasses the
-cache. The cookie lasts 24 hours, so the bypass is bounded to the visit rather than following
-the visitor for a year. Single-language installs (the majority) are unaffected. A future
-URL-based locale scheme would let localized pages be cached under distinct keys instead of
-bypassing.
+Each language has its own address, so each is cached under its own key. Keep `$request_uri`
+(with its query string) in the key: with friendly URLs off the language is `?lang=`. There is
+no `Vary` on `Cookie` or `Accept-Language`. The default language has no prefix and is never
+chosen from cookies, the session or browser headers.
 
 ## 8. Anti-patterns (why the config stays this small)
 
