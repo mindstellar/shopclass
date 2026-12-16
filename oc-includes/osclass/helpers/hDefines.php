@@ -586,7 +586,7 @@ function osc_item_url($locale = '')
  * Create item url from item data without exported to view.
  *
  * @param array  $item
- * @param string $locale
+ * @param string $locale a locale code; '' for the current language
  *
  * @return string
  * @since 3.3
@@ -607,8 +607,7 @@ function osc_item_url_from_item($item, $locale = '')
                     \mindstellar\routing\CoreRoutes::categoryPath($item['fk_i_category_id']);
             }
 
-            $url  = \mindstellar\routing\CoreRoutes::expand('item', $values);
-            $path = osc_base_url() . ($locale != '' ? $locale . '/' : '') . $url;
+            $path = \mindstellar\routing\CoreRoutes::templateUrl('item', $values, (string)$locale);
         } else {
             $path = osc_item_url_ns($item['pk_i_id'], $locale);
         }

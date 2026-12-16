@@ -1026,17 +1026,16 @@ class CWebItem extends BaseModel
 
         // redirect to the correct url just in case it has changed
         $itemURI = str_replace(osc_base_url(), '', osc_item_url());
-        $URI     = Params::getRequestURI(false, false, false);
-        // do not clean QUERY_STRING if permalink is not enabled
+        // The listing URL carries the language, so compare it with the URI as it arrived.
+        $original = RequestLocale::originalUri();
+        $URI      = $original !== null
+            ? (string) preg_replace('|^' . REL_WEB_URL . '|', '', $original)
+            : Params::getRequestURI(false, false, false);
         if (osc_rewrite_enabled()) {
-            $URI =
-                str_replace(
-                    '?' . Params::getServerParam('QUERY_STRING', false, false),
-                    '',
-                    $URI
-                );
+            $lang = Params::getParamString('lang');
+            $URI  = strtok((string) $URI, '?') . ($lang !== '' ? '?lang=' . $lang : '');
         } else {
-            $params_keep = array('page', 'id');
+            $params_keep = array('page', 'id', 'lang');
             $params      = array();
             foreach (Params::getParamsAsArray('get') as $k => $v) {
                 if (in_array($k, $params_keep)) {
@@ -1048,7 +1047,7 @@ class CWebItem extends BaseModel
 
         // redirect to the correct url
         if ($itemURI != $URI) {
-            $this->redirectTo(RequestLocale::keepIn(osc_base_url() . $itemURI), 301);
+            $this->redirectTo(osc_item_url(), 301);
         }
 
         // After the redirect, so a moved URL does not queue the notice twice.

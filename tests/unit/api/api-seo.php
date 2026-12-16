@@ -36,6 +36,7 @@ $german  = seed_page($admin, 'imprint', 'Imprint', 1, 0, 'de_DE');
 $system  = seed_page($admin, 'email_test', 'System mail', 0, 1);
 osc_set_preference('pageTitle', 'The Shop');
 osc_set_preference('language', 'en_US');
+osc_set_preference('language_prefixes', '{"de_DE":{"p":"de"}}');
 
 $client = InternalClient::site();
 $get    = static fn (array $query): array => $client->call('GET', 'seo', $query);
@@ -74,7 +75,7 @@ pin('an unknown locale is 422', 422, $get(['for' => 'home', 'locale' => 'xx_XX']
 
 harness_section('locale and friendly URLs');
 $de = $get(['for' => 'page', 'id' => 'imprint', 'locale' => 'de_DE']);
-pin('a German page keeps its language in the canonical', true, str_contains((string) ($de['body']['data']['canonical'] ?? ''), 'de_DE'));
+pin('a German page keeps its language in the canonical', true, str_ends_with((string) ($de['body']['data']['canonical'] ?? ''), '&lang=de'));
 $plain = $page['body']['data']['canonical'] ?? '';
 check('without friendly URLs the page canonical is a query URL with the id', str_contains($plain, '?') && str_contains($plain, 'id=' . $about));
 

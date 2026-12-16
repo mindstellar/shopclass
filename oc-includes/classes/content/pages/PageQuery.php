@@ -26,10 +26,9 @@ final class PageQuery
      */
     public static function siteUrl(int $id, string $slug, string $title, string $locale): string
     {
+        $locale = $locale !== '' ? $locale : (string) osc_language();
         if (osc_rewrite_enabled()) {
-            $path = CoreRoutes::expand('page', ['PAGE_ID' => (string) $id, 'PAGE_SLUG' => $slug, 'PAGE_TITLE' => $title]);
-
-            return osc_base_url() . ($locale !== '' ? $locale . '/' : '') . $path;
+            return CoreRoutes::templateUrl('page', ['PAGE_ID' => (string) $id, 'PAGE_SLUG' => $slug, 'PAGE_TITLE' => $title], $locale);
         }
 
         return (string) osc_core_url('page', ['id' => $id, 'lang' => $locale]);

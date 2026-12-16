@@ -31,6 +31,10 @@ define('OSC_DEBUG', false);
 require_once __DIR__ . '/../../lib/boot.php';
 require_once __DIR__ . '/../../lib/harness.php';
 
+test_locales(array('en_US', 'es_ES'));
+osc_set_preference('language', 'en_US');
+osc_set_preference('language_prefixes', '{"es_ES":{"p":"es"}}');
+
 $GLOBALS['okCount']    = 0;
 $GLOBALS['failCount']  = 0;
 $GLOBALS['failLabels'] = array();
@@ -69,8 +73,13 @@ pin(
     item_url(array('rewriteEnabled' => '1', 'rewrite_item_url' => 'ad/{ITEM_ID}'), $ITEM)
 );
 pin(
-    'locale prefixed when passed',
-    'http://example.com/en_US/blue-bicycle-almost-new_42',
+    'the language prefix when a locale is passed',
+    'http://example.com/es/blue-bicycle-almost-new_42',
+    item_url(array('rewriteEnabled' => '1', 'rewrite_item_url' => '{ITEM_TITLE}_{ITEM_ID}'), $ITEM, 'es_ES')
+);
+pin(
+    'no prefix for the default language',
+    'http://example.com/blue-bicycle-almost-new_42',
     item_url(array('rewriteEnabled' => '1', 'rewrite_item_url' => '{ITEM_TITLE}_{ITEM_ID}'), $ITEM, 'en_US')
 );
 
@@ -100,8 +109,8 @@ pin(
 );
 pin(
     'plain query URL with locale',
-    'http://example.com/index.php?page=item&id=42&lang=en_US',
-    item_url(array('rewriteEnabled' => '0'), $ITEM, 'en_US')
+    'http://example.com/index.php?page=item&id=42&lang=es',
+    item_url(array('rewriteEnabled' => '0'), $ITEM, 'es_ES')
 );
 
 harness_section('osc_item_url_from_item — invalid item');

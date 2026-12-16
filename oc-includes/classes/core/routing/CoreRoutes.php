@@ -10,6 +10,8 @@
 
 namespace mindstellar\routing;
 
+use mindstellar\language\LanguagePrefixes;
+
 /**
  * Every core page that has a friendly URL, declared once.
  *
@@ -46,6 +48,7 @@ class CoreRoutes
      * rule    false for a route that generates no rewrite rule
      * group   which block of the rule table it belongs to: 'listing' rules are
      *         tried before the listing permalink pattern, 'account' after it
+     * localized false for a route whose URL never carries a language
      *
      * @return array<string,array<string,mixed>>
      */
@@ -73,6 +76,7 @@ class CoreRoutes
                 'pref'   => 'rewrite_language',
                 'to'     => array('page' => 'language'),
                 'params' => array('locale' => array('re' => '(.*?)')),
+                'localized' => false,
             ),
             'search' => array(
                 'group' => 'listing',
@@ -159,10 +163,7 @@ class CoreRoutes
             ),
             'item' => array(
                 'to'     => array('page' => 'item'),
-                'params' => array(
-                    'id'   => array(),
-                    'lang' => array(),
-                ),
+                'params' => array('id' => array()),
                 'rule'   => false,
             ),
             'item_delete_comment' => array(
@@ -174,7 +175,7 @@ class CoreRoutes
             // structure, which its own builder expands; only the query form is here.
             'page' => array(
                 'to'     => array('page' => 'page'),
-                'params' => array('id' => array(), 'lang' => array()),
+                'params' => array('id' => array()),
                 'rule'   => false,
             ),
             'item_view_beacon' => array(
@@ -433,8 +434,7 @@ class CoreRoutes
      *           (omit it for a placeholder that only exists when building a link);
      *           `param` names the request parameter that capture becomes.
      * variants  one entry per rule the structure produces, in the order they are
-     *           tried. `locale` prefixes the two-part language code, `suffix`
-     *           appends a pattern whose capture becomes `suffixParam`.
+     *           tried. `suffix` appends a pattern whose capture becomes `suffixParam`.
      * order     request parameters the structure fills, most specific first: the
      *           first placeholder present in the structure is the one that is used.
      * strip     characters removed from a built link.
@@ -460,12 +460,9 @@ class CoreRoutes
                     // comments-page rule can ever match. They are kept because the
                     // parameter still arrives as the ordinary GET one it is, and
                     // removing a published rule is not worth the nothing it buys.
-                    array('locale' => true,  'suffix' => '\\?comments-page=([0-9al]*)',
+                    array('suffix' => '\\?comments-page=([0-9al]*)',
                         'suffixParam' => 'comments-page', 'tail' => '$'),
-                    array('locale' => false, 'suffix' => '\\?comments-page=([0-9al]*)',
-                        'suffixParam' => 'comments-page', 'tail' => '$'),
-                    array('locale' => true,  'tail' => '$'),
-                    array('locale' => false, 'tail' => '$'),
+                    array('tail' => '$'),
                 ),
             ),
             'page' => array(
@@ -480,8 +477,7 @@ class CoreRoutes
                 ),
                 'order'  => array('id', 'slug'),
                 'variants' => array(
-                    array('locale' => false, 'tail' => '/?$'),
-                    array('locale' => true,  'tail' => '/?$'),
+                    array('tail' => '/?$'),
                 ),
             ),
             'category' => array(
@@ -496,8 +492,8 @@ class CoreRoutes
                 ),
                 'order'  => array('sCategory'),
                 'variants' => array(
-                    array('locale' => false, 'suffix' => '/([0-9]+)', 'suffixParam' => 'iPage', 'tail' => '$'),
-                    array('locale' => false, 'tail' => '/?$'),
+                    array('suffix' => '/([0-9]+)', 'suffixParam' => 'iPage', 'tail' => '$'),
+                    array('tail' => '/?$'),
                 ),
             ),
         );
@@ -561,21 +557,16 @@ class CoreRoutes
 
         $rules = array();
         foreach ($tpl['variants'] as $variant) {
-            $shift   = empty($variant['locale']) ? 0 : 2;
-            $pattern = (empty($variant['locale']) ? '^' : '^([a-z]{2})_([A-Z]{2})/')
-                . $body . ($variant['suffix'] ?? '') . $variant['tail'];
+            $pattern = '^' . $body . ($variant['suffix'] ?? '') . $variant['tail'];
 
             $query = $tpl['to'];
             foreach ($tpl['order'] as $param) {
                 if (isset($captures[$param])) {
-                    $query[$param] = '$' . ($captures[$param] + $shift);
+                    $query[$param] = '$' . $captures[$param];
                 }
             }
-            if (!empty($variant['locale'])) {
-                $query['lang'] = '$1_$2';
-            }
             if (isset($variant['suffixParam'])) {
-                $query[$variant['suffixParam']] = '$' . ($index + $shift + 1);
+                $query[$variant['suffixParam']] = '$' . ($index + 1);
             }
 
             $rules[$pattern] = 'index.php?' . self::join($query);
@@ -606,8 +597,37 @@ class CoreRoutes
     }
 
     /**
+     * The URL of one permalink structure, filled in, in language $locale.
+     *
+     * @param string               $name   Template name
+     * @param array<string,string> $values Placeholder name (no braces) => value
+     * @param string|null          $locale a locale code; '' or null for the current language
+     */
+    public static function templateUrl(string $name, array $values, ?string $locale = null): string
+    {
+        return self::localizedUrl(self::expand($name, $values), $locale);
+    }
+
+    /**
+     * $path, relative to the site root, as a URL in language $locale ('' or null: the current one).
+     * The language is a path prefix, or `lang=` in the query when the path cannot carry one.
+     */
+    public static function localizedUrl(string $path, ?string $locale = null): string
+    {
+        $prefix = self::prefix($locale);
+        if ($prefix === '') {
+            return osc_base_url() . $path;
+        }
+        if (osc_rewrite_enabled() && ReservedSlugs::pathPrefixesSafe()) {
+            return osc_base_url() . $prefix . '/' . $path;
+        }
+
+        return osc_base_url() . $path . (str_contains($path, '?') ? '&' : '?') . 'lang=' . $prefix;
+    }
+
+    /**
      * Fill one permalink structure in. Returns the path only, with no base URL and
-     * no language prefix -- the caller owns both.
+     * no language prefix -- templateUrl() adds both.
      *
      * @param string               $name   Template name
      * @param array<string,string> $values Placeholder name (no braces) => value
@@ -758,6 +778,8 @@ class CoreRoutes
         $route  = $routes[$name];
         $admin  = ($route['base'] ?? 'web') === 'admin';
         $params = $route['params'] ?? array();
+        // `lang` names the locale code of the page; without it the current language is used.
+        $locale = $admin || ($route['localized'] ?? true) === false ? null : (string)($args['lang'] ?? '');
 
         $friendly = !$admin && (isset($route['pref']) || isset($route['path'])) && osc_rewrite_enabled();
         if ($friendly) {
@@ -777,7 +799,9 @@ class CoreRoutes
                 $path .= '/' . self::encode($value, $spec);
             }
 
-            return osc_base_url() . $path . ($query === array() ? '' : '?' . self::join($query));
+            $path .= $query === array() ? '' : '?' . self::join($query);
+
+            return $locale === null ? osc_base_url() . $path : self::localizedUrl($path, $locale);
         }
 
         $query = $route['to'];
@@ -788,8 +812,27 @@ class CoreRoutes
             }
             $query[$key] = self::encode($value, $params[$key]);
         }
+        $prefix = $locale === null ? '' : self::prefix($locale);
+        if ($prefix !== '') {
+            $query['lang'] = $prefix;
+        }
 
         return ($admin ? osc_admin_base_url(true) : osc_base_url(true)) . '?' . self::join($query);
+    }
+
+    /**
+     * The URL prefix of $locale ('' or null: the current language); '' for the default language
+     * or one with no prefix stored.
+     */
+    private static function prefix(?string $locale): string
+    {
+        $locale = $locale === null || $locale === '' ? (string)osc_current_user_locale() : $locale;
+        // The default language and a site with no prefixes skip the map.
+        if ($locale === osc_language() || in_array((string)osc_get_preference('language_prefixes'), array('', '{}', '[]'), true)) {
+            return '';
+        }
+
+        return LanguagePrefixes::load()->prefixFor($locale) ?? '';
     }
 
     /**

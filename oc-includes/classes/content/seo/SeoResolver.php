@@ -13,7 +13,7 @@ declare(strict_types=1);
 namespace mindstellar\seo;
 
 use mindstellar\listing\ListingStatus;
-use mindstellar\routing\CoreRoutes;
+use mindstellar\pages\PageQuery;
 
 /**
  * The head data of a public page: canonical URL, title, description, robots, breadcrumbs,
@@ -63,23 +63,14 @@ final class SeoResolver
             $descriptions,
             static function (string $kind, array $args, string $locale): string {
                 return match ($kind) {
-                    'listing'  => (string) osc_item_url_from_item($args['item'], $locale),
-                    'page'     => self::pageUrl((int) $args['id'], (string) $args['slug'], (string) $args['title'], $locale),
+                    'listing'  => (string) osc_item_url_from_item($args['item'], $locale !== '' ? $locale : (string) osc_language()),
+                    'page'     => PageQuery::siteUrl((int) $args['id'], (string) $args['slug'], (string) $args['title'], $locale),
                     'category' => (string) osc_search_url(['sCategory' => (string) $args['slug']]),
                     'search'   => (string) osc_search_url($args['q'] !== '' ? ['sPattern' => (string) $args['q']] : []),
                     default    => (string) osc_base_url(),
                 };
             }
         );
-    }
-
-    private static function pageUrl(int $id, string $slug, string $title, string $locale): string
-    {
-        if (osc_rewrite_enabled()) {
-            return osc_base_url() . ($locale !== '' ? $locale . '/' : '') . CoreRoutes::expand('page', ['PAGE_ID' => (string) $id, 'PAGE_SLUG' => $slug, 'PAGE_TITLE' => $title]);
-        }
-
-        return (string) osc_core_url('page', ['id' => $id, 'lang' => $locale]);
     }
 
     /**
