@@ -13,8 +13,29 @@ msgstr ""
 msgid " is available"
 msgstr ""
 
+#: oc-includes/classes/core/routing/ReservedSlugs.php
+msgid "\"%s\" is a name the site keeps for itself. Choose another prefix."
+msgstr ""
+
+#: oc-includes/classes/core/routing/ReservedSlugs.php
+msgid "\"%s\" is already a category. Choose another prefix."
+msgstr ""
+
+#: oc-includes/classes/core/routing/ReservedSlugs.php
+msgid ""
+"\"%s\" is already a page address the site answers. Choose another prefix."
+msgstr ""
+
+#: oc-includes/classes/core/routing/ReservedSlugs.php
+msgid "\"%s\" is already a static page. Choose another prefix."
+msgstr ""
+
 #: oc-admin/themes/modern/appearance/menus.php
 msgid "\"%s\" is already in this menu."
+msgstr ""
+
+#: oc-includes/classes/core/routing/ReservedSlugs.php
+msgid "\"%s\" is used as a language prefix. Choose another address."
 msgstr ""
 
 #: oc-includes/classes/admin/SystemChecks.php
@@ -1334,6 +1355,12 @@ msgstr ""
 msgid "12 per hour"
 msgstr ""
 
+#: oc-admin/themes/modern/languages/frm.php
+msgid ""
+"2 or 3 lowercase letters, optionally a dash and a region, such as \"es\" or "
+"\"en-gb\". The old prefix keeps redirecting."
+msgstr ""
+
 #: oc-includes/osclass/installer/data/sample-classifieds.php
 msgid "2018 Ford Focus, one owner"
 msgstr ""
@@ -1492,6 +1519,12 @@ msgstr ""
 
 #: oc-admin/themes/modern/billing/package.php
 msgid "A 3-letter ISO 4217 code, e.g. USD."
+msgstr ""
+
+#: oc-includes/classes/core/language/LanguagePrefixes.php
+msgid ""
+"A URL prefix is 2 or 3 lowercase letters, optionally followed by a dash and "
+"2 to 8 letters or digits, such as \"es\" or \"en-gb\"."
 msgstr ""
 
 #: oc-admin/themes/modern/tools/backup.php
@@ -11524,6 +11557,11 @@ msgstr ""
 msgid "No plugins match your search."
 msgstr ""
 
+#: oc-admin/themes/modern/languages/frm.php
+#: oc-includes/osclass/classes/controller/admin/CAdminLanguages.php
+msgid "No prefix"
+msgstr ""
+
 #: oc-admin/themes/modern/settings/currencies.php
 msgid "No prices change."
 msgstr ""
@@ -17207,6 +17245,10 @@ msgstr ""
 msgid "The Storefront theme couldn't be downloaded."
 msgstr ""
 
+#: oc-includes/classes/core/language/LanguagePrefixes.php
+msgid "The URL prefix \"%s\" is already used by another language."
+msgstr ""
+
 #: oc-includes/osclass/classes/controller/admin/CAdminUsers.php
 msgid "The account and its listings are removed for good."
 msgstr ""
@@ -17498,6 +17540,11 @@ msgstr ""
 
 #: oc-includes/classes/backup/BackupService.php
 msgid "The database was restored. Visitors still see the maintenance page."
+msgstr ""
+
+#: oc-admin/themes/modern/languages/frm.php
+#: oc-includes/classes/core/language/LanguagePrefixes.php
+msgid "The default language has no URL prefix."
 msgstr ""
 
 #: oc-includes/classes/core/upgrade/Upgrade.php
@@ -18191,6 +18238,12 @@ msgstr ""
 
 #: oc-admin/themes/modern/upgrade/index.php
 msgid "These bring your existing data in line with the new version."
+msgstr ""
+
+#: oc-includes/classes/admin/SystemChecks.php
+msgid ""
+"These language prefixes clash with a page address, category or static page: "
+"%s. Change the prefix under Settings > Languages."
 msgstr ""
 
 #: oc-admin/themes/modern/appearance/customise.php
@@ -19234,6 +19287,11 @@ msgstr ""
 #: oc-admin/themes/modern/settings/sitemap.php
 #: oc-includes/classes/listing/fields/FieldTypeRegistry.php
 msgid "URL"
+msgstr ""
+
+#: oc-admin/themes/modern/languages/frm.php
+#: oc-admin/themes/modern/languages/index.php
+msgid "URL prefix"
 msgstr ""
 
 #: oc-includes/classes/admin/form/SitemapSettingsScreen.php

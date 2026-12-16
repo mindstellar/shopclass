@@ -36,7 +36,7 @@ foreach (['enabled_users' => '1', 'language' => 'en_US', 'currency' => 'USD', 'r
 }
 scratchdb_forget_cache();
 osc_reset_preferences();
-$_COOKIE['oc_userLocale'] = 'en_US';
+test_locale('en_US');
 
 $at = static function (int $listing, string $when) use ($admin, $p): void {
     $admin->query("UPDATE {$p}t_item SET dt_pub_date = '$when' WHERE pk_i_id = $listing");

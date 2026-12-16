@@ -960,8 +960,10 @@ class CWebItem extends BaseModel
             return;
         }
 
-        if (Params::getParamString('lang') && (new Validate())->localeCode(Params::getParamString('lang'))) {
-            osc_set_current_user_locale(Params::getParamString('lang'));
+        // Until the cookie retires, a `?lang=xx_YY` choice is remembered for the next page.
+        $lang = Params::getParamString('lang');
+        if ($lang !== '' && (new Validate())->localeCode($lang)) {
+            osc_set_current_user_locale($lang);
         }
 
         $item = osc_apply_filter(

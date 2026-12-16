@@ -58,11 +58,11 @@ pin('the helper says ltr', 'ltr', osc_admin_locale_text_direction());
 pin('no shell prints dir', array(null, null), $dirs());
 
 harness_section('the visitor reads right-to-left, the admin does not');
-$_COOKIE['oc_userLocale'] = 'ar_SA';
+test_locale('ar_SA');
 pin('the visitor helper follows the visitor', 'rtl', osc_locale_text_direction());
 pin('the admin keeps ltr', 'ltr', osc_admin_locale_text_direction());
 pin('and no shell prints dir', array(null, null), $dirs());
-unset($_COOKIE['oc_userLocale']);
+test_locale(null);
 
 harness_section('an admin language that is not enabled');
 Session::getInstance()->_setEphemeral('adminLocale', 'he_IL');

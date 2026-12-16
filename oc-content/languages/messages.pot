@@ -1981,6 +1981,7 @@ msgstr ""
 msgid "Language id doesn't exist"
 msgstr ""
 
+#: oc-includes/classes/core/language/LanguageService.php
 #: oc-includes/osclass/classes/controller/admin/CAdminLanguages.php
 msgid "Language id isn't in the correct format"
 msgstr ""

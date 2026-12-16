@@ -128,7 +128,7 @@ final class CategoryService
     {
         foreach ($descriptions as $locale => $text) {
             if (ReservedSlugs::taken((string) ($text['s_slug'] ?? ''))) {
-                throw new InvalidException('/translations/' . $locale . '/slug', 'invalid', ReservedSlugs::message());
+                throw new InvalidException('/translations/' . $locale . '/slug', 'invalid', ReservedSlugs::message((string) ($text['s_slug'] ?? '')));
             }
         }
         $days = $fields['i_expiration_days'] ?? '';

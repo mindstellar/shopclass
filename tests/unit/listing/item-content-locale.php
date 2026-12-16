@@ -32,7 +32,7 @@ test_locales(array('en_US', 'fr_FR', 'de_DE'));
 /** What the visitor browses in, and the site's own language. */
 function set_languages(string $browsing, string $default): void
 {
-    $_COOKIE['oc_userLocale'] = $browsing;
+    test_locale($browsing);
     osc_set_preference('language', $default);
 }
 
@@ -57,10 +57,10 @@ harness_section('the helper');
 check('osc_item_content_locale() is defined in hItems.php', str_ends_with((new ReflectionFunction('osc_item_content_locale'))->getFileName(), '/helpers/hItems.php'));
 
 harness_section('the visitor\'s own locale wins when the item has it');
-$_COOKIE['oc_userLocale'] = 'en_US';
+test_locale('en_US');
 set_item(item_with(array('en_US' => 'Car', 'fr_FR' => 'Voiture')));
 pin('translated both ways, browsing en_US', 'en_US', osc_item_content_locale());
-$_COOKIE['oc_userLocale'] = 'fr_FR';
+test_locale('fr_FR');
 pin('same item, browsing fr_FR', 'fr_FR', osc_item_content_locale());
 
 harness_section('otherwise the site default, then whatever exists');
@@ -76,12 +76,12 @@ pin('neither the visitor\'s nor the default: the one that exists', 'fr_FR', osc_
 harness_section('an empty title does not count as a translation');
 // A row can exist with no title. Reporting it would post under a locale the
 // visitor never saw text for.
-$_COOKIE['oc_userLocale'] = 'de_DE';
+test_locale('de_DE');
 set_item(item_with(array('de_DE' => '', 'fr_FR' => 'Voiture')));
 pin('an empty row is skipped', 'fr_FR', osc_item_content_locale());
 
 harness_section('new content posts in the visitor\'s locale');
-$_COOKIE['oc_userLocale'] = 'fr_FR';
+test_locale('fr_FR');
 set_item(array('pk_i_id' => 0));
 pin('no locale map at all', 'fr_FR', osc_item_content_locale());
 set_item(item_with(array()));

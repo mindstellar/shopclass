@@ -446,7 +446,7 @@ $metaCondition = static function (string $type, int $fieldId, $aux) use ($prefix
 /* The pattern path joins t_item_description and filters on the current user
  * locale; the fixtures are en_US, so pin that locale for the pattern sections
  * below (osc_current_user_locale() reads this cookie). */
-$_COOKIE['oc_userLocale'] = 'en_US';
+test_locale('en_US');
 
 /* ----------------------------------------------------------------------------
  * (a) Blobs built by calling today's code, then replayed.

@@ -35,7 +35,7 @@ foreach (['enabled_users' => '1', 'enabled_comments' => '1', 'comment_ratings' =
 }
 scratchdb_forget_cache();
 osc_reset_preferences();
-$_COOKIE['oc_userLocale'] = 'en_US';
+test_locale('en_US');
 
 $tee   = seed_item($admin, $cat, $sue, 'Tee', 10.0);
 $mug   = seed_item($admin, $cat, $sue, 'Mug', 5.0);

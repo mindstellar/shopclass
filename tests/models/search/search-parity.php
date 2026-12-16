@@ -54,7 +54,7 @@ $dumpTo  = $dumpAt !== false ? (string)($args[$dumpAt + 1] ?? '') : '';
 $fixture = dirname(__DIR__, 2) . '/fixtures/search-parity' . ($adminSide ? '-admin' : '') . '.php';
 $p       = DB_TABLE_PREFIX;
 
-$_COOKIE['oc_userLocale'] = 'en_US';
+test_locale('en_US');
 mkdir(osc_translations_path() . 'en_US');
 osc_set_preference('language', 'en_US');
 osc_set_preference('admin_language', 'en_US');

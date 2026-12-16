@@ -225,6 +225,24 @@ final class CategoryStore extends Model
     }
 
     /**
+     * Whether a top-level category has $slug in any locale.
+     *
+     * @throws \mindstellar\database\DbException
+     */
+    public static function rootSlugExists(string $slug): bool
+    {
+        $cat  = DB_TABLE_PREFIX . 't_category';
+        $desc = DB_TABLE_PREFIX . 't_category_description';
+
+        return Db::table($desc)
+            ->select($desc . '.s_slug')
+            ->join($cat, $cat . '.pk_i_id', '=', $desc . '.fk_i_category_id')
+            ->whereNull($cat . '.fk_i_parent_id')
+            ->where($desc . '.s_slug', $slug)
+            ->first() !== null;
+    }
+
+    /**
      * Category slugs, in any locale, that start with $prefix.
      *
      * @return string[]

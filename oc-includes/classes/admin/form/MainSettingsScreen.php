@@ -72,6 +72,7 @@ final class MainSettingsScreen extends SettingsScreen
             // are queued for their map positions once per provider.
             ->onAfterSave(static function ($values) {
                 self::saveSingleSiteText((array) $values);
+                \mindstellar\language\LanguageService::make()->syncPrefixes();
                 self::savePluginSwitches((array) $values);
                 osc_update_check_save('core', array('checked' => 0));
                 \mindstellar\listing\ListingGeocode::queueForNewProvider();

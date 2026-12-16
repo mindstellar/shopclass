@@ -255,7 +255,7 @@ final class StaticPageForm
             return self::fail('s_internal_name', 'reserved', _m('You have to set a different internal name'));
         }
         if (($adding || $name !== self::$currentName) && ReservedSlugs::taken($name)) {
-            return self::fail('s_internal_name', 'reserved', ReservedSlugs::message());
+            return self::fail('s_internal_name', 'reserved', ReservedSlugs::message($name));
         }
 
         if ($adding && isset(Page::getInstance()->findByInternalName($name)['pk_i_id'])) {

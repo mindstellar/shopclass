@@ -35,7 +35,7 @@ foreach (['enabled_users' => '1', 'language' => 'en_US', 'currency' => 'USD', 'r
 }
 scratchdb_forget_cache();
 osc_reset_preferences();
-$_COOKIE['oc_userLocale'] = 'en_US';
+test_locale('en_US');
 
 $field = static fn (string $name, string $type): int => seed_meta_field($admin, $name, $type, $cat);
 $material = $field('Material', 'DROPDOWN');

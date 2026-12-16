@@ -77,9 +77,9 @@ test_locales(array('en_US', array('pk_c_code' => 'fr_FR', 's_name' => 'Français
 pin('installed languages', array('en_US', 'fr_FR'), array_column(osc_get_locales(), 'pk_c_code'));
 pin('...the admin has its own switch', array('ar_SY', 'en_US', 'fr_FR'), array_column(OSCLocale::getInstance()->listAllEnabled(true), 'pk_c_code'));
 pin('...and the settings screens see them', array('en_US' => 'English (US)', 'fr_FR' => 'Français'), osc_settings_locales());
-$_COOKIE['oc_userLocale'] = 'fr_FR';
+test_locale('fr_FR');
 pin('visitor language', 'fr_FR', osc_current_user_locale());
-unset($_COOKIE['oc_userLocale']);
+test_locale(null);
 osc_set_preference('language', 'fr_FR');
 pin('site language', 'fr_FR', osc_language());
 test_locales(array('en_US'));

@@ -12,6 +12,7 @@
  */
 
 use mindstellar\boot\Boot;
+use mindstellar\language\RequestLocale;
 use mindstellar\logger\ErrorHandler;
 use mindstellar\security\AdminIpAllowlist;
 use mindstellar\security\Csrf;
@@ -73,6 +74,8 @@ osc_cache_init();
 
 // Stage 4, request: the request values, then the visitor's session.
 define('__OSC_LOADED__', true);
+// The URL decides the language: a prefix is removed from REQUEST_URI before Params reads it.
+RequestLocale::init();
 Params::init();
 // Before the session, so a refused admin request gets no cookie.
 if (defined('OC_ADMIN') && OC_ADMIN && PHP_SAPI !== 'cli') {

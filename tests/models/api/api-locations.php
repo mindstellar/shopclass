@@ -70,7 +70,7 @@ foreach (array(
     Preference::getInstance()->set($k, $v);
 }
 scratchdb_forget_cache();
-$_COOKIE['oc_userLocale'] = 'en_US';
+test_locale('en_US');
 
 /* ----------------------------------------------------------------------------
  * The kernel: the real route table and keys, with handlers built over a test kit.

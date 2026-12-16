@@ -685,6 +685,53 @@ class CoreRoutes
     }
 
     /**
+     * The first path segment of a permalink structure, as written (placeholders included).
+     *
+     * @param string $name 'item', 'page' or 'category'
+     */
+    public static function firstSegment(string $name): string
+    {
+        $tpl = self::templates()[$name] ?? null;
+        if ($tpl === null) {
+            return '';
+        }
+
+        return explode('/', trim((string)osc_get_preference($tpl['pref']), '/'))[0];
+    }
+
+    /**
+     * Every first path segment the site already answers: core routes, permalink structures that
+     * start with fixed text, and plugin routes.
+     *
+     * @return string[] lowercase, without duplicates
+     */
+    public static function firstSegments(): array
+    {
+        $segments = array();
+        foreach (self::all() as $route) {
+            if (($route['base'] ?? '') === 'admin') {
+                continue;
+            }
+            $segments[] = explode('/', self::path($route))[0];
+        }
+        foreach (array('item', 'page', 'category') as $name) {
+            $first = self::firstSegment($name);
+            if ($first !== '' && !str_contains($first, '{')) {
+                $segments[] = $first;
+            }
+        }
+        if (class_exists('Rewrite')) {
+            foreach (\Rewrite::newInstance()->getRoutes() as $route) {
+                if (preg_match('#^\^?([a-z0-9_.-]+)(?![a-z0-9_.-])#i', (string)($route['regexp'] ?? ''), $m)) {
+                    $segments[] = $m[1];
+                }
+            }
+        }
+
+        return array_values(array_unique(array_filter(array_map('strtolower', $segments), static fn (string $s): bool => $s !== '')));
+    }
+
+    /**
      * A route's friendly path: its preference's value, or its fixed path.
      *
      * @param array<string,mixed> $route

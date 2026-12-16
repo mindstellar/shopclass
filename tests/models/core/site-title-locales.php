@@ -51,11 +51,11 @@ $pref = static fn (string $name): ?string => $admin->query(
     "SELECT s_value FROM {$p}t_preference WHERE s_section = 'osclass' AND s_name = '" . $admin->real_escape_string($name) . "'"
 )->fetch_row()[0] ?? null;
 $as   = static function (string $locale, callable $fn) {
-    $_COOKIE['oc_userLocale'] = $locale;
+    test_locale($locale);
     try {
         return $fn();
     } finally {
-        unset($_COOKIE['oc_userLocale']);
+        test_locale(null);
     }
 };
 $set  = static function (array $prefs): void {

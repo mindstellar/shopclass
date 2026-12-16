@@ -202,9 +202,9 @@ $open('item');
 
 harness_section('osc_language_attributes()');
 pin('an underscore locale is written with a hyphen', 'lang="en-US" dir="ltr"', osc_language_attributes(false));
-$_COOKIE['oc_userLocale'] = 'ar_SA';
+test_locale('ar_SA');
 pin('and a right-to-left locale says so', 'lang="ar-SA" dir="rtl"', osc_language_attributes(false));
-unset($_COOKIE['oc_userLocale']);
+test_locale(null);
 
 harness_section('osc_body_class(): one class per page');
 $expected = array(
@@ -269,9 +269,9 @@ WebThemes::getInstance()->setCurrentTheme('previewed');
 check('a theme preview names the previewed theme', in_array('theme-previewed', osc_body_class_list(), true));
 WebThemes::getInstance()->setCurrentTheme('fixture');
 check('no rtl on a left-to-right locale', !in_array('rtl', $classes, true));
-$_COOKIE['oc_userLocale'] = 'ar_SA';
+test_locale('ar_SA');
 check('rtl', in_array('rtl', osc_body_class_list(), true));
-unset($_COOKIE['oc_userLocale']);
+test_locale(null);
 
 harness_section('osc_body_class(): extras and the filter');
 check('a caller string is added', in_array('mine', osc_body_class_list('mine'), true));

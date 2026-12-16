@@ -35,7 +35,7 @@ View::getInstance()->_exportVariableToView('locales', array(
 ));
 
 harness_section('the visitor\'s language');
-$_COOKIE['oc_userLocale'] = 'de_DE';
+test_locale('de_DE');
 pin('every helper reads the visitor\'s row', array(',', '.', 0, '{NUMBER} {CURRENCY}', 'rtl-test'), array(
     osc_locale_dec_point(),
     osc_locale_thousands_sep(),
@@ -45,7 +45,7 @@ pin('every helper reads the visitor\'s row', array(',', '.', 0, '{NUMBER} {CURRE
 ));
 
 harness_section('a language that is not enabled');
-unset($_COOKIE['oc_userLocale']);
+test_locale(null);
 pin('falls back to the first enabled language', array('.', ',', 2), array(
     osc_locale_dec_point(),
     osc_locale_thousands_sep(),

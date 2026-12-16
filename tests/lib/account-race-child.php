@@ -25,7 +25,7 @@ api_admin_env();
 foreach (['enabled_users' => '1', 'language' => 'en_US'] as $k => $v) {
     Preference::getInstance()->set($k, $v);
 }
-$_COOKIE['oc_userLocale'] = 'en_US';
+test_locale('en_US');
 
 use mindstellar\auth\Actor;
 use mindstellar\user\AccountService;

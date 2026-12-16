@@ -77,15 +77,13 @@ class CWebPage extends BaseModel
 
         // export $page content to View
         $this->_exportVariableToView('page', $page);
-        $lang = '';
-        if (Params::getParamString('lang') && (new Validate())->localeCode(Params::getParamString('lang'))) {
-            $lang = Params::getParamString('lang');
-            if (function_exists('osc_customiser_preview') && osc_customiser_preview()) {
-                // The block editor's preview shows one language without changing the admin's own.
-                $_COOKIE['oc_userLocale'] = $lang;
-            } else {
-                osc_set_current_user_locale($lang);
-            }
+        // The URL already set the language. Until the cookie retires, a `?lang=xx_YY` choice is
+        // remembered for the next page, except in the block editor's preview.
+        $lang = Params::getParamString('lang');
+        if (!(new Validate())->localeCode($lang)) {
+            $lang = '';
+        } elseif (!(function_exists('osc_customiser_preview') && osc_customiser_preview())) {
+            osc_set_current_user_locale($lang);
         }
 
         // A static page is reachable by id and by slug, and per-locale under a

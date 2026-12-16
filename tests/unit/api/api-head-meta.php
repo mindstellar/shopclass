@@ -33,7 +33,7 @@ osc_add_theme_support('head', ['api' => false]);
 check('a theme that declined the api part gets no tag from the hook', !str_contains($header(), 'name="shopclass-api"'));
 
 \mindstellar\theme\ThemeSupports::getInstance()->reset();
-$_COOKIE['oc_userLocale'] = 'en_IN';
+test_locale('en_IN');
 $out = $header();
 check('a theme that does not call osc_head() gets the tag from the header hook', str_contains($out, '<meta name="shopclass-api"'));
 check('with a guest token', str_contains($out, '&quot;token&quot;:&quot;scs_'));

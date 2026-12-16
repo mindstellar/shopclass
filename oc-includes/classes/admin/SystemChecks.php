@@ -511,6 +511,13 @@ final class SystemChecks
                 implode(', ', $reserved)
             ));
         }
+        $prefixClash = (array) ($env['reserved_slugs']['prefixes'] ?? array());
+        if ($prefixClash !== array()) {
+            $issues[] = self::issue('language_prefix_clash', 'warning', sprintf(
+                __('These language prefixes clash with a page address, category or static page: %s. Change the prefix under Settings > Languages.'),
+                implode(', ', $prefixClash)
+            ));
+        }
         if (self::liveFailed($env)) {
             $issues[] = self::issue(
                 'live_publish_failed',

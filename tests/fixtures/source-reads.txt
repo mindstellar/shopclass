@@ -105,6 +105,7 @@ tests/unit/rules/escaping-central.php rule
 tests/unit/rules/hook-contract.php rule
 tests/unit/rules/image-no-shim-callers.php rule
 tests/unit/rules/no-core-fakes.php rule
+tests/unit/rules/no-locale-cookie-writes.php rule
 tests/unit/rules/no-raw-table-access.php rule
 tests/unit/rules/project-links.php rule
 tests/unit/rules/query-store-layering.php rule

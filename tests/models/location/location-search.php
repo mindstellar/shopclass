@@ -149,7 +149,7 @@ $auto = $complete('de_DE');
 pin("countries('Deu') runs at most 3 queries", true, harness_query_count(static fn () => $auto->countries('Deu')) <= 3);
 
 harness_section('Endpoints');
-$_COOKIE['oc_userLocale'] = 'de_DE';
+test_locale('de_DE');
 $ajax = static function (string $method, array $get): mixed {
     harness_reset_container();
     $controller = (new ReflectionClass(CWebAjax::class))->newInstanceWithoutConstructor();
@@ -172,7 +172,7 @@ pin('the cities select lists the German name, sorted', array('Bonn', 'Köln'), a
 
 harness_section('Search page names');
 $export = static function (array $request, string $locale): array {
-    $_COOKIE['oc_userLocale'] = $locale;
+    test_locale($locale);
     harness_reset_container();
     $controller          = (new ReflectionClass(CWebSearch::class))->newInstanceWithoutConstructor();
     $controller->mSearch = new Search();

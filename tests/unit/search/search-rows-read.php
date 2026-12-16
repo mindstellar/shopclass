@@ -64,7 +64,7 @@ $admin->query("ANALYZE TABLE {$p}t_item, {$p}t_item_variant, {$p}t_item_facet");
 FacetIndex::markReady();
 scratchdb_forget_cache();
 osc_reset_preferences();
-$_COOKIE['oc_userLocale'] = 'en_US';
+test_locale('en_US');
 
 // Index and table rows the SELECTs of $run read, and rows they sorted. Each one runs again on its own,
 // fewest of three: MySQL 8 adds its data dictionary reads to these counters whenever it reopens a

@@ -207,7 +207,7 @@ check('a pattern with SQL wildcard characters is safe', is_array($s->doSearch())
 /* The pattern path joins t_item_description and filters on the current user
  * locale; the fixtures are en_US, so pin that locale for the content assertions
  * below (osc_current_user_locale() reads this cookie). */
-$_COOKIE['oc_userLocale'] = 'en_US';
+test_locale('en_US');
 
 /* Query preprocessing: a multi-word pattern requires every term (AND), not any
  * term (MySQL's default OR). "Mountain Bike" must not drag in "Racing Bike". */

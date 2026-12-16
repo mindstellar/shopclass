@@ -40,7 +40,7 @@ foreach (['enabled_users' => '1', 'language' => 'en_US', 'currency' => 'USD', 'r
 }
 scratchdb_forget_cache();
 osc_reset_preferences();
-$_COOKIE['oc_userLocale'] = 'en_US';
+test_locale('en_US');
 
 $key  = (new \mindstellar\apikey\ApiKeys(new \mindstellar\model\ApiCredential(), new \mindstellar\apikey\Scopes(), new \mindstellar\utility\SystemClock()))
     ->create('key', 'sue', ['listings:read'], \mindstellar\apikey\KeyOwner::user($sue))->token();

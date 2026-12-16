@@ -45,7 +45,7 @@ $store->set('city', (int) $admin->query('SELECT pk_i_id FROM ' . DB_TABLE_PREFIX
 
 // The admin works in German; the site's own visitor cookie says English.
 Session::getInstance()->_set('adminLocale', 'de_DE');
-$_COOKIE['oc_userLocale'] = 'en_US';
+test_locale('en_US');
 $_SERVER['HTTP_HOST']     = 'localhost';
 
 /** One public AJAX answer, decoded. */

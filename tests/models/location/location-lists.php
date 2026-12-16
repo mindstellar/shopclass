@@ -45,7 +45,7 @@ $fresh = static function () use ($store): void {
     Container::root()->set(LocationNames::class, static fn () => new LocationNames($store));
 };
 $locale = static function (string $code): void {
-    $_COOKIE['oc_userLocale'] = $code;
+    test_locale($code);
 };
 $shown = static fn (array $rows, string $key): array => array_column($rows, $key);
 

@@ -284,52 +284,24 @@ function osc_get_current_user_locale()
 }
 
 /**
- * Get the actual locale of the user.
- *
- * You get the right locale code. If an user is using the website in another language different of the default one, or
- * the user uses the default one, you'll get it.
+ * The front-end language of this request: decided once from the URL, see RequestLocale.
  *
  * @return string Locale Code
  */
 function osc_current_user_locale()
 {
-    // The chosen front-end locale lives in a standalone cookie (see
-    // osc_set_current_user_locale()), not the session, so switching language never
-    // starts a session and language-switched anonymous browsing stays cacheable.
-    // Validate it: a visitor controls their own cookie and the value is concatenated
-    // into a translation .mo file path downstream, so an unchecked value would be a
-    // path-traversal vector.
-    if (isset($_COOKIE['oc_userLocale'])
-        && (new \mindstellar\utility\Validate())->localeCode($_COOKIE['oc_userLocale'])
-    ) {
-        return $_COOKIE['oc_userLocale'];
-    }
-
-    // Backward-compat during upgrade: honour a locale left in an already-active
-    // session. Read-only — Session::_get() resumes a session only when its cookie is
-    // already present, so this never starts one for an anonymous visitor.
-    $sessionLocale = Session::getInstance()->_get('userLocale');
-    if ($sessionLocale !== ''
-        && (new \mindstellar\utility\Validate())->localeCode($sessionLocale)
-    ) {
-        return $sessionLocale;
-    }
-
-    return osc_language();
+    return \mindstellar\language\RequestLocale::current();
 }
 
 /**
- * Persist the visitor's chosen front-end locale in a dedicated cookie.
+ * Remember the visitor's front-end language in the `oc_userLocale` cookie, and use it for the rest
+ * of this request when the URL names no language. A language in the URL still wins.
  *
- * The locale used to live in $_SESSION, which started a PHP session — and made the
- * response uncacheable — the moment an anonymous visitor switched language. A
- * standalone cookie keeps the choice without a session. The value is validated
- * against the installed locales both here and on read, because it is later
- * concatenated into a translation .mo file path.
+ * The value is validated against the enabled locales, because it is later concatenated into a
+ * translation .mo file path. The cookie expires after a day: carrying it makes every response
+ * personalized (see osc_cache_relevant_cookies()).
  *
- * It expires after a day: carrying it makes every response personalized (see
- * osc_cache_relevant_cookies()), so a longer life opts a visitor out of the shared
- * cache well past the visit the choice was made in.
+ * @deprecated 7.3.0 The URL decides the language. Use Translation::inLocale() for a temporary switch.
  *
  * @param string $locale
  *
@@ -337,14 +309,13 @@ function osc_current_user_locale()
  */
 function osc_set_current_user_locale($locale)
 {
-    if (!(new \mindstellar\utility\Validate())->localeCode($locale)) {
+    if (!is_string($locale) || !(new \mindstellar\utility\Validate())->localeCode($locale)) {
         return;
     }
 
+    // The cookie write goes when the cookie fallback is removed in a later phase.
     Cookie::write('oc_userLocale', $locale, time() + 86400);
-    // Reflect the choice within the current request too — an item/page rendered right
-    // after a ?lang= switch reads it back through osc_current_user_locale().
-    $_COOKIE['oc_userLocale'] = $locale;
+    \mindstellar\language\RequestLocale::prefer($locale);
 }
 
 /**

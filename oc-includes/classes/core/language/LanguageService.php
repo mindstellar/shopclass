@@ -14,6 +14,7 @@ namespace mindstellar\language;
 
 use mindstellar\exception\ConflictException;
 use mindstellar\market\Compatibility;
+use mindstellar\routing\ReservedSlugs;
 use OSCLocale;
 use Page;
 
@@ -265,8 +266,63 @@ final class LanguageService
     public function enable(string $code, bool $admin = false): int
     {
         osc_translate_categories($code);
+        $changed = LocaleStore::update($code, array($admin ? 'b_enabled_bo' : 'b_enabled' => 1));
+        if (!$admin && $changed > 0) {
+            $this->syncPrefixes();
+        }
 
-        return LocaleStore::update($code, array($admin ? 'b_enabled_bo' : 'b_enabled' => 1));
+        return $changed;
+    }
+
+    /**
+     * The saved URL prefixes, checked against routes, root categories and pages.
+     */
+    public function prefixes(): LanguagePrefixes
+    {
+        return LanguagePrefixes::load(ReservedSlugs::prefixClash(...));
+    }
+
+    /**
+     * Renames the URL prefix of an installed language and saves it; the old prefix is kept for
+     * redirects. An empty or unchanged prefix, or the default language, changes nothing.
+     *
+     * @return bool whether a new prefix was saved
+     * @throws ConflictException when the language is not installed or the prefix is refused
+     */
+    public function setPrefix(string $code, string $prefix): bool
+    {
+        $prefix   = strtolower(trim($prefix));
+        $prefixes = $this->prefixes();
+        if ($prefix === '' || $code === $prefixes->defaultCode() || $prefix === ($prefixes->prefixFor($code) ?? '')) {
+            return false;
+        }
+        if ($this->locales->findByCode($code) === array()) {
+            throw new ConflictException(_m('Language id isn\'t in the correct format'));
+        }
+        $error = $prefixes->rename($code, $prefix);
+        if ($error !== null) {
+            throw new ConflictException($error);
+        }
+
+        return $prefixes->save();
+    }
+
+    /**
+     * Bring the saved prefixes in line with the languages: each enabled language gets one if it
+     * has none, and the default language gives up its own (kept for redirects). Stored prefixes
+     * are never renamed, and a disabled language keeps its prefix.
+     *
+     * @return bool whether anything was saved
+     */
+    public function syncPrefixes(): bool
+    {
+        $prefixes = $this->prefixes();
+        $before   = $prefixes->toJson();
+        $enabled  = array_values(array_map('strval', array_column($this->locales->listAllEnabled(), 'pk_c_code')));
+        $prefixes->setDefault($prefixes->defaultCode(), $enabled);
+        $prefixes->seed($enabled);
+
+        return $prefixes->toJson() !== $before && $prefixes->save();
     }
 
     /**
@@ -283,6 +339,9 @@ final class LanguageService
                 : _m('Turn the language on for the website before you make it the default'));
         }
         osc_set_preference($admin ? 'admin_language' : 'language', $code);
+        if (!$admin) {
+            $this->syncPrefixes();
+        }
     }
 
     /**

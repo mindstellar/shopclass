@@ -25,7 +25,7 @@ api_admin_env();
 foreach (['enabled_users' => '1', 'enabled_comments' => '1', 'moderate_comments' => '-1', 'reg_user_post_comments' => '0', 'language' => 'en_US'] as $k => $v) {
     Preference::getInstance()->set($k, $v);
 }
-$_COOKIE['oc_userLocale'] = 'en_US';
+test_locale('en_US');
 
 try {
     (new \mindstellar\comment\CommentService())->post((int) $listing, ['body' => 'Same time'], \mindstellar\auth\Actor::user((int) $user));

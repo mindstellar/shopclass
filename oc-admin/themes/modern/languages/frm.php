@@ -34,6 +34,8 @@ function customHead()
 osc_add_hook('admin_header', 'customHead', 10);
 
 $aLocale = __get('aLocale');
+$sPrefix = __get('sPrefix');
+$isDefault = $aLocale['pk_c_code'] === osc_language();
 
 osc_current_admin_theme_path('parts/header.php'); ?>
 <?php osc_admin_body_open(array('id' => 'language-form', 'class' => 'col-lg-6')); ?>
@@ -49,6 +51,16 @@ osc_current_admin_theme_path('parts/header.php'); ?>
             <?php osc_admin_form_row_close(); ?>
             <?php osc_admin_text(array('name' => 's_name', 'label' => __('Name'), 'value' => $aLocale['s_name'] ?? '')); ?>
             <?php osc_admin_text(array('name' => 's_short_name', 'label' => __('Short name'), 'value' => $aLocale['s_short_name'] ?? '')); ?>
+            <?php osc_admin_text(array(
+                'name'        => 's_prefix',
+                'label'       => __('URL prefix'),
+                'value'       => $isDefault ? '' : (string) $sPrefix,
+                'disabled'    => $isDefault,
+                'placeholder' => $isDefault ? __('No prefix') : '',
+                'help'        => $isDefault
+                    ? __('The default language has no URL prefix.')
+                    : __('2 or 3 lowercase letters, optionally a dash and a region, such as "es" or "en-gb". The old prefix keeps redirecting.'),
+            )); ?>
             <?php osc_admin_text(array('name' => 's_description', 'label' => __('Description'), 'value' => $aLocale['s_description'] ?? '')); ?>
             <?php osc_admin_select(array(
                 'name'     => 's_direction',

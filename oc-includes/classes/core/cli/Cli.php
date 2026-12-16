@@ -19,6 +19,7 @@ use mindstellar\database\Db;
 use mindstellar\install\SamplePhotos;
 use mindstellar\install\ShopSetup;
 use mindstellar\language\LanguageService;
+use mindstellar\language\RequestLocale;
 use mindstellar\market\Catalog;
 use mindstellar\market\Compatibility;
 use mindstellar\market\Installer;
@@ -368,7 +369,7 @@ class Cli
         }
 
         // Locale for the seeded site language and admin, mirroring the GUI installer.
-        \Session::getInstance()->_set('userLocale', $locale);
+        RequestLocale::set($locale);
         \Session::getInstance()->_set('adminLocale', $locale);
 
         // Feed oc_install() the settings it reads from the request in the GUI.
@@ -2020,10 +2021,10 @@ class Cli
         // /api/ is the REST API's, so a page or category slugged api cannot be reached.
         try {
             $reserved = \mindstellar\routing\ReservedSlugs::conflicts();
-            $taken    = array_merge($reserved['pages'], $reserved['categories']);
+            $taken    = array_merge($reserved['pages'], $reserved['categories'], $reserved['prefixes']);
             $taken === []
-                ? $check('ok', 'Reserved slugs', 'no page or category uses /api/')
-                : $check('warn', 'Reserved slugs', 'rename these, /api/ belongs to the API: ' . implode(', ', $taken));
+                ? $check('ok', 'Reserved slugs', 'no page, category or route uses /api/ or a language prefix')
+                : $check('warn', 'Reserved slugs', 'rename these, /api/ belongs to the API and language prefixes are reserved: ' . implode(', ', $taken));
         } catch (\Throwable $e) {
             $check('warn', 'Reserved slugs', 'could not check: ' . $e->getMessage());
         }

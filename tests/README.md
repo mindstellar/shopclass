@@ -228,6 +228,7 @@ The rule test reads only test files, so it is not in the table.
 | `unit/rules/hook-contract.php` | hook names and their arguments; no name is both an action and a filter |
 | `unit/rules/image-no-shim-callers.php` | the old ImageProcessing and ImageResizer have no callers |
 | `unit/rules/no-core-fakes.php` | tests that fake a core function or class (may only shrink) |
+| `unit/rules/no-locale-cookie-writes.php` | core never writes `$_COOKIE['oc_userLocale']` |
 | `unit/rules/no-raw-table-access.php` | table SQL only in models, stores and queries |
 | `unit/rules/project-links.php` | project web addresses only in ProjectLinks |
 | `unit/rules/query-store-layering.php` | queries only read, and stores do not use queries |

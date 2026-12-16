@@ -221,6 +221,17 @@ function test_locales(array $locales): void
 }
 
 /**
+ * Browse in this language for the rest of the request, or back to the default with null.
+ */
+function test_locale(?string $code): void
+{
+    \mindstellar\language\RequestLocale::reset();
+    if ($code !== null) {
+        \mindstellar\language\RequestLocale::set($code);
+    }
+}
+
+/**
  * Sign a user in for this request, or out with null. The row needs no t_user row behind it.
  *
  * @param array<string,mixed>|null $user fields of the t_user row; the rest is an active user with id 1

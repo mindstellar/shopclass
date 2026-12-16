@@ -12,6 +12,7 @@ Shopclass 7.3 is in development.
 
 ### Changed
 - Regenerate images always runs in the background, and changing photo sizes rebuilds photos on its own.
+- `?lang=` (a language's URL prefix or its code) now sets the language on every public page, and a form post keeps the language of the page it was sent from.
 
 ### For developers
 - Themes print photos with `osc_resource_image()` and `osc_resource_image_data()`, and suggest sizes with `osc_add_theme_support('image-sizes', ...)`. See [Listing photos](https://mindstellar.com/docs/developers/listing-photos/).

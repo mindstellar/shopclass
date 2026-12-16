@@ -84,7 +84,7 @@ foreach (array(
 }
 scratchdb_forget_cache();
 harness_reset_container();
-$_COOKIE['oc_userLocale'] = 'en_US';
+test_locale('en_US');
 
 harness_section('Query count');
 $placeRow = array(array('fk_i_city_id' => $city, 's_city' => 'Cologne', 'fk_i_region_id' => $region, 's_region' => 'Rhineland', 'fk_c_country_code' => 'DE', 's_country' => 'Germany'));

@@ -34,7 +34,8 @@ if ((int) ($args['adminId'] ?? 0) > 0 && ($args['loggedIn'] ?? true) !== false) 
     test_sign_in_admin((int) $args['adminId']);
 }
 $_GET               = (array) ($args['get'] ?? array()) + (empty($args['api']) ? array() : array('page' => 'api'));
-$_COOKIE            = isset($args['locale']) ? array('oc_userLocale' => (string) $args['locale']) : array();
+$_COOKIE            = array();
+test_locale(isset($args['locale']) ? (string) $args['locale'] : null);
 $_POST              = array();
 $_SERVER['REQUEST_METHOD'] = 'GET';
 Params::init();

@@ -23,7 +23,7 @@ New core code calls the services and models under `mindstellar\` instead; see
 
 <!-- generated:helpers -->
 
-Core defines 1329 helpers, 29 of them deprecated. Generated from the source; do not edit by hand.
+Core defines 1329 helpers, 30 of them deprecated. Generated from the source; do not edit by hand.
 
 ### alerts (1)
 
@@ -752,7 +752,7 @@ Core defines 1329 helpers, 29 of them deprecated. Generated from the source; do 
 | `osc_count_web_enabled_locales()` | Gets number of enabled locales for website |
 | `osc_current_admin_locale()` | Get the actual locale of the admin. |
 | `osc_current_ui_locale()` | The language of the screen being drawn: the admin's inside the admin, the visitor's elsewhere. |
-| `osc_current_user_locale()` | Get the actual locale of the user. |
+| `osc_current_user_locale()` | The front-end language of this request: decided once from the URL, see RequestLocale. |
 | `osc_get_admin_locales()` | Gets list of enabled admin locales |
 | `osc_get_current_user_locale()` | Gets current locale object |
 | `osc_get_locales()` | Gets list of locales |
@@ -769,7 +769,7 @@ Core defines 1329 helpers, 29 of them deprecated. Generated from the source; do 
 | `osc_locale_text_direction()` | Gets current locale's test direction |
 | `osc_locale_thousands_sep()` | Gets current locale's thousands separator |
 | `osc_priv_count_locales()` | Private function to count locales |
-| `osc_set_current_user_locale($locale)` | Persist the visitor's chosen front-end locale in a dedicated cookie. |
+| `osc_set_current_user_locale($locale)` | **Deprecated 7.3.0 The URL decides the language. Use Translation::inLocale() for a temporary switch.** Remember the visitor's front-end language in the `oc_userLocale` cookie, and use it for the rest of this request when the URL names no language. A language in the URL still wins. |
 
 ### hLocation (31)
 

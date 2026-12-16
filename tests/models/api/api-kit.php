@@ -54,7 +54,7 @@ foreach (array('language' => 'en_US', 'currency' => 'USD', 'rewriteEnabled' => '
     Preference::getInstance()->set($k, $v);
 }
 scratchdb_forget_cache();
-$_COOKIE['oc_userLocale'] = 'en_US';
+test_locale('en_US');
 
 $facts    = new SiteFacts('en_US', array('en_US' => array('name' => 'English', 'direction' => 'ltr')), true, true, 10, 12, 50, false, false);
 $services = new ApiServices(new ApiSettings(true), new Scopes(), new ApiCredential(), new UserRows(), new SystemClock(), api_test_limiter(), $facts, new TestLinks());

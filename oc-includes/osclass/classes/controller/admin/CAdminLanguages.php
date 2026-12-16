@@ -269,6 +269,7 @@ class CAdminLanguages extends AdminSecBaseModel
         }
 
         $this->_exportVariableToView('aLocale', $aLocale);
+        $this->_exportVariableToView('sPrefix', $this->languages->prefixes()->prefixFor($sLocale));
         $this->doView('languages/frm.php');
     }
 
@@ -292,6 +293,7 @@ class CAdminLanguages extends AdminSecBaseModel
         $languageThousandsSep   = Params::getParam('s_thousands_sep');
         $languageDateFormat     = Params::getParam('s_date_format');
         $languageStopWords      = Params::getParam('s_stop_words');
+        $languagePrefix         = Params::getParamString('s_prefix');
 
         // formatting variables
         if (!preg_match('/.{2}_.{2}/', $languageCode)) {
@@ -335,6 +337,14 @@ class CAdminLanguages extends AdminSecBaseModel
         if (!osc_validate_int($languageNumDec)) {
             $msg .= _m('Number of decimals must only contain numeric characters') . '<br/>';
         }
+        $renamed = false;
+        if ($msg === '') {
+            try {
+                $renamed = $this->languages->setPrefix($languageCode, $languagePrefix);
+            } catch (ConflictException $e) {
+                $msg .= osc_esc_html($e->getMessage()) . '<br/>';
+            }
+        }
         if ($msg != '') {
             osc_add_flash_error_message($msg, 'admin');
             $this->redirectTo(osc_admin_base_url(true) . '?page=languages&action=edit&id=' . $languageCode);
@@ -355,13 +365,23 @@ class CAdminLanguages extends AdminSecBaseModel
             's_stop_words'      => $languageStopWords
         );
 
-        $iUpdated = LocaleStore::update($languageCode, $array);
+        $iUpdated = LocaleStore::update($languageCode, $array) + ($renamed ? 1 : 0);
+        $this->languages->syncPrefixes();
         osc_invalidate_locale_cache();
         if ($iUpdated > 0) {
-            osc_purge_page_cache('language');
+            $this->prefixesChanged();
             osc_add_flash_ok_message(sprintf(_m('%s has been updated'), $languageName), 'admin');
         }
         $this->redirectTo(osc_admin_base_url(true) . '?page=languages');
+    }
+
+    /**
+     * After a change to languages or their prefixes: empty the page cache and rebuild the rules.
+     */
+    private function prefixesChanged(): void
+    {
+        osc_purge_page_cache('language');
+        Rewrite::getInstance()->rebuildAndPersistRules();
     }
 
     /**
@@ -404,7 +424,7 @@ class CAdminLanguages extends AdminSecBaseModel
         osc_invalidate_locale_cache();
 
         if ($iUpdated > 0) {
-            osc_purge_page_cache('language');
+            $this->prefixesChanged();
             osc_add_flash_ok_message($msg, 'admin');
         }
 
@@ -430,7 +450,7 @@ class CAdminLanguages extends AdminSecBaseModel
         }
         osc_invalidate_locale_cache();
         if ($iUpdated > 0) {
-            osc_purge_page_cache('language');
+            $this->prefixesChanged();
         }
 
         if ($msg_warning != '') {
@@ -468,7 +488,7 @@ class CAdminLanguages extends AdminSecBaseModel
         try {
             $this->languages->makeDefault(Params::getParamString('id'), $admin);
             if (!$admin) {
-                osc_purge_page_cache('language');
+                $this->prefixesChanged();
             }
             osc_add_flash_ok_message($admin ? _m('The admin default language has been changed')
                 : _m('The default language has been changed'), 'admin');
@@ -603,6 +623,18 @@ class CAdminLanguages extends AdminSecBaseModel
     }
 
     /**
+     * The URL prefix column: the prefix, "No prefix" for the default language, a dash before one is set.
+     */
+    public static function prefixCell(?string $prefix): string
+    {
+        return match (true) {
+            $prefix === null => '<span class="text-muted">&mdash;</span>',
+            $prefix === ''   => '<span class="text-muted">' . osc_esc_html(__('No prefix')) . '</span>',
+            default          => '<code>' . osc_esc_html($prefix) . '</code>',
+        };
+    }
+
+    /**
      * The link that installs a language's update from the translation repository.
      */
     private static function updateUrl(string $code): string
@@ -652,8 +684,9 @@ class CAdminLanguages extends AdminSecBaseModel
 
         $p_iPage = ListPaging::page();
 
-        $locales = OSCLocale::getInstance()->listAll();
-        $array   = self::tablePage($locales, ListPaging::start($p_iPage, $limit), $limit);
+        $locales  = OSCLocale::getInstance()->listAll();
+        $prefixes = $this->languages->prefixes();
+        $array    = self::tablePage($locales, ListPaging::start($p_iPage, $limit), $limit);
         // ----
         $aLanguagesToUpdate = osc_update_check_state('languages')['to_update'];
         $this->_exportVariableToView('sLanguageUpdates', self::updateNotice($locales, $aLanguagesToUpdate));
@@ -721,6 +754,7 @@ class CAdminLanguages extends AdminSecBaseModel
             $badge = (string) ob_get_clean();
             $row[] = osc_esc_html($l['s_name']) . $badge . $actions;
             $row[] = osc_esc_html($l['s_short_name']);
+            $row[] = self::prefixCell($prefixes->prefixFor((string) $l['pk_c_code']));
             $row[] = osc_esc_html($l['s_description']);
             $row[] = \mindstellar\admin\ui\Form::statusBadge(
                 $l['b_enabled'] ? 'active' : 'inactive',

@@ -4,6 +4,7 @@ use Gettext\Translator;
 use mindstellar\boot\CoreServices;
 use mindstellar\language\event\TranslationLoaded;
 use mindstellar\language\LanguageService;
+use mindstellar\language\RequestLocale;
 
 if (!defined('ABS_PATH')) {
     exit('ABS_PATH is not loaded. Direct access is not allowed.');
@@ -329,7 +330,8 @@ class Translation
     }
 
     /**
-     * Resolve core and plugin text in one language without changing the visitor or admin session.
+     * Run $resolve in one language: its texts and the URLs built inside it. The earlier language
+     * comes back after, also on an exception.
      *
      * @template T
      * @param callable(): T $resolve
@@ -339,13 +341,15 @@ class Translation
     {
         $original = self::getInstance();
         if ($original->locale === $locale) {
-            return $resolve();
+            return RequestLocale::run($locale, $resolve);
         }
 
         try {
-            self::$instance = new self(false, $locale);
+            return RequestLocale::run($locale, static function () use ($locale, $resolve) {
+                self::$instance = new self(false, $locale);
 
-            return $resolve();
+                return $resolve();
+            });
         } finally {
             self::$instance = $original;
         }

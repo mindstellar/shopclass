@@ -58,12 +58,13 @@ osc_current_admin_theme_path('parts/header.php');
         <input type="hidden" name="page" value="languages" />
         <?php osc_admin_bulk_actions(array('options' => __get('bulk_options'))); ?>
         <?php
-        $keys = array('bulkactions', 'name', 'short-name', 'description', 'enabled-website', 'enabled-backend');
+        $keys = array('bulkactions', 'name', 'short-name', 'prefix', 'description', 'enabled-website', 'enabled-backend');
         osc_admin_data_table(array(
             'aColumns' => array_combine($keys, array(
                 \mindstellar\admin\ui\Form::bulkHeader(),
                 __('Name'),
                 __('Short name'),
+                __('URL prefix'),
                 __('Description'),
                 __('Enabled (website)'),
                 __('Enabled (oc-admin)'),
