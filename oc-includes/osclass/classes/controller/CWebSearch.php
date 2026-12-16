@@ -143,12 +143,15 @@ class CWebSearch extends BaseModel
      */
     private function redirectToCanonical(array $uriParams, bool $preview = false)
     {
-        $searchUri = osc_search_url($uriParams);
+        // $this->uri has no language prefix, so compare against the URL without one.
+        $plainBase = '';
+        $plainUri  = _aux_search_url($uriParams, $plainBase);
         if ($this->uri !== 'feed' && !$preview && !self::carriesLists($uriParams)) {
             $_base_url = WEB_PATH;
-            if (str_replace('%20', '+', $searchUri) !== str_replace('%20', '+', $_base_url . $this->uri)
+            if (str_replace('%20', '+', $plainUri) !== str_replace('%20', '+', $_base_url . $this->uri)
             ) {
-                $this->redirectTo(RequestLocale::keepIn($searchUri), 301);
+                $localized = \mindstellar\routing\CoreRoutes::localizedUrl(substr($plainUri, strlen($plainBase)));
+                $this->redirectTo(RequestLocale::keepIn($plainBase . substr($localized, strlen((string) osc_base_url()))), 301);
             }
         }
 

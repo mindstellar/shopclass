@@ -493,6 +493,8 @@ function osc_update_search_url($params = array(), $forced = false)
         unset($request['sUser']);
     }
     unset($request['sUser[]']);
+    // The language is added from the current language, so it must not also arrive as a filter.
+    unset($request['lang']);
     if (!$forced && View::getInstance()->_get('subdomain_slug') != '') {
         $subdomain_type = osc_subdomain_type();
         if ($subdomain_type === 'category') {
@@ -623,6 +625,27 @@ function osc_search_show_all_url($params = array())
  */
 function osc_search_url($params = null)
 {
+    $base = '';
+    $url  = _aux_search_url($params, $base);
+    if ($base === '' || !str_starts_with($url, $base)) {
+        return $url;
+    }
+    // The language joins the path (or the query) once, whichever way the URL was built.
+    $localized = \mindstellar\routing\CoreRoutes::localizedUrl(substr($url, strlen($base)));
+
+    return $base . substr($localized, strlen((string) osc_base_url()));
+}
+
+/**
+ * The search URL in the default language, and the base it starts with.
+ *
+ * @param array<string,mixed>|null $params
+ * @param string                   $base_url Set to the base the URL starts with
+ *
+ * @return string
+ */
+function _aux_search_url($params, &$base_url)
+{
     if (is_array($params)) {
         osc_prune_array($params);
     }
@@ -630,7 +653,7 @@ function osc_search_url($params = null)
     if ($countP == 0) {
         $params['page'] = 'search';
     }
-    $base_url = osc_base_url();
+    $base_url = (string) osc_base_url();
     $http_url = osc_is_ssl() ? 'https://' : 'http://';
     if (!empty($params['sPattern'])) {
         $params['sPattern'] = osc_apply_filter('search_pattern', $params['sPattern']);

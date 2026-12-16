@@ -54,9 +54,9 @@ final class AjaxResponse
     }
 
     /**
-     * JSON in the visitor's language, such as translated place names. A visitor with a chosen
-     * language or a session gets a private answer, as does any answer not in the site language;
-     * others share one that browsers revalidate.
+     * JSON in the page's language, such as translated place names. A visitor with a session gets a
+     * private answer, as does one in a language the URL did not name; others share one that
+     * browsers revalidate.
      *
      * @param mixed $data
      *
@@ -71,10 +71,11 @@ final class AjaxResponse
                 $perVisitor = true;
             }
         }
-        // A plugin may pick the language without a cookie (from Accept-Language, say); a shared
-        // cache must not hand that answer to the next visitor.
+        // A language named in the URL is part of the cache key, so the answer can be shared. One
+        // picked another way (a plugin reading Accept-Language, say) must not reach the next visitor.
         if (function_exists('osc_current_user_locale') && function_exists('osc_language')
-            && osc_current_user_locale() !== osc_language()) {
+            && osc_current_user_locale() !== osc_language()
+            && \mindstellar\language\RequestLocale::fromUrl() !== osc_current_user_locale()) {
             $perVisitor = true;
         }
         self::send($data, 200, 0, $perVisitor ? 'private, no-store' : 'public, max-age=0, s-maxage=300, must-revalidate');

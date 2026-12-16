@@ -991,7 +991,7 @@ function osc_route_url($id, $args = array())
             }
         }
 
-        return osc_base_url() . $uri . (($params_url != '') ? '?' . $params_url : '');
+        return \mindstellar\routing\CoreRoutes::localizedUrl($uri . (($params_url != '') ? '?' . $params_url : ''));
     }
 
     $params_url = '';
@@ -1004,7 +1004,7 @@ function osc_route_url($id, $args = array())
     // page=custom. Mirror that split so a hook route's URL resolves with rewrite off.
     $page = isset($routes[$id]['routeController']) ? 'route' : 'custom';
 
-    return osc_base_url(true) . '?page=' . $page . '&route=' . $id . $params_url;
+    return \mindstellar\routing\CoreRoutes::localizedUrl('index.php?page=' . $page . '&route=' . $id . $params_url);
 }
 
 /**
@@ -1050,7 +1050,7 @@ function osc_route_ajax_url($id, $args = array())
         $params_url .= '&' . $k . '=' . $v;
     }
 
-    return osc_base_url(true) . '?page=ajax&action=custom&route=' . $id . $params_url;
+    return _osc_ajax_base('page=ajax&action=custom&route=' . $id . $params_url);
 }
 
 /**
