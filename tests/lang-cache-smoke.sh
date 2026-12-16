@@ -18,7 +18,7 @@
 ##   3. editing the listing and purging the URLs core lists refreshes every language version
 ##   4. a signed-in request, a session cookie and the bypass flag skip the cache
 ##   5. en_US and en_AU stay apart
-## Use a throwaway stack: it changes settings.
+## Use a throwaway stack: it changes settings. It is run by hand, not in CI.
 ##
 ## Usage:  bash tests/lang-cache-smoke.sh [base url]      (default http://localhost:8080)
 ## Env:    COMPOSE  the compose command, default "docker compose -f docker-compose.prod.yml"
@@ -236,7 +236,7 @@ PHP
     : > "$jar"
     login_jar "$jar"
     got=$(fetch "${path[es]}" -b "$jar")
-    [ "${got%% *}" = BYPASS ] || [ "${got%% *}" = - ]
+    [ "${got%% *}" = BYPASS ]
     check $? "a signed-in request to the Spanish URL skips the cache (got $got)"
     got=$(fetch "${path[es]}" -H 'Cookie: PHPSESSID=abc')
     [ "${got%% *}" = BYPASS ]

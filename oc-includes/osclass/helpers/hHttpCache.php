@@ -98,11 +98,8 @@ function osc_response_is_cacheable()
     if (session_status() === PHP_SESSION_ACTIVE) {
         return false;
     }
-    // Match the proxy's cookie contract exactly, so the app is safe even in front of a cache that
-    // doesn't know the cookie list: a stale/tampered identity cookie makes the response
-    // per-visitor. Third-party
-    // cookies are deliberately absent from this list and never downgrade the response.
-    // A flash message or a refilled form shows this visitor's own input.
+    // Match the proxy's cookie contract, so a stale or tampered identity cookie makes the response
+    // per-visitor; third-party cookies never do. A flash message or a refilled form shows this visitor's own input.
     if (!empty($_COOKIE['oc_flash']) || !empty($_COOKIE['oc_form'])) {
         return false;
     }
@@ -110,6 +107,10 @@ function osc_response_is_cacheable()
         if (isset($_COOKIE[$name]) && $_COOKIE[$name] !== '') {
             return false;
         }
+    }
+    // The cache key holds only the URL's language; a page a plugin rendered in another one is per-visitor.
+    if (osc_current_user_locale() !== (\mindstellar\language\RequestLocale::fromUrl() ?? osc_language())) {
+        return false;
     }
 
     return (bool)osc_apply_filter('response_is_cacheable', true);

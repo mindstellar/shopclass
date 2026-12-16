@@ -70,6 +70,12 @@ $_COOKIE                           = array('oc_userLocale' => 'es_ES');
 \mindstellar\language\RequestLocale::init();
 pin('the home page with oc_userLocale=es_ES is in the default language', 'en_US', osc_current_user_locale());
 pin('and may be shared', true, osc_response_is_cacheable());
+$_COOKIE = array();
+\mindstellar\language\RequestLocale::prefer('es_ES');
+pin('a page a plugin put in another language than the URL is private', false, osc_response_is_cacheable());
+$_SERVER['REQUEST_URI'] = REL_WEB_URL . 'es/';
+\mindstellar\language\RequestLocale::init();
+pin('a page in the language its URL names may be shared', true, osc_response_is_cacheable());
 
 harness_section('identity, preview, flash and form still bypass');
 foreach (array('oc_cache_bypass', 'oc_theme', 'oc_admin_browsing', 'oc_flash', 'oc_form') as $name) {
@@ -95,6 +101,8 @@ foreach ($proxyFiles as $rel) {
     $got = $inProxy;
     sort($got);
     pin("$rel lists exactly the app's cookies", implode(',', $expected), implode(',', $got));
+    preg_match_all('/fastcgi_cache_key\s+"([^"]*)"/', $src, $keys);
+    check("$rel keys the cache on \$request_uri, which holds the language", $keys[1] !== array() && array_filter($keys[1], static fn (string $k): bool => !str_contains($k, '$request_uri')) === array(), implode(' | ', $keys[1]));
 }
 
 harness_section('maintenance banner pages are never shared-cached');
