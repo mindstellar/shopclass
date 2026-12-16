@@ -97,7 +97,7 @@ $oeCommentOld   = static function ($key) {
         </p>
     <?php } else { ?>
         <form class="oe-comment-form" action="<?php echo osc_esc_html(osc_base_url(true)); ?>" method="post"
-              name="comment_form" id="oe-comment-form">
+              name="comment_form" id="oe-comment-form"><?php echo \mindstellar\language\RequestLocale::formField(); ?>
             <h3><?php echo osc_esc_html(_m('Leave a comment')); ?></h3>
             <input type="hidden" name="page" value="item" />
             <input type="hidden" name="action" value="add_comment" />

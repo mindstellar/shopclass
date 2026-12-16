@@ -35,7 +35,7 @@ $done  = (string) __get('guestClaimDone');
         </div>
     <?php } else { ?>
         <p><?php echo osc_esc_html(_m('Press the button to finish. A new account goes on to set its password; an account you already have gets this e-mail\'s orders once you sign in to it.')); ?></p>
-        <form class="nocsrf" method="post" action="<?php echo osc_esc_html(osc_base_url(true)); ?>">
+        <form class="nocsrf" method="post" action="<?php echo osc_esc_html(osc_base_url(true)); ?>"><?php echo \mindstellar\language\RequestLocale::formField(); ?>
             <?php echo osc_csrf_token_form(); ?>
             <input type="hidden" name="page" value="billing">
             <input type="hidden" name="action" value="guest_claim">

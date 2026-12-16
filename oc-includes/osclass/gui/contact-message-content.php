@@ -61,7 +61,7 @@ if ($done === 'deleted') {
             <blockquote class="oe-message-text"><?php echo nl2br(osc_esc_html((string) __get('message_text'))); ?></blockquote>
             <p><?php echo osc_esc_html(_m('Did you not write this? Delete it, and nothing is sent.')); ?></p>
         <?php } ?>
-        <form action="<?php echo osc_esc_html(osc_base_url(true)); ?>" method="post">
+        <form action="<?php echo osc_esc_html(osc_base_url(true)); ?>" method="post"><?php echo \mindstellar\language\RequestLocale::formField(); ?>
             <input type="hidden" name="page" value="contact" />
             <input type="hidden" name="action" value="<?php echo $isReport ? 'report_post' : 'confirm_post'; ?>" />
             <input type="hidden" name="t" value="<?php echo osc_esc_html($token); ?>" />

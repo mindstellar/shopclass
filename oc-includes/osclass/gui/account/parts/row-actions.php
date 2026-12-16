@@ -37,7 +37,7 @@ foreach ((array) $rowActions as $action) {
             $actionConfirm = !empty($action['confirm'])
                 ? ' data-osc-confirm="' . osc_esc_html((string) $action['confirm']) . '"' : '';
             if (($action['method'] ?? 'get') === 'post') { ?>
-                <form class="oe-inline-form nocsrf" method="post" action="<?php echo osc_esc_html((string) $action['url']); ?>">
+                <form class="oe-inline-form nocsrf" method="post" action="<?php echo osc_esc_html((string) $action['url']); ?>"><?php echo \mindstellar\language\RequestLocale::formField(); ?>
                     <?php
                     // The token goes only to this site, never to a URL a plugin points elsewhere.
                     $actionUrl = (string) $action['url'];

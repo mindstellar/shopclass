@@ -66,7 +66,7 @@ if ($convoCan === MessagePolicy::CLOSED) {
 $canUnblock = $myBlock && $convoCan !== MessagePolicy::CLOSED && $convoState !== 'reported';
 
 $postForm = static function (string $action, string $label, string $class, string $confirm = '') use ($convoId, $postUrl): void { ?>
-    <form class="oe-inline-form nocsrf" method="post" action="<?php echo osc_esc_html($postUrl); ?>">
+    <form class="oe-inline-form nocsrf" method="post" action="<?php echo osc_esc_html($postUrl); ?>"><?php echo \mindstellar\language\RequestLocale::formField(); ?>
         <?php echo osc_csrf_token_form(); ?>
         <input type="hidden" name="page" value="messages">
         <input type="hidden" name="action" value="<?php echo osc_esc_html($action); ?>">
@@ -109,7 +109,7 @@ $blockConfirm = _m('Block this conversation? Neither of you can write until it i
                               data-dialog-title="<?php echo osc_esc_html(_m('Report conversation')); ?>"
                               data-dialog-text="<?php echo osc_esc_html(_m('The site team reviews it. Neither of you can write while it is under review.')); ?>"
                               data-dialog-cancel="<?php echo osc_esc_html(_m('Cancel')); ?>"
-                              data-dialog-close="<?php echo osc_esc_html(_m('Close')); ?>">
+                              data-dialog-close="<?php echo osc_esc_html(_m('Close')); ?>"><?php echo \mindstellar\language\RequestLocale::formField(); ?>
                             <input type="hidden" name="page" value="messages">
                             <input type="hidden" name="action" value="report_post">
                             <input type="hidden" name="id" value="<?php echo (int) $convoId; ?>">
@@ -223,7 +223,7 @@ $blockConfirm = _m('Block this conversation? Neither of you can write until it i
         </div>
     <?php } else { ?>
         <form class="oe-compose" method="post" action="<?php echo osc_esc_html($postUrl); ?>"
-              data-error-text="<?php echo osc_esc_html(_m('The message could not be sent. Try again.')); ?>">
+              data-error-text="<?php echo osc_esc_html(_m('The message could not be sent. Try again.')); ?>"><?php echo \mindstellar\language\RequestLocale::formField(); ?>
             <?php $composeError = osc_gui_kept('contact_error');
             if ($composeError !== '') { ?>
                 <p class="oe-form-error" role="alert"><?php echo osc_esc_html($composeError); ?></p>

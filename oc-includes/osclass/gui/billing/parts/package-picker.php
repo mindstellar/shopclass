@@ -29,7 +29,7 @@ use mindstellar\currency\CurrencyService;
 /** @var array $pickerFields */
 /** @var string $pickerSubmit */
 ?>
-            <form method="post" action="<?php echo osc_esc_html(osc_base_url(true)); ?>">
+            <form method="post" action="<?php echo osc_esc_html(osc_base_url(true)); ?>"><?php echo \mindstellar\language\RequestLocale::formField(); ?>
                 <?php foreach ((array) $pickerFields as $pickerName => $pickerValue) { ?>
                 <input type="hidden" name="<?php echo osc_esc_html((string) $pickerName); ?>" value="<?php echo osc_esc_html((string) $pickerValue); ?>"/>
                 <?php } ?>

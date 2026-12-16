@@ -52,7 +52,7 @@ require __DIR__ . '/parts/frame-open.php';
                 osc_esc_html(osc_logged_user_email())
             ); ?></p>
 
-            <form action="<?php echo osc_esc_html(osc_base_url(true)); ?>" method="post">
+            <form action="<?php echo osc_esc_html(osc_base_url(true)); ?>" method="post"><?php echo \mindstellar\language\RequestLocale::formField(); ?>
                 <input type="hidden" name="page" value="user" />
                 <input type="hidden" name="action" value="change_email_post" />
                 <?php osc_gui_field('oe-new-email', _m('New email address'), static function () use ($signinFocus) { ?>
@@ -65,7 +65,7 @@ require __DIR__ . '/parts/frame-open.php';
 
         <?php osc_gui_panel_open(_m('Username'), '', 'username'); ?>
 
-            <form action="<?php echo osc_esc_html(osc_base_url(true)); ?>" method="post">
+            <form action="<?php echo osc_esc_html(osc_base_url(true)); ?>" method="post"><?php echo \mindstellar\language\RequestLocale::formField(); ?>
                 <input type="hidden" name="page" value="user" />
                 <input type="hidden" name="action" value="change_username_post" />
                 <?php osc_gui_field('oe-username', _m('Username'), static function () use ($signinFocus) { ?>
@@ -83,7 +83,7 @@ require __DIR__ . '/parts/frame-open.php';
 
         <?php osc_gui_panel_open(_m('Password'), '', 'password'); ?>
 
-            <form action="<?php echo osc_esc_html(osc_base_url(true)); ?>" method="post">
+            <form action="<?php echo osc_esc_html(osc_base_url(true)); ?>" method="post"><?php echo \mindstellar\language\RequestLocale::formField(); ?>
                 <input type="hidden" name="page" value="user" />
                 <input type="hidden" name="action" value="change_password_post" />
                 <?php osc_gui_field('oe-password', _m('Current password'), static function () use ($signinFocus) { ?>
@@ -109,7 +109,7 @@ require __DIR__ . '/parts/frame-open.php';
                 _m('Ends every sign-in to this account: other browsers and phones, apps and personal API keys, and this browser too.')
             ); ?></p>
 
-            <form action="<?php echo osc_esc_html(osc_base_url(true)); ?>" method="post">
+            <form action="<?php echo osc_esc_html(osc_base_url(true)); ?>" method="post"><?php echo \mindstellar\language\RequestLocale::formField(); ?>
                 <input type="hidden" name="page" value="user" />
                 <input type="hidden" name="action" value="sign_out_all_post" />
                 <?php osc_gui_field('oe-sign-out-password', _m('Current password'), '<input class="oe-input" id="oe-sign-out-password" type="password" name="password"'

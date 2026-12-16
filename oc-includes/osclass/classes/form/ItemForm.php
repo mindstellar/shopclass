@@ -1701,6 +1701,7 @@ class ItemForm extends Form
     {
         $editing = osc_is_edit_page();
 
+        echo \mindstellar\language\RequestLocale::formField();
         parent::generic_input_hidden('page', 'item');
         parent::generic_input_hidden('action', $editing ? 'item_edit_post' : 'item_add_post');
 

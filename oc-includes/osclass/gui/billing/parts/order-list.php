@@ -124,7 +124,7 @@ $documents  = DocumentStore::forOrders(array_map(static fn (Order $o): int => $o
                     <?php }
                 } ?>
                 <?php if ($order->buyerMayCancel()) { ?>
-                    <form class="oe-inline-form nocsrf" method="post" action="<?php echo osc_esc_html(osc_base_url(true)); ?>">
+                    <form class="oe-inline-form nocsrf" method="post" action="<?php echo osc_esc_html(osc_base_url(true)); ?>"><?php echo \mindstellar\language\RequestLocale::formField(); ?>
                         <?php echo osc_csrf_token_form(); ?>
                         <input type="hidden" name="page" value="billing"/>
                         <input type="hidden" name="action" value="cancel"/>

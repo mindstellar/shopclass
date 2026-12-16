@@ -76,7 +76,7 @@ $askCancel = Params::getParamString('cancel') === '1' && $order->buyerMayCancel(
 /** A pay or cancel post from this page: the order, its key and a CSRF token. */
 $post = static function (string $action, string $label, string $class) use ($order, $key, $autoPay): void {
     ?>
-    <form class="oe-inline-form nocsrf" method="post" action="<?php echo osc_esc_html(osc_base_url(true)); ?>"<?php echo $autoPay && $action === 'guest_pay' ? ' data-osc-autopay' : ''; ?>>
+    <form class="oe-inline-form nocsrf" method="post" action="<?php echo osc_esc_html(osc_base_url(true)); ?>"<?php echo $autoPay && $action === 'guest_pay' ? ' data-osc-autopay' : ''; ?>><?php echo \mindstellar\language\RequestLocale::formField(); ?>
         <?php echo osc_csrf_token_form(); ?>
         <input type="hidden" name="page" value="billing">
         <input type="hidden" name="action" value="<?php echo osc_esc_html($action); ?>">

@@ -13,6 +13,7 @@ declare(strict_types=1);
 namespace mindstellar\language;
 
 use mindstellar\routing\ReservedSlugs;
+use mindstellar\utility\Escape;
 use mindstellar\utility\Validate;
 
 /**
@@ -177,6 +178,22 @@ final class RequestLocale
         $lang = LanguagePrefixes::load()->prefixFor($code);
 
         return $url . (str_contains($url, '?') ? '&' : '?') . 'lang=' . rawurlencode($lang === null || $lang === '' ? $code : $lang);
+    }
+
+    /**
+     * The hidden `lang` input for a front-end POST form, so the next request keeps this
+     * language. Empty for the default language and in the admin.
+     */
+    public static function formField(): string
+    {
+        if (defined('OC_ADMIN') && OC_ADMIN) {
+            return '';
+        }
+        $prefix = LanguagePrefixes::load()->prefixFor(self::current());
+
+        return $prefix === null || $prefix === ''
+            ? ''
+            : '<input type="hidden" name="lang" value="' . Escape::text($prefix) . '" />';
     }
 
     /** REQUEST_URI as it arrived, before a prefix was removed. */

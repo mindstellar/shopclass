@@ -49,7 +49,7 @@ if ($cfMsg) { ?>
 <?php } ?>
 <form action="<?php echo osc_esc_html(osc_base_url(true)); ?>" method="post"<?php
     echo !empty($cf['name']) ? ' name="' . osc_esc_html((string) $cf['name']) . '"' : '';
-    echo !$cfMsg && !empty($cf['attachment']) ? ' enctype="multipart/form-data"' : ''; ?>>
+    echo !$cfMsg && !empty($cf['attachment']) ? ' enctype="multipart/form-data"' : ''; ?>><?php echo \mindstellar\language\RequestLocale::formField(); ?>
     <?php $cfError = osc_gui_kept('contact_error');
     $cfLines = array_values(array_filter(array_map('trim', explode("\n", $cfError)), static fn (string $l): bool => $l !== ''));
     if (count($cfLines) > 1) { ?>

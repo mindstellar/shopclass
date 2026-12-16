@@ -24,7 +24,7 @@ if (!defined('ABS_PATH')) {
 /** The account post: the order, its key and a CSRF token. */
 $offerForm = static function (string $label, string $class) use ($offerOrder, $offerKey): void {
     ?>
-    <form class="oe-inline-form osc-claim-form nocsrf" method="post" action="<?php echo osc_esc_html(osc_base_url(true)); ?>">
+    <form class="oe-inline-form osc-claim-form nocsrf" method="post" action="<?php echo osc_esc_html(osc_base_url(true)); ?>"><?php echo \mindstellar\language\RequestLocale::formField(); ?>
         <?php echo osc_csrf_token_form(); ?>
         <input type="hidden" name="page" value="billing">
         <input type="hidden" name="action" value="guest_account">

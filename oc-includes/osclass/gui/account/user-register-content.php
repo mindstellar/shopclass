@@ -24,7 +24,7 @@ if (!defined('ABS_PATH')) {
 
     <ul class="oe-list" id="error_list" role="alert"></ul>
 
-    <form action="<?php echo osc_esc_html(osc_base_url(true)); ?>" method="post" name="register">
+    <form action="<?php echo osc_esc_html(osc_base_url(true)); ?>" method="post" name="register"><?php echo \mindstellar\language\RequestLocale::formField(); ?>
         <input type="hidden" name="page" value="register" />
         <input type="hidden" name="action" value="register_post" />
 
