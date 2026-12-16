@@ -155,7 +155,12 @@ nginx makes before the app runs and so cannot base on response headers.
 Each language has its own address, so each is cached under its own key. Keep `$request_uri`
 (with its query string) in the key: with friendly URLs off the language is `?lang=`. There is
 no `Vary` on `Cookie` or `Accept-Language`. The default language has no prefix and is never
-chosen from cookies, the session or browser headers.
+chosen from cookies, the session or browser headers. A page a plugin renders in another
+language than its URL names is sent `private`.
+
+A plugin that purges single URLs (a listing, a page, a category, the front page) gets every
+language version from `mindstellar\cache\PurgeUrls::item()`, `page()`, `category()` and
+`home()`. Core itself purges the whole cache (section 9), so it does not call them.
 
 ## 8. Anti-patterns (why the config stays this small)
 

@@ -51,7 +51,9 @@ against the key names never fires.
 
 The language is not a cookie. It is in the URL (`/es/…`, or `?lang=es` with
 friendly URLs off), so keep the full request URI, query string included, in the
-cache key. The old `oc_userLocale` cookie is ignored since 7.3.0.
+cache key. The old `oc_userLocale` cookie is ignored since 7.3.0. A plugin that
+purges single URLs gets every language version of a listing, page, category or
+the front page from `mindstellar\cache\PurgeUrls`.
 
 **Every other cookie is irrelevant and must not affect caching**, including
 analytics cookies (`_ga`, `_gid`, `_fbp`, …) and the theme's `cookies_consent`.
