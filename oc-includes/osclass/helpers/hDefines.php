@@ -879,7 +879,7 @@ function osc_home_url($locale = '')
 
 /**
  * The hidden language field for a front-end form, so the next page keeps the language.
- * Print it inside every form a theme builds; empty for the default language.
+ * Echo it inside every form a theme builds; empty for the default language.
  *
  * @return string
  */

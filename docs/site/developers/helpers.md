@@ -478,7 +478,7 @@ Core defines 1331 helpers, 30 of them deprecated. Generated from the source; do 
 | `osc_item_url($locale = '')` | Create automatically the url of the item details page |
 | `osc_item_url_from_item($item, $locale = '')` | Create item url from item data without exported to view. |
 | `osc_item_url_ns($id, $locale = '')` | Create the no friendly url of the item using the id of the item |
-| `osc_language_field()` | The hidden language field for a front-end form, so the next page keeps the language. Print it inside every form a theme builds; empty for the default language. |
+| `osc_language_field()` | The hidden language field for a front-end form, so the next page keeps the language. Echo it inside every form a theme builds; empty for the default language. |
 | `osc_lib_path()` | Gets the libraries path |
 | `osc_login_return_field()` | Prints the hidden `return` field on the sign-in and register forms, when the request has one. |
 | `osc_login_return_path()` | The request's `return` path when it is a valid one (see SignIn::returnUrl()), else ''. |
