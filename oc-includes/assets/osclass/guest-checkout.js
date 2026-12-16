@@ -210,6 +210,8 @@
     var notice = form.querySelector('[data-guest-account]');
     var text = form.querySelector('[data-guest-account-text]');
     var captcha = form.querySelector('[data-guest-captcha]');
+    var help = form.querySelector('[data-guest-email-help]');
+    if (help) help.hidden = !!need;
     if (notice) notice.hidden = !need;
     if (text && text.textContent !== need) text.textContent = need;
     if (captcha) captcha.hidden = !!need;

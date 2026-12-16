@@ -48,7 +48,7 @@ $guestLogin = osc_user_login_url($guestReturn);
         <div class="osc-guest-checkout-email">
             <label class="osc-guest-checkout-label" for="osc-guest-checkout-email"><?php echo osc_esc_html(_m('E-mail')); ?></label>
             <input class="oe-input" id="osc-guest-checkout-email" type="email" name="email" value="" autocomplete="email" required data-guest-email aria-describedby="osc-guest-checkout-email-help osc-guest-checkout-email-err">
-            <span class="osc-guest-checkout-help" id="osc-guest-checkout-email-help"><?php echo osc_esc_html(_m('Your order updates and a link to this order go here. No account needed.')); ?></span>
+            <span class="osc-guest-checkout-help" id="osc-guest-checkout-email-help" data-guest-email-help><?php echo osc_esc_html(_m('Your order updates and a link to this order go here. No account needed.')); ?></span>
             <span class="osc-guest-checkout-err" id="osc-guest-checkout-email-err" data-guest-email-err hidden></span>
         </div>
     <?php } ?>
