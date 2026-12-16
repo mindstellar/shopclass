@@ -225,7 +225,7 @@ final class MenuService
             return null;
         }
         $url = match ($ref) {
-            'home'     => osc_base_url(),
+            'home'     => osc_home_url(),
             'search'   => osc_search_url(['page' => 'search']),
             'contact'  => osc_contact_url(),
             'post'     => osc_item_post_url_in_category(),

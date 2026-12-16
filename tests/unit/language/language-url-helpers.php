@@ -34,6 +34,12 @@ pin('the default language has no prefix', 'http://example.com/', osc_home_url())
 pin('a named language gets its prefix', 'http://example.com/es/', osc_home_url('es_ES'));
 pin('the current language', 'http://example.com/es/', RequestLocale::run('es_ES', static fn (): string => osc_home_url()));
 
+pin(
+    'the menu Home item follows the language',
+    'http://example.com/es/',
+    RequestLocale::run('es_ES', static fn (): string => (string) (\mindstellar\menu\MenuService::coreBuiltin('home')['url'] ?? ''))
+);
+
 harness_section('osc_language_field()');
 pin('no field for the default language', '', osc_language_field());
 pin(
