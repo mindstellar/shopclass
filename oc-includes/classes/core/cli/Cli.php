@@ -1529,7 +1529,8 @@ class Cli
             return 0;
         }
 
-        $incompatible = PluginDependencies::refuseTheme($theme);
+        $incompatible = PluginDependencies::refuseTheme($theme)
+            ?? PluginDependencies::themeModeProblem(WebThemes::getInstance()->loadThemeInfo($theme));
         if ($incompatible !== null) {
             $this->err(sprintf("Theme '%s': %s\n", $theme, $incompatible));
 

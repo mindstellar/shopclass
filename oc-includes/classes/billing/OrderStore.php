@@ -1202,6 +1202,9 @@ final class OrderStore extends Model
         } elseif (!empty($filters['to_ship']) && !in_array($filters['status'] ?? null, array(Order::STATUS_PAID, Order::STATUS_PROCESSING), true)) {
             $q = $q->whereRaw('1 = 0');
         }
+        if (!empty($filters['to_ship'])) {
+            $q = $q->whereRaw('s_meta NOT LIKE ?', array('%"_ships":false%'));
+        }
 
         return $q;
     }

@@ -301,7 +301,17 @@ final class Order
      */
     public function canShip(): bool
     {
-        return $this->status === self::STATUS_PROCESSING ? $this->isGoods() : $this->canProcess();
+        return $this->status === self::STATUS_PROCESSING ? $this->isGoods() && $this->needsShipping() : $this->canProcess();
+    }
+
+    /**
+     * Whether the order holds anything to send; false when the cart had only items that need no shipping.
+     *
+     * @return bool
+     */
+    public function needsShipping(): bool
+    {
+        return $this->meta('_ships') !== false;
     }
 
     /**
@@ -311,7 +321,7 @@ final class Order
      */
     public function canProcess(): bool
     {
-        return $this->isGoods() && (
+        return $this->isGoods() && $this->needsShipping() && (
             $this->status === self::STATUS_PAID
             || ($this->status === self::STATUS_PENDING && $this->gateway === gateway\CashOnDeliveryGateway::ID)
         );

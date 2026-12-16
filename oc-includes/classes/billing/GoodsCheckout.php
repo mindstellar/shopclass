@@ -274,6 +274,9 @@ final class GoodsCheckout
             $meta['_buyer']['name']  = $meta['_buyer']['name'] !== '' ? $meta['_buyer']['name'] : $address['name'];
             $meta['_buyer']['phone'] = $meta['_buyer']['phone'] !== '' ? $meta['_buyer']['phone'] : $address['phone'];
         }
+        if (!$ships) {
+            $meta['_ships'] = false;
+        }
         if ($ships) {
             $meta['_address'] = $address;
         } elseif ($address['country'] !== '' || $address['state'] !== '') {
