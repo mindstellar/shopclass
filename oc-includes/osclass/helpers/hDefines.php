@@ -863,6 +863,30 @@ function osc_change_language_url($locale)
     return osc_core_url('language', array('locale' => $locale));
 }
 
+/**
+ * Gets the front page URL. Use it for "home" links; osc_base_url() is the site root for files.
+ * From 7.3 it carries the language.
+ *
+ * @param string $locale a locale code; '' for the current language
+ *
+ * @return string
+ */
+function osc_home_url($locale = '')
+{
+    return osc_base_url();
+}
+
+/**
+ * The hidden language field for a front-end form, so the next page keeps the language.
+ * Print it inside every form a theme builds; empty until 7.3.
+ *
+ * @return string
+ */
+function osc_language_field()
+{
+    return '';
+}
+
 /////////////////////////////////////
 //       functions for items       //
 /////////////////////////////////////
