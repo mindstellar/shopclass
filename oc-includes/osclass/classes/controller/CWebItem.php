@@ -1021,6 +1021,7 @@ class CWebItem extends BaseModel
         }
 
         $this->_exportVariableToView('item', $item);
+        \mindstellar\language\LanguageAlternates::forItem($item);
 
         osc_run_hook('show_item', $item);
 

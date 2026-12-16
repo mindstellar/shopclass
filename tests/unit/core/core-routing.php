@@ -153,7 +153,7 @@ $EXPECTED_OFF = array(
     'forgot password confirm'  => 'http://example.com/index.php?page=login&action=forgot&userId=5&code=CODE',
     'admin forgot confirm'     => 'http://example.com/oc-admin/index.php?page=login&action=forgot'
         . '&adminId=1&code=CODE',
-    'change language'          => 'http://example.com/index.php?page=language&locale=es_ES',
+    'change language'          => 'http://example.com/?lang=es',
     'item edit'                => 'http://example.com/index.php?page=item&action=item_edit&id=42&secret=SEC',
     'item edit no secret'      => 'http://example.com/index.php?page=item&action=item_edit&id=42',
     'item delete'              => 'http://example.com/index.php?page=item&action=item_delete&id=42&secret=SEC',
@@ -196,7 +196,7 @@ $EXPECTED_ON = array(
     'recover password'         => 'http://example.com/user/recover',
     'forgot password confirm'  => 'http://example.com/user/forgot/5/CODE',
     'admin forgot confirm'     => $EXPECTED_OFF['admin forgot confirm'],
-    'change language'          => 'http://example.com/language/es_ES',
+    'change language'          => 'http://example.com/?lang=es',
     'item edit'                => 'http://example.com/item/edit/42/SEC',
     'item edit no secret'      => 'http://example.com/item/edit/42/',
     'item delete'              => 'http://example.com/item/delete/42/SEC',

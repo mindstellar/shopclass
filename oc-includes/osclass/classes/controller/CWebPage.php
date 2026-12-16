@@ -77,6 +77,7 @@ class CWebPage extends BaseModel
 
         // export $page content to View
         $this->_exportVariableToView('page', $page);
+        \mindstellar\language\LanguageAlternates::forPage($page);
         // The URL already set the language. Until the cookie retires, a `?lang=` choice (prefix or
         // code) is remembered for the next page, except in the block editor's preview.
         $lang = Params::getParamString('lang') !== '' ? (string) RequestLocale::fromUrl() : '';

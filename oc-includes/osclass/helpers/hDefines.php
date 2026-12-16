@@ -851,7 +851,7 @@ function osc_forgot_admin_password_confirm_url($adminId, $code)
 }
 
 /**
- * Gets url for changing website language (for users)
+ * Gets the URL of the current page in another language (for users)
  *
  * @param string $locale
  *
@@ -859,7 +859,22 @@ function osc_forgot_admin_password_confirm_url($adminId, $code)
  */
 function osc_change_language_url($locale)
 {
-    return osc_core_url('language', array('locale' => $locale));
+    $url = \mindstellar\language\LanguageAlternates::urlFor((string) $locale);
+
+    return $url !== '' ? $url : osc_core_url('language', array('locale' => $locale));
+}
+
+/**
+ * Gets the front page URL in a language. Use it for "home" links: osc_base_url() is the
+ * site root for files and carries no language.
+ *
+ * @param string $locale a locale code; '' for the current language
+ *
+ * @return string
+ */
+function osc_home_url($locale = '')
+{
+    return \mindstellar\language\LanguageAlternates::homeUrl((string) $locale);
 }
 
 /////////////////////////////////////

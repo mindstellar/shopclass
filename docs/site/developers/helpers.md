@@ -23,7 +23,7 @@ New core code calls the services and models under `mindstellar\` instead; see
 
 <!-- generated:helpers -->
 
-Core defines 1329 helpers, 30 of them deprecated. Generated from the source; do not edit by hand.
+Core defines 1330 helpers, 30 of them deprecated. Generated from the source; do not edit by hand.
 
 ### alerts (1)
 
@@ -395,7 +395,7 @@ Core defines 1329 helpers, 30 of them deprecated. Generated from the source; do 
 | `osc_db_password()` | **Deprecated since 4.0.0; use the DB_PASSWORD constant.** Gets database password |
 | `osc_db_user()` | **Deprecated since 4.0.0; use the DB_USER constant.** Gets database user |
 
-### hDefines (107)
+### hDefines (108)
 
 `oc-includes/osclass/helpers/hDefines.php`
 
@@ -409,7 +409,7 @@ Core defines 1329 helpers, 30 of them deprecated. Generated from the source; do 
 | `osc_base_path()` | Gets the root path for your installation |
 | `osc_base_url($with_index = false)` | Gets the root url for your installation |
 | `osc_breadcrumb($separator = '&raquo;', $echo = true, $lang = array())` | Render the breadcrumb trail for the current page. |
-| `osc_change_language_url($locale)` | Gets url for changing website language (for users) |
+| `osc_change_language_url($locale)` | Gets the URL of the current page in another language (for users) |
 | `osc_change_user_email_confirm_url($userId, $code)` | Gets confirmation url of change email |
 | `osc_change_user_email_url()` | Gets url to change email |
 | `osc_change_user_password_url()` | Gets url for changing password |
@@ -437,6 +437,7 @@ Core defines 1329 helpers, 30 of them deprecated. Generated from the source; do 
 | `osc_get_osclass_location()` | Get location |
 | `osc_get_osclass_section()` | Get section |
 | `osc_get_regions($country = '')` | Gets list of regions (from a country) |
+| `osc_home_url($locale = '')` | Gets the front page URL in a language. Use it for "home" links: osc_base_url() is the site root for files and carries no language. |
 | `osc_is_404()` | Get if the user is on 404 error page |
 | `osc_is_ad_page()` | Get if user is on ad page |
 | `osc_is_change_email_page()` | Get if user is on change email page |
