@@ -113,6 +113,7 @@ function page({ captcha = true } = {}) {
   };
   const email = el('input', { type: 'email', name: 'email', 'data-guest-email': '' });
   const err = el('span', { 'data-guest-email-err': '', hidden: '' });
+  const help = el('span', { 'data-guest-email-help': '' });
   const notice = el('div', { 'data-guest-account': '', hidden: '' }, el('b', { 'data-guest-account-text': '' }));
   const answer = el('input', { type: 'hidden', name: 'cf-turnstile-response' });
   const box = el('div', { 'data-guest-captcha': '' }, el('div', { class: 'cf-turnstile' }, answer));
@@ -121,9 +122,9 @@ function page({ captcha = true } = {}) {
     el('input', { type: 'hidden', name: 'CSRFName', value: 'csrf-name' }),
     el('input', { type: 'hidden', name: 'CSRFToken', value: 'csrf-token' }),
     el('input', { name: 'line1', value: '1 Main St' }),
-    el('div', words, email, err, notice, ...(captcha ? [box] : [])),
+    el('div', words, email, help, err, notice, ...(captcha ? [box] : [])),
     gateways);
-  return { form, email, err, notice, answer, box, gateways, bank: () => gateways.querySelector('input[value="offline"]') };
+  return { form, email, help, err, notice, answer, box, gateways, bank: () => gateways.querySelector('input[value="offline"]') };
 }
 
 /* The script in a fresh window, with fetch answering from `replies` in turn. */
@@ -323,8 +324,10 @@ test('needs_account blocks Place order, shows the notice with its words and hide
   assert.equal(p.notice.hidden, false);
   assert.equal(p.notice.querySelector('[data-guest-account-text]').textContent, 'Sign in to buy courses.');
   assert.equal(p.box.hidden, true);
+  assert.equal(p.help.hidden, true, 'no "No account needed" help beside the sign-in notice');
   assert.deepEqual(g.quote(p.form, { needs_account: null }), { blocked: false });
   assert.equal(p.notice.hidden, true);
   assert.equal(p.box.hidden, false);
+  assert.equal(p.help.hidden, false);
   assert.deepEqual(g.quote(el('form'), { needs_account: { message: 'x' } }), { blocked: false }, 'a form without the part is left alone');
 });

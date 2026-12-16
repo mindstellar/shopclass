@@ -129,4 +129,11 @@ pin('...with the reason', true, str_contains($out, 'Requires Shopclass 99.0.0'))
 [$code, $out] = cli(array('theme:activate', '--theme=toonewtheme'));
 pin('theme:activate is refused', array(1, true, 'oldtheme'), array($code, str_contains($out, 'Requires Shopclass 99.0.0'), osc_theme()));
 
+harness_section('a theme made for the other site mode');
+$other = osc_site_mode() === 'shop' ? 'classifieds' : 'shop';
+mkdir($themes . 'othermode');
+file_put_contents($themes . 'othermode/index.php', "<?php\n/*\nTheme Name: Other\nModes: $other\n*/\n");
+[$code, $out] = cli(array('theme:activate', '--theme=othermode'));
+pin('theme:activate is refused', array(1, true, 'oldtheme'), array($code, str_contains($out, 'made for ' . $other . ' sites'), osc_theme()));
+
 exit(harness_result());

@@ -73,6 +73,13 @@ OrderStore::cancel($gone->getId());
 pin('paid goods and unpaid cash on delivery count; a pending bank order, a credit package, a shipped and a cancelled one do not', 2, OrderStore::toShipCount());
 pin('the same orders the To ship list counts', OrderStore::searchCount(OrderStore::TO_SHIP), OrderStore::toShipCount());
 
+harness_section('an order with nothing to ship');
+$course = OrderStore::create($tom, 'offline', $m(10), 'USD', 0, ['_kind' => Order::KIND_GOODS, '_label' => 'Course', '_ships' => false]);
+Billing::markPaid($course, null);
+pin('a paid order of non-shipping items is not counted to ship', 2, OrderStore::toShipCount());
+pin('and is not on the To ship list', false, in_array($course->getId(), array_map(static fn (Order $o): int => $o->getId(), OrderStore::search(OrderStore::TO_SHIP)), true));
+pin('the admin cannot ship it', false, OrderStore::find($course->getId())->canShip());
+
 harness_section('the cache');
 OrderStore::toShipCount();
 $admin->query("UPDATE {$p}t_billing_order SET s_status = 'shipped' WHERE pk_i_id = " . $paid->getId());

@@ -171,6 +171,18 @@ check('the dashboard counts products', str_contains($dash, '41</span>') && str_c
 check('the dashboard names products by category', str_contains($dash, 'Products by category') && str_contains($dash, 'Product statistics'));
 check('the dashboard never says listing', stripos(strip_tags($dash), 'listing') === false);
 
+harness_section('the dashboard chart without Google Charts');
+View::getInstance()->_exportVariableToView('item_stats', array('2026-12-01' => 2));
+View::getInstance()->_exportVariableToView('user_stats', array('2026-12-01' => 1));
+$chart = html_of(static fn () => chartJs());
+preg_match('~<script type="text/javascript">(.*?)</script>~s', $chart, $inline);
+$driver = tempnam(sys_get_temp_dir(), 'chart');
+file_put_contents($driver, "const vm = require('node:vm');\nconst noop = () => {};\n"
+    . "vm.runInNewContext(" . json_encode($inline[1] ?? '') . ", {window: {addEventListener: noop}, document: {documentElement: {}}, MutationObserver: class { observe() {} }, getComputedStyle: () => ({getPropertyValue: () => ''}), setTimeout, clearTimeout});\n");
+exec('node ' . escapeshellarg($driver) . ' 2>&1', $nodeOut, $nodeCode);
+unlink($driver);
+check('the chart script runs when the Google loader is blocked', $inline !== array() && $nodeCode === 0);
+
 harness_section('form widget');
 $formWidget = (string) json_encode(osc_widget_types()['core.form'] ?? null);
 check('the form widget names the real menu path', str_contains($formWidget, 'Forms \u2192 Manage forms') && !str_contains($formWidget, 'Custom forms'));
