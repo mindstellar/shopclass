@@ -625,26 +625,26 @@ function osc_search_show_all_url($params = array())
  */
 function osc_search_url($params = null)
 {
-    $base = '';
-    $url  = _aux_search_url($params, $base);
-    if ($base === '' || !str_starts_with($url, $base)) {
-        return $url;
+    $prefix = \mindstellar\language\LanguagePrefixes::prefixOf((string) osc_current_user_locale());
+    if ($prefix === '') {
+        return _aux_search_url($params);
     }
-    // The language joins the path (or the query) once, whichever way the URL was built.
-    $localized = \mindstellar\routing\CoreRoutes::localizedUrl(substr($url, strlen($base)));
+    if (\mindstellar\language\LanguagePrefixes::inPath()) {
+        return _aux_search_url($params, $prefix . '/');
+    }
 
-    return $base . substr($localized, strlen((string) osc_base_url()));
+    return \mindstellar\language\LanguagePrefixes::withLang(_aux_search_url($params), $prefix);
 }
 
 /**
- * The search URL in the default language, and the base it starts with.
+ * The search URL, with $path_prefix (a language prefix and its slash) after the site path.
  *
  * @param array<string,mixed>|null $params
- * @param string                   $base_url Set to the base the URL starts with
+ * @param string                   $path_prefix
  *
  * @return string
  */
-function _aux_search_url($params, &$base_url)
+function _aux_search_url($params, $path_prefix = '')
 {
     if (is_array($params)) {
         osc_prune_array($params);
@@ -653,7 +653,7 @@ function _aux_search_url($params, &$base_url)
     if ($countP == 0) {
         $params['page'] = 'search';
     }
-    $base_url = (string) osc_base_url();
+    $base_url = (string) osc_base_url() . $path_prefix;
     $http_url = osc_is_ssl() ? 'https://' : 'http://';
     if (!empty($params['sPattern'])) {
         $params['sPattern'] = osc_apply_filter('search_pattern', $params['sPattern']);
@@ -671,7 +671,7 @@ function _aux_search_url($params, &$base_url)
                 $row = _aux_search_find($sub, $params[$key]);
                 if (isset($row[$sub['label']])) {
                     $base_url =
-                        $http_url . $row[$sub['label']] . '.' . osc_subdomain_host() . REL_WEB_URL;
+                        $http_url . $row[$sub['label']] . '.' . osc_subdomain_host() . REL_WEB_URL . $path_prefix;
                     unset($params[$key]);
                 }
             }

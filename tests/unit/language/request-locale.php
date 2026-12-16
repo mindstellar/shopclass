@@ -154,13 +154,16 @@ foreach ($cases as $label => [$uri, $locale, $redirect]) {
     pin($label . ' is a 301', osc_base_url() . $sent[$label] . ' 301', $seen['redirect']);
 }
 pin('a current prefix is not redirected', '', request_locale_visit('es/contact')['redirect']);
-pin('a code path stays for the permalink routes', REL_WEB_URL . 'es_ES/blue-bike_i42', request_locale_visit('es_ES/blue-bike_i42', 'POST')['uri']);
+pin('an old code is removed so a POST still routes', REL_WEB_URL . 'blue-bike_i42', request_locale_visit('es_ES/blue-bike_i42', 'POST')['uri']);
 pin('a renamed prefix is removed so a POST still routes', 'contact', request_locale_visit('uk/contact', 'POST')['location']);
-pin('a code that is not enabled means nothing', array('en_US', null), (function (): array {
+pin('a code that is not enabled goes to the default language', array('en_US', array('code' => 'en_US', 'reason' => 'disabled'), osc_base_url() . 'index.php?page=search 301'), (function (): array {
     $seen = request_locale_visit('index.php?page=search&lang=de_DE');
 
-    return array($seen['locale'], RequestLocale::redirect());
+    return array($seen['locale'], RequestLocale::redirect(), $seen['redirect']);
 })());
+osc_set_preference('rewrite_item_url', '{ITEM_CITY}/{ITEM_TITLE}_i{ITEM_ID}');
+pin('a permalink that starts with the city: an old code path still redirects', osc_base_url() . 'madrid/blue-bike_i42?lang=es 301', request_locale_visit('es_ES/madrid/blue-bike_i42')['redirect']);
+osc_set_preference('rewrite_item_url', '{ITEM_TITLE}_i{ITEM_ID}');
 
 harness_section('a POST with nothing in the URL');
 pin('the hidden lang field decides', 'es_ES', request_locale_visit('index.php', 'POST', array('page' => 'contact', 'lang' => 'es'))['locale']);

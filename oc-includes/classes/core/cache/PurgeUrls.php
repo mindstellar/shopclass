@@ -15,39 +15,16 @@ namespace mindstellar\cache;
 use mindstellar\language\LanguagePrefixes;
 use mindstellar\language\RequestLocale;
 use mindstellar\pages\PageQuery;
-use mindstellar\routing\ReservedSlugs;
 
 /**
- * The public URLs a change makes stale, in every enabled language, for page-cache purge plugins.
- * Each URL is built by core's own helpers in that language, so it matches the cache key exactly:
- * a path prefix with friendly URLs on, `lang=` in the query with them off.
+ * The public URLs a change makes stale, in every enabled language, for cache plugins that purge
+ * by URL. Core itself purges the whole page cache, so it does not call this.
+ *
+ * Each URL is built by core's own helpers in that language, so it matches the cache key: a path
+ * prefix, or `lang=` in the query when the language goes there.
  */
 final class PurgeUrls
 {
-    /** Whether a language goes in the path, as the page links build it; read once per each() run. */
-    private static ?bool $friendly = null;
-
-    private static ?LanguagePrefixes $prefixes = null;
-
-    /**
-     * The enabled web languages, the default first.
-     *
-     * @return list<string>
-     */
-    public static function languages(): array
-    {
-        $default = (string) osc_language();
-        $codes   = [$default];
-        foreach (osc_get_locales() as $locale) {
-            $code = (string) ($locale['pk_c_code'] ?? '');
-            if ($code !== '' && !in_array($code, $codes, true)) {
-                $codes[] = $code;
-            }
-        }
-
-        return $codes;
-    }
-
     /**
      * The front page in every language.
      *
@@ -161,7 +138,7 @@ final class PurgeUrls
     /** The front page in the current language. */
     private static function root(): string
     {
-        return (self::$prefixes ?? LanguagePrefixes::load())->root(null, null, self::$friendly);
+        return LanguagePrefixes::shared()->root();
     }
 
     /**
@@ -173,10 +150,8 @@ final class PurgeUrls
      */
     private static function each(callable $build): array
     {
-        $urls           = [];
-        self::$friendly = osc_rewrite_enabled() && ReservedSlugs::pathPrefixesSafe();
-        self::$prefixes = LanguagePrefixes::load();
-        foreach (self::languages() as $code) {
+        $urls = [];
+        foreach (LanguagePrefixes::enabled() as $code) {
             foreach (RequestLocale::run($code, static fn (): array => $build($code)) as $url) {
                 if ($url !== '') {
                     $urls[$url] = true;

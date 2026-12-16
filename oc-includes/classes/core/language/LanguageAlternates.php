@@ -12,8 +12,6 @@ declare(strict_types=1);
 
 namespace mindstellar\language;
 
-use mindstellar\routing\ReservedSlugs;
-
 /**
  * The current page's address in each language, for the language switch. A controller whose URL
  * differs per language (a listing, a page) registers it; every other page is the same path with
@@ -23,11 +21,6 @@ final class LanguageAlternates
 {
     /** @var array<string, string|callable(): string> */
     private static array $urls = [];
-
-    /** @var list<string>|null */
-    private static ?array $enabled = null;
-
-    private static ?bool $friendly = null;
 
     /**
      * Registers this page's address per language code. A callable is asked only when that
@@ -49,8 +42,7 @@ final class LanguageAlternates
     public static function forItem(array $item): void
     {
         $urls = [];
-        foreach (array_column(osc_get_locales(), 'pk_c_code') as $code) {
-            $code        = (string) $code;
+        foreach (LanguagePrefixes::enabled() as $code) {
             $urls[$code] = static function () use ($item, $code): string {
                 $title = (string) ($item['locale'][$code]['s_title'] ?? '');
                 if ($title !== '') {
@@ -72,8 +64,7 @@ final class LanguageAlternates
     public static function forPage(array $page): void
     {
         $urls = [];
-        foreach (array_column(osc_get_locales(), 'pk_c_code') as $code) {
-            $code        = (string) $code;
+        foreach (LanguagePrefixes::enabled() as $code) {
             $urls[$code] = static function () use ($page, $code): string {
                 $title = (string) ($page['locale'][$code]['s_title'] ?? '');
                 if ($title === '') {
@@ -91,8 +82,7 @@ final class LanguageAlternates
      */
     public static function urlFor(string $code): string
     {
-        self::$enabled ??= array_values(array_map('strval', array_column(osc_get_locales(), 'pk_c_code')));
-        if (!in_array($code, self::$enabled, true)) {
+        if (!in_array($code, LanguagePrefixes::enabled(), true)) {
             return '';
         }
         if (isset(self::$urls[$code])) {
@@ -101,10 +91,9 @@ final class LanguageAlternates
             return is_callable($url) ? (string) $url() : $url;
         }
 
-        $base = defined('REL_WEB_URL') ? (string) REL_WEB_URL : '/';
-        $uri  = RequestLocale::originalUri() ?? (is_string($_SERVER['REQUEST_URI'] ?? null) ? $_SERVER['REQUEST_URI'] : $base);
-        self::$friendly ??= osc_rewrite_enabled() && ReservedSlugs::pathPrefixesSafe();
-        $target = \Rewrite::languageUri($uri, $base, $code, LanguagePrefixes::load(), self::$enabled, self::$friendly) ?? $base;
+        $base   = defined('REL_WEB_URL') ? (string) REL_WEB_URL : '/';
+        $uri    = RequestLocale::originalUri() ?? (is_string($_SERVER['REQUEST_URI'] ?? null) ? $_SERVER['REQUEST_URI'] : $base);
+        $target = RequestLocale::languageUri($uri, $base, $code, LanguagePrefixes::shared(), LanguagePrefixes::inPath()) ?? $base;
 
         return osc_base_url() . substr($target, strlen($base));
     }
@@ -115,16 +104,12 @@ final class LanguageAlternates
      */
     public static function homeUrl(string $code = ''): string
     {
-        self::$friendly ??= osc_rewrite_enabled() && ReservedSlugs::pathPrefixesSafe();
-
-        return LanguagePrefixes::load()->root($code !== '' ? $code : null, null, self::$friendly);
+        return LanguagePrefixes::shared()->root($code !== '' ? $code : null);
     }
 
-    /** Forgets the page's addresses and what was read for them; the next request or test starts here. */
+    /** Forgets the page's addresses; the next request or test starts here. */
     public static function reset(): void
     {
-        self::$urls     = [];
-        self::$enabled  = null;
-        self::$friendly = null;
+        self::$urls = [];
     }
 }

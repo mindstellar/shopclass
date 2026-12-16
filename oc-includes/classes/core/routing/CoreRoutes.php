@@ -614,15 +614,7 @@ class CoreRoutes
      */
     public static function localizedUrl(string $path, ?string $locale = null): string
     {
-        $prefix = self::prefix($locale);
-        if ($prefix === '') {
-            return osc_base_url() . $path;
-        }
-        if (osc_rewrite_enabled() && ReservedSlugs::pathPrefixesSafe()) {
-            return osc_base_url() . $prefix . '/' . $path;
-        }
-
-        return osc_base_url() . $path . (str_contains($path, '?') ? '&' : '?') . 'lang=' . $prefix;
+        return LanguagePrefixes::url($path, self::prefix($locale));
     }
 
     /**
@@ -812,12 +804,10 @@ class CoreRoutes
             }
             $query[$key] = self::encode($value, $params[$key]);
         }
+        $url = ($admin ? osc_admin_base_url(true) : osc_base_url(true)) . '?' . self::join($query);
         $prefix = $locale === null ? '' : self::prefix($locale);
-        if ($prefix !== '') {
-            $query['lang'] = $prefix;
-        }
 
-        return ($admin ? osc_admin_base_url(true) : osc_base_url(true)) . '?' . self::join($query);
+        return $prefix === '' ? $url : LanguagePrefixes::withLang($url, $prefix);
     }
 
     /**
@@ -826,13 +816,7 @@ class CoreRoutes
      */
     private static function prefix(?string $locale): string
     {
-        $locale = $locale === null || $locale === '' ? (string)osc_current_user_locale() : $locale;
-        // The default language and a site with no prefixes skip the map.
-        if ($locale === osc_language() || in_array((string)osc_get_preference('language_prefixes'), array('', '{}', '[]'), true)) {
-            return '';
-        }
-
-        return LanguagePrefixes::load()->prefixFor($locale) ?? '';
+        return LanguagePrefixes::prefixOf($locale === null || $locale === '' ? (string)osc_current_user_locale() : $locale);
     }
 
     /**

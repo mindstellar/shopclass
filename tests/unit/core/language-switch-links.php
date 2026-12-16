@@ -52,6 +52,11 @@ pin('asking for the default drops the prefix', 'http://example.com/', osc_home_u
 $visit(false, '/');
 test_locale('es_ES');
 pin('friendly URLs off', 'http://example.com/?lang=es', osc_home_url());
+$visit(true, '/');
+osc_set_preference('rewrite_item_url', '{ITEM_CITY}/{ITEM_TITLE}_i{ITEM_ID}');
+pin('a permalink that starts with a placeholder puts the language in the query', 'http://example.com/?lang=es', osc_home_url('es_ES'));
+osc_set_preference('rewrite_item_url', '{ITEM_TITLE}_i{ITEM_ID}');
+pin('and back in the path once it no longer does', 'http://example.com/es/', osc_home_url('es_ES'));
 
 harness_section('switch link, any page');
 $cases = array(

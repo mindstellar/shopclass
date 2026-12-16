@@ -263,10 +263,7 @@ function osc_ajax_hook_url($hook = '', $params = array())
  */
 function _osc_ajax_base($query = '')
 {
-    $locale = (string) osc_current_user_locale();
-    $prefix = $locale === (string) osc_language()
-        ? ''
-        : (string) \mindstellar\language\LanguagePrefixes::load()->prefixFor($locale);
+    $prefix = \mindstellar\language\LanguagePrefixes::prefixOf((string) osc_current_user_locale());
 
     return osc_base_url(true) . '?' . ($prefix === '' ? '' : 'lang=' . rawurlencode($prefix) . '&') . $query;
 }

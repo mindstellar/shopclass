@@ -13,7 +13,7 @@
  */
 
 use mindstellar\language\LanguagePrefixes;
-use mindstellar\routing\ReservedSlugs;
+use mindstellar\language\RequestLocale;
 
 /**
  * Class CWebLanguage
@@ -39,14 +39,13 @@ class CWebLanguage extends BaseModel
     public function doModel()
     {
         $value    = Params::getParamString('locale');
-        $prefixes = LanguagePrefixes::load();
-        $enabled  = array_column(osc_get_locales(), 'pk_c_code');
+        $prefixes = LanguagePrefixes::shared();
+        $enabled  = LanguagePrefixes::enabled();
         $code     = in_array($value, $enabled, true) ? $value : $prefixes->codeFor($value);
         $base     = (string) REL_WEB_URL;
         $uri      = $this->refererUri($base) ?? $base;
         if ($code !== null && in_array($code, $enabled, true)) {
-            $friendly = osc_rewrite_enabled() && ReservedSlugs::pathPrefixesSafe();
-            $uri      = Rewrite::languageUri($uri, $base, $code, $prefixes, $enabled, $friendly) ?? $base;
+            $uri = RequestLocale::languageUri($uri, $base, $code, $prefixes, LanguagePrefixes::inPath()) ?? $base;
         }
 
         $this->redirectTo(osc_base_url() . substr($uri, strlen($base)), 302);

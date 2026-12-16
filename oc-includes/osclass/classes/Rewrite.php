@@ -15,7 +15,6 @@
 use mindstellar\language\LanguagePrefixes;
 use mindstellar\language\RequestLocale;
 use mindstellar\routing\CoreRoutes;
-use mindstellar\routing\ReservedSlugs;
 use mindstellar\utility\Utils;
 
 /**
@@ -390,133 +389,17 @@ class Rewrite
             return;
         }
         $base   = defined('REL_WEB_URL') ? (string) REL_WEB_URL : '/';
-        $target = self::resolveLanguageRedirect(
-            [
-                'method'   => (string) Params::getServerParam('REQUEST_METHOD', false, false),
-                'uri'      => $uri,
-                'base'     => $base,
-                'friendly' => osc_rewrite_enabled() && ReservedSlugs::pathPrefixesSafe(),
-                'redirect' => RequestLocale::redirect(),
-            ],
-            LanguagePrefixes::load(),
-            static fn (): array => array_column(osc_get_locales(), 'pk_c_code')
+        $target = RequestLocale::redirectTarget(
+            (string) Params::getServerParam('REQUEST_METHOD', false, false),
+            $uri,
+            $base,
+            RequestLocale::redirect(),
+            LanguagePrefixes::shared(),
+            LanguagePrefixes::inPath()
         );
         if ($target !== null) {
             Utils::redirectTo(osc_base_url() . substr($target, strlen($base)), 301);
         }
-    }
-
-    /**
-     * Where a GET for an old language address goes, as a path under the base. Pure; null when
-     * the address is current or the request is not a GET.
-     *
-     * @param array{method: string, uri: string, base: string, friendly: bool,
-     *              redirect: array{code: string, reason: string}|null} $request redirect: what
-     *              RequestLocale::redirect() found
-     * @param callable(): list<string> $enabled the enabled web language codes
-     */
-    public static function resolveLanguageRedirect(array $request, LanguagePrefixes $prefixes, callable $enabled): ?string
-    {
-        if (!in_array(strtoupper($request['method']), ['GET', 'HEAD'], true)) {
-            return null;
-        }
-        $code = $request['redirect']['code'] ?? null;
-        if ($code === null) {
-            // A code of a disabled language is no language to RequestLocale, so it is found here.
-            $parts = self::splitUri($request['uri'], $request['base']);
-            if ($parts === null) {
-                return null;
-            }
-            parse_str(ltrim($parts[2], '?'), $query);
-            $marks = [is_string($query['lang'] ?? null) ? $query['lang'] : ''];
-            if ($request['friendly']) {
-                $marks[] = $parts[0];
-            }
-            $codes = $prefixes->all();
-            foreach ($marks as $mark) {
-                if (preg_match('/^[a-z]{2}_[A-Z]{2}$/D', $mark) && isset($codes[$mark]) && !in_array($mark, $enabled(), true)) {
-                    $code = $prefixes->defaultCode();
-                }
-            }
-            if ($code === null) {
-                return null;
-            }
-        }
-        $target = self::languageUri($request['uri'], $request['base'], $code, $prefixes, $enabled(), $request['friendly']);
-
-        return $target !== null && $target !== $request['uri'] ? $target : null;
-    }
-
-    /**
-     * $uri (a path under $base, with its query) in the language $code: a language prefix, old
-     * code or `lang=` is removed, then the prefix of $code is added. Pure; null when $uri is
-     * not under $base, and the front page for an address never served in a language.
-     *
-     * @param list<string> $enabled the enabled web language codes
-     */
-    public static function languageUri(string $uri, string $base, string $code, LanguagePrefixes $prefixes, array $enabled, bool $friendly): ?string
-    {
-        $parts = self::splitUri($uri, $base);
-        if ($parts === null) {
-            return null;
-        }
-        [$first, $rest, $query, $path] = $parts;
-        $codes = $prefixes->all();
-        $mark  = $prefixes->knows($first)
-            || (preg_match('/^[a-z]{2}_[A-Z]{2}$/D', $first) && (in_array($first, $enabled, true) || isset($codes[$first])));
-        if ($friendly && $first !== '' && $mark) {
-            $path = $rest;
-        }
-        if (!self::inLanguage($path) && !str_starts_with($path, 'index.php')) {
-            [$path, $query] = ['', ''];
-        }
-
-        $pairs = array_values(array_filter(
-            $query === '' ? [] : explode('&', substr($query, 1)),
-            static fn (string $pair): bool => $pair !== '' && urldecode(explode('=', $pair, 2)[0]) !== 'lang'
-        ));
-        $prefix = $prefixes->prefixFor($code) ?? '';
-        if ($prefix !== '') {
-            if ($friendly && !str_starts_with($path, 'index.php')) {
-                $path = $prefix . '/' . $path;
-            } else {
-                $pairs[] = 'lang=' . rawurlencode($prefix);
-            }
-        }
-
-        return $base . $path . ($pairs !== [] ? '?' . implode('&', $pairs) : '');
-    }
-
-    /**
-     * The first path segment of $uri under $base, the path after it, the query with its `?`, and
-     * the whole path.
-     *
-     * @return array{0: string, 1: string, 2: string, 3: string}|null
-     */
-    private static function splitUri(string $uri, string $base): ?array
-    {
-        if (!str_starts_with($uri, $base)) {
-            return null;
-        }
-        $relative = substr($uri, strlen($base));
-        $cut      = strcspn($relative, '?');
-        $path     = substr($relative, 0, $cut);
-        $slash    = strpos($path, '/');
-
-        return [
-            $slash === false ? $path : substr($path, 0, $slash),
-            $slash === false ? '' : substr($path, $slash + 1),
-            substr($relative, $cut),
-            $path,
-        ];
-    }
-
-    /** Whether a path may be served in a language: never the API, admin, sitemap or other fixed addresses. */
-    private static function inLanguage(string $path): bool
-    {
-        $first = substr($path, 0, strcspn($path, '/'));
-
-        return !in_array($first, ReservedSlugs::FIXED, true) && !str_starts_with($first, 'sitemap');
     }
 
     /**

@@ -196,7 +196,7 @@ $EXPECTED_ON = array(
     'recover password'         => 'http://example.com/user/recover',
     'forgot password confirm'  => 'http://example.com/user/forgot/5/CODE',
     'admin forgot confirm'     => $EXPECTED_OFF['admin forgot confirm'],
-    'change language'          => 'http://example.com/?lang=es',
+    'change language'          => 'http://example.com/es/',
     'item edit'                => 'http://example.com/item/edit/42/SEC',
     'item edit no secret'      => 'http://example.com/item/edit/42/',
     'item delete'              => 'http://example.com/item/delete/42/SEC',
