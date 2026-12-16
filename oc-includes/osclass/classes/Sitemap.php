@@ -715,8 +715,14 @@ class Sitemap extends DAO
             $keys[] = 'sitemap_item_xml_' . $i;
         }
 
-        foreach ($keys as $key) {
-            osc_cache_delete($key);
+        // Each language keeps its own copy, since the URLs in it carry the language.
+        $codes = array_unique(array_merge(array(osc_current_user_locale()), array_column(osc_get_locales(), 'pk_c_code')));
+        foreach ($codes as $code) {
+            \mindstellar\language\RequestLocale::run((string)$code, static function () use ($keys): void {
+                foreach ($keys as $key) {
+                    osc_cache_delete($key);
+                }
+            });
         }
     }
 
