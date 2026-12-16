@@ -515,7 +515,7 @@ pin(
 );
 pin(
     'each row is mf.* plus its section and positions plus the appended locale key',
-    array('pk_i_id', 's_name', 's_slug', 'e_type', 's_options', 'b_required', 'b_searchable', 's_meta', 'i_position', 'fk_i_group_id', 'cf_group_name', 'cf_group_position', 'cf_field_position', 'locale'),
+    array('pk_i_id', 's_name', 's_slug', 'e_type', 's_options', 'b_required', 'b_searchable', 's_meta', 'i_position', 'fk_i_group_id', 'cf_group_name', 'cf_group_position', 'cf_group_id', 'cf_field_position', 'locale'),
     array_keys($catFields[0])
 );
 $catRowCols = $catFields[0];
@@ -586,6 +586,33 @@ $linkGroupToCat($oFormB, $oCat);
 pin('search order follows the first form', array((string)$oY, (string)$oX), array_column($model->findByCategory($oCat), 'pk_i_id'));
 pin('the post form has the same order', array((string)$oY, (string)$oX), array_column($model->findByCategoryItem($oCat, 0), 'pk_i_id'));
 pin('the post form keeps the first form as the section', array('Form A', 'Form A'), array_column($model->findByCategoryItem($oCat, 0), 'cf_group_name'));
+
+harness_section('Field::findByCategory — forms at the same position keep their fields together');
+// New forms all get position 0. Form 1 (Brand, Condition) is on the parent, Form 2 (Vehicle
+// Type) on the child: search must list Brand, Condition, Vehicle Type, as the post form does.
+$tRoot      = seed_category($admin, 'All ads');
+$tChild     = seed_category($admin, 'Vehicles', $tRoot);
+$tForm1     = $seedGroup('Form 1', 'form-1');
+$tForm2     = $seedGroup('Form 2', 'form-2');
+$tBrand     = $seedField('Brand', 'brand-tie', 'TEXT', 0, 1);
+$tCondition = $seedField('Condition', 'condition-tie', 'TEXT', 0, 1);
+$tVehicle   = $seedField('Vehicle Type', 'vehicle-tie', 'TEXT', 0, 1);
+$linkFieldToGroup($tForm1, $tBrand, 0);
+$linkFieldToGroup($tForm1, $tCondition, 1);
+$linkFieldToGroup($tForm2, $tVehicle, 0);
+$linkGroupToCat($tForm1, $tRoot);
+$linkGroupToCat($tForm2, $tChild);
+$tWant = array((string)$tBrand, (string)$tCondition, (string)$tVehicle);
+pin('search lists each form\'s fields together', $tWant, array_column($model->findByCategory($tChild), 'pk_i_id'));
+pin('the post form has the same order', $tWant, array_column($model->findByCategoryItem($tChild, 0), 'pk_i_id'));
+$tBoth = array();
+foreach (array($tRoot, $tChild) as $tCat) {
+    foreach ($model->findByCategory($tCat) as $tField) {
+        $tBoth[$tField['pk_i_id']] ??= $tField;
+    }
+}
+uasort($tBoth, [\mindstellar\fields\FieldQuery::class, 'compareFormOrder']);
+pin('a search over both categories keeps the same order', $tWant, array_column($tBoth, 'pk_i_id'));
 
 harness_section('Field::findByCategory — the parent does not see the child\'s fields');
 
@@ -703,7 +730,7 @@ pin('the grouped field carries its stored value', '4', $byId[(string)$fGrpVal]['
 pin('each row carries the item id it was joined against, as a string (C4)', (string)$itemId, $byId[(string)$fVal]['fk_i_item_id']);
 pin(
     'each row is mf.* plus the group/field-position markers, the joined value/item, and locale',
-    array('pk_i_id', 's_name', 's_slug', 'e_type', 's_options', 'b_required', 'b_searchable', 's_meta', 'i_position', 'fk_i_group_id', 'cf_group_name', 'cf_group_position', 'cf_field_position', 's_value', 'fk_i_item_id', 'locale'),
+    array('pk_i_id', 's_name', 's_slug', 'e_type', 's_options', 'b_required', 'b_searchable', 's_meta', 'i_position', 'fk_i_group_id', 'cf_group_name', 'cf_group_position', 'cf_group_id', 'cf_field_position', 's_value', 'fk_i_item_id', 'locale'),
     array_keys($ci[0])
 );
 
@@ -1118,6 +1145,13 @@ $rows = [
 ];
 usort($rows, [\mindstellar\fields\FieldQuery::class, 'compareFormOrder']);
 pin('rows from several categories sort in form order: form, then place in it, then id', [5, 4, 7, 9], array_column($rows, 'pk_i_id'));
+$rows = [
+    ['pk_i_id' => 3, 'cf_group_position' => 0, 'cf_group_id' => 2, 'cf_field_position' => 0],
+    ['pk_i_id' => 2, 'cf_group_position' => 0, 'cf_group_id' => 1, 'cf_field_position' => 1],
+    ['pk_i_id' => 1, 'cf_group_position' => 0, 'cf_group_id' => 1, 'cf_field_position' => 0],
+];
+usort($rows, [\mindstellar\fields\FieldQuery::class, 'compareFormOrder']);
+pin('forms at the same position sort by form id, not mixed by field place', [1, 2, 3], array_column($rows, 'pk_i_id'));
 
 if (!defined('MODELS_RUNNER')) {
     exit(harness_result());

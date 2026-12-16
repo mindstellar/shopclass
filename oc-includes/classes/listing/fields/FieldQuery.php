@@ -85,7 +85,7 @@ final class FieldQuery
     }
 
     /**
-     * Form order for two field rows that carry cf_group_position and cf_field_position, as
+     * Form order for two field rows that carry cf_group_position, cf_group_id and cf_field_position, as
      * forCategory() returns them: the same order as formOrderSql(), for rows from several queries.
      *
      * @param array<string,mixed> $a
@@ -93,13 +93,13 @@ final class FieldQuery
      */
     public static function compareFormOrder(array $a, array $b): int
     {
-        return [(int) ($a['cf_group_position'] ?? 0), (int) ($a['cf_field_position'] ?? 0), (int) ($a['pk_i_id'] ?? 0)]
-            <=> [(int) ($b['cf_group_position'] ?? 0), (int) ($b['cf_field_position'] ?? 0), (int) ($b['pk_i_id'] ?? 0)];
+        return [(int) ($a['cf_group_position'] ?? 0), (int) ($a['cf_group_id'] ?? 0), (int) ($a['cf_field_position'] ?? 0), (int) ($a['pk_i_id'] ?? 0)]
+            <=> [(int) ($b['cf_group_position'] ?? 0), (int) ($b['cf_group_id'] ?? 0), (int) ($b['cf_field_position'] ?? 0), (int) ($b['pk_i_id'] ?? 0)];
     }
 
     /**
-     * ORDER BY terms that put fields in form order: form position, then position inside the
-     * form, then id. A field in no form sorts first by its library position; in several forms,
+     * ORDER BY terms that put fields in form order: form position, then form id, then position
+     * inside the form, then id. A field in no form sorts first by its library position; in several forms,
      * by the earliest. Needs the field table aliased as mf.
      */
     public static function formOrderSql(): string
@@ -109,6 +109,7 @@ final class FieldQuery
 
         return 'COALESCE((SELECT MIN(g.i_position) FROM ' . $from . ' JOIN ' . $p . 't_meta_group g ON g.pk_i_id = gf.fk_i_group_id'
             . ' WHERE gf.fk_i_field_id = mf.pk_i_id), 0) ASC,'
+            . ' COALESCE((SELECT MIN(gf.fk_i_group_id) FROM ' . $from . ' WHERE gf.fk_i_field_id = mf.pk_i_id), 0) ASC,'
             . ' COALESCE((SELECT MIN(gf.i_position) FROM ' . $from . ' WHERE gf.fk_i_field_id = mf.pk_i_id), mf.i_position) ASC,'
             . ' mf.pk_i_id ASC';
     }
@@ -240,7 +241,7 @@ final class FieldQuery
      * FieldGroup::CACHE_GROUP under the category generation, so a write to the field, form or
      * link tables must drop that group.
      *
-     * @return array<int,array<string,mixed>> t_meta_fields rows with cf_group_name, cf_group_position and cf_field_position
+     * @return array<int,array<string,mixed>> t_meta_fields rows with cf_group_name, cf_group_position, cf_group_id and cf_field_position
      * @throws \mindstellar\database\DbException
      */
     public static function forCategory(int $categoryId): array
@@ -267,18 +268,18 @@ final class FieldQuery
         $p  = DB_TABLE_PREFIX;
 
         $rows = Db::stringifyRows(Db::select(
-            'SELECT mf.*, NULL AS cf_group_name, 0 AS cf_group_position, mf.i_position AS cf_field_position'
+            'SELECT mf.*, NULL AS cf_group_name, 0 AS cf_group_position, 0 AS cf_group_id, mf.i_position AS cf_field_position'
             . ' FROM ' . $p . 't_meta_fields mf, ' . $p . 't_meta_categories mc'
             . ' WHERE mc.fk_i_category_id IN (' . $in . ') AND mf.pk_i_id = mc.fk_i_field_id'
             . ' AND NOT EXISTS (SELECT 1 FROM ' . $p . 't_meta_group_fields gfx WHERE gfx.fk_i_field_id = mf.pk_i_id)'
             . ' UNION '
-            . 'SELECT mf.*, g.s_name AS cf_group_name, g.i_position AS cf_group_position, gf.i_position AS cf_field_position'
+            . 'SELECT mf.*, g.s_name AS cf_group_name, g.i_position AS cf_group_position, g.pk_i_id AS cf_group_id, gf.i_position AS cf_field_position'
             . ' FROM ' . $p . 't_meta_fields mf'
             . ' JOIN ' . $p . 't_meta_group_fields gf ON gf.fk_i_field_id = mf.pk_i_id'
             . ' JOIN ' . $p . 't_meta_group g ON gf.fk_i_group_id = g.pk_i_id'
             . ' JOIN ' . $p . 't_meta_group_categories gc ON gc.fk_i_group_id = g.pk_i_id'
             . ' WHERE gc.fk_i_category_id IN (' . $in . ')'
-            . ' ORDER BY cf_group_position ASC, cf_field_position ASC, pk_i_id ASC',
+            . ' ORDER BY cf_group_position ASC, cf_group_id ASC, cf_field_position ASC, pk_i_id ASC',
             array_merge($path, $path)
         ));
 
