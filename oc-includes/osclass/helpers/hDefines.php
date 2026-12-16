@@ -877,6 +877,17 @@ function osc_home_url($locale = '')
     return \mindstellar\language\LanguageAlternates::homeUrl((string) $locale);
 }
 
+/**
+ * The hidden language field for a front-end form, so the next page keeps the language.
+ * Print it inside every form a theme builds; empty for the default language.
+ *
+ * @return string
+ */
+function osc_language_field()
+{
+    return \mindstellar\language\RequestLocale::formField();
+}
+
 /////////////////////////////////////
 //       functions for items       //
 /////////////////////////////////////
