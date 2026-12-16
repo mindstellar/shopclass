@@ -12,7 +12,8 @@
  * SPDX-License-Identifier: GPL-3.0-or-later
  */
 
-use mindstellar\utility\Validate;
+use mindstellar\language\LanguagePrefixes;
+use mindstellar\language\RequestLocale;
 
 /**
  * Class CWebLanguage
@@ -30,26 +31,44 @@ class CWebLanguage extends BaseModel
 
     // business layer...
     /**
-     * Applies the requested `locale` param when it is a valid locale code, then redirects
-     * back to the referring page (or the base URL when there is none).
+     * Sends the visitor back to the referring page in the language `locale` names (a code or a
+     * URL prefix) with a 302, or to the front page when the Referer is not this site.
      *
      * @return void
      */
     public function doModel()
     {
-        $locale = Params::getParamString('locale');
-        if ($locale && (new Validate())->localeCode($locale)) {
-            osc_set_current_user_locale($locale);
+        $value    = Params::getParamString('locale');
+        $prefixes = LanguagePrefixes::shared();
+        $enabled  = LanguagePrefixes::enabled();
+        $code     = in_array($value, $enabled, true) ? $value : $prefixes->codeFor($value);
+        $base     = (string) REL_WEB_URL;
+        $uri      = $this->refererUri($base) ?? $base;
+        if ($code !== null && in_array($code, $enabled, true)) {
+            $uri = RequestLocale::languageUri($uri, $base, $code, $prefixes, LanguagePrefixes::inPath()) ?? $base;
         }
 
-        $redirect_url = '';
-        if (Params::getServerParam('HTTP_REFERER', false, false)) {
-            $redirect_url = Params::getServerParam('HTTP_REFERER', false, false);
-        } else {
-            $redirect_url = osc_base_url(true);
+        $this->redirectTo(osc_base_url() . substr($uri, strlen($base)), 302);
+    }
+
+    /**
+     * The path and query of a Referer on this site, or null for none or another host.
+     */
+    private function refererUri(string $base): ?string
+    {
+        $from = parse_url((string) Params::getServerParam('HTTP_REFERER', false, false));
+        $site = parse_url((string) osc_base_url());
+        if (!is_array($from) || !is_array($site) || !isset($from['host'], $site['host'])
+            || strcasecmp($from['host'], $site['host']) !== 0 || ($from['port'] ?? null) !== ($site['port'] ?? null)
+        ) {
+            return null;
+        }
+        $path = $from['path'] ?? '/';
+        if (!str_starts_with($path, $base)) {
+            return null;
         }
 
-        $this->redirectTo($redirect_url);
+        return $path . (isset($from['query']) ? '?' . $from['query'] : '');
     }
 
     // hopefully generic...

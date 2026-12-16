@@ -35,7 +35,7 @@ $returnKey   = OrderLink::held($returnOrder);
 $returnMoney = CurrencyService::make();
 $returnUntil = ReturnView::date((int) $policy->until());
 ?>
-<form class="osc-return nocsrf" id="osc-return" method="post" action="<?php echo osc_esc_html(osc_base_url(true)); ?>" aria-labelledby="osc-return-h">
+<form class="osc-return nocsrf" id="osc-return" method="post" action="<?php echo osc_esc_html(osc_base_url(true)); ?>" aria-labelledby="osc-return-h"><?php echo \mindstellar\language\RequestLocale::formField(); ?>
     <?php echo osc_csrf_token_form(); ?>
     <input type="hidden" name="page" value="billing">
     <input type="hidden" name="action" value="return_request">

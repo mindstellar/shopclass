@@ -13,21 +13,19 @@ declare(strict_types=1);
 namespace mindstellar\language;
 
 use mindstellar\routing\ReservedSlugs;
-use mindstellar\utility\Validate;
+use mindstellar\utility\Escape;
 
 /**
  * The front-end language of this request, decided once from the URL: a path prefix (`/es/…`),
  * then `?lang=<prefix>`, then for a POST the `lang` field or a same-host Referer.
  *
- * With nothing in the URL the old `oc_userLocale` cookie, then the session, then the default
- * language answer. Old forms (a locale code, a renamed or disabled prefix) are recorded as
- * redirect candidates.
+ * With nothing in the URL it is the default language, whatever cookies or the session say. Old
+ * forms (a locale code, a renamed or disabled prefix) are recorded as redirects, which
+ * redirectTarget() turns into an address.
  */
 final class RequestLocale
 {
-    private const COOKIE = 'oc_userLocale';
-
-    /** The old `xx_YY/` path prefix of item and page permalinks. */
+    /** A locale code, the old `xx_YY/` path prefix of item and page permalinks. */
     private const LEGACY_PATH = '/^[a-z]{2}_[A-Z]{2}$/D';
 
     /** A first segment that may name a language: a prefix's shape or an old code. */
@@ -68,7 +66,7 @@ final class RequestLocale
         if (!$maybe && !isset($_GET['lang']) && !$posted) {
             return;
         }
-        $prefixes = LanguagePrefixes::load();
+        $prefixes = LanguagePrefixes::shared();
         $named    = $maybe && ($prefixes->knows($first) || preg_match(self::LEGACY_PATH, $first));
         if (!$named && !isset($_GET['lang']) && !$posted) {
             return;
@@ -83,10 +81,11 @@ final class RequestLocale
                 'post'     => $_POST,
                 'referer'  => $referer,
                 'baseUrl'  => (string) osc_base_url(),
-                'friendly' => osc_rewrite_enabled() && ReservedSlugs::pathPrefixesSafe(),
+                'friendly' => LanguagePrefixes::inPath(),
+                'rewrite'  => (bool) osc_rewrite_enabled(),
             ],
             $prefixes,
-            static fn (): array => array_column(osc_get_locales(), 'pk_c_code')
+            static fn (): array => LanguagePrefixes::enabled()
         );
         self::$fromUrl     = $result['code'];
         self::$originalUri = $uri;
@@ -102,8 +101,8 @@ final class RequestLocale
      * Decides the language of one request. Pure: it reads only what it is given.
      *
      * @param array{method: string, uri: string, base: string, get: array<mixed>, post: array<mixed>,
-     *              referer: string, baseUrl: string, friendly: bool} $request friendly: whether a
-     *              path prefix is read (friendly URLs on and no unchecked permalink placeholder)
+     *              referer: string, baseUrl: string, friendly: bool, rewrite?: bool} $request friendly:
+     *              whether a path prefix is read; rewrite: friendly URLs are on, so an old code path is read
      * @param callable(): list<string> $enabled the enabled web language codes, asked only when needed
      *
      * @return array{code: ?string, uri: ?string, redirect: ?string, reason: ?string}
@@ -116,9 +115,11 @@ final class RequestLocale
         $base = $request['base'];
         $uri  = $request['uri'];
 
-        if ($request['friendly'] && str_starts_with($uri, $base)) {
+        if (($request['friendly'] || ($request['rewrite'] ?? false)) && str_starts_with($uri, $base)) {
             [$first, $rest] = self::split(substr($uri, strlen($base)));
-            $found          = $first !== '' && self::servable($rest) ? self::lookup($first, $prefixes, $enabled, false) : null;
+            // Without path prefixes only an old code is read, so its links still redirect.
+            $read           = $first !== '' && self::servable($rest) && ($request['friendly'] || preg_match(self::LEGACY_PATH, $first));
+            $found          = $read ? self::lookup($first, $prefixes, $enabled, false) : null;
             if ($found !== null) {
                 return [
                     'code'     => $found['code'],
@@ -151,11 +152,11 @@ final class RequestLocale
     }
 
     /**
-     * The language of this request: an explicit switch, then the URL, then the old fallbacks.
+     * The language of this request: an explicit switch, then the URL, then the default language.
      */
     public static function current(): string
     {
-        return self::$explicit ?? self::$fromUrl ?? (self::$fallback ??= self::fallback());
+        return self::$explicit ?? self::$fromUrl ?? (self::$fallback ??= (string) osc_language());
     }
 
     /** The language the URL asked for, or null when it said nothing. */
@@ -174,9 +175,25 @@ final class RequestLocale
         if ($code === null) {
             return $url;
         }
-        $lang = LanguagePrefixes::load()->prefixFor($code);
+        $lang = LanguagePrefixes::prefixOf($code);
 
-        return $url . (str_contains($url, '?') ? '&' : '?') . 'lang=' . rawurlencode($lang === null || $lang === '' ? $code : $lang);
+        return LanguagePrefixes::withLang($url, $lang === '' ? $code : $lang);
+    }
+
+    /**
+     * The hidden `lang` input for a front-end POST form, so the next request keeps this
+     * language. Empty for the default language and in the admin.
+     */
+    public static function formField(): string
+    {
+        if (defined('OC_ADMIN') && OC_ADMIN) {
+            return '';
+        }
+        $prefix = LanguagePrefixes::prefixOf(self::current());
+
+        return $prefix === ''
+            ? ''
+            : '<input type="hidden" name="lang" value="' . Escape::text($prefix) . '" />';
     }
 
     /** REQUEST_URI as it arrived, before a prefix was removed. */
@@ -250,6 +267,74 @@ final class RequestLocale
     }
 
     /**
+     * Where a GET for an old language address goes, as a path under $base. Pure; null when
+     * nothing is to be redirected or the request is not a GET.
+     *
+     * @param array{code: string, reason: string}|null $redirect what redirect() found
+     */
+    public static function redirectTarget(string $method, string $uri, string $base, ?array $redirect, LanguagePrefixes $prefixes, bool $inPath): ?string
+    {
+        if ($redirect === null || !in_array(strtoupper($method), ['GET', 'HEAD'], true)) {
+            return null;
+        }
+        $target = self::languageUri($uri, $base, $redirect['code'], $prefixes, $inPath);
+
+        return $target !== null && $target !== $uri ? $target : null;
+    }
+
+    /**
+     * $uri (a path under $base, with its query) in the language $code: a language prefix, old
+     * code or `lang=` is removed, then the prefix of $code is added. Pure; null when $uri is not
+     * under $base, and the front page for an address never served in a language.
+     */
+    public static function languageUri(string $uri, string $base, string $code, LanguagePrefixes $prefixes, bool $inPath): ?string
+    {
+        if (!str_starts_with($uri, $base)) {
+            return null;
+        }
+        $relative       = substr($uri, strlen($base));
+        $cut            = strcspn($relative, '?');
+        $path           = substr($relative, 0, $cut);
+        $query          = substr($relative, $cut);
+        [$first, $rest] = self::split($path);
+        if ($first !== '' && (preg_match(self::LEGACY_PATH, $first) || ($inPath && $prefixes->knows($first)))) {
+            $path = $rest;
+        }
+        $script = str_starts_with($path, 'index.php');
+        if (!$script && !self::servable($path)) {
+            [$path, $query] = ['', ''];
+        }
+
+        $pairs = array_values(array_filter(
+            $query === '' ? [] : explode('&', substr($query, 1)),
+            static fn (string $pair): bool => $pair !== '' && urldecode(explode('=', $pair, 2)[0]) !== 'lang'
+        ));
+        $prefix = $prefixes->prefixFor($code) ?? '';
+        if ($prefix !== '') {
+            if ($inPath && !$script) {
+                $path = $prefix . '/' . $path;
+            } else {
+                $pairs[] = 'lang=' . rawurlencode($prefix);
+            }
+        }
+
+        return $base . self::encode($path . ($pairs !== [] ? '?' . implode('&', $pairs) : ''));
+    }
+
+    /**
+     * Percent-encodes what a URL must not carry raw (quotes, angle brackets, spaces, non-ASCII),
+     * so an address built from the request is safe to print.
+     */
+    private static function encode(string $url): string
+    {
+        return (string) preg_replace_callback(
+            '/[^A-Za-z0-9\-._~!$&()*+,;=:@\/?%\[\]]/',
+            static fn (array $m): string => rawurlencode($m[0]),
+            $url
+        );
+    }
+
+    /**
      * What a prefix or code in the URL means.
      *
      * @param callable(): list<string> $enabled
@@ -277,9 +362,14 @@ final class RequestLocale
                 : ['code' => $default, 'reason' => 'disabled', 'strip' => true];
         }
 
-        // The permalink routes still read an `xx_YY/` path prefix, so it stays in the path.
-        if (($query || preg_match(self::LEGACY_PATH, $value)) && in_array($value, $enabled(), true)) {
-            return ['code' => $value, 'reason' => 'code', 'strip' => false];
+        // An old code of a language that is gone, or never was, goes to the default language.
+        if (preg_match(self::LEGACY_PATH, $value)) {
+            return in_array($value, $enabled(), true)
+                ? ['code' => $value, 'reason' => 'code', 'strip' => true]
+                : ['code' => $default, 'reason' => 'disabled', 'strip' => true];
+        }
+        if ($query && in_array($value, $enabled(), true)) {
+            return ['code' => $value, 'reason' => 'code', 'strip' => true];
         }
 
         return null;
@@ -339,23 +429,5 @@ final class RequestLocale
         $rest  = substr($relative, $cut);
 
         return [$first, str_starts_with($rest, '/') ? substr($rest, 1) : $rest];
-    }
-
-    /**
-     * The language when the URL says nothing: the old cookie, then the session, then the
-     * default. current() asks once per request.
-     */
-    private static function fallback(): string
-    {
-        $cookie = $_COOKIE[self::COOKIE] ?? null;
-        if (is_string($cookie) && $cookie !== '' && (new Validate())->localeCode($cookie)) {
-            return $cookie;
-        }
-        $session = \Session::getInstance()->_get('userLocale');
-        if (is_string($session) && $session !== '' && (new Validate())->localeCode($session)) {
-            return $session;
-        }
-
-        return (string) osc_language();
     }
 }

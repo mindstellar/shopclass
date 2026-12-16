@@ -1406,7 +1406,7 @@ function osc_address_form_script(): void
     echo '<script type="application/json" id="osc-address-formats" data-required="' . osc_esc_html(_m('This field is needed.'))
         . '" data-pattern="' . osc_esc_html(_m('Enter a valid %1$s, such as %2$s.'))
         . '" data-choose="' . osc_esc_html(_m('Choose…'))
-        . '" data-regions-url="' . osc_esc_html(osc_base_url(true) . '?page=ajax&action=regions&countryId=') . '">' . $json . '</script>' . "\n";
+        . '" data-regions-url="' . osc_esc_html(_osc_ajax_base('page=ajax&action=regions&countryId=')) . '">' . $json . '</script>' . "\n";
     echo '<script src="' . osc_esc_html(osc_asset_url_versioned(osc_assets_url('osclass/address-form.js'))) . '" defer></script>' . "\n";
 }
 

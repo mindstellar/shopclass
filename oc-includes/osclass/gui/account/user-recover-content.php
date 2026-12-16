@@ -26,7 +26,7 @@ if (!defined('ABS_PATH')) {
         _m('Enter the address you registered with and we will email you a link to set a new password.')
     ); ?></p>
 
-    <form action="<?php echo osc_esc_html(osc_base_url(true)); ?>" method="post">
+    <form action="<?php echo osc_esc_html(osc_base_url(true)); ?>" method="post"><?php echo \mindstellar\language\RequestLocale::formField(); ?>
         <input type="hidden" name="page" value="login" />
         <input type="hidden" name="action" value="recover_post" />
         <?php osc_gui_field('s_email', _m('Email address'), UserForm::email_text(...)); ?>

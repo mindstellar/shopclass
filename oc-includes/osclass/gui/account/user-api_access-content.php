@@ -63,7 +63,7 @@ require __DIR__ . '/parts/frame-open.php';
                         <span><?php echo osc_esc_html(implode(', ', $apiSession['scopes'])); ?></span>
                     </p>
                     <div class="oe-meta oe-row-actions">
-                        <form class="oe-inline-form nocsrf" method="post" action="<?php echo osc_esc_html(osc_base_url(true)); ?>">
+                        <form class="oe-inline-form nocsrf" method="post" action="<?php echo osc_esc_html(osc_base_url(true)); ?>"><?php echo \mindstellar\language\RequestLocale::formField(); ?>
                             <?php echo osc_csrf_token_form(); ?>
                             <input type="hidden" name="page" value="user" />
                             <input type="hidden" name="action" value="api_access_post" />
@@ -82,7 +82,7 @@ require __DIR__ . '/parts/frame-open.php';
         } ?>
 
         <?php if ($apiUserKeys && $apiKeyScopes !== array()) { ?>
-            <form class="nocsrf" method="post" action="<?php echo osc_esc_html(osc_base_url(true)); ?>">
+            <form class="nocsrf" method="post" action="<?php echo osc_esc_html(osc_base_url(true)); ?>"><?php echo \mindstellar\language\RequestLocale::formField(); ?>
                 <?php echo osc_csrf_token_form(); ?>
                 <input type="hidden" name="page" value="user" />
                 <input type="hidden" name="action" value="api_access_post" />

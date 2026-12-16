@@ -13,7 +13,7 @@
  * both (e.g. the item-form location fields) can rely on the same API.
  */
 
-// The core ajax address of an action. base is osc_base_url(true); params are extra query values.
+// The core ajax address of an action. base is the page's ajax address, which already holds `?lang=` in a language with a prefix; params are extra query values.
 function oscAjaxUrl(base, action, params) {
     var url = base + (base.indexOf('?') > -1 ? '&' : '?') + 'page=ajax&action=' + encodeURIComponent(action);
     Object.keys(params || {}).forEach(function (k) {

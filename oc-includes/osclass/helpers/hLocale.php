@@ -294,12 +294,8 @@ function osc_current_user_locale()
 }
 
 /**
- * Remember the visitor's front-end language in the `oc_userLocale` cookie, and use it for the rest
- * of this request when the URL names no language. A language in the URL still wins.
- *
- * The value is validated against the enabled locales, because it is later concatenated into a
- * translation .mo file path. The cookie expires after a day: carrying it makes every response
- * personalized (see osc_cache_relevant_cookies()).
+ * Use $locale for the rest of this request when the URL names no language. A language in the URL
+ * still wins, and nothing is remembered for the next request.
  *
  * @deprecated 7.3.0 The URL decides the language. Use Translation::inLocale() for a temporary switch.
  *
@@ -313,8 +309,6 @@ function osc_set_current_user_locale($locale)
         return;
     }
 
-    // The cookie write goes when the cookie fallback is removed in a later phase.
-    Cookie::write('oc_userLocale', $locale, time() + 86400);
     \mindstellar\language\RequestLocale::prefer($locale);
 }
 

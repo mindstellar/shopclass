@@ -14,10 +14,9 @@
  * osc_cache_relevant_cookies() is the one list a reverse proxy and the app must agree on, and
  * both failure directions are silent — a name that is not a real wire cookie never matches, and
  * a missing name lets a personalized response be stored under a URL that has no such component
- * in its cache key. 6.2.0.rc2 hit both at once: it listed Cookie container KEYS (oc_userId,
- * oc_adminId) as if they were cookie names, and in replacing them dropped oc_userLocale, which
- * is a genuine standalone cookie. A language-switched anonymous visitor was then served — and
- * had their translated page stored for — everyone else.
+ * in its cache key. 6.2.0.rc2 listed Cookie container KEYS (oc_userId, oc_adminId) as if they
+ * were cookie names. Since 7.3.0 the language is in the URL, so the old oc_userLocale cookie must
+ * neither change the page nor bypass the cache.
  *
  * DB-free. Usage:  php tests/unit/core/cache-cookie-contract.php
  */
@@ -58,13 +57,31 @@ foreach ($cookies as $name) {
     );
 }
 
-harness_section('the locale cookie is present — it changes the rendered body');
-check(
-    'oc_userLocale is allowlisted',
-    in_array('oc_userLocale', $cookies, true),
-    'osc_current_user_locale() reads it and it selects the .mo file, so two visitors on one '
-    . 'URL get different HTML; without it that HTML is stored and replayed to both'
-);
+harness_section('an old language cookie changes nothing');
+pin('oc_userLocale is not allowlisted', false, in_array('oc_userLocale', $cookies, true));
+test_locales(array('en_US', 'es_ES'));
+osc_set_preference('language', 'en_US');
+osc_set_preference(\mindstellar\language\LanguagePrefixes::PREFERENCE, '{"es_ES":{"p":"es"}}');
+$GLOBALS['osc_response_cacheable'] = true;
+$_SERVER['REQUEST_METHOD']         = 'GET';
+$_SERVER['REQUEST_URI']            = REL_WEB_URL;
+$_GET                              = array();
+$_COOKIE                           = array('oc_userLocale' => 'es_ES');
+\mindstellar\language\RequestLocale::init();
+pin('the home page with oc_userLocale=es_ES is in the default language', 'en_US', osc_current_user_locale());
+pin('and may be shared', true, osc_response_is_cacheable());
+$_COOKIE = array();
+\mindstellar\language\RequestLocale::prefer('es_ES');
+pin('a page a plugin put in another language than the URL is private', false, osc_response_is_cacheable());
+$_SERVER['REQUEST_URI'] = REL_WEB_URL . 'es/';
+\mindstellar\language\RequestLocale::init();
+pin('a page in the language its URL names may be shared', true, osc_response_is_cacheable());
+
+harness_section('identity, preview, flash and form still bypass');
+foreach (array('oc_cache_bypass', 'oc_theme', 'oc_admin_browsing', 'oc_flash', 'oc_form') as $name) {
+    $_COOKIE = array($name => '1');
+    pin("$name keeps the page private", false, osc_response_is_cacheable());
+}
 
 harness_section('app allowlist and the reference proxy configs agree');
 $proxyFiles = array('.docker/nginx/microcache.conf', '.docker/prod/entrypoint.sh');
@@ -84,6 +101,8 @@ foreach ($proxyFiles as $rel) {
     $got = $inProxy;
     sort($got);
     pin("$rel lists exactly the app's cookies", implode(',', $expected), implode(',', $got));
+    preg_match_all('/fastcgi_cache_key\s+"([^"]*)"/', $src, $keys);
+    check("$rel keys the cache on \$request_uri, which holds the language", $keys[1] !== array() && array_filter($keys[1], static fn (string $k): bool => !str_contains($k, '$request_uri')) === array(), implode(' | ', $keys[1]));
 }
 
 harness_section('maintenance banner pages are never shared-cached');

@@ -19,6 +19,7 @@
 define('WEB_PATH', 'http://example.com/');
 require_once __DIR__ . '/../../lib/boot.php';
 require_once __DIR__ . '/../../lib/harness.php';
+require_once __DIR__ . '/../../lib/stops-at-redirect.php';
 
 use mindstellar\language\LanguagePrefixes;
 use mindstellar\language\RequestLocale;
@@ -46,7 +47,7 @@ unset($_COOKIE['oc_userLocale']);
 /**
  * One front-end request through RequestLocale and the router, as oc-load.php runs them.
  *
- * @return array{locale: string, location: string, params: array<string, string>, uri: string}
+ * @return array{locale: string, location: string, params: array<string, string>, uri: string, redirect: string}
  */
 function request_locale_visit(string $uri, string $method = 'GET', array $post = array(), string $referer = ''): array
 {
@@ -60,7 +61,12 @@ function request_locale_visit(string $uri, string $method = 'GET', array $post =
     RequestLocale::init();
     Params::init();
     test_instance(Rewrite::class, null);
-    Rewrite::getInstance()->init();
+    $redirect = '';
+    try {
+        Rewrite::getInstance()->init();
+    } catch (TestRedirect $e) {
+        $redirect = $e->url . ' ' . $e->getCode();
+    }
     $params = array();
     foreach (array('page', 'id', 'action') as $key) {
         $params[$key] = (string) Params::getParam($key);
@@ -71,6 +77,7 @@ function request_locale_visit(string $uri, string $method = 'GET', array $post =
         'location' => (string) Rewrite::getInstance()->get_location(),
         'params'   => $params,
         'uri'      => $_SERVER['REQUEST_URI'],
+        'redirect' => $redirect,
     );
 }
 
@@ -132,17 +139,31 @@ $cases = array(
     'the old prefix of the language now default' => array('us/contact', 'en_US', array('code' => 'en_US', 'reason' => 'default')),
     'a renamed prefix in ?lang='               => array('index.php?page=search&lang=uk', 'en_GB', array('code' => 'en_GB', 'reason' => 'renamed')),
 );
+$sent = array(
+    'a code in the path'                         => 'es/blue-bike_i42',
+    'a code in ?lang='                           => 'index.php?page=search&lang=es',
+    'the default code in the path'               => 'blue-bike_i42',
+    'a renamed prefix'                           => 'en-gb/contact',
+    'a disabled language\'s prefix'              => 'contact',
+    'the old prefix of the language now default' => 'contact',
+    'a renamed prefix in ?lang='                 => 'index.php?page=search&lang=en-gb',
+);
 foreach ($cases as $label => [$uri, $locale, $redirect]) {
     $seen = request_locale_visit($uri);
     pin($label, array($locale, $redirect), array($seen['locale'], RequestLocale::redirect()));
+    pin($label . ' is a 301', osc_base_url() . $sent[$label] . ' 301', $seen['redirect']);
 }
-pin('a code path stays for the permalink routes', REL_WEB_URL . 'es_ES/blue-bike_i42', request_locale_visit('es_ES/blue-bike_i42')['uri']);
-pin('a renamed prefix is removed so the page still routes', 'contact', request_locale_visit('uk/contact')['location']);
-pin('a code that is not enabled means nothing', array('en_US', null), (function (): array {
+pin('a current prefix is not redirected', '', request_locale_visit('es/contact')['redirect']);
+pin('an old code is removed so a POST still routes', REL_WEB_URL . 'blue-bike_i42', request_locale_visit('es_ES/blue-bike_i42', 'POST')['uri']);
+pin('a renamed prefix is removed so a POST still routes', 'contact', request_locale_visit('uk/contact', 'POST')['location']);
+pin('a code that is not enabled goes to the default language', array('en_US', array('code' => 'en_US', 'reason' => 'disabled'), osc_base_url() . 'index.php?page=search 301'), (function (): array {
     $seen = request_locale_visit('index.php?page=search&lang=de_DE');
 
-    return array($seen['locale'], RequestLocale::redirect());
+    return array($seen['locale'], RequestLocale::redirect(), $seen['redirect']);
 })());
+osc_set_preference('rewrite_item_url', '{ITEM_CITY}/{ITEM_TITLE}_i{ITEM_ID}');
+pin('a permalink that starts with the city: an old code path still redirects', osc_base_url() . 'madrid/blue-bike_i42?lang=es 301', request_locale_visit('es_ES/madrid/blue-bike_i42')['redirect']);
+osc_set_preference('rewrite_item_url', '{ITEM_TITLE}_i{ITEM_ID}');
 
 harness_section('a POST with nothing in the URL');
 pin('the hidden lang field decides', 'es_ES', request_locale_visit('index.php', 'POST', array('page' => 'contact', 'lang' => 'es'))['locale']);
@@ -156,11 +177,12 @@ pin('a GET never reads the Referer', 'en_US', request_locale_visit('contact', 'G
 harness_section('a GET with no language');
 pin('is the default language', 'en_US', request_locale_visit('contact')['locale']);
 $_COOKIE['oc_userLocale'] = 'es_ES';
-pin('the old cookie still answers in this phase', 'es_ES', request_locale_visit('contact')['locale']);
-pin('the URL wins over the old cookie', 'en_GB', request_locale_visit('en-gb/contact')['locale']);
-$_COOKIE['oc_userLocale'] = '../../etc';
-pin('a cookie that is no enabled language is ignored', 'en_US', request_locale_visit('contact')['locale']);
+pin('an old language cookie is ignored', 'en_US', request_locale_visit('contact')['locale']);
+pin('the URL still decides with one', 'en_GB', request_locale_visit('en-gb/contact')['locale']);
 unset($_COOKIE['oc_userLocale']);
+Session::getInstance()->_setEphemeral('userLocale', 'es_ES');
+pin('so is a language in the session', 'en_US', request_locale_visit('contact')['locale']);
+Session::getInstance()->_setEphemeral('userLocale', '');
 
 harness_section('explicit switches');
 request_locale_visit('es/contact');
@@ -187,13 +209,11 @@ osc_set_current_user_locale('en_GB');
 pin('with nothing in the URL it answers', 'en_GB', osc_current_user_locale());
 pin('run() still wins over it', 'es_ES', RequestLocale::run('es_ES', static fn (): string => osc_current_user_locale()));
 
-harness_section('the fallback is found once');
+harness_section('a preferred language lasts one request');
 request_locale_visit('contact');
-$_COOKIE['oc_userLocale'] = 'es_ES';
-pin('the first answer', 'en_US', osc_current_user_locale());
-pin('is kept for the request', 'en_US', osc_current_user_locale());
-pin('the next request reads it again', 'es_ES', request_locale_visit('contact')['locale']);
-unset($_COOKIE['oc_userLocale']);
+osc_set_current_user_locale('es_ES');
+pin('it answers in this request', 'es_ES', osc_current_user_locale());
+pin('the next request is the default again', 'en_US', request_locale_visit('contact')['locale']);
 
 harness_section('the admin keeps its own language');
 $_SERVER['REQUEST_URI'] = REL_WEB_URL . 'es/contact';

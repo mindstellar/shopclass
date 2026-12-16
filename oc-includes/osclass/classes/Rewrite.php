@@ -12,7 +12,10 @@
  * SPDX-License-Identifier: GPL-3.0-or-later
  */
 
+use mindstellar\language\LanguagePrefixes;
+use mindstellar\language\RequestLocale;
 use mindstellar\routing\CoreRoutes;
+use mindstellar\utility\Utils;
 
 /**
  * Class Rewrite
@@ -317,6 +320,9 @@ class Rewrite
         if (!Params::existServerParam('REQUEST_URI')) {
             return;
         }
+        if (!(defined('OC_ADMIN') && OC_ADMIN)) {
+            $this->redirectOldLanguage();
+        }
 
         $request_uri = Params::getRequestURI(false, false, false);
         $this->captureHttpReferer($request_uri);
@@ -369,6 +375,30 @@ class Rewrite
         }
         if (Params::getParam('action')) {
             $this->section = Params::getParam('action');
+        }
+    }
+
+    /**
+     * Sends a GET for an old language address to its current one with a 301: a locale code, a
+     * renamed prefix, a disabled language, or the old prefix of the language that became default.
+     */
+    private function redirectOldLanguage(): void
+    {
+        $uri = RequestLocale::originalUri();
+        if ($uri === null) {
+            return;
+        }
+        $base   = defined('REL_WEB_URL') ? (string) REL_WEB_URL : '/';
+        $target = RequestLocale::redirectTarget(
+            (string) Params::getServerParam('REQUEST_METHOD', false, false),
+            $uri,
+            $base,
+            RequestLocale::redirect(),
+            LanguagePrefixes::shared(),
+            LanguagePrefixes::inPath()
+        );
+        if ($target !== null) {
+            Utils::redirectTo(osc_base_url() . substr($target, strlen($base)), 301);
         }
     }
 

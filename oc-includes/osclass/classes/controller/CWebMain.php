@@ -49,7 +49,7 @@ class CWebMain extends BaseModel
             Cookie::getInstance()->pop('oc_userSecret');
             Cookie::getInstance()->set();
 
-            $this->redirectTo(osc_base_url());
+            $this->redirectTo(osc_home_url());
         } else {
             // Self-referential canonical for the homepage (SEO).
             $this->_exportVariableToView('canonical', osc_base_url());

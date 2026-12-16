@@ -586,7 +586,7 @@ function osc_item_url($locale = '')
  * Create item url from item data without exported to view.
  *
  * @param array  $item
- * @param string $locale
+ * @param string $locale a locale code; '' for the current language
  *
  * @return string
  * @since 3.3
@@ -607,8 +607,7 @@ function osc_item_url_from_item($item, $locale = '')
                     \mindstellar\routing\CoreRoutes::categoryPath($item['fk_i_category_id']);
             }
 
-            $url  = \mindstellar\routing\CoreRoutes::expand('item', $values);
-            $path = osc_base_url() . ($locale != '' ? $locale . '/' : '') . $url;
+            $path = \mindstellar\routing\CoreRoutes::templateUrl('item', $values, (string)$locale);
         } else {
             $path = osc_item_url_ns($item['pk_i_id'], $locale);
         }
@@ -852,7 +851,7 @@ function osc_forgot_admin_password_confirm_url($adminId, $code)
 }
 
 /**
- * Gets url for changing website language (for users)
+ * Gets the URL of the current page in another language (for users)
  *
  * @param string $locale
  *
@@ -860,12 +859,14 @@ function osc_forgot_admin_password_confirm_url($adminId, $code)
  */
 function osc_change_language_url($locale)
 {
-    return osc_core_url('language', array('locale' => $locale));
+    $url = \mindstellar\language\LanguageAlternates::urlFor((string) $locale);
+
+    return $url !== '' ? $url : osc_core_url('language', array('locale' => $locale));
 }
 
 /**
- * Gets the front page URL. Use it for "home" links; osc_base_url() is the site root for files.
- * From 7.3 it carries the language.
+ * Gets the front page URL in a language. Use it for "home" links: osc_base_url() is the
+ * site root for files and carries no language.
  *
  * @param string $locale a locale code; '' for the current language
  *
@@ -873,18 +874,18 @@ function osc_change_language_url($locale)
  */
 function osc_home_url($locale = '')
 {
-    return osc_base_url();
+    return \mindstellar\language\LanguageAlternates::homeUrl((string) $locale);
 }
 
 /**
  * The hidden language field for a front-end form, so the next page keeps the language.
- * Print it inside every form a theme builds; empty until 7.3.
+ * Print it inside every form a theme builds; empty for the default language.
  *
  * @return string
  */
 function osc_language_field()
 {
-    return '';
+    return \mindstellar\language\RequestLocale::formField();
 }
 
 /////////////////////////////////////
@@ -1016,7 +1017,7 @@ function osc_route_url($id, $args = array())
             }
         }
 
-        return osc_base_url() . $uri . (($params_url != '') ? '?' . $params_url : '');
+        return \mindstellar\routing\CoreRoutes::localizedUrl($uri . (($params_url != '') ? '?' . $params_url : ''));
     }
 
     $params_url = '';
@@ -1029,7 +1030,7 @@ function osc_route_url($id, $args = array())
     // page=custom. Mirror that split so a hook route's URL resolves with rewrite off.
     $page = isset($routes[$id]['routeController']) ? 'route' : 'custom';
 
-    return osc_base_url(true) . '?page=' . $page . '&route=' . $id . $params_url;
+    return \mindstellar\routing\CoreRoutes::localizedUrl('index.php?page=' . $page . '&route=' . $id . $params_url);
 }
 
 /**
@@ -1075,7 +1076,7 @@ function osc_route_ajax_url($id, $args = array())
         $params_url .= '&' . $k . '=' . $v;
     }
 
-    return osc_base_url(true) . '?page=ajax&action=custom&route=' . $id . $params_url;
+    return _osc_ajax_base('page=ajax&action=custom&route=' . $id . $params_url);
 }
 
 /**

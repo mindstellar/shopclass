@@ -48,7 +48,7 @@ require __DIR__ . '/parts/frame-open.php';
         <?php require __DIR__ . '/parts/roles.php'; ?>
 
         <form action="<?php echo osc_esc_html(osc_base_url(true)); ?>" method="post"
-              enctype="multipart/form-data">
+              enctype="multipart/form-data"><?php echo \mindstellar\language\RequestLocale::formField(); ?>
             <input type="hidden" name="page" value="user" />
             <input type="hidden" name="action" value="profile_post" />
 

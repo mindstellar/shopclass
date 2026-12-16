@@ -493,6 +493,8 @@ function osc_update_search_url($params = array(), $forced = false)
         unset($request['sUser']);
     }
     unset($request['sUser[]']);
+    // The language is added from the current language, so it must not also arrive as a filter.
+    unset($request['lang']);
     if (!$forced && View::getInstance()->_get('subdomain_slug') != '') {
         $subdomain_type = osc_subdomain_type();
         if ($subdomain_type === 'category') {
@@ -623,6 +625,27 @@ function osc_search_show_all_url($params = array())
  */
 function osc_search_url($params = null)
 {
+    $prefix = \mindstellar\language\LanguagePrefixes::prefixOf((string) osc_current_user_locale());
+    if ($prefix === '') {
+        return _aux_search_url($params);
+    }
+    if (\mindstellar\language\LanguagePrefixes::inPath()) {
+        return _aux_search_url($params, $prefix . '/');
+    }
+
+    return \mindstellar\language\LanguagePrefixes::withLang(_aux_search_url($params), $prefix);
+}
+
+/**
+ * The search URL, with $path_prefix (a language prefix and its slash) after the site path.
+ *
+ * @param array<string,mixed>|null $params
+ * @param string                   $path_prefix
+ *
+ * @return string
+ */
+function _aux_search_url($params, $path_prefix = '')
+{
     if (is_array($params)) {
         osc_prune_array($params);
     }
@@ -630,7 +653,7 @@ function osc_search_url($params = null)
     if ($countP == 0) {
         $params['page'] = 'search';
     }
-    $base_url = osc_base_url();
+    $base_url = (string) osc_base_url() . $path_prefix;
     $http_url = osc_is_ssl() ? 'https://' : 'http://';
     if (!empty($params['sPattern'])) {
         $params['sPattern'] = osc_apply_filter('search_pattern', $params['sPattern']);
@@ -648,7 +671,7 @@ function osc_search_url($params = null)
                 $row = _aux_search_find($sub, $params[$key]);
                 if (isset($row[$sub['label']])) {
                     $base_url =
-                        $http_url . $row[$sub['label']] . '.' . osc_subdomain_host() . REL_WEB_URL;
+                        $http_url . $row[$sub['label']] . '.' . osc_subdomain_host() . REL_WEB_URL . $path_prefix;
                     unset($params[$key]);
                 }
             }

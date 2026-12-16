@@ -26,7 +26,7 @@ if (!defined('ABS_PATH')) {
         osc_esc_html(osc_item_title())
     ); ?></p>
 
-    <form action="<?php echo osc_esc_html(osc_base_url(true)); ?>" method="post" name="sendfriend">
+    <form action="<?php echo osc_esc_html(osc_base_url(true)); ?>" method="post" name="sendfriend"><?php echo \mindstellar\language\RequestLocale::formField(); ?>
         <input type="hidden" name="page" value="item" />
         <input type="hidden" name="action" value="send_friend_post" />
         <input type="hidden" name="id" value="<?php echo (int) osc_item_id(); ?>" />

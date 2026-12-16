@@ -254,6 +254,21 @@ function osc_ajax_hook_url($hook = '', $params = array())
 }
 
 /**
+ * The public index.php address with $query, led by `lang=` when the page is in a language with
+ * a prefix. The language always travels in the query here: an ajax answer is cached by its URL.
+ *
+ * @param string $query e.g. `page=ajax&action=runhook`
+ *
+ * @return string
+ */
+function _osc_ajax_base($query = '')
+{
+    $prefix = \mindstellar\language\LanguagePrefixes::prefixOf((string) osc_current_user_locale());
+
+    return osc_base_url(true) . '?' . ($prefix === '' ? '' : 'lang=' . rawurlencode($prefix) . '&') . $query;
+}
+
+/**
  * Gets the ajax url
  *
  * @param bool                 $admin  Build the admin URL instead of the public one
@@ -265,13 +280,7 @@ function osc_ajax_hook_url($hook = '', $params = array())
  */
 function _osc_ajax_hook_url($admin, $hook, $params)
 {
-    if ($admin) {
-        $url = osc_admin_base_url(true);
-    } else {
-        $url = osc_base_url(true);
-    }
-
-    $url .= '?page=ajax&action=runhook';
+    $url = $admin ? osc_admin_base_url(true) . '?page=ajax&action=runhook' : _osc_ajax_base('page=ajax&action=runhook');
 
     if ($hook != '') {
         $url .= '&hook=' . $hook;
@@ -301,7 +310,7 @@ function osc_ajax_plugin_url($file = '')
     $plugin_path = str_replace('\\', '/', osc_plugins_path());
     $file        = str_replace($plugin_path, '', $file);
 
-    return (osc_base_url(true) . '?page=ajax&action=custom&ajaxfile=' . $file);
+    return _osc_ajax_base('page=ajax&action=custom&ajaxfile=' . $file);
 }
 
 /**

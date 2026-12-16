@@ -43,7 +43,7 @@ class CWebUserNonSecure extends BaseModel
                 && $this->action !== 'unsub_alert')
         ) {
             osc_add_flash_error_message(_m('Users not enabled'));
-            $this->redirectTo(osc_base_url());
+            $this->redirectTo(osc_home_url());
         }
         osc_run_hook('init_user_non_secure');
     }
@@ -91,13 +91,13 @@ class CWebUserNonSecure extends BaseModel
             $this->redirectTo(osc_user_profile_url());
         } elseif ($change['status'] === 'taken') {
             osc_add_flash_error_message(_m('The specified e-mail is already in use'));
-            $this->redirectTo(osc_base_url());
+            $this->redirectTo(osc_home_url());
         } elseif ($change['status'] === 'failed') {
             osc_add_flash_error_message(_m('Your email could not be changed. Please try again.'));
-            $this->redirectTo(osc_base_url());
+            $this->redirectTo(osc_home_url());
         } else {
             osc_add_flash_error_message(_m('Sorry, the link is not valid'));
-            $this->redirectTo(osc_base_url());
+            $this->redirectTo(osc_home_url());
         }
     }
 
@@ -119,7 +119,7 @@ class CWebUserNonSecure extends BaseModel
             osc_add_flash_error_message(_m('Oops! There was a problem trying to activate your alert. Please contact an administrator'));
         }
 
-        $this->redirectTo(osc_base_url());
+        $this->redirectTo(osc_home_url());
     }
 
     /**
@@ -139,7 +139,7 @@ class CWebUserNonSecure extends BaseModel
         }
 
         // A signed-in user stopped it from the Alerts page, so they go back there.
-        $this->redirectTo(osc_is_web_user_logged_in() ? osc_user_alerts_url() : osc_base_url());
+        $this->redirectTo(osc_is_web_user_logged_in() ? osc_user_alerts_url() : osc_home_url());
     }
 
     /**
@@ -169,12 +169,12 @@ class CWebUserNonSecure extends BaseModel
         if ($user['b_active'] == 0) {
             // user is not active, redirect to homepage
             osc_add_flash_warning_message(_m('User not activated'));
-            $this->redirectTo(osc_base_url());
+            $this->redirectTo(osc_home_url());
         }
         if ($user['b_enabled'] == 0) {
             // user is not enabled, redirect to homepage
             osc_add_flash_warning_message(_m('User not enabled'));
-            $this->redirectTo(osc_base_url());
+            $this->redirectTo(osc_home_url());
         }
 
         $itemsPerPage = ListPaging::length(10, 'itemsPerPage', 100);
@@ -221,7 +221,7 @@ class CWebUserNonSecure extends BaseModel
             return;
         }
         View::getInstance()->_exportVariableToView('user', $user);
-        $back = osc_user_public_profile_url((int) $user['pk_i_id']) ?: osc_base_url();
+        $back = osc_user_public_profile_url((int) $user['pk_i_id']) ?: osc_home_url();
 
         if (osc_reg_user_can_contact() && !osc_is_web_user_logged_in()) {
             osc_add_flash_warning_message(_m('Only registered users can send a message.'));

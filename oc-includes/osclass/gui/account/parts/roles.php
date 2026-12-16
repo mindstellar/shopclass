@@ -32,7 +32,7 @@ $roleFields = static function (string $action, string $roleId): void { ?>
 $roleAsk = static function (array $accountRole, string $button) use ($roleFields, $rolesAction, $rolesBack): void { ?>
     <details class="oe-role-ask">
         <summary class="oe-btn oe-secondary"><?php echo osc_esc_html($button); ?></summary>
-        <form action="<?php echo osc_esc_html($rolesAction); ?>" method="post">
+        <form action="<?php echo osc_esc_html($rolesAction); ?>" method="post"><?php echo \mindstellar\language\RequestLocale::formField(); ?>
             <?php $roleFields('role_ask_post', (string) $accountRole['id']);
             $roleNote = array('name' => 'role_note', 'role' => (string) $accountRole['id'], 'hint' => (string) $accountRole['note_hint']);
             require __DIR__ . '/role-note.php'; ?>
@@ -66,7 +66,7 @@ $roleStates = array(
                     $roleAsk($accountRole, _m('Ask'));
                 } elseif ($accountRoleState === 'can_take') { ?>
                     <div class="oe-role-act">
-                        <form action="<?php echo osc_esc_html($rolesAction); ?>" method="post">
+                        <form action="<?php echo osc_esc_html($rolesAction); ?>" method="post"><?php echo \mindstellar\language\RequestLocale::formField(); ?>
                             <?php $roleFields('role_take_post', (string) $accountRole['id']); ?>
                             <button type="submit" class="oe-btn"><?php echo osc_esc_html(_m('Start')); ?></button>
                         </form>
@@ -81,7 +81,7 @@ $roleStates = array(
                 } elseif ($accountRoleState === 'asked') { ?>
                     <div class="oe-role-act">
                         <span class="oe-muted"><?php echo osc_esc_html(sprintf(_m('Asked on %s'), osc_format_date((string) $accountRole['date']))); ?></span>
-                        <form action="<?php echo osc_esc_html($rolesAction); ?>" method="post">
+                        <form action="<?php echo osc_esc_html($rolesAction); ?>" method="post"><?php echo \mindstellar\language\RequestLocale::formField(); ?>
                             <?php $roleFields('role_cancel_post', (string) $accountRole['id']); ?>
                             <button type="submit" class="oe-link-btn"><?php echo osc_esc_html(_m('Cancel request')); ?></button>
                         </form>

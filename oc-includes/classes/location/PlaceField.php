@@ -197,7 +197,7 @@ final class PlaceField
             ),
         );
         if ($opts['style'] === 'dropdown') {
-            $opts += array('ajax' => osc_base_url(true));
+            $opts += array('ajax' => rtrim(_osc_ajax_base(), '?&'));
         }
 
         return array($opts, $value);

@@ -10,9 +10,8 @@
 
 /**
  * Pins AjaxResponse's cache headers: JSON is private by default, and shared() lets a browser
- * or shared cache keep it for five minutes, and localized() is private for a visitor with a chosen
- * language or an answer in a language other than the site's. Headers only exist under a web server, so this
- * runs PHP's built-in one.
+ * or shared cache keep it for five minutes, and localized() is private for an answer in a language
+ * the URL did not name. Headers only exist under a web server, so this runs PHP's built-in one.
  *
  * DB-free.  Usage:  php tests/unit/core/ajax-response-cache.php
  */
@@ -26,8 +25,8 @@ if (isset($_GET['mode'])) {
         setcookie('signed_out', '', 1);
     }
     if (isset($_GET['locale'])) {
-        // A locale picked without a cookie, as a plugin reading Accept-Language would.
-        Session::getInstance()->_setEphemeral('userLocale', $_GET['locale']);
+        // A locale picked outside the URL, as a plugin reading Accept-Language would.
+        osc_set_current_user_locale($_GET['locale']);
     }
     match ($_GET['mode']) {
         'json'      => \mindstellar\utility\AjaxResponse::json(array('ok' => 1)),
@@ -70,11 +69,10 @@ pin('json() is private', 'private, no-store', $cacheControl('json'));
 pin('shared() may be kept five minutes by any cache', 'public, max-age=300, s-maxage=300', $cacheControl('shared'));
 pin('...unless the answer also sets a cookie', 'private, no-store', $cacheControl('cookie'));
 pin('localized() is shared but revalidated by the browser', 'public, max-age=0, s-maxage=300, must-revalidate', $cacheControl('localized'));
-pin('...and private for a visitor with a chosen language', 'private, no-store', $cacheControl('localized', 'oc_userLocale=de_DE'));
+pin('...and an old language cookie does not make it private', 'public, max-age=0, s-maxage=300, must-revalidate', $cacheControl('localized', 'oc_userLocale=de_DE'));
 pin('...shared when the answer is in the site language', 'public, max-age=0, s-maxage=300, must-revalidate', $cacheControl('localized&locale=en_US'));
-pin('...and private when it is in another language with no cookie', 'private, no-store', $cacheControl('localized&locale=de_DE'));
+pin('...and private when it is in a language the URL did not name', 'private, no-store', $cacheControl('localized&locale=de_DE'));
 pin('a language named only in the URL is not used, so the answer stays shared', 'public, max-age=0, s-maxage=300, must-revalidate', $cacheControl('localized&lang=de_DE'));
-pin('a cookie with a language the site does not have is private too, as a proxy only sees the cookie', 'private, no-store', $cacheControl('localized', 'oc_userLocale=xx_XX'));
 
 proc_terminate($server);
 proc_close($server);

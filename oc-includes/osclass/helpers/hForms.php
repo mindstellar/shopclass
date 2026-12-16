@@ -52,6 +52,7 @@ function osc_render_form($formId, $contextType = 'widget', $contextId = 0, $enqu
     osc_run_hook('form_render', $form, $contextType, $contextId);
 
     echo '<form class="osc-form" method="post" action="' . osc_esc_html(osc_base_url(true)) . '">';
+    echo \mindstellar\language\RequestLocale::formField();
     echo '<input type="hidden" name="page" value="form" />';
     echo '<input type="hidden" name="action" value="submit" />';
     echo '<input type="hidden" name="osc_form_id" value="' . $formId . '" />';

@@ -228,7 +228,8 @@ MESSAGE;
     private function linkPost(string $mode, int $max, callable $run, array $errors, string $done = '1')
     {
         osc_csrf_check();
-        $back    = osc_base_url(true) . '?page=contact&action=' . $mode;
+        $prefix  = \mindstellar\language\LanguagePrefixes::prefixOf((string) osc_current_user_locale());
+        $back    = \mindstellar\language\LanguagePrefixes::url('index.php?page=contact&action=' . $mode, $prefix, false);
         $context = 'message_' . $mode;
         if (\mindstellar\security\ActionThrottle::exceeded($context, $max, 3600)) {
             osc_add_flash_error_message(_m('Too many tries from your connection. Please try again later.'));

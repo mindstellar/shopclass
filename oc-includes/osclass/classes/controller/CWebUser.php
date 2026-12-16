@@ -73,7 +73,7 @@ class CWebUser extends WebSecBaseModel
         parent::__construct();
         if (!osc_users_enabled()) {
             osc_add_flash_error_message(_m('Users not enabled'));
-            $this->redirectTo(osc_base_url());
+            $this->redirectTo(osc_home_url());
         }
         osc_run_hook('init_user');
     }
@@ -695,7 +695,7 @@ class CWebUser extends WebSecBaseModel
         Cookie::getInstance()->set();
 
         osc_add_flash_ok_message(_m('Your account has been deleted'));
-        $this->redirectTo(osc_base_url());
+        $this->redirectTo(osc_home_url());
     }
     /**
      * Handle an avatar file upload / removal for a user.

@@ -111,7 +111,7 @@ class CWebItem extends BaseModel
         // The public form posts as a visitor, never as an admin, so in shop mode nobody here may post.
         if (osc_is_shop_mode()) {
             osc_add_flash_warning_message(ListingService::refusalMessage(ListingPolicy::SHOP_MODE));
-            $this->redirectTo(osc_base_url(true));
+            $this->redirectTo(osc_home_url());
         }
 
         if (ListingPolicy::requiresSignIn(Actor::visitor())) {
@@ -216,7 +216,7 @@ class CWebItem extends BaseModel
 
         if (ListingPolicy::requiresSignIn(Actor::visitor())) {
             osc_add_flash_warning_message(_m('Only registered users are allowed to post listings'));
-            $this->redirectTo(osc_base_url(true));
+            $this->redirectTo(osc_home_url());
         }
 
         if (!Captcha::passes('items')) {
@@ -324,7 +324,7 @@ class CWebItem extends BaseModel
             if ($this->user != null) {
                 $this->redirectTo(osc_user_list_items_url());
             } else {
-                $this->redirectTo(osc_base_url());
+                $this->redirectTo(osc_home_url());
             }
         }
     }
@@ -459,7 +459,7 @@ class CWebItem extends BaseModel
                     osc_add_flash_warning_message(
                         _m('The listing will be public once the admin has approved it')
                     );
-                    $this->redirectTo(osc_base_url());
+                    $this->redirectTo(osc_home_url());
                 }
             } else {
                 osc_add_flash_error_message(_m("The listing can't be validated"));
@@ -496,11 +496,11 @@ class CWebItem extends BaseModel
             if ($this->user != null) {
                 $this->redirectTo(osc_user_list_items_url());
             } else {
-                $this->redirectTo(osc_base_url());
+                $this->redirectTo(osc_home_url());
             }
         } else {
             osc_add_flash_error_message(_m("The listing you are trying to delete couldn't be deleted"));
-            $this->redirectTo(osc_base_url());
+            $this->redirectTo(osc_home_url());
         }
     }
 
@@ -576,7 +576,7 @@ class CWebItem extends BaseModel
         $item = Item::getInstance()->findByPrimaryKey((int) $id);
         if (count($item) == 0) {
             osc_add_flash_error_message(_m("This listing doesn't exist"));
-            $this->redirectTo(osc_base_url(true));
+            $this->redirectTo(osc_home_url());
         }
         View::getInstance()->_exportVariableToView('item', $item);
 
@@ -704,7 +704,7 @@ class CWebItem extends BaseModel
         $item = $this->itemManager->findByPrimaryKey(Params::getParam('id'));
         if (empty($item)) {
             osc_add_flash_error_message(_m("This listing doesn't exist"));
-            $this->redirectTo(osc_base_url(true));
+            $this->redirectTo(osc_home_url());
         } else {
             $this->notFoundIfHidden($item);
             $this->_exportVariableToView('item', $item);
@@ -741,7 +741,7 @@ class CWebItem extends BaseModel
         osc_csrf_check();
         if (osc_reg_user_can_contact() && !osc_is_web_user_logged_in()) {
             osc_add_flash_warning_message(_m("You can't contact the seller, only registered users can"));
-            $this->redirectTo(osc_base_url(true));
+            $this->redirectTo(osc_home_url());
         }
 
         $item = $this->itemManager->findByPrimaryKey(Params::getParam('id'));
@@ -897,7 +897,7 @@ class CWebItem extends BaseModel
         $item      = Item::getInstance()->findByPrimaryKey($itemId);
         if (!is_array($item) || $item === array()) {
             osc_add_flash_error_message(_m("This listing doesn't exist"));
-            $this->redirectTo(osc_base_url(true));
+            $this->redirectTo(osc_home_url());
         }
         View::getInstance()->_exportVariableToView('item', $item);
 
@@ -960,12 +960,6 @@ class CWebItem extends BaseModel
             return;
         }
 
-        // Until the cookie retires, a `?lang=` choice (prefix or code) is remembered for the next page.
-        $lang = RequestLocale::fromUrl();
-        if ($lang !== null && Params::getParamString('lang') !== '') {
-            osc_set_current_user_locale($lang);
-        }
-
         $item = osc_apply_filter(
             'pre_show_item',
             $this->itemManager->findByPrimaryKey($id)
@@ -1021,22 +1015,22 @@ class CWebItem extends BaseModel
         }
 
         $this->_exportVariableToView('item', $item);
+        \mindstellar\language\LanguageAlternates::forItem($item);
 
         osc_run_hook('show_item', $item);
 
         // redirect to the correct url just in case it has changed
         $itemURI = str_replace(osc_base_url(), '', osc_item_url());
-        $URI     = Params::getRequestURI(false, false, false);
-        // do not clean QUERY_STRING if permalink is not enabled
+        // The listing URL carries the language, so compare it with the URI as it arrived.
+        $original = RequestLocale::originalUri();
+        $URI      = $original !== null
+            ? (string) preg_replace('|^' . REL_WEB_URL . '|', '', $original)
+            : Params::getRequestURI(false, false, false);
         if (osc_rewrite_enabled()) {
-            $URI =
-                str_replace(
-                    '?' . Params::getServerParam('QUERY_STRING', false, false),
-                    '',
-                    $URI
-                );
+            $lang = Params::getParamString('lang');
+            $URI  = strtok((string) $URI, '?') . ($lang !== '' ? '?lang=' . $lang : '');
         } else {
-            $params_keep = array('page', 'id');
+            $params_keep = array('page', 'id', 'lang');
             $params      = array();
             foreach (Params::getParamsAsArray('get') as $k => $v) {
                 if (in_array($k, $params_keep)) {
@@ -1048,7 +1042,7 @@ class CWebItem extends BaseModel
 
         // redirect to the correct url
         if ($itemURI != $URI) {
-            $this->redirectTo(RequestLocale::keepIn(osc_base_url() . $itemURI), 301);
+            $this->redirectTo(osc_item_url(), 301);
         }
 
         // After the redirect, so a moved URL does not queue the notice twice.
@@ -1152,7 +1146,7 @@ class CWebItem extends BaseModel
     {
         if (ListingPolicy::mayChange(Params::getParamInt('id'), Actor::visitor()) !== ListingPolicy::ALLOWED) {
             osc_add_flash_warning_message(ListingPolicy::changeRefusal());
-            $this->redirectTo($this->user !== null ? osc_user_list_items_url() : osc_base_url());
+            $this->redirectTo($this->user !== null ? osc_user_list_items_url() : osc_home_url());
         }
     }
 

@@ -48,7 +48,7 @@ if ($pushKey !== '') {
           data-off-label="<?php echo osc_esc_html(_m('Notify me on this device')); ?>"
           data-on-note="<?php echo osc_esc_html(_m('New messages show as a notification on this device.')); ?>"
           data-blocked-note="<?php echo osc_esc_html(_m('Notifications are blocked in this browser. Allow them in its site settings first.')); ?>"
-          data-error-note="<?php echo osc_esc_html(_m('Notifications could not be changed. Try again.')); ?>">
+          data-error-note="<?php echo osc_esc_html(_m('Notifications could not be changed. Try again.')); ?>"><?php echo \mindstellar\language\RequestLocale::formField(); ?>
         <?php echo osc_csrf_token_form(); ?>
         <?php if ($pushBell) { ?>
             <button class="oe-btn oe-icon-btn" type="submit" aria-pressed="false"

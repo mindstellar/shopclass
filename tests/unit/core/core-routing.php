@@ -70,6 +70,11 @@ foreach (array(
     osc_set_preference($name, $value);
 }
 
+// en_US is the default; es_ES and en_GB carry a URL prefix.
+test_locales(array('en_US', 'es_ES', 'en_GB'));
+osc_set_preference('language', 'en_US');
+osc_set_preference('language_prefixes', '{"es_ES":{"p":"es"},"en_GB":{"p":"en-gb"}}');
+
 // The listing, category, alert and user of the page.
 View::getInstance()->_exportVariableToView('item', array('pk_i_id' => '42'));
 View::getInstance()->_exportVariableToView('category', array('pk_i_id' => '7'));
@@ -148,7 +153,7 @@ $EXPECTED_OFF = array(
     'forgot password confirm'  => 'http://example.com/index.php?page=login&action=forgot&userId=5&code=CODE',
     'admin forgot confirm'     => 'http://example.com/oc-admin/index.php?page=login&action=forgot'
         . '&adminId=1&code=CODE',
-    'change language'          => 'http://example.com/index.php?page=language&locale=es_ES',
+    'change language'          => 'http://example.com/?lang=es',
     'item edit'                => 'http://example.com/index.php?page=item&action=item_edit&id=42&secret=SEC',
     'item edit no secret'      => 'http://example.com/index.php?page=item&action=item_edit&id=42',
     'item delete'              => 'http://example.com/index.php?page=item&action=item_delete&id=42&secret=SEC',
@@ -161,7 +166,7 @@ $EXPECTED_OFF = array(
         . '&id=8&item=42&code=CD',
     'send to friend'           => 'http://example.com/index.php?page=item&action=send_friend&id=42',
     'item no friendly url'     => 'http://example.com/index.php?page=item&id=42',
-    'item no friendly url +locale' => 'http://example.com/index.php?page=item&id=42&lang=es_ES',
+    'item no friendly url +locale' => 'http://example.com/index.php?page=item&id=42&lang=es',
     'admin item edit'          => 'http://example.com/oc-admin/index.php?page=items&action=item_edit&id=42',
 );
 
@@ -191,7 +196,7 @@ $EXPECTED_ON = array(
     'recover password'         => 'http://example.com/user/recover',
     'forgot password confirm'  => 'http://example.com/user/forgot/5/CODE',
     'admin forgot confirm'     => $EXPECTED_OFF['admin forgot confirm'],
-    'change language'          => 'http://example.com/language/es_ES',
+    'change language'          => 'http://example.com/es/',
     'item edit'                => 'http://example.com/item/edit/42/SEC',
     'item edit no secret'      => 'http://example.com/item/edit/42/',
     'item delete'              => 'http://example.com/item/delete/42/SEC',
@@ -266,7 +271,7 @@ $VIA_OFF = array(
     'inbox'            => 'http://example.com/index.php?page=messages',
     'thread'           => 'http://example.com/index.php?page=messages&id=7',
     'static page, query form' => 'http://example.com/index.php?page=page&id=3',
-    'static page, query form in locale' => 'http://example.com/index.php?page=page&id=3&lang=es_ES',
+    'static page, query form in locale' => 'http://example.com/index.php?page=page&id=3&lang=es',
 );
 
 $VIA_ON = array(
@@ -345,14 +350,12 @@ pin(
         return CoreRoutes::expand('item', array('ITEM_ID' => 42, 'ITEM_TITLE' => 'blue-bike'));
     })
 );
+// The language prefix is removed before the rules run, so no rule reads a language.
 pin(
     'the id is captured wherever it sits',
     array(
-        '^([a-z]{2})_([A-Z]{2})/i([0-9]+)-.*\?comments-page=([0-9al]*)$'
-            => 'index.php?page=item&id=$3&lang=$1_$2&comments-page=$4',
         '^i([0-9]+)-.*\?comments-page=([0-9al]*)$'
             => 'index.php?page=item&id=$1&comments-page=$2',
-        '^([a-z]{2})_([A-Z]{2})/i([0-9]+)-.*$' => 'index.php?page=item&id=$3&lang=$1_$2',
         '^i([0-9]+)-.*$'                       => 'index.php?page=item&id=$1',
     ),
     withStructure('rewrite_item_url', 'i{ITEM_ID}-{ITEM_TITLE}', static function () {
@@ -376,8 +379,6 @@ pin(
     'the default structure captures both id and slug',
     array(
         '^([\p{L}\p{N}_\-,]+)-p([0-9]+)/?$' => 'index.php?page=page&id=$2&slug=$1',
-        '^([a-z]{2})_([A-Z]{2})/([\p{L}\p{N}_\-,]+)-p([0-9]+)/?$'
-            => 'index.php?page=page&id=$4&slug=$3&lang=$1_$2',
     ),
     CoreRoutes::templateRules('page')
 );
@@ -385,7 +386,6 @@ pin(
     'a structure with only the id captures only the id',
     array(
         '^page/([0-9]+)/?$' => 'index.php?page=page&id=$1',
-        '^([a-z]{2})_([A-Z]{2})/page/([0-9]+)/?$' => 'index.php?page=page&id=$3&lang=$1_$2',
     ),
     withStructure('rewrite_page_url', 'page/{PAGE_ID}', static function () {
         return CoreRoutes::templateRules('page');
@@ -395,8 +395,6 @@ pin(
     'a structure with only the slug captures only the slug',
     array(
         '^([\p{L}\p{N}_\-,]+)/?$' => 'index.php?page=page&slug=$1',
-        '^([a-z]{2})_([A-Z]{2})/([\p{L}\p{N}_\-,]+)/?$'
-            => 'index.php?page=page&slug=$3&lang=$1_$2',
     ),
     withStructure('rewrite_page_url', '{PAGE_SLUG}', static function () {
         return CoreRoutes::templateRules('page');
@@ -465,8 +463,6 @@ pin(
     'a repeated placeholder does not misplace the ones after it',
     array(
         '^([0-9]+)/([\p{L}\p{N}_\-,]+)-([0-9]+)/?$' => 'index.php?page=page&id=$1&slug=$2',
-        '^([a-z]{2})_([A-Z]{2})/([0-9]+)/([\p{L}\p{N}_\-,]+)-([0-9]+)/?$'
-            => 'index.php?page=page&id=$3&slug=$4&lang=$1_$2',
     ),
     withStructure('rewrite_page_url', '{PAGE_ID}/{PAGE_SLUG}-{PAGE_ID}', static function () {
         return CoreRoutes::templateRules('page');
@@ -487,6 +483,81 @@ pin(
     'http://example.com/index.php?page=user&action=items&itemType=a%26b%3Dc',
     osc_core_url('user_items', array('itemType' => 'a&b=c'))
 );
+
+/* ------------------------------------------------------- the language in a URL */
+
+harness_section('URLs carry the language of the page');
+
+$listing = array('pk_i_id' => 42, 's_title' => 'blue bike', 's_city' => '', 'fk_i_category_id' => 7);
+View::getInstance()->_exportVariableToView('page', array(
+    'pk_i_id' => 3, 's_internal_name' => 'about-us',
+    'locale' => array('en_US' => array('s_title' => 'About us')),
+));
+$LANG_BUILD = array(
+    'listing'  => static fn () => osc_item_url_from_item($listing),
+    'page'     => static fn () => osc_static_page_url(),
+    'contact'  => static fn () => osc_contact_url(),
+    'user'     => static fn () => osc_user_dashboard_url(),
+    'register' => static fn () => osc_register_account_url(),
+);
+$LANG_EXPECTED = array(
+    'on' => array(
+        'listing'  => 'http://example.com/{p}blue-bike_i42',
+        'page'     => 'http://example.com/{p}about-us-p3',
+        'contact'  => 'http://example.com/{p}contact',
+        'user'     => 'http://example.com/{p}user/dashboard',
+        'register' => 'http://example.com/{p}user/register',
+    ),
+    'off' => array(
+        'listing'  => 'http://example.com/index.php?page=item&id=42{q}',
+        'page'     => 'http://example.com/index.php?page=page&id=3{q}',
+        'contact'  => 'http://example.com/index.php?page=contact{q}',
+        'user'     => 'http://example.com/index.php?page=user&action=dashboard{q}',
+        'register' => 'http://example.com/index.php?page=register&action=register{q}',
+    ),
+);
+foreach (array('on', 'off') as $mode) {
+    osc_set_preference('rewriteEnabled', $mode === 'on' ? '1' : '0');
+    foreach (array('en_US' => '', 'es_ES' => 'es', 'en_GB' => 'en-gb') as $code => $prefix) {
+        test_locale($code === 'en_US' ? null : $code);
+        foreach ($LANG_BUILD as $label => $build) {
+            $want = str_replace(
+                array('{p}', '{q}'),
+                array($prefix === '' ? '' : $prefix . '/', $prefix === '' ? '' : '&lang=' . $prefix),
+                $LANG_EXPECTED[$mode][$label]
+            );
+            pin("$label in $code, friendly URLs $mode", $want, $build());
+        }
+    }
+}
+test_locale(null);
+
+harness_section('a locale passed in wins over the page language');
+
+osc_set_preference('rewriteEnabled', '1');
+test_locale('es_ES');
+pin('a listing in the default language has no prefix', 'http://example.com/blue-bike_i42', osc_item_url_from_item($listing, 'en_US'));
+pin('a listing in British English', 'http://example.com/en-gb/blue-bike_i42', osc_item_url_from_item($listing, 'en_GB'));
+pin('a page in the default language has no prefix', 'http://example.com/about-us-p3', osc_static_page_url('en_US'));
+pin('PageQuery reads an empty locale as the default', 'http://example.com/about-us-p3', mindstellar\pages\PageQuery::siteUrl(3, 'about-us', 'About us', ''));
+pin('PageQuery in Spanish', 'http://example.com/es/about-us-p3', mindstellar\pages\PageQuery::siteUrl(3, 'about-us', 'About us', 'es_ES'));
+pin('the switch route never carries a language', 'http://example.com/language/en_US', osc_core_url('language', array('locale' => 'en_US')));
+pin('an admin URL never carries a language', 'http://example.com/oc-admin/index.php?page=items&action=item_edit&id=42', osc_item_admin_edit_url(42));
+pin(
+    'a query is kept after the prefix',
+    'http://example.com/es/user/items?iPage=2',
+    osc_core_url('user_items', array('iPage' => 2))
+);
+pin(
+    'a structure starting with the city cannot carry a path prefix, so the query does',
+    'http://example.com/pune/blue-bike_i42?lang=es',
+    withStructure('rewrite_item_url', '{ITEM_CITY}/{ITEM_TITLE}_i{ITEM_ID}', static function () use ($listing) {
+        return osc_item_url_from_item(array('s_city' => 'pune') + $listing);
+    })
+);
+osc_set_preference('rewriteEnabled', '0');
+pin('with friendly URLs off a page names its language in the query', 'http://example.com/index.php?page=page&id=3&lang=en-gb', osc_static_page_url('en_GB'));
+test_locale(null);
 
 /* ------------------------------------------------------------------ parse side */
 
@@ -564,7 +635,6 @@ $PARSE = array(
             'code' => 'CD', 'secret' => '')
     ),
     'listing'            => array('blue-bike_i42', array('page' => 'item', 'id' => '42')),
-    'listing in locale'  => array('es_ES/blue-bike_i42', array('page' => 'item', 'id' => '42', 'lang' => 'es_ES')),
     // The query string is cut off before the rules run, so comments-page never
     // comes from a rule -- it arrives as the ordinary GET parameter it already is.
     'listing, comments page in the query' => array(
@@ -623,10 +693,6 @@ $PARSE = array(
     'api, query cut off' => array('api/v1/nothing?x=1', array('page' => 'api')),
     'an & in an api path adds no parameter' => array('api/v1/x&page=user&action=items', array('page' => 'api')),
     'apiary is a category, not the api' => array('apiary', array('page' => 'search', 'sCategory' => 'apiary')),
-    'static page in locale' => array(
-        'es_ES/about-us-p3',
-        array('page' => 'page', 'lang' => 'es_ES', 'id' => '3', 'slug' => 'about-us')
-    ),
 );
 
 foreach ($PARSE as $label => $case) {

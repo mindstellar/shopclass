@@ -29,7 +29,7 @@ require __DIR__ . '/account/parts/frame-open.php';
         <?php osc_show_flash_message(); ?>
         <?php osc_run_hook('account_page_before', 'user-delete_account'); ?>
 
-        <form class="osc-user-delete-account" action="<?php echo osc_esc_html(osc_base_url(true)); ?>" method="post">
+        <form class="osc-user-delete-account" action="<?php echo osc_esc_html(osc_base_url(true)); ?>" method="post"><?php echo \mindstellar\language\RequestLocale::formField(); ?>
             <input type="hidden" name="page" value="user" />
             <input type="hidden" name="action" value="delete_post" />
             <?php osc_gui_field('osc-delete-account-password', _m('Password'), '<input class="oe-input" id="osc-delete-account-password" type="password" name="password"'

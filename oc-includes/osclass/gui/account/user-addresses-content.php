@@ -26,7 +26,7 @@ foreach ((array) osc_get_countries() as $addrRow) {
     $addrCountries[(string) $addrRow['pk_c_code']] = (string) $addrRow['s_name'];
 }
 $addrPost = static function (string $do, string $id, string $label, string $class = '', string $confirm = ''): void { ?>
-    <form class="oe-inline-form nocsrf" method="post" action="<?php echo osc_esc_html(osc_base_url(true)); ?>">
+    <form class="oe-inline-form nocsrf" method="post" action="<?php echo osc_esc_html(osc_base_url(true)); ?>"><?php echo \mindstellar\language\RequestLocale::formField(); ?>
         <?php echo osc_csrf_token_form(); ?>
         <input type="hidden" name="page" value="user" />
         <input type="hidden" name="action" value="addresses_post" />
@@ -103,7 +103,7 @@ require __DIR__ . '/parts/frame-open.php';
         <?php if ($addrFull) { ?>
             <p class="oe-muted"><?php echo osc_esc_html(sprintf(_m('You can keep up to %d addresses. Delete one to add another.'), \mindstellar\user\AddressBook::MAX)); ?></p>
         <?php } else { ?>
-            <form class="nocsrf" id="oe-addr-form" method="post" action="<?php echo osc_esc_html(osc_base_url(true)); ?>" data-address-form novalidate>
+            <form class="nocsrf" id="oe-addr-form" method="post" action="<?php echo osc_esc_html(osc_base_url(true)); ?>" data-address-form novalidate><?php echo \mindstellar\language\RequestLocale::formField(); ?>
                 <?php echo osc_csrf_token_form(); ?>
                 <input type="hidden" name="page" value="user" />
                 <input type="hidden" name="action" value="addresses_post" />

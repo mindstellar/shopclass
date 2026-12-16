@@ -409,7 +409,7 @@ Core defines 1331 helpers, 30 of them deprecated. Generated from the source; do 
 | `osc_base_path()` | Gets the root path for your installation |
 | `osc_base_url($with_index = false)` | Gets the root url for your installation |
 | `osc_breadcrumb($separator = '&raquo;', $echo = true, $lang = array())` | Render the breadcrumb trail for the current page. |
-| `osc_change_language_url($locale)` | Gets url for changing website language (for users) |
+| `osc_change_language_url($locale)` | Gets the URL of the current page in another language (for users) |
 | `osc_change_user_email_confirm_url($userId, $code)` | Gets confirmation url of change email |
 | `osc_change_user_email_url()` | Gets url to change email |
 | `osc_change_user_password_url()` | Gets url for changing password |
@@ -437,7 +437,7 @@ Core defines 1331 helpers, 30 of them deprecated. Generated from the source; do 
 | `osc_get_osclass_location()` | Get location |
 | `osc_get_osclass_section()` | Get section |
 | `osc_get_regions($country = '')` | Gets list of regions (from a country) |
-| `osc_home_url($locale = '')` | Gets the front page URL. Use it for "home" links; osc_base_url() is the site root for files. From 7.3 it carries the language. |
+| `osc_home_url($locale = '')` | Gets the front page URL in a language. Use it for "home" links: osc_base_url() is the site root for files and carries no language. |
 | `osc_is_404()` | Get if the user is on 404 error page |
 | `osc_is_ad_page()` | Get if user is on ad page |
 | `osc_is_change_email_page()` | Get if user is on change email page |
@@ -478,7 +478,7 @@ Core defines 1331 helpers, 30 of them deprecated. Generated from the source; do 
 | `osc_item_url($locale = '')` | Create automatically the url of the item details page |
 | `osc_item_url_from_item($item, $locale = '')` | Create item url from item data without exported to view. |
 | `osc_item_url_ns($id, $locale = '')` | Create the no friendly url of the item using the id of the item |
-| `osc_language_field()` | The hidden language field for a front-end form, so the next page keeps the language. Print it inside every form a theme builds; empty until 7.3. |
+| `osc_language_field()` | The hidden language field for a front-end form, so the next page keeps the language. Print it inside every form a theme builds; empty for the default language. |
 | `osc_lib_path()` | Gets the libraries path |
 | `osc_login_return_field()` | Prints the hidden `return` field on the sign-in and register forms, when the request has one. |
 | `osc_login_return_path()` | The request's `return` path when it is a valid one (see SignIn::returnUrl()), else ''. |
@@ -555,7 +555,7 @@ Core defines 1331 helpers, 30 of them deprecated. Generated from the source; do 
 
 | Helper | What it does |
 |---|---|
-| `osc_cache_relevant_cookies()` | The cookie names that mean "this response is personalized" — core's PHP session, an admin preview, the chosen front-end locale, a theme preview, and the fixed-name cache-bypass flag Cookie::set() writes whenever the visitor carries identity state (front-end user, admin). |
+| `osc_cache_relevant_cookies()` | The cookie names that mean "this response is personalized" — core's PHP session, an admin preview, a theme preview, and the fixed-name cache-bypass flag Cookie::set() writes whenever the visitor carries identity state (front-end user, admin). The front-end language is not a cookie: the URL decides it, so it is in the cache key. |
 | `osc_etag_matches(string $header, string $etag)` | Whether a conditional header names $etag: `*`, or any tag in the list, weak or strong. |
 | `osc_etag_tags(string $header)` | The tags in an If-Match or If-None-Match header, quoted, with any `W/` removed. A proxy that compresses the answer (nginx gzip, Cloudflare) weakens the tag it passes on. |
 | `osc_mark_response_cacheable($cacheable = true)` | Declare the current response a public, cacheable read page. |
@@ -771,7 +771,7 @@ Core defines 1331 helpers, 30 of them deprecated. Generated from the source; do 
 | `osc_locale_text_direction()` | Gets current locale's test direction |
 | `osc_locale_thousands_sep()` | Gets current locale's thousands separator |
 | `osc_priv_count_locales()` | Private function to count locales |
-| `osc_set_current_user_locale($locale)` | **Deprecated 7.3.0 The URL decides the language. Use Translation::inLocale() for a temporary switch.** Remember the visitor's front-end language in the `oc_userLocale` cookie, and use it for the rest of this request when the URL names no language. A language in the URL still wins. |
+| `osc_set_current_user_locale($locale)` | **Deprecated 7.3.0 The URL decides the language. Use Translation::inLocale() for a temporary switch.** Use $locale for the rest of this request when the URL names no language. A language in the URL still wins, and nothing is remembered for the next request. |
 
 ### hLocation (31)
 

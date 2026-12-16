@@ -22,7 +22,7 @@ if (!defined('ABS_PATH')) {
 <div class="oe-form-page">
     <?php osc_show_flash_message(); ?>
 
-    <form action="<?php echo osc_esc_html(osc_base_url(true)); ?>" method="post">
+    <form action="<?php echo osc_esc_html(osc_base_url(true)); ?>" method="post"><?php echo \mindstellar\language\RequestLocale::formField(); ?>
         <input type="hidden" name="page" value="login" />
         <input type="hidden" name="action" value="forgot_post" />
         <input type="hidden" name="userId" value="<?php echo (int) Params::getParamInt('userId'); ?>" />

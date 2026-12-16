@@ -149,7 +149,7 @@ harness_section('a search, friendly URLs on');
 $r = page_language_friendly(static fn () => new LangSearch(), '/search?lang=es', array('page' => 'search'));
 pin('?lang=es is not a search filter: no redirect, and the page is in Spanish', array('es_ES', '', 'search.php'), array($r['locale'], $r['redirect'], $r['view']));
 $r = page_language_friendly(static fn () => new LangSearch(), '/search?sPattern=bike&lang=es', array('page' => 'search', 'sPattern' => 'bike'));
-check('a redirect to the friendly search address keeps the language', str_ends_with($r['redirect'], '/search/pattern,bike?lang=es'));
+pin('a redirect to the friendly search address keeps the language', 'http://localhost/es/search/pattern,bike', $r['redirect']);
 pin('home with ?lang=es is in Spanish', 'es_ES', page_language_friendly(static fn () => new class () extends CWebMain {
     use StopsAtRedirect;
 
@@ -163,10 +163,10 @@ Preference::getInstance()->set('rewriteEnabled', '0');
 harness_section('a static page');
 $r = page_language_visit(static fn () => new LangPage(), array('page' => 'page', 'id' => (string) $page, 'lang' => 'es'));
 pin('?lang=es shows it in Spanish', array('es_ES', 'page.php'), array($r['locale'], $r['view']));
-check('its canonical is the Spanish page', str_contains((string) View::getInstance()->_get('canonical'), 'es_ES'));
+check('its canonical is the Spanish page', str_ends_with((string) View::getInstance()->_get('canonical'), '&lang=es'));
 $r = page_language_visit(static fn () => new LangPage(), array('page' => 'page', 'id' => (string) $page, 'lang' => 'es_ES'));
 pin('?lang=es_ES shows it in Spanish, with no cookie', array('es_ES', array(), 'page.php'), array($r['locale'], $r['cookie'], $r['view']));
-check('its canonical is the Spanish page', str_contains((string) View::getInstance()->_get('canonical'), 'es_ES'));
+check('its canonical is the Spanish page', str_ends_with((string) View::getInstance()->_get('canonical'), '&lang=es'));
 
 $result = harness_result();
 ob_end_flush();

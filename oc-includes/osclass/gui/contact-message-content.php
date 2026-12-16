@@ -53,7 +53,7 @@ if ($done === 'deleted') {
     <p><?php echo osc_esc_html($intro); ?></p>
 
     <?php if ($done !== '') { ?>
-        <p><a href="<?php echo osc_esc_html(osc_base_url()); ?>"><?php echo osc_esc_html(_m('Go to the home page')); ?></a></p>
+        <p><a href="<?php echo osc_esc_html(osc_home_url()); ?>"><?php echo osc_esc_html(_m('Go to the home page')); ?></a></p>
     <?php } elseif ($permanent && !$canSubmit) { ?>
         <p><a href="<?php echo osc_esc_html(osc_admin_base_url()); ?>"><?php echo osc_esc_html(_m('Sign in to the admin')); ?></a></p>
     <?php } elseif ($canSubmit) { ?>
@@ -61,13 +61,13 @@ if ($done === 'deleted') {
             <blockquote class="oe-message-text"><?php echo nl2br(osc_esc_html((string) __get('message_text'))); ?></blockquote>
             <p><?php echo osc_esc_html(_m('Did you not write this? Delete it, and nothing is sent.')); ?></p>
         <?php } ?>
-        <form action="<?php echo osc_esc_html(osc_base_url(true)); ?>" method="post">
+        <form action="<?php echo osc_esc_html(osc_base_url(true)); ?>" method="post"><?php echo \mindstellar\language\RequestLocale::formField(); ?>
             <input type="hidden" name="page" value="contact" />
             <input type="hidden" name="action" value="<?php echo $isReport ? 'report_post' : 'confirm_post'; ?>" />
             <input type="hidden" name="t" value="<?php echo osc_esc_html($token); ?>" />
             <?php osc_gui_actions($isReport ? array(
                 array('label' => _m('Report the sender'), 'style' => 'danger'),
-                array('label' => _m('Cancel'), 'href' => osc_base_url(), 'style' => 'link', 'class' => 'oe-muted'),
+                array('label' => _m('Cancel'), 'href' => osc_home_url(), 'style' => 'link', 'class' => 'oe-muted'),
             ) : array(
                 array('label' => _m('Send my message')),
                 array('label' => _m('This was not me, delete it'), 'style' => 'danger', 'attrs' => array('name' => 'discard', 'value' => '1')),

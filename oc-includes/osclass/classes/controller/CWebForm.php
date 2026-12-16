@@ -45,7 +45,7 @@ class CWebForm extends BaseModel
                 $this->submit();
                 break;
             default:
-                $this->redirectTo(osc_base_url());
+                $this->redirectTo(osc_home_url());
         }
     }
 
@@ -217,7 +217,7 @@ class CWebForm extends BaseModel
      */
     private function safeReturnUrl()
     {
-        return osc_local_referer(osc_base_url());
+        return osc_local_referer(osc_home_url());
     }
 
     /**

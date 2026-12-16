@@ -12,6 +12,7 @@ declare(strict_types=1);
 
 namespace mindstellar\language;
 
+use mindstellar\cache\CacheGroup;
 use mindstellar\routing\ReservedSlugs;
 
 /**
@@ -31,6 +32,9 @@ final class LanguagePrefixes
 
     /** @var array{0: string, 1: array<mixed>} the last stored value and its decoded map */
     private static array $decoded = ['', []];
+
+    /** @var array{key: array{0: int, 1: int}, map: self, inPath: bool}|null what links read, kept until a preference or the languages change */
+    private static ?array $request = null;
 
     /** @var array<string, array{p: string, old: list<string>}> */
     private array $map = [];
@@ -68,6 +72,87 @@ final class LanguagePrefixes
     public static function load(?callable $clash = null): self
     {
         return new self(self::stored(), (string) osc_language(), $clash);
+    }
+
+    /**
+     * The saved map, read once and shared until a preference or the languages change. Read only:
+     * an edit starts from load().
+     */
+    public static function shared(): self
+    {
+        return self::request()['map'];
+    }
+
+    /**
+     * Whether a language goes in the path (`/es/…`): friendly URLs are on and no permalink starts
+     * with a placeholder a prefix could be mistaken for. Otherwise it goes in the query as `lang=`.
+     */
+    public static function inPath(): bool
+    {
+        return self::request()['inPath'];
+    }
+
+    /**
+     * The live prefix of $code, or '' for the default language and one with no prefix stored.
+     */
+    public static function prefixOf(string $code): string
+    {
+        return self::shared()->prefixFor($code) ?? '';
+    }
+
+    /**
+     * The one place a language joins a URL: $path (relative to the site root, with its query)
+     * under $base with $prefix in the path, or `lang=$prefix` in the query when $inPath is false.
+     */
+    public static function url(string $path, string $prefix, ?bool $inPath = null, ?string $base = null): string
+    {
+        $base ??= (string) osc_base_url();
+        if ($prefix === '') {
+            return $base . $path;
+        }
+
+        return ($inPath ?? self::inPath()) ? $base . $prefix . '/' . $path : self::withLang($base . $path, $prefix);
+    }
+
+    /** $url with `lang=$prefix` added to its query. */
+    public static function withLang(string $url, string $prefix): string
+    {
+        return $url . (str_contains($url, '?') ? '&' : '?') . 'lang=' . rawurlencode($prefix);
+    }
+
+    /**
+     * The enabled web language codes, the default first.
+     *
+     * @return list<string>
+     */
+    public static function enabled(): array
+    {
+        $codes = [(string) osc_language()];
+        foreach (osc_get_locales() as $locale) {
+            $code = (string) ($locale['pk_c_code'] ?? '');
+            if ($code !== '' && !in_array($code, $codes, true)) {
+                $codes[] = $code;
+            }
+        }
+
+        return $codes;
+    }
+
+    /**
+     * @return array{key: array{0: int, 1: int}, map: self, inPath: bool}
+     */
+    private static function request(): array
+    {
+        $key = [\Preference::revision(), CacheGroup::generation('locale')];
+        if (self::$request === null || self::$request['key'] !== $key) {
+            self::$request = [
+                'key'    => $key,
+                'map'    => self::load(),
+                'inPath' => osc_rewrite_enabled() && ReservedSlugs::pathPrefixesSafe(),
+            ];
+        }
+
+        return self::$request;
     }
 
     /**
@@ -179,17 +264,11 @@ final class LanguagePrefixes
 
     /**
      * The front-page URL of $code (null: the current language): the base URL plus `prefix/`,
-     * or `?lang=prefix` when friendly URLs are off.
+     * or `?lang=prefix` when the language goes in the query.
      */
-    public function root(?string $code = null, ?string $base = null, ?bool $friendly = null): string
+    public function root(?string $code = null, ?string $base = null, ?bool $inPath = null): string
     {
-        $base   ??= (string) osc_base_url();
-        $prefix = $this->prefixFor($code ?? (string) osc_current_user_locale()) ?? '';
-        if ($prefix === '') {
-            return $base;
-        }
-
-        return ($friendly ?? (bool) osc_rewrite_enabled()) ? $base . $prefix . '/' : $base . '?lang=' . $prefix;
+        return self::url('', $this->prefixFor($code ?? (string) osc_current_user_locale()) ?? '', $inPath, $base);
     }
 
     /**

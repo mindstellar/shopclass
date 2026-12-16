@@ -180,19 +180,18 @@ function osc_static_page_title_hidden(): bool
 /**
  * Gets current page url
  *
- * @param string $locale
+ * @param string $locale a locale code; '' for the current language
  *
  * @return string
  */
 function osc_static_page_url($locale = '')
 {
     if (osc_rewrite_enabled()) {
-        $url  = \mindstellar\routing\CoreRoutes::expand('page', array(
+        $path = \mindstellar\routing\CoreRoutes::templateUrl('page', array(
             'PAGE_ID'    => osc_static_page_id(),
             'PAGE_SLUG'  => osc_static_page_slug(),
             'PAGE_TITLE' => osc_static_page_title(),
-        ));
-        $path = osc_base_url() . ($locale != '' ? $locale . '/' : '') . $url;
+        ), (string)$locale);
     } else {
         $path = osc_core_url('page', array('id' => osc_static_page_id(), 'lang' => $locale));
     }

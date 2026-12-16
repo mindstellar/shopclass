@@ -140,7 +140,7 @@ if ($payReady) {
                 )); ?></p>
             <?php } ?>
             <?php if ($payHeld && $payShort === 0 && !$payRefused) { ?>
-                <form class="oe-inline-form nocsrf oe-bill-actions" method="post" action="<?php echo osc_esc_html(osc_base_url(true)); ?>">
+                <form class="oe-inline-form nocsrf oe-bill-actions" method="post" action="<?php echo osc_esc_html(osc_base_url(true)); ?>"><?php echo \mindstellar\language\RequestLocale::formField(); ?>
                     <?php echo osc_csrf_token_form(); ?>
                     <?php foreach ($payFields + array('do' => 'credits') as $payName => $payValue) { ?>
                         <input type="hidden" name="<?php echo osc_esc_html((string) $payName); ?>" value="<?php echo osc_esc_html((string) $payValue); ?>"/>
@@ -189,7 +189,7 @@ if ($payReady) {
         <div class="oe-actions oe-bill-publish-more">
             <a class="oe-secondary" href="<?php echo osc_esc_html(osc_user_list_items_url()); ?>"><?php echo osc_esc_html(_m('Pay later')); ?></a>
         </div>
-        <form class="oe-inline-form nocsrf oe-bill-delete-form" method="post" action="<?php echo osc_esc_html(osc_base_url(true)); ?>">
+        <form class="oe-inline-form nocsrf oe-bill-delete-form" method="post" action="<?php echo osc_esc_html(osc_base_url(true)); ?>"><?php echo \mindstellar\language\RequestLocale::formField(); ?>
             <?php echo osc_csrf_token_form(); ?>
             <input type="hidden" name="page" value="item"/>
             <input type="hidden" name="action" value="item_delete"/>
