@@ -28,11 +28,11 @@ class CWebRegister extends BaseModel
         $closed = \mindstellar\user\AccountService::signUpOpen();
         if ($closed !== null) {
             osc_add_flash_error_message($closed);
-            $this->redirectTo(osc_base_url());
+            $this->redirectTo(osc_home_url());
         }
 
         if (osc_is_web_user_logged_in()) {
-            $this->redirectTo(osc_base_url());
+            $this->redirectTo(osc_home_url());
         }
         osc_run_hook('init_register');
     }
@@ -72,7 +72,7 @@ class CWebRegister extends BaseModel
                     if ($return !== '') {
                         osc_set_login_redirect(\mindstellar\auth\SignIn::returnUrl($return));
                     }
-                    $this->redirectTo($return !== '' ? osc_user_login_url($return) : osc_base_url());
+                    $this->redirectTo($return !== '' ? osc_user_login_url($return) : osc_home_url());
                 } elseif ($success == 2) {
                     osc_add_flash_ok_message(_m('Your account has been created successfully'));
                     if ($roleLine !== '') {
@@ -96,7 +96,7 @@ class CWebRegister extends BaseModel
                     );
                 } catch (\mindstellar\exception\RefusedException $e) {
                     osc_add_flash_error_message($e->getMessage());
-                    $this->redirectTo(osc_base_url());
+                    $this->redirectTo(osc_home_url());
 
                     return;
                 }
@@ -108,7 +108,7 @@ class CWebRegister extends BaseModel
                 osc_run_hook('validate_user', $user);
 
                 osc_add_flash_ok_message(_m('Your account has been validated'));
-                $this->redirectTo(osc_pop_login_redirect() ?: osc_base_url());
+                $this->redirectTo(osc_pop_login_redirect() ?: osc_home_url());
                 break;
         }
     }

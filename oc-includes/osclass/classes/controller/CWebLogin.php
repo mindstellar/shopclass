@@ -38,7 +38,7 @@ class CWebLogin extends BaseModel
         parent::__construct();
         if (!osc_users_enabled()) {
             osc_add_flash_error_message(_m('Users not enabled'));
-            $this->redirectTo(osc_base_url());
+            $this->redirectTo(osc_home_url());
         }
         osc_run_hook('init_login');
     }
@@ -73,7 +73,7 @@ class CWebLogin extends BaseModel
     {
         if (!osc_users_enabled()) {
             osc_add_flash_error_message(_m('Users are not enabled'));
-            $this->redirectTo(osc_base_url());
+            $this->redirectTo(osc_home_url());
         }
         osc_csrf_check();
 
@@ -268,7 +268,7 @@ class CWebLogin extends BaseModel
         // the visitor it was not recognised would let anyone use this form to test addresses.
         (new \mindstellar\user\AccountService())->requestPasswordReset((string) Params::getParam('s_email'));
         osc_add_flash_ok_message(_m('If that email address belongs to an account, we have sent it instructions to reset the password'));
-        $this->redirectTo(osc_base_url());
+        $this->redirectTo(osc_home_url());
     }
 
     /**
@@ -282,7 +282,7 @@ class CWebLogin extends BaseModel
             $this->doView(osc_locate_template(array('user-forgot_password.php'), 'user-forgot_password'));
         } else {
             osc_add_flash_error_message(_m('Sorry, the link is not valid'));
-            $this->redirectTo(osc_base_url());
+            $this->redirectTo(osc_home_url());
         }
     }
 
@@ -335,7 +335,7 @@ class CWebLogin extends BaseModel
         } else {
             osc_add_flash_error_message(_m('Sorry, the link is not valid'));
         }
-        $this->redirectTo(osc_base_url());
+        $this->redirectTo(osc_home_url());
     }
 
     /**

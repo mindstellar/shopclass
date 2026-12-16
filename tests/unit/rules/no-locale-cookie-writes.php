@@ -9,8 +9,8 @@
  */
 
 /**
- * Core never writes $_COOKIE['oc_userLocale']: the URL decides the language, and a switch inside
- * a request goes through RequestLocale.
+ * Core never names the retired `oc_userLocale` cookie: no write through $_COOKIE, Cookie::write()
+ * or setcookie(), and no read. The URL decides the language.
  *
  * DB-free.  Usage: php tests/unit/rules/no-locale-cookie-writes.php
  */
@@ -22,26 +22,16 @@ define('ABS_PATH', dirname(__DIR__, 3) . '/');
 require_once __DIR__ . '/../../lib/harness.php';
 
 /**
- * The lines of $src that assign to $_COOKIE['oc_userLocale'], 1-based.
+ * The lines of $src whose PHP code names the `oc_userLocale` cookie, 1-based. Comments do not count.
  *
  * @return int[]
  */
 function locale_cookie_writes(string $src): array
 {
-    $tokens = array_values(array_filter(
-        token_get_all($src),
-        static fn ($t): bool => !is_array($t) || !in_array($t[0], array(T_WHITESPACE, T_COMMENT, T_DOC_COMMENT), true)
-    ));
     $lines = array();
-    foreach ($tokens as $i => $t) {
-        if (!is_array($t) || $t[0] !== T_VARIABLE || $t[1] !== '$_COOKIE') {
-            continue;
-        }
-        $key  = $tokens[$i + 2] ?? null;
-        $next = $tokens[$i + 4] ?? null;
-        $op   = is_array($next) ? $next[1] : $next;
-        if (($tokens[$i + 1] ?? null) === '[' && is_array($key) && trim($key[1], '\'"') === 'oc_userLocale'
-            && ($tokens[$i + 3] ?? null) === ']' && in_array($op, array('=', '??='), true)
+    foreach (token_get_all($src) as $t) {
+        if (is_array($t) && in_array($t[0], array(T_CONSTANT_ENCAPSED_STRING, T_ENCAPSED_AND_WHITESPACE, T_INLINE_HTML), true)
+            && str_contains($t[1], 'oc_userLocale')
         ) {
             $lines[] = $t[2];
         }
@@ -53,9 +43,10 @@ function locale_cookie_writes(string $src): array
 harness_section('The scan');
 
 pin('catches an assignment', array(1), locale_cookie_writes("<?php \$_COOKIE['oc_userLocale'] = \$lang;"));
-pin('catches ??=', array(1), locale_cookie_writes('<?php $_COOKIE["oc_userLocale"] ??= "x";'));
-pin('lets a read through', array(), locale_cookie_writes("<?php \$a = \$_COOKIE['oc_userLocale'] ?? null;"));
-pin('lets a comparison through', array(), locale_cookie_writes("<?php if (\$_COOKIE['oc_userLocale'] == 'x') {}"));
+pin('catches Cookie::write()', array(1), locale_cookie_writes("<?php Cookie::write('oc_userLocale', \$lang, time() + 86400);"));
+pin('catches setcookie()', array(1), locale_cookie_writes('<?php setcookie("oc_userLocale", $lang);'));
+pin('catches a read', array(1), locale_cookie_writes("<?php \$a = \$_COOKIE['oc_userLocale'] ?? null;"));
+pin('lets a comment through', array(), locale_cookie_writes("<?php // the oc_userLocale cookie is gone"));
 
 harness_section('Core files');
 
@@ -75,6 +66,6 @@ foreach ($files as $path) {
     }
 }
 check('the scan reads core', count($files) > 500, (string) count($files));
-pin('no core file writes $_COOKIE[\'oc_userLocale\']', array(), $found);
+pin('no core file names the oc_userLocale cookie', array(), $found);
 
 exit(harness_result());

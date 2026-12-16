@@ -95,7 +95,7 @@ class CWebBilling extends WebSecBaseModel
 
         if (!osc_billing_enabled() && $this->action !== 'publish') {
             osc_add_flash_error_message(_m('Billing is not available on this site'));
-            $this->redirectTo(osc_base_url());
+            $this->redirectTo(osc_home_url());
         }
 
         osc_run_hook('init_billing');
@@ -714,9 +714,9 @@ class CWebBilling extends WebSecBaseModel
      */
     private function url(string $action = ''): string
     {
-        $url = osc_base_url() . '?page=billing';
+        $prefix = \mindstellar\language\LanguagePrefixes::prefixOf((string) osc_current_user_locale());
 
-        return $action === '' ? $url : $url . '&action=' . $action;
+        return \mindstellar\language\LanguagePrefixes::url('?page=billing' . ($action === '' ? '' : '&action=' . $action), $prefix, false);
     }
 
     //hopefully generic...
