@@ -55,6 +55,7 @@ Shopclass 7.3 is in development.
 - Place name and city lookups use their indexes on any database collation.
 
 ### Fixed
+- Custom fields from forms that share a position no longer mix in the search sidebar; each form's fields stay together, in the listing form's order (#632).
 - A listing held for approval no longer shows two "waiting for the admin" messages after the save, in any language.
 - Unblocking a seller no longer puts back online the listings you had switched off yourself.
 - Listings posted in the same second no longer show twice or go missing between search pages sorted by date.
