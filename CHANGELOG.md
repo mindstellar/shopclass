@@ -2,6 +2,13 @@
 
 Older releases are archived in [ChangelogHistory.txt](ChangelogHistory.txt).
 
+## Shopclass 7.1.12
+
+Custom fields in the search sidebar keep the same order as on the listing form.
+
+### Fixed
+- Custom fields from forms that share a position no longer mix in the search sidebar; each form's fields stay together, in the listing form's order (#632).
+
 ## Shopclass 7.1.11
 
 Language updates open a working Update button, a refused listing save keeps what the poster typed, rich-text descriptions lose their extra blank lines, and the admin "Remember me" starts unticked.
