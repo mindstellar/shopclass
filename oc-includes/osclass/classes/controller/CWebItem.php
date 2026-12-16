@@ -22,6 +22,7 @@ use mindstellar\exception\ConflictException;
 use mindstellar\exception\ForbiddenException;
 use mindstellar\exception\InvalidException;
 use mindstellar\exception\RefusedException;
+use mindstellar\language\RequestLocale;
 use mindstellar\listing\ListingCounters;
 use mindstellar\listing\ListingInput;
 use mindstellar\listing\ListingMailService;
@@ -34,7 +35,6 @@ use mindstellar\listing\PhotoService;
 use mindstellar\listing\UploadTmpStore;
 use mindstellar\messaging\MessagingService;
 use mindstellar\security\Captcha;
-use mindstellar\utility\Validate;
 
 /**
  * Class CWebItem
@@ -960,9 +960,9 @@ class CWebItem extends BaseModel
             return;
         }
 
-        // Until the cookie retires, a `?lang=xx_YY` choice is remembered for the next page.
-        $lang = Params::getParamString('lang');
-        if ($lang !== '' && (new Validate())->localeCode($lang)) {
+        // Until the cookie retires, a `?lang=` choice (prefix or code) is remembered for the next page.
+        $lang = RequestLocale::fromUrl();
+        if ($lang !== null && Params::getParamString('lang') !== '') {
             osc_set_current_user_locale($lang);
         }
 
@@ -1048,7 +1048,7 @@ class CWebItem extends BaseModel
 
         // redirect to the correct url
         if ($itemURI != $URI) {
-            $this->redirectTo(osc_base_url() . $itemURI, 301);
+            $this->redirectTo(RequestLocale::keepIn(osc_base_url() . $itemURI), 301);
         }
 
         // After the redirect, so a moved URL does not queue the notice twice.

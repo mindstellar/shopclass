@@ -12,7 +12,7 @@
  * SPDX-License-Identifier: GPL-3.0-or-later
  */
 
-use mindstellar\utility\Validate;
+use mindstellar\language\RequestLocale;
 
 /**
  * Class CWebPage
@@ -77,12 +77,10 @@ class CWebPage extends BaseModel
 
         // export $page content to View
         $this->_exportVariableToView('page', $page);
-        // The URL already set the language. Until the cookie retires, a `?lang=xx_YY` choice is
-        // remembered for the next page, except in the block editor's preview.
-        $lang = Params::getParamString('lang');
-        if (!(new Validate())->localeCode($lang)) {
-            $lang = '';
-        } elseif (!(function_exists('osc_customiser_preview') && osc_customiser_preview())) {
+        // The URL already set the language. Until the cookie retires, a `?lang=` choice (prefix or
+        // code) is remembered for the next page, except in the block editor's preview.
+        $lang = Params::getParamString('lang') !== '' ? (string) RequestLocale::fromUrl() : '';
+        if ($lang !== '' && !(function_exists('osc_customiser_preview') && osc_customiser_preview())) {
             osc_set_current_user_locale($lang);
         }
 

@@ -9,8 +9,8 @@
  */
 
 /**
- * A listing or static page asked for with ?lang= is shown in that language because the URL
- * decided it. The controllers neither write nor poke the language cookie.
+ * A listing, static page or search asked for with ?lang= (a prefix or a code) is shown in that
+ * language because the URL decided it, and a redirect to the right address keeps it.
  *
  * Usage:  php tests/models/language/page-language-from-url.php
  *         php tests/run-models.php page-language-from-url
@@ -67,6 +67,41 @@ final class LangPage extends CWebPage
     }
 }
 
+/** The real search controller with the template only named. */
+final class LangSearch extends CWebSearch
+{
+    use StopsAtRedirect;
+
+    public function doView($file)
+    {
+        $GLOBALS['view'] = $file;
+    }
+}
+
+/**
+ * One GET of $uri through RequestLocale and a controller, as oc-load.php runs them with friendly
+ * URLs on. $get is what routing made of the path.
+ *
+ * @return array{locale: string, redirect: string, view: ?string}
+ */
+function page_language_friendly(callable $controller, string $uri, array $get): array
+{
+    $_COOKIE                   = array();
+    $GLOBALS['view']           = null;
+    $_SERVER['REQUEST_METHOD'] = 'GET';
+    $_SERVER['REQUEST_URI']    = $uri;
+    $_SERVER['QUERY_STRING']   = (string) parse_url($uri, PHP_URL_QUERY);
+    parse_str($_SERVER['QUERY_STRING'], $query);
+    $_GET     = $get + $query;
+    $_POST    = array();
+    $_REQUEST = $_GET;
+    RequestLocale::init();
+    Params::init();
+    $r = test_request(static fn () => $controller()->doModel(), 'pubMessages');
+
+    return array('locale' => osc_current_user_locale(), 'redirect' => $r['redirect'], 'view' => $GLOBALS['view']);
+}
+
 /**
  * One GET through RequestLocale and a controller, as oc-load.php runs them.
  *
@@ -92,7 +127,43 @@ pin('the old ?lang=es_ES too', array('es_ES', array()), array($r['locale'], $r['
 $r = page_language_visit(static fn () => new LangItem(), array('page' => 'item', 'id' => (string) $item));
 pin('no language in the URL is the default', array('en_US', array()), array($r['locale'], $r['cookie']));
 
+harness_section('a listing, friendly URLs on');
+foreach (array(
+    'rewriteEnabled'         => '1',
+    'rewrite_item_url'       => '{ITEM_TITLE}_i{ITEM_ID}',
+    'rewrite_search_url'     => 'search',
+    'rewrite_search_pattern' => 'pattern',
+    'seo_url_search_prefix'  => '',
+) as $k => $v) {
+    Preference::getInstance()->set($k, $v);
+}
+foreach (array('es' => 'the prefix', 'es_ES' => 'the code') as $lang => $form) {
+    $r = page_language_friendly(static fn () => new LangItem(), '/index.php?page=item&id=' . $item . '&lang=' . $lang, array('page' => 'item', 'id' => (string) $item));
+    check("?lang= with $form redirects to the listing's address", $r['redirect'] !== '' && str_contains($r['redirect'], '_i' . $item));
+    $to = (string) parse_url($r['redirect'], PHP_URL_PATH) . '?' . (string) parse_url($r['redirect'], PHP_URL_QUERY);
+    $r  = page_language_friendly(static fn () => new LangItem(), $to, array('page' => 'item', 'id' => (string) $item));
+    pin("... and the listing it lands on, with $form, is in Spanish", array('es_ES', '', 'item.php'), array($r['locale'], $r['redirect'], $r['view']));
+}
+
+harness_section('a search, friendly URLs on');
+$r = page_language_friendly(static fn () => new LangSearch(), '/search?lang=es', array('page' => 'search'));
+pin('?lang=es is not a search filter: no redirect, and the page is in Spanish', array('es_ES', '', 'search.php'), array($r['locale'], $r['redirect'], $r['view']));
+$r = page_language_friendly(static fn () => new LangSearch(), '/search?sPattern=bike&lang=es', array('page' => 'search', 'sPattern' => 'bike'));
+check('a redirect to the friendly search address keeps the language', str_ends_with($r['redirect'], '/search/pattern,bike?lang=es'));
+pin('home with ?lang=es is in Spanish', 'es_ES', page_language_friendly(static fn () => new class () extends CWebMain {
+    use StopsAtRedirect;
+
+    public function doView($file)
+    {
+        $GLOBALS['view'] = $file;
+    }
+}, '/?lang=es', array())['locale']);
+Preference::getInstance()->set('rewriteEnabled', '0');
+
 harness_section('a static page');
+$r = page_language_visit(static fn () => new LangPage(), array('page' => 'page', 'id' => (string) $page, 'lang' => 'es'));
+pin('?lang=es shows it in Spanish', array('es_ES', 'page.php'), array($r['locale'], $r['view']));
+check('its canonical is the Spanish page', str_contains((string) View::getInstance()->_get('canonical'), 'es_ES'));
 $r = page_language_visit(static fn () => new LangPage(), array('page' => 'page', 'id' => (string) $page, 'lang' => 'es_ES'));
 pin('?lang=es_ES shows it in Spanish, with no cookie', array('es_ES', array(), 'page.php'), array($r['locale'], $r['cookie'], $r['view']));
 check('its canonical is the Spanish page', str_contains((string) View::getInstance()->_get('canonical'), 'es_ES'));

@@ -12,6 +12,7 @@
  * SPDX-License-Identifier: GPL-3.0-or-later
  */
 
+use mindstellar\language\RequestLocale;
 use mindstellar\location\LocationNameStore;
 
 /**
@@ -55,7 +56,7 @@ class CWebSearch extends BaseModel
             }
         }
         if ($resolved['redirect'] !== null) {
-            $this->redirectTo($resolved['redirect']['url'], $resolved['redirect']['code']);
+            $this->redirectTo(RequestLocale::keepIn($resolved['redirect']['url']), $resolved['redirect']['code']);
         }
         if ($resolved['notFound']) {
             $this->do404();
@@ -81,7 +82,8 @@ class CWebSearch extends BaseModel
         $uriParams = Params::getParamsAsArray();
         // An admin's ?theme= preview is never redirected.
         $preview = isset($uriParams['theme']) && Session::getInstance()->_get('adminId') != '';
-        unset($uriParams['theme']);
+        // The language is not a search value: it stays in the query, never a path segment.
+        unset($uriParams['theme'], $uriParams['lang']);
         // The URL carries the keyword as searched, so a bot's unfilled {query} redirects to the plain word.
         if (isset($uriParams['sPattern'])) {
             $uriParams['sPattern'] = \mindstellar\search\SearchCriteria::cleanPattern($uriParams['sPattern']);
@@ -146,7 +148,7 @@ class CWebSearch extends BaseModel
             $_base_url = WEB_PATH;
             if (str_replace('%20', '+', $searchUri) !== str_replace('%20', '+', $_base_url . $this->uri)
             ) {
-                $this->redirectTo($searchUri, 301);
+                $this->redirectTo(RequestLocale::keepIn($searchUri), 301);
             }
         }
 

@@ -164,6 +164,21 @@ final class RequestLocale
         return self::$fromUrl;
     }
 
+    /**
+     * $url with `lang=` set to the language the URL asked for, so a redirect keeps it: the
+     * prefix, or the code for the default language. Unchanged when the URL named none.
+     */
+    public static function keepIn(string $url): string
+    {
+        $code = self::$fromUrl;
+        if ($code === null) {
+            return $url;
+        }
+        $lang = LanguagePrefixes::load()->prefixFor($code);
+
+        return $url . (str_contains($url, '?') ? '&' : '?') . 'lang=' . rawurlencode($lang === null || $lang === '' ? $code : $lang);
+    }
+
     /** REQUEST_URI as it arrived, before a prefix was removed. */
     public static function originalUri(): ?string
     {
