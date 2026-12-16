@@ -2,6 +2,16 @@
 
 Older releases are archived in [ChangelogHistory.txt](ChangelogHistory.txt).
 
+## Shopclass 7.2.0.beta2
+
+The search form shows custom fields in the listing form's order, and themes get two helpers that keep the visitor's language in links and forms.
+
+### Fixed
+- Search form: custom fields from forms at the same position no longer mix, so they show in the same order as on the listing form (#632).
+
+### For developers
+- `osc_home_url()` returns the front page link and `osc_language_field()` returns the hidden language field to echo in a theme's own forms. Both are plain in 7.2 and carry the language from 7.3.
+
 ## Shopclass 7.2.0.beta1
 
 **Shopclass 7.2 puts everything that waits for you in one place.** Needs your review gathers listings, comments, messages, reports, returns and role requests; shops gain guest checkout and returns; plugins can add user roles such as teacher; and the listing form is set up under Forms.
