@@ -590,6 +590,9 @@ if (defined('OC_ADMIN') && OC_ADMIN) {
 osc_add_hook('activate_item', array(\mindstellar\moderation\ListingApproval::class, 'settle'));
 osc_add_hook('enable_item', array(\mindstellar\moderation\ListingApproval::class, 'settle'));
 
+osc_add_hook('theme_activate', array(\mindstellar\image\ImageSizes::class, 'activated'));
+osc_add_hook('init_admin', array(\mindstellar\image\ImageSizes::class, 'register'));
+
 osc_add_hook('theme_activate', array(\mindstellar\menu\MenuService::class, 'placesCleared'));
 if (defined('OC_ADMIN') && OC_ADMIN) {
     osc_add_hook('after_init_web_theme', array(\mindstellar\menu\MenuService::class, 'syncPlaces'));

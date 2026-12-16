@@ -34,6 +34,12 @@ final class ThemeSupports
     /** @var array<string,mixed> feature arguments, keyed by feature name */
     private array $features = [];
 
+    /** @var array<string,mixed> a parent's arguments for features the child declared too */
+    private array $parentArgs = [];
+
+    /** @var array<string,true> features whose current arguments came from the parent */
+    private array $fromParent = [];
+
     /** True while a parent theme's functions.php is being loaded. */
     private bool $inherited = false;
 
@@ -73,10 +79,30 @@ final class ThemeSupports
         // A parent theme fills gaps; it does not overrule the child that chose it. The
         // child's functions.php is required first, so without this the newest value wins
         // and every contested feature goes to the parent.
-        if (($this->inherited || $this->parentIsRunning()) && array_key_exists($feature, $this->features)) {
-            return;
+        if ($this->inherited || $this->parentIsRunning()) {
+            if (array_key_exists($feature, $this->features) && !isset($this->fromParent[$feature])) {
+                $this->parentArgs[$feature] = $args;
+
+                return;
+            }
+            $this->fromParent[$feature] = true;
+        } elseif (isset($this->fromParent[$feature])) {
+            // The child declares after its parent, such as on `init`: the parent's value is kept aside.
+            $this->parentArgs[$feature] = $this->features[$feature];
+            unset($this->fromParent[$feature]);
         }
         $this->features[$feature] = $args;
+    }
+
+    /**
+     * The parent theme's arguments for $feature when the child declared it too, else false.
+     * Lets a feature merge the two per key; get() keeps the child's whole value.
+     *
+     * @return mixed
+     */
+    public function inherited(string $feature)
+    {
+        return $this->parentArgs[$feature] ?? false;
     }
 
     /**
@@ -140,7 +166,7 @@ final class ThemeSupports
      */
     public function remove(string $feature): void
     {
-        unset($this->features[$feature]);
+        unset($this->features[$feature], $this->parentArgs[$feature], $this->fromParent[$feature]);
     }
 
     /**
@@ -149,9 +175,11 @@ final class ThemeSupports
      */
     public function reset(): void
     {
-        $this->features  = [];
-        $this->inherited = false;
-        $this->parent    = '';
+        $this->features   = [];
+        $this->parentArgs = [];
+        $this->fromParent = [];
+        $this->inherited  = false;
+        $this->parent     = '';
     }
 
     /**

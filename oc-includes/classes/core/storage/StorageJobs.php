@@ -79,13 +79,46 @@ final class StorageJobs
      */
     public static function enqueue(string $op, string $storageId, array $snapshot): int
     {
+        return osc_job_enqueue('storage.' . $op, self::payload($storageId, $snapshot), array('storage' => $storageId));
+    }
+
+    /**
+     * Queue one job per snapshot in a few inserts. A job still waiting for the same resource is
+     * reused, so pressing a button twice queues each resource once.
+     *
+     * @param string                         $op        as enqueue()
+     * @param string                         $storageId the adapter these jobs act on
+     * @param array<int,array<string,mixed>> $snapshots resource row fields, each with pk_i_id
+     *
+     * @return int jobs queued or folded into a waiting one
+     */
+    public static function enqueueEach(string $op, string $storageId, array $snapshots): int
+    {
+        if ($snapshots === array()) {
+            return 0;
+        }
+        $payloads = array_map(static fn (array $snapshot): array => self::payload($storageId, $snapshot), $snapshots);
+
+        return osc_job_enqueue_many('storage.' . $op, $payloads, array(
+            'storage'    => $storageId,
+            'unique_key' => static fn (array $payload): string => $op . ':' . (int) $payload['pk_i_id'],
+        ));
+    }
+
+    /**
+     * @param array<string,mixed> $snapshot
+     *
+     * @return array<string,mixed>
+     */
+    private static function payload(string $storageId, array $snapshot): array
+    {
         $payload              = self::snapshot($snapshot);
         $payload['s_storage'] = $snapshot['s_storage'] ?? $storageId;
         if (array_key_exists('local', $snapshot)) {
             $payload['local'] = (bool) $snapshot['local'];
         }
 
-        return osc_job_enqueue('storage.' . $op, $payload, array('storage' => $storageId));
+        return $payload;
     }
 
     /**
@@ -401,9 +434,8 @@ final class StorageJobs
 
     /**
      * Regenerates one resource's image variants. Queued by the "Regenerate images" admin
-     * action instead of run inline, one job per resource, when a remote adapter is
-     * active -- that keeps each regeneration, and any pull-back of a remote-only source,
-     * off the request thread. The `regenerated_image` hook fired from inside
+     * action and by a change of photo sizes, one job per resource, so the work stays off the
+     * request thread. The `regenerated_image` hook fired from inside
      * PhotoService::regenerateImages() queues the offload back to remote storage.
      *
      * @param Job $job

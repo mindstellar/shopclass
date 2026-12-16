@@ -6,6 +6,17 @@ Older releases are archived in [ChangelogHistory.txt](ChangelogHistory.txt).
 
 Shopclass 7.3 is in development.
 
+### New
+- **Sharper photos**: pages load the photo size that fits the screen, and photos are never enlarged. New sites start with 480x360, 960x720 and 1600x1200.
+- **Photo sizes from your theme**: Settings, Media shows the sizes the theme suggests, with a Use suggested sizes button; after a theme switch the bell tells you.
+
+### Changed
+- Regenerate images always runs in the background, and changing photo sizes rebuilds photos on its own.
+
+### For developers
+- Themes print photos with `osc_resource_image()` and `osc_resource_image_data()`, and suggest sizes with `osc_add_theme_support('image-sizes', ...)`. See [Listing photos](https://mindstellar.com/docs/developers/listing-photos/).
+- REST API: each photo has a `sizes` list.
+
 ## Shopclass 7.2.0.beta1
 
 **Shopclass 7.2 puts everything that waits for you in one place.** Needs your review gathers listings, comments, messages, reports, returns and role requests; shops gain guest checkout and returns; plugins can add user roles such as teacher; and the listing form is set up under Forms.

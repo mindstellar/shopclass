@@ -18,6 +18,8 @@ if (!defined('ABS_PATH')) {
 
 use mindstellar\admin\form\CoreSettings;
 use mindstellar\admin\form\MediaSettingsScreen;
+use mindstellar\image\ImageSizes;
+use mindstellar\listing\PhotoRebuild;
 
 /**
  * Class CAdminSettingsMedia
@@ -35,7 +37,7 @@ class CAdminSettingsMedia extends AdminSecBaseModel
 
     //Business Layer...
     /**
-     * Draws the media settings screen, saves its declared form, or regenerates every image.
+     * Draws the media settings screen, saves its declared form, uses the theme's suggested sizes, or queues every image to be rebuilt.
      *
      * @return void
      */
@@ -51,11 +53,13 @@ class CAdminSettingsMedia extends AdminSecBaseModel
                 // A bad watermark file is refused in validation with everything else, so
                 // nothing is written; a good one that cannot be moved is reported by the
                 // after_save, beside the values that did save.
+                $before = PhotoRebuild::settings();
                 $result = CoreSettings::attempt(MediaSettingsScreen::register());
                 if ($result['errors'] !== array()) {
                     $this->drawForm($result['values']);
                     break;
                 }
+                $this->flashRebuild(PhotoRebuild::afterSizeChange($before));
 
                 $lowered = MediaSettingsScreen::lowered();
                 if ($lowered !== null) {
@@ -78,57 +82,42 @@ class CAdminSettingsMedia extends AdminSecBaseModel
                 }
                 osc_csrf_check();
 
-                if (\mindstellar\storage\StorageManager::getInstance()->remote() === null) {
-                    // No remote storage configured: regenerate every resource inline, exactly as before.
-                    // One photo that cannot be opened, such as one over the pixel limit, is skipped.
-                    $skipped = 0;
-                    foreach (ItemResource::getInstance()->getAllResources() as $resource) {
-                        try {
-                            \mindstellar\listing\PhotoService::regenerateImages($resource);
-                        } catch (Throwable $e) {
-                            $skipped++;
-                        }
-                    }
-
-                    if ($skipped > 0) {
-                        osc_add_flash_warning_message(sprintf(_m('Re-generation complete. %d photos could not be opened and were left as they were.'), $skipped), 'admin');
-                    } else {
-                        osc_add_flash_ok_message(_m('Re-generation complete'), 'admin');
-                    }
-                } else {
-                    // A remote adapter is active: regenerating inline would mean one synchronous
-                    // download per resource, so page through resource ids (never loading full rows)
-                    // and queue a 'regenerate' job per resource for the storage worker to process.
-                    $remoteId = \mindstellar\storage\StorageManager::getInstance()->remote()->getId();
-                    $itemResourceManager = ItemResource::getInstance();
-                    $batchSize = 500;
-                    $offset    = 0;
-                    $count     = 0;
-                    do {
-                        $ids = $itemResourceManager->getResourceIdsBatch($offset, $batchSize);
-                        foreach ($ids as $id) {
-                            \mindstellar\storage\StorageJobs::enqueue(
-                                'regenerate',
-                                $remoteId,
-                                array('pk_i_id' => $id, 's_storage' => $remoteId)
-                            );
-                            $count++;
-                        }
-                        $offset += $batchSize;
-                    } while (count($ids) === $batchSize);
-
-                    osc_add_flash_ok_message(
-                        sprintf(
-                            _m('Queued %d images for background regeneration. They will process automatically via cron.'),
-                            $count
-                        ),
-                        'admin'
-                    );
+                $queued = PhotoRebuild::queueAll();
+                if ($queued === 0) {
+                    osc_add_flash_info_message(_m('There are no photos to rebuild.'), 'admin');
                 }
+                $this->flashRebuild($queued);
+
+                $this->redirectTo(osc_admin_base_url(true) . '?page=settings&action=media');
+                break;
+            case ('image_sizes_post'):
+                if ($this->refuseOnDemo(osc_admin_base_url(true) . '?page=settings&action=media')) {
+                    break;
+                }
+                osc_csrf_check();
+
+                $before = PhotoRebuild::settings();
+                ImageSizes::apply();
+                osc_add_flash_ok_message(_m('Photo sizes updated.'), 'admin');
+                $this->flashRebuild(PhotoRebuild::afterSizeChange($before));
 
                 $this->redirectTo(osc_admin_base_url(true) . '?page=settings&action=media');
                 break;
         }
+    }
+
+    /**
+     * Say how many photos were queued to be rebuilt, and that photos without a kept original cannot grow.
+     */
+    private function flashRebuild(int $queued): void
+    {
+        if ($queued < 1) {
+            return;
+        }
+        osc_add_flash_info_message(
+            sprintf(_m('%d photos will be rebuilt in the background. Photos uploaded without keeping the full size cannot get larger than they are now.'), $queued),
+            'admin'
+        );
     }
 
     /**

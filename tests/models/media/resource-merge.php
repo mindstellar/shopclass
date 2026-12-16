@@ -78,6 +78,7 @@ pin('every photo moved with its id, owner and code', array('1:' . $itemA . ':cod
 pin('ItemResource reads them in the old row shape', array(
     'pk_i_id' => '3', 'fk_i_item_id' => (string) $itemB, 's_name' => 'code3', 's_extension' => 'jpg',
     's_content_type' => 'image/jpeg', 's_path' => $root . 'item/', 's_storage' => 'local',
+    'i_width' => null, 'i_height' => null,
 ), ItemResource::getInstance()->findByPrimaryKey(3));
 pin('each photo still opens its own file', array('photo-1', 'photo-2', 'photo-3', 'photo-4-thumb'), array(
     $read(ItemResource::getInstance()->findByPrimaryKey(1)), $read(ItemResource::getInstance()->findByPrimaryKey(2)),

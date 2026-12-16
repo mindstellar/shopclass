@@ -142,7 +142,8 @@ final class Schema
                 'preview'   => ['type' => 'string'],
                 'normal'    => ['type' => 'string'],
                 'original'  => self::nullable('string', 'Only when the site keeps original images.'),
-            ], ['id', 'thumbnail', 'preview', 'normal', 'original']),
+                'sizes'     => self::photoSizes(),
+            ], ['id', 'thumbnail', 'preview', 'normal', 'original', 'sizes']),
             'CategoryRef'  => self::object([
                 'id'   => ['type' => 'integer'],
                 'slug' => self::nullable('string'),
@@ -387,6 +388,7 @@ final class Schema
                             'preview'   => ['type' => 'string'],
                             'normal'    => ['type' => 'string'],
                             'original'  => ['type' => ['string', 'null']],
+                            'sizes'     => self::photoSizes(),
                         ],
                         'required'    => ['id', 'thumbnail', 'preview', 'normal', 'original'],
                     ],
@@ -488,6 +490,7 @@ final class Schema
                 'preview'   => ['type' => 'string'],
                 'normal'    => ['type' => 'string'],
                 'original'  => self::nullable('string', 'Only when the site keeps original images.'),
+                'sizes'     => self::photoSizes(),
             ], ['id', 'thumbnail', 'preview', 'normal', 'original']), ['type' => ['object', 'null'], 'description' => 'With `include=cover`: the picture chosen for the category, else a photo of the newest live listing in the category or below it, both shaped as a listing\'s photo; null when there is neither.']),
             'ext'            => $ext->schemaFor('category'),
         ], ['id', 'parent_id', 'slug', 'name']);
@@ -997,6 +1000,25 @@ final class Schema
         return [
             'type'       => ['object', 'null'],
             'properties' => [$key => ['type' => [$type, 'null']], 'name' => ['type' => ['string', 'null']]],
+        ];
+    }
+
+    /**
+     * @return array<string,mixed>
+     */
+    private static function photoSizes(): array
+    {
+        return [
+            'type'        => 'array',
+            'description' => 'Every file of the photo, smallest first, with its real width and height. Build `srcset` from it. '
+                . 'The `thumbnail`, `preview`, `normal` and `original` fields stay for older clients. A size as wide as a larger one is listed once, as the larger; '
+                . 'the original is left out when the site does not keep originals or watermarks its photos. Empty until the photo\'s size is recorded (older photos until they are regenerated).',
+            'items'       => self::object([
+                'name'   => ['type' => 'string', 'description' => 'thumbnail, preview, normal or original today; more names may be added.'],
+                'url'    => ['type' => 'string'],
+                'width'  => ['type' => 'integer'],
+                'height' => ['type' => 'integer'],
+            ], ['name', 'url', 'width', 'height']),
         ];
     }
 

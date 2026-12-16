@@ -38,6 +38,9 @@ use mindstellar\comment\CommentStatus;
 use mindstellar\listing\ListingStatus;
 
 date_default_timezone_set('Europe/Berlin');
+foreach (['dimNormal' => '640x480', 'dimPreview' => '480x340', 'dimThumbnail' => '240x200'] as $name => $value) {
+    osc_set_preference($name, $value);
+}
 
 /** Plain-string links, so the output is predictable. */
 final class FakeLinks implements Links
@@ -153,7 +156,7 @@ pin('the location', ['code' => 'DE', 'name' => 'Germany'], $public['location']['
 pin('an empty city area is null, as an empty city is', null, $public['location']['city_area']);
 pin('a city area is {id, name}, as a city is', ['id' => 7, 'name' => 'Mitte'], $listings->one(['fk_i_city_area_id' => '7', 's_city_area' => 'Mitte'] + $item, $relations, $ctx($anonymous))['location']['city_area']);
 pin('coordinates are numbers', 52.521918, $public['location']['lat']);
-pin('photos carry each size', ['id' => 100, 'thumbnail' => 'https://site.test/oc-content/uploads/0/100_thumbnail.jpg', 'preview' => 'https://site.test/oc-content/uploads/0/100_preview.jpg', 'normal' => 'https://site.test/oc-content/uploads/0/100.jpg', 'original' => null], $public['photos'][0]);
+pin('photos carry each size', ['id' => 100, 'thumbnail' => 'https://site.test/oc-content/uploads/0/100_thumbnail.jpg', 'preview' => 'https://site.test/oc-content/uploads/0/100_preview.jpg', 'normal' => 'https://site.test/oc-content/uploads/0/100.jpg', 'original' => null, 'sizes' => []], $public['photos'][0]);
 pin('times are UTC', '2026-10-03T12:00:00Z', $public['published_at']);
 pin('no update yet is null', null, $public['updated_at']);
 check('the IP is never in the public view', !str_contains($json, '203.0.113.9') && !array_key_exists('ip', $public));

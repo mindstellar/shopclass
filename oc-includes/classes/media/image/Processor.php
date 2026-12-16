@@ -140,6 +140,23 @@ final class Processor
         return [(int) $m[1], (int) $m[2]];
     }
 
+    /**
+     * The size an image of $width x $height is scaled to inside the box, keeping its shape.
+     *
+     * @return array{0:int,1:int}
+     */
+    public static function fitSize(int $width, int $height, int $boxW, int $boxH, bool $upscale = true): array
+    {
+        if (($width / $height) >= ($boxW / $boxH)) {
+            $newW = $upscale ? $boxW : min($boxW, $width);
+
+            return [$newW, (int) ceil($height * ($newW / $width))];
+        }
+        $newH = $upscale ? $boxH : min($boxH, $height);
+
+        return [(int) ceil($width * ($newH / $height)), $newH];
+    }
+
     public function orient(Image $image): Image
     {
         return $this->engine->orient($image);
@@ -155,13 +172,7 @@ final class Processor
     {
         $forceAspect ??= (bool) osc_force_aspect_image();
 
-        if (($image->width / $image->height) >= ($width / $height)) {
-            $newW = $upscale ? $width : min($width, $image->width);
-            $newH = (int) ceil($image->height * ($newW / $image->width));
-        } else {
-            $newH = $upscale ? $height : min($height, $image->height);
-            $newW = (int) ceil($image->width * ($newH / $image->height));
-        }
+        [$newW, $newH] = self::fitSize($image->width, $image->height, $width, $height, $upscale);
         if ($forceAspect) {
             // Without upscaling the scaled size can be below the target, so size both sides.
             $width  = $newW;

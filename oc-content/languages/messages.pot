@@ -169,6 +169,12 @@ msgid_plural "%d new messages"
 msgstr[0] ""
 msgstr[1] ""
 
+#: oc-includes/osclass/classes/controller/admin/settings/CAdminSettingsMedia.php
+msgid ""
+"%d photos will be rebuilt in the background. Photos uploaded without keeping "
+"the full size cannot get larger than they are now."
+msgstr ""
+
 #: oc-includes/osclass/classes/controller/admin/CAdminPlugins.php
 msgid "%d plugin has been disabled"
 msgid_plural "%d plugins have been disabled"
@@ -2908,6 +2914,10 @@ msgstr ""
 msgid "Photo deleted"
 msgstr ""
 
+#: oc-includes/osclass/classes/controller/admin/settings/CAdminSettingsMedia.php
+msgid "Photo sizes updated."
+msgstr ""
+
 #: oc-includes/osclass/helpers/hUsers.php
 msgid "Photos"
 msgstr ""
@@ -3142,28 +3152,12 @@ msgstr ""
 msgid "Qty"
 msgstr ""
 
-#: oc-includes/osclass/classes/controller/admin/settings/CAdminSettingsMedia.php
-msgid ""
-"Queued %d images for background regeneration. They will process "
-"automatically via cron."
-msgstr ""
-
 #: oc-includes/osclass/classes/controller/admin/CAdminTools.php
 msgid "Queued again. It runs on the next cron tick."
 msgstr ""
 
 #: oc-includes/osclass/gui/item-comments-content.php
 msgid "Rated %d out of 5"
-msgstr ""
-
-#: oc-includes/osclass/classes/controller/admin/settings/CAdminSettingsMedia.php
-msgid "Re-generation complete"
-msgstr ""
-
-#: oc-includes/osclass/classes/controller/admin/settings/CAdminSettingsMedia.php
-msgid ""
-"Re-generation complete. %d photos could not be opened and were left as they "
-"were."
 msgstr ""
 
 #: oc-includes/osclass/classes/controller/admin/CAdminTools.php
@@ -4834,6 +4828,10 @@ msgstr ""
 
 #: oc-includes/osclass/gui/billing/buy-content.php
 msgid "There are no credit packages for sale right now."
+msgstr ""
+
+#: oc-includes/osclass/classes/controller/admin/settings/CAdminSettingsMedia.php
+msgid "There are no photos to rebuild."
 msgstr ""
 
 #: oc-includes/osclass/classes/controller/admin/CAdminAdmins.php

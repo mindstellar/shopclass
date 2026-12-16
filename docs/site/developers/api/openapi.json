@@ -57359,6 +57359,34 @@
                             "null"
                         ],
                         "description": "Only when the site keeps original images."
+                    },
+                    "sizes": {
+                        "type": "array",
+                        "description": "Every file of the photo, smallest first, with its real width and height. Build `srcset` from it. The `thumbnail`, `preview`, `normal` and `original` fields stay for older clients. A size as wide as a larger one is listed once, as the larger; the original is left out when the site does not keep originals or watermarks its photos. Empty until the photo's size is recorded (older photos until they are regenerated).",
+                        "items": {
+                            "type": "object",
+                            "properties": {
+                                "name": {
+                                    "type": "string",
+                                    "description": "thumbnail, preview, normal or original today; more names may be added."
+                                },
+                                "url": {
+                                    "type": "string"
+                                },
+                                "width": {
+                                    "type": "integer"
+                                },
+                                "height": {
+                                    "type": "integer"
+                                }
+                            },
+                            "required": [
+                                "name",
+                                "url",
+                                "width",
+                                "height"
+                            ]
+                        }
                     }
                 },
                 "required": [
@@ -57366,7 +57394,8 @@
                     "thumbnail",
                     "preview",
                     "normal",
-                    "original"
+                    "original",
+                    "sizes"
                 ]
             },
             "CategoryRef": {
@@ -57858,6 +57887,34 @@
                                                         "string",
                                                         "null"
                                                     ]
+                                                },
+                                                "sizes": {
+                                                    "type": "array",
+                                                    "description": "Every file of the photo, smallest first, with its real width and height. Build `srcset` from it. The `thumbnail`, `preview`, `normal` and `original` fields stay for older clients. A size as wide as a larger one is listed once, as the larger; the original is left out when the site does not keep originals or watermarks its photos. Empty until the photo's size is recorded (older photos until they are regenerated).",
+                                                    "items": {
+                                                        "type": "object",
+                                                        "properties": {
+                                                            "name": {
+                                                                "type": "string",
+                                                                "description": "thumbnail, preview, normal or original today; more names may be added."
+                                                            },
+                                                            "url": {
+                                                                "type": "string"
+                                                            },
+                                                            "width": {
+                                                                "type": "integer"
+                                                            },
+                                                            "height": {
+                                                                "type": "integer"
+                                                            }
+                                                        },
+                                                        "required": [
+                                                            "name",
+                                                            "url",
+                                                            "width",
+                                                            "height"
+                                                        ]
+                                                    }
                                                 }
                                             },
                                             "required": [
@@ -58320,6 +58377,34 @@
                                     "null"
                                 ],
                                 "description": "Only when the site keeps original images."
+                            },
+                            "sizes": {
+                                "type": "array",
+                                "description": "Every file of the photo, smallest first, with its real width and height. Build `srcset` from it. The `thumbnail`, `preview`, `normal` and `original` fields stay for older clients. A size as wide as a larger one is listed once, as the larger; the original is left out when the site does not keep originals or watermarks its photos. Empty until the photo's size is recorded (older photos until they are regenerated).",
+                                "items": {
+                                    "type": "object",
+                                    "properties": {
+                                        "name": {
+                                            "type": "string",
+                                            "description": "thumbnail, preview, normal or original today; more names may be added."
+                                        },
+                                        "url": {
+                                            "type": "string"
+                                        },
+                                        "width": {
+                                            "type": "integer"
+                                        },
+                                        "height": {
+                                            "type": "integer"
+                                        }
+                                    },
+                                    "required": [
+                                        "name",
+                                        "url",
+                                        "width",
+                                        "height"
+                                    ]
+                                }
                             }
                         },
                         "required": [

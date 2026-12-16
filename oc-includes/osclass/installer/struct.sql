@@ -403,6 +403,8 @@ CREATE TABLE /*TABLE_PREFIX*/t_resource (
     dt_created DATETIME NOT NULL,
     dt_updated DATETIME NULL,
     s_base_name VARCHAR(40) NULL,
+    i_width SMALLINT UNSIGNED NULL,
+    i_height SMALLINT UNSIGNED NULL,
 
         PRIMARY KEY (pk_i_id),
         INDEX idx_owner (s_owner_type, i_owner_id),

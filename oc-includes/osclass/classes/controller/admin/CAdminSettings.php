@@ -107,6 +107,7 @@ class CAdminSettings
             case ('media'):
             case ('media_post'):
             case ('images_post'):
+            case ('image_sizes_post'):
                 $do = new CAdminSettingsMedia();
                 break;
             case ('latestsearches'):

@@ -176,7 +176,7 @@ $listing = static fn (array $extra = array()): array => $extra + array(
 $trace = null;
 foreach (file(dirname(__DIR__, 2) . '/fixtures/hook-names.txt', FILE_IGNORE_NEW_LINES | FILE_SKIP_EMPTY_LINES) as $line) {
     $name = (string) substr($line, (int) strpos($line, ' ') + 1);
-    if (str_starts_with($name, 'api_') || str_starts_with($name, 'image_') || str_starts_with($name, 'mo_') || in_array($name, array('init', 'before_html', 'after_html', 'gettext', 'base_url', 'theme', 'translation_load_after'), true)) {
+    if (str_starts_with($name, 'api_') || str_starts_with($name, 'image_') || str_starts_with($name, 'mo_') || str_starts_with($name, 'resource_') || in_array($name, array('init', 'before_html', 'after_html', 'gettext', 'base_url', 'theme', 'translation_load_after'), true)) {
         continue;
     }
     osc_add_hook($name, static function (...$args) use (&$trace, $name) {

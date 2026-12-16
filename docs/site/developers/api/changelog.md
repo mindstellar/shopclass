@@ -75,6 +75,10 @@ None.
 
 ## Changes
 
+### v1: photo sizes
+
+- Every photo has `sizes`: each file with its `name`, `url`, `width` and `height`, smallest first. Build `srcset` from it. The original is listed only when the site keeps originals and sets no watermark. The list is empty until the photo's size is recorded; older photos get it when they are regenerated.
+
 ### v1: user roles
 
 Added to v1 on 2026-12-12.

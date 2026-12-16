@@ -63,11 +63,49 @@ osc_admin_page(array(
 osc_current_admin_theme_path('parts/header.php'); ?>
 <?php osc_admin_body_open(array('id' => 'general-settings')); ?>
         <?php osc_admin_settings_form($form['id'], $form); ?>
-        <?php osc_admin_action_section(array(
-    'title'   => __('Regenerate images'),
-    'intro'   => __('You can regenerate different image dimensions. If you have changed the dimension of thumbnails, '
-                    . 'preview or normal images, you might want to regenerate your images.'),
-    'actions' => array(
+        <?php
+        $media_suggested = \mindstellar\admin\form\MediaSettingsScreen::suggested();
+if ($media_suggested !== array()) {
+    $media_current = \mindstellar\image\ImageSizes::current();
+    $media_labels  = array('thumbnail' => __('Thumbnail size'), 'preview' => __('Preview size'), 'normal' => __('Normal size'));
+    $media_rows    = '';
+    foreach ($media_suggested as $media_name => $media_size) {
+        $media_rows .= '<li>' . osc_esc_html(sprintf(
+            __('%1$s: %2$s to %3$s'),
+            $media_labels[$media_name],
+            str_replace('x', ' × ', $media_current[$media_name] ?? ''),
+            str_replace('x', ' × ', $media_size)
+        )) . '</li>';
+    }
+    osc_admin_action_section(array(
+        'title'     => __('Sizes from your theme'),
+        'intro'     => __('Your theme looks sharpest with these sizes:'),
+        'body_html' => '<ul>' . $media_rows . '</ul>',
+        'actions'   => array(
+            array(
+                'label'   => __('Use suggested sizes'),
+                'variant' => 'dim',
+                'page'    => 'settings',
+                'action'  => 'image_sizes_post',
+                'help'    => __('Saves these sizes now and rebuilds your photos in the background. Unsaved changes in the form above are lost.'),
+            ),
+        ),
+    ));
+}
+$media_waiting = \mindstellar\listing\PhotoRebuild::waiting();
+$media_unsized = $media_waiting > 0 ? 0 : \mindstellar\listing\PhotoRebuild::unsized();
+$media_status  = '';
+if ($media_waiting > 0) {
+    $media_status = sprintf(__('%d photos are waiting to be rebuilt.'), $media_waiting);
+} elseif ($media_unsized > 0) {
+    $media_status = sprintf(__('%d photos show one size only until they are rebuilt.'), $media_unsized);
+}
+osc_admin_action_section(array(
+    'title'     => __('Regenerate images'),
+    'intro'     => __('Rebuild the sizes of photos you already have. It runs in the background, one photo at a time. '
+                    . 'Photos uploaded without keeping the full size cannot get larger than they are now.'),
+    'body_html' => $media_status === '' ? '' : '<p>' . osc_esc_html($media_status) . '</p>',
+    'actions'   => array(
         array(
             'label'   => __('Regenerate'),
             'variant' => 'dim',

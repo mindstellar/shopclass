@@ -458,6 +458,7 @@ final class OrderSerializer
         }
         $photo = $this->listings->photos(array($row))[0];
         unset($photo['original']);
+        $photo['sizes'] = array_values(array_filter($photo['sizes'], static fn (array $size): bool => $size['name'] !== 'original'));
 
         return $photo;
     }

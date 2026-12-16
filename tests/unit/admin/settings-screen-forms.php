@@ -1852,8 +1852,98 @@ $unlimited = shell_exec(escapeshellarg(PHP_BINARY) . ' -d upload_max_filesize=0 
     . escapeshellarg('require "' . ABS_PATH . 'oc-includes/vendor/autoload.php"; echo mindstellar\admin\form\MediaSettingsScreen::uploadLimitKb();'));
 pin('which is what every limit set to unlimited answers', (string)PHP_INT_MAX, trim((string)$unlimited));
 
+$admin->query('DELETE FROM ' . DB_TABLE_PREFIX . 't_resource');
+$admin->query('DELETE FROM ' . DB_TABLE_PREFIX . "t_job_queue WHERE s_type = 'storage.regenerate'");
+seed_resource($admin, 'item', 1);
+seed_resource($admin, 'item', 1);
 $run = drive('CAdminSettingsMedia', 'images_post');
 pin('regenerating is still the sibling action it was, CSRF and all', array('images_post'), $run['csrf']);
+$queued = (int)$admin->query('SELECT COUNT(*) FROM ' . DB_TABLE_PREFIX . "t_job_queue WHERE s_type = 'storage.regenerate'")->fetch_row()[0];
+pin('regenerating on a local site queues one job per photo', 2, $queued);
+pin('and runs nothing inline, so it says how many it queued', array('info:2 photos will be rebuilt in the background. Photos uploaded without keeping the full size cannot get larger than they are now.'), flashed($run));
+drive('CAdminSettingsMedia', 'images_post');
+$queued = (int)$admin->query('SELECT COUNT(*) FROM ' . DB_TABLE_PREFIX . "t_job_queue WHERE s_type = 'storage.regenerate'")->fetch_row()[0];
+pin('pressing it again queues no photo twice', 2, $queued);
+$admin->query('DELETE FROM ' . DB_TABLE_PREFIX . "t_job_queue WHERE s_type = 'storage.regenerate'");
+$admin->query('UPDATE ' . DB_TABLE_PREFIX . 't_resource SET i_width = 640, i_height = 480');
+$run = drive('CAdminSettingsMedia', 'media_post', array_merge($media, array('dimPreview' => '500x340')));
+$queued = (int)$admin->query('SELECT COUNT(*) FROM ' . DB_TABLE_PREFIX . "t_job_queue WHERE s_type = 'storage.regenerate'")->fetch_row()[0];
+pin('saving other sizes queues every photo to be rebuilt', 2, $queued);
+$unsized = (int)$admin->query('SELECT COUNT(*) FROM ' . DB_TABLE_PREFIX . 't_resource WHERE i_width IS NULL')->fetch_row()[0];
+pin('and forgets each recorded size until its rebuild, so srcset claims no file that is not there yet', 2, $unsized);
+check('and says so', in_array('info:2 photos will be rebuilt in the background. Photos uploaded without keeping the full size cannot get larger than they are now.', flashed($run), true), implode(' | ', flashed($run)));
+$admin->query('DELETE FROM ' . DB_TABLE_PREFIX . "t_job_queue WHERE s_type = 'storage.regenerate'");
+$admin->query('UPDATE ' . DB_TABLE_PREFIX . 't_resource SET i_width = 640, i_height = 480');
+$run = drive('CAdminSettingsMedia', 'media_post', $media);
+$admin->query('DELETE FROM ' . DB_TABLE_PREFIX . "t_job_queue WHERE s_type = 'storage.regenerate'");
+$admin->query('UPDATE ' . DB_TABLE_PREFIX . 't_resource SET i_width = 640, i_height = 480');
+$run = drive('CAdminSettingsMedia', 'media_post', $media);
+$queued = (int)$admin->query('SELECT COUNT(*) FROM ' . DB_TABLE_PREFIX . "t_job_queue WHERE s_type = 'storage.regenerate'")->fetch_row()[0];
+pin('saving the same sizes queues nothing', 0, $queued);
+$admin->query('DELETE FROM ' . DB_TABLE_PREFIX . 't_resource');
+$admin->query('DELETE FROM ' . DB_TABLE_PREFIX . "t_job_queue WHERE s_type = 'storage.regenerate'");
+$run = drive('CAdminSettingsMedia', 'images_post');
+pin('with no photos it says there is nothing to rebuild', array('info:There are no photos to rebuild.'), flashed($run));
+
+harness_section('media, the sizes the theme suggests');
+
+// The screen reads the theme's suggestion when it is declared, once per request; start each draw afresh.
+$fresh = static function (): void {
+    $entries = new ReflectionProperty(\mindstellar\base\Registry::class, 'entries');
+    $pages   = $entries->getValue(\mindstellar\settings\SettingsPageRegistry::getInstance());
+    unset($pages[MediaSettingsScreen::PAGE_ID]);
+    $entries->setValue(\mindstellar\settings\SettingsPageRegistry::getInstance(), $pages);
+};
+
+$themeSupports = \mindstellar\theme\ThemeSupports::getInstance();
+$themeSupports->reset();
+$themeSupports->add('image-sizes', array('thumbnail' => '240x200', 'preview' => '960x720', 'normal' => '1600x1200'));
+osc_set_preference('dimThumbnail', '240x200');
+osc_set_preference('dimPreview', '480x340');
+osc_set_preference('dimNormal', '640x480');
+osc_set_preference(\mindstellar\image\ImageSizes::NOTE, '1');
+$fresh();
+$run = drive('CAdminSettingsMedia', 'media');
+check('a size the theme suggests differently says so', strpos($run['drawn'], 'Your theme suggests 960 × 720') !== false);
+check('for each size that differs', strpos($run['drawn'], 'Your theme suggests 1600 × 1200') !== false);
+check('and not for one that already matches', substr_count($run['drawn'], 'Your theme suggests') === 2);
+check('the button to use them is shown', strpos($run['drawn'], 'value="image_sizes_post"') !== false);
+check('with each size that changes, old to new', strpos($run['drawn'], 'Preview size: 480 × 340 to 960 × 720') !== false);
+
+$photo = seed_resource($admin, 'item', 1, array('i_width' => 640, 'i_height' => 480));
+
+$run = drive('CAdminSettingsMedia', 'image_sizes_post');
+pin('using the suggested sizes is CSRF-checked', array('image_sizes_post'), $run['csrf']);
+pin('it writes the preview size', array('960x720', 'STRING'), pref($admin, 'dimPreview'));
+pin('and the normal size', array('1600x1200', 'STRING'), pref($admin, 'dimNormal'));
+pin('it clears the theme-switch note', '', (string)osc_get_preference(\mindstellar\image\ImageSizes::NOTE));
+pin(
+    'and rebuilds the photos in the background',
+    array('ok:Photo sizes updated.', 'info:1 photos will be rebuilt in the background. Photos uploaded without keeping the full size cannot get larger than they are now.'),
+    flashed($run)
+);
+pin('which show one file until then', array(null, null), array_values($admin->query('SELECT i_width, i_height FROM ' . DB_TABLE_PREFIX . 't_resource WHERE pk_i_id = ' . $photo)->fetch_assoc()));
+$admin->query('DELETE FROM ' . DB_TABLE_PREFIX . 't_resource');
+$admin->query('DELETE FROM ' . DB_TABLE_PREFIX . "t_job_queue WHERE s_type = 'storage.regenerate'");
+pin('and goes back to the screen', array('http://localhost/oc-admin/index.php?page=settings&action=media'), $run['redirects']);
+
+$fresh();
+$run = drive('CAdminSettingsMedia', 'media');
+check('once the sizes match, no suggestion is shown', strpos($run['drawn'], 'Your theme suggests') === false);
+check('and no button', strpos($run['drawn'], 'value="image_sizes_post"') === false);
+
+osc_set_preference(\mindstellar\image\ImageSizes::NOTE, '1');
+$fresh();
+drive('CAdminSettingsMedia', 'media_post', $media);
+pin('saving other sizes than the suggestion keeps the note', '1', (string)osc_get_preference(\mindstellar\image\ImageSizes::NOTE));
+drive('CAdminSettingsMedia', 'media_post', array_merge($media, array('dimPreview' => '960x720', 'dimNormal' => '1600x1200')));
+pin('saving the suggested sizes clears it', '', (string)osc_get_preference(\mindstellar\image\ImageSizes::NOTE));
+
+$themeSupports->reset();
+$fresh();
+$run = drive('CAdminSettingsMedia', 'media');
+check('a theme that suggests nothing shows nothing', strpos($run['drawn'], 'Your theme suggests') === false);
+$fresh();
 
 harness_section('storage, and the connection it keeps');
 

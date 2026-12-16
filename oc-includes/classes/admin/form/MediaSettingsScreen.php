@@ -14,6 +14,7 @@ namespace mindstellar\admin\form;
 use mindstellar\admin\ui\FormSpec;
 use mindstellar\base\SettingsScreen;
 use mindstellar\image\Formats;
+use mindstellar\image\ImageSizes;
 use mindstellar\image\ImagickEngine;
 use mindstellar\image\Processor;
 use mindstellar\image\WatermarkText;
@@ -80,6 +81,7 @@ final class MediaSettingsScreen extends SettingsScreen
             })
             ->onAfterSave(static function (array $values) {
                 self::applyWatermark($values);
+                ImageSizes::clearNoteIfAdopted();
             })
             ->group(__('Image sizes'))
             ->custom('sizes_intro', static function () {
@@ -89,9 +91,9 @@ final class MediaSettingsScreen extends SettingsScreen
             })
                 ->set('row', false);
 
-        self::dimension($form, 'dimThumbnail', __('Thumbnail size'));
-        self::dimension($form, 'dimPreview', __('Preview size'));
-        self::dimension($form, 'dimNormal', __('Normal size'));
+        self::dimension($form, 'dimThumbnail', __('Thumbnail size'), 'thumbnail');
+        self::dimension($form, 'dimPreview', __('Preview size'), 'preview');
+        self::dimension($form, 'dimNormal', __('Normal size'), 'normal');
 
         $form
             ->checkbox('keep_original_image', __('Keep the photo at its full size.'), __('Uses more disk space. Camera metadata is dropped.'))
@@ -358,12 +360,13 @@ final class MediaSettingsScreen extends SettingsScreen
      * @param FormSpec $form
      * @param string   $name
      * @param string   $label
+     * @param string   $size   thumbnail, preview or normal: the size a theme may suggest for it
      *
      * @return void
      */
-    private static function dimension(FormSpec $form, string $name, string $label): void
+    private static function dimension(FormSpec $form, string $name, string $label, string $size): void
     {
-        $form->text($name, $label)
+        $field = $form->text($name, $label)
             ->width('num')
             ->required()
             ->set('attrs', array('pattern' => '[1-9][0-9]*[xX][1-9][0-9]*'))
@@ -371,6 +374,21 @@ final class MediaSettingsScreen extends SettingsScreen
             ->sanitize(static function ($value) {
                 return strtolower(trim(\mindstellar\utility\Sanitize::stripTags((string)$value)));
             });
+
+        $suggested = self::suggested()[$size] ?? null;
+        if ($suggested !== null) {
+            $field->set('help_html', osc_esc_html(sprintf(__('Your theme suggests %s'), str_replace('x', ' × ', $suggested))));
+        }
+    }
+
+    /**
+     * The sizes the active theme suggests that the site does not use yet.
+     *
+     * @return array<string,string> thumbnail|preview|normal => 'WxH'
+     */
+    public static function suggested(): array
+    {
+        return ImageSizes::differing();
     }
 
     /**

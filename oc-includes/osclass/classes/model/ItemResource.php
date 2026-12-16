@@ -16,7 +16,8 @@ use mindstellar\database\Db;
 
 /**
  * Listing photos: the `item` rows of t_resource, read and written in the old t_item_resource
- * row shape (pk_i_id, fk_i_item_id, s_name, s_extension, s_content_type, s_path, s_storage).
+ * row shape (pk_i_id, fk_i_item_id, s_name, s_extension, s_content_type, s_path, s_storage), with
+ * the photo's own i_width and i_height (null until it is uploaded or regenerated).
  *
  * @package    Shopclass
  * @subpackage Model
@@ -29,10 +30,10 @@ class ItemResource
     public const OWNER = \mindstellar\model\Resource::OWNER_ITEM;
 
     /** The old column names, in the order rows come back. */
-    private const FIELDS = array('pk_i_id', 'fk_i_item_id', 's_name', 's_extension', 's_content_type', 's_path', 's_storage');
+    private const FIELDS = array('pk_i_id', 'fk_i_item_id', 's_name', 's_extension', 's_content_type', 's_path', 's_storage', 'i_width', 'i_height');
 
     /** The old columns as t_resource holds them. */
-    private const SELECT = 'pk_i_id, i_owner_id AS fk_i_item_id, s_name, s_extension, s_content_type, s_path, s_storage';
+    private const SELECT = 'pk_i_id, i_owner_id AS fk_i_item_id, s_name, s_extension, s_content_type, s_path, s_storage, i_width, i_height';
 
     /** @var array<int,array<int,array<string,string|null>>> photo lists read by primeResourcesCache() for this request */
     private array $primed = array();
@@ -305,6 +306,40 @@ class ItemResource
         }
 
         return $this->select($sql, $params);
+    }
+
+    /**
+     * Forget every photo's recorded width and height, so none claims a size until it is rebuilt.
+     *
+     * @return int rows changed
+     */
+    public function forgetSizes(): int
+    {
+        try {
+            $changed = Db::table($this->getTableName())
+                ->where('s_owner_type', self::OWNER)
+                ->whereNotNull('i_width')
+                ->update(array('i_width' => null, 'i_height' => null));
+        } catch (\mindstellar\database\DbException $e) {
+            return 0;
+        }
+        if ($changed > 0) {
+            osc_cache_flush();
+        }
+
+        return $changed;
+    }
+
+    /**
+     * Photos whose width and height are not recorded yet.
+     */
+    public function countUnsized(): int
+    {
+        try {
+            return Db::table($this->getTableName())->where('s_owner_type', self::OWNER)->whereNull('i_width')->count();
+        } catch (\mindstellar\database\DbException $e) {
+            return 0;
+        }
     }
 
     /**

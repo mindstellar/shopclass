@@ -1372,6 +1372,115 @@ function osc_resource_original_url()
 }
 
 /**
+ * The sizes and URLs of a listing photo, for a gallery or lightbox script: src, srcset, width and
+ * height of src, full (the largest file) and alt. Empty when there is no photo.
+ *
+ * $args: photo (a t_resource row or a REST Photo; default the current photo of the
+ * osc_has_item_resources() loop), src (thumbnail, preview, normal or original; default preview), alt.
+ * A photo whose size is not recorded yet has an empty srcset and a width and height of 0.
+ * The values are raw: print them with osc_esc_html(), or json_encode() them with JSON_HEX_TAG and set them as text or attributes, never innerHTML.
+ *
+ * @param array<string,mixed> $args
+ *
+ * @return array{src:string,srcset:string,width:int,height:int,full:string,alt:string}|array{}
+ */
+function osc_resource_image_data(array $args = array()): array
+{
+    $photo = $args['photo'] ?? osc_resource();
+    if (!is_array($photo) || $photo === array()) {
+        return array();
+    }
+    $want = is_string($args['src'] ?? null) ? $args['src'] : 'preview';
+    $alt  = (string) ($args['alt'] ?? osc_resource_alt());
+
+    // A photo whose size is not recorded yet shows one file, the one asked for or normal for the original.
+    $one  = in_array($want, array('thumbnail', 'preview'), true) ? $want : 'normal';
+    $only = static fn (string $src, string $full): array => array('src' => $src, 'srcset' => '', 'width' => 0, 'height' => 0, 'full' => $full, 'alt' => $alt);
+    if (isset($photo['s_extension'])) {
+        $sizes = \mindstellar\listing\PhotoSizes::candidates($photo);
+        if ($sizes === array()) {
+            return $only(osc_get_resource_url($photo, \mindstellar\listing\PhotoSizes::variant($one)), osc_get_resource_url($photo, ''));
+        }
+    } elseif (is_array($photo['sizes'] ?? null)) {
+        $sizes = \mindstellar\listing\PhotoSizes::fromRest($photo);
+        if ($sizes === array() && is_string($photo['normal'] ?? null) && $photo['normal'] !== '') {
+            return $only(is_string($photo[$one] ?? null) && $photo[$one] !== '' ? $photo[$one] : $photo['normal'], $photo['normal']);
+        }
+    } else {
+        return array();
+    }
+    if ($sizes === array()) {
+        return array();
+    }
+
+    $src    = \mindstellar\listing\PhotoSizes::pick($sizes, $want);
+    $srcset = array();
+    foreach ($sizes as $size) {
+        $srcset[] = str_replace(' ', '%20', $size['url']) . ' ' . $size['width'] . 'w';
+    }
+
+    return array(
+        'src'    => $src['url'],
+        'srcset' => implode(', ', $srcset),
+        'width'  => $src['width'],
+        'height' => $src['height'],
+        'full'   => end($sizes)['url'],
+        'alt'    => $alt,
+    );
+}
+
+/**
+ * The HTML of an <img> of a listing photo with every size it has in srcset, and the width and height
+ * of src so the page does not jump; it returns the tag and prints nothing. Empty when there is no photo.
+ *
+ * $args: those of osc_resource_image_data(), plus sizes (the slot width hint; default 100vw), class,
+ * loading (lazy or eager; default lazy), fetchpriority (high, low or auto) and attrs (extra
+ * attributes, names of a-z, 0-9 and -; true prints the name alone).
+ *
+ *     osc_resource_image(['sizes' => '(min-width: 1100px) 770px, 100vw', 'loading' => 'eager']);
+ *
+ * @param array<string,mixed> $args
+ */
+function osc_resource_image(array $args = array()): string
+{
+    $data = osc_resource_image_data($args);
+    if ($data === array()) {
+        return '';
+    }
+
+    $sized = $data['srcset'] !== '';
+    $attrs = array(
+        'src'           => $data['src'],
+        'srcset'        => $sized ? $data['srcset'] : null,
+        'sizes'         => $sized ? (string) ($args['sizes'] ?? '100vw') : null,
+        'width'         => $data['width'] > 0 ? (string) $data['width'] : null,
+        'height'        => $data['height'] > 0 ? (string) $data['height'] : null,
+        'alt'           => $data['alt'],
+        'loading'       => ($args['loading'] ?? '') === 'eager' ? 'eager' : 'lazy',
+        'decoding'      => 'async',
+        'fetchpriority' => in_array($args['fetchpriority'] ?? '', array('high', 'low', 'auto'), true) ? $args['fetchpriority'] : null,
+        'class'         => isset($args['class']) && $args['class'] !== '' ? (string) $args['class'] : null,
+    );
+    foreach ((array) ($args['attrs'] ?? array()) as $name => $value) {
+        $name = (string) $name;
+        if (preg_match('/^[a-z0-9-]+$/', $name) && !str_starts_with($name, 'on') && !array_key_exists($name, $attrs)) {
+            $attrs[$name] = $value === true ? true : (is_scalar($value) && $value !== false ? (string) $value : null);
+        }
+    }
+
+    $html = '<img';
+    foreach ($attrs as $name => $value) {
+        if ($value === true) {
+            $html .= ' ' . $name;
+        } elseif ($value !== null) {
+            $html .= ' ' . $name . '="' . osc_esc_html($value) . '"';
+        }
+    }
+
+    return $html . '>';
+}
+
+/**
  * Set the internal pointer of array resources to its first element, and return it.
  *
  * @return mixed The first resource, or array() when there is none

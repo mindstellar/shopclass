@@ -206,6 +206,98 @@ final class ThemeFunctions
     }
 
     /**
+     * The array $path passes as a literal to osc_add_theme_support($feature, [...]); the last one
+     * wins. Only string keys with string or whole-number values count. Null when the file has none,
+     * or works any part of it out at run time.
+     *
+     * @return array<string,string|int>|null
+     */
+    public static function arraySupport(string $path, string $feature): ?array
+    {
+        if (!is_file($path) || !is_readable($path)) {
+            return null;
+        }
+        $source = file_get_contents($path);
+        if ($source === false) {
+            return null;
+        }
+        $skip   = array(T_WHITESPACE, T_COMMENT, T_DOC_COMMENT);
+        $tokens = array_values(array_filter(@token_get_all($source), static function ($t) use ($skip) {
+            return !is_array($t) || !in_array($t[0], $skip, true);
+        }));
+        $found = null;
+        $count = count($tokens);
+        for ($i = 0; $i + 4 < $count; $i++) {
+            $t = $tokens[$i];
+            if (!is_array($t) || strtolower(ltrim($t[1], '\\')) !== 'osc_add_theme_support') {
+                continue;
+            }
+            $name = $tokens[$i + 2];
+            if ($tokens[$i + 1] !== '(' || !is_array($name) || $name[0] !== T_CONSTANT_ENCAPSED_STRING
+                || self::unquote($name[1]) !== $feature || $tokens[$i + 3] !== ','
+            ) {
+                continue;
+            }
+            $read = self::literalArray($tokens, $i + 4);
+            if ($read !== null) {
+                $found = $read;
+            }
+        }
+
+        return $found;
+    }
+
+    /**
+     * A `[...]` or `array(...)` literal of 'key' => 'value' pairs starting at $at and closing the call.
+     *
+     * @param list<mixed> $tokens without whitespace or comments
+     *
+     * @return array<string,string|int>|null
+     */
+    private static function literalArray(array $tokens, int $at): ?array
+    {
+        $open = $tokens[$at] ?? null;
+        if ($open === '[') {
+            $close = ']';
+            $i     = $at + 1;
+        } elseif (is_array($open) && $open[0] === T_ARRAY && ($tokens[$at + 1] ?? null) === '(') {
+            $close = ')';
+            $i     = $at + 2;
+        } else {
+            return null;
+        }
+        $values = array();
+        $count  = count($tokens);
+        while ($i < $count && $tokens[$i] !== $close) {
+            $key   = $tokens[$i];
+            $value = $tokens[$i + 2] ?? null;
+            if (!is_array($key) || $key[0] !== T_CONSTANT_ENCAPSED_STRING
+                || !is_array($tokens[$i + 1] ?? null) || $tokens[$i + 1][0] !== T_DOUBLE_ARROW
+                || !is_array($value) || !in_array($value[0], array(T_CONSTANT_ENCAPSED_STRING, T_LNUMBER), true)
+            ) {
+                return null;
+            }
+            $values[self::unquote($key[1])] = $value[0] === T_LNUMBER ? (int) $value[1] : self::unquote($value[1]);
+            $i += 3;
+            if (($tokens[$i] ?? null) === ',') {
+                $i++;
+            } elseif (($tokens[$i] ?? null) !== $close) {
+                return null;
+            }
+        }
+
+        return ($tokens[$i + 1] ?? null) === ')' ? $values : null;
+    }
+
+    /**
+     * A quoted string token without its quotes. Sizes and feature names hold no escapes.
+     */
+    private static function unquote(string $literal): string
+    {
+        return substr($literal, 1, -1);
+    }
+
+    /**
      * The function names that would make a fatal if $childPath and $parentPath both ran.
      *
      * Only a name the parent declares **unguarded** is reported: a guarded one is the

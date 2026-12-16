@@ -37,7 +37,7 @@ final class PhotoService
     /** @var string[] what went wrong with a photo, for the form to show */
     private array $notices = array();
 
-    /** @var array<string,array{extension:string,mime:string,files:array<string,string>}> prepare()'s photos, by temp name */
+    /** @var array<string,array{extension:string,mime:string,files:array<string,string>,width:int,height:int}> prepare()'s photos, by temp name */
     private array $prepared = array();
 
     /**
@@ -189,7 +189,9 @@ final class PhotoService
                                 's_path'         => $s_path,
                                 's_name'         => osc_genRandomPassword(),
                                 's_extension'    => $extension,
-                                's_content_type' => $photo['mime']
+                                's_content_type' => $photo['mime'],
+                                'i_width'        => self::dimension($photo['width']),
+                                'i_height'       => self::dimension($photo['height']),
                             ),
                             array(
                                 'pk_i_id'      => $resourceId,
@@ -254,9 +256,10 @@ final class PhotoService
     }
 
     /**
-     * Write a photo's variants next to its temp file, by the suffix each gets in the uploads folder.
+     * Write a photo's variants next to its temp file, by the suffix each gets in the uploads folder,
+     * with the upright upload's own width and height. No size is larger than the upload.
      *
-     * @return array{extension:string,mime:string,files:array<string,string>}
+     * @return array{extension:string,mime:string,files:array<string,string>,width:int,height:int}
      */
     private static function process(string $tmpName): array
     {
@@ -267,8 +270,10 @@ final class PhotoService
         $files     = array('' => $tmpName . '_normal', '_preview' => $tmpName . '_preview', '_thumbnail' => $tmpName . '_thumbnail');
 
         [$width, $height] = Processor::parseSize(osc_normal_dimensions());
-        $img = $processor->resizeTo($processor->orient($image), $width, $height);
-        ResourceUploader::writeSizes($img, osc_normal_dimensions(), $files[''], self::smallerSizes($files), $extension, true, false, [$files['_thumbnail']]);
+        $upright = $processor->orient($image);
+        $real    = array('width' => $upright->width, 'height' => $upright->height);
+        $img     = $processor->resizeTo($upright, $width, $height, null, false);
+        ResourceUploader::writeSizes($img, osc_normal_dimensions(), $files[''], self::smallerSizes($files), $extension, true, false, [$files['_thumbnail']], false);
         if (osc_keep_original_image()) {
             ResourceUploader::saveOriginal($tmpName, $tmpName . '_original', $extension);
             if (is_file($tmpName . '_original')) {
@@ -276,7 +281,15 @@ final class PhotoService
             }
         }
 
-        return array('extension' => $extension, 'mime' => $mime, 'files' => $files);
+        return array('extension' => $extension, 'mime' => $mime, 'files' => $files) + $real;
+    }
+
+    /**
+     * A width or height as t_resource keeps it: null when it does not fit the column.
+     */
+    private static function dimension(int $pixels): ?int
+    {
+        return $pixels > 0 && $pixels <= 65535 ? $pixels : null;
     }
 
     /**
@@ -574,12 +587,11 @@ final class PhotoService
     /**
      * Regenerate the normal/preview/thumbnail variants of a single resource
      * from its best available local source (preferring the original, then
-     * the current normal, then the preview). No-op when none of those exist
-     * locally or the resource isn't an image.
+     * the current normal, then the preview), and record that source's size as
+     * the photo's own. No size is larger than the source. No-op when none of
+     * those exist locally or the resource isn't an image.
      *
-     * Used by the "Regenerate images" admin action, run inline for every
-     * resource on local installs and via the storage queue 'regenerate' job,
-     * one resource at a time, on installs backed by a remote adapter.
+     * Run by the storage queue's 'regenerate' job, one resource at a time.
      *
      * @param array $resource
      *
@@ -621,8 +633,14 @@ final class PhotoService
         // Without the original, the source already carries the mark, and so does every size cut
         // from it, the thumbnail included; nothing is stamped twice.
         $processor = Processor::site();
-        $normal    = $processor->resizeTo($processor->open($image_tmp), $width, $height);
-        ResourceUploader::writeSizes($normal, osc_normal_dimensions(), $files[''], self::smallerSizes($files), null, $use_original, false, [$files['_thumbnail']]);
+        $source    = $processor->open($image_tmp);
+        $real      = array('i_width' => self::dimension($source->width), 'i_height' => self::dimension($source->height));
+        $normal    = $processor->resizeTo($source, $width, $height, null, false);
+        ResourceUploader::writeSizes($normal, osc_normal_dimensions(), $files[''], self::smallerSizes($files), null, $use_original, false, [$files['_thumbnail']], false);
+        if ((int) ($resource['i_width'] ?? 0) !== (int) $real['i_width'] || (int) ($resource['i_height'] ?? 0) !== (int) $real['i_height']) {
+            \ItemResource::getInstance()->update($real, array('pk_i_id' => $resource['pk_i_id']));
+            osc_invalidate_item_cache((int) $resource['fk_i_item_id']);
+        }
 
         osc_run_hook(
             'regenerated_image',

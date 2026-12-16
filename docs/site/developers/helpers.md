@@ -23,7 +23,7 @@ New core code calls the services and models under `mindstellar\` instead; see
 
 <!-- generated:helpers -->
 
-Core defines 1327 helpers, 29 of them deprecated. Generated from the source; do not edit by hand.
+Core defines 1329 helpers, 29 of them deprecated. Generated from the source; do not edit by hand.
 
 ### alerts (1)
 
@@ -568,7 +568,7 @@ Core defines 1327 helpers, 29 of them deprecated. Generated from the source; do 
 | `osc_send_response_cache_headers()` | Emit the Cache-Control header for a front-end response, once, after the page has been built. |
 | `osc_server_timing_value(float $start, float $now)` | The Server-Timing value for a page built between $start and $now, in milliseconds. |
 
-### hItems (128)
+### hItems (130)
 
 `oc-includes/osclass/helpers/hItems.php`
 
@@ -689,6 +689,8 @@ Core defines 1327 helpers, 29 of them deprecated. Generated from the source; do 
 | `osc_resource_extension()` | Gets extension of current resource |
 | `osc_resource_field($field, $locale = '')` | Gets a specific field from current resource |
 | `osc_resource_id()` | Gets id of current resource |
+| `osc_resource_image(array $args = array())` | The HTML of an &lt;img&gt; of a listing photo with every size it has in srcset, and the width and height of src so the page does not jump; it returns the tag and prints nothing. Empty when there is no photo. |
+| `osc_resource_image_data(array $args = array())` | The sizes and URLs of a listing photo, for a gallery or lightbox script: src, srcset, width and height of src, full (the largest file) and alt. Empty when there is no photo. |
 | `osc_resource_name()` | Gets name of current resource |
 | `osc_resource_original_url()` | Gets original resource url of current resource |
 | `osc_resource_owner_title($resource)` | A human title for whatever a resource belongs to, used to build a friendly download name: the listing title for an item image, the page title for a page image, the display name for a user avatar. Empty string when the owner has no title, or the resource is ownerless. |

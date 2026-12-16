@@ -166,7 +166,7 @@ pin('getInstance returns the shared instance', true, ItemResource::getInstance()
 pin('newInstance returns it too', true, ItemResource::newInstance() === $model);
 pin(
     'field list is the old row shape',
-    array('pk_i_id', 'fk_i_item_id', 's_name', 's_extension', 's_content_type', 's_path', 's_storage'),
+    array('pk_i_id', 'fk_i_item_id', 's_name', 's_extension', 's_content_type', 's_path', 's_storage', 'i_width', 'i_height'),
     $model->getFields()
 );
 pin('getTableItemName is unchanged', DB_TABLE_PREFIX . 't_item', $model->getTableItemName());
@@ -233,10 +233,12 @@ pin(
         'cacheKey',
         'columns',
         'countResources',
+        'countUnsized',
         'deleteResourcesIds',
         'existResource',
         'findByPrimaryKey',
         'forget',
+        'forgetSizes',
         'getAllResources',
         'getAllResourcesFromItem',
         'getFields',
@@ -321,8 +323,8 @@ harness_section('ItemResource::getAllResources');
 $all = $model->getAllResources();
 pin('returns every resource row', 3, count($all));
 pin(
-    'the row carries the seven schema columns plus the joined dt_pub_date, in that order',
-    array('pk_i_id', 'fk_i_item_id', 's_name', 's_extension', 's_content_type', 's_path', 's_storage', 'dt_pub_date'),
+    'the row carries the nine schema columns plus the joined dt_pub_date, in that order',
+    array('pk_i_id', 'fk_i_item_id', 's_name', 's_extension', 's_content_type', 's_path', 's_storage', 'i_width', 'i_height', 'dt_pub_date'),
     array_keys($all[0])
 );
 check('every value in every row is a string or null (C4)', all_rows_string($all), describe($all));
@@ -346,8 +348,8 @@ $flush();
 $fromItem = $model->getAllResourcesFromItem($itemA);
 pin('returns only that item\'s resources', 2, count($fromItem));
 pin(
-    'the row carries exactly the seven schema columns — no dt_pub_date, this one does not join',
-    array('pk_i_id', 'fk_i_item_id', 's_name', 's_extension', 's_content_type', 's_path', 's_storage'),
+    'the row carries exactly the nine schema columns — no dt_pub_date, this one does not join',
+    array('pk_i_id', 'fk_i_item_id', 's_name', 's_extension', 's_content_type', 's_path', 's_storage', 'i_width', 'i_height'),
     array_keys($fromItem[0])
 );
 check('every value in every row is a string or null (C4)', all_rows_string($fromItem), describe($fromItem));
@@ -498,8 +500,8 @@ harness_section('ItemResource::getResource');
 
 $one = $model->getResource($itemA);
 pin(
-    'a match returns one row with exactly the seven schema columns',
-    array('pk_i_id', 'fk_i_item_id', 's_name', 's_extension', 's_content_type', 's_path', 's_storage'),
+    'a match returns one row with exactly the nine schema columns',
+    array('pk_i_id', 'fk_i_item_id', 's_name', 's_extension', 's_content_type', 's_path', 's_storage', 'i_width', 'i_height'),
     array_keys($one)
 );
 pin('it is the lowest-numbered resource of that item', (string)$rA1, $one['pk_i_id']);
@@ -573,8 +575,8 @@ harness_section('ItemResource::getResources — column set and filtering');
 $listed = $model->getResources($itemA);
 pin('an item id filters to that item', 2, count($listed));
 pin(
-    'the row carries the seven schema columns plus the joined dt_pub_date',
-    array('pk_i_id', 'fk_i_item_id', 's_name', 's_extension', 's_content_type', 's_path', 's_storage', 'dt_pub_date'),
+    'the row carries the nine schema columns plus the joined dt_pub_date',
+    array('pk_i_id', 'fk_i_item_id', 's_name', 's_extension', 's_content_type', 's_path', 's_storage', 'i_width', 'i_height', 'dt_pub_date'),
     array_keys($listed[0])
 );
 check('every value in every row is a string or null (C4)', all_rows_string($listed), describe($listed));
@@ -681,8 +683,8 @@ harness_section('ItemResource::getResourcesBatchByStorage');
 $local = $model->getResourcesBatchByStorage('local', 0, 100);
 pin('it filters on s_storage', 2, count($local));
 pin(
-    'the row carries exactly the seven schema columns — this one does not join',
-    array('pk_i_id', 'fk_i_item_id', 's_name', 's_extension', 's_content_type', 's_path', 's_storage'),
+    'the row carries exactly the nine schema columns — this one does not join',
+    array('pk_i_id', 'fk_i_item_id', 's_name', 's_extension', 's_content_type', 's_path', 's_storage', 'i_width', 'i_height'),
     array_keys($local[0])
 );
 check('every value in every row is a string or null (C4)', all_rows_string($local), describe($local));
@@ -747,6 +749,7 @@ pin('findByPrimaryKey returns false for one', false, $model->findByPrimaryKey($f
 pin('findByPrimaryKey of a photo returns the old row shape', array(
     'pk_i_id' => (string)$rA1, 'fk_i_item_id' => (string)$itemA, 's_name' => 'aaa', 's_extension' => 'jpg',
     's_content_type' => 'image/jpeg', 's_path' => 'oc-content/uploads/0/', 's_storage' => 'local',
+    'i_width' => null, 'i_height' => null,
 ), $model->findByPrimaryKey($rA1));
 pin('updateByPrimaryKey changes nothing on one', 0, $model->updateByPrimaryKey(array('s_name' => 'hit'), $fA));
 pin('update by listing id changes nothing on one', 0, $model->update(array('s_path' => 'moved/'), array('fk_i_item_id' => $itemC)));

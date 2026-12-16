@@ -42,7 +42,7 @@ $cat = seed_category($admin, 'Tees', seed_category($admin, 'Goods', null, $local
 $sue = seed_user($admin, 'sue', 'sue@example.test');
 $tom = seed_user($admin, 'tom', 'tom@example.test');
 $ann = seed_user($admin, 'ann', 'ann@example.test');
-foreach (['enabled_users' => '1', 'language' => 'en_US', 'currency' => 'USD', 'billing_enabled' => '1', 'billing_currency' => 'USD', 'rewriteEnabled' => '0', 'billing_open_hold_orders' => '0'] as $k => $v) {
+foreach (['enabled_users' => '1', 'language' => 'en_US', 'currency' => 'USD', 'billing_enabled' => '1', 'billing_currency' => 'USD', 'rewriteEnabled' => '0', 'billing_open_hold_orders' => '0', 'keep_original_image' => '1', 'dimThumbnail' => '240x200', 'dimPreview' => '480x340', 'dimNormal' => '640x480'] as $k => $v) {
     Preference::getInstance()->set($k, $v);
 }
 scratchdb_forget_cache();
@@ -55,6 +55,7 @@ $m     = static fn (float $units): int => (int) round($units * 1000000);
 $tee   = seed_item($admin, $cat, $sue, 'Tee', 699.0);
 $mug   = seed_item($admin, $cat, $sue, 'Mug', 9.0);
 $photo = seed_photo($admin, $tee);
+$admin->query('UPDATE ' . DB_TABLE_PREFIX . 't_resource SET i_width = 4000, i_height = 3000 WHERE pk_i_id = ' . $photo);
 $row   = static fn (string $size, ?int $stock, ?int $price): array => ['options' => ['Size' => $size], 'fields' => ['i_stock' => $stock, 'i_price' => $price, 's_sku' => 'TEE-' . $size]];
 [$small, $medium, $large] = VariantStore::saveSet($tee, [$row('S', 0, $m(699)), $row('M', 3, $m(699)), $row('L', null, $m(799))]);
 $mugV = VariantStore::saveDefault($mug, ['i_stock' => null]);
@@ -65,7 +66,7 @@ $key    = static fn (int $user, array $grant): string => $keys->create('key', 'k
 $tomKey = $key($tom, ['orders:write']);
 $annKey = $key($ann, ['orders:write']);
 $reader = $key($tom, ['orders:read']);
-$call   = api_admin_caller();
+$call   = api_admin_caller(null, null, new \mindstellar\api\read\SiteFacts('en_US', ['en_US' => ['name' => 'English', 'direction' => 'ltr']], keepOriginal: true));
 $guest  = ['Origin' => 'http://localhost', 'X-Shopclass-Token' => (new \mindstellar\apikey\PageTokens())->issueGuest()->token()];
 $flat   = $m(49);
 Preference::getInstance()->set('billing_shipping_flat', (string) $flat);
@@ -255,6 +256,8 @@ pin('the stored order matches', [$tom, $m(1456), 'Leave at the door', 'Tom Lee']
 })());
 pin('the listing is linked on the item lines', [$tee, 'http://localhost/item/' . $tee, $photo, null], [$o['lines'][0]['listing']['id'], $o['lines'][0]['listing']['url'], $o['lines'][0]['listing']['photo']['id'], $o['lines'][2]['listing']]);
 pin('options and sku read back', [['Size' => 'M'], 'TEE-M'], [$o['lines'][0]['options'], $o['lines'][0]['sku']]);
+$linePhoto = $o['lines'][0]['listing']['photo'];
+pin('an order photo never shows the original, not even among its sizes', [false, ['thumbnail', 'preview', 'normal']], [array_key_exists('original', $linePhoto), array_column($linePhoto['sizes'], 'name')]);
 pin('next sends the buyer to the gateway', ['redirect', 'https://pay.example.test/' . $o['id']], [$r->body()['next']['kind'], $r->body()['next']['payload']]);
 pin('Location names the order', 'http://localhost/api/v1/account/orders/' . $o['id'], $r->header('Location'));
 pin('the order number and gateway', ['#' . $o['id'], ['id' => 'fake', 'name' => 'Fake pay'], null], [$o['number'], $o['gateway'], $o['receipt_url']]);

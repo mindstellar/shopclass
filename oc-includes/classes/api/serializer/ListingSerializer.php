@@ -16,6 +16,7 @@ use mindstellar\api\read\ListingRelations;
 use mindstellar\api\read\ListingText;
 use mindstellar\fields\FieldQuery;
 use mindstellar\listing\ListingStatus;
+use mindstellar\listing\PhotoSizes;
 use mindstellar\listing\VariantStore;
 use mindstellar\utility\Clock;
 use mindstellar\utility\SystemClock;
@@ -386,10 +387,25 @@ final class ListingSerializer
                 'preview'   => $this->links->photo($resource, 'preview'),
                 'normal'    => $this->links->photo($resource, ''),
                 'original'  => $this->originals ? $this->links->photo($resource, 'original') : null,
+                'sizes'     => $this->sizes($resource),
             ];
         }
 
         return $out;
+    }
+
+    /**
+     * Every file of a photo with its real width, smallest first.
+     *
+     * @param array<string,mixed> $resource
+     *
+     * @return list<array{name:string,url:string,width:int,height:int}>
+     */
+    private function sizes(array $resource): array
+    {
+        $sizes = PhotoSizes::candidates($resource, fn (array $row, string $variant): string => $this->links->photo($row, $variant));
+
+        return $this->originals ? $sizes : array_values(array_filter($sizes, static fn (array $size): bool => $size['name'] !== 'original'));
     }
 
     /**

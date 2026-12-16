@@ -333,6 +333,10 @@ msgstr ""
 msgid "%1$s: %2$d, %3$s holds %4$d"
 msgstr ""
 
+#: oc-admin/themes/modern/settings/media.php
+msgid "%1$s: %2$s to %3$s"
+msgstr ""
+
 #: oc-admin/themes/modern/settings/currencies.php
 #. under a currency's payment methods, a method that cannot take it, e.g. "PayPal: no INR".
 msgid "%1$s: no %2$s"
@@ -730,6 +734,14 @@ msgstr ""
 
 #: oc-admin/themes/modern/parts/ui.php
 msgid "%d per page"
+msgstr ""
+
+#: oc-admin/themes/modern/settings/media.php
+msgid "%d photos are waiting to be rebuilt."
+msgstr ""
+
+#: oc-admin/themes/modern/settings/media.php
+msgid "%d photos show one size only until they are rebuilt."
 msgstr ""
 
 #: oc-includes/classes/admin/review/ReviewKinds.php
@@ -10366,6 +10378,10 @@ msgstr ""
 msgid "Media library"
 msgstr ""
 
+#: oc-includes/classes/media/image/ImageSizes.php
+msgid "Media settings"
+msgstr ""
+
 #: oc-includes/osclass/installer/data/categories-classifieds.php
 msgid "Medical & Mobility"
 msgstr ""
@@ -11692,6 +11708,7 @@ msgstr ""
 msgid "Normal"
 msgstr ""
 
+#: oc-admin/themes/modern/settings/media.php
 #: oc-includes/classes/admin/form/MediaSettingsScreen.php
 msgid "Normal size"
 msgstr ""
@@ -13371,6 +13388,7 @@ msgid "Preview of your site"
 msgstr ""
 
 #: oc-admin/themes/modern/appearance/customise.php
+#: oc-admin/themes/modern/settings/media.php
 #: oc-includes/classes/admin/form/MediaSettingsScreen.php
 msgid "Preview size"
 msgstr ""
@@ -13805,6 +13823,12 @@ msgstr ""
 
 #: oc-admin/themes/modern/tools/system-info/database.php
 msgid "Rebuild the filter index?"
+msgstr ""
+
+#: oc-admin/themes/modern/settings/media.php
+msgid ""
+"Rebuild the sizes of photos you already have. It runs in the background, one "
+"photo at a time. "
 msgstr ""
 
 #: oc-includes/classes/admin/DatabaseTools.php
@@ -14976,6 +15000,12 @@ msgstr ""
 
 #: oc-admin/themes/modern/appearance/menus.php
 msgid "Saved. Visitors see this menu."
+msgstr ""
+
+#: oc-admin/themes/modern/settings/media.php
+msgid ""
+"Saves these sizes now and rebuilds your photos in the background. Unsaved "
+"changes in the form above are lost."
 msgstr ""
 
 #: oc-includes/classes/backup/BackupService.php
@@ -16319,6 +16349,10 @@ msgstr ""
 #: oc-includes/classes/admin/SystemChecks.php
 #: oc-includes/osclass/installer/data/sample-shop.php
 msgid "Size"
+msgstr ""
+
+#: oc-admin/themes/modern/settings/media.php
+msgid "Sizes from your theme"
 msgstr ""
 
 #: oc-admin/themes/modern/items/frm.php
@@ -18715,6 +18749,7 @@ msgstr ""
 msgid "Thumbnail"
 msgstr ""
 
+#: oc-admin/themes/modern/settings/media.php
 #: oc-includes/classes/admin/form/MediaSettingsScreen.php
 msgid "Thumbnail size"
 msgstr ""
@@ -19585,6 +19620,10 @@ msgstr ""
 
 #: oc-includes/classes/admin/form/StorageSettingsScreen.php
 msgid "Use path-style bucket URLs."
+msgstr ""
+
+#: oc-admin/themes/modern/settings/media.php
+msgid "Use suggested sizes"
 msgstr ""
 
 #: oc-admin/themes/modern/categories/index.php
@@ -20664,12 +20703,6 @@ msgstr ""
 msgid "You can recalculate your location stats if they are incorrect."
 msgstr ""
 
-#: oc-admin/themes/modern/settings/media.php
-msgid ""
-"You can regenerate different image dimensions. If you have changed the "
-"dimension of thumbnails, "
-msgstr ""
-
 #: oc-includes/classes/admin/ajax/SystemAjax.php
 msgid "You don't have the necessary permissions"
 msgstr ""
@@ -20871,6 +20904,10 @@ msgid ""
 "again."
 msgstr ""
 
+#: oc-includes/classes/media/image/ImageSizes.php
+msgid "Your new theme suggests other photo sizes."
+msgstr ""
+
 #: oc-includes/classes/billing/Receipts.php
 msgid "Your order %s is paid"
 msgstr ""
@@ -20982,6 +21019,10 @@ msgid ""
 "section to show one."
 msgstr ""
 
+#: oc-admin/themes/modern/settings/media.php
+msgid "Your theme looks sharpest with these sizes:"
+msgstr ""
+
 #: oc-admin/themes/modern/fields/builtin_field.php
 msgid ""
 "Your theme must show a phone box. With an old theme that has none, posters "
@@ -21002,6 +21043,10 @@ msgstr ""
 
 #: oc-admin/themes/modern/appearance/menus.php
 msgid "Your theme shows this menu in: %1$s (%2$s)."
+msgstr ""
+
+#: oc-includes/classes/admin/form/MediaSettingsScreen.php
+msgid "Your theme suggests %s"
 msgstr ""
 
 #: oc-includes/osclass/installer/data/fields-shop.php

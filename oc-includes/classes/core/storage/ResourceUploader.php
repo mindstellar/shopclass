@@ -73,6 +73,7 @@ final class ResourceUploader
      * @param bool                 $fit      scale down to fit each size, never pad or upscale
      * @param Image|\ImageProcessing $normal   a wrapper, as 7.0 passed, is still taken
      * @param string[]             $unmarked paths in $sizes that never get the mark (thumbnails)
+     * @param bool                 $upscale  false never enlarges a size past the normal image
      */
     public static function writeSizes(
         Image|\ImageProcessing $normal,
@@ -82,7 +83,8 @@ final class ResourceUploader
         ?string $extension,
         bool $mark,
         bool $fit = false,
-        array $unmarked = []
+        array $unmarked = [],
+        bool $upscale = true
     ): void {
         if ($normal instanceof \ImageProcessing) {
             $normal = $normal->image();
@@ -91,7 +93,7 @@ final class ResourceUploader
         $engine    = $processor->engine();
         foreach ($sizes as $path => $dims) {
             [$width, $height] = Processor::parseSize($dims);
-            $img = $processor->resizeTo($engine->copy($normal), $width, $height, $fit ? true : null, !$fit);
+            $img = $processor->resizeTo($engine->copy($normal), $width, $height, $fit ? true : null, !$fit && $upscale);
             if ($mark && !in_array($path, $unmarked, true)) {
                 $img = $processor->siteWatermark($img, $box);
             }

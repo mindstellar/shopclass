@@ -33,7 +33,7 @@ final class RowHashQuery extends Model
             's_city', 'fk_i_city_area_id', 's_city_area', 'd_coord_lat', 'd_coord_long'],
         't_item_meta'            => ['fk_i_item_id', 'fk_i_field_id', 's_value', 's_multi'],
         't_resource'             => ['pk_i_id', 's_owner_type', 'i_owner_id', 's_name', 's_extension', 's_content_type', 's_path', 's_storage',
-            'dt_created', 'dt_updated', 's_base_name'],
+            'dt_created', 'dt_updated', 's_base_name', 'i_width', 'i_height'],
         't_item_comment'         => ['pk_i_id', 'fk_i_item_id', 'dt_pub_date', 's_title', 's_author_name', 's_author_email', 's_body', 'b_enabled', 'b_active',
             'b_spam', 'fk_i_user_id', 'i_rating'],
         't_api_credential'       => ['pk_i_id', 'e_kind', 's_token_id', 's_secret_hash', 's_name', 's_scopes', 'fk_i_user_id', 'fk_i_admin_id', 's_family',
