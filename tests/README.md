@@ -225,10 +225,11 @@ The rule test reads only test files, so it is not in the table.
 | `unit/rules/db-errors-not-swallowed.php` | catches that hide a database error (may only shrink) |
 | `unit/rules/demo-guard-reachable.php` | every controller that calls refuseOnDemo() has it |
 | `unit/rules/escaping-central.php` | htmlspecialchars() and strip_tags() only in Escape and Sanitize |
+| `unit/rules/front-forms-keep-language.php` | core forms to index.php print the lang field; no home link uses `osc_base_url()` |
 | `unit/rules/hook-contract.php` | hook names and their arguments; no name is both an action and a filter |
 | `unit/rules/image-no-shim-callers.php` | the old ImageProcessing and ImageResizer have no callers |
 | `unit/rules/no-core-fakes.php` | tests that fake a core function or class (may only shrink) |
-| `unit/rules/no-locale-cookie-writes.php` | core never writes `$_COOKIE['oc_userLocale']` |
+| `unit/rules/no-locale-cookie-writes.php` | core never names the `oc_userLocale` cookie |
 | `unit/rules/no-raw-table-access.php` | table SQL only in models, stores and queries |
 | `unit/rules/project-links.php` | project web addresses only in ProjectLinks |
 | `unit/rules/query-store-layering.php` | queries only read, and stores do not use queries |
