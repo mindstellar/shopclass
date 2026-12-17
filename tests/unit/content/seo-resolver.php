@@ -21,14 +21,14 @@ use mindstellar\api\schema\Validator;
 use mindstellar\seo\SeoResolver;
 
 $url = static function (string $kind, array $args, string $locale): string {
-    $lang = $locale !== '' ? $locale . '/' : '';
+    $lang = $locale !== '' && $locale !== 'en_US' ? $locale . '/' : '';
 
     return match ($kind) {
         'listing'  => 'https://s.test/' . $lang . 'item-' . $args['item']['pk_i_id'] . '-' . $args['item']['s_title'],
         'page'     => 'https://s.test/' . $lang . $args['slug'],
-        'category' => 'https://s.test/c/' . $args['slug'],
-        'search'   => 'https://s.test/search' . ($args['q'] !== '' ? '?q=' . $args['q'] : ''),
-        default    => 'https://s.test/',
+        'category' => 'https://s.test/' . $lang . 'c/' . $args['slug'],
+        'search'   => 'https://s.test/' . $lang . 'search' . ($args['q'] !== '' ? '?q=' . $args['q'] : ''),
+        default    => 'https://s.test/' . $lang,
     };
 };
 $seo = new SeoResolver('en_US', ['en_US', 'de_DE'], 'Shop', 'The <b>best</b> shop.', $url);
@@ -55,7 +55,10 @@ pin('title is the site title alone', 'Shop', $home['title']);
 pin('description is plain text', 'The best shop.', $home['description']);
 pin('robots', 'index, follow', $home['robots']);
 pin('breadcrumbs', [['label' => 'Home', 'url' => 'https://s.test/']], $home['breadcrumbs']);
-pin('no hreflang', [], $home['hreflang']);
+pin('hreflang lists every language and x-default', ['en-US', 'de-DE', 'x-default'], array_column($home['hreflang'], 'locale'));
+pin('the German home is its own address', 'https://s.test/de_DE/', $seo->home('de_DE')['canonical']);
+pin('the German home crumb is in German', 'https://s.test/de_DE/', $seo->home('de_DE')['breadcrumbs'][0]['url']);
+pin('one language has no hreflang', [], $one->home('en_US')['hreflang']);
 
 harness_section('listing');
 $l = $seo->listing($item(), $path(3), 'en_US', 'https://s.test/p.jpg');
@@ -79,9 +82,10 @@ harness_section('category');
 $c = $seo->category($path(3), 'en_US');
 pin('breadcrumbs end at the category', ['Home', 'Motors', 'Cars', 'Vans'], array_column($c['breadcrumbs'], 'label'));
 pin('title', 'Vans - Shop', $c['title']);
+pin('hreflang uses each language slug', ['https://s.test/c/cars', 'https://s.test/de_DE/c/autos', 'https://s.test/c/cars'], array_column($seo->category($path(2), 'en_US')['hreflang'], 'url'));
 pin('empty description falls back to the site description', 'The best shop.', $c['description']);
 $cd = $seo->category($path(2), 'de_DE');
-pin('locale switches name, slug and description', ['Autos - Shop', 'https://s.test/c/autos', 'Alle Autos'], [$cd['title'], $cd['canonical'], $cd['description']]);
+pin('locale switches name, slug and description', ['Autos - Shop', 'https://s.test/de_DE/c/autos', 'Alle Autos'], [$cd['title'], $cd['canonical'], $cd['description']]);
 
 harness_section('page');
 $pageDoc = ['id' => 4, 'slug' => 'about', 'title' => 'About us', 'url' => 'https://s.test/about', 'locale' => 'en_US', 'text' => '<p>We sell things.</p>', 'meta' => ['description' => 'Who we are']];

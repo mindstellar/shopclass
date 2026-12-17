@@ -22,11 +22,10 @@ use mindstellar\routing\CoreRoutes;
 final class PageQuery
 {
     /**
-     * A page's URL on this site; $locale is '' for the default language.
+     * A page's URL on this site in language $locale; '' means the current language.
      */
     public static function siteUrl(int $id, string $slug, string $title, string $locale): string
     {
-        $locale = $locale !== '' ? $locale : (string) osc_language();
         if (osc_rewrite_enabled()) {
             return CoreRoutes::templateUrl('page', ['PAGE_ID' => (string) $id, 'PAGE_SLUG' => $slug, 'PAGE_TITLE' => $title], $locale);
         }

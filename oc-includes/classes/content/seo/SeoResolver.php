@@ -12,6 +12,7 @@ declare(strict_types=1);
 
 namespace mindstellar\seo;
 
+use mindstellar\language\RequestLocale;
 use mindstellar\listing\ListingStatus;
 use mindstellar\pages\PageQuery;
 
@@ -31,7 +32,7 @@ final class SeoResolver
      * @param string[]                                  $locales  the site's locale codes
      * @param string|array<string,string>               $siteTitle       one text, or one per locale code
      * @param string|array<string,string>               $siteDescription one text, or one per locale code
-     * @param \Closure(string,array<string,mixed>,string):string $url builds a URL from a kind (`home`, `listing`, `page`, `category`, `search`), its arguments and a locale code ('' for the default language)
+     * @param \Closure(string,array<string,mixed>,string):string $url builds a URL from a kind (`home`, `listing`, `page`, `category`, `search`), its arguments and a locale code
      */
     public function __construct(
         private string $defaultLocale,
@@ -63,11 +64,11 @@ final class SeoResolver
             $descriptions,
             static function (string $kind, array $args, string $locale): string {
                 return match ($kind) {
-                    'listing'  => (string) osc_item_url_from_item($args['item'], $locale !== '' ? $locale : (string) osc_language()),
+                    'listing'  => (string) osc_item_url_from_item($args['item'], $locale),
                     'page'     => PageQuery::siteUrl((int) $args['id'], (string) $args['slug'], (string) $args['title'], $locale),
-                    'category' => (string) osc_search_url(['sCategory' => (string) $args['slug']]),
-                    'search'   => (string) osc_search_url($args['q'] !== '' ? ['sPattern' => (string) $args['q']] : []),
-                    default    => (string) osc_base_url(),
+                    'category' => RequestLocale::run($locale, static fn (): string => (string) osc_search_url(['sCategory' => (string) $args['slug']])),
+                    'search'   => RequestLocale::run($locale, static fn (): string => (string) osc_search_url($args['q'] !== '' ? ['sPattern' => (string) $args['q']] : [])),
+                    default    => (string) osc_home_url($locale),
                 };
             }
         );
@@ -78,9 +79,10 @@ final class SeoResolver
      */
     public function home(string $locale): array
     {
-        $url = $this->url('home', [], '');
+        $url = $this->url('home', [], $locale);
+        $all = $this->hreflang($this->locales, fn (string $code): string => $this->url('home', [], $code));
 
-        return $this->document('home', $locale, $url, $this->plain($this->inLocale($this->siteTitle, $locale)), '', 'index, follow', [['label' => $this->homeLabel(), 'url' => $url]], [], 'website', null, false);
+        return $this->document('home', $locale, $url, $this->plain($this->inLocale($this->siteTitle, $locale)), '', 'index, follow', [['label' => $this->homeLabel(), 'url' => $url]], $all, 'website', null, false);
     }
 
     /**
@@ -101,9 +103,9 @@ final class SeoResolver
         $shown                    = $shown ?? $this->defaultLocale;
         $title                    = $title !== '' ? $title : (string) ($item['s_title'] ?? '');
         $item['s_title']          = $title;
-        $withTitle                = fn (string $code): string => $this->url('listing', ['item' => $this->itemTitled($item, $texts, $code)], $this->prefix($code));
+        $withTitle                = fn (string $code): string => $this->url('listing', ['item' => $this->itemTitled($item, $texts, $code)], $code);
         $url                      = $withTitle($shown);
-        $crumbs                   = $this->categoryTrail($categoryPath, $locale);
+        $crumbs                   = $this->categoryTrail($categoryPath, $shown);
         $crumbs[]                 = ['label' => $this->plain($title), 'url' => $url];
         $hreflang                 = $this->hreflang(array_keys(array_filter($texts, static fn ($t): bool => is_array($t) && ($t['s_title'] ?? '') !== '')), $withTitle);
 
@@ -133,8 +135,9 @@ final class SeoResolver
         $url      = $this->categoryUrl($category, $locale);
         $name     = $this->plain(self::text($category, 's_name', $locale));
         $crumbs   = $this->categoryTrail($categoryPath, $locale);
+        $all      = $this->hreflang($this->locales, fn (string $code): string => $this->categoryUrl($category, $code));
 
-        return $this->document('category', $locale, $url, $name, $this->excerpt(self::text($category, 's_description', $locale)), 'index, follow', $crumbs, [], 'website', null, true);
+        return $this->document('category', $locale, $url, $name, $this->excerpt(self::text($category, 's_description', $locale)), 'index, follow', $crumbs, $all, 'website', null, true);
     }
 
     /**
@@ -149,7 +152,7 @@ final class SeoResolver
         $meta  = (array) ($page['meta'] ?? []);
         $desc  = (string) ($meta['description'] ?? '');
         $desc  = $desc !== '' ? $desc : (string) $page['text'];
-        $make  = fn (string $code): string => $this->url('page', ['id' => $page['id'], 'slug' => (string) $page['slug'], 'title' => $this->plain((string) ($texts[$code]['s_title'] ?? $page['title']))], $this->prefix($code));
+        $make  = fn (string $code): string => $this->url('page', ['id' => $page['id'], 'slug' => (string) $page['slug'], 'title' => $this->plain((string) ($texts[$code]['s_title'] ?? $page['title']))], $code);
         $url   = (string) $page['url'];
 
         return $this->document(
@@ -159,7 +162,7 @@ final class SeoResolver
             $this->plain((string) $page['title']),
             $this->excerpt($desc),
             'index, follow',
-            [$this->homeCrumb(), ['label' => $this->plain((string) $page['title']), 'url' => $url]],
+            [$this->homeCrumb($shown), ['label' => $this->plain((string) $page['title']), 'url' => $url]],
             $this->hreflang(array_keys($texts), $make),
             'article',
             null,
@@ -172,10 +175,10 @@ final class SeoResolver
      */
     public function search(string $locale, string $query): array
     {
-        $url   = $this->url('search', ['q' => $query], '');
+        $url   = $this->url('search', ['q' => $query], $locale);
         $label = $query !== '' ? sprintf(__('Search results: %s'), $query) : __('Search results');
 
-        return $this->document('search', $locale, $url, $label, '', 'noindex, follow', [$this->homeCrumb(), ['label' => $label, 'url' => $url]], [], 'website', null, true);
+        return $this->document('search', $locale, $url, $label, '', 'noindex, follow', [$this->homeCrumb($locale), ['label' => $label, 'url' => $url]], [], 'website', null, true);
     }
 
     /**
@@ -185,7 +188,7 @@ final class SeoResolver
      */
     public function categoryUrl(array $category, string $locale): string
     {
-        return $this->url('category', ['slug' => self::text($category, 's_slug', $locale)], '');
+        return $this->url('category', ['slug' => self::text($category, 's_slug', $locale)], $locale);
     }
 
     /**
@@ -196,12 +199,6 @@ final class SeoResolver
         return ($this->url)($kind, $args, $locale);
     }
 
-    /** '' for the default language, whose URLs carry no prefix. */
-    private function prefix(string $code): string
-    {
-        return $code === $this->defaultLocale ? '' : $code;
-    }
-
     private function homeLabel(): string
     {
         return __('Home');
@@ -210,9 +207,9 @@ final class SeoResolver
     /**
      * @return array{label:string,url:string}
      */
-    private function homeCrumb(): array
+    private function homeCrumb(string $locale): array
     {
-        return ['label' => $this->homeLabel(), 'url' => $this->url('home', [], '')];
+        return ['label' => $this->homeLabel(), 'url' => $this->url('home', [], $locale)];
     }
 
     /**
@@ -224,7 +221,7 @@ final class SeoResolver
      */
     private function categoryTrail(array $path, string $locale): array
     {
-        $trail = [$this->homeCrumb()];
+        $trail = [$this->homeCrumb($locale)];
         foreach ($path as $step) {
             $trail[] = ['label' => $this->plain(self::text($step, 's_name', $locale)), 'url' => $this->categoryUrl($step, $locale)];
         }
@@ -279,27 +276,16 @@ final class SeoResolver
     }
 
     /**
-     * One entry per language the thing has text in, plus `x-default`; none when it has one language.
+     * The hreflang list for the given codes, in the site's language order.
      *
-     * @param string[]                  $codes
-     * @param \Closure(string):string   $make  the URL for a locale code
+     * @param string[]                $codes
+     * @param \Closure(string):string $make  the URL for a locale code
      *
      * @return array<int,array{locale:string,url:string}>
      */
     private function hreflang(array $codes, \Closure $make): array
     {
-        $codes = array_values(array_intersect($this->locales, $codes));
-        if (count($codes) < 2) {
-            return [];
-        }
-        $out = [];
-        foreach ($codes as $code) {
-            $out[] = ['locale' => str_replace('_', '-', $code), 'url' => $make($code)];
-        }
-        $default = in_array($this->defaultLocale, $codes, true) ? $this->defaultLocale : $codes[0];
-        $out[]   = ['locale' => 'x-default', 'url' => $make($default)];
-
-        return $out;
+        return Hreflang::entries(array_values(array_intersect($this->locales, $codes)), $this->defaultLocale, $make);
     }
 
     /**

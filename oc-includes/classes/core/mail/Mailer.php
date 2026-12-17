@@ -398,9 +398,9 @@ final class Mailer
         $title  = self::siteTitle(array('locale' => $locale));
         $kwords = EmailVariables::COMMON;
         $rwords = array(
-            osc_base_url(),
+            osc_home_url(),
             $title,
-            '<a href="' . osc_base_url() . '">' . $title . '</a>',
+            '<a href="' . osc_home_url() . '">' . $title . '</a>',
             date(osc_date_format() ?: 'Y-m-d') . ' ' . date(osc_time_format() ?: 'H:i:s'),
             date(osc_time_format() ?: 'H:i'),
             Utils::getClientIp()
@@ -560,7 +560,7 @@ final class Mailer
             'subject'   => (string) ($params['subject'] ?? ''),
             'preheader' => mb_substr(trim((string) preg_replace('/\s+/u', ' ', self::plainText($body))), 0, 120),
             'site_name' => self::siteTitle($params),
-            'site_url'  => osc_base_url(),
+            'site_url'  => osc_home_url(),
             'logo_url'  => '',
             'accent'    => '#0b7269',
             'footer'    => sprintf(__('You received this e-mail from %s.'), self::siteTitle($params)),

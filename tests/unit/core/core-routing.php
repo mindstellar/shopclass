@@ -539,7 +539,7 @@ test_locale('es_ES');
 pin('a listing in the default language has no prefix', 'http://example.com/blue-bike_i42', osc_item_url_from_item($listing, 'en_US'));
 pin('a listing in British English', 'http://example.com/en-gb/blue-bike_i42', osc_item_url_from_item($listing, 'en_GB'));
 pin('a page in the default language has no prefix', 'http://example.com/about-us-p3', osc_static_page_url('en_US'));
-pin('PageQuery reads an empty locale as the default', 'http://example.com/about-us-p3', mindstellar\pages\PageQuery::siteUrl(3, 'about-us', 'About us', ''));
+pin('PageQuery reads an empty locale as the current language', 'http://example.com/es/about-us-p3', mindstellar\pages\PageQuery::siteUrl(3, 'about-us', 'About us', ''));
 pin('PageQuery in Spanish', 'http://example.com/es/about-us-p3', mindstellar\pages\PageQuery::siteUrl(3, 'about-us', 'About us', 'es_ES'));
 pin('the switch route never carries a language', 'http://example.com/language/en_US', osc_core_url('language', array('locale' => 'en_US')));
 pin('an admin URL never carries a language', 'http://example.com/oc-admin/index.php?page=items&action=item_edit&id=42', osc_item_admin_edit_url(42));

@@ -50,7 +50,7 @@ final class PageBlocks
             'locations' => array($slug => array(
                 'label'   => $title,
                 'types'   => $types,
-                'preview' => PageQuery::siteUrl($pageId, $name, $title, ''),
+                'preview' => PageQuery::siteUrl($pageId, $name, $title, (string) osc_language()),
             )),
             'settings'  => array('page' => '', 'fields' => array()),
             'swatches'  => array(),

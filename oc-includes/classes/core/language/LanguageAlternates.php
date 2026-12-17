@@ -12,6 +12,8 @@ declare(strict_types=1);
 
 namespace mindstellar\language;
 
+use mindstellar\seo\Hreflang;
+
 /**
  * The current page's address in each language, for the language switch. A controller whose URL
  * differs per language (a listing, a page) registers it; every other page is the same path with
@@ -21,6 +23,9 @@ final class LanguageAlternates
 {
     /** @var array<string, string|callable(): string> */
     private static array $urls = [];
+
+    /** @var string[]|null the languages this page announces as hreflang; null on a page that announces none */
+    private static ?array $announced = null;
 
     /**
      * Registers this page's address per language code. A callable is asked only when that
@@ -42,6 +47,7 @@ final class LanguageAlternates
     public static function forItem(array $item): void
     {
         $urls = [];
+        self::announce(self::withText((array) ($item['locale'] ?? [])));
         foreach (LanguagePrefixes::enabled() as $code) {
             $urls[$code] = static function () use ($item, $code): string {
                 $title = (string) ($item['locale'][$code]['s_title'] ?? '');
@@ -64,6 +70,7 @@ final class LanguageAlternates
     public static function forPage(array $page): void
     {
         $urls = [];
+        self::announce(self::withText((array) ($page['locale'] ?? [])));
         foreach (LanguagePrefixes::enabled() as $code) {
             $urls[$code] = static function () use ($page, $code): string {
                 $title = (string) ($page['locale'][$code]['s_title'] ?? '');
@@ -75,6 +82,76 @@ final class LanguageAlternates
             };
         }
         self::set($urls);
+    }
+
+    /**
+     * Registers a category's address in every enabled language, each with the slug it has in
+     * that language, and announces all of them.
+     *
+     * @param array<string,mixed> $row the category row with its texts under `locale`
+     */
+    public static function forCategory(array $row): void
+    {
+        $urls = [];
+        foreach (LanguagePrefixes::enabled() as $code) {
+            $urls[$code] = static function () use ($row, $code): string {
+                $slug = (string) ($row['locale'][$code]['s_slug'] ?? '');
+                $slug = $slug !== '' ? $slug : (string) ($row['s_slug'] ?? '');
+
+                return RequestLocale::run($code, static fn (): string => (string) osc_search_url(['sCategory' => $slug]));
+            };
+        }
+        self::set($urls);
+        self::announceAll();
+    }
+
+    /**
+     * Says which languages this page announces as hreflang. A page that never calls it, such as
+     * search, account or login, announces none.
+     *
+     * @param string[] $codes
+     */
+    public static function announce(array $codes): void
+    {
+        self::$announced = array_values($codes);
+    }
+
+    /** Announces every enabled language: the front page and pages with no per-language text. */
+    public static function announceAll(): void
+    {
+        self::$announced = LanguagePrefixes::enabled();
+    }
+
+    /**
+     * The page's hreflang entries: one per announced language, then `x-default` for the default
+     * language. Empty when fewer than two languages are announced.
+     *
+     * @return array<int,array{locale:string,url:string}>
+     */
+    public static function hreflang(): array
+    {
+        if (self::$announced === null) {
+            return [];
+        }
+        $enabled = LanguagePrefixes::enabled();
+
+        return Hreflang::entries(
+            array_values(array_intersect($enabled, self::$announced)),
+            $enabled[0],
+            static fn (string $code): string => self::urlFor($code)
+        );
+    }
+
+    /**
+     * The language codes whose text has a title.
+     *
+     * @param array<string,mixed> $texts
+     *
+     * @return string[]
+     */
+    private static function withText(array $texts): array
+    {
+        return array_keys(array_filter($texts, static fn ($t): bool => is_array($t) && ($t['s_title'] ?? '') !== ''));
     }
 
     /**
@@ -110,6 +187,7 @@ final class LanguageAlternates
     /** Forgets the page's addresses; the next request or test starts here. */
     public static function reset(): void
     {
-        self::$urls = [];
+        self::$urls      = [];
+        self::$announced = null;
     }
 }
