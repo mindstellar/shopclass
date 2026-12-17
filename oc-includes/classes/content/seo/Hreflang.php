@@ -40,4 +40,16 @@ final class Hreflang
 
         return $out;
     }
+
+    /**
+     * The language codes whose text has a title: the languages a listing or page exists in.
+     *
+     * @param array<string,mixed> $texts texts by language code
+     *
+     * @return string[]
+     */
+    public static function withText(array $texts): array
+    {
+        return array_map('strval', array_keys(array_filter($texts, static fn ($t): bool => is_array($t) && ($t['s_title'] ?? '') !== '')));
+    }
 }

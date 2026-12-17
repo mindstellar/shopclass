@@ -47,6 +47,15 @@ pin('Hindi uses its prefix and slug', true, str_ends_with($list['hi-IN'] ?? '', 
 pin('x-default is the default language', $list['en-US'] ?? null, $list['x-default'] ?? '');
 pin('the switcher link has the Hindi slug', true, str_ends_with(LanguageAlternates::urlFor('hi_IN'), '/hi/vahan'));
 
+harness_section('a permalink that starts with the slug: the language goes in ?lang=');
+osc_set_preference('rewrite_cat_url', '{CATEGORY_SLUG}');
+LanguageAlternates::forCategory(['pk_i_id' => $id, 's_slug' => 'vehicles', 'locale' => ['hi_IN' => ['s_slug' => 'vahan']]]);
+$list = array_column(LanguageAlternates::hreflang(), 'url', 'locale');
+pin('Hindi uses its own slug', osc_base_url() . 'vahan?lang=hi', $list['hi-IN'] ?? '');
+pin('the switcher link too', osc_base_url() . 'vahan?lang=hi', LanguageAlternates::urlFor('hi_IN'));
+LanguageAlternates::forCategory(['pk_i_id' => $id, 's_slug' => 'vehicles', 'locale' => ['hi_IN' => ['s_slug' => '']]]);
+pin('a language with no slug of its own uses the category slug', osc_base_url() . 'vehicles?lang=hi', LanguageAlternates::urlFor('hi_IN'));
+
 LanguageAlternates::reset();
 if (!defined('MODELS_RUNNER')) {
     exit(harness_result());

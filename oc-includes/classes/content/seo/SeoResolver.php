@@ -107,7 +107,7 @@ final class SeoResolver
         $url                      = $withTitle($shown);
         $crumbs                   = $this->categoryTrail($categoryPath, $shown);
         $crumbs[]                 = ['label' => $this->plain($title), 'url' => $url];
-        $hreflang                 = $this->hreflang(array_keys(array_filter($texts, static fn ($t): bool => is_array($t) && ($t['s_title'] ?? '') !== '')), $withTitle);
+        $hreflang                 = $this->hreflang(Hreflang::withText($texts), $withTitle);
 
         return $this->document(
             'listing',

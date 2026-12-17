@@ -27,6 +27,9 @@ final class LanguageAlternates
     /** @var string[]|null the languages this page announces as hreflang; null on a page that announces none */
     private static ?array $announced = null;
 
+    /** @var array<string,string> URLs already built, by language code */
+    private static array $built = [];
+
     /**
      * Registers this page's address per language code. A callable is asked only when that
      * language is looked up, so a page that prints no switcher builds nothing.
@@ -35,7 +38,8 @@ final class LanguageAlternates
      */
     public static function set(array $urls): void
     {
-        self::$urls = $urls;
+        self::$urls  = $urls;
+        self::$built = [];
     }
 
     /**
@@ -47,7 +51,7 @@ final class LanguageAlternates
     public static function forItem(array $item): void
     {
         $urls = [];
-        self::announce(self::withText((array) ($item['locale'] ?? [])));
+        self::announce(Hreflang::withText((array) ($item['locale'] ?? [])));
         foreach (LanguagePrefixes::enabled() as $code) {
             $urls[$code] = static function () use ($item, $code): string {
                 $title = (string) ($item['locale'][$code]['s_title'] ?? '');
@@ -70,18 +74,26 @@ final class LanguageAlternates
     public static function forPage(array $page): void
     {
         $urls = [];
-        self::announce(self::withText((array) ($page['locale'] ?? [])));
+        self::announce(Hreflang::withText((array) ($page['locale'] ?? [])));
         foreach (LanguagePrefixes::enabled() as $code) {
-            $urls[$code] = static function () use ($page, $code): string {
-                $title = (string) ($page['locale'][$code]['s_title'] ?? '');
-                if ($title === '') {
-                    $title = (string) (current(array_filter(array_column((array) $page['locale'], 's_title'))) ?: '');
-                }
-
-                return \mindstellar\pages\PageQuery::siteUrl((int) $page['pk_i_id'], (string) $page['s_internal_name'], $title, $code);
-            };
+            $urls[$code] = static fn (): string => self::pageUrl($page, $code);
         }
         self::set($urls);
+    }
+
+    /**
+     * A page's address in $code, with its title in that language, else its first title.
+     *
+     * @param array<string,mixed> $page the page row with its texts under `locale`
+     */
+    public static function pageUrl(array $page, string $code): string
+    {
+        $title = (string) ($page['locale'][$code]['s_title'] ?? '');
+        if ($title === '') {
+            $title = (string) (current(array_filter(array_column((array) ($page['locale'] ?? []), 's_title'))) ?: '');
+        }
+
+        return \mindstellar\pages\PageQuery::siteUrl((int) $page['pk_i_id'], (string) $page['s_internal_name'], $title, $code);
     }
 
     /**
@@ -94,15 +106,27 @@ final class LanguageAlternates
     {
         $urls = [];
         foreach (LanguagePrefixes::enabled() as $code) {
-            $urls[$code] = static function () use ($row, $code): string {
-                $slug = (string) ($row['locale'][$code]['s_slug'] ?? '');
-                $slug = $slug !== '' ? $slug : (string) ($row['s_slug'] ?? '');
-
-                return RequestLocale::run($code, static fn (): string => (string) osc_search_url(['sCategory' => $slug]));
-            };
+            $urls[$code] = static fn (): string => self::categoryUrl($row, $code);
         }
         self::set($urls);
         self::announceAll();
+    }
+
+    /**
+     * A category's address in $code, with its slug in that language, else its own slug. With
+     * friendly URLs off it is the id, as every other category link has it.
+     *
+     * @param array<string,mixed> $row the category row with its texts under `locale`
+     */
+    public static function categoryUrl(array $row, string $code): string
+    {
+        $slug = (string) ($row['locale'][$code]['s_slug'] ?? '');
+        $slug = $slug !== '' ? $slug : (string) ($row['s_slug'] ?? '');
+        if (!osc_rewrite_enabled() && isset($row['pk_i_id'])) {
+            $slug = (string) $row['pk_i_id'];
+        }
+
+        return RequestLocale::run($code, static fn (): string => (string) osc_search_url(['sCategory' => $slug]));
     }
 
     /**
@@ -111,7 +135,7 @@ final class LanguageAlternates
      *
      * @param string[] $codes
      */
-    public static function announce(array $codes): void
+    private static function announce(array $codes): void
     {
         self::$announced = array_values($codes);
     }
@@ -133,11 +157,9 @@ final class LanguageAlternates
         if (self::$announced === null) {
             return [];
         }
-        $enabled = LanguagePrefixes::enabled();
-
         return Hreflang::entries(
-            array_values(array_intersect($enabled, self::$announced)),
-            $enabled[0],
+            array_values(array_intersect(LanguagePrefixes::enabled(), self::$announced)),
+            LanguagePrefixes::shared()->defaultCode(),
             static fn (string $code): string => self::urlFor($code)
         );
     }
@@ -151,23 +173,11 @@ final class LanguageAlternates
         $current = (string) osc_current_user_locale();
         $code    = $current;
         if (self::$announced !== null && self::$announced !== [] && !in_array($current, self::$announced, true)) {
-            $enabled = LanguagePrefixes::enabled();
-            $code    = in_array($enabled[0], self::$announced, true) ? $enabled[0] : self::$announced[0];
+            $default = LanguagePrefixes::shared()->defaultCode();
+            $code    = in_array($default, self::$announced, true) ? $default : self::$announced[0];
         }
 
         return self::urlFor($code);
-    }
-
-    /**
-     * The language codes whose text has a title.
-     *
-     * @param array<string,mixed> $texts
-     *
-     * @return string[]
-     */
-    private static function withText(array $texts): array
-    {
-        return array_keys(array_filter($texts, static fn ($t): bool => is_array($t) && ($t['s_title'] ?? '') !== ''));
     }
 
     /**
@@ -178,10 +188,13 @@ final class LanguageAlternates
         if (!in_array($code, LanguagePrefixes::enabled(), true)) {
             return '';
         }
+        if (isset(self::$built[$code])) {
+            return self::$built[$code];
+        }
         if (isset(self::$urls[$code])) {
             $url = self::$urls[$code];
 
-            return is_callable($url) ? (string) $url() : $url;
+            return self::$built[$code] = is_callable($url) ? (string) $url() : $url;
         }
 
         $base   = defined('REL_WEB_URL') ? (string) REL_WEB_URL : '/';
@@ -204,6 +217,7 @@ final class LanguageAlternates
     public static function reset(): void
     {
         self::$urls      = [];
+        self::$built     = [];
         self::$announced = null;
     }
 }

@@ -77,6 +77,11 @@ $_SERVER['REQUEST_URI'] = '/';
 check('the Hindi canonical and hreflang carry ?lang=', str_contains(RequestLocale::run('hi_IN', static fn (): string => Alt::canonicalUrl()), 'lang=hi'));
 $printed = $head();
 check('the head prints it', str_contains($printed, 'hreflang="hi-IN" href="http://example.com/?lang=hi"'));
+Alt::reset();
+$_SERVER['REQUEST_URI'] = '/index.php?page=search&sCategory=3&lang=hi';
+pin('a page with no addresses of its own drops ?lang= for the default language and keeps the rest', 'http://example.com/index.php?page=search&sCategory=3', Alt::urlFor('en_US'));
+pin('and carries it once for Hindi', 'http://example.com/index.php?page=search&sCategory=3&lang=hi', Alt::urlFor('hi_IN'));
+$_SERVER['REQUEST_URI'] = '/';
 
 Alt::reset();
 exit(harness_result());
