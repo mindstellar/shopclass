@@ -240,4 +240,4 @@ check('microdata kept on an expired listing, which has no JSON-LD', str_contains
 $open(array('page' => 'search', 'sCategory' => '7'), array('items' => array(), 'search_category' => array('7'), 'canonical' => 'https://example.test/nameless'));
 check('microdata kept when the JSON-LD trail has one step', !PageGraph::breadcrumbsInJsonLd());
 
-harness_result();
+exit(harness_result());
