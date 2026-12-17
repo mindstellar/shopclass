@@ -26,7 +26,7 @@ function categories_drawer_html(array $category, array $vars = []): string
 {
     $view = View::getInstance();
     $view->_exportVariableToView('category', $category);
-    foreach (['parent' => null, 'subcategory_count' => 0, 'has_subcategories' => false] as $k => $default) {
+    foreach (['parent' => null, 'subcategory_count' => 0, 'has_subcategories' => false, 'listing_type' => '', 'listing_type_inherited' => ''] as $k => $default) {
         $view->_exportVariableToView($k, $vars[$k] ?? $default);
     }
     ob_start();

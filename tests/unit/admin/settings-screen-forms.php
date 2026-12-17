@@ -419,6 +419,7 @@ pin(
         'max_chars_per_title'         => 'osclass/title_character_length',
         'max_chars_per_description'   => 'osclass/description_character_length',
         'tinymce'                     => 'osclass/tinymce_frontend',
+        'listing_type_default'        => 'osclass/listing_type_default',
         'photos_min'                  => '(not stored)',
         'numImages@items'             => 'osclass/numImages@items',
     ), osc_is_shop_mode() ? array_flip(array('reg_user_post', 'moderate_items', 'num_moderate_items', 'logged_user_item_validation')) : array()),

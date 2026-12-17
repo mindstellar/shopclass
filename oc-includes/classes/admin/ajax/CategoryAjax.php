@@ -19,6 +19,8 @@ use mindstellar\category\CategoryService;
 use mindstellar\category\CategoryStore;
 use mindstellar\exception\InvalidException;
 use mindstellar\exception\RefusedException;
+use mindstellar\seo\ListingTypeMap;
+use mindstellar\seo\ListingTypes;
 use mindstellar\utility\AjaxResponse;
 use OSCLocale;
 use Params;
@@ -54,6 +56,7 @@ final class CategoryAjax extends AjaxHandler
             $this->controller->_exportVariableToView('subcategory_count', 0);
             $this->controller->_exportVariableToView('parent', $this->parentInfo($parentId));
             $this->controller->_exportVariableToView('languages', OSCLocale::getInstance()->listAllEnabled());
+            $this->exportListingType(0, $parentId, $tree);
             $this->controller->doView('categories/iframe.php');
 
             return;
@@ -64,7 +67,47 @@ final class CategoryAjax extends AjaxHandler
         $this->controller->_exportVariableToView('subcategory_count', max(0, count($tree->subtree($id)) - 1));
         $this->controller->_exportVariableToView('parent', $this->parentInfo((int) $tree->parent($id)));
         $this->controller->_exportVariableToView('languages', OSCLocale::getInstance()->listAllEnabled());
+        $this->exportListingType($id, (int) $tree->parent($id), $tree);
         $this->controller->doView('categories/iframe.php');
+    }
+
+    /**
+     * What the drawer's listing type select needs: the category's own type, and the label of
+     * the one it takes when it has none (its parent's, or the site default at the top).
+     */
+    private function exportListingType(int $id, int $parentId, \mindstellar\category\CategoryTree $tree): void
+    {
+        $known = ListingTypes::forRequest()->options();
+        $map   = ListingTypeMap::load();
+        $own   = $map->overrides()[$id] ?? '';
+        $taken = $parentId > 0 ? $map->typeFor($parentId, $tree, $known) : $map->siteDefault($known);
+        $this->controller->_exportVariableToView('listing_type', $own);
+        $this->controller->_exportVariableToView('listing_type_inherited', $known[$taken] ?? '');
+    }
+
+    /**
+     * Store a category's listing type ('' removes it). With $clearBelow the overrides in its
+     * subcategories go, so they inherit.
+     */
+    private function saveListingType(int $id, string $type, bool $clearBelow): void
+    {
+        $tree      = CategoryStore::tree();
+        $overrides = ListingTypeMap::load()->overrides();
+        if ($type === '') {
+            unset($overrides[$id]);
+        } else {
+            $overrides[$id] = $type;
+        }
+        if ($clearBelow) {
+            foreach ($tree->subtree($id) as $below) {
+                if ($below !== $id) {
+                    unset($overrides[$below]);
+                }
+            }
+        }
+        // A type whose plugin is off stays stored, so turning the plugin back on restores it.
+        $known = ListingTypes::forRequest()->options() + array_fill_keys(array_values($overrides), '');
+        ListingTypeMap::save($overrides, $tree, $known);
     }
 
     /**
@@ -202,6 +245,13 @@ final class CategoryAjax extends AjaxHandler
         if (Params::existParam('s_icon')) {
             $fields['s_icon'] = Params::getParamString('s_icon');
         }
+        // A form without the field leaves the type alone; an unknown type is refused.
+        $type = Params::existParam('listing_type') ? Params::getParamString('listing_type') : null;
+        if ($type !== null && $type !== '' && !ListingTypes::forRequest()->has($type)) {
+            AjaxResponse::json(array('error' => 3, 'msg' => __('Unknown listing type.'), 'field' => '/listing_type'));
+
+            return;
+        }
         $descriptions = array();
         foreach (Params::getParamsAsArray() as $k => $v) {
             if (is_string($v) && preg_match('|(.+?)#(.+)|', (string) $k, $m)) {
@@ -210,7 +260,7 @@ final class CategoryAjax extends AjaxHandler
         }
 
         if ($id <= 0) {
-            AjaxResponse::json($this->create($fields, $descriptions, Params::getParamInt('parent_id')));
+            AjaxResponse::json($this->create($fields, $descriptions, Params::getParamInt('parent_id'), $type));
 
             return;
         }
@@ -238,6 +288,10 @@ final class CategoryAjax extends AjaxHandler
             return;
         }
 
+        if ($type !== null && $saved['outcome'] === CategoryService::SAVE_OK) {
+            $this->saveListingType($id, $type, Params::getParamInt('apply_changes_to_subcategories') === 1);
+        }
+
         AjaxResponse::json(array(
             'error'     => $saved['outcome'],
             'msg'       => match ($saved['outcome']) {
@@ -257,10 +311,11 @@ final class CategoryAjax extends AjaxHandler
      *
      * @param array<string,mixed>               $fields
      * @param array<string,array<string,mixed>> $descriptions
+     * @param string|null                       $type         the listing type, null to leave it unset
      *
      * @return array<string,mixed>
      */
-    private function create(array $fields, array $descriptions, int $parentId = 0): array
+    private function create(array $fields, array $descriptions, int $parentId = 0, ?string $type = null): array
     {
         if (!CategoryService::titled($descriptions)) {
             return array('error' => 1, 'msg' => __('Sorry, including at least a title is mandatory'));
@@ -284,6 +339,9 @@ final class CategoryAjax extends AjaxHandler
             return array('error' => 2, 'msg' => $refusal['error']) + array_intersect_key($refusal, array('field' => 1));
         } catch (RuntimeException $e) {
             return array('error' => 2, 'msg' => __('The change could not be saved. Reload and try again.'));
+        }
+        if ($type !== null && $type !== '') {
+            $this->saveListingType((int) $id, $type, false);
         }
         $msg = __('A new category has been added');
         osc_add_flash_ok_message($msg, 'admin');

@@ -67,6 +67,14 @@ check('the box is unticked', !preg_match('~id="apply_changes_to_subcategories"[^
 $leaf = categories_drawer_html($row());
 check('a leaf has no apply box', !str_contains($leaf, 'apply_changes_to_subcategories'));
 
+harness_section('Listing type');
+$typed = categories_drawer_html($row(), ['parent' => ['id' => 2, 'name' => 'Vehicles'], 'listing_type' => 'event', 'listing_type_inherited' => 'Place']);
+check('the select posts listing_type', str_contains($typed, 'name="listing_type"'));
+check('the own type is selected', (bool) preg_match('~<option value="event" selected>~', $typed));
+check('Same as parent names what it takes', str_contains($typed, 'Same as parent category (Place)'));
+$plain = categories_drawer_html($row(['fk_i_parent_id' => null]), ['listing_type_inherited' => 'Shop product']);
+check('with no own type, Same as ... is selected', (bool) preg_match('~<option value="" selected>Same as the site default \(Shop product\)~', $plain));
+
 harness_section('Escaping');
 $evil = '<img src=x onerror=alert(1)>';
 $bad  = categories_drawer_html(

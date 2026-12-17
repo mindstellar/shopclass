@@ -3871,6 +3871,10 @@ msgstr ""
 msgid "Business details on receipts"
 msgstr ""
 
+#: oc-includes/classes/content/seo/ListingTypes.php
+msgid "Business or club"
+msgstr ""
+
 #: oc-includes/osclass/installer/data/categories-classifieds.php
 msgid "Businesses for Sale"
 msgstr ""
@@ -6938,6 +6942,7 @@ msgid "Error"
 msgstr ""
 
 #: oc-admin/themes/modern/settings/api.php
+#: oc-includes/classes/content/seo/ListingTypes.php
 msgid "Event"
 msgstr ""
 
@@ -8124,6 +8129,7 @@ msgid "Holiday Lets"
 msgstr ""
 
 #: oc-includes/classes/content/menu/MenuService.php
+#: oc-includes/classes/content/seo/PageGraph.php
 #: oc-includes/classes/content/seo/SeoResolver.php
 #: oc-includes/osclass/classes/Breadcrumb.php
 msgid "Home"
@@ -11866,6 +11872,10 @@ msgstr ""
 msgid "Notebooks & Planners"
 msgstr ""
 
+#: oc-includes/classes/content/seo/ListingTypes.php
+msgid "Nothing"
+msgstr ""
+
 #: oc-admin/themes/modern/appearance/menus.php
 #: oc-admin/themes/modern/categories/index.php
 msgid "Nothing above %s to put it under."
@@ -12625,6 +12635,10 @@ msgstr ""
 msgid "Orders were already charged in %s. That does not change."
 msgstr ""
 
+#: oc-includes/classes/content/seo/ListingTypes.php
+msgid "Organisation"
+msgstr ""
+
 #: oc-admin/themes/modern/media/index.php
 msgid "Original"
 msgstr ""
@@ -13228,6 +13242,10 @@ msgstr ""
 
 #: oc-admin/themes/modern/items/frm.php
 msgid "Picking a user fills the contact fields below. The product belongs to"
+msgstr ""
+
+#: oc-includes/classes/content/seo/ListingTypes.php
+msgid "Place"
 msgstr ""
 
 #: oc-admin/themes/modern/settings/locations/data.php
@@ -14902,8 +14920,24 @@ msgstr ""
 msgid "Same as parent (%s)"
 msgstr ""
 
+#: oc-admin/themes/modern/categories/iframe.php
+msgid "Same as parent category"
+msgstr ""
+
+#: oc-admin/themes/modern/categories/iframe.php
+msgid "Same as parent category (%s)"
+msgstr ""
+
 #: oc-includes/classes/admin/form/MainSettingsScreen.php
 msgid "Same as the site currency (%s)"
+msgstr ""
+
+#: oc-admin/themes/modern/categories/iframe.php
+msgid "Same as the site default"
+msgstr ""
+
+#: oc-admin/themes/modern/categories/iframe.php
+msgid "Same as the site default (%s)"
 msgstr ""
 
 #: oc-includes/classes/admin/form/BillingSettingsScreen.php
@@ -15892,6 +15926,10 @@ msgstr ""
 msgid "Shop only"
 msgstr ""
 
+#: oc-includes/classes/content/seo/ListingTypes.php
+msgid "Shop product"
+msgstr ""
+
 #: oc-includes/classes/admin/SystemChecks.php
 msgid "Shopclass"
 msgstr ""
@@ -16593,6 +16631,10 @@ msgstr ""
 
 #: oc-includes/osclass/installer/data/categories-shop.php
 msgid "Sports & Outdoors"
+msgstr ""
+
+#: oc-includes/classes/content/seo/ListingTypes.php
+msgid "Sports place"
 msgstr ""
 
 #: oc-includes/osclass/installer/data/categories-shop.php
@@ -19420,6 +19462,10 @@ msgstr ""
 msgid "Unknown field type"
 msgstr ""
 
+#: oc-includes/classes/admin/ajax/CategoryAjax.php
+msgid "Unknown listing type."
+msgstr ""
+
 #: oc-includes/classes/admin/ajax/LocationAjax.php
 msgid "Unknown location level"
 msgstr ""
@@ -19719,6 +19765,18 @@ msgstr ""
 #: oc-includes/osclass/installer/data/fields-classifieds.php
 #: oc-includes/osclass/installer/data/sample-classifieds.php
 msgid "Used"
+msgstr ""
+
+#: oc-includes/classes/admin/form/ItemSettingsScreen.php
+msgid ""
+"Used for every category that does not pick its own. Set a category in "
+"Listings > Categories."
+msgstr ""
+
+#: oc-includes/classes/admin/form/ItemSettingsScreen.php
+msgid ""
+"Used for every category that does not pick its own. Set a category in "
+"Products > Categories."
 msgstr ""
 
 #: oc-includes/osclass/installer/data/sample-classifieds.php
@@ -20439,6 +20497,15 @@ msgstr ""
 
 #: oc-admin/themes/modern/billing/packages.php
 msgid "What a buyer can choose at checkout — a price, a currency and how many "
+msgstr ""
+
+#: oc-admin/themes/modern/categories/iframe.php
+#: oc-includes/classes/admin/form/ItemSettingsScreen.php
+msgid "What a listing is, for search engines"
+msgstr ""
+
+#: oc-includes/classes/admin/form/ItemSettingsScreen.php
+msgid "What a product is, for search engines"
 msgstr ""
 
 #: oc-includes/osclass/installer/gui/install-site-type.php
