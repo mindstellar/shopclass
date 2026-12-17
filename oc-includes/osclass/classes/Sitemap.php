@@ -547,6 +547,8 @@ class Sitemap extends DAO
                 . ' WHERE fk_i_item_id IN (' . implode(',', $ids) . ") AND s_title != ''"
             ));
         } catch (\mindstellar\database\DbException $e) {
+            trigger_error('Sitemap listing titles failed: ' . $e->getMessage(), E_USER_WARNING);
+
             return null;
         }
         $titles = array();
