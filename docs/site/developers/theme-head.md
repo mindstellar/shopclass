@@ -30,7 +30,8 @@ It prints, in order:
 | `title` | `<title>` from `meta_title()`, escaped |
 | `description` | `<meta name="description">`, omitted when there is none |
 | `keywords` | `<meta name="keywords">`, omitted when there is none |
-| `canonical` | `<link rel="canonical">`, omitted when there is none |
+| `canonical` | `<link rel="canonical">`, omitted when there is none. It is the page's address in the language shown, or in a language it has text in when it has none in this one |
+| `hreflang` | One `<link rel="alternate" hreflang>` per language the page has text in, plus `x-default` for the default language. Omitted when fewer than two languages apply, and on search, account and login pages |
 | `pagination` | `<link rel="prev">` / `<link rel="next">` on a search results page, omitted elsewhere |
 | `feed` | `<link rel="alternate" type="application/rss+xml">`: the current search's feed on a results page, the site's elsewhere |
 | `api` | `<meta name="shopclass-api">`: the REST API address and this page's [page token](/docs/developers/api/authentication/#same-site-session-theme-javascript) |
