@@ -612,41 +612,16 @@ class CAdminLanguages extends AdminSecBaseModel
     }
 
     /**
-     * The note above the languages table naming each installed language with an update, each with
-     * its Update button; empty when there is none. The toolbar's language count links here.
+     * The "Update ready" badge beside a language's name when the update check counted it; empty
+     * otherwise. The row's Update action installs it.
      *
-     * @param array<int,array<string,mixed>> $locales  t_locale rows
-     * @param mixed                          $toUpdate the saved pending-update list of locale codes
+     * @param mixed $toUpdate the saved pending-update list of locale codes
      */
-    public static function updateNotice(array $locales, $toUpdate): string
+    public static function updateBadge(string $code, $toUpdate): string
     {
-        $ready = array();
-        foreach ($locales as $locale) {
-            $code = (string) ($locale['pk_c_code'] ?? '');
-            if (is_array($toUpdate) && in_array($code, $toUpdate, true)) {
-                $ready[$code] = osc_esc_html((string) ($locale['s_name'] ?? $code));
-            }
-        }
-        if ($ready === array()) {
-            return '';
-        }
-
-        $button = static fn (string $code): string => '<a class="btn btn-primary btn-sm" href="' . self::updateUrl($code) . '">'
-            . __('Update') . '</a>';
-        if (count($ready) === 1) {
-            $body = '<p>' . sprintf(__('An update is ready for %s.'), reset($ready)) . ' ' . $button((string) key($ready)) . '</p>';
-        } else {
-            $body = '<p>' . sprintf(_n('An update is ready for %d language.', 'Updates are ready for %d languages.', count($ready)), count($ready)) . '</p><ul class="language-update-list">';
-            foreach ($ready as $code => $name) {
-                $body .= '<li><span>' . $name . '</span>' . $button((string) $code) . '</li>';
-            }
-            $body .= '</ul>';
-        }
-
-        return \mindstellar\admin\ui\Form::callout('info', '<div class="language-updates-body">' . $body . '</div>', array(
-            'html' => true,
-            'id'   => 'language-updates',
-        ));
+        return is_array($toUpdate) && in_array($code, $toUpdate, true)
+            ? ' ' . \mindstellar\admin\ui\Form::statusBadge('update', osc_esc_html(__('Update ready')))
+            : '';
     }
 
     /**
@@ -673,7 +648,6 @@ class CAdminLanguages extends AdminSecBaseModel
         $array   = self::tablePage($locales, ListPaging::start($p_iPage, $limit), $limit);
         // ----
         $aLanguagesToUpdate = osc_update_check_state('languages')['to_update'];
-        $this->_exportVariableToView('sLanguageUpdates', self::updateNotice($locales, $aLanguagesToUpdate));
         $bLanguagesToUpdate = is_array($aLanguagesToUpdate);
         // ----
         $aData = array();
@@ -735,7 +709,7 @@ class CAdminLanguages extends AdminSecBaseModel
                 echo ' ';
                 osc_admin_status('active', __('Admin default'));
             }
-            $badge = (string) ob_get_clean();
+            $badge = (string) ob_get_clean() . self::updateBadge((string) $l['pk_c_code'], $aLanguagesToUpdate);
             $row[] = osc_esc_html($l['s_name']) . $badge . $actions;
             $row[] = osc_esc_html($l['s_short_name']);
             $row[] = osc_esc_html($l['s_description']);
