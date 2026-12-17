@@ -2,6 +2,11 @@
 
 Older releases are archived in [ChangelogHistory.txt](ChangelogHistory.txt).
 
+## Shopclass 7.2.0.beta4
+
+### New
+- Users → Settings: set the minimum password length (5 to 64, 5 by default).
+
 ## Shopclass 7.2.0.beta3
 
 Fixes found while testing the course and job plugins on 7.2.
