@@ -69,7 +69,8 @@ Choose what a listing is:
 | Event | Event, with dates from the listing's first Date or Date range field. No date, no Event |
 | Nothing | No listing node |
 
-Plugins can add choices, such as Job posting or Course. Only what the page
+Plugins can add choices, such as Job posting or Course. Courses and jobs are marked by their plugin,
+whatever the category or default says, unless you switch JSON-LD off. Only what the page
 shows publicly goes in. The street, map point and phone are left out unless you tick
 **Add the street, map point and phone** under "Search engines"; even then the phone
 is left out when guests cannot see it. The

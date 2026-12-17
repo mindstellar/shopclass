@@ -129,7 +129,15 @@ final class PageGraph
         $photos     = self::photos();
         $categoryId = (int) osc_item_category_id();
         $types      = ListingTypes::forRequest();
-        $typeId     = ListingTypeMap::load()->typeFor($categoryId, self::tree($categoryId), $types->options());
+        $facts      = null;
+        $claimed    = null;
+        // A plugin that owns the listing decides its type, unless the owner switched the JSON-LD off.
+        if ($status === ListingStatus::ACTIVE && is_array($item) && $types->hasClaims()
+            && (string) osc_get_preference(self::JSONLD_PREFERENCE) !== '0') {
+            $facts   = self::facts($item, $status, $title, $photos, '');
+            $claimed = $types->claimedBy($facts);
+        }
+        $typeId = $claimed ?? ListingTypeMap::load()->typeFor($categoryId, self::tree($categoryId), $types->options());
 
         $page['title']  = $title;
         $page['image']  = $photos[0] ?? $page['image'];
@@ -137,7 +145,10 @@ final class PageGraph
         if ($status === ListingStatus::ACTIVE && is_array($item)) {
             $page['graph'] = true;
             if ($typeId !== ListingTypeMap::NONE) {
-                $page['node'] = $types->build($typeId, self::facts($item, $status, $title, $photos, $typeId));
+                $facts = $facts !== null && !in_array($typeId, ['product', 'event'], true)
+                    ? $facts
+                    : self::facts($item, $status, $title, $photos, $typeId);
+                $page['node'] = $types->build($typeId, $facts);
             }
         }
 

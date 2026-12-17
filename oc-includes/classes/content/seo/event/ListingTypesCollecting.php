@@ -23,15 +23,18 @@ use mindstellar\seo\ListingTypes;
  */
 final class ListingTypesCollecting extends Event implements Bridged
 {
-    /** @var array<string,array{label:string,build:callable(ListingFacts):?array<string,mixed>}> */
+    /** @var array<string,array{label:string,build:callable(ListingFacts):?array<string,mixed>,claims?:callable(ListingFacts):bool}> */
     private array $types = [];
 
     /**
-     * Add a type. A bad id, a core id or one already added is refused and logged.
+     * Add a type. A bad id, a core id or one already added is refused and logged. A plugin that
+     * owns a listing passes `$claims`: when it returns true the type beats the category type and
+     * the site default. If two types claim a listing, the one added first wins.
      *
-     * @param callable(ListingFacts):?array<string,mixed> $build one schema.org node without `@context`, or null to print nothing
+     * @param callable(ListingFacts):?array<string,mixed> $build  one schema.org node without `@context`, or null to print nothing
+     * @param ?callable(ListingFacts):bool                $claims true when this plugin owns the listing
      */
-    public function add(string $id, string $label, callable $build): void
+    public function add(string $id, string $label, callable $build, ?callable $claims = null): void
     {
         if (!ListingTypes::isFreeId($id) || isset($this->types[$id])) {
             error_log('The listing type "' . $id . '" cannot be added; it is not a free id.');
@@ -40,10 +43,13 @@ final class ListingTypesCollecting extends Event implements Bridged
         }
         $label = trim($label);
         $this->types[$id] = ['label' => $label !== '' ? $label : $id, 'build' => $build];
+        if ($claims !== null) {
+            $this->types[$id]['claims'] = $claims;
+        }
     }
 
     /**
-     * @return array<string,array{label:string,build:callable(ListingFacts):?array<string,mixed>}>
+     * @return array<string,array{label:string,build:callable(ListingFacts):?array<string,mixed>,claims?:callable(ListingFacts):bool}>
      */
     public function types(): array
     {

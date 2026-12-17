@@ -240,4 +240,72 @@ check('microdata kept on an expired listing, which has no JSON-LD', str_contains
 $open(array('page' => 'search', 'sCategory' => '7'), array('items' => array(), 'search_category' => array('7'), 'canonical' => 'https://example.test/nameless'));
 check('microdata kept when the JSON-LD trail has one step', !PageGraph::breadcrumbsInJsonLd());
 
+harness_section('a plugin that owns the listing');
+$plugins = array();
+$calls   = 0;
+osc_add_hook('seo_listing_types', static function ($event) use (&$plugins, &$calls): void {
+    foreach ($plugins as $id => $claim) {
+        $event->add(
+            $id,
+            ucfirst($id),
+            static fn (\mindstellar\seo\ListingFacts $f): array => array('@type' => ucfirst($id), 'name' => $f->title),
+            static function (\mindstellar\seo\ListingFacts $f) use ($claim, &$calls) {
+                $calls++;
+
+                return $claim($f);
+            }
+        );
+    }
+});
+$yes = static fn () => true;
+$typesOf = static fn (): array => array_keys($nodes($head()));
+
+$plugins = array('course' => $yes);
+osc_set_preference(ListingTypeMap::MAP_PREFERENCE, '{"1":"sports_activity_location"}');
+$listing();
+pin('a claim beats the category type', array('Course', 'BreadcrumbList'), $typesOf());
+osc_set_preference(ListingTypeMap::DEFAULT_PREFERENCE, 'place');
+osc_set_preference(ListingTypeMap::MAP_PREFERENCE, '{}');
+$listing();
+pin('a claim beats the site default', array('Course', 'BreadcrumbList'), $typesOf());
+osc_set_preference(ListingTypeMap::MAP_PREFERENCE, '{"3":"none"}');
+$listing();
+pin('a claim beats a category set to nothing', array('Course', 'BreadcrumbList'), $typesOf());
+osc_set_preference(ListingTypeMap::MAP_PREFERENCE, '{}');
+osc_set_preference(ListingTypeMap::DEFAULT_PREFERENCE, '');
+
+$plugins = array('course' => static fn () => false);
+osc_set_preference(ListingTypeMap::MAP_PREFERENCE, '{"1":"sports_activity_location"}');
+$listing();
+pin('no claim falls through to the category', array('SportsActivityLocation', 'BreadcrumbList'), $typesOf());
+osc_set_preference(ListingTypeMap::MAP_PREFERENCE, '{}');
+$listing();
+pin('no claim and no category: the site default', array('Product', 'BreadcrumbList'), $typesOf());
+
+$plugins = array('first' => $yes, 'second' => $yes);
+$listing();
+pin('two claims: the first added wins', array('First', 'BreadcrumbList'), $typesOf());
+
+$plugins = array('broken' => static function (): bool {
+    throw new RuntimeException('boom');
+}, 'odd' => static fn () => 'yes', 'good' => $yes);
+$listing();
+$logged = ini_set('error_log', '/dev/null');
+pin('a throwing or non-bool claim is ignored', array('Good', 'BreadcrumbList'), $typesOf());
+ini_set('error_log', (string) $logged);
+
+$plugins = array('course' => $yes);
+osc_set_preference(PageGraph::JSONLD_PREFERENCE, '0');
+$listing();
+$calls = 0;
+$head();
+pin('JSON-LD off: no claim is asked', 0, $calls);
+osc_set_preference(PageGraph::JSONLD_PREFERENCE, '1');
+
+$listing();
+$calls = 0;
+$head();
+pin('a claim is asked once per page', 1, $calls);
+$plugins = array();
+
 exit(harness_result());
