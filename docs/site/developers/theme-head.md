@@ -34,6 +34,8 @@ It prints, in order:
 | `hreflang` | One `<link rel="alternate" hreflang>` per language the page has text in, plus `x-default` for the default language. Omitted when fewer than two languages apply, and on search, account and login pages |
 | `pagination` | `<link rel="prev">` / `<link rel="next">` on a search results page, omitted elsewhere |
 | `feed` | `<link rel="alternate" type="application/rss+xml">`: the current search's feed on a results page, the site's elsewhere |
+| `social` | Open Graph and Twitter card tags. `og:url` is the canonical; `og:image` is the listing's first photo, else the theme's `image` |
+| `jsonld` | One `<script type="application/ld+json">` with a `@graph`: WebSite and Organization on the home page, the listing node on an active listing, BreadcrumbList on listing, category and static pages. Never on search, account or login pages |
 | `api` | `<meta name="shopclass-api">`: the REST API address and this page's [page token](/docs/developers/api/authentication/#same-site-session-theme-javascript) |
 
 and then runs the `header` hook, which is where enqueued styles and scripts, the
@@ -53,6 +55,40 @@ osc_add_theme_support('head', array('feed' => false));
 Anything not named stays on, so `osc_add_theme_support('head')` on its own means
 "core owns all of it". The declaration is also how core knows your head is
 core-managed; `osc_head()` itself works whether or not you declared anything.
+
+### Share tags and structured data
+
+Core prints `social` and `jsonld` once per page, so a theme should print neither.
+A theme that prints its own turns them off:
+
+```php
+osc_add_theme_support('head', array('social' => false, 'jsonld' => false));
+```
+
+Pass the theme's logo as a raster URL (not SVG) with the `image` key. Core uses it
+for `og:image` when a page has no photo, and as the Organization logo:
+
+```php
+osc_add_theme_support('head', array('image' => fn () => osc_current_web_theme_url('img/logo.png')));
+```
+
+With `jsonld` on, `osc_breadcrumb()` prints its list without microdata, so
+BreadcrumbList appears once. With it off, it is unchanged.
+
+What a listing is comes from the admin (see [SEO settings](/docs/use/permalinks-and-seo/#what-a-listing-is-for-search-engines)).
+A plugin adds its own type on the `seo_listing_types` event:
+
+```php
+osc_add_hook('seo_listing_types', function ($event) {
+    $event->add('recipe', __('Recipe'), function (\mindstellar\seo\ListingFacts $f): ?array {
+        return ['@type' => 'Recipe', 'name' => $f->title, 'url' => $f->url];
+    });
+});
+```
+
+The build callback returns one schema.org node without `@context`, or `null` to print nothing. It gets only
+what the page shows publicly, and must not query: do the work once per request. Ids are lowercase letters,
+digits and `_`; a core id cannot be replaced. The event fires once per request, and only when a type is needed.
 
 A theme that does not call `osc_head()` still gets the `api` tag from the `header` hook, unless it
 declares `'api' => false`.

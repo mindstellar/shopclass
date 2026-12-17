@@ -9,8 +9,10 @@ Shopclass 7.3 is in development.
 ### New
 - **Sharper photos**: pages load the photo size that fits the screen, and photos are never enlarged. New sites start with 480x360, 960x720 and 1600x1200.
 - **Photo sizes from your theme**: Settings, Media shows the sizes the theme suggests, with a Use suggested sizes button; after a theme switch the bell tells you.
+- **Structured data and share tags from core**: every theme gets Open Graph, Twitter and JSON-LD, and you choose what a listing is, per category, with a site default.
 
 ### Breaking
+- Themes printing their own Open Graph or JSON-LD through `osc_head()` should switch the parts off with `osc_add_theme_support('head', ['social' => false, 'jsonld' => false])`.
 - The `oc_userLocale` cookie is gone: only the URL sets the language. Theme and plugin home links should use `osc_home_url()` instead of `osc_base_url()`, and their own forms to `index.php` should print `\mindstellar\language\RequestLocale::formField()`.
 
 ### Changed
@@ -23,6 +25,7 @@ Shopclass 7.3 is in development.
 - Themes print photos with `osc_resource_image()` and `osc_resource_image_data()`, and suggest sizes with `osc_add_theme_support('image-sizes', ...)`. See [Listing photos](https://mindstellar.com/docs/developers/listing-photos/).
 - REST API: each photo has a `sizes` list.
 - `osc_head()` prints the hreflang links. A theme that prints its own turns this off with `osc_add_theme_support('head', ['hreflang' => false])`.
+- `osc_head()` prints the `social` and `jsonld` parts; a theme passes its logo with the `image` key. Plugins add listing types on the `seo_listing_types` hook.
 - The sitemap is built and cached once, in the default language: `sitemap_*` filters run in it, and custom URLs get no alternates.
 
 ## Shopclass 7.2.0.beta1
