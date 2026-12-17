@@ -23,6 +23,7 @@ use mindstellar\seo\PageGraph;
 
 osc_set_preference('pageTitle', 'Example Site');
 osc_set_preference('pageDesc', 'A site.');
+osc_set_preference('site_mode', 'classifieds');
 osc_set_preference('comment_ratings', '0');
 osc_set_preference('rewriteEnabled', '0');
 listing_form_setting(array('price' => 'optional'));
