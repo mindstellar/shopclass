@@ -10,6 +10,7 @@
 <xsl:stylesheet version="1.0"
                 xmlns:html="http://www.w3.org/TR/REC-html40"
                 xmlns:sitemap="http://www.sitemaps.org/schemas/sitemap/0.9"
+                xmlns:xhtml="http://www.w3.org/1999/xhtml"
                 xmlns:xsl="http://www.w3.org/1999/XSL/Transform">
     <xsl:output method="html" version="1.0" encoding="UTF-8" indent="yes"/>
     <xsl:template match="/">
@@ -99,6 +100,9 @@
                                 <thead>
                                     <tr>
                                         <th>URL</th>
+                                        <xsl:if test="sitemap:urlset/sitemap:url/xhtml:link">
+                                            <th>Languages</th>
+                                        </xsl:if>
                                         <th>Change frequency</th>
                                         <th>Last modified</th>
                                     </tr>
@@ -116,6 +120,14 @@
                                                     <xsl:value-of select="sitemap:loc"/>
                                                 </a>
                                             </td>
+                                            <xsl:if test="../sitemap:url/xhtml:link">
+                                                <td class="meta">
+                                                    <xsl:for-each select="xhtml:link">
+                                                        <xsl:if test="position() &gt; 1">, </xsl:if>
+                                                        <xsl:value-of select="@hreflang"/>
+                                                    </xsl:for-each>
+                                                </td>
+                                            </xsl:if>
                                             <td class="meta">
                                                 <xsl:value-of select="concat(translate(substring(sitemap:changefreq, 1, 1),concat($lower, $upper),concat($upper, $lower)),substring(sitemap:changefreq, 2))"/>
                                             </td>

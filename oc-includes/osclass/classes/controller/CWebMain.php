@@ -52,7 +52,8 @@ class CWebMain extends BaseModel
             $this->redirectTo(osc_home_url());
         } else {
             // Self-referential canonical for the homepage (SEO).
-            $this->_exportVariableToView('canonical', osc_base_url());
+            \mindstellar\language\LanguageAlternates::announceAll();
+            $this->_exportVariableToView('canonical', osc_home_url());
             // Public homepage: a shared cache may hold it briefly for anonymous visitors.
             osc_mark_response_cacheable();
             $this->doView(osc_locate_template(array('main.php'), 'home'));

@@ -91,4 +91,14 @@ pin('and a listing has its friendly URL', 'http://seo.test/motors/cars/red-car_i
 pin('a slash in a search word does not cut the address', 'http://seo.test/search/pattern,a+c+car', $get(['for' => 'search', 'q' => 'a/c car'])['body']['data']['canonical'] ?? null);
 check('both canonicals point at the same host', parse_url($friendly, PHP_URL_HOST) === parse_url($plain, PHP_URL_HOST));
 
+harness_section('a language other than the default');
+$deHome = $get(['for' => 'home', 'locale' => 'de_DE'])['body']['data'] ?? [];
+pin('the German home canonical is the German front page', 'http://seo.test/de/', $deHome['canonical'] ?? null);
+$byCode = static fn (array $list): array => array_column($list, 'url', 'locale');
+pin('the German home lists every language and x-default', ['de-DE' => 'http://seo.test/de/', 'en-US' => 'http://seo.test/', 'x-default' => 'http://seo.test/'], $byCode($deHome['hreflang'] ?? []));
+$deCat = $get(['for' => 'category', 'id' => 'cars', 'locale' => 'de_DE'])['body']['data'] ?? [];
+pin('the German category canonical has the German prefix', 'http://seo.test/de/motors/cars', $deCat['canonical'] ?? null);
+pin('the category lists both languages and x-default', ['de-DE' => 'http://seo.test/de/motors/cars', 'en-US' => 'http://seo.test/motors/cars', 'x-default' => 'http://seo.test/motors/cars'], $byCode($deCat['hreflang'] ?? []));
+pin('a listing with one text has no hreflang', [], $listing['body']['data']['hreflang'] ?? null);
+
 exit(harness_result());

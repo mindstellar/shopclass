@@ -12,8 +12,6 @@
  * SPDX-License-Identifier: GPL-3.0-or-later
  */
 
-use mindstellar\language\RequestLocale;
-
 /**
  * Class CWebPage
  */
@@ -78,12 +76,8 @@ class CWebPage extends BaseModel
         // export $page content to View
         $this->_exportVariableToView('page', $page);
         \mindstellar\language\LanguageAlternates::forPage($page);
-        $lang = Params::getParamString('lang') !== '' ? (string) RequestLocale::fromUrl() : '';
-
-        // A static page is reachable by id and by slug, and per-locale under a
-        // language prefix. Point each at itself in the language it was asked for,
-        // never across languages.
-        $this->_exportVariableToView('canonical', osc_static_page_url($lang));
+        // Each page points at itself, in a language it has text in.
+        $this->_exportVariableToView('canonical', \mindstellar\language\LanguageAlternates::canonicalUrl());
 
         // Public static page: cacheable for anonymous visitors.
         osc_mark_response_cacheable();

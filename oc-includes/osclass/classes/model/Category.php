@@ -28,6 +28,9 @@ class Category extends DAO
      */
     private static $instance;
 
+    /** @var array<string,\Category> models set aside while another language is current */
+    private static array $aside = array();
+
     /** @var array<string,array<int,array<string,mixed>>> branches built by this object, in its language */
     private array $hierarchies = array();
 
@@ -296,10 +299,34 @@ class Category extends DAO
     public static function getInstance($l = '')
     {
         if (!self::$instance instanceof self) {
+            self::$aside    = array();
             self::$instance = new self($l);
+
+            return self::$instance;
+        }
+        if ($l === '') {
+            $now = (defined('OC_ADMIN') && OC_ADMIN) ? osc_current_admin_locale() : osc_current_user_locale();
+            if (is_string(self::$instance->language) && self::$instance->language !== $now) {
+                self::switchTo($now);
+            }
         }
 
         return self::$instance;
+    }
+
+    /**
+     * Makes the shared instance the one for $language, keeping the one it replaces for a later
+     * switch back. A kept model is dropped when its rows may be out of date.
+     */
+    private static function switchTo(string $language): void
+    {
+        self::$aside[self::$instance->language] = self::$instance;
+        $kept = self::$aside[$language] ?? null;
+        unset(self::$aside[$language]);
+        $fresh = $kept instanceof self
+            && !$kept->slugsWritten
+            && $kept->enabledGeneration === \mindstellar\cache\CacheGroup::generation('category');
+        self::$instance = $fresh ? $kept : new self($language);
     }
 
     /**

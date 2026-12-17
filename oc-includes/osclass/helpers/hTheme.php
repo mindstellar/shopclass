@@ -801,6 +801,12 @@ function osc_head(): void
             echo '<link rel="canonical" href="' . osc_esc_html($canonical) . '">' . PHP_EOL;
         }
     }
+    if ($want('hreflang')) {
+        foreach (\mindstellar\language\LanguageAlternates::hreflang() as $alternate) {
+            echo '<link rel="alternate" hreflang="' . osc_esc_html($alternate['locale']) . '" href="'
+                . osc_esc_html($alternate['url']) . '">' . PHP_EOL;
+        }
+    }
     if ($want('pagination') && osc_is_search_page()) {
         // osc_search_page() counts from 0, the iPage in a URL from 1, and page 1 has no iPage.
         // Bing still reads these; Google works the sequence out on its own.

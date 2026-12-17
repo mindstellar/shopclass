@@ -36,6 +36,14 @@ see [install troubleshooting](/docs/install/#troubleshooting).
 Renaming a category changes its slug and therefore its browse URL. ShopClass
 keeps a slug history so old category URLs keep resolving.
 
+## Languages and search engines
+
+With two or more languages on, each page tells search engines about its other
+languages (hreflang) and names its own address in the language shown
+(canonical). A listing or page lists only the languages it has text in. Search,
+account and login pages list none. Without friendly URLs the addresses carry
+`?lang=`.
+
 ## The XML sitemap
 
 **Settings → Sitemap** generates the sitemap search engines read.
@@ -46,6 +54,9 @@ Choose what goes in:
 - Categories with regions, and categories with cities
 - Countries, regions and cities
 - Pages
+
+With more than one language on, each listing, page and category gets one entry
+per language, with alternates and `x-default`.
 
 Extra URLs the sitemap would not otherwise find (pages served by a plugin, for
 example) can be added by hand, each with its own **frequency** (Hourly, Daily,

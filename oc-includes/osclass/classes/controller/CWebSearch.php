@@ -89,7 +89,9 @@ class CWebSearch extends BaseModel
             $uriParams['sPattern'] = \mindstellar\search\SearchCriteria::cleanPattern($uriParams['sPattern']);
             Params::setParam('sPattern', $uriParams['sPattern']);
         }
-        $this->redirectToCanonical($uriParams, $preview);
+        $kept = self::canonicalParams($uriParams);
+        $this->redirectToCanonical($uriParams, $kept, $preview);
+        $this->announceCategory($kept);
 
         $criteria = $this->buildCriteria($uriParams);
         if (Params::existParam('sFeed')) {
@@ -122,6 +124,33 @@ class CWebSearch extends BaseModel
     }
 
     /**
+     * A page of one category and nothing else registers that category's slug in each language,
+     * for the switcher and hreflang. Any other search announces none.
+     *
+     * @param array<string,mixed> $kept the page's canonical params
+     *
+     * @return void
+     */
+    private function announceCategory(array $kept)
+    {
+        if ($this->uri === 'feed' || Params::existParam('sFeed') || array_keys($kept) !== array('sCategory')) {
+            return;
+        }
+        $value = is_array($kept['sCategory']) && count($kept['sCategory']) === 1 ? reset($kept['sCategory']) : $kept['sCategory'];
+        if (!is_string($value) && !is_int($value)) {
+            return;
+        }
+        $segments = explode('/', trim((string) $value, '/'));
+        $category = self::findCategory(end($segments));
+        if (!empty($category['pk_i_id'])) {
+            // A row found by slug holds only that slug's texts; the held row by id has every language.
+            \mindstellar\language\LanguageAlternates::forCategory(
+                (array) Category::getInstance()->findByPrimaryKey((int) $category['pk_i_id'])
+            );
+        }
+    }
+
+    /**
      * The alert form posted without JavaScript.
      *
      * @return void
@@ -137,17 +166,20 @@ class CWebSearch extends BaseModel
      * 301 to the friendly URL of these params, then export this page's canonical.
      *
      * @param array<string,mixed> $uriParams
+     * @param array<string,mixed> $kept      the params the canonical keeps
      * @param bool                $preview   a theme preview, which is never redirected
      *
      * @return void
      */
-    private function redirectToCanonical(array $uriParams, bool $preview = false)
+    private function redirectToCanonical(array $uriParams, array $kept, bool $preview = false)
     {
-        // $this->uri has no language prefix, so compare against the URL without one.
-        $plainUri = _aux_search_url($uriParams);
+        // $this->uri has no language prefix, so compare against the URL without one, and without
+        // the ?lang= it carries when friendly URLs are off.
+        $plainUri  = _aux_search_url($uriParams);
+        $requested = rtrim((string) preg_replace('/([?&])lang=[^&]*(?:&|$)/', '$1', $this->uri), '?&');
         if ($this->uri !== 'feed' && !$preview && !self::carriesLists($uriParams)) {
             $_base_url = WEB_PATH;
-            if (str_replace('%20', '+', $plainUri) !== str_replace('%20', '+', $_base_url . $this->uri)
+            if (str_replace('%20', '+', $plainUri) !== str_replace('%20', '+', $_base_url . $requested)
             ) {
                 $inDefault = \mindstellar\language\LanguagePrefixes::prefixOf((string) osc_current_user_locale()) === '';
                 $this->redirectTo($inDefault ? $plainUri : osc_search_url($uriParams), 301);
@@ -157,7 +189,7 @@ class CWebSearch extends BaseModel
         // Self-referential canonical for every search/category page: this page of the result
         // set, unsorted, so sort and order permutations of the same page share one URL.
         if ($this->uri !== 'feed' && !Params::existParam('sFeed')) {
-            $this->_exportVariableToView('canonical', osc_search_url(self::canonicalParams($uriParams)));
+            $this->_exportVariableToView('canonical', osc_search_url($kept));
         }
     }
 

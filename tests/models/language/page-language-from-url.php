@@ -38,6 +38,7 @@ seed_country($admin, 'US', 'United States');
 $owner = seed_user($admin, 'olga', 'olga@example.test');
 $item  = seed_item($admin, seed_category($admin), $owner, 'Blue bike');
 $page  = seed_page($admin, 'about', 'About us');
+seed_exec($admin, 'INSERT INTO ' . DB_TABLE_PREFIX . 't_pages_description (fk_i_pages_id, fk_c_locale_code, s_title, s_text) VALUES (?, ?, ?, ?)', 'isss', array($page, 'es_ES', 'Sobre nosotros', '<p>Sobre nosotros</p>'));
 osc_set_preference('language', 'en_US');
 osc_set_preference(LanguagePrefixes::PREFERENCE, (string) json_encode(array(
     'en_US' => array('p' => '', 'old' => array()),
