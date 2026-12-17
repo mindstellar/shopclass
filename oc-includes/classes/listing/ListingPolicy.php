@@ -44,6 +44,28 @@ final class ListingPolicy
     }
 
     /**
+     * Whether the listing page shows the seller's contact: not on an expired listing, and not to
+     * guests when only signed-in users may contact sellers.
+     *
+     * @param array<string,mixed> $item a t_item row
+     */
+    public static function contactIsOpen(array $item, bool $needsSignIn, bool $viewerIsUser, ?int $now = null): bool
+    {
+        return !($needsSignIn && !$viewerIsUser) && ListingStatus::of($item, $now) !== ListingStatus::EXPIRED;
+    }
+
+    /**
+     * Whether the public view shows the seller's phone: the contact is open and the site does not hide phones.
+     * The REST listing and the page's structured data both ask here.
+     *
+     * @param array<string,mixed> $item a t_item row
+     */
+    public static function phoneIsPublic(array $item, bool $hidePhone, bool $needsSignIn, bool $viewerIsUser, ?int $now = null): bool
+    {
+        return !$hidePhone && self::contactIsOpen($item, $needsSignIn, $viewerIsUser, $now);
+    }
+
+    /**
      * Not validated, disabled or spam. An expired listing is not hidden: its own page still
      * shows it, with a notice, while search and lists leave it out through ListingStatus.
      *

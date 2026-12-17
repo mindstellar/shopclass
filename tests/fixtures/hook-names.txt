@@ -326,6 +326,7 @@ action renderplugin_controller
 action scripts_loaded
 action search
 action search_conditions
+action seo_listing_types
 action settings_page_after_group
 action settings_page_saved
 action show_item

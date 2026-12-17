@@ -15,6 +15,7 @@ namespace mindstellar\api\serializer;
 use mindstellar\api\read\ListingRelations;
 use mindstellar\api\read\ListingText;
 use mindstellar\fields\FieldQuery;
+use mindstellar\listing\ListingPolicy;
 use mindstellar\listing\ListingStatus;
 use mindstellar\listing\PhotoSizes;
 use mindstellar\listing\VariantStore;
@@ -310,12 +311,14 @@ final class ListingSerializer
     private function contact(array $item, ViewContext $context, int $now): array
     {
         $public = $context->view() === ViewContext::PUBLIC;
-        $closed = $public && (($this->contactNeedsSignIn && !$context->viewerIsUser()) || ListingStatus::of($item, $now) === ListingStatus::EXPIRED);
+        $user   = $context->viewerIsUser();
+        $open   = !$public || ListingPolicy::contactIsOpen($item, $this->contactNeedsSignIn, $user, $now);
+        $phone  = !$public || ListingPolicy::phoneIsPublic($item, $this->hidePhone, $this->contactNeedsSignIn, $user, $now);
 
         return [
             'name'  => Format::text($item['s_contact_name'] ?? null),
-            'email' => $closed || ($public && !Format::bool($item['b_show_email'] ?? 0)) ? null : Format::text($item['s_contact_email'] ?? null),
-            'phone' => $closed || ($public && $this->hidePhone) ? null : Format::text($item['s_contact_phone'] ?? null),
+            'email' => !$open || ($public && !Format::bool($item['b_show_email'] ?? 0)) ? null : Format::text($item['s_contact_email'] ?? null),
+            'phone' => $phone ? Format::text($item['s_contact_phone'] ?? null) : null,
         ];
     }
 

@@ -2274,6 +2274,14 @@ msgstr ""
 msgid "Add subcategory"
 msgstr ""
 
+#: oc-includes/classes/admin/form/ItemSettingsScreen.php
+msgid "Add the street, map point and phone of a listing to its structured data"
+msgstr ""
+
+#: oc-includes/classes/admin/form/ItemSettingsScreen.php
+msgid "Add the street, map point and phone of a product to its structured data"
+msgstr ""
+
 #: oc-includes/classes/core/install/FinishLater.php
 msgid "Add them under Settings → Locations."
 msgstr ""
@@ -3869,6 +3877,10 @@ msgstr ""
 
 #: oc-includes/classes/admin/form/BillingSettingsScreen.php
 msgid "Business details on receipts"
+msgstr ""
+
+#: oc-includes/classes/content/seo/ListingTypes.php
+msgid "Business or club"
 msgstr ""
 
 #: oc-includes/osclass/installer/data/categories-classifieds.php
@@ -6938,6 +6950,7 @@ msgid "Error"
 msgstr ""
 
 #: oc-admin/themes/modern/settings/api.php
+#: oc-includes/classes/content/seo/ListingTypes.php
 msgid "Event"
 msgstr ""
 
@@ -8124,6 +8137,7 @@ msgid "Holiday Lets"
 msgstr ""
 
 #: oc-includes/classes/content/menu/MenuService.php
+#: oc-includes/classes/content/seo/PageGraph.php
 #: oc-includes/classes/content/seo/SeoResolver.php
 #: oc-includes/osclass/classes/Breadcrumb.php
 msgid "Home"
@@ -11866,6 +11880,10 @@ msgstr ""
 msgid "Notebooks & Planners"
 msgstr ""
 
+#: oc-includes/classes/content/seo/ListingTypes.php
+msgid "Nothing"
+msgstr ""
+
 #: oc-admin/themes/modern/appearance/menus.php
 #: oc-admin/themes/modern/categories/index.php
 msgid "Nothing above %s to put it under."
@@ -12154,6 +12172,11 @@ msgstr ""
 #: oc-includes/classes/admin/ui/Picker.php
 #: oc-includes/classes/core/form/FormRegistry.php
 msgid "Off"
+msgstr ""
+
+#: oc-includes/classes/admin/form/ItemSettingsScreen.php
+msgid ""
+"Off by default. The phone is still left out when visitors cannot see it."
 msgstr ""
 
 #: oc-includes/classes/admin/form/ApiSettingsScreen.php
@@ -12623,6 +12646,10 @@ msgstr ""
 
 #: oc-admin/themes/modern/settings/currencies.php
 msgid "Orders were already charged in %s. That does not change."
+msgstr ""
+
+#: oc-includes/classes/content/seo/ListingTypes.php
+msgid "Organisation"
 msgstr ""
 
 #: oc-admin/themes/modern/media/index.php
@@ -13230,6 +13257,10 @@ msgstr ""
 msgid "Picking a user fills the contact fields below. The product belongs to"
 msgstr ""
 
+#: oc-includes/classes/content/seo/ListingTypes.php
+msgid "Place"
+msgstr ""
+
 #: oc-admin/themes/modern/settings/locations/data.php
 #: oc-includes/classes/location/LocationNamesJob.php
 msgid "Place names per language"
@@ -13491,6 +13522,14 @@ msgstr ""
 #: oc-includes/osclass/gui/billing/document.php
 #: oc-includes/osclass/gui/billing/receipt.php
 msgid "Print / Save as PDF"
+msgstr ""
+
+#: oc-includes/classes/admin/form/ItemSettingsScreen.php
+msgid "Print share tags (Open Graph, Twitter)"
+msgstr ""
+
+#: oc-includes/classes/admin/form/ItemSettingsScreen.php
+msgid "Print structured data (JSON-LD)"
 msgstr ""
 
 #: oc-admin/themes/modern/billing/order.php
@@ -14902,8 +14941,24 @@ msgstr ""
 msgid "Same as parent (%s)"
 msgstr ""
 
+#: oc-admin/themes/modern/categories/iframe.php
+msgid "Same as parent category"
+msgstr ""
+
+#: oc-admin/themes/modern/categories/iframe.php
+msgid "Same as parent category (%s)"
+msgstr ""
+
 #: oc-includes/classes/admin/form/MainSettingsScreen.php
 msgid "Same as the site currency (%s)"
+msgstr ""
+
+#: oc-admin/themes/modern/categories/iframe.php
+msgid "Same as the site default"
+msgstr ""
+
+#: oc-admin/themes/modern/categories/iframe.php
+msgid "Same as the site default (%s)"
 msgstr ""
 
 #: oc-includes/classes/admin/form/BillingSettingsScreen.php
@@ -15176,6 +15231,10 @@ msgstr ""
 
 #: oc-admin/themes/modern/settings/locations/list.php
 msgid "Search countries"
+msgstr ""
+
+#: oc-includes/classes/admin/form/ItemSettingsScreen.php
+msgid "Search engines"
 msgstr ""
 
 #: oc-includes/classes/admin/form/MainSettingsScreen.php
@@ -15892,6 +15951,10 @@ msgstr ""
 msgid "Shop only"
 msgstr ""
 
+#: oc-includes/classes/content/seo/ListingTypes.php
+msgid "Shop product"
+msgstr ""
+
 #: oc-includes/classes/admin/SystemChecks.php
 msgid "Shopclass"
 msgstr ""
@@ -16593,6 +16656,10 @@ msgstr ""
 
 #: oc-includes/osclass/installer/data/categories-shop.php
 msgid "Sports & Outdoors"
+msgstr ""
+
+#: oc-includes/classes/content/seo/ListingTypes.php
+msgid "Sports place"
 msgstr ""
 
 #: oc-includes/osclass/installer/data/categories-shop.php
@@ -19144,6 +19211,10 @@ msgstr ""
 msgid "Turn off"
 msgstr ""
 
+#: oc-includes/classes/admin/form/ItemSettingsScreen.php
+msgid "Turn off when your theme or a plugin prints its own."
+msgstr ""
+
 #: oc-admin/themes/modern/admins/two_factor.php
 #: oc-admin/themes/modern/users/frm.php
 msgid "Turn on"
@@ -19418,6 +19489,10 @@ msgstr ""
 
 #: oc-includes/classes/admin/ajax/FieldAjax.php
 msgid "Unknown field type"
+msgstr ""
+
+#: oc-includes/classes/admin/ajax/CategoryAjax.php
+msgid "Unknown listing type."
 msgstr ""
 
 #: oc-includes/classes/admin/ajax/LocationAjax.php
@@ -19719,6 +19794,18 @@ msgstr ""
 #: oc-includes/osclass/installer/data/fields-classifieds.php
 #: oc-includes/osclass/installer/data/sample-classifieds.php
 msgid "Used"
+msgstr ""
+
+#: oc-includes/classes/admin/form/ItemSettingsScreen.php
+msgid ""
+"Used for every category that does not pick its own. Set a category in "
+"Listings > Categories."
+msgstr ""
+
+#: oc-includes/classes/admin/form/ItemSettingsScreen.php
+msgid ""
+"Used for every category that does not pick its own. Set a category in "
+"Products > Categories."
 msgstr ""
 
 #: oc-includes/osclass/installer/data/sample-classifieds.php
@@ -20439,6 +20526,15 @@ msgstr ""
 
 #: oc-admin/themes/modern/billing/packages.php
 msgid "What a buyer can choose at checkout — a price, a currency and how many "
+msgstr ""
+
+#: oc-admin/themes/modern/categories/iframe.php
+#: oc-includes/classes/admin/form/ItemSettingsScreen.php
+msgid "What a listing is, for search engines"
+msgstr ""
+
+#: oc-includes/classes/admin/form/ItemSettingsScreen.php
+msgid "What a product is, for search engines"
 msgstr ""
 
 #: oc-includes/osclass/installer/gui/install-site-type.php

@@ -22,6 +22,9 @@ $parent_id   = (int) ($parent['id'] ?? 0);
 $self_id     = (int) ($category['pk_i_id'] ?? 0);
 $days        = (int) ($category['i_expiration_days'] ?? 0);
 $locales     = OSCLocale::getInstance()->listAllEnabled();
+$listing_type      = (string) __get('listing_type');
+$listing_inherited = (string) __get('listing_type_inherited');
+$listing_types     = \mindstellar\seo\ListingTypes::forRequest()->options();
 ?>
 <div class="iframe-category">
     <form action="<?php echo osc_admin_base_url(true); ?>" method="post" data-cat-edit-form>
@@ -61,6 +64,22 @@ $locales     = OSCLocale::getInstance()->listAllEnabled();
                         </div>
                         <label class="cat-check"><?php CategoryForm::price_enabled_for_category($category); ?>
                             <span><?php _e('Show the price field on listings in this category'); ?></span></label>
+                        <div class="cat-field">
+                            <label class="form-label" for="cat-listing-type"><?php _e('What a listing is, for search engines'); ?></label>
+                            <select name="listing_type" id="cat-listing-type" class="form-select form-select-sm">
+                                <option value=""<?php echo $listing_type === '' ? ' selected' : ''; ?>><?php
+                                    echo osc_esc_html($listing_inherited === ''
+                                        ? ($parent_id > 0 ? __('Same as parent category') : __('Same as the site default'))
+                                        : sprintf($parent_id > 0 ? __('Same as parent category (%s)') : __('Same as the site default (%s)'), $listing_inherited));
+                                ?></option>
+                                <?php if ($listing_type !== '' && !isset($listing_types[$listing_type])) { ?>
+                                    <option value="<?php echo osc_esc_html($listing_type); ?>" selected><?php echo osc_esc_html($listing_type); ?></option>
+                                <?php } ?>
+                                <?php foreach ($listing_types as $type_id => $type_label) { ?>
+                                    <option value="<?php echo osc_esc_html($type_id); ?>"<?php echo $listing_type === $type_id ? ' selected' : ''; ?>><?php echo osc_esc_html($type_label); ?></option>
+                                <?php } ?>
+                            </select>
+                        </div>
                         <?php if ($has_subcats || $below > 0) { ?>
                             <div class="cat-apply" id="cat-apply-wrap">
                                 <label class="cat-check"><?php CategoryForm::apply_changes_to_subcategories($category); ?>

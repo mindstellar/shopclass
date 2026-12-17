@@ -222,7 +222,7 @@ $plain = preview(array('osc_preview' => '1'), 0);
 pin('without an admin session ?osc_preview=1 renders the published rows', '<hero ' . $hero . '>Live</hero>', $plain['page'] ?? null);
 check('...is no preview', ($plain['preview'] ?? true) === false && array_key_exists('brand', $plain) && $plain['brand'] === null);
 check('...sends no preview headers and stays cacheable', ($plain['headers'] ?? null) === array() && ($plain['cacheable'] ?? false) === true);
-pin('...and prints no customiser meta', '<meta name="generator" content="Shopclass" />', $plain['head'] ?? null);
+check('...and prints no customiser meta', !str_contains((string) ($plain['head'] ?? ''), 'osc-customiser') && str_ends_with((string) ($plain['head'] ?? ''), '<meta name="generator" content="Shopclass" />'));
 check('...and loads no frame script or style', !str_contains((string) ($plain['assets'] ?? 'x'), 'customiser-preview'));
 
 // The admin on a host and port of its own, so its origin is not the site's.
@@ -232,7 +232,7 @@ pin('osc_customiser_draft_value is the drafted value', 'ocean', $live['brand'] ?
 check('...and null for another settings page', array_key_exists('other', $live) && $live['other'] === null);
 pin('the response is noindex', array('X-Robots-Tag: noindex'), $live['headers'] ?? null);
 pin('...and uncacheable', false, $live['cacheable'] ?? true);
-pin('osc_head prints the admin origin', '<meta name="osc-customiser" content="https://admin.shop.test:8443">' . "\n" . '<meta name="generator" content="Shopclass" />', $live['head'] ?? null);
+check('osc_head prints the admin origin', str_ends_with((string) ($live['head'] ?? ''), '<meta name="osc-customiser" content="https://admin.shop.test:8443">' . "\n" . '<meta name="generator" content="Shopclass" />'));
 pin('...and a theme-mode preview loads no core frame script', 0, substr_count((string) ($live['assets'] ?? ''), 'osclass/customiser-preview.'));
 pin('...while a page-mode one (osc_blocks=1) loads script and style', 2, substr_count((string) (preview(array('osc_preview' => '1', 'osc_blocks' => '1'), $adminA)['assets'] ?? ''), 'osclass/customiser-preview.'));
 

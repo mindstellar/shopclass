@@ -123,7 +123,7 @@ check('reports say products', str_contains($menuLabels(), 'Reported products') &
 check('the menu never says Listings', !str_contains($menuLabels(), '"Listings"'));
 $shopSettings = $itemSettings();
 check('product settings say products', str_contains($shopSettings, 'Product Settings') && str_contains($shopSettings, 'Images per product'));
-check('product settings never say listing', stripos($shopSettings, 'listing') === false);
+check('product settings never say listing', stripos(str_replace(array('listing_type_default', 'listing_type_contact'), '', $shopSettings), 'listing') === false);
 check('shop mode hides the posting and e-mail confirmation rows', strpos($shopSettings, 'reg_user_post') === false && strpos($shopSettings, 'moderate_items') === false);
 $shopMain = $mainSettings();
 check('general settings name the map on products', str_contains($shopMain, 'Map on products'));

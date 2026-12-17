@@ -42,7 +42,7 @@ osc_reset_preferences();
 
 /** Run a handler with the posted values and return what it answered. */
 $call = static function (string $method, array $post): array {
-    foreach (['id', 'ids', 'do', 'parent_id', 'position', 'days', 'expiry_listings', 'to_subcategories', 's_name', 'i_expiration_days', 'b_price_enabled', 'apply_changes_to_subcategories'] as $k) {
+    foreach (['listing_type', 'id', 'ids', 'do', 'parent_id', 'position', 'days', 'expiry_listings', 'to_subcategories', 's_name', 'i_expiration_days', 'b_price_enabled', 'apply_changes_to_subcategories'] as $k) {
         Params::setParam($k, null);
     }
     foreach ($post as $k => $v) {
@@ -254,6 +254,36 @@ $r = $call('editPost', ['id' => (string) $a1, $locale . '#s_name' => 'Alpha uno'
 pin('a save that does not post it keeps its text', [0, ['Alpha eins, neu', 'Neu']], [$r['error'] ?? null, $deName()]);
 $admin->query("UPDATE {$p}t_locale SET b_enabled = 1 WHERE pk_c_code = 'de_DE'");
 View::getInstance()->_erase('locales');
+
+harness_section('listing type');
+use mindstellar\seo\ListingTypeMap;
+
+$typeOf = static fn (): array => ListingTypeMap::load()->overrides();
+$lt = seed_category($admin, 'Dojos', null, $locale);
+$lt1 = seed_category($admin, 'Dojos kids', $lt, $locale);
+$lt2 = seed_category($admin, 'Dojos adults', $lt, $locale);
+$typePost = static fn (int $id, array $extra) => $extra + ['id' => (string) $id, $locale . '#s_name' => 'Dojo', 'i_expiration_days' => '0', 'b_price_enabled' => '1'];
+$r = $call('editPost', $typePost($lt, ['listing_type' => 'sports_activity_location']));
+pin('a category stores its type', [0, [$lt => 'sports_activity_location']], [$r['error'] ?? null, $typeOf()]);
+$call('editPost', $typePost($lt1, ['listing_type' => 'place']));
+$r = $call('editPost', $typePost($lt1, ['listing_type' => '']));
+pin('Same as parent removes the entry', [$lt => 'sports_activity_location'], $typeOf());
+$r = $call('editPost', $typePost($lt1, ['listing_type' => 'bogus type']));
+pin('an unknown type is refused and nothing changes', [3, [$lt => 'sports_activity_location']], [$r['error'] ?? null, $typeOf()]);
+$call('editPost', $typePost($lt1, ['listing_type' => 'place']));
+$call('editPost', $typePost($lt2, ['listing_type' => 'event']));
+$call('editPost', $typePost($lt, ['listing_type' => 'local_business', 'apply_changes_to_subcategories' => '1']));
+pin('Also apply to subcategories clears the overrides below', [$lt => 'local_business'], $typeOf());
+$call('editPost', $typePost($lt, ['listing_type' => 'event']));
+$call('editPost', $typePost($lt1, ['listing_type' => 'place']));
+$call('editPost', $typePost($lt, ['listing_type' => 'event']));
+pin('without the box the overrides below stay', [$lt => 'event', $lt1 => 'place'], $typeOf());
+$call('editPost', $typePost($lt, []));
+pin('a form without the field leaves types alone', [$lt => 'event', $lt1 => 'place'], $typeOf());
+$r = $call('editPost', ['id' => '', $locale . '#s_name' => 'Dojos new', 'i_expiration_days' => '0', 'b_price_enabled' => '1', 'parent_id' => (string) $lt, 'listing_type' => 'organization']);
+pin('a new category stores its type', 'organization', $typeOf()[(int) ($r['id'] ?? 0)] ?? null);
+$v = $iframe(['id' => (string) $lt1]);
+pin('the drawer exports own type and what it would inherit', ['place', 'Event'], [$v['listing_type'], $v['listing_type_inherited']]);
 
 harness_section('enable');
 $r = $call('enable', ['id' => (string) $r2, 'enabled' => '0']);
