@@ -10,6 +10,9 @@
  */
 
 use mindstellar\database\Db;
+use mindstellar\language\LanguagePrefixes;
+use mindstellar\language\RequestLocale;
+use mindstellar\seo\Hreflang;
 use mindstellar\utility\Validate;
 
 /**
@@ -34,6 +37,10 @@ use mindstellar\utility\Validate;
  *     to work out how many item sitemaps to reference.
  *   - `sitemap_url_entry` (array{loc:string,lastmod:string,changefreq:string} $entry,
  *     string $type) lets a plugin adjust any single URL entry before it is written.
+ *
+ * With more than one language enabled, each page is listed once per language it exists in, and
+ * every entry carries the full set of `xhtml:link` alternates. Item rows may carry a `locales`
+ * map (locale code => title) for this; a row without it is listed in the default language only.
  *
  * Routing is core-native: {@see Rewrite} maps sitemap.xml / sitemapindex.xml /
  * sitemap-index.xml / sitemap/*.xml / sitemap/item-sitemap_s{N}.xml to
@@ -60,6 +67,9 @@ class Sitemap extends DAO
 
     /** @var DOMElement The root element (urlset or sitemapindex). */
     private $root;
+
+    /** @var bool Whether the document being built declares the xhtml namespace for alternates. */
+    private $alternates = false;
 
     /** @var int|null Memoised live-listing count. */
     private $total_results_table;
@@ -183,7 +193,7 @@ class Sitemap extends DAO
     public function generateIndex($output = true)
     {
         $xml = $this->render('sitemap_index_xml', true, function () {
-            $perPage  = $this->itemsPerSitemap();
+            $perPage  = $this->itemsPerFile();
             $total    = (int) osc_apply_filter('sitemap_items_total', $this->countLiveItems());
             $numPages = ($perPage > 0) ? (int) ceil($total / $perPage) : 0;
 
@@ -230,7 +240,7 @@ class Sitemap extends DAO
     public function generateItemSitemap($page, $output = true)
     {
         $page    = (int) $page;
-        $perPage = $this->itemsPerSitemap();
+        $perPage = $this->itemsPerFile();
 
         $xml = $this->render('sitemap_item_xml_' . $page, false, function () use ($page, $perPage) {
             @set_time_limit(180);
@@ -253,13 +263,22 @@ class Sitemap extends DAO
                 if (!$stamp) {
                     $stamp = time();
                 }
-                $loc = $this->itemUrl(
-                    $row['pk_i_id'],
-                    isset($row['s_title']) ? $row['s_title'] : '',
-                    isset($row['fk_i_category_id']) ? $row['fk_i_category_id'] : '',
-                    $city
+                $titles = $this->itemTitles($row);
+                $this->addLocalized(
+                    date('Y-m-d', $stamp),
+                    'weekly',
+                    'item',
+                    function (string $code) use ($row, $titles, $city): string {
+                        return $this->itemUrl(
+                            $row['pk_i_id'],
+                            $titles[$code],
+                            isset($row['fk_i_category_id']) ? $row['fk_i_category_id'] : '',
+                            $city,
+                            $code
+                        );
+                    },
+                    array_keys($titles)
                 );
-                $this->addUrl($loc, date('Y-m-d', $stamp), 'weekly', 'item');
             }
         });
 
@@ -281,7 +300,7 @@ class Sitemap extends DAO
 
             if (osc_count_categories() > 0) {
                 while (osc_has_categories()) {
-                    $this->addUrl(osc_search_category_url(), date('Y-m-d'), 'hourly', 'category');
+                    $this->addLocalized(date('Y-m-d'), 'hourly', 'category', static fn (string $code): string => osc_search_category_url());
                 }
             }
         });
@@ -299,8 +318,8 @@ class Sitemap extends DAO
     public function generatePageSitemap($output = true)
     {
         $xml = $this->render('sitemap_page_xml', false, function () {
-            $this->addUrl(osc_base_url(), date('Y-m-d'), 'always', 'home');
-            $this->addUrl(osc_search_url(), date('Y-m-d'), 'always', 'search');
+            $this->addLocalized(date('Y-m-d'), 'always', 'home', static fn (string $code): string => LanguagePrefixes::shared()->root($code));
+            $this->addLocalized(date('Y-m-d'), 'always', 'search', static fn (string $code): string => osc_search_url());
 
             if (osc_count_static_pages() > 0) {
                 while (osc_has_static_pages()) {
@@ -309,7 +328,7 @@ class Sitemap extends DAO
                         0,
                         10
                     );
-                    $this->addUrl(osc_static_page_url(), $lastmod, 'monthly', 'page');
+                    $this->addLocalized($lastmod, 'monthly', 'page', static fn (string $code): string => osc_static_page_url($code));
                 }
             }
 
@@ -340,7 +359,7 @@ class Sitemap extends DAO
         $xml = $this->render('sitemap_cities_xml', false, function () {
             if (osc_count_list_cities() > 0) {
                 while (osc_has_list_cities()) {
-                    $this->addUrl(osc_list_city_url(), date('Y-m-d'), 'weekly', 'city');
+                    $this->addLocalized(date('Y-m-d'), 'weekly', 'city', static fn (string $code): string => osc_list_city_url());
                 }
             }
         });
@@ -360,7 +379,7 @@ class Sitemap extends DAO
         $xml = $this->render('sitemap_regions_xml', false, function () {
             if (osc_count_list_regions() > 0) {
                 while (osc_has_list_regions()) {
-                    $this->addUrl(osc_list_region_url(), date('Y-m-d'), 'weekly', 'region');
+                    $this->addLocalized(date('Y-m-d'), 'weekly', 'region', static fn (string $code): string => osc_list_region_url());
                 }
             }
         });
@@ -380,7 +399,7 @@ class Sitemap extends DAO
         $xml = $this->render('sitemap_countries_xml', false, function () {
             if (osc_count_list_countries() > 0) {
                 while (osc_has_list_countries()) {
-                    $this->addUrl(osc_list_country_url(), date('Y-m-d'), 'weekly', 'country');
+                    $this->addLocalized(date('Y-m-d'), 'weekly', 'country', static fn (string $code): string => osc_list_country_url());
                 }
             }
         });
@@ -405,11 +424,10 @@ class Sitemap extends DAO
                 // Not osc_update_search_url(): it merges the current request's params, so
                 // the sitemap route's own sitemap_doc leaks in and defeats the pretty-URL
                 // branch of osc_search_url().
-                $url = osc_search_url(array(
+                $this->addLocalized(date('Y-m-d'), 'weekly', 'cat_region', static fn (string $code): string => osc_search_url(array(
                     'sCategory' => $row['fk_i_category_id'],
                     'sRegion'   => $row['fk_i_region_id'],
-                ));
-                $this->addUrl($url, date('Y-m-d'), 'weekly', 'cat_region');
+                )));
             }
         });
 
@@ -433,11 +451,10 @@ class Sitemap extends DAO
                 // Not osc_update_search_url(): it merges the current request's params, so
                 // the sitemap route's own sitemap_doc leaks in and defeats the pretty-URL
                 // branch of osc_search_url().
-                $url = osc_search_url(array(
+                $this->addLocalized(date('Y-m-d'), 'weekly', 'cat_city', static fn (string $code): string => osc_search_url(array(
                     'sCategory' => $row['fk_i_category_id'],
                     'sCity'     => $row['fk_i_city_id'],
-                ));
-                $this->addUrl($url, date('Y-m-d'), 'weekly', 'cat_city');
+                )));
             }
         });
 
@@ -486,7 +503,25 @@ class Sitemap extends DAO
             . ' GROUP BY t.pk_i_id, t.fk_i_category_id, t.dt_pub_date, t.dt_mod_date';
 
         try {
-            return Db::stringifyRows(Db::select($sql));
+            $rows = Db::stringifyRows(Db::select($sql));
+            if (count(LanguagePrefixes::enabled()) < 2 || $rows === array()) {
+                return $rows;
+            }
+            $ids    = array_map('intval', array_column($rows, 'pk_i_id'));
+            $titles = array();
+            $texts  = Db::select(
+                'SELECT fk_i_item_id, fk_c_locale_code, s_title FROM ' . DB_TABLE_PREFIX . 't_item_description'
+                . ' WHERE fk_i_item_id IN (' . implode(',', $ids) . ") AND s_title != ''"
+            );
+            foreach (Db::stringifyRows($texts) as $text) {
+                $titles[$text['fk_i_item_id']][$text['fk_c_locale_code']] = $text['s_title'];
+            }
+            foreach ($rows as &$row) {
+                $row['locales'] = $titles[$row['pk_i_id']] ?? array();
+            }
+            unset($row);
+
+            return $rows;
         } catch (\mindstellar\database\DbException $e) {
             return array();
         }
@@ -577,7 +612,7 @@ class Sitemap extends DAO
      */
     private function lastItemPage()
     {
-        $perPage = $this->itemsPerSitemap();
+        $perPage = $this->itemsPerFile();
         $total   = (int) osc_apply_filter('sitemap_items_total', $this->countLiveItems());
         if ($perPage <= 0 || $total <= 0) {
             return 0;
@@ -715,15 +750,11 @@ class Sitemap extends DAO
             $keys[] = 'sitemap_item_xml_' . $i;
         }
 
-        // Each language keeps its own copy, since the URLs in it carry the language.
-        $codes = array_unique(array_merge(array(osc_current_user_locale()), array_column(osc_get_locales(), 'pk_c_code')));
-        foreach ($codes as $code) {
-            \mindstellar\language\RequestLocale::run((string)$code, static function () use ($keys): void {
-                foreach ($keys as $key) {
-                    osc_cache_delete($key);
-                }
-            });
-        }
+        RequestLocale::run($this->defaultCode(), static function () use ($keys): void {
+            foreach ($keys as $key) {
+                osc_cache_delete($key);
+            }
+        });
     }
 
     /* ------------------------------------------------------------------ *
@@ -804,18 +835,21 @@ class Sitemap extends DAO
      */
     private function render($cacheKey, $isIndex, callable $builder)
     {
-        $found = false;
-        $cached = osc_cache_get($cacheKey, $found);
-        if ($found && is_string($cached) && $cached !== '') {
-            return $cached;
-        }
+        // One document for every language: it is built and cached in the default language.
+        return RequestLocale::run($this->defaultCode(), function () use ($cacheKey, $isIndex, $builder): string {
+            $found  = false;
+            $cached = osc_cache_get($cacheKey, $found);
+            if ($found && is_string($cached) && $cached !== '') {
+                return $cached;
+            }
 
-        $this->initDocument($isIndex);
-        $builder();
-        $xml = $this->dom->saveXML();
-        osc_cache_set($cacheKey, $xml, self::$cacheTTL);
+            $this->initDocument($isIndex);
+            $builder();
+            $xml = $this->dom->saveXML();
+            osc_cache_set($cacheKey, $xml, self::$cacheTTL);
 
-        return $xml;
+            return $xml;
+        });
     }
 
     /**
@@ -861,6 +895,10 @@ class Sitemap extends DAO
         $tag        = $isIndex ? 'sitemapindex' : 'urlset';
         $this->root = $this->dom->createElement($tag);
         $this->root->setAttribute('xmlns', 'http://www.sitemaps.org/schemas/sitemap/0.9');
+        $this->alternates = !$isIndex && count(LanguagePrefixes::enabled()) > 1;
+        if ($this->alternates) {
+            $this->root->setAttribute('xmlns:xhtml', 'http://www.w3.org/1999/xhtml');
+        }
         $this->dom->appendChild($this->root);
     }
 
@@ -884,10 +922,11 @@ class Sitemap extends DAO
      * @param string $lastmod
      * @param string $changefreq
      * @param string $type context tag handed to the filter
+     * @param array<int,array{locale:string,url:string}> $alternates hreflang entries of this URL
      *
      * @return void
      */
-    private function addUrl($loc, $lastmod, $changefreq, $type = '')
+    private function addUrl($loc, $lastmod, $changefreq, $type = '', array $alternates = array())
     {
         $entry = osc_apply_filter(
             'sitemap_url_entry',
@@ -913,6 +952,69 @@ class Sitemap extends DAO
         if (!empty($entry['changefreq'])) {
             $url->appendChild($this->dom->createElement('changefreq', $entry['changefreq']));
         }
+        if ($this->alternates) {
+            foreach ($alternates as $alternate) {
+                $link = $this->dom->createElementNS('http://www.w3.org/1999/xhtml', 'xhtml:link');
+                $link->setAttribute('rel', 'alternate');
+                $link->setAttribute('hreflang', $alternate['locale']);
+                $link->setAttribute('href', $alternate['url']);
+                $url->appendChild($link);
+            }
+        }
+    }
+
+    /**
+     * Adds one entry per language the page exists in, each with the whole set of alternates.
+     *
+     * @param callable(string):string $urlIn the page's URL in a language code, built in that language
+     * @param string[]|null           $codes languages it exists in; null for every enabled language
+     */
+    private function addLocalized($lastmod, $changefreq, $type, callable $urlIn, ?array $codes = null)
+    {
+        $enabled = LanguagePrefixes::enabled();
+        $codes   = array_values(array_intersect($enabled, $codes ?? $enabled));
+        if ($codes === array()) {
+            $codes = array($enabled[0]);
+        }
+        $urls = array();
+        foreach ($codes as $code) {
+            $urls[$code] = RequestLocale::run($code, static fn (): string => (string) $urlIn($code));
+        }
+        $links = Hreflang::entries($codes, $enabled[0], static fn (string $code): string => $urls[$code]);
+        foreach ($urls as $url) {
+            $this->addUrl($url, $lastmod, $changefreq, $type, $links);
+        }
+    }
+
+    /**
+     * The title of a listing row per language code it is listed in. A row without a `locales`
+     * map is listed in the default language only.
+     *
+     * @param array<string,mixed> $row
+     *
+     * @return array<string,string>
+     */
+    private function itemTitles(array $row)
+    {
+        $default = $this->defaultCode();
+        $locales = isset($row['locales']) && is_array($row['locales']) ? $row['locales'] : null;
+        if ($locales === null) {
+            return array($default => isset($row['s_title']) ? (string) $row['s_title'] : '');
+        }
+        $titles = array();
+        foreach (LanguagePrefixes::enabled() as $code) {
+            if (isset($locales[$code]) && $locales[$code] !== '') {
+                $titles[$code] = (string) $locales[$code];
+            }
+        }
+
+        return $titles !== array() ? $titles : array($default => isset($row['s_title']) ? (string) $row['s_title'] : '');
+    }
+
+    /** The default language: sitemap documents are built in it. */
+    private function defaultCode()
+    {
+        return LanguagePrefixes::enabled()[0];
     }
 
     /**
@@ -975,6 +1077,20 @@ class Sitemap extends DAO
         $n = (int) osc_get_preference('sitemap_number', self::PREF_GROUP);
 
         return ($n > 0) ? $n : self::DEFAULT_ITEMS_PER_SITEMAP;
+    }
+
+    /**
+     * Listings per item file: the per-file setting shared between the languages, so a file
+     * with every language of each listing stays within it.
+     *
+     * @return int
+     */
+    private function itemsPerFile()
+    {
+        $perPage   = $this->itemsPerSitemap();
+        $languages = count(LanguagePrefixes::enabled());
+
+        return $languages > 1 ? max(1, intdiv($perPage, $languages)) : $perPage;
     }
 
     /**
