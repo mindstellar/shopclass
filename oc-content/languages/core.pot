@@ -2859,16 +2859,6 @@ msgid ""
 "day before."
 msgstr ""
 
-#: oc-includes/osclass/classes/controller/admin/CAdminLanguages.php
-msgid "An update is ready for %d language."
-msgid_plural "Updates are ready for %d languages."
-msgstr[0] ""
-msgstr[1] ""
-
-#: oc-includes/osclass/classes/controller/admin/CAdminLanguages.php
-msgid "An update is ready for %s."
-msgstr ""
-
 #: oc-admin/themes/modern/appearance/index.php
 msgid "An update is ready for this theme. "
 msgstr ""
@@ -19605,6 +19595,7 @@ msgstr ""
 
 #: oc-admin/themes/modern/parts/package-ui.php
 #: oc-admin/themes/modern/plugins/index.php
+#: oc-includes/osclass/classes/controller/admin/CAdminLanguages.php
 msgid "Update ready"
 msgstr ""
 
