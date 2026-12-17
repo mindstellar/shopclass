@@ -22,23 +22,39 @@ use mindstellar\utility\Sanitize;
 /**
  * The share tags and the JSON-LD script of the page being drawn, built once from what the
  * controller already exported. Read by osc_head() for the `social` and `jsonld` parts.
+ *
+ * @phpstan-import-type Site from StructuredData
+ * @phpstan-import-type Crumb from StructuredData
  */
 final class PageGraph
 {
-    private static int $typeResolves = 0;
+    /** Stored '0' when the owner switched the share tags off. */
+    public const SOCIAL_PREFERENCE = 'seo_social_tags';
 
-    private static bool $crumbsPrinted = false;
+    /** Stored '0' when the owner switched the JSON-LD off. */
+    public const JSONLD_PREFERENCE = 'seo_jsonld';
 
-    /** Whether this page's JSON-LD already carries the breadcrumb trail, so the markup need not. */
-    public static function breadcrumbsInJsonLd(): bool
+    /** Stored '1' when the owner lets the street, map point and phone into the JSON-LD. */
+    public const CONTACT_PREFERENCE = 'listing_type_contact';
+
+    /**
+     * Whether core prints the `social` or `jsonld` part: the theme declared `head` support without
+     * declining it, and the owner has not switched it off. A theme that declared nothing keeps its own tags.
+     */
+    public static function prints(string $part): bool
     {
-        return self::$crumbsPrinted;
+        $head = osc_theme_supports('head');
+        if ($head === false || (is_array($head) && ($head[$part] ?? null) === false)) {
+            return false;
+        }
+
+        return (string) osc_get_preference($part === 'social' ? self::SOCIAL_PREFERENCE : self::JSONLD_PREFERENCE) !== '0';
     }
 
-    /** How many times a listing's type has been resolved in this process. */
-    public static function typeResolves(): int
+    /** Whether this page's JSON-LD carries the breadcrumb trail, so the markup need not. */
+    public static function breadcrumbsInJsonLd(): bool
     {
-        return self::$typeResolves;
+        return self::prints('jsonld') && count(self::trail()) > 1;
     }
 
     /**
@@ -46,8 +62,7 @@ final class PageGraph
      */
     public static function render(bool $social, bool $jsonld): array
     {
-        $out                 = ['social' => '', 'jsonld' => ''];
-        self::$crumbsPrinted = false;
+        $out = ['social' => '', 'jsonld' => ''];
         if (!$social && !$jsonld) {
             return $out;
         }
@@ -59,50 +74,35 @@ final class PageGraph
             $out['social'] = self::tags($page);
         }
         if ($jsonld && $page['graph']) {
-            $data          = new StructuredData(ListingTypes::forRequest());
-            $out['jsonld'] = $data->script($data->graph($page['typeId'], $page['facts'], $page['crumbs'], $page['site']));
-            self::$crumbsPrinted = $out['jsonld'] !== '' && count($page['crumbs']) > 1;
+            $data          = new StructuredData();
+            $out['jsonld'] = $data->script($data->graph($page['node'], self::trail(), $page['site']));
         }
 
         return $out;
     }
 
     /**
-     * What the page is: its names, image, type and breadcrumbs. Null when it has no share tags.
+     * What the page is: its title, image, type and graph nodes. Null when it has no share tags.
      *
-     * @return array{kind:string,title:string,image:string,ogType:string,graph:bool,typeId:?string,facts:?ListingFacts,crumbs:array<int,array{label:string,url:string}>,site:?array<string,string>}|null
+     * @return array{title:string,image:string,ogType:string,graph:bool,node:?array<string,mixed>,site:?Site}|null
      */
     private static function page(): ?array
     {
         $theme = self::themeImage();
-        $page  = [
-            'kind' => 'other', 'title' => '', 'image' => $theme, 'ogType' => 'website', 'graph' => false,
-            'typeId' => null, 'facts' => null, 'crumbs' => [], 'site' => null,
-        ];
+        $page  = ['title' => '', 'image' => $theme, 'ogType' => 'website', 'graph' => false, 'node' => null, 'site' => null];
         if (osc_is_home_page()) {
-            $page['kind']  = 'home';
             $page['title'] = self::plain((string) osc_page_title());
             $page['graph'] = true;
             $page['site']  = self::site($theme);
-        } elseif (osc_is_ad_page() && \Params::getParamString('action') === '') {
+        } elseif (self::isListingPage()) {
             return self::listing($page);
         } elseif (osc_is_static_page()) {
-            $title         = self::plain((string) osc_static_page_title());
-            $page['kind']  = 'page';
-            $page['title'] = $title;
+            $page['title']  = self::plain((string) osc_static_page_title());
             $page['ogType'] = 'article';
-            $page['graph'] = true;
-            $page['crumbs'] = [self::homeCrumb(), ['label' => $title, 'url' => (string) osc_get_canonical()]];
+            $page['graph']  = true;
         } elseif (osc_is_search_page()) {
-            $page['kind']  = 'search';
             $page['title'] = self::searchTitle();
-            if (osc_is_search_category_page()) {
-                $ids = osc_search_category_id();
-                if (count($ids) === 1) {
-                    $page['graph']  = true;
-                    $page['crumbs'] = self::categoryTrail((int) $ids[0], (string) osc_get_canonical());
-                }
-            }
+            $page['graph'] = self::searchCategory() !== null;
         } else {
             $page['title'] = self::plain((string) meta_title());
         }
@@ -114,52 +114,92 @@ final class PageGraph
     }
 
     /**
-     * @param array<string,mixed> $page
+     * @param array{title:string,image:string,ogType:string,graph:bool,node:?array<string,mixed>,site:?Site} $page
      *
-     * @return array<string,mixed>|null
+     * @return array{title:string,image:string,ogType:string,graph:bool,node:?array<string,mixed>,site:?Site}|null
      */
     private static function listing(array $page): ?array
     {
         $item   = osc_item();
-        $status = is_array($item) ? ListingStatus::of($item) : '';
+        $status = self::listingStatus();
         if ($status !== ListingStatus::ACTIVE && $status !== ListingStatus::EXPIRED) {
             return null;
         }
-        $canonical = (string) osc_get_canonical();
-        $title     = self::plain((string) osc_item_title());
-        $photos    = self::photos();
+        $title      = self::plain((string) osc_item_title());
+        $photos     = self::photos();
         $categoryId = (int) osc_item_category_id();
+        $types      = ListingTypes::forRequest();
+        $typeId     = ListingTypeMap::load()->typeFor($categoryId, self::tree($categoryId), $types->options());
 
-        $page['kind']   = 'listing';
         $page['title']  = $title;
         $page['image']  = $photos[0] ?? $page['image'];
-        $page['crumbs'] = array_merge(self::categoryTrail($categoryId, ''), [['label' => $title, 'url' => $canonical]]);
-        $page['ogType'] = 'website';
-
-        $map     = ListingTypeMap::load();
-        $types   = ListingTypes::forRequest();
-        $known   = $types->options();
-        self::$typeResolves++;
-        $typeId  = $map->typeFor($categoryId, self::tree($categoryId), $known);
-        $page['typeId'] = $typeId;
-        if ($typeId === 'product') {
-            $page['ogType'] = 'product';
-        }
-        if ($status === ListingStatus::ACTIVE) {
+        $page['ogType'] = $typeId === 'product' ? 'product' : 'website';
+        if ($status === ListingStatus::ACTIVE && is_array($item)) {
             $page['graph'] = true;
             if ($typeId !== ListingTypeMap::NONE) {
-                $page['facts'] = self::facts($item, $status, $canonical, $title, $photos, $typeId);
+                $page['node'] = $types->build($typeId, self::facts($item, $status, $title, $photos, $typeId));
             }
         }
 
         return $page;
     }
 
+    private static function isListingPage(): bool
+    {
+        return osc_is_ad_page() && \Params::getParamString('action') === '';
+    }
+
+    private static function listingStatus(): string
+    {
+        $item = osc_item();
+
+        return is_array($item) ? ListingStatus::of($item) : '';
+    }
+
+    /** The single category a search page is for, or null. */
+    private static function searchCategory(): ?int
+    {
+        if (!osc_is_search_category_page()) {
+            return null;
+        }
+        $ids = osc_search_category_id();
+
+        return count($ids) === 1 ? (int) $ids[0] : null;
+    }
+
+    /**
+     * The breadcrumb trail the page's JSON-LD carries: on an active listing, a static page and a
+     * one-category search; empty elsewhere. Steps without a name or address are left out.
+     *
+     * @return list<Crumb>
+     */
+    private static function trail(): array
+    {
+        $trail = [];
+        if (osc_is_home_page()) {
+            return [];
+        } elseif (self::isListingPage()) {
+            if (self::listingStatus() === ListingStatus::ACTIVE) {
+                $trail = array_merge(
+                    self::categoryTrail((int) osc_item_category_id(), ''),
+                    [['label' => self::plain((string) osc_item_title()), 'url' => (string) osc_get_canonical()]]
+                );
+            }
+        } elseif (osc_is_static_page()) {
+            $trail = [self::homeCrumb(), ['label' => self::plain((string) osc_static_page_title()), 'url' => (string) osc_get_canonical()]];
+        } elseif (osc_is_search_page()) {
+            $category = self::searchCategory();
+            $trail    = $category === null ? [] : self::categoryTrail($category, (string) osc_get_canonical());
+        }
+
+        return array_values(array_filter($trail, static fn (array $crumb): bool => $crumb['label'] !== '' && $crumb['url'] !== ''));
+    }
+
     /**
      * @param array<string,mixed> $item
      * @param list<string>        $photos
      */
-    private static function facts(array $item, string $status, string $canonical, string $title, array $photos, string $typeId): ListingFacts
+    private static function facts(array $item, string $status, string $title, array $photos, string $typeId): ListingFacts
     {
         $id         = (int) osc_item_id();
         $categoryId = (int) osc_item_category_id();
@@ -170,50 +210,77 @@ final class PageGraph
 
         $variants = null;
         $rating   = null;
-        if ($typeId === 'product' || $typeId === 'event') {
-            $variants = $shows && osc_is_shop_mode() ? self::variants($id, $price, $decimals) : null;
+        if (($typeId === 'product' || $typeId === 'event') && $shows && osc_is_shop_mode()) {
+            $variants = self::variants($id, $price, $decimals);
         }
         if ($typeId === 'product' && osc_comment_ratings_enabled()) {
             $summary = CommentQuery::summaryOf((new CommentQuery())->ratingCounts($id));
             $rating  = $summary['average'] === null ? null : ['value' => (float) $summary['average'], 'count' => $summary['count']];
         }
-        $phone = ListingPolicy::phoneIsPublic(
-            $item,
-            (string) osc_get_preference('api_hide_phone') === '1',
-            (string) osc_reg_user_can_contact() === '1',
-            false
-        ) ? trim((string) osc_item_contact_phone()) : '';
-
-        $lat = osc_item_field('d_coord_lat');
-        $lng = osc_item_field('d_coord_long');
+        // The street, map point and phone go in only when the owner allows it.
+        $contact = (string) osc_get_preference(self::CONTACT_PREFERENCE) === '1';
+        $point   = $contact ? self::point() : null;
 
         return new ListingFacts(
             id: $id,
             categoryId: $categoryId,
             title: $title,
             description: self::plain((string) meta_description()),
-            url: $canonical,
+            url: (string) osc_get_canonical(),
             photos: $photos,
             priceMinor: $price,
             currency: $currency,
             decimals: $decimals,
             categoryName: self::plain((string) osc_item_category()),
             sellerName: self::plain((string) osc_item_contact_name()),
-            street: self::plain((string) osc_item_address()),
+            street: $contact ? self::plain((string) osc_item_address()) : '',
             city: self::plain((string) osc_item_city()),
             region: self::plain((string) osc_item_region()),
             zip: self::plain((string) osc_item_zip()),
             country: strtoupper((string) osc_item_country_code()),
-            lat: is_numeric($lat) && is_numeric($lng) && ($lat != 0 || $lng != 0) ? (float) $lat : null,
-            lng: is_numeric($lat) && is_numeric($lng) && ($lat != 0 || $lng != 0) ? (float) $lng : null,
-            telephone: $phone,
+            lat: $point[0] ?? null,
+            lng: $point[1] ?? null,
+            telephone: $contact ? self::phone($item) : '',
             published: (string) osc_item_pub_date(),
             expires: (string) osc_item_dt_expiration(),
             status: $status,
             variants: $variants,
             rating: $rating,
-            customDates: $typeId === 'event' ? static fn (): array => self::dates($id) : null
+            dates: $typeId === 'event' ? self::dates($id) : []
         );
+    }
+
+    /**
+     * The listing's own map point, or null when it has none.
+     *
+     * @return ?array{0:float,1:float}
+     */
+    private static function point(): ?array
+    {
+        $lat = osc_item_field('d_coord_lat');
+        $lng = osc_item_field('d_coord_long');
+        if (!is_numeric($lat) || !is_numeric($lng) || ((float) $lat === 0.0 && (float) $lng === 0.0)) {
+            return null;
+        }
+
+        return [(float) $lat, (float) $lng];
+    }
+
+    /**
+     * The contact phone when a guest may see it, else ''.
+     *
+     * @param array<string,mixed> $item
+     */
+    private static function phone(array $item): string
+    {
+        $public = ListingPolicy::phoneIsPublic(
+            $item,
+            (string) osc_get_preference('api_hide_phone') === '1',
+            (string) osc_reg_user_can_contact() === '1',
+            false
+        );
+
+        return $public ? trim((string) osc_item_contact_phone()) : '';
     }
 
     /**
@@ -337,7 +404,7 @@ final class PageGraph
     /**
      * Home, the category's parents, then the category; $lastUrl is the page's own address.
      *
-     * @return array<int,array{label:string,url:string}>
+     * @return list<Crumb>
      */
     private static function categoryTrail(int $categoryId, string $lastUrl): array
     {
@@ -354,7 +421,7 @@ final class PageGraph
     }
 
     /**
-     * @return array{label:string,url:string}
+     * @return Crumb
      */
     private static function homeCrumb(): array
     {
@@ -369,7 +436,7 @@ final class PageGraph
     }
 
     /**
-     * @return array{name:string,url:string,language:string,search:string,logo?:string}
+     * @return Site
      */
     private static function site(string $logo): array
     {
@@ -400,7 +467,7 @@ final class PageGraph
     }
 
     /**
-     * @param array<string,mixed> $page
+     * @param array{title:string,image:string,ogType:string,graph:bool,node:?array<string,mixed>,site:?Site} $page
      */
     private static function tags(array $page): string
     {

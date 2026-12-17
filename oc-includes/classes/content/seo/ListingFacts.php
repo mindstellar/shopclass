@@ -22,7 +22,7 @@ final readonly class ListingFacts
      * @param list<string>                                           $photos       normal-size photo URLs, at most 6
      * @param ?array{count:int,lowMinor:?int,highMinor:?int,sku:?string,inStock:bool} $variants shop variants summary
      * @param ?array{value:float,count:int}                          $rating       comment rating summary
-     * @param ?\Closure():list<array{type:string,from:?int,to:?int}> $customDates  filled DATE / DATEINTERVAL custom fields as timestamps, in field order
+     * @param list<array{type:string,from:?int,to:?int}>             $dates        filled DATE / DATEINTERVAL custom fields as timestamps, in field order; event types only
      */
     public function __construct(
         public int $id,
@@ -36,7 +36,6 @@ final readonly class ListingFacts
         public int $decimals = 2,
         public string $categoryName = '',
         public string $sellerName = '',
-        public bool $sellerIsCompany = false,
         public string $street = '',
         public string $city = '',
         public string $region = '',
@@ -50,15 +49,7 @@ final readonly class ListingFacts
         public string $status = 'active',
         public ?array $variants = null,
         public ?array $rating = null,
-        public ?\Closure $customDates = null,
+        public array $dates = [],
     ) {
-    }
-
-    /**
-     * @return list<array{type:string,from:?int,to:?int}>
-     */
-    public function dates(): array
-    {
-        return $this->customDates === null ? [] : ($this->customDates)();
     }
 }

@@ -21,17 +21,7 @@ use mindstellar\seo\event\ListingTypesCollecting;
  */
 final class ListingTypes
 {
-    public const ID_PATTERN = '/^[a-z][a-z0-9_]{1,39}$/';
-
-    public const CORE_IDS = [
-        'product'                  => true,
-        'organization'             => true,
-        'local_business'           => true,
-        'sports_activity_location' => true,
-        'place'                    => true,
-        'event'                    => true,
-        'none'                     => true,
-    ];
+    private const ID_PATTERN = '/^[a-z][a-z0-9_]{1,39}$/';
 
     private static ?self $shared = null;
 
@@ -67,20 +57,18 @@ final class ListingTypes
         self::$shared = null;
     }
 
+    /** Whether a plugin may add $id: well formed and not a core id. */
+    public static function isFreeId(string $id): bool
+    {
+        return preg_match(self::ID_PATTERN, $id) === 1 && !isset(self::core()[$id]);
+    }
+
     /**
      * @return array<string,string> id => label, core first then plugins
      */
     public function options(): array
     {
-        $options = [
-            'product'                  => __('Shop product'),
-            'local_business'           => __('Business or club'),
-            'sports_activity_location' => __('Sports place'),
-            'place'                    => __('Place'),
-            'event'                    => __('Event'),
-            'organization'             => __('Organisation'),
-            'none'                     => __('Nothing'),
-        ];
+        $options = array_map(static fn (array $type): string => $type[0], self::core());
         foreach ($this->extra as $id => $type) {
             $options[$id] = $type['label'];
         }
@@ -90,7 +78,7 @@ final class ListingTypes
 
     public function has(string $id): bool
     {
-        return isset(self::CORE_IDS[$id]) || isset($this->extra[$id]);
+        return isset(self::core()[$id]) || isset($this->extra[$id]);
     }
 
     /**
@@ -100,31 +88,42 @@ final class ListingTypes
      */
     public function build(string $id, ListingFacts $f): ?array
     {
-        if (isset($this->extra[$id])) {
-            try {
-                $node = ($this->extra[$id]['build'])($f);
-            } catch (\Throwable $e) {
-                error_log('The listing type "' . $id . '" failed: ' . $e->getMessage());
+        if (!isset($this->extra[$id])) {
+            $build = self::core()[$id][1] ?? null;
 
-                return null;
-            }
-            if (!is_array($node) || $node === []) {
-                return null;
-            }
-            unset($node['@context']);
-
-            return $node;
+            return $build === null ? null : $build($f);
         }
+        try {
+            $node = ($this->extra[$id]['build'])($f);
+        } catch (\Throwable $e) {
+            error_log('The listing type "' . $id . '" failed: ' . $e->getMessage());
 
-        return match ($id) {
-            'product'                  => self::product($f),
-            'organization'             => self::organization($f),
-            'local_business'           => self::place($f, 'LocalBusiness'),
-            'sports_activity_location' => self::place($f, 'SportsActivityLocation'),
-            'place'                    => self::place($f, 'Place'),
-            'event'                    => self::event($f),
-            default                    => null,
-        };
+            return null;
+        }
+        if (!is_array($node) || $node === []) {
+            return null;
+        }
+        unset($node['@context']);
+
+        return $node;
+    }
+
+    /**
+     * The core types in list order: id => label and node builder (null prints nothing).
+     *
+     * @return array<string,array{0:string,1:?\Closure(ListingFacts):?array<string,mixed>}>
+     */
+    private static function core(): array
+    {
+        return [
+            'product'                  => [__('Shop product'), self::product(...)],
+            'local_business'           => [__('Business or club'), static fn (ListingFacts $f): array => self::place($f, 'LocalBusiness')],
+            'sports_activity_location' => [__('Sports place'), static fn (ListingFacts $f): array => self::place($f, 'SportsActivityLocation')],
+            'place'                    => [__('Place'), static fn (ListingFacts $f): array => self::place($f, 'Place')],
+            'event'                    => [__('Event'), self::event(...)],
+            'organization'             => [__('Organisation'), self::organization(...)],
+            'none'                     => [__('Nothing'), null],
+        ];
     }
 
     /**
@@ -207,7 +206,7 @@ final class ListingTypes
             'price'         => self::price($low, $f->decimals),
             'priceCurrency' => $f->currency,
             'availability'  => $availability,
-            'seller'        => $f->sellerName === '' ? null : ['@type' => $f->sellerIsCompany ? 'Organization' : 'Person', 'name' => $f->sellerName],
+            'seller'        => $f->sellerName === '' ? null : ['@type' => 'Person', 'name' => $f->sellerName],
         ]);
     }
 
@@ -250,7 +249,7 @@ final class ListingTypes
     private static function event(ListingFacts $f): ?array
     {
         $when = null;
-        foreach ($f->dates() as $date) {
+        foreach ($f->dates as $date) {
             if ($date['from'] !== null) {
                 $when = $date;
                 break;

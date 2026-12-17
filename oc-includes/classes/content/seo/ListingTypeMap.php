@@ -26,7 +26,7 @@ final class ListingTypeMap
 
     public const MAP_PREFERENCE = 'listing_types';
 
-    /** What an unset site default means. */
+    /** What an unset site default means; an updated site has "none" stored instead. */
     public const FALLBACK = 'product';
 
     /** The type that prints no listing node. */
@@ -34,8 +34,6 @@ final class ListingTypeMap
 
     /** @var array{0: string, 1: array<int,string>} the last stored value and its decoded map */
     private static array $decoded = ['', []];
-
-    private static int $decodes = 0;
 
     /**
      * @param array<int,string> $map      category id => type id, overrides only
@@ -50,19 +48,12 @@ final class ListingTypeMap
     {
         $raw = (string) osc_get_preference(self::MAP_PREFERENCE);
         if ($raw !== self::$decoded[0]) {
-            self::$decodes++;
             $map = CategoryModes::parse($raw);
             unset($map[0]);
             self::$decoded = [$raw, array_filter($map, static fn (string $t): bool => $t !== CategoryModes::OFF)];
         }
 
         return new self(self::$decoded[1], trim((string) osc_get_preference(self::DEFAULT_PREFERENCE)));
-    }
-
-    /** How many times a stored value has been decoded in this process. */
-    public static function decodes(): int
-    {
-        return self::$decodes;
     }
 
     /**

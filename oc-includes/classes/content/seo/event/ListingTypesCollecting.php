@@ -33,7 +33,7 @@ final class ListingTypesCollecting extends Event implements Bridged
      */
     public function add(string $id, string $label, callable $build): void
     {
-        if (preg_match(ListingTypes::ID_PATTERN, $id) !== 1 || isset(ListingTypes::CORE_IDS[$id]) || isset($this->types[$id])) {
+        if (!ListingTypes::isFreeId($id) || isset($this->types[$id])) {
             error_log('The listing type "' . $id . '" cannot be added; it is not a free id.');
 
             return;

@@ -28,7 +28,12 @@ osc_set_preference('comment_ratings', '0');
 osc_set_preference('rewriteEnabled', '0');
 listing_form_setting(array('price' => 'optional'));
 test_locales(array('en_US'));
-\mindstellar\theme\ThemeSupports::getInstance()->reset();
+/** Back to a theme that declared `head` support and nothing else. */
+$declared = static function (array $args = array()): void {
+    \mindstellar\theme\ThemeSupports::getInstance()->reset();
+    osc_add_theme_support('head', $args === array() ? true : $args);
+};
+$declared();
 
 test_instance(Category::class, new class () extends Category {
     public function __construct()
@@ -40,6 +45,7 @@ test_instance(Category::class, new class () extends Category {
         return array(
             '3' => array('pk_i_id' => '3', 'fk_i_parent_id' => '1', 's_name' => 'Vans', 'b_price_enabled' => '1'),
             '1' => array('pk_i_id' => '1', 'fk_i_parent_id' => null, 's_name' => 'Vehicles', 'b_price_enabled' => '1'),
+            '7' => array('pk_i_id' => '7', 'fk_i_parent_id' => null, 's_name' => '', 'b_price_enabled' => '1'),
         )[(string) $categoryID] ?? false;
     }
 });
@@ -107,20 +113,18 @@ check('og:type website and site name', str_contains($out, 'property="og:type" co
 check('twitter summary without an image', str_contains($out, 'name="twitter:card" content="summary"'));
 
 harness_section('home: the theme image');
-osc_add_theme_support('head', array('image' => static fn (): string => 'https://example.test/logo.png'));
+$declared(array('image' => static fn (): string => 'https://example.test/logo.png'));
 $out = $head();
 check('og:image and large card', str_contains($out, 'og:image" content="https://example.test/logo.png"') && str_contains($out, 'summary_large_image'));
 pin('Organization logo', 'https://example.test/logo.png', $nodes($out)['Organization']['logo']);
-osc_add_theme_support('head', array('image' => static fn (): string => 'javascript:alert(1)'));
+$declared(array('image' => static fn (): string => 'javascript:alert(1)'));
 check('a non-http image is ignored', !str_contains($head(), 'og:image'));
-\mindstellar\theme\ThemeSupports::getInstance()->reset();
+$declared();
 
 harness_section('listing: default type is a product');
 $listing();
-$before = PageGraph::typeResolves();
-$out    = $head();
-$after  = PageGraph::typeResolves();
-$n      = $nodes($out);
+$out = $head();
+$n   = $nodes($out);
 pin('Product and breadcrumbs', array('Product', 'BreadcrumbList'), array_keys($n));
 pin('price in major units', array('125.50', 'EUR'), array($n['Product']['offers']['price'], $n['Product']['offers']['priceCurrency']));
 pin('url is the canonical', 'https://example.test/item-9', $n['Product']['url']);
@@ -129,7 +133,6 @@ check('image is the normal size photo', str_contains($n['Product']['image'][0], 
 check('og:type product, og:url the canonical, first photo', str_contains($out, 'og:type" content="product"') && str_contains($out, 'og:url" content="https://example.test/item-9"') && str_contains($out, '/5.jpg'));
 check('listing text cannot close the script', substr_count($out, '</script>') === 1);
 pin('one script', 1, count($scripts($out)));
-pin('type resolved once for the page', 1, $after - $before);
 
 harness_section('listing: category type');
 osc_set_preference(ListingTypeMap::MAP_PREFERENCE, '{"1":"sports_activity_location"}');
@@ -137,7 +140,11 @@ $listing();
 $n = $nodes($head());
 $p = $n['SportsActivityLocation'] ?? array();
 pin('the parent category\'s type is inherited', true, isset($n['SportsActivityLocation']));
-pin('address', array('Main 1', 'Berlin', 'DE'), array($p['address']['streetAddress'] ?? null, $p['address']['addressLocality'] ?? null, $p['address']['addressCountry'] ?? null));
+pin('by default: city and country, no street, map point or phone', array('Berlin', 'DE', false, false, false), array($p['address']['addressLocality'] ?? null, $p['address']['addressCountry'] ?? null, isset($p['address']['streetAddress']), isset($p['geo']), isset($p['telephone'])));
+osc_set_preference(PageGraph::CONTACT_PREFERENCE, '1');
+$listing();
+$p = $nodes($head())['SportsActivityLocation'] ?? array();
+pin('with the owner\'s consent: street', 'Main 1', $p['address']['streetAddress'] ?? null);
 pin('geo', array(52.5, 13.4), array($p['geo']['latitude'] ?? null, $p['geo']['longitude'] ?? null));
 pin('telephone while public', '+49 30 1', $p['telephone'] ?? null);
 osc_set_preference('reg_user_can_contact', '1');
@@ -150,6 +157,7 @@ check('no telephone when phones are hidden', !isset($nodes($head())['SportsActiv
 osc_set_preference('api_hide_phone', '0');
 $listing(array('d_coord_lat' => '', 'd_coord_long' => ''));
 check('no geo without the listing\'s own point', !isset($nodes($head())['SportsActivityLocation']['geo']));
+osc_set_preference(PageGraph::CONTACT_PREFERENCE, '0');
 osc_set_preference(ListingTypeMap::MAP_PREFERENCE, '{"3":"none"}');
 $listing();
 pin('type none prints only the trail', array('BreadcrumbList'), array_keys($nodes($head())));
@@ -170,6 +178,8 @@ $open(array('page' => 'search', 'sCategory' => '3'), array('items' => array(), '
 $n = $nodes($head());
 pin('a category prints its trail', array('BreadcrumbList'), array_keys($n));
 pin('category trail: home, parent, category', 3, count($n['BreadcrumbList']['itemListElement']));
+$open(array('page' => 'search', 'sCategory' => '7'), array('items' => array(), 'search_category' => array('7'), 'canonical' => 'https://example.test/nameless'));
+pin('a one-step trail prints no BreadcrumbList', 0, count($scripts($head())));
 $open(array('page' => 'search', 'sPattern' => 'vans'), array('items' => array(), 'search_category' => array()));
 $out = $head();
 pin('a filtered search has no JSON-LD', 0, count($scripts($out)));
@@ -184,14 +194,31 @@ check('og:type article', str_contains($out, 'og:type" content="article"'));
 
 harness_section('opt-out');
 $listing();
-osc_add_theme_support('head', array('social' => false));
+$declared(array('social' => false));
 $out = $head();
 check('social off: no og tags, JSON-LD stays', !str_contains($out, 'og:') && count($scripts($out)) === 1);
-\mindstellar\theme\ThemeSupports::getInstance()->reset();
-osc_add_theme_support('head', array('jsonld' => false));
+$declared(array('jsonld' => false));
 $out = $head();
 check('jsonld off: no script, og tags stay', count($scripts($out)) === 0 && str_contains($out, 'og:title'));
+$declared(array('social' => false, 'jsonld' => false));
+$out = $head();
+check('both off: no og tags, no script', !str_contains($out, 'og:') && !str_contains($out, 'ld+json'));
 \mindstellar\theme\ThemeSupports::getInstance()->reset();
+$out = $head();
+check('a theme that declared nothing keeps its own: no og tags, no script', !str_contains($out, 'og:') && !str_contains($out, 'ld+json'));
+$declared();
+
+harness_section('the owner\'s switches');
+$listing();
+osc_set_preference(PageGraph::SOCIAL_PREFERENCE, '0');
+$out = $head();
+check('share tags off: no og tags, JSON-LD stays', !str_contains($out, 'og:') && count($scripts($out)) === 1);
+osc_set_preference(PageGraph::SOCIAL_PREFERENCE, '1');
+osc_set_preference(PageGraph::JSONLD_PREFERENCE, '0');
+$out = $head();
+check('JSON-LD off: no script, og tags stay', count($scripts($out)) === 0 && str_contains($out, 'og:title'));
+check('and the breadcrumb keeps its microdata', str_contains((string) osc_breadcrumb('&raquo;', false), 'itemtype'));
+osc_set_preference(PageGraph::JSONLD_PREFERENCE, '1');
 
 harness_section('og:url follows the canonical');
 $listing(array(), array('canonical' => 'https://example.test/hi/item-9'));
@@ -199,13 +226,18 @@ check('og:url equals the canonical link', str_contains($head(), 'og:url" content
 
 harness_section('osc_breadcrumb()');
 $listing();
-$head();
 $html = osc_breadcrumb('&raquo;', false);
-check('no microdata when the trail is in the JSON-LD', $html !== '' && !str_contains($html, 'itemscope') && !str_contains($html, 'itemprop') && str_contains($html, 'class="breadcrumb"'));
+check('no microdata when the trail is in the JSON-LD, before osc_head() runs too', $html !== '' && !str_contains($html, 'itemscope') && !str_contains($html, 'itemprop') && str_contains($html, 'class="breadcrumb"'));
+$declared(array('jsonld' => false));
 $listing();
-osc_add_theme_support('head', array('jsonld' => false));
-$head();
 check('microdata kept with the part off', str_contains((string) osc_breadcrumb('&raquo;', false), 'itemscope'));
 \mindstellar\theme\ThemeSupports::getInstance()->reset();
+$listing();
+check('microdata kept for a theme that declared nothing', str_contains((string) osc_breadcrumb('&raquo;', false), 'itemscope'));
+$declared();
+$listing(array('dt_expiration' => '2001-01-01 00:00:00'));
+check('microdata kept on an expired listing, which has no JSON-LD', str_contains((string) osc_breadcrumb('&raquo;', false), 'itemscope'));
+$open(array('page' => 'search', 'sCategory' => '7'), array('items' => array(), 'search_category' => array('7'), 'canonical' => 'https://example.test/nameless'));
+check('microdata kept when the JSON-LD trail has one step', !PageGraph::breadcrumbsInJsonLd());
 
 harness_result();

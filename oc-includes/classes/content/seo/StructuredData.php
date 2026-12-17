@@ -13,37 +13,33 @@ declare(strict_types=1);
 namespace mindstellar\seo;
 
 /**
- * A page's JSON-LD: the `@graph` from the facts it is given, and the script tag that carries it.
+ * A page's JSON-LD: the `@graph` from the nodes it is given, and the script tag that carries it.
  * It reads nothing from the request.
+ *
+ * @phpstan-type Site array{name:string,url:string,language:string,search:string,logo?:string}
+ * @phpstan-type Crumb array{label:string,url:string}
  */
 final class StructuredData
 {
     private const FLAGS = JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT
         | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_INVALID_UTF8_SUBSTITUTE;
 
-    public function __construct(private ListingTypes $types)
-    {
-    }
-
     /**
-     * @param ?string                                         $typeId      the listing's type, with $facts
-     * @param array<int,array{label:string,url:string}>       $breadcrumbs
-     * @param ?array{name:string,url:string,language:string,search:string,logo?:string} $site home page only; `search` is a URL template holding {search_term_string}
+     * @param ?array<string,mixed> $listing     the listing's node, from ListingTypes::build()
+     * @param list<Crumb>          $breadcrumbs a trail of fewer than two steps is left out
+     * @param ?Site                $site        home page only; `search` is a URL template holding {search_term_string}
      *
      * @return list<array<string,mixed>>
      */
-    public function graph(?string $typeId = null, ?ListingFacts $facts = null, array $breadcrumbs = [], ?array $site = null): array
+    public function graph(?array $listing = null, array $breadcrumbs = [], ?array $site = null): array
     {
         $graph = [];
         if ($site !== null) {
             $graph[] = $this->website($site);
             $graph[] = $this->organization($site);
         }
-        if ($typeId !== null && $facts !== null && $typeId !== 'none') {
-            $node = $this->types->build($typeId, $facts);
-            if ($node !== null) {
-                $graph[] = $node;
-            }
+        if ($listing !== null) {
+            $graph[] = $listing;
         }
         $crumbs = $this->breadcrumbs($breadcrumbs);
         if ($crumbs !== null) {
@@ -70,7 +66,7 @@ final class StructuredData
     }
 
     /**
-     * @param array{name:string,url:string,language:string,search:string,logo?:string} $site
+     * @param Site $site
      *
      * @return array<string,mixed>
      */
@@ -91,7 +87,7 @@ final class StructuredData
     }
 
     /**
-     * @param array{name:string,url:string,language:string,search:string,logo?:string} $site
+     * @param Site $site
      *
      * @return array<string,mixed>
      */
@@ -106,7 +102,7 @@ final class StructuredData
     }
 
     /**
-     * @param array<int,array{label:string,url:string}> $crumbs
+     * @param list<Crumb> $crumbs
      *
      * @return array<string,mixed>|null
      */
@@ -120,6 +116,6 @@ final class StructuredData
             $items[] = ['@type' => 'ListItem', 'position' => count($items) + 1, 'name' => $crumb['label'], 'item' => $crumb['url']];
         }
 
-        return $items === [] ? null : ['@type' => 'BreadcrumbList', 'itemListElement' => $items];
+        return count($items) < 2 ? null : ['@type' => 'BreadcrumbList', 'itemListElement' => $items];
     }
 }

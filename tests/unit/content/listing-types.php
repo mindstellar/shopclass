@@ -38,6 +38,15 @@ $core = (new ListingTypes())->options();
 pin('core ids in order', ['product', 'local_business', 'sports_activity_location', 'place', 'event', 'organization', 'none'], array_keys($core));
 pin('plain labels', 'Shop product', $core['product']);
 
+harness_section('core nodes');
+$core = new ListingTypes();
+$priced = static fn (array $over = []): ListingFacts => new ListingFacts(...$over + ['id' => 9, 'categoryId' => 3, 'title' => 'Red van', 'description' => 'Runs well.', 'url' => 'https://s.test/item-9', 'priceMinor' => 12500, 'currency' => 'EUR']);
+pin('a price without a currency gives no Product', null, $core->build('product', $priced(['currency' => ''])));
+pin('a price with one does', 'EUR', $core->build('product', $priced())['offers']['priceCurrency'] ?? null);
+pin('an event without a date gives no node', null, $core->build('event', $priced()));
+pin('an event with a date has its start', '2026-01-01', $core->build('event', $priced(['dates' => [['type' => 'DATE', 'from' => 1767225600, 'to' => null]]]))['startDate'] ?? null);
+pin('an organization carries the phone it is given', '+49 30 1', $core->build('organization', $facts)['telephone'] ?? null);
+
 harness_section('plugin types');
 $build = static fn (ListingFacts $f): array => ['@type' => 'JobPosting', '@context' => 'x', 'title' => $f->title];
 osc_add_hook('seo_listing_types', static function (object $event) use ($build): void {
@@ -60,8 +69,24 @@ pin('a plugin node is used, without @context', ['@type' => 'JobPosting', 'title'
 pin('the core product is not replaced', null, $types->build('product', $facts));
 pin('a builder that throws prints nothing', null, $types->build('broken', $facts));
 pin('a builder that returns null prints nothing', null, $types->build('quiet', $facts));
-$graph = (new StructuredData($types))->graph('job_posting', $facts);
+$graph = (new StructuredData())->graph($types->build('job_posting', $facts));
 pin('the graph carries the plugin node', ['JobPosting'], array_column($graph, '@type'));
+
+harness_section('the kept list');
+$loaded = new ReflectionProperty(Plugins::class, 'loaded');
+$was    = $loaded->getValue();
+$loaded->setValue(null, true);
+ListingTypes::forget();
+$first = ListingTypes::forRequest()->options();
+osc_add_hook('seo_listing_types', static function (object $event): void {
+    $event->add('late_type', 'Late', static fn (): ?array => null);
+});
+pin('once plugins are loaded the list is kept', false, isset(ListingTypes::forRequest()->options()['late_type']));
+ListingTypes::forget();
+pin('forget() makes the next request read it again', 'Late', ListingTypes::forRequest()->options()['late_type'] ?? null);
+check('and the earlier list had no late type', !isset($first['late_type']));
+$loaded->setValue(null, $was);
+ListingTypes::forget();
 
 harness_section('the phone rule');
 $now  = 1_800_000_000;
