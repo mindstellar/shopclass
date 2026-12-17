@@ -2,6 +2,11 @@
 
 Older releases are archived in [ChangelogHistory.txt](ChangelogHistory.txt).
 
+## Shopclass 7.1.13
+
+### Fixed
+- Categories keep the same link in every language that does not translate their name; adding a language no longer gives them `_1`, `_2` endings.
+
 ## Shopclass 7.1.12
 
 Custom fields in the search sidebar keep the same order as on the listing form.
