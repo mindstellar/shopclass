@@ -23,22 +23,22 @@
     },
     "redis": {
         "home": {
-            "files": 189,
+            "files": 194,
             "queries": 4,
             "trips": 8
         },
         "search": {
-            "files": 188,
+            "files": 190,
             "queries": 0,
-            "trips": 7
+            "trips": 8
         },
         "category": {
-            "files": 192,
+            "files": 197,
             "queries": 3,
             "trips": 8
         },
         "listing": {
-            "files": 179,
+            "files": 189,
             "queries": 5,
             "trips": 7
         }
