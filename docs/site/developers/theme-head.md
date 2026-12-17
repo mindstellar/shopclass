@@ -95,6 +95,12 @@ The build callback returns one schema.org node without `@context`, or `null` to 
 what the page shows publicly, and must not query: do the work once per request. Ids are lowercase letters,
 digits and `_`; a core id cannot be replaced. The event fires once per request, and only when a type is needed.
 
+A plugin that owns a listing (a course, a job) passes a fourth argument, `claims`, which gets the same facts
+and returns `true` when the listing is its own. Order per listing page: a claiming plugin type, then the
+category's type, then the site default. A claim beats a category set to "Nothing", but is not used when the
+owner switched JSON-LD off. The first plugin added wins; a claim that throws or returns a non-bool is ignored.
+Core types never claim, and a claim must not query beyond what it already cached.
+
 A plugin that prints its own share tags or JSON-LD (an SEO plugin, say) cannot turn the theme's parts
 off. Tell the owner to untick them in Listings, Settings, "Search engines", or store the setting
 when the plugin is installed: `osc_set_preference('seo_social_tags', '0')` and

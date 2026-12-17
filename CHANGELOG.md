@@ -27,7 +27,7 @@ Shopclass 7.3 is in development.
 - Themes print photos with `osc_resource_image()` and `osc_resource_image_data()`, and suggest sizes with `osc_add_theme_support('image-sizes', ...)`. See [Listing photos](https://mindstellar.com/docs/developers/listing-photos/).
 - REST API: each photo has a `sizes` list.
 - `osc_head()` prints the hreflang links. A theme that prints its own turns this off with `osc_add_theme_support('head', ['hreflang' => false])`.
-- `osc_head()` prints the `social` and `jsonld` parts; a theme passes its logo with the `image` key. Plugins add listing types on the `seo_listing_types` hook.
+- `osc_head()` prints the `social` and `jsonld` parts; a theme passes its logo with the `image` key. Plugins add listing types on the `seo_listing_types` hook, and a plugin that owns a listing (a course, a job) can claim it with `claims`.
 - The sitemap is built and cached once, in the default language: `sitemap_*` filters run in it, and custom URLs get no alternates.
 
 ## Shopclass 7.2.0.beta1

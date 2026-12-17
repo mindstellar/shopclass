@@ -26,7 +26,7 @@ final class ListingTypes
     private static ?self $shared = null;
 
     /**
-     * @param array<string,array{label:string,build:callable(ListingFacts):?array<string,mixed>}> $extra plugin types
+     * @param array<string,array{label:string,build:callable(ListingFacts):?array<string,mixed>,claims?:callable(ListingFacts):bool}> $extra plugin types
      */
     public function __construct(private array $extra = [])
     {
@@ -79,6 +79,40 @@ final class ListingTypes
     public function has(string $id): bool
     {
         return isset(self::core()[$id]) || isset($this->extra[$id]);
+    }
+
+    /** Whether any plugin type can claim a listing. */
+    public function hasClaims(): bool
+    {
+        foreach ($this->extra as $type) {
+            if (isset($type['claims'])) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /**
+     * The first plugin type, in the order added, whose claim says it owns the listing; null when none.
+     * A claim that throws or does not return true or false is ignored.
+     */
+    public function claimedBy(ListingFacts $f): ?string
+    {
+        foreach ($this->extra as $id => $type) {
+            if (!isset($type['claims'])) {
+                continue;
+            }
+            try {
+                if (($type['claims'])($f) === true) {
+                    return (string) $id;
+                }
+            } catch (\Throwable $e) {
+                error_log('The listing type "' . $id . '" claim failed: ' . $e->getMessage());
+            }
+        }
+
+        return null;
     }
 
     /**
