@@ -806,7 +806,7 @@ class Category extends DAO
             $fieldsDescription['fk_c_locale_code'] = $k;
             $fieldsDescription['s_slug']           = \mindstellar\routing\ReservedSlugs::unique(
                 osc_sanitizeString(osc_apply_filter('slug', $fieldsDescription['s_name'])),
-                fn (string $slug): bool => (bool) $this->findBySlug($slug)
+                fn (string $slug): bool => ($this->findBySlug($slug)['pk_i_id'] ?? $category_id) != $category_id
             );
             // The result was discarded here before this conversion, so a
             // per-locale failure is swallowed rather than aborting the rest.
