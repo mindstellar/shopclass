@@ -7,6 +7,9 @@ Older releases are archived in [ChangelogHistory.txt](ChangelogHistory.txt).
 ### New
 - Users → Settings: set the minimum password length (5 to 64, 5 by default).
 
+### Changed
+- Languages: a language with an update shows an "Update ready" badge in its row, in place of the note at the top of the page.
+
 ### Fixed
 - Categories keep the same link in every language that does not translate their name; adding a language no longer gives them `_1`, `_2` endings.
 
