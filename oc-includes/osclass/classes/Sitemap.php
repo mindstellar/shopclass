@@ -10,6 +10,7 @@
  */
 
 use mindstellar\database\Db;
+use mindstellar\language\LanguageAlternates;
 use mindstellar\language\LanguagePrefixes;
 use mindstellar\language\RequestLocale;
 use mindstellar\seo\Hreflang;
@@ -300,7 +301,8 @@ class Sitemap extends DAO
 
             if (osc_count_categories() > 0) {
                 while (osc_has_categories()) {
-                    $this->addLocalized(date('Y-m-d'), 'hourly', 'category', static fn (string $code): string => osc_search_category_url());
+                    $row = (array) osc_category();
+                    $this->addLocalized(date('Y-m-d'), 'hourly', 'category', static fn (string $code): string => LanguageAlternates::categoryUrl($row, $code));
                 }
             }
         });
@@ -319,7 +321,8 @@ class Sitemap extends DAO
     {
         $xml = $this->render('sitemap_page_xml', false, function () {
             $this->addLocalized(date('Y-m-d'), 'always', 'home', static fn (string $code): string => LanguagePrefixes::shared()->root($code));
-            $this->addLocalized(date('Y-m-d'), 'always', 'search', static fn (string $code): string => osc_search_url());
+            // Search results are not indexed per language, so they get one entry and no alternates.
+            $this->addUrl(osc_search_url(), date('Y-m-d'), 'always', 'search');
 
             if (osc_count_static_pages() > 0) {
                 while (osc_has_static_pages()) {
@@ -328,7 +331,14 @@ class Sitemap extends DAO
                         0,
                         10
                     );
-                    $this->addLocalized($lastmod, 'monthly', 'page', static fn (string $code): string => osc_static_page_url($code));
+                    $page = (array) osc_static_page();
+                    $this->addLocalized(
+                        $lastmod,
+                        'monthly',
+                        'page',
+                        static fn (string $code): string => LanguageAlternates::pageUrl($page, $code),
+                        Hreflang::withText((array) ($page['locale'] ?? array()))
+                    );
                 }
             }
 
@@ -359,7 +369,7 @@ class Sitemap extends DAO
         $xml = $this->render('sitemap_cities_xml', false, function () {
             if (osc_count_list_cities() > 0) {
                 while (osc_has_list_cities()) {
-                    $this->addLocalized(date('Y-m-d'), 'weekly', 'city', static fn (string $code): string => osc_list_city_url());
+                    $this->addLocalized(date('Y-m-d'), 'weekly', 'city', static fn (): string => osc_list_city_url());
                 }
             }
         });
@@ -379,7 +389,7 @@ class Sitemap extends DAO
         $xml = $this->render('sitemap_regions_xml', false, function () {
             if (osc_count_list_regions() > 0) {
                 while (osc_has_list_regions()) {
-                    $this->addLocalized(date('Y-m-d'), 'weekly', 'region', static fn (string $code): string => osc_list_region_url());
+                    $this->addLocalized(date('Y-m-d'), 'weekly', 'region', static fn (): string => osc_list_region_url());
                 }
             }
         });
@@ -399,7 +409,7 @@ class Sitemap extends DAO
         $xml = $this->render('sitemap_countries_xml', false, function () {
             if (osc_count_list_countries() > 0) {
                 while (osc_has_list_countries()) {
-                    $this->addLocalized(date('Y-m-d'), 'weekly', 'country', static fn (string $code): string => osc_list_country_url());
+                    $this->addLocalized(date('Y-m-d'), 'weekly', 'country', static fn (): string => osc_list_country_url());
                 }
             }
         });
@@ -424,7 +434,7 @@ class Sitemap extends DAO
                 // Not osc_update_search_url(): it merges the current request's params, so
                 // the sitemap route's own sitemap_doc leaks in and defeats the pretty-URL
                 // branch of osc_search_url().
-                $this->addLocalized(date('Y-m-d'), 'weekly', 'cat_region', static fn (string $code): string => osc_search_url(array(
+                $this->addLocalized(date('Y-m-d'), 'weekly', 'cat_region', static fn (): string => osc_search_url(array(
                     'sCategory' => $row['fk_i_category_id'],
                     'sRegion'   => $row['fk_i_region_id'],
                 )));
@@ -451,7 +461,7 @@ class Sitemap extends DAO
                 // Not osc_update_search_url(): it merges the current request's params, so
                 // the sitemap route's own sitemap_doc leaks in and defeats the pretty-URL
                 // branch of osc_search_url().
-                $this->addLocalized(date('Y-m-d'), 'weekly', 'cat_city', static fn (string $code): string => osc_search_url(array(
+                $this->addLocalized(date('Y-m-d'), 'weekly', 'cat_city', static fn (): string => osc_search_url(array(
                     'sCategory' => $row['fk_i_category_id'],
                     'sCity'     => $row['fk_i_city_id'],
                 )));
@@ -504,27 +514,47 @@ class Sitemap extends DAO
 
         try {
             $rows = Db::stringifyRows(Db::select($sql));
-            if (count(LanguagePrefixes::enabled()) < 2 || $rows === array()) {
-                return $rows;
-            }
-            $ids    = array_map('intval', array_column($rows, 'pk_i_id'));
-            $titles = array();
-            $texts  = Db::select(
-                'SELECT fk_i_item_id, fk_c_locale_code, s_title FROM ' . DB_TABLE_PREFIX . 't_item_description'
-                . ' WHERE fk_i_item_id IN (' . implode(',', $ids) . ") AND s_title != ''"
-            );
-            foreach (Db::stringifyRows($texts) as $text) {
-                $titles[$text['fk_i_item_id']][$text['fk_c_locale_code']] = $text['s_title'];
-            }
+        } catch (\mindstellar\database\DbException $e) {
+            return array();
+        }
+        if (count(LanguagePrefixes::enabled()) < 2 || $rows === array()) {
+            return $rows;
+        }
+        $titles = $this->titlesByLanguage(array_map('intval', array_column($rows, 'pk_i_id')));
+        if ($titles !== null) {
             foreach ($rows as &$row) {
                 $row['locales'] = $titles[$row['pk_i_id']] ?? array();
             }
             unset($row);
-
-            return $rows;
-        } catch (\mindstellar\database\DbException $e) {
-            return array();
         }
+
+        return $rows;
+    }
+
+    /**
+     * The listings' titles by id and language code, or null when they cannot be read, in which
+     * case the listings are listed without alternates.
+     *
+     * @param int[] $ids
+     *
+     * @return array<string,array<string,string>>|null
+     */
+    private function titlesByLanguage(array $ids)
+    {
+        try {
+            $texts = Db::stringifyRows(Db::select(
+                'SELECT fk_i_item_id, fk_c_locale_code, s_title FROM ' . DB_TABLE_PREFIX . 't_item_description'
+                . ' WHERE fk_i_item_id IN (' . implode(',', $ids) . ") AND s_title != ''"
+            ));
+        } catch (\mindstellar\database\DbException $e) {
+            return null;
+        }
+        $titles = array();
+        foreach ($texts as $text) {
+            $titles[$text['fk_i_item_id']][$text['fk_c_locale_code']] = $text['s_title'];
+        }
+
+        return $titles;
     }
 
     /**
@@ -543,7 +573,8 @@ class Sitemap extends DAO
             . ' WHERE ' . self::liveItemCondition('a')
             . ' AND a.fk_i_category_id IS NOT NULL'
             . ' AND ' . $locationColumn . ' IS NOT NULL'
-            . ' LIMIT ' . self::MAX_SITEMAP_URLS;
+            // Each pair is listed once per language, and a file holds at most MAX_SITEMAP_URLS.
+            . ' LIMIT ' . intdiv(self::MAX_SITEMAP_URLS, count(LanguagePrefixes::enabled()));
 
         try {
             return Db::stringifyRows(Db::select($sql));
@@ -750,11 +781,15 @@ class Sitemap extends DAO
             $keys[] = 'sitemap_item_xml_' . $i;
         }
 
-        RequestLocale::run($this->defaultCode(), static function () use ($keys): void {
-            foreach ($keys as $key) {
-                osc_cache_delete($key);
-            }
-        });
+        // Copies cached per language before 7.3 are dropped too, until they have all expired.
+        $codes = array_unique(array_merge(array($this->defaultCode()), array_column(osc_get_locales(), 'pk_c_code')));
+        foreach ($codes as $code) {
+            RequestLocale::run((string) $code, static function () use ($keys): void {
+                foreach ($keys as $key) {
+                    osc_cache_delete($key);
+                }
+            });
+        }
     }
 
     /* ------------------------------------------------------------------ *
@@ -965,6 +1000,7 @@ class Sitemap extends DAO
 
     /**
      * Adds one entry per language the page exists in, each with the whole set of alternates.
+     * Place names have no translations, so a place URL differs per language only in its prefix.
      *
      * @param callable(string):string $urlIn the page's URL in a language code, built in that language
      * @param string[]|null           $codes languages it exists in; null for every enabled language
@@ -974,13 +1010,13 @@ class Sitemap extends DAO
         $enabled = LanguagePrefixes::enabled();
         $codes   = array_values(array_intersect($enabled, $codes ?? $enabled));
         if ($codes === array()) {
-            $codes = array($enabled[0]);
+            $codes = array($this->defaultCode());
         }
         $urls = array();
         foreach ($codes as $code) {
             $urls[$code] = RequestLocale::run($code, static fn (): string => (string) $urlIn($code));
         }
-        $links = Hreflang::entries($codes, $enabled[0], static fn (string $code): string => $urls[$code]);
+        $links = Hreflang::entries($codes, $this->defaultCode(), static fn (string $code): string => $urls[$code]);
         foreach ($urls as $url) {
             $this->addUrl($url, $lastmod, $changefreq, $type, $links);
         }
@@ -1014,7 +1050,7 @@ class Sitemap extends DAO
     /** The default language: sitemap documents are built in it. */
     private function defaultCode()
     {
-        return LanguagePrefixes::enabled()[0];
+        return LanguagePrefixes::shared()->defaultCode();
     }
 
     /**

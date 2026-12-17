@@ -41,10 +41,13 @@ seed_exec(
 );
 seed_page($admin, 'about', 'About us');
 foreach (array(
-    'language'          => 'en_US',
-    'language_prefixes' => '{"es_ES":{"p":"es"}}',
-    'rewriteEnabled'    => '1',
-    'rewrite_item_url'  => '{ITEM_TITLE}_i{ITEM_ID}',
+    'language'           => 'en_US',
+    'language_prefixes'  => '{"es_ES":{"p":"es"}}',
+    'rewriteEnabled'     => '1',
+    'rewrite_item_url'   => '{ITEM_TITLE}_i{ITEM_ID}',
+    'rewrite_cat_url'    => '{CATEGORIES}',
+    'rewrite_page_url'   => '{PAGE_SLUG}-p{PAGE_ID}',
+    'rewrite_search_url' => 'search',
 ) as $k => $v) {
     Preference::getInstance()->replace($k, $v);
 }
@@ -109,6 +112,44 @@ pin('the home page has en-US, es-ES and x-default', array('en-US', 'es-ES', 'x-d
 ));
 check('the Spanish home page is listed', in_array($base . 'es/', $locs($pages), true), implode(' ', $locs($pages)));
 
+harness_section('categories, static pages and search');
+seed_exec($admin, "INSERT INTO {$p}t_category_description (fk_i_category_id, fk_c_locale_code, s_name, s_description, s_slug) VALUES (?, 'es_ES', 'Coches', '', 'coches')", 'i', array($cars));
+$admin->query("UPDATE {$p}t_category SET i_num_items = 2 WHERE pk_i_id = " . (int) $cars);
+seed_page($admin, 'terms', 'Terms');
+$terms = (int) $admin->query("SELECT pk_i_id FROM {$p}t_pages WHERE s_internal_name = 'terms'")->fetch_row()[0];
+seed_exec($admin, "INSERT INTO {$p}t_pages_description (fk_i_pages_id, fk_c_locale_code, s_title, s_text) VALUES (?, 'es_ES', 'Condiciones', 'texto')", 'i', array($terms));
+scratchdb_forget_cache();
+Sitemap::getInstance()->clearCache();
+View::getInstance()->_erase('pages');
+$cats = $load(Sitemap::getInstance()->generateCategorySitemap(false));
+pin('each language lists the category with its own slug', array($base . 'cars', $base . 'es/coches'), $locs($cats));
+pin('with both as alternates', array('en-US ' . $base . 'cars', 'es-ES ' . $base . 'es/coches', 'x-default ' . $base . 'cars'), array_map(
+    static fn (DOMElement $l): string => $l->getAttribute('hreflang') . ' ' . $l->getAttribute('href'),
+    iterator_to_array($cats->query('//s:url[1]/x:link'))
+));
+Preference::getInstance()->replace('rewrite_cat_url', 'c/{CATEGORY_SLUG}');
+Sitemap::getInstance()->clearCache();
+pin('a permalink with the slug only has it per language too', array($base . 'c/cars', $base . 'es/c/coches'), $locs($load(Sitemap::getInstance()->generateCategorySitemap(false))));
+Preference::getInstance()->replace('rewriteEnabled', '0');
+Sitemap::getInstance()->clearCache();
+pin('friendly URLs off: the id, with ?lang= for Spanish', array(
+    $base . 'index.php?page=search&sCategory=' . $cars,
+    $base . 'index.php?page=search&sCategory=' . $cars . '&lang=es',
+), $locs($load(Sitemap::getInstance()->generateCategorySitemap(false))));
+Preference::getInstance()->replace('rewriteEnabled', '1');
+Preference::getInstance()->replace('rewrite_cat_url', '{CATEGORIES}');
+Sitemap::getInstance()->clearCache();
+$pages = $load(Sitemap::getInstance()->generatePageSitemap(false));
+$about = array_values(array_filter($locs($pages), static fn (string $u): bool => str_contains($u, 'about')));
+pin('a page with English text only is listed once', 1, count($about));
+pin('without alternates', 0, $pages->query('//s:url[contains(s:loc, "about")]/x:link')->length);
+$termsUrls = array_values(array_filter($locs($pages), static fn (string $u): bool => str_contains($u, 'terms')));
+pin('a page with two texts is listed in both', 2, count($termsUrls));
+pin('search is listed once, without alternates', array(1, 0), array(
+    count(array_filter($locs($pages), static fn (string $u): bool => str_contains($u, 'search'))),
+    $pages->query('//s:url[contains(s:loc, "search")]/x:link')->length,
+));
+
 harness_section('one copy for every language');
 Sitemap::getInstance()->clearCache();
 test_locale('es_ES');
@@ -118,10 +159,16 @@ pin('the same document whatever the request language', Sitemap::getInstance()->g
 $found = false;
 osc_cache_get('sitemap_page_xml', $found);
 check('it is cached under the default language', (bool) $found);
+RequestLocale::run('es_ES', static fn () => osc_cache_set('sitemap_page_xml', '<old/>', 60));
 osc_sitemap_clear_cache();
 $found = true;
 osc_cache_get('sitemap_page_xml', $found);
 check('clearing drops it', !$found);
+$found = true;
+RequestLocale::run('es_ES', static function () use (&$found): void {
+    osc_cache_get('sitemap_page_xml', $found);
+});
+check('and a copy an older version cached per language', !$found);
 
 harness_section('one language');
 Preference::getInstance()->replace('language_prefixes', '');
