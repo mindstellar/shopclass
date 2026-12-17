@@ -2,6 +2,18 @@
 
 Older releases are archived in [ChangelogHistory.txt](ChangelogHistory.txt).
 
+## Shopclass 7.2.0.beta3
+
+Fixes found while testing the course and job plugins on 7.2.
+
+### Fixed
+- Orders: a paid order with nothing to ship, such as a course, no longer shows under To ship.
+- Guest checkout no longer shows "No account needed" when the cart needs an account.
+- The dashboard no longer shows a script error when the Google Charts script is blocked.
+
+### For developers
+- `oc-cli.php theme:activate` refuses a theme made for the other site mode, as the admin does.
+
 ## Shopclass 7.2.0.beta2
 
 The search form shows custom fields in the listing form's order, and themes get two helpers that keep the visitor's language in links and forms.
