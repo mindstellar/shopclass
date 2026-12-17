@@ -21,6 +21,7 @@ require_once __DIR__ . '/../../lib/scratchdb.php';
 require_once __DIR__ . '/../../lib/harness.php';
 
 use mindstellar\cache\CacheGroup;
+use mindstellar\language\RequestLocale;
 use mindstellar\routing\CoreRoutes;
 
 $admin = scratchdb_session('osc_models_category_path');
@@ -51,10 +52,8 @@ $reset->setValue(null, null);
 pin('after a category edit the next link has the new slug', 'motors/cars', CoreRoutes::categoryPath($child));
 
 $reset->setValue(null, null);
-Category::getInstance('es_ES');
-pin('a Category in another language builds its own path', 'vehiculos/coches', CoreRoutes::categoryPath($child));
+pin('a Category in another language builds its own path', 'vehiculos/coches', RequestLocale::run('es_ES', static fn (): string => CoreRoutes::categoryPath($child)));
 $reset->setValue(null, null);
-Category::getInstance('en_US');
 pin('and switching back needs no cache drop', 'motors/cars', CoreRoutes::categoryPath($child));
 
 harness_section('CategoryModes::modeFor(), behind osc_category_mode()');

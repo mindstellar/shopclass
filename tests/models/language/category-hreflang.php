@@ -48,4 +48,6 @@ pin('x-default is the default language', $list['en-US'] ?? null, $list['x-defaul
 pin('the switcher link has the Hindi slug', true, str_ends_with(LanguageAlternates::urlFor('hi_IN'), '/hi/vahan'));
 
 LanguageAlternates::reset();
-exit(harness_result());
+if (!defined('MODELS_RUNNER')) {
+    exit(harness_result());
+}
