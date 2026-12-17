@@ -18,6 +18,7 @@ use mindstellar\form\FormSettings;
 use mindstellar\listing\form\ListingForm;
 use mindstellar\seo\ListingTypeMap;
 use mindstellar\seo\ListingTypes;
+use mindstellar\seo\PageGraph;
 
 /**
  * The listing settings screen (Listings > Settings).
@@ -188,6 +189,21 @@ final class ItemSettingsScreen extends SettingsScreen
             )
                 ->default(ListingTypeMap::FALLBACK)
                 ->sanitize(static fn ($value): string => isset($types[(string) $value]) ? (string) $value : ListingTypeMap::FALLBACK);
+        self::rowOpen($form, 'search_engines', __('Search engines'));
+        $form
+            ->checkbox(PageGraph::SOCIAL_PREFERENCE, __('Print share tags (Open Graph, Twitter)'), __('Turn off when your theme or a plugin prints its own.'))
+                ->set('row', false)
+                ->default(true)
+            ->checkbox(PageGraph::JSONLD_PREFERENCE, __('Print structured data (JSON-LD)'), __('Turn off when your theme or a plugin prints its own.'))
+                ->set('row', false)
+                ->default(true)
+            ->checkbox(
+                PageGraph::CONTACT_PREFERENCE,
+                osc_mode_text(__('Add the street, map point and phone of a listing to its structured data'), __('Add the street, map point and phone of a product to its structured data')),
+                __('Off by default. The phone is still left out when visitors cannot see it.')
+            )
+                ->set('row', false);
+        self::rowClose($form, 'search_engines');
 
         $form->custom('required_fields', static function () {
             osc_admin_form_row_open(__('Required fields'));
