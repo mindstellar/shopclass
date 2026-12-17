@@ -147,6 +147,18 @@ foreach (array('charset', 'viewport', 'title', 'description', 'canonical', 'feed
     pin('and the header hook still runs once without ' . $part, 1, $GLOBALS['hookRuns']);
 }
 
+harness_section('osc_head(): the share tags and JSON-LD are parts too');
+$open('home');
+$supports->reset();
+$out = $head();
+check('home prints og tags and one JSON-LD script', strpos($out, 'property="og:title"') !== false && substr_count($out, 'application/ld+json') === 1);
+osc_add_theme_support('head', array('social' => false));
+check('"social" can be declined', strpos($head(), 'og:title') === false && strpos($head(), 'ld+json') !== false);
+$supports->reset();
+osc_add_theme_support('head', array('jsonld' => false));
+check('"jsonld" can be declined', strpos($head(), 'ld+json') === false && strpos($head(), 'og:title') !== false);
+$supports->reset();
+
 harness_section('osc_head(): a bare declaration still means everything');
 $supports->reset();
 osc_add_theme_support('head');

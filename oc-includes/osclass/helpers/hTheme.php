@@ -764,6 +764,10 @@ function osc_body_class($class = '', bool $echo = true): string
  * The declaration is also how core knows a theme's head is core-managed; the
  * function itself works whether or not the theme declared anything.
  *
+ * Two parts print structured data: `social` (Open Graph and Twitter tags) and `jsonld` (one
+ * schema.org script). `'image' => callable` returns the theme's raster logo URL, the share
+ * image for pages without a photo.
+ *
  * Runs the `header` hook itself -- a theme calling osc_head() must not also call
  * osc_run_hook('header'), or every enqueued asset is printed twice.
  */
@@ -806,6 +810,10 @@ function osc_head(): void
             echo '<link rel="alternate" hreflang="' . osc_esc_html($alternate['locale']) . '" href="'
                 . osc_esc_html($alternate['url']) . '">' . PHP_EOL;
         }
+    }
+    if ($want('social') || $want('jsonld')) {
+        $parts = \mindstellar\seo\PageGraph::render($want('social'), $want('jsonld'));
+        echo $parts['social'], $parts['jsonld'] === '' ? '' : $parts['jsonld'] . PHP_EOL;
     }
     if ($want('pagination') && osc_is_search_page()) {
         // osc_search_page() counts from 0, the iPage in a URL from 1, and page 1 has no iPage.
