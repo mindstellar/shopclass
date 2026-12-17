@@ -359,7 +359,7 @@ class Utils
                 $fieldsDescription['fk_c_locale_code'] = $locale;
                 $fieldsDescription['s_slug']           = ReservedSlugs::unique(
                     osc_sanitizeString(osc_apply_filter('slug', $fieldsDescription['s_name'])),
-                    static fn (string $slug): bool => (bool) $catManager->findBySlug($slug)
+                    static fn (string $slug): bool => ($catManager->findBySlug($slug)['pk_i_id'] ?? $category['pk_i_id']) != $category['pk_i_id']
                 );
                 $catManager->insertDescription($fieldsDescription);
             }
