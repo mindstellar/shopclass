@@ -2807,6 +2807,12 @@ msgid ""
 msgstr ""
 
 #: oc-includes/osclass/classes/controller/admin/CAdminLanguages.php
+msgid "An update is ready for %d language."
+msgid_plural "Updates are ready for %d languages."
+msgstr[0] ""
+msgstr[1] ""
+
+#: oc-includes/osclass/classes/controller/admin/CAdminLanguages.php
 msgid "An update is ready for %s."
 msgstr ""
 
