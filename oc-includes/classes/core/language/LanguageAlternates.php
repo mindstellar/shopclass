@@ -143,6 +143,22 @@ final class LanguageAlternates
     }
 
     /**
+     * The page's canonical address: its URL in the current language, or in a language it has
+     * text in when it has none here (the default language first).
+     */
+    public static function canonicalUrl(): string
+    {
+        $current = (string) osc_current_user_locale();
+        $code    = $current;
+        if (self::$announced !== null && self::$announced !== [] && !in_array($current, self::$announced, true)) {
+            $enabled = LanguagePrefixes::enabled();
+            $code    = in_array($enabled[0], self::$announced, true) ? $enabled[0] : self::$announced[0];
+        }
+
+        return self::urlFor($code);
+    }
+
+    /**
      * The language codes whose text has a title.
      *
      * @param array<string,mixed> $texts

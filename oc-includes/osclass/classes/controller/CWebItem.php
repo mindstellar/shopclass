@@ -1049,8 +1049,8 @@ class CWebItem extends BaseModel
         $this->flashStatusNotice($item);
 
         // Self-referential canonical so parameterised or duplicate variants of the
-        // listing consolidate onto the one indexable URL (SEO).
-        $this->_exportVariableToView('canonical', osc_item_url());
+        // listing consolidate onto one URL, in a language the listing has text in.
+        $this->_exportVariableToView('canonical', \mindstellar\language\LanguageAlternates::canonicalUrl());
 
         // Public listing detail: cacheable for anonymous visitors. A cached hit skips
         // the render-time view increment above; sites that need exact counts drive the

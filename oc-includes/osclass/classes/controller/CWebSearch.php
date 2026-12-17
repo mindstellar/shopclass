@@ -91,6 +91,8 @@ class CWebSearch extends BaseModel
         }
         $this->redirectToCanonical($uriParams, $preview);
 
+        $this->announceCategory($uriParams);
+
         $criteria = $this->buildCriteria($uriParams);
         if (Params::existParam('sFeed')) {
             $type = $criteria->feed();
@@ -118,6 +120,33 @@ class CWebSearch extends BaseModel
             $this->renderFeed($criteria->feed(), $result->items());
         } else {
             $this->renderPage($criteria->categories());
+        }
+    }
+
+    /**
+     * A page of one category and nothing else registers that category's slug in each language,
+     * for the switcher and hreflang. Any other search announces none.
+     *
+     * @param array<string,mixed> $uriParams
+     *
+     * @return void
+     */
+    private function announceCategory(array $uriParams)
+    {
+        $kept = self::canonicalParams($uriParams);
+        if ($this->uri === 'feed' || Params::existParam('sFeed') || array_keys($kept) !== array('sCategory')) {
+            return;
+        }
+        $value = is_array($kept['sCategory']) && count($kept['sCategory']) === 1 ? reset($kept['sCategory']) : $kept['sCategory'];
+        if (!is_string($value) && !is_int($value)) {
+            return;
+        }
+        $segments = explode('/', trim((string) $value, '/'));
+        $category = self::findCategory(end($segments));
+        if (!empty($category['pk_i_id'])) {
+            \mindstellar\language\LanguageAlternates::forCategory(
+                (array) Category::getInstance()->findByPrimaryKey((int) $category['pk_i_id'])
+            );
         }
     }
 
