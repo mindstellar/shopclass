@@ -9,13 +9,15 @@ Shopclass 7.3 is in development.
 ### New
 - **Sharper photos**: pages load the photo size that fits the screen, and photos are never enlarged. New sites start with 480x360, 960x720 and 1600x1200.
 - **Photo sizes from your theme**: Settings, Media shows the sizes the theme suggests, with a Use suggested sizes button; after a theme switch the bell tells you.
-- **Structured data and share tags from core**: every theme gets Open Graph, Twitter and JSON-LD, and you choose what a listing is, per category, with a site default.
+- **Structured data and share tags from core**: themes that declare `head` support get Open Graph, Twitter and JSON-LD, and you choose what a listing is, per category, with a site default. Each can be switched off in Listings, Settings.
 
 ### Breaking
-- Themes printing their own Open Graph or JSON-LD through `osc_head()` should switch the parts off with `osc_add_theme_support('head', ['social' => false, 'jsonld' => false])`.
+- Themes that declare `head` support and print their own Open Graph or JSON-LD should switch the parts off with `osc_add_theme_support('head', ['social' => false, 'jsonld' => false])`.
+- With core JSON-LD on, `osc_breadcrumb()` prints no microdata (`itemscope`, `itemprop`); its class names are unchanged.
 - The `oc_userLocale` cookie is gone: only the URL sets the language. Theme and plugin home links should use `osc_home_url()` instead of `osc_base_url()`, and their own forms to `index.php` should print `\mindstellar\language\RequestLocale::formField()`.
 
 ### Changed
+- An updated classifieds site prints no listing node until you pick a type in Listings, Settings.
 - Regenerate images always runs in the background, and changing photo sizes rebuilds photos on its own.
 - Pages announce their other languages (hreflang) once, and each canonical is the page's address in the language shown; listings and pages list only languages they have text in.
 - The sitemap has one entry per language, with alternates and `x-default`; an item file holds the per-file setting divided by the number of languages, so item file numbers change.

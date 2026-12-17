@@ -55,6 +55,8 @@ osc_add_theme_support('head', array('feed' => false));
 Anything not named stays on, so `osc_add_theme_support('head')` on its own means
 "core owns all of it". The declaration is also how core knows your head is
 core-managed; `osc_head()` itself works whether or not you declared anything.
+`social` and `jsonld` are the exception: they print only for a theme that declared
+`head` support, so an older theme's own tags are not doubled.
 
 ### Share tags and structured data
 
@@ -73,7 +75,10 @@ osc_add_theme_support('head', array('image' => fn () => osc_current_web_theme_ur
 ```
 
 With `jsonld` on, `osc_breadcrumb()` prints its list without microdata, so
-BreadcrumbList appears once. With it off, it is unchanged.
+BreadcrumbList appears once. With it off, or on a page whose JSON-LD has no trail, it is unchanged.
+
+The site owner can switch either part off in Listings, Settings, "Search engines",
+and decides whether a listing's street, map point and phone go into the JSON-LD (off by default).
 
 What a listing is comes from the admin (see [SEO settings](/docs/use/permalinks-and-seo/#what-a-listing-is-for-search-engines)).
 A plugin adds its own type on the `seo_listing_types` event:
@@ -89,6 +94,11 @@ osc_add_hook('seo_listing_types', function ($event) {
 The build callback returns one schema.org node without `@context`, or `null` to print nothing. It gets only
 what the page shows publicly, and must not query: do the work once per request. Ids are lowercase letters,
 digits and `_`; a core id cannot be replaced. The event fires once per request, and only when a type is needed.
+
+A plugin that prints its own share tags or JSON-LD (an SEO plugin, say) cannot turn the theme's parts
+off. Tell the owner to untick them in Listings, Settings, "Search engines", or store the setting
+when the plugin is installed: `osc_set_preference('seo_social_tags', '0')` and
+`osc_set_preference('seo_jsonld', '0')`.
 
 A theme that does not call `osc_head()` still gets the `api` tag from the `header` hook, unless it
 declares `'api' => false`.

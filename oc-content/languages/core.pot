@@ -2274,6 +2274,14 @@ msgstr ""
 msgid "Add subcategory"
 msgstr ""
 
+#: oc-includes/classes/admin/form/ItemSettingsScreen.php
+msgid "Add the street, map point and phone of a listing to its structured data"
+msgstr ""
+
+#: oc-includes/classes/admin/form/ItemSettingsScreen.php
+msgid "Add the street, map point and phone of a product to its structured data"
+msgstr ""
+
 #: oc-includes/classes/core/install/FinishLater.php
 msgid "Add them under Settings → Locations."
 msgstr ""
@@ -12166,6 +12174,11 @@ msgstr ""
 msgid "Off"
 msgstr ""
 
+#: oc-includes/classes/admin/form/ItemSettingsScreen.php
+msgid ""
+"Off by default. The phone is still left out when visitors cannot see it."
+msgstr ""
+
 #: oc-includes/classes/admin/form/ApiSettingsScreen.php
 msgid ""
 "Off by default. Turn on only to send webhooks to a server on your own "
@@ -13509,6 +13522,14 @@ msgstr ""
 #: oc-includes/osclass/gui/billing/document.php
 #: oc-includes/osclass/gui/billing/receipt.php
 msgid "Print / Save as PDF"
+msgstr ""
+
+#: oc-includes/classes/admin/form/ItemSettingsScreen.php
+msgid "Print share tags (Open Graph, Twitter)"
+msgstr ""
+
+#: oc-includes/classes/admin/form/ItemSettingsScreen.php
+msgid "Print structured data (JSON-LD)"
 msgstr ""
 
 #: oc-admin/themes/modern/billing/order.php
@@ -15210,6 +15231,10 @@ msgstr ""
 
 #: oc-admin/themes/modern/settings/locations/list.php
 msgid "Search countries"
+msgstr ""
+
+#: oc-includes/classes/admin/form/ItemSettingsScreen.php
+msgid "Search engines"
 msgstr ""
 
 #: oc-includes/classes/admin/form/MainSettingsScreen.php
@@ -19184,6 +19209,10 @@ msgstr ""
 #: oc-admin/themes/modern/admins/two_factor.php
 #: oc-admin/themes/modern/users/frm.php
 msgid "Turn off"
+msgstr ""
+
+#: oc-includes/classes/admin/form/ItemSettingsScreen.php
+msgid "Turn off when your theme or a plugin prints its own."
 msgstr ""
 
 #: oc-admin/themes/modern/admins/two_factor.php

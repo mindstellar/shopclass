@@ -47,10 +47,14 @@ account and login pages list none. Without friendly URLs the addresses carry
 ## What a listing is, for search engines
 
 ShopClass prints share tags (Open Graph, Twitter) and structured data (JSON-LD) on
-every page, so your theme does not have to. Choose what a listing is:
+every page, so your theme does not have to. This needs a theme made for it (the
+bundled themes are). If your theme or a plugin prints its own, untick **Print share
+tags** or **Print structured data** in Listings, Settings, "Search engines".
 
-- **Site default**: Settings, Listings, "What a listing is, for search engines".
-  New sites use **Shop product**.
+Choose what a listing is:
+
+- **Site default**: Listings, Settings, "What a listing is, for search engines".
+  New sites and shops use **Shop product**; an updated classifieds site starts with **Nothing**.
 - **Per category**: Listings, Categories, Edit, "What a listing is, for search
   engines". **Same as parent category** takes the parent's choice, then the site
   default. Tick "Also apply to its subcategories" to clear their own choices.
@@ -66,7 +70,9 @@ every page, so your theme does not have to. Choose what a listing is:
 | Nothing | No listing node |
 
 Plugins can add choices, such as Job posting or Course. Only what the page
-shows publicly goes in; the phone is left out when guests cannot see it. The
+shows publicly goes in. The street, map point and phone are left out unless you tick
+**Add the street, map point and phone** under "Search engines"; even then the phone
+is left out when guests cannot see it. The
 home page also gets WebSite (with search) and Organization, and listing,
 category and static pages get a breadcrumb trail. Expired listings print share
 tags only. A theme that prints its own can turn these off.
