@@ -433,6 +433,7 @@ pin(
         'enabled_messaging'         => 'osclass/enabled_messaging',
         'enabled_push'              => 'osclass/enabled_push',
         'username_blacklist'        => 'osclass/username_blacklist',
+        'password_min_length'       => 'osclass/password_min_length',
     ),
     keymap(UserSettingsScreen::register())
 );

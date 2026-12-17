@@ -71,8 +71,11 @@ final class AccountService
         's_zip'          => 15,
     ];
 
-    /** The fewest characters a new password may have. */
+    /** The lowest minimum password length an admin may set. */
     public const MIN_PASSWORD_LENGTH = 5;
+
+    /** The highest minimum password length an admin may set. */
+    public const MAX_PASSWORD_MINIMUM = 64;
 
     /** Seconds an account holder waits between activation links. */
     public const RESEND_WAIT = 1200;
@@ -185,7 +188,7 @@ final class AccountService
         }
         if ($password === '') {
             $refuse(_m('The password cannot be empty'), 6);
-        } elseif (mb_strlen($password) < self::MIN_PASSWORD_LENGTH) {
+        } elseif (mb_strlen($password) < self::minPasswordLength()) {
             $refuse(self::tooShortMessage(), 6);
         }
         if ($password !== (string) ($form['s_password2'] ?? '')) {
@@ -411,7 +414,7 @@ final class AccountService
             $flash .= _m("Passwords don't match") . PHP_EOL;
         }
         $given = (string) ($form['s_password'] ?? '');
-        if ($admin && $given !== '' && mb_strlen($given) < self::MIN_PASSWORD_LENGTH) {
+        if ($admin && $given !== '' && mb_strlen($given) < self::minPasswordLength()) {
             $flash .= self::tooShortMessage() . PHP_EOL;
         }
         $flash .= self::tooLong($input, (array) ($form['s_info'] ?? []));
@@ -669,7 +672,7 @@ final class AccountService
         if ($confirm !== null && $confirm !== $new) {
             throw new InvalidException('/new_password2', 'mismatch', _m("Passwords don't match"));
         }
-        if (mb_strlen($new) < self::MIN_PASSWORD_LENGTH) {
+        if (mb_strlen($new) < self::minPasswordLength()) {
             throw new InvalidException('/new_password', 'minLength', self::tooShortMessage());
         }
         self::setPassword((int) $user['pk_i_id'], $new);
@@ -713,7 +716,7 @@ final class AccountService
      */
     public static function resetPassword(int $userId, string $new, string $resetCode, string $ip = ''): bool
     {
-        if (mb_strlen($new) < self::MIN_PASSWORD_LENGTH) {
+        if (mb_strlen($new) < self::minPasswordLength()) {
             throw new InvalidException('/new_password', 'minLength', self::tooShortMessage());
         }
 
@@ -1127,11 +1130,22 @@ final class AccountService
     }
 
     /**
-     * The refusal text for a password under MIN_PASSWORD_LENGTH.
+     * The fewest characters a new password may have: the Users > Settings value, kept between
+     * MIN_PASSWORD_LENGTH and MAX_PASSWORD_MINIMUM.
+     */
+    public static function minPasswordLength(): int
+    {
+        $set = (int) osc_get_preference('password_min_length');
+
+        return max(self::MIN_PASSWORD_LENGTH, min(self::MAX_PASSWORD_MINIMUM, $set));
+    }
+
+    /**
+     * The refusal text for a password under the minimum length.
      */
     public static function tooShortMessage(): string
     {
-        return sprintf(_m('The password needs at least %d characters'), self::MIN_PASSWORD_LENGTH);
+        return sprintf(_m('The password needs at least %d characters'), self::minPasswordLength());
     }
 
     /**
