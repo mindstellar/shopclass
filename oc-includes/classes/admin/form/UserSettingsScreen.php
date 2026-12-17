@@ -14,6 +14,7 @@ namespace mindstellar\admin\form;
 
 use mindstellar\base\SettingsScreen;
 use mindstellar\container\Container;
+use mindstellar\user\AccountService;
 use mindstellar\user\role\RoleSettings;
 use mindstellar\user\role\UserRoles;
 use mindstellar\user\role\UserRoleStore;
@@ -73,6 +74,13 @@ final class UserSettingsScreen extends SettingsScreen
                         explode(',', (string)$value)
                     ));
                 })
+            ->number('password_min_length', __('Minimum password length'))
+                ->suffix(__('characters'))
+                ->required()
+                ->clampMin(AccountService::MIN_PASSWORD_LENGTH)
+                ->set('max', AccountService::MAX_PASSWORD_MINIMUM)
+                ->default(AccountService::MIN_PASSWORD_LENGTH)
+                ->hint(__('Applies when a user or admin sets a new password. Current passwords keep working.'))
             ->group(__('Roles'))
             ->custom('role_modes', static function () {
                 self::roleRows();
