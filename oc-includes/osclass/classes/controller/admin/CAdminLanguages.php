@@ -652,16 +652,33 @@ class CAdminLanguages extends AdminSecBaseModel
      */
     public static function updateNotice(array $locales, $toUpdate): string
     {
-        $lines = '';
+        $ready = array();
         foreach ($locales as $locale) {
             $code = (string) ($locale['pk_c_code'] ?? '');
             if (is_array($toUpdate) && in_array($code, $toUpdate, true)) {
-                $lines .= '<p>' . sprintf(__('An update is ready for %s.'), osc_esc_html((string) ($locale['s_name'] ?? $code)))
-                    . ' <a class="btn btn-primary btn-sm" href="' . self::updateUrl($code) . '">' . __('Update') . '</a></p>';
+                $ready[$code] = osc_esc_html((string) ($locale['s_name'] ?? $code));
             }
         }
+        if ($ready === array()) {
+            return '';
+        }
 
-        return $lines === '' ? '' : \mindstellar\admin\ui\Form::callout('info', $lines, array('html' => true, 'id' => 'language-updates'));
+        $button = static fn (string $code): string => '<a class="btn btn-primary btn-sm" href="' . self::updateUrl($code) . '">'
+            . __('Update') . '</a>';
+        if (count($ready) === 1) {
+            $body = '<p>' . sprintf(__('An update is ready for %s.'), reset($ready)) . ' ' . $button((string) key($ready)) . '</p>';
+        } else {
+            $body = '<p>' . sprintf(_n('An update is ready for %d language.', 'Updates are ready for %d languages.', count($ready)), count($ready)) . '</p><ul class="language-update-list">';
+            foreach ($ready as $code => $name) {
+                $body .= '<li><span>' . $name . '</span>' . $button((string) $code) . '</li>';
+            }
+            $body .= '</ul>';
+        }
+
+        return \mindstellar\admin\ui\Form::callout('info', '<div class="language-updates-body">' . $body . '</div>', array(
+            'html' => true,
+            'id'   => 'language-updates',
+        ));
     }
 
     /**

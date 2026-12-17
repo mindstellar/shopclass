@@ -301,3 +301,34 @@ table.table-small td {
     margin-block-end: .75rem;
   }
 }
+
+// Languages: the note that lists each language with an update, one row each.
+.language-updates-body {
+  flex: 1 1 auto;
+  min-width: 0;
+
+  p {
+    margin: 0;
+  }
+}
+
+.language-update-list {
+  display: grid;
+  list-style: none;
+  margin: .5rem 0 0;
+  max-width: 26rem;
+  padding: 0;
+
+  li {
+    align-items: center;
+    border-top: 1px solid var(--osc-rule);
+    display: flex;
+    gap: 1rem;
+    justify-content: space-between;
+    padding: .35rem 0;
+  }
+}
+
+#language-updates {
+  scroll-margin-top: 5rem;
+}

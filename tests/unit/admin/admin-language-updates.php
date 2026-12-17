@@ -31,6 +31,15 @@ check(
     (bool) preg_match('~href="[^"]*\?page=languages&amp;action=import_locations&amp;language=en_GB&amp;CSRFName=[^"]+">Update</a>~', $notice)
 );
 check('...and no other language', !str_contains($notice, 'fr_FR') && !str_contains($notice, 'Français'));
+check('...as one sentence, with no list', !str_contains($notice, '<ul'));
+
+$both = CAdminLanguages::updateNotice(array($enGb, $frFr), array('en_GB', 'fr_FR'));
+check('two updates share one note', substr_count($both, 'id="language-updates"') === 1);
+check('...that counts them', str_contains($both, 'Updates are ready for 2 languages.'));
+check(
+    '...and lists each language in its own row with its own Update button',
+    (bool) preg_match('~<li><span>English \(United Kingdom\)</span><a [^>]*language=en_GB&amp;[^>]*>Update</a></li><li><span>Français</span><a [^>]*language=fr_FR&amp;[^>]*>Update</a></li>~', $both)
+);
 pin('no pending update, no note', '', CAdminLanguages::updateNotice(array($enGb), array()));
 pin('a pending code that is not installed is not shown', '', CAdminLanguages::updateNotice(array($enGb), array('en_US')));
 pin('an unreadable pending list shows nothing', '', CAdminLanguages::updateNotice(array($enGb), null));
