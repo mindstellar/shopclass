@@ -3,6 +3,7 @@ title: Listing photos
 description: "Print sharp listing photos: suggest sizes with the image-sizes theme support, and print each photo with osc_resource_image()."
 sidebar:
   order: 38
+since: "7.3"
 ---
 
 Each listing photo is kept in up to four sizes: Thumbnail, Preview, Normal and, when the site
