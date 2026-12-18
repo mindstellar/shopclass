@@ -336,6 +336,16 @@ $html = render(static function () {
     ));
 });
 emits('label_html is a markup slot', $html, 'Run <a href="#">cron</a>');
+$html = render(static function () {
+    osc_admin_field(array(
+        'type'       => 'checkbox',
+        'name'       => 'cron',
+        'row_label'  => 'Automatic cron process',
+        'label_html' => 'Run <a href="#">cron</a>',
+    ));
+});
+emits('a checkbox row keeps its row_label beside label_html', $html, '<div class="form-label"><label for="field-cron">Automatic cron process</label>');
+check('and the markup label is printed once', substr_count($html, 'Run <a href="#">cron</a>') === 1, $html);
 
 harness_section('a labelled row of several fields');
 $html = render(static function () {
