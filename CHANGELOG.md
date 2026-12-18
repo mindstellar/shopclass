@@ -7,6 +7,9 @@ Older releases are archived in [ChangelogHistory.txt](ChangelogHistory.txt).
 ### Fixed
 - Categories keep the same link in every language that does not translate their name; adding a language no longer gives them `_1`, `_2` endings.
 
+### For developers
+- `tools/package-lint.php` no longer reports every "Tested up to" value as invalid.
+
 ## Shopclass 7.1.12
 
 Custom fields in the search sidebar keep the same order as on the listing form.

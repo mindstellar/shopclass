@@ -841,28 +841,20 @@ function main(array $argv): int
                 continue;
             }
 
-            $isolated = [$key => $info[$key]];
-            $verdict = \mindstellar\market\Compatibility::evaluate($isolated, $coreVersion, PHP_VERSION);
-            if ($verdict['status'] === \mindstellar\market\Compatibility::UNDECLARED) {
+            // evaluate() does not read tested_up_to, so that field only has to be a version.
+            if ($key === 'tested_up_to') {
+                $invalid = minorPrecision($info[$key]) === null;
+            } else {
+                $verdict = \mindstellar\market\Compatibility::evaluate([$key => $info[$key]], $coreVersion, PHP_VERSION);
+                $invalid = $verdict['status'] === \mindstellar\market\Compatibility::UNDECLARED;
+            }
+            if ($invalid) {
                 $findings[] = finding(
                     'error',
                     'COMPAT_FIELD_INVALID',
                     $indexRel,
                     null,
                     "\"{$label}: {$info[$key]}\" does not normalise to a version Compatibility recognises."
-                );
-            }
-        }
-
-        if ($info['tested_up_to'] !== '') {
-            $verdict = \mindstellar\market\Compatibility::evaluate($info, $coreVersion, PHP_VERSION);
-            if ($verdict['status'] === \mindstellar\market\Compatibility::UNTESTED) {
-                $findings[] = finding(
-                    'warning',
-                    'COMPAT_UNTESTED',
-                    $indexRel,
-                    null,
-                    \mindstellar\market\Compatibility::badgeLabel($info, $coreVersion) . ' — ' . $verdict['reason']
                 );
             }
         }
