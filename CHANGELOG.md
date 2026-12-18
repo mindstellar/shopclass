@@ -17,6 +17,7 @@ Shopclass 7.3 is in development.
 - The `oc_userLocale` cookie is gone: only the URL sets the language. Theme and plugin home links should use `osc_home_url()` instead of `osc_base_url()`, and their own forms to `index.php` should print `\mindstellar\language\RequestLocale::formField()`.
 
 ### Changed
+- Updates: a site updates to 7.3 from 7.1.0 or newer. An older site is offered the newest 7.1 first.
 - An updated classifieds site prints no listing node until you pick a type in Listings, Settings.
 - Regenerate images always runs in the background, and changing photo sizes rebuilds photos on its own.
 - Pages announce their other languages (hreflang) once, and each canonical is the page's address in the language shown; listings and pages list only languages they have text in.
