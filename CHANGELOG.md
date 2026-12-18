@@ -4,6 +4,9 @@ Older releases are archived in [ChangelogHistory.txt](ChangelogHistory.txt).
 
 ## Shopclass 7.2.0.beta5
 
+### Fixed
+- Settings, General: the Automatic cron process row shows its own name again, not the checkbox text twice.
+
 ### For developers
 - `tools/package-lint.php` no longer reports every "Tested up to" value as invalid.
 
