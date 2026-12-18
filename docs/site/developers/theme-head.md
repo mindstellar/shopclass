@@ -168,6 +168,10 @@ With the option off, typed text is accepted and the field only suggests; the ids
 
 ## The post form
 
+:::note[New in 7.2]
+`osc_item_form_fields()` prints the post form from the admin's Listing basics.
+:::
+
 Call `osc_item_form_fields()` between your category picker and your captcha and submit button, and style the classes below:
 
 ```php

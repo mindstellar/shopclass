@@ -7,6 +7,10 @@ sidebar:
 
 ## Currencies
 
+:::note[Changed in 7.2]
+Site currency, fees currency and the Offered to sellers switch are now on one screen. In a shop, payments follow the site currency.
+:::
+
 **Listings → Currencies** (**Products → Currencies** in a shop) holds the money settings.
 
 At the top, **Site currency** is the currency new listings start in. On a classifieds site,

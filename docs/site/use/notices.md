@@ -3,6 +3,7 @@ title: Notices
 description: "The bell in the admin top bar lists site problems and plugin warnings. How to read it, hide a notice for 7 days and what makes a notice go away."
 sidebar:
   order: 17
+since: "7.1"
 ---
 
 The bell in the top bar of the admin panel lists what needs your attention: a backup that

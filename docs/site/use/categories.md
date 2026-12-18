@@ -13,6 +13,10 @@ structure. They are the most consequential structural decision on the site.
 
 ## The Categories screen
 
+:::note[Changed in 7.1]
+The Categories screen is a tree table with search, bulk actions, Add subcategory, Move to and Undo.
+:::
+
 Categories are one tree table. Each row has a status (blank when enabled,
 **Disabled** when not), the name, the number of subcategories and listings
 (a parent counts the listings of everything below it), and how long its
@@ -116,6 +120,10 @@ own search rankings still point at the old address for a while.
 Rename early, or not at all.
 
 ## Per-category settings
+
+:::note[New in 7.2]
+A category can have a picture, chosen with the media picker.
+:::
 
 **Edit** opens a panel with the category's own rules:
 

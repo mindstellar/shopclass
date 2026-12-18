@@ -3,6 +3,7 @@ title: REST API
 description: "Read a ShopClass site as JSON, post listings, photos and comments as a signed-in user, and run the site with an admin key: quick start with curl, response shape, paging, caching and versioning."
 sidebar:
   order: 1
+since: "7.0"
 ---
 
 The API speaks JSON over HTTPS. Reading needs a key, writing needs a signed-in user or an admin key,

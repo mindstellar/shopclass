@@ -3,6 +3,7 @@ title: Needs your review
 description: "Add your own kind of waiting item to the admin's Needs your review bell, menu badge and e-mail with the admin_review_kinds event and osc_review_changed()."
 sidebar:
   order: 37
+since: "7.2"
 ---
 
 **Needs your review** is the admin's list of things that wait for an answer: held listings, reported

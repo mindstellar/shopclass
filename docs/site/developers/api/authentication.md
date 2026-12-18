@@ -3,6 +3,7 @@ title: API authentication
 description: "How to authenticate to the ShopClass REST API: Bearer keys, user sign-in with access and refresh tokens, personal keys, same-site sessions for theme JavaScript, scopes, what each view returns, rate limits and the lockout after failed keys."
 sidebar:
   order: 2
+since: "7.0"
 ---
 
 Send a credential in the `Authorization` header of every call.

@@ -3,6 +3,7 @@ title: Distance search in themes
 description: "How a theme shows distance search: the search form fields, the core field and how to draw your own, the sort, and a listing's distance."
 sidebar:
   order: 32
+since: "7.0"
 ---
 
 Distance search lets visitors find listings within a distance of a city or of where they

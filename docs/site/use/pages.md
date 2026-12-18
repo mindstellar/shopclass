@@ -72,6 +72,10 @@ the Page builder template for the first time opens its blocks.
 
 ### Edit blocks
 
+:::note[New in 7.1]
+The page builder has layout blocks (Image and text, Columns, Heading, Button) and a live preview.
+:::
+
 **Edit blocks** opens the **Customise** screen, beside a live preview of the page, on any theme.
 It is at `?page=pages&action=blocks&id=<page id>` in the admin. The block name is optional; an
 empty name takes the type's name.

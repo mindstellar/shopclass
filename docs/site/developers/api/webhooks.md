@@ -3,6 +3,7 @@ title: API webhooks
 description: "Get a signed POST from a ShopClass site when a listing, comment or user changes: the event list, the body, the signature headers, verification code for PHP, Node and Python, retries, pausing, secret rotation and plugin events."
 sidebar:
   order: 5
+since: "7.0"
 ---
 
 A webhook is a POST the site sends to your server when something happens: a listing is

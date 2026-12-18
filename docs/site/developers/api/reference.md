@@ -3,6 +3,7 @@ title: API reference
 description: "Every REST API endpoint: method, path, credential, scope, parameters and answers."
 sidebar:
   order: 3
+since: "7.0"
 ---
 
 Generated from the route table by `tools/gen-api-doc.php`. The same endpoints are in

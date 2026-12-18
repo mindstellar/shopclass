@@ -3,6 +3,7 @@ title: User roles
 description: "Register a role such as teacher or employer from a plugin, let users ask for it, check it with osc_user_has_role(), and post products as a role holder in shop mode."
 sidebar:
   order: 36
+since: "7.2"
 ---
 
 A role is a label a plugin adds to a user, such as `teacher` or `employer`. Core stores who holds

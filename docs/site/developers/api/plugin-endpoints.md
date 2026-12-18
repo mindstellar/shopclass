@@ -3,6 +3,7 @@ title: API plugin endpoints
 description: "Extend the ShopClass REST API from a plugin: register routes under ext/<slug>/, declare scopes and fields, add data to listings without extra queries, and answer with problem errors."
 sidebar:
   order: 5
+since: "7.0"
 ---
 
 A plugin can add endpoints to the REST API, new scopes, and extra data on listings, users

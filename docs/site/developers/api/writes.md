@@ -3,6 +3,7 @@ title: API writes
 description: "Post, edit and delete listings through the ShopClass REST API, upload photos, comment, save searches, message sellers, sign users up, retry safely with Idempotency-Key, and know the limits and warnings."
 sidebar:
   order: 3
+since: "7.0"
 ---
 
 Writes act for a signed-in user. Sign in first: [Authentication](/docs/developers/api/authentication/#signing-in-as-a-user).

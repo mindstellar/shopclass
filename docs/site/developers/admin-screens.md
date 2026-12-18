@@ -3,6 +3,7 @@ title: Admin screens
 description: "Lay out a ShopClass admin screen from the shared page, body, section, panel, table and form helpers, so it spaces, stacks and themes like every core screen."
 sidebar:
   order: 34
+since: "7.1"
 ---
 
 Every core admin screen is built the same way, from the same few helpers. A screen of your

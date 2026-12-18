@@ -57,6 +57,10 @@ If your database listens on a non-default port, enter the host as `host:port`.
 
 ## 4. Run the installer
 
+:::note[Changed in 7.1]
+The installer is redesigned. It asks for the site type and can add sample data.
+:::
+
 Open your site in a browser (`https://example.com/`) and the installer starts
 automatically. If it does not, go straight to
 `https://example.com/oc-includes/osclass/install.php`.

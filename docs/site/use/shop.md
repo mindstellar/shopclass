@@ -3,6 +3,8 @@ title: Running a shop
 description: "Turn on shop mode, add products with variants and stock, handle orders from paid to delivered, and see which plugins add shipping, tax, coupons, e-mail and analytics."
 sidebar:
   order: 16
+modes: [shop]
+since: "7.1"
 ---
 
 Shop mode turns ShopClass into a store. You add the products, shoppers fill a cart and
@@ -80,6 +82,10 @@ To ship an order in parts, open it and use **Ship this order** (**Send another p
 
 ### Guest orders
 
+:::note[New in 7.2]
+Shoppers can buy with only an e-mail address. Turn it on under Billing → Settings → Shop.
+:::
+
 Under **Billing → Settings → Shop**, **Let shoppers check out without an account** lets a shopper order with an e-mail address alone. Core draws the guest fields and the guest order page; the theme only places them, as Aisle does. The settings say when the active theme does not. New shops have it on; a shop updated from an earlier version has it off until you tick it. Set up a captcha under **Settings → Security → Captcha** to keep bots off the checkout form.
 
 A guest order shows as **Guest** with the e-mail in the list and on the order page. Search finds it by order number or by the full e-mail, not by part of it. Every mail to the guest carries a private link to the order, where they can pay again, cancel and open the invoice. The link works for 180 days from the mail. **E-mail the order link** sends the order mail again with a new link, once a minute; earlier links keep working until their 180 days run out. Opening the page does not make a link last longer.
@@ -110,6 +116,10 @@ Unpaid bank transfer and cash on delivery orders are cancelled after **Cancel un
 shopper may hold at most the number of open unpaid bank transfer orders you allow. Cash on delivery and card orders are not limited.
 
 ### Returns
+
+:::note[New in 7.2]
+Shoppers and guests can ask to return delivered items within the days you set.
+:::
 
 Under **Billing → Settings → Shop**, **Days to ask for a return** sets how long a shopper has to ask. It is 0, which is off, until you set it. The days count from the day you marked the order delivered, or from the last parcel's date when you did not. **Return instructions** is what the shopper is told to do after you accept, such as the return address; it is shown as plain text.
 

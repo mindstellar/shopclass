@@ -178,6 +178,10 @@ default), and how many days of daily view history to keep.
 
 ## The activity log
 
+:::note[Changed in 7.1]
+The log uses plain action names, has a date filter and shows one row per action.
+:::
+
 **Tools → Activity log** records admin and listing activity, with details and
 originating IP, searchable by *details, action or IP*.
 

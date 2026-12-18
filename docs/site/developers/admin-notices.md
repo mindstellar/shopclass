@@ -3,6 +3,7 @@ title: Admin notices
 description: "Show a site problem or plugin warning in the admin bell with osc_add_admin_notice(), keep it as a standing check with osc_add_admin_check(), and clear it with osc_clear_admin_notice()."
 sidebar:
   order: 35
+since: "7.1"
 ---
 
 The bell in the admin top bar lists what needs the owner's attention. A plugin adds a
