@@ -12,6 +12,8 @@ fields and e-mail templates all carry a value per active language.
 
 ## Adding a language
 
+![The Manage Languages screen: English (US) as site and admin default, with an Upload language button and an update notice.](../images/use/languages.webp)
+
 **Add language** installs from the official translations. What is
 available comes from
 [**mindstellar/shopclass-i18n**](https://github.com/mindstellar/shopclass-i18n),

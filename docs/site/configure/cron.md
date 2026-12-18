@@ -85,6 +85,8 @@ than nothing.
 
 ## The built-in fallback
 
+![The Cron Settings option on the General settings screen: Allow Shopclass to run a built-in cron automatically, ticked.](../images/configure/cron-setting.webp)
+
 If you cannot schedule anything, ShopClass can use visits to your site as its
 timer:
 
@@ -111,6 +113,8 @@ Pick one.
 :::
 
 ## Checking that it works
+
+![The Jobs tab of System info: background jobs running normally, with waiting and running counts and recent activity.](../images/configure/cron-jobs.webp)
 
 ```bash
 php oc-cli.php doctor

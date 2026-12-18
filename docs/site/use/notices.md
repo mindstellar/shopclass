@@ -32,6 +32,8 @@ screen and choose **Show**.
 
 ## The Notices screen
 
+![The Notices screen: two active heads-up notices, each with an action link and a Hide for 7 days link.](../images/use/notices.webp)
+
 **See all** opens **Notices**. The **Active** tab lists every notice with its full text, the
 area it belongs to and how long it has been there. The **Hidden** tab lists what you hid and
 when it comes back.

@@ -12,6 +12,8 @@ check out, and you ship the orders. It needs a theme made for shops, such as Ais
 
 ## 1. Turn it on
 
+![The General settings screen with the Shop choice selected under Site is a.](../images/use/shop-site-type.webp)
+
 1. **Settings → General → Site is a**: pick **Shop**. In shop mode only admins add products.
    A shop also sells digital goods. Credit packages, credits and paying to publish are hidden
    in a shop and come back when you switch to classifieds. A classifieds site keeps the cart,
@@ -30,6 +32,8 @@ check out, and you ship the orders. It needs a theme made for shops, such as Ais
 5. Install a payment method (see below), or use the built-in bank transfer and cash on delivery.
 
 ## 2. Add a product
+
+![The Manage products screen: a table of products with status, photo, title, category and date, and an Add product button.](../images/use/shop-products.webp)
 
 Add a product as an admin. The form is split into sections. The **On this page** list in
 the side column jumps to each one.

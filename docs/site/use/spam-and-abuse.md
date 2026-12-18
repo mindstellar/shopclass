@@ -41,6 +41,8 @@ repository or a support post.
 
 ## Login throttling
 
+![The Sign-in protection screen: the block after too many failures option and the limits per address and per account.](../images/use/sign-in-protection.webp)
+
 Repeated failed logins are throttled per IP and per account, so a password
 guesser is slowed to uselessness without locking out a real user who mistyped.
 

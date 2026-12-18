@@ -13,6 +13,8 @@ structure. They are the most consequential structural decision on the site.
 
 ## The Categories screen
 
+![The Categories screen: a list of top-level categories with their subcategory and listing counts and Edit, Add subcategory, Move to, Disable and Delete links.](../images/use/categories.webp)
+
 :::note[Changed in 7.1]
 The Categories screen is a tree table with search, bulk actions, Add subcategory, Move to… and Undo.
 :::
