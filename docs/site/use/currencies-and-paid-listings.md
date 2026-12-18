@@ -7,6 +7,8 @@ sidebar:
 
 ## Currencies
 
+![The Currencies screen: the site currency, the currency for site fees, and a table of currencies with On switches.](../images/use/currencies-and-paid-listings.webp)
+
 :::note[Changed in 7.2]
 Site currency, fees currency and the Offered to sellers switch are now on one screen. In a shop, payments follow the site currency.
 :::

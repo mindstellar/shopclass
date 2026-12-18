@@ -19,6 +19,8 @@ The settings are at **Admin → Settings → Mail server**.
 
 ## The settings
 
+![The Mail server tab: server type, hostname, port, username, password, encryption and SMTP authentication.](../images/configure/mail-server.webp)
+
 | Field | What to enter |
 |---|---|
 | **Hostname** | Your provider's SMTP server, e.g. `smtp.example.com`. |

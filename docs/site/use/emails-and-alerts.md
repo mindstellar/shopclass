@@ -13,6 +13,8 @@ notifications and saved-search alerts. All of them are editable.
 
 ## Editing a template
 
+![The Email templates screen: a list of templates with their subjects and an Edit link on each.](../images/use/emails-and-alerts.webp)
+
 Click a template to open it. Two fields, per language:
 
 - **Subject**: the e-mail's subject line.

@@ -12,6 +12,8 @@ Terms, Privacy, How it works, Contact.
 
 ## Creating a page
 
+![The Manage pages screen: a table of pages with a Create page button.](../images/use/pages.webp)
+
 **Pages → Add page**. A page has a title and body per active language, and a
 URL slug (the name as it appears in web addresses) taken from the title.
 

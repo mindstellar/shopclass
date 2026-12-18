@@ -15,6 +15,8 @@ need 1.6 million place names, so you install only the countries you serve.
 
 ### Data: install and update countries
 
+![The Data tab of Locations: a catalog of countries, each with its city count and an Install link.](../images/configure/locations.webp)
+
 **Data** lists all 255 countries in the published catalog. Filter them by **All**,
 **Installed**, **Updates** or **Not installed**. Install a country, and its
 regions and cities come with it.

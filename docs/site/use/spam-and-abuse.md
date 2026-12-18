@@ -14,6 +14,8 @@ because each one costs a real visitor something.
 
 ## CAPTCHA
 
+![The Captcha tab of Sign-in protection: a provider list and the reCAPTCHA and Turnstile key fields.](../images/use/spam-and-abuse.webp)
+
 **Settings → Security → Captcha.** Pick one provider and fill in its two keys. The admin validates them as you save
 and tells you plainly: *This key is valid*, or *The key you entered is invalid.
 Please double-check it*. That way you find out immediately rather than when a

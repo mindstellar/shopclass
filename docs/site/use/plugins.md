@@ -46,6 +46,8 @@ php oc-cli.php market:install better-s3
 
 ## Active, disabled, not installed
 
+![The Manage plugins screen: a table of installed plugins with their status, version and Settings, Disable and Uninstall links.](../images/use/plugins.webp)
+
 Each plugin carries one of three state badges, and the difference matters:
 
 | Badge | Meaning |

@@ -34,6 +34,8 @@ A buyer asking to return items adds the notice "Order #N: the buyer asked to ret
 
 ## The Notices screen
 
+![The Notices screen: a table of active notices with their area, date and a link to fix each one.](../images/use/notices.webp)
+
 **See all** opens **Notices**. The **Active** tab lists every notice with its full text, the
 area it belongs to and how long it has been there. The **Hidden** tab lists what you hid and
 when it comes back.
