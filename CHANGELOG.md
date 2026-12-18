@@ -4,6 +4,9 @@ Older releases are archived in [ChangelogHistory.txt](ChangelogHistory.txt).
 
 ## Shopclass 7.2.0.beta5
 
+### Changed
+- Updates: a site updates to 7.2 from 7.1.0 or newer. An older site is offered the newest 7.1 first.
+
 ### Fixed
 - Settings, General: the Automatic cron process row shows its own name again, not the checkbox text twice.
 

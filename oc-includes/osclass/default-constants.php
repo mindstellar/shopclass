@@ -13,13 +13,13 @@
  */
 
 if (!defined('OSCLASS_VERSION')) {
-    define('OSCLASS_VERSION', '7.2.0.beta4');
+    define('OSCLASS_VERSION', '7.2.0.beta5');
 }
 
 // The oldest version that may update straight to this release, or '' for any. An older site is
 // offered a release in between first. The release build copies it into the release notes.
 if (!defined('OSCLASS_UPDATE_FROM')) {
-    define('OSCLASS_UPDATE_FROM', '7.0.12');
+    define('OSCLASS_UPDATE_FROM', '7.1.0');
 }
 
 // Roughly where a search engine stops showing a description, and the budget
