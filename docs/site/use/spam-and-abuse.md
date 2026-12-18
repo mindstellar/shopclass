@@ -191,6 +191,10 @@ The same tab sets how many saved searches one user may keep (default 20, 0 means
 
 ## On-site messages
 
+:::note[New in 7.1]
+Messaging between buyers and sellers, with a review screen under **Listings → Messages**.
+:::
+
 When **Users → Settings → Users can message sellers on the site** is on, held
 messages and reported conversations wait under **Listings → Messages**. Admins
 and moderators can open it. Each tab shows a count.

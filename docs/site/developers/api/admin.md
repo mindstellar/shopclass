@@ -3,6 +3,7 @@ title: API admin endpoints
 description: "Run a ShopClass site from a script: moderate listings and comments, manage users, categories, currencies, custom fields, locations, settings, API keys and webhooks, with the admin key scopes, moderator keys and curl examples."
 sidebar:
   order: 4
+since: "7.0"
 ---
 
 The admin endpoints do what the admin screens do, with an **admin key**. They live under

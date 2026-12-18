@@ -21,6 +21,10 @@ footer link, its blocks and its uploaded images.
 
 ## Two ways to build one
 
+:::note[New in 7.1]
+The page builder has layout blocks: Image and text, Columns, Heading and Button. **Edit blocks** opens a live preview.
+:::
+
 Pick the **Page template** field when creating the page:
 
 - **Default template**: the text editor. A rich-text field, right for prose.

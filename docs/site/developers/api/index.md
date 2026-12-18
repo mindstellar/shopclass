@@ -3,6 +3,7 @@ title: REST API
 description: "Read a ShopClass site as JSON, post listings, photos and comments as a signed-in user, and run the site with an admin key: quick start with curl, response shape, paging, caching and versioning."
 sidebar:
   order: 1
+since: "7.0"
 ---
 
 The API speaks JSON over HTTPS. Reading needs a key, writing needs a signed-in user or an admin key,
@@ -285,6 +286,10 @@ More: comments, saved searches, photo uploads, limits and warnings are in
 [Writes](/docs/developers/api/writes/).
 
 ## From PHP, inside the site
+
+:::note[New in 7.1]
+`osc_api_get()` and `osc_api_call()` call the API from PHP with no key.
+:::
 
 A theme or plugin can call any route without HTTP with `osc_api_get()` and `osc_api_call()`.
 They work with the API switched off, need no key, and act as the signed-in visitor (or the

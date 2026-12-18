@@ -3,6 +3,7 @@ title: Set up the REST API
 description: "Turn the ShopClass REST API on or off, make and revoke API keys, let users make personal keys and sign up, send webhooks to other systems, allow photos by web address, allow browser apps with CORS, set rate limits, and fix a missing Authorization header."
 sidebar:
   order: 8
+since: "7.0"
 ---
 
 The REST API lets apps, scripts and other sites read your listings, categories and

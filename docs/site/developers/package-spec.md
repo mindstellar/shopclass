@@ -85,6 +85,10 @@ Same idea, different names, because theme parsing is a separate function:
 
 ### Modes and required plugins
 
+:::note[New in 7.1]
+`shopclass.json` and the `Modes:` and `Requires Plugins:` headers declare site modes and required plugins.
+:::
+
 The site owner picks a site type in **Settings → General**: classifieds or shop. A theme
 or plugin that does not declare that type gets a warning there.
 

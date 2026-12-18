@@ -7,6 +7,10 @@ sidebar:
 
 ## Currencies
 
+:::note[Changed in 7.1]
+Each currency now has its own number of decimals. The language's decimal setting no longer changes money.
+:::
+
 **Listings → Currencies** lists the currencies sellers can price in. Each has a
 code, name and description; add the ones your market uses and delete the rest.
 
@@ -167,6 +171,10 @@ a pending order, and a cash on delivery order that has not shipped. **Edit track
 have not shipped.
 
 ### Seller limits
+
+:::note[New in 7.1]
+Pay at the end of posting: a listing over the free limit is saved and paid for on the last step.
+:::
 
 **Free listings per seller** and **Photos allowed** set what sellers get for
 nothing. These are what make the upgrades worth buying: with unlimited free

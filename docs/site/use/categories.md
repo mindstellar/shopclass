@@ -13,6 +13,10 @@ structure. They are the most consequential structural decision on the site.
 
 ## The Categories screen
 
+:::note[Changed in 7.1]
+The Categories screen is a tree table with search, bulk actions, Add subcategory, Move to… and Undo.
+:::
+
 Categories are one tree table. Each row has a status (blank when enabled,
 **Disabled** when not), the name, the number of subcategories and listings
 (a parent counts the listings of everything below it), and how long its
@@ -86,6 +90,10 @@ can go wrong in between after an import or a direct database change.
 **Recount listings**, in the footer, counts them again now.
 
 ## Disabling versus deleting
+
+:::note[Changed in 7.1]
+Disabling a category now disables every subcategory below it. Saving a category no longer changes its listings' end dates.
+:::
 
 | Action | What happens to listings in it |
 |---|---|

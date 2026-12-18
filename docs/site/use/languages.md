@@ -31,6 +31,10 @@ visitors, or to give your team an admin language your visitors don't have.
 
 ## Setting the default
 
+:::note[New in 7.1]
+A **Default admin language** setting picks the language the admin opens in.
+:::
+
 The site default language is set in **Settings → General**. It is what visitors
 see before they choose, and what content falls back to.
 

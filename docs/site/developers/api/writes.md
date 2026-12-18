@@ -3,6 +3,7 @@ title: API writes
 description: "Post, edit and delete listings through the ShopClass REST API, upload photos, comment, save searches, message sellers, sign users up, retry safely with Idempotency-Key, and know the limits and warnings."
 sidebar:
   order: 3
+since: "7.0"
 ---
 
 Writes act for a signed-in user. Sign in first: [Authentication](/docs/developers/api/authentication/#signing-in-as-a-user).
@@ -498,6 +499,10 @@ curl -X PUT $API/account/push-subscriptions \
 | `422 validation_failed` | `endpoint` is empty, longer than 1024 bytes, not `https://`, or not a public address. |
 
 ## Cart and orders
+
+:::note[New in 7.1]
+Shop endpoints for the cart, checkout and orders.
+:::
 
 The request names variants and quantities. Prices, delivery, fees, totals and stock are worked out on the server; an amount in the body is ignored.
 

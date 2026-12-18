@@ -3,6 +3,7 @@ title: Key-value store
 description: "Keep small values by group and key without a table of your own: osc_kv_get(), osc_kv_set(), osc_kv_delete(), osc_kv_claim(), osc_kv_list() and osc_kv_delete_group(), with expiry, JSON values and the key rules."
 sidebar:
   order: 29
+since: "7.0"
 ---
 
 `t_key_value` is a small shared store for values that do not deserve a table. A value lives under a

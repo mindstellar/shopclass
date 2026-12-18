@@ -3,6 +3,8 @@ title: Running a shop
 description: "Turn on shop mode, add products with variants and stock, handle orders from paid to delivered, and see which plugins add shipping, tax, coupons, e-mail and analytics."
 sidebar:
   order: 16
+modes: [shop]
+since: "7.1"
 ---
 
 Shop mode turns ShopClass into a store. You add the products, shoppers fill a cart and
