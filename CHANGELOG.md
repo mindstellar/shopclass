@@ -2,6 +2,11 @@
 
 Older releases are archived in [ChangelogHistory.txt](ChangelogHistory.txt).
 
+## Shopclass 7.2.0.beta5
+
+### For developers
+- `tools/package-lint.php` no longer reports every "Tested up to" value as invalid.
+
 ## Shopclass 7.2.0.beta4
 
 ### New
