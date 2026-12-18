@@ -1518,6 +1518,7 @@ function osc_has_items()
     if (View::getInstance()->_get('itemLoop') !== 'items') {
         View::getInstance()->_exportVariableToView('oldItem', View::getInstance()->_get('item'));
         View::getInstance()->_exportVariableToView('itemLoop', 'items');
+        View::getInstance()->_erase('itemPhotosPrimed');
     }
     $item = View::getInstance()->_next('items');
     if (!$item) {
@@ -1574,10 +1575,7 @@ function osc_count_items()
  */
 function osc_count_item_resources()
 {
-    if (!View::getInstance()->_exists('resources')) {
-        View::getInstance()
-            ->_exportVariableToView('resources', ItemResource::getInstance()->getAllResourcesFromItem(osc_item_id()));
-    }
+    osc_get_item_resources();
 
     return (int)View::getInstance()->_count('resources');
 }
@@ -1589,10 +1587,7 @@ function osc_count_item_resources()
  */
 function osc_has_item_resources()
 {
-    if (!View::getInstance()->_exists('resources')) {
-        View::getInstance()
-            ->_exportVariableToView('resources', ItemResource::getInstance()->getAllResourcesFromItem(osc_item_id()));
-    }
+    osc_get_item_resources();
 
     return View::getInstance()->_next('resources');
 }
@@ -1604,12 +1599,25 @@ function osc_has_item_resources()
  */
 function osc_get_item_resources()
 {
-    if (!View::getInstance()->_exists('resources')) {
-        View::getInstance()
-            ->_exportVariableToView('resources', ItemResource::getInstance()->getAllResourcesFromItem(osc_item_id()));
+    $view = View::getInstance();
+    if (!$view->_exists('resources')) {
+        $model = ItemResource::getInstance();
+        $id    = osc_item_id();
+        $loop  = $view->_get('itemLoop');
+        if (($loop === 'items' || $loop === 'latest') && !$view->_exists('itemPhotosPrimed')) {
+            $page = $view->_get($loop === 'items' ? 'items' : 'latestItems');
+            if (is_array($page) && count($page) > 1 && count($page) <= 100) {
+                $ids = array_map('intval', array_column($page, 'pk_i_id'));
+                if (in_array($id, $ids, true)) {
+                    $model->primeCachedResources($ids);
+                }
+            }
+            $view->_exportVariableToView('itemPhotosPrimed', true);
+        }
+        $view->_exportVariableToView('resources', $model->getAllResourcesFromItem($id));
     }
 
-    return View::getInstance()->_get('resources');
+    return $view->_get('resources');
 }
 
 /**
@@ -1747,6 +1755,7 @@ function osc_has_latest_items($total_latest_items = null, $options = array(), $w
     if (View::getInstance()->_get('itemLoop') !== 'latest') {
         View::getInstance()->_exportVariableToView('oldItem', View::getInstance()->_get('item'));
         View::getInstance()->_exportVariableToView('itemLoop', 'latest');
+        View::getInstance()->_erase('itemPhotosPrimed');
     }
 
     // get next item

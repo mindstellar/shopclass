@@ -24,6 +24,10 @@ Shopclass 7.3 is in development.
 - The sitemap has one entry per language, with alternates and `x-default`; an item file holds the per-file setting divided by the number of languages, so item file numbers change.
 - `?lang=` (a language's URL prefix or its code) now sets the language on every public page, and a form post keeps the language of the page it was sent from.
 
+### Performance
+- Listing cards fetch photos together and read uncached photos in one query.
+- Pages start faster by reusing settings and categories and skipping repeated hook checks.
+
 ### For developers
 - Themes print photos with `osc_resource_image()` and `osc_resource_image_data()`, and suggest sizes with `osc_add_theme_support('image-sizes', ...)`. See [Listing photos](https://mindstellar.com/docs/developers/listing-photos/).
 - REST API: each photo has a `sizes` list.

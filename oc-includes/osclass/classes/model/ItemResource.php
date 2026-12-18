@@ -12,6 +12,7 @@
  * SPDX-License-Identifier: GPL-3.0-or-later
  */
 
+use mindstellar\cache\CacheManager;
 use mindstellar\database\Db;
 
 /**
@@ -113,26 +114,70 @@ class ItemResource
      */
     public function getAllResourcesFromItem($itemId)
     {
-        if (array_key_exists((int) $itemId, $this->primed)) {
-            return $this->primed[(int) $itemId];
-        }
-        $key   = self::cacheKey((int) $itemId);
-        $found = false;
-        $cache = osc_cache_get($key, $found);
-        if ($cache !== false) {
-            return $cache;
+        $itemId      = (int) $itemId;
+        $transaction = Db::inTransaction();
+        if (!$transaction) {
+            if (isset($this->primed[$itemId])) {
+                return $this->primed[$itemId];
+            }
+            $key   = self::cacheKey($itemId);
+            $found = false;
+            $cache = osc_cache_get($key, $found);
+            if ($cache !== false) {
+                return $cache;
+            }
         }
         try {
-            $rows = Db::stringifyRows($this->rows('i_owner_id = ?', array((int) $itemId)));
+            $rows = Db::stringifyRows($this->rows('i_owner_id = ?', array($itemId)));
         } catch (\mindstellar\database\DbException $e) {
             // A failed read is not memoized, so the next call retries.
             return array();
         }
-        if (\mindstellar\cache\CacheManager::mayStore()) {
+        if (!$transaction) {
             osc_cache_set($key, $rows, OSC_CACHE_TTL);
         }
 
         return $rows;
+    }
+
+    /**
+     * Use the same locale keys as osc_cache_get(). Drivers without a bulk read
+     * can still load the missing photos in one query.
+     *
+     * @param int[] $itemIds
+     */
+    public function primeCachedResources(array $itemIds): void
+    {
+        if (Db::inTransaction()) {
+            return;
+        }
+        $locale = osc_current_user_locale();
+        $keys   = array();
+        foreach ($itemIds as $id) {
+            if (!isset($this->primed[$id])) {
+                $keys[self::cacheKey($id) . $locale] = $id;
+            }
+        }
+        if (!$keys) {
+            return;
+        }
+        $cache = CacheManager::getInstance();
+        $hits  = method_exists($cache, 'getMany') ? $cache->getMany(array_keys($keys)) : null;
+        foreach ($keys as $key => $id) {
+            $rows = $hits === null ? $cache->get($key) : ($hits[$key] ?? null);
+            if (is_array($rows)) {
+                $this->primed[$id] = $rows;
+                unset($keys[$key]);
+            }
+        }
+        if ($keys) {
+            $this->primeResourcesCache(array_values($keys));
+            foreach ($keys as $key => $id) {
+                if (isset($this->primed[$id])) {
+                    $cache->set($key, $this->primed[$id], OSC_CACHE_TTL);
+                }
+            }
+        }
     }
 
     /**

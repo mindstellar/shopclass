@@ -228,7 +228,7 @@ pin(
 );
 
 pin(
-    'the public methods, nothing added or removed',
+    'the public methods',
     array(
         'cacheKey',
         'columns',
@@ -254,6 +254,7 @@ pin(
         'insertGetId',
         'newInstance',
         'ofItems',
+        'primeCachedResources',
         'primeResourcesCache',
         'update',
         'updateByPrimaryKey',
@@ -314,6 +315,88 @@ $rA1 = $seedResource($itemA, 'aaa');
 $rA2 = $seedResource($itemA, 'bbb');
 $fC  = $seedForeign('page', $itemC, 'zzz', 's3');
 $rB1 = $seedResource($itemB, 'ccc', 's3', 'png', 'image/png');
+
+harness_section('Photos in a listing loop');
+
+$view = View::getInstance();
+$page = array_map(static fn ($id) => array('pk_i_id' => (string) $id), array($itemA, $itemC, $itemB, $itemA));
+$photos = static function (array $page, bool $latest = false) use ($view): array {
+    $view->_exportVariableToView($latest ? 'latestItems' : 'items', $page);
+    $result = array();
+    while ($latest ? osc_has_latest_items() : osc_has_items()) {
+        $result[] = array_column(osc_get_item_resources(), 'pk_i_id');
+    }
+
+    return $result;
+};
+$expected = array(array((string) $rA1, (string) $rA2), array(), array((string) $rB1), array((string) $rA1, (string) $rA2));
+$flush();
+$cost = harness_query_count(static function () use ($page, $photos, $expected) {
+    pin('cards keep upload order, empty results and repeated listings', $expected, $photos($page));
+});
+pin('one query for the whole page', 1, $cost);
+
+$flush();
+$view->_exportVariableToView('items', $page);
+osc_has_items();
+pin('a loop without photos does no preloading', array(), $primedIds());
+pin('the first request can be a count', 2, osc_count_item_resources());
+pin('the first card primes the rest', array($itemA, $itemC, $itemB), $primedIds());
+check('the first photo is still available', (bool) osc_has_item_resources());
+osc_reset_items();
+
+$flush();
+$driver = new class () extends \mindstellar\cache\MemoryCache {
+    public array $batches = array();
+
+    public function getMany(array $keys): array
+    {
+        $this->batches[] = $keys;
+
+        return array_intersect_key($this->cache, array_flip($keys));
+    }
+};
+$instance = new ReflectionProperty(\mindstellar\cache\CacheManager::class, 'instance');
+$instance->setValue(null, $driver);
+try {
+    $keys = array_map($cacheKey, array($itemA, $itemC, $itemB));
+    $driver->set($keys[2], array(array('pk_i_id' => 'cached')));
+    $mixed = $expected;
+    $mixed[2] = array('cached');
+    $cost = harness_query_count(static function () use ($page, $photos, $mixed) {
+        pin('latest listings combine hits and misses', $mixed, $photos($page, true));
+    });
+    pin('one query for both misses', 1, $cost);
+    pin('one cache read, with locale and no duplicates', array($keys), $driver->batches);
+    $model->forget();
+    pin('a warm page reads no rows, even for the empty listing', 0, harness_query_count(static fn () => $photos($page)));
+    osc_invalidate_item_cache($itemA);
+    pin('invalidation clears the local and shared entry', array(false, false), array(in_array($itemA, $primedIds(), true), isset($driver->cache[$keys[0]])));
+    $model->forget();
+    $driver->flush();
+    $driver->batches = array();
+    $view->_exportVariableToView('items', array_fill(0, 101, $page[0]));
+    osc_has_items();
+    osc_get_item_resources();
+    pin('an oversized page uses the single listing read', array(), $driver->batches);
+    osc_reset_items();
+    $driver->flush();
+    \mindstellar\database\Db::beginTransaction();
+    try {
+        \mindstellar\database\Db::execute("DELETE FROM $table WHERE pk_i_id = ?", array($rA1));
+        pin('a transaction sees its own deletion', array((string) $rA2), $photos($page)[0]);
+        pin('a transaction fills neither cache', array(array(), array(), array()), array($driver->batches, $primedIds(), $driver->cache));
+    } finally {
+        \mindstellar\database\Db::rollBack();
+    }
+    pin('a rollback restores the original photos', $expected, $photos($page));
+} finally {
+    $instance->setValue(null, $cache);
+    $flush();
+    foreach (array('items', 'latestItems', 'resources', 'item', 'oldItem', 'itemLoop', 'itemPhotosPrimed') as $key) {
+        $view->_erase($key);
+    }
+}
 
 /* ----------------------------------------------------------------------------
  * getAllResources() — every resource joined to its item.
