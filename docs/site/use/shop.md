@@ -31,6 +31,8 @@ check out, and you ship the orders. It needs a theme made for shops, such as Ais
 
 ## 2. Add a product
 
+![The Manage products screen: a table of products with status, image, title, category and date, and an Add product button.](../images/use/shop-products.webp)
+
 Add a product as an admin. The form is split into sections. The **On this page** list in
 the side column jumps to each one.
 
@@ -62,6 +64,8 @@ The shopper picks the options on the product page.
   and its stock goes back on sale.
 
 ## 3. Orders
+
+![The Orders screen: a search box, a status filter and a note that no orders have come in yet.](../images/use/shop-orders.webp)
 
 **Billing → Orders** lists every order. Open one to see its items, address and buyer.
 

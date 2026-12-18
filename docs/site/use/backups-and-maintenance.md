@@ -9,6 +9,8 @@ Everything here lives under **Tools** in the admin panel.
 
 ## Backups
 
+![The Backup and restore screen: choose what to back up and where to save it, a list of saved backups, and a form to restore from a file.](../images/use/backups-and-maintenance.webp)
+
 **Tools → Backup and restore** makes a backup of:
 
 - **Database**: listings, users, categories, settings.

@@ -85,6 +85,8 @@ than nothing.
 
 ## The built-in fallback
 
+![The Cron Settings section of General Settings, with the box that lets Shopclass run its own cron.](../images/configure/cron.webp)
+
 If you cannot schedule anything, ShopClass can use visits to your site as its
 timer:
 

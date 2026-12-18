@@ -45,6 +45,8 @@ So do the site contact form's **Attachments** switch and **Largest attached file
 
 ## Moderating
 
+![The Manage listings screen: a table of listings with status, image, title, category and date, and a search box above it.](../images/use/listings-and-moderation.webp)
+
 :::note[New in 7.2]
 Manage listings has a Waiting for approval filter, and the bell counts everything waiting for you.
 :::

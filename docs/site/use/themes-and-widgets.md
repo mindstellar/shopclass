@@ -10,6 +10,8 @@ where you place widgets into the sections a theme offers.
 
 ## The bundled theme
 
+![The Current theme screen: the live theme with its preview, and other installed themes below it.](../images/use/themes-and-widgets.webp)
+
 New installs get **Storefront**: a real, maintained theme, not a placeholder.
 It has light and dark modes, three colour palettes that meet WCAG-AA (the
 standard for readable colour contrast) and its own settings screen, and it is

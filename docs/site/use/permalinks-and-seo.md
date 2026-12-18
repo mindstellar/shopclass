@@ -11,6 +11,8 @@ use them.
 
 ## Friendly URLs
 
+![The Permalinks screen with the Enable friendly urls checkbox.](../images/use/permalinks-and-seo.webp)
+
 **Settings → Permalinks.**
 
 With friendly URLs off, a listing is `index.php?page=item&id=1234`. With them on
