@@ -39,4 +39,4 @@ foreach (array('7.2', '6.4', '7.1.3') as $tested) {
     pin("\"Tested up to: {$tested}\" is a valid version", false, in_array('COMPAT_FIELD_INVALID', $lint($tested), true));
 }
 pin('"Tested up to: soon" is not a version', true, in_array('COMPAT_FIELD_INVALID', $lint('soon'), true));
-harness_result();
+exit(harness_result());
