@@ -101,7 +101,7 @@ class Field
             // The marked-up form of the row label, for the label carrying an <em> or a
             // link. It is raw markup and so is the declaration's to get right, exactly as
             // it already is on osc_admin_form_row_open().
-            if (isset($spec['label_html']) && $spec['label_html'] !== '') {
+            if ($type !== 'checkbox' && isset($spec['label_html']) && $spec['label_html'] !== '') {
                 $opts['label_html'] = $spec['label_html'];
             }
             // The row is what the shared script shows and hides, so the relationship is
