@@ -254,6 +254,10 @@ inside a transaction.
 
 ## Typed events
 
+:::note[Changed in 7.2]
+New events: `ListingEnabling`, `ReturnRequested`, `ReturnDecided`, `RoleRequested`, `RoleRequestDecided`, `UserRoleChanged` and `AccountLayoutResolving`.
+:::
+
 Some moments fire only a typed event, with no hook name. Listen with
 `\mindstellar\boot\CoreServices::dispatcher()->listen(EventClass::class, $callback)`; the callback
 gets the event object.

@@ -79,6 +79,10 @@ panel down with it: see
 
 ## Updating
 
+:::note[Changed in 7.1]
+A plugin with an update shows an Update to version X button.
+:::
+
 Updates appear in the plugins list when the catalog offers a newer version. A plugin with an update shows an **Update to version X** button under its name, which does the same as the **Updates** tab.
 
 ```bash

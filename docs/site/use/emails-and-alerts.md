@@ -106,6 +106,10 @@ All of this is useful in week one and unbearable at volume. Switch to the hourly
 
 ## Role e-mails
 
+:::note[New in 7.2]
+Users get an e-mail when you approve or refuse a role request.
+:::
+
 When you answer a role request, the user gets one mail. A plain give on the edit page, a cancelled request and a role
 taken at once from an open role send none, and there is no "we got your request" mail.
 

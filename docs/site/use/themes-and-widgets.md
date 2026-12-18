@@ -145,6 +145,10 @@ How much of a menu shows depends on the theme. If your theme names where it show
 
 ## Customise your theme
 
+:::note[New in 7.1]
+Appearance → Customise edits a theme beside a live preview and saves a draft until you publish.
+:::
+
 If your theme supports it, **Appearance → Customise** edits the home page with a
 live preview beside the controls. A theme that does not support it has no
 Customise entry; use **Manage widgets** instead. Customise comes right after

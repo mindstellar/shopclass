@@ -146,6 +146,10 @@ never reveals whether an order exists.
 
 ### Guests
 
+:::note[New in 7.2]
+A gateway serves guest orders by implementing `GuestGateway`.
+:::
+
 A gateway is offered to a guest only when it implements the empty marker `mindstellar\billing\GuestGateway`; guard it with `interface_exists()` to still load on older cores. Your return and pay pages then cannot compare `osc_logged_user_id()` with the order's user, because a guest order has user 0. Use `osc_billing_can_view_order($orderId)` instead, and put `osc_billing_order_key($orderId)` in the URL you give the buyer in `createCheckout()`. Take the customer's e-mail and name from the order's `_buyer` data. Call `osc_billing_order_key()` only for the buyer who just placed or opened the order.
 
 ### Pages of your own

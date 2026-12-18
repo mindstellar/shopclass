@@ -3,6 +3,7 @@ title: Customiser
 description: Let site owners reorder, hide and edit your theme's sections and look with a live preview, by declaring one theme support.
 sidebar:
   order: 20
+since: "7.1"
 ---
 
 **Appearance → Customise** is built into core. It appears for any theme that

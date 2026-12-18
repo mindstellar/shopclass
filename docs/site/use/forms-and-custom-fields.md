@@ -31,6 +31,10 @@ listings yet. Creating the form is only half the job.
 
 ## The Forms screen
 
+:::note[Changed in 7.2]
+The Forms screen is redesigned: one list of forms, one editor for every field, an All fields tab and a Preview tab.
+:::
+
 **Forms → Manage forms** lists every form on your site. Built-in forms come first,
 such as [Listing basics](#listing-basics) and any other form the site ships with,
 each marked **Built in**. Your own forms follow.
@@ -88,6 +92,10 @@ Press **Add field** at the top right to make a field here: type its name and pre
 you want. It opens in the editor and stays **In no form** until you add it to a form.
 
 ## Listing basics
+
+:::note[New in 7.2]
+Set the label, help text, placeholder, Required or Off, order and width of each built-in post-form field, per language.
+:::
 
 The built-in form **Listing basics** in **Forms → Manage forms** covers the
 fields every listing has: Title, Description, Price, Photos, Location, City area,

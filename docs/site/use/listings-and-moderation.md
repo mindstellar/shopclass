@@ -45,6 +45,10 @@ So do the site contact form's **Attachments** switch and **Largest attached file
 
 ## Moderating
 
+:::note[New in 7.2]
+Manage listings has a Waiting for approval filter, and the bell counts everything waiting for you.
+:::
+
 The listings list filters by status, so the moderation queue is a filter
 rather than a separate screen. Work through the ones awaiting validation,
 then the reported ones.
@@ -173,6 +177,10 @@ Core draws one **My account** menu on every theme, in groups: the main pages, **
 product. In a shop every signed-in user gets **Your orders**. The pages still open by their link.
 
 ### Roles
+
+:::note[New in 7.2]
+A plugin can add a role such as teacher. You give it on the user's page, and Users filters by role.
+:::
 
 A plugin can add roles, such as teacher. The Roles section, the filter, the Requests tab and the badges appear
 only once a plugin has added a role.

@@ -3,6 +3,8 @@ title: Tax per line and checkout fields
 description: "How a tax plugin reports tax for each item and shipping line, how core checks it, and how it asks the buyer for a tax number at checkout."
 sidebar:
   order: 25
+modes: [shop]
+since: "7.1"
 ---
 
 A tax plugin does two things in shop mode: it adds the order's tax lines, and it can say which part of

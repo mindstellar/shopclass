@@ -173,6 +173,10 @@ Tune the limits in **Settings → Security → Sign-in**.
 
 ## Behind a proxy or Cloudflare
 
+:::note[New in 7.2]
+The visitor IP is read from forwarded headers only when the request comes from a proxy listed in `OSC_TRUSTED_PROXIES`.
+:::
+
 ShopClass takes the visitor IP from `REMOTE_ADDR`. It reads a forwarding header
 only from a proxy you list, because any visitor can send one to fake an address.
 `Tools → System info` warns when the address it sees looks like a proxy's.

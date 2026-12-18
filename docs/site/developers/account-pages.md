@@ -33,6 +33,10 @@ any other value or none keeps them light.
 
 ## One layout for account and billing pages
 
+:::note[New in 7.2]
+Every theme gets the same grouped account menu, printed with `osc_account_nav()`. Themes that style `.oe-account-nav > ul` must update.
+:::
+
 In a theme with [chrome](/docs/developers/theme-chrome/), add this to `functions.php`.
 
 ```php
@@ -878,6 +882,10 @@ Deleting an account stays on its own page. It is destructive and irreversible, a
 dangerous should sit a misclick away from changing an email address.
 
 ## Guest checkout and order pages
+
+:::note[New in 7.2]
+A theme places guest checkout with `osc_billing_guest_checkout_fields()` and returns with `osc_billing_return_form()`.
+:::
 
 A guest has no account, so their order lives on a page opened by a private key, never by the id alone.
 

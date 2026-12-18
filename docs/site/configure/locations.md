@@ -29,6 +29,10 @@ The tab also shows the date of the catalog, and a **Check for updates** button.
 
 #### Place names per language
 
+:::note[Changed in 7.2]
+Press Fill names under Locations → Data, or run `location:names`. Installing a country fills the names, and names you typed are kept.
+:::
+
 The **Place names per language** section appears when the catalog offers names
 for at least one enabled site language.
 Press **Fill names** beside a language, and ShopClass fills the names of your

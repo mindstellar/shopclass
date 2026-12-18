@@ -3,6 +3,7 @@ title: HTTP client
 description: "Call another service from a plugin with mindstellar\\http\\CurlHttpClient: HTTPS only, certificates checked, timeouts and a size cap."
 sidebar:
   order: 33
+since: "7.0"
 ---
 
 `mindstellar\http\CurlHttpClient` (7.0+) sends one request and returns the answer:

@@ -3,6 +3,7 @@ title: API errors
 description: "The ShopClass REST API error format (RFC 9457 problem+json), every error code with its HTTP status, and how validation errors point at the field."
 sidebar:
   order: 4
+since: "7.0"
 ---
 
 Every error is JSON with `Content-Type: application/problem+json`

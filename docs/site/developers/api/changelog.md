@@ -3,6 +3,7 @@ title: API changelog
 description: "Changes to the ShopClass REST API: what v1 promises, how endpoints are deprecated and retired, and a dated list of changes."
 sidebar:
   order: 6
+since: "7.0"
 ---
 
 This page is the API's own log. The site's release notes link here for API changes.
