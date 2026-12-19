@@ -4,6 +4,8 @@ Older releases are archived in [ChangelogHistory.txt](ChangelogHistory.txt).
 
 ## Shopclass 7.1.13
 
+Usernames with symbols are refused, category links stay the same in every language, and the admin shows the new site title.
+
 ### Fixed
 - Categories keep the same link in every language that does not translate their name; adding a language no longer gives them `_1`, `_2` endings.
 - Settings, General: the Automatic cron process row shows its own name again, not the checkbox text twice.
