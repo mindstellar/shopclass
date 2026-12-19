@@ -6,10 +6,10 @@ Older releases are archived in [ChangelogHistory.txt](ChangelogHistory.txt).
 
 ### Fixed
 - The admin login page shows the new site title when the admin's language is not offered to visitors (#638).
-- Products: the Shipping section shows only when a shipping plugin is on (#639).
+- Products: the Shipping section shows only when a shipping plugin asks for it (#639). Update the Shipping plugin to 0.3.5 to keep setting weight and shipping class; saved values are kept.
 
 ### For developers
-- A shipping plugin returns true from the `admin_item_shipping_fields` filter to show the product form's weight and shipping class.
+- A shipping plugin returns true from the `admin_item_shipping_fields` filter to show the product form's weight and shipping class. Other plugins return the value they get.
 
 ## Shopclass 7.2.0.beta5
 
