@@ -97,6 +97,17 @@ $set(['pageTitleen_US' => '']);
 pin('with neither, the single value', 'Market', $as('es_ES', 'osc_page_title'));
 $set(['pageTitle' => 'Single', 'pageTitleen_US' => 'Market', 'pageTitlees_ES' => 'Mercado']);
 pin('a language the site does not have falls back to the default language', 'Market', $as('fr_FR', 'osc_page_title'));
+seed_locale($admin, 'de_DE', 'Deutsch');
+$admin->query("UPDATE {$p}t_locale SET b_enabled = 0 WHERE pk_c_code = 'de_DE'");
+osc_invalidate_locale_cache();
+$set(['pageTitlede_DE' => 'Installer Title']);
+pin('an admin-only language with an old title of its own shows the default language\'s', ['Market', 'Market'], [
+    _osc_site_text('pageTitle', 'de_DE'), Mailer::siteTitle(['locale' => 'de_DE']),
+]);
+$admin->query("DELETE FROM {$p}t_preference WHERE s_name = 'pageTitlede_DE'");
+$admin->query("DELETE FROM {$p}t_locale WHERE pk_c_code = 'de_DE'");
+osc_reset_preferences();
+osc_invalidate_locale_cache();
 
 harness_section('osc_settings_text_value() for a theme\'s own text');
 osc_set_preference('note', 'Old note', 'mytheme');
