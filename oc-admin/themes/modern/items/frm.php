@@ -669,8 +669,8 @@ osc_current_admin_theme_path('parts/header.php'); ?>
 
         // 5. Shipping. A product in a digital category ships nothing; the plugin that
         // delivers it marks its output, and the form script swaps the fields for one line.
-        // Only a shipping plugin reads weight and class; without one they stay hidden and kept.
-        if (!\mindstellar\billing\CartPricer::hasShippingPlugin()) {
+        // Only a plugin that asks for weight and class gets them; otherwise they stay hidden and kept.
+        if (!osc_apply_filter('admin_item_shipping_fields', false)) {
             foreach (array('weight', 'shippingClass') as $shipKey) {
                 echo '<input type="hidden" name="product[' . $shipKey . ']" value="' . osc_esc_html($sellValues[$shipKey]) . '">';
             }

@@ -158,20 +158,9 @@ function render_screen(string $screen): string
     $shop = str_contains($screen, '-shop');
     Preference::getInstance()->set('site_mode', $shop ? 'shop' : 'classifieds');
 
-    // A shipping plugin on the typed event instead of the filter name.
-    if (str_ends_with($screen, '-typedship')) {
-        mindstellar\boot\CoreServices::dispatcher()->listen(mindstellar\billing\event\CartShipping::class, static function (): void {
-        }, 10);
-        $screen = substr($screen, 0, -10);
-    }
-    // A plugin that only says the cart ships nothing, as Digital Goods does.
-    if (str_ends_with($screen, '-noship')) {
-        osc_add_filter('cart_needs_shipping', static fn ($needs) => $needs, 10);
-        $screen = substr($screen, 0, -7);
-    }
-    // A shipping plugin beside core's Standard delivery, so the Shipping section is drawn.
+    // A shipping plugin that asks for weight and shipping class.
     if (str_ends_with($screen, '-shipping')) {
-        osc_add_filter('cart_shipping_methods', static fn ($methods) => $methods, 10);
+        osc_add_filter('admin_item_shipping_fields', static fn () => true);
         $screen = substr($screen, 0, -9);
     }
     // A product with a weight and a shipping class saved.

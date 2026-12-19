@@ -368,6 +368,7 @@ filter admin_favicons
 filter admin_form_before_save
 filter admin_form_render_field
 filter admin_item_description
+filter admin_item_shipping_fields
 filter admin_item_title
 filter admin_locations_row_actions
 filter admin_page_description
