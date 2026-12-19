@@ -37,11 +37,11 @@ final class Mailer
     public static function siteTitle(array $params = array()): string
     {
         $locale = $params['locale'] ?? null;
-        if (!is_string($locale) || $locale === '' || !function_exists('osc_settings_text_value')) {
+        if (!is_string($locale) || $locale === '' || !function_exists('_osc_site_text')) {
             return (string) osc_page_title();
         }
 
-        return osc_settings_text_value('pageTitle', 'osclass', $locale);
+        return _osc_site_text('pageTitle', $locale);
     }
 
     /**

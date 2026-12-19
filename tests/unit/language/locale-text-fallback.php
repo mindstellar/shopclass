@@ -19,6 +19,13 @@ require_once __DIR__ . '/../../lib/harness.php';
 require_once __DIR__ . '/../../lib/api-admin-kit.php';
 
 api_admin_boot('osc_locale_text_fallback');
+$locales = OSCLocale::getInstance();
+foreach (array('xx_XX', 'en_US', 'de_DE') as $code) {
+    if (!$locales->findByCode($code)) {
+        $locales->insertLocaleInfo(array('locale_code' => $code, 'name' => $code, 'short_name' => $code, 'description' => $code, 'version' => '1', 'direction' => 'ltr', 'author_name' => '', 'author_url' => '', 'currency_format' => '{NUMBER}', 'date_format' => 'Y-m-d'), $code);
+    }
+    \mindstellar\language\LocaleStore::update($code, array('b_enabled' => 1, 'b_enabled_bo' => 1));
+}
 Preference::getInstance()->set('language', 'en_US');
 
 $reads = static function (?string $locale, array $stored) use (&$seen): array {
@@ -64,13 +71,6 @@ Preference::getInstance()->set('language', 'de_DE');
 pin('a change in the request shows at once', 'de_DE', osc_language());
 
 harness_section('a language switched in the request');
-$locales = OSCLocale::getInstance();
-foreach (array('xx_XX', 'en_US') as $code) {
-    if (!$locales->findByCode($code)) {
-        $locales->insertLocaleInfo(array('locale_code' => $code, 'name' => $code, 'short_name' => $code, 'description' => $code, 'version' => '1', 'direction' => 'ltr', 'author_name' => '', 'author_url' => '', 'currency_format' => '{NUMBER}', 'date_format' => 'Y-m-d'), $code);
-    }
-    \mindstellar\language\LocaleStore::update($code, array('b_enabled' => 1, 'b_enabled_bo' => 1));
-}
 osc_reset_preferences();
 Preference::getInstance()->set('language', 'xx_XX');
 pin('an enabled default language is kept', 'xx_XX', osc_language());
@@ -80,5 +80,6 @@ pin('a language turned off shows at once', 'en_US', osc_language());
 pin('and turned on again', 'xx_XX', osc_language());
 
 \OSCLocale::getInstance()->deleteLocale('xx_XX');
+\OSCLocale::getInstance()->deleteLocale('de_DE');
 
 exit(harness_result());
