@@ -134,6 +134,25 @@ check('og:type product, og:url the canonical, first photo', str_contains($out, '
 check('listing text cannot close the script', substr_count($out, '</script>') === 1);
 pin('one script', 1, count($scripts($out)));
 
+harness_section('listing: the offer names the seller');
+$company = ['user' => ['pk_i_id' => '14', 'b_company' => '1']];
+$listing(['fk_i_user_id' => '14'], $company);
+pin('a company sells as an organization', ['@type' => 'Organization', 'name' => 'Ana'], $nodes($head())['Product']['offers']['seller']);
+$listing(['fk_i_user_id' => '15'], $company);
+pin('a different company in the view is not the seller', 'Person', $nodes($head())['Product']['offers']['seller']['@type']);
+$listing(['fk_i_user_id' => '14'], ['user' => ['pk_i_id' => '14', 'b_company' => '0']]);
+pin('a private seller stays a person', 'Person', $nodes($head())['Product']['offers']['seller']['@type']);
+
+harness_section('listing: photos switched off');
+listing_form_setting(['price' => 'optional', 'photos' => 'off']);
+$listing();
+$out = $head();
+check('hidden photos stay out of the share tags', !str_contains($out, 'og:image') && str_contains($out, 'content="summary"'));
+$product = $nodes($out)['Product'] ?? [];
+pin('the product keeps its offer', 'Offer', $product['offers']['@type'] ?? null);
+check('hidden photos stay out of the product', !isset($product['image']));
+listing_form_setting(['price' => 'optional']);
+
 harness_section('listing: category type');
 osc_set_preference(ListingTypeMap::MAP_PREFERENCE, '{"1":"sports_activity_location"}');
 $listing();

@@ -257,7 +257,8 @@ final class PageGraph
             status: $status,
             variants: $variants,
             rating: $rating,
-            dates: $typeId === 'event' ? self::dates($id) : []
+            dates: $typeId === 'event' ? self::dates($id) : [],
+            sellerIsCompany: !empty($item['fk_i_user_id']) && (int) $item['fk_i_user_id'] === osc_user_id() && osc_user_is_company()
         );
     }
 
@@ -364,6 +365,9 @@ final class PageGraph
      */
     private static function photos(): array
     {
+        if (!osc_images_enabled_at_items()) {
+            return [];
+        }
         $out = [];
         foreach ((array) osc_get_item_resources() as $row) {
             if (count($out) >= 6) {

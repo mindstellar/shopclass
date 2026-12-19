@@ -50,6 +50,7 @@ final readonly class ListingFacts
         public ?array $variants = null,
         public ?array $rating = null,
         public array $dates = [],
+        public bool $sellerIsCompany = false,
     ) {
     }
 }

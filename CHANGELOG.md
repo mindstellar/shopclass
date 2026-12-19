@@ -24,6 +24,10 @@ Shopclass 7.3 is in development.
 - The sitemap has one entry per language, with alternates and `x-default`; an item file holds the per-file setting divided by the number of languages, so item file numbers change.
 - `?lang=` (a language's URL prefix or its code) now sets the language on every public page, and a form post keeps the language of the page it was sent from.
 
+### Fixed
+- Storefront no longer duplicates Open Graph tags, Twitter cards or breadcrumb data.
+- Listing metadata respects the photo setting and identifies company sellers as organizations.
+
 ### Performance
 - Listing cards fetch photos together and read uncached photos in one query.
 - Listing pages read the custom field order in one join, not three lookups per field.
