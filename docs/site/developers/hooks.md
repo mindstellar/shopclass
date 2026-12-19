@@ -286,7 +286,7 @@ Every name core fires, with where it is fired and what it passes.
 
 <!-- generated:hooks -->
 
-Core fires 700 names. Generated from the source; do not edit by hand.
+Core fires 701 names. Generated from the source; do not edit by hand.
 
 ### Admin (84)
 
