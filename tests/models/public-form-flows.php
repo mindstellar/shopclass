@@ -68,6 +68,12 @@ if (!function_exists('osc_change_user_email_url')) {
         return osc_base_url() . 'index.php?page=user&action=change_email';
     }
 }
+if (!function_exists('osc_change_user_username_url')) {
+    function osc_change_user_username_url()
+    {
+        return osc_base_url() . 'index.php?page=user&action=change_username';
+    }
+}
 
 harness_section('contact form errors');
 try {
@@ -220,6 +226,28 @@ pin('a taken address is not queued', '', $pending());
 pin('both go to the profile', array(osc_user_profile_url(), osc_user_profile_url()), array($freeSent, $takenSent));
 pin('both get the same flash', $freeFlash, $takenFlash);
 check('and it is the "if that address is free" one', str_contains((string) json_encode($takenFlash), 'If that address is free'));
+
+harness_section('change username refuses symbols');
+$renamer = seed_user($admin, 'renamer', 'renamer@example.test');
+Session::getInstance()->_setEphemeral('userId', (string) $renamer);
+$renameTo = static function (string $name) use ($asVisitor, $admin, $renamer): array {
+    $asVisitor(array('action' => 'username_change_post', 's_username' => $name));
+    $web = new ChangeEmailProbe();
+    Session::getInstance()->_dropMessage('pubMessages');
+    try {
+        (new ReflectionMethod('CWebUser', 'changeUsernamePost'))->invoke($web);
+    } catch (FlowRedirect $e) {
+    }
+    $row = $admin->query('SELECT s_username FROM ' . DB_TABLE_PREFIX . "t_user WHERE pk_i_id = $renamer")->fetch_assoc();
+
+    return array($web->sent, (string) $row['s_username']);
+};
+[$badSent, $badName] = $renameTo('chris&co');
+pin('a name with a symbol is not saved', 'renamer', $badName);
+pin('and the form is shown again', osc_change_user_username_url(), $badSent);
+[$okSent, $okName] = $renameTo('chris_co');
+pin('a clean name is saved as typed', 'chris_co', $okName);
+pin('and goes to the profile', osc_user_profile_url(), $okSent);
 Session::getInstance()->_setEphemeral('userId', '');
 
 if (!defined('MODELS_RUNNER')) {
