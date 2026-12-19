@@ -405,6 +405,18 @@ final class CartPricer
                 return true;
             }
         }
+        // A typed listener may add methods. One added through cart_needs_shipping only says
+        // whether the cart ships, as Digital Goods does, so it does not count.
+        $events = CoreServices::dispatcher();
+        if (!$events instanceof \mindstellar\event\Dispatcher) {
+            return true;
+        }
+        $bridged = array_merge($bridge->listenersOn('cart_needs_shipping'), $bridge->listenersOn('cart_shipping_methods'));
+        foreach ($events->listenersFor(CartShipping::class) as $listener) {
+            if (!in_array($listener, $bridged, true)) {
+                return true;
+            }
+        }
 
         return false;
     }

@@ -633,6 +633,8 @@ $weighed = static fn (string $name): array => array_map(
     controls('item-add-shop-weighed', $name)
 );
 pin('core\'s Standard delivery alone draws no Shipping section', 0, dom('item-add-shop-weighed')->query('//*[@id="sec-shipping"]')->length);
+pin('a plugin that only says the cart ships nothing draws none either', 0, dom('item-add-shop-noship')->query('//*[@id="sec-shipping"]')->length);
+pin('a shipping plugin on the typed event draws it', 1, dom('item-add-shop-typedship')->query('//*[@id="sec-shipping"]')->length);
 pin('the saved weight is kept in a hidden field', array(array('hidden', '250', true)), $weighed('product[weight]'));
 pin('and the saved shipping class', array(array('hidden', 'bulky', true)), $weighed('product[shippingClass]'));
 
