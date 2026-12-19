@@ -531,8 +531,9 @@ function section_ids(string $screen): array
 }
 
 $classifiedsOrder = array('sec-product', 'sec-photos', 'sec-price', 'sec-details', 'sec-location', 'sec-seller');
-$shopOrder        = array('sec-product', 'sec-photos', 'sec-price', 'sec-options', 'sec-shipping', 'sec-details', 'sec-location', 'sec-seller');
-foreach (array('item-add' => $classifiedsOrder, 'item-edit' => $classifiedsOrder, 'item-add-shop' => $shopOrder, 'item-edit-shop' => $shopOrder) as $screen => $order) {
+$shopOrder        = array('sec-product', 'sec-photos', 'sec-price', 'sec-options', 'sec-details', 'sec-location', 'sec-seller');
+$shippingOrder    = array('sec-product', 'sec-photos', 'sec-price', 'sec-options', 'sec-shipping', 'sec-details', 'sec-location', 'sec-seller');
+foreach (array('item-add' => $classifiedsOrder, 'item-edit' => $classifiedsOrder, 'item-add-shop' => $shopOrder, 'item-edit-shop' => $shopOrder, 'item-add-shop-shipping' => $shippingOrder) as $screen => $order) {
     pin("$screen: the sections, in order", $order, section_ids($screen));
     check("$screen: #plugin-hook sits in Details", dom($screen)->query('//*[@id="sec-details"]//*[@id="plugin-hook"]')->length === 1);
     check("$screen: and is still inside the form", id_in_form($screen, 'plugin-hook'));
@@ -596,7 +597,7 @@ check('item-add-shop-refused: so the folded Location opens', $location instanceo
 
 harness_section('Sell online is a switch that still posts product[sell]');
 
-foreach (array('item-add-shop', 'item-edit-shop') as $screen) {
+foreach (array('item-add-shop-shipping', 'item-edit-shop-shipping') as $screen) {
     $sell = controls($screen, 'product[sell]');
     pin("$screen: two controls carry product[sell]", 2, count($sell));
     pin("$screen: the hidden 0 comes first", array('hidden', '0'), isset($sell[0]) ? array($sell[0]->getAttribute('type'), $sell[0]->getAttribute('value')) : null);
@@ -625,6 +626,15 @@ foreach (array('item-add-shop', 'item-edit-shop') as $screen) {
     check("$screen: a line for a digital product", dom($screen)->query('//*[@id="sec-shipping"]//*[@data-osc-digital-only]')->length === 1);
     check("$screen: notes for a product with options", dom($screen)->query('//*[@data-variant-with-options]')->length === 2);
 }
+
+harness_section('no Shipping section without a shipping plugin');
+$weighed = static fn (string $name): array => array_map(
+    static fn (DOMElement $n): array => array($n->getAttribute('type'), $n->getAttribute('value'), in_form($n)),
+    controls('item-add-shop-weighed', $name)
+);
+pin('core\'s Standard delivery alone draws no Shipping section', 0, dom('item-add-shop-weighed')->query('//*[@id="sec-shipping"]')->length);
+pin('the saved weight is kept in a hidden field', array(array('hidden', '250', true)), $weighed('product[weight]'));
+pin('and the saved shipping class', array(array('hidden', 'bulky', true)), $weighed('product[shippingClass]'));
 
 harness_section('each option row has its own shipping class');
 

@@ -391,6 +391,25 @@ final class CartPricer
     }
 
     /**
+     * Whether a plugin offers delivery beside core's Standard delivery. Only such a plugin
+     * reads a product's weight and shipping class.
+     */
+    public static function hasShippingPlugin(): bool
+    {
+        $bridge = \mindstellar\event\HookBridge::active();
+        if ($bridge === null) {
+            return true;
+        }
+        foreach ($bridge->callbacks('cart_shipping_methods') as $callback) {
+            if ($callback !== array(self::class, 'standardMethod')) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /**
      * Core's `cart_shipping_methods` listener: "Standard delivery" at the flat amount from the
      * billing settings, free once the subtotal reaches the free-over amount. Zero when unset.
      */

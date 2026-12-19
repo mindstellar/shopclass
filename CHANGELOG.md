@@ -6,6 +6,7 @@ Older releases are archived in [ChangelogHistory.txt](ChangelogHistory.txt).
 
 ### Fixed
 - The admin login page shows the new site title when the admin's language is not offered to visitors (#638).
+- Products: the Shipping section shows only when a shipping plugin is on (#639).
 
 ## Shopclass 7.2.0.beta5
 

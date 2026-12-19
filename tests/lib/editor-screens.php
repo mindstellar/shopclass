@@ -158,6 +158,16 @@ function render_screen(string $screen): string
     $shop = str_contains($screen, '-shop');
     Preference::getInstance()->set('site_mode', $shop ? 'shop' : 'classifieds');
 
+    // A shipping plugin beside core's Standard delivery, so the Shipping section is drawn.
+    if (str_ends_with($screen, '-shipping')) {
+        osc_add_filter('cart_shipping_methods', static fn ($methods) => $methods, 10);
+        $screen = substr($screen, 0, -9);
+    }
+    // A product with a weight and a shipping class saved.
+    if (str_ends_with($screen, '-weighed')) {
+        $GLOBALS['fixtureWeighed'] = true;
+        $screen                    = substr($screen, 0, -8);
+    }
     // A refused save: one seller field and one title error, as the controller exports them.
     if (str_ends_with($screen, '-err')) {
         $view->_exportVariableToView('editorErrors', array('contactEmail' => 'Write a full address.', 'title' => 'Add a title.'));
@@ -230,6 +240,9 @@ function render_screen(string $screen): string
                     $product = array('hasOptions' => true, 'options' => array(array('name' => 'Size', 'values' => array('S'))), 'variants' => array(array(
                         'values' => array('S'), 'photoId' => '', 'sku' => 'T-S', 'price' => '', 'compareAt' => '', 'stock' => '', 'weight' => '', 'shippingClass' => 'bulky',
                     ))) + $product;
+                }
+                if (!empty($GLOBALS['fixtureWeighed'])) {
+                    $product = array('weight' => '250', 'shippingClass' => 'bulky') + $product;
                 }
                 $view->_exportVariableToView('itemProduct', $product);
             }
