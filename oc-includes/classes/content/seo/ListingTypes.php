@@ -240,7 +240,10 @@ final class ListingTypes
             'price'         => self::price($low, $f->decimals),
             'priceCurrency' => $f->currency,
             'availability'  => $availability,
-            'seller'        => $f->sellerName === '' ? null : ['@type' => 'Person', 'name' => $f->sellerName],
+            'seller'        => $f->sellerName === '' ? null : [
+                '@type' => $f->sellerIsCompany ? 'Organization' : 'Person',
+                'name'  => $f->sellerName,
+            ],
         ]);
     }
 

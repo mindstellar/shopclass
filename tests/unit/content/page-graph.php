@@ -134,6 +134,25 @@ check('og:type product, og:url the canonical, first photo', str_contains($out, '
 check('listing text cannot close the script', substr_count($out, '</script>') === 1);
 pin('one script', 1, count($scripts($out)));
 
+harness_section('listing: the offer names the seller');
+$company = ['user' => ['pk_i_id' => '14', 'b_company' => '1']];
+$listing(['fk_i_user_id' => '14'], $company);
+pin('a company sells as an organization', ['@type' => 'Organization', 'name' => 'Ana'], $nodes($head())['Product']['offers']['seller']);
+$listing(['fk_i_user_id' => '15'], $company);
+pin('a different company in the view is not the seller', 'Person', $nodes($head())['Product']['offers']['seller']['@type']);
+$listing(['fk_i_user_id' => '14'], ['user' => ['pk_i_id' => '14', 'b_company' => '0']]);
+pin('a private seller stays a person', 'Person', $nodes($head())['Product']['offers']['seller']['@type']);
+
+harness_section('listing: photos switched off');
+listing_form_setting(['price' => 'optional', 'photos' => 'off']);
+$listing();
+$out = $head();
+check('hidden photos stay out of the share tags', !str_contains($out, 'og:image') && str_contains($out, 'content="summary"'));
+$product = $nodes($out)['Product'] ?? [];
+pin('the product keeps its offer', 'Offer', $product['offers']['@type'] ?? null);
+check('hidden photos stay out of the product', !isset($product['image']));
+listing_form_setting(['price' => 'optional']);
+
 harness_section('listing: category type');
 osc_set_preference(ListingTypeMap::MAP_PREFERENCE, '{"1":"sports_activity_location"}');
 $listing();
@@ -168,10 +187,30 @@ $listing(array('i_price' => ''));
 pin('no Product node without a price', array('BreadcrumbList'), array_keys($nodes($head())));
 
 harness_section('listing: expired');
-$listing(array('dt_expiration' => '2001-01-01 00:00:00'));
+$expired = ['dt_expiration' => '2001-01-01 00:00:00'];
+$listing($expired);
 $out = $head();
-pin('no JSON-LD', 0, count($scripts($out)));
+$n = $nodes($out);
+pin('an expired product keeps its trail', ['Product', 'BreadcrumbList'], array_keys($n));
+pin('the expired offer is out of stock', 'https://schema.org/OutOfStock', $n['Product']['offers']['availability'] ?? null);
 check('share tags still print', str_contains($out, 'og:title'));
+
+$listing($expired + ['i_price' => '']);
+pin('no price or rating leaves only the trail', ['BreadcrumbList'], array_keys($nodes($head())));
+osc_set_preference(ListingTypeMap::DEFAULT_PREFERENCE, 'none');
+$listing($expired);
+pin('an explicit site opt-out keeps the trail', ['BreadcrumbList'], array_keys($nodes($head())));
+osc_set_preference(ListingTypeMap::MAP_PREFERENCE, '{"1":"place"}');
+$listing($expired);
+pin('an expired listing inherits its category type', ['Place', 'BreadcrumbList'], array_keys($nodes($head())));
+osc_set_preference(ListingTypeMap::DEFAULT_PREFERENCE, '');
+osc_set_preference(ListingTypeMap::MAP_PREFERENCE, '{"3":"none"}');
+$listing($expired);
+pin('a category can opt out even when the default is Product', ['BreadcrumbList'], array_keys($nodes($head())));
+osc_set_preference(ListingTypeMap::MAP_PREFERENCE, '{}');
+$listing($expired + ['b_enabled' => '0']);
+$out = $head();
+check('a disabled listing with an old date stays hidden', !$scripts($out) && !str_contains($out, 'og:title'));
 
 harness_section('other pages');
 $open(array('page' => 'search', 'sCategory' => '3'), array('items' => array(), 'search_category' => array('3'), 'canonical' => 'https://example.test/vans'));
@@ -235,20 +274,26 @@ check('microdata kept with the part off', str_contains((string) osc_breadcrumb('
 $listing();
 check('microdata kept for a theme that declared nothing', str_contains((string) osc_breadcrumb('&raquo;', false), 'itemscope'));
 $declared();
-$listing(array('dt_expiration' => '2001-01-01 00:00:00'));
-check('microdata kept on an expired listing, which has no JSON-LD', str_contains((string) osc_breadcrumb('&raquo;', false), 'itemscope'));
+$listing($expired);
+$html = (string) osc_breadcrumb('&raquo;', false);
+check('expired listings do not repeat the JSON-LD trail in microdata', $html !== '' && !str_contains($html, 'itemscope'));
 $open(array('page' => 'search', 'sCategory' => '7'), array('items' => array(), 'search_category' => array('7'), 'canonical' => 'https://example.test/nameless'));
 check('microdata kept when the JSON-LD trail has one step', !PageGraph::breadcrumbsInJsonLd());
 
 harness_section('a plugin that owns the listing');
 $plugins = array();
 $calls   = 0;
-osc_add_hook('seo_listing_types', static function ($event) use (&$plugins, &$calls): void {
+$built   = [];
+osc_add_hook('seo_listing_types', static function ($event) use (&$plugins, &$calls, &$built): void {
     foreach ($plugins as $id => $claim) {
         $event->add(
             $id,
             ucfirst($id),
-            static fn (\mindstellar\seo\ListingFacts $f): array => array('@type' => ucfirst($id), 'name' => $f->title),
+            static function (\mindstellar\seo\ListingFacts $f) use ($id, &$built): array {
+                $built[] = $f->status;
+
+                return ['@type' => ucfirst($id), 'name' => $f->title];
+            },
             static function (\mindstellar\seo\ListingFacts $f) use ($claim, &$calls) {
                 $calls++;
 
@@ -264,6 +309,11 @@ $plugins = array('course' => $yes);
 osc_set_preference(ListingTypeMap::MAP_PREFERENCE, '{"1":"sports_activity_location"}');
 $listing();
 pin('a claim beats the category type', array('Course', 'BreadcrumbList'), $typesOf());
+$plugins = ['course' => static fn (\mindstellar\seo\ListingFacts $f): bool => $f->status === 'expired'];
+$listing($expired);
+pin('the plugin still owns its expired listing', ['Course', 'BreadcrumbList'], $typesOf());
+pin('the builder sees both listing states', ['active', 'expired'], $built);
+$plugins = ['course' => $yes];
 osc_set_preference(ListingTypeMap::DEFAULT_PREFERENCE, 'place');
 osc_set_preference(ListingTypeMap::MAP_PREFERENCE, '{}');
 $listing();
@@ -300,6 +350,13 @@ $listing();
 $calls = 0;
 $head();
 pin('JSON-LD off: no claim is asked', 0, $calls);
+osc_set_preference(ListingTypeMap::DEFAULT_PREFERENCE, 'course');
+$listing($expired);
+$built = [];
+$out = $head();
+pin('sharing an expired listing skips the disabled node builder', [], $built);
+check('share tags still print with JSON-LD off', str_contains($out, 'og:title'));
+osc_set_preference(ListingTypeMap::DEFAULT_PREFERENCE, '');
 osc_set_preference(PageGraph::JSONLD_PREFERENCE, '1');
 
 $listing();

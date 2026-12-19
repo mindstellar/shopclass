@@ -35,7 +35,7 @@ It prints, in order:
 | `pagination` | `<link rel="prev">` / `<link rel="next">` on a search results page, omitted elsewhere |
 | `feed` | `<link rel="alternate" type="application/rss+xml">`: the current search's feed on a results page, the site's elsewhere |
 | `social` | Open Graph and Twitter card tags. `og:url` is the canonical; `og:image` is the listing's first photo, else the theme's `image` |
-| `jsonld` | One `<script type="application/ld+json">` with a `@graph`: WebSite and Organization on the home page, the listing node on an active listing, BreadcrumbList on listing, category and static pages. Never on search, account or login pages |
+| `jsonld` | One `<script type="application/ld+json">` with an `@graph`. WebSite and Organization appear on the home page. Active and expired listings use the selected type. Expired Product offers use `OutOfStock`. Listing, single-category and static pages include BreadcrumbList. |
 | `api` | `<meta name="shopclass-api">`: the REST API address and this page's [page token](/docs/developers/api/authentication/#same-site-session-theme-javascript) |
 
 and then runs the `header` hook, which is where enqueued styles and scripts, the
@@ -60,8 +60,8 @@ core-managed; `osc_head()` itself works whether or not you declared anything.
 
 ### Share tags and structured data
 
-Core prints `social` and `jsonld` once per page, so a theme should print neither.
-A theme that prints its own turns them off:
+Core prints `social` and `jsonld` only where they apply. A theme that prints
+its own tags can turn off either part or both.
 
 ```php
 osc_add_theme_support('head', array('social' => false, 'jsonld' => false));
