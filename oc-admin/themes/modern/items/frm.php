@@ -669,18 +669,25 @@ osc_current_admin_theme_path('parts/header.php'); ?>
 
         // 5. Shipping. A product in a digital category ships nothing; the plugin that
         // delivers it marks its output, and the form script swaps the fields for one line.
-        $itemSection('sec-shipping', __('Shipping'), __('Used to work out delivery cost'), array('attrs' => array('data-osc-needs-sell' => true)));
-        echo '<div data-osc-physical-only>';
-        echo '<div class="osc-editor-cols" data-variant-default' . ($hasOptions ? ' hidden' : '') . '>';
-        $itemSellField('weight', _x('Weight', 'product weight'), 'decimal', 0, '', osc_weight_unit() === 'imperial' ? _x('oz', 'unit: ounces') : _x('g', 'unit: grams'));
-        $itemSellField('shippingClass', __('Shipping class'), '', 40, __('A name the Shipping plugin groups items by, such as bulky.'));
-        echo '</div>';
-        echo '<p class="form-text" data-variant-with-options' . ($hasOptions ? '' : ' hidden') . '>'
-            . osc_esc_html(__('Weight and shipping class are set per row in Options.')) . '</p>';
-        echo '</div>';
-        echo '<p class="form-text" data-osc-digital-only hidden>'
-            . osc_esc_html(__('No shipping. Products in a digital category are delivered as downloads.')) . '</p>';
-        osc_admin_panel_close();
+        // Only a shipping plugin reads weight and class; without one they stay hidden and kept.
+        if (!\mindstellar\billing\CartPricer::hasShippingPlugin()) {
+            foreach (array('weight', 'shippingClass') as $shipKey) {
+                echo '<input type="hidden" name="product[' . $shipKey . ']" value="' . osc_esc_html($sellValues[$shipKey]) . '">';
+            }
+        } else {
+            $itemSection('sec-shipping', __('Shipping'), __('Used to work out delivery cost'), array('attrs' => array('data-osc-needs-sell' => true)));
+            echo '<div data-osc-physical-only>';
+            echo '<div class="osc-editor-cols" data-variant-default' . ($hasOptions ? ' hidden' : '') . '>';
+            $itemSellField('weight', _x('Weight', 'product weight'), 'decimal', 0, '', osc_weight_unit() === 'imperial' ? _x('oz', 'unit: ounces') : _x('g', 'unit: grams'));
+            $itemSellField('shippingClass', __('Shipping class'), '', 40, __('A name the Shipping plugin groups items by, such as bulky.'));
+            echo '</div>';
+            echo '<p class="form-text" data-variant-with-options' . ($hasOptions ? '' : ' hidden') . '>'
+                . osc_esc_html(__('Weight and shipping class are set per row in Options.')) . '</p>';
+            echo '</div>';
+            echo '<p class="form-text" data-osc-digital-only hidden>'
+                . osc_esc_html(__('No shipping. Products in a digital category are delivered as downloads.')) . '</p>';
+            osc_admin_panel_close();
+        }
     }
 
     // 6. The category's own fields, fetched after load by the item_form / item_edit hook.
