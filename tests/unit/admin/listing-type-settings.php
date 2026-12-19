@@ -11,7 +11,7 @@
 /**
  * The site default listing type on Listing Settings: a select of the registered types that
  * saves the `listing_type_default` preference, plugin types included; the owner's switches for
- * share tags, JSON-LD and contact details; and the update default for existing sites.
+ * share tags, JSON-LD and contact details.
  *
  * DB-backed.  Usage: php tests/unit/admin/listing-type-settings.php
  */
@@ -26,7 +26,6 @@ require_once __DIR__ . '/../../lib/stops-at-redirect.php';
 require_once __DIR__ . '/../../lib/admin-shell.php';
 
 use mindstellar\admin\form\ItemSettingsScreen;
-use mindstellar\database\Connection;
 use mindstellar\seo\event\ListingTypesCollecting;
 use mindstellar\seo\ListingTypeMap;
 use mindstellar\seo\ListingTypes;
@@ -77,6 +76,8 @@ check('a plugin type shows in it', ($fields['listing_type_default']['options']['
 pin('nothing saved reads as product', 'product', ListingTypeMap::load()->siteDefault(ListingTypes::forRequest()->options()));
 
 harness_section('Saving');
+$save(['listing_type_default' => 'none']);
+pin('the owner can opt out of listing nodes', 'none', ListingTypeMap::load()->siteDefault(ListingTypes::forRequest()->options()));
 $save(['listing_type_default' => 'place']);
 pin('the default is saved', 'place', osc_get_preference(ListingTypeMap::DEFAULT_PREFERENCE));
 $save(['listing_type_default' => 'course']);
@@ -95,20 +96,5 @@ pin('never saved, share tags and JSON-LD read as on and contact as off', [true, 
     (bool) ($fields[PageGraph::JSONLD_PREFERENCE]['default'] ?? false),
     (bool) ($fields[PageGraph::CONTACT_PREFERENCE]['default'] ?? false),
 ]);
-
-harness_section('An updated site');
-$p      = DB_TABLE_PREFIX;
-$mig    = require ABS_PATH . 'oc-includes/osclass/installer/migrations/0110_listing_type_default.php';
-$stored = static fn (): ?string => $admin->query("SELECT s_value FROM {$p}t_preference WHERE s_section = 'osclass' AND s_name = 'listing_type_default'")->fetch_row()[0] ?? null;
-$admin->query("DELETE FROM {$p}t_preference WHERE s_section = 'osclass' AND s_name IN ('listing_type_default', 'site_mode')");
-$mig->up(Connection::getInstance());
-pin('a classifieds site gets none', 'none', $stored());
-$admin->query("UPDATE {$p}t_preference SET s_value = 'place' WHERE s_section = 'osclass' AND s_name = 'listing_type_default'");
-$mig->up(Connection::getInstance());
-pin('a saved choice is kept', 'place', $stored());
-$admin->query("DELETE FROM {$p}t_preference WHERE s_section = 'osclass' AND s_name = 'listing_type_default'");
-$admin->query("INSERT INTO {$p}t_preference (s_section, s_name, s_value, e_type) VALUES ('osclass', 'site_mode', 'shop', 'STRING')");
-$mig->up(Connection::getInstance());
-pin('a shop keeps product: nothing is stored', null, $stored());
 
 exit(harness_result());

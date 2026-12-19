@@ -26,7 +26,7 @@ final class ListingTypeMap
 
     public const MAP_PREFERENCE = 'listing_types';
 
-    /** What an unset site default means; an updated site has "none" stored instead. */
+    /** The listing type when the owner has not chosen a site default. */
     public const FALLBACK = 'product';
 
     /** The type that prints no listing node. */

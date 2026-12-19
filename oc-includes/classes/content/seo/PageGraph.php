@@ -66,7 +66,7 @@ final class PageGraph
         if (!$social && !$jsonld) {
             return $out;
         }
-        $page = self::page();
+        $page = self::page($jsonld);
         if ($page === null) {
             return $out;
         }
@@ -86,16 +86,16 @@ final class PageGraph
      *
      * @return array{title:string,image:string,ogType:string,graph:bool,node:?array<string,mixed>,site:?Site}|null
      */
-    private static function page(): ?array
+    private static function page(bool $jsonld): ?array
     {
         $theme = self::themeImage();
         $page  = ['title' => '', 'image' => $theme, 'ogType' => 'website', 'graph' => false, 'node' => null, 'site' => null];
         if (osc_is_home_page()) {
             $page['title'] = self::plain((string) osc_page_title());
             $page['graph'] = true;
-            $page['site']  = self::site($theme);
+            $page['site']  = $jsonld ? self::site($theme) : null;
         } elseif (self::isListingPage()) {
-            return self::listing($page);
+            return self::listing($page, $jsonld);
         } elseif (osc_is_static_page()) {
             $page['title']  = self::plain((string) osc_static_page_title());
             $page['ogType'] = 'article';
@@ -118,11 +118,11 @@ final class PageGraph
      *
      * @return array{title:string,image:string,ogType:string,graph:bool,node:?array<string,mixed>,site:?Site}|null
      */
-    private static function listing(array $page): ?array
+    private static function listing(array $page, bool $jsonld): ?array
     {
         $item   = osc_item();
-        $status = self::listingStatus();
-        if ($status !== ListingStatus::ACTIVE && $status !== ListingStatus::EXPIRED) {
+        $status = is_array($item) ? self::publicListingStatus($item) : null;
+        if ($status === null) {
             return null;
         }
         $title      = self::plain((string) osc_item_title());
@@ -132,8 +132,7 @@ final class PageGraph
         $facts      = null;
         $claimed    = null;
         // A plugin that owns the listing decides its type, unless the owner switched the JSON-LD off.
-        if ($status === ListingStatus::ACTIVE && is_array($item) && $types->hasClaims()
-            && (string) osc_get_preference(self::JSONLD_PREFERENCE) !== '0') {
+        if ($types->hasClaims() && (string) osc_get_preference(self::JSONLD_PREFERENCE) !== '0') {
             $facts   = self::facts($item, $status, $title, $photos, '');
             $claimed = $types->claimedBy($facts);
         }
@@ -142,14 +141,12 @@ final class PageGraph
         $page['title']  = $title;
         $page['image']  = $photos[0] ?? $page['image'];
         $page['ogType'] = $typeId === 'product' ? 'product' : 'website';
-        if ($status === ListingStatus::ACTIVE && is_array($item)) {
-            $page['graph'] = true;
-            if ($typeId !== ListingTypeMap::NONE) {
-                $facts = $facts !== null && !in_array($typeId, ['product', 'event'], true)
-                    ? $facts
-                    : self::facts($item, $status, $title, $photos, $typeId);
-                $page['node'] = $types->build($typeId, $facts);
-            }
+        $page['graph']  = true;
+        if ($jsonld && $typeId !== ListingTypeMap::NONE) {
+            $facts = $facts !== null && !in_array($typeId, ['product', 'event'], true)
+                ? $facts
+                : self::facts($item, $status, $title, $photos, $typeId);
+            $page['node'] = $types->build($typeId, $facts);
         }
 
         return $page;
@@ -160,11 +157,12 @@ final class PageGraph
         return osc_is_ad_page() && \Params::getParamString('action') === '';
     }
 
-    private static function listingStatus(): string
+    /** @param array<string,mixed> $item */
+    private static function publicListingStatus(array $item): ?string
     {
-        $item = osc_item();
+        $status = ListingStatus::of($item);
 
-        return is_array($item) ? ListingStatus::of($item) : '';
+        return $status === ListingStatus::ACTIVE || $status === ListingStatus::EXPIRED ? $status : null;
     }
 
     /** The single category a search page is for, or null. */
@@ -179,7 +177,7 @@ final class PageGraph
     }
 
     /**
-     * The breadcrumb trail the page's JSON-LD carries: on an active listing, a static page and a
+     * The breadcrumb trail the page's JSON-LD carries: on an active or expired listing, a static page and a
      * one-category search; empty elsewhere. Steps without a name or address are left out.
      *
      * @return list<Crumb>
@@ -190,7 +188,8 @@ final class PageGraph
         if (osc_is_home_page()) {
             return [];
         } elseif (self::isListingPage()) {
-            if (self::listingStatus() === ListingStatus::ACTIVE) {
+            $item = osc_item();
+            if (is_array($item) && self::publicListingStatus($item) !== null) {
                 $trail = array_merge(
                     self::categoryTrail((int) osc_item_category_id(), ''),
                     [['label' => self::plain((string) osc_item_title()), 'url' => (string) osc_get_canonical()]]

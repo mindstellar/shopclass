@@ -18,7 +18,7 @@ Shopclass 7.3 is in development.
 
 ### Changed
 - Updates: a site updates to 7.3 from 7.1.0 or newer. An older site is offered the newest 7.1 first.
-- An updated classifieds site prints no listing node until you pick a type in Listings, Settings.
+- New and updated sites default to Product unless you choose another listing type.
 - Regenerate images always runs in the background, and changing photo sizes rebuilds photos on its own.
 - Pages announce their other languages (hreflang) once, and each canonical is the page's address in the language shown; listings and pages list only languages they have text in.
 - The sitemap has one entry per language, with alternates and `x-default`; an item file holds the per-file setting divided by the number of languages, so item file numbers change.
@@ -26,6 +26,7 @@ Shopclass 7.3 is in development.
 
 ### Fixed
 - Storefront no longer duplicates Open Graph tags, Twitter cards or breadcrumb data.
+- Expired listings keep their breadcrumbs and show product offers as out of stock.
 - Listing metadata respects the photo setting and identifies company sellers as organizations.
 
 ### Performance

@@ -114,6 +114,9 @@ harness_section('the upgrade');
 $result = $runner->run();
 check('every later migration succeeds', $result['ok'], (string) ($result['failed'] . ' ' . $result['error']));
 pin('it ran exactly the migrations after 0101', $later, $result['applied']);
+pin('an upgrade leaves the listing type unset', 0, (int) $admin->query(
+    "SELECT COUNT(*) FROM {$p}t_preference WHERE s_section = 'osclass' AND s_name = 'listing_type_default'"
+)->fetch_row()[0]);
 osc_reset_preferences();
 scratchdb_forget_cache();
 
