@@ -40,6 +40,16 @@ pin('a name with a letter passes', '', UserActions::numericUsernameError('user12
 pin('a digit name with an underscore passes', '', UserActions::numericUsernameError('123_4'));
 pin('an empty name is left to the caller', '', UserActions::numericUsernameError(''));
 
+harness_section('Usernames::characterError');
+
+check('a space is refused', \mindstellar\user\Usernames::characterError('john doe') !== '');
+check('an ampersand is refused', \mindstellar\user\Usernames::characterError('chris&co') !== '');
+check('an at sign is refused', \mindstellar\user\Usernames::characterError('chris@shop') !== '');
+check('a hyphen is refused', \mindstellar\user\Usernames::characterError('jean-luc') !== '');
+pin('letters, digits, dots and underscores pass', '', \mindstellar\user\Usernames::characterError('jean.luc_2'));
+pin('spaces around the name are ignored', '', \mindstellar\user\Usernames::characterError('  chris  '));
+pin('an empty name is left to the caller', '', \mindstellar\user\Usernames::characterError(''));
+
 harness_section('UserActions::claimUsername');
 
 $alice = seed_user($admin, 'alice', 'alice@example.test');
