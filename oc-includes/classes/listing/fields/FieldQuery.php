@@ -100,18 +100,25 @@ final class FieldQuery
     /**
      * ORDER BY terms that put fields in form order: form position, then form id, then position
      * inside the form, then id. A field in no form sorts first by its library position; in several forms,
-     * by the earliest. Needs the field table aliased as mf.
+     * by the earliest. Needs the field table aliased as mf, joined to formOrderJoinSql().
      */
     public static function formOrderSql(): string
     {
-        $p    = DB_TABLE_PREFIX;
-        $from = $p . 't_meta_group_fields gf';
+        return 'COALESCE(fo.group_position, 0) ASC, COALESCE(fo.group_id, 0) ASC,'
+            . ' COALESCE(fo.field_position, mf.i_position) ASC, mf.pk_i_id ASC';
+    }
 
-        return 'COALESCE((SELECT MIN(g.i_position) FROM ' . $from . ' JOIN ' . $p . 't_meta_group g ON g.pk_i_id = gf.fk_i_group_id'
-            . ' WHERE gf.fk_i_field_id = mf.pk_i_id), 0) ASC,'
-            . ' COALESCE((SELECT MIN(gf.fk_i_group_id) FROM ' . $from . ' WHERE gf.fk_i_field_id = mf.pk_i_id), 0) ASC,'
-            . ' COALESCE((SELECT MIN(gf.i_position) FROM ' . $from . ' WHERE gf.fk_i_field_id = mf.pk_i_id), mf.i_position) ASC,'
-            . ' mf.pk_i_id ASC';
+    /**
+     * Each field's earliest form placement, read once for the query instead of once per row.
+     */
+    public static function formOrderJoinSql(): string
+    {
+        $p = DB_TABLE_PREFIX;
+
+        return ' LEFT JOIN (SELECT gf.fk_i_field_id, MIN(g.i_position) AS group_position,'
+            . ' MIN(gf.fk_i_group_id) AS group_id, MIN(gf.i_position) AS field_position'
+            . ' FROM ' . $p . 't_meta_group_fields gf LEFT JOIN ' . $p . 't_meta_group g ON g.pk_i_id = gf.fk_i_group_id'
+            . ' GROUP BY gf.fk_i_field_id) fo ON fo.fk_i_field_id = mf.pk_i_id';
     }
 
     /**
@@ -130,6 +137,7 @@ final class FieldQuery
             'SELECT im.fk_i_item_id, mf.pk_i_id, im.s_value, mf.s_name, mf.e_type, im.s_multi, mf.s_slug, mf.s_meta'
             . ' FROM ' . $p . 't_item_meta im'
             . ' INNER JOIN ' . $p . 't_meta_fields mf ON mf.pk_i_id = im.fk_i_field_id'
+            . self::formOrderJoinSql()
             . ' WHERE im.fk_i_item_id IN (' . implode(', ', array_fill(0, count($itemIds), '?')) . ')'
             . ' ORDER BY ' . self::formOrderSql(),
             $itemIds

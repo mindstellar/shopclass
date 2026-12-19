@@ -26,6 +26,7 @@ Shopclass 7.3 is in development.
 
 ### Performance
 - Listing cards fetch photos together and read uncached photos in one query.
+- Listing pages read the custom field order in one join, not three lookups per field.
 - Pages start faster by reusing settings and categories and skipping repeated hook checks.
 
 ### For developers
