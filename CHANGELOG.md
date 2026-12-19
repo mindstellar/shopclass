@@ -7,6 +7,7 @@ Older releases are archived in [ChangelogHistory.txt](ChangelogHistory.txt).
 ### Fixed
 - Categories keep the same link in every language that does not translate their name; adding a language no longer gives them `_1`, `_2` endings.
 - Settings, General: the Automatic cron process row shows its own name again, not the checkbox text twice.
+- Change username: a name with spaces or symbols is refused, not saved changed, so the user can still sign in with it.
 
 ### For developers
 - `tools/package-lint.php` no longer reports every "Tested up to" value as invalid.

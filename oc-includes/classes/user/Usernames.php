@@ -77,6 +77,21 @@ final class Usernames
     }
 
     /**
+     * The error for a typed username that holds characters usernames cannot have, or '' when
+     * sanitising leaves it as typed. Saving the cleaned name instead would lock the user out
+     * of signing in with what they typed.
+     */
+    public static function characterError(string $typed): string
+    {
+        $typed = trim($typed);
+        if ($typed === '' || (new \mindstellar\utility\Sanitize())->username($typed) === $typed) {
+            return '';
+        }
+
+        return _m('Usernames can only have letters, numbers, dots and underscores.');
+    }
+
+    /**
      * Give a user a username unless another account already holds it. The check and the
      * write run under a named lock; without the lock within 5 seconds nothing is written. A
      * duplicate-key error from the unique index on s_username counts as taken. An admin

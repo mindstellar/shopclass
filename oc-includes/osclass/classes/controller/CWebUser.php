@@ -343,7 +343,13 @@ class CWebUser extends WebSecBaseModel
     private function changeUsernamePost(): void
     {
         osc_csrf_check();
-        $username = (new \mindstellar\utility\Sanitize())->username(Params::getParam('s_username'));
+        $typed    = Params::getParamString('s_username');
+        $username = (new \mindstellar\utility\Sanitize())->username($typed);
+        $invalid  = Usernames::characterError($typed);
+        if ($invalid !== '') {
+            osc_add_flash_error_message($invalid);
+            $this->redirectTo(osc_change_user_username_url());
+        }
         osc_run_hook(
             'before_username_change',
             Session::getInstance()->_get('userId'),
