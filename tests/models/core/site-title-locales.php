@@ -103,6 +103,9 @@ $set(['pageTitlede_DE' => 'Installer Title']);
 pin('an admin-only language with an old title of its own shows the default language\'s', ['Market', 'Market'], [
     _osc_site_text('pageTitle', 'de_DE'), Mailer::siteTitle(['locale' => 'de_DE']),
 ]);
+$admin->query("UPDATE {$p}t_locale SET b_enabled = 1 WHERE pk_c_code = 'de_DE'");
+osc_invalidate_locale_cache();
+pin('turned on for visitors in the same request, its own title shows', 'Installer Title', _osc_site_text('pageTitle', 'de_DE'));
 $admin->query("DELETE FROM {$p}t_preference WHERE s_name = 'pageTitlede_DE'");
 $admin->query("DELETE FROM {$p}t_locale WHERE pk_c_code = 'de_DE'");
 osc_reset_preferences();
