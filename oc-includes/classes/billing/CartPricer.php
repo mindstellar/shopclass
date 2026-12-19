@@ -391,37 +391,6 @@ final class CartPricer
     }
 
     /**
-     * Whether a plugin offers delivery beside core's Standard delivery. Only such a plugin
-     * reads a product's weight and shipping class.
-     */
-    public static function hasShippingPlugin(): bool
-    {
-        $bridge = \mindstellar\event\HookBridge::active();
-        if ($bridge === null) {
-            return true;
-        }
-        foreach ($bridge->callbacks('cart_shipping_methods') as $callback) {
-            if ($callback !== array(self::class, 'standardMethod')) {
-                return true;
-            }
-        }
-        // A typed listener may add methods. One added through cart_needs_shipping only says
-        // whether the cart ships, as Digital Goods does, so it does not count.
-        $events = CoreServices::dispatcher();
-        if (!$events instanceof \mindstellar\event\Dispatcher) {
-            return true;
-        }
-        $bridged = array_merge($bridge->listenersOn('cart_needs_shipping'), $bridge->listenersOn('cart_shipping_methods'));
-        foreach ($events->listenersFor(CartShipping::class) as $listener) {
-            if (!in_array($listener, $bridged, true)) {
-                return true;
-            }
-        }
-
-        return false;
-    }
-
-    /**
      * Core's `cart_shipping_methods` listener: "Standard delivery" at the flat amount from the
      * billing settings, free once the subtotal reaches the free-over amount. Zero when unset.
      */

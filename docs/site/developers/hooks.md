@@ -288,7 +288,7 @@ Every name core fires, with where it is fired and what it passes.
 
 Core fires 700 names. Generated from the source; do not edit by hand.
 
-### Admin (83)
+### Admin (84)
 
 | Name | Kind | Arguments | Fired at |
 |---|---|---|---|
@@ -312,6 +312,7 @@ Core fires 700 names. Generated from the source; do not edit by hand.
 | `admin_form_save_failed` | action | `$pageId, $errors, array` | `oc-includes/osclass/helpers/hSettings.php` |
 | `admin_header` | action | none | `oc-admin/themes/modern/parts/header.php` |
 | `admin_item_description` | filter | `$description, $itemRecord, $itemLocale` | `oc-admin/themes/modern/items/frm.php` |
+| `admin_item_shipping_fields` | filter | `false` | `oc-admin/themes/modern/items/frm.php` |
 | `admin_item_title` | filter | `$title, $itemRecord, $itemLocale` | `oc-admin/themes/modern/items/frm.php` |
 | `admin_items_reported_table` | action | `$dummy` | `oc-includes/osclass/classes/datatables/ItemsDataTable.php` |
 | `admin_items_table` | action | `$dummy` | `oc-includes/osclass/classes/datatables/ItemsDataTable.php` |

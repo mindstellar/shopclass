@@ -277,18 +277,6 @@ final class HookBridge
     }
 
     /**
-     * The dispatcher listeners that carry the callbacks added on $name.
-     *
-     * @return list<mixed>
-     */
-    public function listenersOn(string $name): array
-    {
-        $this->release($this->eventFor($name) ?? '');
-
-        return array_map(static fn (array $entry) => $entry['listener'], $this->bound[$name] ?? []);
-    }
-
-    /**
      * Whether $event takes a callback added on one of $names.
      *
      * @param \ArrayObject<int,string> $names
