@@ -4,8 +4,10 @@ Older releases are archived in [ChangelogHistory.txt](ChangelogHistory.txt).
 
 ## Shopclass 7.2.0.beta6
 
+The admin shows the new site title, and the product form shows weight and shipping class only with a shipping plugin. Update Shipping to 0.3.5 with it.
+
 ### Fixed
-- The admin login page shows the new site title when the admin's language is not offered to visitors (#638).
+- The admin sidebar and a new product's seller name show the new site title when the admin's language is not offered to visitors (#638).
 - Products: the Shipping section shows only when a shipping plugin asks for it (#639). Update the Shipping plugin to 0.3.5 to keep setting weight and shipping class; saved values are kept.
 
 ### For developers
