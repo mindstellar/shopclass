@@ -258,6 +258,33 @@ final class Compatibility
     }
 
     /**
+     * The pre-release level in a package version: 'alpha', 'beta' or 'rc', else null. A dev build ("7.3.0.dev4") is not a level and gives null.
+     *
+     * @param string $version e.g. "0.3.0-beta.1", "7.2.0.beta7", "1.0.0-RC2"
+     *
+     * @return string|null
+     */
+    public static function prereleaseLevel(string $version): ?string
+    {
+        return preg_match('/\d[.-]?(alpha|beta|rc)(?![a-z])/i', $version, $m) === 1 ? strtolower($m[1]) : null;
+    }
+
+    /**
+     * A small "Alpha", "Beta" or "RC" badge for a pre-release version; empty for a stable one.
+     *
+     * @param string $version
+     *
+     * @return string HTML
+     */
+    public static function prereleaseBadge(string $version): string
+    {
+        $words = array('alpha' => __('Alpha'), 'beta' => __('Beta'), 'rc' => __('RC'));
+        $level = self::prereleaseLevel($version);
+
+        return $level === null ? '' : \mindstellar\admin\ui\Form::statusBadge('unmarked', osc_esc_html($words[$level]));
+    }
+
+    /**
      * The release a prerelease core belongs to: "6.1.0.beta2" -> "6.1.0". A site running the
      * 6.1 beta already has 6.1's code, so a package declaring `Requires Shopclass: 6.1.0` must
      * install there rather than being refused for the whole prerelease series. An edge build's

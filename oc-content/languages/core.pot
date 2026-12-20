@@ -2693,6 +2693,10 @@ msgstr ""
 msgid "Allowed origins (CORS)"
 msgstr ""
 
+#: oc-includes/classes/market/Compatibility.php
+msgid "Alpha"
+msgstr ""
+
 #: oc-admin/themes/modern/billing/order.php
 msgid ""
 "Already refunded at the provider? Record it instead, so nothing is sent "
@@ -3529,6 +3533,10 @@ msgstr ""
 
 #: oc-includes/osclass/installer/data/sample-classifieds.php
 msgid "Beige"
+msgstr ""
+
+#: oc-includes/classes/market/Compatibility.php
+msgid "Beta"
 msgstr ""
 
 #: oc-includes/osclass/installer/data/categories-classifieds.php
@@ -13707,6 +13715,10 @@ msgstr ""
 msgid ""
 "Quickly find out how many new products have been added to your shop and how "
 "many visits each product gets."
+msgstr ""
+
+#: oc-includes/classes/market/Compatibility.php
+msgid "RC"
 msgstr ""
 
 #: oc-includes/classes/admin/form/MainSettingsScreen.php

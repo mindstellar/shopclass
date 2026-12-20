@@ -318,6 +318,7 @@ function osc_market_render_update_note($row, $meta)
             <?php echo osc_esc_html(sprintf(__("Can't update to version %1\$s: %2\$s"), $row['new_version'], $reason)); ?>
         <?php else : ?>
             <?php osc_market_render_action($row, $meta, 'update', sprintf(__('Update to version %s'), $row['new_version'])); ?>
+            <?php echo \mindstellar\market\Compatibility::prereleaseBadge((string) $row['new_version']); ?>
         <?php endif; ?>
     </div>
     <?php
@@ -576,6 +577,7 @@ function osc_market_render_updates($rows, $meta, $type)
                                 $row['installed_version'],
                                 $row['new_version']
                             )); ?>
+                            <?php echo \mindstellar\market\Compatibility::prereleaseBadge((string) $row['new_version']); ?>
                             <?php $size = osc_market_format_size($row['size'] ?? 0); ?>
                             <?php if ($size !== '') : ?>
                                 <span class="market-update-size"><?php echo osc_esc_html($size); ?></span>

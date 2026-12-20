@@ -192,7 +192,7 @@ class PluginsDataTable extends DataTable
                 . (!empty($pkg['update']) ? '<p class="osc-pkg-note osc-pkg-note--update">' . osc_esc_html(__('Update available.'))
                     . ' <a href="#market-tab-updates">' . osc_esc_html(__('Open Updates')) . '</a></p>' : '')
                 . self::shortDescription((string) $pkg['description']) . $actions,
-            'version'     => osc_esc_html($pkg['version']),
+            'version'     => osc_esc_html($pkg['version']) . \mindstellar\market\Compatibility::prereleaseBadge((string) $pkg['version']),
         );
     }
 

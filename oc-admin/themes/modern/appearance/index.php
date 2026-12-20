@@ -100,7 +100,7 @@ osc_current_admin_theme_path('parts/header.php'); ?>
             return (string) ob_get_clean();
         };
         $themeMeta       = static function ($info) {
-            $meta = array(sprintf(__('Version %s'), '<span data-installed-version>' . osc_esc_html($info['version']) . '</span>'));
+            $meta = array(sprintf(__('Version %s'), '<span data-installed-version>' . osc_esc_html($info['version']) . '</span>') . \mindstellar\market\Compatibility::prereleaseBadge((string) $info['version']));
             $meta[] = !empty($info['author_url'])
                 ? sprintf(__('by %s'), '<a target="_blank" rel="noopener" href="'
                     . osc_esc_html(osc_sanitize_url($info['author_url'])) . '">'
