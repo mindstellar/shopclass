@@ -21,6 +21,7 @@ use mindstellar\billing\DocumentExport;
 use mindstellar\billing\DocumentPage;
 use mindstellar\billing\DocumentStore;
 use mindstellar\billing\event\CarriersListing;
+use mindstellar\billing\event\OrderDetailsListing;
 use mindstellar\billing\Invoices;
 use mindstellar\billing\Order;
 use mindstellar\billing\OrderLineStore;
@@ -197,6 +198,7 @@ class CAdminBilling extends AdminSecBaseModel
         $this->_exportVariableToView('lines', $order->isGoods() ? OrderLineStore::ofOrder($order->getId()) : array());
         $this->_exportVariableToView('actors', $order->isGoods() ? $this->actorNames($order) : array());
         $this->exportReturn($order, $this->exportDocuments($order));
+        $this->_exportVariableToView('details', CoreServices::dispatcher()->dispatch(new OrderDetailsListing($order))->rows());
         $this->_exportVariableToView('carriers', $order->isGoods() ? CoreServices::dispatcher()->dispatch(new CarriersListing())->names() : array());
 
         $this->doView('billing/order.php');

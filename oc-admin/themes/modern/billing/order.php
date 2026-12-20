@@ -240,6 +240,9 @@ if ($dashboardUrl !== '') {
         'html'  => true,
     );
 }
+foreach ((array) __get('details') as $detail) {
+    $rows[] = array('label' => $detail['label'], 'value' => $detail['value']);
+}
 if ($isGoods && ($fulfil['label'] ?? '') !== '') {
     $rows[] = array('label' => __('Delivery'), 'value' => (string) $fulfil['label']);
 }

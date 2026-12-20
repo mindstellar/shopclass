@@ -24,6 +24,7 @@ require_once __DIR__ . '/../../lib/harness.php';
 use mindstellar\billing\event\CarriersListing;
 use mindstellar\billing\event\OrderCancelled;
 use mindstellar\billing\event\OrderDelivered;
+use mindstellar\billing\event\OrderDetailsListing;
 use mindstellar\billing\event\OrderEvent;
 use mindstellar\billing\event\OrderFailed;
 use mindstellar\billing\event\OrderPaid;
@@ -117,6 +118,29 @@ Plugins::addHook('admin_billing_carriers', static function (CarriersListing $e):
     $e->add('<b>India Post</b>');
 }, 10);
 pin('old and typed callbacks add carrier names, each once, blanks and non-text left out', ['Blue Dart', 'Delhivery', '<b>India Post</b>'], $events->dispatch(new CarriersListing())->names());
+
+harness_section('Order details');
+
+$events = $fresh();
+$detailOrder = new Order(1, 2, 'cod', null, 1000, 'USD', 0, 'pending', [], '', null);
+$e = new OrderDetailsListing($detailOrder);
+$e->add('  Charge  ', '  ch_1  ');
+$e->add(' ', 'x');
+$e->add('Empty', '   ');
+$e->add(str_repeat('é', 150), str_repeat('v', 600));
+pin('add trims, skips blanks, caps label at 100 and value at 500', [['label' => 'Charge', 'value' => 'ch_1'], ['label' => str_repeat('é', 100), 'value' => str_repeat('v', 500)]], $e->rows());
+check('the event carries the order', $e->order() === $detailOrder);
+Plugins::addHook('admin_billing_order_details', static fn ($rows, $order) => array_merge($rows, [['label' => 'Fee', 'value' => '1.20'], ['label' => 'Bad'], 'junk', ['label' => 3, 'value' => 'x']]), 5);
+pin('a legacy filter adds a row, malformed entries are dropped', [['label' => 'Fee', 'value' => '1.20']], $events->dispatch(new OrderDetailsListing($detailOrder))->rows());
+$events = $fresh();
+Plugins::addHook('admin_billing_order_details', static fn ($rows, $order) => 'junk', 5);
+$e = new OrderDetailsListing($detailOrder);
+$e->add('Kept', 'yes');
+pin('a legacy filter returning junk changes nothing', [['label' => 'Kept', 'value' => 'yes']], $events->dispatch($e)->rows());
+$e = new OrderDetailsListing($detailOrder);
+$e->add('Note', '<b>x</b>');
+pin('values stay plain text', '<b>x</b>', $e->rows()[0]['value']);
+check('admin_billing_order_details is owned by an event', isset((HookBridge::active()?->owners() ?? [])['admin_billing_order_details']));
 
 harness_section('Return URL');
 

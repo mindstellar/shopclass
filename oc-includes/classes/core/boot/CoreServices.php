@@ -31,6 +31,7 @@ use mindstellar\billing\event\DocumentComposing;
 use mindstellar\billing\event\DocumentIssued;
 use mindstellar\billing\event\OrderCancelled;
 use mindstellar\billing\event\OrderDelivered;
+use mindstellar\billing\event\OrderDetailsListing;
 use mindstellar\billing\event\OrderFailed;
 use mindstellar\billing\event\OrderPaid;
 use mindstellar\billing\event\OrderPlaced;
@@ -137,6 +138,7 @@ final class CoreServices
         'billing_shipment_add_after' => ShipmentAdded::class,
         'billing_tracking_url' => TrackingUrlResolving::class,
         'admin_billing_carriers' => CarriersListing::class,
+        'admin_billing_order_details' => OrderDetailsListing::class,
         'admin_payment_test_modes' => PaymentTestModes::class,
         'admin_payment_keys_missing' => PaymentKeysMissing::class,
         'billing_receipt_details' => ReceiptComposing::class,
