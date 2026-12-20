@@ -4,6 +4,8 @@ Older releases are archived in [ChangelogHistory.txt](ChangelogHistory.txt).
 
 ## Shopclass 7.2.0.beta7
 
+Plugin settings show saved keys again, and payment plugins can add rows to the admin order page. Update Stripe to 0.3.0-beta.1 with it to see VAT details there.
+
 ### Fixed
 - A saved key in plugin settings, such as Stripe's secret key, now shows as `••••••••` instead of an empty box (#640).
 
