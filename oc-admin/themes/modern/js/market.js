@@ -254,16 +254,38 @@
             });
         }
 
+        function prereleasePill(label) {
+            var pill = document.createElement('span');
+            pill.className = 'osc-status status-unmarked';
+            pill.textContent = label;
+            return pill;
+        }
+
         // An update applied from anywhere drops the "Update to version X" line under the
         // package and shows the new version in its row or card.
-        function clearInlineUpdate(slug, version) {
+        function clearInlineUpdate(slug, version, prerelease) {
             document.querySelectorAll('[data-market-update-note][data-market-slug="' + cssEscape(slug) + '"]').forEach(function (note) {
                 note.parentNode.removeChild(note);
             });
             var row = document.getElementById('pkg-' + slug.replace(/[^A-Za-z0-9_-]+/g, '-'));
             var shown = row && (row.querySelector('[data-installed-version]') || row.querySelector('.col-version'));
-            if (shown && version) {
-                shown.textContent = version;
+            if (!shown || !version) {
+                return;
+            }
+            shown.textContent = version;
+            if (!shown.hasAttribute('data-installed-version')) {
+                if (prerelease) {
+                    shown.appendChild(document.createTextNode(' '));
+                    shown.appendChild(prereleasePill(prerelease));
+                }
+                return;
+            }
+            var next = shown.nextElementSibling;
+            if (next && next.classList.contains('status-unmarked')) {
+                next.remove();
+            }
+            if (prerelease) {
+                shown.insertAdjacentElement('afterend', prereleasePill(prerelease));
             }
         }
 
@@ -303,7 +325,7 @@
                     installedStale = true;
                     flash('ok', res.message);
                     if (action === 'update') {
-                        clearInlineUpdate(slug, version);
+                        clearInlineUpdate(slug, version, btn.getAttribute('data-market-prerelease'));
                         removeUpdateItem(slug);
                     }
                 } else {
@@ -605,9 +627,13 @@
                 // read "\u2014" for missing data here \u2014 unlike the card, this isn't a number repeated
                 // on its own across dozens of tiles, so the existing table convention applies.
                 [v.version, v.requires || '\u2014', v.requires_php || '\u2014', formatBytes(v.size), downloads > 0 ? formatCount(downloads) : '\u2014']
-                    .forEach(function (text) {
+                    .forEach(function (text, index) {
                         var td = document.createElement('td');
                         td.textContent = text;
+                        if (index === 0 && v.prerelease) {
+                            td.appendChild(document.createTextNode(' '));
+                            td.appendChild(prereleasePill(v.prerelease));
+                        }
                         tr.appendChild(td);
                     });
                 var compatTd = document.createElement('td');
@@ -760,6 +786,10 @@
             dVersion.textContent = data.new_version
                 ? (data.installed_version + ' \u2192 ' + data.new_version)
                 : (data.version || '');
+            if (data.prerelease) {
+                dVersion.appendChild(document.createTextNode(' '));
+                dVersion.appendChild(prereleasePill(data.prerelease));
+            }
             // Paint from the row JSON immediately (Browse rows already carry `downloads`) so the
             // dialog doesn't flash blank before the fetch below resolves; applyDetail() then
             // overwrites with market_detail's own value once it lands, same rule either way:
