@@ -55,6 +55,8 @@ class CAdminMain extends AdminSecBaseModel
                 $this->_exportVariableToView('numPendingComments', $counts['comment.pending'] ?? 0);
                 $this->_exportVariableToView('numReportedItems', \mindstellar\admin\review\ReviewQueue::reportedListings($counts));
 
+                $this->_exportVariableToView('attention', osc_admin_notices()->attention());
+
                 $this->exportToShip($counts['order.to_ship'] ?? 0);
 
                 // stats

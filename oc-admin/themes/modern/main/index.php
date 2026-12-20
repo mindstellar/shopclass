@@ -159,6 +159,7 @@ osc_add_hook('admin_footer', 'chartJs', 10);
 
 osc_current_admin_theme_path('parts/header.php'); ?>
 <?php osc_admin_body_open(array('id' => 'dashboard')); ?>
+    <?php require __DIR__ . '/attention.php'; ?>
     <div class="dash-stats">
         <a class="dash-stat" href="<?php echo osc_admin_base_url(true); ?>?page=items">
             <span class="dash-stat-body">

@@ -96,6 +96,10 @@
         }
         syncHiddenList();
         updateBell(reply);
+        const band = document.getElementById('oscNoticeBand');
+        if (band && typeof reply.band === 'string') {
+            band.innerHTML = reply.band;
+        }
     }
 
     // The screen's tabs, counts and empty state come from the server, the same as the panel's.

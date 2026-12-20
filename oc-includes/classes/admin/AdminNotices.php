@@ -25,6 +25,7 @@ final class AdminNotices
 
     private const TYPES    = ['error', 'warning', 'info'];
     private const MAX_TEXT = 500;
+    private const MAX_TITLE = 120;
     private const AUTO_ID  = 'auto.';
 
     /** A repeated one-off is written again only once this fraction of its life (1/n) has gone. */
@@ -197,12 +198,15 @@ final class AdminNotices
     /**
      * Hide a notice from this admin for HIDE_DAYS.
      *
-     * @return bool false when the notice is not active for this admin
+     * @return bool false when the notice is not active for this admin, or is critical
      */
     public function hide(int $admin, bool $moderator, string $id): bool
     {
         foreach ($this->view($admin, $moderator)->active as $n) {
             if ($n->id === $id) {
+                if (!$n->canHide()) {
+                    return false;
+                }
                 try {
                     $this->store->snooze($admin, $id, ($this->clock)() + self::HIDE_DAYS * 86400);
                     $this->views = [];
@@ -282,7 +286,7 @@ final class AdminNotices
                 continue;
             }
             $until = $snoozed[$id] ?? 0;
-            if ($until > $now) {
+            if ($until > $now && $notice->canHide()) {
                 $hidden[] = $notice->withHiddenUntil($until);
             } else {
                 $active[] = $notice;
@@ -341,7 +345,11 @@ final class AdminNotices
             $string('menu'),
             $string('submenu'),
             $string('source'),
-            !empty($spec['moderator'])
+            !empty($spec['moderator']),
+            0,
+            0,
+            $string('level'),
+            self::resolve($spec['title'] ?? '')
         );
     }
 
@@ -370,7 +378,9 @@ final class AdminNotices
             self::plain($n->source),
             $n->moderator,
             $n->since,
-            $n->hiddenUntil
+            $n->hiddenUntil,
+            $n->level,
+            mb_substr(self::plain($n->title), 0, self::MAX_TITLE, 'UTF-8')
         );
     }
 

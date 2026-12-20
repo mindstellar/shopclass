@@ -17,6 +17,11 @@ namespace mindstellar\admin;
  */
 final readonly class AdminNotice
 {
+    public const LEVELS = ['headsup', 'action', 'critical'];
+
+    /** 'headsup', 'action' or 'critical'; a missing or unknown value follows the type. */
+    public string $level;
+
     public function __construct(
         public string $id,
         public string $type,
@@ -29,16 +34,24 @@ final readonly class AdminNotice
         public string $source = '',
         public bool $moderator = false,
         public int $since = 0,
-        public int $hiddenUntil = 0
+        public int $hiddenUntil = 0,
+        string $level = '',
+        public string $title = ''
     ) {
+        $this->level = in_array($level, self::LEVELS, true) ? $level : ($type === 'error' ? 'action' : 'headsup');
     }
 
     /**
-     * @return string 'action' for an error, 'headsup' for a warning or info
+     * @return string 'headsup', or 'action' for an action or critical level
      */
     public function group(): string
     {
-        return $this->type === 'error' ? 'action' : 'headsup';
+        return $this->level === 'headsup' ? 'headsup' : 'action';
+    }
+
+    public function canHide(): bool
+    {
+        return $this->level !== 'critical';
     }
 
     public function withSince(int $since): self
@@ -69,6 +82,8 @@ final readonly class AdminNotice
             'moderator'   => $this->moderator,
             'since'       => $this->since,
             'hiddenUntil' => $this->hiddenUntil,
+            'level'       => $this->level,
+            'title'       => $this->title,
         ];
     }
 
@@ -91,7 +106,9 @@ final readonly class AdminNotice
             $text('source'),
             !empty($a['moderator']),
             (int) $text('since', '0'),
-            (int) $text('hiddenUntil', '0')
+            (int) $text('hiddenUntil', '0'),
+            $text('level'),
+            $text('title')
         );
     }
 }

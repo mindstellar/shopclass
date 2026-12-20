@@ -231,6 +231,20 @@ pin('a line with no action points at System info', ['https://example.com/oc-admi
 pin('a link out of the admin points at System info too', ['https://example.com/oc-admin/index.php?page=tools&action=system-info', 'See details'], [$by['backups_open']->link, $by['backups_open']->linkLabel]);
 pin('an action inside the admin keeps its link and label', ['https://example.com/oc-admin/index.php?page=tools&action=maintenance', 'Maintenance mode'], [$by['maintenance_on']->link, $by['maintenance_on']->linkLabel]);
 
+harness_section('levels');
+pin('a danger line is an action', 'action', $by['backups_open']->level);
+pin('a warning line is a heads-up', 'headsup', $by['debug_on']->level);
+pin('a heads-up with no title keeps an empty one', '', $by['debug_on']->title);
+pin('backups_open has a title', 'Backups open to the web', $by['backups_open']->title);
+$reset();
+$crit = [];
+foreach ($feed($healthy(['db_server' => '5.5.1-MySQL', 'uploads_writable' => false]))->notices($store(), 1, false, $now)[0] as $n) {
+    $crit[$n->id] = [$n->level, $n->canHide()];
+}
+pin('an old database server is critical and cannot be hidden', ['critical', false], $crit['db_server_old'] ?? null);
+pin('a locked uploads folder is critical', ['critical', false], $crit['uploads_read_only'] ?? null);
+$reset();
+
 harness_section('an invalid cache prefix');
 $reset();
 [$rows] = $feed($healthy(['cache_driver' => 'redis', 'cache_supported' => true, 'cache_prefix_ok' => false]))->notices($store(), 1, false, $now);

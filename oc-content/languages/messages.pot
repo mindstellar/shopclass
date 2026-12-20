@@ -5057,6 +5057,10 @@ msgstr ""
 msgid "This message was already sent, or its link has expired."
 msgstr ""
 
+#: oc-includes/classes/admin/ajax/NoticeAjax.php
+msgid "This notice cannot be hidden."
+msgstr ""
+
 #: oc-includes/osclass/gui/billing/guest-gone-content.php
 msgid ""
 "This order now belongs to an account, or the link is too old. Sign in to see "

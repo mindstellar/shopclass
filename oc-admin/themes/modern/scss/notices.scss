@@ -165,6 +165,7 @@ tr.osc-notice-leaving {
   font-size: 1rem;
   line-height: 1.45;
 
+  .is-critical > &,
   .is-action > & { color: var(--osc-danger); }
   .is-headsup > & { color: var(--osc-warning-deep); }
   .is-hidden > & { color: var(--osc-ink-muted); }
@@ -378,5 +379,41 @@ body.osc-notice-sheet-open {
     color: var(--osc-ink-muted);
 
     &::before { content: "\f340"; }
+  }
+}
+
+.osc-notice-band:empty {
+  display: none;
+}
+
+.osc-notice-band-row {
+  align-items: baseline;
+  background: var(--osc-bench);
+  border-block-end: 1px solid var(--osc-rule);
+  border-inline-start: 4px solid var(--osc-danger);
+  color: var(--osc-ink);
+  display: flex;
+  flex-wrap: wrap;
+  gap: .3rem .65rem;
+  padding: .6rem 1rem;
+
+  .osc-notice-mark {
+    color: var(--osc-danger);
+  }
+
+  .osc-notice-links {
+    display: inline-flex;
+    gap: .15rem 1rem;
+    margin-inline-start: auto;
+  }
+}
+
+.osc-notice-band-text {
+  flex: 1 1 18rem;
+  margin: 0;
+
+  span {
+    color: var(--osc-ink-muted);
+    margin-inline-start: .4rem;
   }
 }

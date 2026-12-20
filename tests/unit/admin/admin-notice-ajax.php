@@ -96,6 +96,18 @@ function snoozed(): array
     return array_values(array_filter(array_keys(stored_rows()), static fn (string $key): bool => str_starts_with($key, 'snooze:')));
 }
 
+// The HTTP status is only set before any output, so it is read in a process of its own.
+if (($argv[1] ?? '') === 'status') {
+    notice_reset();
+    notice_service()->add(new AdminNotice('disk_full', 'error', 'Disk is full.', level: 'critical'));
+    notice_service();
+    http_response_code(200);
+    notice_drive('notice_hide', ['id' => (string) $argv[2]]);
+    echo http_response_code();
+    exit(0);
+}
+$status = static fn (string $id): string => (string) shell_exec(escapeshellarg(PHP_BINARY) . ' ' . escapeshellarg(__FILE__) . ' status ' . escapeshellarg($id) . ' 2>/dev/null');
+
 // A refused token ends the request with exit, so it runs in a process of its own.
 if (isset($argv[1])) {
     register_shutdown_function(static function (): void {
@@ -162,5 +174,49 @@ check('...the panel shows only their row', str_contains((string) $mod['panel'], 
 notice_service();
 $mine = json_decode(notice_drive('notice_hide', ['id' => 'for_mods'], 'POST', 7, true), true);
 pin('a moderator can hide their own row', 1, $mine['ok'] ?? null);
+
+harness_section('critical notices');
+notice_reset();
+notice_service()->add(new AdminNotice('disk_full', 'error', 'Disk is full.', level: 'critical'));
+notice_service();
+$crit = json_decode(notice_drive('notice_hide', ['id' => 'disk_full']), true);
+pin('a critical hide is refused', 0, $crit['ok'] ?? null);
+pin('...with the reason', 'critical', $crit['reason'] ?? null);
+pin('...and HTTP 403', '403', $status('disk_full'));
+pin('a normal hide is HTTP 200', '200', $status('backups_open'));
+check('...and an error text', is_string($crit['error'] ?? null) && $crit['error'] !== '');
+pin('...no snooze is written', [], snoozed());
+pin('the reply counts critical notices', 1, $crit['critical'] ?? null);
+check('the critical row is still in the panel', str_contains((string) ($crit['panel'] ?? ''), 'disk_full'));
+check('...with no Hide control', !str_contains((string) ($crit['panel'] ?? ''), 'data-osc-notice-hide="disk_full"'));
+notice_service();
+$ok = json_decode(notice_drive('notice_hide', ['id' => 'backups_open']), true);
+pin('a normal hide still works beside it', 1, $ok['ok'] ?? null);
+pin('...and keeps the critical count', 1, $ok['critical'] ?? null);
+check('no reason on a normal hide', !isset($ok['reason']));
+
+harness_section('theme parts');
+$dir = AdminThemes::getInstance()->getCurrentThemePath();
+$links = array();
+foreach (array('notices-panel.php', 'notices-band.php') as $part) {
+    if (is_link($dir . 'parts/' . $part)) {
+        $links[$part] = readlink($dir . 'parts/' . $part);
+        unlink($dir . 'parts/' . $part);
+    }
+}
+file_put_contents($dir . 'parts/notices-panel.php', '<?php echo "THEME-PANEL";');
+file_put_contents($dir . 'parts/notices-band.php', '<?php echo "THEME-BAND";');
+notice_service();
+$themed = json_decode(notice_drive('notice_show', ['id' => 'backups_open']), true);
+pin('the active theme panel is used on refresh', 'THEME-PANEL', $themed['panel'] ?? null);
+pin('the active theme band is used on refresh', 'THEME-BAND', $themed['band'] ?? null);
+pin('the header resolves the same panel', 'THEME-PANEL', mindstellar\admin\NoticeParts::render(mindstellar\admin\NoticeParts::PANEL));
+unlink($dir . 'parts/notices-panel.php');
+unlink($dir . 'parts/notices-band.php');
+check('without an override Modern is used', str_contains(mindstellar\admin\NoticeParts::render(mindstellar\admin\NoticeParts::PANEL), 'osc-notice-head'));
+
+foreach ($links as $part => $target) {
+    symlink($target, $dir . 'parts/' . $part);
+}
 
 exit(harness_result());

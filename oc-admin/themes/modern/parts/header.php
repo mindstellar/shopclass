@@ -129,6 +129,7 @@ if ($oscSidebar !== 'collapsed') {
                     </li>
                 </ul>
             </header>
+            <div id="oscNoticeBand" class="osc-notice-band"><?php echo \mindstellar\admin\NoticeParts::render(\mindstellar\admin\NoticeParts::BAND); ?></div>
             <div id="content-head" class="row">
                 <div class="col">
                     <?php osc_run_hook('admin_page_header'); ?>

@@ -11,7 +11,7 @@ $oscPanelCap  = 30;
 $oscPanelBase = osc_admin_base_url(true);
 
 $oscPanelRow = static function (AdminNotice $n, string $state): string {
-    $icons = ['action' => 'bi-exclamation-octagon-fill', 'headsup' => 'bi-exclamation-triangle-fill', 'hidden' => 'bi-eye-slash'];
+    $icons = ['critical' => 'bi-exclamation-octagon-fill', 'action' => 'bi-exclamation-octagon-fill', 'headsup' => 'bi-exclamation-triangle-fill', 'hidden' => 'bi-eye-slash'];
     $text  = osc_esc_html($n->text);
     $id    = osc_esc_html($n->id);
     $links = $state === 'hidden'
@@ -36,8 +36,10 @@ $oscPanelGroup = static function (string $title, int $total, array $rows, string
 
 $oscPanelActive = array_slice($oscPanelView->active, 0, $oscPanelCap);
 $oscPanelHidden = array_slice($oscPanelView->hidden, 0, $oscPanelCap);
-$oscPanelAction = array_values(array_filter($oscPanelActive, static fn (AdminNotice $n): bool => $n->group() === 'action'));
-$oscPanelUp     = array_values(array_filter($oscPanelActive, static fn (AdminNotice $n): bool => $n->group() !== 'action'));
+$oscPanelCrit   = array_values(array_filter($oscPanelActive, static fn (AdminNotice $n): bool => $n->level === 'critical'));
+$oscPanelAction = array_values(array_filter($oscPanelActive, static fn (AdminNotice $n): bool => $n->level === 'action'));
+$oscPanelUp     = array_values(array_filter($oscPanelActive, static fn (AdminNotice $n): bool => $n->level === 'headsup'));
+$oscPanelCritN  = count($oscPanelView->critical());
 $oscPanelHiddenTotal = count($oscPanelView->hidden);
 ?>
 <header class="osc-notice-head">
@@ -48,7 +50,8 @@ $oscPanelHiddenTotal = count($oscPanelView->hidden);
 </header>
 <div class="osc-notice-body">
     <?php
-    echo $oscPanelGroup(__('Needs action'), $oscPanelView->actionCount(), $oscPanelAction, 'action', 'oscNoticeAction');
+    echo $oscPanelGroup(__('Critical'), $oscPanelCritN, $oscPanelCrit, 'critical', 'oscNoticeCritical');
+    echo $oscPanelGroup(__('Needs action'), $oscPanelView->actionCount() - $oscPanelCritN, $oscPanelAction, 'action', 'oscNoticeAction');
     echo $oscPanelGroup(__('Heads-up'), $oscPanelView->count() - $oscPanelView->actionCount(), $oscPanelUp, 'headsup', 'oscNoticeHeadsup');
     if ($oscPanelActive === []) {
         echo '<p class="osc-notice-empty">' . osc_esc_html(__('Nothing needs attention.')) . '</p>';

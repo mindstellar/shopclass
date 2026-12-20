@@ -40,7 +40,23 @@ final readonly class AdminNoticeView
 
     public function actionCount(): int
     {
-        return count(array_filter($this->active, static fn (AdminNotice $n): bool => $n->group() === 'action'));
+        return count($this->attention());
+    }
+
+    /**
+     * @return AdminNotice[] critical notices, for the band; never hidden
+     */
+    public function critical(): array
+    {
+        return array_values(array_filter($this->active, static fn (AdminNotice $n): bool => $n->level === 'critical'));
+    }
+
+    /**
+     * @return AdminNotice[] action and critical notices, never hidden
+     */
+    public function attention(): array
+    {
+        return array_values(array_filter($this->active, static fn (AdminNotice $n): bool => $n->group() === 'action'));
     }
 
     /**
@@ -56,12 +72,20 @@ final readonly class AdminNoticeView
         }
         $link = !$withLink || $href === '' ? ''
             : '<a href="' . osc_esc_html($href) . '">' . osc_esc_html($n->linkLabel !== '' ? $n->linkLabel : __('See details')) . '</a>';
+        if (!$hidden && !$n->canHide()) {
+            return $link;
+        }
         [$attr, $word, $name] = $hidden
             ? ['data-osc-notice-show', __('Show again'), __('Show again: %s')]
             : ['data-osc-notice-hide', __('Hide for 7 days'), __('Hide for 7 days: %s')];
 
         return $link . '<button type="button" class="osc-notice-btn" ' . $attr . '="' . osc_esc_html($n->id) . '"'
             . ' aria-label="' . osc_esc_html(sprintf($name, $n->text)) . '">' . osc_esc_html($word) . '</button>';
+    }
+
+    private static function rank(AdminNotice $n): int
+    {
+        return (int) array_search($n->level, AdminNotice::LEVELS, true);
     }
 
     /**
@@ -73,7 +97,7 @@ final readonly class AdminNoticeView
     {
         usort(
             $notices,
-            static fn (AdminNotice $a, AdminNotice $b): int => [$a->group() !== 'action', -$a->since, $a->id] <=> [$b->group() !== 'action', -$b->since, $b->id]
+            static fn (AdminNotice $a, AdminNotice $b): int => [-self::rank($a), -$a->since, $a->id] <=> [-self::rank($b), -$b->since, $b->id]
         );
 
         return $notices;

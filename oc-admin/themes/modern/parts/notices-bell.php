@@ -20,7 +20,7 @@ $oscNoticeCount = $oscNoticeView->count();
         <?php } ?>
     </button>
     <section id="oscNoticePanel" class="osc-notice-panel" role="dialog" aria-labelledby="oscNoticeTitle" tabindex="-1">
-        <?php require __DIR__ . '/notices-panel.php'; ?>
+        <?php echo \mindstellar\admin\NoticeParts::render(\mindstellar\admin\NoticeParts::PANEL); ?>
     </section>
     <div class="osc-notice-backdrop"></div>
     <script src="<?php echo osc_esc_html(osc_asset_url_versioned(osc_current_admin_theme_js_url('notices.js'))); ?>" defer></script>

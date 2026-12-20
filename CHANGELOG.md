@@ -10,6 +10,7 @@ Shopclass 7.3 is in development.
 - **Sharper photos**: pages load the photo size that fits the screen, and photos are never enlarged. New sites start with 480x360, 960x720 and 1600x1200.
 - **Photo sizes from your theme**: Settings, Media shows the sizes the theme suggests, with a Use suggested sizes button; after a theme switch the bell tells you.
 - **Structured data and share tags from core**: themes that declare `head` support get Open Graph, Twitter and JSON-LD, and you choose what a listing is, per category, with a site default. Each can be switched off in Listings, Settings.
+- **Admin notices by level**: critical problems show in a band above every admin page and cannot be hidden; the dashboard lists what needs attention; plugin, theme and language updates show in the bell.
 
 ### Breaking
 - Themes that declare `head` support and print their own Open Graph or JSON-LD should switch the parts off with `osc_add_theme_support('head', ['social' => false, 'jsonld' => false])`.
@@ -40,6 +41,7 @@ Shopclass 7.3 is in development.
 - `osc_head()` prints the hreflang links. A theme that prints its own turns this off with `osc_add_theme_support('head', ['hreflang' => false])`.
 - `osc_head()` prints the `social` and `jsonld` parts; a theme passes its logo with the `image` key. Plugins add listing types on the `seo_listing_types` hook, and a plugin that owns a listing (a course, a job) can claim it with `claims`.
 - The sitemap is built and cached once, in the default language: `sitemap_*` filters run in it, and custom URLs get no alternates.
+- `osc_add_admin_notice()` takes a `level` (`headsup`, `action`, `critical`) and a `title`. Admin themes override the notice panel and band parts; the bell refresh uses the same parts.
 
 ## Shopclass 7.2.0.beta1
 

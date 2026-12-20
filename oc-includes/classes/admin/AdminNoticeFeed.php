@@ -33,6 +33,9 @@ class AdminNoticeFeed
         'maintenance_on'            => ['tools', 'tools_maintenance'],
     ];
 
+    /** Checks that stop the site from working. Plugins opt in with their own level. */
+    private const CRITICAL = ['db_unreadable', 'db_server_old', 'ext_missing', 'uploads_read_only'];
+
     /**
      * @return array{0:AdminNotice[], 1:bool} the standing notices, and whether the list is complete
      */
@@ -211,6 +214,8 @@ class AdminNoticeFeed
             $label = __('See details');
         }
         [$menu, $submenu] = self::PLACES[$id] ?? ['tools', 'tools_system_info'];
+        $tone  = (string) ($issue['tone'] ?? '');
+        $level = in_array($id, self::CRITICAL, true) ? 'critical' : ($tone === 'danger' ? 'action' : 'headsup');
 
         return new AdminNotice(
             $id,
@@ -222,8 +227,27 @@ class AdminNoticeFeed
             $menu,
             $submenu,
             __('System info'),
-            $id === 'admins_no_2fa'
+            $id === 'admins_no_2fa',
+            0,
+            0,
+            $level,
+            self::title($id)
         );
+    }
+
+    /**
+     * A short heading for the checks that need one; the others show their text alone.
+     */
+    private static function title(string $id): string
+    {
+        return match ($id) {
+            'db_unreadable'     => __('Database problem'),
+            'db_server_old'     => __('Database server too old'),
+            'ext_missing'       => __('PHP extension missing'),
+            'uploads_read_only' => __('Uploads folder locked'),
+            'backups_open'      => __('Backups open to the web'),
+            default             => '',
+        };
     }
 
     /**

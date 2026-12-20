@@ -14,6 +14,7 @@ declare(strict_types=1);
 namespace mindstellar\admin\ajax;
 
 use mindstellar\admin\AdminNotices;
+use mindstellar\admin\NoticeParts;
 use mindstellar\utility\AjaxResponse;
 use Params;
 
@@ -42,21 +43,33 @@ final class NoticeAjax extends AjaxHandler
         $id      = Params::getParamString('id');
         [$admin, $moderator] = osc_admin_notice_viewer();
         $service = AdminNotices::getInstance();
-        $ok      = $how === 'hide'
-            ? $service->hide($admin, $moderator, $id)
-            : $service->show($admin, $id);
+        $locked  = false;
+        if ($how === 'hide') {
+            $found  = array_filter($service->view($admin, $moderator)->active, static fn ($n): bool => $n->id === $id);
+            $locked = $found !== [] && !reset($found)->canHide();
+        }
+        $ok = match (true) {
+            $locked         => false,
+            $how === 'hide' => $service->hide($admin, $moderator, $id),
+            default         => $service->show($admin, $id),
+        };
+        $view = osc_admin_notices();
 
-        ob_start();
-        $this->controller->doView('parts/notices-panel.php');
-        $view  = osc_admin_notices();
+        $reply = array(
+            'ok'       => $ok ? 1 : 0,
+            'count'    => $view->count(),
+            'action'   => $view->actionCount(),
+            'critical' => count($view->critical()),
+            'hidden'   => count($view->hidden),
+            'name'     => osc_admin_bell_name($view->count(), $view->actionCount()),
+            'panel'    => NoticeParts::render(NoticeParts::PANEL),
+            'band'     => NoticeParts::render(NoticeParts::BAND),
+        );
+        if ($locked) {
+            AjaxResponse::json($reply + array('reason' => 'critical', 'error' => _m('This notice cannot be hidden.')), 403);
 
-        AjaxResponse::json(array(
-            'ok'     => $ok ? 1 : 0,
-            'count'  => $view->count(),
-            'action' => $view->actionCount(),
-            'hidden' => count($view->hidden),
-            'name'   => osc_admin_bell_name($view->count(), $view->actionCount()),
-            'panel'  => (string) ob_get_clean(),
-        ));
+            return;
+        }
+        AjaxResponse::json($reply);
     }
 }

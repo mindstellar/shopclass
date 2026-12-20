@@ -28,9 +28,11 @@ if (!function_exists('osc_add_admin_notice')) {
      *
      * @param string          $type    error, warning or info
      * @param string|callable $text    one plain sentence; a callable runs when the notice is shown
-     * @param array<string,mixed> $options id, detail, link, link_label, menu, submenu, source,
-     *                                 moderator, ttl. detail and link_label may be callables.
+     * @param array<string,mixed> $options id, title, level, detail, link, link_label, menu, submenu,
+     *                                 source, moderator, ttl. detail and link_label may be callables.
      *                                 A `when` callable here does what osc_add_admin_check() does.
+     *                                 level is headsup, action or critical; a critical notice cannot be
+     *                                 hidden, so the plugin must clear it.
      */
     function osc_add_admin_notice(string $type, string|callable $text, array $options = array()): void
     {
@@ -55,7 +57,7 @@ if (!function_exists('osc_add_admin_check')) {
      * @param string          $type    error, warning or info
      * @param string|callable $text    one plain sentence; a callable runs when the notice is shown
      * @param callable        $when    must be cheap: it runs on each admin page
-     * @param array<string,mixed> $options detail, link, link_label, menu, submenu, source, moderator.
+     * @param array<string,mixed> $options title, level, detail, link, link_label, menu, submenu, source, moderator.
      */
     function osc_add_admin_check(string $id, string $type, string|callable $text, callable $when, array $options = array()): void
     {
@@ -144,6 +146,7 @@ if (!function_exists('osc_admin_bell_name')) {
 
 osc_add_hook('init_admin', static function (): void {
     \mindstellar\admin\review\ReviewChecks::register();
+    \mindstellar\admin\UpdateNotices::register();
 });
 
 if (!function_exists('osc_review_changed')) {

@@ -186,6 +186,14 @@ check('a moderator cannot hide an admin-only row', !$request()->hide(3, true, 'a
 pin('that wrote no snooze', [], $keys('snooze:'));
 check('a moderator can hide their own row', $request()->hide(3, true, 'mod.too'));
 
+harness_section('critical cannot be hidden');
+$reset();
+$s = $request();
+$s->addCheck(['id' => 'chk.crit', 'type' => 'error', 'text' => 'Site down', 'level' => 'critical', 'title' => 'Down'], static fn (): bool => true);
+check('critical hide refused', !$s->hide(1, false, 'chk.crit'));
+pin('no snooze row written', [], $keys('snooze:'));
+pin('level and title reach the view', ['critical', 'Down'], [$s->view(1, false)->active[0]->level, $s->view(1, false)->active[0]->title]);
+
 harness_section('snooze expiry and re-fire');
 $reset();
 $fires = true;

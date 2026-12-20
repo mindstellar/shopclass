@@ -181,3 +181,46 @@
     }
   }
 }
+
+// ---- Needs attention --------------------------------------------------------
+// A quiet inline list above the tiles; it is not rendered when nothing needs attention.
+.dash-attention {
+  margin-bottom: 1rem;
+}
+
+.dash-attention-title {
+  color: var(--osc-ink-muted);
+  font-size: $font-size-sm;
+  font-weight: 600;
+  margin: 0 0 0.25rem;
+}
+
+.dash-attention-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.dash-attention-row {
+  align-items: baseline;
+  border-bottom: solid 1px var(--osc-rule-strong);
+  display: flex;
+  gap: 1rem;
+  padding: 0.35rem 0;
+}
+
+.dash-attention-text {
+  color: var(--osc-ink);
+}
+
+.dash-attention-critical .dash-attention-text {
+  color: var(--osc-danger);
+  font-weight: 600;
+}
+
+.dash-attention-age {
+  color: var(--osc-ink-muted);
+  font-size: $font-size-sm;
+  margin-inline-start: auto;
+  white-space: nowrap;
+}

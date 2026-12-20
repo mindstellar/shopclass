@@ -615,6 +615,12 @@ msgstr ""
 msgid "%d km"
 msgstr ""
 
+#: oc-includes/classes/admin/UpdateNotices.php
+msgid "%d language update"
+msgid_plural "%d language updates"
+msgstr[0] ""
+msgstr[1] ""
+
 #: oc-admin/themes/modern/appearance/menus.php
 msgid "%d level"
 msgid_plural "%d levels"
@@ -765,6 +771,12 @@ msgstr ""
 msgid "%d photos show one size only until they are rebuilt."
 msgstr ""
 
+#: oc-includes/classes/admin/UpdateNotices.php
+msgid "%d plugin update"
+msgid_plural "%d plugin updates"
+msgstr[0] ""
+msgstr[1] ""
+
 #: oc-includes/classes/admin/review/ReviewKinds.php
 msgid "%d reported conversation"
 msgid_plural "%d reported conversations"
@@ -839,6 +851,12 @@ msgstr ""
 #: oc-includes/classes/admin/SystemChecks.php
 msgid "%d table"
 msgid_plural "%d tables"
+msgstr[0] ""
+msgstr[1] ""
+
+#: oc-includes/classes/admin/UpdateNotices.php
+msgid "%d theme update"
+msgid_plural "%d theme updates"
 msgstr[0] ""
 msgstr[1] ""
 
@@ -2980,6 +2998,7 @@ msgstr ""
 #: oc-admin/themes/modern/appearance/menus.php
 #: oc-admin/themes/modern/appearance/view.php
 #: oc-admin/themes/modern/appearance/widgets.php
+#: oc-includes/classes/admin/UpdateNotices.php
 #: oc-includes/osclass/classes/AdminMenu.php
 msgid "Appearance"
 msgstr ""
@@ -3478,6 +3497,10 @@ msgstr ""
 
 #: oc-includes/classes/admin/form/StorageSettingsScreen.php
 msgid "Backups kept"
+msgstr ""
+
+#: oc-includes/classes/admin/AdminNoticeFeed.php
+msgid "Backups open to the web"
 msgstr ""
 
 #: oc-admin/themes/modern/tools/system-info/server.php
@@ -5376,6 +5399,10 @@ msgstr ""
 msgid "Credits — %s"
 msgstr ""
 
+#: oc-admin/themes/modern/parts/notices-panel.php
+msgid "Critical"
+msgstr ""
+
 #: oc-includes/classes/admin/SystemChecks.php
 msgid "Cron"
 msgstr ""
@@ -5588,6 +5615,14 @@ msgstr ""
 
 #: oc-includes/osclass/installer/gui/install-database.php
 msgid "Database name"
+msgstr ""
+
+#: oc-includes/classes/admin/AdminNoticeFeed.php
+msgid "Database problem"
+msgstr ""
+
+#: oc-includes/classes/admin/AdminNoticeFeed.php
+msgid "Database server too old"
 msgstr ""
 
 #: oc-admin/themes/modern/tools/system-info/database.php
@@ -9163,6 +9198,7 @@ msgid "Language updates"
 msgstr ""
 
 #: oc-admin/themes/modern/languages/index.php
+#: oc-includes/classes/admin/UpdateNotices.php
 #: oc-includes/osclass/classes/AdminMenu.php
 msgid "Languages"
 msgstr ""
@@ -11012,6 +11048,7 @@ msgid "Needs action"
 msgstr ""
 
 #: oc-admin/themes/modern/comments/index.php
+#: oc-admin/themes/modern/main/attention.php
 #: oc-admin/themes/modern/users/frm.php
 #: oc-includes/osclass/classes/datatables/AlertsDataTable.php
 msgid "Needs attention"
@@ -12739,6 +12776,10 @@ msgid ""
 "admin fails: %s."
 msgstr ""
 
+#: oc-includes/classes/admin/AdminNoticeFeed.php
+msgid "PHP extension missing"
+msgstr ""
+
 #: oc-includes/classes/admin/SystemChecks.php
 msgid "PHP runs as"
 msgstr ""
@@ -13361,6 +13402,7 @@ msgstr ""
 #: oc-admin/themes/modern/plugins/index.php
 #: oc-admin/themes/modern/plugins/view.php
 #: oc-includes/classes/admin/SystemChecks.php
+#: oc-includes/classes/admin/UpdateNotices.php
 #: oc-includes/osclass/classes/AdminMenu.php
 msgid "Plugins"
 msgstr ""
@@ -19568,6 +19610,7 @@ msgstr ""
 
 #: oc-admin/themes/modern/settings/locations/data.php
 #: oc-admin/themes/modern/tools/system-info/database.php
+#: oc-includes/classes/admin/UpdateNotices.php
 #: oc-includes/osclass/classes/controller/admin/CAdminLanguages.php
 msgid "Update"
 msgstr ""
@@ -19719,6 +19762,10 @@ msgstr ""
 
 #: oc-includes/classes/admin/SystemChecks.php
 msgid "Uploads folder"
+msgstr ""
+
+#: oc-includes/classes/admin/AdminNoticeFeed.php
+msgid "Uploads folder locked"
 msgstr ""
 
 #: oc-includes/classes/admin/SystemChecks.php
