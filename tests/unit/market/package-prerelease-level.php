@@ -17,6 +17,7 @@
 require_once __DIR__ . '/../../lib/boot.php';
 require_once __DIR__ . '/../../lib/harness.php';
 
+use mindstellar\admin\ui\Form;
 use mindstellar\market\Compatibility;
 
 harness_section('level of a version');
@@ -37,9 +38,16 @@ foreach ($cases as $version => $level) {
 
 harness_section('badge');
 
-$badge = Compatibility::prereleaseBadge('0.3.0-beta.1');
-pin('a beta version gets a Beta pill', true, str_contains($badge, 'osc-status') && str_contains($badge, '>Beta<'));
-pin('an rc version gets an RC pill', true, str_contains(Compatibility::prereleaseBadge('1.0.0-rc.1'), '>RC<'));
-pin('a stable version gets none', '', Compatibility::prereleaseBadge('1.2.3'));
+$labels = array('0.3.0-beta.1' => 'Beta', '1.0.0-rc.1' => 'RC', '2.0.0-alpha' => 'Alpha');
+foreach ($labels as $version => $label) {
+    $badge = Form::prereleaseBadge((string) $version);
+    pin('"' . $version . '" label', $label, Form::prereleaseLabel((string) $version));
+    pin('"' . $version . '" pill holds the label', true, str_contains($badge, 'osc-status') && str_contains($badge, '>' . $label . '<'));
+    pin('"' . $version . '" pill does not print the version', false, str_contains($badge, (string) $version));
+}
+foreach (array('1.2.3', '7.3.0.dev4') as $version) {
+    pin('"' . $version . '" has no label', '', Form::prereleaseLabel($version));
+    pin('"' . $version . '" has no pill', '', Form::prereleaseBadge($version));
+}
 
 exit(harness_result());

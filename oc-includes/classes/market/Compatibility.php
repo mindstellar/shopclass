@@ -270,21 +270,6 @@ final class Compatibility
     }
 
     /**
-     * A small "Alpha", "Beta" or "RC" badge for a pre-release version; empty for a stable one.
-     *
-     * @param string $version
-     *
-     * @return string HTML
-     */
-    public static function prereleaseBadge(string $version): string
-    {
-        $words = array('alpha' => __('Alpha'), 'beta' => __('Beta'), 'rc' => __('RC'));
-        $level = self::prereleaseLevel($version);
-
-        return $level === null ? '' : \mindstellar\admin\ui\Form::statusBadge('unmarked', osc_esc_html($words[$level]));
-    }
-
-    /**
      * The release a prerelease core belongs to: "6.1.0.beta2" -> "6.1.0". A site running the
      * 6.1 beta already has 6.1's code, so a package declaring `Requires Shopclass: 6.1.0` must
      * install there rather than being refused for the whole prerelease series. An edge build's

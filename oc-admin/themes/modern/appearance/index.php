@@ -13,6 +13,8 @@
  * SPDX-License-Identifier: GPL-3.0-or-later
  */
 
+use mindstellar\admin\ui\Form;
+
 //getting variables for this view
 $themes = __get('themes');
 $info   = WebThemes::getInstance()->loadThemeInfo(osc_theme());
@@ -100,7 +102,7 @@ osc_current_admin_theme_path('parts/header.php'); ?>
             return (string) ob_get_clean();
         };
         $themeMeta       = static function ($info) {
-            $meta = array(sprintf(__('Version %s'), '<span data-installed-version>' . osc_esc_html($info['version']) . '</span>') . \mindstellar\market\Compatibility::prereleaseBadge((string) $info['version']));
+            $meta = array(sprintf(__('Version %s'), '<span data-installed-version>' . osc_esc_html($info['version']) . '</span>') . Form::prereleaseBadge($info['version']));
             $meta[] = !empty($info['author_url'])
                 ? sprintf(__('by %s'), '<a target="_blank" rel="noopener" href="'
                     . osc_esc_html(osc_sanitize_url($info['author_url'])) . '">'

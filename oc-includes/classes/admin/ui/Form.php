@@ -10,6 +10,8 @@
 
 namespace mindstellar\admin\ui;
 
+use mindstellar\market\Compatibility;
+
 /**
  * The scaffolding behind osc_admin_form_open()/_close(), osc_admin_form_section() and the
  * form-row pair. Those functions are the public, plugin-facing API and stay procedural;
@@ -386,6 +388,29 @@ class Form
     {
         return '<span class="osc-status' . ($state !== '' ? ' status-' . osc_esc_html($state) : '') . '"'
             . ($title !== '' ? ' title="' . osc_esc_html($title) . '"' : '') . '>' . $html . '</span>';
+    }
+
+    /**
+     * "Alpha", "Beta" or "RC" for a pre-release package version; empty for a stable one.
+     */
+    public static function prereleaseLabel(string $version): string
+    {
+        return match (Compatibility::prereleaseLevel($version)) {
+            'alpha' => _x('Alpha', 'pre-release badge'),
+            'beta'  => _x('Beta', 'pre-release badge'),
+            'rc'    => _x('RC', 'pre-release badge'),
+            default => '',
+        };
+    }
+
+    /**
+     * A small pill with the pre-release label of a package version; empty for a stable one.
+     */
+    public static function prereleaseBadge(string $version): string
+    {
+        $label = self::prereleaseLabel($version);
+
+        return $label === '' ? '' : self::statusBadge('unmarked', osc_esc_html($label));
     }
 
     /**

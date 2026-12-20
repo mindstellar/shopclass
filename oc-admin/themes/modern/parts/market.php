@@ -10,6 +10,8 @@
  * SPDX-License-Identifier: GPL-3.0-or-later
  */
 
+use mindstellar\admin\ui\Form;
+
 /**
  * Browse / Updates market tabs (docs/MARKET.md §8.2), shared by plugins/index.php
  * and appearance/index.php so both surfaces stay one design. Every function takes
@@ -293,7 +295,8 @@ function osc_market_render_action($row, $meta, $mode, $label)
     <button type="button" class="btn btn-sm btn-primary market-card-action market-action-btn"
             data-market-action="<?php echo osc_esc_html($mode); ?>"
             data-market-slug="<?php echo osc_esc_html($row['slug']); ?>"
-            data-market-version="<?php echo osc_esc_html($version); ?>">
+            data-market-version="<?php echo osc_esc_html($version); ?>"
+            data-market-prerelease="<?php echo osc_esc_html(Form::prereleaseLabel($version)); ?>">
         <?php echo osc_esc_html($label); ?>
     </button>
     <?php
@@ -318,7 +321,7 @@ function osc_market_render_update_note($row, $meta)
             <?php echo osc_esc_html(sprintf(__("Can't update to version %1\$s: %2\$s"), $row['new_version'], $reason)); ?>
         <?php else : ?>
             <?php osc_market_render_action($row, $meta, 'update', sprintf(__('Update to version %s'), $row['new_version'])); ?>
-            <?php echo \mindstellar\market\Compatibility::prereleaseBadge((string) $row['new_version']); ?>
+            <?php echo Form::prereleaseBadge($row['new_version']); ?>
         <?php endif; ?>
     </div>
     <?php
@@ -464,7 +467,7 @@ function osc_market_render_browse($rows, $meta, $type)
                 $modeOnly = (string) ($row['mode_only'] ?? '');
                 $modeNote = osc_market_mode_note($modeOnly); ?>
                 <div class="col market-grid-item">
-                    <div class="market-card card"<?php echo $modeNote !== '' ? ' data-market-other-mode' : ''; ?> data-market-item="<?php echo osc_esc_html(json_encode($row)); ?>">
+                    <div class="market-card card"<?php echo $modeNote !== '' ? ' data-market-other-mode' : ''; ?> data-market-item="<?php echo osc_esc_html(json_encode($row + array('prerelease' => Form::prereleaseLabel($row['version'])))); ?>">
                         <button type="button" class="market-card-thumb-btn" data-market-open-detail
                                 aria-label="<?php echo osc_esc_html(sprintf(__('View details for %s'), $row['name'])); ?>">
                             <?php osc_market_render_thumb($art, $row['slug'], $row['name']); ?>
@@ -477,6 +480,7 @@ function osc_market_render_browse($rows, $meta, $type)
                                     </button>
                                 </h3>
                                 <?php osc_market_render_compat_badge($row['compat']); ?>
+                                <?php echo Form::prereleaseBadge($row['version']); ?>
                                 <?php if ($modeOnly !== '') : ?>
                                     <span class="osc-status market-mode-label"><?php echo osc_esc_html(osc_market_mode_label($modeOnly)); ?></span>
                                 <?php endif; ?>
@@ -564,7 +568,7 @@ function osc_market_render_updates($rows, $meta, $type)
                 </thead>
                 <tbody>
                 <?php foreach ($rows as $row) : ?>
-                    <tr class="market-update-item" data-market-item="<?php echo osc_esc_html(json_encode($row)); ?>"
+                    <tr class="market-update-item" data-market-item="<?php echo osc_esc_html(json_encode($row + array('prerelease' => Form::prereleaseLabel($row['new_version'])))); ?>"
                         data-market-slug="<?php echo osc_esc_html($row['slug']); ?>">
                         <td class="col-name" data-col-name="<?php echo osc_esc_html(__('Name')); ?>">
                             <button type="button" class="market-card-title-btn market-update-title" data-market-open-detail>
@@ -577,7 +581,7 @@ function osc_market_render_updates($rows, $meta, $type)
                                 $row['installed_version'],
                                 $row['new_version']
                             )); ?>
-                            <?php echo \mindstellar\market\Compatibility::prereleaseBadge((string) $row['new_version']); ?>
+                            <?php echo Form::prereleaseBadge($row['new_version']); ?>
                             <?php $size = osc_market_format_size($row['size'] ?? 0); ?>
                             <?php if ($size !== '') : ?>
                                 <span class="market-update-size"><?php echo osc_esc_html($size); ?></span>

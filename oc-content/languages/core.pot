@@ -2693,7 +2693,8 @@ msgstr ""
 msgid "Allowed origins (CORS)"
 msgstr ""
 
-#: oc-includes/classes/market/Compatibility.php
+#: oc-includes/classes/admin/ui/Form.php
+msgctxt "pre-release badge"
 msgid "Alpha"
 msgstr ""
 
@@ -3535,7 +3536,8 @@ msgstr ""
 msgid "Beige"
 msgstr ""
 
-#: oc-includes/classes/market/Compatibility.php
+#: oc-includes/classes/admin/ui/Form.php
+msgctxt "pre-release badge"
 msgid "Beta"
 msgstr ""
 
@@ -13717,7 +13719,8 @@ msgid ""
 "many visits each product gets."
 msgstr ""
 
-#: oc-includes/classes/market/Compatibility.php
+#: oc-includes/classes/admin/ui/Form.php
+msgctxt "pre-release badge"
 msgid "RC"
 msgstr ""
 

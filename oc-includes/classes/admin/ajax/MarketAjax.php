@@ -18,6 +18,7 @@ use DOMElement;
 use DOMXPath;
 use HTMLPurifier;
 use HTMLPurifier_Config;
+use mindstellar\admin\ui\Form;
 use mindstellar\market\Catalog;
 use mindstellar\market\Compatibility;
 use mindstellar\market\Installer;
@@ -532,6 +533,7 @@ final class MarketAjax extends AjaxHandler
 
             $versions[] = array(
                 'version'      => (string) $entry['version'],
+                'prerelease'   => Form::prereleaseLabel((string) $entry['version']),
                 'requires'     => $compatInfo['requires'],
                 'requires_php' => $compatInfo['requires_php'],
                 'tested'       => $compatInfo['tested_up_to'],
