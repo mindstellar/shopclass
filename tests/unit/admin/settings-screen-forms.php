@@ -2027,9 +2027,11 @@ pin('a new one replaces it', array('zq-second-key', 'STRING'), pref($admin, 'sto
 $run = drive('CAdminSettingsStorage', 'storage');
 check('the stored secret is never drawn back', strpos($run['drawn'], 'zq-second-key') === false);
 check(
-    'the box draws empty over the keep-it hint',
-    strpos($run['drawn'], 'name="storage_s3_secret_key" class="input-text field-key" value="" spellcheck="false" autocomplete="new-password" placeholder="Leave blank to keep the currently saved secret key"') !== false
+    'the box draws empty over the saved mark',
+    strpos($run['drawn'], 'name="storage_s3_secret_key" class="input-text field-key" value="" spellcheck="false" placeholder="••••••••" autocomplete="new-password"') !== false,
+    $run['drawn']
 );
+check('and says a blank box keeps it', strpos($run['drawn'], 'Leave blank to keep the currently saved secret key') !== false);
 check('the form reopens on the stored provider', strpos($run['drawn'], '<option value="aws" selected>') !== false);
 ob_start();
 $redraw = StorageSettingsScreen::formVars(array('storage_s3_secret_key' => 'typed-then-refused') + $storage);

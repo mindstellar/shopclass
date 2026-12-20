@@ -262,7 +262,9 @@ class Field
         if ($type !== 'hidden' && self::errorFor($spec) !== '') {
             $attrs .= ' aria-invalid="true" aria-describedby="' . osc_esc_html($id . '-error') . '"';
         }
-        if (isset($spec['placeholder']) && $type !== 'select') {
+        // A saved secret shows bullets over the caller's hint, or the box looks as if the save failed.
+        $secretSaved = $type === 'secret' && (!empty($spec['stored']) || (string)$value !== '');
+        if (isset($spec['placeholder']) && $type !== 'select' && !$secretSaved) {
             $attrs .= ' placeholder="' . osc_esc_html($spec['placeholder']) . '"';
         }
         // Emitted only where the number is honest. A purified value is escaped on the way
@@ -395,12 +397,10 @@ class Field
             case 'secret':
                 // A secret is never echoed into the DOM: the box is empty over a bullet
                 // placeholder when one is saved, and a blank submission means "unchanged".
-                $saved = !isset($spec['placeholder'])
-                    && (!empty($spec['stored']) || (string)$value !== '');
                 echo '<input type="password"' . $common . ' class="' . self::cssClass($type, $spec) . '"'
                     . ' value=""' . (isset($extra['autocomplete']) ? '' : ' autocomplete="off"')
                     . ' spellcheck="false"'
-                    . ($saved ? ' placeholder="••••••••"' : '')
+                    . ($secretSaved ? ' placeholder="••••••••"' : '')
                     . $attrs . ' />';
                 if (!empty($spec['reveal'])) {
                     echo '<button type="button" class="btn btn-sm btn-secondary" data-osc-reveal="'
