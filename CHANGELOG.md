@@ -7,6 +7,9 @@ Older releases are archived in [ChangelogHistory.txt](ChangelogHistory.txt).
 ### Fixed
 - A saved key in plugin settings, such as Stripe's secret key, now shows as `••••••••` instead of an empty box (#640).
 
+### For developers
+- Payment plugins can add their own rows to the admin order page with the `admin_billing_order_details` filter.
+
 ## Shopclass 7.2.0.beta6
 
 The admin shows the new site title, and the product form shows weight and shipping class only with a shipping plugin. Update Shipping to 0.3.5 with it.

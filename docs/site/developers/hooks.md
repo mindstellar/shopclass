@@ -286,15 +286,16 @@ Every name core fires, with where it is fired and what it passes.
 
 <!-- generated:hooks -->
 
-Core fires 700 names. Generated from the source; do not edit by hand.
+Core fires 701 names. Generated from the source; do not edit by hand.
 
-### Admin (84)
+### Admin (85)
 
 | Name | Kind | Arguments | Fired at |
 |---|---|---|---|
 | `admin_alerts_table` | action | `$dummy` | `oc-includes/osclass/classes/datatables/AlertsDataTable.php` |
 | `admin_base_url` | filter | `$path, $with_index` | `oc-includes/osclass/helpers/hDefines.php` |
 | `admin_billing_carriers` | event | `CarriersListing` | `oc-includes/classes/billing/event/CarriersListing.php` |
+| `admin_billing_order_details` | event | `OrderDetailsListing` | `oc-includes/classes/billing/event/OrderDetailsListing.php` |
 | `admin_body_class` | filter | `array` | `oc-admin/themes/modern/parts/header.php` |
 | `admin_bulk_filter` | filter | `$bulk_options` | `oc-includes/osclass/classes/controller/admin/CAdminAdmins.php` |
 | `admin_comments_table` | action | `$dummy` | `oc-includes/osclass/classes/datatables/CommentsDataTable.php` |
