@@ -269,6 +269,16 @@ $masked = render(static function () {
 });
 check('masked never echoes the secret', strpos($masked, 's3cret') === false, $masked);
 emits('masked shows bullets instead', $masked, 'placeholder="••••••••"');
+// A plugin's own hint must not hide that a key is saved (#640).
+$hinted = render(static function () {
+    osc_admin_secret(array('name' => 'api_key', 'stored' => true, 'masked' => true, 'placeholder' => 'sk_test_…'));
+});
+emits('a saved secret shows bullets over its hint', $hinted, 'placeholder="••••••••"');
+check('and the hint once only', substr_count($hinted, 'placeholder=') === 1, $hinted);
+$empty = render(static function () {
+    osc_admin_secret(array('name' => 'api_key', 'placeholder' => 'sk_test_…'));
+});
+emits('an empty secret keeps its hint', $empty, 'placeholder="sk_test_…"');
 
 harness_section('colour and file');
 $html = render(static function () {

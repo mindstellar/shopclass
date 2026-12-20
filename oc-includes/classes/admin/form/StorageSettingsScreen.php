@@ -97,7 +97,7 @@ final class StorageSettingsScreen extends SettingsScreen
                 ->width('key')
             ->secret(self::SECRET, __('Secret key'))
                 ->set('reveal', true)
-                ->set('placeholder', __('Leave blank to keep the currently saved secret key'))
+                ->set('help', __('Leave blank to keep the currently saved secret key'))
                 ->set('attrs', array('autocomplete' => 'new-password'))
                 ->writeOnly()
                 ->persist(static fn ($value) => $value === '' ? null : $value)

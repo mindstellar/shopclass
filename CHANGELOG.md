@@ -2,6 +2,11 @@
 
 Older releases are archived in [ChangelogHistory.txt](ChangelogHistory.txt).
 
+## Shopclass 7.1.14
+
+### Fixed
+- A saved key in plugin settings, such as Stripe's secret key, now shows as `••••••••` instead of an empty box (#640).
+
 ## Shopclass 7.1.13
 
 Usernames with symbols are refused, category links stay the same in every language, and the admin shows the new site title.
