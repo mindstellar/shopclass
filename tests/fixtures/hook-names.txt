@@ -7,7 +7,6 @@ action add_admin_toolbar_menus
 action add_category
 action add_comment
 action admin_alerts_table
-action admin_billing_order_details
 action admin_comments_table
 action admin_contact_form
 action admin_content_footer
@@ -362,6 +361,7 @@ filter actions_manage_rules
 filter actions_manage_users
 filter admin_base_url
 filter admin_billing_carriers
+filter admin_billing_order_details
 filter admin_body_class
 filter admin_bulk_filter
 filter admin_date_format

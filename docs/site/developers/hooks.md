@@ -214,6 +214,11 @@ call `osc_purge_page_cache('my_reason')`. See [the caching contract](/docs/devel
 box. A typed listener takes a `CarriersListing` and calls `add('Blue Dart')`; an old filter gets
 the list of names and returns it. Blank names and repeats are dropped.
 
+`admin_billing_order_details` (7.2+) adds rows to the admin order page, such as a payment
+plugin's own references. A typed listener takes an `OrderDetailsListing` and calls
+`add('Charge', 'ch_1')`; an old filter gets `($rows, $order)` and returns the rows. Label and
+value are plain text (escaped), cut at 100 and 500 characters. Blank and repeated rows are dropped.
+
 `item_increase_stat` and `item_decrease_stat` fire after the transaction commits, when the
 caller is in one. They come after `posted_item` and `edited_item`, not before, and a post or edit
 that is rolled back never fires them. Do not rely on their order against those hooks.
