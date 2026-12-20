@@ -69,9 +69,15 @@ $scope     = 'https://example.test/sub/';
 $inbox     = 'https://example.test/sub/index.php?page=messages';
 $on        = 'Stop notifying this device';
 $off       = 'Notify me on this device';
-$csrf      = test_csrf_fields();
+// The token is read from the drawn form: a fresh one would differ when the run crosses a token window.
+$stageXpath = test_html_xpath($stage);
+$csrf       = array(
+    'CSRFName'  => (string) $stageXpath->evaluate('string(//input[@name="CSRFName"]/@value)'),
+    'CSRFToken' => (string) $stageXpath->evaluate('string(//input[@name="CSRFToken"]/@value)'),
+);
 
 harness_section('the page script');
+pin('the drawn form carries the CSRF fields', array(true, true), array($csrf['CSRFName'] !== '', $csrf['CSRFToken'] !== ''));
 pin('an unsupported browser keeps the form hidden and asks nothing', array('hidden' => true, 'fetches' => 0),
     array('hidden' => $r['unsupported']['state']['hidden'] ?? null, 'fetches' => $r['unsupported']['fetches'] ?? null));
 pin('the form is hidden until support is known', true, $r['fresh']['hiddenAtStart'] ?? null);
