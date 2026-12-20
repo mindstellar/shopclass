@@ -36,14 +36,18 @@ final class OrderDetailsListing extends Event implements Bridged
     }
 
     /**
-     * Add a row. A blank label or value is left out; long ones are cut.
+     * Add a row. A blank label or value, or a row already listed, is left out; long ones are cut.
      */
     public function add(string $label, string $value): void
     {
         $label = mb_substr(trim($label), 0, 100, 'UTF-8');
         $value = mb_substr(trim($value), 0, 500, 'UTF-8');
-        if ($label !== '' && $value !== '') {
-            $this->rows[] = ['label' => $label, 'value' => $value];
+        if ($label === '' || $value === '') {
+            return;
+        }
+        $row = ['label' => $label, 'value' => $value];
+        if (!in_array($row, $this->rows, true)) {
+            $this->rows[] = $row;
         }
     }
 
