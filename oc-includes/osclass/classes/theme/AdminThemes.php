@@ -19,6 +19,14 @@ class AdminThemes extends Themes
 {
     use \mindstellar\base\SharedInstance;
 
+    public const FALLBACK_THEME = 'modern';
+
+    /** The theme name if its folder exists, otherwise Modern. */
+    public static function themeOrModern(string $theme): string
+    {
+        return preg_match('/^[A-Za-z0-9_-]+$/', $theme) === 1 && is_dir(osc_admin_base_path() . 'themes/' . $theme . '/') ? $theme : self::FALLBACK_THEME;
+    }
+
     /**
      * Selects the admin theme configured in preferences.
      */
@@ -37,35 +45,25 @@ class AdminThemes extends Themes
     }
 
     /**
-     * Point theme_url at the admin theme directory, or at the built-in gui/ when
-     * the theme is missing.
+     * Point theme_url at the admin theme directory, or at Modern when the theme is missing.
      *
      * @return void
      */
     public function setCurrentThemeUrl()
     {
-        if ($this->theme_exists) {
-            $this->theme_url = osc_admin_base_url() . 'themes/' . $this->theme . '/';
-        } else {
-            $this->theme_url = osc_admin_base_url() . 'gui/';
-        }
+        $this->theme_url = osc_admin_base_url() . 'themes/' . self::themeOrModern((string) $this->theme) . '/';
     }
 
     /**
-     * Point theme_path at the admin theme directory, or at the built-in gui/ when
-     * the theme is missing.
+     * Point theme_path at the admin theme directory, or at Modern when the theme is missing.
      *
      * @return void
      */
     public function setCurrentThemePath()
     {
-        if (file_exists(osc_admin_base_path() . 'themes/' . $this->theme . '/')) {
-            $this->theme_exists = true;
-            $this->theme_path   = osc_admin_base_path() . 'themes/' . $this->theme . '/';
-        } else {
-            $this->theme_exists = false;
-            $this->theme_path   = osc_admin_base_path() . 'gui/';
-        }
+        $name               = self::themeOrModern((string) $this->theme);
+        $this->theme_exists = $name === $this->theme;
+        $this->theme_path   = osc_admin_base_path() . 'themes/' . $name . '/';
     }
 }
 

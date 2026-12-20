@@ -24,7 +24,23 @@ require_once __DIR__ . '/../../lib/harness.php';
 
 test_sign_in_admin(1);
 test_locales(array('en_US', array('pk_c_code' => 'ar_SA', 's_direction' => 'rtl')));
-View::getInstance()->_exportVariableToView('login_admin_form', 'gui/login.php');
+
+/** The <html> tag the login frame prints, rendered through LoginParts. */
+function login_html_tag(): string
+{
+    ob_start();
+    try {
+        \mindstellar\admin\LoginParts::render('sign-in', array(
+            'demo' => false, 'locales' => array(), 'locale' => '', 'captcha' => false,
+        ));
+    } catch (\Error) {
+    } finally {
+        $out = (string) ob_get_clean();
+    }
+    preg_match('~<html[^>]*>~', $out, $m);
+
+    return $m[0] ?? '';
+}
 
 /** The <html> tag a shell prints, from the real template. The page below <head> needs the whole admin, so its first error ends the render. */
 function html_tag(string $file): string
@@ -41,16 +57,20 @@ function html_tag(string $file): string
     return $m[0] ?? '';
 }
 
-$shells = array('oc-admin/themes/modern/parts/header.php', 'oc-admin/gui/main.php');
-$dirs   = static fn (): array => array_map(static function (string $f): ?string {
-    return preg_match('~\sdir="([^"]*)"~', html_tag($f), $m) ? $m[1] : null;
-}, $shells);
+$tags = static fn (): array => array(
+    html_tag('oc-admin/themes/modern/parts/header.php'),
+    login_html_tag(),
+);
+$dirs = static fn (): array => array_map(
+    static fn (string $tag): ?string => preg_match('~\sdir="([^"]*)"~', $tag, $m) ? $m[1] : null,
+    $tags()
+);
 
 harness_section('a right-to-left admin language');
 Session::getInstance()->_setEphemeral('adminLocale', 'ar_SA');
 pin('the helper says rtl', 'rtl', osc_admin_locale_text_direction());
 pin('both shells print dir="rtl"', array('rtl', 'rtl'), $dirs());
-check('the login shell says the language too', str_contains(html_tag('oc-admin/gui/main.php'), 'lang="ar-SA"'), html_tag('oc-admin/gui/main.php'));
+check('the login shell says the language too', str_contains(login_html_tag(), 'lang="ar-SA"'), login_html_tag());
 
 harness_section('a left-to-right admin language');
 Session::getInstance()->_setEphemeral('adminLocale', 'en_US');

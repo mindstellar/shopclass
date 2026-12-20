@@ -6,7 +6,7 @@ body {
 body {
     padding-top: 40px;
     padding-bottom: 40px;
-    background-color: #f5f5f5;
+    background-color: var(--bs-tertiary-bg);
 }
 
 .form-signin {
@@ -50,37 +50,37 @@ body {
 }
 
 .alert-ok {
-    color: #0f5132;
-    background-color: #d1e7dd;
-    border-color: #badbcc
+    color: var(--bs-success-text-emphasis);
+    background-color: var(--bs-success-bg-subtle);
+    border-color: var(--bs-success-border-subtle)
 }
 
 .alert-ok a {
-    color: #0c4128
+    color: var(--bs-success-text-emphasis)
 }
 
 .alert-warning {
-    color: #664d03;
-    background-color: #fff3cd;
-    border-color: #ffecb5
+    color: var(--bs-warning-text-emphasis);
+    background-color: var(--bs-warning-bg-subtle);
+    border-color: var(--bs-warning-border-subtle)
 }
 
 .alert-warning a {
-    color: #523e02
+    color: var(--bs-warning-text-emphasis)
 }
 
 .alert-error {
-    color: #842029;
-    background-color: #f8d7da;
-    border-color: #f5c2c7
+    color: var(--bs-danger-text-emphasis);
+    background-color: var(--bs-danger-bg-subtle);
+    border-color: var(--bs-danger-border-subtle)
 }
 
 .alert-error a {
-    color: #6a1a21
+    color: var(--bs-danger-text-emphasis)
 }
 
 .ico-close {
-    cursor: hand;
+    cursor: pointer;
     float: right;
 }
 

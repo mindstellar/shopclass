@@ -160,8 +160,7 @@ class CAdminLogin extends AdminBaseModel
             $this->redirectTo(osc_admin_base_url(true) . '?page=login');
         }
         View::getInstance()->_exportVariableToView('login_admin_page_title', osc_page_title() . ' &raquo; ' . __('Two-step sign-in'));
-        View::getInstance()->_exportVariableToView('login_admin_form', 'gui/two_factor.php');
-        $this->doView();
+        $this->doView('two-factor');
     }
 
     /**
@@ -192,8 +191,7 @@ class CAdminLogin extends AdminBaseModel
     private function recoverForm(): void
     {
         View::getInstance()->_exportVariableToView('login_admin_page_title', osc_page_title().' &raquo;'. __('Lost your password'));
-        View::getInstance()->_exportVariableToView('login_admin_form', 'gui/recover.php');
-        $this->doView();
+        $this->doView('forgot', array('captcha' => osc_captcha_enabled()));
     }
 
     /**
@@ -264,11 +262,10 @@ class CAdminLogin extends AdminBaseModel
         );
         if (!$admin) {
             osc_add_flash_error_message(_m('Sorry, the link is not valid'), 'admin');
-            $this->redirectTo(osc_admin_base_url());
+            $this->redirectTo(osc_admin_base_url(true) . '?page=login');
         }
         View::getInstance()->_exportVariableToView('login_admin_page_title', osc_page_title().' &raquo;'. __('Change your password'));
-        View::getInstance()->_exportVariableToView('login_admin_form', 'gui/forgot_password.php');
-        $this->doView();
+        $this->doView('new-password', array('admin_id' => (int) $admin['pk_i_id'], 'code' => Params::getParamString('code')));
     }
 
     /**
@@ -283,7 +280,7 @@ class CAdminLogin extends AdminBaseModel
         );
         if (!$admin) {
             osc_add_flash_error_message(_m('Sorry, the link is not valid'), 'admin');
-            $this->redirectTo(osc_admin_base_url());
+            $this->redirectTo(osc_admin_base_url(true) . '?page=login');
         }
 
         if (Params::getParamString('new_password', false, false) === Params::getParamString(
@@ -316,11 +313,19 @@ class CAdminLogin extends AdminBaseModel
     {
         //osc_run_hook( 'init_admin' );
         View::getInstance()->_exportVariableToView('login_admin_page_title', osc_page_title().' &raquo;'. __('Log in'));
-        View::getInstance()->_exportVariableToView('login_admin_form', 'gui/login.php');
         // Signed cookie instead of the session, so opening the admin login page does
         // not start a session; keep a destination the auth gate already recorded.
         osc_set_admin_login_redirect(osc_get_http_referer(), true);
-        $this->doView();
+        $locales = array();
+        foreach (osc_all_enabled_locales_for_admin() as $locale) {
+            $locales[(string) $locale['pk_c_code']] = (string) $locale['s_name'];
+        }
+        $this->doView('sign-in', array(
+            'demo'    => \mindstellar\security\Demo::active(),
+            'locales' => $locales,
+            'locale'  => \mindstellar\language\LanguageService::adminLoginLocale(),
+            'captcha' => osc_captcha_enabled(),
+        ));
     }
     //in this case, this function is prepared for the "recover your password" form
 
@@ -425,13 +430,14 @@ class CAdminLogin extends AdminBaseModel
     }
 
     /**
-     * Render one of the logged-out admin screens, wrapped in the login chrome.
+     * Render one of the logged-out admin screens from the admin theme's login set.
      *
-     * @param string $file Path under the admin base path
+     * @param string              $screen sign-in, forgot, new-password or two-factor
+     * @param array<string,mixed> $vars   extra keys for the screen
      *
      * @return void
      */
-    public function doView($file = 'gui/main.php')
+    public function doView($screen = 'sign-in', array $vars = array())
     {
         $login_admin_title = osc_apply_filter('login_admin_title', 'Shopclass');
         $login_admin_url   = osc_apply_filter('login_admin_url', \mindstellar\utility\ProjectLinks::REPOSITORY);
@@ -442,7 +448,11 @@ class CAdminLogin extends AdminBaseModel
         View::getInstance()->_exportVariableToView('login_admin_image', $login_admin_image);
 
         osc_run_hook('before_admin_html');
-        require osc_admin_base_path() . $file;
+        \mindstellar\admin\LoginParts::render((string) $screen, array(
+            'title' => (string) $login_admin_title,
+            'url'   => (string) $login_admin_url,
+            'image' => (string) $login_admin_image,
+        ) + $vars);
         osc_run_hook('after_admin_html');
     }
 

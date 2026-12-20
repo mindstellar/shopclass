@@ -30,7 +30,7 @@ trait ControllerProbe
         $this->action = $action;
     }
 
-    public function doView($file = '')
+    public function doView($file = '', ...$rest)
     {
         throw new TestRedirect('view:' . $file);
     }

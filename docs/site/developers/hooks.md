@@ -310,8 +310,8 @@ Core fires 702 names. Generated from the source; do not edit by hand.
 | `admin_edit_completed` | action | `$id, updated` | `oc-includes/osclass/classes/controller/admin/CAdminAdmins.php` |
 | `admin_favicons` | filter | `$favicons` | `oc-admin/themes/modern/functions.php` |
 | `admin_footer` | action | none | `oc-admin/themes/modern/parts/footer.php` |
-| `admin_forgot_form` | action | none | `oc-admin/gui/forgot_password.php` |
-| `admin_forgot_password_form` | action | none | `oc-admin/gui/recover.php` |
+| `admin_forgot_form` | action | none | `oc-admin/themes/modern/login/new-password.php` |
+| `admin_forgot_password_form` | action | none | `oc-admin/themes/modern/login/forgot.php` |
 | `admin_form_after_save` | action | `$pageId, $exposed, $savedId` | `oc-includes/osclass/helpers/hSettings.php` |
 | `admin_form_before_save` | filter | `$exposed, $pageId` | `oc-includes/osclass/helpers/hSettings.php` |
 | `admin_form_render_field` | filter | `$field, $pageId, $values` | `oc-includes/classes/admin/ui/SettingsForm.php` |
@@ -325,9 +325,9 @@ Core fires 702 names. Generated from the source; do not edit by hand.
 | `admin_keyword_block_table` | action | `$dummy` | `oc-includes/osclass/classes/datatables/KeywordBlocksDataTable.php` |
 | `admin_locations_drawer_fields` | action | `$level, null` | `oc-admin/themes/modern/settings/locations/form.php` |
 | `admin_locations_row_actions` | filter | `array, $level, $row` | `oc-admin/themes/modern/settings/locations/list.php` |
-| `admin_login_footer` | action | none | `oc-admin/gui/main.php` |
-| `admin_login_form` | action | none | `oc-admin/gui/login.php` |
-| `admin_login_header` | action | none | `oc-admin/gui/main.php` |
+| `admin_login_footer` | action | none | `oc-admin/themes/modern/login/frame.php` |
+| `admin_login_form` | action | none | `oc-admin/themes/modern/login/sign-in.php` |
+| `admin_login_header` | action | none | `oc-admin/themes/modern/login/frame.php` |
 | `admin_logs_table` | action | `$dummy` | `oc-includes/osclass/classes/datatables/LogsDataTable.php` |
 | `admin_media_table` | action | `$dummy` | `oc-includes/osclass/classes/datatables/MediaDataTable.php` |
 | `admin_menu_init` | action | none | `oc-includes/osclass/classes/AdminMenu.php` |
@@ -858,10 +858,10 @@ Core fires 702 names. Generated from the source; do not edit by hand.
 | `listing_row_price` | filter | `item_formatted_variant_price, $rowItem, $rowContext` | `oc-includes/osclass/gui/account/parts/item-row.php` |
 | `locations_json_url` | filter | `text` | `oc-includes/osclass/helpers/hUtils.php` |
 | `login_admin` | action | `$admin` | `oc-includes/osclass/classes/controller/admin/CAdminLogin.php` |
-| `login_admin_form` | action | none | `oc-admin/gui/login.php` |
-| `login_admin_image` | filter | `admin_base_url` | `oc-includes/osclass/classes/controller/admin/CAdminLogin.php` |
-| `login_admin_title` | filter | `text` | `oc-includes/osclass/classes/controller/admin/CAdminLogin.php` |
-| `login_admin_url` | filter | `value` | `oc-includes/osclass/classes/controller/admin/CAdminLogin.php` |
+| `login_admin_form` | action | none | `oc-admin/themes/modern/login/sign-in.php` |
+| `login_admin_image` | filter | `admin_base_url` | `oc-includes/classes/admin/LoginParts.php` |
+| `login_admin_title` | filter | `text` | `oc-includes/classes/admin/LoginParts.php` |
+| `login_admin_url` | filter | `value` | `oc-includes/classes/admin/LoginParts.php` |
 | `logout` | action | none | `oc-includes/osclass/classes/controller/CWebMain.php` |
 | `logout_admin` | action | none | `oc-includes/osclass/classes/controller/admin/CAdminMain.php` |
 | `logs_processing_row` | filter | `$row, $aRow` | `oc-includes/osclass/classes/datatables/LogsDataTable.php` |

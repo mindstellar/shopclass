@@ -86,6 +86,23 @@ if (!function_exists('posix_geteuid') || posix_geteuid() !== 0) {
     pin('no .new folder is left after a failure', false, file_exists($target . '/oc-includes.new'));
 }
 
+[$origin, $target] = $setup('stale-gui');
+$put($origin . '/oc-admin/themes/modern/login/frame.php', 'new');
+$put($target . '/oc-admin/gui/main.php', 'old');
+$put($target . '/oc-admin/style/backoffice_login.css', 'old');
+$put($target . '/oc-admin/themes/modern/login/frame.php', 'old');
+pin('a new line swaps oc-admin', true, Upgrade::swapFolder($origin, $target, 'oc-admin'));
+pin('the old gui folder is gone', false, file_exists($target . '/oc-admin/gui'));
+pin('the old style folder is gone', false, file_exists($target . '/oc-admin/style'));
+pin('the theme login frame is new', 'new', file_get_contents($target . '/oc-admin/themes/modern/login/frame.php'));
+
+[$origin, $target] = $setup('patch-gui');
+$put($origin . '/oc-admin/themes/modern/login/frame.php', 'new');
+$put($target . '/oc-admin/gui/main.php', 'old');
+pin('a patch swaps no folder', [], $core('7.1.1'));
+pin('a patch update leaves a stale gui folder', true, is_file($target . '/oc-admin/gui/main.php'));
+pin('the login still comes from a theme', true, is_file(\mindstellar\admin\LoginParts::dir() . \mindstellar\admin\LoginParts::FRAME));
+
 (new FileSystem())->remove($base);
 
 exit(harness_result());

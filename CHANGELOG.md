@@ -11,10 +11,12 @@ Shopclass 7.3 is in development.
 - **Photo sizes from your theme**: Settings, Media shows the sizes the theme suggests, with a Use suggested sizes button; after a theme switch the bell tells you.
 - **Structured data and share tags from core**: themes that declare `head` support get Open Graph, Twitter and JSON-LD, and you choose what a listing is, per category, with a site default. Each can be switched off in Listings, Settings.
 - **Admin notices by level**: critical problems show in a band above every admin page and cannot be hidden; the dashboard lists what needs attention; plugin, theme and language updates show in the bell.
+- **Login screens from the admin theme**: an admin theme can style sign in, forgot password, new password and two-step sign-in; Modern keeps today's screens.
 
 ### Breaking
 - Themes that declare `head` support and print their own Open Graph or JSON-LD should switch the parts off with `osc_add_theme_support('head', ['social' => false, 'jsonld' => false])`.
 - With core JSON-LD on, `osc_breadcrumb()` prints no microdata (`itemscope`, `itemprop`); its class names are unchanged.
+- `oc-admin/gui/` and `oc-admin/style/` are removed; the login screens now live in `oc-admin/themes/<theme>/login/`.
 - The `oc_userLocale` cookie is gone: only the URL sets the language. Theme and plugin home links should use `osc_home_url()` instead of `osc_base_url()`, and their own forms to `index.php` should print `\mindstellar\language\RequestLocale::formField()`.
 
 ### Changed
@@ -26,6 +28,7 @@ Shopclass 7.3 is in development.
 - `?lang=` (a language's URL prefix or its code) now sets the language on every public page, and a form post keeps the language of the page it was sent from.
 
 ### Fixed
+- A bad or used admin password-reset link now shows its error on the login page.
 - Storefront no longer duplicates Open Graph tags, Twitter cards or breadcrumb data.
 - Expired listings keep their breadcrumbs and show product offers as out of stock.
 - Listing metadata respects the photo setting and identifies company sellers as organizations.
@@ -42,6 +45,7 @@ Shopclass 7.3 is in development.
 - `osc_head()` prints the `social` and `jsonld` parts; a theme passes its logo with the `image` key. Plugins add listing types on the `seo_listing_types` hook, and a plugin that owns a listing (a course, a job) can claim it with `claims`.
 - The sitemap is built and cached once, in the default language: `sitemap_*` filters run in it, and custom URLs get no alternates.
 - `osc_add_admin_notice()` takes a `level` (`headsup`, `action`, `critical`) and a `title`. Admin themes override the notice panel and band parts; the bell refresh uses the same parts.
+- An admin theme takes over the login screens with five files in `login/` (`frame`, `sign-in`, `forgot`, `new-password`, `two-factor`); with any file missing, Modern's set is used. See [Admin screens](https://mindstellar.com/docs/developers/admin-screens/).
 
 ## Shopclass 7.2.0.beta1
 

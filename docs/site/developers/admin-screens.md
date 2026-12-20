@@ -113,6 +113,66 @@ No core screen calls `osc_admin_field_row()`, `osc_admin_secret()` or `osc_admin
   `mb-*`, `<hr>` or `<br>` between blocks. A block that needs space has the wrong parent.
 - **A long form** ends in one right-aligned Save bar, sticky at the foot of the window.
 
+## Login screens
+
+An admin theme owns the four logged-out screens. Put five files under `login/` in the
+theme folder (`oc-admin/themes/<theme>/login/`):
+
+| File | Screen | Posts action |
+|---|---|---|
+| `frame.php` | wraps all four | none |
+| `sign-in.php` | sign in, `?page=login` | `login_post` |
+| `forgot.php` | ask for a reset mail, `action=recover` | `recover_post` |
+| `new-password.php` | set a password from the mail link, `action=forgot` | `forgot_post` |
+| `two-factor.php` | code or backup code, `action=2fa` | `2fa_post` |
+
+Core uses the site default admin theme (`osc_admin_theme()`) for these screens, signed in or
+not. A per-admin theme choice never changes them. A theme with fewer than all five files
+gives Modern's whole set, with no mixing. An unknown site default theme gives Modern for the
+whole admin.
+
+Each file runs in its own scope and reads one array, `$login`. Values are raw: escape what
+you print with `osc_esc_html()`, or `osc_esc_js()` in scripts.
+
+| Key | Where | Meaning |
+|---|---|---|
+| `screen` | all | `sign-in`, `forgot`, `new-password` or `two-factor` |
+| `form` | frame | path of the form file; the frame does `require $login['form'];` once |
+| `title`, `url`, `image` | all | logo text, link and image, after the `login_admin_title`, `login_admin_url` and `login_admin_image` filters |
+| `screen_title` | all | Log in, Lost your password, Change your password or Two-step sign-in |
+| `theme_url` | all | URL of the theme whose set is used, with a trailing slash, for its own assets |
+| `action` | all | form action |
+| `sign_in_url`, `recover_url` | all | links to the sign-in and reset screens |
+| `site_url`, `site_name` | all | for the "Back to" link |
+| `demo` | sign-in | `true` to prefill `admin` / `admin` |
+| `locales`, `locale` | sign-in | code => name of the admin languages, and the preselected code |
+| `captcha` | sign-in, forgot | `true` to call `osc_show_captcha()` |
+| `admin_id`, `code` | new-password | for the hidden `adminId` and `code` fields |
+
+Keep this in the parts:
+
+- **Frame order:** `admin_login_header` in `<head>`, then `osc_show_flash_message('admin')`,
+  then the form, then `admin_login_footer` before `</body>`. Load
+  `osc_assets_url('osclass/flash-dismiss.js')`, and set `lang` and `dir` from
+  `osc_current_admin_locale()` and `osc_admin_locale_text_direction()`. Plugin flash
+  messages with an `.ico-close` outside `.flashmessage` must still close.
+- **Forms:** `method="post"` to `$login['action']`, hidden `page=login` and `action`, and
+  these field names: `user`, `password`, `locale`, `remember`, `email`, `new_password`,
+  `new_password2`, `adminId`, `code`. The two-factor form takes a one-time or backup code in
+  `two_factor_code`. Do not print a CSRF token: core adds it to every POST form.
+- **Form hooks, in order:** sign in `login_admin_form`, then `admin_login_form`, then the
+  captcha (`osc_show_captcha('admin_login')`); forgot: the captcha
+  (`osc_show_captcha()`), then `admin_forgot_password_form`; new password:
+  `admin_forgot_form`; two-factor: none.
+- **Ids:** sign in `loginform`, `user_login`, `user_pass`, `user_language`, `remember`,
+  `submit`; forgot `recoverform`, `user_email`, `submit`, `nav`; new password
+  `new_password`, `new_password2`, `submit`, `nav`; two-factor `twofactorform`,
+  `two_factor_code`.
+
+Core still owns sign-in, lockout, the two-factor cookie, the reset code check, CSRF, every
+redirect and message, and the hooks `init_admin_login`, `before_admin_html` and
+`after_admin_html` around the frame.
+
 ## Plugin pages
 
 A plugin page that does not open a body stays in plain block flow, as before: nothing about
