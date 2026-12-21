@@ -415,10 +415,6 @@ msgstr ""
 msgid "A new listing has been added"
 msgstr ""
 
-#: oc-includes/osclass/classes/controller/admin/CAdminLogin.php
-msgid "A new password has been sent to your e-mail"
-msgstr ""
-
 #: oc-includes/osclass/classes/controller/admin/CAdminItems.php
 msgid "A new product has been added"
 msgstr ""
@@ -1849,6 +1845,10 @@ msgstr ""
 msgid ""
 "If that email address belongs to an account, we have sent it instructions to "
 "reset the password"
+msgstr ""
+
+#: oc-includes/osclass/classes/controller/admin/CAdminLogin.php
+msgid "If the account exists, we sent it a link to set a new password."
 msgstr ""
 
 #: oc-includes/classes/listing/ListingValidator.php

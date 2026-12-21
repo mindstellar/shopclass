@@ -15,7 +15,7 @@ if (!defined('ABS_PATH')) {
 ?>
 <div class="alert alert-info">
     <?php _e('Please enter your username or e-mail address'); ?>.<br/>
-    <?php _e('You will receive a new password via e-mail'); ?>.
+    <?php _e('You will receive a link to set a new password by e-mail.'); ?>
 </div>
 <form id="recoverform" name="recoverform" action="<?php echo osc_esc_html($login['action']); ?>" method="post">
     <input type="hidden" name="page" value="login"/>

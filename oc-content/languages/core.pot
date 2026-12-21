@@ -20984,7 +20984,7 @@ msgid "You sign in with your password and a code from your authenticator app."
 msgstr ""
 
 #: oc-admin/themes/modern/login/forgot.php
-msgid "You will receive a new password via e-mail"
+msgid "You will receive a link to set a new password by e-mail."
 msgstr ""
 
 #: oc-admin/themes/modern/settings/storage.php

@@ -245,7 +245,7 @@ class CAdminLogin extends AdminBaseModel
             osc_run_hook('hook_email_user_forgot_password', $admin, $password_url);
         }
 
-        osc_add_flash_ok_message(_m('A new password has been sent to your e-mail'), 'admin');
+        osc_add_flash_ok_message(_m('If the account exists, we sent it a link to set a new password.'), 'admin');
         $this->redirectTo(osc_admin_base_url(true) . '?page=login');
 
         return null;

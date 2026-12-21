@@ -353,7 +353,7 @@ check('the forgot screen comes from the site\'s theme', $code === 200 && $fixtur
 [$code, $location, $set] = $call('/oc-admin/index.php', [], ['page' => 'login', 'action' => 'recover_post', 'email' => 'plain@example.test'] + $csrf);
 check('asking for a link goes back to the login', $code === 302 && str_contains($location, 'page=login'), $code . ' ' . $location);
 [, , , $body] = $call($location, $keep([], $set));
-check('...which says the mail was sent', $fixture($body, 'sign-in') && str_contains($body, 'A new password has been sent'));
+check('...which says the mail was sent', $fixture($body, 'sign-in') && str_contains($body, 'we sent it a link to set a new password'));
 $link = (string) @file_get_contents($mailed);
 check('a reset link was mailed', str_contains($link, 'action=forgot') && str_contains($link, 'adminId=' . $plainId), $link);
 
