@@ -291,9 +291,9 @@ Every name core fires, with where it is fired and what it passes.
 
 <!-- generated:hooks -->
 
-Core fires 702 names. Generated from the source; do not edit by hand.
+Core fires 703 names. Generated from the source; do not edit by hand.
 
-### Admin (85)
+### Admin (86)
 
 | Name | Kind | Arguments | Fired at |
 |---|---|---|---|
@@ -309,6 +309,7 @@ Core fires 702 names. Generated from the source; do not edit by hand.
 | `admin_date_format` | filter | `$format, $dateOnly` | `oc-includes/osclass/helpers/hUtils.php` |
 | `admin_edit_completed` | action | `$id, updated` | `oc-includes/osclass/classes/controller/admin/CAdminAdmins.php` |
 | `admin_favicons` | filter | `$favicons` | `oc-admin/themes/modern/functions.php` |
+| `admin_finder_rows` | event | `FinderRowsCollecting` | `oc-includes/classes/admin/finder/event/FinderRowsCollecting.php` |
 | `admin_footer` | action | none | `oc-admin/themes/modern/parts/footer.php` |
 | `admin_forgot_form` | action | none | `oc-admin/themes/modern/login/new-password.php` |
 | `admin_forgot_password_form` | action | none | `oc-admin/themes/modern/login/forgot.php` |

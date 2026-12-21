@@ -13,6 +13,7 @@ declare(strict_types=1);
 
 namespace mindstellar\admin\ajax;
 
+use mindstellar\admin\finder\AdminFinder;
 use mindstellar\admin\SettingsSearch;
 use mindstellar\utility\AjaxResponse;
 use Page;
@@ -20,7 +21,7 @@ use Params;
 use User;
 
 /**
- * Small admin ajax actions: test mails, the backup poll, the user lookup, page order.
+ * Small admin ajax actions: test mails, the backup poll, the user lookup, page order, the search lists.
  */
 final class SystemAjax extends AjaxHandler
 {
@@ -87,7 +88,21 @@ final class SystemAjax extends AjaxHandler
      */
     public function settingsIndex(): void
     {
-        $json = (string)json_encode(array('rows' => SettingsSearch::build()), JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+        self::sendIndex(SettingsSearch::build());
+    }
+
+    /** The rows behind the "Search admin" box: pages, settings, actions and help. Same caching as settingsIndex(). */
+    public function adminIndex(): void
+    {
+        self::sendIndex(AdminFinder::rows());
+    }
+
+    /**
+     * @param array<int,array<int,mixed>> $rows
+     */
+    private static function sendIndex(array $rows): void
+    {
+        $json = (string)json_encode(array('rows' => $rows), JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
         $etag = '"' . md5($json) . '"';
         header('Content-Type: application/json; charset=UTF-8');
         header('X-Content-Type-Options: nosniff');

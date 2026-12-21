@@ -225,6 +225,7 @@ The rule test reads only test files, so it is not in the table.
 | `unit/rules/db-errors-not-swallowed.php` | catches that hide a database error (may only shrink) |
 | `unit/rules/demo-guard-reachable.php` | every controller that calls refuseOnDemo() has it |
 | `unit/rules/escaping-central.php` | htmlspecialchars() and strip_tags() only in Escape and Sanitize |
+| `unit/rules/finder-help-links.php` | every finder help topic points at a docs/site page and a real heading |
 | `unit/rules/front-forms-keep-language.php` | core forms to index.php print the lang field; no home link uses `osc_base_url()` |
 | `unit/rules/hook-contract.php` | hook names and their arguments; no name is both an action and a filter |
 | `unit/rules/image-no-shim-callers.php` | the old ImageProcessing and ImageResizer have no callers |

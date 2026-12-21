@@ -102,6 +102,7 @@ tests/unit/rules/core-no-api-import.php rule
 tests/unit/rules/db-errors-not-swallowed.php rule
 tests/unit/rules/demo-guard-reachable.php rule
 tests/unit/rules/escaping-central.php rule
+tests/unit/rules/finder-help-links.php rule
 tests/unit/rules/front-forms-keep-language.php rule
 tests/unit/rules/hook-contract.php rule
 tests/unit/rules/image-no-shim-callers.php rule

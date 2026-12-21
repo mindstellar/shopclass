@@ -1880,6 +1880,7 @@ msgid "AM"
 msgstr ""
 
 #: oc-admin/themes/modern/settings/api.php
+#: oc-includes/classes/admin/finder/FinderCatalogue.php
 #: oc-includes/classes/admin/form/ApiSettingsScreen.php
 #: oc-includes/osclass/classes/AdminMenu.php
 msgid "API"
@@ -2100,6 +2101,10 @@ msgid ""
 "listings."
 msgstr ""
 
+#: oc-includes/classes/admin/finder/FinderCatalogue.php
+msgid "Add a language"
+msgstr ""
+
 #: oc-admin/themes/modern/admins/two_factor.php
 msgid ""
 "Add a second step to sign-in: a 6-digit code from an authenticator app on "
@@ -2136,6 +2141,10 @@ msgstr ""
 
 #: oc-admin/themes/modern/appearance/customise.php
 msgid "Add block"
+msgstr ""
+
+#: oc-includes/classes/admin/finder/FinderCatalogue.php
+msgid "Add blocked words"
 msgstr ""
 
 #: oc-includes/classes/core/install/FinishLater.php
@@ -2471,6 +2480,10 @@ msgstr ""
 msgid ""
 "Admin keys act as you, with the scopes you give them. Public keys only read "
 "public data and are safe to put in an app or a web page."
+msgstr ""
+
+#: oc-includes/classes/admin/finder/FinderCatalogue.php
+msgid "Admin notices"
 msgstr ""
 
 #: oc-admin/themes/modern/tools/system-info/security.php
@@ -3487,6 +3500,10 @@ msgstr ""
 msgid "Backups"
 msgstr ""
 
+#: oc-includes/classes/admin/finder/FinderCatalogue.php
+msgid "Backups and maintenance"
+msgstr ""
+
 #: oc-includes/classes/admin/form/StorageSettingsScreen.php
 msgid "Backups bucket"
 msgstr ""
@@ -3606,6 +3623,10 @@ msgstr ""
 
 #: oc-includes/osclass/installer/gui/install.php
 msgid "Before we begin, let's make sure your server has everything it needs."
+msgstr ""
+
+#: oc-includes/classes/admin/finder/FinderCatalogue.php
+msgid "Behind a proxy or Cloudflare"
 msgstr ""
 
 #: oc-includes/osclass/installer/data/sample-classifieds.php
@@ -3947,6 +3968,7 @@ msgid "CSS class"
 msgstr ""
 
 #: oc-includes/classes/admin/SystemChecks.php
+#: oc-includes/classes/admin/finder/FinderCatalogue.php
 msgid "Cache"
 msgstr ""
 
@@ -4148,6 +4170,7 @@ msgid "Catalog release %s"
 msgstr ""
 
 #: oc-admin/themes/modern/categories/index.php
+#: oc-includes/classes/admin/finder/FinderCatalogue.php
 #: oc-includes/osclass/classes/AdminMenu.php
 msgid "Categories"
 msgstr ""
@@ -4901,6 +4924,10 @@ msgstr ""
 msgid "Condition"
 msgstr ""
 
+#: oc-includes/classes/admin/finder/FinderCatalogue.php
+msgid "Configure"
+msgstr ""
+
 #: oc-admin/themes/modern/settings/storage.php
 msgid ""
 "Configure S3-compatible object storage for listing images. When enabled, "
@@ -5405,6 +5432,7 @@ msgid "Critical"
 msgstr ""
 
 #: oc-includes/classes/admin/SystemChecks.php
+#: oc-includes/classes/admin/finder/FinderCatalogue.php
 msgid "Cron"
 msgstr ""
 
@@ -5426,6 +5454,10 @@ msgstr ""
 #: oc-includes/classes/admin/form/MainSettingsScreen.php
 #: oc-includes/osclass/classes/AdminMenu.php
 msgid "Currencies"
+msgstr ""
+
+#: oc-includes/classes/admin/finder/FinderCatalogue.php
+msgid "Currencies and paid listings"
 msgstr ""
 
 #: oc-admin/themes/modern/billing/package.php
@@ -6141,6 +6173,10 @@ msgstr ""
 msgid "Delivery: %s"
 msgstr ""
 
+#: oc-includes/classes/admin/finder/FinderCatalogue.php
+msgid "Deploy"
+msgstr ""
+
 #: oc-admin/themes/modern/languages/frm.php
 #: oc-admin/themes/modern/languages/index.php
 #: oc-admin/themes/modern/settings/api.php
@@ -6804,6 +6840,10 @@ msgstr ""
 #: oc-includes/osclass/classes/form/SendFriendForm.php
 #: oc-includes/osclass/classes/form/UserForm.php
 msgid "Email: this field is required"
+msgstr ""
+
+#: oc-includes/classes/admin/finder/FinderCatalogue.php
+msgid "Emails and alerts"
 msgstr ""
 
 #: oc-includes/classes/admin/form/ItemSettingsScreen.php
@@ -7649,6 +7689,10 @@ msgstr ""
 msgid "Forms"
 msgstr ""
 
+#: oc-includes/classes/admin/finder/FinderCatalogue.php
+msgid "Forms and custom fields"
+msgstr ""
+
 #: oc-includes/classes/admin/form/ItemSettingsScreen.php
 msgid "Forms → Manage forms"
 msgstr ""
@@ -7861,6 +7905,10 @@ msgstr ""
 msgid "Getting content length is not supported."
 msgstr ""
 
+#: oc-includes/classes/admin/finder/FinderCatalogue.php
+msgid "Getting started"
+msgstr ""
+
 #: oc-includes/classes/admin/LogView.php
 msgid "Ghost buster"
 msgstr ""
@@ -8033,6 +8081,7 @@ msgid "Held messages and reported conversations"
 msgstr ""
 
 #: oc-admin/themes/modern/parts/ui.php
+#: oc-includes/classes/admin/finder/AdminFinder.php
 msgid "Help"
 msgstr ""
 
@@ -8640,6 +8689,10 @@ msgstr ""
 msgid "Install and turn on these plugins first: %s."
 msgstr ""
 
+#: oc-includes/classes/admin/finder/FinderCatalogue.php
+msgid "Install and update"
+msgstr ""
+
 #: oc-includes/classes/market/Installer.php
 msgid "Install failed: %s"
 msgstr ""
@@ -8681,6 +8734,10 @@ msgstr ""
 
 #: oc-admin/themes/modern/appearance/dependencies.php
 msgid "Installed: %s"
+msgstr ""
+
+#: oc-includes/classes/admin/finder/FinderCatalogue.php
+msgid "Installing"
 msgstr ""
 
 #: oc-admin/themes/modern/appearance/dependencies.php
@@ -9200,6 +9257,7 @@ msgstr ""
 
 #: oc-admin/themes/modern/languages/index.php
 #: oc-includes/classes/admin/UpdateNotices.php
+#: oc-includes/classes/admin/finder/FinderCatalogue.php
 #: oc-includes/osclass/classes/AdminMenu.php
 msgid "Languages"
 msgstr ""
@@ -9790,6 +9848,10 @@ msgstr ""
 msgid "Listings already posted no longer have end dates."
 msgstr ""
 
+#: oc-includes/classes/admin/finder/FinderCatalogue.php
+msgid "Listings and moderation"
+msgstr ""
+
 #: oc-includes/classes/admin/ajax/CategoryAjax.php
 msgid "Listings are getting new end dates in the background."
 msgstr ""
@@ -10092,6 +10154,7 @@ msgstr ""
 msgid "Mail from"
 msgstr ""
 
+#: oc-includes/classes/admin/finder/FinderCatalogue.php
 #: oc-includes/osclass/classes/AdminMenu.php
 msgid "Mail server"
 msgstr ""
@@ -10116,6 +10179,7 @@ msgid "Maintenance &raquo; %s"
 msgstr ""
 
 #: oc-includes/classes/admin/SystemChecks.php
+#: oc-includes/classes/admin/finder/FinderCatalogue.php
 #: oc-includes/osclass/classes/AdminMenu.php
 msgid "Maintenance mode"
 msgstr ""
@@ -10144,6 +10208,7 @@ msgstr ""
 
 #: oc-admin/themes/modern/tools/backup.php
 #: oc-includes/classes/admin/SystemChecks.php
+#: oc-includes/classes/admin/finder/FinderCatalogue.php
 #: oc-includes/classes/backup/BackupJobs.php
 msgid "Make a backup"
 msgstr ""
@@ -10469,6 +10534,10 @@ msgstr ""
 #: oc-admin/themes/modern/settings/media.php
 #: oc-includes/classes/admin/form/MediaSettingsScreen.php
 msgid "Media Settings"
+msgstr ""
+
+#: oc-includes/classes/admin/finder/FinderCatalogue.php
+msgid "Media and storage"
 msgstr ""
 
 #: oc-admin/themes/modern/media/index.php
@@ -11120,12 +11189,20 @@ msgstr ""
 msgid "New admin account"
 msgstr ""
 
+#: oc-includes/classes/admin/finder/FinderCatalogue.php
+msgid "New administrator"
+msgstr ""
+
 #: oc-admin/themes/modern/stats/items.php
 msgid "New alerts"
 msgstr ""
 
 #: oc-admin/themes/modern/admins/two_factor.php
 msgid "New backup codes"
+msgstr ""
+
+#: oc-includes/classes/admin/finder/FinderCatalogue.php
+msgid "New ban rule"
 msgstr ""
 
 #: oc-includes/classes/admin/review/ReviewMail.php
@@ -11148,6 +11225,10 @@ msgstr ""
 msgid "New conversations"
 msgstr ""
 
+#: oc-includes/classes/admin/finder/FinderCatalogue.php
+msgid "New currency"
+msgstr ""
+
 #: oc-admin/themes/modern/items/frm.php
 msgid "New expiry"
 msgstr ""
@@ -11168,6 +11249,7 @@ msgid "New key"
 msgstr ""
 
 #: oc-admin/themes/modern/stats/items.php
+#: oc-includes/classes/admin/finder/FinderCatalogue.php
 #: oc-includes/classes/admin/review/ReviewMail.php
 msgid "New listing"
 msgstr ""
@@ -11206,6 +11288,14 @@ msgstr ""
 msgid "New order {ORDER_NUMBER} on {WEB_TITLE}"
 msgstr ""
 
+#: oc-includes/classes/admin/finder/FinderCatalogue.php
+msgid "New package"
+msgstr ""
+
+#: oc-includes/classes/admin/finder/FinderCatalogue.php
+msgid "New page"
+msgstr ""
+
 #: oc-admin/themes/modern/login/new-password.php
 #: oc-admin/themes/modern/users/frm.php
 #: oc-includes/classes/admin/form/AdminAccountForm.php
@@ -11218,6 +11308,7 @@ msgid ""
 "yourself."
 msgstr ""
 
+#: oc-includes/classes/admin/finder/FinderCatalogue.php
 #: oc-includes/classes/admin/review/ReviewMail.php
 msgid "New product"
 msgstr ""
@@ -11246,6 +11337,7 @@ msgid ""
 "yourself."
 msgstr ""
 
+#: oc-includes/classes/admin/finder/FinderCatalogue.php
 #: oc-includes/classes/admin/review/ReviewMail.php
 msgid "New user"
 msgstr ""
@@ -12912,6 +13004,7 @@ msgstr ""
 
 #: oc-admin/themes/modern/pages/frm.php
 #: oc-admin/themes/modern/pages/index.php
+#: oc-includes/classes/admin/finder/FinderCatalogue.php
 #: oc-includes/osclass/classes/AdminMenu.php
 #: oc-includes/osclass/classes/controller/admin/CAdminMedia.php
 msgid "Pages"
@@ -13148,6 +13241,10 @@ msgstr ""
 #: oc-includes/classes/admin/form/PermalinkSettingsScreen.php
 #: oc-includes/osclass/classes/AdminMenu.php
 msgid "Permalinks"
+msgstr ""
+
+#: oc-includes/classes/admin/finder/FinderCatalogue.php
+msgid "Permalinks and SEO"
 msgstr ""
 
 #: oc-includes/classes/admin/form/ApiSettingsScreen.php
@@ -13405,6 +13502,7 @@ msgstr ""
 #: oc-admin/themes/modern/plugins/view.php
 #: oc-includes/classes/admin/SystemChecks.php
 #: oc-includes/classes/admin/UpdateNotices.php
+#: oc-includes/classes/admin/finder/FinderCatalogue.php
 #: oc-includes/osclass/classes/AdminMenu.php
 msgid "Plugins"
 msgstr ""
@@ -13584,6 +13682,10 @@ msgstr ""
 
 #: oc-admin/themes/modern/billing/order.php
 msgid "Printed on the credit note."
+msgstr ""
+
+#: oc-includes/classes/admin/finder/FinderCatalogue.php
+msgid "Privacy and data"
 msgstr ""
 
 #: oc-includes/classes/admin/form/ApiSettingsScreen.php
@@ -15415,6 +15517,7 @@ msgid "Sections"
 msgstr ""
 
 #: oc-includes/classes/admin/SystemChecks.php
+#: oc-includes/classes/admin/finder/FinderCatalogue.php
 #: oc-includes/osclass/classes/AdminMenu.php
 #: oc-includes/osclass/helpers/hSettings.php
 msgid "Security"
@@ -15653,6 +15756,10 @@ msgstr ""
 
 #: oc-includes/classes/admin/form/BillingSettingsScreen.php
 msgid "Selling on this site"
+msgstr ""
+
+#: oc-includes/classes/admin/finder/FinderCatalogue.php
+msgid "Selling products"
 msgstr ""
 
 #: oc-includes/osclass/functions.php
@@ -16679,6 +16786,10 @@ msgstr ""
 msgid "Spam"
 msgstr ""
 
+#: oc-includes/classes/admin/finder/FinderCatalogue.php
+msgid "Spam and abuse"
+msgstr ""
+
 #: oc-includes/classes/admin/LogView.php
 msgid "Spam and bans"
 msgstr ""
@@ -17483,6 +17594,10 @@ msgstr ""
 #: oc-includes/classes/backup/BackupJobs.php
 #: oc-includes/classes/backup/BackupService.php
 msgid "The backup was kept on the server instead."
+msgstr ""
+
+#: oc-includes/classes/admin/finder/FinderCatalogue.php
+msgid "The backups folder"
 msgstr ""
 
 #: oc-includes/classes/content/widgets/Customiser.php
@@ -18298,6 +18413,10 @@ msgstr ""
 #: oc-admin/themes/modern/appearance/index.php
 #: oc-includes/classes/admin/SystemChecks.php
 msgid "Themes"
+msgstr ""
+
+#: oc-includes/classes/admin/finder/FinderCatalogue.php
+msgid "Themes and widgets"
 msgstr ""
 
 #: oc-admin/themes/modern/appearance/menus.php
@@ -19682,6 +19801,10 @@ msgstr ""
 msgid "Updates"
 msgstr ""
 
+#: oc-includes/classes/admin/finder/FinderCatalogue.php
+msgid "Updating Shopclass"
+msgstr ""
+
 #: oc-admin/themes/modern/upgrade/index.php
 msgid "Updating your database"
 msgstr ""
@@ -19733,6 +19856,14 @@ msgstr ""
 
 #: oc-includes/classes/backup/BackupJobs.php
 msgid "Upload a backup to the bucket"
+msgstr ""
+
+#: oc-includes/classes/admin/finder/FinderCatalogue.php
+msgid "Upload a plugin"
+msgstr ""
+
+#: oc-includes/classes/admin/finder/FinderCatalogue.php
+msgid "Upload a theme"
 msgstr ""
 
 #: oc-admin/themes/modern/languages/index.php
@@ -20146,6 +20277,10 @@ msgstr ""
 
 #: oc-includes/classes/admin/form/MediaSettingsScreen.php
 msgid "Uses more disk space. Camera metadata is dropped."
+msgstr ""
+
+#: oc-includes/classes/admin/finder/FinderCatalogue.php
+msgid "Using Shopclass"
 msgstr ""
 
 #: oc-includes/osclass/installer/gui/install-database.php
@@ -21323,11 +21458,43 @@ msgstr ""
 msgid "a removed listing"
 msgstr ""
 
+#: oc-includes/classes/admin/finder/FinderCatalogue.php
+msgid "add create admin moderator"
+msgstr ""
+
+#: oc-includes/classes/admin/finder/FinderCatalogue.php
+msgid "add create block ip email"
+msgstr ""
+
+#: oc-includes/classes/admin/finder/FinderCatalogue.php
+msgid "add create credits"
+msgstr ""
+
+#: oc-includes/classes/admin/finder/FinderCatalogue.php
+msgid "add create member account"
+msgstr ""
+
+#: oc-includes/classes/admin/finder/FinderCatalogue.php
+msgid "add create money"
+msgstr ""
+
+#: oc-includes/classes/admin/finder/FinderCatalogue.php
+msgid "add create post sell"
+msgstr ""
+
+#: oc-includes/classes/admin/finder/FinderCatalogue.php
+msgid "add create static"
+msgstr ""
+
 #: oc-admin/themes/modern/categories/index.php
 msgid "after %d day"
 msgid_plural "after %d days"
 msgstr[0] ""
 msgstr[1] ""
+
+#: oc-includes/classes/admin/finder/FinderCatalogue.php
+msgid "alerts bell"
+msgstr ""
 
 #: oc-includes/classes/admin/SystemChecks.php
 msgid "all %d required are installed"
@@ -21361,6 +21528,14 @@ msgstr[1] ""
 
 #: oc-includes/classes/admin/SystemChecks.php
 msgid "any address"
+msgstr ""
+
+#: oc-includes/classes/admin/finder/FinderCatalogue.php
+msgid "appearance customise"
+msgstr ""
+
+#: oc-includes/classes/admin/finder/FinderCatalogue.php
+msgid "approve reports comments users ban"
 msgstr ""
 
 #: oc-includes/classes/admin/SystemChecks.php
@@ -21401,6 +21576,10 @@ msgstr ""
 msgid "cURL extension for PHP"
 msgstr ""
 
+#: oc-includes/classes/admin/finder/FinderCatalogue.php
+msgid "captcha block bots"
+msgstr ""
+
 #: oc-includes/osclass/classes/EmailVariables.php
 msgid "change user password url"
 msgstr ""
@@ -21417,6 +21596,10 @@ msgstr ""
 
 #: oc-includes/classes/core/site/SiteMode.php
 msgid "classifieds sites"
+msgstr ""
+
+#: oc-includes/classes/admin/finder/FinderCatalogue.php
+msgid "client ip"
 msgstr ""
 
 #: oc-includes/classes/admin/form/CommentSettingsScreen.php
@@ -21491,12 +21674,20 @@ msgstr ""
 msgid "expired"
 msgstr ""
 
+#: oc-includes/classes/admin/finder/FinderCatalogue.php
+msgid "export database files"
+msgstr ""
+
 #: oc-admin/themes/modern/appearance/index.php
 msgid "extends %s"
 msgstr ""
 
 #: oc-includes/classes/admin/SystemChecks.php
 msgid "fit their columns"
+msgstr ""
+
+#: oc-includes/classes/admin/finder/FinderCatalogue.php
+msgid "friendly urls sitemap"
 msgstr ""
 
 #: oc-includes/osclass/classes/form/FieldForm.php
@@ -21510,6 +21701,14 @@ msgstr ""
 #: oc-admin/themes/modern/items/frm.php
 msgctxt "unit: grams"
 msgid "g"
+msgstr ""
+
+#: oc-includes/classes/admin/finder/FinderCatalogue.php
+msgid "gdpr export delete"
+msgstr ""
+
+#: oc-includes/classes/admin/finder/FinderCatalogue.php
+msgid "hardening https"
 msgstr ""
 
 #: oc-admin/themes/modern/pages/frm.php
@@ -21529,6 +21728,10 @@ msgstr ""
 msgid "images per product"
 msgstr ""
 
+#: oc-includes/classes/admin/finder/FinderCatalogue.php
+msgid "images photos s3 bucket"
+msgstr ""
+
 #: oc-admin/themes/modern/fields/iframe.php
 msgid "in %d form"
 msgid_plural "in %d forms"
@@ -21546,6 +21749,14 @@ msgstr ""
 
 #: oc-includes/classes/admin/SystemChecks.php
 msgid "in use"
+msgstr ""
+
+#: oc-includes/classes/admin/finder/FinderCatalogue.php
+msgid "install add zip"
+msgstr ""
+
+#: oc-includes/classes/admin/finder/FinderCatalogue.php
+msgid "install upload translation zip"
 msgstr ""
 
 #: oc-includes/classes/admin/SystemChecks.php
@@ -21630,6 +21841,10 @@ msgstr ""
 
 #: oc-includes/classes/admin/SystemChecks.php
 msgid "moderator"
+msgstr ""
+
+#: oc-includes/classes/admin/finder/FinderCatalogue.php
+msgid "money payment"
 msgstr ""
 
 #: oc-admin/themes/modern/appearance/menus.php
@@ -21752,6 +21967,10 @@ msgstr ""
 msgid "off, command line only"
 msgstr ""
 
+#: oc-includes/classes/admin/finder/FinderCatalogue.php
+msgid "offline closed banner"
+msgstr ""
+
 #: oc-includes/classes/admin/SystemChecks.php
 msgid "on"
 msgstr ""
@@ -21796,6 +22015,10 @@ msgstr ""
 
 #: oc-includes/classes/admin/SystemChecks.php
 msgid "on, site closed"
+msgstr ""
+
+#: oc-includes/classes/admin/finder/FinderCatalogue.php
+msgid "orders checkout cart store"
 msgstr ""
 
 #: oc-admin/themes/modern/items/frm.php
@@ -21890,6 +22113,10 @@ msgstr ""
 msgid "read-only"
 msgstr ""
 
+#: oc-includes/classes/admin/finder/FinderCatalogue.php
+msgid "redis valkey speed"
+msgstr ""
+
 #: oc-includes/classes/admin/form/KeywordBlockSettingsScreen.php
 msgid "reporters"
 msgstr ""
@@ -21900,6 +22127,18 @@ msgstr ""
 
 #: oc-admin/themes/modern/fields/ui.php
 msgid "required"
+msgstr ""
+
+#: oc-includes/classes/admin/finder/FinderCatalogue.php
+msgid "requirements setup"
+msgstr ""
+
+#: oc-includes/classes/admin/finder/FinderCatalogue.php
+msgid "rest keys"
+msgstr ""
+
+#: oc-includes/classes/admin/finder/FinderCatalogue.php
+msgid "restore offline"
 msgstr ""
 
 #: oc-admin/themes/modern/settings/sitemap.php
@@ -21929,6 +22168,10 @@ msgstr ""
 msgid "saved on the server"
 msgstr ""
 
+#: oc-includes/classes/admin/finder/FinderCatalogue.php
+msgid "scheduled jobs"
+msgstr ""
+
 #: oc-includes/classes/admin/form/ApiSettingsScreen.php
 #: oc-includes/classes/admin/form/StorageSettingsScreen.php
 msgid "seconds"
@@ -21954,12 +22197,32 @@ msgstr ""
 msgid "settings images"
 msgstr ""
 
+#: oc-includes/classes/admin/finder/FinderCatalogue.php
+msgid "setup first steps begin"
+msgstr ""
+
 #: oc-includes/classes/core/site/SiteMode.php
 msgid "shop sites"
 msgstr ""
 
+#: oc-includes/classes/admin/finder/FinderCatalogue.php
+msgid "smtp email"
+msgstr ""
+
+#: oc-includes/classes/admin/finder/FinderCatalogue.php
+msgid "spam keyword filter"
+msgstr ""
+
+#: oc-includes/classes/admin/finder/FinderCatalogue.php
+msgid "static about terms"
+msgstr ""
+
 #: oc-includes/classes/admin/SystemChecks.php
 msgid "strict"
+msgstr ""
+
+#: oc-includes/classes/admin/finder/FinderCatalogue.php
+msgid "templates notifications"
 msgstr ""
 
 #: oc-includes/classes/admin/SystemChecks.php
@@ -21993,6 +22256,10 @@ msgstr ""
 msgid "to download"
 msgstr ""
 
+#: oc-includes/classes/admin/finder/FinderCatalogue.php
+msgid "translation locale"
+msgstr ""
+
 #: oc-includes/classes/admin/SystemChecks.php
 msgid "two-step sign-in"
 msgstr ""
@@ -22013,6 +22280,10 @@ msgstr ""
 
 #: oc-includes/classes/core/mail/CoreEmails.php
 msgid "unsubscribe alert"
+msgstr ""
+
+#: oc-includes/classes/admin/finder/FinderCatalogue.php
+msgid "upgrade version"
 msgstr ""
 
 #: oc-admin/themes/modern/media/index.php

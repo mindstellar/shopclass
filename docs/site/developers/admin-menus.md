@@ -78,6 +78,57 @@ osc_add_admin_submenu_page(
 );
 ```
 
+## Search admin
+
+The admin finder (opened with `/` in themes that offer it) searches one list with five kinds of row.
+
+| Type | Holds | Comes from |
+|---|---|---|
+| 0 | Pages | The admin menu, so your own entries show with no extra code |
+| 1, 2 | Settings sections and fields | Declared settings pages |
+| 3 | Actions that open a form or a confirm screen, such as "New page" | A core list and `admin_finder_rows` |
+| 4 | Help links | A core list of docs topics and `admin_finder_rows` |
+
+An admin never sees a row for a screen they cannot open. A moderator gets only entries marked `moderator` whose `page` is one a moderator may open. A URL outside the admin base is dropped. The finder is off for moderators for now.
+
+Keep your menu links stable. A count, token or time in a link changes the list's cache key on every visit.
+
+### For theme authors
+
+`mindstellar\admin\finder\AdminFinder::url()` gives the address of the list, or `null` when this admin may not use the finder. The reply is `{"rows": [...]}`, each row `[type, label, path, url, aliases, priority]` with the types above. A `priority` of `null` means the row is not suggested when the box is empty. Every value is plain text, so set it with `textContent`, never `innerHTML`.
+
+### Add your own actions and help
+
+Use the `admin_finder_rows` hook. It runs once when the list is built and gets an object with two methods.
+
+```php
+use mindstellar\admin\finder\event\FinderRowsCollecting;
+
+osc_add_filter('admin_finder_rows', function ($event) {
+    if ($event instanceof FinderRowsCollecting) {
+        $event->addAction(
+            __('New record', 'myplugin'),
+            osc_route_admin_url('myplugin-records-edit'),
+            path: __('My plugin', 'myplugin'),
+            aliases: 'add create',
+            priority: 1
+        );
+        $event->addHelp(__('My plugin guide', 'myplugin'), 'https://example.com/docs/guide/', aliases: 'manual');
+    }
+    return $event;
+});
+```
+
+Pass the label and URL first, and the rest by name. Only those names are kept stable.
+
+- `addAction($label, $url, path:, aliases:, priority:, moderator:)`: the URL must be on the admin base and must open a form or a confirm screen. A link that changes data when opened is not an action. Pass `moderator: true` only for a screen a moderator may open.
+- `addHelp($label, $url, aliases:, priority:, path:)`: the URL must start with `https://`. The path shows after "Help ›".
+- `priority` suggests the row when the box is empty, lower first. Core renumbers suggested rows 1, 2, 3 within each group, and core rows win a tie.
+
+A row with an empty label, a bad URL or a priority below 1 is refused and logged. Tags are stripped from labels.
+
+The browser keeps the list for up to a day. It fetches it again when the menu, the active plugins or a plugin's main file change. So add the same rows every time; do not make them depend on your plugin's settings or data.
+
 ## Removing entries
 
 ```php

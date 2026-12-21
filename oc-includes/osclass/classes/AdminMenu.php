@@ -42,6 +42,9 @@ class AdminMenu
 
     private const BAND_STARTS = array('items', 'appearance', 'settings');
 
+    /** Query keys a menu link carries only while something waits, such as the Orders "to ship" filter. */
+    private const VOLATILE_QUERY = array('toShip');
+
     /** The Settings › Security tab each of its saves belongs to, for a refused save drawn from a POST. */
     private const SECURITY_POSTS = array(
         'login_throttle_post'      => '&action=spamNbots&tab=signin',
@@ -991,6 +994,82 @@ class AdminMenu
         }
 
         return $out;
+    }
+
+    /**
+     * Every section and entry the sidebar shows this admin, no dividers, in menu order. A
+     * plugin's entry has the path Plugins › plugin name; titles are plain text and links drop
+     * what changes with counts, such as the Orders "to ship" filter.
+     *
+     * @return array<int,array{0:string,1:string,2:string[],3:string,4:string}> [id, title, path, url, capability]
+     */
+    public function finderEntries(bool $isModerator = false): array
+    {
+        $this->activeNames ??= self::activePluginNames($this->aOwner);
+        $plugins = self::plainTitle($this->aMenu['plugins'][0] ?? __('Plugins'));
+        $out     = array();
+        foreach ($this->aMenu as $menuId => $section) {
+            if (!self::isSection($section)) {
+                continue;
+            }
+            $menuId  = (string) $menuId;
+            $title   = self::plainTitle($section[0]);
+            $cap     = (string) ($section[3] ?? '');
+            $visible = !$isModerator || $cap === 'moderator';
+            if ($visible) {
+                $out[] = array($menuId, $title, array(), self::stableUrl((string) $section[1]), $cap);
+            }
+            foreach ($section['sub'] ?? array() as $key => $entry) {
+                if (!is_array($entry) || !isset($entry[1]) || strpos((string) $entry[1], 'divider_') === 0) {
+                    continue;
+                }
+                $entryCap = (string) ($entry[4] ?? $entry[3] ?? '');
+                if ($isModerator && $entryCap !== 'moderator') {
+                    continue;
+                }
+                $slug = $menuId === 'plugins' ? ($this->aOwner['plugins'][$key] ?? null) : $this->movedTo($menuId, (string) $key);
+                if ($slug !== null && !isset($this->activeNames[$slug])) {
+                    $slug = null;
+                }
+                if ($slug === null && !$visible) {
+                    continue;
+                }
+                $label = $slug !== null && strpos((string) $key, 'settings-page-') === 0 ? __('Settings') : self::plainTitle($entry[0]);
+                $path  = $slug === null ? array($title) : array($plugins, self::plainTitle($this->activeNames[$slug]));
+                $out[] = array((string) ($entry[2] ?? $key), $label, $path, self::stableUrl((string) $entry[1]), $entryCap);
+            }
+        }
+
+        return $out;
+    }
+
+    /** A menu title as plain text. Tags are stripped again after decoding, so an encoded tag cannot become markup. */
+    private static function plainTitle($title): string
+    {
+        $text = html_entity_decode(\mindstellar\utility\Sanitize::stripTags((string) $title), ENT_QUOTES | ENT_HTML5, 'UTF-8');
+
+        return trim(\mindstellar\utility\Sanitize::stripTags($text));
+    }
+
+    /** A menu link without its VOLATILE_QUERY keys, so it stays the same between visits. */
+    private static function stableUrl(string $url): string
+    {
+        $hash = '';
+        $at   = strpos($url, '#');
+        if ($at !== false) {
+            $hash = substr($url, $at);
+            $url  = substr($url, 0, $at);
+        }
+        $parts = explode('?', $url, 2);
+        if (!isset($parts[1])) {
+            return $url . $hash;
+        }
+        $keep = array_filter(
+            explode('&', $parts[1]),
+            static fn (string $pair): bool => !in_array(explode('=', $pair, 2)[0], self::VOLATILE_QUERY, true)
+        );
+
+        return $parts[0] . ($keep === array() ? '' : '?' . implode('&', $keep)) . $hash;
     }
 
     /**

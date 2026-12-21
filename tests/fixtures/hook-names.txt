@@ -11,6 +11,7 @@ action admin_comments_table
 action admin_contact_form
 action admin_content_footer
 action admin_edit_completed
+action admin_finder_rows
 action admin_footer
 action admin_forgot_form
 action admin_forgot_password_form

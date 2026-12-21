@@ -12,6 +12,7 @@ declare(strict_types=1);
 
 namespace mindstellar\boot;
 
+use mindstellar\admin\finder\event\FinderRowsCollecting;
 use mindstellar\admin\review\event\ReviewKindsCollecting;
 use mindstellar\admin\review\ReviewMail;
 use mindstellar\admin\review\ReviewQueue;
@@ -242,6 +243,7 @@ final class CoreServices
         'register_user_roles' => RolesCollecting::class,
         'seo_listing_types' => ListingTypesCollecting::class,
         'admin_review_kinds' => ReviewKindsCollecting::class,
+        'admin_finder_rows' => FinderRowsCollecting::class,
     ];
 
     private function __construct()
