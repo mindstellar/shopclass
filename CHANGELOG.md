@@ -14,6 +14,7 @@ Shopclass 7.3 is in development.
 - **Login screens from the admin theme**: an admin theme can style sign in, forgot password, new password and two-step sign-in; Modern keeps today's screens.
 - **Admin finder data**: admin themes can offer one search over pages, settings, actions and help; each admin sees only what they may open.
 - **Admin themes draw settings forms**: a theme can restyle settings pages through parts under `form/`, falling back to Modern file by file.
+- **Docs links in page help**: the help on admin pages links to the matching docs page, and the Dashboard has help text.
 
 ### Breaking
 - Themes that declare `head` support and print their own Open Graph or JSON-LD should switch the parts off with `osc_add_theme_support('head', ['social' => false, 'jsonld' => false])`.
@@ -50,6 +51,7 @@ Shopclass 7.3 is in development.
 - An admin theme takes over the login screens with five files in `login/` (`frame`, `sign-in`, `forgot`, `new-password`, `two-factor`); with any file missing, Modern's set is used. See [Admin screens](https://mindstellar.com/docs/developers/admin-screens/).
 - Plugins add finder actions and help topics on the `admin_finder_rows` hook. See [Admin menus](https://mindstellar.com/docs/developers/admin-menus/).
 - Settings forms render from admin theme parts (`form/page.php`, `form/section.php`, `form/field/<kind>.php` and others); a theme overrides only the files it needs. See [Admin screens](https://mindstellar.com/docs/developers/admin-screens/).
+- `osc_admin_page()` takes `docs` (a docs page path) and `help_title` for the help box.
 
 ## Shopclass 7.2.0.beta1
 

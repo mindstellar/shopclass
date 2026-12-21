@@ -770,7 +770,7 @@ msgstr ""
 #: oc-admin/themes/modern/settings/locations.php
 msgid ""
 "Add, edit or delete the countries, regions and cities installed on your "
-"Shopclass. "
+"ShopClass. "
 msgstr ""
 
 #: oc-admin/themes/modern/languages/index.php
@@ -1811,7 +1811,7 @@ msgid "Change"
 msgstr ""
 
 #: oc-admin/themes/modern/settings/advanced.php
-msgid "Change advanced configuration of your Shopclass. "
+msgid "Change advanced configuration of your ShopClass. "
 msgstr ""
 
 #: oc-includes/osclass/classes/Breadcrumb.php
@@ -1832,7 +1832,7 @@ msgstr ""
 
 #: oc-admin/themes/modern/settings/index.php
 msgid ""
-"Change the basic configuration of your Shopclass. From here, you can modify "
+"Change the basic configuration of your ShopClass. From here, you can modify "
 "variables such as the site’s name, "
 msgstr ""
 

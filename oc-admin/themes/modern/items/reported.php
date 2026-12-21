@@ -17,6 +17,7 @@ osc_admin_page(array(
     'section' => osc_mode_text(__('Listings'), __('Products')),
     'heading' => osc_mode_text(__('Reported listings'), __('Reported products')),
     'title'   => osc_mode_text(__('Reported listings'), __('Reported products')),
+    'docs'    => 'use/listings-and-moderation/#reported-listings',
     'help'    => __('From here, you can edit or delete the listings reported by users (spam, misclassified, duplicate, expired, offensive). You can also delete the report if you consider it mistaken.'),
 ));
 

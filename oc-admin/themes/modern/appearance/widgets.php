@@ -22,6 +22,7 @@ osc_admin_page(array(
     'section' => __('Appearance'),
     'heading' => __('Manage Widgets'),
     'title'   => __('Appearance'),
+    'docs'    => 'use/themes-and-widgets/#widgets',
     'help'    => __("Modify your site's header or footer here."),
 ));
 

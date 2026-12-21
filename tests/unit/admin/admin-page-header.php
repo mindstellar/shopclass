@@ -83,6 +83,30 @@ check('the path is a breadcrumb nav with an ordered list', str_contains($crumb, 
 check('...the section links to its main screen', str_contains($crumb, '<li class="admin-breadcrumb-section"><a href="http://localhost/oc-admin/index.php?page=pages">Pages</a></li>'), $crumb);
 check('...and the page is plain text marked current', str_contains($crumb, '<li class="admin-breadcrumb-page" aria-current="page">Manage pages</li>'), $crumb);
 
+harness_section('the help box');
+$helpBox = static function (array $opts): string {
+    foreach (Plugins::callbacks('help_box') as $callback) {
+        osc_remove_hook('help_box', $callback);
+    }
+    osc_admin_page($opts);
+
+    return render(static fn () => osc_run_hook('help_box'));
+};
+pin('help alone is one paragraph', '<p>Help text</p>', $helpBox(array('help' => 'Help text')));
+pin(
+    'a heading goes first and the docs link last, both escaped',
+    '<h2>A &lt;b&gt; title</h2><p>Help text</p><p><a href="https://mindstellar.com/docs/use/pages/&quot;x" target="_blank" rel="noopener">Read the docs</a></p>',
+    $helpBox(array('help' => 'Help text', 'help_title' => 'A <b> title', 'docs' => '/use/pages/"x'))
+);
+pin(
+    'the docs link follows help printed by a callable too',
+    '<ul></ul><p><a href="https://mindstellar.com/docs/use/pages/" target="_blank" rel="noopener">Read the docs</a></p>',
+    $helpBox(array('help' => static function () {
+        echo '<ul></ul>';
+    }, 'docs' => 'use/pages/'))
+);
+pin('a screen with no help has no box', '', $helpBox(array('docs' => 'use/pages/')));
+
 harness_section('no second title');
 check('a level-2 call with the same title prints nothing', render(static fn () => osc_admin_page_head('Manage pages')) === '');
 $same = render(static fn () => osc_admin_page_head('Manage pages', array(array('label' => 'Settings', 'url' => 'http://x.test/s'))));

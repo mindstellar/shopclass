@@ -17,6 +17,7 @@ osc_admin_page(array(
     'section' => __('Appearance'),
     'heading' => __('Add new theme'),
     'title'   => __('Add theme'),
+    'docs'    => 'use/themes-and-widgets/#installing-another-theme',
     'help'    => __('Manually add Shopclass themes in .zip format. If you prefer, '
                     . 'you can manually upload the decompressed theme to <em>oc-content/themes</em>.'),
 ));

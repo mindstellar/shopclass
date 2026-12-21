@@ -20,6 +20,7 @@ osc_admin_page(array(
     'section' => __('Appearance'),
     'heading' => __('Menus'),
     'title'   => __('Menus'),
+    'docs'    => 'use/themes-and-widgets/#menus',
     'help'    => __('Build the links your theme shows in its header and footer, or in a Menu widget.'),
 ));
 if (is_array($menuEditor)) {

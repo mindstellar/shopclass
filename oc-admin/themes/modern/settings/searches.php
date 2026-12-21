@@ -95,6 +95,7 @@ osc_admin_page(array(
     'section' => __('Settings'),
     'heading' => __('Latest searches'),
     'title'   => __('Latest searches'),
+    'docs'    => 'use/permalinks-and-seo/#saved-search-feeds',
     'help'    => __("Save the searches users do on your site. In this way, you can get information on what they're most "
                     . 'interested in. From here, you can manage the options on how much information you want to save.'),
 ));

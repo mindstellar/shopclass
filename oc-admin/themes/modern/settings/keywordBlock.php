@@ -14,6 +14,7 @@ osc_admin_page(array(
     'section' => __('Settings'),
     'heading' => __('Spam filter'),
     'title'   => __('Spam filter'),
+    'docs'    => 'use/spam-and-abuse/#the-keyword-blocklist',
     'help'    => __('Two checks on what visitors post: Akismet, and your own list of blocked keywords.'),
     'actions' => array(
         array(

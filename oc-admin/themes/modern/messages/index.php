@@ -14,6 +14,7 @@ osc_admin_page(array(
     'section' => osc_mode_text(__('Listings'), __('Products')),
     'heading' => __('Messages'),
     'title'   => __('Messages'),
+    'docs'    => 'use/spam-and-abuse/#on-site-messages',
     'help'    => __('Messages held by the spam checks wait here for you to release or remove them. Conversations that a user reported can be closed or cleared.'),
 ));
 

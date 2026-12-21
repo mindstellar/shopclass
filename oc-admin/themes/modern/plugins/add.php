@@ -17,6 +17,7 @@ osc_admin_page(array(
     'section' => __('Plugins'),
     'heading' => __('Add plugin'),
     'title'   => __('Add plugin'),
+    'docs'    => 'use/plugins/#installing',
     'help'    => __('Manually upload Shopclass plugins in .zip format. If you prefer, '
                     . 'you can manually upload the decompressed plugin to <em>oc-content/plugins</em>.'),
 ));

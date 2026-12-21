@@ -17,6 +17,7 @@ osc_admin_page(array(
     'section' => __('Users'),
     'heading' => __('Manage users'),
     'title'   => __('Manage users'),
+    'docs'    => 'use/listings-and-moderation/#users',
     'help'    => __('Add, edit or delete information associated to registered users. Keep in mind that deleting a user also '
                     . 'deletes all the listings the user published.'),
     'actions' => array(

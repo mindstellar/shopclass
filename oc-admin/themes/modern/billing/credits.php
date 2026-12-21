@@ -14,6 +14,7 @@ osc_admin_page(array(
     'section' => __('Billing'),
     'heading' => __('Credits'),
     'title'   => __('Billing'),
+    'docs'    => 'use/currencies-and-paid-listings/#paid-listings',
     'help'    => __('Credits are what users spend on paid features. They are added when an order is '
                     . 'paid, and you can add or remove them by hand from any account here.'),
 ));

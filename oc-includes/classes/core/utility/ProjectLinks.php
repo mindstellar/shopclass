@@ -51,4 +51,14 @@ final class ProjectLinks
     public const DOCKER_PUSH = 'https://mindstellar.com/docs/deploy/docker/#web-push';
 
     public const DOCKER_CONFIG = 'https://mindstellar.com/docs/deploy/docker/#configuration';
+
+    /**
+     * The address of a docs page, from its path such as 'use/pages/#creating-a-page'; '' for no path.
+     */
+    public static function docs(string $path): string
+    {
+        $path = ltrim($path, '/');
+
+        return $path === '' ? '' : self::DOCS . $path;
+    }
 }

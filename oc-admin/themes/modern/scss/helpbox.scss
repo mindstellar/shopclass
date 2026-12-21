@@ -29,6 +29,7 @@
   > :first-child { margin-block-start: 0; }
   > :last-child { margin-block-end: 0; }
 
+  h2,
   h3 {
     color: var(--osc-ink);
     font-size: 1.0625rem;

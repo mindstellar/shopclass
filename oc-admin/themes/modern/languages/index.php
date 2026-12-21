@@ -17,6 +17,7 @@ osc_admin_page(array(
     'section' => __('Settings'),
     'heading' => __('Manage Languages'),
     'title'   => __('Languages'),
+    'docs'    => 'use/languages/',
     'help'    => __("Add, edit or delete the language in which your Shopclass is displayed, "
                     . "both the part that's viewable by users and the admin panel."),
     'actions' => array(

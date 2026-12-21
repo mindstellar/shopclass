@@ -37,6 +37,7 @@ osc_admin_page(array(
     'actions' => array(
         $add_button,
     ),
+    'docs'    => 'use/categories/',
     'help'    => static function () {
         $bold = static fn (string $label): string => '<strong>' . osc_esc_html($label) . '</strong>';
         $kbd  = static fn (string $key, string $class = ''): string => '<kbd class="cat-k' . ($class !== '' ? ' ' . $class : '') . '">' . $key . '</kbd>';

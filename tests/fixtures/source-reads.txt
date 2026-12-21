@@ -92,6 +92,7 @@ tests/unit/messaging/messages-views.php rule
 tests/unit/messaging/push-browser.php runs
 tests/unit/rules/admin-component-rules.php rule
 tests/unit/rules/admin-form-primitives-guard.php rule
+tests/unit/rules/admin-help-docs.php rule
 tests/unit/rules/admin-template-rules.php rule
 tests/unit/rules/api-contract.php rule
 tests/unit/rules/class-layout.php rule

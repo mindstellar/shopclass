@@ -28,6 +28,7 @@ $typeWords  = array(Document::INVOICE => __('Invoices'), Document::CREDIT_NOTE =
 osc_admin_page(array(
     'section' => __('Billing'),
     'title'   => __('Invoices'),
+    'docs'    => 'use/shop/#invoices-and-credit-notes',
     'help'    => __('Every invoice and credit note issued, newest first. They are never changed or deleted.'),
     'heading' => __('Invoices'),
     'buttons' => array(array(

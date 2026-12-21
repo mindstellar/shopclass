@@ -17,6 +17,7 @@ osc_admin_page(array(
     'section' => osc_mode_text(__('Listings'), __('Products')),
     'heading' => osc_mode_text(__('Manage listings'), __('Manage products')),
     'title'   => osc_mode_text(__('Manage listings'), __('Manage products')),
+    'docs'    => osc_mode_text('use/listings-and-moderation/#moderating', 'use/shop/#2-add-a-product'),
     'help'    => osc_mode_text(
         __('Manage all the listings on your site: edit, delete or block the latest listings published. You can also filter by several parameters: user, region, city, etc.'),
         __('Manage all the products in your shop: edit, delete or block the latest products added. You can also filter by several parameters: user, region, city, etc.')

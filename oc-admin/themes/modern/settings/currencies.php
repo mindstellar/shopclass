@@ -17,6 +17,7 @@ osc_admin_page(array(
     'section' => osc_mode_text(__('Listings'), __('Products')),
     'heading' => __('Currencies'),
     'title'   => __('Currencies'),
+    'docs'    => 'use/currencies-and-paid-listings/#currencies',
     'help'    => __("Add new currencies or edit existing currencies so users can publish listings in their country's currency."),
     'actions' => array(
         array(

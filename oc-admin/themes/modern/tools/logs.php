@@ -14,6 +14,7 @@ osc_admin_page(array(
     'section' => __('Tools'),
     'heading' => __('Activity log'),
     'title'   => __('Activity log'),
+    'docs'    => 'use/backups-and-maintenance/#the-activity-log',
     'help'    => __('A record of admin and listing activity — who did what, and when. '
                     . 'Use the settings below to keep it pruned automatically or turn it off entirely.'),
 ));

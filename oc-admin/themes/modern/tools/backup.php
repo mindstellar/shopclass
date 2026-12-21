@@ -127,6 +127,7 @@ osc_admin_page(array(
     'section' => __('Tools'),
     'heading' => __('Backup and restore'),
     'title'   => __('Backup and restore'),
+    'docs'    => 'use/backups-and-maintenance/#backups',
     'help'    => __('Save a copy of your database and your files, and put one back. Backups you save on the server are kept in a folder closed to the web.'),
 ));
 

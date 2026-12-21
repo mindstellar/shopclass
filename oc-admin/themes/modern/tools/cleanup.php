@@ -16,6 +16,7 @@ $history     = View::getInstance()->_get('cleanup_history') ?: array();
 osc_admin_page(array(
     'section' => __('Tools'),
     'title'   => __('Cleanup'),
+    'docs'    => 'use/backups-and-maintenance/#cleanup',
     'help'    => __('Remove stale content in bulk — expired, unactivated, spam, blocked and '
                     . 'reported listings, and unactivated users. Choose what to clean and how old '
                     . 'it must be, then run it now or let the daily task handle it.'),

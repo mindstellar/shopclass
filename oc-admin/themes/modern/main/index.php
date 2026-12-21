@@ -52,6 +52,10 @@ osc_admin_page(array(
     'section' => __('Dashboard'),
     'heading' => __('Dashboard'),
     'title'   => __('Dashboard'),
+    'help'    => osc_mode_text(
+        __('See your listings, your users and what needs your attention. Follow a link to act on it.'),
+        __('See your products, your users and what needs your attention. Follow a link to act on it.')
+    ),
 ));
 
 /**

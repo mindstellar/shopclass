@@ -30,6 +30,7 @@ $filters = array(
 osc_admin_page(array(
     'section' => __('Billing'),
     'title'   => __('Returns'),
+    'docs'    => 'use/shop/#returns',
     'help'    => __('Items shoppers ask to send back. Accept or refuse each one on its order, and refund it there once the goods are back.'),
     'heading' => __('Orders'),
 ));

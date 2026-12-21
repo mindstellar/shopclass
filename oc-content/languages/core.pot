@@ -2375,7 +2375,7 @@ msgstr ""
 #: oc-admin/themes/modern/settings/locations.php
 msgid ""
 "Add, edit or delete the countries, regions and cities installed on your "
-"Shopclass. "
+"ShopClass. "
 msgstr ""
 
 #: oc-admin/themes/modern/languages/index.php
@@ -4248,7 +4248,7 @@ msgid "Change"
 msgstr ""
 
 #: oc-admin/themes/modern/settings/advanced.php
-msgid "Change advanced configuration of your Shopclass. "
+msgid "Change advanced configuration of your ShopClass. "
 msgstr ""
 
 #: oc-includes/classes/admin/SystemChecks.php
@@ -4277,7 +4277,7 @@ msgstr ""
 
 #: oc-admin/themes/modern/settings/index.php
 msgid ""
-"Change the basic configuration of your Shopclass. From here, you can modify "
+"Change the basic configuration of your ShopClass. From here, you can modify "
 "variables such as the site’s name, "
 msgstr ""
 
@@ -14021,6 +14021,10 @@ msgstr ""
 msgid "Read"
 msgstr ""
 
+#: oc-admin/themes/modern/parts/ui.php
+msgid "Read the docs"
+msgstr ""
+
 #: oc-admin/themes/modern/upgrade/index.php
 msgid "Read the full release notes on GitHub"
 msgstr ""
@@ -15587,8 +15591,20 @@ msgstr ""
 msgid "See why"
 msgstr ""
 
+#: oc-admin/themes/modern/main/index.php
+msgid ""
+"See your listings, your users and what needs your attention. Follow a link "
+"to act on it."
+msgstr ""
+
 #: oc-includes/classes/billing/Receipts.php
 msgid "See your order"
+msgstr ""
+
+#: oc-admin/themes/modern/main/index.php
+msgid ""
+"See your products, your users and what needs your attention. Follow a link "
+"to act on it."
 msgstr ""
 
 #: oc-admin/themes/modern/media/index.php

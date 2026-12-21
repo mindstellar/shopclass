@@ -46,7 +46,9 @@ osc_admin_body_close();
 ```
 
 - **`osc_admin_page()`** declares the screen once at the top: its `heading` (the `<h1>`),
-  `buttons`, `help` and the rest. Every screen declares a heading.
+  `buttons`, `help` and the rest. Every screen declares a heading. With `help`, `'docs' =>
+  'configure/mail-server/'` adds a "Read the docs" link to that page of these docs, and
+  `'help_title'` a heading. A theme with its own page header gets them as `docs_url` and `help_title`.
 - **`osc_admin_body_open()` / `osc_admin_body_close()`** hold all the blocks of the screen
   as direct children. The body spaces them with a gap.
 - **`osc_admin_section()` / `osc_admin_section_close()`** are a titled block. `'level' =>

@@ -19,6 +19,7 @@ osc_admin_page(array(
     'section' => __('Settings'),
     'heading' => __('Sitemap'),
     'title'   => __('Sitemap'),
+    'docs'    => 'use/permalinks-and-seo/#the-xml-sitemap',
     'help'    => __('Configure the XML sitemap: how many URLs go in each file, which extra location pages to '
                     . 'include, any custom URLs to append, and the robots.txt that advertises it to search engines.'),
 ));

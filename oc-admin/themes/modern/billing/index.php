@@ -47,6 +47,7 @@ $isFiltered = $toShip
 osc_admin_page(array(
     'section' => __('Billing'),
     'title'   => __('Billing'),
+    'docs'    => osc_mode_text('use/currencies-and-paid-listings/#paid-listings', 'use/shop/#3-orders'),
     'help'    => __('Every payment taken on this site, whichever payment plugin handled it. '
                     . 'Open an order to see what it bought and to settle or refund it by hand.'),
     'heading' => __('Orders'),

@@ -21,6 +21,7 @@ osc_admin_page(array(
     'section' => __('Settings'),
     'heading' => __('Billing settings'),
     'title'   => __('Billing settings'),
+    'docs'    => osc_mode_text('use/currencies-and-paid-listings/#paid-listings', 'use/shop/#1-turn-it-on'),
     'help'    => __('Switch on the billing section, and see which payment plugins are installed. '
                     . 'Shopclass keeps the record of what was bought; a payment plugin handles the money.'),
 ));

@@ -15,6 +15,7 @@ osc_admin_page(array(
     'section' => __('Users'),
     'heading' => __('Manage alerts'),
     'title'   => __('Manage alerts'),
+    'docs'    => 'use/emails-and-alerts/#alerts-and-cron',
     'help'    => __('Add, edit or delete information associated to alerts.'),
 ));
 

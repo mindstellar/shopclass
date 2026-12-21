@@ -30,6 +30,7 @@ osc_admin_page(array(
     'section' => __('Tools'),
     'heading' => __('Maintenance'),
     'title'   => __('Maintenance'),
+    'docs'    => 'use/backups-and-maintenance/#maintenance-mode',
     'help'    => __('Put a banner on the site while you work, or take the public site down with HTTP 503. Signed-in admins always stay in.'),
 ));
 

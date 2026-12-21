@@ -38,7 +38,7 @@ osc_admin_page(array(
     'section' => __('Settings'),
     'heading' => __('Advanced Settings'),
     'title'   => __('Advanced Settings'),
-    'help'    => __("Change advanced configuration of your Shopclass. "
+    'help'    => __("Change advanced configuration of your ShopClass. "
                     . "<strong>Be careful</strong> when modifying default values if you're not sure what you're doing!"),
 ));
 

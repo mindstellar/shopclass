@@ -84,6 +84,7 @@ osc_admin_page(array(
     'section' => __('Settings'),
     'heading' => __('Storage Settings'),
     'title'   => __('Storage Settings'),
+    'docs'    => 'use/media-and-storage/#offloading-to-s3-compatible-storage',
     'help'    => __('Configure S3-compatible object storage for listing images. When enabled, uploads are moved to your '
                     . 'bucket by the background storage queue; the local disk stays the default until you switch it on.'),
 ));

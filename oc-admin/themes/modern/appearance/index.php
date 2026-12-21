@@ -23,6 +23,7 @@ osc_admin_page(array(
     'section' => __('Appearance'),
     'heading' => __('Current theme'),
     'title'   => __('Appearance'),
+    'docs'    => 'use/themes-and-widgets/',
     'help'    => __("Change your site's look and feel by activating a theme among those available. "
                     . '<strong>Be careful</strong>: if your theme has been customized, '
                     . "you'll lose all changes if you change to a new theme."),

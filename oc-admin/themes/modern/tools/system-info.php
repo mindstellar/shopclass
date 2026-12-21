@@ -100,6 +100,7 @@ osc_admin_page(array(
     'section' => __('Tools'),
     'heading' => __('System info'),
     'title'   => __('System info'),
+    'docs'    => 'use/backups-and-maintenance/#system-info-and-health',
     'help'    => __('A checked view of your site: what needs doing, background jobs, security, the cache, the database, and the server it runs on.'),
 ));
 

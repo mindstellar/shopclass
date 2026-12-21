@@ -17,6 +17,7 @@ osc_admin_page(array(
     'section' => __('Media'),
     'heading' => __('Media library'),
     'title'   => __('Media'),
+    'docs'    => 'use/media-and-storage/',
     'help'    => __('Every image uploaded across your site — listing photos, user avatars and page images — in one '
                     . 'place. Filter by type, and delete a file without removing the listing, user or page it belongs to.'),
     'actions' => array(

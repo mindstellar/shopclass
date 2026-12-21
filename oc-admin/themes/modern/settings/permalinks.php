@@ -25,6 +25,7 @@ osc_admin_page(array(
     'section' => __('Settings'),
     'heading' => __('Permalinks'),
     'title'   => __('Permalinks'),
+    'docs'    => 'use/permalinks-and-seo/#friendly-urls',
     'help'    => __("Activate this option if you want your site's URLs to be more attractive to search engines and intelligible for users."
                     . " <strong>Be careful</strong>: depending on your hosting service, this might not work correctly."),
 ));

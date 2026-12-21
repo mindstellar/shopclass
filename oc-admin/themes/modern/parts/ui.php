@@ -58,6 +58,9 @@ if (!function_exists('osc_admin_page')) {
      *   'title'   => string  Browser-title prefix, rendered as "Prefix » Site title".
      *   'help'    => string|callable  Help-box body. Its presence is what puts the "?"
      *                        in the header -- the toggle can no longer exist without it.
+     *   'help_title' => string  Heading of the help box.
+     *   'docs'    => string  Path of the docs page on this screen, such as
+     *                        'configure/mail-server/'. The help box ends with a link to it.
      *   'actions' => array   Header icon actions; see osc_admin_page_header().
      *
      * Callables are resolved when the header is drawn, so they may read data the screen
@@ -70,16 +73,20 @@ if (!function_exists('osc_admin_page')) {
     function osc_admin_page(array $opts)
     {
         osc_admin_page_declared($opts);
-        $section = $opts['section'] ?? '';
-        $actions = $opts['actions'] ?? array();
-        $help    = $opts['help'] ?? null;
-        $heading = $opts['heading'] ?? null;
+        $section   = $opts['section'] ?? '';
+        $actions   = $opts['actions'] ?? array();
+        $help      = $opts['help'] ?? null;
+        $heading   = $opts['heading'] ?? null;
+        $docsUrl   = \mindstellar\utility\ProjectLinks::docs((string) ($opts['docs'] ?? ''));
+        $helpTitle = (string) ($opts['help_title'] ?? '');
 
         if ($section !== '' || $actions !== array() || $heading !== null) {
-            osc_add_hook('admin_page_header', static function () use ($section, $actions, $help, $heading, $opts) {
+            osc_add_hook('admin_page_header', static function () use ($section, $actions, $help, $heading, $docsUrl, $helpTitle, $opts) {
                 osc_admin_page_header($section, array(
                     'actions'      => $actions,
                     'help'         => $help !== null,
+                    'help_title'   => $helpTitle,
+                    'docs_url'     => $docsUrl,
                     'heading'      => $heading,
                     'buttons'      => $opts['buttons'] ?? array(),
                     'buttons_html' => $opts['buttons_html'] ?? null,
@@ -88,13 +95,19 @@ if (!function_exists('osc_admin_page')) {
         }
 
         if ($help !== null) {
-            osc_add_hook('help_box', static function () use ($help) {
+            osc_add_hook('help_box', static function () use ($help, $helpTitle, $docsUrl) {
+                if ($helpTitle !== '') {
+                    echo '<h2>' . osc_esc_html($helpTitle) . '</h2>';
+                }
                 if (!is_string($help) && is_callable($help)) {
                     $help();
-
-                    return;
+                } else {
+                    echo '<p>' . $help . '</p>';
                 }
-                echo '<p>' . $help . '</p>';
+                if ($docsUrl !== '') {
+                    echo '<p><a href="' . osc_esc_html($docsUrl) . '" target="_blank" rel="noopener">'
+                        . osc_esc_html(__('Read the docs')) . '</a></p>';
+                }
             });
         }
 
@@ -238,7 +251,9 @@ if (!function_exists('osc_admin_page_header')) {
      * @param string|callable     $section
      * @param array<string,mixed> $opts    'actions' => array, 'help' => bool, 'heading' =>
      *                                     string|callable, 'buttons' => array|callable,
-     *                                     'buttons_html' => callable
+     *                                     'buttons_html' => callable, 'help_title' and
+     *                                     'docs_url' => string, for a theme that prints
+     *                                     the help in its header
      *
      * @return void
      */

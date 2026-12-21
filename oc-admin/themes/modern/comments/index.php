@@ -17,6 +17,7 @@ osc_admin_page(array(
     'section' => osc_mode_text(__('Listings'), __('Products')),
     'heading' => __('Comments'),
     'title'   => __('Comments'),
+    'docs'    => 'use/listings-and-moderation/#comments',
     'help'    => __('Manage the comments that users publish on the listings on your site.'
                     . ' You can also edit, delete, activate or block comments.'),
     'actions' => array(

@@ -14,6 +14,7 @@ osc_admin_page(array(
     'section' => __('Users'),
     'heading' => __('Manage users'),
     'title'   => __('Role requests'),
+    'docs'    => 'use/listings-and-moderation/#roles',
     'help'    => __('Users who asked for a role. Approve to give it, or refuse with a reason they are shown.'),
     'actions' => array(
         array(

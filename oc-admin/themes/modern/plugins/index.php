@@ -17,6 +17,7 @@ osc_admin_page(array(
     'section' => __('Plugins'),
     'heading' => __('Manage plugins'),
     'title'   => __('Plugins'),
+    'docs'    => 'use/plugins/',
     'help'    => __("Install or uninstall the plugins available in your installation. In some cases, "
                     . "you'll have to configure the plugin in order to get it to work."),
     'actions' => array(

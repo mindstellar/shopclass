@@ -110,6 +110,7 @@ osc_admin_page(array(
     'section' => __('Settings'),
     'heading' => __('API'),
     'title'   => __('API'),
+    'docs'    => 'configure/api/',
     'help'    => __('The REST API lets apps, scripts and other sites read and change your site\'s data. Keys say who is calling and what they may do.'),
 ));
 

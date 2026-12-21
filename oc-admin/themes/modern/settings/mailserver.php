@@ -111,6 +111,7 @@ osc_admin_page(array(
     'section' => __('Settings'),
     'heading' => __('Mail Settings'),
     'title'   => __('Mail Settings'),
+    'docs'    => 'configure/mail-server/',
     'help'    => __("Modify the settings of the mail server from which your site's emails are sent. <strong>Be careful</strong>"
                     . ": these settings can vary depending on your hosting or server. If you run into any issues"
                     . ", check your hosting's help section."),

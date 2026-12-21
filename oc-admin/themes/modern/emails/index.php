@@ -17,6 +17,7 @@ osc_admin_page(array(
     'section' => __('Settings'),
     'heading' => __('Email templates'),
     'title'   => __('Email templates'),
+    'docs'    => 'use/emails-and-alerts/#editing-a-template',
     'help'    => __("Modify the emails your site's users receive when they join your site,"
                     . " when someone shows interest in their ad, to recover their password... "
                     . "<strong>Be careful</strong>: don't modify any of the words that appear within brackets."),

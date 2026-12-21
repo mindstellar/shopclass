@@ -56,6 +56,7 @@ osc_admin_page(array(
     'section' => __('Media'),
     'heading' => __('Media Settings'),
     'title'   => __('Media Settings'),
+    'docs'    => 'use/media-and-storage/#image-sizes',
     'help'    => __('Manage the options for the images users can upload along with their listings. You can limit their size, '
                     . 'the number of images per ad, include a watermark, etc.'),
 ));

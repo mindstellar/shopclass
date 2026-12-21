@@ -16,6 +16,7 @@ $base     = osc_admin_base_url(true) . '?page=billing';
 osc_admin_page(array(
     'section' => __('Billing'),
     'title'   => __('Billing'),
+    'docs'    => 'use/currencies-and-paid-listings/#credit-bundles',
     'help'    => __('What a buyer can choose at checkout — a price, a currency and how many '
                     . 'credits it mints. Checkout reads all three from here; nothing about the '
                     . 'price ever comes from the browser.'),
