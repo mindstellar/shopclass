@@ -44,10 +44,10 @@ foreach ([
     'billing_offline_instructions' => 'Pay to account 123',
     'billing_cod_enabled'      => '1',
     'billing_open_hold_orders' => '0',
-    'site_mode'                => 'shop',
 ] as $k => $v) {
     Preference::getInstance()->set($k, $v);
 }
+scratchdb_pin_site_mode($admin, 'shop');
 scratchdb_forget_cache();
 osc_reset_preferences();
 
