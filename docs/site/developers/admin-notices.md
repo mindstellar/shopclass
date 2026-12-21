@@ -52,6 +52,10 @@ logged and skipped. The call never throws on a page.
 | `moderator` | `true` to show it to moderators too. Default `false`. |
 | `ttl` | Seconds a one-off notice lives. Default 30 days. |
 | `when` | On `osc_add_admin_notice()`: the same as calling `osc_add_admin_check()`. |
+| `title` | A short heading, up to 120 characters. The band and the dashboard show it in place of the text. |
+| `level` | `headsup`, `action` or `critical`. Leave it out: an `error` notice is `action`, any other type is `headsup`. |
+
+Use `critical` only when the site cannot work until the admin acts, such as a payment method that takes no orders. A critical notice shows in a band on every admin page and has no Hide button, so clear it with `osc_clear_admin_notice()` as soon as the fault is gone.
 
 Text and detail are plain: tags are stripped and each is cut at 500 characters.
 

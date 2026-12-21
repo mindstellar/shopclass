@@ -19,12 +19,7 @@ if (!is_array($attention) || $attention === array()) {
     <h2 class="dash-attention-title" id="dashAttentionTitle"><?php _e('Needs attention'); ?></h2>
     <ul class="dash-attention-list">
         <?php foreach ($attention as $notice) {
-            $href = '';
-            if (str_starts_with($notice->link, '?page=')) {
-                $href = osc_admin_base_url(true) . $notice->link;
-            } elseif (preg_match('#^https?://#i', $notice->link) === 1) {
-                $href = $notice->link;
-            }
+            $href  = \mindstellar\admin\AdminNoticeView::href($notice);
             $label = $notice->title !== '' ? $notice->title : $notice->text; ?>
         <li class="dash-attention-row<?php echo $notice->level === 'critical' ? ' dash-attention-critical' : ''; ?>">
             <?php if ($href !== '') { ?>

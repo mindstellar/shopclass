@@ -60,16 +60,23 @@ final readonly class AdminNoticeView
     }
 
     /**
+     * Where a notice's link goes: an admin page or a full http(s) address; '' for anything else.
+     */
+    public static function href(AdminNotice $n): string
+    {
+        if (str_starts_with($n->link, '?page=')) {
+            return osc_admin_base_url(true) . $n->link;
+        }
+
+        return preg_match('#^https?://#i', $n->link) === 1 ? $n->link : '';
+    }
+
+    /**
      * The link and the Hide or Show button of one notice, the same on the panel and the screen.
      */
     public static function actions(AdminNotice $n, bool $hidden, bool $withLink = true): string
     {
-        $href = '';
-        if (str_starts_with($n->link, '?page=')) {
-            $href = osc_admin_base_url(true) . $n->link;
-        } elseif (preg_match('#^https?://#i', $n->link) === 1) {
-            $href = $n->link;
-        }
+        $href = self::href($n);
         $link = !$withLink || $href === '' ? ''
             : '<a href="' . osc_esc_html($href) . '">' . osc_esc_html($n->linkLabel !== '' ? $n->linkLabel : __('See details')) . '</a>';
         if (!$hidden && !$n->canHide()) {

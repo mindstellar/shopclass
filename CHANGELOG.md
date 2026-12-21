@@ -16,7 +16,7 @@ Shopclass 7.3 is in development.
 ### Breaking
 - Themes that declare `head` support and print their own Open Graph or JSON-LD should switch the parts off with `osc_add_theme_support('head', ['social' => false, 'jsonld' => false])`.
 - With core JSON-LD on, `osc_breadcrumb()` prints no microdata (`itemscope`, `itemprop`); its class names are unchanged.
-- `oc-admin/gui/` and `oc-admin/style/` are removed; the login screens now live in `oc-admin/themes/<theme>/login/`.
+- `oc-admin/gui/` and `oc-admin/style/` are removed; the login screens now live in `oc-admin/themes/<theme>/login/`, and the login view no longer has `login_admin_form`.
 - The `oc_userLocale` cookie is gone: only the URL sets the language. Theme and plugin home links should use `osc_home_url()` instead of `osc_base_url()`, and their own forms to `index.php` should print `\mindstellar\language\RequestLocale::formField()`.
 
 ### Changed

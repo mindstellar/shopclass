@@ -66,7 +66,7 @@ final class NoticeAjax extends AjaxHandler
             'band'     => NoticeParts::render(NoticeParts::BAND),
         );
         if ($locked) {
-            AjaxResponse::json($reply + array('reason' => 'critical', 'error' => _m('This notice cannot be hidden.')), 403);
+            AjaxResponse::json($reply + array('reason' => 'critical', 'error' => __('This notice cannot be hidden.')), 403);
 
             return;
         }

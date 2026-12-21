@@ -18638,6 +18638,10 @@ msgstr ""
 msgid "This location no longer exists."
 msgstr ""
 
+#: oc-includes/classes/admin/ajax/NoticeAjax.php
+msgid "This notice cannot be hidden."
+msgstr ""
+
 #: oc-admin/themes/modern/billing/packages.php
 msgid "This only removes it from checkout. Orders already placed against it "
 msgstr ""
