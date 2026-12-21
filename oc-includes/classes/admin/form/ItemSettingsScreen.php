@@ -176,7 +176,7 @@ final class ItemSettingsScreen extends SettingsScreen
                 ->writeOnly()
                 ->default(osc_max_characters_per_description())
             ->checkbox('tinymce', __('Enable TinyMCE on frontend'))
-                ->rowLabel(__('Rich Edit'))
+                ->rowLabel(__('Rich edit'))
                 ->column('tinymce_frontend');
 
         $types = ListingTypes::forRequest()->options();

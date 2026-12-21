@@ -50,10 +50,10 @@ final class CommentSettingsScreen extends SettingsScreen
     {
         $moderated = osc_moderate_comments();
 
-        $form = CoreSettings::page(self::PAGE_ID, __('Comment Settings'));
+        $form = CoreSettings::page(self::PAGE_ID, __('Comment settings'));
 
         $form
-            ->group(__('Comment Settings'))
+            ->group(__('Comment settings'))
             // Five switches and a number under one label, as the screen has always drawn
             // them: the row is opened and closed around them rather than once per control.
             ->custom('default_row_open', static function () {

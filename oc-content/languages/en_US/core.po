@@ -975,7 +975,7 @@ msgstr ""
 
 #: oc-includes/osclass/classes/admin/form/MainSettingsForm.php
 msgid ""
-"Allow Shopclass to run a built-in <a href=\"%s\" target=\"_blank\" "
+"Allow ShopClass to run a built-in <a href=\"%s\" target=\"_blank\" "
 "rel=\"noopener\">cron</a>"
 msgstr ""
 
@@ -2134,7 +2134,7 @@ msgstr ""
 
 #: oc-admin/themes/modern/settings/comments.php
 #: oc-includes/osclass/classes/admin/form/CommentSettingsForm.php
-msgid "Comment Settings"
+msgid "Comment settings"
 msgstr ""
 
 #: oc-admin/themes/modern/stats/comments.php
@@ -2307,7 +2307,7 @@ msgid "Contact"
 msgstr ""
 
 #: oc-includes/osclass/classes/admin/form/MainSettingsForm.php
-msgid "Contact Settings"
+msgid "Contact settings"
 msgstr ""
 
 #: oc-includes/osclass/classes/admin/form/MainSettingsForm.php
@@ -2533,7 +2533,7 @@ msgid "Credits — %s"
 msgstr ""
 
 #: oc-includes/osclass/classes/admin/form/MainSettingsForm.php
-msgid "Cron Settings"
+msgid "Cron settings"
 msgstr ""
 
 #: oc-admin/themes/modern/tools/system-info.php
@@ -7548,7 +7548,7 @@ msgid "Retail"
 msgstr ""
 
 #: oc-admin/themes/modern/items/settings.php
-msgid "Rich Edit"
+msgid "Rich edit"
 msgstr ""
 
 #: oc-includes/osclass/classes/market/Installer.php

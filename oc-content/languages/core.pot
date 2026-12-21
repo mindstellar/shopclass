@@ -2727,7 +2727,7 @@ msgstr ""
 
 #: oc-includes/classes/admin/form/MainSettingsScreen.php
 msgid ""
-"Allow Shopclass to run a built-in <a href=\"%s\" target=\"_blank\" "
+"Allow ShopClass to run a built-in <a href=\"%s\" target=\"_blank\" "
 "rel=\"noopener\">cron</a>"
 msgstr ""
 
@@ -4798,11 +4798,6 @@ msgstr ""
 msgid "Comment"
 msgstr ""
 
-#: oc-admin/themes/modern/settings/comments.php
-#: oc-includes/classes/admin/form/CommentSettingsScreen.php
-msgid "Comment Settings"
-msgstr ""
-
 #: oc-admin/themes/modern/stats/comments.php
 msgid "Comment Statistics"
 msgstr ""
@@ -4821,6 +4816,11 @@ msgstr ""
 
 #: oc-includes/osclass/classes/EmailVariables.php
 msgid "Comment body"
+msgstr ""
+
+#: oc-admin/themes/modern/settings/comments.php
+#: oc-includes/classes/admin/form/CommentSettingsScreen.php
+msgid "Comment settings"
 msgstr ""
 
 #: oc-includes/osclass/classes/EmailVariables.php
@@ -5006,10 +5006,6 @@ msgstr ""
 msgid "Contact"
 msgstr ""
 
-#: oc-includes/classes/admin/form/MainSettingsScreen.php
-msgid "Contact Settings"
-msgstr ""
-
 #: oc-includes/classes/admin/form/SpamSettingsScreen.php
 msgid "Contact a seller"
 msgstr ""
@@ -5037,6 +5033,10 @@ msgstr ""
 
 #: oc-includes/osclass/functions.php
 msgid "Contact seller"
+msgstr ""
+
+#: oc-includes/classes/admin/form/MainSettingsScreen.php
+msgid "Contact settings"
 msgstr ""
 
 #: oc-includes/classes/admin/form/SpamSettingsScreen.php
@@ -5436,10 +5436,6 @@ msgstr ""
 msgid "Cron"
 msgstr ""
 
-#: oc-includes/classes/admin/form/MainSettingsScreen.php
-msgid "Cron Settings"
-msgstr ""
-
 #: oc-includes/classes/admin/SystemChecks.php
 msgid ""
 "Cron has never run. Update checks, alert emails and cleanup wait for it."
@@ -5447,6 +5443,10 @@ msgstr ""
 
 #: oc-includes/classes/admin/SystemChecks.php
 msgid "Cron has not run for %s."
+msgstr ""
+
+#: oc-includes/classes/admin/form/MainSettingsScreen.php
+msgid "Cron settings"
 msgstr ""
 
 #: oc-admin/themes/modern/settings/billing.php
@@ -14916,7 +14916,7 @@ msgid "Revoked and expired keys (%d)"
 msgstr ""
 
 #: oc-includes/classes/admin/form/ItemSettingsScreen.php
-msgid "Rich Edit"
+msgid "Rich edit"
 msgstr ""
 
 #: oc-includes/osclass/installer/data/categories-classifieds.php

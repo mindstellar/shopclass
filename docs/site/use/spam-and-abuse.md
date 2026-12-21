@@ -155,7 +155,7 @@ away for 30 days. One message per address can wait at a time. A file can be
 attached only once the address is confirmed. The site's own contact form works
 the same way.
 
-**Switching confirmation off.** Settings → General → Contact Settings has *Guests
+**Switching confirmation off.** Settings → General → Contact settings has *Guests
 confirm their e-mail before a message is sent*. It is on by default, because it
 stops most spam from these forms. When it is off, messages are sent at once and
 anyone can attach files. Bans, rate limits, captcha and spam checks still apply.

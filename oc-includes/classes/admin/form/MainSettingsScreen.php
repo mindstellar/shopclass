@@ -222,7 +222,7 @@ final class MainSettingsScreen extends SettingsScreen
                 ->default($shop)
                 ->set('help', $shop ? __('Always on for a shop.') : '')
                 ->persist(static fn ($value) => osc_is_shop_mode() ? null : ($value ? '1' : '0'))
-            ->group(__('Contact Settings'))
+            ->group(__('Contact settings'))
             ->checkbox('enabled_attachment', __('Allow people to attach a file to the contact form'))
                 ->column('contact_attachment')
                 ->rowLabel(__('Attachments'))
@@ -241,11 +241,11 @@ final class MainSettingsScreen extends SettingsScreen
             )
                 ->rowLabel(__('Guest messages'))
                 ->default(true)
-            ->group(__('Cron Settings'))
+            ->group(__('Cron settings'))
             ->checkbox('auto_cron')
                 ->rowLabel(__('Automatic cron process'))
                 ->set('label_html', sprintf(
-                    __('Allow Shopclass to run a built-in <a href="%s" target="_blank" rel="noopener">cron</a>'
+                    __('Allow ShopClass to run a built-in <a href="%s" target="_blank" rel="noopener">cron</a>'
                        . ' automatically without setting crontab'),
                     'https://en.wikipedia.org/wiki/Cron'
                 ))
