@@ -169,7 +169,7 @@ osc_current_admin_theme_path('parts/header.php');
                 });
                 languageOptionsSet = true;
             }).catch(error => {
-                document.querySelector("#languageModal .text-danger").textContent = '<?php osc_esc_js(__('No official languages available.')); ?> ' + error;
+                document.querySelector("#languageModal .text-danger").textContent = '<?php echo osc_esc_js(__('No official languages available.')); ?> ' + error;
             });
         }
         return false;
