@@ -677,6 +677,7 @@ if (!function_exists('osc_settings_save')) {
         $page = osc_settings_page($pageId);
         if ($page === null) {
             $errors = array(__('That settings page is not registered.'));
+            SettingsPageRegistry::getInstance()->setRefusals((string)$pageId, $errors);
             osc_run_hook('admin_form_save_failed', $pageId, $errors, array());
 
             return array('errors' => $errors, 'updated' => 0, 'values' => array(), 'id' => null);
@@ -816,6 +817,7 @@ if (!function_exists('osc_settings_save')) {
             if ($stored !== array()) {
                 $values = SettingsImage::rollback($page, $fresh, $stored, $values);
             }
+            SettingsPageRegistry::getInstance()->setRefusals((string)$pageId, $errors);
             osc_run_hook('admin_form_save_failed', $pageId, $errors, osc_settings_hook_values($fields, $values));
 
             // Nothing was written, so there is no row to name: a rejected save is not half
@@ -868,6 +870,7 @@ if (!function_exists('osc_settings_save')) {
             if ($stored !== array()) {
                 $values = SettingsImage::rollback($page, $fresh, $stored, $values);
             }
+            SettingsPageRegistry::getInstance()->setRefusals((string)$pageId, $errors);
             osc_run_hook('admin_form_save_failed', $pageId, $errors, osc_settings_hook_values($fields, $values));
 
             return array('errors' => $errors, 'updated' => 0, 'values' => $values, 'id' => null);

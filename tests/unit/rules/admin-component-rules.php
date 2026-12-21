@@ -85,6 +85,7 @@ $tabAllow = array(
     'parts/ui.php'                 => 'osc_admin_tab_nav() builds both strips',
     'classes/admin/ui/Field.php'   => 'localeStrip() and localeTab() own the locale strip',
     'classes/admin/ui/Form.php'    => 'form helper',
+    'form/field/translated.php'    => 'Modern part for the locale strip',
 );
 $tabRules = array(
     'no hand-built .osc-tab strip'     => '/class=\\\\?["\'][^"\']*\bosc-tab(?![\w-])/',

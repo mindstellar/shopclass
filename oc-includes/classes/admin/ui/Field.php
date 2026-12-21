@@ -10,6 +10,8 @@
 
 namespace mindstellar\admin\ui;
 
+use mindstellar\admin\FormParts;
+
 /**
  * The rendering behind the osc_admin_field() family. Those functions are the public,
  * plugin-facing API and stay procedural; this class is the implementation they delegate to,
@@ -33,6 +35,15 @@ class Field
     /** The types one value per locale can be spread over. */
     private const TRANSLATED_TYPES = array('text', 'textarea', 'richtext');
 
+    /** Width names a declaration may ask for, with the class each draws. */
+    private const WIDTHS = array(
+        'num'    => 'field-num',
+        'text'   => 'field-text',
+        'key'    => 'field-key',
+        'select' => 'field-select',
+        'full'   => '',
+    );
+
     /** @var array<string,mixed> */
     private $spec;
 
@@ -53,7 +64,8 @@ class Field
     }
 
     /**
-     * One labelled field, row and all. The body of osc_admin_field().
+     * One labelled field, row and all. The body of osc_admin_field(): the echo path for every form
+     * that does not go through admin theme parts; settings forms use data() and the parts.
      *
      * @return void
      */
@@ -63,14 +75,8 @@ class Field
         $id      = $this->id;
         $spec    = $this->spec;
         $locales = self::localesFor($spec);
-        // The editors stack a field -- label above control, no label column -- because a
-        // body that fills the column has nothing to sit beside. A row is the settings
-        // shape and stays the default.
-        $stacked = $type !== 'hidden' && ($spec['layout'] ?? '') === 'stacked';
-        // A hidden input has nothing to label and nothing to hint at; a row around it would
-        // draw an empty label column and a gap where no control is, and a help box under it
-        // would explain something nobody can see.
-        $row     = $type === 'hidden' || $stacked ? false : ($spec['row'] ?? true);
+        $stacked = self::isStacked($type, $spec);
+        $row     = self::hasRow($type, $spec);
 
         if ($stacked && $locales === array()) {
             echo '<div class="osc-field">';
@@ -78,47 +84,23 @@ class Field
         }
 
         if ($row) {
-            // A checkbox carries its own label beside the control; anything else labels the
-            // row. Passing both would print the label twice. A row_label on any other type
-            // labels the row instead of the field's own label, for the field whose row says
-            // one thing ("Other comment settings") and whose errors have to say another
-            // ("Comments per page must be 0 or more").
-            $rowLabel = $type === 'checkbox'
-                ? ($spec['row_label'] ?? '')
-                : ($spec['row_label'] ?? $spec['label'] ?? '');
-            // Neither a choice list nor a custom field has one control to point at -- each
-            // radio owns its own label, and what a custom field draws is the declaration's
-            // business -- so the row label stays plain text. A `for` pointing at an id
-            // nothing carries reaches nothing.
-            // A custom field that names its control's id is the exception.
-            $opts = $type === 'custom'
-                ? (empty($spec['id']) ? array() : array('for' => (string)$spec['id']))
-                : ($type === 'radio'
-                ? array()
-                : array('for' => $locales === array() ? $id : self::idFor(array(
-                    'name' => self::translatedName($spec, (string)array_key_first($locales)),
-                ))));
+            $for  = self::labelFor($type, $id, $spec, $locales);
+            $opts = $for === '' ? array() : array('for' => $for);
             // The marked-up form of the row label, for the label carrying an <em> or a
-            // link. It is raw markup and so is the declaration's to get right, exactly as
-            // it already is on osc_admin_form_row_open().
+            // link. It is raw markup and so is the declaration's to get right.
             if ($type !== 'checkbox' && isset($spec['label_html']) && $spec['label_html'] !== '') {
                 $opts['label_html'] = $spec['label_html'];
             }
             // The row is what the shared script shows and hides, so the relationship is
-            // declared on it. Which way it resolves is decided again on save: this is a
-            // convenience, not the rule.
+            // declared on it. The save decides it again: this is a convenience, not the rule.
             if (!empty($spec['depends'])) {
                 $opts['data'] = array('osc-depends' => (string)$spec['depends']);
-                // Hex-escaped so no "&" reaches osc_esc_html(), which leaves an existing
-                // entity alone and would hand the script a different string.
-                if (isset($spec['depends_value'])) {
-                    $opts['data']['osc-depends-value'] = json_encode(
-                        array_values(array_map('strval', (array)$spec['depends_value'])),
-                        JSON_HEX_AMP | JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_UNESCAPED_UNICODE
-                    );
+                $json         = self::dependsJson($spec);
+                if ($json !== null) {
+                    $opts['data']['osc-depends-value'] = $json;
                 }
             }
-            osc_admin_form_row_open($rowLabel, $opts);
+            osc_admin_form_row_open(self::rowLabel($type, $spec), $opts);
         }
 
         if ($type === 'checkbox') {
@@ -179,6 +161,579 @@ class Field
     }
 
     /**
+     * The field as plain data for an admin theme's form parts: every value the markup needs,
+     * raw, with core's rules already applied.
+     *
+     * @param bool $capture also run a custom field's render callback (or draw the category
+     *                      picker) once and keep its output as 'html'
+     *
+     * @return array<string,mixed>
+     */
+    public function data(bool $capture = false): array
+    {
+        $spec    = $this->spec;
+        $locales = self::localesFor($spec);
+        $data    = self::fieldData($this->type, $this->id, $spec, $locales, $capture);
+        if ($locales === array()) {
+            return $data;
+        }
+
+        $values  = array();
+        $entries = array();
+        foreach (self::localeRows($this->id, $spec, $locales) as $row) {
+            $sub     = $row['spec'];
+            $control = self::fieldData($this->type, self::idFor($sub), $sub, array(), false);
+            // The label still marks the field required; only the attribute follows the open tab.
+            $control['required'] = !empty($spec['required']);
+
+            $values[$row['code']] = $sub['value'];
+            $entries[] = array(
+                'code'         => $row['code'],
+                'name'         => $row['name'],
+                'panel_id'     => $row['panel_id'],
+                'open'         => $row['open'],
+                'mine'         => $row['mine'],
+                'mine_label'   => $row['mine'] ? __('Your admin language') : '',
+                'error'        => $row['error'],
+                'note_html'    => $row['note_html'],
+                'control'      => $control,
+                'control_html' => '',
+            );
+        }
+
+        return array(
+            'value'   => $values,
+            'tabs'    => count($locales) > 1,
+            'strip'   => self::hasStrip($spec, $locales),
+            'locales' => $entries,
+        ) + $data;
+    }
+
+    /**
+     * The keys every kind has, plus the kind's own.
+     *
+     * @param array<string,mixed>  $spec
+     * @param array<string,string> $locales
+     *
+     * @return array<string,mixed>
+     */
+    private static function fieldData(string $type, string $id, array $spec, array $locales, bool $capture): array
+    {
+        $error    = self::errorFor($spec);
+        $helpHtml = self::helpHtml($spec);
+        $help     = (string)($spec['help'] ?? '');
+        $attrs    = self::extraAttrs($spec);
+        $declared = is_string($attrs['aria-describedby'] ?? null)
+            ? preg_split('/\s+/', trim($attrs['aria-describedby']), -1, PREG_SPLIT_NO_EMPTY)
+            : array();
+        $width    = isset($spec['width']) ? (string)$spec['width'] : '';
+
+        $data = array(
+            'kind'          => self::kindOf($type),
+            'name'          => (string)($spec['name'] ?? ''),
+            'id'            => $id,
+            'label'         => (string)($spec['label'] ?? ''),
+            'label_html'    => (string)($spec['label_html'] ?? ''),
+            'row_label'     => self::rowLabel($type, $spec),
+            'label_for'     => self::labelFor($type, $id, $spec, $locales),
+            'layout'        => self::isStacked($type, $spec) ? 'stacked' : 'row',
+            'row'           => self::hasRow($type, $spec),
+            'required'      => !empty($spec['required']),
+            'required_attr' => self::requiredAttr($type, $spec),
+            'disabled'      => !empty($spec['disabled']),
+            'attrs'         => $attrs,
+            'describedby'   => $declared === false ? array() : $declared,
+            'placeholder'   => self::placeholderFor($type, $spec),
+            'maxlength'     => self::maxlengthFor($type, $spec),
+            'error'         => $error,
+            'error_id'      => $error === '' ? '' : self::errorId($id),
+            'help'          => $help,
+            'help_html'     => $helpHtml,
+            'help_id'       => empty($helpHtml) && empty($help) ? '' : $id . '-help',
+            'help_tone'     => ($spec['help_tone'] ?? '') === 'warning' ? 'warning' : '',
+            'prefix'        => (string)($spec['prefix'] ?? ''),
+            'suffix'        => (string)($spec['suffix'] ?? ''),
+            'width'         => $width === '' || array_key_exists($width, self::WIDTHS) ? $width : 'full',
+            'class'         => (string)($spec['class'] ?? ''),
+            'monospace'     => !empty($spec['monospace']),
+            'depends'       => (string)($spec['depends'] ?? ''),
+            'depends_json'  => empty($spec['depends']) ? '' : (string)self::dependsJson($spec),
+        );
+
+        return $data + self::kindData($type, $id, $spec, $capture);
+    }
+
+    /**
+     * The keys only one kind has.
+     *
+     * @param array<string,mixed> $spec
+     *
+     * @return array<string,mixed>
+     */
+    private static function kindData(string $type, string $id, array $spec, bool $capture): array
+    {
+        $value = (string)(is_array(self::valueOf($spec)) ? '' : self::valueOf($spec));
+
+        switch (self::kindOf($type)) {
+            case 'number':
+                return array('value' => $value) + self::numberLimits($spec);
+            case 'color':
+            case 'hidden':
+                return array('value' => $value);
+            case 'textarea':
+                return array('value' => $value, 'rows' => (int)($spec['rows'] ?? 5));
+            case 'richtext':
+                return array(
+                    'value'         => $value,
+                    'rows'          => (int)($spec['rows'] ?? 12),
+                    'editor_config' => self::richtextConfig($spec),
+                );
+            case 'secret':
+                return array(
+                    'saved'      => self::secretSaved($type, $spec),
+                    'reveal'     => !empty($spec['reveal']),
+                    'show_label' => __('Show'),
+                    'hide_label' => __('Hide'),
+                );
+            case 'select':
+                return array('value' => $value, 'options' => self::selectOptions($spec));
+            case 'radio':
+                return array('value' => $value, 'options' => self::radioOptions($id, $value, $spec));
+            case 'checkbox':
+                return array('checked' => !empty($spec['checked']), 'value' => (string)($spec['value'] ?? '1'));
+            case 'image':
+                return array(
+                    'value'        => $value,
+                    'preview_url'  => (string)($spec['preview_url'] ?? ''),
+                    'kept'         => self::imageKept($type, $spec),
+                    'remove_name'  => self::removeName($spec),
+                    'remove_id'    => self::removeId($id),
+                    'accept'       => 'image/*',
+                    'choose_label' => __('Choose image'),
+                    'remove_label' => __('Remove image'),
+                );
+            case 'category_modes':
+                return array('html' => $capture ? self::capture(static function () use ($id, $spec) {
+                    self::categoryModes($id, $spec);
+                }) : '');
+            case 'custom':
+                return array('html' => $capture ? self::capture(static function () use ($spec) {
+                    self::customRender($spec);
+                }) : '');
+            default:
+                return array('input_type' => self::inputType($type), 'value' => $value);
+        }
+    }
+
+    /** What one callable prints; the buffer is closed even when it throws. */
+    private static function capture(callable $fn): string
+    {
+        ob_start();
+        try {
+            $fn();
+        } catch (\Throwable $e) {
+            ob_end_clean();
+            throw $e;
+        }
+
+        return (string)ob_get_clean();
+    }
+
+    /** The kind a type is drawn as: one of FormParts::KINDS, or 'text' for any other type. */
+    private static function kindOf(string $type): string
+    {
+        return isset(FormParts::KINDS[$type]) ? $type : 'text';
+    }
+
+    /** The input type of a text-like control: email, url and tel keep theirs, anything else is text. */
+    private static function inputType(string $type): string
+    {
+        return in_array($type, array('email', 'url', 'tel'), true) ? $type : 'text';
+    }
+
+    /**
+     * The value a control shows: 'value', else the older 'selected'.
+     *
+     * @param array<string,mixed> $spec
+     *
+     * @return mixed
+     */
+    private static function valueOf(array $spec)
+    {
+        return $spec['value'] ?? ($spec['selected'] ?? '');
+    }
+
+    /**
+     * The declaration's extra attributes. When 'maxlength' is declared, the attrs copy is
+     * dropped: the declared one is what the save enforces.
+     *
+     * @param array<string,mixed> $spec
+     *
+     * @return array<string,mixed>
+     */
+    private static function extraAttrs(array $spec): array
+    {
+        $extra = (array)($spec['attrs'] ?? array());
+        if (isset($spec['maxlength'], $extra['maxlength'])) {
+            unset($extra['maxlength']);
+        }
+
+        return $extra;
+    }
+
+    /**
+     * Whether the control itself carries 'required'. It is left off controls the browser cannot show or that already satisfy it, as a hidden required control blocks the submit silently.
+     *
+     * @param array<string,mixed> $spec
+     */
+    private static function requiredAttr(string $type, array $spec): bool
+    {
+        $lifted = empty($spec['depends']) || ($spec['row'] ?? true);
+
+        return !empty($spec['required']) && $type !== 'hidden' && $lifted
+            && !self::imageKept($type, $spec) && $type !== 'richtext';
+    }
+
+    /**
+     * The maxlength to print, or null where it would not be honest. A purified value is escaped on save, so one typed "&" is five characters.
+     *
+     * @param array<string,mixed> $spec
+     */
+    private static function maxlengthFor(string $type, array $spec): ?int
+    {
+        $maxlength = isset($spec['maxlength']) ? (int)$spec['maxlength'] : 0;
+        if ($maxlength <= 0
+            || !in_array($type, self::LENGTH_HINT_TYPES, true)
+            || (($spec['purify'] ?? true) && in_array($type, self::PURIFIED_TYPES, true))
+        ) {
+            return null;
+        }
+
+        return $maxlength;
+    }
+
+    /**
+     * Whether a secret has a saved value, which then shows bullets over the caller's hint.
+     *
+     * @param array<string,mixed> $spec
+     */
+    private static function secretSaved(string $type, array $spec): bool
+    {
+        return $type === 'secret' && (!empty($spec['stored']) || (string)self::valueOf($spec) !== '');
+    }
+
+    /**
+     * The placeholder: the hint in the box, or a select's empty first option. None over a
+     * saved secret.
+     *
+     * @param array<string,mixed> $spec
+     */
+    private static function placeholderFor(string $type, array $spec): ?string
+    {
+        if (!isset($spec['placeholder']) || self::secretSaved($type, $spec)) {
+            return null;
+        }
+
+        return (string)$spec['placeholder'];
+    }
+
+    /** The id of the sentence under a rejected control. */
+    private static function errorId(string $id): string
+    {
+        return $id . '-error';
+    }
+
+    /**
+     * Whether an image field already has one stored.
+     *
+     * @param array<string,mixed> $spec
+     */
+    private static function imageKept(string $type, array $spec): bool
+    {
+        return $type === 'image' && (string)self::valueOf($spec) !== '';
+    }
+
+    /**
+     * The posted name of an image's "Remove image" box.
+     *
+     * @param array<string,mixed> $spec
+     */
+    private static function removeName(array $spec): string
+    {
+        return (string)($spec['remove_name'] ?? ($spec['name'] ?? '') . '_remove');
+    }
+
+    /** The id of an image's "Remove image" box. */
+    private static function removeId(string $id): string
+    {
+        return $id . '-remove';
+    }
+
+    /**
+     * A number field's min, max and step, null when not declared.
+     *
+     * @param array<string,mixed> $spec
+     *
+     * @return array{min:?string,max:?string,step:?string}
+     */
+    private static function numberLimits(array $spec): array
+    {
+        $limits = array();
+        foreach (array('min', 'max', 'step') as $key) {
+            $limits[$key] = isset($spec[$key]) ? (string)$spec[$key] : null;
+        }
+
+        /** @var array{min:?string,max:?string,step:?string} $limits */
+        return $limits;
+    }
+
+    /**
+     * A select's options in order. A nested list is a group, its key the group label.
+     *
+     * @param array<string,mixed> $spec
+     *
+     * @return list<array<string,mixed>> {value, label, selected} or {group, options}
+     */
+    private static function selectOptions(array $spec): array
+    {
+        $current = (string)(is_array(self::valueOf($spec)) ? '' : self::valueOf($spec));
+        $one     = static function ($value, $label) use ($current): array {
+            return array(
+                'value'    => (string)$value,
+                'label'    => (string)$label,
+                'selected' => (string)$value === $current,
+            );
+        };
+        $options = array();
+        foreach ((array)($spec['options'] ?? array()) as $optValue => $optLabel) {
+            if (is_array($optLabel)) {
+                $group = array();
+                foreach ($optLabel as $subValue => $subLabel) {
+                    $group[] = $one($subValue, $subLabel);
+                }
+                $options[] = array('group' => (string)$optValue, 'options' => $group);
+                continue;
+            }
+            $options[] = $one($optValue, $optLabel);
+        }
+
+        return $options;
+    }
+
+    /**
+     * A radio group's options. Ids count the options (field-x-1, -2) rather than slugging
+     * the values, which are free text and may slug to the same string; an option's own 'id' wins.
+     *
+     * @param array<string,mixed> $spec
+     *
+     * @return list<array{value:string,label:string,id:string,checked:bool,disabled:bool,custom_html:string}>
+     */
+    private static function radioOptions(string $id, string $value, array $spec): array
+    {
+        $options = array();
+        $i       = 0;
+        foreach ((array)($spec['options'] ?? array()) as $optValue => $option) {
+            $i++;
+            $custom   = '';
+            $optId    = $id . '-' . $i;
+            $disabled = !empty($spec['disabled']);
+            if (is_array($option)) {
+                $custom   = (string)($option['custom_html'] ?? '');
+                $optId    = (string)($option['id'] ?? $optId);
+                $disabled = $disabled || !empty($option['disabled']);
+                $option   = $option['label'] ?? '';
+            }
+            $options[] = array(
+                'value'       => (string)$optValue,
+                'label'       => (string)$option,
+                'id'          => $optId,
+                'checked'     => (string)$optValue === $value,
+                'disabled'    => $disabled,
+                'custom_html' => $custom,
+            );
+        }
+
+        return $options;
+    }
+
+    /**
+     * Whether the field stacks, label above control. Editors stack a body that fills the
+     * column; a row is the settings shape and the default.
+     *
+     * @param array<string,mixed> $spec
+     */
+    private static function isStacked(string $type, array $spec): bool
+    {
+        return $type !== 'hidden' && ($spec['layout'] ?? '') === 'stacked';
+    }
+
+    /**
+     * Whether the field draws its own row. A hidden input has nothing to label, so no row.
+     *
+     * @param array<string,mixed> $spec
+     */
+    private static function hasRow(string $type, array $spec): bool
+    {
+        return $type === 'hidden' || self::isStacked($type, $spec) ? false : (bool)($spec['row'] ?? true);
+    }
+
+    /**
+     * The row's label text. A checkbox carries its own label beside the box, so its row says
+     * only its 'row_label'; on any other type 'row_label' replaces the field label in the row.
+     *
+     * @param array<string,mixed> $spec
+     */
+    private static function rowLabel(string $type, array $spec): string
+    {
+        return (string)($type === 'checkbox'
+            ? ($spec['row_label'] ?? '')
+            : ($spec['row_label'] ?? $spec['label'] ?? ''));
+    }
+
+    /**
+     * The id a field's label points at, '' for plain text. A radio group has no one control,
+     * a custom field only when it names its id, and a translated field points at its first
+     * locale's control.
+     *
+     * @param array<string,mixed>  $spec
+     * @param array<string,string> $locales
+     */
+    private static function labelFor(string $type, string $id, array $spec, array $locales): string
+    {
+        if ($type === 'radio' || ($type === 'custom' && empty($spec['id']))) {
+            return '';
+        }
+        if ($type === 'custom') {
+            return (string)$spec['id'];
+        }
+
+        return $locales === array() ? $id : self::idFor(array(
+            'name' => self::translatedName($spec, (string)array_key_first($locales)),
+        ));
+    }
+
+    /**
+     * The JSON value list for data-osc-depends-value, null when none is declared. Hex-escaped
+     * so no "&" reaches osc_esc_html(), which leaves an entity alone and would change the string.
+     *
+     * @param array<string,mixed> $spec
+     */
+    private static function dependsJson(array $spec): ?string
+    {
+        if (!isset($spec['depends_value'])) {
+            return null;
+        }
+
+        return (string)json_encode(
+            array_values(array_map('strval', (array)$spec['depends_value'])),
+            JSON_HEX_AMP | JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_UNESCAPED_UNICODE
+        );
+    }
+
+    /**
+     * The hint as ready markup. A closure is for help known only when the form is drawn.
+     *
+     * @param array<string,mixed> $spec
+     */
+    private static function helpHtml(array $spec): string
+    {
+        $html = $spec['help_html'] ?? '';
+
+        return (string)($html instanceof \Closure ? $html() : $html);
+    }
+
+    /**
+     * A custom field's own render callback.
+     *
+     * @param array<string,mixed> $spec
+     */
+    private static function customRender(array $spec): void
+    {
+        if (isset($spec['render']) && is_callable($spec['render'])) {
+            call_user_func($spec['render'], $spec);
+        }
+    }
+
+    /**
+     * The shared category picker for a category_modes field.
+     *
+     * @param array<string,mixed> $spec
+     */
+    private static function categoryModes(string $id, array $spec): void
+    {
+        Picker::categoryModes(array(
+            'id'    => $id,
+            'name'  => (string)($spec['name'] ?? ''),
+            'modes' => $spec['modes'] ?? array(),
+            'value' => self::valueOf($spec),
+        ) + (isset($spec['categories']) ? array('categories' => $spec['categories']) : array()));
+    }
+
+    /**
+     * Whether a translated field draws its tab strip. 'tabs' => false leaves it to the strip
+     * of another field on the same locales: two strips can disagree.
+     *
+     * @param array<string,mixed>  $spec
+     * @param array<string,string> $locales
+     */
+    private static function hasStrip(array $spec, array $locales): bool
+    {
+        return count($locales) > 1 && ($spec['tabs'] ?? true);
+    }
+
+    /** Whether a locale is the signed-in admin's own. */
+    private static function isMine(string $code): bool
+    {
+        return $code === self::adminLocale() && defined('OC_ADMIN') && OC_ADMIN;
+    }
+
+    /**
+     * One row per locale, site default first, each with the spec its control is drawn from.
+     * Only the open locale's control is required in the browser, as a required control in a hidden panel blocks the submit.
+     *
+     * @param array<string,mixed>  $spec
+     * @param array<string,string> $locales code => locale name
+     *
+     * @return list<array{code:string,name:string,panel_id:string,open:bool,mine:bool,error:string,note_html:string,spec:array<string,mixed>}>
+     */
+    private static function localeRows(string $id, array $spec, array $locales): array
+    {
+        $stored  = is_array($spec['value'] ?? null) ? $spec['value'] : array();
+        $label   = (string)($spec['label'] ?? '');
+        $labeled = count($locales) > 1 && $label !== '' && ($spec['layout'] ?? '') !== 'stacked';
+        $locales = self::siteFirst($locales);
+        $open    = self::openLocale($locales);
+        $rows    = array();
+        foreach ($locales as $code => $localeName) {
+            $code         = (string)$code;
+            $sub          = $spec;
+            $sub['name']  = self::translatedName($spec, $code);
+            $sub['value'] = (string)($stored[$code] ?? '');
+            $sub['error'] = self::errorFor($spec, $code);
+            unset($sub['id']);
+            if ($labeled) {
+                // Only the tab strip says which locale a control belongs to, and a tab is not
+                // the control's label. A caller's own aria-label still wins.
+                $sub['attrs'] = (array)($spec['attrs'] ?? array())
+                    + array('aria-label' => $label . ' (' . $localeName . ')');
+            }
+            $sub['required'] = $code === $open && !empty($spec['required']);
+            $rows[] = array(
+                'code'      => $code,
+                'name'      => (string)$localeName,
+                'panel_id'  => self::localePanelId($id, $code),
+                'open'      => $code === $open,
+                'mine'      => self::isMine($code),
+                'error'     => $sub['error'],
+                'note_html' => (string)($spec['locale_notes'][$code] ?? ''),
+                'spec'      => $sub,
+            );
+        }
+
+        return $rows;
+    }
+
+    /**
      * The label above a stacked field, marked when the field is required.
      *
      * @param string              $id
@@ -200,10 +755,8 @@ class Field
         }
 
         $class = 'form-label' . (empty($spec['required']) ? '' : ' osc-field-required');
-        // Neither a choice list nor a custom field has one control to point at.
-        $for   = $type === 'radio' || ($type === 'custom' && empty($spec['id']))
-            ? ''
-            : ' for="' . osc_esc_html($id) . '"';
+        $for   = self::labelFor($type, $id, $spec, array());
+        $for   = $for === '' ? '' : ' for="' . osc_esc_html($for) . '"';
         echo '<label class="' . $class . '"' . $for . '>'
             . (empty($spec['label_html']) ? osc_esc_html($label) : $spec['label_html'])
             . '</label>';
@@ -222,59 +775,27 @@ class Field
     public static function control($type, $id, array $spec)
     {
         $name  = (string)($spec['name'] ?? '');
-        $value = $spec['value'] ?? ($spec['selected'] ?? '');
-        $extra = $spec['attrs'] ?? array();
-        // Two spellings for one cap. The declared key is the one the save enforces, so it
-        // is the number the control shows; the attrs copy is dropped rather than emitted
-        // beside it.
-        if (isset($spec['maxlength'], $extra['maxlength'])) {
-            unset($extra['maxlength']);
-        }
+        $value = self::valueOf($spec);
+        $extra = self::extraAttrs($spec);
         $attrs = self::attrsString($extra);
-
-        // A hidden input is barred from constraint validation, so 'required' on one is a
-        // promise the browser ignores. The save enforces it either way.
-        //
-        // A conditional field says it only where something can lift it again: the browser
-        // refuses to submit a form holding a required control it cannot show, and it does
-        // so silently -- no submit event, so the page's own validator never runs and never
-        // reports anything, and the button looks dead. The shared script lifts the flag
-        // while the row is off and puts it back with the row, but it finds the row by the
-        // data-osc-depends attribute, which is emitted only when this draws the row. A
-        // dependent field drawing no row of its own is hidden by whatever page put it
-        // there, and nothing would give the flag back.
-        $lifted = empty($spec['depends']) || ($spec['row'] ?? true);
-        // An image already stored satisfies 'required', so the picker may be left empty.
-        $kept = $type === 'image' && (string)$value !== '';
-        // A rich-text control is hidden by the editor that replaces it, and the browser
-        // silently refuses to submit a form holding a required control it cannot show --
-        // no submit event, so the page's own validator never runs and the button looks
-        // dead. The label still says required and the save still enforces it.
-        $mounted = $type === 'richtext';
-        if (!empty($spec['required']) && $type !== 'hidden' && $lifted && !$kept && !$mounted) {
+        if (self::requiredAttr($type, $spec)) {
             $attrs .= ' required';
         }
         if (!empty($spec['disabled'])) {
             $attrs .= ' disabled';
         }
         // The control says it is wrong and points at the sentence saying why, so a screen
-        // reader announces the message with the field instead of leaving it as loose text.
+        // reader announces the message with the field.
         if ($type !== 'hidden' && self::errorFor($spec) !== '') {
-            $attrs .= ' aria-invalid="true" aria-describedby="' . osc_esc_html($id . '-error') . '"';
+            $attrs .= ' aria-invalid="true" aria-describedby="' . osc_esc_html(self::errorId($id)) . '"';
         }
-        // A saved secret shows bullets over the caller's hint, or the box looks as if the save failed.
-        $secretSaved = $type === 'secret' && (!empty($spec['stored']) || (string)$value !== '');
-        if (isset($spec['placeholder']) && $type !== 'select' && !$secretSaved) {
-            $attrs .= ' placeholder="' . osc_esc_html($spec['placeholder']) . '"';
+        $secretSaved = self::secretSaved($type, $spec);
+        $placeholder = self::placeholderFor($type, $spec);
+        if ($placeholder !== null && $type !== 'select') {
+            $attrs .= ' placeholder="' . osc_esc_html($placeholder) . '"';
         }
-        // Emitted only where the number is honest. A purified value is escaped on the way
-        // in and escaping lengthens -- one typed "&" reaches the column as five characters
-        // -- so on those types the attribute would promise a cap the save does not apply.
-        $maxlength = isset($spec['maxlength']) ? (int)$spec['maxlength'] : 0;
-        if ($maxlength > 0
-            && in_array($type, self::LENGTH_HINT_TYPES, true)
-            && !(($spec['purify'] ?? true) && in_array($type, self::PURIFIED_TYPES, true))
-        ) {
+        $maxlength = self::maxlengthFor($type, $spec);
+        if ($maxlength !== null) {
             $attrs .= ' maxlength="' . $maxlength . '"';
         }
 
@@ -285,36 +806,28 @@ class Field
 
         switch ($type) {
             case 'custom':
-                if (isset($spec['render']) && is_callable($spec['render'])) {
-                    call_user_func($spec['render'], $spec);
-                }
+                self::customRender($spec);
                 break;
 
             case 'category_modes':
-                Picker::categoryModes(array(
-                    'id'    => $id,
-                    'name'  => $name,
-                    'modes' => $spec['modes'] ?? array(),
-                    'value' => $value,
-                ) + (isset($spec['categories']) ? array('categories' => $spec['categories']) : array()));
+                self::categoryModes($id, $spec);
                 break;
 
             case 'select':
                 echo '<select' . $common . ' class="' . self::cssClass($type, $spec) . '"' . $attrs . '>';
-                if (isset($spec['placeholder'])) {
-                    echo '<option value="">' . osc_esc_html($spec['placeholder']) . '</option>';
+                if ($placeholder !== null) {
+                    echo '<option value="">' . osc_esc_html($placeholder) . '</option>';
                 }
-                foreach (($spec['options'] ?? array()) as $optValue => $optLabel) {
-                    // A nested list is a group: its key is the group label.
-                    if (is_array($optLabel)) {
-                        echo '<optgroup label="' . osc_esc_html((string)$optValue) . '">';
-                        foreach ($optLabel as $subValue => $subLabel) {
-                            echo self::option((string)$subValue, (string)$subLabel, (string)$value);
+                foreach (self::selectOptions($spec) as $option) {
+                    if (isset($option['group'])) {
+                        echo '<optgroup label="' . osc_esc_html($option['group']) . '">';
+                        foreach ($option['options'] as $sub) {
+                            echo self::option($sub);
                         }
                         echo '</optgroup>';
                         continue;
                     }
-                    echo self::option((string)$optValue, (string)$optLabel, (string)$value);
+                    echo self::option($option);
                 }
                 echo '</select>';
                 break;
@@ -373,11 +886,10 @@ class Field
                     . '<label class="btn btn-secondary btn-sm field-image-choose" for="' . osc_esc_html($id) . '">'
                     . osc_esc_html(__('Choose image')) . '</label>'
                     . '<span class="field-image-name" aria-live="polite"></span></span>';
-                if ($kept) {
-                    $removeName = (string)($spec['remove_name'] ?? $name . '_remove');
+                if (self::imageKept($type, $spec)) {
                     echo '<label class="field-choice"><input type="checkbox"'
-                        . ' id="' . osc_esc_html($id . '-remove') . '"'
-                        . ' name="' . osc_esc_html($removeName) . '" value="1"'
+                        . ' id="' . osc_esc_html(self::removeId($id)) . '"'
+                        . ' name="' . osc_esc_html(self::removeName($spec)) . '" value="1"'
                         . (!empty($spec['disabled']) ? ' disabled' : '') . ' />'
                         . '<span>' . osc_esc_html(__('Remove image')) . '</span></label>';
                 }
@@ -385,9 +897,9 @@ class Field
                 break;
 
             case 'number':
-                foreach (array('min', 'max', 'step') as $key) {
-                    if (isset($spec[$key])) {
-                        $attrs .= ' ' . $key . '="' . osc_esc_html($spec[$key]) . '"';
+                foreach (self::numberLimits($spec) as $key => $limit) {
+                    if ($limit !== null) {
+                        $attrs .= ' ' . $key . '="' . osc_esc_html($limit) . '"';
                     }
                 }
                 echo '<input type="number"' . $common . ' class="' . self::cssClass($type, $spec) . '"'
@@ -414,8 +926,7 @@ class Field
             default:
                 // email/url/tel are text fields wearing a keyboard and a validator. Anything
                 // else falls back to text rather than emitting a type the caller invented.
-                $htmlType = in_array($type, array('email', 'url', 'tel'), true) ? $type : 'text';
-                echo '<input type="' . $htmlType . '"' . $common
+                echo '<input type="' . self::inputType($type) . '"' . $common
                     . ' class="' . self::cssClass($type, $spec) . '"'
                     . ' value="' . osc_esc_html((string)$value) . '"' . $attrs . ' />';
                 break;
@@ -462,69 +973,44 @@ class Field
     public static function translated($id, array $spec, array $locales)
     {
         $type    = $spec['type'] ?? 'text';
-        $stored  = is_array($spec['value'] ?? null) ? $spec['value'] : array();
         $label   = (string)($spec['label'] ?? '');
         $tabs    = count($locales) > 1;
         $stacked = ($spec['layout'] ?? '') === 'stacked';
-        // A second field on the same locales does not need a second strip: 'tabs' => false
-        // draws the panels without one, and the strip above them switches these too. Two
-        // strips on one screen can disagree, and a title in one language beside a body in
-        // another is a mistake nothing on screen explains.
-        $strip   = $tabs && ($spec['tabs'] ?? true);
-        $locales = self::siteFirst($locales);
-        $open    = self::openLocale($locales);
+        $rows    = self::localeRows($id, $spec, $locales);
 
         echo '<div class="field-translate">';
-        if ($strip) {
+        if (self::hasStrip($spec, $locales)) {
             $tabItems = array();
-            foreach ($locales as $code => $localeName) {
+            foreach ($rows as $row) {
                 // A locale whose control was rejected says so on its tab, so the error is
                 // findable without opening every one of them.
-                $error      = self::errorFor($spec, $code);
                 $tabItems[] = self::localeTab(
-                    self::localePanelId($id, $code),
-                    $localeName,
-                    (string)$code,
-                    $open,
-                    $error === '' ? '' : ' data-osc-tab-error title="' . osc_esc_html($error) . '"'
+                    $row['panel_id'],
+                    $row['name'],
+                    $row['code'],
+                    $row['open'] ? $row['code'] : '',
+                    $row['error'] === '' ? '' : ' data-osc-tab-error title="' . osc_esc_html($row['error']) . '"'
                 );
             }
             echo self::localeStrip($tabItems);
         }
 
-        foreach ($locales as $code => $localeName) {
-            $opens        = (string)$code === $open;
-            $sub          = $spec;
-            $sub['name']  = self::translatedName($spec, (string)$code);
-            $sub['value'] = (string)($stored[$code] ?? '');
-            $sub['error'] = self::errorFor($spec, $code);
-            unset($sub['id']);
-            if ($tabs && $label !== '' && !$stacked) {
-                // Only the tab strip says which locale a control belongs to, and a tab is
-                // not the control's label. A caller's own aria-label still wins.
-                $sub['attrs'] = (array)($spec['attrs'] ?? array())
-                    + array('aria-label' => $label . ' (' . $localeName . ')');
-            }
+        foreach ($rows as $row) {
+            $sub = $row['spec'];
             if ($tabs) {
-                echo '<div class="field-translate-panel" id="'
-                    . osc_esc_html(self::localePanelId($id, $code)) . '"'
-                    . ($opens ? '' : ' hidden') . '>';
+                echo '<div class="field-translate-panel" id="' . osc_esc_html($row['panel_id']) . '"'
+                    . ($row['open'] ? '' : ' hidden') . '>';
                 // Caller-built markup at the top of one locale's panel, already escaped.
-                echo (string)($spec['locale_notes'][$code] ?? '');
+                echo $row['note_html'];
             }
             $subId = self::idFor($sub);
             if ($stacked) {
                 // The label belongs inside the panel: one label above the strip would name
                 // whichever locale happens to be open.
                 echo '<div class="osc-field">';
-                $shown = $tabs && $label !== '' ? $label . ' (' . $localeName . ')' : $label;
+                $shown = $tabs && $label !== '' ? $label . ' (' . $row['name'] . ')' : $label;
                 self::stackedLabel($subId, array('label' => $shown, 'required' => !empty($spec['required'])) + $sub);
             }
-            // Only the locale on screen is required of the browser: a required control in a
-            // hidden panel is a form the browser refuses to submit and says nothing about --
-            // no submit event, so the page's own validator never runs and the button looks
-            // dead. Every locale is still checked on save.
-            $sub['required'] = $opens && !empty($spec['required']);
             self::control($type, $subId, $sub);
             self::errorText($subId, $sub);
             if ($stacked) {
@@ -600,12 +1086,14 @@ class Field
     }
 
     /**
-     * One <option>, selected when its value is the field's value.
+     * One <option> from a selectOptions() entry.
+     *
+     * @param array{value:string,label:string,selected:bool} $option
      */
-    private static function option(string $value, string $label, string $current): string
+    private static function option(array $option): string
     {
-        return '<option value="' . osc_esc_html($value) . '"' . ($value === $current ? ' selected' : '') . '>'
-            . osc_esc_html($label) . '</option>';
+        return '<option value="' . osc_esc_html($option['value']) . '"' . ($option['selected'] ? ' selected' : '') . '>'
+            . osc_esc_html($option['label']) . '</option>';
     }
 
     /**
@@ -663,7 +1151,7 @@ class Field
         $current = $current ?? ($site !== '' ? $site : self::adminLocale());
         $opens   = (string)$code === (string)$current;
         $marker  = '';
-        if ((string)$code === self::adminLocale() && defined('OC_ADMIN') && OC_ADMIN) {
+        if (self::isMine((string)$code)) {
             $attrs  .= ' data-osc-tab-mine title="' . osc_esc_html(__('Your admin language')) . '"';
             $marker = ' <span class="visually-hidden">(' . osc_esc_html(__('Your admin language')) . ')</span>';
         }
@@ -885,29 +1373,14 @@ class Field
             . ($label === '' ? '' : ' role="group" aria-label="' . osc_esc_html($label) . '"')
             . '>';
 
-        $i = 0;
-        foreach (($spec['options'] ?? array()) as $optValue => $option) {
-            $i++;
-            $custom      = '';
-            $optId       = $id . '-' . $i;
-            $optDisabled = false;
-            if (is_array($option)) {
-                $custom      = (string)($option['custom_html'] ?? '');
-                $optId       = (string)($option['id'] ?? $optId);
-                $optDisabled = !empty($option['disabled']);
-                $option      = $option['label'] ?? '';
-            }
-
-            // The id counts the options rather than slugging their values: a value is free
-            // text ("F j, Y"), and neither spaces nor two values slugging to the same
-            // string can be allowed to produce an id two radios share.
+        foreach (self::radioOptions((string)$id, (string)$value, $spec) as $option) {
             echo '<label class="field-choice">'
-                . '<input type="radio" id="' . osc_esc_html($optId) . '"'
-                . ' name="' . osc_esc_html($name) . '" value="' . osc_esc_html($optValue) . '"'
-                . ((string)$optValue === $value ? ' checked' : '')
-                . (!empty($spec['disabled']) || $optDisabled ? ' disabled' : '') . ' />'
-                . '<span>' . osc_esc_html($option) . '</span>'
-                . $custom
+                . '<input type="radio" id="' . osc_esc_html($option['id']) . '"'
+                . ' name="' . osc_esc_html($name) . '" value="' . osc_esc_html($option['value']) . '"'
+                . ($option['checked'] ? ' checked' : '')
+                . ($option['disabled'] ? ' disabled' : '') . ' />'
+                . '<span>' . osc_esc_html($option['label']) . '</span>'
+                . $option['custom_html']
                 . '</label>';
         }
         echo '</div>';
@@ -924,14 +1397,6 @@ class Field
      */
     public static function cssClass($type, array $spec)
     {
-        $widths = array(
-            'num'    => 'field-num',
-            'text'   => 'field-text',
-            'key'    => 'field-key',
-            'select' => 'field-select',
-            'full'   => '',
-        );
-
         $byType = array(
             'number'   => 'field-num',
             'select'   => 'field-select',
@@ -943,7 +1408,7 @@ class Field
         );
 
         $width = isset($spec['width'])
-            ? ($widths[$spec['width']] ?? '')
+            ? (self::WIDTHS[$spec['width']] ?? '')
             : ($byType[$type] ?? 'field-text');
 
         // input-text is what the admin styles a text control with; a select, a colour well and
@@ -982,9 +1447,7 @@ class Field
         $warn  = ($spec['help_tone'] ?? '') === 'warning';
         $class = 'help-box' . ($warn ? ' help-box--warning' : '');
         $icon  = $warn ? '<i class="bi bi-exclamation-triangle" aria-hidden="true"></i> ' : '';
-        // A closure is for help known only when the form is drawn, after the page was registered.
-        $html = $spec['help_html'] ?? '';
-        $html = $html instanceof \Closure ? (string)$html() : $html;
+        $html = self::helpHtml($spec);
         if (!empty($html)) {
             echo '<div class="' . $class . '">' . $icon . $html . '</div>';
         } elseif (!empty($spec['help'])) {

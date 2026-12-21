@@ -79,7 +79,9 @@ foreach ($primitives as $fn) {
  *    .form-row, and add it here with the reason. A leading * (a block-comment continuation
  *    line) is not markup and is skipped.
  */
-$rawRowAllow = array();
+$rawRowAllow = array(
+    'form/field/row.php' => 1, // the Modern part that renders the helper's row
+);
 $rawRowFound = array();
 foreach ($themePhp as $path) {
     foreach (explode("\n", (string) file_get_contents($path)) as $line) {

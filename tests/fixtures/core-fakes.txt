@@ -1,1 +1,2 @@
+tests/lib/settings-form-render-child.php 1
 tests/unit/mail/mail-shims.php 2

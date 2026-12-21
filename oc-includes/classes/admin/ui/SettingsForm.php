@@ -12,7 +12,9 @@
 namespace mindstellar\admin\ui;
 
 use mindstellar\admin\form\store\StoreFactory;
+use mindstellar\admin\FormParts;
 use mindstellar\settings\SettingsImage;
+use mindstellar\settings\SettingsPageRegistry;
 
 /**
  * The form of a declared page: the <form>, its route, every declared field, and the
@@ -58,68 +60,150 @@ final class SettingsForm
             return;
         }
 
-        $route = isset($opts['route']) && is_array($opts['route'])
+        $pageId = (string)$page['id'];
+        $titled = ($opts['titles'] ?? true) !== false;
+        $route  = isset($opts['route']) && is_array($opts['route'])
             ? $opts['route']
             : array('page' => 'settings', 'action' => 'custom_post', 'id' => $page['id']);
 
-        osc_admin_form_open(array(
-            'url'    => $opts['url'] ?? null,
-            'name'   => $opts['name'] ?? null,
-            'upload' => !empty($opts['upload']) || self::hasImage($page),
-            'page'   => $route['page'] ?? null,
-            'action' => $route['action'] ?? null,
-            'fields' => array_diff_key($route, array('page' => true, 'action' => true)),
-            'stack'  => true,
+        $sections = self::sections($page, $titled);
+        $errors   = array();
+
+        $linksHtml = FormParts::render(FormParts::SECTION_LINKS, array(
+            'page_id'  => $pageId,
+            'titled'   => $titled,
+            'sections' => $sections,
         ));
 
+        $sectionsHtml = '';
         foreach ($page['groups'] as $index => $group) {
-            self::openGroup($group, $index, ($opts['titles'] ?? true) !== false);
+            $plan      = $sections[$index];
+            $pageTitle = $plan['show_title'] && !PageState::titled();
+            if ($pageTitle) {
+                // A theme that skips the page head must not leave a second title to be drawn.
+                PageState::markTitled();
+            }
 
+            $fieldsHtml = '';
             foreach ($group['fields'] as $field) {
-                self::field($field, $page, $values);
+                $fieldsHtml .= self::field($field, $page, $values, $errors);
             }
 
             // A schema that cannot express something must not force a plugin back to raw
             // HTML for the whole page: this appends to a declared group without owning the
             // page it sits on.
-            osc_run_hook('settings_page_after_group', $page['id'], $group, $index);
+            ob_start();
+            osc_run_hook('settings_page_after_group', $pageId, $group, $index);
+            $afterHtml = (string)ob_get_clean();
 
-            osc_admin_section_close();
+            $sectionsHtml .= FormParts::render(FormParts::SECTION, array(
+                'page_id'       => $pageId,
+                'index'         => (int)$index,
+                'title'         => $plan['title'],
+                'anchor'        => $plan['anchor'],
+                'intro'         => (string)$group['intro'],
+                'show_title'    => $plan['show_title'],
+                'page_title'    => $pageTitle,
+                'heading_level' => PageState::headerTitle() !== null ? 2 : 3,
+                'field_names'   => $plan['field_names'],
+                'fields_html'   => $fieldsHtml,
+                'after_html'    => $afterHtml,
+            ));
         }
 
-        // Every declared page gets the dirty-tracking action row; a hand-written screen
-        // opts in by passing 'dirty' to osc_admin_form_close().
-        osc_admin_form_close($opts['actions'] ?? array(), array('dirty' => true));
+        $errorsHtml = FormParts::render(FormParts::ERRORS, array(
+            'page_id'  => $pageId,
+            'messages' => SettingsPageRegistry::getInstance()->refusals($pageId),
+            'fields'   => $errors,
+        ));
+
+        // Every declared page gets the dirty-tracking action row.
+        $actionsHtml = FormParts::render(FormParts::ACTIONS, self::actions($opts['actions'] ?? array()));
+
+        $hidden = array_merge(
+            array(
+                'page'   => $route['page'] ?? \Params::getParam('page'),
+                'action' => $route['action'] ?? null,
+            ),
+            array_diff_key($route, array('page' => true, 'action' => true))
+        );
+        $hidden = array_map('strval', array_filter($hidden, static fn ($v) => $v !== null && $v !== ''));
+
+        echo FormParts::render(FormParts::PAGE, array(
+            'page_id'            => $pageId,
+            'url'                => (string)($opts['url'] ?? osc_admin_base_url(true)),
+            'method'             => 'post',
+            'name'               => (string)($opts['name'] ?? ''),
+            'upload'             => !empty($opts['upload']) || self::hasImage($page),
+            'hidden'             => $hidden,
+            'titled'             => $titled,
+            'sections'           => $sections,
+            'section_links_html' => $linksHtml,
+            'errors_html'        => $errorsHtml,
+            'sections_html'      => $sectionsHtml,
+            'actions_html'       => $actionsHtml,
+        ));
     }
 
     /**
-     * Open a group's section. The section carries the group's anchor even when it draws no heading.
+     * Each group's light entry: its title, anchor, whether a heading is drawn and its field names.
      *
-     * @param array<string,mixed> $group
-     * @param bool                $titled false when the form sits on a tab that already names it
+     * @param array<string,mixed> $page
+     *
+     * @return list<array{index:int,title:string,anchor:string,show_title:bool,field_names:list<string>}>
      */
-    private static function openGroup(array $group, int $index, bool $titled): void
+    private static function sections(array $page, bool $titled): array
     {
-        $title  = $group['title'];
-        $anchor = $title !== '' ? Form::anchor($title) : '';
-
-        // The header's title row already shows it.
-        if ($index === 0 && $title === PageState::headerTitle()) {
-            $titled = false;
+        $list = array();
+        foreach ($page['groups'] as $index => $group) {
+            $title = (string)$group['title'];
+            // The header's title row already shows the first group's title.
+            $shown = $titled && $title !== '' && !($index === 0 && $title === PageState::headerTitle());
+            $list[$index] = array(
+                'index'       => (int)$index,
+                'title'       => $title,
+                'anchor'      => $title !== '' ? Form::anchor($title) : '',
+                'show_title'  => $shown,
+                'field_names' => array_map(static fn ($f) => (string)$f['name'], $group['fields']),
+            );
         }
 
-        if ($titled && $title !== '' && !PageState::titled()) {
-            // Nothing has drawn the page title yet, so this heading is the page title.
-            osc_admin_section('', array('id' => $anchor));
-            osc_admin_page_head($title);
-            if ($group['intro'] !== '') {
-                echo '<p class="form-intro osc-section-intro">' . osc_esc_html($group['intro']) . '</p>';
-            }
+        return array_values($list);
+    }
 
-            return;
+    /**
+     * The submit row as data: one "Save changes" when none are given, the first primary.
+     *
+     * @param array<int,array<string,mixed>> $given
+     *
+     * @return array<string,mixed>
+     */
+    private static function actions(array $given): array
+    {
+        if ($given === array()) {
+            $given = array(array('label' => __('Save changes')));
+        }
+        $buttons = array();
+        foreach (array_values($given) as $i => $action) {
+            $buttons[] = array(
+                'label'   => (string)($action['label'] ?? ''),
+                'type'    => (string)($action['type'] ?? 'submit'),
+                'variant' => (string)($action['variant'] ?? ($i === 0 ? 'primary' : 'secondary')),
+                'url'     => (string)($action['url'] ?? ''),
+                'icon'    => (string)($action['icon'] ?? ''),
+                'title'   => (string)($action['title'] ?? ''),
+                'class'   => (string)($action['class'] ?? ''),
+                'attrs'   => (array)($action['attrs'] ?? array()),
+            );
         }
 
-        osc_admin_section($titled ? $title : '', array('id' => $anchor, 'intro' => $group['intro']));
+        return array(
+            'buttons'    => $buttons,
+            'dirty'      => true,
+            'dirty_one'  => __('1 unsaved change'),
+            'dirty_many' => __('%d unsaved changes'),
+            'sticky'     => true,
+        );
     }
 
     /**
@@ -148,10 +232,11 @@ final class SettingsForm
      * @param array<string,mixed> $field
      * @param array<string,mixed> $page   normalised page spec
      * @param array<string,mixed> $values
+     * @param list<array<string,mixed>> $errors collects the fields that carry an error
      *
-     * @return void
+     * @return string the field's row markup
      */
-    private static function field(array $field, array $page, array $values)
+    private static function field(array $field, array $page, array $values, array &$errors): string
     {
         $pageId = $page['id'];
         $name   = $field['name'];
@@ -187,6 +272,51 @@ final class SettingsForm
         // -- the field below renders regardless.
         $filtered = osc_apply_filter('admin_form_render_field', $field, $pageId, $values);
 
-        osc_admin_field(is_array($filtered) ? $filtered : $field);
+        $data = (new Field(is_array($filtered) ? $filtered : $field))->data(true);
+
+        return self::row($data, $errors);
+    }
+
+    /**
+     * A field's data run through its control part (or the locale tabs) and its row.
+     *
+     * @param array<string,mixed>       $data
+     * @param list<array<string,mixed>> $errors
+     */
+    private static function row(array $data, array &$errors): string
+    {
+        if (isset($data['locales'])) {
+            foreach ($data['locales'] as $i => $locale) {
+                $control = $locale['control'];
+                $data['locales'][$i]['control_html'] = FormParts::render(FormParts::fieldPart($control['kind']), $control);
+                if ($locale['error'] !== '') {
+                    $errors[] = self::errorEntry($control, $data['label'], $locale['code'], $locale['error']);
+                }
+            }
+            $data['control_html'] = FormParts::render(FormParts::TRANSLATED, $data);
+        } else {
+            $data['control_html'] = FormParts::render(FormParts::fieldPart($data['kind']), $data);
+            if ($data['error'] !== '') {
+                $errors[] = self::errorEntry($data, $data['label'], '', $data['error']);
+            }
+        }
+
+        return FormParts::render(FormParts::ROW, $data);
+    }
+
+    /**
+     * @param array<string,mixed> $control
+     *
+     * @return array{id:string,error_id:string,label:string,code:string,text:string}
+     */
+    private static function errorEntry(array $control, string $label, string $code, string $text): array
+    {
+        return array(
+            'id'       => (string)$control['id'],
+            'error_id' => (string)$control['error_id'],
+            'label'    => $label,
+            'code'     => $code,
+            'text'     => $text,
+        );
     }
 }

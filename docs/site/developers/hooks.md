@@ -924,7 +924,7 @@ Core fires 703 names. Generated from the source; do not edit by hand.
 | `scripts_defer` | filter | `defined` | `oc-includes/osclass/classes/Scripts.php` |
 | `scripts_loaded` | action | none | `oc-includes/osclass/helpers/hTheme.php` |
 | `seo_listing_types` | event | `ListingTypesCollecting` | `oc-includes/classes/content/seo/event/ListingTypesCollecting.php` |
-| `settings_page_after_group` | action | `id, $group, $index` | `oc-includes/classes/admin/ui/SettingsForm.php` |
+| `settings_page_after_group` | action | `$pageId, $group, $index` | `oc-includes/classes/admin/ui/SettingsForm.php` |
 | `settings_page_saved` | action | `$pageId, $exposed` | `oc-includes/osclass/helpers/hSettings.php` |
 | `shutdown_functions` | filter | `value` | `oc-includes/classes/core/security/Csrf.php` |
 | `slug` | filter | `s_name` | `oc-includes/classes/core/utility/Utils.php` |

@@ -27,6 +27,30 @@ class AdminThemes extends Themes
         return preg_match('/^[A-Za-z0-9_-]+$/', $theme) === 1 && is_dir(osc_admin_base_path() . 'themes/' . $theme . '/') ? $theme : self::FALLBACK_THEME;
     }
 
+    /** Modern's folder, with a trailing slash. */
+    public static function fallbackPath(): string
+    {
+        return osc_admin_base_path() . 'themes/' . self::FALLBACK_THEME . '/';
+    }
+
+    /**
+     * The path of a theme file in the current theme, else in Modern, else null.
+     */
+    public static function partPath(string $file): ?string
+    {
+        if ($file === '' || str_contains($file, '..') || str_starts_with($file, '/')) {
+            return null;
+        }
+        foreach (array(self::getInstance()->getCurrentThemePath(), self::fallbackPath()) as $dir) {
+            $path = is_string($dir) && $dir !== '' ? rtrim($dir, '/') . '/' . $file : '';
+            if ($path !== '' && is_file($path)) {
+                return $path;
+            }
+        }
+
+        return null;
+    }
+
     /**
      * Selects the admin theme configured in preferences.
      */

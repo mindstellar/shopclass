@@ -29,14 +29,7 @@ final class NoticeParts
 
     private static function path(string $part): ?string
     {
-        $themes = array(AdminThemes::getInstance()->getCurrentThemePath(), osc_admin_base_path() . 'themes/' . AdminThemes::FALLBACK_THEME . '/');
-        foreach ($themes as $dir) {
-            if (is_string($dir) && is_file($dir . 'parts/' . $part)) {
-                return $dir . 'parts/' . $part;
-            }
-        }
-
-        return null;
+        return AdminThemes::partPath('parts/' . $part);
     }
 
     /** The part's markup, or an empty string when it does not exist. */

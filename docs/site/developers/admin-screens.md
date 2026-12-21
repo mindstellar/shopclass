@@ -173,6 +173,123 @@ Core still owns sign-in, lockout, the two-factor cookie, the reset code check, C
 redirect and message, and the hooks `init_admin_login`, `before_admin_html` and
 `after_admin_html` around the frame.
 
+## Settings form parts
+
+Settings forms (core settings screens and plugin or theme pages declared with the settings
+API) are drawn by parts in `oc-admin/themes/<theme>/form/`. Core builds the data, calls the
+parts, and prints no markup of its own. Item, page, e-mail and public forms do not use them.
+
+Core uses the current admin theme's file (a per-admin choice applies), else Modern's. This is
+per file: a theme writes only the parts it wants to change.
+
+| File | Variable | Prints |
+|---|---|---|
+| `form/page.php` | `$form` | the `<form>`, the hidden route fields and the children |
+| `form/section.php` | `$section` | one group: heading, intro, fields, after-group output |
+| `form/section-links.php` | `$links` | "On this page" links; Modern prints nothing |
+| `form/errors.php` | `$errors` | form-level error list; Modern prints nothing |
+| `form/actions.php` | `$actions` | the submit row |
+| `form/field/row.php` | `$field` | one field's row: label, control, affixes, error, help |
+| `form/field/translated.php` | `$field` | locale tabs and one panel per locale |
+| `form/field/<kind>.php` | `$field` | the control alone |
+
+Kind files: `text.php` (text, email, url, tel), `number`, `color`, `secret`, `textarea`,
+`richtext`, `select`, `radio`, `checkbox`, `hidden`, `image`, `category-modes`, `custom`.
+
+Each file runs in its own scope and reads one array. Values are raw: escape what you print
+with `osc_esc_html()`. Keys ending in `_html` are ready markup and print as given, so they must be
+escaped by whoever builds them. Ignore keys you do not use; more may be added.
+
+Output of a custom field's `render` callback and of `settings_page_after_group` is captured and
+placed by the theme's row and section parts. Modern's control parts share `form/field/_attrs.php`;
+a theme that copies a control part must ship that file or inline it. `describedby` holds the
+declared ids: print them with `error_id` in one `aria-describedby`.
+
+**Render order.** Children render first and reach the parent as `*_html`, so hooks fire as
+they always did: section links, then per group each field (filter `admin_form_render_field`,
+control, translated, row), then `settings_page_after_group`, then the section; then errors,
+actions and the page. Core marks the page title as drawn when a section is it, so a theme
+that never calls `osc_admin_page_head()` cannot get two titles.
+
+**`$form`:** `page_id`, `url`, `method` (`post`), `name`, `upload`, `hidden` (name => value,
+in order), `titled`, `sections`, and `section_links_html`, `errors_html`, `sections_html`,
+`actions_html`. Print a `<form method="post">`, every hidden input and all four children. Do
+not print a CSRF token; core adds it.
+
+**`$section`:** `page_id`, `index`, `title`, `anchor` (print it as the section `id`; the
+finder links to it), `intro`, `show_title`, `page_title` (this heading is the page title),
+`heading_level` (2 or 3), `field_names`, `fields_html`, `after_html` (print both, in that
+order).
+
+**`$links`:** `page_id`, `titled`, and `sections`, each with `index`, `title`, `anchor`,
+`show_title`, `field_names`. A theme that names an untitled group prints the same anchor
+(`\mindstellar\admin\ui\Form::anchor($title)`) on its section.
+
+**`$errors`:** `page_id`, `messages` (the refusals of this page's last rejected save, plain
+text) and `fields`, each `{id, error_id, label, code, text}`, in form order.
+
+**`$actions`:** `buttons`, each `{label, type, variant, url, icon, title, class, attrs}`
+(`variant` is primary, secondary, danger, dim or outline-danger; a `url` makes it a link);
+`dirty`, `dirty_one`, `dirty_many` (with `%d`) and `sticky`.
+
+**`$field`, every kind:**
+
+| Key | Meaning |
+|---|---|
+| `kind`, `name`, `id` | print `id` on the control: the finder links to `#field-<name>` |
+| `label`, `label_html`, `row_label`, `label_for` | `label_html` wins when set; `label_for` empty means plain text |
+| `layout` (`row`, `stacked`), `row` | `row` false: print the control alone |
+| `required`, `required_attr`, `disabled` | `required` is the label marker, `required_attr` goes on the control |
+| `attrs`, `placeholder`, `maxlength` | `attrs` value `true` is a bare attribute; null means none |
+| `error`, `error_id` | when `error` is set, print it in an element with `error_id` and `aria-invalid="true"` on the control |
+| `help`, `help_html`, `help_tone`, `help_id` | `help_html` wins; `help_tone` is `''` or `warning`; print `help_id` on the hint element |
+| `describedby` | ids the declaration already put in `aria-describedby` |
+| `prefix`, `suffix`, `width`, `class`, `monospace` | `width`: `''`, `text`, `num`, `key`, `select`, `full` |
+| `depends`, `depends_json` | master field name and its JSON value list |
+| `control_html` | `row.php` only: the control part's output |
+
+`aria-describedby` can name the hint and the error together. Join `describedby`, `help_id`
+and `error_id`, skipping empty ones, so an id the field already declares is kept.
+
+Keys per kind:
+
+| Kind | Keys |
+|---|---|
+| text, email, url, tel | `input_type`, `value` |
+| number | `value`, `min`, `max`, `step` |
+| color, hidden | `value` |
+| textarea | `value`, `rows` |
+| richtext | `value`, `rows`, `editor_config` |
+| secret | `saved`, `reveal`, `show_label`, `hide_label`; never a value |
+| select | `value`, `options`: `{value, label, selected}` or `{group, options}` |
+| radio | `value`, `options`: `{value, label, id, checked, disabled, custom_html}` |
+| checkbox | `checked`, `value` |
+| image | `value`, `preview_url`, `kept`, `remove_name`, `remove_id`, `accept`, `choose_label`, `remove_label` |
+| category_modes, custom | `html`, ready markup from core's picker or the declaration's `render` |
+
+A translated field (text, textarea, richtext with `translate`) also has `tabs`, `strip` and
+`locales`, each `{code, name, panel_id, open, mine, mine_label, error, note_html, control,
+control_html}`, site default first, and `value` is code => text.
+
+**Keep for Modern's scripts:** `data-osc-depends` and `data-osc-depends-value` on the element
+around label and control; `data-osc-dirty-bar`, `data-osc-dirty-one`, `data-osc-dirty-many`
+and an element with class `form-actions-status` in the actions row; `data-osc-reveal`;
+`.field-image`, `.field-image-input`, `.field-image-name`; `.field-translate`, its
+`.osc-tab > ul > li > a[href="#<panel_id>"]`, `.field-translate-panel#<panel_id>` and
+`data-osc-tab-error`; `data-osc-richtext` on the textarea.
+
+Core still owns names, ids, anchors, hidden route fields, CSRF, values, validation and error
+text, the editor config, the depends JSON, and every hook call and its order.
+
+A theme that only restyles the row copies Modern's `form/field/row.php` and edits it:
+
+```php
+<?php
+/** @var array<string,mixed> $field */
+echo '<div class="my-row"><label for="' . osc_esc_html($field['label_for']) . '">'
+    . osc_esc_html($field['row_label']) . '</label>' . $field['control_html'] . '</div>';
+```
+
 ## Plugin pages
 
 A plugin page that does not open a body stays in plain block flow, as before: nothing about

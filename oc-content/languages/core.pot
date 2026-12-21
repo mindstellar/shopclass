@@ -890,6 +890,7 @@ msgid_plural "%d tries"
 msgstr[0] ""
 msgstr[1] ""
 
+#: oc-includes/classes/admin/ui/SettingsForm.php
 #: oc-includes/osclass/helpers/hAdminUi.php
 msgid "%d unsaved changes"
 msgstr ""
@@ -1353,6 +1354,7 @@ msgstr ""
 msgid "1 thing needs fixing before this can be saved."
 msgstr ""
 
+#: oc-includes/classes/admin/ui/SettingsForm.php
 #: oc-includes/osclass/helpers/hAdminUi.php
 msgid "1 unsaved change"
 msgstr ""
@@ -15186,6 +15188,7 @@ msgstr ""
 #: oc-includes/classes/admin/form/MainSettingsScreen.php
 #: oc-includes/classes/admin/form/SitemapSettingsScreen.php
 #: oc-includes/classes/admin/form/SpamSettingsScreen.php
+#: oc-includes/classes/admin/ui/SettingsForm.php
 #: oc-includes/osclass/classes/controller/admin/CAdminMessages.php
 #: oc-includes/osclass/helpers/hAdminUi.php
 msgid "Save changes"

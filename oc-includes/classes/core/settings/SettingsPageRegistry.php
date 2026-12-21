@@ -105,6 +105,9 @@ final class SettingsPageRegistry extends Registry
     /** @var array<string,array{id:string,owner:string,kind:string,error:string}> pages left out, keyed by kind:owner:id */
     private array $refused = array();
 
+    /** @var array<string,list<string>> the refusals of each page's last rejected save in this request */
+    private array $refusals = array();
+
     /** Whether admin_menu_init has already placed the declared pages in the menu. */
     private bool $menuReady = false;
 
@@ -383,6 +386,26 @@ final class SettingsPageRegistry extends Registry
     public function refused(): array
     {
         return $this->refused;
+    }
+
+    /**
+     * Record why a page's save was rejected, so its form can show it. Request-local.
+     *
+     * @param list<string> $messages
+     */
+    public function setRefusals(string $id, array $messages): void
+    {
+        $this->refusals[$id] = array_values(array_map('strval', $messages));
+    }
+
+    /**
+     * The refusals of the page's last rejected save in this request.
+     *
+     * @return list<string>
+     */
+    public function refusals(string $id): array
+    {
+        return $this->refusals[$id] ?? array();
     }
 
     /**

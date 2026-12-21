@@ -45,7 +45,7 @@ final class LoginParts
         $dir    = $themes . AdminThemes::themeOrModern((string) osc_admin_theme()) . '/';
         foreach (array_merge(array(self::FRAME), array_values(self::FORMS)) as $file) {
             if (!is_file($dir . $file)) {
-                return $themes . AdminThemes::FALLBACK_THEME . '/';
+                return AdminThemes::fallbackPath();
             }
         }
 
