@@ -26,7 +26,7 @@ services:
       DB_USER: shopclass
       DB_PASSWORD: shopclass
       WEB_PATH: http://localhost:8080/
-      OSC_SITE_TITLE: Shopclass
+      OSC_SITE_TITLE: ShopClass
       OSC_ADMIN_USER: admin
       OSC_ADMIN_EMAIL: admin@example.com
       OSC_ADMIN_PASSWORD: changeme

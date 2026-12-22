@@ -27,7 +27,7 @@ Usage: install.sh [options]
   --email=ADDR    Admin e-mail. Let's Encrypt also uses it for expiry notices.
   --url=URL       Site address when there is no domain, e.g. http://203.0.113.5/
   --port=N        Port for the site when there is no domain (default 80).
-  --title=TEXT    Site title (default Shopclass).
+  --title=TEXT    Site title (default ShopClass).
   --dir=PATH      Folder for the stack (default ./shopclass).
   --version=TAG   Image version, e.g. 6.4.0 (default: this release).
   --yes           Do not ask; use the defaults for anything not given.
@@ -117,7 +117,7 @@ main() {
     EMAIL=""
     URL=""
     PORT=""
-    TITLE="Shopclass"
+    TITLE="ShopClass"
     VERSION=""
     ASSUME_YES=0
 
@@ -178,10 +178,10 @@ main() {
     if [ -f .env ]; then
         current=$(sed -n 's/^SHOPCLASS_VERSION=//p' .env)
         if [ "$VERSION" != latest ] && [ "$current" != latest ] && older "$current" "$VERSION"; then
-            say "Upgrading Shopclass $current -> $VERSION."
+            say "Upgrading ShopClass $current -> $VERSION."
             sed "s/^SHOPCLASS_VERSION=.*/SHOPCLASS_VERSION=$VERSION/" .env >.env.tmp && mv .env.tmp .env
         else
-            say "Shopclass $current is already set up in $(pwd). Starting it."
+            say "ShopClass $current is already set up in $(pwd). Starting it."
         fi
         dk compose pull
         dk compose up -d
@@ -239,7 +239,7 @@ main() {
     if [ -n "$DOMAIN" ]; then
         printf '%s' "$DOMAIN" | grep -Eqx '[a-z0-9]([a-z0-9.-]*[a-z0-9])?' || fail "not a valid domain: $DOMAIN"
         [ -z "$PORT" ] || fail "--port works only without --domain; HTTPS uses ports 80 and 443."
-        [ "$VERSION" = latest ] || ! older "$VERSION" 6.4.0 || fail "HTTPS needs Shopclass 6.4.0 or newer."
+        [ "$VERSION" = latest ] || ! older "$VERSION" 6.4.0 || fail "HTTPS needs ShopClass 6.4.0 or newer."
         for p in 80 443; do
             ! port_busy "$p" || fail "port $p is already in use. Stop the program that uses it, then run this again."
         done
@@ -417,7 +417,7 @@ YAML
             || say "Warning: $name does not resolve yet. Point its DNS at this server; HTTPS starts once it does."
     done
 
-    say "Starting Shopclass $VERSION in $(pwd)..."
+    say "Starting ShopClass $VERSION in $(pwd)..."
     dk compose pull
     dk compose up -d
 
@@ -432,7 +432,7 @@ YAML
 
     cat <<DONE
 
-Shopclass is running.
+ShopClass is running.
 
   Site:      $URL
   Admin:     ${URL}oc-admin/
