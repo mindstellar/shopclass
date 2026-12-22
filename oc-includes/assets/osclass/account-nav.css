@@ -10,6 +10,6 @@
 /* The menu toggle stays hidden unless the theme shows it, so account-nav.js never folds a menu the theme does not style. */
 :where(.oe-account-nav-toggle) { display: none; }
 
-/* Spacing for a theme that lays out only the links. :where() lets any theme rule outside a layer win. */
-:where(.oe-account-nav a) { display: flex; align-items: center; gap: 10px; }
-:where(.oe-account-nav-heading) { margin-block: 16px 4px; }
+/* Spacing for a theme that lays out only the links; core's own account layout has its own. :where() lets any theme rule outside a layer win. */
+:where(.oe-account-nav:not(.oe-account-layout *) a) { display: flex; align-items: center; gap: 10px; }
+:where(.oe-account-nav:not(.oe-account-layout *) .oe-account-nav-heading) { margin-block: 16px 4px; }
