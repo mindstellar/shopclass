@@ -317,7 +317,7 @@ final class CoreWidgets
         $free = function_exists('disk_free_space') ? @disk_free_space(osc_uploads_path()) : false;
 
         return [
-            ['label' => __('Shopclass version'), 'value' => OSCLASS_VERSION],
+            ['label' => __('ShopClass version'), 'value' => OSCLASS_VERSION],
             ['label' => __('PHP version'), 'value' => PHP_VERSION],
             ['label' => __('Free disk space'), 'value' => is_numeric($free) && $free > 0 ? \mindstellar\utility\Formatting::bytes((int) $free) : '—'],
             ['label' => __('Max upload size'), 'value' => ini_get('upload_max_filesize') ?: '—'],

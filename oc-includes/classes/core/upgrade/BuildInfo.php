@@ -87,11 +87,11 @@ final class BuildInfo
     public static function imageUpdateText(string $installed, string $available): string
     {
         if ($available === '') {
-            return sprintf(__('Shopclass is up to date. You have version %s.'), $installed);
+            return sprintf(__('ShopClass is up to date. You have version %s.'), $installed);
         }
 
         return sprintf(
-            __('Shopclass %1$s is available. You have %2$s. Deploy the image %3$s.'),
+            __('ShopClass %1$s is available. You have %2$s. Deploy the image %3$s.'),
             $available,
             $installed,
             self::IMAGE . ':' . $available

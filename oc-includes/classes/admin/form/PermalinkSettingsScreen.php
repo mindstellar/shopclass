@@ -49,7 +49,7 @@ final class PermalinkSettingsScreen extends SettingsScreen
             })
             ->checkbox(
                 self::MASTER,
-                __('Enable friendly urls'),
+                __('Enable friendly URLs'),
                 __('Turns links like index.php?page=item&id=42 into readable ones like '
                    . '/listing/blue-bicycle-42. Your web server needs URL rewriting enabled '
                    . 'for this to work.')
@@ -327,7 +327,7 @@ final class PermalinkSettingsScreen extends SettingsScreen
             );
         } else {
             osc_add_flash_warning_message(
-                sprintf(_m('Friendly URLs are off. The %s file was changed outside Shopclass, so it was not deleted.'), '.htaccess'),
+                sprintf(_m('Friendly URLs are off. The %s file was changed outside ShopClass, so it was not deleted.'), '.htaccess'),
                 'admin'
             );
         }

@@ -113,7 +113,7 @@ $ins_html_dir    = isset($locales[$ins_locale_code]['direction']) && $locales[$i
         };
         document.documentElement.setAttribute('data-bs-theme', window.insTheme.resolve());
     </script>
-    <title><?php _e('Shopclass Installation'); ?></title>
+    <title><?php _e('ShopClass Installation'); ?></title>
     <link rel="stylesheet" type="text/css" media="all" href="<?php echo get_absolute_url(); ?>oc-includes/osclass/installer/install.css" />
     <script type="application/json" id="ins-i18n"><?php echo json_encode($ins_i18n, JSON_HEX_TAG | JSON_HEX_AMP | JSON_UNESCAPED_UNICODE); ?></script>
     <script src="<?php echo get_absolute_url(); ?>oc-includes/osclass/installer/install.js" type="text/javascript" defer></script>
@@ -146,7 +146,7 @@ $ins_html_dir    = isset($locales[$ins_locale_code]['direction']) && $locales[$i
             <div class="ins-card">
                 <div class="ins-card-main">
                     <div class="ins-content ins-simple-card">
-                        <h1 class="ins-headline"><?php _e("Shopclass can't reach its database."); ?></h1>
+                        <h1 class="ins-headline"><?php _e("ShopClass can't reach its database."); ?></h1>
                         <p class="ins-body">
                             <?php echo defined('OSC_CONFIG_FROM_ENV') && OSC_CONFIG_FROM_ENV
                                 ? osc_esc_html(__('Check that the database server is running and that the database settings in the environment are right, then reload this page.'))
@@ -159,7 +159,7 @@ $ins_html_dir    = isset($locales[$ins_locale_code]['direction']) && $locales[$i
             <div class="ins-card">
                 <div class="ins-card-main">
                     <div class="ins-content ins-simple-card">
-                        <h1 class="ins-headline"><?php _e('Shopclass is already installed here.'); ?></h1>
+                        <h1 class="ins-headline"><?php _e('ShopClass is already installed here.'); ?></h1>
                         <p class="ins-body">
                             <?php _e('This installer only runs once, and it looks like this site is already set up. If you genuinely need to start over, remove the tables from your database first, then reload this page.'); ?>
                         </p>

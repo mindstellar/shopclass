@@ -66,7 +66,7 @@ let page = open({
   requires_plugins: [{ name: 'Tax', constraint: '^0.2.0' }, { name: 'Cart', constraint: '' }],
 }, '1.0');
 await tick();
-assert.equal(page.requires.textContent, 'Shopclass 7.1 or newer · PHP 8.2 or newer · Tax ^0.2.0 · Cart');
+assert.equal(page.requires.textContent, 'ShopClass 7.1 or newer · PHP 8.2 or newer · Tax ^0.2.0 · Cart');
 assert.equal(page.row.hidden, false);
 
 page = open({ versions: [], requires_plugins: [{ name: 'Tax', constraint: '' }] }, '');

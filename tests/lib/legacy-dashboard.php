@@ -146,7 +146,7 @@ if (!empty($numItemsPerCategory)) {
                     <?php
                     $freeDisk = function_exists('disk_free_space') ? @disk_free_space(osc_uploads_path()) : false;
 $rows = array(
-    array(__('Shopclass version'), OSCLASS_VERSION),
+    array(__('ShopClass version'), OSCLASS_VERSION),
     array(__('PHP version'), PHP_VERSION),
     array(__('Free disk space'), is_numeric($freeDisk) && $freeDisk > 0 ? \mindstellar\utility\Formatting::bytes((int) $freeDisk) : '—'),
     array(__('Max upload size'), ini_get('upload_max_filesize') ?: '—'),

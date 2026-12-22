@@ -821,7 +821,7 @@ function osc_admin_toolbar_update_core($force = false)
 
                 return;
             }
-            $label       = __('Shopclass ') . $package['s_new_version'] . __(' is available');
+            $label       = __('ShopClass ') . $package['s_new_version'] . __(' is available');
             $title       = '<i class="bi bi-arrow-up-circle" aria-hidden="true"></i>'
                 . '<span class="toolbar-label">' . $label . '</span>';
             AdminToolbar::getInstance()->add_menu(

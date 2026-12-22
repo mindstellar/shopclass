@@ -260,7 +260,7 @@ seed_currency($admin, 'USD', 'US Dollar');
 seed_currency($admin, 'EUR', 'Euro');
 
 foreach (array(
-    array('pageTitle', 'Shopclass', 'STRING'),
+    array('pageTitle', 'ShopClass', 'STRING'),
     array('pageDesc', '', 'STRING'),
     array('contactEmail', 'admin@example.test', 'STRING'),
     array('language', 'en_US', 'STRING'),
@@ -1526,7 +1526,7 @@ $run = drive('CAdminSettingsPermalinks', 'permalinks_post', array_diff_key($perm
 check('a .htaccess written by hand is left where it is', file_exists($htaccess));
 pin(
     'and the screen says why',
-    array('warning:Friendly URLs are off. The .htaccess file was changed outside Shopclass, so it was not deleted.'),
+    array('warning:Friendly URLs are off. The .htaccess file was changed outside ShopClass, so it was not deleted.'),
     flashed($run)
 );
 @unlink($htaccess);

@@ -145,7 +145,7 @@ $names = static function (array $group): array {
     return array_map(static fn (array $r): string => $r[0][1], $group);
 };
 pin('a plugin action asking for 1 follows core 1', array(1 => 'New listing', 'Plugin moderator action', 'New page', 'New user'), $names($top['actions'] ?? array()));
-pin('plugin help asking for 1 follows core 1', array(1 => 'Getting started', 'Plugin help', 'Listings and moderation', 'Updating Shopclass'), $names($top['help'] ?? array()));
+pin('plugin help asking for 1 follows core 1', array(1 => 'Getting started', 'Plugin help', 'Listings and moderation', 'Updating ShopClass'), $names($top['help'] ?? array()));
 
 harness_section('The ETag');
 $etag = '"' . md5($body) . '"';

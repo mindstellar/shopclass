@@ -278,7 +278,7 @@ class ErrorHandler
         $oscSys = array(
             'title'   => "Can't reach the database",
             'heading' => "Can't reach the database",
-            'body'    => "Shopclass is running, but it can't connect to its database right now. This is usually a "
+            'body'    => "ShopClass is running, but it can't connect to its database right now. This is usually a "
                 . 'temporary hosting hiccup or a wrong value in config.php. Please try again in a moment; if it '
                 . 'persists, check that the database server is up and that the credentials in config.php are correct.',
             'tone'    => 'warning',

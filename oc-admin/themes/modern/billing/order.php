@@ -865,9 +865,9 @@ osc_admin_page(array(
 
         <?php osc_admin_panel_open(__('About this order'), array('stack' => true)); ?>
             <p class="panel-subtitle">
-                <?php _e('An order records one attempt to pay. Shopclass stores what was bought and what '
+                <?php _e('An order records one attempt to pay. ShopClass stores what was bought and what '
                          . 'happened to it; the payment plugin handles the money itself and never gives '
-                         . 'Shopclass the card details.'); ?>
+                         . 'ShopClass the card details.'); ?>
             </p>
         <?php osc_admin_panel_close(); ?>
 
@@ -931,7 +931,7 @@ osc_admin_page(array(
                     <?php } ?>
                     <p class="panel-subtitle">
                         <?php _e('Record a refund you have already made through your payment provider. '
-                                 . 'Shopclass never asks the provider for the money back — it only writes down '
+                                 . 'ShopClass never asks the provider for the money back — it only writes down '
                                  . 'that you did.'); ?>
                     </p>
                     <div class="d-flex flex-wrap gap-2">

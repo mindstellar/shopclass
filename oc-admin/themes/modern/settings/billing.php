@@ -23,7 +23,7 @@ osc_admin_page(array(
     'title'   => __('Billing settings'),
     'docs'    => osc_mode_text('use/currencies-and-paid-listings/#paid-listings', 'use/shop/#1-turn-it-on'),
     'help'    => __('Switch on the billing section, and see which payment plugins are installed. '
-                    . 'Shopclass keeps the record of what was bought; a payment plugin handles the money.'),
+                    . 'ShopClass keeps the record of what was bought; a payment plugin handles the money.'),
 ));
 
 $forms    = __get('billing_forms');
@@ -66,7 +66,7 @@ if ($tab === 'shop' && osc_is_shop_mode()) {
         osc_current_admin_theme_path('parts/money-notes.php');
         osc_admin_empty(array(
             'title'  => __('No payment methods installed'),
-            'text'   => __('Shopclass never handles card details itself. To take payments, install a '
+            'text'   => __('ShopClass never handles card details itself. To take payments, install a '
                            . 'payment plugin — it adds itself here once activated.'),
             'action' => array(
                 'label' => __('Browse plugins'),

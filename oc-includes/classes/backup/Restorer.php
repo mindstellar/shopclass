@@ -150,7 +150,7 @@ final class Restorer
         try {
             $archive = new BackupArchive($path);
         } catch (RuntimeException $e) {
-            return Manifest::refuse(__('This file is not a Shopclass backup.')) + $out;
+            return Manifest::refuse(__('This file is not a ShopClass backup.')) + $out;
         }
         $manifest = $archive->manifest();
         $sizes    = $archive->measure($content !== null ? (string) realpath($content) : null);
@@ -163,7 +163,7 @@ final class Restorer
         );
         $archive->close();
         if ($manifest === null) {
-            return Manifest::refuse(__('This file is not a Shopclass backup.')) + $out;
+            return Manifest::refuse(__('This file is not a ShopClass backup.')) + $out;
         }
         if (!$sizes['safe']) {
             return Manifest::refuse(__('This file cannot be restored: what it holds is too large or too compressed to be a real backup.')) + $out;

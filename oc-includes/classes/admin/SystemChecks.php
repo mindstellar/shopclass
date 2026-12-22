@@ -144,7 +144,7 @@ final class SystemChecks
             case 'database':
                 return __('Your database is up to date and healthy.');
             case 'server':
-                return __('The server meets what Shopclass needs.');
+                return __('The server meets what ShopClass needs.');
             case 'jobs':
                 return __('Background jobs are running normally.');
             case 'security':
@@ -321,7 +321,7 @@ final class SystemChecks
         }
         if (!$server['supported']) {
             $issues[] = self::issue('db_server_old', 'danger', sprintf(
-                __('%1$s is older than Shopclass supports. Ask your host for MySQL %2$s or MariaDB %3$s or newer.'),
+                __('%1$s is older than ShopClass supports. Ask your host for MySQL %2$s or MariaDB %3$s or newer.'),
                 $server['label'],
                 DatabaseTools::SERVER_FLOOR['MySQL'],
                 DatabaseTools::SERVER_FLOOR['MariaDB']
@@ -448,7 +448,7 @@ final class SystemChecks
         if (empty($env['self_update_off']) && array_intersect(array('core', 'downloads'), $readOnly) !== array()) {
             $owner    = (string) ($env['file_owner'] ?? '') ?: __('the file owner');
             $issues[] = self::issue('core_read_only', 'warning', sprintf(
-                __('PHP runs as %1$s and cannot write the Shopclass files, so updates from the admin fail. Run "php oc-cli.php core:update" as %2$s, or ask your host to run PHP as %2$s.'),
+                __('PHP runs as %1$s and cannot write the ShopClass files, so updates from the admin fail. Run "php oc-cli.php core:update" as %2$s, or ask your host to run PHP as %2$s.'),
                 (string) ($env['php_user'] ?? '') ?: __('unknown'),
                 $owner
             ), $here ? array() : $details);
@@ -828,7 +828,7 @@ final class SystemChecks
         $server = DatabaseTools::server((string) ($env['db_server'] ?? ''));
 
         return array(array('title' => '', 'rows' => array(
-            array('label' => __('Shopclass'), 'value' => (string) ($env['version'] ?? '')),
+            array('label' => __('ShopClass'), 'value' => (string) ($env['version'] ?? '')),
             array('label' => __('PHP'), 'value' => (string) ($env['php'] ?? PHP_VERSION)),
             array('label' => __('Database'), 'value' => $server['label'] !== '' ? $server['label'] : __('unknown')),
             array('label' => __('Web server'), 'value' => (string) ($env['web_server'] ?? '') ?: __('unknown')),
@@ -848,7 +848,7 @@ final class SystemChecks
     {
         $server = DatabaseTools::server((string) ($env['db_server'] ?? ''));
         $rows   = array(
-            array('label' => __('Shopclass version'), 'value' => (string) ($env['version'] ?? '')),
+            array('label' => __('ShopClass version'), 'value' => (string) ($env['version'] ?? '')),
             array('label' => __('Database version'), 'value' => (string) ($env['db_version'] ?? '')),
         );
         if ($server['label'] !== '') {
@@ -890,9 +890,9 @@ final class SystemChecks
         $none       = __('none');
 
         if ($constant) {
-            $note = $session ? __('Shopclass keeps the server\'s mode.') : __('Shopclass keeps the server\'s mode, but it is not strict, so over-long values are still cut short.');
+            $note = $session ? __('ShopClass keeps the server\'s mode.') : __('ShopClass keeps the server\'s mode, but it is not strict, so over-long values are still cut short.');
         } else {
-            $note = __('Shopclass turns the strict modes off, so over-long values are cut short without an error.');
+            $note = __('ShopClass turns the strict modes off, so over-long values are cut short without an error.');
         }
         $zeroList = array();
         foreach ((array) $zero as $column => $rows) {
@@ -1470,7 +1470,7 @@ final class SystemChecks
     private static function folderName(string $key): string
     {
         $names = array(
-            'core'      => __('Shopclass files'),
+            'core'      => __('ShopClass files'),
             'downloads' => __('downloads'),
             'plugins'   => __('plugins'),
             'themes'    => __('themes'),

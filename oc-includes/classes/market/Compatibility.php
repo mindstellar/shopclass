@@ -73,7 +73,7 @@ final class Compatibility
                 'status'  => self::INCOMPATIBLE,
                 'blocked' => true,
                 'reason'  => sprintf(
-                    __('Requires Shopclass %1$s or newer (you have %2$s).'),
+                    __('Requires ShopClass %1$s or newer (you have %2$s).'),
                     $requires,
                     $coreVersion
                 ),
@@ -95,7 +95,7 @@ final class Compatibility
         return [
             'status'  => self::UNDECLARED,
             'blocked' => false,
-            'reason'  => __('Compatibility with this Shopclass version has not been declared.'),
+            'reason'  => __('Compatibility with this ShopClass version has not been declared.'),
         ];
     }
 

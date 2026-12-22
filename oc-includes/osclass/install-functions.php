@@ -140,8 +140,8 @@ function get_requirements()
         'PHP version' => array(
             'requirement' => sprintf(__('PHP version >= %s'), SystemChecks::PHP_FLOOR),
             'fn'          => install_php_version_supported(PHP_VERSION),
-            'problem'     => sprintf(__('This server runs PHP %1$s. Shopclass needs PHP %2$s or newer'), PHP_VERSION, SystemChecks::PHP_FLOOR),
-            'solution'    => sprintf(__('At least PHP %s (PHP %s or higher recommended) is required to run Shopclass. '
+            'problem'     => sprintf(__('This server runs PHP %1$s. ShopClass needs PHP %2$s or newer'), PHP_VERSION, SystemChecks::PHP_FLOOR),
+            'solution'    => sprintf(__('At least PHP %s (PHP %s or higher recommended) is required to run ShopClass. '
                 . 'You may talk with your hosting to upgrade your PHP version.'), SystemChecks::PHP_FLOOR, '8.4')
         ),
 
@@ -173,7 +173,7 @@ function get_requirements()
         $array['Database server version'] = array(
             'requirement' => sprintf(__('MySQL 5.7.5+ or MariaDB 10.2+ (found %s)'), osc_esc_html($serverInfo)),
             'fn'          => install_db_version_supported($serverInfo),
-            'solution'    => __('Shopclass needs MySQL 5.7.5 or newer, or MariaDB 10.2 or newer. '
+            'solution'    => __('ShopClass needs MySQL 5.7.5 or newer, or MariaDB 10.2 or newer. '
                 . 'Ask your hosting to upgrade the database server.')
         );
     }
@@ -197,7 +197,7 @@ function get_requirements()
         }
         $array['Root directory is writable'] = array(
             'requirement' => __('Root directory is writable'),
-            'problem'     => __("Shopclass can't write to its own folder"),
+            'problem'     => __("ShopClass can't write to its own folder"),
             'fn'          => $root_writable,
             'solution'    => $chmod(ABS_PATH, '755'),
         );
@@ -209,7 +209,7 @@ function get_requirements()
             'requirement' => sprintf(__('The %s file exists'), $code('config-sample.php')),
             'problem'     => sprintf(__('The %s file is missing'), $code('config-sample.php')),
             'fn'          => $config_sample,
-            'solution'    => sprintf(__('Shopclass needs the %s file. Download Shopclass again and upload all its files.'), $code('config-sample.php'))
+            'solution'    => sprintf(__('ShopClass needs the %s file. Download ShopClass again and upload all its files.'), $code('config-sample.php'))
         );
     }
 
@@ -363,7 +363,7 @@ function install_db_error_message($code, array $ctx = array())
         case 1049:
             return array(
                 'error' => sprintf(
-                    __("There's no database called %s yet. Open More options below and let Shopclass create "
+                    __("There's no database called %s yet. Open More options below and let ShopClass create "
                         . 'it for you, or create it in your hosting panel first.'),
                     $dbname
                 ),
@@ -377,8 +377,8 @@ function install_db_error_message($code, array $ctx = array())
             );
         case 1050:
             return array(
-                'error' => __('This database already has Shopclass tables in it. Choose a different table '
-                    . 'prefix under More options, or point Shopclass at an empty database.'),
+                'error' => __('This database already has ShopClass tables in it. Choose a different table '
+                    . 'prefix under More options, or point ShopClass at an empty database.'),
                 'field' => 'tableprefix',
             );
         case 1142:
@@ -464,7 +464,7 @@ function install_drop_unfinished(mysqli $db, string $prefix): void
 function install_unfinished_message(): array
 {
     return array(
-        'error' => __('This database has a Shopclass install that did not finish. Turn on "Remove the '
+        'error' => __('This database has a ShopClass install that did not finish. Turn on "Remove the '
             . 'unfinished install" under More options to start again.'),
         'field' => 'reset_unfinished',
     );
@@ -571,7 +571,7 @@ function install_test_db_connection()
             return array(
                 'ok'      => false,
                 'level'   => 'warning',
-                'message' => __('Connected, but this database already has Shopclass tables with that '
+                'message' => __('Connected, but this database already has ShopClass tables with that '
                     . 'prefix. Choose a different table prefix under More options, or use an empty database.'),
                 'field'   => 'tableprefix',
             );
@@ -2123,7 +2123,7 @@ function basic_info()
     });
 
     $body = sprintf(__('Hi %s,'), Params::getParam('webtitle')) . '<br/>';
-    $body .= sprintf(__('Your Shopclass installation at %s is up and running.'
+    $body .= sprintf(__('Your ShopClass installation at %s is up and running.'
         . ' ' . 'You can access the administration panel with these details:'), WEB_PATH);
     $body .= '<br/>';
     $body .= '<ul>';
@@ -2137,15 +2137,15 @@ function basic_info()
         \mindstellar\utility\ProjectLinks::DOCS
     );
     $body .= __('Cheers,') . '<br/>';
-    $body .= sprintf(__('The <a href="%s">Shopclass</a> team'), \mindstellar\utility\ProjectLinks::REPOSITORY);
+    $body .= sprintf(__('The <a href="%s">ShopClass</a> team'), \mindstellar\utility\ProjectLinks::REPOSITORY);
 
     $mail           = new PHPMailer(true);
     $mail->CharSet  = 'utf-8';
     $mail->Host     = 'localhost';
     $mail->From     = \mindstellar\install\SiteDetails::mailFrom(Params::getParam('email'), Params::getServerParam('SERVER_NAME'), (string) WEB_PATH);
-    $mail->FromName = 'Shopclass';
-    $mail->Subject  = 'Shopclass successfully installed!';
-    $mail->addAddress(Params::getParam('email'), 'Shopclass administrator');
+    $mail->FromName = 'ShopClass';
+    $mail->Subject  = 'ShopClass successfully installed!';
+    $mail->addAddress(Params::getParam('email'), 'ShopClass administrator');
     $mail->Body    = $body;
     $mail->AltBody = _osc_mail_text($body);
 

@@ -83,7 +83,7 @@ class AdminSecBaseModel extends SecBaseModel
             // This re-reads the preferences after writing, so no reset is needed here.
             Utils::changeOsclassVersionTo($configVersion);
             osc_add_flash_ok_message(
-                sprintf(_m('Shopclass has been updated to %s'), osc_esc_html($configVersion)),
+                sprintf(_m('ShopClass has been updated to %s'), osc_esc_html($configVersion)),
                 'admin'
             );
         }

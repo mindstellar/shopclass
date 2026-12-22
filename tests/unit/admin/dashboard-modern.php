@@ -77,7 +77,7 @@ function dash_scene(bool $shop, bool $notices, bool $orders): array
     }
     $freeDisk = function_exists('disk_free_space') ? @disk_free_space(osc_uploads_path()) : false;
     $system   = array(
-        array('label' => __('Shopclass version'), 'value' => OSCLASS_VERSION),
+        array('label' => __('ShopClass version'), 'value' => OSCLASS_VERSION),
         array('label' => __('PHP version'), 'value' => PHP_VERSION),
         array('label' => __('Free disk space'), 'value' => is_numeric($freeDisk) && $freeDisk > 0 ? \mindstellar\utility\Formatting::bytes((int) $freeDisk) : '—'),
         array('label' => __('Max upload size'), 'value' => ini_get('upload_max_filesize') ?: '—'),

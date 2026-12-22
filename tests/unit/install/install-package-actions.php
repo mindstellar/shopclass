@@ -205,7 +205,7 @@ putenv('OSC_DISABLE_PACKAGE_INSTALLS');
 $res = $setup->installTheme();
 check('a copy that needs a newer core is not used', $res['ok'] === false);
 check('a release that fits is downloaded instead', $log['fetched'] === array('theme:aisle'));
-check('the failure says why the copy on disk was passed over', strpos($res['message'], 'Requires Shopclass 99.0.0') === 0 && strpos($res['message'], 'did not answer') !== false);
+check('the failure says why the copy on disk was passed over', strpos($res['message'], 'Requires ShopClass 99.0.0') === 0 && strpos($res['message'], 'did not answer') !== false);
 
 harness_section('time limits');
 set_time_limit(30);

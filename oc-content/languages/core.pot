@@ -116,7 +116,7 @@ msgstr ""
 
 #: oc-admin/themes/modern/functions.php
 msgid ""
-"%1$s %2$s does not fully work on this version of Shopclass. Update it to "
+"%1$s %2$s does not fully work on this version of ShopClass. Update it to "
 "%3$s or newer."
 msgstr ""
 
@@ -213,7 +213,7 @@ msgstr ""
 
 #: oc-includes/classes/admin/SystemChecks.php
 msgid ""
-"%1$s is older than Shopclass supports. Ask your host for MySQL %2$s or "
+"%1$s is older than ShopClass supports. Ask your host for MySQL %2$s or "
 "MariaDB %3$s or newer."
 msgstr ""
 
@@ -399,10 +399,10 @@ msgstr[1] ""
 
 #: oc-admin/themes/modern/users/alerts.php
 msgid ""
-"%d alert needs attention: it could not be converted when Shopclass was "
+"%d alert needs attention: it could not be converted when ShopClass was "
 "upgraded, so it no longer sends email."
 msgid_plural ""
-"%d alerts need attention: they could not be converted when Shopclass was "
+"%d alerts need attention: they could not be converted when ShopClass was "
 "upgraded, so they no longer send email."
 msgstr[0] ""
 msgstr[1] ""
@@ -1526,7 +1526,7 @@ msgstr ""
 
 #: oc-includes/classes/core/mail/CoreEmails.php
 msgid ""
-"<p>Your site at {WEB_LINK} has been updated automatically to Shopclass "
+"<p>Your site at {WEB_LINK} has been updated automatically to ShopClass "
 "{VERSION}</p>"
 msgstr ""
 
@@ -1712,7 +1712,7 @@ msgstr ""
 
 #: oc-admin/themes/modern/tools/system-info/database.php
 msgid ""
-"A plugin or someone on your team added these. Shopclass does not need them, "
+"A plugin or someone on your team added these. ShopClass does not need them, "
 "and Repair leaves them alone. Delete one only if you are sure nothing uses "
 "it."
 msgstr ""
@@ -2380,7 +2380,7 @@ msgid ""
 msgstr ""
 
 #: oc-admin/themes/modern/languages/index.php
-msgid "Add, edit or delete the language in which your Shopclass is displayed, "
+msgid "Add, edit or delete the language in which your ShopClass is displayed, "
 msgstr ""
 
 #: oc-admin/themes/modern/pages/frm.php
@@ -2881,7 +2881,7 @@ msgstr ""
 
 #: oc-admin/themes/modern/billing/order.php
 msgid ""
-"An order records one attempt to pay. Shopclass stores what was bought and "
+"An order records one attempt to pay. ShopClass stores what was bought and "
 "what "
 msgstr ""
 
@@ -3232,7 +3232,7 @@ msgstr ""
 
 #: oc-includes/osclass/install-functions.php
 msgid ""
-"At least PHP %s (PHP %s or higher recommended) is required to run Shopclass. "
+"At least PHP %s (PHP %s or higher recommended) is required to run ShopClass. "
 msgstr ""
 
 #: oc-includes/classes/billing/Returns.php
@@ -4402,7 +4402,7 @@ msgstr ""
 
 #: oc-admin/themes/modern/tools/upgrade.php
 msgid ""
-"Check to see if you're using the latest version of Shopclass. If you're not, "
+"Check to see if you're using the latest version of ShopClass. If you're not, "
 msgstr ""
 
 #: oc-includes/classes/admin/form/MainSettingsScreen.php
@@ -4916,7 +4916,7 @@ msgid "Compatibility not declared"
 msgstr ""
 
 #: oc-includes/classes/market/Compatibility.php
-msgid "Compatibility with this Shopclass version has not been declared."
+msgid "Compatibility with this ShopClass version has not been declared."
 msgstr ""
 
 #: oc-admin/themes/modern/tools/locations.php
@@ -5003,7 +5003,7 @@ msgid ""
 msgstr ""
 
 #: oc-includes/osclass/install-functions.php
-msgid "Connected, but this database already has Shopclass tables with that "
+msgid "Connected, but this database already has ShopClass tables with that "
 msgstr ""
 
 #: oc-admin/themes/modern/settings/storage.php
@@ -6908,7 +6908,7 @@ msgid "Enable billing"
 msgstr ""
 
 #: oc-includes/classes/admin/form/PermalinkSettingsScreen.php
-msgid "Enable friendly urls"
+msgid "Enable friendly URLs"
 msgstr ""
 
 #: oc-admin/themes/modern/tools/maintenance.php
@@ -7823,7 +7823,7 @@ msgid "From %s"
 msgstr ""
 
 #: oc-includes/classes/backup/Manifest.php
-msgid "From Shopclass %s. Updates run after the restore."
+msgid "From ShopClass %s. Updates run after the restore."
 msgstr ""
 
 #: oc-includes/classes/admin/form/SpamSettingsScreen.php
@@ -8687,7 +8687,7 @@ msgid "Install %s"
 msgstr ""
 
 #: oc-includes/osclass/installer/gui/install-target.php
-msgid "Install Shopclass"
+msgid "Install ShopClass"
 msgstr ""
 
 #: oc-admin/themes/modern/settings/locations/list.php
@@ -10404,11 +10404,11 @@ msgid "Manual"
 msgstr ""
 
 #: oc-admin/themes/modern/appearance/add.php
-msgid "Manually add Shopclass themes in .zip format. If you prefer, "
+msgid "Manually add ShopClass themes in .zip format. If you prefer, "
 msgstr ""
 
 #: oc-admin/themes/modern/plugins/add.php
-msgid "Manually upload Shopclass plugins in .zip format. If you prefer, "
+msgid "Manually upload ShopClass plugins in .zip format. If you prefer, "
 msgstr ""
 
 #: oc-includes/osclass/installer/data/fields-shop.php
@@ -11205,7 +11205,7 @@ msgstr ""
 
 #: oc-admin/themes/modern/tools/system-info/database.php
 msgid ""
-"New Shopclass files are in place, but the database has not caught up yet. "
+"New ShopClass files are in place, but the database has not caught up yet. "
 "Run these updates to finish."
 msgstr ""
 
@@ -11788,11 +11788,11 @@ msgstr ""
 #: oc-includes/classes/market/PluginDependencies.php
 msgid ""
 "No release of this plugin that the theme accepts runs on this version of "
-"Shopclass or PHP."
+"ShopClass or PHP."
 msgstr ""
 
 #: oc-includes/classes/core/install/ShopSetup.php
-msgid "No release of this theme runs on this version of Shopclass."
+msgid "No release of this theme runs on this version of ShopClass."
 msgstr ""
 
 #: oc-admin/themes/modern/messages/index.php
@@ -12190,7 +12190,7 @@ msgstr ""
 
 #: oc-includes/classes/core/upgrade/Upgrade.php
 msgid ""
-"Nothing was changed. This update needs Shopclass %1$s or newer first. Update "
+"Nothing was changed. This update needs ShopClass %1$s or newer first. Update "
 "to %1$s, then update again."
 msgstr ""
 
@@ -12562,7 +12562,7 @@ msgstr ""
 
 #: oc-includes/osclass/installer/gui/install-database.php
 msgid ""
-"Only change this if you run more than one Shopclass install in the same "
+"Only change this if you run more than one ShopClass install in the same "
 "database."
 msgstr ""
 
@@ -12950,7 +12950,7 @@ msgstr ""
 
 #: oc-includes/classes/admin/SystemChecks.php
 msgid ""
-"PHP runs as %1$s and cannot write the Shopclass files, so updates from the "
+"PHP runs as %1$s and cannot write the ShopClass files, so updates from the "
 "admin fail. Run \"php oc-cli.php core:update\" as %2$s, or ask your host to "
 "run PHP as %2$s."
 msgstr ""
@@ -14818,7 +14818,7 @@ msgid "Requires PHP %1$s (you have %2$s)."
 msgstr ""
 
 #: oc-includes/classes/market/Compatibility.php
-msgid "Requires Shopclass %1$s or newer (you have %2$s)."
+msgid "Requires ShopClass %1$s or newer (you have %2$s)."
 msgstr ""
 
 #: oc-includes/osclass/classes/controller/admin/CAdminUsers.php
@@ -16227,143 +16227,143 @@ msgid "Shop product"
 msgstr ""
 
 #: oc-includes/classes/admin/SystemChecks.php
-msgid "Shopclass"
+msgid "ShopClass"
 msgstr ""
 
 #: oc-includes/osclass/functions.php
-msgid "Shopclass "
+msgid "ShopClass "
 msgstr ""
 
 #: oc-admin/themes/modern/tools/upgrade.php
-msgid "Shopclass %1$s is available. You have %2$s."
+msgid "ShopClass %1$s is available. You have %2$s."
 msgstr ""
 
 #: oc-includes/classes/core/upgrade/BuildInfo.php
-msgid "Shopclass %1$s is available. You have %2$s. Deploy the image %3$s."
+msgid "ShopClass %1$s is available. You have %2$s. Deploy the image %3$s."
 msgstr ""
 
 #: oc-admin/themes/modern/tools/upgrade.php
 msgid ""
-"Shopclass %1$s needs version %2$s or newer first. Update to %3$s now, then "
+"ShopClass %1$s needs version %2$s or newer first. Update to %3$s now, then "
 "update again."
 msgstr ""
 
 #: oc-admin/themes/modern/tools/upgrade.php
-msgid "Shopclass %1$s needs version %2$s or newer first. You have %3$s."
+msgid "ShopClass %1$s needs version %2$s or newer first. You have %3$s."
 msgstr ""
 
 #: oc-admin/themes/modern/tools/version.php
-msgid "Shopclass %s"
+msgid "ShopClass %s"
 msgstr ""
 
 #: oc-admin/themes/modern/tools/version.php
-msgid "Shopclass %s &raquo; %s"
+msgid "ShopClass %s &raquo; %s"
 msgstr ""
 
 #: oc-admin/themes/modern/parts/market.php
-msgid "Shopclass %s or newer"
+msgid "ShopClass %s or newer"
 msgstr ""
 
 #: oc-includes/classes/core/upgrade/Osclass.php
-msgid "Shopclass DB Upgraded Successfully"
+msgid "ShopClass DB Upgraded Successfully"
 msgstr ""
 
 #: oc-includes/osclass/installer/gui/install.php
-msgid "Shopclass Installation"
+msgid "ShopClass Installation"
 msgstr ""
 
 #: oc-includes/osclass/installer/gui/install.php
-msgid "Shopclass can't reach its database."
+msgid "ShopClass can't reach its database."
 msgstr ""
 
 #: oc-includes/osclass/install-functions.php
-msgid "Shopclass can't write to its own folder"
+msgid "ShopClass can't write to its own folder"
 msgstr ""
 
 #: oc-admin/themes/modern/parts/market.php
-msgid "Shopclass checks once a day. Check now if you are expecting something."
+msgid "ShopClass checks once a day. Check now if you are expecting something."
 msgstr ""
 
 #: oc-admin/themes/modern/tools/system-info/database.php
-msgid "Shopclass expects"
+msgid "ShopClass expects"
 msgstr ""
 
 #: oc-includes/classes/admin/SystemChecks.php
-msgid "Shopclass files"
+msgid "ShopClass files"
 msgstr ""
 
 #: oc-includes/classes/core/upgrade/AutoSecurityUpdate.php
 msgid ""
-"Shopclass installed security update %2$s on %1$s, replacing %3$s. Nothing "
+"ShopClass installed security update %2$s on %1$s, replacing %3$s. Nothing "
 "needs doing."
 msgstr ""
 
 #: oc-includes/classes/core/upgrade/AutoSecurityUpdate.php
 msgid ""
-"Shopclass installed security update %2$s on %1$s, replacing %3$s. Restart "
+"ShopClass installed security update %2$s on %1$s, replacing %3$s. Restart "
 "PHP (PHP-FPM) so the site runs the new files."
 msgstr ""
 
 #: oc-includes/classes/core/upgrade/AutoSecurityUpdate.php
 msgid ""
-"Shopclass installed the files of security update %2$s on %1$s, but the "
+"ShopClass installed the files of security update %2$s on %1$s, but the "
 "database step failed: %3$s. Open Tools, then System info, then Database, in "
 "the admin to finish it."
 msgstr ""
 
 #: oc-includes/osclass/installer/gui/install.php
-msgid "Shopclass is already installed here."
+msgid "ShopClass is already installed here."
 msgstr ""
 
 #: oc-admin/themes/modern/tools/upgrade.php
 #: oc-includes/classes/core/upgrade/BuildInfo.php
-msgid "Shopclass is up to date. You have version %s."
+msgid "ShopClass is up to date. You have version %s."
 msgstr ""
 
 #: oc-admin/themes/modern/tools/upgrade.php
-msgid "Shopclass is upgraded to %s."
+msgid "ShopClass is upgraded to %s."
 msgstr ""
 
 #: oc-includes/classes/admin/SystemChecks.php
 msgid ""
-"Shopclass keeps the server's mode, but it is not strict, so over-long values "
+"ShopClass keeps the server's mode, but it is not strict, so over-long values "
 "are still cut short."
 msgstr ""
 
 #: oc-includes/classes/admin/SystemChecks.php
-msgid "Shopclass keeps the server's mode."
+msgid "ShopClass keeps the server's mode."
 msgstr ""
 
 #: oc-includes/osclass/install-functions.php
-msgid "Shopclass needs MySQL 5.7.5 or newer, or MariaDB 10.2 or newer. "
+msgid "ShopClass needs MySQL 5.7.5 or newer, or MariaDB 10.2 or newer. "
 msgstr ""
 
 #: oc-includes/osclass/install-functions.php
 msgid ""
-"Shopclass needs the %s file. Download Shopclass again and upload all its "
+"ShopClass needs the %s file. Download ShopClass again and upload all its "
 "files."
 msgstr ""
 
 #: oc-admin/themes/modern/settings/billing.php
 msgid ""
-"Shopclass never handles card details itself. To take payments, install a "
+"ShopClass never handles card details itself. To take payments, install a "
 msgstr ""
 
 #: oc-includes/classes/core/upgrade/AutoSecurityUpdate.php
 msgid ""
-"Shopclass tried to install security update %2$s on %1$s and stopped: %3$s. "
+"ShopClass tried to install security update %2$s on %1$s and stopped: %3$s. "
 "Open Tools, then Update, in the admin to install it."
 msgstr ""
 
 #: oc-includes/classes/admin/SystemChecks.php
 msgid ""
-"Shopclass turns the strict modes off, so over-long values are cut short "
+"ShopClass turns the strict modes off, so over-long values are cut short "
 "without an error."
 msgstr ""
 
 #: oc-includes/classes/admin/SystemChecks.php
 #: oc-includes/classes/admin/dashboard/CoreWidgets.php
-msgid "Shopclass version"
+msgid "ShopClass version"
 msgstr ""
 
 #: oc-includes/classes/admin/form/BillingSettingsScreen.php
@@ -17472,7 +17472,7 @@ msgstr ""
 
 #: oc-includes/osclass/helpers/hSettings.php
 msgid ""
-"The %1$s plugin has a settings page Shopclass cannot load, so it is left "
+"The %1$s plugin has a settings page ShopClass cannot load, so it is left "
 "out: %2$s. Update or deactivate the plugin."
 msgstr ""
 
@@ -17484,7 +17484,7 @@ msgstr ""
 
 #: oc-includes/osclass/helpers/hSettings.php
 msgid ""
-"The %1$s theme has a settings page Shopclass cannot load, so it is left out: "
+"The %1$s theme has a settings page ShopClass cannot load, so it is left out: "
 "%2$s. Update the theme or switch to another one."
 msgstr ""
 
@@ -17547,7 +17547,7 @@ msgid "The %s payment plugin is not set up."
 msgstr ""
 
 #: oc-includes/osclass/install-functions.php
-msgid "The <a href=\"%s\">Shopclass</a> team"
+msgid "The <a href=\"%s\">ShopClass</a> team"
 msgstr ""
 
 #: oc-admin/themes/modern/settings/storage.php
@@ -17598,7 +17598,7 @@ msgstr ""
 
 #: oc-admin/themes/modern/tools/upgrade.php
 msgid ""
-"The Shopclass files are replaced with the new version, and any change made "
+"The ShopClass files are replaced with the new version, and any change made "
 "to core files is lost. Visitors see a maintenance page for a few minutes "
 "while it runs."
 msgstr ""
@@ -18325,11 +18325,11 @@ msgstr ""
 #: oc-includes/osclass/installer/gui/install-target.php
 msgid ""
 "The server didn't answer. Your details are still here. Press Install "
-"Shopclass to try again."
+"ShopClass to try again."
 msgstr ""
 
 #: oc-includes/classes/admin/SystemChecks.php
-msgid "The server meets what Shopclass needs."
+msgid "The server meets what ShopClass needs."
 msgstr ""
 
 #: oc-admin/themes/modern/settings/locations.php
@@ -18630,7 +18630,7 @@ msgstr ""
 
 #: oc-includes/osclass/install-functions.php
 msgid ""
-"There's no database called %s yet. Open More options below and let Shopclass "
+"There's no database called %s yet. Open More options below and let ShopClass "
 "create "
 msgstr ""
 
@@ -18731,7 +18731,7 @@ msgstr ""
 
 #: oc-includes/classes/backup/Manifest.php
 msgid ""
-"This backup comes from Shopclass %1$s. This site runs %2$s. Update Shopclass "
+"This backup comes from ShopClass %1$s. This site runs %2$s. Update ShopClass "
 "first, then restore."
 msgstr ""
 
@@ -18775,12 +18775,12 @@ msgstr ""
 
 #: oc-includes/osclass/install-functions.php
 msgid ""
-"This database already has Shopclass tables in it. Choose a different table "
+"This database already has ShopClass tables in it. Choose a different table "
 msgstr ""
 
 #: oc-includes/osclass/install-functions.php
 msgid ""
-"This database has a Shopclass install that did not finish. Turn on \"Remove "
+"This database has a ShopClass install that did not finish. Turn on \"Remove "
 "the "
 msgstr ""
 
@@ -18823,7 +18823,7 @@ msgid ""
 msgstr ""
 
 #: oc-includes/classes/backup/Restorer.php
-msgid "This file is not a Shopclass backup."
+msgid "This file is not a ShopClass backup."
 msgstr ""
 
 #: oc-admin/themes/modern/media/index.php
@@ -19096,7 +19096,7 @@ msgid "This server accepts files up to %s."
 msgstr ""
 
 #: oc-includes/osclass/install-functions.php
-msgid "This server runs PHP %1$s. Shopclass needs PHP %2$s or newer"
+msgid "This server runs PHP %1$s. ShopClass needs PHP %2$s or newer"
 msgstr ""
 
 #: oc-includes/classes/billing/ReturnPolicy.php
@@ -19591,13 +19591,13 @@ msgstr ""
 
 #: oc-includes/osclass/installer/gui/install-database.php
 msgid ""
-"Turn this on if the database doesn't exist yet and you want Shopclass to "
+"Turn this on if the database doesn't exist yet and you want ShopClass to "
 "create it."
 msgstr ""
 
 #: oc-includes/osclass/installer/gui/install-database.php
 msgid ""
-"Turn this on to delete the tables of a Shopclass install that did not "
+"Turn this on to delete the tables of a ShopClass install that did not "
 "finish, and start again. A finished site is never touched."
 msgstr ""
 
@@ -19642,7 +19642,7 @@ msgstr ""
 #: oc-admin/themes/modern/tools/system-info/server.php
 msgid ""
 "Two files hold these settings. PHP's own limits live in %1$s%2$s; "
-"Shopclass's own behaviour lives in %3$s in the site root%4$s. Edit the "
+"ShopClass's own behaviour lives in %3$s in the site root%4$s. Edit the "
 "relevant one — a php.ini change needs PHP restarted (or your host's control "
 "panel, e.g. cPanel's “MultiPHP INI Editor”), while a config.php change takes "
 "effect on the next request."
@@ -19973,7 +19973,7 @@ msgid "Updates"
 msgstr ""
 
 #: oc-includes/classes/admin/finder/FinderCatalogue.php
-msgid "Updating Shopclass"
+msgid "Updating ShopClass"
 msgstr ""
 
 #: oc-admin/themes/modern/upgrade/index.php
@@ -19994,11 +19994,11 @@ msgstr ""
 
 #: oc-admin/themes/modern/tools/upgrade.php
 #: oc-includes/osclass/classes/AdminMenu.php
-msgid "Upgrade Shopclass"
+msgid "Upgrade ShopClass"
 msgstr ""
 
 #: oc-admin/themes/modern/tools/upgrade.php
-msgid "Upgrade Shopclass to %s?"
+msgid "Upgrade ShopClass to %s?"
 msgstr ""
 
 #: oc-admin/themes/modern/upgrade/index.php
@@ -20015,7 +20015,7 @@ msgid "Upgrades"
 msgstr ""
 
 #: oc-admin/themes/modern/tools/upgrade.php
-msgid "Upgrading Shopclass to %s."
+msgid "Upgrading ShopClass to %s."
 msgstr ""
 
 #: oc-admin/themes/modern/appearance/add.php
@@ -20453,7 +20453,7 @@ msgid "Uses more disk space. Camera metadata is dropped."
 msgstr ""
 
 #: oc-includes/classes/admin/finder/FinderCatalogue.php
-msgid "Using Shopclass"
+msgid "Using ShopClass"
 msgstr ""
 
 #: oc-includes/osclass/installer/gui/install-database.php
@@ -20990,7 +20990,7 @@ msgstr ""
 
 #: oc-admin/themes/modern/tools/system-info/server.php
 msgid ""
-"When you cannot edit php.ini, Shopclass will lift PHP's memory limit up to "
+"When you cannot edit php.ini, ShopClass will lift PHP's memory limit up to "
 "%s on its own at start-up."
 msgstr ""
 
@@ -21094,7 +21094,7 @@ msgstr ""
 
 #: oc-admin/themes/modern/pages/index.php
 msgid ""
-"With Shopclass you can create static pages on which information can be "
+"With ShopClass you can create static pages on which information can be "
 "stored, "
 msgstr ""
 
@@ -21272,7 +21272,7 @@ msgstr ""
 
 #: oc-admin/themes/modern/upgrade/index.php
 msgid ""
-"You have uploaded a new version of Shopclass. Upgrade it for the site to "
+"You have uploaded a new version of ShopClass. Upgrade it for the site to "
 "work."
 msgstr ""
 
@@ -21320,13 +21320,13 @@ msgid ""
 msgstr ""
 
 #: oc-includes/osclass/install-functions.php
-msgid "Your Shopclass installation at %s is up and running."
+msgid "Your ShopClass installation at %s is up and running."
 msgstr ""
 
 #: oc-admin/themes/modern/tools/upgrade.php
 msgid ""
-"Your Shopclass installation can be auto-upgraded. %1$s: the database and oc-"
-"content. You can also upgrade Shopclass manually, more information in the "
+"Your ShopClass installation can be auto-upgraded. %1$s: the database and oc-"
+"content. You can also upgrade ShopClass manually, more information in the "
 "%2$s."
 msgstr ""
 
@@ -21376,7 +21376,7 @@ msgid "Your current password"
 msgstr ""
 
 #: oc-admin/themes/modern/upgrade/index.php
-msgid "Your database already matched this version of Shopclass."
+msgid "Your database already matched this version of ShopClass."
 msgstr ""
 
 #: oc-includes/osclass/installer/gui/install-requirements.php
@@ -22508,11 +22508,11 @@ msgstr ""
 
 #: oc-includes/classes/core/mail/CoreEmails.php
 msgid ""
-"{WEB_TITLE} - We failed trying to upgrade your site to Shopclass {VERSION}"
+"{WEB_TITLE} - We failed trying to upgrade your site to ShopClass {VERSION}"
 msgstr ""
 
 #: oc-includes/classes/core/mail/CoreEmails.php
-msgid "{WEB_TITLE} - Your site has upgraded to Shopclass {VERSION}"
+msgid "{WEB_TITLE} - Your site has upgraded to ShopClass {VERSION}"
 msgstr ""
 
 #: oc-includes/classes/admin/ui/PhotoGrid.php
@@ -22556,7 +22556,7 @@ msgid "— Select a form —"
 msgstr ""
 
 #: oc-admin/themes/modern/tools/system-info/server.php
-msgid "— Shopclass"
+msgid "— ShopClass"
 msgstr ""
 
 #: oc-includes/osclass/classes/Session.php

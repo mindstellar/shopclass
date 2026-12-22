@@ -45,11 +45,11 @@ file_put_contents(osc_plugins_path() . 'toonew/index.php', "<?php\n/*\nPlugin Na
 
 harness_section('activating a theme');
 $messages = $drive('CAdminAppearance', array('page' => 'appearance', 'action' => 'activate', 'theme' => 'toonew'));
-pin('a theme that needs a newer Shopclass is refused with the reason', array('error:Requires Shopclass 99.0.0 or newer (you have 9.9.9).'), $messages);
+pin('a theme that needs a newer Shopclass is refused with the reason', array('error:Requires ShopClass 99.0.0 or newer (you have 9.9.9).'), $messages);
 pin('...and is not made the theme', 'oldtheme', osc_theme());
 
 harness_section('the plugin install frame');
 $messages = $drive('CAdminPlugins', array('page' => 'plugins', 'action' => 'error_plugin', 'plugin' => 'toonew/index.php'));
-pin('a plugin that needs a newer Shopclass is refused before its file is loaded', array('error:Requires Shopclass 99.0.0 or newer (you have 9.9.9).'), $messages);
+pin('a plugin that needs a newer Shopclass is refused before its file is loaded', array('error:Requires ShopClass 99.0.0 or newer (you have 9.9.9).'), $messages);
 
 exit(harness_result());

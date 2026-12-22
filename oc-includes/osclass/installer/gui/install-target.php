@@ -84,7 +84,7 @@ $ins_plan   = mindstellar\install\InstallPlan::build(
             install_panel(
                 'danger',
                 __("We couldn't create your admin account"),
-                __("The server didn't answer. Your details are still here. Press Install Shopclass to try again."),
+                __("The server didn't answer. Your details are still here. Press Install ShopClass to try again."),
                 array('id' => 'ins-target-error', 'hidden' => true)
             );
             ?>
@@ -158,7 +158,7 @@ $ins_plan   = mindstellar\install\InstallPlan::build(
 
         <div class="ins-actions">
             <a class="ins-btn ins-btn-ghost ins-back" href="install.php?step=3"><?php install_btn_icon('back'); ?><?php _e('Back'); ?></a>
-            <button type="submit" class="ins-btn ins-btn-primary"><?php _e('Install Shopclass'); ?></button>
+            <button type="submit" class="ins-btn ins-btn-primary"><?php _e('Install ShopClass'); ?></button>
         </div>
     </form>
 

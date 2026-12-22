@@ -122,7 +122,7 @@ $kept = $save($upload('SELECT 1;'), $moved);
 check('a file that passes is kept under the name it is given', $kept['error'] === '' && is_file($restoreDir . 'backups/' . $kept['name']));
 @unlink($restoreDir . 'backups/' . $kept['name']);
 $refused = $save($upload("PK\x03\x04not an archive"), $moved);
-pin('a file that fails the restore check is refused with its reason', array('name' => '', 'error' => 'This file is not a Shopclass backup.'), $refused);
+pin('a file that fails the restore check is refused with its reason', array('name' => '', 'error' => 'This file is not a ShopClass backup.'), $refused);
 pin('...and removed from the backup folder', array(), glob($restoreDir . 'backups/upload-*') ?: array());
 pin('the type is read from the first bytes', array('zip', 'sql', ''), array(
     RestoreUpload::type($upload("PK\x03\x04rest")['tmp_name']), RestoreUpload::type($upload('CREATE TABLE t (id int);')['tmp_name']), RestoreUpload::type($upload("a\0b")['tmp_name']),

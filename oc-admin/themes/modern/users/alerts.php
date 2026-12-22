@@ -36,8 +36,8 @@ $alertsUrl = osc_admin_base_url(true) . '?page=users&action=alerts';
     <?php if ($heldCount > 0 || $heldOnly) { ?>
         <?php osc_admin_callout('warning', osc_esc_html(sprintf(
             _n(
-                '%d alert needs attention: it could not be converted when Shopclass was upgraded, so it no longer sends email.',
-                '%d alerts need attention: they could not be converted when Shopclass was upgraded, so they no longer send email.',
+                '%d alert needs attention: it could not be converted when ShopClass was upgraded, so it no longer sends email.',
+                '%d alerts need attention: they could not be converted when ShopClass was upgraded, so they no longer send email.',
                 $heldCount
             ),
             $heldCount

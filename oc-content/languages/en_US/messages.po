@@ -802,7 +802,7 @@ msgstr ""
 #: oc-includes/osclass/classes/admin/form/PermalinkSettingsForm.php
 msgid ""
 "Friendly URLs deactivated, but .htaccess file was modified outside "
-"Shopclass and was not deleted"
+"ShopClass and was not deleted"
 msgstr ""
 
 #: oc-includes/osclass/classes/admin/form/PermalinkSettingsForm.php
@@ -1713,7 +1713,7 @@ msgid "Sharing listings by email has been disabled by the administrator"
 msgstr ""
 
 #: oc-includes/osclass/classes/controller/AdminSecBaseModel.php
-msgid "Shopclass has been updated to %s"
+msgid "ShopClass has been updated to %s"
 msgstr ""
 
 #: oc-includes/osclass/gui/account/user-login-content.php

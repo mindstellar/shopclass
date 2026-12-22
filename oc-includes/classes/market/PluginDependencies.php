@@ -312,7 +312,7 @@ final class PluginDependencies
 
         if ($offer === null) {
             $row['status']  = self::INCOMPATIBLE;
-            $row['message'] = __('No release of this plugin that the theme accepts runs on this version of Shopclass or PHP.');
+            $row['message'] = __('No release of this plugin that the theme accepts runs on this version of ShopClass or PHP.');
 
             return $row;
         }

@@ -118,7 +118,7 @@ Edit them under **Listings → Categories**.
 
 Enter the site name, a contact e-mail and your country, then an admin username and
 password. Leave the password empty and a strong one is made for you. Press
-**Install Shopclass**.
+**Install ShopClass**.
 
 ![The installer's site step: site name, contact e-mail, country, and the admin username and password.](images/install/4-your-site.png)
 

@@ -70,7 +70,7 @@ check('with nothing waiting it runs, and the index is back', $res['redirect'] ==
 harness_section('Old URLs');
 pin('database lands on the System info Database tab', $database, substr($tools('database')['redirect'], (int) strpos($tools('database')['redirect'], '?')));
 pin('import lands on the Backup and restore page', '?page=tools&action=backup#restore', substr($tools('import')['redirect'], (int) strpos($tools('import')['redirect'], '?')));
-foreach (array('upgrade' => 'Upgrade Shopclass', 'backup' => 'Backup and restore') as $action => $title) {
+foreach (array('upgrade' => 'Upgrade ShopClass', 'backup' => 'Backup and restore') as $action => $title) {
     $res = $tools($action);
     check("action=$action still draws $title", $res['redirect'] === '' && str_starts_with(trim(strip_tags($res['html'])), $title), $res['redirect']);
 }

@@ -224,11 +224,11 @@ pin('...and it stays off and not installed', array(false, false), array(
     in_array('needy/index.php', $stored('installed_plugins'), true),
 ));
 pin('a plugin with no requirements is not held', null, Deps::refuseActivation('fresh/index.php'));
-check('a plugin that needs a newer Shopclass is refused', str_contains((string) Deps::refuseActivation('toonew/index.php'), 'Requires Shopclass 99.0.0 or newer (you have 7.0.0)'), (string) Deps::refuseActivation('toonew/index.php'));
+check('a plugin that needs a newer Shopclass is refused', str_contains((string) Deps::refuseActivation('toonew/index.php'), 'Requires ShopClass 99.0.0 or newer (you have 7.0.0)'), (string) Deps::refuseActivation('toonew/index.php'));
 check('a plugin that needs a newer PHP is refused', str_contains((string) Deps::refuseActivation('phptoonew/index.php'), 'Requires PHP 99.0'), (string) Deps::refuseActivation('phptoonew/index.php'));
 pin('a plugin whose Requires lines are met is allowed', null, Deps::refuseActivation('lowreq/index.php'));
 osc_set_preference('active_plugins', serialize(array()));
-check('switchOn refuses a too-new plugin and leaves it off', str_contains((string) Deps::switchOn('toonew'), 'Requires Shopclass 99.0.0') && !in_array('toonew/index.php', $stored('installed_plugins'), true));
+check('switchOn refuses a too-new plugin and leaves it off', str_contains((string) Deps::switchOn('toonew'), 'Requires ShopClass 99.0.0') && !in_array('toonew/index.php', $stored('installed_plugins'), true));
 pin('switchOn lets a compatible plugin on', null, Deps::switchOn('lowreq'));
 pin('met requirements do not block', null, $deps->activationBlocker(array('required' => array('stripe' => '>=1.2'))));
 $newer = static fn (bool $on): ?string => (new Deps(array('tax' => array('name' => 'Tax', 'version' => '0.3.0', 'enabled' => $on)), array(), array()))->activationBlocker(array('required' => array('tax' => '^0.2.0')));
@@ -243,7 +243,7 @@ file_put_contents($themesDir . 'aisle/shopclass.json', '{"plugins":{"required":{
 pin('an installed theme lists its plugins', array('required' => array('stripe' => '>=1.2'), 'recommended' => array('tax' => '')), Deps::themeRequirements('aisle'));
 mkdir($themesDir . 'toonew');
 file_put_contents($themesDir . 'toonew/index.php', "<?php\n/*\nTheme Name: Too New\nVersion: 1.0\nRequires Shopclass: 99.0.0\n*/\n");
-check('a theme that needs a newer Shopclass is refused', str_contains((string) Deps::refuseTheme('toonew'), 'Requires Shopclass 99.0.0'), (string) Deps::refuseTheme('toonew'));
+check('a theme that needs a newer Shopclass is refused', str_contains((string) Deps::refuseTheme('toonew'), 'Requires ShopClass 99.0.0'), (string) Deps::refuseTheme('toonew'));
 pin('a theme with no Requires line is allowed', null, Deps::refuseTheme('aisle'));
 pin('a theme that is not installed is null', null, Deps::themeRequirements('../aisle'));
 $shopOnly = (new WebThemes())->loadThemeInfo('aisle');

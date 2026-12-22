@@ -198,7 +198,7 @@ final class OpenApi
         return [
             'openapi' => self::SPEC_VERSION,
             'info'    => [
-                'title'       => 'Shopclass REST API',
+                'title'       => 'ShopClass REST API',
                 'version'     => ApiSettings::VERSIONS[$this->version],
                 'description' => 'JSON over HTTPS. Send a credential as `Authorization: Bearer <token>`: `sck_...` for an admin\'s or a user\'s key, '
                     . '`scp_...` for a public key, which only reads public data (it may also go in `?api_key=` on a GET), or `sca_...`, '

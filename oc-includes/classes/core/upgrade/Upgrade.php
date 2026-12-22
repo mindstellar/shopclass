@@ -399,7 +399,7 @@ class Upgrade
             $first = self::versionNeeded($originDir, OSCLASS_VERSION);
             if ($first !== null) {
                 throw new RuntimeException(sprintf(
-                    __('Nothing was changed. This update needs Shopclass %1$s or newer first. Update to %1$s, then update again.'),
+                    __('Nothing was changed. This update needs ShopClass %1$s or newer first. Update to %1$s, then update again.'),
                     $first
                 ));
             }

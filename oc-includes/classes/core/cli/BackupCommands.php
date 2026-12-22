@@ -410,7 +410,7 @@ final class BackupCommands
         $when     = BackupJobs::when((string) ($manifest['created'] ?? ''));
         $this->say(sprintf("Backup:    %s (%s)\n", $target, Formatting::bytes((int) $check['size'])));
         if ($when !== '') {
-            $this->say(sprintf("Made:      %s, Shopclass %s\n", $when, (string) ($manifest['shopclass_version'] ?? '?')));
+            $this->say(sprintf("Made:      %s, ShopClass %s\n", $when, (string) ($manifest['shopclass_version'] ?? '?')));
         }
         $parts = $db && $files ? 'the database and the files' : ($db ? 'the database' : 'the files');
         $this->say(sprintf("Puts back: %s\n", $parts));

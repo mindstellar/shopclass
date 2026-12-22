@@ -204,7 +204,7 @@ admin UI and the updater:
 
 | Condition | Verdict | Effect |
 |---|---|---|
-| `Requires Shopclass` > running core | **Incompatible** | Install/Update disabled. "Requires Shopclass 6.2 or newer (you have 6.0.3)" |
+| `Requires Shopclass` > running core | **Incompatible** | Install/Update disabled. "Requires ShopClass 6.2 or newer (you have 6.0.3)" |
 | `Requires PHP` > running PHP | **Incompatible** | Install/Update disabled |
 | `Requires Shopclass` or `Requires PHP` declared and met | **OK** | Installs, no note |
 | Neither declared | **Undeclared** | Installs. Muted "compatibility not declared" |

@@ -55,7 +55,7 @@ class Cli
         'install'             => ['cmdInstall', 'Headless install from env/flags (--unattended)'],
         'cron'                => ['cmdCron', 'Run the scheduled tasks that are due (--type=hourly|daily|weekly|all forces them)'],
         'db:upgrade'          => ['cmdDbUpgrade', 'Run pending migrations'],
-        'core:update'         => ['cmdCoreUpdate', 'Update Shopclass to the newest release on this channel, then migrate the database (--reinstall)'],
+        'core:update'         => ['cmdCoreUpdate', 'Update ShopClass to the newest release on this channel, then migrate the database (--reinstall)'],
         'db:doctor'           => ['cmdDbDoctor', 'Report schema differences and strict SQL mode readiness (--strict: readiness only); changes nothing'],
         'db:repair'           => ['cmdDbRepair', 'Bring the schema back in line with struct.sql; never drops anything (--dry-run)'],
         'search:reindex'      => ['cmdSearchReindex', 'Rebuild the listing filter index in the foreground ([--from=<id>])'],
@@ -90,7 +90,7 @@ class Cli
         'location:update'     => ['cmdLocationUpdate', 'Install or update country locations (--country=IN|--all) [--dry-run]'],
         'location:names'      => ['cmdLocationNames', 'Fill place names in another language (--locale=el_GR) [--country=GR] [--dry-run]'],
         'doctor'              => ['cmdDoctor', 'Run environment and health checks'],
-        'version'             => ['cmdVersion', 'Print the installed Shopclass version'],
+        'version'             => ['cmdVersion', 'Print the installed ShopClass version'],
         'help'                => ['cmdHelp', 'Show this help'],
     ];
 
@@ -229,7 +229,7 @@ class Cli
         // Idempotency: never re-run against a live install (struct.sql is not
         // re-runnable). Safe pre-config — returns false when nothing is configured.
         if (is_osclass_installed()) {
-            $this->out("Shopclass is already installed; nothing to do.\n");
+            $this->out("ShopClass is already installed; nothing to do.\n");
 
             return 0;
         }
@@ -274,7 +274,7 @@ class Cli
             }
         }
         $webUrl     = defined('WEB_PATH') ? WEB_PATH : $opt('web-url', $env('WEB_PATH'));
-        $siteTitle  = $opt('site-title', $env('OSC_SITE_TITLE'), 'Shopclass');
+        $siteTitle  = $opt('site-title', $env('OSC_SITE_TITLE'), 'ShopClass');
         $locale     = $opt('locale', $env('OSC_LOCALE'), 'en_US');
         $adminUser  = $opt('admin-user', $env('OSC_ADMIN_USER'), 'admin');
         $adminEmail = $opt('admin-email', $env('OSC_ADMIN_EMAIL'));
@@ -384,7 +384,7 @@ class Cli
             Params::setParam('admin_password', $dbPass);
         }
 
-        $this->out(sprintf("Installing Shopclass at %s\n", WEB_PATH));
+        $this->out(sprintf("Installing ShopClass at %s\n", WEB_PATH));
 
         // Schema + seed data + baseline migrations. Returns false on success, an
         // {error[, field]} array on failure.
@@ -440,7 +440,7 @@ class Cli
         // Finalize: writes the osclass_installed sentinel LAST.
         finish_installation($adminPassword);
 
-        $this->out("Shopclass installed successfully.\n");
+        $this->out("ShopClass installed successfully.\n");
         $this->out(sprintf("  Admin URL: %soc-admin/\n", WEB_PATH));
         $this->out(sprintf("  Username:  %s\n", $adminUser));
         if ($generated) {
@@ -585,12 +585,12 @@ class Cli
         $reinstall = array_key_exists('reinstall', $args);
         $package   = new Osclass($info, $reinstall);
         if (!$reinstall && !$package->isUpgradable()) {
-            $this->out(sprintf("Shopclass %s is already the newest release.\n", OSCLASS_VERSION));
+            $this->out(sprintf("ShopClass %s is already the newest release.\n", OSCLASS_VERSION));
 
             return 0;
         }
 
-        $this->out(sprintf("Updating Shopclass %s to %s...\n", OSCLASS_VERSION, $package->getNewVersion()));
+        $this->out(sprintf("Updating ShopClass %s to %s...\n", OSCLASS_VERSION, $package->getNewVersion()));
         (new Upgrade($package))->doUpgrade();
         if (Osclass::newVersionOnDisk() !== $package->getNewVersion()) {
             $this->err("The new files did not arrive. Nothing else was changed.\n");
@@ -757,7 +757,7 @@ class Cli
             . ' (' . ($report['server_mode'] !== '' ? $report['server_mode'] : 'empty') . ')');
         $line('OSC_DB_STRICT_MODE', $report['constant']
             ? ($strict($report['session_mode']) ? 'set; the server\'s mode is kept' : 'set, but the server\'s mode is not strict')
-            : 'not set; Shopclass turns the strict modes off');
+            : 'not set; ShopClass turns the strict modes off');
 
         $zero = [];
         foreach ((array) $report['zero_dates'] as $column => $rows) {
@@ -1796,7 +1796,7 @@ class Cli
         $best     = Compatibility::pickBestVersion($versions);
         if ($best !== null) {
             $this->out(sprintf(
-                "  Best compatible version: %s (requires Shopclass %s, PHP %s)\n",
+                "  Best compatible version: %s (requires ShopClass %s, PHP %s)\n",
                 (string) $best['version'],
                 (string) ($best['requires'] ?? 'any'),
                 (string) ($best['requires_php'] ?? 'any')
@@ -1845,7 +1845,7 @@ class Cli
 
         $target = Compatibility::pickBestVersion($versions);
         if ($target === null) {
-            $this->err(sprintf("No version of '%s' is compatible with this Shopclass/PHP install.\n", $slug));
+            $this->err(sprintf("No version of '%s' is compatible with this ShopClass/PHP install.\n", $slug));
 
             return 1;
         }
@@ -2030,7 +2030,7 @@ class Cli
             $check('warn', 'Reserved slugs', 'could not check: ' . $e->getMessage());
         }
 
-        $this->out(sprintf("\nShopclass %s — %s\n", BuildInfo::label((string) osc_version()), strtoupper($worst) === 'OK' ? 'healthy' : 'issues found'));
+        $this->out(sprintf("\nShopClass %s — %s\n", BuildInfo::label((string) osc_version()), strtoupper($worst) === 'OK' ? 'healthy' : 'issues found'));
 
         return $worst === 'fail' ? 1 : 0;
     }
@@ -2058,7 +2058,7 @@ class Cli
      */
     private function cmdHelp(array $args): int
     {
-        $this->out("Shopclass CLI\n\n");
+        $this->out("ShopClass CLI\n\n");
         $this->out("Usage: php oc-cli.php <command> [options]\n\n");
         $this->out("Commands:\n");
         foreach ($this->commands as $name => [, $summary]) {

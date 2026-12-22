@@ -62,7 +62,7 @@ $groups = array(
     ),
     array(
         'title' => __('Extra items: nothing to do'),
-        'intro' => __('A plugin or someone on your team added these. Shopclass does not need them, and Repair leaves them alone. Delete one only if you are sure nothing uses it.'),
+        'intro' => __('A plugin or someone on your team added these. ShopClass does not need them, and Repair leaves them alone. Delete one only if you are sure nothing uses it.'),
         'kinds' => DatabaseTools::EXTRA,
         'show_expected' => false,
     ),
@@ -77,7 +77,7 @@ $groups = array(
     <?php if ($hasPending) { ?>
             <?php osc_admin_section(__('Database update'), array(
                 'id' => 'db-update',
-                'intro_html' => osc_esc_html(__('New Shopclass files are in place, but the database has not caught up yet. Run these updates to finish.'))
+                'intro_html' => osc_esc_html(__('New ShopClass files are in place, but the database has not caught up yet. Run these updates to finish.'))
                 . ' <a href="' . osc_esc_html(osc_admin_base_url(true) . '?page=tools&action=backup') . '">'
                 . osc_esc_html(__('Take a backup first.')) . '</a>',
             )); ?>
@@ -157,7 +157,7 @@ $groups = array(
                     'what'  => __('What'),
                 );
                 if ($group['show_expected']) {
-                    $findingCols['expected'] = __('Shopclass expects');
+                    $findingCols['expected'] = __('ShopClass expects');
                 }
                 $findingCols['found'] = __('Your database has');
                 osc_admin_table($findingCols, $findingRows, array('class' => 'sysinfo-table-findings')); ?>

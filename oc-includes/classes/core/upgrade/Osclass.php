@@ -195,7 +195,7 @@ class Osclass extends UpgradePackage
 
             return json_encode([
                 'error'   => 0,
-                'message' => __('Shopclass DB Upgraded Successfully'),
+                'message' => __('ShopClass DB Upgraded Successfully'),
                 // What the upgrade actually did, for the screen to report back. Empty on a
                 // site that is already current.
                 'applied' => array_values($migrated['applied']),

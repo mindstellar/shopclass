@@ -39,7 +39,7 @@ $fetch = static fn (string $url) => str_ends_with($url, 'locale_list.json') ? $l
 harness_section('a pack that does not fit');
 
 $on71 = LanguageService::published($fetch, '7.1.0', '8.3.0');
-pin('...is marked blocked with the plugin reason', array(true, 'Requires Shopclass 9.0.0 or newer (you have 7.1.0).'), array($on71['bb_BB']['blocked'], $on71['bb_BB']['reason']));
+pin('...is marked blocked with the plugin reason', array(true, 'Requires ShopClass 9.0.0 or newer (you have 7.1.0).'), array($on71['bb_BB']['blocked'], $on71['bb_BB']['reason']));
 pin('...and a PHP floor too', 'Requires PHP 99.0 (you have 8.3.0).', $on71['dd_DD']['reason']);
 $service = (new ReflectionClass(LanguageService::class))->newInstanceWithoutConstructor();
 $asked   = array();
@@ -48,7 +48,7 @@ $result  = $service->importPublished('bb_BB', $on71['bb_BB'], static function (s
 
     return false;
 });
-pin('the server refuses to import it, before any fetch', array(false, 'Requires Shopclass 9.0.0 or newer (you have 7.1.0.rc2).', array()), array($result['saved'], $result['refused'], $asked));
+pin('the server refuses to import it, before any fetch', array(false, 'Requires ShopClass 9.0.0 or newer (you have 7.1.0.rc2).', array()), array($result['saved'], $result['refused'], $asked));
 pin('an unsafe path is refused too', false, $service->importPublished('aa_AA', array('path' => '../../etc') + $on71['aa_AA'], $fetch)['saved']);
 pin('a pack with no fields is allowed', array(false, ''), array($on71['aa_AA']['blocked'], $on71['aa_AA']['reason']));
 pin('a locale.json with no fields has no refusal', null, LanguageService::refusal(array('version' => '1.0.0'), '7.0.0', '8.0.0'));

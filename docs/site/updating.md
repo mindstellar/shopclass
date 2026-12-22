@@ -18,7 +18,7 @@ easier to undo when you can put them back.
 
 ## The one-click update
 
-1. Open **Admin → Tools → Upgrade Shopclass**.
+1. Open **Admin → Tools → Upgrade ShopClass**.
 2. If a release is available, the page offers it with its changelog.
 3. Press update and wait. The updater downloads the package and replaces the core
    files. The page then moves on by itself and runs any pending database migrations.

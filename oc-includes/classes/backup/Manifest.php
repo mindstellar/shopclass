@@ -105,7 +105,7 @@ final class Manifest
         $from = (string) $manifest['shopclass_version'];
         if ($from !== '' && version_compare($from, $siteVersion, '>')) {
             return self::refuse(sprintf(
-                __('This backup comes from Shopclass %1$s. This site runs %2$s. Update Shopclass first, then restore.'),
+                __('This backup comes from ShopClass %1$s. This site runs %2$s. Update ShopClass first, then restore.'),
                 $from,
                 $siteVersion
             ));
@@ -116,7 +116,7 @@ final class Manifest
             'ok'      => true,
             'reason'  => '',
             'migrate' => $older,
-            'note'    => $older ? sprintf(__('From Shopclass %s. Updates run after the restore.'), $from !== '' ? $from : '?') : '',
+            'note'    => $older ? sprintf(__('From ShopClass %s. Updates run after the restore.'), $from !== '' ? $from : '?') : '',
         );
     }
 

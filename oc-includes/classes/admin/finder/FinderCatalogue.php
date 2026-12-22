@@ -87,7 +87,7 @@ final class FinderCatalogue
      */
     public static function topics(): array
     {
-        $use    = __('Using Shopclass');
+        $use    = __('Using ShopClass');
         $config = __('Configure');
         $deploy = __('Deploy');
         $setup  = __('Install and update');
@@ -118,7 +118,7 @@ final class FinderCatalogue
             ['security-proxy', __('Behind a proxy or Cloudflare'), 'deploy/security/#behind-a-proxy-or-cloudflare', __('client ip'), 'all', $deploy],
             ['security-backups', __('The backups folder'), 'deploy/security/#the-backups-folder', '', 'all', $deploy],
             ['install', __('Installing'), 'install/', __('requirements setup'), 'all', $setup],
-            ['updating', __('Updating Shopclass'), 'updating/', __('upgrade version'), 'all', $setup],
+            ['updating', __('Updating ShopClass'), 'updating/', __('upgrade version'), 'all', $setup],
         ];
     }
 

@@ -20,8 +20,8 @@ if ($oscSidebar !== 'collapsed') {
 <html lang="<?php echo osc_esc_html(substr(osc_current_admin_locale(), 0, 2)); ?>"<?php echo osc_admin_locale_text_direction() === 'rtl' ? ' dir="rtl"' : ''; ?> data-bs-theme="<?php echo $oscAdminTheme; ?>" data-osc-sidebar="<?php echo $oscSidebar; ?>">
 <head>
     <meta charset="utf-8">
-    <title><?php echo osc_apply_filter('admin_title', osc_page_title() . ' - Shopclass'); ?></title>
-    <meta name="title" content="<?php echo osc_apply_filter('admin_title', osc_page_title() . ' - Shopclass'); ?>"/>
+    <title><?php echo osc_apply_filter('admin_title', osc_page_title() . ' - ShopClass'); ?></title>
+    <meta name="title" content="<?php echo osc_apply_filter('admin_title', osc_page_title() . ' - ShopClass'); ?>"/>
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <meta http-equiv="content-language" content="<?php echo osc_current_admin_locale(); ?>"/>
     <meta name="apple-mobile-web-app-capable" content="yes"/>

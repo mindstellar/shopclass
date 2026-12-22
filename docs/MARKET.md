@@ -247,7 +247,7 @@ New class `mindstellar\market\Compatibility`:
 
 | Check | Rule | Result |
 |---|---|---|
-| `requires` > core version | `version_compare` | **Blocked** — Install/Update disabled, "Requires Shopclass 6.2 or newer (you have 6.0.3)" |
+| `requires` > core version | `version_compare` | **Blocked** — Install/Update disabled, "Requires ShopClass 6.2 or newer (you have 6.0.3)" |
 | `requires_php` > `PHP_VERSION` | `version_compare` | **Blocked** — "Requires PHP 8.2 (you have 8.0.30)" |
 | `requires` or `requires_php` declared and met | — | **OK** |
 | neither declared | — | Muted "not declared" |

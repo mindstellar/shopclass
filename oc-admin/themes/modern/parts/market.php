@@ -553,7 +553,7 @@ function osc_market_render_updates($rows, $meta, $type)
             'title' => $type === 'theme'
                 ? __('Every installed theme is up to date')
                 : __('Every installed plugin is up to date'),
-            'text'  => __('Shopclass checks once a day. Check now if you are expecting something.'),
+            'text'  => __('ShopClass checks once a day. Check now if you are expecting something.'),
         )); ?>
     <?php else : ?>
         <div class="market-updates-list osc-table-stack">
@@ -724,7 +724,7 @@ function osc_market_i18n($type)
         'updateAllDone'    => $type === 'theme' ? __('Themes updated.') : __('Plugins updated.'),
         'checking'         => __('Checking…'),
         'byAuthor'         => __('by %s'),
-        'requiresCore'     => __('Shopclass %s or newer'),
+        'requiresCore'     => __('ShopClass %s or newer'),
         'requiresPhp'      => __('PHP %s or newer'),
         'linkHomepage'     => __('Homepage'),
         'linkRepo'         => __('Repository'),

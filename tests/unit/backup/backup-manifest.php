@@ -41,12 +41,12 @@ harness_section('Version');
 
 $newer = Manifest::check($from('6.5.0'), '6.4.0', 'sc_');
 pin('a newer backup is refused', false, $newer['ok']);
-pin('...saying to update first', 'This backup comes from Shopclass 6.5.0. This site runs 6.4.0. Update Shopclass first, then restore.', $newer['reason']);
+pin('...saying to update first', 'This backup comes from ShopClass 6.5.0. This site runs 6.4.0. Update ShopClass first, then restore.', $newer['reason']);
 pin('a newer pre-release is refused too', false, Manifest::check($from('6.4.1.beta1'), '6.4.0', 'sc_')['ok']);
 $older = Manifest::check($from('6.3.2'), '6.4.0', 'sc_');
 pin('an older backup is allowed', true, $older['ok']);
 pin('...and the updates run after it', true, $older['migrate']);
-pin('...which the confirm says', 'From Shopclass 6.3.2. Updates run after the restore.', $older['note']);
+pin('...which the confirm says', 'From ShopClass 6.3.2. Updates run after the restore.', $older['note']);
 $same = Manifest::check($from('6.4.0'), '6.4.0', 'sc_');
 pin('the same version needs no updates', array(true, false, ''), array($same['ok'], $same['migrate'], $same['note']));
 pin('a manifest backup restores onto any prefix', true, Manifest::check($from('6.4.0') + array('table_prefix' => 'oc_'), '6.4.0', 'sc_')['ok']);

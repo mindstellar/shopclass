@@ -65,7 +65,7 @@ function admin_broken_plugin_notice()
         $needed = \mindstellar\market\Compatibility::brokenBelow(dirname($plugin), (string) ($info['version'] ?? ''));
         if ($needed !== null) {
             osc_admin_callout('warning', sprintf(
-                __('%1$s %2$s does not fully work on this version of Shopclass. Update it to %3$s or newer.'),
+                __('%1$s %2$s does not fully work on this version of ShopClass. Update it to %3$s or newer.'),
                 (string) ($info['plugin_name'] ?? dirname($plugin)),
                 (string) $info['version'],
                 $needed

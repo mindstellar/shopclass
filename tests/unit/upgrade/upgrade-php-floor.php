@@ -77,7 +77,7 @@ file_put_contents($site . '/index.php', 'old');
 touch($site . '/index.php', time() - 3600);
 $update = static function (string $zipName, string $version) use ($port, $site): string {
     $package = new class (array(
-        's_title'             => 'Shopclass ' . $version,
+        's_title'             => 'ShopClass ' . $version,
         's_source_url'        => 'http://127.0.0.1:' . $port . '/' . $zipName,
         's_new_version'       => $version,
         's_installed_version' => '7.1.0',
@@ -105,7 +105,7 @@ pin('no maintenance flag is left behind', false, file_exists(ABS_PATH . '.mainte
 
 harness_section('a release that needs a newer version first changes nothing');
 $error = $update('next.zip', '7.3.0');
-check('the update is refused naming the version it needs first', strpos($error, 'needs Shopclass 7.2.0 or newer first') !== false);
+check('the update is refused naming the version it needs first', strpos($error, 'needs ShopClass 7.2.0 or newer first') !== false);
 pin('the site files are still untouched', 'old', file_get_contents($site . '/index.php'));
 pin('no maintenance flag is left behind either', false, file_exists(ABS_PATH . '.maintenance'));
 proc_terminate($server);

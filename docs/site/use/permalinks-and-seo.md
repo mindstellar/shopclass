@@ -11,7 +11,7 @@ use them.
 
 ## Friendly URLs
 
-![The Permalinks screen with the Enable friendly urls checkbox.](../images/use/permalinks-and-seo.webp)
+![The Permalinks screen with the Enable friendly URLs checkbox.](../images/use/permalinks-and-seo.webp)
 
 **Settings → Permalinks.**
 

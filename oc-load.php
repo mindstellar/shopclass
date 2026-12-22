@@ -31,7 +31,7 @@ require_once LIB_PATH . 'osclass/config-loader.php';
 
 if (!osc_is_configured()) {
     _osc_die_not_ready(
-        'Shopclass isn\'t set up yet',
+        'ShopClass isn\'t set up yet',
         'There\'s no <code>config.php</code> file and no database settings in the environment yet. '
         . 'Run the installer to get started.',
         true
@@ -48,13 +48,13 @@ require_once LIB_PATH . 'osclass/default-constants.php';
 
 // Stage 2, autoload: stop here when the code is not built or the database is not installed.
 if (!is_file(LIB_PATH . 'vendor/autoload.php')) {
-    osc_die('Shopclass is not built yet', 'Run composer install and npm run build, or install from a release zip.', ['tone' => 'info', 'status' => 503]);
+    osc_die('ShopClass is not built yet', 'Run composer install and npm run build, or install from a release zip.', ['tone' => 'info', 'status' => 503]);
 }
 require_once LIB_PATH . 'vendor/autoload.php';
 ErrorHandler::getInstance()->register();
 if (!Preference::getInstance()->get('osclass_installed')) {
     _osc_die_not_ready(
-        'Shopclass isn\'t installed yet',
+        'ShopClass isn\'t installed yet',
         'Your settings are in place, but the database hasn\'t been set up yet. Run the installer to finish.'
     );
 }

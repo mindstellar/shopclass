@@ -43,7 +43,7 @@ osc_add_hook('admin_footer', static function () { ?>
         <div class="sysinfo-help">
             <p class="sysinfo-help-intro">
                 <?php printf(
-                    __('Two files hold these settings. PHP\'s own limits live in %1$s%2$s; Shopclass\'s own behaviour lives in %3$s in the site root%4$s. Edit the relevant one — a php.ini change needs PHP restarted (or your host\'s control panel, e.g. cPanel\'s “MultiPHP INI Editor”), while a config.php change takes effect on the next request.'),
+                    __('Two files hold these settings. PHP\'s own limits live in %1$s%2$s; ShopClass\'s own behaviour lives in %3$s in the site root%4$s. Edit the relevant one — a php.ini change needs PHP restarted (or your host\'s control panel, e.g. cPanel\'s “MultiPHP INI Editor”), while a config.php change takes effect on the next request.'),
                     '<code>php.ini</code>',
                     $iniLoaded ? ' (<code class="sysinfo-code-wrap">' . osc_esc_html($iniLoaded) . '</code>)' : '',
                     '<code>config.php</code>',
@@ -86,12 +86,12 @@ post_max_size = 20M</pre>
             </div>
 
             <div class="sysinfo-help-group">
-                <div class="sysinfo-help-group-title"><?php _e('In config.php'); ?> <small><?php _e('— Shopclass'); ?></small></div>
+                <div class="sysinfo-help-group-title"><?php _e('In config.php'); ?> <small><?php _e('— ShopClass'); ?></small></div>
                 <p class="sysinfo-help-groupnote"><?php printf(__('Add these near the top of %1$s, above its closing %2$s.'), '<code>config.php</code>', '<code>?&gt;</code>'); ?></p>
 
                 <div class="sysinfo-help-item">
                     <div class="sysinfo-help-title"><?php _e('Raise memory without touching php.ini'); ?></div>
-                    <p><?php printf(__('When you cannot edit php.ini, Shopclass will lift PHP\'s memory limit up to %s on its own at start-up.'), '<code>OSC_MEMORY_LIMIT</code>'); ?></p>
+                    <p><?php printf(__('When you cannot edit php.ini, ShopClass will lift PHP\'s memory limit up to %s on its own at start-up.'), '<code>OSC_MEMORY_LIMIT</code>'); ?></p>
                     <pre>define('OSC_MEMORY_LIMIT', '256M');</pre>
                 </div>
 

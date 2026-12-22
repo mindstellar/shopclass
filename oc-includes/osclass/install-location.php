@@ -23,7 +23,7 @@ define('LIB_PATH', ABS_PATH . 'oc-includes/');
 require_once LIB_PATH . 'osclass/helpers/hErrors.php';
 require_once LIB_PATH . 'osclass/config-loader.php';
 if (!is_file(LIB_PATH . 'vendor/autoload.php')) {
-    osc_die('Shopclass is not built yet', 'Run composer install and npm run build, or install from a release zip.', ['tone' => 'info', 'status' => 503]);
+    osc_die('ShopClass is not built yet', 'Run composer install and npm run build, or install from a release zip.', ['tone' => 'info', 'status' => 503]);
 }
 require_once LIB_PATH . 'vendor/autoload.php';
 

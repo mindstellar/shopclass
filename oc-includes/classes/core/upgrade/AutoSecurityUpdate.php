@@ -130,13 +130,13 @@ final class AutoSecurityUpdate
         if ($stage === 'done') {
             $subject = sprintf(__('[%1$s] Security update %2$s installed'), $site, $to);
             $body    = !Utils::isWebRequest()
-                ? sprintf(__('Shopclass installed security update %2$s on %1$s, replacing %3$s. Restart PHP (PHP-FPM) so the site runs the new files.'), $site, $to, $from)
-                : sprintf(__('Shopclass installed security update %2$s on %1$s, replacing %3$s. Nothing needs doing.'), $site, $to, $from);
+                ? sprintf(__('ShopClass installed security update %2$s on %1$s, replacing %3$s. Restart PHP (PHP-FPM) so the site runs the new files.'), $site, $to, $from)
+                : sprintf(__('ShopClass installed security update %2$s on %1$s, replacing %3$s. Nothing needs doing.'), $site, $to, $from);
         } else {
             $subject = sprintf(__('[%1$s] Security update %2$s could not be installed'), $site, $to);
             $body    = $stage === 'files'
-                ? sprintf(__('Shopclass tried to install security update %2$s on %1$s and stopped: %3$s. Open Tools, then Update, in the admin to install it.'), $site, $to, $reason)
-                : sprintf(__('Shopclass installed the files of security update %2$s on %1$s, but the database step failed: %3$s. Open Tools, then System info, then Database, in the admin to finish it.'), $site, $to, $reason);
+                ? sprintf(__('ShopClass tried to install security update %2$s on %1$s and stopped: %3$s. Open Tools, then Update, in the admin to install it.'), $site, $to, $reason)
+                : sprintf(__('ShopClass installed the files of security update %2$s on %1$s, but the database step failed: %3$s. Open Tools, then System info, then Database, in the admin to finish it.'), $site, $to, $reason);
         }
 
         \mindstellar\mail\Mailer::admin($subject, array($body));

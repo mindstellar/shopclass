@@ -35,7 +35,7 @@ function login_vars(string $screen, array $over = array()): array
 {
     return $over + array(
         'screen'       => $screen,
-        'title'        => 'Shopclass',
+        'title'        => 'ShopClass',
         'url'          => 'https://example.test/',
         'image'        => 'https://example.test/logo.png',
         'screen_title' => 'Log in',

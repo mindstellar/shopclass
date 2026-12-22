@@ -186,7 +186,7 @@ class ConnectionManager
 
         if ($conn === false) {
             $this->handleDbError(
-                'Shopclass database server is not available. <a href="' . ProjectLinks::FORUM . '">Need more help?</a></p>'
+                'ShopClass database server is not available. <a href="' . ProjectLinks::FORUM . '">Need more help?</a></p>'
             );
             return false;
         }
@@ -204,7 +204,7 @@ class ConnectionManager
             $this->errorReport();
             $this->releaseDb();
             $this->handleDbError(
-                'Shopclass database is not available. <a href="' . ProjectLinks::FORUM . '">Need more help?</a></p>'
+                'ShopClass database is not available. <a href="' . ProjectLinks::FORUM . '">Need more help?</a></p>'
             );
         }
 

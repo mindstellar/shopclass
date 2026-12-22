@@ -121,13 +121,13 @@ unlink($base . 'needy/shopclass.json');
 
 harness_section('a plugin or theme that needs a newer Shopclass');
 [$code, $out] = cli(array('plugin:install', '--plugin=toonew'));
-pin('install is refused', array(1, true), array($code, str_contains($out, 'Requires Shopclass 99.0.0 or newer (you have 9.9.9)')));
+pin('install is refused', array(1, true), array($code, str_contains($out, 'Requires ShopClass 99.0.0 or newer (you have 9.9.9)')));
 set_installed(array('toonew/index.php'));
 [$code, $out] = cli(array('plugin:activate', '--plugin=toonew'));
 pin('activate is refused', array(1, false), array($code, in_array('toonew/index.php', $stored('active_plugins'), true)));
-pin('...with the reason', true, str_contains($out, 'Requires Shopclass 99.0.0'));
+pin('...with the reason', true, str_contains($out, 'Requires ShopClass 99.0.0'));
 [$code, $out] = cli(array('theme:activate', '--theme=toonewtheme'));
-pin('theme:activate is refused', array(1, true, 'oldtheme'), array($code, str_contains($out, 'Requires Shopclass 99.0.0'), osc_theme()));
+pin('theme:activate is refused', array(1, true, 'oldtheme'), array($code, str_contains($out, 'Requires ShopClass 99.0.0'), osc_theme()));
 
 harness_section('a theme made for the other site mode');
 $other = osc_site_mode() === 'shop' ? 'classifieds' : 'shop';

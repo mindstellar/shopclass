@@ -144,7 +144,7 @@ $toolbar = static function (): bool {
     ob_start();
     AdminToolbar::getInstance()->render();
 
-    return str_contains((string) ob_get_clean(), 'Shopclass 9.9.9 is available');
+    return str_contains((string) ob_get_clean(), 'ShopClass 9.9.9 is available');
 };
 
 BuildInfo::load($dir . '/missing.php');
@@ -186,12 +186,12 @@ check('a site that updates itself offers the auto-upgrade', str_contains($plain,
 check('the Upgrade page offers no files backup and no folder field', str_contains($plain, 'can be auto-upgraded') && !str_contains($plain, 'backup-zip') && !str_contains($plain, 'bck_dir'));
 check('an edge build says how it updates, ahead of the container message', str_contains($edgeUi, 'This is an edge build. Update it by pulling the :edge image.') && !str_contains($edgeUi, 'This installation runs from a container image.'));
 check('with updates off the screen does not offer the auto-upgrade, and uses the image wording', str_contains($image, 'This site runs from a container image.') && !str_contains($image, 'can be auto-upgraded')
-    && str_contains($image, 'Update by deploying a newer image tag; the database is migrated automatically when the container starts.') && str_contains($image, 'Shopclass is up to date.'), substr($image, 0, 400));
+    && str_contains($image, 'Update by deploying a newer image tag; the database is migrated automatically when the container starts.') && str_contains($image, 'ShopClass is up to date.'), substr($image, 0, 400));
 
 pin('a newer release names the image tag to deploy',
-    'Shopclass 7.1.0 is available. You have 7.0.9. Deploy the image ghcr.io/mindstellar/shopclass:7.1.0.',
+    'ShopClass 7.1.0 is available. You have 7.0.9. Deploy the image ghcr.io/mindstellar/shopclass:7.1.0.',
     BuildInfo::imageUpdateText('7.0.9', '7.1.0'));
-pin('no newer release: up to date', 'Shopclass is up to date. You have version 7.1.0.', BuildInfo::imageUpdateText('7.1.0', ''));
+pin('no newer release: up to date', 'ShopClass is up to date. You have version 7.1.0.', BuildInfo::imageUpdateText('7.1.0', ''));
 
 array_map('unlink', glob($dir . '/*.php'));
 @rmdir($dir);

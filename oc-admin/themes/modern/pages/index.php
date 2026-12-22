@@ -18,7 +18,7 @@ osc_admin_page(array(
     'heading' => __('Manage pages'),
     'title'   => __('Pages'),
     'docs'    => 'use/pages/',
-    'help'    => __('With Shopclass you can create static pages on which information can be stored, '
+    'help'    => __('With ShopClass you can create static pages on which information can be stored, '
                     . 'such as "About Us" or "Info" pages. From here you can create, edit or delete your site\'s static pages.'),
     'actions' => array(
         array(

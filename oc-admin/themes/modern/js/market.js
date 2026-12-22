@@ -697,7 +697,7 @@
                 var newest = versions.filter(function (v) { return v.version === version; })[0] || versions[0] || {};
                 var needs = [];
                 if (newest.requires) {
-                    needs.push((i18n.requiresCore || 'Shopclass %s or newer').replace('%s', newest.requires));
+                    needs.push((i18n.requiresCore || 'ShopClass %s or newer').replace('%s', newest.requires));
                 }
                 if (newest.requires_php) {
                     needs.push((i18n.requiresPhp || 'PHP %s or newer').replace('%s', newest.requires_php));

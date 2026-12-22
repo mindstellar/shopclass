@@ -83,8 +83,8 @@ if (!function_exists('osc_settings_refused_notices')) {
         }
         foreach (SettingsPageRegistry::getInstance()->refused() as $page) {
             $text = $page['kind'] === 'theme'
-                ? __('The %1$s theme has a settings page Shopclass cannot load, so it is left out: %2$s. Update the theme or switch to another one.')
-                : __('The %1$s plugin has a settings page Shopclass cannot load, so it is left out: %2$s. Update or deactivate the plugin.');
+                ? __('The %1$s theme has a settings page ShopClass cannot load, so it is left out: %2$s. Update the theme or switch to another one.')
+                : __('The %1$s plugin has a settings page ShopClass cannot load, so it is left out: %2$s. Update or deactivate the plugin.');
             osc_admin_callout('warning', sprintf($text, $page['owner'], $page['error']));
         }
     }

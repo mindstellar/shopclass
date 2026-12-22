@@ -38,7 +38,7 @@ $oscSys = isset($oscSys) && is_array($oscSys) ? $oscSys : array();
 
 $oscPage = array(
     'layout'    => 'card',
-    'title'     => $oscSys['title'] ?? 'Shopclass',
+    'title'     => $oscSys['title'] ?? 'ShopClass',
     'heading'   => $oscSys['heading'] ?? 'Something went wrong',
     'body'      => $oscSys['body'] ?? '',
     'bodyHtml'  => !empty($oscSys['bodyHtml']),

@@ -44,11 +44,11 @@ check('username error id follows the input id', str_contains($html, 'id="admin_u
 check('country select keeps its name and the skip option', (bool) preg_match('/<select[^>]*name="location-json"/', $html) && str_contains($html, '<option value="skip"'));
 check('countries are listed', str_contains($html, '<option value="IN">India</option>'));
 check('Back goes to step 3', str_contains($html, 'href="install.php?step=3"'));
-check('submit says Install Shopclass', str_contains($html, 'Install Shopclass'));
+check('submit says Install ShopClass', str_contains($html, 'Install ShopClass'));
 check('no overlay and no shop queue', !str_contains($html, 'ins-setup-overlay') && !str_contains($html, 'ins-overlay') && !str_contains($html, 'data-shop-queue'));
 
 harness_section('error panels');
-check('account error panel has an icon, title and the default text, hidden', (bool) preg_match('/<div id="ins-target-error" class="ins-panel ins-panel-danger" role="alert" tabindex="-1" hidden><svg class="ins-icon ins-panel-icon".*?<p class="ins-panel-title">We couldn&#039;t create your admin account<\/p><p class="ins-panel-text">The server didn&#039;t answer\. Your details are still here\. Press Install Shopclass to try again\.<\/p>/s', $html));
+check('account error panel has an icon, title and the default text, hidden', (bool) preg_match('/<div id="ins-target-error" class="ins-panel ins-panel-danger" role="alert" tabindex="-1" hidden><svg class="ins-icon ins-panel-icon".*?<p class="ins-panel-title">We couldn&#039;t create your admin account<\/p><p class="ins-panel-text">The server didn&#039;t answer\. Your details are still here\. Press Install ShopClass to try again\.<\/p>/s', $html));
 check('progress error panel is hidden with an empty text slot', (bool) preg_match('/<div id="ins-progress-error" class="ins-panel ins-panel-danger"[^>]*\shidden>.*?<p class="ins-panel-title">Setup stopped<\/p><p class="ins-panel-text"><\/p>/s', $html));
 check('hidden reload link goes back to step 4', (bool) preg_match('/<a id="ins-progress-reload" class="ins-btn ins-btn-primary" href="install.php\?step=4" hidden>Reload<\/a>/', $html));
 check('announcer is a polite status region', (bool) preg_match('/<div id="ins-progress-announcer"[^>]*role="status"[^>]*aria-live="polite"/', $html));

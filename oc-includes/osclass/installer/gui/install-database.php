@@ -96,7 +96,7 @@ $ins_flag = static fn (string $name): array => array(
                     'id'    => 'tableprefix',
                     'label' => __('Table prefix'),
                     'value' => $form_data['tableprefix'] ?? (defined('DB_TABLE_PREFIX') ? DB_TABLE_PREFIX : 'oc_'),
-                    'help'  => __('Only change this if you run more than one Shopclass install in the same database.'),
+                    'help'  => __('Only change this if you run more than one ShopClass install in the same database.'),
                     'attrs' => array('autocomplete' => 'off'),
                 ) + $ins_flag('tableprefix'));
                 ?>
@@ -105,13 +105,13 @@ $ins_flag = static fn (string $name): array => array(
                 install_check(array(
                     'id'      => 'createdb',
                     'title'   => __('Create the database'),
-                    'help'    => __("Turn this on if the database doesn't exist yet and you want Shopclass to create it."),
+                    'help'    => __("Turn this on if the database doesn't exist yet and you want ShopClass to create it."),
                     'checked' => $ins_createdb,
                 ));
                 install_check(array(
                     'id'      => 'reset_unfinished',
                     'title'   => __('Remove the unfinished install'),
-                    'help'    => __('Turn this on to delete the tables of a Shopclass install that did not finish, and start again. A finished site is never touched.'),
+                    'help'    => __('Turn this on to delete the tables of a ShopClass install that did not finish, and start again. A finished site is never touched.'),
                     'checked' => Params::getParam('reset_unfinished') == '1',
                     'invalid' => $ins_field_error === 'reset_unfinished',
                 ));

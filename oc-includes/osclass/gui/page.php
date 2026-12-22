@@ -47,7 +47,7 @@ require_once __DIR__ . '/page-fn.php';
 
 $oscPage  = isset($oscPage) && is_array($oscPage) ? $oscPage : array();
 $layout   = isset($oscPage['layout']) && $oscPage['layout'] === 'document' ? 'document' : 'card';
-$title    = isset($oscPage['title']) ? $oscPage['title'] : 'Shopclass';
+$title    = isset($oscPage['title']) ? $oscPage['title'] : 'ShopClass';
 $heading  = isset($oscPage['heading']) ? $oscPage['heading'] : '';
 $body     = isset($oscPage['body']) ? $oscPage['body'] : '';
 $bodyHtml = !isset($oscPage['bodyHtml']) || !empty($oscPage['bodyHtml']);
@@ -99,9 +99,9 @@ $iconSvg = osc_gui_tone_icon($tone);
 <?php if ($layout === 'document') { ?>
   <header class="oe-band oe-band-plain">
     <?php if ($brandLogo) { ?>
-      <img class="oe-logo" src="<?php echo $esc($brandLogo); ?>" alt="<?php echo $esc($brandName !== null ? $brandName : 'Shopclass'); ?>">
+      <img class="oe-logo" src="<?php echo $esc($brandLogo); ?>" alt="<?php echo $esc($brandName !== null ? $brandName : 'ShopClass'); ?>">
     <?php } elseif ($homeUrl !== null) { ?>
-      <a class="oe-brand" href="<?php echo $esc($homeUrl); ?>"><?php echo $esc($brandName !== null ? $brandName : 'Shopclass'); ?></a>
+      <a class="oe-brand" href="<?php echo $esc($homeUrl); ?>"><?php echo $esc($brandName !== null ? $brandName : 'ShopClass'); ?></a>
     <?php } elseif ($brandName !== null) { ?>
       <span class="oe-brand"><?php echo $esc($brandName); ?></span>
     <?php } else { ?>
@@ -117,7 +117,7 @@ $iconSvg = osc_gui_tone_icon($tone);
     <div class="oe-band">
       <svg width="22" height="22" viewBox="0 0 24 24" fill="none" aria-hidden="true"><?php echo $iconSvg; ?></svg>
       <?php if ($brandLogo) { ?>
-        <img class="oe-logo" src="<?php echo $esc($brandLogo); ?>" alt="<?php echo $esc($brandName !== null ? $brandName : 'Shopclass'); ?>">
+        <img class="oe-logo" src="<?php echo $esc($brandLogo); ?>" alt="<?php echo $esc($brandName !== null ? $brandName : 'ShopClass'); ?>">
       <?php } elseif ($brandName !== null) { ?>
         <span class="oe-brand"><?php echo $esc($brandName); ?></span>
       <?php } else { ?>

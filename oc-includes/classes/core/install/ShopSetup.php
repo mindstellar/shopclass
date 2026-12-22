@@ -240,7 +240,7 @@ final class ShopSetup
         }
         $entry = $this->themeEntry();
         if ($entry === null) {
-            return $fail(__('No release of this theme runs on this version of Shopclass.'));
+            return $fail(__('No release of this theme runs on this version of ShopClass.'));
         }
         $result = ($this->fetcher)('theme', self::THEME, $entry);
 

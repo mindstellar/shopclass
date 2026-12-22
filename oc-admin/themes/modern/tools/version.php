@@ -15,12 +15,12 @@
 
 
 osc_admin_page(array(
-    'section' => static fn () => sprintf(__('Shopclass %s'), OSCLASS_VERSION),
-    'heading' => static fn () => sprintf(__('Shopclass %s'), OSCLASS_VERSION),
+    'section' => static fn () => sprintf(__('ShopClass %s'), OSCLASS_VERSION),
+    'heading' => static fn () => sprintf(__('ShopClass %s'), OSCLASS_VERSION),
 ));
 
 $customPageTitle = static function ($string) {
-    return sprintf(__('Shopclass %s &raquo; %s'), OSCLASS_VERSION, $string);
+    return sprintf(__('ShopClass %s &raquo; %s'), OSCLASS_VERSION, $string);
 };
 osc_add_filter('admin_title', $customPageTitle);
 

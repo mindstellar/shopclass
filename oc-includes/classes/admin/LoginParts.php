@@ -64,7 +64,7 @@ final class LoginParts
             throw new \InvalidArgumentException('Unknown login screen: ' . $screen);
         }
         $dir   = self::dir();
-        $vars['title'] ??= osc_apply_filter('login_admin_title', 'Shopclass');
+        $vars['title'] ??= osc_apply_filter('login_admin_title', 'ShopClass');
         $vars['url']   ??= osc_apply_filter('login_admin_url', \mindstellar\utility\ProjectLinks::REPOSITORY);
         $vars['image'] ??= osc_apply_filter('login_admin_image', osc_admin_base_url() . 'images/shopclass-logo.svg');
         $login = array(

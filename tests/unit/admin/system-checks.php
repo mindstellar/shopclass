@@ -90,7 +90,7 @@ foreach (SystemChecks::TABS as $tab) {
 }
 pin('Overview says so', 'Everything looks fine.', SystemChecks::healthy('overview'));
 pin('Database says so', 'Your database is up to date and healthy.', SystemChecks::healthy('database'));
-pin('Server says so', 'The server meets what Shopclass needs.', SystemChecks::healthy('server'));
+pin('Server says so', 'The server meets what ShopClass needs.', SystemChecks::healthy('server'));
 pin('Jobs says so', 'Background jobs are running normally.', SystemChecks::healthy('jobs'));
 pin('Security says so', 'All the checks below pass.', SystemChecks::healthy('security'));
 pin('Cache says so', 'The cache is working.', SystemChecks::healthy('cache'));

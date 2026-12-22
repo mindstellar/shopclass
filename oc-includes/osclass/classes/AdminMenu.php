@@ -445,7 +445,7 @@ class AdminMenu
         );
         $this->add_submenu(
             'tools',
-            __('Upgrade Shopclass'),
+            __('Upgrade ShopClass'),
             osc_admin_base_url(true) . '?page=tools&action=upgrade',
             'tools_upgrade',
             'administrator'

@@ -2770,19 +2770,19 @@ final class CoreEmails
 
         $body = __('<p>Dear {WEB_TITLE} admin,</p>');
         if ($result['error'] == 0 || $result['error'] == 6) {
-            $title = __('{WEB_TITLE} - Your site has upgraded to Shopclass {VERSION}');
-            $body  .= __('<p>Your site at {WEB_LINK} has been updated automatically to Shopclass {VERSION}</p>');
+            $title = __('{WEB_TITLE} - Your site has upgraded to ShopClass {VERSION}');
+            $body  .= __('<p>Your site at {WEB_LINK} has been updated automatically to ShopClass {VERSION}</p>');
             if ($result['error'] == 6) {
                 $body .= __('<p>There were some minor errors removing temporary files. '
                     .'Please manually remove the "oc-content/downloads/oc-temp" folder</p>');
             }
         } else {
-            $title = __('{WEB_TITLE} - We failed trying to upgrade your site to Shopclass {VERSION}');
-            $body  .= '<p>We failed trying to upgrade your site to Shopclass {VERSION}. Heres is the error message: {MESSAGE}</p>';
+            $title = __('{WEB_TITLE} - We failed trying to upgrade your site to ShopClass {VERSION}');
+            $body  .= '<p>We failed trying to upgrade your site to ShopClass {VERSION}. Heres is the error message: {MESSAGE}</p>';
         }
-        $body .= '<p>If you experience any issues or need support, we will be happy to help you at the Shopclass support forums</p>';
+        $body .= '<p>If you experience any issues or need support, we will be happy to help you at the ShopClass support forums</p>';
         $body .= '<p><a href="' . ProjectLinks::FORUM . '">' . ProjectLinks::FORUM . '</a></p>';
-        $body .= '<p>The Shopclass team</p>';
+        $body .= '<p>The ShopClass team</p>';
 
         $words   = array();
         $words[] = array(

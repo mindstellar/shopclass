@@ -46,7 +46,7 @@ function customHead()
         'titleDone'     => __('Your database is up to date'),
         'titleFailed'   => __('The upgrade did not finish'),
         'nothing'       => __('Nothing needed changing.'),
-        'nothingNote'   => __('Your database already matched this version of Shopclass.'),
+        'nothingNote'   => __('Your database already matched this version of ShopClass.'),
         // Both forms are handed over rather than a "%s update(s)" fudge: the count is
         // only known once the request comes back, so _n() cannot pick here.
         'updatesOne'    => __('Applied one update.'),
@@ -129,10 +129,10 @@ function customHead()
                 h.id = 'upgrade-report-title';
                 head.appendChild(h);
                 if (!failed && data.version) {
-                    head.appendChild(el('p', 'upgrade-report-sub', 'Shopclass ' + data.version));
+                    head.appendChild(el('p', 'upgrade-report-sub', 'ShopClass ' + data.version));
                     // This page can be served by the old code, so the footer would show the old version.
                     var footerVersion = document.querySelector('.admin-footer-version strong');
-                    if (footerVersion) { footerVersion.textContent = 'Shopclass ' + data.version; }
+                    if (footerVersion) { footerVersion.textContent = 'ShopClass ' + data.version; }
                 }
                 section.appendChild(head);
 
@@ -190,7 +190,7 @@ osc_add_hook('admin_header', 'customHead', 10);
  */
 function upgradeReleaseNotes()
 {
-    $fallbackLabel = 'Shopclass ' . (defined('OSCLASS_VERSION') ? OSCLASS_VERSION : '');
+    $fallbackLabel = 'ShopClass ' . (defined('OSCLASS_VERSION') ? OSCLASS_VERSION : '');
     $file          = ABS_PATH . 'CHANGELOG.md';
     if (!is_readable($file)) {
         return array('label' => $fallbackLabel, 'entries' => array());
@@ -254,7 +254,7 @@ osc_current_admin_theme_path('parts/header.php'); ?>
         </div>
         <div id="tohide">
             <p>
-                <?php _e('You have uploaded a new version of Shopclass. Upgrade it for the site to work.'); ?>
+                <?php _e('You have uploaded a new version of ShopClass. Upgrade it for the site to work.'); ?>
             </p>
             <a class="btn btn-dim"
                href="<?php echo osc_admin_base_url(true); ?>?page=upgrade&confirm=true"><?php _e('Upgrade now'); ?></a>

@@ -28,7 +28,7 @@ osc_add_hook('admin_footer', static function () use ($selfUpdateOff, $isAvailabl
         return;
     }
     $strings = array(
-        'upgraded'  => sprintf(__('Shopclass is upgraded to %s.'), $remoteVersion),
+        'upgraded'  => sprintf(__('ShopClass is upgraded to %s.'), $remoteVersion),
         'failed'    => __('The upgrade failed.'),
         'noReply'   => __('The upgrade did not report back. Reload the page to check which version you have.'),
         'notes'     => __('Check release notes'),
@@ -210,10 +210,10 @@ function render_offset()
 
 osc_admin_page(array(
     'section' => __('Tools'),
-    'heading' => __('Upgrade Shopclass'),
+    'heading' => __('Upgrade ShopClass'),
     'title'   => __('Upgrade'),
     'docs'    => 'updating/',
-    'help'    => __("Check to see if you're using the latest version of Shopclass. If you're not, "
+    'help'    => __("Check to see if you're using the latest version of ShopClass. If you're not, "
                     . 'the system will let you know so you can update and use the newest features.'),
 ));
 
@@ -225,7 +225,7 @@ osc_admin_body_open(array('class' => 'upgrade-tool')); ?>
                 _e('This site runs from a container image. It is updated by deploying a newer image, not from this screen.');
             } else {
                 printf(
-                    osc_esc_html(__('Your Shopclass installation can be auto-upgraded. %1$s: the database and oc-content. You can also upgrade Shopclass manually, more information in the %2$s.')),
+                    osc_esc_html(__('Your ShopClass installation can be auto-upgraded. %1$s: the database and oc-content. You can also upgrade ShopClass manually, more information in the %2$s.')),
                     '<a href="' . osc_esc_html(osc_admin_base_url(true) . '?page=tools&action=backup') . '">' . osc_esc_html(__('Back up first')) . '</a>',
                     '<a href="' . osc_esc_html(\mindstellar\utility\ProjectLinks::DOCS) . '">' . osc_esc_html(__('Documentation')) . '</a>'
                 );
@@ -248,22 +248,22 @@ osc_admin_body_open(array('class' => 'upgrade-tool')); ?>
                 } elseif (!$isAvailable && $waiting !== null) {
                     osc_admin_verdict(array(array(
                         'tone' => 'info',
-                        'text' => sprintf(__('Shopclass %1$s needs version %2$s or newer first. You have %3$s.'), $waiting['version'], $waiting['from'], osc_get_preference('version')),
+                        'text' => sprintf(__('ShopClass %1$s needs version %2$s or newer first. You have %3$s.'), $waiting['version'], $waiting['from'], osc_get_preference('version')),
                     )));
                 } elseif (!$isAvailable) {
-                    osc_admin_verdict(array(), sprintf(__('Shopclass is up to date. You have version %s.'), osc_get_preference('version')));
+                    osc_admin_verdict(array(), sprintf(__('ShopClass is up to date. You have version %s.'), osc_get_preference('version')));
                 } elseif ($running) { ?>
                     <div class="upgrade-running" role="status">
                         <span class="spinner-border upgrade-running-spinner" aria-hidden="true"></span>
                         <div>
-                            <p class="upgrade-running-line"><?php echo osc_esc_html(sprintf(__('Upgrading Shopclass to %s.'), $remoteVersion)); ?></p>
+                            <p class="upgrade-running-line"><?php echo osc_esc_html(sprintf(__('Upgrading ShopClass to %s.'), $remoteVersion)); ?></p>
                             <p class="upgrade-running-note"><?php _e('This can take a few minutes. Keep this page open.'); ?></p>
                         </div>
                     </div>
                 <?php } else {
                     $issues = array(array(
                         'tone'   => 'info',
-                        'text'   => sprintf(__('Shopclass %1$s is available. You have %2$s.'), $remoteVersion, osc_get_preference('version')),
+                        'text'   => sprintf(__('ShopClass %1$s is available. You have %2$s.'), $remoteVersion, osc_get_preference('version')),
                         'action' => array(
                             'label'   => sprintf(__('Upgrade to %s'), $remoteVersion),
                             'variant' => 'primary',
@@ -273,7 +273,7 @@ osc_admin_body_open(array('class' => 'upgrade-tool')); ?>
                     if ($waiting !== null) {
                         $issues[] = array(
                             'tone' => 'info',
-                            'text' => sprintf(__('Shopclass %1$s needs version %2$s or newer first. Update to %3$s now, then update again.'), $waiting['version'], $waiting['from'], $remoteVersion),
+                            'text' => sprintf(__('ShopClass %1$s needs version %2$s or newer first. Update to %3$s now, then update again.'), $waiting['version'], $waiting['from'], $remoteVersion),
                         );
                     }
                     osc_admin_verdict($issues);
@@ -283,8 +283,8 @@ osc_admin_body_open(array('class' => 'upgrade-tool')); ?>
                         'method'    => 'post',
                         'url'       => osc_admin_base_url(true) . '?page=tools&action=upgrade',
                         'fields'    => array('confirm' => 'true'),
-                        'title'     => sprintf(__('Upgrade Shopclass to %s?'), $remoteVersion),
-                        'text'      => __('The Shopclass files are replaced with the new version, and any change made to core files is lost. Visitors see a maintenance page for a few minutes while it runs.'),
+                        'title'     => sprintf(__('Upgrade ShopClass to %s?'), $remoteVersion),
+                        'text'      => __('The ShopClass files are replaced with the new version, and any change made to core files is lost. Visitors see a maintenance page for a few minutes while it runs.'),
                         'body_html' => '<p class="osc-dialog-text">' . sprintf(
                             osc_esc_html(__('Back up first: %s.')),
                             '<a href="' . osc_esc_html(osc_admin_base_url(true) . '?page=tools&action=backup') . '">'
