@@ -97,18 +97,35 @@ final class Fulfilment
     }
 
     /**
-     * Queue taking back every step that can be undone. Call it inside the transaction that marks
-     * the order refunded.
+     * Queue taking back every step that can be undone, and skip an unfinished one that cannot.
+     * Call it inside the transaction that marks the order refunded.
      *
      * @throws RuntimeException when a job cannot be queued, which rolls the refund back
      */
     public static function queueUndo(int $orderId): void
     {
-        foreach (self::$steps as $name => $step) {
-            if ($step['undo'] !== null) {
+        $order = OrderStore::find($orderId);
+        if ($order === null) {
+            return;
+        }
+        $states = self::states($order);
+        foreach (array_keys(self::$steps + $states) as $name) {
+            $name = (string) $name;
+            if (self::canUndo($order, $name)) {
                 self::enqueue($orderId, $name);
+            } elseif (isset($states[$name]) && ($states[$name]['state'] ?? '') !== self::DONE) {
+                self::record($orderId, $name, array('state' => self::SKIPPED));
+                Db::afterCommit(static fn () => self::clearNotice($orderId, $name));
             }
         }
+    }
+
+    /** Whether a refund takes this step back; the order remembers it while the step's plugin is off. */
+    public static function canUndo(Order $order, string $name): bool
+    {
+        return isset(self::$steps[$name])
+            ? self::$steps[$name]['undo'] !== null
+            : !empty(self::states($order)[$name]['undo']);
     }
 
     /** Whether the buyer should have what they paid for; false once the order is refunded. */
@@ -141,6 +158,7 @@ final class Fulfilment
 
     /**
      * Whether the order page should offer Try again: the step failed, or its job is gone or dead.
+     * Never for a step that is not registered, or that a refunded order cannot take back.
      */
     public static function canRetry(Order $order, string $name): bool
     {
@@ -148,7 +166,7 @@ final class Fulfilment
         if ($state === null || in_array($state['state'] ?? '', array(self::DONE, self::SKIPPED, self::UNDONE), true)) {
             return false;
         }
-        if (!isset(self::$steps[$name]) || (!self::isOwed($order) && self::$steps[$name]['undo'] === null)) {
+        if (!isset(self::$steps[$name]) || (!self::isOwed($order) && !self::canUndo($order, $name))) {
             return false;
         }
         if (($state['state'] ?? '') === self::FAILED) {
@@ -187,7 +205,7 @@ final class Fulfilment
     /**
      * Each step's state on an order, in the order the steps were queued.
      *
-     * @return array<string,array{state:string,at:string,job?:int,error?:string}>
+     * @return array<string,array{state:string,at:string,undo:bool,job?:int,error?:string}>
      */
     public static function states(Order $order): array
     {
@@ -213,7 +231,7 @@ final class Fulfilment
             try {
                 self::record($orderId, $name, array('state' => $last ? self::FAILED : self::RETRY, 'job' => $job->id(), 'error' => get_class($e)));
                 if ($last) {
-                    self::warnAdmin($order, $name);
+                    self::warnAdmin(OrderStore::find($orderId) ?? $order, $name);
                 }
             } catch (Throwable $ignored) {
                 // The queue still records the failure below.
@@ -224,7 +242,7 @@ final class Fulfilment
         }
 
         self::record($orderId, $name, array('state' => $state, 'job' => $job->id()));
-        AdminNotices::getInstance()->clear('order_fulfil:' . $orderId . ':' . $name);
+        self::clearNotice($orderId, $name);
     }
 
     /**
@@ -236,10 +254,10 @@ final class Fulfilment
     private static function settle(Order $order, string $name): string
     {
         $step = self::$steps[$name] ?? null;
-        if (self::isOwed($order)) {
-            if ($step === null) {
-                throw new RuntimeException('No fulfilment step named ' . $name . ' is registered');
-            }
+        if ($step === null && (self::isOwed($order) || self::canUndo($order, $name))) {
+            throw new RuntimeException('No fulfilment step named ' . $name . ' is registered');
+        }
+        if ($step !== null && self::isOwed($order)) {
             $step['step']($order);
             $order = OrderStore::find($order->getId()) ?? $order;
             if (self::isOwed($order) || $step['undo'] === null) {
@@ -260,10 +278,21 @@ final class Fulfilment
     private static function record(int $orderId, string $name, array $state): void
     {
         OrderStore::withMeta($orderId, static function (array $meta) use ($name, $state): array {
-            $meta[OrderStore::FULFILMENT][$name] = $state + array('at' => date('Y-m-d H:i:s'));
+            $old = (array) ($meta[OrderStore::FULFILMENT][$name] ?? array());
+            // A refund's job can finish while the step's own job is still ending.
+            if ($state['state'] === self::DONE && ($old['state'] ?? '') === self::UNDONE) {
+                return $meta;
+            }
+            $undo = isset(self::$steps[$name]) ? self::$steps[$name]['undo'] !== null : !empty($old['undo']);
+            $meta[OrderStore::FULFILMENT][$name] = $state + array('at' => date('Y-m-d H:i:s'), 'undo' => $undo);
 
             return $meta;
         });
+    }
+
+    private static function clearNotice(int $orderId, string $name): void
+    {
+        AdminNotices::getInstance()->clear('order_fulfil:' . $orderId . ':' . $name);
     }
 
     private static function warnAdmin(Order $order, string $name): void

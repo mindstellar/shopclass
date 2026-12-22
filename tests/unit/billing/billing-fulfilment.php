@@ -219,6 +219,45 @@ check('the admin can try again on a refunded order', Fulfilment::retry(OrderStor
 osc_job_run(20);
 pin('then it is taken back and the notice is gone', [Fulfilment::UNDONE, ''], [$seat($stuck->getId()), $notice($stuck->getId())]);
 
+harness_section('a refund while the plugin is off');
+$off = $order();
+Billing::markPaid($off);
+osc_job_run(20);
+$undo = static function (Order $o) use (&$undone): void {
+    $undone[] = $o->getId();
+};
+Fulfilment::forget('seat');
+Billing::refund(OrderStore::find($off->getId()));
+$job = $row($off->getId(), 'seat');
+check('the undo is still queued, and throws', $job !== null && !$run($job, JobQueue::MAX_ATTEMPTS - 1));
+pin('it is marked failed', Fulfilment::FAILED, $seat($off->getId()));
+check('the admin is told it was not taken back', str_contains($notice($off->getId()), 'was not taken back'));
+$admin->query("DELETE FROM {$p}t_job_queue WHERE pk_i_id = " . (int) $job['pk_i_id']);
+Fulfilment::register('seat', static function (): void {
+}, 'Seat', $undo);
+check('with the plugin back on, Try again works', Fulfilment::retry(OrderStore::find($off->getId()), 'seat'));
+osc_job_run(20);
+pin('and takes it back', Fulfilment::UNDONE, $seat($off->getId()));
+
+harness_section('a refund of an unfinished step with no undo');
+$plainStep = $order();
+Billing::markPaid($plainStep);
+$fails = 1;
+$run($row($plainStep->getId(), 'course'), JobQueue::MAX_ATTEMPTS - 1);
+$fails  = 0;
+$warned = static fn (): int => (int) Db::selectOne("SELECT COUNT(*) AS c FROM {$p}t_key_value WHERE s_value LIKE ?", ['%order_fulfil:' . $plainStep->getId() . ':course%'])['c'];
+pin('it failed and the admin was told', [Fulfilment::FAILED, 1], [$state($plainStep->getId(), 'course')['state'] ?? null, $warned()]);
+Billing::refund(OrderStore::find($plainStep->getId()));
+pin('the refund skips it and clears the notice', [Fulfilment::SKIPPED, 0], [$state($plainStep->getId(), 'course')['state'] ?? null, $warned()]);
+
+harness_section('a refund and its undo while the step is ending');
+$cross = $order();
+Billing::markPaid($cross);
+$job = $row($cross->getId(), 'seat');
+OrderStore::withMeta($cross->getId(), static fn (array $meta): array => array_replace_recursive($meta, [OrderStore::FULFILMENT => ['seat' => ['state' => Fulfilment::UNDONE]]]));
+$run($job);
+pin('taken back is not overwritten by done', Fulfilment::UNDONE, $seat($cross->getId()));
+
 harness_section('part refunds');
 Preference::getInstance()->set('billing_invoice_on', '1');
 osc_reset_preferences();

@@ -372,7 +372,7 @@ check('a second click queues nothing more', str_contains(implode(' ', drive('ord
 OrderStore::refund($ff->getId());
 OrderStore::withMeta($ff->getId(), static fn (array $meta): array => array_replace_recursive($meta, [OrderStore::FULFILMENT => ['course' => ['state' => Fulfilment::FAILED]]]));
 $html = drive('order', [], ['id' => $ff->getId()])['html'];
-check('a failed step with no undo offers nothing once refunded', !str_contains($html, 'value="order_fulfil_retry"'));
+check('a failed step with no undo offers nothing once refunded, and is not called Not taken back', !str_contains($html, 'value="order_fulfil_retry"') && !str_contains($html, 'Not taken back'));
 Fulfilment::register('course', static function (): void {
 }, 'Course', static function (): void {
 });

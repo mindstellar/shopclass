@@ -454,15 +454,16 @@ osc_admin_page(array(
                 Fulfilment::SKIPPED => array('cancelled', __('Skipped')),
                 Fulfilment::UNDONE  => array('cancelled', __('Taken back')),
             );
-            if (!Fulfilment::isOwed($order)) {
-                $stateWords[Fulfilment::WAITING][1] = __('Waiting to be taken back');
-                $stateWords[Fulfilment::RETRY][1]   = __('Trying again to take it back');
-                $stateWords[Fulfilment::FAILED][1]  = __('Not taken back');
-            }
+            $undoWords = array(
+                Fulfilment::WAITING => array('pending', __('Waiting to be taken back')),
+                Fulfilment::RETRY   => array('pending', __('Trying again to take it back')),
+                Fulfilment::FAILED  => array('failed', __('Not taken back')),
+            ) + $stateWords;
             $stepRows = array();
             foreach ($fulfilment as $stepName => $stepState) {
                 $state = (string) ($stepState['state'] ?? '');
-                $word  = $stateWords[$state] ?? array('', $state);
+                $words = !Fulfilment::isOwed($order) && Fulfilment::canUndo($order, (string) $stepName) ? $undoWords : $stateWords;
+                $word  = $words[$state] ?? array('', $state);
                 $retry = Fulfilment::canRetry($order, (string) $stepName);
                 $stepRows[] = array(
                     'step'    => Fulfilment::label((string) $stepName),
