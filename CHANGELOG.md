@@ -4,6 +4,8 @@ Older releases are archived in [ChangelogHistory.txt](ChangelogHistory.txt).
 
 ## Shopclass 7.1.14
 
+A saved key in plugin settings no longer looks empty.
+
 ### Fixed
 - A saved key in plugin settings, such as Stripe's secret key, now shows as `••••••••` instead of an empty box (#640).
 
