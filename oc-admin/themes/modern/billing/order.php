@@ -469,8 +469,11 @@ osc_admin_page(array(
                     'step'    => Fulfilment::label((string) $stepName),
                     'state'   => array('html' => Form::statusBadge($word[0], osc_esc_html($word[1]))),
                     'at'      => array('html' => osc_admin_date((string) ($stepState['at'] ?? ''), true)),
-                    'actions' => array('render' => static function () use ($retry, $order, $stepName): void {
+                    'actions' => array('render' => static function () use ($retry, $order, $stepName, $state): void {
                         if (!$retry) {
+                            if ($state === Fulfilment::FAILED && !Fulfilment::isRegistered((string) $stepName)) {
+                                _e('Switch the plugin on to try again.');
+                            }
                             return;
                         }
                         osc_admin_form_open(array('page' => 'billing', 'action' => 'order_fulfil_retry', 'horizontal' => false, 'class' => 'd-inline', 'fields' => array('id' => $order->getId(), 'step' => (string) $stepName))); ?>

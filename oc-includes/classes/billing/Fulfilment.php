@@ -73,6 +73,12 @@ final class Fulfilment
         unset(self::$steps[$name]);
     }
 
+    /** Whether the step's plugin is on. */
+    public static function isRegistered(string $name): bool
+    {
+        return isset(self::$steps[$name]);
+    }
+
     public static function label(string $name): string
     {
         $label = self::$steps[$name]['label'] ?? $name;

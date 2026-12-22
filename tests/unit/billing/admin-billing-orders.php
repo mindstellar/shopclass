@@ -378,7 +378,10 @@ Fulfilment::register('course', static function (): void {
 });
 $html = drive('order', [], ['id' => $ff->getId()])['html'];
 check('with an undo it reads Not taken back and offers Try again', str_contains($html, 'Not taken back') && str_contains($html, 'value="order_fulfil_retry"'));
+check('with the plugin on there is no hint to switch it on', !str_contains($html, 'Switch the plugin on'));
 Fulfilment::forget('course');
+$html = drive('order', [], ['id' => $ff->getId()])['html'];
+check('with the plugin off it says to switch it on, with no button', str_contains($html, 'Switch the plugin on to try again.') && !str_contains($html, 'value="order_fulfil_retry"'));
 
 harness_section('the buyer\'s display name');
 pin('the full name first', 'Asha Rao', \mindstellar\user\UserStore::displayName(array('s_name' => 'Asha Rao', 's_username' => '10')));

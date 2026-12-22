@@ -17235,6 +17235,10 @@ msgid ""
 "Switch on the billing section, and see which payment plugins are installed. "
 msgstr ""
 
+#: oc-admin/themes/modern/billing/order.php
+msgid "Switch the plugin on to try again."
+msgstr ""
+
 #: oc-admin/themes/modern/parts/footer.php
 msgid "Switch to dark mode"
 msgstr ""
