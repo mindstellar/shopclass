@@ -23,6 +23,7 @@ require_once __DIR__ . '/../../lib/harness.php';
 require_once __DIR__ . '/../../lib/admin-billing.php';
 
 use mindstellar\billing\Billing;
+use mindstellar\billing\Fulfilment;
 use mindstellar\billing\Order;
 use mindstellar\billing\OrderLineStore;
 use mindstellar\billing\OrderStore;
@@ -350,6 +351,21 @@ check('the part refund amount box starts empty', !preg_match('#id="refund-part-a
 pin('the refused-amount message uses the admin money format', 'At most 5.00 USD is left to refund', (function () use ($annOrder, $m) {
     return Billing::refundPart(OrderStore::find($annOrder->getId()), $m(500), [], '', false, false)->getMessage();
 })());
+
+harness_section('fulfilment steps');
+$ff = $make();
+check('a plain order has no fulfilment panel', !str_contains(drive('order', [], ['id' => $ff->getId()])['html'], 'order-fulfilment'));
+Fulfilment::register('course', static function (): void {
+}, 'Course <access>');
+OrderStore::withMeta($ff->getId(), static fn (array $meta): array => $meta + [OrderStore::FULFILMENT => [
+    'course' => ['state' => Fulfilment::FAILED, 'at' => '2026-12-22 10:00:00', 'job' => 4242, 'error' => 'RuntimeException'],
+    'badge'  => ['state' => Fulfilment::DONE, 'at' => '2026-12-22 10:00:00'],
+]]);
+$html = drive('order', [], ['id' => $ff->getId()])['html'];
+check('the panel lists each step, the label escaped', str_contains($html, 'order-fulfilment') && str_contains($html, 'Course &lt;access&gt;') && str_contains($html, '>badge<'));
+check('a failed step offers Try again for its job', preg_match('~name="action" value="jobs_retry".*?name="id" value="4242"~s', $html) === 1);
+pin('a done step offers nothing', 1, substr_count($html, 'value="jobs_retry"'));
+Fulfilment::forget('course');
 
 harness_section('the buyer\'s display name');
 pin('the full name first', 'Asha Rao', \mindstellar\user\UserStore::displayName(array('s_name' => 'Asha Rao', 's_username' => '10')));

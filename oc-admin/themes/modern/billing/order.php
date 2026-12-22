@@ -13,6 +13,7 @@
 use mindstellar\admin\ui\Form;
 use mindstellar\billing\Document;
 use mindstellar\billing\DocumentPage;
+use mindstellar\billing\Fulfilment;
 use mindstellar\billing\ListingCheckout;
 use mindstellar\billing\Order;
 use mindstellar\billing\OrderStock;
@@ -441,6 +442,44 @@ osc_admin_page(array(
             osc_admin_callout('warning', osc_esc_html(OrderStore::listingState($listingId) === 'live'
                 ? sprintf(__('Paid, but the listing could not be published (%1$s, %2$s). It was published later.'), $publishReason, $publishAt)
                 : sprintf(__('Paid, but the listing could not be published: %1$s (%2$s). The credits are in the buyer\'s wallet.'), $publishReason, $publishAt)), array('html' => true));
+        } ?>
+
+        <?php $fulfilment = Fulfilment::states($order);
+        if ($fulfilment !== array()) {
+            $stateWords = array(
+                Fulfilment::WAITING => array('pending', __('Waiting')),
+                Fulfilment::RETRY   => array('pending', __('Trying again')),
+                Fulfilment::DONE    => array('paid', __('Done')),
+                Fulfilment::FAILED  => array('failed', __('Failed')),
+                Fulfilment::SKIPPED => array('cancelled', __('Skipped')),
+            );
+            $stepRows = array();
+            foreach ($fulfilment as $stepName => $stepState) {
+                $state = (string) ($stepState['state'] ?? '');
+                $word  = $stateWords[$state] ?? array('', $state);
+                $jobId = (int) ($stepState['job'] ?? 0);
+                $stepRows[] = array(
+                    'step'    => Fulfilment::label((string) $stepName),
+                    'state'   => array('html' => Form::statusBadge($word[0], osc_esc_html($word[1]))),
+                    'at'      => array('html' => osc_admin_date((string) ($stepState['at'] ?? ''), true)),
+                    'actions' => array('render' => static function () use ($state, $jobId): void {
+                        if ($state !== Fulfilment::FAILED || $jobId <= 0) {
+                            return;
+                        }
+                        osc_admin_form_open(array('page' => 'tools', 'action' => 'jobs_retry', 'horizontal' => false, 'class' => 'd-inline', 'fields' => array('id' => $jobId))); ?>
+                            <button type="submit" class="btn btn-sm btn-secondary"><?php _e('Try again'); ?></button>
+                        <?php osc_admin_form_close(null, array('horizontal' => false));
+                    }),
+                );
+            }
+            osc_admin_panel_open(__('Fulfilment'));
+            osc_admin_table(array(
+                'step'    => __('Step'),
+                'state'   => __('State'),
+                'at'      => __('Updated'),
+                'actions' => array('label' => __('Actions'), 'hide_label' => true, 'col_name' => false),
+            ), $stepRows, array('class' => 'order-fulfilment', 'stack' => true));
+            osc_admin_panel_close();
         } ?>
 
         <?php if ($isGoods) { ?>

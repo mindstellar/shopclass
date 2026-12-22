@@ -1982,6 +1982,7 @@ msgid "Action"
 msgstr ""
 
 #: oc-admin/themes/modern/billing/credits.php
+#: oc-admin/themes/modern/billing/order.php
 #: oc-admin/themes/modern/billing/packages.php
 #: oc-admin/themes/modern/categories/index.php
 #: oc-admin/themes/modern/media/index.php
@@ -6383,6 +6384,7 @@ msgid "Dogs"
 msgstr ""
 
 #: oc-admin/themes/modern/appearance/customise.php
+#: oc-admin/themes/modern/billing/order.php
 #: oc-admin/themes/modern/tools/system-info/database.php
 #: oc-includes/osclass/installer/gui/install.php
 msgid "Done"
@@ -7841,6 +7843,10 @@ msgstr ""
 
 #: oc-includes/osclass/installer/data/fields-classifieds.php
 msgid "Fuel"
+msgstr ""
+
+#: oc-admin/themes/modern/billing/order.php
+msgid "Fulfilment"
 msgstr ""
 
 #: oc-admin/themes/modern/fields/builtin_field.php
@@ -12625,6 +12631,7 @@ msgstr ""
 msgid "Open storage settings"
 msgstr ""
 
+#: oc-includes/classes/billing/Fulfilment.php
 #: oc-includes/classes/billing/ListingCheckout.php
 msgid "Open the order"
 msgstr ""
@@ -12746,6 +12753,14 @@ msgctxt "sort position"
 msgid "Order"
 msgstr ""
 
+#: oc-includes/classes/billing/Fulfilment.php
+msgid "Order #%1$d was paid, but \"%2$s\" did not finish."
+msgstr ""
+
+#: oc-includes/classes/billing/Fulfilment.php
+msgid "Order #%1$d: %2$s"
+msgstr ""
+
 #: oc-admin/themes/modern/billing/order.php
 #: oc-includes/classes/billing/Invoices.php
 msgid "Order #%d"
@@ -12775,6 +12790,10 @@ msgstr ""
 msgid "Order e-mail"
 msgstr ""
 
+#: oc-includes/classes/billing/Fulfilment.php
+msgid "Order fulfilment"
+msgstr ""
+
 #: oc-includes/classes/billing/Invoices.php
 msgid "Order invoice"
 msgstr ""
@@ -12801,6 +12820,7 @@ msgstr ""
 #: oc-includes/classes/admin/dashboard/CoreWidgets.php
 #: oc-includes/classes/admin/form/BillingSettingsScreen.php
 #: oc-includes/classes/admin/stats/StatCatalogue.php
+#: oc-includes/classes/billing/Fulfilment.php
 #: oc-includes/classes/billing/ListingCheckout.php
 #: oc-includes/osclass/classes/AdminMenu.php
 #: oc-includes/osclass/classes/controller/admin/CAdminBilling.php
@@ -16719,6 +16739,10 @@ msgstr ""
 msgid "Skip the posting wait"
 msgstr ""
 
+#: oc-admin/themes/modern/billing/order.php
+msgid "Skipped"
+msgstr ""
+
 #: oc-includes/classes/core/install/ShopSetup.php
 msgid "Skipped, because the Aisle theme is not installed."
 msgstr ""
@@ -16941,6 +16965,7 @@ msgstr ""
 msgid "Starting…"
 msgstr ""
 
+#: oc-admin/themes/modern/billing/order.php
 #: oc-admin/themes/modern/tools/system-info/jobs.php
 msgid "State"
 msgstr ""
@@ -16992,6 +17017,7 @@ msgid ""
 "see a breakdown of the "
 msgstr ""
 
+#: oc-admin/themes/modern/billing/order.php
 #: oc-admin/themes/modern/fields/iframe.php
 msgid "Step"
 msgstr ""
@@ -17705,6 +17731,11 @@ msgstr ""
 
 #: oc-admin/themes/modern/billing/order.php
 msgid "The buyer is not charged. This cannot be undone."
+msgstr ""
+
+#: oc-includes/classes/billing/Fulfilment.php
+msgid ""
+"The buyer paid and has not received it yet. Open the order to try again."
 msgstr ""
 
 #: oc-includes/classes/billing/ListingCheckout.php
@@ -19436,6 +19467,7 @@ msgstr ""
 msgid "Try a different type or dates."
 msgstr ""
 
+#: oc-admin/themes/modern/billing/order.php
 #: oc-admin/themes/modern/main/index.php
 #: oc-admin/themes/modern/settings/locations/data.php
 #: oc-admin/themes/modern/tools/backup.php
@@ -19453,6 +19485,10 @@ msgstr ""
 
 #: oc-admin/themes/modern/media/index.php
 msgid "Try another word, or clear the search."
+msgstr ""
+
+#: oc-admin/themes/modern/billing/order.php
+msgid "Trying again"
 msgstr ""
 
 #: oc-includes/osclass/helpers/hUtils.php
@@ -19881,6 +19917,7 @@ msgstr ""
 msgid "Update to version %s"
 msgstr ""
 
+#: oc-admin/themes/modern/billing/order.php
 #: oc-admin/themes/modern/languages/index.php
 msgid "Updated"
 msgstr ""
@@ -20566,6 +20603,7 @@ msgstr ""
 msgid "Wait time"
 msgstr ""
 
+#: oc-admin/themes/modern/billing/order.php
 #: oc-admin/themes/modern/settings/api.php
 #: oc-admin/themes/modern/tools/system-info/jobs.php
 #: oc-includes/classes/admin/SystemChecks.php

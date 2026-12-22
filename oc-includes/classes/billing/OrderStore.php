@@ -52,6 +52,9 @@ final class OrderStore extends Model
     /** s_meta key core sets when an order was paid but its listing could not be published. */
     public const PUBLISH_FAILED = '_publish_failed';
 
+    /** s_meta key: each fulfilment step's state, see Fulfilment. */
+    public const FULFILMENT = '_fulfilment';
+
     /** s_meta key: the list of status changes, see OrderHistory. */
     public const HISTORY = '_history';
 

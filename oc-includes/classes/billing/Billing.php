@@ -226,6 +226,7 @@ final class Billing
             }
             // Committed with the paid status, so a request that dies before the invoice still leaves the job.
             Invoices::queueForPaid($order);
+            Fulfilment::queue($order);
 
             return true;
         });
@@ -263,6 +264,7 @@ final class Billing
             }
             if ($collected) {
                 Invoices::queueForPaid($order);
+                Fulfilment::queue($order);
             }
 
             return true;
@@ -929,6 +931,7 @@ final class Billing
         });
         osc_job_describe(self::JOB_CARD_HOLD, __('Cancel unpaid card orders'));
         Invoices::registerJobs();
+        Fulfilment::registerJobs();
     }
 
     /**
