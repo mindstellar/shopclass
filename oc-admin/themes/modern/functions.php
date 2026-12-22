@@ -154,16 +154,16 @@ function admin_footer_html()
     ?>
     <div class="admin-footer-credit">
         <?php printf(
-            __('Thank you for using <a href="%s" target="_blank">Shopclass</a>'),
+            __('Thank you for using <a href="%s" target="_blank">ShopClass</a>'),
             \mindstellar\utility\ProjectLinks::REPOSITORY
         ); ?> -
         <a title="<?php _e('Forums'); ?>" href="<?php echo osc_esc_html(\mindstellar\utility\ProjectLinks::FORUM); ?>"
            target="_blank" rel="noopener"><?php _e('Forums'); ?></a> &middot;
-        <a title="<?php _e('Report Issue'); ?>" href="<?php echo osc_esc_html(\mindstellar\utility\ProjectLinks::ISSUES); ?>"
-           target="_blank" rel="noopener"><?php _e('Report Issue'); ?></a>
+        <a title="<?php _e('Report an issue'); ?>" href="<?php echo osc_esc_html(\mindstellar\utility\ProjectLinks::ISSUES); ?>"
+           target="_blank" rel="noopener"><?php _e('Report an issue'); ?></a>
     </div>
     <div class="admin-footer-version">
-        <strong>Shopclass <?php echo OSCLASS_VERSION; ?></strong>
+        <strong>ShopClass <?php echo OSCLASS_VERSION; ?></strong>
     </div><?php
 }
 

@@ -14681,12 +14681,12 @@ msgstr ""
 msgid "Report CAPTCHA"
 msgstr ""
 
-#: oc-admin/themes/modern/functions.php
-msgid "Report Issue"
-msgstr ""
-
 #: oc-admin/themes/modern/stats/reports.php
 msgid "Report Statistics"
+msgstr ""
+
+#: oc-admin/themes/modern/functions.php
+msgid "Report an issue"
 msgstr ""
 
 #: oc-includes/classes/admin/form/KeywordBlockSettingsScreen.php
@@ -17390,7 +17390,7 @@ msgid "Text area"
 msgstr ""
 
 #: oc-admin/themes/modern/functions.php
-msgid "Thank you for using <a href=\"%s\" target=\"_blank\">Shopclass</a>"
+msgid "Thank you for using <a href=\"%s\" target=\"_blank\">ShopClass</a>"
 msgstr ""
 
 #: oc-includes/classes/billing/Receipts.php
@@ -18018,7 +18018,7 @@ msgid "The invoice for your order %1$s from %2$s is ready."
 msgstr ""
 
 #: oc-includes/classes/admin/form/SpamSettingsScreen.php
-msgid "The key you entered is invalid. Double-check it"
+msgid "The key you entered is invalid. Double-check it."
 msgstr ""
 
 #: oc-includes/osclass/install-functions.php
@@ -18625,7 +18625,7 @@ msgid "There were no fields to move."
 msgstr ""
 
 #: oc-includes/classes/admin/form/CommentSettingsScreen.php
-msgid "There's a new comment on his listing"
+msgid "There's a new comment on their listing"
 msgstr ""
 
 #: oc-includes/osclass/install-functions.php

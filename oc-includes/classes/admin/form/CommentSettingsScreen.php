@@ -126,7 +126,7 @@ final class CommentSettingsScreen extends SettingsScreen
                 MainSettingsScreen::mailPointer();
             })
                 ->set('row', false)
-            ->checkbox('notify_new_comment_user', __("There's a new comment on his listing"))
+            ->checkbox('notify_new_comment_user', __("There's a new comment on their listing"))
                 ->rowLabel(__('E-mail user whenever'))
             ->register();
     }

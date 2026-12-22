@@ -93,7 +93,7 @@ final class SpamSettingsScreen
                 break;
             case 2:
                 $alertType = 'danger';
-                $alertMsg  = __('The key you entered is invalid. Double-check it');
+                $alertMsg  = __('The key you entered is invalid. Double-check it.');
                 break;
             case 3:
                 $alertType = 'warning';
