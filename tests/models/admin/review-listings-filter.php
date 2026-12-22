@@ -98,6 +98,7 @@ pin('the old waiting=1 link gives the Waiting tab', $tabs['waiting'], $rows(['wa
 pin('an item id stays inside its tab', [], $rows(['status' => 'live', 'itemId' => (string) $post]));
 pin('...and finds it in the right tab', ['Held post'], $rows(['status' => 'waiting', 'itemId' => (string) $post]));
 pin('...and is not found in another tab', [], $rows(['status' => 'blocked', 'itemId' => (string) $live]));
+pin('...also with the old waiting=1 link, in either order', [[], []], [$rows(['itemId' => (string) $live, 'waiting' => '1']), $rows(['waiting' => '1', 'itemId' => (string) $live])]);
 pin('an item id with no tab still finds any listing', ['Held post'], $rows(['itemId' => (string) $post]));
 
 $counts = null;

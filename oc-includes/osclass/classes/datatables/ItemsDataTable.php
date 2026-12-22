@@ -219,7 +219,8 @@ class ItemsDataTable extends DataTable
         $sanitizer     = new Sanitize();
         // get & set values
         // An item id alone skips every filter; with a status tab it must stay inside the tab.
-        $tabbed = is_string($_get['status'] ?? null) && in_array($_get['status'], ListingQuery::ADMIN_TABS, true);
+        $tabbed = (is_string($_get['status'] ?? null) && in_array($_get['status'], ListingQuery::ADMIN_TABS, true))
+            || ($_get['waiting'] ?? null) === '1';
         foreach ($_get as $k => $v) {
             if ($k === 'sSearch' && $v != '') {
                 $this->mSearch->addPattern($v);
