@@ -246,8 +246,9 @@ final class Fulfilment
             throw new RuntimeException('Fulfilment step ' . $name . ' failed: ' . get_class($e) . ' (code ' . $e->getCode() . ')');
         }
 
-        self::record($orderId, $name, array('state' => $state, 'job' => $job->id()));
-        self::clearNotice($orderId, $name);
+        if (self::record($orderId, $name, array('state' => $state, 'job' => $job->id()))) {
+            self::clearNotice($orderId, $name);
+        }
     }
 
     /**
@@ -259,7 +260,7 @@ final class Fulfilment
      */
     private static function recordFailure(Job $job, int $orderId, string $name, Throwable $e): bool
     {
-        return Db::transaction(static function () use ($job, $orderId, $name, $e): bool {
+        return DocumentStore::atomic(static function () use ($job, $orderId, $name, $e): bool {
             $order = DocumentStore::lockOrder($orderId);
             if ($order === null) {
                 return false;
@@ -313,13 +314,20 @@ final class Fulfilment
 
     /**
      * @param array<string,mixed> $state
+     *
+     * @return bool false when what another job recorded was kept
      */
-    private static function record(int $orderId, string $name, array $state): void
+    private static function record(int $orderId, string $name, array $state): bool
     {
-        OrderStore::withMeta($orderId, static function (array $meta) use ($name, $state): array {
+        $kept = false;
+        OrderStore::withMeta($orderId, static function (array $meta) use ($name, $state, &$kept): array {
             $old = (array) ($meta[OrderStore::FULFILMENT][$name] ?? array());
-            // A refund's job can finish while the step's own job is still ending.
-            if ($state['state'] === self::DONE && ($old['state'] ?? '') === self::UNDONE) {
+            $was = $old['state'] ?? '';
+            // Two jobs of one step can end together: done never replaces taken back, and taken
+            // back never replaces another job's failure, which may have given again since.
+            $kept = ($state['state'] === self::DONE && $was === self::UNDONE)
+                || ($state['state'] === self::UNDONE && in_array($was, array(self::RETRY, self::FAILED), true) && ($old['job'] ?? 0) !== $state['job']);
+            if ($kept) {
                 return $meta;
             }
             $undo = isset(self::$steps[$name]) ? self::$steps[$name]['undo'] !== null : !empty($old['undo']);
@@ -327,6 +335,8 @@ final class Fulfilment
 
             return $meta;
         });
+
+        return !$kept;
     }
 
     private static function clearNotice(int $orderId, string $name): void

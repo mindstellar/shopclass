@@ -302,6 +302,10 @@ pin('it is not called taken back yet', Fulfilment::RETRY, $seat($again->getId())
 OrderStore::withMeta($again->getId(), static fn (array $meta): array => array_replace_recursive($meta, [OrderStore::FULFILMENT => ['seat' => ['state' => Fulfilment::UNDONE]]]));
 $fails = 1;
 check('a refund job that records late does not end it', !$run($job, 1));
+$other = ['pk_i_id' => (string) ((int) $job['pk_i_id'] + 5000)] + $job;
+check('another job takes it back meanwhile', $run($other));
+pin('the failed job still counts', Fulfilment::RETRY, $seat($again->getId()));
+$redo = 0;
 check('the next try works', $run($job, 1));
 pin('and takes it back', [1, Fulfilment::UNDONE], [$redo, $seat($again->getId())]);
 Fulfilment::register('seat', static function (): void {
