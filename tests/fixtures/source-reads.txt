@@ -77,6 +77,7 @@ tests/unit/install/install-target-stage.php rule
 tests/unit/language/locale-cache-invalidation.php rule
 tests/unit/listing/listing-status.php rule
 tests/unit/location/location-admin-view.php rule
+tests/unit/mail/admin-email-search.php runs
 tests/unit/mail/mail-templates-copy.php rule
 tests/unit/market/market-compat-badge.php rule
 tests/unit/market/package-ci-bundle.php runs

@@ -33,6 +33,7 @@ foreach (['version' => OSCLASS_VERSION, 'admin_theme' => 'modern', 'language' =>
     osc_set_preference($name, $value);
 }
 test_sign_in_admin(seed_admin($db, 'ada'));
+// Runs: the templates core installs, stored as the rows the list shows.
 foreach (json_decode((string) file_get_contents(ABS_PATH . 'oc-includes/osclass/installer/mail.json'), true)['template'] as $template) {
     if (!empty($template['s_internal_name'])) {
         seed_page($db, (string) $template['s_internal_name'], (string) $template['s_title'], 0, 1);
