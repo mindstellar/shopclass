@@ -2,7 +2,9 @@
 
 Older releases are archived in [ChangelogHistory.txt](ChangelogHistory.txt).
 
-## Shopclass 7.2.0.beta8
+## Shopclass 7.2.0.rc1
+
+The first release candidate of 7.2. Try it on a copy of your site. Update from 7.1.0 or newer, then update your theme.
 
 ### Changed
 - Plugins and themes show Alpha, Beta or RC next to a pre-release version.
