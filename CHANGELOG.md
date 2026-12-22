@@ -16,7 +16,7 @@ Shopclass 7.3 is in development.
 - **Admin themes draw settings forms**: a theme can restyle settings pages through parts under `form/`, falling back to Modern file by file.
 - **Docs links in page help**: the help on admin pages links to the matching docs page, and the Dashboard has help text.
 - **Dashboard widgets and chart series**: plugins add panels to the dashboard and daily numbers to its chart; each admin's layout and chart choice are saved, and moderators see only what they may open.
-- **Paid orders are delivered by retried jobs**: what a plugin gives the buyer, such as course access, is tried again when it fails, and the order page shows each step with a Try again button.
+- **Paid orders are delivered by retried jobs**: what a plugin gives the buyer, such as course access, is tried again when it fails, and the order page shows each step with a Try again button. A refund takes it back the same way.
 
 ### Breaking
 - Themes that declare `head` support and print their own Open Graph or JSON-LD should switch the parts off with `osc_add_theme_support('head', ['social' => false, 'jsonld' => false])`.
@@ -60,7 +60,7 @@ Shopclass 7.3 is in development.
 - The admin Users list filters people or companies with `b_company=0` or `1`.
 - Settings > Locations shows 1 to 100 rows per page with `iDisplayLength` (50 by default), and its links keep the choice.
 - Settings > Email templates has a search box: `q` matches the name, internal name or subject across all pages, and page links keep it.
-- Plugins register a fulfilment step with `mindstellar\billing\Fulfilment::register()`. It runs as a job for every paid order, must be safe to run twice, and throws to be tried again. `billing_order_paid` still fires.
+- Plugins register a fulfilment step with `mindstellar\billing\Fulfilment::register()`. It runs as a job for every paid order, must be safe to run twice, and throws to be tried again. Its fourth argument takes the delivery back when the order is refunded. `billing_order_paid` still fires.
 - A dashboard widget that is hidden or `async` loads its body later, so queue its scripts and styles on `init_admin_main`, not inside `render`.
 
 ## Shopclass 7.2.0.beta1

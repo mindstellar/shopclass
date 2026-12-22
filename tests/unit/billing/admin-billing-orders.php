@@ -361,14 +361,23 @@ OrderStore::withMeta($ff->getId(), static fn (array $meta): array => $meta + [Or
     'course' => ['state' => Fulfilment::FAILED, 'at' => '2026-12-22 10:00:00', 'job' => 4242, 'error' => 'RuntimeException'],
     'badge'  => ['state' => Fulfilment::DONE, 'at' => '2026-12-22 10:00:00'],
 ]]);
+OrderStore::settle($ff->getId(), Order::STATUS_PAID, 'ff-ref');
 $html = drive('order', [], ['id' => $ff->getId()])['html'];
 check('the panel lists each step, the label escaped', str_contains($html, 'order-fulfilment') && str_contains($html, 'Course &lt;access&gt;') && str_contains($html, '>badge<'));
 check('a failed step offers Try again on this order', preg_match('~name="action" value="order_fulfil_retry".*?name="id" value="' . $ff->getId() . '".*?name="step" value="course"~s', $html) === 1);
 pin('a done step offers nothing', 1, substr_count($html, 'value="order_fulfil_retry"'));
-OrderStore::settle($ff->getId(), Order::STATUS_PAID, 'ff-ref');
 $page = drive('order_fulfil_retry', ['id' => $ff->getId(), 'step' => 'course']);
 pin('Try again queues the step and comes back to the order', [true, true, Fulfilment::WAITING], [str_contains($page['redirect'], 'action=order&id=' . $ff->getId()), str_contains(implode(' ', $page['messages']), 'Queued again'), Fulfilment::states(OrderStore::find($ff->getId()))['course']['state'] ?? null]);
 check('a second click queues nothing more', str_contains(implode(' ', drive('order_fulfil_retry', ['id' => $ff->getId(), 'step' => 'course'])['messages']), 'Nothing to queue again'));
+OrderStore::refund($ff->getId());
+OrderStore::withMeta($ff->getId(), static fn (array $meta): array => array_replace_recursive($meta, [OrderStore::FULFILMENT => ['course' => ['state' => Fulfilment::FAILED]]]));
+$html = drive('order', [], ['id' => $ff->getId()])['html'];
+check('a failed step with no undo offers nothing once refunded', !str_contains($html, 'value="order_fulfil_retry"'));
+Fulfilment::register('course', static function (): void {
+}, 'Course', static function (): void {
+});
+$html = drive('order', [], ['id' => $ff->getId()])['html'];
+check('with an undo it reads Not taken back and offers Try again', str_contains($html, 'Not taken back') && str_contains($html, 'value="order_fulfil_retry"'));
 Fulfilment::forget('course');
 
 harness_section('the buyer\'s display name');

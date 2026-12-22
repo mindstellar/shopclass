@@ -11,7 +11,8 @@
 /**
  * Fulfilment steps: a paid order queues one job per step in the payment's transaction, a replay
  * or a rollback queues none; the worker runs the step and records done; a throwing step is
- * retried, then marked failed with its job id; a refunded order and a missing step are handled.
+ * retried, then marked failed with its job id; a missing step is handled. A refund queues each
+ * step's undo in its own transaction, retried the same way; a step without one is skipped.
  * Usage: php tests/unit/billing/billing-fulfilment.php
  */
 
@@ -151,6 +152,100 @@ check('the job ends without error', $run($row($back->getId(), 'course')));
 pin('the step did not run', $before, count($ran));
 pin('it is recorded as skipped', Fulfilment::SKIPPED, $state($back->getId(), 'course')['state'] ?? null);
 check('and cannot be tried again', !Fulfilment::retry(OrderStore::find($back->getId()), 'course'));
+
+harness_section('a refund takes back what a step gave');
+$undone  = [];
+$fails   = 0;
+$during  = null;
+Fulfilment::register('seat', static function (Order $o) use (&$during): void {
+    if ($during !== null) {
+        $during($o);
+    }
+}, 'Seat', static function (Order $o) use (&$undone, &$fails): void {
+    if ($fails > 0) {
+        $fails--;
+        throw new RuntimeException('could not revoke');
+    }
+    $undone[] = $o->getId();
+});
+$seat   = static fn (int $id): ?string => $state($id, 'seat')['state'] ?? null;
+$notice = static fn (int $id): string => (string) (Db::selectOne("SELECT GROUP_CONCAT(s_value) AS v FROM {$p}t_key_value WHERE s_value LIKE ?", ['%order_fulfil:' . $id . ':seat%'])['v'] ?? '');
+$given  = $order();
+Billing::markPaid($given);
+osc_job_run(20);
+pin('the step is done and nothing was undone', [Fulfilment::DONE, []], [$seat($given->getId()), $undone]);
+check('the order is refunded', Billing::refund(OrderStore::find($given->getId())));
+pin('only the step with an undo is queued', ['order:' . $given->getId() . ':seat'], $jobs($given->getId()));
+pin('it waits', Fulfilment::WAITING, $seat($given->getId()));
+osc_job_run(20);
+pin('the undo ran once', [$given->getId()], $undone);
+pin('it is recorded as taken back', Fulfilment::UNDONE, $seat($given->getId()));
+check('a second refund is refused', !Billing::refund(OrderStore::find($given->getId())));
+pin('and queues nothing', [], $jobs($given->getId()));
+check('nothing to try again', !Fulfilment::retry(OrderStore::find($given->getId()), 'seat'));
+
+harness_section('a refund before the step ran');
+$early = $order();
+Billing::markPaid($early);
+Billing::refund(OrderStore::find($early->getId()));
+pin('the waiting job is reused', 1, count(array_keys($jobs($early->getId()), 'order:' . $early->getId() . ':seat', true)));
+osc_job_run(20);
+pin('it is taken back', Fulfilment::UNDONE, $seat($early->getId()));
+
+harness_section('a refund while the step runs');
+$mid = $order();
+Billing::markPaid($mid);
+$job    = $row($mid->getId(), 'seat');
+$undone = [];
+$during = static fn (Order $o): bool => OrderStore::refund($o->getId());
+check('the job ends without error', $run($job));
+$during = null;
+pin('the step is undone by the same job', [[$mid->getId()], Fulfilment::UNDONE], [$undone, $seat($mid->getId())]);
+
+harness_section('an undo that fails');
+$stuck = $order();
+Billing::markPaid($stuck);
+osc_job_run(20);
+Billing::refund(OrderStore::find($stuck->getId()));
+$job   = $row($stuck->getId(), 'seat');
+$fails = 2;
+check('the first try throws', !$run($job));
+pin('it is trying again', Fulfilment::RETRY, $seat($stuck->getId()));
+check('the last try throws', !$run($job, JobQueue::MAX_ATTEMPTS - 1));
+pin('it is marked failed', Fulfilment::FAILED, $seat($stuck->getId()));
+check('the admin is told it was not taken back', str_contains($notice($stuck->getId()), 'was not taken back'));
+$admin->query("DELETE FROM {$p}t_job_queue WHERE pk_i_id = " . (int) $job['pk_i_id']);
+check('the admin can try again on a refunded order', Fulfilment::retry(OrderStore::find($stuck->getId()), 'seat'));
+osc_job_run(20);
+pin('then it is taken back and the notice is gone', [Fulfilment::UNDONE, ''], [$seat($stuck->getId()), $notice($stuck->getId())]);
+
+harness_section('part refunds');
+Preference::getInstance()->set('billing_invoice_on', '1');
+osc_reset_preferences();
+$parts = $order();
+Billing::markPaid($parts);
+osc_job_run(20);
+Billing::refundPart(OrderStore::find($parts->getId()), 2_000_000, [], 'Goodwill', false, false);
+pin('the first part takes nothing back', [Order::STATUS_PAID, Fulfilment::DONE, []], [OrderStore::find($parts->getId())->getStatus(), $seat($parts->getId()), $jobs($parts->getId())]);
+Billing::refundPart(OrderStore::find($parts->getId()), 3_000_000, [], 'The rest', false, false);
+osc_job_run(20);
+pin('the part that closes the order does', [Order::STATUS_REFUNDED, Fulfilment::UNDONE], [OrderStore::find($parts->getId())->getStatus(), $seat($parts->getId())]);
+Preference::getInstance()->set('billing_invoice_on', '0');
+osc_reset_preferences();
+
+harness_section('a rolled-back refund');
+$kept = $order();
+Billing::markPaid($kept);
+osc_job_run(20);
+try {
+    Db::transaction(static function () use ($kept): void {
+        Billing::refund(OrderStore::find($kept->getId()));
+        throw new RuntimeException('callback died');
+    });
+} catch (RuntimeException $e) {
+}
+pin('takes nothing back', [[], Fulfilment::DONE], [$jobs($kept->getId()), $seat($kept->getId())]);
+Fulfilment::forget('seat');
 
 harness_section('cash on delivery queues when the cash is collected');
 $cod = $order(CashOnDeliveryGateway::ID);

@@ -321,6 +321,7 @@ final class Billing
             if ($order->isGoods()) {
                 OrderStock::release($order->getId());
             }
+            Fulfilment::queueUndo($order->getId());
 
             if ($order->getCredits() > 0) {
                 Wallet::reverse(
@@ -762,6 +763,7 @@ final class Billing
                     if ((int) $draft['refunded'] + (int) $draft['amount'] >= $order->getAmount() && OrderStore::refund($order->getId())) {
                         $closed = true;
                         OrderStock::release($order->getId());
+                        Fulfilment::queueUndo($order->getId());
                     }
                     $note = Invoices::storeNote($draft);
                     if (!$note instanceof Document) {

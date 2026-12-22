@@ -452,7 +452,13 @@ osc_admin_page(array(
                 Fulfilment::DONE    => array('paid', __('Done')),
                 Fulfilment::FAILED  => array('failed', __('Failed')),
                 Fulfilment::SKIPPED => array('cancelled', __('Skipped')),
+                Fulfilment::UNDONE  => array('cancelled', __('Taken back')),
             );
+            if (!Fulfilment::isOwed($order)) {
+                $stateWords[Fulfilment::WAITING][1] = __('Waiting to be taken back');
+                $stateWords[Fulfilment::RETRY][1]   = __('Trying again to take it back');
+                $stateWords[Fulfilment::FAILED][1]  = __('Not taken back');
+            }
             $stepRows = array();
             foreach ($fulfilment as $stepName => $stepState) {
                 $state = (string) ($stepState['state'] ?? '');

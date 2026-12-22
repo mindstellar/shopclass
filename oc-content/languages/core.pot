@@ -12047,6 +12047,10 @@ msgstr ""
 msgid "Not shown anywhere yet"
 msgstr ""
 
+#: oc-admin/themes/modern/billing/order.php
+msgid "Not taken back"
+msgstr ""
+
 #: oc-admin/themes/modern/fields/iframe.php
 msgid "Not used for “is filled”."
 msgstr ""
@@ -12763,6 +12767,10 @@ msgstr ""
 
 #: oc-includes/classes/billing/Fulfilment.php
 msgid "Order #%1$d was paid, but \"%2$s\" did not finish."
+msgstr ""
+
+#: oc-includes/classes/billing/Fulfilment.php
+msgid "Order #%1$d was refunded, but \"%2$s\" was not taken back."
 msgstr ""
 
 #: oc-includes/classes/billing/Fulfilment.php
@@ -17308,6 +17316,10 @@ msgstr ""
 msgid "Take payments"
 msgstr ""
 
+#: oc-admin/themes/modern/billing/order.php
+msgid "Taken back"
+msgstr ""
+
 #: oc-admin/themes/modern/settings/billing.php
 msgid "Takes %s"
 msgstr ""
@@ -17737,6 +17749,12 @@ msgstr ""
 
 #: oc-admin/themes/modern/billing/order.php
 msgid "The buyer"
+msgstr ""
+
+#: oc-includes/classes/billing/Fulfilment.php
+msgid ""
+"The buyer has the money back and still has what they bought. Open the order "
+"to try again."
 msgstr ""
 
 #: oc-admin/themes/modern/billing/order.php
@@ -19501,6 +19519,10 @@ msgstr ""
 msgid "Trying again"
 msgstr ""
 
+#: oc-admin/themes/modern/billing/order.php
+msgid "Trying again to take it back"
+msgstr ""
+
 #: oc-includes/osclass/helpers/hUtils.php
 msgid "Tue"
 msgstr ""
@@ -20642,6 +20664,10 @@ msgstr ""
 #: oc-admin/themes/modern/billing/returns.php
 #: oc-includes/classes/billing/ReturnRequest.php
 msgid "Waiting for you"
+msgstr ""
+
+#: oc-admin/themes/modern/billing/order.php
+msgid "Waiting to be taken back"
 msgstr ""
 
 #: oc-includes/classes/backup/BackupService.php
