@@ -95,7 +95,11 @@ class CAdminEmails extends AdminSecBaseModel
                 $p_iPage = ListPaging::page();
 
                 $prefLocale = osc_current_admin_locale();
+                $query      = mb_substr(trim(Params::getParamString('q')), 0, 100);
                 $emails     = $this->emailManager->listAll(1);
+                if ($query !== '') {
+                    $emails = array_values(array_filter($emails, static fn (array $email): bool => self::matches($email, $query, $prefLocale)));
+                }
 
                 // pagination
                 $start = ListPaging::start($p_iPage, $limit);
@@ -113,12 +117,6 @@ class CAdminEmails extends AdminSecBaseModel
                 }
                 for ($i = $start; $i < $max; $i++) {
                     $email = $emails[$i];
-
-                    if (isset($email['locale'][$prefLocale]) && !empty($email['locale'][$prefLocale]['s_title'])) {
-                        $title = $email['locale'][$prefLocale];
-                    } else {
-                        $title = current($email['locale']);
-                    }
                     $options   = array();
                     $options[] = '<a href="' . osc_admin_base_url(true) . '?page=emails&amp;action=edit&amp;id='
                         . $email['pk_i_id'] . '">' . __('Edit') . '</a>';
@@ -131,7 +129,7 @@ class CAdminEmails extends AdminSecBaseModel
 
                     $row     = array();
                     $row[]   = '<strong>' . osc_esc_html(EmailVariables::label((string)$email['s_internal_name'])) . '</strong>' . $actions;
-                    $row[]   = EmailVariables::plainSubjectHtml((string)$title['s_title']);
+                    $row[]   = EmailVariables::plainSubjectHtml(self::subject($email, $prefLocale));
                     $aData[] = $row;
                 }
                 // ----
@@ -146,6 +144,7 @@ class CAdminEmails extends AdminSecBaseModel
                 }
 
                 $this->_exportVariableToView('aEmails', $array);
+                $this->_exportVariableToView('emailQuery', $query);
 
                 $this->doView('emails/index.php');
         }
@@ -199,6 +198,40 @@ class CAdminEmails extends AdminSecBaseModel
         }
 
         return true;
+    }
+
+    /**
+     * The subject the list shows: the admin's language, else the first one with a title.
+     *
+     * @param array<string,mixed> $email a listAll() row
+     */
+    private static function subject(array $email, string $locale): string
+    {
+        $locales = (array) ($email['locale'] ?? array());
+        if (!empty($locales[$locale]['s_title'])) {
+            return (string) $locales[$locale]['s_title'];
+        }
+        $first = current($locales);
+
+        return is_array($first) ? (string) ($first['s_title'] ?? '') : '';
+    }
+
+    /**
+     * Whether a template's label, internal name or shown subject contains $query, ignoring case.
+     *
+     * @param array<string,mixed> $email a listAll() row
+     */
+    private static function matches(array $email, string $query, string $locale): bool
+    {
+        $name    = (string) ($email['s_internal_name'] ?? '');
+        $subject = html_entity_decode(strip_tags(EmailVariables::plainSubjectHtml(self::subject($email, $locale))), ENT_QUOTES, 'UTF-8');
+        foreach (array(EmailVariables::label($name), $name, $subject) as $text) {
+            if (mb_stripos($text, $query, 0, 'UTF-8') !== false) {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     //hopefully generic...

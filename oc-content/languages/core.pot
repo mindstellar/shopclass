@@ -11039,6 +11039,10 @@ msgstr ""
 msgid "Name or description"
 msgstr ""
 
+#: oc-admin/themes/modern/emails/index.php
+msgid "Name or subject"
+msgstr ""
+
 #: oc-includes/osclass/installer/gui/install-target.php
 msgid "Name your site and your login"
 msgstr ""
@@ -11554,6 +11558,10 @@ msgstr ""
 
 #: oc-admin/themes/modern/emails/index.php
 msgid "No email templates"
+msgstr ""
+
+#: oc-admin/themes/modern/emails/index.php
+msgid "No email templates match your search."
 msgstr ""
 
 #: oc-admin/themes/modern/categories/index.php
@@ -14813,6 +14821,7 @@ msgstr ""
 msgid "Resend the activation to"
 msgstr ""
 
+#: oc-admin/themes/modern/emails/index.php
 #: oc-admin/themes/modern/parts/ui.php
 #: oc-admin/themes/modern/tools/logs.php
 #: oc-admin/themes/modern/tools/system-info/security.php
@@ -15386,6 +15395,7 @@ msgid "Screenshots"
 msgstr ""
 
 #: oc-admin/themes/modern/billing/index.php
+#: oc-admin/themes/modern/emails/index.php
 #: oc-admin/themes/modern/media/index.php
 #: oc-admin/themes/modern/parts/market.php
 #: oc-admin/themes/modern/settings/locations/list.php

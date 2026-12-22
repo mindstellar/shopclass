@@ -59,6 +59,7 @@ Shopclass 7.3 is in development.
 - The admin Listings list takes `status=live`, `waiting`, `blocked` or `unpaid`, and gives admin themes each tab's count in `statusCounts`.
 - The admin Users list filters people or companies with `b_company=0` or `1`.
 - Settings > Locations shows 1 to 100 rows per page with `iDisplayLength` (50 by default), and its links keep the choice.
+- Settings > Email templates has a search box: `q` matches the name, internal name or subject across all pages, and page links keep it.
 - Plugins register a fulfilment step with `mindstellar\billing\Fulfilment::register()`. It runs as a job for every paid order, must be safe to run twice, and throws to be tried again. `billing_order_paid` still fires.
 - A dashboard widget that is hidden or `async` loads its body later, so queue its scripts and styles on `init_admin_main`, not inside `render`.
 
