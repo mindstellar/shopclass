@@ -234,6 +234,10 @@ class UsersDataTable extends DataTable
             $this->conditions['b_active'] = $_get['b_active'];
             $this->withFilters            = true;
         }
+        if (in_array($_get['b_company'] ?? null, array('0', '1'), true)) {
+            $this->conditions['b_company'] = (int) $_get['b_company'];
+            $this->withFilters             = true;
+        }
 
         // set start and limit using iPage param
         $this->limit = ListPaging::length();

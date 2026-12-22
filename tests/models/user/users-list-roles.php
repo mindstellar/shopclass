@@ -151,6 +151,15 @@ pin('the no-role filter excludes the holder', $users(6, ...range(8, 30)), $list(
 osc_remove_hook(UserRoles::HOOK, $none);
 role_kit_reset();
 
+harness_section('person or company');
+$admin->query("UPDATE {$p}t_user SET b_company = 1 WHERE pk_i_id IN ({$ids[7]}, {$ids[8]})");
+pin('b_company=1 lists only companies', array($users(7, 8), 2), array_slice($list(array('b_company' => '1')), 0, 2));
+pin('b_company=0 lists only people', 28, $list(array('b_company' => '0'))[1]);
+pin('b_company=x is ignored', 30, $list(array('b_company' => 'x'))[1]);
+pin('b_company as an array is ignored', 30, $list(array('b_company' => array('1')))[1]);
+check('b_company counts as a filter', $list(array('b_company' => '1'))[2]->withFilters());
+check('it combines with a role', $list(array('b_company' => '1', 'role' => 'teacher'))[0] === array());
+
 harness_section('cost');
 $cost = static function (int $rows): int {
     return harness_query_count(static function () use ($rows): void {
