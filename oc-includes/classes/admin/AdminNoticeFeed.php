@@ -45,6 +45,7 @@ class AdminNoticeFeed
         $modesRead = $rows !== null;
         $rows    ??= [];
         array_push($rows, ...$this->keysMissingNotices());
+        array_push($rows, ...$this->noCountriesNotices());
         $snapshot  = $s->checks() ?? $this->refresh($s, $now, true);
         if ($snapshot === null) {
             return [$rows, false];
@@ -248,6 +249,43 @@ class AdminNoticeFeed
             'backups_open'      => __('Backups open to the web'),
             default             => '',
         };
+    }
+
+    /**
+     * Whether the site sells products but has no country to deliver to.
+     */
+    protected function shopWithoutCountries(): bool
+    {
+        return osc_is_shop_mode() && osc_billing_enabled() && \Country::getInstance()->listAll() === [];
+    }
+
+    /**
+     * A notice when a shop has no country to deliver to. A failed read adds none.
+     *
+     * @return AdminNotice[]
+     */
+    private function noCountriesNotices(): array
+    {
+        try {
+            if (!$this->shopWithoutCountries()) {
+                return [];
+            }
+        } catch (\Throwable $e) {
+            error_log('Admin notice countries not read: ' . $e->getMessage());
+
+            return [];
+        }
+
+        return [new AdminNotice(
+            'shop_no_countries',
+            'warning',
+            __('Your shop has no countries, so buyers cannot enter a delivery address.'),
+            '',
+            osc_admin_base_url(true) . '?page=settings&action=locations',
+            __('Add a country'),
+            'settings',
+            'settings_locations'
+        )];
     }
 
     /**

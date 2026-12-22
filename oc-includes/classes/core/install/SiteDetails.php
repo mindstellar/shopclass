@@ -20,6 +20,28 @@ namespace mindstellar\install;
  */
 final class SiteDetails
 {
+    /** Countries whose main timezone is not the first one PHP lists. */
+    private const MAIN_TIMEZONES = [
+        'AU' => 'Australia/Sydney',
+        'BR' => 'America/Sao_Paulo',
+        'CA' => 'America/Toronto',
+        'CL' => 'America/Santiago',
+        'CY' => 'Asia/Nicosia',
+        'ES' => 'Europe/Madrid',
+        'FM' => 'Pacific/Pohnpei',
+        'GL' => 'America/Nuuk',
+        'KI' => 'Pacific/Tarawa',
+        'MH' => 'Pacific/Majuro',
+        'MN' => 'Asia/Ulaanbaatar',
+        'MX' => 'America/Mexico_City',
+        'PF' => 'Pacific/Tahiti',
+        'PG' => 'Pacific/Port_Moresby',
+        'PT' => 'Europe/Lisbon',
+        'RU' => 'Europe/Moscow',
+        'US' => 'America/New_York',
+        'UZ' => 'Asia/Tashkent',
+    ];
+
     /**
      * The first problem with the answers, or null when they are fine.
      *
@@ -75,7 +97,7 @@ final class SiteDetails
     }
 
     /**
-     * The first timezone of a country (a code or a catalogue file name such as "IN.json"), else UTC.
+     * The main timezone of a country (a code or a catalogue file name such as "IN.json"), else UTC.
      */
     public static function timezoneForCountry(string $location): string
     {
@@ -83,7 +105,9 @@ final class SiteDetails
         if ($code !== null) {
             $zones = @\DateTimeZone::listIdentifiers(\DateTimeZone::PER_COUNTRY, $code);
             if ($zones !== []) {
-                return (string) $zones[0];
+                $main = self::MAIN_TIMEZONES[$code] ?? '';
+
+                return in_array($main, $zones, true) ? $main : (string) $zones[0];
             }
         }
 

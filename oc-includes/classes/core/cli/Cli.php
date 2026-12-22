@@ -220,7 +220,7 @@ class Cli
                 . "             --web-url= --site-title= --locale=\n"
                 . "  Admin:     OSC_ADMIN_EMAIL [OSC_ADMIN_USER=admin] [OSC_ADMIN_PASSWORD] [OSC_ADMIN_NAME]\n"
                 . "             --admin-email= --admin-user= --admin-password= --admin-name=\n"
-                . "  Content:   [--site-type=classifieds|shop] [--plugins=<slug,slug>] [--sample-data] [--sample-photos=<zip>]\n"
+                . "  Content:   [--site-type=classifieds|shop] [--country=US] [--plugins=<slug,slug>] [--sample-data] [--sample-photos=<zip>]\n"
             );
 
             return 2;
@@ -281,6 +281,7 @@ class Cli
         $adminName  = $opt('admin-name', $env('OSC_ADMIN_NAME'), 'Administrator');
         $createDb   = array_key_exists('create-db', $args);
         $siteType   = (string) $opt('site-type', $env('OSC_SITE_TYPE'), 'classifieds');
+        $country    = strtoupper((string) $opt('country', $env('OSC_COUNTRY'), ''));
         $sampleData = array_key_exists('sample-data', $args) || $env('OSC_SAMPLE_DATA') === '1';
         $photosZip  = $opt('sample-photos', null);
         if (array_key_exists('sample-photos', $args) && $photosZip === null) {
@@ -318,6 +319,11 @@ class Cli
         }
         if (!SiteMode::isValid($siteType)) {
             $this->err("Invalid --site-type. Use classifieds or shop.\n");
+
+            return 2;
+        }
+        if ($country !== '' && !preg_match('/^[A-Z]{2}$/', $country)) {
+            $this->err("Invalid --country. Use a two-letter code such as US.\n");
 
             return 2;
         }
@@ -426,6 +432,14 @@ class Cli
         }
 
         install_load_seed_helpers();
+        if ($country !== '') {
+            $this->out(sprintf("Adding the places of %s\n", $country));
+            if (!install_country($country)['status']) {
+                $this->err(sprintf("The places could not be added. Try again with: location:update --country=%s\n", $country));
+            }
+        } elseif ($siteType === SiteMode::SHOP) {
+            $this->err("No country was given. Buyers cannot enter a delivery address until you add one: location:update --country=<code>\n");
+        }
         $photos = new SamplePhotos($photosZip);
         if (!install_seed_site($siteType, $sampleData, $photos)) {
             $this->err("Starter categories or sample data could not be fully added; see the error log.\n");

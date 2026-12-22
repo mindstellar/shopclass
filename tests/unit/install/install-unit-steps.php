@@ -148,6 +148,23 @@ check('a path never reaches the download', $res['status'] === false && $asked ==
 Params::setParam('location-json', '../x.json');
 check('nor through the endpoint', install_run_unit('locations')['status'] === false);
 
+$seen = array();
+$res  = install_country('MT', static function (string $code, int $batch) use (&$seen): array {
+    $seen[] = $code . $batch;
+
+    return array('ok' => true, 'done' => $batch === 2, 'progress' => 0.5);
+});
+check('an install with no browser imports every batch', $res['status'] === true && $seen === array('MT0', 'MT1', 'MT2'), implode(',', $seen));
+$seen = 0;
+$res  = install_country('MT', static function () use (&$seen, $fail): array {
+    $seen++;
+
+    return $fail;
+});
+check('and stops at a failure', $res['status'] === false && $seen === 1);
+$res = install_country('MT', static fn (): array => array('ok' => true, 'done' => false, 'progress' => 0.0));
+check('and gives up on an import that never moves', $res['status'] === false);
+
 harness_section('starter categories and Storefront');
 $res = install_starter_unit(static fn (string $type): bool => false);
 check('failed starter categories answer a message', $res['status'] === false && $res['message'] !== '' && $session->_get('install_starter_failed') === 1);
@@ -205,6 +222,8 @@ check('a fresh install stores the title for the install language and as the fall
 check('and under no other language', $count("t_preference WHERE s_name LIKE 'pageTitle%'") === 2);
 
 harness_section('timezone, countries and mail sender');
+$zone = static fn (string $code): string => \mindstellar\install\SiteDetails::timezoneForCountry($code);
+pin('a country with many timezones picks its main one', array('America/New_York', 'Australia/Sydney', 'America/Toronto', 'Europe/Berlin'), array_map($zone, array('US', 'AU', 'CA', 'DE')));
 check('a country picks its first timezone', \mindstellar\install\SiteDetails::timezoneForCountry('IN') === 'Asia/Kolkata' && \mindstellar\install\SiteDetails::timezoneForCountry('in.json') === 'Asia/Kolkata');
 check('no country or an unknown one is UTC', \mindstellar\install\SiteDetails::timezoneForCountry('skip') === 'UTC' && \mindstellar\install\SiteDetails::timezoneForCountry('') === 'UTC' && \mindstellar\install\SiteDetails::timezoneForCountry('ZZ') === 'UTC');
 Params::setParam('skip-location-input', '');

@@ -100,7 +100,7 @@ $modes('classifieds', 15 + 1);
 osc_set_preference('billing_enabled', '1');
 osc_set_preference('site_mode', 'shop');
 osc_reset_preferences();
-// The saved row, and orders and sales in one query.
-$modes('shop', 21 + 2);
+// The saved row, orders and sales in one query, and the countries for the notice of a shop with none.
+$modes('shop', 21 + 3);
 
 exit(harness_result());

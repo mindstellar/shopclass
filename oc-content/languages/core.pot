@@ -2090,6 +2090,10 @@ msgstr ""
 msgid "Add a \"Report the sender\" link to messages members receive"
 msgstr ""
 
+#: oc-includes/classes/admin/AdminNoticeFeed.php
+msgid "Add a country"
+msgstr ""
+
 #: oc-admin/themes/modern/fields/ui.php
 msgid "Add a field"
 msgstr ""
@@ -21532,6 +21536,10 @@ msgstr ""
 
 #: oc-includes/osclass/install.php
 msgid "Your session expired. Reload the page and try again."
+msgstr ""
+
+#: oc-includes/classes/admin/AdminNoticeFeed.php
+msgid "Your shop has no countries, so buyers cannot enter a delivery address."
 msgstr ""
 
 #: oc-includes/osclass/installer/gui/install.php
