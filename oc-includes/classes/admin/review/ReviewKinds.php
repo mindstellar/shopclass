@@ -210,12 +210,9 @@ final class ReviewKinds
      */
     public function visible(bool $moderator): array
     {
-        $kinds = array_values($this->shown());
-        if (!$moderator) {
-            return $kinds;
-        }
-        $pages = ModeratorAccess::pages();
-
-        return array_values(array_filter($kinds, static fn (ReviewKind $kind): bool => !$kind->adminsOnly && in_array($kind->page, $pages, true)));
+        return array_values(array_filter(
+            $this->shown(),
+            static fn (ReviewKind $kind): bool => ModeratorAccess::may($kind->adminsOnly ? 'administrator' : 'moderator', $kind->page, $moderator)
+        ));
     }
 }

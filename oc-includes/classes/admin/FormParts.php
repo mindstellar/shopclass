@@ -13,8 +13,6 @@ declare(strict_types=1);
 
 namespace mindstellar\admin;
 
-use AdminThemes;
-
 /**
  * Finds and runs the settings form parts under form/ in the current admin theme, file by file, else Modern's.
  * Each part runs in its own scope and reads one array, named by the part.
@@ -58,23 +56,6 @@ final class FormParts
         self::ACTIONS       => 'actions',
     );
 
-    /** @var array<string,string> */
-    private static array $paths = array();
-
-    /**
-     * The part runs here so it sees only its own variable.
-     *
-     * @param array<string,mixed> $vars
-     */
-    private static function run(string $file, array $vars): void
-    {
-        // @phpstan-ignore arguments.count
-        (static function (): void {
-            extract(func_get_arg(1), EXTR_SKIP);
-            require func_get_arg(0);
-        })($file, $vars);
-    }
-
     /** The control part for a field kind. */
     public static function fieldPart(string $kind): string
     {
@@ -88,16 +69,11 @@ final class FormParts
     /** The part's file in the current admin theme, else Modern's. */
     public static function path(string $part): string
     {
-        $key = AdminThemes::getInstance()->getCurrentThemePath() . '|' . $part;
-        if (!isset(self::$paths[$key])) {
-            $path = AdminThemes::partPath($part);
-            if ($path === null) {
-                throw new \LogicException('Form part not found: ' . $part);
-            }
-            self::$paths[$key] = $path;
+        try {
+            return ThemeParts::path($part);
+        } catch (\LogicException) {
+            throw new \LogicException('Form part not found: ' . $part);
         }
-
-        return self::$paths[$key];
     }
 
     /**
@@ -107,18 +83,6 @@ final class FormParts
      */
     public static function render(string $part, array $data): string
     {
-        $path  = self::path($part);
-        $level = ob_get_level();
-        ob_start();
-        try {
-            self::run($path, array(self::VARS[$part] ?? 'field' => $data));
-
-            return (string) ob_get_clean();
-        } catch (\Throwable $e) {
-            while (ob_get_level() > $level) {
-                ob_end_clean();
-            }
-            throw $e;
-        }
+        return ThemeParts::render($part, array(self::VARS[$part] ?? 'field' => $data));
     }
 }

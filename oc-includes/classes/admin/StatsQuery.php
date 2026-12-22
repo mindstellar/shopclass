@@ -97,6 +97,41 @@ final class StatsQuery
     }
 
     /**
+     * New listings or users per day from $from to $to, both dates included. Days with none are
+     * left out. A refused name or date gives null.
+     *
+     * @param string $what 'listings' (by dt_pub_date) or 'users' (by dt_reg_date)
+     * @param string $from 'Y-m-d'
+     * @param string $to   'Y-m-d'
+     *
+     * @return array<string,int>|null
+     * @throws \mindstellar\database\DbException
+     */
+    public function perDay(string $what, string $from, string $to): ?array
+    {
+        $map = [
+            'listings' => ['t_item', 'dt_pub_date'],
+            'users'    => ['t_user', 'dt_reg_date'],
+        ];
+        $start = stats\StatRange::date($from);
+        $end   = stats\StatRange::date($to);
+        if (!isset($map[$what]) || $start === null || $end === null || $start > $end) {
+            return null;
+        }
+        [$table, $col] = $map[$what];
+
+        $sql = 'SELECT DATE(' . $col . ') AS d, COUNT(*) AS n FROM ' . DB_TABLE_PREFIX . $table
+            . ' WHERE ' . $col . ' >= ? AND ' . $col . ' < ? GROUP BY DATE(' . $col . ')';
+        $rows = Db::select($sql, [$from . ' 00:00:00', $end->modify('+1 day')->format('Y-m-d') . ' 00:00:00']);
+        $days = [];
+        foreach ($rows as $row) {
+            $days[(string) $row['d']] = (int) $row['n'];
+        }
+
+        return $days;
+    }
+
+    /**
      * Registered users per country.
      *
      * @return array<int,array<string,string>>

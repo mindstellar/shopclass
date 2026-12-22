@@ -9,7 +9,7 @@
  */
 
 /**
- * The dashboard "Needs attention" list: action and critical rows only, escaped, nothing when empty.
+ * The dashboard "Needs attention" part: action and critical notices only, escaped, nothing when empty.
  *
  * Usage: php tests/unit/admin/admin-dashboard-attention.php
  */
@@ -31,12 +31,14 @@ function dash_row(string $id, string $level, array $over = array()): AdminNotice
     return AdminNotice::fromArray($over + array('id' => $id, 'type' => 'info', 'level' => $level, 'text' => 'Text ' . $id, 'since' => time() - 7200));
 }
 
-function dash_html(array $notices): string
+function dash_html(array $notices, array $review = array()): string
 {
-    $view = new AdminNoticeView($notices);
-    View::getInstance()->_exportVariableToView('attention', $view->attention());
+    $view   = new AdminNoticeView($notices);
+    $widget = array('id' => 'attention', 'data' => array('review' => $review, 'notices' => $view->attention()));
 
-    return html_of(static fn () => require ABS_PATH . 'oc-admin/themes/modern/main/attention.php');
+    return html_of(static function () use ($widget) {
+        require ABS_PATH . 'oc-admin/themes/modern/dashboard/attention.php';
+    });
 }
 
 harness_section('rows');
@@ -56,5 +58,6 @@ check('no hide button', !str_contains($html, 'data-osc-notice-hide'));
 harness_section('empty');
 check('nothing at all for no rows', trim(dash_html(array(dash_row('h', 'headsup')))) === '');
 check('nothing for an empty list', trim(dash_html(array())) === '');
+check('waiting reviews alone add nothing; the tiles count them', trim(dash_html(array(), array(array('id' => 'comment.pending', 'count' => 2, 'text' => '2 comments', 'url' => '?page=comments')))) === '');
 
 exit(harness_result());

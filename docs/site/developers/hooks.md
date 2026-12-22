@@ -291,9 +291,9 @@ Every name core fires, with where it is fired and what it passes.
 
 <!-- generated:hooks -->
 
-Core fires 703 names. Generated from the source; do not edit by hand.
+Core fires 705 names. Generated from the source; do not edit by hand.
 
-### Admin (86)
+### Admin (88)
 
 | Name | Kind | Arguments | Fired at |
 |---|---|---|---|
@@ -306,6 +306,7 @@ Core fires 703 names. Generated from the source; do not edit by hand.
 | `admin_comments_table` | action | `$dummy` | `oc-includes/osclass/classes/datatables/CommentsDataTable.php` |
 | `admin_contact_form` | action | none | `oc-includes/osclass/gui/contact-content.php` |
 | `admin_content_footer` | action | none | `oc-admin/themes/modern/parts/footer.php` |
+| `admin_dashboard_widgets` | event | `DashboardWidgetsCollecting` | `oc-includes/classes/admin/dashboard/event/DashboardWidgetsCollecting.php` |
 | `admin_date_format` | filter | `$format, $dateOnly` | `oc-includes/osclass/helpers/hUtils.php` |
 | `admin_edit_completed` | action | `$id, updated` | `oc-includes/osclass/classes/controller/admin/CAdminAdmins.php` |
 | `admin_favicons` | filter | `$favicons` | `oc-admin/themes/modern/functions.php` |
@@ -345,6 +346,7 @@ Core fires 703 names. Generated from the source; do not edit by hand.
 | `admin_rules_table` | action | `$dummy` | `oc-includes/osclass/classes/datatables/BanRulesDataTable.php` |
 | `admin_scripts_loaded` | action | none | `oc-includes/osclass/helpers/hTheme.php` |
 | `admin_signout_all_after` | action | `$adminId` | `oc-includes/classes/user/auth/SignOut.php` |
+| `admin_stat_series` | event | `StatSeriesCollecting` | `oc-includes/classes/admin/stats/event/StatSeriesCollecting.php` |
 | `admin_title` | filter | `page_title` | `oc-admin/themes/modern/parts/header.php` |
 | `admin_user_profile_info` | filter | `s_info, pk_i_id, fk_c_locale_code` | `oc-includes/osclass/classes/controller/admin/CAdminUsers.php` |
 | `admin_users_table` | action | `$dummy` | `oc-includes/osclass/classes/datatables/UsersDataTable.php` |

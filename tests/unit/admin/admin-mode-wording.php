@@ -166,6 +166,23 @@ foreach (array('numItemsPerCategory' => array(array('pk_i_id' => 1, 's_name' => 
     'numPendingComments' => 0, 'numReportedItems' => 0, 'aFeatured' => array(), 'toShip' => null) as $k => $v) {
     View::getInstance()->_exportVariableToView($k, $v);
 }
+$part = static function (string $file, array $widget): string {
+    return html_of(static function () use ($file, $widget) {
+        require ABS_PATH . 'oc-admin/themes/modern/dashboard/' . $file . '.php';
+    });
+};
+$base = osc_admin_base_url(true);
+$tile = array(
+    'id' => 'totals', 'title' => 'Totals', 'sign' => 'bi-grid', 'size' => 'wide', 'hidden' => false, 'pinned' => false, 'state' => 'ready',
+    'data' => array('rows' => array(array('id' => 'listings', 'label' => osc_mode_text('Listings', 'Products'), 'url' => $base . '?page=items', 'all' => 41, 'report' => null, 'flag' => false))),
+);
+$cats = array('id' => 'categories', 'title' => osc_mode_text('Listings by category', 'Products by category'), 'sign' => 'bi-grid', 'size' => 'medium', 'hidden' => false, 'pinned' => false, 'state' => 'ready',
+    'data' => array('tree' => array(array('pk_i_id' => 1, 's_name' => 'Fashion', 'i_num_items' => 2, 'categories' => array()))));
+$stats = array('id' => 'activity', 'title' => 'Statistics', 'sign' => 'bi-grid', 'size' => 'medium', 'hidden' => false, 'pinned' => false, 'state' => 'ready', 'data' => array());
+View::getInstance()->_exportVariableToView('dashboard', array(
+    'widgets' => array($tile + array('html' => $part('totals', $tile)), $cats + array('html' => $part('categories', $cats)), $stats + array('html' => $part('activity', $stats))),
+    'sizes' => array('small', 'medium', 'wide'), 'save_url' => '', 'widget_url' => '',
+));
 $dash = html_of(static fn () => osc_current_admin_theme_path('main/index.php'));
 check('the dashboard counts products', str_contains($dash, '41</span>') && str_contains($dash, '>Products</span>'));
 check('the dashboard names products by category', str_contains($dash, 'Products by category') && str_contains($dash, 'Product statistics'));

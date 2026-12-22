@@ -46,41 +46,10 @@ class CAdminMain extends AdminSecBaseModel
                 $this->redirectTo(osc_admin_base_url(true));
                 break;
             default:            //default dashboard page (main page at oc-admin)
-                $this->_exportVariableToView('numItemsPerCategory', osc_get_non_empty_categories());
-
-                $this->_exportVariableToView('numUsers', User::getInstance()->count());
-                $this->_exportVariableToView('numItems', Item::getInstance()->count());
-
-                $counts = \mindstellar\admin\review\ReviewQueue::getInstance()->counts();
-                $this->_exportVariableToView('numPendingComments', $counts['comment.pending'] ?? 0);
-                $this->_exportVariableToView('numReportedItems', \mindstellar\admin\review\ReviewQueue::reportedListings($counts));
-
-                $this->_exportVariableToView('attention', osc_admin_notices()->attention());
-
-                $this->exportToShip($counts['order.to_ship'] ?? 0);
-
-                // stats
-                $items       = array();
-                $stats_items = Stats::getInstance()->new_items_count(date(
-                    'Y-m-d H:i:s',
-                    mktime(0, 0, 0, (int) date('m'), (int) date('d') - 10, (int) date('Y'))
-                ), 'day');
-                for ($k = 10; $k >= 0; $k--) {
-                    $items[date('Y-m-d', mktime(0, 0, 0, (int) date('m'), (int) date('d') - $k, (int) date('Y')))] = 0;
-                }
-                foreach ($stats_items as $item) {
-                    $items[$item['d_date']] = $item['num'];
-                }
-                $users       = array();
-                $stats_users = Stats::getInstance()->new_users_count(date(
-                    'Y-m-d H:i:s',
-                    mktime(0, 0, 0, (int) date('m'), (int) date('d') - 10, (int) date('Y'))
-                ), 'day');
-                for ($k = 10; $k >= 0; $k--) {
-                    $users[date('Y-m-d', mktime(0, 0, 0, (int) date('m'), (int) date('d') - $k, (int) date('Y')))] = 0;
-                }
-                foreach ($stats_users as $user) {
-                    $users[$user['d_date']] = $user['num'];
+                [$admin, $moderator] = osc_admin_notice_viewer();
+                $dashboard = new \mindstellar\admin\dashboard\Dashboard();
+                foreach ($dashboard->viewVars($admin, $moderator) as $name => $value) {
+                    $this->_exportVariableToView($name, $value);
                 }
 
                 if (function_exists('disk_free_space')) {
@@ -112,28 +81,10 @@ class CAdminMain extends AdminSecBaseModel
                     }
                 }
 
-                $this->_exportVariableToView('item_stats', $items);
-                $this->_exportVariableToView('user_stats', $users);
+                // Drawn before the header, so a widget can still queue a script or a footer hook.
+                $this->_exportVariableToView('dashboard', $dashboard->board($admin, $moderator));
                 //calling the view...
                 $this->doView('main/index.php');
         }
-    }
-
-    //hopefully generic...
-
-    /**
-     * Shop mode: the orders waiting to ship, oldest first, for the dashboard card.
-     *
-     * @return void
-     */
-    private function exportToShip(int $count): void
-    {
-        if (!osc_is_shop_mode() || !osc_billing_enabled() || osc_is_moderator()) {
-            return;
-        }
-        $this->_exportVariableToView('toShip', array(
-            'count'  => $count,
-            'orders' => \mindstellar\billing\OrderStore::oldestToShip(5),
-        ));
     }
 }

@@ -15,6 +15,7 @@ Shopclass 7.3 is in development.
 - **Admin finder data**: admin themes can offer one search over pages, settings, actions and help; each admin sees only what they may open.
 - **Admin themes draw settings forms**: a theme can restyle settings pages through parts under `form/`, falling back to Modern file by file.
 - **Docs links in page help**: the help on admin pages links to the matching docs page, and the Dashboard has help text.
+- **Dashboard widgets and chart series**: plugins add panels to the dashboard and daily numbers to its chart; each admin's layout and chart choice are saved, and moderators see only what they may open.
 
 ### Breaking
 - Themes that declare `head` support and print their own Open Graph or JSON-LD should switch the parts off with `osc_add_theme_support('head', ['social' => false, 'jsonld' => false])`.
@@ -23,6 +24,7 @@ Shopclass 7.3 is in development.
 - The `oc_userLocale` cookie is gone: only the URL sets the language. Theme and plugin home links should use `osc_home_url()` instead of `osc_base_url()`, and their own forms to `index.php` should print `\mindstellar\language\RequestLocale::formField()`.
 
 ### Changed
+- Moderators no longer see System status or the Users total on the dashboard, because they cannot open those pages.
 - Updates: a site updates to 7.3 from 7.1.0 or newer. An older site is offered the newest 7.1 first.
 - New and updated sites default to Product unless you choose another listing type.
 - Regenerate images always runs in the background, and changing photo sizes rebuilds photos on its own.
@@ -52,6 +54,8 @@ Shopclass 7.3 is in development.
 - Plugins add finder actions and help topics on the `admin_finder_rows` hook. See [Admin menus](https://mindstellar.com/docs/developers/admin-menus/).
 - Settings forms render from admin theme parts (`form/page.php`, `form/section.php`, `form/field/<kind>.php` and others); a theme overrides only the files it needs. See [Admin screens](https://mindstellar.com/docs/developers/admin-screens/).
 - `osc_admin_page()` takes `docs` (a docs page path) and `help_title` for the help box.
+- Plugins add dashboard panels on the `admin_dashboard_widgets` hook and chart series on `admin_stat_series`. See [Dashboard widgets and statistics](https://mindstellar.com/docs/developers/dashboard-widgets/).
+- A dashboard widget that is hidden or `async` loads its body later, so queue its scripts and styles on `init_admin_main`, not inside `render`.
 
 ## Shopclass 7.2.0.beta1
 

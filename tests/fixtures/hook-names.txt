@@ -10,6 +10,7 @@ action admin_alerts_table
 action admin_comments_table
 action admin_contact_form
 action admin_content_footer
+action admin_dashboard_widgets
 action admin_edit_completed
 action admin_finder_rows
 action admin_footer
@@ -37,6 +38,7 @@ action admin_review_kinds
 action admin_rules_table
 action admin_scripts_loaded
 action admin_signout_all_after
+action admin_stat_series
 action admin_users_table
 action after_admin_html
 action after_delete_category

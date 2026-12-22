@@ -34,4 +34,17 @@ final class ModeratorAccess
 
         return is_array($pages) ? array_values(array_map('strval', $pages)) : self::DEFAULT_PAGES;
     }
+
+    /**
+     * May a viewer use something that needs `administrator` or `moderator`, and for a moderator also the
+     * admin `page` ('' for none)? Full admins may use all of it.
+     */
+    public static function may(string $capability, string $page, bool $moderator): bool
+    {
+        if (!$moderator) {
+            return true;
+        }
+
+        return $capability === 'moderator' && ($page === '' || in_array($page, self::pages(), true));
+    }
 }

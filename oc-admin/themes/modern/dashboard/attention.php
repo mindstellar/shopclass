@@ -10,15 +10,18 @@
  * SPDX-License-Identifier: GPL-3.0-or-later
  */
 
-$attention = __get('attention');
-if (!is_array($attention) || $attention === array()) {
+/** @var array<string,mixed> $widget */
+/** Dashboard body: the notices that need action. The `review` rows are not repeated here; the tiles and menu count them. */
+$data    = is_array($widget['data'] ?? null) ? $widget['data'] : array();
+$notices = is_array($data['notices'] ?? null) ? $data['notices'] : array();
+if ($notices === array()) {
     return;
 }
 ?>
 <section class="dash-attention" aria-labelledby="dashAttentionTitle">
     <h2 class="dash-attention-title" id="dashAttentionTitle"><?php _e('Needs attention'); ?></h2>
     <ul class="dash-attention-list">
-        <?php foreach ($attention as $notice) {
+        <?php foreach ($notices as $notice) {
             $href  = \mindstellar\admin\AdminNoticeView::href($notice);
             $label = $notice->title !== '' ? $notice->title : $notice->text; ?>
         <li class="dash-attention-row<?php echo $notice->level === 'critical' ? ' dash-attention-critical' : ''; ?>">

@@ -224,3 +224,20 @@
   margin-inline-start: auto;
   white-space: nowrap;
 }
+
+// ---- Widgets that load later --------------------------------------------------
+.dash-widget-loading {
+  color: var(--osc-ink-muted);
+  margin: 0;
+}
+
+.dash-widget-error {
+  align-items: center;
+  color: var(--osc-danger);
+  display: flex;
+  gap: 0.75rem;
+
+  &[hidden] {
+    display: none;
+  }
+}

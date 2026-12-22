@@ -22,7 +22,7 @@ final class AjaxRegistry
     /** The actions a moderator may reach; any other answers error_permissions. */
     public const MODERATOR_ACTIONS = array(
         'custom', 'runhook', 'save_admin_theme', 'save_sidebar_state', 'resource_upload', 'media_list',
-        'notice_hide', 'notice_show',
+        'notice_hide', 'notice_show', 'dashboard_save', 'dashboard_widget',
     );
 
     /** action => [handler class, method, CSRF token required] */
@@ -45,6 +45,9 @@ final class AjaxRegistry
 
         'notice_hide'            => array(NoticeAjax::class, 'hide', true),
         'notice_show'            => array(NoticeAjax::class, 'show', true),
+
+        'dashboard_save'         => array(DashboardAjax::class, 'save', true),
+        'dashboard_widget'       => array(DashboardAjax::class, 'widget', false),
 
         'media_list'             => array(MediaAjax::class, 'mediaList', false),
         'resource_upload'        => array(MediaAjax::class, 'resourceUpload', true),

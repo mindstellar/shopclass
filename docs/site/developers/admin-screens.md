@@ -292,6 +292,10 @@ echo '<div class="my-row"><label for="' . osc_esc_html($field['label_for']) . '"
     . osc_esc_html($field['row_label']) . '</label>' . $field['control_html'] . '</div>';
 ```
 
+## Dashboard
+
+Plugins add panels to the dashboard and numbers to its chart. See [Dashboard widgets and statistics](/docs/developers/dashboard-widgets/).
+
 ## Plugin pages
 
 A plugin page that does not open a body stays in plain block flow, as before: nothing about

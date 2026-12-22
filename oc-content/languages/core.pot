@@ -4186,9 +4186,9 @@ msgid "Categories: %s"
 msgstr ""
 
 #: oc-admin/themes/modern/appearance/menus.php
+#: oc-admin/themes/modern/dashboard/categories.php
 #: oc-admin/themes/modern/items/frm.php
 #: oc-admin/themes/modern/items/index.php
-#: oc-admin/themes/modern/main/index.php
 #: oc-admin/themes/modern/parts/market.php
 #: oc-includes/classes/admin/ui/Picker.php
 #: oc-includes/osclass/classes/datatables/ItemsDataTable.php
@@ -4856,7 +4856,7 @@ msgstr ""
 msgid "Comments per page: this field must only contain numeric characters"
 msgstr ""
 
-#: oc-admin/themes/modern/main/index.php
+#: oc-includes/classes/admin/dashboard/CoreWidgets.php
 msgid "Comments to moderate"
 msgstr ""
 
@@ -6980,6 +6980,14 @@ msgstr ""
 msgid "Enter a valid email address."
 msgstr ""
 
+#: oc-includes/classes/admin/stats/StatRange.php
+msgid "Enter a valid end date."
+msgstr ""
+
+#: oc-includes/classes/admin/stats/StatRange.php
+msgid "Enter a valid start date."
+msgstr ""
+
 #: oc-includes/classes/billing/Billing.php
 msgid "Enter an amount or choose what to refund"
 msgstr ""
@@ -7727,7 +7735,7 @@ msgstr ""
 msgid "Free delivery from"
 msgstr ""
 
-#: oc-admin/themes/modern/main/index.php
+#: oc-includes/classes/admin/dashboard/CoreWidgets.php
 msgid "Free disk space"
 msgstr ""
 
@@ -9774,7 +9782,8 @@ msgstr ""
 msgid "Listing sent to a friend"
 msgstr ""
 
-#: oc-admin/themes/modern/main/index.php
+#: oc-admin/themes/modern/dashboard/activity.php
+#: oc-includes/classes/admin/dashboard/CoreWidgets.php
 #: oc-includes/classes/admin/form/CleanupSettingsScreen.php
 msgid "Listing statistics"
 msgstr ""
@@ -9789,6 +9798,7 @@ msgstr ""
 
 #: oc-admin/themes/modern/categories/index.php
 #: oc-admin/themes/modern/comments/index.php
+#: oc-admin/themes/modern/dashboard/categories.php
 #: oc-admin/themes/modern/items/index.php
 #: oc-admin/themes/modern/items/reported.php
 #: oc-admin/themes/modern/items/settings.php
@@ -9802,6 +9812,7 @@ msgstr ""
 #: oc-admin/themes/modern/settings/locations/list.php
 #: oc-admin/themes/modern/users/frm.php
 #: oc-includes/classes/admin/SettingsSearch.php
+#: oc-includes/classes/admin/dashboard/CoreWidgets.php
 #: oc-includes/classes/admin/review/ReviewKinds.php
 #: oc-includes/osclass/classes/AdminMenu.php
 #: oc-includes/osclass/classes/controller/admin/CAdminMedia.php
@@ -9862,7 +9873,7 @@ msgstr ""
 msgid "Listings by %1$s on %2$s."
 msgstr ""
 
-#: oc-admin/themes/modern/main/index.php
+#: oc-includes/classes/admin/dashboard/CoreWidgets.php
 msgid "Listings by category"
 msgstr ""
 
@@ -9977,6 +9988,7 @@ msgid "Loading details…"
 msgstr ""
 
 #: oc-admin/themes/modern/appearance/widgets.php
+#: oc-admin/themes/modern/main/index.php
 #: oc-admin/themes/modern/parts/media-picker.php
 #: oc-admin/themes/modern/settings/locations.php
 msgid "Loading…"
@@ -10501,7 +10513,7 @@ msgstr ""
 msgid "Max length"
 msgstr ""
 
-#: oc-admin/themes/modern/main/index.php
+#: oc-includes/classes/admin/dashboard/CoreWidgets.php
 msgid "Max upload size"
 msgstr ""
 
@@ -10562,8 +10574,8 @@ msgstr ""
 msgid "Memory"
 msgstr ""
 
-#: oc-admin/themes/modern/main/index.php
 #: oc-includes/classes/admin/SystemChecks.php
+#: oc-includes/classes/admin/dashboard/CoreWidgets.php
 msgid "Memory limit"
 msgstr ""
 
@@ -11121,8 +11133,9 @@ msgid "Needs action"
 msgstr ""
 
 #: oc-admin/themes/modern/comments/index.php
-#: oc-admin/themes/modern/main/attention.php
+#: oc-admin/themes/modern/dashboard/attention.php
 #: oc-admin/themes/modern/users/frm.php
+#: oc-includes/classes/admin/dashboard/CoreWidgets.php
 #: oc-includes/osclass/classes/datatables/AlertsDataTable.php
 msgid "Needs attention"
 msgstr ""
@@ -11260,6 +11273,10 @@ msgstr ""
 msgid "New listing, to the admin"
 msgstr ""
 
+#: oc-includes/classes/admin/stats/StatCatalogue.php
+msgid "New listings"
+msgstr ""
+
 #: oc-includes/classes/admin/form/MainSettingsScreen.php
 msgid ""
 "New listings start in it. The post form lists the currencies offered to "
@@ -11316,6 +11333,7 @@ msgid "New product"
 msgstr ""
 
 #: oc-admin/themes/modern/stats/items.php
+#: oc-includes/classes/admin/stats/StatCatalogue.php
 msgid "New products"
 msgstr ""
 
@@ -11349,6 +11367,7 @@ msgid "New user, to the admin"
 msgstr ""
 
 #: oc-admin/themes/modern/stats/users.php
+#: oc-includes/classes/admin/stats/StatCatalogue.php
 msgid "New users"
 msgstr ""
 
@@ -12119,7 +12138,7 @@ msgstr ""
 msgid "Nothing to browse yet"
 msgstr ""
 
-#: oc-admin/themes/modern/main/index.php
+#: oc-admin/themes/modern/dashboard/to-ship.php
 msgid "Nothing to ship."
 msgstr ""
 
@@ -12768,7 +12787,9 @@ msgstr ""
 #: oc-admin/themes/modern/billing/index.php
 #: oc-admin/themes/modern/billing/returns.php
 #: oc-admin/themes/modern/settings/billing.php
+#: oc-includes/classes/admin/dashboard/CoreWidgets.php
 #: oc-includes/classes/admin/form/BillingSettingsScreen.php
+#: oc-includes/classes/admin/stats/StatCatalogue.php
 #: oc-includes/classes/billing/ListingCheckout.php
 #: oc-includes/osclass/classes/AdminMenu.php
 #: oc-includes/osclass/classes/controller/admin/CAdminBilling.php
@@ -12887,8 +12908,8 @@ msgid ""
 "run PHP as %2$s."
 msgstr ""
 
-#: oc-admin/themes/modern/main/index.php
 #: oc-includes/classes/admin/SystemChecks.php
+#: oc-includes/classes/admin/dashboard/CoreWidgets.php
 msgid "PHP version"
 msgstr ""
 
@@ -13393,6 +13414,10 @@ msgstr ""
 msgid "Pick a section to edit it."
 msgstr ""
 
+#: oc-includes/classes/admin/stats/StatRange.php
+msgid "Pick at most 366 days."
+msgstr ""
+
 #: oc-includes/osclass/installer/gui/install-site-type.php
 msgid "Pick the closest fit. You can switch later in the admin."
 msgstr ""
@@ -13738,7 +13763,8 @@ msgstr ""
 msgid "Product hidden by the keyword filter"
 msgstr ""
 
-#: oc-admin/themes/modern/main/index.php
+#: oc-admin/themes/modern/dashboard/activity.php
+#: oc-includes/classes/admin/dashboard/CoreWidgets.php
 msgid "Product statistics"
 msgstr ""
 
@@ -13752,6 +13778,7 @@ msgstr ""
 
 #: oc-admin/themes/modern/categories/index.php
 #: oc-admin/themes/modern/comments/index.php
+#: oc-admin/themes/modern/dashboard/categories.php
 #: oc-admin/themes/modern/items/index.php
 #: oc-admin/themes/modern/items/reported.php
 #: oc-admin/themes/modern/items/settings.php
@@ -13763,12 +13790,13 @@ msgstr ""
 #: oc-admin/themes/modern/settings/locations.php
 #: oc-admin/themes/modern/settings/locations/form.php
 #: oc-admin/themes/modern/settings/locations/list.php
+#: oc-includes/classes/admin/dashboard/CoreWidgets.php
 #: oc-includes/classes/admin/review/ReviewKinds.php
 #: oc-includes/osclass/classes/AdminMenu.php
 msgid "Products"
 msgstr ""
 
-#: oc-admin/themes/modern/main/index.php
+#: oc-includes/classes/admin/dashboard/CoreWidgets.php
 msgid "Products by category"
 msgstr ""
 
@@ -14645,7 +14673,7 @@ msgid "Reported listing"
 msgstr ""
 
 #: oc-admin/themes/modern/items/reported.php
-#: oc-admin/themes/modern/main/index.php
+#: oc-includes/classes/admin/dashboard/CoreWidgets.php
 #: oc-includes/osclass/classes/AdminMenu.php
 #: oc-includes/osclass/classes/Cleanup.php
 msgid "Reported listings"
@@ -14660,7 +14688,7 @@ msgid "Reported product"
 msgstr ""
 
 #: oc-admin/themes/modern/items/reported.php
-#: oc-admin/themes/modern/main/index.php
+#: oc-includes/classes/admin/dashboard/CoreWidgets.php
 #: oc-includes/osclass/classes/AdminMenu.php
 #: oc-includes/osclass/classes/Cleanup.php
 msgid "Reported products"
@@ -15086,6 +15114,11 @@ msgstr ""
 
 #: oc-includes/osclass/installer/data/fields-classifieds.php
 msgid "Salary"
+msgstr ""
+
+#: oc-includes/classes/admin/dashboard/CoreWidgets.php
+#: oc-includes/classes/admin/stats/StatCatalogue.php
+msgid "Sales"
 msgstr ""
 
 #: oc-includes/osclass/installer/gui/install-site-type.php
@@ -15534,7 +15567,7 @@ msgstr ""
 msgid "Security updates"
 msgstr ""
 
-#: oc-admin/themes/modern/main/index.php
+#: oc-admin/themes/modern/dashboard/to-ship.php
 #: oc-admin/themes/modern/parts/notices-panel.php
 msgid "See all"
 msgstr ""
@@ -16271,8 +16304,8 @@ msgid ""
 "without an error."
 msgstr ""
 
-#: oc-admin/themes/modern/main/index.php
 #: oc-includes/classes/admin/SystemChecks.php
+#: oc-includes/classes/admin/dashboard/CoreWidgets.php
 msgid "Shopclass version"
 msgstr ""
 
@@ -16905,12 +16938,12 @@ msgstr ""
 msgid "Static pages like \"About Us\" or \"Info\" live here."
 msgstr ""
 
-#: oc-admin/themes/modern/main/index.php
 #: oc-admin/themes/modern/stats/comments.php
 #: oc-admin/themes/modern/stats/items.php
 #: oc-admin/themes/modern/stats/reports.php
 #: oc-admin/themes/modern/stats/users.php
 #: oc-admin/themes/modern/tools/locations.php
+#: oc-includes/classes/admin/dashboard/CoreWidgets.php
 #: oc-includes/osclass/classes/AdminMenu.php
 msgid "Statistics"
 msgstr ""
@@ -17182,7 +17215,7 @@ msgstr ""
 msgid "System info"
 msgstr ""
 
-#: oc-admin/themes/modern/main/index.php
+#: oc-includes/classes/admin/dashboard/CoreWidgets.php
 msgid "System status"
 msgstr ""
 
@@ -17839,6 +17872,10 @@ msgstr ""
 msgid "The email could not be sent. Check the mail settings."
 msgstr ""
 
+#: oc-includes/classes/admin/stats/StatRange.php
+msgid "The end date cannot be in the future."
+msgstr ""
+
 #: oc-includes/classes/core/install/FinishLater.php
 msgid "The example listings have no photos."
 msgstr ""
@@ -18295,6 +18332,14 @@ msgstr ""
 msgid "The slug is made from the name. You can change it after saving."
 msgstr ""
 
+#: oc-includes/classes/admin/stats/StatRange.php
+msgid "The start date is too early."
+msgstr ""
+
+#: oc-includes/classes/admin/stats/StatRange.php
+msgid "The start date must not be after the end date."
+msgstr ""
+
 #: oc-includes/osclass/install-functions.php
 msgid "The starter categories couldn't be added."
 msgstr ""
@@ -18462,7 +18507,7 @@ msgstr ""
 msgid "There are no changes to publish."
 msgstr ""
 
-#: oc-admin/themes/modern/main/index.php
+#: oc-admin/themes/modern/dashboard/categories.php
 msgid "There are no products yet"
 msgstr ""
 
@@ -18473,7 +18518,7 @@ msgstr ""
 msgid "There are no statistics yet"
 msgstr ""
 
-#: oc-admin/themes/modern/main/index.php
+#: oc-admin/themes/modern/dashboard/categories.php
 msgid "There aren't any uploaded listing yet"
 msgstr ""
 
@@ -19034,6 +19079,11 @@ msgstr ""
 msgid "This widget cannot be placed in that section."
 msgstr ""
 
+#: oc-admin/themes/modern/main/index.php
+#: oc-includes/classes/admin/ajax/DashboardAjax.php
+msgid "This widget could not load."
+msgstr ""
+
 #: oc-admin/themes/modern/categories/index.php
 msgid "Those categories are already disabled."
 msgstr ""
@@ -19204,7 +19254,7 @@ msgid "To refund"
 msgstr ""
 
 #: oc-admin/themes/modern/billing/index.php
-#: oc-admin/themes/modern/main/index.php
+#: oc-includes/classes/admin/dashboard/CoreWidgets.php
 msgid "To ship"
 msgstr ""
 
@@ -19304,6 +19354,10 @@ msgstr ""
 msgid "Total number of reports"
 msgstr ""
 
+#: oc-includes/classes/admin/dashboard/CoreWidgets.php
+msgid "Totals"
+msgstr ""
+
 #: oc-includes/osclass/installer/data/categories-shop.php
 msgid "Toys & Baby"
 msgstr ""
@@ -19366,6 +19420,7 @@ msgstr ""
 msgid "Try a different type or dates."
 msgstr ""
 
+#: oc-admin/themes/modern/main/index.php
 #: oc-admin/themes/modern/settings/locations/data.php
 #: oc-admin/themes/modern/tools/backup.php
 #: oc-admin/themes/modern/tools/system-info/jobs.php
@@ -20179,7 +20234,8 @@ msgstr ""
 msgid "User register"
 msgstr ""
 
-#: oc-admin/themes/modern/main/index.php
+#: oc-admin/themes/modern/dashboard/activity.php
+#: oc-includes/classes/admin/dashboard/CoreWidgets.php
 msgid "User statistics"
 msgstr ""
 
@@ -20237,6 +20293,7 @@ msgstr ""
 #: oc-admin/themes/modern/users/requests.php
 #: oc-admin/themes/modern/users/settings.php
 #: oc-includes/classes/admin/SettingsSearch.php
+#: oc-includes/classes/admin/dashboard/CoreWidgets.php
 #: oc-includes/classes/admin/form/ApiSettingsScreen.php
 #: oc-includes/classes/admin/review/ReviewKinds.php
 #: oc-includes/osclass/classes/AdminMenu.php

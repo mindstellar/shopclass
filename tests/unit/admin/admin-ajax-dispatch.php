@@ -72,18 +72,19 @@ $csrf = array(
     'edit_category_post', 'category_move', 'category_bulk', 'test_mail', 'test_mail_template', 'order_pages', 'market_refresh',
     'market_install', 'market_update', 'market_detail', 'upgrade', 'upgrade_db',
     'location_stats', 'backup_status', 'market_install_dependency', 'notice_hide', 'notice_show',
+    'dashboard_save',
 );
 $open = array(
     'regions', 'cities', 'location_catalog', 'userajax', 'date_format',
     'media_list', 'runhook', 'category_edit_iframe', 'category_delete_preview', 'category_expiry_preview', 'field_categories_iframe',
     'group_categories_iframe', 'form_builtin_field', 'form_preview', 'custom', 'check_version', 'check_languages', 'check_themes',
     'check_plugins', 'country_slug', 'region_slug', 'city_slug', 'location_search',
-    'location_record', 'error_permissions', 'settings_index', 'admin_index',
+    'location_record', 'error_permissions', 'settings_index', 'admin_index', 'dashboard_widget',
 );
 
 harness_section('every action still has a handler');
 $all = array_merge($csrf, $open);
-pin('62 actions, none added or lost', 62, count($all));
+pin('64 actions, none added or lost', 64, count($all));
 $registered = AjaxRegistry::actions();
 sort($registered);
 $expected = $all;
@@ -105,7 +106,7 @@ foreach ($open as $action) {
 harness_section('moderators');
 pin('the moderator allow-list is unchanged', array(
     'custom', 'runhook', 'save_admin_theme', 'save_sidebar_state', 'resource_upload', 'media_list',
-    'notice_hide', 'notice_show',
+    'notice_hide', 'notice_show', 'dashboard_save', 'dashboard_widget',
 ), AjaxRegistry::MODERATOR_ACTIONS);
 // In a process of its own: without the refusal the token check would end this one.
 foreach (array('upgrade', 'market_install', 'delete_category') as $action) {
@@ -125,6 +126,7 @@ foreach (array('bulk_actions', 'reinstall_osclass', 'location', 'location_impact
 }
 $refused = '{"error":1,"expired":0,"msg":"Probable invalid request."}';
 pin('a token-checked action without a token is refused', $refused, ajax_child(array('action' => 'delete_field', 'id' => '1')));
+pin('...as is dashboard_save', $refused, ajax_child(array('action' => 'dashboard_save', 'reset' => '1')));
 pin('...as is upgrade_db', $refused, ajax_child(array('action' => 'upgrade_db')));
 pin('a visitor is told to sign in again', '{"error":1,"msg":"Session timed out"}', ajax_child(array('action' => 'runhook', 'hook' => 'ping'), 'visitor'));
 test_sign_in_admin(1);
