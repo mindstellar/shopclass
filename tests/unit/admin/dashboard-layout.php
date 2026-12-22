@@ -101,7 +101,7 @@ pin('a number range passes and drops the dates', ['7', '', ''], array_values(arr
 foreach ([
     'a date that is not real' => [['series' => 'users', 'range' => 'custom', 'from' => '2026-02-30', 'to' => '2026-03-01'], 'from'],
     'a missing end date' => [['series' => 'users', 'range' => 'custom', 'from' => '2026-02-01'], 'to'],
-    'an end before the start' => [['series' => 'users', 'range' => 'custom', 'from' => '2026-03-02', 'to' => '2026-03-01'], 'to'],
+    'an end before the start' => [['series' => 'users', 'range' => 'custom', 'from' => '2026-03-02', 'to' => '2026-03-01'], 'from'],
     'an unknown range' => [['series' => 'users', 'range' => '14'], 'range'],
     'a bad series id' => [['series' => 'a b', 'range' => '7'], 'series'],
     'a text compare flag' => [['series' => 'users', 'range' => '7', 'compare' => 'yes'], 'compare'],

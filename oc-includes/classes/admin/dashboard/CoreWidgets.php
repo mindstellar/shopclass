@@ -118,7 +118,11 @@ final class CoreWidgets
      */
     private function elevenDays(string $series): array
     {
-        $report = $this->stats->report($this->stats->all()[$series], self::LAST_WEEK);
+        $allowed = $this->stats->allowed($this->moderator);
+        if (!isset($allowed[$series])) {
+            return [];
+        }
+        $report = $this->stats->report($allowed[$series], self::LAST_WEEK);
         $days   = ($report->previous->days ?? []) + $report->days;
 
         return array_map(static fn (?int $n): int => $n ?? 0, array_slice($days, -11, null, true));

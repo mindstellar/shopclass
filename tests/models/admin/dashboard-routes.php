@@ -252,6 +252,7 @@ $less = static fn (array $pages): array => array_values(array_diff($pages, ['ite
 osc_add_filter('moderator_access', $less);
 $page($mod);
 pin('the widgets are gone on the next load', ['attention', 'totals'], array_keys($board()));
+pin('...and other themes get no chart numbers', [[], []], [__get('item_stats'), __get('user_stats')]);
 pin('...and on the widget route', [$gone, $gone, $gone], [$widget($mod, 'kit.items'), $widget($mod, 'activity'), $widget($mod, 'categories')]);
 $before = $stored($mod);
 pin('the chart cannot be saved', [404, $before], [$chart($mod, ['series' => 'listings', 'range' => '7'])['status'], $stored($mod)]);

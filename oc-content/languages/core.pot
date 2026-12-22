@@ -4454,6 +4454,11 @@ msgstr ""
 msgid "Choose a reason"
 msgstr ""
 
+#: oc-includes/classes/admin/dashboard/Dashboard.php
+#: oc-includes/classes/admin/dashboard/DashboardLayout.php
+msgid "Choose a series from the list."
+msgstr ""
+
 #: oc-admin/themes/modern/items/index.php
 #: oc-admin/themes/modern/users/index.php
 msgid "Choose an option"
@@ -4486,6 +4491,10 @@ msgstr ""
 
 #: oc-includes/classes/backup/BackupService.php
 msgid "Choose what to back up and where to put it."
+msgstr ""
+
+#: oc-includes/classes/admin/dashboard/DashboardLayout.php
+msgid "Choose whether to compare with the days before."
 msgstr ""
 
 #: oc-admin/themes/modern/settings/locations.php
@@ -6980,10 +6989,12 @@ msgstr ""
 msgid "Enter a valid email address."
 msgstr ""
 
+#: oc-includes/classes/admin/dashboard/DashboardLayout.php
 #: oc-includes/classes/admin/stats/StatRange.php
 msgid "Enter a valid end date."
 msgstr ""
 
+#: oc-includes/classes/admin/dashboard/DashboardLayout.php
 #: oc-includes/classes/admin/stats/StatRange.php
 msgid "Enter a valid start date."
 msgstr ""
@@ -13402,6 +13413,10 @@ msgstr ""
 msgid "Photos, plugins, themes, languages"
 msgstr ""
 
+#: oc-includes/classes/admin/dashboard/DashboardLayout.php
+msgid "Pick 7, 30 or 90 days, or a custom range."
+msgstr ""
+
 #: oc-admin/themes/modern/appearance/customise.php
 msgid "Pick a block to edit it."
 msgstr ""
@@ -18336,6 +18351,7 @@ msgstr ""
 msgid "The start date is too early."
 msgstr ""
 
+#: oc-includes/classes/admin/dashboard/DashboardLayout.php
 #: oc-includes/classes/admin/stats/StatRange.php
 msgid "The start date must not be after the end date."
 msgstr ""

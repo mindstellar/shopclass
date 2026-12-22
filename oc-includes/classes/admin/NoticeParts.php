@@ -39,13 +39,8 @@ final class NoticeParts
         if ($path === null) {
             return '';
         }
-        ob_start();
-        try {
+        return ThemeParts::capture(static function () use ($path): void {
             require $path;
-        } finally {
-            $html = (string) ob_get_clean();
-        }
-
-        return $html;
+        });
     }
 }

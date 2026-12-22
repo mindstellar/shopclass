@@ -313,30 +313,16 @@ class Field
                     'remove_label' => __('Remove image'),
                 );
             case 'category_modes':
-                return array('html' => $capture ? self::capture(static function () use ($id, $spec) {
+                return array('html' => $capture ? \mindstellar\admin\ThemeParts::capture(static function () use ($id, $spec) {
                     self::categoryModes($id, $spec);
                 }) : '');
             case 'custom':
-                return array('html' => $capture ? self::capture(static function () use ($spec) {
+                return array('html' => $capture ? \mindstellar\admin\ThemeParts::capture(static function () use ($spec) {
                     self::customRender($spec);
                 }) : '');
             default:
                 return array('input_type' => self::inputType($type), 'value' => $value);
         }
-    }
-
-    /** What one callable prints; the buffer is closed even when it throws. */
-    private static function capture(callable $fn): string
-    {
-        ob_start();
-        try {
-            $fn();
-        } catch (\Throwable $e) {
-            ob_end_clean();
-            throw $e;
-        }
-
-        return (string)ob_get_clean();
     }
 
     /** The kind a type is drawn as: one of FormParts::KINDS, or 'text' for any other type. */

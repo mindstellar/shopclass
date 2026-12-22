@@ -92,9 +92,9 @@ final class SettingsForm
             // A schema that cannot express something must not force a plugin back to raw
             // HTML for the whole page: this appends to a declared group without owning the
             // page it sits on.
-            ob_start();
-            osc_run_hook('settings_page_after_group', $pageId, $group, $index);
-            $afterHtml = (string)ob_get_clean();
+            $afterHtml = \mindstellar\admin\ThemeParts::capture(static function () use ($pageId, $group, $index): void {
+                osc_run_hook('settings_page_after_group', $pageId, $group, $index);
+            });
 
             $sectionsHtml .= FormParts::render(FormParts::SECTION, array(
                 'page_id'       => $pageId,

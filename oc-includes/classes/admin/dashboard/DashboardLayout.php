@@ -143,30 +143,30 @@ final class DashboardLayout
         $fail = static fn (string $field, string $error): array => ['chart' => null, 'field' => $field, 'error' => $error];
         $series = $in['series'] ?? null;
         if (!is_string($series) || strlen($series) > 64 || preg_match(self::ID_PATTERN, $series) !== 1) {
-            return $fail('series', 'Unknown series.');
+            return $fail('series', __('Choose a series from the list.'));
         }
         $range = isset($in['range']) && (is_string($in['range']) || is_int($in['range'])) ? (string) $in['range'] : '';
         if (!in_array($range, self::RANGES, true)) {
-            return $fail('range', 'Pick 7, 30 or 90 days, or a custom range.');
+            return $fail('range', __('Pick 7, 30 or 90 days, or a custom range.'));
         }
         $from = '';
         $to   = '';
         if ($range === 'custom') {
             $from = self::date($in['from'] ?? null);
             if ($from === '') {
-                return $fail('from', 'Enter a real start date.');
+                return $fail('from', __('Enter a valid start date.'));
             }
             $to = self::date($in['to'] ?? null);
             if ($to === '') {
-                return $fail('to', 'Enter a real end date.');
+                return $fail('to', __('Enter a valid end date.'));
             }
             if ($from > $to) {
-                return $fail('to', 'The end date comes before the start date.');
+                return $fail('from', __('The start date must not be after the end date.'));
             }
         }
         $compare = $in['compare'] ?? true;
         if (!is_bool($compare) && $compare !== 0 && $compare !== 1) {
-            return $fail('compare', 'Compare is on or off.');
+            return $fail('compare', __('Choose whether to compare with the days before.'));
         }
 
         return ['chart' => ['series' => $series, 'range' => $range, 'from' => $from, 'to' => $to, 'compare' => (bool) $compare], 'field' => '', 'error' => ''];

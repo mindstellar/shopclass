@@ -58,12 +58,11 @@ final class AdminFinder
     public static function rows(): array
     {
         $moderator = (bool) osc_is_moderator();
-        $pages     = ModeratorAccess::pages();
         $settings  = array();
         $screens   = array();
         if (!$moderator) {
             foreach (SettingsSearch::build() as $row) {
-                if (!self::check($row[3], 'administrator', false, $pages)) {
+                if (!self::check($row[3], 'administrator', false)) {
                     continue;
                 }
                 $settings[] = $row;
@@ -73,7 +72,7 @@ final class AdminFinder
             }
         }
 
-        $entries = self::entries($moderator, $pages);
+        $entries = self::entries($moderator);
         $subUrls = array();
         $byId    = array();
         foreach ($entries as $entry) {
@@ -108,14 +107,14 @@ final class AdminFinder
         foreach (FinderCatalogue::actions() as ['id' => $id, 'entry' => $entryId, 'label' => $label, 'query' => $query, 'aliases' => $aliases]) {
             $entry = $byId[$entryId] ?? null;
             $url   = osc_admin_base_url(true) . '?page=' . $query;
-            if ($entry === null || !self::check($url, $entry[4], $moderator, $pages)) {
+            if ($entry === null || !self::check($url, $entry[4], $moderator)) {
                 continue;
             }
             $path    = $entry[2] === array() ? $entry[1] : implode(' › ', $entry[2]);
             $items[] = array(array(self::TYPE_ACTION, $label, $path, $url, $aliases, null), FinderCatalogue::GROUP_ACTIONS, $id, true);
         }
         foreach ($event->actions() as $action) {
-            if (self::check($action['url'], $action['moderator'] ? 'moderator' : 'administrator', $moderator, $pages)) {
+            if (self::check($action['url'], $action['moderator'] ? 'moderator' : 'administrator', $moderator)) {
                 $items[] = array(array(self::TYPE_ACTION, $action['label'], $action['path'], $action['url'], $action['aliases'], $action['priority']), FinderCatalogue::GROUP_ACTIONS, '', false);
             }
         }
@@ -186,7 +185,7 @@ final class AdminFinder
     {
         $moderator = (bool) osc_is_moderator();
         $menu      = array();
-        foreach (self::entries($moderator, ModeratorAccess::pages()) as [$id, $title, , $url, $cap]) {
+        foreach (self::entries($moderator) as [$id, $title, , $url, $cap]) {
             $menu[] = $id . "\t" . $title . "\t" . $cap . "\t" . $url;
         }
         $plugins = array();
@@ -209,22 +208,18 @@ final class AdminFinder
     /**
      * The menu entries this admin may open.
      *
-     * @param string[] $pages
-     *
      * @return array<int,array{0:string,1:string,2:string[],3:string,4:string}>
      */
-    private static function entries(bool $moderator, array $pages): array
+    private static function entries(bool $moderator): array
     {
         return array_values(array_filter(
             AdminMenu::getInstance()->finderEntries($moderator),
-            static fn (array $entry): bool => self::check($entry[3], $entry[4], $moderator, $pages)
+            static fn (array $entry): bool => self::check($entry[3], $entry[4], $moderator)
         ));
     }
 
-    /**
-     * @param string[] $pages the pages a moderator may open
-     */
-    private static function check(string $url, string $capability, bool $moderator, array $pages): bool
+    /** May this viewer open the admin URL? */
+    private static function check(string $url, string $capability, bool $moderator): bool
     {
         $base = osc_admin_base_url();
         if ($base === '' || strpos($url, $base) !== 0 || preg_match('/[\x00-\x20\\\\]/', $url)) {
@@ -238,12 +233,9 @@ final class AdminFinder
         if (!$moderator) {
             return true;
         }
-        if ($capability !== 'moderator') {
-            return false;
-        }
         parse_str((string) parse_url($url, PHP_URL_QUERY), $query);
         $page = $query['page'] ?? '';
 
-        return is_string($page) && in_array($page, $pages, true);
+        return is_string($page) && $page !== '' && ModeratorAccess::may($capability, $page, true);
     }
 }

@@ -28,7 +28,8 @@ final class StatReader
     {
         $previous = $compare ? $range->previous() : null;
         $from     = $previous->from ?? $range->from;
-        $all      = $this->days($series, $from, $range->to);
+        $dates    = array_merge($previous?->days() ?? [], $range->days());
+        $all      = $this->days($series, $from, $range->to, $dates);
 
         $report = fn (StatRange $r, ?StatReport $prev): StatReport => new StatReport(
             $r->from,
@@ -43,20 +44,24 @@ final class StatReader
     }
 
     /**
-     * @return array<string,?int> every date from $from to $to
+     * @param list<string> $dates every date from $from to $to
+     *
+     * @return array<string,?int>
      */
-    private function days(StatSeries $series, string $from, string $to): array
+    private function days(StatSeries $series, string $from, string $to, array $dates): array
     {
         $key = implode('|', [$series->id, $from, $to, $series->unit, $series->currency]);
 
-        return CacheGroup::remember(self::GROUP, $key, fn (): ?array => $this->load($series, $from, $to), self::TTL)
-            ?? $this->none($from, $to);
+        return CacheGroup::remember(self::GROUP, $key, fn (): ?array => $this->load($series, $from, $to, $dates), self::TTL)
+            ?? array_fill_keys($dates, null);
     }
 
     /**
+     * @param list<string> $dates
+     *
      * @return array<string,?int>|null null when the provider gave no usable answer
      */
-    private function load(StatSeries $series, string $from, string $to): ?array
+    private function load(StatSeries $series, string $from, string $to, array $dates): ?array
     {
         try {
             $raw = ($series->daily)($from, $to);
@@ -69,21 +74,8 @@ final class StatReader
             return null;
         }
         $days = [];
-        foreach (array_keys($this->none($from, $to)) as $date) {
+        foreach ($dates as $date) {
             $days[$date] = array_key_exists($date, $raw) ? $this->whole($raw[$date]) : 0;
-        }
-
-        return $days;
-    }
-
-    /**
-     * @return array<string,null>
-     */
-    private function none(string $from, string $to): array
-    {
-        $days = [];
-        for ($d = StatRange::date($from); $d !== null && $d->format('Y-m-d') <= $to; $d = $d->modify('+1 day')) {
-            $days[$d->format('Y-m-d')] = null;
         }
 
         return $days;

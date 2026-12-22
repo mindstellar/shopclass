@@ -183,7 +183,7 @@ final class Dashboard
         }
         $checked = DashboardLayout::checkChart($in);
         if ($checked['chart'] === null || $this->stats->find($checked['chart']['series'], $moderator) === null) {
-            return $fail(400, $checked['field'] !== '' ? $checked['field'] : 'series', $checked['error'] !== '' ? $checked['error'] : 'Unknown series.');
+            return $fail(400, $checked['field'] !== '' ? $checked['field'] : 'series', $checked['error'] !== '' ? $checked['error'] : __('Choose a series from the list.'));
         }
         $this->layout->saveChart($admin, $checked['chart']);
 

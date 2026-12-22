@@ -106,7 +106,7 @@ final class SystemAjax extends AjaxHandler
         $etag = '"' . md5($json) . '"';
         header('Content-Type: application/json; charset=UTF-8');
         header('X-Content-Type-Options: nosniff');
-        header('Cache-Control: private, max-age=86400');
+        header('Cache-Control: private, no-cache');
         header_remove('Pragma');
         header_remove('Expires');
         header('ETag: ' . $etag);
