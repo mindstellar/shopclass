@@ -17,6 +17,7 @@ Shopclass 7.3 is in development.
 - **Docs links in page help**: the help on admin pages links to the matching docs page, and the Dashboard has help text.
 - **Dashboard widgets and chart series**: plugins add panels to the dashboard and daily numbers to its chart; each admin's layout and chart choice are saved, and moderators see only what they may open.
 - **Paid orders are delivered by retried jobs**: what a plugin gives the buyer, such as course access, is tried again when it fails, and the order page shows each step with a Try again button. A refund takes it back the same way.
+- **Hidden secret keys**: Settings, Security no longer shows the Akismet, reCAPTCHA and Turnstile secret keys. An empty box keeps the saved key; Remove key clears it.
 - **Email template search**: Settings > Email templates finds a template by name or subject.
 
 ### Breaking

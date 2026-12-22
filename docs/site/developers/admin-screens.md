@@ -262,7 +262,7 @@ Keys per kind:
 | color, hidden | `value` |
 | textarea | `value`, `rows` |
 | richtext | `value`, `rows`, `editor_config` |
-| secret | `saved`, `reveal`, `show_label`, `hide_label`; never a value |
+| secret | `saved`, `reveal`, `show_label`, `hide_label`, `removable`, `remove_name`, `remove_id`, `remove_label`, `remove_note`; never a value |
 | select | `value`, `options`: `{value, label, selected}` or `{group, options}` |
 | radio | `value`, `options`: `{value, label, id, checked, disabled, custom_html}` |
 | checkbox | `checked`, `value` |
@@ -272,6 +272,9 @@ Keys per kind:
 A translated field (text, textarea, richtext with `translate`) also has `tabs`, `strip` and
 `locales`, each `{code, name, panel_id, open, mine, mine_label, error, note_html, control,
 control_html}`, site default first, and `value` is code => text.
+
+When `removable` is true, `secret` draws a checkbox named `remove_name` with value `1`; without
+it the admin cannot clear the key. Show `remove_note` only while the box is checked.
 
 **Keep for Modern's scripts:** `data-osc-depends` and `data-osc-depends-value` on the element
 around label and control; `data-osc-dirty-bar`, `data-osc-dirty-one`, `data-osc-dirty-many`

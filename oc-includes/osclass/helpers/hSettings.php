@@ -732,6 +732,16 @@ if (!function_exists('osc_settings_save')) {
             unset($values[$name]);
         }
 
+        // A blank removable secret keeps what is saved, unless its remove box is ticked.
+        foreach ($fields as $name => $field) {
+            if ($field['type'] === 'secret' && !empty($field['removable']) && ($values[$name] ?? null) === ''
+                && Params::getParamString(Field::removeName($field), false, false) === ''
+                && StoreFactory::forPage($page)->isStored($name, $field, $id)
+            ) {
+                unset($values[$name]);
+            }
+        }
+
         $uploads  = array();
         $badFiles = array();
         foreach ($stored as $name => $storedId) {

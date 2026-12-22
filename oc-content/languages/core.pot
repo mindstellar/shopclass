@@ -14562,6 +14562,10 @@ msgstr ""
 msgid "Remove image"
 msgstr ""
 
+#: oc-includes/classes/admin/ui/Field.php
+msgid "Remove key"
+msgstr ""
+
 #: oc-admin/themes/modern/messages/index.php
 msgid "Remove message"
 msgstr ""
@@ -18876,6 +18880,10 @@ msgstr ""
 msgid ""
 "This keeps going while the page is open. With cron set up it also carries on "
 "if you close it."
+msgstr ""
+
+#: oc-includes/classes/admin/ui/Field.php
+msgid "This key is removed when you save."
 msgstr ""
 
 #: oc-includes/classes/admin/form/SpamSettingsScreen.php

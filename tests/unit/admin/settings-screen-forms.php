@@ -1052,9 +1052,24 @@ pin('the Akismet save is CSRF-checked', array('akismet_post'), $run['csrf']);
 pin('an Akismet key is trimmed', array('abc123', 'STRING'), pref($admin, 'akismetKey'));
 pin('and a key that was set says so', array('ok:Your Akismet key has been updated'), flashed($run));
 pin('and the save goes back to Spam filter', array('http://localhost/oc-admin/index.php?page=settings&action=keyword_block'), $run['redirects']);
-$run = drive('CAdminSettingsKeywordBlock', 'akismet_post', array('akismetKey' => ''));
+$akismetDrawn = static function (): string {
+    $form = SpamSettingsScreen::formVars(1)['akismet'];
+    ob_start();
+    osc_admin_settings_form($form['id'], array('titles' => false) + $form);
+
+    return (string)ob_get_clean();
+};
+$drawn = $akismetDrawn();
+check('a saved key is never in the page', !str_contains($drawn, 'abc123') && str_contains($drawn, 'placeholder="••••••••"'));
+check('and it can be removed', str_contains($drawn, 'name="akismetKey_remove"'));
+drive('CAdminSettingsKeywordBlock', 'akismet_post', array('akismetKey' => '  '));
+pin('an empty box keeps the saved key', array('abc123', 'STRING'), pref($admin, 'akismetKey'));
+drive('CAdminSettingsKeywordBlock', 'akismet_post', array('akismetKey' => 'new456', 'akismetKey_remove' => '1'));
+pin('a typed key wins over the remove box', array('new456', 'STRING'), pref($admin, 'akismetKey'));
+$run = drive('CAdminSettingsKeywordBlock', 'akismet_post', array('akismetKey' => '', 'akismetKey_remove' => '1'));
 pin('a cleared one says the other thing', array('info:Your Akismet key has been cleared'), flashed($run));
 pin('and the preference is empty', array('', 'STRING'), pref($admin, 'akismetKey'));
+check('with no key saved there is nothing to remove', !str_contains($akismetDrawn(), 'akismetKey_remove'));
 
 // A refused save registered the form before the status was known; the redraw still shows it.
 SpamSettingsScreen::registerAkismet();
@@ -1116,7 +1131,13 @@ $run = drive('CAdminSettingsSpamnBots', 'recaptcha_post', array(
 pin('the captcha save is CSRF-checked', array('recaptcha_post'), $run['csrf']);
 pin('the provider lands', array('turnstile', 'STRING'), pref($admin, 'captchaProvider'));
 pin('the hidden version keeps the key it has always had', array('2', 'STRING'), pref($admin, 'recaptcha_version'));
-pin('and a blank key is cleared rather than left alone', array('', 'STRING'), pref($admin, 'recaptchaPubKey'));
+pin('and a blank site key is cleared rather than left alone', array('', 'STRING'), pref($admin, 'recaptchaPubKey'));
+$captchaKeys = array('recaptchaVersion' => '2', 'captchaProvider' => 'turnstile', 'turnstileSiteKey' => 'site');
+drive('CAdminSettingsSpamnBots', 'recaptcha_post', $captchaKeys + array('recaptchaPrivKey' => 'other', 'turnstileSecretKey' => ''));
+pin('a blank secret key keeps the saved one', array('secret', 'STRING'), pref($admin, 'turnstileSecretKey'));
+drive('CAdminSettingsSpamnBots', 'recaptcha_post', $captchaKeys + array('turnstileSecretKey_remove' => '1'));
+pin('Remove key clears its own key', array('', 'STRING'), pref($admin, 'turnstileSecretKey'));
+pin('and no other', array('other', 'STRING'), pref($admin, 'recaptchaPrivKey'));
 
 $run = drive('CAdminSettingsSpamnBots', 'limits_post', array('throttle_send_friend' => '0', 'throttle_form_submit' => '-3'));
 pin('the limits save is CSRF-checked', array('limits_post'), $run['csrf']);

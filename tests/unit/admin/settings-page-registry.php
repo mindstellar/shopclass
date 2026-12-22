@@ -825,6 +825,20 @@ pin('a bad submission reports every error', 2, count($result['errors']));
 pin('and writes nothing at all', 0, count(settings_stored('myplugin')));
 pin('while handing back what was submitted', 900, $result['values']['batch']);
 
+SettingsPageRegistry::getInstance()->register('removable', array(
+    'title'  => 'Removable',
+    'fields' => array(
+        array('name' => 'token', 'type' => 'secret', 'write_only' => true, 'removable' => true, 'required' => true),
+    ),
+));
+settings_request(array('token' => ''));
+pin('a required key with nothing saved is still asked for', 1, count(osc_settings_save('removable')['errors']));
+settings_request(array('token' => 't1'));
+osc_settings_save('removable');
+settings_request(array('token' => ''));
+pin('once saved, a blank box is fine', 0, count(osc_settings_save('removable')['errors']));
+pin('and keeps the key', 't1', settings_stored('removable')['token']);
+
 harness_section('reading back');
 settings_request(array('api_key' => 'k', 'batch' => '25', 'mode' => 'live', 'verbose' => '1', 'notify' => 'a@b.com'));
 osc_settings_save('myplugin');

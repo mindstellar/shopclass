@@ -91,6 +91,9 @@ same('secret saved with reveal', array('type' => 'secret', 'name' => 's', 'store
 same('secret saved by value', array('type' => 'secret', 'name' => 's', 'value' => 'x'));
 same('secret with a hint', array('type' => 'secret', 'name' => 's', 'placeholder' => 'hint', 'maxlength' => 8));
 same('secret with autocomplete', array('type' => 'secret', 'name' => 's', 'attrs' => array('autocomplete' => 'new-password')));
+same('secret that can be removed', array('type' => 'secret', 'name' => 's', 'label' => 'A <b> key', 'stored' => true, 'reveal' => true, 'removable' => true));
+same('and disabled', array('type' => 'secret', 'name' => 's', 'stored' => true, 'removable' => true, 'disabled' => true));
+check('a removable secret with nothing saved has no remove box', strpos(part_control(array('type' => 'secret', 'name' => 's', 'removable' => true)), 's_remove') === false);
 check('secret never prints its value', strpos(part_control(array('type' => 'secret', 'name' => 's', 'value' => 'topsecret')), 'topsecret') === false);
 
 harness_section('textarea and richtext');

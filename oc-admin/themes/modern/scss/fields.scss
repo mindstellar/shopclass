@@ -25,6 +25,34 @@
   }
 }
 
+// "Remove key" beside a saved secret: a checkbox drawn as a button, with a note once it is ticked.
+.field-secret-remove {
+  align-items: center;
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: .55rem;
+
+  .btn-check:checked + .btn {
+    background: var(--osc-danger);
+    border-color: var(--osc-danger);
+    color: var(--osc-ink-inverse);
+  }
+
+  .btn-check:focus-visible + .btn {
+    outline: 2px solid var(--osc-bronze);
+    outline-offset: 2px;
+  }
+}
+
+.field-secret-note {
+  color: var(--osc-danger-deep);
+  display: none;
+
+  .btn-check:checked ~ & {
+    display: inline;
+  }
+}
+
 // A field's hint owns its line. `.help-box` is inline-block globally — plugins place it
 // mid-sentence and that has to keep working — but inside a settings row it follows a
 // control, and after an inline one (a button, a reveal toggle) it ran on into the same line.

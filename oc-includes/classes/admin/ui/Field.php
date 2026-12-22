@@ -289,10 +289,15 @@ class Field
                 );
             case 'secret':
                 return array(
-                    'saved'      => self::secretSaved($type, $spec),
-                    'reveal'     => !empty($spec['reveal']),
-                    'show_label' => __('Show'),
-                    'hide_label' => __('Hide'),
+                    'saved'        => self::secretSaved($type, $spec),
+                    'reveal'       => !empty($spec['reveal']),
+                    'show_label'   => __('Show'),
+                    'hide_label'   => __('Hide'),
+                    'removable'    => self::secretRemovable($type, $spec),
+                    'remove_name'  => self::removeName($spec),
+                    'remove_id'    => self::removeId($id),
+                    'remove_label' => __('Remove key'),
+                    'remove_note'  => __('This key is removed when you save.'),
                 );
             case 'select':
                 return array('value' => $value, 'options' => self::selectOptions($spec));
@@ -408,6 +413,16 @@ class Field
     }
 
     /**
+     * Whether a secret offers to remove what is saved.
+     *
+     * @param array<string,mixed> $spec
+     */
+    private static function secretRemovable(string $type, array $spec): bool
+    {
+        return !empty($spec['removable']) && self::secretSaved($type, $spec);
+    }
+
+    /**
      * The placeholder: the hint in the box, or a select's empty first option. None over a
      * saved secret.
      *
@@ -439,16 +454,16 @@ class Field
     }
 
     /**
-     * The posted name of an image's "Remove image" box.
+     * The posted name of the box that removes an image or a saved key.
      *
      * @param array<string,mixed> $spec
      */
-    private static function removeName(array $spec): string
+    public static function removeName(array $spec): string
     {
         return (string)($spec['remove_name'] ?? ($spec['name'] ?? '') . '_remove');
     }
 
-    /** The id of an image's "Remove image" box. */
+    /** The id of the box that removes an image or a saved key. */
     private static function removeId(string $id): string
     {
         return $id . '-remove';
@@ -905,6 +920,16 @@ class Field
                         . ' aria-pressed="false" data-label-show="' . osc_esc_html(__('Show')) . '"'
                         . ' data-label-hide="' . osc_esc_html(__('Hide')) . '">'
                         . osc_esc_html(__('Show')) . '</button>';
+                }
+                if (self::secretRemovable($type, $spec)) {
+                    $removeId = osc_esc_html(self::removeId($id));
+                    echo '<span class="field-secret-remove"><input type="checkbox" class="btn-check" id="' . $removeId . '"'
+                        . ' name="' . osc_esc_html(self::removeName($spec)) . '" value="1"'
+                        . ' aria-describedby="' . $removeId . '-note"' . (empty($spec['disabled']) ? '' : ' disabled') . ' />'
+                        . '<label class="btn btn-sm btn-secondary" for="' . $removeId . '">' . osc_esc_html(__('Remove key'))
+                        . '<span class="visually-hidden">: ' . osc_esc_html((string)($spec['label'] ?? '')) . '</span></label>'
+                        . '<span class="field-secret-note" id="' . $removeId . '-note">'
+                        . osc_esc_html(__('This key is removed when you save.')) . '</span></span>';
                 }
                 break;
 

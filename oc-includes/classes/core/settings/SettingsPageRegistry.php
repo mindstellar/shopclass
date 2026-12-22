@@ -252,6 +252,8 @@ final class SettingsPageRegistry extends Registry
      *                           Required on a 'secret', where the type alone does not say
      *                           which of the two it is: an API key is meant to be read
      *                           back and edited, a password never is.
+     *   'removable' => bool     secret only, beside write_only: a blank submission keeps what
+     *                           is saved, and a "Remove key" button clears it on save.
      *
      * @param string $id   Namespaced slug, [a-z0-9_.-]{1,60}. Usually the plugin's own.
      * @param array  $spec Page specification (see above).

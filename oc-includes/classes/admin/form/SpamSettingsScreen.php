@@ -65,8 +65,13 @@ final class SpamSettingsScreen
         }
 
         CoreSettings::page(self::PAGE_AKISMET, __('Akismet'))
-            ->text('akismetKey', __('Akismet API Key'))
+            ->secret('akismetKey', __('Akismet API Key'))
                 ->width('key')
+                ->attrs(array('autocomplete' => 'new-password'))
+                ->sanitize('trim')
+                ->writeOnly()
+                ->set('reveal', true)
+                ->set('removable', true)
                 ->set('help_html', static fn (): string => self::akismetCallout())
             ->register();
 
@@ -150,16 +155,26 @@ final class SpamSettingsScreen
                 )
             ->text('recaptchaPubKey', __('reCAPTCHA site key'))
                 ->width('key')
-            ->text('recaptchaPrivKey', __('reCAPTCHA secret key'))
+            ->secret('recaptchaPrivKey', __('reCAPTCHA secret key'))
                 ->width('key')
+                ->attrs(array('autocomplete' => 'new-password'))
+                ->sanitize('trim')
+                ->writeOnly()
+                ->set('reveal', true)
+                ->set('removable', true)
             ->text('turnstileSiteKey', __('Turnstile site key'), __('From the Cloudflare dashboard &raquo; Turnstile.'))
                 ->width('key')
-            ->text(
+            ->secret(
                 'turnstileSecretKey',
                 __('Turnstile secret key'),
                 __('From the Cloudflare dashboard &raquo; Turnstile.')
             )
                 ->width('key')
+                ->attrs(array('autocomplete' => 'new-password'))
+                ->sanitize('trim')
+                ->writeOnly()
+                ->set('reveal', true)
+                ->set('removable', true)
             // Proof rather than a promise: a widget on screen is the active provider
             // answering, which no amount of key-shaped text can stand in for.
             ->custom('captcha_preview', static function () {

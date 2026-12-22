@@ -63,7 +63,7 @@ class CAdminSettingsKeywordBlock extends AdminSecBaseModel
                     break;
                 }
 
-                if ($result['updated'] !== 0 && $result['values']['akismetKey'] === '') {
+                if ($result['updated'] !== 0 && ($result['values']['akismetKey'] ?? null) === '') {
                     osc_add_flash_info_message(_m('Your Akismet key has been cleared'), 'admin');
                 } else {
                     osc_add_flash_ok_message(_m('Your Akismet key has been updated'), 'admin');

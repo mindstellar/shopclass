@@ -153,7 +153,8 @@ must never see it again (a password). The type alone does not say which, so
 A saved secret never reaches the page. Its box is drawn empty, with dots (`••••••••`) as
 the placeholder while a value is saved and no placeholder when none is. To keep the saved
 value when the box is sent blank, give the field a `persist` callable that returns null
-for an empty value.
+for an empty value. For a key the admin may also want to clear, set `'removable' => true`
+instead: a blank box keeps the key, and a **Remove key** button clears it on save.
 
 ## Images
 
