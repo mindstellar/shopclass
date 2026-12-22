@@ -299,6 +299,9 @@ Billing::markPaid($again);
 $job = $row($again->getId(), 'seat');
 check('its undo fails, so the job is tried again', !$run($job));
 pin('it is not called taken back yet', Fulfilment::RETRY, $seat($again->getId()));
+OrderStore::withMeta($again->getId(), static fn (array $meta): array => array_replace_recursive($meta, [OrderStore::FULFILMENT => ['seat' => ['state' => Fulfilment::UNDONE]]]));
+$fails = 1;
+check('a refund job that records late does not end it', !$run($job, 1));
 check('the next try works', $run($job, 1));
 pin('and takes it back', [1, Fulfilment::UNDONE], [$redo, $seat($again->getId())]);
 Fulfilment::register('seat', static function (): void {

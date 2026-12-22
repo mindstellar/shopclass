@@ -234,15 +234,9 @@ final class Fulfilment
             $state = self::settle($order, $name);
         } catch (Throwable $e) {
             Db::unwind('fulfilment step ' . $name);
-            $last = $job->attempts() + 1 >= JobQueue::MAX_ATTEMPTS;
-            $now  = OrderStore::find($orderId) ?? $order;
-            if (self::settledByRefund($order, $now, $name)) {
-                return;
-            }
             try {
-                self::record($orderId, $name, array('state' => $last ? self::FAILED : self::RETRY, 'job' => $job->id(), 'error' => get_class($e)));
-                if ($last) {
-                    self::warnAdmin($now, $name);
+                if (!self::recordFailure($job, $orderId, $name, $e)) {
+                    return;
                 }
             } catch (Throwable $ignored) {
                 // The queue still records the failure below.
@@ -257,21 +251,37 @@ final class Fulfilment
     }
 
     /**
-     * Whether a failed try needs no other: the order was refunded meanwhile, and the step has no
-     * undo, or another job took it back before this one began.
+     * Record a failed try, and warn the admin on the last one. The order row is locked, so a
+     * refund lands wholly before or after.
+     *
+     * @return bool false when a refund left nothing to try again: the step has no undo, or it was
+     *              taken back and its plugin is off now
      */
-    private static function settledByRefund(Order $before, Order $now, string $name): bool
+    private static function recordFailure(Job $job, int $orderId, string $name, Throwable $e): bool
     {
-        if (self::isOwed($now)) {
-            return false;
-        }
-        if (!self::canUndo($now, $name)) {
-            self::record($now->getId(), $name, array('state' => self::SKIPPED));
+        return Db::transaction(static function () use ($job, $orderId, $name, $e): bool {
+            $order = DocumentStore::lockOrder($orderId);
+            if ($order === null) {
+                return false;
+            }
+            if (!self::isOwed($order)) {
+                if (!self::canUndo($order, $name)) {
+                    self::record($orderId, $name, array('state' => self::SKIPPED));
+
+                    return false;
+                }
+                if (!self::isRegistered($name) && (self::states($order)[$name]['state'] ?? '') === self::UNDONE) {
+                    return false;
+                }
+            }
+            $last = $job->attempts() + 1 >= JobQueue::MAX_ATTEMPTS;
+            self::record($orderId, $name, array('state' => $last ? self::FAILED : self::RETRY, 'job' => $job->id(), 'error' => get_class($e)));
+            if ($last) {
+                self::warnAdmin($order, $name);
+            }
 
             return true;
-        }
-
-        return !self::isOwed($before) && (self::states($now)[$name]['state'] ?? '') === self::UNDONE;
+        });
     }
 
     /**

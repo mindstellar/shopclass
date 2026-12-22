@@ -31,4 +31,5 @@ harness_section('subjects in the list');
 pin('placeholders are italic words', 'New comment on <em>listing title</em>', EmailVariables::plainSubjectHtml('{WEB_TITLE} - New comment on {ITEM_TITLE}'));
 pin('the rest is escaped', 'A &lt;b&gt; &amp; <em>user name</em>', EmailVariables::plainSubjectHtml('A <b> & {USER_NAME}'));
 pin('the searched text is the same words, not escaped', 'A <b> & user name', EmailVariables::subjectText('{WEB_TITLE} - A <b> & {USER_NAME}'));
+pin('an entity reads as its character', 'Fish & chips', EmailVariables::subjectText('Fish &amp; chips'));
 exit(harness_result());

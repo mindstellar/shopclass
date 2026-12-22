@@ -111,7 +111,7 @@ class EmailVariables
      */
     public static function subjectText(string $subject): string
     {
-        return implode('', self::subjectParts($subject));
+        return html_entity_decode(implode('', self::subjectParts($subject)), ENT_QUOTES, 'UTF-8');
     }
 
     /**
