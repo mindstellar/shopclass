@@ -6,6 +6,7 @@ Older releases are archived in [ChangelogHistory.txt](ChangelogHistory.txt).
 
 ### Changed
 - Plugins and themes show Alpha, Beta or RC next to a pre-release version.
+- The account menu has proper spacing in themes made before 7.2.
 
 ## Shopclass 7.2.0.beta7
 
@@ -95,7 +96,7 @@ The search form shows custom fields in the listing form's order, and themes get 
 
 ### Breaking
 - Shopclass 7.2 needs PHP 8.2 or newer, as 7.1 did.
-- The new account menu needs theme releases made for 7.2: update Aisle, Campus and Storefront together with core.
+- Update your theme after core: older themes keep working, but only releases made for 7.2 style the new account menu fully.
 - While Photos is Off in Listing basics, no save adds photos, also from imports, plugins and the REST API.
 - While Price is Off, no price is saved from imports, plugins or the REST API, except an admin's price for a product.
 - In a shop, `osc_billing_currency()` returns the site currency, so payment plugins charge in it.
