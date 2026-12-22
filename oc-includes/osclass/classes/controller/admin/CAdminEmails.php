@@ -20,7 +20,6 @@ if (!defined('ABS_PATH')) {
  * Class CAdminEmails
  */
 use mindstellar\admin\ListPaging;
-use mindstellar\utility\Sanitize;
 
 class CAdminEmails extends AdminSecBaseModel
 {
@@ -212,9 +211,13 @@ class CAdminEmails extends AdminSecBaseModel
         if (!empty($locales[$locale]['s_title'])) {
             return (string) $locales[$locale]['s_title'];
         }
-        $first = current($locales);
+        foreach ($locales as $texts) {
+            if (!empty($texts['s_title'])) {
+                return (string) $texts['s_title'];
+            }
+        }
 
-        return is_array($first) ? (string) ($first['s_title'] ?? '') : '';
+        return '';
     }
 
     /**
@@ -225,7 +228,7 @@ class CAdminEmails extends AdminSecBaseModel
     private static function matches(array $email, string $query, string $locale): bool
     {
         $name    = (string) ($email['s_internal_name'] ?? '');
-        $subject = html_entity_decode(Sanitize::stripTags(EmailVariables::plainSubjectHtml(self::subject($email, $locale))), ENT_QUOTES, 'UTF-8');
+        $subject = EmailVariables::subjectText(self::subject($email, $locale));
         foreach (array(EmailVariables::label($name), $name, $subject) as $text) {
             if (mb_stripos($text, $query, 0, 'UTF-8') !== false) {
                 return true;

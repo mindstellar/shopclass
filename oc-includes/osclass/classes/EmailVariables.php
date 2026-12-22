@@ -98,16 +98,36 @@ class EmailVariables
      */
     public static function plainSubjectHtml(string $subject): string
     {
-        $subject = preg_replace('/^\s*\{WEB_TITLE\}\s*[-:\x{2013}\x{2014}]?\s*/u', '', $subject) ?? $subject;
-        $parts   = preg_split('/\{([A-Z0-9_]+)\}/', $subject, -1, PREG_SPLIT_DELIM_CAPTURE) ?: array($subject);
-        $html    = '';
-        foreach ($parts as $i => $part) {
-            $html .= $i % 2 === 1
-                ? '<em>' . osc_esc_html(preg_replace('/\bitem\b/', 'listing', strtolower(str_replace('_', ' ', $part)))) . '</em>'
-                : osc_esc_html($part);
+        $html = '';
+        foreach (self::subjectParts($subject) as $i => $part) {
+            $html .= $i % 2 === 1 ? '<em>' . osc_esc_html($part) . '</em>' : osc_esc_html($part);
         }
 
         return $html;
+    }
+
+    /**
+     * The words plainSubjectHtml() shows, as plain text for searching.
+     */
+    public static function subjectText(string $subject): string
+    {
+        return implode('', self::subjectParts($subject));
+    }
+
+    /**
+     * @return array<int,string> text at even keys, placeholders as words at odd keys
+     */
+    private static function subjectParts(string $subject): array
+    {
+        $subject = preg_replace('/^\s*\{WEB_TITLE\}\s*[-:\x{2013}\x{2014}]?\s*/u', '', $subject) ?? $subject;
+        $parts   = preg_split('/\{([A-Z0-9_]+)\}/', $subject, -1, PREG_SPLIT_DELIM_CAPTURE) ?: array($subject);
+        foreach ($parts as $i => $part) {
+            if ($i % 2 === 1) {
+                $parts[$i] = (string) preg_replace('/\bitem\b/', 'listing', strtolower(str_replace('_', ' ', $part)));
+            }
+        }
+
+        return $parts;
     }
 
     /**
