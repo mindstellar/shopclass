@@ -2,6 +2,26 @@
 
 Older releases are archived in [ChangelogHistory.txt](ChangelogHistory.txt).
 
+## Shopclass 7.1.14
+
+A saved key in plugin settings no longer looks empty.
+
+### Fixed
+- A saved key in plugin settings, such as Stripe's secret key, now shows as `••••••••` instead of an empty box (#640).
+
+## Shopclass 7.1.13
+
+Usernames with symbols are refused, category links stay the same in every language, and the admin shows the new site title.
+
+### Fixed
+- Categories keep the same link in every language that does not translate their name; adding a language no longer gives them `_1`, `_2` endings.
+- Settings, General: the Automatic cron process row shows its own name again, not the checkbox text twice.
+- Change username: a name with spaces or symbols is refused, not saved changed, so the user can still sign in with it.
+- The admin sidebar and a new product's seller name show the new site title when the admin's language is not offered to visitors (#638).
+
+### For developers
+- `tools/package-lint.php` no longer reports every "Tested up to" value as invalid.
+
 ## Shopclass 7.1.12
 
 Custom fields in the search sidebar keep the same order as on the listing form.

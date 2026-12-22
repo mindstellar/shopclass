@@ -11,6 +11,8 @@ and **Settings → Storage** for where they live.
 
 ## Image sizes
 
+![The Media Settings screen: thumbnail, preview and normal image sizes, then photo format, quality and maximum size.](../images/use/media-settings.webp)
+
 **Media → Settings → Image sizes** defines the three sizes ShopClass generates
 from every upload:
 

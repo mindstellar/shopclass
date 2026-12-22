@@ -188,6 +188,8 @@ these variables.
 
 ## Emptying the cache
 
+![The Cache tab of System info: the cache driver, the drivers installed on the server and a Clear cache button.](../images/configure/cache.webp)
+
 After a bulk import, a direct database edit, or any change made outside
 ShopClass, empty the cache:
 

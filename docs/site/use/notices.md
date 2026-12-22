@@ -3,6 +3,7 @@ title: Notices
 description: "The bell in the admin top bar lists site problems and plugin warnings. How to read it, hide a notice for 7 days and what makes a notice go away."
 sidebar:
   order: 17
+since: "7.1"
 ---
 
 The bell in the top bar of the admin panel lists what needs your attention: a backup that
@@ -30,6 +31,8 @@ To bring a hidden notice back sooner, open the Hidden list in the panel or on th
 screen and choose **Show**.
 
 ## The Notices screen
+
+![The Notices screen: two active heads-up notices, each with an action link and a Hide for 7 days link.](../images/use/notices.webp)
 
 **See all** opens **Notices**. The **Active** tab lists every notice with its full text, the
 area it belongs to and how long it has been there. The **Hidden** tab lists what you hid and

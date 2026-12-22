@@ -10,6 +10,8 @@ appears, and where you post listings yourself.
 
 ## The listing rules
 
+![The Listing Settings screen: checkboxes for who can post, moderation, confirmation by e-mail and notifications, then length limits.](../images/use/listing-settings.webp)
+
 **Listings → Settings.** These decide how the site behaves for everyone.
 Set them before you have users, not after.
 
@@ -46,6 +48,8 @@ So do the site contact form's **Attachments** switch and **Largest attached file
 :::
 
 ## Moderating
+
+![The Manage listings screen: a table of listings with status, photo, title, user, category and date, and bulk actions above.](../images/use/listings.webp)
 
 The listings list filters by status, so the moderation queue is a filter
 rather than a separate screen. Work through the ones awaiting validation,

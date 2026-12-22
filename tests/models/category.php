@@ -623,6 +623,24 @@ $dupSlug = (static function () use ($admin, $descTable, $dupId) {
 })();
 pin('a colliding slug is uniquified with a numeric suffix', 'boats_1', $dupSlug);
 
+harness_section('Category::insert — one category keeps one slug in every locale');
+
+$m      = $freshCategory();
+$shipId = $m->insert(
+    array('fk_i_parent_id' => null, 'i_expiration_days' => 0, 'i_position' => 0, 'b_enabled' => 1, 'b_price_enabled' => 1),
+    array($locale => array('s_name' => 'Ships'), 'fr_FR' => array('s_name' => 'Ships'))
+);
+$slugsOf = static function (int $id) use ($admin, $descTable): array {
+    $stmt = $admin->prepare("SELECT fk_c_locale_code, s_slug FROM $descTable WHERE fk_i_category_id = ? ORDER BY fk_c_locale_code");
+    $stmt->bind_param('i', $id);
+    $stmt->execute();
+    $r = array_column($stmt->get_result()->fetch_all(MYSQLI_ASSOC), 's_slug', 'fk_c_locale_code');
+    $stmt->close();
+
+    return $r;
+};
+pin('the same name in two locales gets the same slug, not ships_1', array($locale => 'ships', 'fr_FR' => 'ships'), $slugsOf($shipId));
+
 harness_section('Utils::translateCategories — a translated slug skips the reserved prefix');
 
 if (!function_exists('osc_translations_path')) {
@@ -663,6 +681,7 @@ $apiSlug = (static function () use ($admin, $descTable, $apiId) {
     return $r;
 })();
 pin('a category translated as "API" is saved as api_1, not the reserved "api"', 'api_1', $apiSlug);
+pin('a translated copy keeps its own category\'s slug, not ships_1', array($locale => 'ships', 'es_ES' => 'ships', 'fr_FR' => 'ships'), $slugsOf($shipId));
 seed_exec($admin, "DELETE FROM $descTable WHERE fk_i_category_id = ?", 'i', array($apiId));
 seed_exec($admin, "DELETE FROM $catTable WHERE pk_i_id = ?", 'i', array($apiId));
 $freshCategory();

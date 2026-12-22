@@ -843,6 +843,11 @@ function _osc_site_text(string $key, ?string $locale = null): string
         $revision = $now;
     }
     $locale ??= function_exists('osc_current_ui_locale') ? osc_current_ui_locale() : '';
+    // Settings has no field for a language visitors cannot pick, such as an admin-only one,
+    // so a text stored for it earlier would never change.
+    if ($locale !== '' && !in_array($locale, array_column(\OSCLocale::getInstance()->listAllEnabled(), 'pk_c_code'), true)) {
+        $locale = osc_language();
+    }
 
     return $known[$key . '|' . $locale] ??= osc_settings_text_value($key, 'osclass', $locale);
 }

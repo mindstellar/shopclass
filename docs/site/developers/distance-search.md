@@ -3,6 +3,7 @@ title: Distance search in themes
 description: "How a theme shows distance search: the search form fields, the core field and how to draw your own, the sort, and a listing's distance."
 sidebar:
   order: 32
+since: "7.0"
 ---
 
 Distance search lets visitors find listings within a distance of a city or of where they
@@ -26,6 +27,10 @@ With `iRadius` and no `sLat`/`sLng`, the radius is measured from the centre of t
 city, or else the one region, in the search. The radius then replaces that city filter.
 
 ## A map area
+
+:::note[New in 7.1]
+Map area search filters results to the area on screen with `bbox`.
+:::
 
 `bbox=west,south,east,north` keeps results to listings whose point is inside the box, such
 as the area a map shows. Longitudes run from -180 to 180 and latitudes from -90 to 90, and

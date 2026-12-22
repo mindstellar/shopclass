@@ -10,6 +10,8 @@ where you place widgets into the sections a theme offers.
 
 ## The bundled theme
 
+![The Current theme screen: Storefront marked Live, with an Aisle theme listed under Other themes.](../images/use/themes.webp)
+
 New installs get **Storefront**: a real, maintained theme, not a placeholder.
 It has light and dark modes, three colour palettes that meet WCAG-AA (the
 standard for readable colour contrast) and its own settings screen, and it is
@@ -75,6 +77,8 @@ Deleting a theme removes its files. Switch away from it first.
 
 ## Widgets
 
+![The Manage Widgets screen: theme sections on the left and the available widget types on the right.](../images/use/widgets.webp)
+
 A widget is a block of content placed into a section of the page. Theme
 templates declare which sections exist: a sidebar, a footer column, a strip
 above the listing grid.
@@ -110,6 +114,10 @@ to its own users.
 
 ## Menus
 
+:::note[New in 7.1]
+**Appearance → Menus** builds the main, footer and extra menus from categories, pages and links.
+:::
+
 **Appearance → Menus** sets the links your theme shows in its header and footer.
 Admins only; moderators cannot edit menus.
 
@@ -144,6 +152,10 @@ Admins only; moderators cannot edit menus.
 How much of a menu shows depends on the theme. If your theme names where it shows a menu, the editor says so and warns when items are nested deeper than the theme shows. If it names none, the editor says to add a **Menu** widget to a section to show one.
 
 ## Customise your theme
+
+:::note[New in 7.1]
+**Appearance → Customise** edits a theme beside a live preview. Changes stay a draft until you press **Publish**.
+:::
 
 If your theme supports it, **Appearance → Customise** edits the home page with a
 live preview beside the controls. A theme that does not support it has no

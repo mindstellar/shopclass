@@ -12,6 +12,8 @@ Terms, Privacy, How it works, Contact.
 
 ## Creating a page
 
+![The Manage pages screen: one page listed with View page, Edit and Delete links and a Create page button.](../images/use/pages.webp)
+
 **Pages → Add page**. A page has a title and body per active language, and a
 URL slug (the name as it appears in web addresses) taken from the title.
 
@@ -20,6 +22,10 @@ page's settings. It is off for a new page. Deleting a page also removes its
 footer link, its blocks and its uploaded images.
 
 ## Two ways to build one
+
+:::note[New in 7.1]
+The page builder has layout blocks: Image and text, Columns, Heading and Button. **Edit blocks** opens a live preview.
+:::
 
 Pick the **Page template** field when creating the page:
 

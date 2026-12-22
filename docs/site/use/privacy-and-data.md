@@ -60,6 +60,8 @@ software's features are compliance.
 
 ## Related settings worth reviewing
 
+![The User Settings screen: checkboxes for user accounts, registration, validation and messaging, and a username blacklist.](../images/use/user-settings.webp)
+
 - **[Log retention](/docs/use/spam-and-abuse/).** Failed login attempts are kept
   for 7 days by default. That is a security record containing IP addresses.
 - **[The activity log](/docs/use/backups-and-maintenance/#the-activity-log)**

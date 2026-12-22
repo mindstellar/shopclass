@@ -41,6 +41,8 @@ repository or a support post.
 
 ## Login throttling
 
+![The Sign-in protection screen: the block after too many failures option and the limits per address and per account.](../images/use/sign-in-protection.webp)
+
 Repeated failed logins are throttled per IP and per account, so a password
 guesser is slowed to uselessness without locking out a real user who mistyped.
 
@@ -190,6 +192,10 @@ sign-ups (10). 0 means no limit. Developers can still change them with the
 The same tab sets how many saved searches one user may keep (default 20, 0 means no limit).
 
 ## On-site messages
+
+:::note[New in 7.1]
+Messaging between buyers and sellers, with a review screen under **Listings → Messages**.
+:::
 
 When **Users → Settings → Users can message sellers on the site** is on, held
 messages and reported conversations wait under **Listings → Messages**. Admins

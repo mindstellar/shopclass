@@ -269,6 +269,16 @@ $masked = render(static function () {
 });
 check('masked never echoes the secret', strpos($masked, 's3cret') === false, $masked);
 emits('masked shows bullets instead', $masked, 'placeholder="••••••••"');
+// A plugin's own hint must not hide that a key is saved (#640).
+$hinted = render(static function () {
+    osc_admin_secret(array('name' => 'api_key', 'stored' => true, 'masked' => true, 'placeholder' => 'sk_test_…'));
+});
+emits('a saved secret shows bullets over its hint', $hinted, 'placeholder="••••••••"');
+check('and the hint once only', substr_count($hinted, 'placeholder=') === 1, $hinted);
+$empty = render(static function () {
+    osc_admin_secret(array('name' => 'api_key', 'placeholder' => 'sk_test_…'));
+});
+emits('an empty secret keeps its hint', $empty, 'placeholder="sk_test_…"');
 
 harness_section('colour and file');
 $html = render(static function () {
@@ -336,6 +346,16 @@ $html = render(static function () {
     ));
 });
 emits('label_html is a markup slot', $html, 'Run <a href="#">cron</a>');
+$html = render(static function () {
+    osc_admin_field(array(
+        'type'       => 'checkbox',
+        'name'       => 'cron',
+        'row_label'  => 'Automatic cron process',
+        'label_html' => 'Run <a href="#">cron</a>',
+    ));
+});
+emits('a checkbox row keeps its row_label beside label_html', $html, '<div class="form-label"><label for="field-cron">Automatic cron process</label>');
+check('and the markup label is printed once', substr_count($html, 'Run <a href="#">cron</a>') === 1, $html);
 
 harness_section('a labelled row of several fields');
 $html = render(static function () {

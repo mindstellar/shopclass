@@ -12,6 +12,8 @@ fields and e-mail templates all carry a value per active language.
 
 ## Adding a language
 
+![The Manage Languages screen: English (US) as site and admin default, with an Upload language button and an update notice.](../images/use/languages.webp)
+
 **Add language** installs from the official translations. What is
 available comes from
 [**mindstellar/shopclass-i18n**](https://github.com/mindstellar/shopclass-i18n),
@@ -30,6 +32,10 @@ Turn one on without the other to prepare a language before showing it to
 visitors, or to give your team an admin language your visitors don't have.
 
 ## Setting the default
+
+:::note[New in 7.1]
+A **Default admin language** setting picks the language the admin opens in.
+:::
 
 The site default language is set in **Settings → General**. It is what visitors
 see before they choose, and what content falls back to.

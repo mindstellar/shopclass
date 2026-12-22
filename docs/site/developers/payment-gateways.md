@@ -207,6 +207,10 @@ If the provider also sends a refund webhook, return `refunded()` from
 
 ## Partial refunds
 
+:::note[New in 7.1]
+Orders can be refunded in part, by amount or units. Card refunds go through the gateway.
+:::
+
 Implement `mindstellar\billing\PartialRefundableGateway` (it extends `RefundableGateway`) and add
 `refundPart()`. The admin order page then offers **Refund part** through the provider; without it
 the refund is recorded only.

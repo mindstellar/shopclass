@@ -117,6 +117,10 @@ stops reimplementing them, and so core can describe a page it renders itself.
 
 ## The place field
 
+:::note[New in 7.1]
+`osc_place_field()` prints the location field, with city suggestions.
+:::
+
 ```php
 <?php osc_place_field(); ?>
 ```

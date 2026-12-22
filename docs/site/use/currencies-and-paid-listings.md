@@ -7,6 +7,12 @@ sidebar:
 
 ## Currencies
 
+![The Currencies screen listing EUR, GBP and USD with their names, symbols and decimals.](../images/use/currencies.webp)
+
+:::note[Changed in 7.1]
+Each currency now has its own number of decimals. The language's decimal setting no longer changes money.
+:::
+
 **Listings → Currencies** lists the currencies sellers can price in. Each has a
 code, name and description; add the ones your market uses and delete the rest.
 
@@ -46,6 +52,8 @@ That is why upgrades are priced in **credits**: an abstract unit a payment
 plugin sells, rather than a currency core would have to charge in.
 
 ### Turning it on
+
+![The Billing settings screen with the Enable billing checkbox and tabs for Pricing, Bank transfer, Upgrades, Seller limits, Receipts, Orders and Payment methods.](../images/use/billing-settings.webp)
 
 **Settings → Billing → Enable billing** is the master switch. Until a payment method is installed,
 the screen tells you plainly: *No payment methods installed*, with **Browse
@@ -167,6 +175,10 @@ a pending order, and a cash on delivery order that has not shipped. **Edit track
 have not shipped.
 
 ### Seller limits
+
+:::note[New in 7.1]
+Pay at the end of posting: a listing over the free limit is saved and paid for on the last step.
+:::
 
 **Free listings per seller** and **Photos allowed** set what sellers get for
 nothing. These are what make the upgrades worth buying: with unlimited free

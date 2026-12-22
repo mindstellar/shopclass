@@ -14,6 +14,8 @@ Shipping, Tax, Promotions, Shop emails and Analytics plugins are described in
 
 ## Installing
 
+![The Manage plugins screen with Installed, Browse and Updates tabs and an Add plugin button.](../images/use/plugins.webp)
+
 **Plugins → Manage plugins** has three tabs:
 
 | Tab | What it shows |

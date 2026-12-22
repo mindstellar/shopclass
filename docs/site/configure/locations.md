@@ -15,6 +15,8 @@ need 1.6 million place names, so you install only the countries you serve.
 
 ### Data: install and update countries
 
+![The Data tab of the Locations screen: the country catalog with an Install link on each row.](../images/configure/locations.webp)
+
 **Data** lists all 255 countries in the published catalog. Filter them by **All**,
 **Installed**, **Updates** or **Not installed**. Install a country, and its
 regions and cities come with it.
@@ -55,6 +57,10 @@ hidden.
 | **Bulk actions** | Tick rows, then apply one action to all of them. |
 
 #### Names per language
+
+:::note[New in 7.1]
+Countries, regions and cities can have a name in each site language.
+:::
 
 Add or edit a country, region or city to see a **Names per language** section. It has one field per
 enabled site language, with the site's default language first. Visitors reading

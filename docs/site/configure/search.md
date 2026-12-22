@@ -83,6 +83,8 @@ reads a custom stopword table, so its words are treated like the built-in ones.
 
 ## Distance search
 
+![The Distance search option on the General settings screen, with a Distances in choice of kilometres or miles.](../images/configure/distance-search.webp)
+
 Visitors can search for listings within 5, 10, 25, 50 or 100 km of a city or of where
 they are, and sort them nearest first. It is off on a new site. Switch it on in
 **Settings → General**, under **Distance search**, and pick kilometres or miles there.
