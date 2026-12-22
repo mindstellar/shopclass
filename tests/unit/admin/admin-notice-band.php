@@ -26,6 +26,7 @@ define('OC_ADMIN', true);
 require_once __DIR__ . '/../../lib/boot.php';
 require_once __DIR__ . '/../../lib/harness.php';
 require_once __DIR__ . '/../../lib/fake-key-value.php';
+require_once __DIR__ . '/../../lib/admin-shell.php';
 
 test_sign_in_admin(1);
 
@@ -69,18 +70,12 @@ check('the critical row has no Hide', !str_contains($panel, 'data-osc-notice-hid
 check('Needs action counts action only', (bool) preg_match('~Needs action<span class="osc-notice-n">1</span>~', $panel));
 
 harness_section('theme override');
-$dir = AdminThemes::getInstance()->getCurrentThemePath();
-$panelFile = $dir . 'parts/notices-panel.php';
-$target    = is_link($panelFile) ? readlink($panelFile) : null;
-$original  = (string) file_get_contents($panelFile);
-if ($target !== null) {
-    unlink($panelFile);
-}
+// The shell's files are links to the real theme: remove the link, or the write goes through it.
+$panelFile = AdminThemes::getInstance()->getCurrentThemePath() . 'parts/notices-panel.php';
+unlink($panelFile);
 file_put_contents($panelFile, '<?php echo "THEME-PANEL";');
 pin('the panel part comes from the theme', 'THEME-PANEL', band_render('notices-panel.php', $view));
 $html = html_of(static fn () => osc_current_admin_theme_path('parts/notices-bell.php'));
 check('the bell draws the theme panel on first load', str_contains($html, 'THEME-PANEL'));
-unlink($panelFile);
-$target !== null ? symlink($target, $panelFile) : file_put_contents($panelFile, $original);
 
 exit(harness_result());
