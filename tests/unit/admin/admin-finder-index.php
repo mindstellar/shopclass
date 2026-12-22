@@ -26,6 +26,8 @@ require_once __DIR__ . '/../../lib/scratchdb.php';
 require_once __DIR__ . '/../../lib/seeds.php';
 require_once __DIR__ . '/../../lib/stops-at-redirect.php';
 
+ob_start();
+
 use mindstellar\admin\finder\AdminFinder;
 use mindstellar\admin\SettingsSearch;
 use mindstellar\billing\Billing;
@@ -177,4 +179,5 @@ $settings = $rowsOf($drive('settings_index'));
 check('has only five-column rows of types 0-2', $settings !== array() && array_filter($settings, static fn (array $r): bool => count($r) !== 5 || $r[0] > 2) === array());
 pin('equals the settings search', SettingsSearch::build(), $settings);
 
+ob_end_flush();
 exit(harness_result());
