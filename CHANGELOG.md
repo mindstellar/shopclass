@@ -57,6 +57,7 @@ Shopclass 7.3 is in development.
 - Plugins add dashboard panels on the `admin_dashboard_widgets` hook and chart series on `admin_stat_series`. See [Dashboard widgets and statistics](https://mindstellar.com/docs/developers/dashboard-widgets/).
 - The admin Listings list takes `status=live`, `waiting`, `blocked` or `unpaid`, and gives admin themes each tab's count in `statusCounts`.
 - The admin Users list filters people or companies with `b_company=0` or `1`.
+- Settings > Locations shows 1 to 100 rows per page with `iDisplayLength` (50 by default), and its links keep the choice.
 - A dashboard widget that is hidden or `async` loads its body later, so queue its scripts and styles on `init_admin_main`, not inside `render`.
 
 ## Shopclass 7.2.0.beta1

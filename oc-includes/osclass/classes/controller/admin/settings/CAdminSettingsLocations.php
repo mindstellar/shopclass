@@ -189,7 +189,7 @@ class CAdminSettingsLocations extends AdminSecBaseModel
     {
         $query    = new LocationAdminQuery();
         $page     = ListPaging::page();
-        $per      = LocationAdminQuery::DEFAULT_PER;
+        $per      = self::perPage();
         $regionId = Params::getParamInt('region');
         $country  = strtoupper(trim(Params::getParamString('country_code') ?: Params::getParamString('country')));
         // Bound as a LIKE prefix and escaped on output, so read without the tag filter.
@@ -199,7 +199,7 @@ class CAdminSettingsLocations extends AdminSecBaseModel
         );
 
         $model = array(
-            'base'       => osc_admin_base_url(true) . '?page=settings&action=locations',
+            'base'       => $this->listUrl(),
             'level'      => 'country',
             'found'      => true,
             'missing'    => null,
@@ -1041,6 +1041,12 @@ class CAdminSettingsLocations extends AdminSecBaseModel
         return Params::getParamString('tab') === 'data' ? $this->dataUrl() : $this->listUrl();
     }
 
+    /** Rows per page from iDisplayLength: 50 when missing or bad, at most 100. */
+    private static function perPage(): int
+    {
+        return ListPaging::length(LocationAdminQuery::DEFAULT_PER, 'iDisplayLength', 100);
+    }
+
     /**
      * The canonical list URL: country=…&region=…&iPage=…, empty values left out.
      *
@@ -1056,6 +1062,9 @@ class CAdminSettingsLocations extends AdminSecBaseModel
         // Some rows store the country code lowercase; every URL this builds carries it upper.
         if (isset($params['country']) && is_string($params['country'])) {
             $params['country'] = strtoupper($params['country']);
+        }
+        if (self::perPage() !== LocationAdminQuery::DEFAULT_PER) {
+            $params += array('iDisplayLength' => self::perPage());
         }
         $params = array_filter($params, static fn ($v): bool => $v !== '' && $v !== 0 && $v !== null);
 
