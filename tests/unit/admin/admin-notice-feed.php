@@ -58,6 +58,8 @@ final class StandInFeed extends AdminNoticeFeed
 
     /** @var array<string,string> */
     public array $keys = [];
+    public bool $noCountries = false;
+    public bool $countriesFail = false;
 
     /** @var callable[] */
     public array $held = [];
@@ -84,6 +86,15 @@ final class StandInFeed extends AdminNoticeFeed
         }
 
         return $this->env;
+    }
+
+    protected function shopWithoutCountries(): bool
+    {
+        if ($this->countriesFail) {
+            throw new \RuntimeException('countries failed');
+        }
+
+        return $this->noCountries;
     }
 
     protected function keysMissing(): array
@@ -129,6 +140,18 @@ $feed = static function (array $env, array $modes = []) use ($healthy): StandInF
 };
 $store = static fn (): AdminNoticeStore => new AdminNoticeStore(new KeyValue(), static fn (): int => 1_800_000_000);
 $ids   = static fn (array $rows): array => array_map(static fn (AdminNotice $n): string => $n->id, $rows);
+
+harness_section('a shop with no countries');
+$reset();
+$f              = $feed([]);
+$f->noCountries = true;
+[$rows]         = $f->notices($store(), 1, false, $now);
+check('the admin is told, with a link to add one', $ids($rows) === ['shop_no_countries'] && str_contains($rows[0]->link, 'action=locations'), implode(',', $ids($rows)));
+$f->noCountries = false;
+check('and it goes once a country is there', $ids($f->notices($store(), 1, false, $now)[0]) === []);
+$f->countriesFail = true;
+$f->keys          = ['Stripe' => '/s'];
+check('a failed read hides no other notice', $ids($f->notices($store(), 1, false, $now)[0]) === ['pay_keys:stripe']);
 
 harness_section('the cached environment and its refresh');
 $reset();

@@ -167,7 +167,8 @@ php oc-cli.php install --unattended
 ```
 
 Add `--site-type=classifieds|shop` (default `classifieds`) and `--sample-data` to
-choose the site type and install the sample data. See the
+choose the site type and install the sample data. Add `--country=US` (a two-letter
+code) to add the places of your country; a shop needs one to take orders. See the
 [command-line interface](/docs/cli/) for the full flag list.
 
 ## Troubleshooting

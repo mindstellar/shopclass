@@ -66,6 +66,8 @@ harness_section('oc-cli.php install');
 $fresh();
 [$code, $out] = $run(array(ABS_PATH . 'oc-cli.php', 'install', '--unattended', '--site-type=nonsense'));
 pin('refuses a site type it does not know', 2, $code);
+[$code, $out] = $run(array(ABS_PATH . 'oc-cli.php', 'install', '--unattended', '--country=United States'));
+pin('refuses a country that is not a two-letter code', 2, $code);
 [$code, $out] = $run(array(ABS_PATH . 'oc-cli.php', 'install', '--unattended', '--site-type=classifieds', '--site-title=Tienda'));
 check('installs', $code === 0, $out);
 $titles = array();
@@ -79,6 +81,12 @@ $fresh();
 // A photo archive that is not there: the listings come without photos, and nothing is downloaded.
 [$code, $out] = $run(array(ABS_PATH . 'oc-cli.php', 'install', '--unattended', '--site-type=classifieds', '--sample-data', '--sample-photos=' . ABS_PATH . 'no-such-photos.zip'));
 check('with --sample-data it adds example listings', $code === 0 && $count('t_item') > 0, $out);
+
+harness_section('places');
+// The import's last step queues a job, so the installer has to load the job helpers itself.
+[$code, $out] = $run(array('-r', 'require ' . var_export(ABS_PATH . 'oc-includes/osclass/cli-install-bootstrap.php', true) . ';'
+    . ' \mindstellar\listing\ListingPointJobs::queue();'));
+check('the bootstrap can finish a country import', $code === 0, $out);
 
 if (!defined('MODELS_RUNNER')) {
     exit(harness_result());
