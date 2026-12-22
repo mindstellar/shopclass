@@ -122,6 +122,54 @@ final class ListingQuery
     }
 
     /**
+     * The status tabs of the admin listing list, beside All.
+     */
+    public const ADMIN_TABS = ['live', 'waiting', 'blocked', 'unpaid'];
+
+    /**
+     * One admin tab as SQL on a t_item row. Live is the site's live rule; Blocked is blocked or
+     * spam but neither waiting for approval nor waiting for payment.
+     *
+     * @param string $table the t_item table name or alias, without a dot
+     */
+    public static function adminTabSql(string $tab, string $table, ?int $now = null): string
+    {
+        $waiting = \mindstellar\moderation\ListingReviewQuery::waitingSql($table);
+        $held    = ListingStatus::heldSql($table . '.');
+
+        return match ($tab) {
+            'live'    => '(' . implode(' AND ', ListingStatus::liveConditions($table . '.', $now)) . ')',
+            'waiting' => $waiting,
+            'blocked' => '((' . $table . '.b_enabled = 0 OR ' . $table . '.b_spam = 1) AND NOT ' . $held . ' AND NOT ' . $waiting . ')',
+            'unpaid'  => $held,
+            default   => throw new \InvalidArgumentException('Unknown admin tab: ' . $tab),
+        };
+    }
+
+    /**
+     * Listings per admin tab, in one query.
+     *
+     * @return array{all:int,live:int,waiting:int,blocked:int,unpaid:int}
+     * @throws \mindstellar\database\DbException
+     */
+    public function adminTabCounts(): array
+    {
+        $now  = $this->clock->now();
+        $sums = array_map(
+            static fn (string $tab): string => 'SUM(CASE WHEN ' . self::adminTabSql($tab, 'i', $now) . ' THEN 1 ELSE 0 END) AS ' . $tab,
+            self::ADMIN_TABS
+        );
+        $row = Db::selectOne('SELECT COUNT(*) AS all_rows, ' . implode(', ', $sums) . ' FROM ' . DB_TABLE_PREFIX . 't_item i') ?? [];
+
+        $counts = ['all' => (int) ($row['all_rows'] ?? 0)];
+        foreach (self::ADMIN_TABS as $tab) {
+            $counts[$tab] = (int) ($row[$tab] ?? 0);
+        }
+
+        return $counts;
+    }
+
+    /**
      * The listing as a write needs it, one row per language when $withTexts.
      *
      * @return array<int,array<string,mixed>> empty for no such listing

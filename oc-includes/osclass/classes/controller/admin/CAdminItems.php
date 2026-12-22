@@ -32,6 +32,7 @@ use mindstellar\install\SampleData;
 use mindstellar\listing\ListingCounters;
 use mindstellar\listing\ListingEnableVetoException;
 use mindstellar\listing\ListingInput;
+use mindstellar\listing\ListingQuery;
 use mindstellar\listing\ListingService;
 use mindstellar\listing\ListingStatus;
 use mindstellar\listing\PhotoService;
@@ -636,7 +637,12 @@ class CAdminItems extends AdminSecBaseModel
         $this->_exportVariableToView('countries', Country::getInstance()->listAll());
         $this->_exportVariableToView('withFilters', $itemsDataTable->withFilters());
         $this->_exportVariableToView('filterChips', ItemsDataTable::filterChips($params));
-        $this->_exportVariableToView('statusUrls', array('' => ItemsDataTable::statusUrl($params, ''), 'unpaid' => ItemsDataTable::statusUrl($params, 'unpaid')));
+        $statusUrls = array('' => ItemsDataTable::statusUrl($params, ''));
+        foreach (ListingQuery::ADMIN_TABS as $tab) {
+            $statusUrls[$tab] = ItemsDataTable::statusUrl($params, $tab);
+        }
+        $this->_exportVariableToView('statusUrls', $statusUrls);
+        $this->_exportVariableToView('statusCounts', (new ListingQuery())->adminTabCounts());
         $this->_exportVariableToView('aRawRows', $itemsDataTable->rawRows());
         $sample        = new SampleData();
         $samplePresent = !osc_is_moderator() && $sample->present();

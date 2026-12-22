@@ -14,7 +14,7 @@
 
 use mindstellar\admin\ListPaging;
 use mindstellar\currency\CurrencyCode;
-use mindstellar\listing\ListingStatus;
+use mindstellar\listing\ListingQuery;
 use mindstellar\search\SearchRunner;
 use mindstellar\utility\Sanitize;
 
@@ -282,8 +282,8 @@ class ItemsDataTable extends DataTable
                 $this->mSearch->addConditions(Item::getInstance()->getTableName() . ".fk_c_currency_code = '" . $code . "'");
                 $this->withFilters = true;
             }
-            if ($k === 'status' && $v === 'unpaid') {
-                $this->mSearch->addConditions(ListingStatus::heldSql(Item::getInstance()->getTableName() . '.'));
+            if ($k === 'status' && is_string($v) && in_array($v, ListingQuery::ADMIN_TABS, true)) {
+                $this->mSearch->addConditions(ListingQuery::adminTabSql($v, Item::getInstance()->getTableName()));
                 $this->withFilters = true;
             }
             if ($k === 'waiting' && $v === '1') {

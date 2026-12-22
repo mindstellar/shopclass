@@ -45,6 +45,7 @@ $live     = $item('Live', $cars);
 
 $rows = static function (array $query): array {
     $table = new ItemsDataTable();
+    Params::setParam('iDisplayLength', '50');
     $table->table($query + ['sort' => 'date', 'direction' => 'desc']);
     $titles = array_map(static fn (array $row): string => (string) ($row['s_title'] ?? $row['title'] ?? ''), $table->rawRows());
     sort($titles);
@@ -60,6 +61,48 @@ pin('waiting=abc is off', 5, count($rows(['waiting' => 'abc'])));
 pin('waiting[]=1 is off', 5, count($rows(['waiting' => ['1']])));
 pin('waiting=1 shows as a chip that drops it', [['label' => 'Waiting for approval', 'value' => 'ON', 'url' => osc_admin_base_url(true) . '?page=items']], ItemsDataTable::filterChips(['waiting' => '1'], static fn (string $id): string => $id));
 pin('waiting=abc shows no chip', [], ItemsDataTable::filterChips(['waiting' => 'abc'], static fn (string $id): string => $id));
+
+harness_section('status tabs');
+$set = static function (int $id, string $sql) use ($admin, $p): void {
+    $admin->query("UPDATE {$p}t_item SET $sql WHERE pk_i_id = $id");
+};
+$expired = $item('Expired', $cars);
+$set($expired, 'dt_expiration = DATE_SUB(NOW(), INTERVAL 1 DAY)');
+$premium = $item('Premium past date', $cars);
+$set($premium, 'b_premium = 1, dt_expiration = DATE_SUB(NOW(), INTERVAL 1 DAY)');
+$spam = $item('Spam', $cars);
+$set($spam, 'b_spam = 1');
+$spamWaiting = $item('Spam and waiting', $cars, 0);
+$set($spamWaiting, 'b_spam = 1');
+ListingApproval::await($spamWaiting);
+$unpaid = $item('Unpaid', $cars, 0);
+$set($unpaid, 'b_active = 0, dt_first_pub_date = NULL');
+$inactive = $item('Inactive', $cars);
+$set($inactive, 'b_active = 0');
+scratchdb_forget_cache();
+
+$tabs = [
+    'live'    => ['Live', 'Premium past date', 'Validating'],
+    'waiting' => ['Held edit', 'Held post', 'Spam and waiting'],
+    'blocked' => ['Plain block', 'Spam'],
+    'unpaid'  => ['Unpaid'],
+];
+foreach ($tabs as $tab => $titles) {
+    pin("status=$tab lists exactly its listings", $titles, $rows(['status' => $tab]));
+}
+$all = $rows([]);
+pin('All lists every listing', 11, count($all));
+pin('an unknown status is ignored', $all, $rows(['status' => 'nope']));
+pin('status as an array is ignored', $all, $rows(['status' => ['live']]));
+pin('the old waiting=1 link gives the Waiting tab', $tabs['waiting'], $rows(['waiting' => '1']));
+
+$counts = null;
+$queries = harness_query_count(static function () use (&$counts): void {
+    $counts = (new \mindstellar\listing\ListingQuery())->adminTabCounts();
+});
+pin('the badge counts match the rows', ['all' => 11] + array_map('count', $tabs), $counts);
+pin('...in one query', 1, $queries);
+check('the tab links keep the other filters', str_contains(ItemsDataTable::statusUrl(['catId' => (string) $cars], 'live'), 'catId=' . $cars . '&status=live'));
 
 harness_section('why hidden');
 $reason = static function (int $id): string {

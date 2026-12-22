@@ -55,6 +55,7 @@ Shopclass 7.3 is in development.
 - Settings forms render from admin theme parts (`form/page.php`, `form/section.php`, `form/field/<kind>.php` and others); a theme overrides only the files it needs. See [Admin screens](https://mindstellar.com/docs/developers/admin-screens/).
 - `osc_admin_page()` takes `docs` (a docs page path) and `help_title` for the help box.
 - Plugins add dashboard panels on the `admin_dashboard_widgets` hook and chart series on `admin_stat_series`. See [Dashboard widgets and statistics](https://mindstellar.com/docs/developers/dashboard-widgets/).
+- The admin Listings list takes `status=live`, `waiting`, `blocked` or `unpaid`, and gives admin themes each tab's count in `statusCounts`.
 - A dashboard widget that is hidden or `async` loads its body later, so queue its scripts and styles on `init_admin_main`, not inside `render`.
 
 ## Shopclass 7.2.0.beta1
