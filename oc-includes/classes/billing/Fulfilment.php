@@ -83,7 +83,8 @@ final class Fulfilment
     {
         $label = self::$steps[$name]['label'] ?? $name;
 
-        return is_callable($label) ? (string) $label() : $label;
+        // A string is always text, even when a function has the same name.
+        return is_string($label) ? $label : (string) $label();
     }
 
     /**
@@ -98,7 +99,7 @@ final class Fulfilment
             return;
         }
         foreach (array_keys(self::$steps) as $name) {
-            self::enqueue($order->getId(), $name);
+            self::enqueue($order->getId(), (string) $name);
         }
     }
 
@@ -234,10 +235,14 @@ final class Fulfilment
         } catch (Throwable $e) {
             Db::unwind('fulfilment step ' . $name);
             $last = $job->attempts() + 1 >= JobQueue::MAX_ATTEMPTS;
+            $now  = OrderStore::find($orderId) ?? $order;
+            if (self::settledByRefund($order, $now, $name)) {
+                return;
+            }
             try {
                 self::record($orderId, $name, array('state' => $last ? self::FAILED : self::RETRY, 'job' => $job->id(), 'error' => get_class($e)));
                 if ($last) {
-                    self::warnAdmin(OrderStore::find($orderId) ?? $order, $name);
+                    self::warnAdmin($now, $name);
                 }
             } catch (Throwable $ignored) {
                 // The queue still records the failure below.
@@ -249,6 +254,24 @@ final class Fulfilment
 
         self::record($orderId, $name, array('state' => $state, 'job' => $job->id()));
         self::clearNotice($orderId, $name);
+    }
+
+    /**
+     * Whether a failed try needs no other: the order was refunded meanwhile, and the step has no
+     * undo, or another job took it back before this one began.
+     */
+    private static function settledByRefund(Order $before, Order $now, string $name): bool
+    {
+        if (self::isOwed($now)) {
+            return false;
+        }
+        if (!self::canUndo($now, $name)) {
+            self::record($now->getId(), $name, array('state' => self::SKIPPED));
+
+            return true;
+        }
+
+        return !self::isOwed($before) && (self::states($now)[$name]['state'] ?? '') === self::UNDONE;
     }
 
     /**

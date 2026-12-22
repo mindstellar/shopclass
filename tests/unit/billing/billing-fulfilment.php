@@ -258,6 +258,52 @@ OrderStore::withMeta($cross->getId(), static fn (array $meta): array => array_re
 $run($job);
 pin('taken back is not overwritten by done', Fulfilment::UNDONE, $seat($cross->getId()));
 
+harness_section('a refund during the last try of a step with no undo');
+$during = null;
+Fulfilment::register('plain', static function (Order $o): void {
+    OrderStore::refund($o->getId());
+    Fulfilment::queueUndo($o->getId());
+    throw new RuntimeException('too late');
+});
+$late = $order();
+Billing::markPaid($late);
+check('the job ends without error', $run($row($late->getId(), 'plain'), JobQueue::MAX_ATTEMPTS - 1));
+pin('it is skipped, and the admin is not told', [Fulfilment::SKIPPED, 0], [$state($late->getId(), 'plain')['state'] ?? null, (int) Db::selectOne("SELECT COUNT(*) AS c FROM {$p}t_key_value WHERE s_value LIKE ?", ['%order_fulfil:' . $late->getId() . ':plain%'])['c']]);
+Fulfilment::forget('plain');
+
+harness_section('an old try after the step was taken back');
+$old = $order();
+Billing::markPaid($old);
+$job = $row($old->getId(), 'seat');
+Billing::refund(OrderStore::find($old->getId()));
+osc_job_run(20);
+Fulfilment::forget('seat');
+check('it ends without error with the plugin off', $run($job, JobQueue::MAX_ATTEMPTS - 1));
+pin('it stays taken back, with no notice', [Fulfilment::UNDONE, ''], [$seat($old->getId()), $notice($old->getId())]);
+
+harness_section('a step that gave after the refund took back');
+$fails = 1;
+$redo  = 0;
+Fulfilment::register('seat', static function (Order $o): void {
+    OrderStore::refund($o->getId());
+    OrderStore::withMeta($o->getId(), static fn (array $meta): array => array_replace_recursive($meta, [OrderStore::FULFILMENT => ['seat' => ['state' => Fulfilment::UNDONE, 'undo' => true]]]));
+}, 'Seat', static function (Order $o) use (&$fails, &$redo): void {
+    if ($fails > 0) {
+        $fails--;
+        throw new RuntimeException('could not revoke');
+    }
+    $redo++;
+});
+$again = $order();
+Billing::markPaid($again);
+$job = $row($again->getId(), 'seat');
+check('its undo fails, so the job is tried again', !$run($job));
+pin('it is not called taken back yet', Fulfilment::RETRY, $seat($again->getId()));
+check('the next try works', $run($job, 1));
+pin('and takes it back', [1, Fulfilment::UNDONE], [$redo, $seat($again->getId())]);
+Fulfilment::register('seat', static function (): void {
+}, 'Seat', $undo);
+
 harness_section('part refunds');
 Preference::getInstance()->set('billing_invoice_on', '1');
 osc_reset_preferences();
@@ -294,6 +340,14 @@ check('it is delivered', Billing::deliver(OrderStore::find($cod->getId())));
 pin('the step is queued', ['order:' . $cod->getId() . ':course'], $jobs($cod->getId()));
 
 harness_section('step names');
+Fulfilment::register('2024', static function (): void {
+});
+$digits = $order();
+check('a name of digits does not stop the payment', Billing::markPaid($digits));
+osc_job_run(20);
+pin('and its step runs', Fulfilment::DONE, $state($digits->getId(), '2024')['state'] ?? null);
+Fulfilment::forget('2024');
+pin('a name that is also a function is shown as text', 'phpversion', Fulfilment::label('phpversion'));
 $bad = false;
 try {
     Fulfilment::register('Bad Name', static function (): void {
