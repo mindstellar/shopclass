@@ -11,6 +11,7 @@
 namespace mindstellar\admin\ui;
 
 use mindstellar\admin\FormParts;
+use mindstellar\admin\ThemeParts;
 
 /**
  * The rendering behind the osc_admin_field() family. Those functions are the public,
@@ -112,9 +113,7 @@ class Field
             self::help($spec);
         } else {
             // The words either side of a field, and a secret's reveal button, sit on the
-            // control's own line. The inputs are display:block, so without this they drop
-            // underneath. Each affix is a whole phrase the translator can read, which is the
-            // point: the sentence is never split around an opaque %s they cannot move.
+            // control's own line. The inputs are display:block, so without this they drop underneath.
             $prefix = (string)($spec['prefix'] ?? '');
             $suffix = (string)($spec['suffix'] ?? '');
             $inline = $prefix !== '' || $suffix !== ''
@@ -313,11 +312,11 @@ class Field
                     'remove_label' => __('Remove image'),
                 );
             case 'category_modes':
-                return array('html' => $capture ? \mindstellar\admin\ThemeParts::capture(static function () use ($id, $spec) {
+                return array('html' => $capture ? ThemeParts::capture(static function () use ($id, $spec) {
                     self::categoryModes($id, $spec);
                 }) : '');
             case 'custom':
-                return array('html' => $capture ? \mindstellar\admin\ThemeParts::capture(static function () use ($spec) {
+                return array('html' => $capture ? ThemeParts::capture(static function () use ($spec) {
                     self::customRender($spec);
                 }) : '');
             default:

@@ -13,6 +13,7 @@ namespace mindstellar\admin\ui;
 
 use mindstellar\admin\form\store\StoreFactory;
 use mindstellar\admin\FormParts;
+use mindstellar\admin\ThemeParts;
 use mindstellar\settings\SettingsImage;
 use mindstellar\settings\SettingsPageRegistry;
 
@@ -92,7 +93,7 @@ final class SettingsForm
             // A schema that cannot express something must not force a plugin back to raw
             // HTML for the whole page: this appends to a declared group without owning the
             // page it sits on.
-            $afterHtml = \mindstellar\admin\ThemeParts::capture(static function () use ($pageId, $group, $index): void {
+            $afterHtml = ThemeParts::capture(static function () use ($pageId, $group, $index): void {
                 osc_run_hook('settings_page_after_group', $pageId, $group, $index);
             });
 
