@@ -95,6 +95,10 @@ pin('All lists every listing', 11, count($all));
 pin('an unknown status is ignored', $all, $rows(['status' => 'nope']));
 pin('status as an array is ignored', $all, $rows(['status' => ['live']]));
 pin('the old waiting=1 link gives the Waiting tab', $tabs['waiting'], $rows(['waiting' => '1']));
+pin('an item id stays inside its tab', [], $rows(['status' => 'live', 'itemId' => (string) $post]));
+pin('...and finds it in the right tab', ['Held post'], $rows(['status' => 'waiting', 'itemId' => (string) $post]));
+pin('...and is not found in another tab', [], $rows(['status' => 'blocked', 'itemId' => (string) $live]));
+pin('an item id with no tab still finds any listing', ['Held post'], $rows(['itemId' => (string) $post]));
 
 $counts = null;
 $queries = harness_query_count(static function () use (&$counts): void {

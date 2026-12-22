@@ -218,6 +218,8 @@ class ItemsDataTable extends DataTable
         $no_user_email = '';
         $sanitizer     = new Sanitize();
         // get & set values
+        // An item id alone skips every filter; with a status tab it must stay inside the tab.
+        $tabbed = is_string($_get['status'] ?? null) && in_array($_get['status'], ListingQuery::ADMIN_TABS, true);
         foreach ($_get as $k => $v) {
             if ($k === 'sSearch' && $v != '') {
                 $this->mSearch->addPattern($v);
@@ -230,7 +232,11 @@ class ItemsDataTable extends DataTable
                 $withUserId        = true;
             }
             if ($k === 'itemId' && $v != '') {
-                $this->mSearch->addItemId((int) $sanitizer->int($v));
+                if ($tabbed) {
+                    $this->mSearch->addConditions(Item::getInstance()->getTableName() . '.pk_i_id = ' . (int) $sanitizer->int($v));
+                } else {
+                    $this->mSearch->addItemId((int) $sanitizer->int($v));
+                }
                 $this->withFilters = true;
             }
             if ($k === 'countryId' && $v != '') {
