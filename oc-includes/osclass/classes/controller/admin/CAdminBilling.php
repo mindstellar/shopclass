@@ -22,6 +22,7 @@ use mindstellar\billing\DocumentPage;
 use mindstellar\billing\DocumentStore;
 use mindstellar\billing\event\CarriersListing;
 use mindstellar\billing\event\OrderDetailsListing;
+use mindstellar\billing\Fulfilment;
 use mindstellar\billing\Invoices;
 use mindstellar\billing\Order;
 use mindstellar\billing\OrderLineStore;
@@ -74,6 +75,7 @@ class CAdminBilling extends AdminSecBaseModel
         'order_tracking'          => 'orderTrackingPost',
         'order_delivered'         => 'orderDeliveredPost',
         'order_cancel'            => 'orderCancelPost',
+        'order_fulfil_retry'      => 'orderFulfilRetryPost',
         'order_refund'            => 'orderRefundPost',
         'order_refund_gateway'    => 'orderRefundGatewayPost',
         'order_refund_part'       => 'orderRefundPartPost',
@@ -574,6 +576,29 @@ class CAdminBilling extends AdminSecBaseModel
             osc_add_flash_ok_message(sprintf(_m('Order #%d is cancelled'), $order->getId()), 'admin');
         } else {
             osc_add_flash_warning_message(_m('Only an order that is not paid yet can be cancelled'), 'admin');
+        }
+
+        $this->redirectTo($this->orderUrl($order));
+    }
+
+    /**
+     * Queue a fulfilment step of a paid order again.
+     */
+    private function orderFulfilRetryPost(): void
+    {
+        osc_csrf_check();
+
+        $order = OrderStore::find(Params::getParamInt('id'));
+        if ($order === null) {
+            osc_add_flash_error_message(_m('That order no longer exists'), 'admin');
+            $this->redirectTo(osc_admin_base_url(true) . '?page=billing');
+
+            return;
+        }
+        if (Fulfilment::retry($order, Params::getParamString('step'))) {
+            osc_add_flash_ok_message(_m('Queued again. It runs on the next cron tick.'), 'admin');
+        } else {
+            osc_add_flash_warning_message(_m('Nothing to queue again.'), 'admin');
         }
 
         $this->redirectTo($this->orderUrl($order));

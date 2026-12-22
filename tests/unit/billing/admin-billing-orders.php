@@ -363,8 +363,12 @@ OrderStore::withMeta($ff->getId(), static fn (array $meta): array => $meta + [Or
 ]]);
 $html = drive('order', [], ['id' => $ff->getId()])['html'];
 check('the panel lists each step, the label escaped', str_contains($html, 'order-fulfilment') && str_contains($html, 'Course &lt;access&gt;') && str_contains($html, '>badge<'));
-check('a failed step offers Try again for its job', preg_match('~name="action" value="jobs_retry".*?name="id" value="4242"~s', $html) === 1);
-pin('a done step offers nothing', 1, substr_count($html, 'value="jobs_retry"'));
+check('a failed step offers Try again on this order', preg_match('~name="action" value="order_fulfil_retry".*?name="id" value="' . $ff->getId() . '".*?name="step" value="course"~s', $html) === 1);
+pin('a done step offers nothing', 1, substr_count($html, 'value="order_fulfil_retry"'));
+OrderStore::settle($ff->getId(), Order::STATUS_PAID, 'ff-ref');
+$page = drive('order_fulfil_retry', ['id' => $ff->getId(), 'step' => 'course']);
+pin('Try again queues the step and comes back to the order', [true, true, Fulfilment::WAITING], [str_contains($page['redirect'], 'action=order&id=' . $ff->getId()), str_contains(implode(' ', $page['messages']), 'Queued again'), Fulfilment::states(OrderStore::find($ff->getId()))['course']['state'] ?? null]);
+check('a second click queues nothing more', str_contains(implode(' ', drive('order_fulfil_retry', ['id' => $ff->getId(), 'step' => 'course'])['messages']), 'Nothing to queue again'));
 Fulfilment::forget('course');
 
 harness_section('the buyer\'s display name');

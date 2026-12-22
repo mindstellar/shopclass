@@ -457,16 +457,16 @@ osc_admin_page(array(
             foreach ($fulfilment as $stepName => $stepState) {
                 $state = (string) ($stepState['state'] ?? '');
                 $word  = $stateWords[$state] ?? array('', $state);
-                $jobId = (int) ($stepState['job'] ?? 0);
+                $retry = Fulfilment::canRetry($order, (string) $stepName);
                 $stepRows[] = array(
                     'step'    => Fulfilment::label((string) $stepName),
                     'state'   => array('html' => Form::statusBadge($word[0], osc_esc_html($word[1]))),
                     'at'      => array('html' => osc_admin_date((string) ($stepState['at'] ?? ''), true)),
-                    'actions' => array('render' => static function () use ($state, $jobId): void {
-                        if ($state !== Fulfilment::FAILED || $jobId <= 0) {
+                    'actions' => array('render' => static function () use ($retry, $order, $stepName): void {
+                        if (!$retry) {
                             return;
                         }
-                        osc_admin_form_open(array('page' => 'tools', 'action' => 'jobs_retry', 'horizontal' => false, 'class' => 'd-inline', 'fields' => array('id' => $jobId))); ?>
+                        osc_admin_form_open(array('page' => 'billing', 'action' => 'order_fulfil_retry', 'horizontal' => false, 'class' => 'd-inline', 'fields' => array('id' => $order->getId(), 'step' => (string) $stepName))); ?>
                             <button type="submit" class="btn btn-sm btn-secondary"><?php _e('Try again'); ?></button>
                         <?php osc_admin_form_close(null, array('horizontal' => false));
                     }),

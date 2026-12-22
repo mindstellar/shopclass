@@ -42,7 +42,7 @@ final class Fulfilment
     /** Order statuses that still owe the buyer what they paid for. */
     private const OWED = array(Order::STATUS_PAID, Order::STATUS_PROCESSING, Order::STATUS_SHIPPED, Order::STATUS_DELIVERED);
 
-    /** @var array<string,array{step:callable,label:string}> */
+    /** @var array<string,array{step:callable,label:string|callable}> */
     private static array $steps = array();
 
     /**
@@ -50,11 +50,12 @@ final class Fulfilment
      *
      * @param string        $name  Lower-case letters, digits, `_` and `-`; up to 40 characters
      * @param callable      $step  function (Order $order): void
-     * @param string|null   $label Shown on the admin order screen; the name when null
+     * @param string|callable|null $label Shown on the admin order screen; a callable is
+     *                                    translated when shown. The name when null
      *
      * @throws InvalidArgumentException on a bad name
      */
-    public static function register(string $name, callable $step, ?string $label = null): void
+    public static function register(string $name, callable $step, string|callable|null $label = null): void
     {
         if (preg_match('/^[a-z0-9_-]{1,40}$/', $name) !== 1) {
             throw new InvalidArgumentException('Bad fulfilment step name: ' . $name);
@@ -62,6 +63,7 @@ final class Fulfilment
         self::$steps[$name] = array('step' => $step, 'label' => $label ?? $name);
     }
 
+    /** Remove a step. For tests. */
     public static function forget(string $name): void
     {
         unset(self::$steps[$name]);
@@ -69,7 +71,9 @@ final class Fulfilment
 
     public static function label(string $name): string
     {
-        return self::$steps[$name]['label'] ?? $name;
+        $label = self::$steps[$name]['label'] ?? $name;
+
+        return is_callable($label) ? (string) $label() : $label;
     }
 
     /**
@@ -83,21 +87,61 @@ final class Fulfilment
         if (self::$steps === array()) {
             return;
         }
-        $orderId = $order->getId();
         foreach (array_keys(self::$steps) as $name) {
-            $job = osc_job_enqueue(self::JOB, array('order_id' => $orderId, 'step' => $name), array('unique_key' => 'order:' . $orderId . ':' . $name));
-            if ($job === 0) {
-                throw new RuntimeException('Could not queue fulfilment step ' . $name . ' for order #' . $orderId);
-            }
+            self::enqueue($order->getId(), $name);
         }
-        OrderStore::withMeta($orderId, static function (array $meta): array {
-            $now = date('Y-m-d H:i:s');
-            foreach (array_keys(self::$steps) as $name) {
-                $meta[OrderStore::FULFILMENT][$name] = array('state' => self::WAITING, 'at' => $now);
-            }
+    }
 
-            return $meta;
-        });
+    /**
+     * Queue a step again from the order page: its failed job if the queue still has it, a new
+     * job if not (removed from the Jobs screen, or the worker died before it could record).
+     *
+     * @return bool false when the order is no longer owed, the step is unknown or already queued
+     */
+    public static function retry(Order $order, string $name): bool
+    {
+        if (!isset(self::$steps[$name]) || !in_array($order->getStatus(), self::OWED, true) || !self::canRetry($order, $name)) {
+            return false;
+        }
+        $job = (int) (self::states($order)[$name]['job'] ?? 0);
+        if ($job > 0 && JobQueue::getInstance()->retry($job)) {
+            self::record($order->getId(), $name, array('state' => self::WAITING, 'job' => $job));
+
+            return true;
+        }
+        self::enqueue($order->getId(), $name);
+
+        return true;
+    }
+
+    /**
+     * Whether the order page should offer Try again: the step failed, or its job is gone or dead.
+     */
+    public static function canRetry(Order $order, string $name): bool
+    {
+        $state = self::states($order)[$name] ?? null;
+        if ($state === null || in_array($state['state'] ?? '', array(self::DONE, self::SKIPPED), true)) {
+            return false;
+        }
+        if (($state['state'] ?? '') === self::FAILED) {
+            return true;
+        }
+        $job = (int) ($state['job'] ?? 0);
+        $row = $job > 0 ? Db::selectOne('SELECT s_status FROM ' . JobQueue::getInstance()->table() . ' WHERE pk_i_id = ?', array($job)) : null;
+
+        return $row === null || $row['s_status'] === JobQueue::STATUS_ERROR;
+    }
+
+    /**
+     * @throws RuntimeException when the job cannot be queued
+     */
+    private static function enqueue(int $orderId, string $name): void
+    {
+        $job = osc_job_enqueue(self::JOB, array('order_id' => $orderId, 'step' => $name), array('unique_key' => 'order:' . $orderId . ':' . $name));
+        if ($job === 0) {
+            throw new RuntimeException('Could not queue fulfilment step ' . $name . ' for order #' . $orderId);
+        }
+        self::record($orderId, $name, array('state' => self::WAITING, 'job' => $job));
     }
 
     public static function registerJobs(): void
@@ -147,15 +191,20 @@ final class Fulfilment
         } catch (Throwable $e) {
             Db::unwind('fulfilment step ' . $name);
             $last = $job->attempts() + 1 >= JobQueue::MAX_ATTEMPTS;
-            self::record($orderId, $name, array('state' => $last ? self::FAILED : self::RETRY, 'job' => $job->id(), 'error' => get_class($e)));
-            if ($last) {
-                self::warnAdmin($orderId, $name);
+            try {
+                self::record($orderId, $name, array('state' => $last ? self::FAILED : self::RETRY, 'job' => $job->id(), 'error' => get_class($e)));
+                if ($last) {
+                    self::warnAdmin($orderId, $name);
+                }
+            } catch (Throwable $ignored) {
+                // The queue still records the failure below.
             }
 
-            throw $e;
+            // The class only: a step's message may name the buyer, and the queue keeps it.
+            throw new RuntimeException('Fulfilment step ' . $name . ' failed: ' . get_class($e) . ' (code ' . $e->getCode() . ')');
         }
 
-        self::record($orderId, $name, array('state' => self::DONE));
+        self::record($orderId, $name, array('state' => self::DONE, 'job' => $job->id()));
         AdminNotices::getInstance()->clear('order_fulfil:' . $orderId . ':' . $name);
     }
 

@@ -48,11 +48,14 @@ $order = static fn (string $gateway = 'offline'): Order => OrderStore::create($s
 $jobs  = static fn (int $orderId): array => array_column($admin->query("SELECT s_unique FROM {$p}t_job_queue WHERE s_type = '" . Fulfilment::JOB . "' AND s_payload LIKE '%\"order_id\":" . $orderId . ",%' ORDER BY pk_i_id")->fetch_all(MYSQLI_ASSOC), 's_unique');
 $row   = static fn (int $orderId, string $step): ?array => $admin->query("SELECT * FROM {$p}t_job_queue WHERE s_type = '" . Fulfilment::JOB . "' AND s_payload = '" . json_encode(['order_id' => $orderId, 'step' => $step]) . "'")->fetch_assoc();
 $state = static fn (int $orderId, string $step): array => Fulfilment::states(OrderStore::find($orderId))[$step] ?? [];
-$run   = static function (array $jobRow, int $attempts = 0): bool {
+$thrown = '';
+$run   = static function (array $jobRow, int $attempts = 0) use (&$thrown): bool {
     $jobRow['i_attempts'] = (string) $attempts;
     try {
         JobRegistry::handler(Fulfilment::JOB)(new Job($jobRow, json_decode((string) $jobRow['s_payload'], true)));
     } catch (Throwable $e) {
+        $thrown = $e->getMessage();
+
         return false;
     }
 
@@ -71,16 +74,17 @@ $fails = 0;
 Fulfilment::register('course', static function (Order $o) use (&$ran, &$fails): void {
     if ($fails > 0) {
         $fails--;
-        throw new RuntimeException('course server down');
+        throw new RuntimeException('could not enrol jane@example.test');
     }
     $ran[] = $o->getId();
-}, 'Course access');
+}, static fn (): string => 'Course access');
 Fulfilment::register('badge', static function (Order $o): void {
 });
 $paid = $order();
 check('it is paid', Billing::markPaid($paid));
 pin('one job per step, keyed on order and step', ['order:' . $paid->getId() . ':course', 'order:' . $paid->getId() . ':badge'], $jobs($paid->getId()));
-pin('both are recorded as waiting', [Fulfilment::WAITING, Fulfilment::WAITING], [$state($paid->getId(), 'course')['state'] ?? null, $state($paid->getId(), 'badge')['state'] ?? null]);
+pin('both are recorded as waiting, with their job', [Fulfilment::WAITING, (int) $row($paid->getId(), 'course')['pk_i_id']], [$state($paid->getId(), 'course')['state'] ?? null, $state($paid->getId(), 'course')['job'] ?? null]);
+pin('a label given as a callable is read when shown', ['Course access', 'badge'], [Fulfilment::label('course'), Fulfilment::label('badge')]);
 check('a replayed payment does not settle', !Billing::markPaid($paid));
 pin('and queues nothing more', 2, count($jobs($paid->getId())));
 
@@ -108,12 +112,28 @@ Billing::markPaid($flaky);
 $fails  = 1;
 $course = $row($flaky->getId(), 'course');
 check('the first try throws, so the queue retries it', !$run($course, 0));
+pin('what the queue keeps names the step and the error class, not the message', 'Fulfilment step course failed: RuntimeException (code 0)', $thrown);
 pin('it is recorded as trying again, with the job and the error class only', [Fulfilment::RETRY, (int) $course['pk_i_id'], 'RuntimeException'], [$state($flaky->getId(), 'course')['state'] ?? null, $state($flaky->getId(), 'course')['job'] ?? null, $state($flaky->getId(), 'course')['error'] ?? null]);
 check('the next try works', $run($course, 1));
 pin('it is done', Fulfilment::DONE, $state($flaky->getId(), 'course')['state'] ?? null);
 $fails = 1;
 check('the last try throws', !$run($course, JobQueue::MAX_ATTEMPTS - 1));
 pin('it is marked failed with its job, so the admin can try again', [Fulfilment::FAILED, (int) $course['pk_i_id']], [$state($flaky->getId(), 'course')['state'] ?? null, $state($flaky->getId(), 'course')['job'] ?? null]);
+
+harness_section('Try again from the order page');
+$queue = JobQueue::getInstance();
+pin('a step whose job still waits offers no Try again', [false, false], [Fulfilment::canRetry(OrderStore::find($flaky->getId()), 'badge'), Fulfilment::retry(OrderStore::find($flaky->getId()), 'badge')]);
+$admin->query("UPDATE {$p}t_job_queue SET s_status = 'error', i_attempts = " . JobQueue::MAX_ATTEMPTS . ' WHERE pk_i_id = ' . (int) $course['pk_i_id']);
+check('a failed step with a dead job can be tried again', Fulfilment::canRetry(OrderStore::find($flaky->getId()), 'course'));
+check('it is', Fulfilment::retry(OrderStore::find($flaky->getId()), 'course'));
+pin('the same job waits again, from the first try', ['pending', '0', Fulfilment::WAITING], [$row($flaky->getId(), 'course')['s_status'] ?? null, $row($flaky->getId(), 'course')['i_attempts'] ?? null, $state($flaky->getId(), 'course')['state'] ?? null]);
+check('and is not offered twice', !Fulfilment::retry(OrderStore::find($flaky->getId()), 'course'));
+$admin->query("DELETE FROM {$p}t_job_queue WHERE pk_i_id = " . (int) $course['pk_i_id']);
+check('a step whose job was removed can be tried again', Fulfilment::canRetry(OrderStore::find($flaky->getId()), 'course'));
+check('it is', Fulfilment::retry(OrderStore::find($flaky->getId()), 'course'));
+$fresh = $row($flaky->getId(), 'course');
+pin('with a new job, recorded on the order', [true, (int) ($fresh['pk_i_id'] ?? 0)], [$fresh !== null && (int) $fresh['pk_i_id'] !== (int) $course['pk_i_id'], $state($flaky->getId(), 'course')['job'] ?? null]);
+check('an unknown step is refused', !Fulfilment::retry(OrderStore::find($flaky->getId()), 'nope'));
 
 harness_section('a step that is not registered any more is retried');
 $lost = $order();
@@ -130,6 +150,7 @@ $before = count($ran);
 check('the job ends without error', $run($row($back->getId(), 'course')));
 pin('the step did not run', $before, count($ran));
 pin('it is recorded as skipped', Fulfilment::SKIPPED, $state($back->getId(), 'course')['state'] ?? null);
+check('and cannot be tried again', !Fulfilment::retry(OrderStore::find($back->getId()), 'course'));
 
 harness_section('cash on delivery queues when the cash is collected');
 $cod = $order(CashOnDeliveryGateway::ID);
