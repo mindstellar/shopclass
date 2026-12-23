@@ -760,6 +760,18 @@ final class ListingService
     }
 
     /**
+     * Whether this actor's edit is checked by the admin. A listing waiting for payment is not
+     * waiting for the admin, and a role that posts products edits them freely.
+     *
+     * @param array<string,mixed> $item the t_item row
+     */
+    public static function holdsEdit(array $item, Actor $actor, bool $import = false): bool
+    {
+        return osc_moderate_admin_edit() && (!$actor->isAdmin() || $import)
+            && !ListingStatus::isHeld($item) && !self::rolePost($actor);
+    }
+
+    /**
      * Hold an edit for the admin: hide the listing, and mark a live one as waiting. The admins are
      * mailed only when it waits for them, so not for a listing they blocked.
      *
@@ -776,9 +788,14 @@ final class ListingService
         }
         $why = ListingApproval::why($id);
         // Only a live listing's edit waits as an edit; one waiting as a new post keeps that reason.
-        if ($why === null && (int) ($before['b_enabled'] ?? 0) === 1) {
+        // One hidden with its category would go live with it, so its edit waits too.
+        $category = (int) ($before['fk_i_category_id'] ?? 0);
+        if ($why === null && ((int) ($before['b_enabled'] ?? 0) === 1 || ListingStore::hiddenByCategory($id, $category))) {
             $why = ListingApproval::EDIT;
             ListingApproval::await($id, $why);
+            if ($category === (int) $item['fk_i_category_id']) {
+                ListingStore::keepOffWithCategory($id);
+            }
         }
         if ($why !== null) {
             ReviewQueue::getInstance()->changed('listing.held');
@@ -1422,7 +1439,7 @@ final class ListingService
             ? \Item::getInstance()->extendRows(array(self::editedRow($old_item, $aUpdate, $dt_expiration)), null, self::textRows($aItem['idItem'], $texts))[0]
             : \Item::getInstance()->findByPrimaryKey($aItem['idItem']);
 
-        $held = !$unpaid && !self::rolePost($actor) && (!$actor->isAdmin() || $import) && osc_moderate_admin_edit();
+        $held = self::holdsEdit($old_item, $actor, $import);
         if ($held && $edited) {
             $edited = $this->holdEdit($old_item, $edited, !$actor->isAdmin());
         }

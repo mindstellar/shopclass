@@ -13,8 +13,8 @@
 $running     = \mindstellar\job\CleanupJobs::isRunning();
 $history     = View::getInstance()->_get('cleanup_history') ?: array();
 $sampleText  = osc_mode_text(
-    __('Deletes the sample listings the installer added, with their photos, fields and field groups. Categories stay.'),
-    __('Deletes the sample products the installer added, with their photos, fields and field groups. Categories stay.')
+    __('Deletes the sample listings the installer added, with their photos, fields and field groups. Your own listings lose what they hold in those fields. Categories stay.'),
+    __('Deletes the sample products the installer added, with their photos, fields and field groups. Your own products lose what they hold in those fields. Categories stay.')
 );
 
 osc_admin_page(array(

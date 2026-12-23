@@ -30,8 +30,8 @@ category, search, user): `billing` runs the test, `billing/` the whole folder.
 second run. A test whose checks hold in one mode only calls `scratchdb_pin_site_mode()`.
 
 `--both-modes`, on either runner, runs the tests as classifieds and then repeats in shop mode only
-those that asked for the site mode. A test that runs the site in its own PHP process without
-`lib/boot.php` calls `test_note_mode()`, so it is repeated too.
+those that asked for the site mode. A test that starts its own `php -S` calls `test_note_mode()`, so
+it is repeated too; `test_site_server()` and `test_builtin_get()` do that already.
 
 ## Two kinds of test
 

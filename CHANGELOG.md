@@ -34,7 +34,6 @@ Shopclass 7.3 is in development.
 - Settings labels are plainer: numbers have a label and a unit instead of a sentence around the box, and "Site is a" is now "Site type".
 - **Remove sample data** moved from the Listings page to Tools, Cleanup.
 - Block works on a listing that waits for approval: it moves to Blocked.
-- With edits held for approval, editing a blocked listing no longer emails the admin, and a photo added to a live listing puts it on Waiting.
 - Moderators no longer see System status or the Users total on the dashboard, because they cannot open those pages.
 - Updates: a site updates to 7.3 from 7.1.0 or newer. An older site is offered the newest 7.1 first.
 - New and updated sites default to Product unless you choose another listing type.
@@ -44,6 +43,9 @@ Shopclass 7.3 is in development.
 - `?lang=` (a language's URL prefix or its code) now sets the language on every public page, and a form post keeps the language of the page it was sent from.
 
 ### Fixed
+- With edits held for approval, editing a blocked listing no longer emails the admin, and a photo added to a live listing puts it on Waiting.
+- With edits held for approval, a photo added while the category is off no longer goes live unapproved when the category comes back.
+- A Block no longer gets lost when another admin approves the listing at the same moment.
 - A bad or used admin password-reset link now shows its error on the login page.
 - Storefront no longer duplicates Open Graph tags, Twitter cards or breadcrumb data.
 - Expired listings keep their breadcrumbs and show product offers as out of stock.

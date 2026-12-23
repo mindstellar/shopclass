@@ -26,6 +26,7 @@ if (api_admin_isolated(__FILE__)) {
 }
 
 use mindstellar\auth\Actor;
+use mindstellar\category\CategoryService;
 use mindstellar\form\FormSettings;
 use mindstellar\listing\form\ListingForm;
 use mindstellar\listing\ListingInput;
@@ -152,6 +153,20 @@ foreach (['a text edit' => $text, 'a new photo' => $photo] as $what => $change) 
     TestMailer::$sent = [];
     $change();
     pin("$what on a blocked listing: it stays blocked, no mail", ['0', null, 0], $state());
+}
+
+harness_section('a photo added while the category is off');
+$switch = static fn (bool $on) => CategoryService::make()->setEnabled($cat, $on, (array) $admin->query("SELECT * FROM {$p}t_category WHERE pk_i_id = $cat")->fetch_assoc());
+foreach (['live' => ['0', 'edit', 1], 'blocked' => ['0', null, 0]] as $was => $expected) {
+    ListingModeration::make()->apply('enable', $id, $bossId, '');
+    if ($was === 'blocked') {
+        ListingModeration::make()->apply('disable', $id, $bossId, '');
+    }
+    $switch(false);
+    TestMailer::$sent = [];
+    $photo();
+    $switch(true);
+    pin("the category comes back: the $was listing stays off", $expected, $state());
 }
 
 exit(harness_result());

@@ -404,9 +404,8 @@ final class PhotoService
                 if ($this->storedIds === array()) {
                     return array();
                 }
-                // A listing waiting for payment is not waiting for the admin, as in ListingService::update().
                 $item = \Item::getInstance()->findByPrimaryKey($itemId);
-                if ($item && !ListingStatus::isHeld($item) && !$actor->isAdmin() && osc_moderate_admin_edit()) {
+                if ($item && ListingService::holdsEdit($item, $actor)) {
                     $item = (new ListingService())->holdEdit($item, $item);
                 }
                 osc_run_hook('edited_item', $item);

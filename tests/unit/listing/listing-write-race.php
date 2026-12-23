@@ -124,6 +124,12 @@ $id = $listing(1);
 [$waiting, $out] = $raceOne($touch($id), 'photo', $id);
 pin('a photo add waited, then succeeded', [1, 'ok', '1'], [$waiting, $out, (string) $value("SELECT COUNT(*) FROM {$p}t_resource WHERE s_owner_type = 'item' AND i_owner_id = $id")]);
 
+harness_section('a block beside an approval of the same listing');
+$id = $listing(1);
+$admin->query("UPDATE {$p}t_item SET b_enabled = 0 WHERE pk_i_id = $id");
+[$waiting, $out] = $raceOne("UPDATE {$p}t_item SET b_enabled = 1 WHERE pk_i_id = $id", 'block', $id);
+pin('the block waits for the approval, then blocks the listing', [1, 'ok', '0'], [$waiting, $out, (string) $value("SELECT b_enabled FROM {$p}t_item WHERE pk_i_id = $id")]);
+
 harness_section('publish waits for the unpaid-listing jobs');
 // A moderated site makes publish read the seller's counts to pick the new status.
 osc_set_preference('moderate_items', '5', 'osclass', 'STRING');

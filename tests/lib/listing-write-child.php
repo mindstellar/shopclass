@@ -13,7 +13,7 @@
  * "threw <class>: <message>".
  *
  * Usage:  php tests/lib/listing-write-child.php <database> <mode> <listing id> <user id> <uploads dir>
- * Modes: delete, edit, activate, enable, spam, premium, photo, post, publish
+ * Modes: delete, edit, activate, enable, spam, premium, photo, post, publish, block
  */
 
 [, $database, $mode, $itemId, $userId, $uploads] = $argv;
@@ -34,6 +34,7 @@ use mindstellar\database\Db;
 use mindstellar\listing\ListingInput;
 use mindstellar\listing\ListingService;
 use mindstellar\listing\PhotoService;
+use mindstellar\moderation\ListingModeration;
 
 $itemId  = (int) $itemId;
 $userId  = (int) $userId;
@@ -70,6 +71,9 @@ try {
             break;
         case 'enable':
             $done = Db::transaction(static fn () => $service->enable($itemId));
+            break;
+        case 'block':
+            $done = ListingModeration::make()->apply('disable', $itemId, 1, '');
             break;
         case 'spam':
             $done = Db::transaction(static fn () => $service->spam($itemId, true));

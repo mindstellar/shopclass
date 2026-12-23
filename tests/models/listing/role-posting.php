@@ -34,11 +34,14 @@ use mindstellar\boot\CoreServices;
 use mindstellar\container\Container;
 use mindstellar\exception\ForbiddenException;
 use mindstellar\exception\RefusedException;
+use mindstellar\form\FormSettings;
 use mindstellar\listing\event\ListingEnabling;
+use mindstellar\listing\form\ListingForm;
 use mindstellar\listing\ListingInput;
 use mindstellar\listing\ListingPolicy;
 use mindstellar\listing\ListingService;
 use mindstellar\listing\ListingStore;
+use mindstellar\listing\PhotoService;
 use mindstellar\listing\VariantStore;
 use mindstellar\moderation\ListingApproval;
 use mindstellar\moderation\ListingModeration;
@@ -204,6 +207,19 @@ $accounts->disable($teacher, $boss);
 $service->disable($approved);
 $accounts->enable($teacher, $boss);
 pin('a plugin can keep an already blocked product hidden', '0', $row($approved)['b_enabled']);
+
+harness_section('a role owner changes a live product while edits are held');
+$service->enable($approved);
+foreach (['numImages@items' => '9', 'maxSizeKb' => '2048', 'allowedExt' => 'png', 'dimThumbnail' => '240x200', 'dimPreview' => '480x340', 'dimNormal' => '640x480'] as $name => $value) {
+    osc_set_preference($name, $value);
+}
+ListingForm::declare();
+(new FormSettings())->saveRules('listing', 'photos', ['mode' => 'optional']);
+osc_reset_preferences();
+$file = UPLOADS_PATH . 'temp/' . bin2hex(random_bytes(6)) . '.png';
+imagepng(imagecreatetruecolor(40, 30), $file);
+$added = (new PhotoService())->add($approved, ['name' => ['a.png'], 'type' => ['image/png'], 'tmp_name' => [$file], 'error' => [UPLOAD_ERR_OK], 'size' => [filesize($file)]], $as($teacher));
+pin('a new photo leaves it live, as a text edit does', [1, '1'], [count($added), $row($approved)['b_enabled']]);
 
 harness_section('a plugin can keep its product off until approval');
 $enabled = [];

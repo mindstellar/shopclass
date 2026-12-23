@@ -6135,13 +6135,15 @@ msgstr ""
 #: oc-admin/themes/modern/tools/cleanup.php
 msgid ""
 "Deletes the sample listings the installer added, with their photos, fields "
-"and field groups. Categories stay."
+"and field groups. Your own listings lose what they hold in those fields. "
+"Categories stay."
 msgstr ""
 
 #: oc-admin/themes/modern/tools/cleanup.php
 msgid ""
 "Deletes the sample products the installer added, with their photos, fields "
-"and field groups. Categories stay."
+"and field groups. Your own products lose what they hold in those fields. "
+"Categories stay."
 msgstr ""
 
 #: oc-admin/themes/modern/categories/index.php

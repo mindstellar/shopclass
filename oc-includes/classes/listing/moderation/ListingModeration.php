@@ -79,13 +79,14 @@ final class ListingModeration
         if (!isset(self::ACTIONS[$action])) {
             throw new \LogicException('Unknown listing action ' . $action . '.');
         }
-        $row = ListingStore::find($id, ['pk_i_id', 'b_active', 'b_enabled', 'b_spam', 'b_premium', 'dt_first_pub_date']);
-        if ($row === null) {
-            throw new NotFoundException(_m('No such listing.'));
-        }
-        $row     = Db::stringifyRow($row);
         $at      = date('Y-m-d H:i:s', $this->clock->now());
-        $changed = (bool) DeferredMail::transaction(static function () use ($action, $id, $row, $at): bool {
+        $changed = (bool) DeferredMail::transaction(static function () use ($action, $id, $at): bool {
+            // Locked, so an admin who blocks while another approves acts on what the other left.
+            $row = ListingStore::find($id, ['pk_i_id', 'b_active', 'b_enabled', 'b_spam', 'b_premium', 'dt_first_pub_date'], true);
+            if ($row === null) {
+                throw new NotFoundException(_m('No such listing.'));
+            }
+            $row    = Db::stringifyRow($row);
             $why    = in_array($action, ['activate', 'enable'], true) ? ListingApproval::why($id) : null;
             $result = self::change($action, $id, $row, new ListingService(), $at);
             if ($result === false) {
@@ -123,7 +124,7 @@ final class ListingModeration
      */
     public function applyFlags(int $id, array $flags, int $adminId, string $note): array
     {
-        $row = ListingStore::find($id, ['pk_i_id', 'b_active', 'b_enabled', 'b_spam', 'b_premium', 'dt_first_pub_date']);
+        $row = ListingStore::find($id, ['pk_i_id', 'b_active', 'b_enabled', 'b_spam', 'b_premium', 'dt_first_pub_date'], true);
         if ($row === null) {
             throw new NotFoundException(_m('No such listing.'));
         }

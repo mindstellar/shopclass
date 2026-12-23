@@ -358,6 +358,24 @@ final class ListingStore extends Model
         );
     }
 
+    /** Whether the listing is off only because this category is, so it goes live again with it. */
+    public static function hiddenByCategory(int $itemId, int $categoryId): bool
+    {
+        return (int) Db::scalar('SELECT COUNT(*) FROM ' . DB_TABLE_PREFIX . 't_category WHERE pk_i_id = ? AND b_enabled = 0', array($categoryId)) === 1
+            && (new KeyValue())->get(self::KEPT_OFF, (string) $itemId) === null;
+    }
+
+    /** Leave this listing off when its switched-off category comes back; nothing when the category is on. */
+    public static function keepOffWithCategory(int $itemId): void
+    {
+        Db::execute(
+            'INSERT IGNORE INTO ' . DB_TABLE_PREFIX . KeyValue::TABLE . ' (s_group, s_key, s_value, dt_created)'
+            . ' SELECT ?, CAST(i.pk_i_id AS CHAR), NULL, ? FROM ' . self::tableName() . ' i'
+            . ' JOIN ' . DB_TABLE_PREFIX . 't_category c ON c.pk_i_id = i.fk_i_category_id WHERE c.b_enabled = 0 AND i.pk_i_id = ?',
+            array(self::KEPT_OFF, gmdate('Y-m-d H:i:s'), $itemId)
+        );
+    }
+
     /**
      * @deprecated 7.2 Use ListingService::enableInCategories().
      * @param int[] $categoryIds

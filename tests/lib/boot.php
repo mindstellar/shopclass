@@ -62,7 +62,7 @@ require_once dirname(__DIR__, 2) . '/oc-includes/osclass/default-constants.php';
 require_once dirname(__DIR__, 2) . '/oc-includes/vendor/autoload.php';
 
 /**
- * The settings from the database, read on first use as Preference is, that note a read of the site mode.
+ * The settings from the database, loaded on first use. A read of the site mode is noted.
  */
 final class NotedPreference extends Preference
 {
@@ -116,6 +116,20 @@ final class NotedPreference extends Preference
     {
         $this->load();
         parent::set($key, $value, $section);
+    }
+
+    public function claim($key, $value, $section = 'osclass')
+    {
+        $this->load();
+
+        return parent::claim($key, $value, $section);
+    }
+
+    public function delete($where)
+    {
+        $this->load();
+
+        return parent::delete($where);
     }
 }
 
