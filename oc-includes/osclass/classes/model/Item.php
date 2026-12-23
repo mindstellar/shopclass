@@ -1336,7 +1336,7 @@ class Item extends DAO
             \mindstellar\admin\review\ReviewQueue::getInstance()->changed($kind);
         }
         if (!empty($item['pk_i_id'])) {
-            osc_run_hook('after_delete_item', $id, $item);
+            osc_run_hook('after_delete_item', (int) $id, $item);
         }
 
         return $deleted;

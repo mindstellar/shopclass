@@ -604,7 +604,7 @@ Core fires 705 names. Generated from the source; do not edit by hand.
 |---|---|---|---|
 | `actions_manage_items` | filter | `$options, $aRow` | `oc-includes/osclass/classes/datatables/ItemsDataTable.php` |
 | `activate_item` | action | `$id` | `oc-includes/classes/listing/ListingService.php` |
-| `after_delete_item` | action | `$id, $item` | `oc-includes/osclass/classes/model/Item.php` |
+| `after_delete_item` | action | `value, $item` | `oc-includes/osclass/classes/model/Item.php` |
 | `before_delete_item` | action | `$itemId` | `oc-includes/classes/listing/ListingService.php` |
 | `before_item_edit` | action | `$item` | `oc-includes/osclass/classes/controller/CWebItem.php` |
 | `cart_item_add_after` | event | `CartItemAdded` | `oc-includes/classes/billing/event/CartItemAdded.php` |

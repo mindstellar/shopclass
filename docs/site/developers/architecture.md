@@ -270,6 +270,10 @@ try {
 Hooks fire from services, so a listing posted on the web and one posted through the API
 fire the same hooks in the same order. Tests pin that order.
 
+`delete_item` and `after_delete_item` fire from `Item::deleteByPrimaryKey()`, so they also fire for each
+listing deleted with its user, category or city. Don't fire them again after calling it. Deleting a user
+or a category fires no `before_delete_item`.
+
 | Write | Service | Hooks, in order |
 |---|---|---|
 | Post a listing | `ListingService::create()` | `item_add_prepare_data`, `pre_item_add`, `pre_item_add_error`, `uploaded_file` per photo, the new-listing e-mail hooks, `item_increase_stat`, `posted_item` |

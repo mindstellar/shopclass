@@ -798,7 +798,7 @@ final class CoreEmails
      *
      * @return void
      */
-    public static function newEmail($new_email, $validation_url, $user = array())
+    public static function newEmail($new_email, $validation_url, $user = [])
     {
         $name    = (string) ($user['s_name'] ?? '');
         $content = self::template('email_new_email');

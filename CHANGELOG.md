@@ -50,8 +50,8 @@ Shopclass 7.3 is in development.
 ### Fixed
 - Deleting a user or a category now sends `listing.deleted` and fires `after_delete_item` for each of its listings.
 - A premium listing renewed while the hourly clean-up runs keeps its premium.
-- The username check on the sign-up form no longer shows whether an email address has an account.
-- The email that confirms a new address has the user's name when the change comes from the API. `hook_email_new_email` gets the user row as a third argument.
+- The username check on the sign-up form shows a name as taken while a sign-up from an app holds it.
+- The email that confirms a new address has the user's name when the change comes from the API.
 - With edits held for approval, a photo added to a live listing puts it on Waiting.
 - A listing moved out of a switched-off category goes live again.
 - A listing blocked while its category is off stays blocked when the category comes back.
@@ -69,6 +69,7 @@ Shopclass 7.3 is in development.
 - Pages start faster by reusing settings and categories and skipping repeated hook checks.
 
 ### For developers
+- `Item::deleteByPrimaryKey()` fires `after_delete_item` itself; a plugin that calls it should not fire the hook again. `hook_email_new_email` gets the user row as a third argument.
 - Themes print photos with `osc_resource_image()` and `osc_resource_image_data()`, and suggest sizes with `osc_add_theme_support('image-sizes', ...)`. See [Listing photos](https://mindstellar.com/docs/developers/listing-photos/).
 - REST API: each photo has a `sizes` list.
 - `osc_head()` prints the hreflang links. A theme that prints its own turns this off with `osc_add_theme_support('head', ['hreflang' => false])`.
