@@ -341,15 +341,18 @@ final class ListingStore extends Model
     }
 
     /**
-     * @param int[] $ids
+     * End a premium upgrade whose date passed by $now. A listing renewed meanwhile keeps it.
      *
+     * @return bool whether it was ended
      * @throws \mindstellar\database\DbException
      */
-    public static function clearPremium(array $ids): void
+    public static function endPremium(int $id, string $now): bool
     {
-        self::table()
-            ->whereIn('pk_i_id', $ids)
-            ->update(array('b_premium' => 0, 'dt_premium_expiration' => null));
+        return self::table()
+            ->where('pk_i_id', $id)
+            ->where('b_premium', 1)
+            ->where('dt_premium_expiration', '<=', $now)
+            ->update(array('b_premium' => 0, 'dt_premium_expiration' => null)) > 0;
     }
 
     /**

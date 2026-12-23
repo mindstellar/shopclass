@@ -229,7 +229,7 @@ final class ListingService
 
     /**
      * Delete a listing whose secret matches. Fires `before_delete_item`, then on success
-     * `after_delete_item`.
+     * `delete_item` and `after_delete_item`.
      *
      * @return int|false rows deleted, or false
      *
@@ -257,15 +257,8 @@ final class ListingService
                         $actor->logRole(),
                         $actor->logId()
                     );
-                $result = $this->items->deleteByPrimaryKey($itemId, $actor);
-                if ($result !== false) {
-                    foreach (array('listing.held', 'listing.flagged', 'listing.reported') as $kind) {
-                        ReviewQueue::getInstance()->changed($kind);
-                    }
-                    osc_run_hook('after_delete_item', $itemId, $item);
-                }
 
-                return $result;
+                return $this->items->deleteByPrimaryKey($itemId, $actor);
             }
 
             return false;

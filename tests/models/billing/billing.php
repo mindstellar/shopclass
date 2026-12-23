@@ -912,6 +912,21 @@ pin('the swept row has its date cleared', null, $admin->query(
 
 pin('a second sweep finds nothing', 0, Premium::expire());
 
+$endsFirst = seed_item($admin, $categoryId, $userId, 'Ends first');
+$renewed   = seed_item($admin, $categoryId, $userId, 'Renewed during the sweep');
+$setPremium($endsFirst, date('Y-m-d H:i:s', time() - 3600));
+$setPremium($renewed, date('Y-m-d H:i:s', time() - 3600));
+$ended = array();
+$renew = static function ($id) use (&$ended, $setPremium, $renewed): void {
+    $ended[] = (int) $id;
+    $setPremium($renewed, date('Y-m-d H:i:s', time() + 86400));
+};
+osc_add_hook('item_premium_off', $renew);
+pin('a listing renewed after the sweep read it is not ended', 1, Premium::expire());
+osc_remove_hook('item_premium_off', $renew);
+pin('it stays premium and no plugin hears that it ended', array('1', array($endsFirst)), array($isPremium($renewed), $ended));
+$admin->query('DELETE FROM ' . DB_TABLE_PREFIX . "t_item WHERE pk_i_id IN ($endsFirst, $renewed)");
+
 /* ----------------------------------------------------------------------------
  * listing.premium: the enabled/credits split. Registered only when
  * billing_premium_enabled is on, the same rule every other purchasable feature

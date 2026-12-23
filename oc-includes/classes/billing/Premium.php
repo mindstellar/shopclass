@@ -68,32 +68,25 @@ final class Premium
      */
     public static function expire(): int
     {
-        $rows = ListingStore::endedPremium(date('Y-m-d H:i:s'));
-        if ($rows === array()) {
-            return 0;
-        }
-
-        $ids = array_map(static function ($row) {
-            return (int) $row['pk_i_id'];
-        }, $rows);
-
-        ListingStore::clearPremium($ids);
-
-        // The same notification an admin unmarking a listing sends, so a plugin
-        // reacting to premium ending need not know whether a person or the clock
-        // ended it.
-        foreach ($ids as $id) {
+        $now   = date('Y-m-d H:i:s');
+        $ended = 0;
+        foreach (ListingStore::endedPremium($now) as $row) {
+            $id = (int) $row['pk_i_id'];
+            if (!ListingStore::endPremium($id, $now)) {
+                continue;
+            }
+            $ended++;
+            // An expired listing was counted only because it was premium.
+            if (osc_item_is_counted($row) && !osc_item_is_counted(array('b_premium' => 0) + $row)) {
+                \ItemActions::decreaseStatsFor($id);
+            }
+            // The same notification an admin unmarking a listing sends, so a plugin
+            // reacting to premium ending need not know whether a person or the clock
+            // ended it.
             osc_run_hook('item_premium_off', $id);
         }
 
-        // An expired listing was counted only because it was premium.
-        foreach ($rows as $row) {
-            if (osc_item_is_counted($row) && !osc_item_is_counted(array('b_premium' => 0) + $row)) {
-                \ItemActions::decreaseStatsFor((int) $row['pk_i_id']);
-            }
-        }
-
-        return count($ids);
+        return $ended;
     }
 }
 

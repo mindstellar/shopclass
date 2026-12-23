@@ -1254,7 +1254,8 @@ class Item extends DAO
     }
 
     /**
-     * Delete by primary key, delete dependencies too
+     * Delete by primary key, delete dependencies too. Fires `delete_item`, then `after_delete_item`,
+     * so every way a listing goes (with its seller, category or city) tells the same listeners.
      *
      * @param int                          $id    Item id
      * @param \mindstellar\auth\Actor|null $actor who deletes, for the log; the session when null
@@ -1331,16 +1332,19 @@ class Item extends DAO
         }
 
         Plugins::runHook('delete_item', $id);
+        foreach (array('listing.held', 'listing.flagged', 'listing.reported') as $kind) {
+            \mindstellar\admin\review\ReviewQueue::getInstance()->changed($kind);
+        }
+        if (!empty($item['pk_i_id'])) {
+            osc_run_hook('after_delete_item', $id, $item);
+        }
 
         return $deleted;
     }
 
     /**
-     * Delete each of the given items by primary key, firing the standard
-     * item-lifecycle hooks (before_delete_item / after_delete_item) around
-     * every deletion. Cascade deletes triggered by removing a location then
-     * emit the same signals a direct item delete does, so listeners that keep
-     * external indexes or caches in sync do not need to special-case them.
+     * Delete each of the given items by primary key, firing before_delete_item
+     * before every deletion; deleteByPrimaryKey() fires the hooks after it.
      *
      * @param array<int,array{fk_i_item_id:int|string}> $items rows containing an fk_i_item_id column
      *
@@ -1351,12 +1355,10 @@ class Item extends DAO
         $arows = 0;
         foreach ($items as $i) {
             $itemId = $i['fk_i_item_id'];
-            $item   = $this->findByPrimaryKey($itemId);
             osc_run_hook('before_delete_item', $itemId);
             $deleted = $this->deleteByPrimaryKey($itemId);
             if ($deleted !== false) {
                 $arows += $deleted;
-                osc_run_hook('after_delete_item', $itemId, $item);
             }
         }
 

@@ -997,6 +997,32 @@ pin('its resource rows are gone', 0, $countPhotos($directDoom));
 // Zero rows matched is not a failure, so it does not roll the transaction back.
 pin('deleting an unknown id returns int 0 (the null-guard sees array(), not null)', 0, $model->deleteByPrimaryKey(999999));
 
+harness_section('after_delete_item fires once for every way a listing goes');
+
+$resetDao();
+$flush();
+$gone    = array();
+$onGone  = static function ($id, $item) use (&$gone): void {
+    $gone[] = array((int) $id, (int) ($item['pk_i_id'] ?? 0));
+};
+osc_add_hook('after_delete_item', $onGone);
+$goneIn = static function (callable $delete) use (&$gone): array {
+    $gone = array();
+    $delete();
+
+    return $gone;
+};
+$directItem = seed_item($admin, $cat, $user, 'Gone directly');
+pin('a direct delete', array(array($directItem, $directItem)), $goneIn(static fn () => $model->deleteByPrimaryKey($directItem)));
+pin('an unknown id fires nothing', array(), $goneIn(static fn () => $model->deleteByPrimaryKey(999999)));
+$leaver     = seed_user($admin, 'leaver', 'leaver@example.test');
+$leaverItem = seed_item($admin, $cat, $leaver, 'Gone with its seller');
+pin('its seller is deleted', array(array($leaverItem, $leaverItem)), $goneIn(static fn () => User::getInstance()->deleteUser($leaver)));
+$doomedCat  = seed_category($admin);
+$doomedItem = seed_item($admin, $doomedCat, $user, 'Gone with its category');
+pin('its category is deleted', array(array($doomedItem, $doomedItem)), $goneIn(static fn () => Category::getInstance()->deleteByPrimaryKey($doomedCat)));
+osc_remove_hook('after_delete_item', $onGone);
+
 harness_section('Item::deleteByCity / deleteByRegion / deleteByCountry / deleteByCityArea — empty scopes');
 
 $resetDao();
