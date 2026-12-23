@@ -496,7 +496,7 @@ if ($chrome === '') {
     // The same rows the server matrix above decides, read back from the browser: what the
     // script shows has to be what the save keeps.
     $valued = drive_page($chrome, $byValueHtml, 'depends-value-driver.js');
-    check('the depends-value browser run produced a reading', is_array($valued) && count($valued) === 10, var_export($valued, true));
+    check('the depends-value browser run produced a reading', is_array($valued) && count($valued) === 11, var_export($valued, true));
     $shown = static fn (int $i) => $valued[$i]['shown'] ?? null;
     $flag  = static fn (int $i, string $key) => $valued[$i][$key] ?? null;
     $full  = array('s_font', 's_offset', 's_wm_any', 's_wm_text', 'wm_pos');
@@ -516,6 +516,9 @@ if ($chrome === '') {
     pin('a "0" value shows its row, although "0" is off under the on/off rule', array('s_wm_any', 's_wm_image', 's_zero'), $shown(8));
     pin('a select master still counts as a master: one sweep', 1, $valued[9]['afterMaster'] ?? null);
     pin('and a box nothing follows still runs none', 0, $valued[9]['afterDependent'] ?? null);
+    pin('a link to a hidden field goes to the select that shows it', 'field-wm_type', $valued[10]['off'] ?? null);
+    pin('and to the checkbox when the select is hidden too', 'field-b_wm', $valued[10]['chained'] ?? null);
+    pin('a link to a field on the screen is left to the browser', '', $valued[10]['on'] ?? null);
 }
 
 harness_section('the surface the render path added');

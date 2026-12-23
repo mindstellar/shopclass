@@ -81,5 +81,20 @@ document.addEventListener('DOMContentLoaded', function () {
     window.oscSyncDepends = real;
     out.push({ afterDependent: afterDependent, afterMaster: afterMaster });
 
+    function follow(name) {
+        history.replaceState(null, '', '#' + document.querySelector('[name="' + name + '"]').id);
+        document.activeElement.blur();
+        window.dispatchEvent(new Event('hashchange'));
+
+        return document.activeElement.id;
+    }
+    pick(select, 'none');
+    var off = follow('s_wm_text');
+    tick(false);
+    var chained = follow('s_wm_text');
+    tick(true);
+    pick(select, 'text');
+    out.push({ off: off, chained: chained, on: follow('s_wm_text') });
+
     document.getElementById('osc-out').textContent = btoa(JSON.stringify(out));
 });

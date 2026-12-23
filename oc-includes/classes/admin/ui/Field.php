@@ -1485,6 +1485,31 @@ class Field
     }
 
     /**
+     * The id a link to this field points at: its control, the first choice of a radio list, or the
+     * open language's box. A field with no control of its own names one on the page as `link_id`.
+     *
+     * @param array<string,mixed> $spec
+     *
+     * @return string '' when the page has nothing to point at
+     */
+    public static function linkId(array $spec): string
+    {
+        if (isset($spec['link_id'])) {
+            return (string)$spec['link_id'];
+        }
+        $type = (string)($spec['type'] ?? 'text');
+        if ($type === 'hidden' || ($type === 'custom' && empty($spec['id']))) {
+            return '';
+        }
+        if ($type === 'radio') {
+            return (string)(self::radioOptions(self::idFor($spec), '', $spec)[0]['id'] ?? '');
+        }
+        $locales = self::localesFor($spec);
+
+        return $locales === array() ? self::idFor($spec) : self::idFor(array('name' => self::translatedName($spec, self::openLocale($locales))));
+    }
+
+    /**
      * Extra attributes as an escaped string. A value of true renders the attribute alone
      * (`readonly`), false and null drop it.
      *

@@ -92,6 +92,7 @@ final class ItemSettingsScreen extends SettingsScreen
             })
                 ->set('row', false)
             ->checkbox('notify_item_approved', osc_mode_text(__('Email the owner when a listing is approved'), __('Email the owner when a product is approved')))
+                ->set('link_id', 'field-moderate_admin_post')
                 ->set('row', false)
                 ->default(true)
             ->custom('approved_mail_close', static function () {
@@ -266,12 +267,14 @@ final class ItemSettingsScreen extends SettingsScreen
                 osc_mode_text(__('0 means every listing needs confirmation.'), __('0 means every product needs confirmation.'))
             )
                 ->set('row', false)
+                ->set('link_id', 'field-moderate_items')
                 ->prefix($trusted)
                 ->clampMin(0)
                 // Not stored: it is the value the switch above stores.
                 ->persist(false)
                 ->default($moderated === self::MODERATION_OFF ? 0 : $moderated)
             ->checkbox('logged_user_item_validation', __('Signed-in posters skip the email confirmation'))
+                ->set('link_id', 'field-moderate_items')
                 ->set('row', false)
             ->custom('moderated_close', static function () {
                 echo '</div>';

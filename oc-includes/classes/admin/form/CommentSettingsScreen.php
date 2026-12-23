@@ -93,6 +93,7 @@ final class CommentSettingsScreen extends SettingsScreen
                 __('0 means an administrator approves every comment.')
             )
                 ->set('row', false)
+                ->set('link_id', 'field-moderate_comments')
                 ->prefix(__('Approved comments before an author is trusted'))
                 ->required()
                 // On screen only while moderation is on. The browser refuses to submit a

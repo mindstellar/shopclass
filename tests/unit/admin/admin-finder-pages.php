@@ -68,7 +68,7 @@ check('gets Users pages', in_array('Manage users', $pages($rows), true));
 check('gets Settings screens', in_array('Mail server', $pages($rows), true));
 check('gets settings sections and fields', array_filter($rows, static fn (array $r): bool => $r[0] === AdminFinder::TYPE_FIELD) !== array());
 $search = \mindstellar\admin\SettingsSearch::build();
-pin('the settings rows end the list, as the settings search gives them', $search, array_map(
+pin('the settings rows end the list, as the settings search gives them', array_map(static fn (array $r): array => array_slice($r, 0, 5), $search), array_map(
     static fn (array $r): array => array_slice($r, 0, 5),
     array_slice($rows, count($rows) - count($search))
 ));

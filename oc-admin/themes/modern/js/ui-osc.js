@@ -995,7 +995,27 @@ document.addEventListener('input', function (e) {
     if (bar) { oscDirtySync(bar); }
 });
 
+// A link to a field whose row is hidden goes to the control that shows it.
+function oscDependsHash() {
+    var target = location.hash.length > 1 ? document.getElementById(location.hash.slice(1)) : null;
+    var row = target && target.closest('[data-osc-depends]');
+    var master = null;
+    for (var i = 0; row && row.hidden && i < 10; i++) {
+        var scope = row.closest('form') || document;
+        var name = '[name="' + row.getAttribute('data-osc-depends').replace(/"/g, '\\"') + '"]';
+        master = scope.querySelector(name + ':checked') || scope.querySelector(name + ':not([type="hidden"])');
+        row = master && master.closest('[data-osc-depends]');
+    }
+    if (master) {
+        master.focus();
+        master.scrollIntoView({ block: 'center' });
+    }
+}
+
 document.addEventListener('DOMContentLoaded', function () { oscSyncDepends(document); });
+// The browser drops the focus when it goes to the link's target, just before load.
+window.addEventListener('load', oscDependsHash);
+window.addEventListener('hashchange', oscDependsHash);
 // Delegated and re-run whole: one change can flip a chain of rows, not only the row
 // whose master was touched.
 document.addEventListener('change', function (e) {

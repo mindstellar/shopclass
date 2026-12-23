@@ -113,14 +113,15 @@ final class SettingsSearch
     private const OTHER_SCREENS = array('users_ban' => true, 'items_messages' => false);
 
     /**
-     * Sections of hand-written core screens, which no declared form lists: entry id => titles.
-     * Each links to the heading of the same name (see Form::anchor()).
+     * Sections of hand-written core screens, which no declared form lists: entry id => titles, or
+     * title => id for a section that has its own id. The rest link to the heading of the same name
+     * (see Form::anchor()).
      */
     private const SECTIONS = array(
-        'settings_api'           => array('Keys', 'New key', 'Webhooks', 'New webhook endpoint'),
-        'settings_sitemap'       => array('Sitemap settings', 'Custom sitemap URLs'),
-        'settings_keyword_block' => array('Keyword blocklist', 'Import keyword list', 'Blocked keywords'),
-        'settings_permalinks'    => array('Server rules (nginx)', 'Server rules (.htaccess)'),
+        'settings_api'           => array('Keys' => 'api-keys', 'New key' => 'api-key-new', 'Webhooks' => 'api-webhooks', 'New webhook endpoint' => 'api-webhook-new'),
+        'settings_sitemap'       => array('Sitemap settings' => 'sitemap-general-settings', 'Custom sitemap URLs' => 'sitemap-custom-urls'),
+        'settings_keyword_block' => array('Keyword blocklist' => 'keyword-block-settings', 'Import keyword list' => 'keyword-block-import', 'Blocked keywords'),
+        'settings_permalinks'    => array('Server rules (nginx)', 'Server rules (.htaccess)'), // The screen shows one of them.
         'settings_storage'       => array('Connection test', 'Storage queue', 'Migration'),
     );
 
@@ -145,16 +146,17 @@ final class SettingsSearch
             osc_current_admin_locale(),
             json_encode(osc_active_plugins()),
             osc_billing_enabled() ? 'b' : '',
+            osc_rewrite_enabled() ? 'r' : '',
             osc_site_mode(),
             implode(',', $pages),
         ))), 0, 12);
     }
 
     /**
-     * The whole list, one row per entry: [type, label, path, url, text]. The text is what
-     * a search may match besides the label: help, search words.
+     * The whole list, one row per entry: [type, label, path, url, text], and the name on a field's
+     * row. The text is what a search may match besides the label: help, search words.
      *
-     * @return array<int,array{0:int,1:string,2:string,3:string,4:string}>
+     * @return array<int,array{0:int,1:string,2:string,3:string,4:string,5?:string}>
      */
     public static function build(): array
     {
@@ -198,9 +200,13 @@ final class SettingsSearch
             if (!isset($entries[$entryId])) {
                 continue;
             }
-            foreach ($titles as $title) {
-                $title  = __($title);
-                $rows[] = array(self::TYPE_SECTION, $title, $entries[$entryId]['path'], $entries[$entryId]['url'] . '#' . Form::anchor($title), '');
+            foreach ($titles as $key => $value) {
+                if ($entryId === 'settings_permalinks' && (!osc_rewrite_enabled() || str_contains($value, 'nginx') !== osc_server_is_nginx())) {
+                    continue;
+                }
+                $title  = __(is_string($key) ? $key : $value);
+                $id     = is_string($key) ? $value : Form::anchor($title);
+                $rows[] = array(self::TYPE_SECTION, $title, $entries[$entryId]['path'], $entries[$entryId]['url'] . '#' . $id, '');
             }
         }
         if (isset($entries['billing_settings'])) {
@@ -212,7 +218,9 @@ final class SettingsSearch
         foreach (osc_settings_pages() as $id => $page) {
             if (isset(self::CORE_PAGES[$id])) {
                 [$entryId, $query, $tab] = self::CORE_PAGES[$id];
-                if (!isset($entries[$entryId])) {
+                if (!isset($entries[$entryId])
+                    || ($entryId === 'billing_settings' && osc_is_shop_mode() && in_array(substr($query, 5), BillingSettingsScreen::CREDIT_TABS, true))
+                ) {
                     continue;
                 }
                 $path = $entries[$entryId]['path'];
@@ -244,15 +252,20 @@ final class SettingsSearch
                 }
                 foreach ($group['fields'] as $field) {
                     $label = (string)($field['label'] ?? $field['row_label'] ?? '');
-                    if ($label === '') {
+                    if ($label === '' || ($field['type'] ?? '') === 'hidden') {
                         continue;
+                    }
+                    $id = Field::linkId(array('locales' => osc_settings_field_locales($field)) + $field);
+                    if ($id === '' && $group['title'] !== '') {
+                        $id = Form::anchor($group['title']);
                     }
                     $rows[] = array(
                         self::TYPE_FIELD,
                         $label,
                         $where,
-                        $url . '#' . Field::idFor($field),
+                        $url . ($id === '' ? '' : '#' . $id),
                         self::shorten((string)($field['help'] ?? '')),
+                        $field['name'],
                     );
                 }
             }

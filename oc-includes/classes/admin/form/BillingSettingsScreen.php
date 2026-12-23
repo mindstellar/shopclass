@@ -39,6 +39,9 @@ use mindstellar\listing\ListingValidator;
  */
 final class BillingSettingsScreen
 {
+    /** Tabs for selling credits, which a shop does not do: hidden there, their values kept. */
+    public const CREDIT_TABS = array('pricing', 'upgrades', 'limits');
+
     public const PAGE_SWITCH = 'core.settings_billing';
 
     public const PAGE_PRICING = 'core.settings_billing_pricing';
@@ -155,6 +158,7 @@ final class BillingSettingsScreen
             ->custom('billing_currency_link', static function () {
                 echo MainSettingsScreen::currencyLink(__('Fees are charged in %1$s. Change it on %2$s.'), \mindstellar\currency\CurrencyService::feesCode());
             }, __('Currency'))
+                ->set('link_id', 'currency-link')
             ->register();
 
         return self::PAGE_PRICING;

@@ -88,7 +88,7 @@ final class SystemAjax extends AjaxHandler
      */
     public function settingsIndex(): void
     {
-        self::sendIndex(SettingsSearch::build());
+        self::sendIndex(array_map(static fn (array $row): array => array_slice($row, 0, 5), SettingsSearch::build()));
     }
 
     /** The rows behind the "Search admin" box: pages, settings, actions and help. Same caching as settingsIndex(). */

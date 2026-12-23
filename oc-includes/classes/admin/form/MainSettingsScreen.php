@@ -165,6 +165,7 @@ final class MainSettingsScreen extends SettingsScreen
             ->custom('currency_link', static function () {
                 echo self::currencyLink(__('The site currency is %1$s. Change it on %2$s.'), CurrencyService::siteCode());
             }, __('Currency'))
+                ->set('link_id', 'currency-link')
             ->select('weekStart', __('Week starts on'), array(
                 '0' => __('Sunday'),
                 '1' => __('Monday'),
@@ -179,6 +180,7 @@ final class MainSettingsScreen extends SettingsScreen
             ->custom('date_time_formats', static function () {
                 self::drawFormats();
             }, __('Date & time format'))
+                ->set('link_id', 'date')
             // The two ids the page's own script writes the chosen format into. Derived
             // from the name they would be field-dateFormat, and the lookup would find
             // nothing: the samples would stop writing anything and the old value would be
@@ -422,7 +424,7 @@ final class MainSettingsScreen extends SettingsScreen
         $link = '<a href="' . osc_esc_html(osc_admin_base_url(true) . '?page=settings&action=currencies') . '">'
             . osc_esc_html(__('Currencies')) . '</a>';
 
-        return '<div class="help-box">' . sprintf(osc_esc_html($sentence), '<strong>' . osc_esc_html($code) . '</strong>', $link) . '</div>';
+        return '<div class="help-box" id="currency-link">' . sprintf(osc_esc_html($sentence), '<strong>' . osc_esc_html($code) . '</strong>', $link) . '</div>';
     }
 
     /**

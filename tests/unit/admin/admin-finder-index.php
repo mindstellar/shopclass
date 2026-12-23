@@ -133,7 +133,7 @@ foreach ($top as $group => $byNumber) {
     }
 }
 pin('pages start with Manage listings', 'Manage listings', $top['pages'][1][0][1] ?? null);
-check('settings start with the site name field', str_ends_with($top['settings'][1][0][3] ?? '', '#field-pageTitle'));
+check('settings start with the site name field', str_contains($top['settings'][1][0][3] ?? '', '#field-pageTitle'));
 check('settings #2 is the thumbnail size field', str_ends_with($top['settings'][2][0][3] ?? '', '#field-dimThumbnail'));
 $third = $top['settings'][3][0] ?? array();
 check('settings #3 is the SMTP host field, a field row', ($third[0] ?? null) === 2 && str_ends_with($third[3] ?? '', '#field-mailserver_host'));
@@ -177,7 +177,7 @@ harness_section('settings_index is unchanged');
 $site();
 $settings = $rowsOf($drive('settings_index'));
 check('has only five-column rows of types 0-2', $settings !== array() && array_filter($settings, static fn (array $r): bool => count($r) !== 5 || $r[0] > 2) === array());
-pin('equals the settings search', SettingsSearch::build(), $settings);
+pin('equals the settings search', array_map(static fn (array $r): array => array_slice($r, 0, 5), SettingsSearch::build()), $settings);
 
 ob_end_flush();
 exit(harness_result());

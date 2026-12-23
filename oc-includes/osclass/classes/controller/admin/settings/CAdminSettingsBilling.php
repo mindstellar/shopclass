@@ -40,9 +40,6 @@ class CAdminSettingsBilling extends AdminSecBaseModel
         'billing_shop_post'     => 'shop',
     );
 
-    /** Tabs for selling credits, which a shop does not do: hidden there, their values kept. */
-    private const CREDIT_TABS = array('pricing', 'upgrades', 'limits');
-
     /**
      * Boots the admin controller and fires the init_admin_settings_billing hook.
      */
@@ -108,7 +105,7 @@ class CAdminSettingsBilling extends AdminSecBaseModel
     {
         $tabs = array_merge(array_values(self::FORMS), array('methods'));
 
-        return osc_is_shop_mode() ? array_values(array_diff($tabs, self::CREDIT_TABS)) : $tabs;
+        return osc_is_shop_mode() ? array_values(array_diff($tabs, BillingSettingsScreen::CREDIT_TABS)) : $tabs;
     }
 
     /**

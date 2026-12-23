@@ -94,11 +94,10 @@ final class AdminFinder
             $items[]    = array(array(self::TYPE_PAGE, $title, implode(' › ', $path), $url, '', null), FinderCatalogue::GROUP_PAGES, $id, true);
         }
         foreach ($settings as $row) {
-            $fragment = (string) parse_url($row[3], PHP_URL_FRAGMENT);
-            $items[]  = array(
+            $items[] = array(
                 array($row[0], $row[1], $row[2], $row[3], $row[4], null),
                 $row[0] === self::TYPE_PAGE ? FinderCatalogue::GROUP_PAGES : FinderCatalogue::GROUP_SETTINGS,
-                str_starts_with($fragment, 'field-') ? substr($fragment, 6) : '',
+                $row[5] ?? '',
                 true,
             );
         }
