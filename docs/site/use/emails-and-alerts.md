@@ -85,7 +85,7 @@ is how core finds the template, so it cannot be changed.
 
 | Switch | Mails you when |
 |---|---|
-| Notify admin when a new listing is added | A listing is published, and when an edit is held for approval. |
+| A new listing is added | A listing is published, and when an edit is held for approval. |
 | A new comment is posted | A comment is posted, held or not. |
 | When a new user is registered | A new account is made or activated. |
 | Reported listings and listings hidden by the keyword filter | A visitor reports a listing, or the keyword filter hides one. On for new sites, off after an upgrade. |

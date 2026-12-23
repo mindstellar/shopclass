@@ -60,7 +60,7 @@ final class CommentSettingsScreen extends SettingsScreen
                 osc_admin_form_row_open(__('Posting and moderation'));
             })
                 ->set('row', false)
-            ->checkbox('enabled_comments', __('Allow people to post comments on listings'))
+            ->checkbox('enabled_comments', osc_mode_text(__('Allow people to post comments on listings'), __('Allow people to post comments on products')))
                 ->set('row', false)
             ->checkbox('reg_user_post_comments', __('Users must sign in to comment'))
                 ->set('row', false)
@@ -73,7 +73,7 @@ final class CommentSettingsScreen extends SettingsScreen
             ->checkbox('comment_ratings', __('Allow signed-in users to add a star rating (1 to 5) to a comment'))
                 ->set('row', false)
                 ->default(osc_comment_ratings_enabled())
-            ->checkbox('moderate_comments', __('A comment is being held for moderation'))
+            ->checkbox('moderate_comments', __('Hold new comments for moderation'))
                 ->set('row', false)
                 // The key is this switch's, and its value comes from the box below: off is
                 // the -1 every reader already understands.
@@ -122,8 +122,8 @@ final class CommentSettingsScreen extends SettingsScreen
                 MainSettingsScreen::mailPointer();
             })
                 ->set('row', false)
-            ->checkbox('notify_new_comment_user', __("There's a new comment on their listing"))
-                ->rowLabel(__('Email the listing owner when'))
+            ->checkbox('notify_new_comment_user', osc_mode_text(__("There's a new comment on their listing"), __("There's a new comment on their product")))
+                ->rowLabel(osc_mode_text(__('Email the listing owner when'), __('Email the product owner when')))
             ->register();
     }
 }

@@ -472,7 +472,7 @@ msgid ""
 msgstr ""
 
 #: oc-includes/osclass/classes/admin/form/CommentSettingsForm.php
-msgid "A comment is being held for moderation"
+msgid "Hold new comments for moderation"
 msgstr ""
 
 #: oc-admin/themes/modern/settings/locations/form.php
@@ -6355,7 +6355,7 @@ msgid "Notifications"
 msgstr ""
 
 #: oc-admin/themes/modern/items/settings.php
-msgid "Notify admin when a new listing is added"
+msgid "A new listing is added"
 msgstr ""
 
 #: oc-includes/osclass/helpers/hUtils.php

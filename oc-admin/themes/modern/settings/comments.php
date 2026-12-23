@@ -76,7 +76,7 @@ osc_admin_page(array(
     'heading' => static fn () => (string) (osc_settings_page($form['id'])['groups'][0]['title'] ?? ''),
     'title'   => __('Comment settings'),
     'docs'    => 'use/listings-and-moderation/#comments',
-    'help'    => __("Modify the options that allow your users to publish comments on your site's listings."),
+    'help'    => osc_mode_text(__("Modify the options that allow your users to publish comments on your site's listings."), __("Modify the options that allow your users to publish comments on your site's products.")),
 ));
 
 osc_current_admin_theme_path('parts/header.php'); ?>

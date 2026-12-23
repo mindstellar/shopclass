@@ -24,6 +24,7 @@ require_once __DIR__ . '/../../lib/stops-at-redirect.php';
 require_once __DIR__ . '/../../lib/admin-shell.php';
 
 use mindstellar\admin\form\BillingSettingsScreen;
+use mindstellar\admin\form\CommentSettingsScreen;
 use mindstellar\admin\form\ItemSettingsScreen;
 use mindstellar\admin\form\MainSettingsScreen;
 use mindstellar\billing\PaymentGatewayRegistry;
@@ -97,6 +98,16 @@ $mainSettings = static function (): string {
     // The site-mode picker describes both modes, so its classifieds line is expected.
     return str_replace('Users sign up and post listings.', '', $json);
 };
+$commentSettings = static function (): string {
+    $registry = SettingsPageRegistry::getInstance();
+    $entries  = new ReflectionProperty($registry, 'entries');
+    $all      = $entries->getValue($registry);
+    unset($all[CommentSettingsScreen::PAGE_ID]);
+    $entries->setValue($registry, $all);
+    CommentSettingsScreen::register();
+
+    return (string) json_encode($registry->fields(CommentSettingsScreen::PAGE_ID));
+};
 $menuLabels = static function (): string {
     $menu = new AdminMenu();
     $menu->init();
@@ -113,6 +124,7 @@ check('reports say listings', str_contains($menuLabels(), 'Reported listings') &
 check('statistics name listings', str_contains($menuLabels(), '"Listings"') && !str_contains($menuLabels(), '"Products"'));
 check('classifieds keep the posting and e-mail confirmation rows', str_contains($itemSettings(), 'reg_user_post') && str_contains($itemSettings(), 'moderate_items'));
 check('listing settings say listings', str_contains($itemSettings(), 'Listing Settings') && !str_contains($itemSettings(), 'Product Settings'));
+check('comment settings say listings', str_contains($commentSettings(), 'post comments on listings') && stripos($commentSettings(), 'product') === false);
 check('general settings name the map on listings', str_contains($mainSettings(), 'Map on listings'));
 
 harness_section('shop');
@@ -125,6 +137,7 @@ $shopSettings = $itemSettings();
 check('product settings say products', str_contains($shopSettings, 'Product Settings') && str_contains($shopSettings, 'Maximum photos per product'));
 check('product settings never say listing', stripos(str_replace(array('listing_type_default', 'listing_type_contact'), '', $shopSettings), 'listing') === false);
 check('shop mode hides the posting and e-mail confirmation rows', strpos($shopSettings, 'reg_user_post') === false && strpos($shopSettings, 'moderate_items') === false);
+check('comment settings say products', str_contains($commentSettings(), 'post comments on products') && stripos($commentSettings(), 'listing') === false);
 $shopMain = $mainSettings();
 check('general settings name the map on products', str_contains($shopMain, 'Map on products'));
 check('general settings never say listing', stripos(str_replace('notify_review_listings', '', $shopMain), 'listing') === false);
@@ -133,6 +146,7 @@ harness_section('admin views pick wording by mode');
 // Each view keeps its classifieds text and adds a shop variant through osc_mode_text().
 foreach (array(
     'settings/index.php' => array('CAdminSettingsMain', 'settings', '', array('how lists of products are displayed')),
+    'settings/comments.php' => array('CAdminSettingsComments', 'settings', 'comments', array("comments on your site's products")),
     'items/index.php'    => array('CAdminItems', 'items', '', array('Manage all the products in your shop')),
     'items/frm.php'      => array('CAdminItems', 'items', 'post', array('The product belongs to', 'Show the email address on the product')),
     'stats/items.php'    => array('CAdminStats', 'stats', 'items', array('new products have been added', 'Product views')),

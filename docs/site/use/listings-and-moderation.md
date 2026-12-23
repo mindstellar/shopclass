@@ -135,12 +135,11 @@ and on what terms:
 - **Allow signed-in users to add a star rating (1 to 5) to a comment**: turns
   comments into reviews. Each user rates a listing once. Until you save this
   screen, it is on for a shop and off for a classifieds site.
-- **A comment is being held for moderation**: turns moderation on, with a
+- **Hold new comments for moderation**: turns moderation on, with a
   threshold next to it: **Approved comments before an author is trusted**.
   0 means an administrator approves every comment.
 - **Comments per page**: 0 shows all comments.
-- **Notifications**: e-mail the listing's owner when **there's a new comment on
-  his listing**. The mail to you about a new comment is set in **Settings →
+- **Email the listing owner when**: **There's a new comment on their listing**. The mail to you about a new comment is set in **Settings →
   General → Admin email**; a held comment mails like any other.
 
 Comments are moderated from the **Listings → Comments** screen, with the

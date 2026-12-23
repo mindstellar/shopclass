@@ -1607,10 +1607,6 @@ msgstr ""
 msgid "A clear guide to light, framing and editing. Read it on any device."
 msgstr ""
 
-#: oc-includes/classes/admin/form/CommentSettingsScreen.php
-msgid "A comment is being held for moderation"
-msgstr ""
-
 #: oc-admin/themes/modern/settings/locations/form.php
 msgid ""
 "A country in the catalog can be imported with its regions and cities instead."
@@ -1700,6 +1696,14 @@ msgstr ""
 
 #: oc-includes/classes/admin/form/MainSettingsScreen.php
 msgid "A new comment is posted"
+msgstr ""
+
+#: oc-includes/classes/admin/form/MainSettingsScreen.php
+msgid "A new listing is added"
+msgstr ""
+
+#: oc-includes/classes/admin/form/MainSettingsScreen.php
+msgid "A new product is added"
 msgstr ""
 
 #: oc-includes/classes/admin/form/BillingSettingsScreen.php
@@ -2765,6 +2769,10 @@ msgstr ""
 
 #: oc-includes/classes/admin/form/CommentSettingsScreen.php
 msgid "Allow people to post comments on listings"
+msgstr ""
+
+#: oc-includes/classes/admin/form/CommentSettingsScreen.php
+msgid "Allow people to post comments on products"
 msgstr ""
 
 #: oc-includes/classes/admin/form/ApiSettingsScreen.php
@@ -6839,6 +6847,10 @@ msgstr ""
 msgid "Email the owner when a product is approved"
 msgstr ""
 
+#: oc-includes/classes/admin/form/CommentSettingsScreen.php
+msgid "Email the product owner when"
+msgstr ""
+
 #: oc-includes/osclass/classes/controller/CWebContact.php
 msgid "Email: %s"
 msgstr ""
@@ -8235,6 +8247,10 @@ msgstr ""
 
 #: oc-includes/classes/admin/form/ItemSettingsScreen.php
 msgid "Hold edited products for admin moderation"
+msgstr ""
+
+#: oc-includes/classes/admin/form/CommentSettingsScreen.php
+msgid "Hold new comments for moderation"
 msgstr ""
 
 #: oc-includes/classes/admin/form/ItemSettingsScreen.php
@@ -10758,6 +10774,12 @@ msgid ""
 "listings."
 msgstr ""
 
+#: oc-admin/themes/modern/settings/comments.php
+msgid ""
+"Modify the options that allow your users to publish comments on your site's "
+"products."
+msgstr ""
+
 #: oc-admin/themes/modern/settings/mailserver.php
 msgid ""
 "Modify the settings of the mail server from which your site's emails are "
@@ -12190,14 +12212,6 @@ msgstr ""
 #: oc-includes/classes/admin/form/CommentSettingsScreen.php
 #: oc-includes/classes/admin/form/ItemSettingsScreen.php
 msgid "Notifications"
-msgstr ""
-
-#: oc-includes/classes/admin/form/MainSettingsScreen.php
-msgid "Notify admin when a new listing is added"
-msgstr ""
-
-#: oc-includes/classes/admin/form/MainSettingsScreen.php
-msgid "Notify admin when a new product is added"
 msgstr ""
 
 #: oc-includes/osclass/helpers/hUtils.php
@@ -18598,6 +18612,10 @@ msgstr ""
 
 #: oc-includes/classes/admin/form/CommentSettingsScreen.php
 msgid "There's a new comment on their listing"
+msgstr ""
+
+#: oc-includes/classes/admin/form/CommentSettingsScreen.php
+msgid "There's a new comment on their product"
 msgstr ""
 
 #: oc-includes/osclass/install-functions.php

@@ -115,7 +115,7 @@ final class MainSettingsScreen extends SettingsScreen
                 osc_admin_form_row_open(__('Email the admin when'));
             })
                 ->set('row', false)
-            ->checkbox('notify_new_item', osc_mode_text(__('Notify admin when a new listing is added'), __('Notify admin when a new product is added')))
+            ->checkbox('notify_new_item', osc_mode_text(__('A new listing is added'), __('A new product is added')))
                 ->set('row', false)
                 ->default(true)
             ->checkbox('notify_new_comment', __('A new comment is posted'))
