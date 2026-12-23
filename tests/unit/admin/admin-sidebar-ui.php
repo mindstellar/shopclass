@@ -266,6 +266,8 @@ harness_section('a tap while the phone menu slides in');
 $r = sidebar_run(<<<'JS'
 const nav = t.$('#sidebar-wrapper'), toggler = t.$('#header .navbar-toggler');
 const closed = async () => { for (let i = 0; i < 40 && osc.offcanvas.isOpen(nav); i++) { await t.wait(25); } return !osc.offcanvas.isOpen(nav); };
+await t.frame();
+void nav.offsetWidth;
 toggler.click();
 t.$('.offcanvas-backdrop').click();
 r.early = osc.offcanvas.isOpen(nav) && !nav.classList.contains('hiding');
