@@ -22,6 +22,7 @@ use mindstellar\database\Db;
 use mindstellar\exception\ForbiddenException;
 use mindstellar\exception\InvalidException;
 use mindstellar\listing\ListingEnableVetoException;
+use mindstellar\listing\ListingHoldJobs;
 use mindstellar\listing\ListingQuery;
 use mindstellar\listing\ListingService;
 use mindstellar\listing\ListingStatus;
@@ -82,20 +83,22 @@ final class ListingCheckout
         $userId = (int) $actor->userId();
 
         return Db::transaction(static function () use ($itemId, $actor, $userId): array {
-            // The seller, the wallet, then the listing, all before the first plain read: the price
+            // The seller, the wallet, the listing, then its jobs, all before the first plain read: the price
             // depends on the seller's other listings, and the spend writes the wallet.
             EntitlementStore::lockSeller($userId);
             Wallet::lock($userId);
-            $row = ListingStore::find($itemId, array('*'), true);
+            $row = ListingStore::lockForWrite($itemId);
             if ($row === null || $userId <= 0 || (int) $row['fk_i_user_id'] !== $userId) {
                 throw new ForbiddenException('', ForbiddenException::NOT_OWNER);
             }
-            self::checkNotBlocked($itemId);
+            ListingHoldJobs::lock($itemId);
             $row   = Db::stringifyRow($row);
             $quote = self::price($row, $userId, true);
             $kept  = static fn (string $reason): array => array('published' => false, 'reason' => $reason, 'landing' => self::landing($row), 'quote' => $quote);
 
             if (!$quote['held']) {
+                self::checkNotBlocked($itemId);
+
                 return $kept('not_held');
             }
             if (!empty($row['b_spam'])) {
@@ -319,8 +322,8 @@ final class ListingCheckout
     }
 
     /**
-     * Publish the listing a paid order is for, with its owner's credits. The order is read again under the locks
-     * publish() takes, so it sees a refund or a Block made meanwhile.
+     * Publish the listing a paid order is for, with its owner's credits. The order row is locked first, as a refund
+     * locks it, so an order refunded meanwhile publishes nothing.
      *
      * @return string|null why it did not publish, or null when it did or was no longer held
      */
@@ -329,14 +332,11 @@ final class ListingCheckout
         // The payment is already settled, so a failure here must not fail the gateway's callback.
         try {
             $result = Db::transaction(static function () use ($order, $itemId): ?array {
-                $userId = $order->getUserId();
-                EntitlementStore::lockSeller($userId);
-                Wallet::lock($userId);
-                $row = ListingStore::find($itemId, array('pk_i_id'), true);
+                $fresh = DocumentStore::lockOrder($order->getId());
 
-                return $row === null || OrderStore::paidForListing($userId, $itemId) === null
+                return $fresh === null || !$fresh->isPaid() || $fresh->meta(OrderStore::REFUND_REQUESTED) !== null
                     ? null
-                    : self::publish($itemId, Actor::user($userId));
+                    : self::publish($itemId, Actor::user($fresh->getUserId()));
             });
 
             return $result === null || $result['published'] || $result['reason'] === 'not_held' ? null : (string) $result['reason'];

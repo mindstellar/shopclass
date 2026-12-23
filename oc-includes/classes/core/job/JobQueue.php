@@ -615,6 +615,15 @@ final class JobQueue
     }
 
     /**
+     * Lock the jobs of $type that carry this unique_key until the transaction ends, so a later cancelKey() does
+     * not wait after a plain read and fail the transaction.
+     */
+    public function lockKey(string $type, string $key): void
+    {
+        Db::select('SELECT pk_i_id FROM ' . $this->table() . ' WHERE s_type = ? AND s_unique = ? FOR UPDATE', array($type, $key));
+    }
+
+    /**
      * Drop the waiting jobs of $type that carry this unique_key. A claimed job has no key, so
      * a running one is left alone.
      *

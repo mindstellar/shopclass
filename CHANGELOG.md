@@ -53,6 +53,7 @@ Shopclass 7.3 is in development.
 - A listing blocked while its category is off stays blocked when the category comes back.
 - With edits held for approval, a photo added while the category is off no longer goes live unapproved when the category comes back.
 - A Block no longer gets lost when another admin approves the listing at the same moment.
+- On MariaDB 11.6 and later, a payment for a listing no longer fails to publish it when a background job or a page view touches the listing at the same moment.
 - A bad or used admin password-reset link now shows its error on the login page.
 - Storefront no longer duplicates Open Graph tags, Twitter cards or breadcrumb data.
 - Expired listings keep their breadcrumbs and show product offers as out of stock.

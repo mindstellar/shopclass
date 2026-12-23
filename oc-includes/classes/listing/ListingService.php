@@ -410,7 +410,7 @@ final class ListingService
 
             return true;
         }
-        if (ListingStore::blockedUnpaid($id)) {
+        if (ListingHoldJobs::blocked($id, Db::stringifyRow($row))) {
             return false;
         }
         if (($reason = self::vetoOf($id)) !== null) {
@@ -884,7 +884,12 @@ final class ListingService
     {
         return (bool) DeferredMail::transaction(function () use ($id, $actor, $charge): bool {
             $row = ListingStore::lockForWrite($id);
-            if ($row === null || !ListingStatus::isHeld(Db::stringifyRow($row)) || ListingStore::blockedUnpaid($id)) {
+            if ($row === null || !ListingStatus::isHeld(Db::stringifyRow($row))) {
+                return false;
+            }
+            // The worker may be claiming these jobs right now, so wait for them before the first plain read.
+            ListingHoldJobs::cancel($id);
+            if (ListingStore::blockedUnpaid($id)) {
                 return false;
             }
             if (($reason = self::vetoOf($id)) !== null) {
@@ -893,8 +898,6 @@ final class ListingService
             if ($charge !== null) {
                 $charge();
             }
-            // The worker may be claiming these jobs right now.
-            ListingHoldJobs::cancel($id);
             $ownerId = (int) $row['fk_i_user_id'];
             $active  = ListingPolicy::newListingStatus($ownerId > 0 ? Actor::user($ownerId) : Actor::guest());
             $now     = date('Y-m-d H:i:s');
@@ -1316,6 +1319,10 @@ final class ListingService
         }
         // A listing waiting for payment keeps its hold and its deadline through an edit.
         $unpaid = $old_item !== array() && ListingStatus::isHeld($old_item);
+        if ($unpaid) {
+            // A Block saved with the edit cancels these jobs, and may not wait for them after a plain read.
+            ListingHoldJobs::lock((int) $aItem['idItem']);
+        }
 
         // Text first: when it is refused, nothing else about the listing has changed yet.
         $texts = $this->storedLocales($aItem['idItem']);

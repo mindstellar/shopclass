@@ -21,10 +21,13 @@ require_once __DIR__ . '/../../lib/harness.php';
 require_once __DIR__ . '/../../lib/api-admin-kit.php';
 require_once __DIR__ . '/../../lib/race.php';
 
+use mindstellar\billing\Billing;
+use mindstellar\billing\EntitlementStore;
 use mindstellar\billing\Order;
 use mindstellar\billing\OrderStore;
 use mindstellar\billing\Wallet;
 use mindstellar\listing\ListingHoldJobs;
+use mindstellar\listing\ListingStore;
 use mindstellar\listing\VariantStore;
 use mindstellar\security\ActionThrottle;
 use mindstellar\security\RateLimit;
@@ -147,6 +150,58 @@ pin('publish waited on the held job rows', 1, $waiting);
 pin('and then succeeded', 'ok', $out);
 osc_set_preference('moderate_items', '-1', 'osclass', 'STRING');
 pin('the jobs are gone', '0', (string) $value("SELECT COUNT(*) FROM {$p}t_job_queue WHERE s_unique = '$id' AND s_type LIKE 'listing.unpaid%'"));
+
+harness_section('Block, Unblock and a payment wait for the unpaid-listing jobs');
+// One more live listing costs 3 credits.
+$prices = ['billing_slot_enabled' => '1', 'billing_free_live_listings' => (string) EntitlementStore::liveListings($sue), 'billing_slot_credits' => '3', 'billing_slot_quantity' => '1'];
+foreach ($prices as $k => $v) {
+    osc_set_preference($k, $v, 'osclass', 'INTEGER');
+}
+osc_reset_preferences();
+osc_register_billing_slot();
+$jobs = static fn (int $id): string => "UPDATE {$p}t_job_queue SET i_attempts = i_attempts + 1 WHERE s_unique = '$id' AND s_type LIKE 'listing.unpaid%'";
+$held = static function () use ($admin, $p, $listing): int {
+    $id = $listing(0);
+    $admin->query("UPDATE {$p}t_item SET b_enabled = 0, dt_first_pub_date = NULL WHERE pk_i_id = $id");
+    ListingHoldJobs::queue($id, 3);
+
+    return $id;
+};
+$queued = static fn (int $id): int => (int) $value("SELECT COUNT(*) FROM {$p}t_job_queue WHERE s_unique = '$id' AND s_type LIKE 'listing.unpaid%'");
+$id     = $held();
+[$waiting, $out] = $raceOne($jobs($id), 'block', $id);
+pin('Block waited, then blocked it', [1, 'ok', true, 0], [$waiting, $out, ListingStore::blockedUnpaid($id), $queued($id)]);
+$flagged = $held();
+pin('so does one through the API, beside a spam mark', [1, 'ok'], $raceOne($jobs($flagged), 'flags', $flagged));
+$edited = $held();
+pin('and one saved with an edit', [1, 'ok'], $raceOne($jobs($edited), 'edit-block', $edited));
+$stuck = $held();
+race_hold($admin, $jobs($stuck));
+$run  = race_run($child, $db, ['block-timeout', $stuck, $sue, $uploads]);
+$said = stream_get_contents($run['out']);
+race_release($admin, [$run]);
+pin('one that cannot get the jobs fails, not reads as done', [true, false, 2], [str_starts_with($said, 'threw'), ListingStore::blockedUnpaid($stuck), $queued($stuck)]);
+ListingHoldJobs::queue($id, 3);
+[$waiting, $out] = $raceOne($jobs($id), 'unblock', $id);
+pin('Unblock waited, then it waits for payment again', [1, 'ok', false, 2], [$waiting, $out, ListingStore::blockedUnpaid($id), $queued($id)]);
+$order = OrderStore::create($sue, 'fake', 1000000, 'USD', 5, ['_kind' => Order::KIND_LISTING, '_item' => $id, '_label' => 'Tee']);
+[$waiting, $out] = $raceOne($jobs($id), 'paid', $id);
+pin('a payment waited, then spent its credits and published it', [1, 'ok', 2, '1', null, 0], [$waiting, $out, Wallet::balance($sue), (string) $value("SELECT b_enabled FROM {$p}t_item WHERE pk_i_id = $id"),
+    OrderStore::find($order->getId())->meta(OrderStore::PUBLISH_FAILED), $queued($id)]);
+$id     = $held();
+$order  = OrderStore::create($sue, 'fake', 1000000, 'USD', 5, ['_kind' => Order::KIND_LISTING, '_item' => $id, '_label' => 'Tee']);
+[$waiting, $out] = $raceOne("UPDATE {$p}t_item_stats SET i_num_views = i_num_views + 1 WHERE fk_i_item_id = $id", 'paid', $id);
+pin('so does a payment beside a page view', [1, 'ok', 4, '1'], [$waiting, $out, Wallet::balance($sue), (string) $value("SELECT b_enabled FROM {$p}t_item WHERE pk_i_id = $id")]);
+$id     = $held();
+$order  = OrderStore::create($sue, 'fake', 1000000, 'USD', 5, ['_kind' => Order::KIND_LISTING, '_item' => $id, '_label' => 'Tee']);
+$admin->query("UPDATE {$p}t_item SET b_enabled = 0, b_active = 1 WHERE pk_i_id = $id");
+$admin->query("INSERT INTO {$p}t_key_value (s_group, s_key, dt_created) VALUES ('listing.unpaid_block', '$id', UTC_TIMESTAMP())");
+Billing::markPaid($order);
+[$waiting, $out] = $raceOne($jobs($id), 'unblock', $id);
+pin('Unblock of a paid one waited, then spent its credits and published it', [1, 'ok', 6, '1', 0], [$waiting, $out, Wallet::balance($sue), (string) $value("SELECT b_enabled FROM {$p}t_item WHERE pk_i_id = $id"), $queued($id)]);
+array_map(static fn (string $k) => osc_delete_preference($k), array_keys($prices));
+$admin->query("UPDATE {$p}t_billing_wallet SET i_balance = 0 WHERE fk_i_user_id = $sue");
+$admin->query("DELETE FROM {$p}t_user_entitlement WHERE fk_i_user_id = $sue");
 
 harness_section('a block that lands first wins over a payment');
 $id = $listing(0);

@@ -20,6 +20,7 @@ use mindstellar\exception\InvalidException;
 use mindstellar\exception\NotFoundException;
 use mindstellar\listing\ListingHoldJobs;
 use mindstellar\listing\ListingService;
+use mindstellar\listing\ListingStatus;
 use mindstellar\listing\ListingStore;
 use mindstellar\listing\SavedListing;
 use mindstellar\utility\Clock;
@@ -87,7 +88,14 @@ final class ListingModeration
             if ($row === null) {
                 throw new NotFoundException(_m('No such listing.'));
             }
-            $row    = Db::stringifyRow($row);
+            $row = Db::stringifyRow($row);
+            // Before the first plain read: it may wait for the listing's jobs.
+            if ($action === 'enable' && ListingHoldJobs::unblock($id, $row)) {
+                // Publishing locks the seller before the listing, so it waits for this transaction to end.
+                Db::afterCommit(static fn () => ListingCheckout::onUnblocked($id));
+
+                return true;
+            }
             $why    = in_array($action, ['activate', 'enable'], true) ? ListingApproval::why($id) : null;
             $result = self::change($action, $id, $row, new ListingService(), $at);
             if ($result === false) {
@@ -130,9 +138,14 @@ final class ListingModeration
             throw new NotFoundException(_m('No such listing.'));
         }
         // A listing that is off for its account, its category, an approval or payment is not blocked yet; a Block outlasts those.
-        if (!empty($flags['blocked']) && !(int) $row['b_enabled'] && (ListingStore::blockedByAccount($id)
-            || ListingApproval::why($id) !== null || ListingStore::hiddenByCategory($id, (int) $row['fk_i_category_id'])
-            || ListingHoldJobs::holds($id, Db::stringifyRow($row)))) {
+        $unpaid = ListingStatus::isHeld(Db::stringifyRow($row));
+        if ($unpaid) {
+            // A Block cancels these jobs, and may not wait for them after another flag's plain read.
+            ListingHoldJobs::lock($id);
+        }
+        if (!empty($flags['blocked']) && !(int) $row['b_enabled'] && ($unpaid
+            || ListingStore::blockedByAccount($id) || ListingApproval::why($id) !== null
+            || ListingStore::hiddenByCategory($id, (int) $row['fk_i_category_id']))) {
             $row['b_enabled'] = 1;
         }
 
@@ -196,24 +209,16 @@ final class ListingModeration
             throw new ConflictException(_m('The listing is waiting for payment. Publish it instead.'));
         }
         $is = static fn (string $column, int $value): bool => (int) $row[$column] === $value;
-        if (in_array($action, ['enable', 'deactivate', 'bump'], true) && ListingHoldJobs::blocked($id, $row)) {
-            if ($action !== 'enable') {
-                return null;
-            }
-            ListingHoldJobs::unblock($id);
-            // Publishing locks the seller before the listing, so it waits for this transaction to end.
-            Db::afterCommit(static fn () => ListingCheckout::onUnblocked($id));
-
-            return true;
+        if (in_array($action, ['deactivate', 'bump'], true) && ListingHoldJobs::blocked($id, $row)) {
+            return null;
         }
 
         if ($action === 'disable') {
+            $unpaid = ListingHoldJobs::block($id, $row);
             // A listing that waits for approval is hidden already; blocking it is the admin's no.
             $waited = ListingApproval::drop($id);
             $marked = ListingStore::keepOffWithCategory($id);
-            if (ListingHoldJobs::holds($id, $row)) {
-                ListingHoldJobs::block($id);
-
+            if ($unpaid) {
                 return true;
             }
             if ($is('b_enabled', 0)) {

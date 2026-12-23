@@ -60,6 +60,14 @@ final class ListingHoldJobs
         return $now->modify('+' . $days . ' days')->getTimestamp() - $now->getTimestamp();
     }
 
+    /** Wait for a worker that holds the listing's jobs, before the caller's first plain read. */
+    public static function lock(int $itemId): void
+    {
+        $queue = JobQueue::getInstance();
+        $queue->lockKey(self::EXPIRE, (string) $itemId);
+        $queue->lockKey(self::REMIND, (string) $itemId);
+    }
+
     /** Drop the listing's waiting delete and reminder, once it is live or deleted. */
     public static function cancel(int $itemId): void
     {
@@ -69,12 +77,26 @@ final class ListingHoldJobs
     }
 
     /**
-     * Block a listing holds() names: it stays unpublished, and no job reminds its owner or deletes it.
+     * Block a listing holds() names: it stays unpublished, and no job reminds its owner or deletes it. Cancelling
+     * the delete job is the check: the lock before it throws when it cannot be had, so 0 means there is no job.
+     *
+     * @param array<string,mixed> $row the locked t_item row, with the status columns
+     *
+     * @return bool false when core does not hold the listing for payment
      */
-    public static function block(int $itemId): void
+    public static function block(int $itemId, array $row): bool
     {
+        if (!ListingStatus::isHeld($row)) {
+            return false;
+        }
+        self::lock($itemId);
+        if (JobQueue::getInstance()->cancelKey(self::EXPIRE, (string) $itemId) === 0) {
+            return false;
+        }
+        JobQueue::getInstance()->cancelKey(self::REMIND, (string) $itemId);
         ListingStore::markUnpaidBlock($itemId);
-        self::cancel($itemId);
+
+        return true;
     }
 
     /**
@@ -90,13 +112,21 @@ final class ListingHoldJobs
     /**
      * Undo block(): the listing waits for payment again, with a full new hold period.
      *
+     * @param array<string,mixed> $row the locked t_item row, with the status columns
+     *
+     * @return bool false when block() did not block the listing
      * @throws \RuntimeException when a job could not be queued
      */
-    public static function unblock(int $itemId): void
+    public static function unblock(int $itemId, array $row): bool
     {
         $days = osc_billing_hold_days();
-        ListingStore::releaseUnpaidBlock($itemId, date('Y-m-d H:i:s', time() + self::daysAhead($days)));
+        if (!ListingStatus::neverPublished($row)
+            || !ListingStore::releaseUnpaidBlock($itemId, date('Y-m-d H:i:s', time() + self::daysAhead($days)))) {
+            return false;
+        }
         self::queue($itemId, $days);
+
+        return true;
     }
 
     /**

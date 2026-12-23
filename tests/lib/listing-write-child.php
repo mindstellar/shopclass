@@ -13,7 +13,8 @@
  * "threw <class>: <message>".
  *
  * Usage:  php tests/lib/listing-write-child.php <database> <mode> <listing id> <user id> <uploads dir>
- * Modes: delete, edit, activate, enable, spam, premium, photo, post, publish, block, bump, paid
+ * Modes: delete, edit, activate, enable, spam, premium, photo, post, publish, block, block-timeout, unblock,
+ *        flags, edit-block, bump, paid
  */
 
 [, $database, $mode, $itemId, $userId, $uploads] = $argv;
@@ -26,6 +27,7 @@ $admin = scratchdb_bootstrap($database);
 $admin->select_db($database);
 api_admin_env();
 osc_reset_preferences();
+osc_register_billing_slot();
 $_SERVER['REMOTE_ADDR'] = '192.0.2.81';
 Params::init();
 
@@ -33,6 +35,7 @@ use mindstellar\auth\Actor;
 use mindstellar\database\Db;
 use mindstellar\listing\ListingInput;
 use mindstellar\listing\ListingService;
+use mindstellar\listing\ListingStore;
 use mindstellar\listing\PhotoService;
 use mindstellar\moderation\ListingModeration;
 
@@ -74,6 +77,20 @@ try {
             break;
         case 'block':
             $done = ListingModeration::make()->apply('disable', $itemId, 1, '');
+            break;
+        case 'flags':
+            $done = ListingModeration::make()->edit($itemId, null, $actor, ['spam' => true, 'blocked' => true], 1, '') && ListingStore::blockedUnpaid($itemId);
+            break;
+        case 'edit-block':
+            $data = ListingInput::fromArray($form(['id' => (string) $itemId, 'ownerId' => (string) $userId]), $actor, false);
+            $done = ListingModeration::make()->edit($itemId, $data, $actor, ['blocked' => true], 1, '') && ListingStore::blockedUnpaid($itemId);
+            break;
+        case 'block-timeout':
+            Db::execute('SET SESSION innodb_lock_wait_timeout = 1');
+            $done = ListingModeration::make()->apply('disable', $itemId, 1, '');
+            break;
+        case 'unblock':
+            $done = ListingModeration::make()->apply('enable', $itemId, 1, '');
             break;
         case 'spam':
             $done = Db::transaction(static fn () => $service->spam($itemId, true));
