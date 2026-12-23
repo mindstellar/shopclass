@@ -9,7 +9,7 @@
  */
 
 /**
- * The "Log in as user" link in a listing row on the admin Listings screen: shown for a
+ * The "Sign in as user" link in a listing row on the admin Listings screen: shown for a
  * listing with an owner account, not for a guest listing, and not to a moderator who cannot
  * open the Users page.
  * Usage: php tests/unit/listing/admin-items-login-as.php
@@ -70,7 +70,7 @@ $rowFor = static function (array $aData, int $id): string {
 
     return '';
 };
-$link = '#<a href="[^"]*\?page=users&amp;action=user_login&amp;id=' . $tom . '&amp;\w+=[^"]+" target="_blank">Log in as user</a>#';
+$link = '#<a href="[^"]*\?page=users&amp;action=user_login&amp;id=' . $tom . '&amp;\w+=[^"]+" target="_blank">Sign in as user</a>#';
 
 harness_section('administrator');
 $all = drive('')['aData'];

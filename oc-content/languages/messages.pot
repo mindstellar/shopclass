@@ -456,7 +456,7 @@ msgstr ""
 
 #: oc-includes/classes/listing/ListingService.php
 msgid ""
-"A user with that email address already exists, if it is you, please log in"
+"A user with that email address already exists, if it is you, please sign in"
 msgstr ""
 
 #: oc-includes/osclass/helpers/hApi.php
@@ -2070,14 +2070,6 @@ msgstr ""
 msgid "Location"
 msgstr ""
 
-#: oc-includes/classes/user/AccountNav.php
-msgid "Log out"
-msgstr ""
-
-#: oc-includes/osclass/classes/controller/admin/CAdminUsers.php
-msgid "Logged in as %s"
-msgstr ""
-
 #: oc-includes/osclass/helpers/hBilling.php
 msgid "Longer listings"
 msgstr ""
@@ -3609,6 +3601,7 @@ msgstr ""
 msgid "Sign in to use messages"
 msgstr ""
 
+#: oc-includes/classes/user/AccountNav.php
 #: oc-includes/osclass/gui/account/user-api_access-content.php
 msgid "Sign out"
 msgstr ""
@@ -3634,6 +3627,7 @@ msgstr ""
 msgid "Signed in"
 msgstr ""
 
+#: oc-includes/osclass/classes/controller/admin/CAdminUsers.php
 #: oc-includes/osclass/gui/account/user-dashboard-content.php
 msgid "Signed in as %s."
 msgstr ""
@@ -5798,7 +5792,7 @@ msgid ""
 msgstr ""
 
 #: oc-includes/classes/content/comment/CommentService.php
-msgid "You must be logged in to delete a comment"
+msgid "You must be signed in to delete a comment"
 msgstr ""
 
 #: oc-includes/osclass/gui/billing/publish-content.php

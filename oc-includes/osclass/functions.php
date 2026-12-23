@@ -199,7 +199,7 @@ function meta_title()
                     $text = __('Recover my password');
                     break;
                 default:
-                    $text = __('Login');
+                    $text = __('Sign in');
             }
             break;
         case ('register'):
@@ -621,7 +621,7 @@ function osc_admin_toolbar_logout()
 {
     AdminToolbar::getInstance()->add_menu(array(
                                               'id'    => 'logout',
-                                              'title' => __('Logout'),
+                                              'title' => __('Sign out'),
                                               'href'  => osc_admin_base_url(true) . '?action=logout',
                                               'meta'  => array('class' => 'bi bi-box-arrow-right')
                                           ));

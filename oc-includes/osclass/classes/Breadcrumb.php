@@ -62,7 +62,7 @@ class Breadcrumb
         $this->title['user_change_email']      = __('Change my email');
         $this->title['user_change_username']   = __('Change my username');
         $this->title['user_change_password']   = __('Change my password');
-        $this->title['login']                  = __('Login');
+        $this->title['login']                  = __('Sign in');
         $this->title['login_recover']          = __('Recover your password');
         $this->title['login_forgot']           = __('Change your password');
         $this->title['register']               = __('Create a new account');

@@ -167,7 +167,7 @@ final class MenuService
             'search'   => __('Browse'),
             'contact'  => __('Contact'),
             'post'     => __('Publish a listing'),
-            'login'    => __('Log in'),
+            'login'    => __('Sign in'),
             'register' => __('Register'),
             default    => '',
         };

@@ -56,7 +56,7 @@ if (!defined('ABS_PATH')) {
         </div>
     <?php } ?>
     <button class="w-100 btn btn-lg btn-primary" type="submit" name="submit"
-            id="submit"><?php echo osc_esc_html(__('Log in')); ?></button>
+            id="submit"><?php echo osc_esc_html(__('Sign in')); ?></button>
     <div class="mt-5 mb-3"><a href="<?php echo osc_esc_html($login['site_url']); ?>"
                               title="<?php echo osc_esc_html(sprintf(__('Back to %s'), $login['site_name'])); ?>">
             <i class="text-dark bi bi-arrow-left"></i> <?php echo osc_esc_html(sprintf(__('Back to %s'), $login['site_name'])); ?></a>

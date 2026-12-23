@@ -120,7 +120,7 @@ Admins only; moderators cannot edit menus.
   you show as links in the footer. The editor starts from that list. Once saved,
   visitors see your list instead.
 - **Add items.** Add a category, a page, a built-in page (Home, Browse, Contact,
-  Publish a listing, Log in, Register) or a link. A built-in page drops out while
+  Publish a listing, Sign in, Register) or a link. A built-in page drops out while
   its feature is switched off. A link needs a label and an
   address starting with `http://`, `https://` or `/`. Category and page items use
   their own name unless you give them a label.

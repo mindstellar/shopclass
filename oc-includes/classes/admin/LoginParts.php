@@ -90,7 +90,7 @@ final class LoginParts
             'forgot'       => __('Lost your password'),
             'new-password' => __('Change your password'),
             'two-factor'   => __('Two-step sign-in'),
-            default        => __('Log in'),
+            default        => __('Sign in'),
         };
     }
 }

@@ -93,7 +93,7 @@ final class AccountNav
              'group' => self::ACCOUNT, 'order' => 10, 'icon' => 'user'],
             ['name' => _m('Sign-in details'), 'url' => osc_change_user_email_url(), 'class' => 'opt_signin',
              'group' => self::ACCOUNT, 'order' => 20, 'icon' => 'lock'],
-            ['name' => _m('Log out'), 'url' => osc_user_logout_url(), 'class' => 'opt_logout', 'group' => self::END, 'icon' => 'logout'],
+            ['name' => _m('Sign out'), 'url' => osc_user_logout_url(), 'class' => 'opt_logout', 'group' => self::END, 'icon' => 'logout'],
         ];
         if (osc_is_shopper() && !self::hasProductAlerts((int) osc_logged_user_id())) {
             unset($items[1]);

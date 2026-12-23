@@ -128,9 +128,9 @@ final class PermalinkSettingsScreen extends SettingsScreen
         self::path($form, 'rewrite_item_resource_delete', __('Listing resource delete'));
 
         self::section($form, 'user', __('User account'));
-        self::path($form, 'rewrite_user_login', __('User login'));
+        self::path($form, 'rewrite_user_login', __('User sign-in'));
         self::path($form, 'rewrite_user_dashboard', __('User dashboard'));
-        self::path($form, 'rewrite_user_logout', __('User logout'));
+        self::path($form, 'rewrite_user_logout', __('User sign-out'));
         self::path($form, 'rewrite_user_register', __('User register'));
         self::path($form, 'rewrite_user_activate', __('User activate'));
         self::path($form, 'rewrite_user_activate_alert', __('User activate alert'));

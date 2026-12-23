@@ -169,7 +169,7 @@ $r = $delete($mine, false);
 pin('without the token the author deletes nothing', array(array('error:Probable invalid request.'), 1, array()), array($r['messages'], $stored($mine), $fired));
 test_sign_in_user(null);
 $r = $delete($mine);
-pin('a signed-out visitor is refused', array(array('error:You must be logged in to delete a comment'), 1, array()), array($r['messages'], $stored($mine), $fired));
+pin('a signed-out visitor is refused', array(array('error:You must be signed in to delete a comment'), 1, array()), array($r['messages'], $stored($mine), $fired));
 test_sign_in_user(User::getInstance()->findByPrimaryKey($other));
 $r = $delete($mine);
 pin('another user is refused', array(array('error:The comment was not added by you, you cannot delete it'), 1, array()), array($r['messages'], $stored($mine), $fired));

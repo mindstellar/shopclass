@@ -28,7 +28,7 @@ $menu = [
     ['name' => 'Public profile', 'url' => 'p', 'class' => 'opt_publicprofile'],
     ['name' => 'Profile', 'url' => 'pr', 'class' => 'opt_account'],
     ['name' => 'Sign-in details', 'url' => 's', 'class' => 'opt_signin'],
-    ['name' => 'Log out', 'url' => 'o', 'class' => 'opt_logout'],
+    ['name' => 'Sign out', 'url' => 'o', 'class' => 'opt_logout'],
     ['name' => 'Wishlist', 'url' => 'w', 'class' => 'opt_wishlist'],
     ['name' => 'Orders (Aisle)', 'url' => 'ao', 'class' => 'opt_billing_orders'],
     ['name' => 'Credits', 'url' => 'c', 'class' => 'opt_billing_wallet'],

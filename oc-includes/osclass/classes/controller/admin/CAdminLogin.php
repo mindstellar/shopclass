@@ -312,7 +312,7 @@ class CAdminLogin extends AdminBaseModel
     private function loginForm(): void
     {
         //osc_run_hook( 'init_admin' );
-        View::getInstance()->_exportVariableToView('login_admin_page_title', osc_page_title().' &raquo;'. __('Log in'));
+        View::getInstance()->_exportVariableToView('login_admin_page_title', osc_page_title().' &raquo;'. __('Sign in'));
         // Signed cookie instead of the session, so opening the admin login page does
         // not start a session; keep a destination the auth gate already recorded.
         osc_set_admin_login_redirect(osc_get_http_referer(), true);

@@ -419,7 +419,7 @@ class ItemsDataTable extends DataTable
                 if ((int) $aRow['fk_i_user_id'] > 0 && $canOpenUsers) {
                     $options[] = '<a href="' . osc_admin_base_url(true) . '?page=users&amp;action=user_login&amp;id='
                         . (int) $aRow['fk_i_user_id'] . '&amp;' . $csrf_token_url . '" target="_blank">'
-                        . __('Log in as user') . '</a>';
+                        . __('Sign in as user') . '</a>';
                 }
 
                 $options_more = osc_apply_filter('more_actions_manage_items', $options_more, $aRow);

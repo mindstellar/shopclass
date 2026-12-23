@@ -212,7 +212,7 @@ final class CommentService
     public function delete(int $commentId, Actor $actor): void
     {
         if ($actor->userId() === null) {
-            throw new ForbiddenException(_m('You must be logged in to delete a comment'), ForbiddenException::SIGN_IN);
+            throw new ForbiddenException(_m('You must be signed in to delete a comment'), ForbiddenException::SIGN_IN);
         }
         $comment = $this->comments->findByPrimaryKey($commentId);
         if (!is_array($comment) || $comment === []) {

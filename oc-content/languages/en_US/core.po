@@ -5287,7 +5287,7 @@ msgstr ""
 #: oc-admin/gui/main.php
 #: oc-admin/gui/recover.php
 #: oc-includes/osclass/classes/controller/admin/CAdminLogin.php
-msgid "Log in"
+msgid "Sign in"
 msgstr ""
 
 #: oc-admin/themes/modern/items/settings.php
@@ -5296,18 +5296,6 @@ msgstr ""
 
 #: oc-admin/themes/modern/tools/logs.php
 msgid "Logging"
-msgstr ""
-
-#: oc-includes/osclass/classes/Breadcrumb.php
-#: oc-includes/osclass/classes/controller/admin/CAdminUsers.php
-#: oc-includes/osclass/classes/datatables/UsersDataTable.php
-#: oc-includes/osclass/functions.php
-msgid "Login"
-msgstr ""
-
-#: oc-includes/osclass/functions.php
-#: oc-includes/osclass/helpers/hUtils.php
-msgid "Logout"
 msgstr ""
 
 #: oc-admin/themes/modern/tools/system-info.php
@@ -7474,7 +7462,7 @@ msgid "Require a CAPTCHA to report a listing"
 msgstr ""
 
 #: oc-includes/osclass/classes/admin/form/SpamSettingsForm.php
-msgid "Require login for alerts"
+msgid "Require sign-in for alerts"
 msgstr ""
 
 #: oc-includes/osclass/classes/admin/form/StorageSettingsForm.php
@@ -9976,11 +9964,11 @@ msgid "User listings"
 msgstr ""
 
 #: oc-includes/osclass/classes/admin/form/PermalinkSettingsForm.php
-msgid "User login"
+msgid "User sign-in"
 msgstr ""
 
 #: oc-includes/osclass/classes/admin/form/PermalinkSettingsForm.php
-msgid "User logout"
+msgid "User sign-out"
 msgstr ""
 
 #: oc-includes/osclass/classes/EmailVariables.php

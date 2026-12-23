@@ -77,7 +77,7 @@ Listings, comments, messages and new users can also reach you by e-mail, each ti
 
 Orders to ship is always current. The other numbers can lag a change by up to a minute. Moderators see only the counts for screens they can open.
 
-A listing with an owner has a **Log in as user** link in its row, for admins who can open **Users**.
+A listing with an owner has a **Sign in as user** link in its row, for admins who can open **Users**.
 
 You can enable, disable, mark as spam or delete selected listings in bulk.
 If a plugin blocks **Enable**, you see its reason. The success count includes

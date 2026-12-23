@@ -161,7 +161,7 @@ final class MainSettingsScreen extends SettingsScreen
         }
         $form
             ->select('language', __('Default language'), self::locales())
-            ->select('admin_language', __('Default admin language'), self::adminLocales(), __('The language the admin login offers when the browser has not chosen one.'))
+            ->select('admin_language', __('Default admin language'), self::adminLocales(), __('The language the admin sign-in page offers when the browser has not chosen one.'))
             ->custom('currency_link', static function () {
                 echo self::currencyLink(__('The site currency is %1$s. Change it on %2$s.'), CurrencyService::siteCode());
             }, __('Currency'))

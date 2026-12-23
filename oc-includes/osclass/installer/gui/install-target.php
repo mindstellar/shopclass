@@ -73,7 +73,7 @@ $ins_plan   = mindstellar\install\InstallPlan::build(
         <input type="hidden" name="install_nonce" value="<?php echo osc_esc_html($install_nonce); ?>" />
 
         <div class="ins-stage-body">
-            <h1 class="ins-headline"><?php _e('Name your site and your login'); ?></h1>
+            <h1 class="ins-headline"><?php _e('Name your site and set your sign-in details'); ?></h1>
             <p class="ins-body"><?php _e('You can change all of this later in Settings.'); ?></p>
 
             <noscript>

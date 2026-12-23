@@ -141,7 +141,7 @@ you print with `osc_esc_html()`, or `osc_esc_js()` in scripts.
 | `screen` | all | `sign-in`, `forgot`, `new-password` or `two-factor` |
 | `form` | frame | path of the form file; the frame does `require $login['form'];` once |
 | `title`, `url`, `image` | all | logo text, link and image, after the `login_admin_title`, `login_admin_url` and `login_admin_image` filters |
-| `screen_title` | all | Log in, Lost your password, Change your password or Two-step sign-in |
+| `screen_title` | all | Sign in, Lost your password, Change your password or Two-step sign-in |
 | `theme_url` | all | URL of the theme whose set is used, with a trailing slash, for its own assets |
 | `action` | all | form action |
 | `sign_in_url`, `recover_url` | all | links to the sign-in and reset screens |

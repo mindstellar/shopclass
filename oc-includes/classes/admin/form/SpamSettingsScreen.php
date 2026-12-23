@@ -207,7 +207,7 @@ final class SpamSettingsScreen
 
         CoreSettings::page(self::PAGE_ALERTS, __('Search alerts'))
             ->checkbox('alerts_require_login', __('Only signed-in users can subscribe to search alerts'))
-                ->rowLabel(__('Require login for alerts'))
+                ->rowLabel(__('Require sign-in for alerts'))
             ->number(
                 'alerts_max_per_user',
                 __('Saved searches per user'),

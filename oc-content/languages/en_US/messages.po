@@ -234,7 +234,7 @@ msgid "A saved search that emails you when a new listing matches it."
 msgstr ""
 
 #: oc-includes/osclass/classes/controller/CWebItem.php
-msgid "A user with that email address already exists, if it is you, please log in"
+msgid "A user with that email address already exists, if it is you, please sign in"
 msgstr ""
 
 #: oc-includes/osclass/gui/account/user-profile-content.php
@@ -975,7 +975,7 @@ msgid "Listings' settings have been updated"
 msgstr ""
 
 #: oc-includes/osclass/gui/account/nav.php
-msgid "Log out"
+msgid "Sign out"
 msgstr ""
 
 #: oc-includes/osclass/classes/controller/admin/CAdminUsers.php
@@ -2702,7 +2702,7 @@ msgid "You have very few free space left, users will not be able to upload pictu
 msgstr ""
 
 #: oc-includes/osclass/classes/controller/CWebItem.php
-msgid "You must be logged in to delete a comment"
+msgid "You must be signed in to delete a comment"
 msgstr ""
 
 #: oc-includes/osclass/classes/controller/CWebItem.php

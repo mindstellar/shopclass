@@ -886,7 +886,7 @@ final class ListingService
      */
     public static function accountEmailMessage(): string
     {
-        return _m('A user with that email address already exists, if it is you, please log in');
+        return _m('A user with that email address already exists, if it is you, please sign in');
     }
 
     /**

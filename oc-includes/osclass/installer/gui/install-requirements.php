@@ -55,7 +55,7 @@ if ($ins_fail_count === 0) { ?>
         <h2 class="ins-group"><?php echo osc_esc_html(__('Have these ready')); ?></h2>
         <ol>
             <li><span><b><?php echo osc_esc_html(__('Your database details.')); ?></b> <?php echo osc_esc_html(__('Name, username and password, from your hosting panel. Create an empty database there first if you don’t have one.')); ?></span></li>
-            <li><span><b><?php echo osc_esc_html(__('An email address for the site.')); ?></b> <?php echo osc_esc_html(__('Your login is sent there.')); ?></span></li>
+            <li><span><b><?php echo osc_esc_html(__('An email address for the site.')); ?></b> <?php echo osc_esc_html(__('Your sign-in details are sent there.')); ?></span></li>
         </ol>
     </div>
 <?php } else { ?>

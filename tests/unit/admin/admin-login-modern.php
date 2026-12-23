@@ -38,7 +38,7 @@ function login_vars(string $screen, array $over = array()): array
         'title'        => 'ShopClass',
         'url'          => 'https://example.test/',
         'image'        => 'https://example.test/logo.png',
-        'screen_title' => 'Log in',
+        'screen_title' => 'Sign in',
         'theme_url'    => 'https://example.test/oc-admin/themes/modern/',
         'action'       => 'https://example.test/oc-admin/index.php',
         'sign_in_url'  => 'https://example.test/oc-admin/index.php?page=login',

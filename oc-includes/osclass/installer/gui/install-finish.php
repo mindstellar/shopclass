@@ -48,7 +48,7 @@ $ins_rows         = array(
                         ? sprintf(osc_esc_html(__('%s is ready')), '<span class="ins-site-name">' . osc_esc_html($ins_site_name) . '</span>')
                         : osc_esc_html(__('Your site is ready.'));
                 ?></h1>
-                <p class="ins-done-lede"><?php _e("Here is your admin login. Save the password now. We won't show it again."); ?></p>
+                <p class="ins-done-lede"><?php _e("Here are your admin sign-in details. Save the password now. We won't show it again."); ?></p>
             </div>
         </div>
 

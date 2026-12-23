@@ -1482,7 +1482,7 @@ pin(
     'every empty and every letterless fragment is reported at once, not the first one only',
     array(
         'warning:Feed is not in the expected format',
-        'warning:User login cannot be left empty',
+        'warning:User sign-in cannot be left empty',
     ),
     flashed($run)
 );

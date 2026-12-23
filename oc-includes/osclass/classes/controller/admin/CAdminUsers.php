@@ -211,7 +211,7 @@ class CAdminUsers extends AdminSecBaseModel
         }
         $actions[] = '<a class="btn btn-outline-secondary" href="' . osc_admin_base_url(true)
             . '?page=users&action=user_login&id=' . $aUser['pk_i_id'] . '&' . $csrf_token . '" target="_blank">'
-            . __('Log in as user') . '</a>';
+            . __('Sign in as user') . '</a>';
 
         $aLocale = $aUser['locale'];
         foreach ($aLocale as $locale => $aInfo) {
@@ -489,7 +489,7 @@ class CAdminUsers extends AdminSecBaseModel
                 ? array('label' => __('Deactivate'), 'url' => $url('deactivate', '&value=INACTIVE'))
                 : array('label' => __('Activate'), 'url' => $url('activate', '&value=ACTIVE')),
             array(
-                'label' => __('Log in as user'),
+                'label' => __('Sign in as user'),
                 'url'   => osc_admin_base_url(true) . '?page=users&action=user_login&id=' . (int) $user['pk_i_id'] . '&' . osc_csrf_token_url(),
                 'attrs' => array('target' => '_blank'),
             ),
@@ -919,7 +919,7 @@ class CAdminUsers extends AdminSecBaseModel
         osc_web_user_login($aUser);
 
         osc_run_hook('after_login', $aUser, osc_user_dashboard_url());
-        osc_add_flash_ok_message(sprintf(_m('Logged in as %s'), $aUser['s_name']));
+        osc_add_flash_ok_message(sprintf(_m('Signed in as %s.'), $aUser['s_name']));
         $this->redirectTo(osc_user_dashboard_url());
     }
 

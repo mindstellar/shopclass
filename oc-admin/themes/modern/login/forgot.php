@@ -37,5 +37,5 @@ if (!defined('ABS_PATH')) {
     </div>
 </form>
 <p id="nav">
-    <a title="<?php echo osc_esc_html(__('Log in')); ?>" href="<?php echo osc_esc_html($login['sign_in_url']); ?>"><?php _e('Log in'); ?></a>
+    <a title="<?php echo osc_esc_html(__('Sign in')); ?>" href="<?php echo osc_esc_html($login['sign_in_url']); ?>"><?php _e('Sign in'); ?></a>
 </p>

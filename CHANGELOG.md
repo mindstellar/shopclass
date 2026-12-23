@@ -27,6 +27,7 @@ Shopclass 7.3 is in development.
 - The `oc_userLocale` cookie is gone: only the URL sets the language. Theme and plugin home links should use `osc_home_url()` instead of `osc_base_url()`, and their own forms to `index.php` should print `\mindstellar\language\RequestLocale::formField()`.
 
 ### Changed
+- The admin, the installer and the built-in account pages say "Sign in" and "Sign out", not "Log in", "Login" or "Logout".
 - Moderators no longer see System status or the Users total on the dashboard, because they cannot open those pages.
 - Updates: a site updates to 7.3 from 7.1.0 or newer. An older site is offered the newest 7.1 first.
 - New and updated sites default to Product unless you choose another listing type.

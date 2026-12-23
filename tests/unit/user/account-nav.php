@@ -71,7 +71,7 @@ $out = $nav(array(
     array('name' => 'No class', 'url' => 'n'),
     array('name' => 'No class again', 'url' => 'n'),
 ));
-pin('a repeated class and url shows once, the first one; another url or no class is kept', array(1, 2, 'Log out', 2), array(
+pin('a repeated class and url shows once, the first one; another url or no class is kept', array(1, 2, 'Sign out', 2), array(
     count(array_keys($classes($out), 'opt_logout')),
     count(array_keys($classes($out), 'opt_account')),
     end($out)['name'],
@@ -108,7 +108,7 @@ osc_reset_preferences();
 $shopBase = array(
     array('name' => 'Dashboard', 'url' => 'd', 'class' => 'opt_dashboard', 'order' => 10),
     array('name' => 'Addresses', 'url' => 'a', 'class' => 'opt_addresses', 'group' => 'account'),
-    array('name' => 'Log out', 'url' => 'o', 'class' => 'opt_logout'),
+    array('name' => 'Sign out', 'url' => 'o', 'class' => 'opt_logout'),
 );
 $GLOBALS['extra'] = $audience;
 $shop = $classes((new AccountNav())->items($shopBase, false));
@@ -244,7 +244,7 @@ test_visit(['page' => 'user', 'action' => 'profile']);
 $drawn = test_html_xpath($menu->render($opts));
 $labels = array_column($menu->items(null, true, $opts), 'name');
 pin('translated pins first, remaining links grouped, logout last', [
-    'Classes', 'Personal details', 'Help', 'Dashboard', 'Alerts', 'Unlisted', 'Your listings', 'Public profile', 'Sign-in details', 'Log out',
+    'Classes', 'Personal details', 'Help', 'Dashboard', 'Alerts', 'Unlisted', 'Your listings', 'Public profile', 'Sign-in details', 'Sign out',
 ], $labels);
 pin('profile keeps its active rule and only appears once', ['Personal details', 1], [
     $drawn->query('//a[@aria-current="page"]')->item(0)?->textContent,

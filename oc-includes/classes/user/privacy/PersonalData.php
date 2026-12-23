@@ -214,7 +214,7 @@ class PersonalData
                 'user_key' => null,
                 'export'   => false,
                 'erase'    => self::ERASE_RETAINED,
-                'why'      => 'Panel logins, a separate population from public accounts.',
+                'why'      => 'Admin accounts, a separate population from public accounts.',
             ),
         );
     }
