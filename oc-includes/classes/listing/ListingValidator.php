@@ -177,7 +177,7 @@ final class ListingValidator
         if (!osc_validate_category($aItem['catId'])) {
             $errors[] = self::entry('/category_id', 'invalid', _m('Category invalid.'));
         }
-        if (!osc_validate_number($aItem['price']) || !empty($aItem['priceInvalid'])) {
+        if (!osc_validate_number($aItem['price']) || self::priceUnread($aItem)) {
             $errors[] = self::entry('/price', 'invalid', _m('Price must be a number.'));
         }
         if ($aItem['price'] !== null && !osc_validate_max(number_format($aItem['price'], 0, '', ''), 15)) {
@@ -248,11 +248,21 @@ final class ListingValidator
      */
     public static function missingPrice(array $aItem, bool $required, bool $categoryTakesPrice = true): array
     {
-        if (!$required || !$categoryTakesPrice || ($aItem['price'] ?? null) !== null || !empty($aItem['priceInvalid'])) {
+        if (!$required || !$categoryTakesPrice || ($aItem['price'] ?? null) !== null || self::priceUnread($aItem)) {
             return array();
         }
 
         return array(self::entry('/price', 'required', _m('Add a price.')));
+    }
+
+    /**
+     * Whether the typed price was no number and no filter has given one since.
+     *
+     * @param array<string,mixed> $aItem
+     */
+    private static function priceUnread(array $aItem): bool
+    {
+        return ($aItem['price'] ?? null) === null && !empty($aItem['priceInvalid']);
     }
 
     /**

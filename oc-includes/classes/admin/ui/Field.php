@@ -592,8 +592,8 @@ class Field
 
     /**
      * The id a field's label points at, '' for plain text. A radio group has no one control,
-     * a custom field only when it names its id, and a translated field points at its first
-     * locale's control.
+     * a custom field only when it names its id, and a translated field points at the control
+     * of the open locale.
      *
      * @param array<string,mixed>  $spec
      * @param array<string,string> $locales
@@ -608,7 +608,7 @@ class Field
         }
 
         return $locales === array() ? $id : self::idFor(array(
-            'name' => self::translatedName($spec, (string)array_key_first($locales)),
+            'name' => self::translatedName($spec, self::openLocale($locales)),
         ));
     }
 
@@ -1498,15 +1498,14 @@ class Field
             return (string)$spec['link_id'];
         }
         $type = (string)($spec['type'] ?? 'text');
-        if ($type === 'hidden' || ($type === 'custom' && empty($spec['id']))) {
+        if ($type === 'hidden') {
             return '';
         }
         if ($type === 'radio') {
             return (string)(self::radioOptions(self::idFor($spec), '', $spec)[0]['id'] ?? '');
         }
-        $locales = self::localesFor($spec);
 
-        return $locales === array() ? self::idFor($spec) : self::idFor(array('name' => self::translatedName($spec, self::openLocale($locales))));
+        return self::labelFor($type, self::idFor($spec), $spec, self::localesFor($spec));
     }
 
     /**

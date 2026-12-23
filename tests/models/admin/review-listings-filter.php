@@ -131,6 +131,12 @@ $narrow = static function (Search $search) use ($live): void {
 osc_add_hook('manage_item_search_conditions', $narrow);
 pin("a plugin's condition narrows the badges too", 1, $tabbed([])[0]['all']);
 osc_remove_hook('manage_item_search_conditions', $narrow);
+$broken = static fn (Search $search) => $search->addConditions('no_such_column = 1');
+osc_add_hook('manage_item_search_conditions', $broken);
+$table = new ItemsDataTable();
+$rows  = $table->table([])['aRows'];
+pin("a plugin's broken condition gives an empty list and badges of 0", [[], [0, 0, 0, 0, 0]], [$rows, array_values($table->tabCounts())]);
+osc_remove_hook('manage_item_search_conditions', $broken);
 $table = new ItemsDataTable();
 $table->table(['catId' => (string) $cars]);
 pin('the filtered badges take one query', 1, harness_query_count(static fn () => $table->tabCounts()));

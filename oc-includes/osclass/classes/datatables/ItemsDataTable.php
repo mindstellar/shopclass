@@ -168,13 +168,17 @@ class ItemsDataTable extends DataTable
 
     /**
      * Listings per status tab under the current search and filters: what each tab's link lists.
+     * All 0 when a plugin's condition breaks the query, as the list is then empty too.
      *
      * @return array{all:int,live:int,waiting:int,blocked:int,unpaid:int}
-     * @throws \mindstellar\database\DbException
      */
     public function tabCounts(): array
     {
-        return (new ListingQuery())->adminTabCounts($this->tabMatches);
+        try {
+            return (new ListingQuery())->adminTabCounts($this->tabMatches);
+        } catch (\mindstellar\database\DbException $e) {
+            return array('all' => 0, 'live' => 0, 'waiting' => 0, 'blocked' => 0, 'unpaid' => 0);
+        }
     }
 
     /**

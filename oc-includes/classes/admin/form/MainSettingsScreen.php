@@ -46,6 +46,9 @@ final class MainSettingsScreen extends SettingsScreen
     /** The time formats offered as samples; anything else is the free-text box. */
     public const TIME_FORMATS = array('g:i a', 'g:i A', 'H:i');
 
+    /** The id of the line currencyLink() prints. */
+    public const CURRENCY_LINK_ID = 'currency-link';
+
     /**
      * The formats the samples should be drawn against: what is stored, or what was just
      * submitted and refused. Read at render time rather than captured, because the
@@ -165,7 +168,7 @@ final class MainSettingsScreen extends SettingsScreen
             ->custom('currency_link', static function () {
                 echo self::currencyLink(__('The site currency is %1$s. Change it on %2$s.'), CurrencyService::siteCode());
             }, __('Currency'))
-                ->set('link_id', 'currency-link')
+                ->set('link_id', self::CURRENCY_LINK_ID)
             ->select('weekStart', __('Week starts on'), array(
                 '0' => __('Sunday'),
                 '1' => __('Monday'),
@@ -424,7 +427,7 @@ final class MainSettingsScreen extends SettingsScreen
         $link = '<a href="' . osc_esc_html(osc_admin_base_url(true) . '?page=settings&action=currencies') . '">'
             . osc_esc_html(__('Currencies')) . '</a>';
 
-        return '<div class="help-box" id="currency-link">' . sprintf(osc_esc_html($sentence), '<strong>' . osc_esc_html($code) . '</strong>', $link) . '</div>';
+        return '<div class="help-box" id="' . self::CURRENCY_LINK_ID . '">' . sprintf(osc_esc_html($sentence), '<strong>' . osc_esc_html($code) . '</strong>', $link) . '</div>';
     }
 
     /**

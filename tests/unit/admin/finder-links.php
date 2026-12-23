@@ -27,6 +27,7 @@ require_once __DIR__ . '/../../lib/stops-at-redirect.php';
 require_once __DIR__ . '/../../lib/admin-shell.php';
 
 use mindstellar\admin\SettingsSearch;
+use mindstellar\admin\ui\Field;
 
 // A page of a plugin: every kind of field that has no single control named after it.
 osc_register_settings_page('links', array('title' => 'Links', 'groups' => array(
@@ -80,6 +81,11 @@ foreach (SettingsSearch::build() as $row) {
 check('the index has links on many screens', count($links) > 12, (string) count($links));
 check('a hidden field is not listed', !in_array('Carried', array_merge(...array_map('array_values', array_values($links))), true));
 pin('every field has a place on its screen', array(), $plain);
+
+osc_set_preference('language', 'es_ES');
+$motto = array('name' => 'motto', 'type' => 'text', 'label' => 'Motto', 'translate' => true, 'locales' => array('en_US' => 'English', 'es_ES' => 'Spanish'));
+pin('a label and a link go to the open language, also when it is not the first', array('field-mottoes_ES', 'field-mottoes_ES'), array((new Field($motto))->data()['label_for'], Field::linkId($motto)));
+osc_set_preference('language', 'en_US');
 
 foreach ($links as $query => $targets) {
     $html = (string) shell_exec(implode(' ', array_map('escapeshellarg', array(PHP_BINARY, __FILE__, '--draw', DB_NAME, (string) $adminId, $query))) . ' 2>&1');

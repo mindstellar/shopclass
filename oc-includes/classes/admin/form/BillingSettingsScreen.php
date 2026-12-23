@@ -158,7 +158,7 @@ final class BillingSettingsScreen
             ->custom('billing_currency_link', static function () {
                 echo MainSettingsScreen::currencyLink(__('Fees are charged in %1$s. Change it on %2$s.'), \mindstellar\currency\CurrencyService::feesCode());
             }, __('Currency'))
-                ->set('link_id', 'currency-link')
+                ->set('link_id', MainSettingsScreen::CURRENCY_LINK_ID)
             ->register();
 
         return self::PAGE_PRICING;

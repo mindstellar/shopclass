@@ -326,9 +326,12 @@ foreach (Widget::getInstance()->distinctLocations() as $stored) {
     // another section, which also has to change its location — a plain reorder
     // deliberately refuses ids that do not already live here.
     // Saves run one after the other; a failed one puts the saved order back and drops the ones behind it.
-    var saving = Promise.resolve();
-    var round  = 0;
+    var saving  = Promise.resolve();
+    var pending = 0;
+    var round   = 0;
     function persist(section, movedId) {
+        // Moving a row reloads a rich text editor in it, so no editor is open while an order is saved.
+        closeEditors();
         var ids  = idsOf(listOf(section));
         var mine = round;
         var body = new URLSearchParams();
@@ -338,6 +341,7 @@ foreach (Widget::getInstance()->distinctLocations() as $stored) {
         if (movedId) { body.set('id', movedId); action = 'widget_move_post'; }
 
         setStatus(section, 'saving');
+        pending++;
         saving = saving.then(function () {
             if (mine !== round) { setStatus(section, ''); return; }
             return fetch(ADMIN + '?page=appearance&action=' + action + '&' + CSRF, {
@@ -358,11 +362,20 @@ foreach (Widget::getInstance()->distinctLocations() as $stored) {
                 showError(section, o && o.message);
                 setStatus(section, '');
             });
-        });
+        }).then(function () { pending--; });
     }
 
+    window.addEventListener('beforeunload', function (e) {
+        if (pending) {
+            e.preventDefault();
+            e.returnValue = '';
+        }
+    });
+
     // ---- Inline editor (opens in the widget's own row) ----------------------
+    var opening = 0;
     function closeEditors() {
+        opening++;
         document.querySelectorAll('.widget-row.is-editing').forEach(function (row) {
             row.classList.remove('is-editing');
             var slot = row.querySelector('.field-chip-editor');
@@ -375,6 +388,11 @@ foreach (Widget::getInstance()->distinctLocations() as $stored) {
         var already = row.classList.contains('is-editing');
         closeEditors();
         if (already) { return; }
+        var mine = opening;
+        saving.then(function () { if (mine === opening) { showEditor(row, url); } });
+    }
+
+    function showEditor(row, url) {
         row.classList.add('is-editing');
         var slot = row.querySelector('.field-chip-editor');
         slot.hidden = false;

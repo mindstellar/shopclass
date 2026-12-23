@@ -46,7 +46,7 @@ $reading = chrome_page_reading($html, array(), <<<'JS'
         sent.push(/action=(\w+)/.exec(url)[1]);
         var answer = ok;
         return new Promise(function (done) {
-            setTimeout(function () { done({ json: function () { return Promise.resolve({ error: answer ? 0 : 1 }); } }); }, 10);
+            setTimeout(function () { done({ json: function () { return Promise.resolve({ error: answer ? 0 : 1 }); }, text: function () { return Promise.resolve('<textarea></textarea>'); } }); }, 10);
         });
     };
     window.osc.sortable = function (list, options) { lists[list.dataset.location] = { list: list, options: options }; };
@@ -102,6 +102,19 @@ $reading = chrome_page_reading($html, array(), <<<'JS'
         key('C', 'Home');
         await wait();
         out.after = reading();
+
+        function leaving() { return !window.dispatchEvent(new Event('beforeunload', { cancelable: true })); }
+        function editing(name) { return row(name).querySelector('textarea') !== null; }
+        key('A', 'End');
+        row('D').querySelector('.js-widget-edit').click();
+        out.leaving = [leaving()];
+        out.edit = [row('D').classList.contains('is-editing')];
+        await wait();
+        out.leaving.push(leaving());
+        out.edit.push(editing('D'));
+        key('C', 'Home');
+        out.edit.push(editing('D'));
+        await wait();
         document.getElementById('osc-out').textContent = JSON.stringify(out);
     });
 })();
@@ -122,6 +135,10 @@ if ($reading !== null) {
     harness_section('A move the server saves');
     pin('stays, sent once', array(array('AC', 'BD'), array('widget_move_post')), array($state('saved'), $reading['saved']['sent'] ?? null));
     pin('and is what a later refused move goes back to', array('AC', 'BD'), $state('after'));
+
+    harness_section('While an order is being saved');
+    pin('leaving the page asks first, and not after', array(true, false), $reading['leaving'] ?? null);
+    pin('an editor opens when the save is done, and a new move closes it', array(false, true, false), $reading['edit'] ?? null);
 }
 
 exit(harness_result());

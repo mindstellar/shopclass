@@ -188,6 +188,12 @@ foreach (array(array(',', '.', ' 1234.5 '), array(',', '.', '1,234.50'), array('
 $marks(',', '.');
 pin('and so is 1e3', array('saved', '1000000000'), $typed('1e3'));
 pin('an edit with a bad price is refused', $notNumber, $edit(array('price' => 'ask me')));
+$mend = static fn (array $item): array => array('price' => 5000000) + $item;
+foreach (array('item_prepare_data', 'item_add_prepare_data') as $filter) {
+    osc_add_filter($filter, $mend);
+    pin('a price a plugin mends in ' . $filter . ' is saved', array('saved', '5000000'), $typed('ask me'));
+    osc_remove_filter($filter, $mend);
+}
 $setPref(array('enableField#f_price@items' => '0', 'item_price_required' => '1'));
 pin('prices off require none, whatever the flag', array(false, 'saved'), array(osc_item_price_required(), $add(array('price' => ''))));
 pin('and do not check one that is sent', 'saved', $add(array('price' => 'ask me')));

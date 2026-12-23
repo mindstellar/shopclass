@@ -55,7 +55,8 @@ window.oscMediaPicker = (function () {
         });
         linkInput.addEventListener('input', function () { showLinkError(false); });
         grid.addEventListener('click', onPick);
-        dialog.querySelector('.media-picker-retry').addEventListener('click', load);
+        var retry = dialog.querySelector('.media-picker-retry');
+        if (retry) { retry.addEventListener('click', load); }
 
         dialog.addEventListener('dragover', function (e) {
             if (!hasFiles(e)) { return; }
@@ -81,6 +82,9 @@ window.oscMediaPicker = (function () {
     }
 
     function setBusy(on) { if (loadingBox) { loadingBox.hidden = !on; } }
+
+    // An admin theme's own media-picker.php may not have this box.
+    function setFailed(on) { if (failedBox) { failedBox.hidden = !on; } }
 
     function setUploading(on) {
         dialog.classList.toggle('is-uploading', on);
@@ -120,7 +124,7 @@ window.oscMediaPicker = (function () {
     function load() {
         grid.innerHTML = '';
         emptyBox.hidden = true;
-        failedBox.hidden = true;
+        setFailed(false);
         setBusy(true);
         fetch(dialog.getAttribute('data-list-url'), { credentials: 'same-origin', headers: { 'X-Requested-With': 'XMLHttpRequest' } })
             .then(function (r) { return r.json(); })
@@ -129,7 +133,7 @@ window.oscMediaPicker = (function () {
                 setBusy(false);
                 render(j.items);
             })
-            .catch(function () { setBusy(false); failedBox.hidden = false; });
+            .catch(function () { setBusy(false); setFailed(true); });
     }
 
     function onPick(e) {

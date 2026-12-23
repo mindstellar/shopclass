@@ -31,13 +31,14 @@ class El {
 
 let reply = () => Promise.resolve({ json: () => ({ items: [] }) });
 
-function boot() {
+function boot(without = []) {
   const parts = {};
   ['media-picker-grid', 'media-picker-empty', 'media-picker-loading', 'media-picker-error', 'media-picker-failed', 'media-picker-retry', 'media-picker-file',
     'media-picker-link-input', 'media-picker-link-error', 'media-picker-upload', 'media-picker-link-add', 'media-picker-drop']
     .forEach((c) => { parts[c] = new El(c); });
   const dialog = new El('media-picker', { 'data-list-url': '/list', 'data-upload-url': '/upload', 'data-msg-upload': 'failed' });
-  dialog.querySelector = (sel) => parts[sel.replace(/^\./, '')];
+  without.forEach((c) => { delete parts[c]; });
+  dialog.querySelector = (sel) => parts[sel.replace(/^\./, '')] ?? null;
   dialog.showModal = () => { dialog.open = true; };
   dialog.close = () => { dialog.open = false; };
   dialog.contains = () => false;
@@ -116,5 +117,12 @@ reply = () => Promise.resolve({ json: () => ({ items: [] }) });
 parts['media-picker-retry'].fire('click');
 await settle();
 assert.deepEqual(shown(), ['empty']);
+
+// An admin theme's own part without the failed box still gets a working picker.
+const old = boot(['media-picker-failed', 'media-picker-retry']);
+reply = () => Promise.reject(new Error('offline'));
+old.picker.open(() => {});
+await settle();
+assert.equal(old.dialog.open, true);
 
 console.log('media-picker-js: ok');
