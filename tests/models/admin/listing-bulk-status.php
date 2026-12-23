@@ -109,6 +109,14 @@ foreach ($cases as $action => [, $column, $want, $message]) {
     pin("$action sets $column", $want, $flags($id)[$column]);
 }
 
+harness_section('disable_all on live and waiting listings');
+$live    = seed_item($admin, $cat, $seller, 'Mixed live');
+$waiting = seed_item($admin, $cat, $seller, 'Mixed waiting', enabled: 0);
+\mindstellar\moderation\ListingApproval::await($waiting);
+$r = test_admin_request($items, 'items', 'bulk_actions', ['page' => 'items', 'action' => 'bulk_actions', 'bulk_actions' => 'disable_all', 'id' => [(string) $live, (string) $waiting]]);
+pin('both are blocked and counted', ['ok:2 listings have been disabled'], $r['messages']);
+pin('the waiting one waits no more', [0, null], [$flags($live)['b_enabled'], \mindstellar\moderation\ListingApproval::why($waiting)]);
+
 if (!defined('MODELS_RUNNER')) {
     exit(harness_result());
 }

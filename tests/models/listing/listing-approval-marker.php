@@ -26,6 +26,8 @@ if (api_admin_isolated(__FILE__)) {
 }
 
 use mindstellar\database\Db;
+use mindstellar\listing\ListingQuery;
+use mindstellar\listing\ListingStore;
 use mindstellar\model\KeyValue;
 use mindstellar\moderation\ListingApproval;
 use mindstellar\moderation\ListingModeration;
@@ -123,5 +125,32 @@ osc_reset_preferences();
 
 $moderation->apply('enable', $post, 1, '');
 pin('a held post with no moderation on mails nobody, as before', [], $approved());
+
+harness_section('blocking a waiting listing');
+$tab = static fn (int $id): array => array_values(array_filter(
+    ListingQuery::ADMIN_TABS,
+    static fn (string $name): bool => (int) Db::scalar("SELECT COUNT(*) FROM {$p}t_item i WHERE i.pk_i_id = $id AND " . ListingQuery::adminTabSql($name, 'i')) === 1
+));
+$logged = static fn (int $id): int => (int) Db::scalar("SELECT COUNT(*) FROM {$p}t_log WHERE s_section = 'item' AND s_action = 'disable' AND fk_i_id = ?", [$id]);
+foreach ([ListingApproval::POST, ListingApproval::EDIT] as $why) {
+    $id = $item();
+    ListingApproval::await($id, $why);
+    ListingStore::keepAccountBlock($id, $sue);
+    $count = ListingReviewQuery::waiting();
+    pin("a held $why is on the Waiting tab", ['waiting'], $tab($id));
+    pin("blocking the $why is a change, and is logged", [true, 1], [$moderation->apply('disable', $id, 1, ''), $logged($id)]);
+    pin('it is on Blocked, and Waiting has one less', [['blocked'], $count - 1], [$tab($id), ListingReviewQuery::waiting()]);
+    check('the account block is forgotten too', !ListingStore::blockedByAccount($id));
+    pin('blocking it again changes nothing', [false, 1], [$moderation->apply('disable', $id, 1, ''), $logged($id)]);
+    $moderation->apply('enable', $id, 1, '');
+    pin('unblocking makes it live and mails nobody', [['live'], []], [$tab($id), $approved()]);
+}
+$unconfirmed = $item(1, 0);
+ListingApproval::await($unconfirmed, ListingApproval::VALIDATE);
+$moderation->apply('disable', $unconfirmed, 1, '');
+pin('a listing blocked before its owner confirmed it is on Blocked too', ['blocked'], $tab($unconfirmed));
+$flagged = $item();
+ListingApproval::await($flagged);
+pin('blocked: true, as the API sends it, blocks a waiting listing', [['disable'], ['blocked']], [$moderation->applyFlags($flagged, ['blocked' => true], 1, ''), $tab($flagged)]);
 
 exit(harness_result());

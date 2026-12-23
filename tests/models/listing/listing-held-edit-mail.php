@@ -28,6 +28,8 @@ if (api_admin_isolated(__FILE__)) {
 use mindstellar\auth\Actor;
 use mindstellar\listing\ListingInput;
 use mindstellar\listing\ListingService;
+use mindstellar\moderation\ListingApproval;
+use mindstellar\moderation\ListingModeration;
 
 $admin = api_admin_boot('osc_models_listing_held_edit_mail');
 scratchdb_pin_site_mode($admin, 'classifieds');
@@ -113,5 +115,10 @@ Session::getInstance()->_dropMessage('pubMessages');
 Session::getInstance()->_setMessage('pubMessages', $saved, 'ok', true, 'listing:' . $id);
 pin('the save\'s message is the only one', [$saved], $notice($held));
 pin('opened later, the page still says it waits', 1, count($notice($held)));
+
+harness_section('an edit of a blocked listing');
+ListingModeration::make()->apply('disable', $id, $bossId, '');
+$service->update(ListingInput::fromArray(['id' => (string) $id, 'title' => ['en_US' => 'Blue sedan, once more']] + $form, $member, false), $member);
+pin('it stays blocked and does not wait again', ['0', null], [(string) $admin->query("SELECT b_enabled FROM {$p}t_item WHERE pk_i_id = $id")->fetch_row()[0], ListingApproval::why($id)]);
 
 exit(harness_result());

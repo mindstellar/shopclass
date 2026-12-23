@@ -98,9 +98,18 @@ final class ListingApproval
         if ($row === null || !self::live($row)) {
             return;
         }
-        if ((new KeyValue())->delete(self::GROUP, (string) $id) > 0) {
-            ReviewQueue::getInstance()->changed('listing.held');
+        self::drop($id);
+    }
+
+    /** Drop the marker: the listing went live or an admin blocked it. Returns whether there was one. */
+    public static function drop(int $id): bool
+    {
+        if ((new KeyValue())->delete(self::GROUP, (string) $id) === 0) {
+            return false;
         }
+        ReviewQueue::getInstance()->changed('listing.held');
+
+        return true;
     }
 
     /**

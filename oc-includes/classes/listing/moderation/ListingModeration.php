@@ -127,8 +127,8 @@ final class ListingModeration
         if ($row === null) {
             throw new NotFoundException(_m('No such listing.'));
         }
-        // An account block is temporary. An explicit listing block must outlast it.
-        if (!empty($flags['blocked']) && !(int) $row['b_enabled'] && ListingStore::blockedByAccount($id)) {
+        // An account block is temporary and a waiting listing is only held. An explicit block must outlast both.
+        if (!empty($flags['blocked']) && !(int) $row['b_enabled'] && (ListingStore::blockedByAccount($id) || ListingApproval::why($id) !== null)) {
             $row['b_enabled'] = 1;
         }
 
@@ -193,8 +193,12 @@ final class ListingModeration
         }
         $is = static fn (string $column, int $value): bool => (int) $row[$column] === $value;
 
-        if ($action === 'disable' && $is('b_enabled', 0)) {
-            return ListingStore::forgetAccountBlock($id) ?: null;
+        if ($action === 'disable') {
+            // A listing that waits for approval is hidden already; blocking it is the admin's no.
+            $waited = ListingApproval::drop($id);
+            if ($is('b_enabled', 0)) {
+                return ListingStore::forgetAccountBlock($id) || $waited ?: null;
+            }
         }
 
         return match ($action) {
