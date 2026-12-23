@@ -278,10 +278,10 @@ gets the event object.
 
 `ReturnRequested`, `ReturnDecided` and the three role events fire after commit.
 
-## Admin e-mail hooks
+## Admin email hooks
 
 `hook_email_admin_new_item`, `hook_email_admin_edited_item`, `hook_email_new_comment_admin` and
-`hook_email_admin_new_user` fire for each item while their switch under Settings → General → Admin e-mail
+`hook_email_admin_new_user` fire for each item while their switch under Settings → General → Admin email
 is on, in every mode. Core's own listener on them follows the mode: it mails now, adds the item to the hourly
 summary, or does nothing when the mode is Off.
 

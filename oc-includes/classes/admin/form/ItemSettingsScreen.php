@@ -102,8 +102,8 @@ final class ItemSettingsScreen extends SettingsScreen
         $form
             ->checkbox(
                 'enabled_recaptcha_items',
-                osc_mode_text(__('Require a CAPTCHA to add or edit a listing'), __('Require a CAPTCHA to add or edit a product')),
-                sprintf(__('Needs a CAPTCHA provider configured under %s; otherwise no challenge is shown.'), osc_admin_captcha_settings_path())
+                osc_mode_text(__('Require a captcha to add or edit a listing'), __('Require a captcha to add or edit a product')),
+                sprintf(__('Needs a captcha provider configured under %s; otherwise no challenge is shown.'), osc_admin_captcha_settings_path())
             )
                 ->set('row', false);
         self::rowClose($form, 'settings');

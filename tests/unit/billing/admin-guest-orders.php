@@ -10,7 +10,7 @@
 
 /**
  * A guest order in the admin: the order page and the list say "Guest" with the escaped e-mail and
- * no wallet link, search finds it by number or the full e-mail only, and "E-mail the order link"
+ * no wallet link, search finds it by number or the full e-mail only, and "Email the order link"
  * sends one mail with a link that opens the order. The post needs CSRF, is refused in demo and
  * is held to once a minute.
  * Usage: php tests/unit/billing/admin-guest-orders.php

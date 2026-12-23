@@ -66,7 +66,7 @@ before you invite anyone.  See [mail server](/docs/configure/mail-server/).
 
 **Settings → Security.**
 
-Turn on a CAPTCHA (Turnstile or reCAPTCHA) before the site is public. Bots
+Turn on a captcha (Turnstile or reCAPTCHA) before the site is public. Bots
 find an open publish form within days of a site going live. See
 [spam and abuse](/docs/use/spam-and-abuse/).
 
@@ -132,7 +132,7 @@ would. It is the fastest way to find the thing you forgot.
 - [ ] Category tree pruned and renamed
 - [ ] Cron running, verified with `doctor`
 - [ ] SMTP configured, test e-mail received
-- [ ] CAPTCHA enabled
+- [ ] Captcha enabled
 - [ ] Listing expiry, photo limits and posting rules decided
 - [ ] Friendly URLs on
 - [ ] Logo and theme colours set

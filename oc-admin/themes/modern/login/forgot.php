@@ -22,7 +22,7 @@ if (!defined('ABS_PATH')) {
     <input type="hidden" name="action" value="recover_post"/>
     <div class="form-floating mb-3">
         <input type="text" name="email" class="form-control" id="user_email" value="" size="20" tabindex="10"
-               placeholder="Enter your E-mail" autofocus>
+               placeholder="<?php echo osc_esc_html(__('Email')); ?>" autofocus>
         <label for="user_email"><?php _e('Email'); ?></label>
     </div>
     <?php if ($login['captcha']) { ?>

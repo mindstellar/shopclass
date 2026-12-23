@@ -359,7 +359,7 @@ final class Mailer
             return true;
         }
         trigger_error(
-            'E-mail not sent: it carries a secret link, and the site address comes from the request Host header. Set WEB_PATH or OSC_CLI_URL to the site address.',
+            'Email not sent: it carries a secret link, and the site address comes from the request Host header. Set WEB_PATH or OSC_CLI_URL to the site address.',
             E_USER_WARNING
         );
 

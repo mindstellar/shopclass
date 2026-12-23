@@ -55,10 +55,10 @@ final class KeywordBlockSettingsScreen extends SettingsScreen
                 ->default(0)
             ->checkbox(
                 'enabled_recaptcha_reports',
-                __('Require a CAPTCHA to report a listing'),
-                sprintf(__('Needs a CAPTCHA provider configured under %s; otherwise no challenge is shown.'), osc_admin_captcha_settings_path())
+                __('Require a captcha to report a listing'),
+                sprintf(__('Needs a captcha provider configured under %s; otherwise no challenge is shown.'), osc_admin_captcha_settings_path())
             )
-                ->rowLabel(__('Report CAPTCHA'))
+                ->rowLabel(__('Report captcha'))
             ->register();
     }
 }

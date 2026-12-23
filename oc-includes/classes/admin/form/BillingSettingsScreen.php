@@ -479,7 +479,7 @@ final class BillingSettingsScreen
                     __('Let shoppers check out without an account'),
                     trim((osc_theme_supports('guest-checkout') ? '' : __('The active theme does not place the guest checkout, so this changes nothing there.') . ' ')
                         . (osc_captcha_provider() === 'none'
-                            ? sprintf(__('No CAPTCHA is set up, so the checkout asks guests for none. Set one up under %s.'), osc_admin_captcha_settings_path())
+                            ? sprintf(__('No captcha is set up, so the checkout asks guests for none. Set one up under %s.'), osc_admin_captcha_settings_path())
                             : ''))
                 )
                     ->rowLabel(__('Guest checkout'));

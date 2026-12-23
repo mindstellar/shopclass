@@ -9,7 +9,7 @@
  */
 
 /**
- * The help under the "Require a CAPTCHA" boxes names the menu path that exists.
+ * The help under the "Require a captcha" boxes names the menu path that exists.
  * DB-free.  Usage: php tests/unit/admin/admin-captcha-help.php
  */
 
@@ -28,6 +28,6 @@ foreach (array(KeywordBlockSettingsScreen::class, CommentSettingsScreen::class) 
     $html  = html_of(static fn () => SettingsForm::render(osc_settings_page($vars['id']), $vars['values'], $vars));
     $short = substr($screen, strrpos($screen, '\\') + 1);
     check($short . ' points at Spam and bots, Captcha', str_contains($html, 'configured under ' . osc_esc_html(osc_admin_captcha_settings_path()) . ';'));
-    check($short . ' no longer names a menu entry that does not exist', str_contains($html, 'Require a CAPTCHA') && !str_contains($html, 'reCAPTCHA/Turnstile'));
+    check($short . ' no longer names a menu entry that does not exist', str_contains($html, 'Require a captcha') && !str_contains($html, 'reCAPTCHA/Turnstile'));
 }
 exit(harness_result());

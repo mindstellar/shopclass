@@ -7,7 +7,7 @@ sidebar:
 
 ShopClass ships with CSRF protection (stopping another site from tricking a
 visitor's browser into taking an action on yours), hardened sessions, login
-throttling and CAPTCHA support. What follows is the deployment side: the parts
+throttling and captcha support. What follows is the deployment side: the parts
 that are your server's job rather than the application's.
 
 ## Keep it updated
@@ -238,7 +238,7 @@ because it lets an attacker forge a different IP on every login attempt.
 
 ## Bots and abuse
 
-Turn on a CAPTCHA (a check that tells a human from a bot) for publishing and
+Turn on a captcha (a check that tells a human from a bot) for publishing and
 registration before the site is public, add a posting delay, and require
 e-mail validation. See [spam and abuse](/docs/use/spam-and-abuse/).
 
@@ -287,7 +287,7 @@ which sets out how to report privately and which versions are supported.
 - [ ] Admin username is not `admin`; one account per person
 - [ ] Real client IP configured if behind a proxy
 - [ ] Admin panel limited to your addresses with `OSC_ADMIN_IP_ALLOW`, if it has no reason to be public
-- [ ] CAPTCHA on publishing and registration
+- [ ] Captcha on publishing and registration
 - [ ] Database user scoped to one database, not reachable publicly
 - [ ] Offsite backups, and one of them restored successfully
 - [ ] `OSC_DISABLE_WEB_RESTORE` set if restores should only happen from a shell ([backups](/docs/use/backups-and-maintenance/#turning-web-restore-off))

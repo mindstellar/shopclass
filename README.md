@@ -66,7 +66,7 @@ walks through the history, what carries over, and the upgrade path from a 3.x or
 - 🎨 Themeable frontend + a modern, accessible (WCAG-checked) admin panel
 - 🧩 Plugin & theme system, compatible with the Osclass extension API
 - 🌎 Multi-language / i18n support
-- 🔒 CSRF protection, CAPTCHA, admin two-step sign-in, and hardened sessions
+- 🔒 CSRF protection, captcha, admin two-step sign-in, and hardened sessions
 - ☁️ Photo storage on disk or S3-compatible object storage
 - 🧹 Built-in Tools → Cleanup for expired, spam, blocked, and unactivated content
 - ♻️ One-click self-updater that pulls release packages

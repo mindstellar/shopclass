@@ -99,7 +99,7 @@ Set the label, help text, placeholder, Required or Off, order and width of each 
 
 The built-in form **Listing basics** in **Forms → Manage forms** covers the
 fields every listing has: Title, Description, Price, Photos, Location, City area,
-Address, and the contact Name, E-mail and Phone. They apply to every category and cannot
+Address, and the contact Name, Email and Phone. They apply to every category and cannot
 be removed.
 
 Open a field to change its words, under **Words posters see**:
@@ -131,7 +131,7 @@ nothing to ask is left out. Your custom fields come right after Description.
 ### Width and CSS class
 
 Every field's editor, built-in or custom, has a **Width** (Auto, Full or Half) and a **CSS class** box.
-Auto means the default: built-in fields have their own (Price, Name, E-mail and Phone are Half), and a custom
+Auto means the default: built-in fields have their own (Price, Name, Email and Phone are Half), and a custom
 field takes its width from its type (Text, Number, Dropdown and similar are Half; Text area, URL and Date range are Full).
 Pick Full or Half to override it; pick Auto to go back.
 
@@ -148,7 +148,7 @@ sense for that field:
 
 | Field | Choices |
 |---|---|
-| Title, Description, E-mail | Always Required. |
+| Title, Description, Email | Always Required. |
 | Price, Photos, Name, Phone | Required, Optional (the default) or Off. |
 | Location | Required or Optional (the default). Required also asks how much: country, country and region, or country, region and city. **Location field** picks how the form asks for the place: one box that suggests places (default), separate country, region and city boxes, or dropdown lists (the admin form always uses one box; the theme must print the place field). **Only accept places from the list** refuses a place typed by hand: posters must pick their town or city from the suggestions, in the web form, admin, API and imports. A typed name is still taken where the site has no places to pick. Off by default; turn it on once your theme prints the place field. |
 | City area, Address | Optional (the default) or Off. |

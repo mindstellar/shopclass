@@ -66,8 +66,8 @@ final class CommentSettingsScreen extends SettingsScreen
                 ->set('row', false)
             ->checkbox(
                 'enabled_recaptcha_comments',
-                __('Require a CAPTCHA to post a comment'),
-                sprintf(__('Needs a CAPTCHA provider configured under %s; otherwise no challenge is shown.'), osc_admin_captcha_settings_path())
+                __('Require a captcha to post a comment'),
+                sprintf(__('Needs a captcha provider configured under %s; otherwise no challenge is shown.'), osc_admin_captcha_settings_path())
             )
                 ->set('row', false)
             ->checkbox('comment_ratings', __('Allow signed-in users to add a star rating (1 to 5) to a comment'))

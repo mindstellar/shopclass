@@ -11113,7 +11113,7 @@ msgstr ""
 #: oc-includes/classes/admin/form/ItemSettingsScreen.php
 #: oc-includes/classes/admin/form/KeywordBlockSettingsScreen.php
 msgid ""
-"Needs a CAPTCHA provider configured under %s; otherwise no challenge is "
+"Needs a captcha provider configured under %s; otherwise no challenge is "
 "shown."
 msgstr ""
 
@@ -11405,12 +11405,6 @@ msgstr ""
 msgid "No"
 msgstr ""
 
-#: oc-includes/classes/admin/form/BillingSettingsScreen.php
-msgid ""
-"No CAPTCHA is set up, so the checkout asks guests for none. Set one up under "
-"%s."
-msgstr ""
-
 #: oc-admin/themes/modern/settings/api.php
 msgid "No active keys."
 msgstr ""
@@ -11457,6 +11451,12 @@ msgstr ""
 
 #: oc-admin/themes/modern/pages/frm.php
 msgid "No blocks yet."
+msgstr ""
+
+#: oc-includes/classes/admin/form/BillingSettingsScreen.php
+msgid ""
+"No captcha is set up, so the checkout asks guests for none. Set one up under "
+"%s."
 msgstr ""
 
 #: oc-includes/classes/admin/ui/Picker.php
@@ -14646,10 +14646,6 @@ msgstr ""
 msgid "Replace changes made elsewhere?"
 msgstr ""
 
-#: oc-includes/classes/admin/form/KeywordBlockSettingsScreen.php
-msgid "Report CAPTCHA"
-msgstr ""
-
 #: oc-admin/themes/modern/stats/reports.php
 msgid "Report Statistics"
 msgstr ""
@@ -14660,6 +14656,10 @@ msgstr ""
 
 #: oc-includes/classes/admin/form/KeywordBlockSettingsScreen.php
 msgid "Report auto-block"
+msgstr ""
+
+#: oc-includes/classes/admin/form/KeywordBlockSettingsScreen.php
+msgid "Report captcha"
 msgstr ""
 
 #: oc-includes/classes/admin/form/CleanupSettingsScreen.php
@@ -14737,19 +14737,19 @@ msgid "Requests"
 msgstr ""
 
 #: oc-includes/classes/admin/form/ItemSettingsScreen.php
-msgid "Require a CAPTCHA to add or edit a listing"
+msgid "Require a captcha to add or edit a listing"
 msgstr ""
 
 #: oc-includes/classes/admin/form/ItemSettingsScreen.php
-msgid "Require a CAPTCHA to add or edit a product"
+msgid "Require a captcha to add or edit a product"
 msgstr ""
 
 #: oc-includes/classes/admin/form/CommentSettingsScreen.php
-msgid "Require a CAPTCHA to post a comment"
+msgid "Require a captcha to post a comment"
 msgstr ""
 
 #: oc-includes/classes/admin/form/KeywordBlockSettingsScreen.php
-msgid "Require a CAPTCHA to report a listing"
+msgid "Require a captcha to report a listing"
 msgstr ""
 
 #: oc-includes/classes/admin/form/SpamSettingsScreen.php

@@ -25,7 +25,7 @@ Set them before you have users, not after.
 | **Search count limit** | The most matches a search page or the API counts. Past it the total shows as "1,000+", which keeps big sites fast. 0 counts every match. New sites start at 1000; updated sites start at 0. |
 | **Photos** | **Attach *n* images per listing**, the photo limit (0 means no limit), and **Minimum photos**, used when Photos is Required in Listing basics. It cannot be more than the limit. An edit counts the photos the listing keeps plus new uploads, so removing one counts down. |
 | **Title length** and **Description length** | The most characters a seller may type. The page refuses a length outside the allowed range and shows why. |
-| **Require a CAPTCHA to add or edit a listing** | A captcha on the posting form, once Turnstile or reCAPTCHA is set up. |
+| **Require a captcha to add or edit a listing** | A captcha on the posting form, once Turnstile or reCAPTCHA is set up. |
 | **Allow attached files in contact publisher form** | Whether the contact form takes a file: a picture, PDF, text or office document, up to the size set in **Settings → General**. |
 | **An user has to wait *n* seconds between each listing added** | Rate limit on posting: the cheapest defence against a bulk poster. 0 means no wait. |
 | **Only allow registered users to contact publisher** | Whether the contact form needs an account. |
@@ -132,7 +132,7 @@ and on what terms:
 
 - **Allow people to post comments on listings**: the master switch.
 - **Users must sign in to comment**.
-- **Require a CAPTCHA to post a comment**: see [spam and abuse](/docs/use/spam-and-abuse/).
+- **Require a captcha to post a comment**: see [spam and abuse](/docs/use/spam-and-abuse/).
 - **Allow signed-in users to add a star rating (1 to 5) to a comment**: turns
   comments into reviews. Each user rates a listing once. Until you save this
   screen, it is on for a shop and off for a classifieds site.
@@ -202,7 +202,7 @@ only once a plugin has added a role.
 
 #### Answering requests
 
-A role request counts in **Needs your review** (the bell and a badge on **Users**), and in the Admin e-mail
+A role request counts in **Needs your review** (the bell and a badge on **Users**), and in the Admin email
 block, which has its own switch, "A user asks for a role". Only full admins see and answer requests, not moderators.
 
 - **Users → Requests** lists who asks for what, with the note and the date. Filter by role, press **Approve**, or tick

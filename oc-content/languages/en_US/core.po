@@ -5866,13 +5866,13 @@ msgstr ""
 
 #: oc-includes/osclass/classes/admin/form/KeywordBlockSettingsForm.php
 msgid ""
-"Needs a CAPTCHA provider configured under Settings &raquo; "
+"Needs a captcha provider configured under Settings &raquo; "
 "reCAPTCHA/Turnstile; "
 msgstr ""
 
 #: oc-includes/osclass/classes/admin/form/CommentSettingsForm.php
 msgid ""
-"Needs a CAPTCHA provider configured under Settings &raquo; "
+"Needs a captcha provider configured under Settings &raquo; "
 "reCAPTCHA/Turnstile; otherwise no challenge is shown."
 msgstr ""
 
@@ -7397,7 +7397,7 @@ msgid "Repeat new password"
 msgstr ""
 
 #: oc-includes/osclass/classes/admin/form/KeywordBlockSettingsForm.php
-msgid "Report CAPTCHA"
+msgid "Report captcha"
 msgstr ""
 
 #: oc-admin/themes/modern/functions.php
@@ -7436,11 +7436,11 @@ msgid "Repository"
 msgstr ""
 
 #: oc-includes/osclass/classes/admin/form/CommentSettingsForm.php
-msgid "Require a CAPTCHA to post a comment"
+msgid "Require a captcha to post a comment"
 msgstr ""
 
 #: oc-includes/osclass/classes/admin/form/KeywordBlockSettingsForm.php
-msgid "Require a CAPTCHA to report a listing"
+msgid "Require a captcha to report a listing"
 msgstr ""
 
 #: oc-includes/osclass/classes/admin/form/SpamSettingsForm.php
@@ -8219,7 +8219,7 @@ msgid "Show password"
 msgstr ""
 
 #: oc-admin/themes/modern/items/settings.php
-msgid "Require a CAPTCHA to add or edit a listing"
+msgid "Require a captcha to add or edit a listing"
 msgstr ""
 
 #: oc-admin/themes/modern/categories/index.php
