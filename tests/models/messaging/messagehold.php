@@ -88,7 +88,7 @@ $tokenOf = static function (string $url): string {
 $firstId = $heldId();
 pin(
     'the first message says to check the inbox',
-    'Check your inbox at Guest@Example.test. A message is sent only when you click the link we e-mailed.',
+    'Check your inbox at Guest@Example.test. A message is sent only when you click the link we emailed.',
     $messages()[array_key_last($messages())]
 );
 
@@ -105,7 +105,7 @@ pin(
 pin('within the cooldown no second confirm mail', 1, count($confirmMails()));
 pin(
     'and the notice says the earlier link still works',
-    'We already e-mailed a link to guest@example.test. That link still works and sends your latest message.',
+    'We already emailed a link to guest@example.test. That link still works and sends your latest message.',
     $messages()[array_key_last($messages())]
 );
 
@@ -176,7 +176,7 @@ restore_error_handler();
 TestMailer::$down = false;
 pin(
     'shows an error, not the inbox notice',
-    array('We could not send the confirmation e-mail. Please try again later.'),
+    array('We could not send the confirmation email. Please try again later.'),
     array_slice($messages(), -1)
 );
 $mails = count($confirmMails());

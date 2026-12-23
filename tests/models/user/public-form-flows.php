@@ -43,7 +43,7 @@ try {
     $errors = $e->errors();
 }
 pin('three errors, one per field, each with a pointer', array('/yourName', '/yourEmail', '/message'), array_column($errors, 'pointer'));
-pin('plain wording', array('Enter your name', 'Enter a valid e-mail address', 'Write a message'), array_column($errors, 'message'));
+pin('plain wording', array('Enter your name', 'Enter a valid email address', 'Write a message'), array_column($errors, 'message'));
 
 harness_section('contact form fields');
 ob_start();

@@ -296,7 +296,7 @@ class CWebBillingNonSecure extends BaseModel
                 'reason' => Params::getParamString('reason'),
                 'note'   => Params::getParamString('note', false, false, false),
             ]);
-            osc_add_flash_ok_message(_m('Your return request is sent. The shop replies by e-mail.'));
+            osc_add_flash_ok_message(_m('Your return request is sent. The shop replies by email.'));
             $refused = false;
         } catch (InvalidException $e) {
             osc_add_flash_warning_message(implode(' ', array_unique(array_column($e->errors(), 'message'))));

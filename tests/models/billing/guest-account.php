@@ -10,7 +10,7 @@
 
 /**
  * The "Create an account" block of a guest order page and its post, through index.php over HTTP:
- * the post mails the order's e-mail a link and the page says "Check your e-mail", with the same
+ * the post mails the order's e-mail a link and the page says "Check your email", with the same
  * answer and mail whether or not an account exists; it needs the CSRF token and the key, sends
  * at most one mail in 10 minutes and five a day, and nothing at all when sign-ups are off.
  * Usage: php tests/models/billing/guest-account.php
@@ -106,7 +106,7 @@ harness_section('asking for the mail');
 test_site_mails_clear();
 $noCsrf = $ask($gail, OrderLink::key($gail), []);
 pin('without the CSRF token no mail goes out', 0, count($mails()));
-check('and the answer is not "Check your e-mail"', !str_contains((string) ($noCsrf['headers']['location'] ?? ''), 'account=sent'));
+check('and the answer is not "Check your email"', !str_contains((string) ($noCsrf['headers']['location'] ?? ''), 'account=sent'));
 $noKey = $ask($gail, null, test_csrf_fields());
 pin('without the key: the 404 page and no mail', [404, 0], [$noKey['status'], count($mails())]);
 $badKey = $ask($gail, OrderLink::key($place('other@example.com')), test_csrf_fields());
@@ -121,7 +121,7 @@ preg_match('/action=guest_claim&(?:amp;)?t=([A-Za-z0-9_.\-%]+)/', (string) ($got
 pin('it links the finish page with a token for this order', $gail->getId(), GuestAccount::opened(rawurldecode($link[1] ?? ''))?->getId());
 check('and names the order', str_contains((string) ($got[0]['body'] ?? ''), Receipts::number($gail)));
 $after = $site((string) parse_url($sent['headers']['location'] ?? '', PHP_URL_PATH) . '?' . parse_url($sent['headers']['location'] ?? '', PHP_URL_QUERY));
-check('the page says "Check your e-mail" with the address and "Send it again"', str_contains($after['body'], 'Check your e-mail')
+check('the page says "Check your email" with the address and "Send it again"', str_contains($after['body'], 'Check your email')
     && str_contains($after['body'], 'We sent a link to gail@example.com') && str_contains($after['body'], 'Send it again'));
 
 harness_section('the same answer and mail when an account has the e-mail');

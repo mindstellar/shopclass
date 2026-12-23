@@ -448,7 +448,7 @@ final class GoodsCheckout
         }
         $number = $open['order'] !== null ? Receipts::number($open['order']) : '';
 
-        return array('pointer' => '/gateway', 'code' => 'too_many_open', 'message' => sprintf(_m('This e-mail already has an unpaid bank transfer order (%s). Pay for it or cancel it first. The link is in the e-mail we sent you.'), $number));
+        return array('pointer' => '/gateway', 'code' => 'too_many_open', 'message' => sprintf(_m('This email already has an unpaid bank transfer order (%s). Pay for it or cancel it first. The link is in the email we sent you.'), $number));
     }
 
     /**

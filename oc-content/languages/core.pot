@@ -1471,8 +1471,8 @@ msgstr ""
 msgid ""
 "<p>Hi {USER_NAME},</p><p>You asked to keep order {ORDER_NUMBER} in an "
 "account. Open this link within 24 hours to finish: {ACCOUNT_LINK}</p><p>If "
-"you already have an account with this e-mail, the link adds your orders to "
-"it. If you did not ask for this, ignore this e-mail.</p>"
+"you already have an account with this email, the link adds your orders to "
+"it. If you did not ask for this, ignore this email.</p>"
 msgstr ""
 
 #: oc-includes/classes/core/mail/CoreEmails.php
@@ -7041,7 +7041,7 @@ msgid "Enter user description"
 msgstr ""
 
 #: oc-includes/osclass/classes/form/AlertForm.php
-msgid "Enter your e-mail"
+msgid "Enter your email"
 msgstr ""
 
 #: oc-includes/classes/admin/SystemChecks.php
@@ -20750,7 +20750,7 @@ msgid "We received your order {ORDER_NUMBER}"
 msgstr ""
 
 #: oc-includes/classes/billing/Receipts.php
-msgid "We will send you another e-mail when your order ships."
+msgid "We will send you another email when your order ships."
 msgstr ""
 
 #: oc-includes/classes/core/routing/FrontController.php
@@ -21224,7 +21224,7 @@ msgstr ""
 
 #: oc-includes/classes/user/role/RoleService.php
 msgid ""
-"You have already asked for this role. You will get an e-mail with the answer."
+"You have already asked for this role. You will get an email with the answer."
 msgstr ""
 
 #: oc-admin/themes/modern/pages/frm.php
@@ -21253,7 +21253,7 @@ msgid "You haven't checked for %s yet. Check now to browse what's available."
 msgstr ""
 
 #: oc-includes/classes/core/mail/Mailer.php
-msgid "You received this e-mail from %s."
+msgid "You received this email from %s."
 msgstr ""
 
 #: oc-includes/osclass/installer/gui/install-site-type.php

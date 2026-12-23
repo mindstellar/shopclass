@@ -234,7 +234,7 @@ Core defines 1331 helpers, 30 of them deprecated. Generated from the source; do 
 | `osc_billing_gateways()` | The payment methods that take the billing currency, the one credit packages are charged in. |
 | `osc_billing_guest_account_offer(int $orderId)` | Print core's "Create an account" block on a guest order page, for a theme to place: a form that mails the buyer a link to make an account or add the order to theirs. Prints nothing unless the request holds the order's key, the order is a guest order and the site takes sign-ups. |
 | `osc_billing_guest_checkout_enabled()` | Whether this visitor may check out with no account: guest checkout is on and nobody is signed in. |
-| `osc_billing_guest_checkout_fields(array $opts = array())` | Print core's guest checkout fields inside a theme's checkout form: the sign-in line, the E-mail field, the "needs an account" notice and the security check, and enqueue the script behind them (osc-guest-checkout, window.oscGuestCheckout). Prints nothing unless osc_billing_guest_checkout_enabled(). |
+| `osc_billing_guest_checkout_fields(array $opts = array())` | Print core's guest checkout fields inside a theme's checkout form: the sign-in line, the Email field, the "needs an account" notice and the security check, and enqueue the script behind them (osc-guest-checkout, window.oscGuestCheckout). Prints nothing unless osc_billing_guest_checkout_enabled(). |
 | `osc_billing_highlight_credits()` | Credit price of highlighting a listing. |
 | `osc_billing_highlight_days()` | Days a highlight runs for. |
 | `osc_billing_highlight_enabled()` | Whether highlighting is registered as a purchasable upgrade at all. |

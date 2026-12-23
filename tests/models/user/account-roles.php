@@ -166,7 +166,7 @@ $clear();
 
 harness_section('ask, cancel, start');
 $r = $post($ann, 'role_ask_post', ['role' => 'teacher', 'role_note' => '<script>x()</script> I teach']);
-pin('ask: back to the profile with one message', [osc_user_profile_url(), ['ok:Your request is sent. You will get an e-mail with the answer.']], [$r['redirect'], $r['messages']]);
+pin('ask: back to the profile with one message', [osc_user_profile_url(), ['ok:Your request is sent. You will get an email with the answer.']], [$r['redirect'], $r['messages']]);
 pin('ask writes an asked row with the note', ["$ann teacher asked <script>x()</script> I teach"], $rows());
 $teacher = $item($block($ann), 'Teacher');
 check('the note prints escaped', str_contains($teacher, '&lt;script&gt;x()&lt;/script&gt; I teach') && !str_contains($teacher, '<script>x()'), $teacher);
@@ -217,7 +217,7 @@ $clear();
 $post($ann, 'role_ask_post', ['role' => 'teacher']);
 $before = $rows();
 $r      = $post($ann, 'role_ask_post', ['role' => 'teacher', 'role_note' => 'again']);
-pin('twice in a row: one message, one row', [['error:You have already asked for this role. You will get an e-mail with the answer.'], $before], [$r['messages'], $rows()]);
+pin('twice in a row: one message, one row', [['error:You have already asked for this role. You will get an email with the answer.'], $before], [$r['messages'], $rows()]);
 $r = $post($ann, 'role_cancel_post', ['role' => 'employer']);
 pin('cancel with no request: one message', ['warning:That request is not waiting any more.'], $r['messages']);
 $clear();

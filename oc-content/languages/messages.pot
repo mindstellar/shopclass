@@ -46,7 +46,7 @@ msgstr ""
 
 #: oc-includes/osclass/gui/billing/parts/return-status.php
 #. %1$s: the units asked, such as "2 × Tee", %2$s: the reason
-msgid "%1$s · %2$s. We will reply by e-mail."
+msgid "%1$s · %2$s. We will reply by email."
 msgstr ""
 
 #: oc-includes/classes/billing/GoodsCheckout.php
@@ -945,7 +945,7 @@ msgid "Check the fields marked below."
 msgstr ""
 
 #: oc-includes/osclass/gui/billing/parts/guest-account-offer.php
-msgid "Check your e-mail"
+msgid "Check your email"
 msgstr ""
 
 #: oc-includes/osclass/classes/controller/CWebSearch.php
@@ -954,8 +954,8 @@ msgstr ""
 
 #: oc-includes/classes/core/security/MessageHold.php
 msgid ""
-"Check your inbox at %s. A message is sent only when you click the link we e-"
-"mailed."
+"Check your inbox at %s. A message is sent only when you click the link we "
+"emailed."
 msgstr ""
 
 #: oc-includes/osclass/classes/controller/CWebBilling.php
@@ -1454,10 +1454,6 @@ msgstr ""
 msgid "Download your data"
 msgstr ""
 
-#: oc-includes/osclass/gui/billing/parts/checkout-guest.php
-msgid "E-mail"
-msgstr ""
-
 #: oc-includes/osclass/gui/account/parts/item-row.php
 #: oc-includes/osclass/gui/account/user-addresses-content.php
 msgid "Edit"
@@ -1476,6 +1472,7 @@ msgid "Eircode"
 msgstr ""
 
 #: oc-includes/classes/user/AccountService.php
+#: oc-includes/osclass/gui/billing/parts/checkout-guest.php
 msgid "Email"
 msgstr ""
 
@@ -1567,14 +1564,11 @@ msgstr ""
 
 #: oc-includes/classes/billing/Buyer.php
 #: oc-includes/classes/listing/ListingMailService.php
-msgid "Enter a valid e-mail address"
-msgstr ""
-
-#: oc-includes/osclass/gui/billing/parts/checkout-guest.php
-msgid "Enter a valid e-mail address."
+msgid "Enter a valid email address"
 msgstr ""
 
 #: oc-includes/osclass/classes/controller/CWebSearch.php
+#: oc-includes/osclass/gui/billing/parts/checkout-guest.php
 msgid "Enter a valid email address."
 msgstr ""
 
@@ -1841,7 +1835,7 @@ msgstr ""
 
 #: oc-includes/classes/core/security/MessageHold.php
 msgid ""
-"If it was not you, ignore this e-mail. The message is deleted in 24 hours."
+"If it was not you, ignore this email. The message is deleted in 24 hours."
 msgstr ""
 
 #: oc-includes/osclass/classes/controller/CWebUser.php
@@ -1925,7 +1919,7 @@ msgstr ""
 
 #: oc-includes/osclass/gui/billing/parts/guest-account-offer.php
 msgid ""
-"Keep this order and your next ones in one place. We e-mail you a link to set "
+"Keep this order and your next ones in one place. We email you a link to set "
 "a password. If you already have an account, the same link adds this order to "
 "it."
 msgstr ""
@@ -2459,7 +2453,7 @@ msgid "Not approved"
 msgstr ""
 
 #: oc-includes/osclass/gui/billing/parts/checkout-guest.php
-msgid "Not available: this e-mail has an unpaid bank transfer order."
+msgid "Not available: this email has an unpaid bank transfer order."
 msgstr ""
 
 #: oc-includes/osclass/classes/controller/CWebBilling.php
@@ -3051,7 +3045,7 @@ msgstr ""
 #: oc-includes/osclass/gui/billing/guest-claim-content.php
 msgid ""
 "Press the button to finish. A new account goes on to set its password; an "
-"account you already have gets this e-mail's orders once you sign in to it."
+"account you already have gets this email's orders once you sign in to it."
 msgstr ""
 
 #: oc-includes/osclass/helpers/hUsers.php
@@ -3490,8 +3484,8 @@ msgstr ""
 
 #: oc-includes/classes/core/security/MessageHold.php
 msgid ""
-"Send one message without a file first and confirm your e-mail. After that "
-"you can attach files."
+"Send one message without a file first and confirm your email. After that you "
+"can attach files."
 msgstr ""
 
 #: oc-includes/osclass/gui/account/parts/roles.php
@@ -3673,7 +3667,7 @@ msgstr ""
 
 #: oc-includes/classes/core/security/MessageHold.php
 msgid ""
-"Someone, hopefully you, wrote a message on %s and gave this e-mail address."
+"Someone, hopefully you, wrote a message on %s and gave this email address."
 msgstr ""
 
 #: oc-includes/osclass/gui/account/parts/messenger-chat.php
@@ -4042,7 +4036,7 @@ msgstr ""
 
 #: oc-includes/osclass/gui/billing/guest-claim-content.php
 msgid ""
-"The account for this e-mail is not active, you are signed in to another "
+"The account for this email is not active, you are signed in to another "
 "account, or new accounts are closed. Your order stays on its page. Contact "
 "us if you need help."
 msgstr ""
@@ -4471,7 +4465,7 @@ msgstr ""
 
 #: oc-includes/osclass/gui/billing/guest-claim-content.php
 msgid ""
-"The orders placed with this e-mail are now in your account. Sign in to see "
+"The orders placed with this email are now in your account. Sign in to see "
 "them."
 msgstr ""
 
@@ -4637,7 +4631,7 @@ msgstr ""
 
 #: oc-includes/osclass/gui/billing/parts/return-form.php
 msgid ""
-"The shop replies by e-mail. If it accepts, you get the items' price and tax "
+"The shop replies by email. If it accepts, you get the items' price and tax "
 "back. Delivery is not refunded."
 msgstr ""
 
@@ -4913,19 +4907,19 @@ msgstr ""
 
 #: oc-includes/classes/billing/GoodsCheckout.php
 msgid ""
-"This e-mail already has an unpaid bank transfer order (%s). Pay for it or "
-"cancel it first. The link is in the e-mail we sent you."
+"This email already has an unpaid bank transfer order (%s). Pay for it or "
+"cancel it first. The link is in the email we sent you."
 msgstr ""
 
 #: oc-includes/classes/user/UserStore.php
 msgid ""
-"This e-mail has an account that is disabled. Please contact us another way."
+"This email has an account that is disabled. Please contact us another way."
 msgstr ""
 
 #: oc-includes/classes/user/UserStore.php
 msgid ""
-"This e-mail has an account that is not verified yet. Verify it from the e-"
-"mail we sent, or sign in, then send your message."
+"This email has an account that is not verified yet. Verify it from the email "
+"we sent, or sign in, then send your message."
 msgstr ""
 
 #: oc-includes/classes/user/AddressBook.php
@@ -5068,7 +5062,7 @@ msgid ""
 msgstr ""
 
 #: oc-includes/classes/billing/GuestOrders.php
-msgid "This order was already placed. The link is in the e-mail we sent you."
+msgid "This order was already placed. The link is in the email we sent you."
 msgstr ""
 
 #: oc-includes/osclass/classes/controller/admin/CAdminPages.php
@@ -5437,8 +5431,8 @@ msgstr ""
 
 #: oc-includes/classes/core/security/MessageHold.php
 msgid ""
-"We already e-mailed a link to %s. That link still works and sends your "
-"latest message."
+"We already emailed a link to %s. That link still works and sends your latest "
+"message."
 msgstr ""
 
 #: oc-includes/osclass/classes/controller/CWebBillingNonSecure.php
@@ -5450,7 +5444,7 @@ msgid "We could not place your order. Please try again."
 msgstr ""
 
 #: oc-includes/classes/core/security/MessageHold.php
-msgid "We could not send the confirmation e-mail. Please try again later."
+msgid "We could not send the confirmation email. Please try again later."
 msgstr ""
 
 #: oc-includes/osclass/classes/controller/CWebLogin.php
@@ -5490,12 +5484,11 @@ msgstr ""
 
 #: oc-includes/classes/core/mail/CoreEmails.php
 msgid ""
-"We tried to sent you an e-mail, but it failed. Please, contact an "
-"administrator"
+"We tried to send you an email, but it failed. Please contact an administrator"
 msgstr ""
 
 #: oc-includes/classes/user/role/RoleService.php
-msgid "We will e-mail you when your request is answered."
+msgid "We will email you when your request is answered."
 msgstr ""
 
 #: oc-includes/classes/listing/ListingMailService.php
@@ -5504,7 +5497,7 @@ msgid "We're sorry, but the listing has expired. You can't contact the seller"
 msgstr ""
 
 #: oc-includes/osclass/classes/controller/CWebItem.php
-msgid "We've just sent an e-mail to the seller"
+msgid "We've just sent an email to the seller"
 msgstr ""
 
 #: oc-includes/classes/user/AccountService.php
@@ -6101,11 +6094,11 @@ msgid "Your request is cancelled."
 msgstr ""
 
 #: oc-includes/osclass/classes/controller/CWebUser.php
-msgid "Your request is sent. You will get an e-mail with the answer."
+msgid "Your request is sent. You will get an email with the answer."
 msgstr ""
 
 #: oc-includes/osclass/classes/controller/CWebBillingNonSecure.php
-msgid "Your return request is sent. The shop replies by e-mail."
+msgid "Your return request is sent. The shop replies by email."
 msgstr ""
 
 #: oc-includes/osclass/gui/account/parts/roles.php

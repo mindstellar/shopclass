@@ -852,7 +852,7 @@ final class CoreEmails
             osc_sendMail($emailParams + array('locale' => $content['locale']));
         } else {
             osc_add_flash_error_message(
-                _m('We tried to sent you an e-mail, but it failed. Please, contact an administrator')
+                _m('We tried to send you an email, but it failed. Please contact an administrator')
             );
         }
     }
@@ -2408,7 +2408,7 @@ final class CoreEmails
             case 'guest_account':
                 return array(
                     __('Finish your account at {WEB_TITLE}'),
-                    __('<p>Hi {USER_NAME},</p><p>You asked to keep order {ORDER_NUMBER} in an account. Open this link within 24 hours to finish: {ACCOUNT_LINK}</p><p>If you already have an account with this e-mail, the link adds your orders to it. If you did not ask for this, ignore this e-mail.</p>'),
+                    __('<p>Hi {USER_NAME},</p><p>You asked to keep order {ORDER_NUMBER} in an account. Open this link within 24 hours to finish: {ACCOUNT_LINK}</p><p>If you already have an account with this email, the link adds your orders to it. If you did not ask for this, ignore this email.</p>'),
                 );
             case 'order_shipped':
                 return array(

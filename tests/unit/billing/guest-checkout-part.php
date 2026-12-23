@@ -71,7 +71,7 @@ check('the account notice, hidden until a quote asks', (bool) preg_match('/<div 
 check('with Create an account', str_contains($all, osc_esc_html(osc_register_account_url('/index.php?page=custom&route=shop-checkout'))));
 check('the security check for checkout', str_contains($all, 'data-guest-captcha') && str_contains($all, 'class="cf-turnstile"') && str_contains($all, 'data-action="checkout"'));
 pin('the script is enqueued, not printed', [0, ['osc-guest-checkout']], [substr_count($all, 'guest-checkout.js'), array_values(Scripts::getInstance()->queue)]);
-check('the words for the script', str_contains($all, 'data-email-bad="Enter a valid e-mail address."') && str_contains($all, 'data-bank-off="'));
+check('the words for the script', str_contains($all, 'data-email-bad="Enter a valid email address."') && str_contains($all, 'data-bank-off="'));
 check('no HTML comment', !str_contains($all, '<!--'));
 
 harness_section('pieces apart');

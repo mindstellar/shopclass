@@ -143,7 +143,7 @@ $mail = $as('en_US', static function (): array {
     $sent  = TestMailer::$sent[0] ?? null;
     $after = osc_mailBeauty('{WEB_TITLE}', [[], []]);
 
-    return [$template['locale'] ?? null, $title, $sent['from'] ?? null, str_contains((string) ($sent['body'] ?? ''), 'You received this e-mail from Mercado'), $after];
+    return [$template['locale'] ?? null, $title, $sent['from'] ?? null, str_contains((string) ($sent['body'] ?? ''), 'You received this email from Mercado'), $after];
 });
 pin('a mail written in Spanish for a user while the sender browses in English uses the Spanish title', ['es_ES', 'Mercado', 'Mercado', true, 'Market'], $mail);
 $leak = $as('en_US', static function (): array {

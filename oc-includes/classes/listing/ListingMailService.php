@@ -55,7 +55,7 @@ final class ListingMailService
                 $errors[] = self::error('/yourName', _m('Enter your name'));
             }
             if (!osc_validate_email($form['yourEmail'])) {
-                $errors[] = self::error('/yourEmail', _m('Enter a valid e-mail address'));
+                $errors[] = self::error('/yourEmail', _m('Enter a valid email address'));
             }
             if (!osc_validate_text($form['message'])) {
                 $errors[] = self::error('/message', _m('Write a message'));

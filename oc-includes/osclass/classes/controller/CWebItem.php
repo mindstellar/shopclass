@@ -791,7 +791,7 @@ class CWebItem extends BaseModel
             return false;
         }
         if ($sent) {
-            osc_add_flash_ok_message(_m("We've just sent an e-mail to the seller"));
+            osc_add_flash_ok_message(_m("We've just sent an email to the seller"));
         }
 
         $this->redirectTo(osc_item_url());

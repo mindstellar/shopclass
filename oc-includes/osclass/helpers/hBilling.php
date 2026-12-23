@@ -941,7 +941,7 @@ function osc_billing_guest_checkout_enabled(): bool
 }
 
 /**
- * Print core's guest checkout fields inside a theme's checkout form: the sign-in line, the E-mail
+ * Print core's guest checkout fields inside a theme's checkout form: the sign-in line, the Email
  * field, the "needs an account" notice and the security check, and enqueue the script behind them
  * (osc-guest-checkout, window.oscGuestCheckout). Prints nothing unless osc_billing_guest_checkout_enabled().
  *

@@ -85,7 +85,7 @@ $returnUntil = ReturnView::date((int) $policy->until());
     <div class="ret-foot">
         <button type="submit" class="oe-btn"><?php echo osc_esc_html(_m('Send request')); ?></button>
         <a class="oe-btn oe-secondary" href="<?php echo osc_esc_html(osc_billing_order_url($returnOrder->getId())); ?>"><?php echo osc_esc_html(_m('Cancel')); ?></a>
-        <p><?php echo osc_esc_html(_m('The shop replies by e-mail. If it accepts, you get the items\' price and tax back. Delivery is not refunded.')); ?></p>
+        <p><?php echo osc_esc_html(_m('The shop replies by email. If it accepts, you get the items\' price and tax back. Delivery is not refunded.')); ?></p>
     </div>
 </form>
 <script src="<?php echo osc_esc_html(osc_asset_url_versioned(osc_assets_url('osclass/return-form.js'))); ?>" defer></script>

@@ -147,7 +147,7 @@ final class GuestOrders
         }
 
         return self::placedBy($kv->get(self::ONCE_GROUP, $key)['value'] ?? null, $guest)
-            ?? throw new InvalidException('', 'already_placed', _m('This order was already placed. The link is in the e-mail we sent you.'));
+            ?? throw new InvalidException('', 'already_placed', _m('This order was already placed. The link is in the email we sent you.'));
     }
 
     /**

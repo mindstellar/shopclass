@@ -238,10 +238,10 @@ them, check cron before anything else. See
 |---|---|
 | **Reported listings** | Listings visitors have flagged as spam, unchanged for the chosen number of days. |
 | **Expired listings** | Listings past their expiration date. |
-| **Unactivated listings** | Listings never activated from the confirmation e-mail. |
+| **Unactivated listings** | Listings never activated from the confirmation email. |
 | **Spam listings** | Listings marked as spam. |
 | **Blocked listings** | Listings that are disabled or blocked. |
-| **Unactivated users** | Accounts never activated from the confirmation e-mail. |
+| **Unactivated users** | Accounts never activated from the confirmation email. |
 
 You can run a cleanup on demand, or save settings so the **daily cron** does
 it for you. On a site of any age, this is the difference between a fast

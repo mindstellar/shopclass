@@ -164,7 +164,7 @@ $requested = [];
 $sent      = $signUp(['signup_role' => 'teacher', 'signup_role_note' => "  I teach Spanish.\n"]);
 $tina      = $idOf($sent['email']);
 pin('one asked row with the note', ['teacher' => ['asked', 'I teach Spanish.']], $rows($tina));
-check('the message says the answer comes by e-mail', str_contains(implode(' ', $sent['messages']), 'We will e-mail you when your request is answered.'), json_encode($sent['messages']));
+check('the message says the answer comes by e-mail', str_contains(implode(' ', $sent['messages']), 'We will email you when your request is answered.'), json_encode($sent['messages']));
 pin('not counted before the link is opened', 0, $waiting());
 pin('no RoleRequested yet', [], $requested);
 check('the validation mail carried a code', isset($codes[$sent['email']]));

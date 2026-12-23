@@ -26,12 +26,12 @@ osc_gui_print_style();
 
 $guestWords = array(
     'url'       => (string) osc_core_url('billing_guest_checkout'),
-    'email-bad' => _m('Enter a valid e-mail address.'),
+    'email-bad' => _m('Enter a valid email address.'),
     'captcha'   => _m('Complete the security check, then place your order.'),
     'failed'    => _m('We could not place your order. Please try again.'),
     'offline'   => _m('You are offline. Check your connection and try again.'),
     'slow'      => _m('Too many tries. Wait a minute and try again.'),
-    'bank-off'  => _m('Not available: this e-mail has an unpaid bank transfer order.'),
+    'bank-off'  => _m('Not available: this email has an unpaid bank transfer order.'),
 );
 $guestData = '';
 foreach ($guestWords as $guestName => $guestWord) {
@@ -46,7 +46,7 @@ $guestLogin = osc_user_login_url($guestReturn);
     <?php } ?>
     <?php if ($guestShows('email')) { ?>
         <div class="osc-guest-checkout-email">
-            <label class="osc-guest-checkout-label" for="osc-guest-checkout-email"><?php echo osc_esc_html(_m('E-mail')); ?></label>
+            <label class="osc-guest-checkout-label" for="osc-guest-checkout-email"><?php echo osc_esc_html(_m('Email')); ?></label>
             <input class="oe-input" id="osc-guest-checkout-email" type="email" name="email" value="" autocomplete="email" required data-guest-email aria-describedby="osc-guest-checkout-email-help osc-guest-checkout-email-err">
             <span class="osc-guest-checkout-help" id="osc-guest-checkout-email-help" data-guest-email-help><?php echo osc_esc_html(_m('Your order updates and a link to this order go here. No account needed.')); ?></span>
             <span class="osc-guest-checkout-err" id="osc-guest-checkout-email-err" data-guest-email-err hidden></span>

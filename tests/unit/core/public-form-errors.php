@@ -50,7 +50,7 @@ pin('nothing kept, nothing marked', array('', array()), array(osc_form_error('/y
 $html = $render(static fn () => ContactForm::your_name());
 pin('a fine field has no aria-invalid and no line', 0, substr_count($html, 'aria-invalid') + substr_count($html, 'oe-field-error'));
 
-osc_keep_form(array('yourName' => ''), 'Check the fields marked below.', array('/yourName' => 'Enter your name', '/yourEmail' => 'Enter a valid e-mail address'));
+osc_keep_form(array('yourName' => ''), 'Check the fields marked below.', array('/yourName' => 'Enter your name', '/yourEmail' => 'Enter a valid email address'));
 pin('the message is by pointer', 'Enter your name', osc_form_error('/yourName'));
 pin('all of them', array('/yourName', '/yourEmail'), array_keys(osc_form_errors()));
 pin('one flash line', array('Check the fields marked below.'), array_column($session->_getMessage('pubMessages'), 'msg'));
@@ -61,7 +61,7 @@ pin('aria-invalid', 1, substr_count($html, 'aria-invalid="true"'));
 pin('aria-describedby points at the line', 1, substr_count($html, 'aria-describedby="yourName-error"'));
 pin('the line follows the input', 1, substr_count($html, '<p class="oe-field-error" id="yourName-error">Enter your name</p>'));
 $html = $render(static fn () => ContactForm::your_email());
-pin('the e-mail field too', 1, substr_count($html, 'id="yourEmail-error">Enter a valid e-mail address</p>'));
+pin('the e-mail field too', 1, substr_count($html, 'id="yourEmail-error">Enter a valid email address</p>'));
 $html = $render(static fn () => ContactForm::your_message());
 pin('a field with no error stays plain', 0, substr_count($html, 'aria-invalid') + substr_count($html, 'oe-field-error'));
 

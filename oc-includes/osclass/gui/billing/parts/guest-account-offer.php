@@ -42,14 +42,14 @@ $offerCheck = static function (string $class): void {
 <?php if ($offerSent) { ?>
     <section class="oe-panel osc-claim sent" role="status">
         <?php $offerCheck('osc-claim-ico'); ?>
-        <h2><?php echo osc_esc_html(_m('Check your e-mail')); ?></h2>
+        <h2><?php echo osc_esc_html(_m('Check your email')); ?></h2>
         <p><?php echo osc_esc_html(sprintf(_m('We sent a link to %s. Open it within 24 hours to finish. Your order stays on this page either way.'), $offerOrder->buyerEmail())); ?></p>
         <?php $offerForm(_m('Send it again'), 'oe-link-btn osc-claim-again'); ?>
     </section>
 <?php } else { ?>
     <section class="oe-panel osc-claim" aria-labelledby="osc-claim-h">
         <h2 id="osc-claim-h"><?php echo osc_esc_html(_m('Create an account')); ?></h2>
-        <p><?php echo osc_esc_html(_m('Keep this order and your next ones in one place. We e-mail you a link to set a password. If you already have an account, the same link adds this order to it.')); ?></p>
+        <p><?php echo osc_esc_html(_m('Keep this order and your next ones in one place. We email you a link to set a password. If you already have an account, the same link adds this order to it.')); ?></p>
         <ul class="osc-claim-list">
             <li><?php $offerCheck('osc-claim-tick'); ?><?php echo osc_esc_html(_m('See every order and its tracking')); ?></li>
             <li><?php $offerCheck('osc-claim-tick'); ?><?php echo osc_esc_html(_m('Check out faster with your saved address')); ?></li>

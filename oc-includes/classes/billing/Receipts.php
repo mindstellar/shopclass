@@ -1077,7 +1077,7 @@ final class Receipts
             $html .= '<p>' . nl2br(osc_esc_html($details['note']), false) . '</p>';
         }
         if (!empty($vars['to_ship'])) {
-            $html .= '<p>' . osc_esc_html(__('We will send you another e-mail when your order ships.')) . '</p>';
+            $html .= '<p>' . osc_esc_html(__('We will send you another email when your order ships.')) . '</p>';
         }
         $html .= '<p style="margin-top:24px"><a href="' . osc_esc_html($vars['order_url']) . '">'
                  . osc_esc_html(__('See your order')) . '</a></p>';

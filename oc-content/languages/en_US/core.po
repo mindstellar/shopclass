@@ -3517,7 +3517,7 @@ msgid "Enter user description"
 msgstr ""
 
 #: oc-includes/osclass/classes/form/AlertForm.php
-msgid "Enter your e-mail"
+msgid "Enter your email"
 msgstr ""
 
 #: oc-admin/themes/modern/tools/cache.php

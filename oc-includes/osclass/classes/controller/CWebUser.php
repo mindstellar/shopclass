@@ -179,7 +179,7 @@ class CWebUser extends WebSecBaseModel
 
                 return true;
             },
-            _m('Your request is sent. You will get an e-mail with the answer.'),
+            _m('Your request is sent. You will get an email with the answer.'),
             ''
         );
     }

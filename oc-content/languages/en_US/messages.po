@@ -678,7 +678,7 @@ msgid "Directory '%s' couldn't be removed;)"
 msgstr ""
 
 #: oc-includes/osclass/classes/actions/UserActions.php
-msgid "E-mail"
+msgid "Email"
 msgstr ""
 
 #: oc-includes/osclass/gui/account/parts/item-row.php
@@ -2595,7 +2595,7 @@ msgstr ""
 
 #: oc-includes/osclass/emails.php
 msgid ""
-"We tried to sent you an e-mail, but it failed. Please, contact an "
+"We tried to send you an email, but it failed. Please contact an "
 "administrator"
 msgstr ""
 
@@ -2604,7 +2604,7 @@ msgid "We're sorry, but the listing has expired. You can't contact the seller"
 msgstr ""
 
 #: oc-includes/osclass/classes/controller/CWebItem.php
-msgid "We've just sent an e-mail to the seller"
+msgid "We've just sent an email to the seller"
 msgstr ""
 
 #: oc-includes/osclass/emails.php

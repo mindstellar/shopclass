@@ -235,7 +235,7 @@ final class RoleService
     public static function signUpMessage(string $mode): string
     {
         return $mode === RoleSettings::ASK
-            ? _m('We will e-mail you when your request is answered.')
+            ? _m('We will email you when your request is answered.')
             : _m('You can start right away.');
     }
 
@@ -532,7 +532,7 @@ final class RoleService
     {
         return match ($why) {
             RolePolicy::HELD     => __('You already have this role.'),
-            RolePolicy::WAITING  => __('You have already asked for this role. You will get an e-mail with the answer.'),
+            RolePolicy::WAITING  => __('You have already asked for this role. You will get an email with the answer.'),
             RolePolicy::TOO_SOON => sprintf(_n('You can ask for this role again %d day after it was refused.', 'You can ask for this role again %d days after it was refused.', RolePolicy::WAIT_DAYS), RolePolicy::WAIT_DAYS),
             default              => __('This role cannot be asked for.'),
         };

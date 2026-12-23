@@ -99,7 +99,7 @@ final class MessageHold
         }
         if (!$due) {
             osc_add_flash_info_message(sprintf(
-                _m('We already e-mailed a link to %s. That link still works and sends your latest message.'),
+                _m('We already emailed a link to %s. That link still works and sends your latest message.'),
                 $email
             ));
 
@@ -107,12 +107,12 @@ final class MessageHold
         }
         if (!self::mailConfirmLink($email, $id)) {
             self::endCooldown($key);
-            osc_add_flash_error_message(_m('We could not send the confirmation e-mail. Please try again later.'));
+            osc_add_flash_error_message(_m('We could not send the confirmation email. Please try again later.'));
 
             return false;
         }
         osc_add_flash_info_message(sprintf(
-            _m('Check your inbox at %s. A message is sent only when you click the link we e-mailed.'),
+            _m('Check your inbox at %s. A message is sent only when you click the link we emailed.'),
             $email
         ));
 
@@ -137,7 +137,7 @@ final class MessageHold
             );
         }
         if (is_array($attachment) && osc_guest_message_confirm() && !self::verified($email)) {
-            return _m('Send one message without a file first and confirm your e-mail. After that you can attach files.');
+            return _m('Send one message without a file first and confirm your email. After that you can attach files.');
         }
 
         return null;
@@ -287,11 +287,11 @@ final class MessageHold
         $url = self::confirmUrl($id, $email);
 
         $body = '<p>' . osc_esc_html(sprintf(
-            _m('Someone, hopefully you, wrote a message on %s and gave this e-mail address.'),
+            _m('Someone, hopefully you, wrote a message on %s and gave this email address.'),
             osc_page_title()
         )) . '</p>'
             . '<p><a href="' . osc_esc_html($url) . '">' . osc_esc_html(_m('Send my message')) . '</a></p>'
-            . '<p>' . osc_esc_html(_m('If it was not you, ignore this e-mail. The message is deleted in 24 hours.'))
+            . '<p>' . osc_esc_html(_m('If it was not you, ignore this email. The message is deleted in 24 hours.'))
             . '</p>';
 
         return osc_sendMail(array(

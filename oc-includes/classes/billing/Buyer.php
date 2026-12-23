@@ -51,7 +51,7 @@ final class Buyer
     {
         $email = self::normalise($email);
         if ($email === '' || mb_strlen($email, 'UTF-8') > self::EMAIL_MAX || !osc_validate_email($email)) {
-            throw new InvalidException('/contact/email', 'invalid', _m('Enter a valid e-mail address'));
+            throw new InvalidException('/contact/email', 'invalid', _m('Enter a valid email address'));
         }
         if (osc_is_email_banned($email, osc_ban_rules())) {
             throw new InvalidException('/contact/email', 'banned', _m('Your current email is not allowed'));

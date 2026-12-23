@@ -563,7 +563,7 @@ final class Mailer
             'site_url'  => osc_home_url(),
             'logo_url'  => '',
             'accent'    => '#0b7269',
-            'footer'    => sprintf(__('You received this e-mail from %s.'), self::siteTitle($params)),
+            'footer'    => sprintf(__('You received this email from %s.'), self::siteTitle($params)),
         ), $params);
 
         $file = self::layoutFile();

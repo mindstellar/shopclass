@@ -149,8 +149,8 @@ In shop mode these read "products" instead of "listings".
 | **Expired listings** | Past their expiration date |
 | **Blocked listings** | Disabled or blocked |
 | **Spam listings** | Marked as spam |
-| **Unactivated listings** | Never activated from the confirmation e-mail |
-| **Unactivated users** | Never activated from the confirmation e-mail |
+| **Unactivated listings** | Never activated from the confirmation email |
+| **Unactivated users** | Never activated from the confirmation email |
 | **Avatars of deleted users** | Profile pictures left behind by deleted accounts |
 
 **Expired**, **Blocked** and **Unactivated listings** also match listings waiting for

@@ -584,7 +584,7 @@ only the account id for the activation e-mail; its link is made when the job run
 
 The hiding needs the activation e-mail. If the site switches off **Users need to validate their
 account**, a new account could sign in at once and a taken e-mail could not, so the hiding is off:
-a taken e-mail is `422` with "The specified e-mail is already in use", and the new account's
+a taken e-mail is `422` with "The specified email is already in use", and the new account's
 e-mails go out at once.
 
 There is no captcha to show, so sign-up is limited: **5 per address and 100 for the whole

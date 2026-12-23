@@ -107,7 +107,7 @@ function radio(value, checked = false) {
 function page({ captcha = true } = {}) {
   const words = {
     'data-guest-checkout': '', 'data-url': 'https://shop.test/index.php?page=billing&action=guest_checkout',
-    'data-email-bad': 'Enter a valid e-mail address.', 'data-captcha': 'Complete the security check.',
+    'data-email-bad': 'Enter a valid email address.', 'data-captcha': 'Complete the security check.',
     'data-failed': 'We could not place your order.', 'data-offline': 'You are offline.', 'data-slow': 'Too many tries.',
     'data-bank-off': 'Not available: unpaid bank transfer.',
   };
@@ -197,9 +197,9 @@ test('a bad e-mail stops the post and shows on the field', async () => {
   p.answer.value = 'token';
   const res = await g.place(p.form, payload());
   assert.equal(calls.length, 0);
-  assert.deepEqual(res.errors, [{ pointer: '/email', code: 'invalid', message: 'Enter a valid e-mail address.', shown: true }]);
+  assert.deepEqual(res.errors, [{ pointer: '/email', code: 'invalid', message: 'Enter a valid email address.', shown: true }]);
   assert.equal(p.err.hidden, false);
-  assert.equal(p.err.textContent, 'Enter a valid e-mail address.');
+  assert.equal(p.err.textContent, 'Enter a valid email address.');
   assert.equal(p.email.getAttribute('aria-invalid'), 'true');
   assert.ok(p.email.focused);
   p.email.value = 'gail@example.com';
@@ -263,13 +263,13 @@ test('the same order retried keeps its request id; a placed order starts a new o
 
 test('too_many_open turns bank transfer off while that e-mail stays typed', async () => {
   const p = page();
-  const { g, calls, win } = load([{ status: 422, json: { errors: [{ pointer: '/gateway', code: 'too_many_open', message: 'This e-mail has an unpaid bank transfer order.' }] } }]);
+  const { g, calls, win } = load([{ status: 422, json: { errors: [{ pointer: '/gateway', code: 'too_many_open', message: 'This email has an unpaid bank transfer order.' }] } }]);
   let changed = '';
   p.form.addEventListener('change', (e) => { changed = e.target.value; });
   p.email.value = 'Gail@example.com';
   p.answer.value = 'token';
   const res = await g.place(p.form, { ...payload(), gateway: 'offline' });
-  assert.deepEqual(res.errors, [{ pointer: '/gateway', code: 'too_many_open', message: 'This e-mail has an unpaid bank transfer order.' }]);
+  assert.deepEqual(res.errors, [{ pointer: '/gateway', code: 'too_many_open', message: 'This email has an unpaid bank transfer order.' }]);
   const bank = p.bank();
   assert.equal(bank.disabled, true);
   assert.equal(bank.checked, false);

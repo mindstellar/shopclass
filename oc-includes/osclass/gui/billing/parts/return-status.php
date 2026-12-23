@@ -48,7 +48,7 @@ $returnIcon = array(
     <svg class="ico" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><?php echo $returnIcon; ?></svg>
     <?php if ($return->state === ReturnRequest::REQUESTED) { ?>
         <b><?php echo osc_esc_html(sprintf(_m('Return asked on %s'), ReturnView::date($return->askedAt()))); ?></b>
-        <p><?php echo osc_esc_html(sprintf(/* translators: %1$s: the units asked, such as "2 × Tee", %2$s: the reason */ _m('%1$s · %2$s. We will reply by e-mail.'), $returnWhat, $return->reasonLabel())); ?></p>
+        <p><?php echo osc_esc_html(sprintf(/* translators: %1$s: the units asked, such as "2 × Tee", %2$s: the reason */ _m('%1$s · %2$s. We will reply by email.'), $returnWhat, $return->reasonLabel())); ?></p>
         <?php if ($return->note !== '') { ?>
             <p class="note"><?php echo osc_esc_html($return->note); ?></p>
         <?php } ?>
