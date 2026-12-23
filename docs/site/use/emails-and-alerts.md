@@ -87,7 +87,7 @@ is how core finds the template, so it cannot be changed.
 |---|---|
 | A new listing is added | A listing is published, and when an edit is held for approval. |
 | A new comment is posted | A comment is posted, held or not. |
-| When a new user is registered | A new account is made or activated. |
+| A new user is registered | A new account is made or activated. |
 | Reported listings and listings hidden by the keyword filter | A visitor reports a listing, or the keyword filter hides one. On for new sites, off after an upgrade. |
 | Held messages and reported conversations | A message is held or a conversation is reported. On for new sites, off after an upgrade. The mail names the sender and the listing, never the message. |
 | A user asks for a role | A user asks for a role that needs your approval. On for new sites, off after an upgrade. The mail names the user and the role, not the note; read the note under **Users → Requests**. |

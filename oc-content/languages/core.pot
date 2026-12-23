@@ -1706,6 +1706,10 @@ msgstr ""
 msgid "A new product is added"
 msgstr ""
 
+#: oc-includes/classes/admin/form/MainSettingsScreen.php
+msgid "A new user is registered"
+msgstr ""
+
 #: oc-includes/classes/admin/form/BillingSettingsScreen.php
 msgid ""
 "A numbered invoice is made when an order is paid, and a credit note when "
@@ -20968,10 +20972,6 @@ msgstr ""
 #: oc-admin/themes/modern/tools/cleanup.php
 #: oc-admin/themes/modern/tools/system-info/jobs.php
 msgid "When"
-msgstr ""
-
-#: oc-includes/classes/admin/form/MainSettingsScreen.php
-msgid "When a new user is registered"
 msgstr ""
 
 #: oc-admin/themes/modern/fields/iframe.php

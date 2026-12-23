@@ -10292,7 +10292,7 @@ msgid "What's new"
 msgstr ""
 
 #: oc-admin/themes/modern/users/settings.php
-msgid "When a new user is registered"
+msgid "A new user is registered"
 msgstr ""
 
 #: oc-admin/themes/modern/tools/system-info.php

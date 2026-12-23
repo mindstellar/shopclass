@@ -121,7 +121,7 @@ final class MainSettingsScreen extends SettingsScreen
             ->checkbox('notify_new_comment', __('A new comment is posted'))
                 ->set('row', false)
                 ->default(true)
-            ->checkbox('notify_new_user', __('When a new user is registered'))
+            ->checkbox('notify_new_user', __('A new user is registered'))
                 ->set('row', false)
                 ->default(true)
             ->checkbox('notify_review_listings', osc_mode_text(__('Reported listings and listings hidden by the keyword filter'), __('Reported products and products hidden by the keyword filter')))

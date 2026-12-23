@@ -123,7 +123,7 @@ $run = rm_drive('CAdminSettingsMain', '');
 $html = $run['drawn'];
 check('the group is titled', str_contains($html, 'Admin email'));
 foreach (array('Each time', 'One summary per hour', 'Most emails per hour, per kind', 'A new comment is posted',
-    'When a new user is registered', 'Held messages and reported conversations') as $label) {
+    'A new user is registered', 'Held messages and reported conversations') as $label) {
     check('it shows "' . $label . '"', str_contains($html, $label));
 }
 check('the mode starts on each time', (bool) preg_match('/name="admin_review_mail"[^>]*value="each"[^>]*checked/', $html));
