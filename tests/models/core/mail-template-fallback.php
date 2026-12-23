@@ -49,6 +49,13 @@ TestMailer::$sent = array();
 CoreEmails::newEmail('free@example.test', 'http://localhost/confirm');
 pin('the link is sent with no message of its own, so the page answers the same for an address in use', array(1, array()), array(count(TestMailer::$sent), Session::getInstance()->_getMessage('pubMessages') ?: array()));
 
+$zed = seed_user($admin, 'zed', 'zed.old@example.test');
+$admin->query("UPDATE {$p}t_user SET s_name = 'Zed Newcomer' WHERE pk_i_id = $zed");
+TestMailer::$sent = array();
+(new \mindstellar\user\AccountService())->requestEmailChange($zed, 'zed.new@example.test', \mindstellar\auth\Actor::user($zed));
+$mail = TestMailer::$sent[0] ?? array();
+pin('with nobody signed in, as from the API, it still names the user', array('zed.new@example.test', 'Zed Newcomer', true), array($mail['to'] ?? null, $mail['to_name'] ?? null, str_contains((string) ($mail['body'] ?? ''), 'Zed Newcomer')));
+
 harness_section('no text in any locale');
 $admin->query("DELETE FROM {$p}t_pages_description WHERE fk_i_pages_id = (SELECT pk_i_id FROM {$p}t_pages WHERE s_internal_name = 'email_admin_new_user')");
 TestMailer::$sent = array();

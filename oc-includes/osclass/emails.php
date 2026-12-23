@@ -151,9 +151,9 @@ osc_add_hook('hook_email_user_registration', 'fn_email_user_registration');
  *
  * @see \mindstellar\mail\CoreEmails::newEmail()
  */
-function fn_email_new_email($new_email, $validation_url)
+function fn_email_new_email($new_email, $validation_url, $user = array())
 {
-    \mindstellar\mail\CoreEmails::newEmail($new_email, $validation_url);
+    \mindstellar\mail\CoreEmails::newEmail($new_email, $validation_url, $user);
 }
 
 osc_add_hook('hook_email_new_email', 'fn_email_new_email');

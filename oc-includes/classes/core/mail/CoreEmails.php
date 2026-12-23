@@ -43,8 +43,6 @@ use mindstellar\user\role\UserRole;
 use mindstellar\utility\ProjectLinks;
 use OSCLocale;
 use Page;
-use Params;
-use Session;
 use User;
 use View;
 
@@ -794,13 +792,15 @@ final class CoreEmails
     /**
      * Email the confirmation link to an address a user is changing to.
      *
-     * @param string $new_email      Address awaiting confirmation
-     * @param string $validation_url Link that confirms the change
+     * @param string              $new_email      Address awaiting confirmation
+     * @param string              $validation_url Link that confirms the change
+     * @param array<string,mixed> $user           The user's row, for the name
      *
      * @return void
      */
-    public static function newEmail($new_email, $validation_url)
+    public static function newEmail($new_email, $validation_url, $user = array())
     {
+        $name    = (string) ($user['s_name'] ?? '');
         $content = self::template('email_new_email');
 
         if (null !== $content) {
@@ -812,8 +812,8 @@ final class CoreEmails
                 '{VALIDATION_URL}'
             );
             $words[] = array(
-                Session::getInstance()->_get('userName'),
-                Params::getParam('new_email'),
+                $name,
+                $new_email,
                 '<a href="' . $validation_url . '" >' . $validation_url . '</a>',
                 $validation_url
             );
@@ -844,7 +844,7 @@ final class CoreEmails
             $emailParams = array(
                 'from'     => self::fromAddress(),
                 'to'       => $new_email,
-                'to_name'  => Session::getInstance()->_get('userName'),
+                'to_name'  => $name,
                 'subject'  => $title,
                 'body'     => $body,
                 'secret_link' => true,

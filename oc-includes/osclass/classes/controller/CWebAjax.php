@@ -35,6 +35,7 @@ use mindstellar\messaging\MessageStore;
 use mindstellar\messaging\MessagingService;
 use mindstellar\push\PushSubscriptions;
 use mindstellar\storage\ResourceUploader;
+use mindstellar\user\UserStore;
 use mindstellar\utility\AjaxResponse;
 
 class CWebAjax extends BaseModel
@@ -342,21 +343,13 @@ class CWebAjax extends BaseModel
     }
 
     /**
-     * Whether a username is free.
+     * Whether a username is free. A name a hidden sign-up holds is not, as the sign-up form says.
      */
     private function checkUsername(): void
     {
         $username = (new \mindstellar\utility\Sanitize())->username(Params::getParam('s_username'));
-        if (osc_is_username_blacklisted($username)) {
-            AjaxResponse::json(array('exists' => 1, 's_username' => $username));
-        } else {
-            $user = User::getInstance()->findByUsername($username);
-            if (isset($user['s_username'])) {
-                AjaxResponse::json(array('exists' => 1, 's_username' => $username));
-            } else {
-                AjaxResponse::json(array('exists' => 0, 's_username' => $username));
-            }
-        }
+        $exists   = osc_is_username_blacklisted($username) || UserStore::usernameTaken($username, 0);
+        AjaxResponse::json(array('exists' => $exists ? 1 : 0, 's_username' => $username));
     }
 
     /**

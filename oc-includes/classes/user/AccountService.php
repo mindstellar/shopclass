@@ -561,10 +561,10 @@ final class AccountService
             return false;
         }
 
-        return (bool) DeferredMail::transaction(function () use ($userId, $newEmail): bool {
+        return (bool) DeferredMail::transaction(function () use ($userId, $newEmail, $user): bool {
             \UserEmailTmp::getInstance()->insertOrUpdate(['fk_i_user_id' => $userId, 's_new_email' => $newEmail]);
             $code = (string) $this->users->issuePassCode($userId, \User::PASS_CODE_EMAIL);
-            osc_run_hook('hook_email_new_email', $newEmail, osc_change_user_email_confirm_url($userId, $code));
+            osc_run_hook('hook_email_new_email', $newEmail, osc_change_user_email_confirm_url($userId, $code), $user);
 
             return true;
         });

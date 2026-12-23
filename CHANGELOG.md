@@ -48,6 +48,10 @@ Shopclass 7.3 is in development.
 - `?lang=` (a language's URL prefix or its code) now sets the language on every public page, and a form post keeps the language of the page it was sent from.
 
 ### Fixed
+- Deleting a user or a category now sends `listing.deleted` and fires `after_delete_item` for each of its listings.
+- A premium listing renewed while the hourly clean-up runs keeps its premium.
+- The username check on the sign-up form no longer shows whether an email address has an account.
+- The email that confirms a new address has the user's name when the change comes from the API. `hook_email_new_email` gets the user row as a third argument.
 - With edits held for approval, a photo added to a live listing puts it on Waiting.
 - A listing moved out of a switched-off category goes live again.
 - A listing blocked while its category is off stays blocked when the category comes back.

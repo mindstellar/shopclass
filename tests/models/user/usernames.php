@@ -267,6 +267,16 @@ $holder = seed_user($admin, 'holder', 'holder@example.test');
 pin('a held name is refused to a normal claim', 'taken', \mindstellar\user\Usernames::claim($holder, 'wraith'));
 pin('an admin claim ignores the hold', 'ok', \mindstellar\user\Usernames::claim($holder, 'wraith', true));
 pin('the admin\'s name was written', 'wraith', $usernameOf($holder));
+\mindstellar\user\Usernames::hold('phantom');
+$_SERVER['HTTP_HOST'] = 'localhost';
+$askFree = static function (string $name): array {
+    $_GET = $_REQUEST = array('page' => 'ajax', 'action' => 'check_username_availability', 's_username' => $name);
+    $_POST = array();
+    Params::init();
+
+    return (array) json_decode(html_of(static fn () => (new CWebAjax())->doModel()), true);
+};
+pin('the sign-up form is told the same of a held name as of a used one, so a name cannot show whose e-mail has an account', array(1, 1, 0), array($askFree('phantom')['exists'] ?? null, $askFree('wraith')['exists'] ?? null, $askFree('nobody_here')['exists'] ?? null));
 osc_set_preference('enabled_user_validation', '0');
 osc_reset_preferences();
 
