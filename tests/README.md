@@ -29,6 +29,10 @@ category, search, user): `billing` runs the test, `billing/` the whole folder.
 `OSC_TEST_SITE_MODE=shop` runs the database tests with the site in shop mode, as CI does in a
 second run. A test whose checks hold in one mode only calls `scratchdb_pin_site_mode()`.
 
+`--both-modes`, on either runner, runs the tests as classifieds and then repeats in shop mode only
+those that asked for the site mode. A test that runs the site in its own PHP process without
+`lib/boot.php` calls `test_note_mode()`, so it is repeated too.
+
 ## Two kinds of test
 
 | Kind | Where | Database | Use it for |

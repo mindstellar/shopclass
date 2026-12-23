@@ -233,7 +233,7 @@ pin('settings', $sort($settings()), $memory);
 pin('key-value store', json_encode((require $kv)()), $fake);
 
 harness_section('With scratchdb.php');
-pin('the settings are those of the table', array('', Preference::class), array(osc_get_preference('dateFormat'), get_class(Preference::getInstance())));
+pin('the settings are those of the table', array('', false), array(osc_get_preference('dateFormat'), Preference::getInstance() instanceof TestPreference));
 seed_exec($admin, 'REPLACE INTO ' . DB_TABLE_PREFIX . "t_preference (s_section, s_name, s_value, e_type) VALUES ('osclass', 'dateFormat', 'd/m/Y', 'STRING')", '', array());
 osc_reset_preferences();
 pin('...also after a raw write', 'd/m/Y', osc_get_preference('dateFormat'));

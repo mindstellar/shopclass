@@ -28,7 +28,8 @@
  * one model (`php tests/models/<folder>/widget.php`, fresh database, dropped on exit) and
  * as part of the suite here.
  *
- * Usage:  php tests/run-models.php [name | folder/ ...]
+ * Usage:  php tests/run-models.php [--both-modes] [name | folder/ ...]
+ *         --both-modes runs them as classifieds, then repeats as a shop those that ask for the site mode.
  *         A name or a folder/ filters to those model tests.
  * Env:    DRIFT_DB_HOST DRIFT_DB_PORT DRIFT_DB_USER DRIFT_DB_PASS
  *         (default 127.0.0.1:33061 root/root — the throwaway container)
@@ -43,7 +44,8 @@ if ($all === array()) {
     fwrite(STDERR, "No model tests found in tests/models/.\n");
     exit(2);
 }
-$files = test_files_pick_or_exit($all, array_slice($argv, 1), test_files(__DIR__, 'unit'));
+$runnerArgs = array_slice($argv, 1);
+$files      = test_files_pick_or_exit($all, array_values(array_diff($runnerArgs, array('--both-modes'))), test_files(__DIR__, 'unit'));
 
 // The boot first, so every test runs on core's real helpers.
 require_once __DIR__ . '/lib/boot.php';
@@ -77,10 +79,14 @@ register_shutdown_function(static function () {
     exit(1);
 });
 
+$runnerNotes = in_array('--both-modes', $runnerArgs, true) ? test_mode_notes_start() : null;
 $runnerFresh = test_fresh_request();
 
 foreach ($files as $name => $file) {
     $GLOBALS['runnerCurrent'] = $name;
+    if ($runnerNotes !== null) {
+        test_mode_note_for($runnerNotes, $name);
+    }
     $runnerFresh();
     echo "\n########## $name ##########\n";
 
@@ -111,6 +117,10 @@ foreach ($runnerResults as $runnerName => $r) {
 }
 printf("\n%d files in %.1fs\n", count($files), microtime(true) - $runnerStart);
 
-exit(harness_result());
+$runnerCode = harness_result();
+if ($runnerNotes !== null) {
+    $runnerCode = max($runnerCode, test_repeat_as_shop(__FILE__, $runnerNotes));
+}
+exit($runnerCode);
 
 /* file end: ./tests/run-models.php */

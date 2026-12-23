@@ -22,6 +22,7 @@
  */
 
 require_once __DIR__ . '/cache-swap.php';
+require_once __DIR__ . '/mode-notes.php';
 require_once __DIR__ . '/temp-dir.php';
 
 /**
@@ -61,6 +62,64 @@ require_once dirname(__DIR__, 2) . '/oc-includes/osclass/default-constants.php';
 require_once dirname(__DIR__, 2) . '/oc-includes/vendor/autoload.php';
 
 /**
+ * The settings from the database, read on first use as Preference is, that note a read of the site mode.
+ */
+final class NotedPreference extends Preference
+{
+    private bool $loaded = false;
+
+    public function __construct()
+    {
+        DAO::__construct();
+        $this->setTableName('t_preference');
+        $this->setFields(['s_section', 's_name', 's_value', 'e_type']);
+    }
+
+    public function isLoaded(): bool
+    {
+        return $this->loaded;
+    }
+
+    private function load(): void
+    {
+        if (!$this->loaded) {
+            $this->loaded = true;
+            parent::__construct();
+        }
+    }
+
+    public function toArray()
+    {
+        $this->load();
+
+        return parent::toArray();
+    }
+
+    public function get($key, $section = 'osclass')
+    {
+        if ($key === 'site_mode') {
+            test_note_mode();
+        }
+        $this->load();
+
+        return parent::get($key, $section);
+    }
+
+    public function getSection($section = 'osclass')
+    {
+        $this->load();
+
+        return parent::getSection($section);
+    }
+
+    public function set($key, $value, $section = 'osclass')
+    {
+        $this->load();
+        parent::set($key, $value, $section);
+    }
+}
+
+/**
  * Settings in memory. As with the table, set() changes only this request, and a delete or a
  * claim shows in get() only on the next one.
  */
@@ -85,6 +144,15 @@ final class TestPreference extends Preference
         }
 
         return $this->rows !== [];
+    }
+
+    public function get($key, $section = 'osclass')
+    {
+        if ($key === 'site_mode') {
+            test_note_mode();
+        }
+
+        return parent::get($key, $section);
     }
 
     public function replace($key, $value, $section = 'osclass', $type = 'STRING')
@@ -354,6 +422,12 @@ function test_csrf_fields_for(string $token): array
     };
 }
 
+/** Make the next read of a setting load them from the database. */
+function test_forget_settings(): void
+{
+    test_instance(Preference::class, getenv('OSC_TEST_MODE_NOTE') ? new NotedPreference() : null);
+}
+
 /**
  * Drop the in-memory settings, languages and admins, so the next read is from the database.
  * scratchdb_bootstrap() calls it.
@@ -362,7 +436,8 @@ function test_use_database(): void
 {
     // The helpers forget the language they worked out before.
     osc_reset_preferences();
-    foreach ([Preference::class, OSCLocale::class, Admin::class] as $class) {
+    test_forget_settings();
+    foreach ([OSCLocale::class, Admin::class] as $class) {
         test_instance($class, null);
     }
 }

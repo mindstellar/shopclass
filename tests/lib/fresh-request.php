@@ -22,8 +22,9 @@ function test_fresh_request(): Closure
         \mindstellar\container\Container::use($site);
         $hooks->setValue(null, $core);
         osc_reset_preferences();
-        test_instance(Preference::class, null);
+        test_forget_settings();
         test_instance(View::class, null);
+        \mindstellar\language\RequestLocale::reset();
         $_GET = $_POST = $_REQUEST = $_COOKIE = $_FILES = array();
         Params::init();
     };

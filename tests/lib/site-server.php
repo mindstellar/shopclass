@@ -26,6 +26,7 @@
  */
 function test_site_server(string $setup = ''): Closure
 {
+    test_note_mode();
     $dir = test_temp_dir('site-server');
     $root = rtrim(ABS_PATH, '/');
     $probe = @stream_socket_server('tcp://127.0.0.1:0');

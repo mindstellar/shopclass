@@ -137,6 +137,7 @@ $testsRoot = dirname(__DIR__, 2);
 $root      = tf_tree(array());
 mkdir($root . '/lib');
 copy($testsRoot . '/run-unit.php', $root . '/run-unit.php');
+copy($testsRoot . '/lib/mode-notes.php', $root . '/lib/mode-notes.php');
 copy($testsRoot . '/lib/temp-dir.php', $root . '/lib/temp-dir.php');
 copy($testsRoot . '/lib/test-files.php', $root . '/lib/test-files.php');
 foreach (array('passes', 'categories-table-ui', 'category-screen', 'category-table') as $name) {
@@ -227,10 +228,43 @@ test_remove_dir($root);
 $root = tf_tree(array('run-unit.php'));
 mkdir($root . '/lib');
 copy($testsRoot . '/run-unit.php', $root . '/run-unit.php');
+copy($testsRoot . '/lib/mode-notes.php', $root . '/lib/mode-notes.php');
 copy($testsRoot . '/lib/temp-dir.php', $root . '/lib/temp-dir.php');
 copy($testsRoot . '/lib/test-files.php', $root . '/lib/test-files.php');
 [$code, $out] = tf_run($root);
 check('a tree with no tests exits 2', $code === 2 && str_contains($out, 'No unit tests found'), "exit $code: $out");
+test_remove_dir($root);
+
+harness_section('run-unit.php --both-modes');
+
+$root = tf_tree(array('run-unit.php'));
+mkdir($root . '/lib');
+mkdir($root . '/unit/core', 0777, true);
+foreach (array('run-unit.php', 'lib/mode-notes.php', 'lib/temp-dir.php', 'lib/test-files.php') as $file) {
+    copy($testsRoot . '/' . $file, $root . '/' . $file);
+}
+// A shop run says 2 passed.
+$fake = static fn (string $asks, string $fails): string => strtr(<<<'PHP'
+<?php
+/** Fake. */
+require dirname(__DIR__, 2) . '/lib/mode-notes.php';
+ASKS
+$mode = getenv('OSC_TEST_SITE_MODE') ?: 'classifieds';
+echo "$mode\nRESULT: " . ($mode === 'shop' ? 2 : 1) . " passed, 0 failed\n";
+exit($mode === 'FAILS' ? 1 : 0);
+PHP, array('ASKS' => $asks, 'FAILS' => $fails));
+foreach (array('categories-table-ui', 'category-screen', 'category-table') as $name) {
+    file_put_contents($root . '/unit/core/' . $name . '.php', $fake('', ''));
+}
+file_put_contents($root . '/unit/core/asks.php', $fake('test_note_mode();', ''));
+file_put_contents($root . '/unit/core/never.php', $fake('', ''));
+[$code, $out] = tf_run($root, '--both-modes');
+pin('all run as classifieds, and only the one that asks runs again as a shop', array(0, 5, 1), array($code, substr_count($out, 'RESULT: 1 passed'), substr_count($out, 'RESULT: 2 passed')));
+[$code, $out] = tf_run($root, '--both-modes never');
+pin('with none that asks, nothing runs again', array(0, 0), array($code, substr_count($out, 'RESULT: 2 passed')));
+file_put_contents($root . '/unit/core/asks.php', $fake('test_note_mode();', 'shop'));
+[$code] = tf_run($root, '--both-modes');
+pin('a failure in shop mode alone fails the run', 1, $code);
 test_remove_dir($root);
 
 harness_section('run-models.php in a copied tree');

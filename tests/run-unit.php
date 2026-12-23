@@ -12,6 +12,8 @@
  * Runs every tests/unit/<folder>/<name>.php in its own PHP process and fails if any fails.
  *
  * Usage:  php tests/run-unit.php [-j N] [name | folder/ ...]   run all (or the named) tests, 4 at a time
+ *         php tests/run-unit.php --both-modes [...]  run them as classifieds, then repeat as a shop those
+ *                                                    that ask for the site mode
  *         php tests/run-unit.php --check             fail if a test file has no docblock
  *                                                    saying what it checks, or no exit() that can
  *                                                    be non-zero (no tests run)
@@ -21,6 +23,7 @@
 // Timing tests measure wall-clock budgets, so they run last and one at a time, with nothing else running.
 const RUN_ALONE = array('categories-table-ui', 'category-screen', 'category-table');
 
+require_once __DIR__ . '/lib/mode-notes.php';
 require_once __DIR__ . '/lib/temp-dir.php';
 require_once __DIR__ . '/lib/test-files.php';
 
@@ -42,9 +45,12 @@ $args  = array_slice($argv, 1);
 $jobs  = 4;
 $names = array();
 $check = false;
+$both  = false;
 for ($i = 0; $i < count($args); $i++) {
     if ($args[$i] === '--check') {
         $check = true;
+    } elseif ($args[$i] === '--both-modes') {
+        $both = true;
     } elseif ($args[$i] === '-j' && isset($args[$i + 1])) {
         $jobs = max(1, (int) $args[++$i]);
     } else {
@@ -75,6 +81,7 @@ if ($check) {
 $all = array_keys(test_files_pick_or_exit($files, $names, test_files($dir, 'models')));
 
 test_sweep_temp_dirs();
+$notes = $both ? test_mode_notes_start() : null;
 
 $start   = microtime(true);
 // Slowest first, by the times the last run left in the system temp folder, so the end is not one long file.
@@ -114,6 +121,9 @@ while ($queue !== array() || $running !== array()) {
             break;
         }
         $name = array_shift($queue);
+        if ($notes !== null) {
+            test_mode_note_for($notes, $name);
+        }
         $cmd  = array(PHP_BINARY, $files[$name]);
         $proc = proc_open($cmd, array(1 => array('pipe', 'w'), 2 => array('redirect', 1)), $pipes, dirname($dir));
         stream_set_blocking($pipes[1], false);
@@ -147,7 +157,11 @@ $left = scratchLeftover();
 if ($left !== null && $left > 0) {
     printf("%d osc_* scratch databases of this checkout are left on the test server.\n", $left);
 }
-exit($failed === array() ? 0 : 1);
+$code = $failed === array() ? 0 : 1;
+if ($notes !== null) {
+    $code = max($code, test_repeat_as_shop(__FILE__, $notes, array('-j', (string) $jobs)));
+}
+exit($code);
 
 /** How many osc_* databases the test server holds, or null when it cannot be asked. */
 function scratchLeftover(): ?int

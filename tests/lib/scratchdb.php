@@ -249,7 +249,8 @@ if (!function_exists('scratchdb_site_mode')) {
         $admin->query(
             'REPLACE INTO ' . DB_TABLE_PREFIX . "t_preference (s_section, s_name, s_value, e_type) VALUES ('osclass', 'site_mode', '$mode', 'STRING')"
         );
-        if ($memory && class_exists('Preference', false) && (new ReflectionProperty('Preference', 'instance'))->getValue() !== null) {
+        $loaded = $memory && class_exists('Preference', false) ? (new ReflectionProperty('Preference', 'instance'))->getValue() : null;
+        if ($loaded !== null && (!$loaded instanceof NotedPreference || $loaded->isLoaded())) {
             Preference::getInstance()->set('site_mode', $mode);
         }
     }

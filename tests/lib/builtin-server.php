@@ -13,6 +13,8 @@
  * must see status lines and Set-Cookie runs the code in this server and reads the answer.
  */
 
+require_once __DIR__ . '/mode-notes.php';
+
 /**
  * Get $query from $router and return what came back. The server starts on the first call and is
  * stopped when the test ends.
@@ -27,6 +29,7 @@ function test_builtin_get(string $router, string $query = '', array $headers = [
 {
     static $servers = [];
     if (!isset($servers[$router])) {
+        test_note_mode();
         $probe = stream_socket_server('tcp://127.0.0.1:0');
         $port  = (int) substr((string) strrchr((string) stream_socket_get_name($probe, false), ':'), 1);
         fclose($probe);
