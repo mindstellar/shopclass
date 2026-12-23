@@ -18078,7 +18078,9 @@ msgid "The listing is hidden from the site and counted"
 msgstr ""
 
 #: oc-includes/osclass/classes/controller/admin/CAdminItems.php
-msgid "The listing is hidden from the site and from"
+msgid ""
+"The listing is hidden from the site until it is unblocked. The seller still "
+"sees it as Blocked and can delete it, but not edit it."
 msgstr ""
 
 #: oc-includes/classes/admin/form/PermalinkSettingsScreen.php

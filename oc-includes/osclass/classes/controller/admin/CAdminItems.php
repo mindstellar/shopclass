@@ -845,8 +845,7 @@ class CAdminItems extends AdminSecBaseModel
             'url'   => $url('status', 'DISABLE'),
             'attrs' => array(
                 'data-osc-confirm'        => osc_mode_text(
-                    __('The listing is hidden from the site and from'
-                    . " the seller's account until it is unblocked."),
+                    __('The listing is hidden from the site until it is unblocked. The seller still sees it as Blocked and can delete it, but not edit it.'),
                     __('The product is hidden from the shop until it is unblocked.')
                 ),
                 'data-osc-confirm-title'  => osc_mode_text(__('Block this listing?'), __('Block this product?')),
