@@ -134,7 +134,7 @@ harness_section('admin views pick wording by mode');
 foreach (array(
     'settings/index.php' => array('CAdminSettingsMain', 'settings', '', array('how lists of products are displayed')),
     'items/index.php'    => array('CAdminItems', 'items', '', array('Manage all the products in your shop')),
-    'items/frm.php'      => array('CAdminItems', 'items', 'post', array('The product belongs to', 'Show the e-mail address on the product')),
+    'items/frm.php'      => array('CAdminItems', 'items', 'post', array('The product belongs to', 'Show the email address on the product')),
     'stats/items.php'    => array('CAdminStats', 'stats', 'items', array('new products have been added', 'Product views')),
     'stats/users.php'    => array('CAdminStats', 'stats', 'users', array('0.00 products per user')),
     'stats/comments.php' => array('CAdminStats', 'stats', 'comments', array('comments the products in your shop')),

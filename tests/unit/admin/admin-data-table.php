@@ -149,7 +149,7 @@ harness_section('golden: users/index.php');
 $columns = array(
     'bulkactions' => $checkAll,
     'status'      => 'Status',
-    'email'       => '<a href="?sort=email&amp;direction=desc">E-mail</a>',
+    'email'       => '<a href="?sort=email&amp;direction=desc">Email</a>',
     'plugin_col'  => 'Plugin &amp; col',
 );
 $rows     = array(array(

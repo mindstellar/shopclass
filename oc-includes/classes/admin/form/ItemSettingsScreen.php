@@ -92,7 +92,7 @@ final class ItemSettingsScreen extends SettingsScreen
                 echo '<div class="item-approved-mail">';
             })
                 ->set('row', false)
-            ->checkbox('notify_item_approved', osc_mode_text(__('E-mail the owner when a listing is approved'), __('E-mail the owner when a product is approved')))
+            ->checkbox('notify_item_approved', osc_mode_text(__('Email the owner when a listing is approved'), __('Email the owner when a product is approved')))
                 ->set('row', false)
                 ->default(true)
             ->custom('approved_mail_close', static function () {
@@ -254,7 +254,7 @@ final class ItemSettingsScreen extends SettingsScreen
     private static function emailConfirmation(FormSpec $form, int $moderated): void
     {
         $form
-            ->checkbox('moderate_items', osc_mode_text(__('Posters confirm new listings by e-mail'), __('Posters confirm new products by e-mail')))
+            ->checkbox('moderate_items', osc_mode_text(__('Posters confirm new listings by email'), __('Posters confirm new products by email')))
                 ->set('row', false)
                 ->persist(static function ($value, array $values) {
                     return $value ? (string)($values['num_moderate_items'] ?? 0) : (string)self::MODERATION_OFF;
@@ -278,7 +278,7 @@ final class ItemSettingsScreen extends SettingsScreen
                 // Not stored: it is the value the switch above stores.
                 ->persist(false)
                 ->default($moderated === self::MODERATION_OFF ? 0 : $moderated)
-            ->checkbox('logged_user_item_validation', __('Signed-in posters skip the e-mail confirmation'))
+            ->checkbox('logged_user_item_validation', __('Signed-in posters skip the email confirmation'))
                 ->set('row', false)
             ->custom('moderated_close', static function () {
                 echo '</div>';

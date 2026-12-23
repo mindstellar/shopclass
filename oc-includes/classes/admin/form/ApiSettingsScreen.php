@@ -105,7 +105,7 @@ final class ApiSettingsScreen extends SettingsScreen
             ->checkbox('api_user_keys', __('Let users make personal API keys'), __('Keys a user makes for their own scripts. Each one must expire within a year.'))
                 ->rowLabel(__('Personal keys'))
                 ->default(ApiSettings::DEFAULTS['api_user_keys'])
-            ->checkbox('api_registration', __('Allow sign-up through the API'), __('New accounts get the same activation e-mail as the sign-up form sends.'))
+            ->checkbox('api_registration', __('Allow sign-up through the API'), __('New accounts get the same activation email as the sign-up form sends.'))
                 ->rowLabel(__('Registration'))
                 ->default(ApiSettings::DEFAULTS['api_registration'])
             ->checkbox('api_password_grant', __('Allow apps to sign in with a password'), __('Lets your own mobile apps send a username and password to the token endpoint. Turn it off if no app needs it. Refresh tokens keep working.'))

@@ -227,7 +227,7 @@ final class AccountService
             if ($hidden) {
                 $taken = true;
             } else {
-                $refuse(_m('The specified e-mail is already in use'), 3);
+                $refuse(_m('The specified email is already in use'), 3);
             }
         }
         $username = (string) $input['s_username'];
@@ -401,7 +401,7 @@ final class AccountService
         if ($admin) {
             $holder = $this->users->findByEmail($input['s_email']);
             if (isset($holder['pk_i_id']) && (int) $holder['pk_i_id'] !== $userId) {
-                $flash .= sprintf(_m('The specified e-mail is already used by %s'), $holder['s_username']) . PHP_EOL;
+                $flash .= sprintf(_m('The specified email is already used by %s'), $holder['s_username']) . PHP_EOL;
             }
         }
         if (!self::validWebsite($input['s_website'])) {
@@ -549,13 +549,13 @@ final class AccountService
             throw new NotFoundException(_m('No such user.'));
         }
         if (!osc_validate_email($newEmail)) {
-            throw new InvalidException('/email', 'format', _m('The specified e-mail is not valid'));
+            throw new InvalidException('/email', 'format', _m('The specified email is not valid'));
         }
         if (strcasecmp($newEmail, (string) $user['s_email']) === 0) {
             return false;
         }
         if (!RateLimit::hit('email_change', (string) $userId, self::EMAIL_CHANGES, 3600)) {
-            throw BlockedException::rateLimit(_m('Too many e-mail changes. Try again later.'), 3600 - (time() % 3600));
+            throw BlockedException::rateLimit(_m('Too many email changes. Try again later.'), 3600 - (time() % 3600));
         }
         if (isset($this->users->findByEmail($newEmail)['pk_i_id'])) {
             return false;
@@ -1082,7 +1082,7 @@ final class AccountService
         $labels = [
             's_name'         => _m('Name'),
             's_username'     => _m('Username'),
-            's_email'        => _m('E-mail'),
+            's_email'        => _m('Email'),
             's_website'      => _m('Website'),
             's_phone_land'   => _m('Landline'),
             's_phone_mobile' => _m('Mobile'),

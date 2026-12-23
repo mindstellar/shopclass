@@ -331,8 +331,8 @@ final class BillingSettingsScreen
                 __('A buyer can open and print a receipt for every paid order from their orders page. '
                    . 'A receipt is not a tax invoice.')
             )
-            ->checkbox(Receipts::PREF_EMAIL, __('E-mail a receipt when an order is paid'))
-                ->rowLabel(__('Receipt e-mail'))
+            ->checkbox(Receipts::PREF_EMAIL, __('Email a receipt when an order is paid'))
+                ->rowLabel(__('Receipt email'))
                 ->default(true)
             ->textarea(
                 Receipts::PREF_BUSINESS,

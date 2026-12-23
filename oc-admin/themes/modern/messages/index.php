@@ -137,7 +137,7 @@ osc_current_admin_theme_path('parts/header.php'); ?>
 <?php osc_admin_body_close(); ?>
 <?php
 $dialogs = array(
-    array('releaseModal', 'release_post', __('Release message'), __('The recipient will get this message and the new-message e-mail.'), __('Release'), false),
+    array('releaseModal', 'release_post', __('Release message'), __('The recipient will get this message and the new-message email.'), __('Release'), false),
     array('removeModal', 'remove_post', __('Remove message'), __('The message is dropped and is never delivered.'), __('Remove'), true),
     array('closeModal', 'close_post', __('Close conversation'), __('Nobody can write in it any more. Both people can still read it.'), __('Close'), true),
     array('clearModal', 'clear_post', __('Clear report'), __('The conversation opens again and the report is dropped.'), __('Clear'), false),

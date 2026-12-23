@@ -156,7 +156,7 @@ attached only once the address is confirmed. The site's own contact form works
 the same way.
 
 **Switching confirmation off.** Settings → General → Contact settings has *Guests
-confirm their e-mail before a message is sent*. It is on by default, because it
+confirm their email before a message is sent*. It is on by default, because it
 stops most spam from these forms. When it is off, messages are sent at once and
 anyone can attach files. Bans, rate limits, captcha and spam checks still apply.
 Sharing a listing still needs a confirmed address, and mail from an unconfirmed

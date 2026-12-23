@@ -76,8 +76,8 @@ $html = render_add_user_form();
 harness_section('the e-mail row has its own field back');
 
 check('an s_email input is drawn', strpos($html, 'name="s_email"') !== false, $html);
-pin('labelled E-mail', 'E-mail', row_label($html, 's_email'));
-check('and marked required', strpos($html, 'E-mail <span class="osc-field-required"></span>') !== false);
+pin('labelled Email', 'Email', row_label($html, 's_email'));
+check('and marked required', strpos($html, 'Email <span class="osc-field-required"></span>') !== false);
 // The bug put mobile_text() under the E-mail label instead of email_text(), so the
 // e-mail row never carried an s_email input at all.
 check(

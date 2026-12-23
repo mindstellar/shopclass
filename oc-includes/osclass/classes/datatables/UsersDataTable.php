@@ -99,7 +99,7 @@ class UsersDataTable extends DataTable
         $this->addColumn('status-border', '');
         $this->addColumn('bulkactions', $this->bulkHeader());
         $this->addColumn('status', __('Status'));
-        $this->addColumn('email', __('E-mail'));
+        $this->addColumn('email', __('Email'));
         $this->addColumn('username', __('Username'));
         $this->addColumn('name', __('Name'));
         $this->addColumn('date', __('Date'));

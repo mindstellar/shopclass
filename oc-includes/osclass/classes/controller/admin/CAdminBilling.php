@@ -247,7 +247,7 @@ class CAdminBilling extends AdminSecBaseModel
         $free = (new KeyValue())->claim('guest_order_link', (string) $order->getId(), time() + 60, 'sent');
         if ($free) {
             CoreEmails::orderPlaced($order);
-            osc_add_flash_ok_message(sprintf(_m('The order link was e-mailed to %s'), $order->buyerEmail()), 'admin');
+            osc_add_flash_ok_message(sprintf(_m('The order link was emailed to %s'), $order->buyerEmail()), 'admin');
         } else {
             osc_add_flash_warning_message(_m('The link was sent a moment ago. Try again in a minute'), 'admin');
         }

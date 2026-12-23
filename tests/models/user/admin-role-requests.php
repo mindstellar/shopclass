@@ -158,7 +158,7 @@ pin('Refuse is a link that opens the reason box', $base . '&action=edit&id=' . $
 pin('no reason box until then', 0, $q($html, '//div[@class="osc-role-refuse"]')->length);
 
 $html = $edit($ann, 'teacher');
-pin('refuse=teacher draws the box open, with the user named', 'Why not? ann sees this in the e-mail and in My account.', $text($q($html, '//div[@class="osc-role-refuse"]/label')->item(0)));
+pin('refuse=teacher draws the box open, with the user named', 'Why not? ann sees this in the email and in My account.', $text($q($html, '//div[@class="osc-role-refuse"]/label')->item(0)));
 pin('the reason posts to the refuse form, 500 at most', array('reason', 'role-refuse-teacher', '500'), array(
     $q($html, '//div[@class="osc-role-refuse"]/textarea')->item(0)?->getAttribute('name'),
     $q($html, '//div[@class="osc-role-refuse"]/textarea')->item(0)?->getAttribute('form'),
@@ -183,7 +183,7 @@ $decided = array();
 $r       = t7_users_request('role_approve', array('user' => $ann, 'role' => 'teacher', 'return' => 'edit'));
 pin('Approve makes it held', array('employer' => 'held', 'teacher' => 'held'), $rows($ann));
 pin('...fires one decided event', array(array($ann, 'teacher', 'approved')), $decided);
-pin('...says so', array('ok:The request was approved. The user got an e-mail.'), $r['messages']);
+pin('...says so', array('ok:The request was approved. The user got an email.'), $r['messages']);
 pin('...and goes back to the editor', $base . '&action=edit&id=' . $ann, $r['redirect']);
 $r = t7_users_request('role_approve', array('user' => $ann, 'role' => 'teacher', 'return' => 'edit'));
 pin('approving again finds no request and says so', array('error:No request waits for this role. It may have been answered already.'), $r['messages']);
@@ -194,7 +194,7 @@ $decided = array();
 $r       = t7_users_request('role_refuse', array('user' => $cid, 'role' => 'teacher', 'reason' => 'Send a <b>certificate</b> & ask again.', 'return' => 'edit'));
 pin('Refuse with a reason makes it refused, the reason kept as typed', array('teacher' => array('refused', 'Send a <b>certificate</b> & ask again.')), $rows($cid));
 pin('...fires one decided event', array(array($cid, 'teacher', 'refused')), $decided);
-pin('...and goes back to the editor', array($base . '&action=edit&id=' . $cid, 'ok:The request was refused. The user got an e-mail.'), array($r['redirect'], $r['messages'][0] ?? ''));
+pin('...and goes back to the editor', array($base . '&action=edit&id=' . $cid, 'ok:The request was refused. The user got an email.'), array($r['redirect'], $r['messages'][0] ?? ''));
 
 $dee = seed_user($admin, 'dee', 'dee@example.test');
 $store->insertNew($dee, 'teacher', 'asked', null, '2026-12-01 10:00:00');
@@ -256,7 +256,7 @@ $r       = t7_users_request('role_approve_bulk', array('req' => array(
 ), 'return' => 'requests', 'return_role' => 'teacher'));
 pin('three held rows', array('held', 'held', 'held', array('asked', 'last')), array($rows($users['fay'])['teacher'], $rows($users['gus'])['teacher'], $rows($users['hal'])['employer'], $rows($users['ida'])['teacher']));
 pin('three decided events', 3, count($decided));
-pin('the pairs with no request are skipped and not counted', array('ok:3 requests approved. Each user got an e-mail.'), $r['messages']);
+pin('the pairs with no request are skipped and not counted', array('ok:3 requests approved. Each user got an email.'), $r['messages']);
 pin('back to the Requests tab, filter kept', $base . '&requests=1&role=teacher', $r['redirect']);
 
 $before = $rows($users['ida']);

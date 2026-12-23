@@ -14,8 +14,8 @@ if (!defined('ABS_PATH')) {
 
 ?>
 <div class="alert alert-info">
-    <?php _e('Please enter your username or e-mail address'); ?>.<br/>
-    <?php _e('You will receive a link to set a new password by e-mail.'); ?>
+    <?php _e('Please enter your username or email address'); ?>.<br/>
+    <?php _e('You will receive a link to set a new password by email.'); ?>
 </div>
 <form id="recoverform" name="recoverform" action="<?php echo osc_esc_html($login['action']); ?>" method="post">
     <input type="hidden" name="page" value="login"/>
@@ -23,7 +23,7 @@ if (!defined('ABS_PATH')) {
     <div class="form-floating mb-3">
         <input type="text" name="email" class="form-control" id="user_email" value="" size="20" tabindex="10"
                placeholder="Enter your E-mail" autofocus>
-        <label for="user_email"><?php _e('E-mail'); ?></label>
+        <label for="user_email"><?php _e('Email'); ?></label>
     </div>
     <?php if ($login['captcha']) { ?>
         <?php osc_show_captcha(); ?>

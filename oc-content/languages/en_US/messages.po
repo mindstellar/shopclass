@@ -2223,15 +2223,15 @@ msgstr ""
 
 #: oc-includes/osclass/classes/actions/UserActions.php
 #: oc-includes/osclass/classes/controller/CWebUser.php
-msgid "The specified e-mail is already in use"
+msgid "The specified email is already in use"
 msgstr ""
 
 #: oc-includes/osclass/classes/actions/UserActions.php
-msgid "The specified e-mail is already used by %s"
+msgid "The specified email is already used by %s"
 msgstr ""
 
 #: oc-includes/osclass/classes/controller/CWebUser.php
-msgid "The specified e-mail is not valid"
+msgid "The specified email is not valid"
 msgstr ""
 
 #: oc-includes/osclass/classes/controller/CWebUser.php
@@ -2273,7 +2273,7 @@ msgid "The user has been created. An activation email has been sent"
 msgstr ""
 
 #: oc-includes/osclass/classes/controller/admin/CAdminUsers.php
-msgid "The user has been created. We've sent an activation e-mail"
+msgid "The user has been created. We've sent an activation email"
 msgstr ""
 
 #: oc-includes/osclass/classes/controller/CWebLogin.php

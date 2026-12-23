@@ -259,7 +259,7 @@ class Picker
             'label'       => (string)($opts['label'] ?? __('Find a registered user')),
             'layout'      => 'stacked',
             'class'       => 'osc-user-search',
-            'placeholder' => (string)($opts['placeholder'] ?? __('Search by name or e-mail')),
+            'placeholder' => (string)($opts['placeholder'] ?? __('Search by name or email')),
             'help'        => (string)($opts['help'] ?? ''),
             'attrs'       => array(
                 'autocomplete'          => 'off',

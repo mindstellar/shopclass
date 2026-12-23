@@ -84,7 +84,7 @@ final class ReviewMail
         osc_job_register_handler(self::JOB, static function (): void {
             self::getInstance()->summary();
         });
-        osc_job_describe(self::JOB, __('Admin review summary e-mail'));
+        osc_job_describe(self::JOB, __('Admin review summary email'));
     }
 
     /** The admin page a kind is dealt on, as ModeratorAccess::pages() names it. */

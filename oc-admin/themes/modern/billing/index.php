@@ -78,7 +78,7 @@ osc_admin_page(array(
                     'name'        => 'q',
                     'id'          => 'fSearch',
                     'label'       => __('Search'),
-                    'placeholder' => __('Order number, name or e-mail'),
+                    'placeholder' => __('Order number, name or email'),
                     'value'       => (string) ($filters['q'] ?? ''),
                 ),
                 array(

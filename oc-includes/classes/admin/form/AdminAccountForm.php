@@ -96,8 +96,8 @@ final class AdminAccountForm
                 // _m, not __: the message the screen has always shown for this, already
                 // translated under that domain.
                 ->validate(static fn ($value) => osc_validate_username($value) ? null : _m('Usernames can only have letters, numbers and underscores'))
-            ->email('s_email', __('E-mail'))
-                ->set('label_html', __('E-mail <em>(required)</em>'))
+            ->email('s_email', __('Email'))
+                ->set('label_html', __('Email <em>(required)</em>'))
                 ->required()
                 ->set('maxlength', self::WIDTHS['s_email']);
 
@@ -106,8 +106,7 @@ final class AdminAccountForm
                 ->select('b_moderator', __('Admin type'), array(
                     '0' => __('Administrator'),
                     '1' => __('Moderator'),
-                ), __('Administrators have total control over all aspects of your installation, '
-                      . 'while moderators are only allowed to moderate listings, comments and media files'))
+                ), __('Administrators can change everything. Moderators can only moderate listings, comments and media.'))
                 ->set('label_html', __('Admin type <em>(required)</em>'))
                 ->required()
                 ->default('0');
@@ -138,9 +137,8 @@ final class AdminAccountForm
         }
 
         $form
-            ->secret('old_password', __('Your current password'))
+            ->secret('old_password', __('Your current password'), __('For security, type your current password.'))
                 ->width('text')
-                ->set('help_html', __('For security, type <b>your current password</b>'))
                 // Never a column: this is the acting administrator proving who they are,
                 // not a value belonging to the account being written.
                 ->persist(false)

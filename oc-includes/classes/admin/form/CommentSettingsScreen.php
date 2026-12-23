@@ -127,7 +127,7 @@ final class CommentSettingsScreen extends SettingsScreen
             })
                 ->set('row', false)
             ->checkbox('notify_new_comment_user', __("There's a new comment on their listing"))
-                ->rowLabel(__('E-mail user whenever'))
+                ->rowLabel(__('Email user whenever'))
             ->register();
     }
 }

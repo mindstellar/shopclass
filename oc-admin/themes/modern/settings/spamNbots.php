@@ -69,7 +69,7 @@ osc_current_admin_theme_path('parts/header.php'); ?>
 
     if ($tab === 'limits') {
         osc_admin_section(__('Search alerts'), array(
-            'intro' => __('Search alerts e-mail visitors about new listings that match a saved search. Requiring sign-in stops strangers subscribing other people.'),
+            'intro' => __('Search alerts email visitors about new listings that match a saved search. Requiring sign-in stops strangers subscribing other people.'),
         ));
         osc_admin_settings_form($forms['alerts']['id'], array('titles' => false) + $forms['alerts']);
         osc_admin_section_close();

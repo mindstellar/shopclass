@@ -287,7 +287,7 @@ osc_current_admin_theme_path('parts/header.php'); ?>
 
     <?php osc_admin_section(__('Webhooks'), array(
         'id'    => 'api-webhooks',
-        'intro' => __('A webhook tells another system when something happens here, such as a new listing, by sending it a signed POST. A delivery that fails is tried again for about two hours; an endpoint that fails 8 times in a row is paused and you get an e-mail.'),
+        'intro' => __('A webhook tells another system when something happens here, such as a new listing, by sending it a signed POST. A delivery that fails is tried again for about two hours; an endpoint that fails 8 times in a row is paused and you get an email.'),
     ));
     $offNote(); ?>
         <?php if ($webhooks === array()) { ?>

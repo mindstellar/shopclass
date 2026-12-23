@@ -18,9 +18,9 @@ Set them before you have users, not after.
 | **Only signed-in users can post listings** | Whether publishing needs an account. Off means anyone can post; on cuts spam sharply, and cuts volume too. |
 | **Hold new listings for admin moderation** | New listings from users are disabled until an admin approves them. Listings an admin posts are never held. |
 | **Hold edited listings for admin moderation** | The same, for edits to an existing listing. An admin's own edits are never held. |
-| **Posters confirm new listings by e-mail** | A new listing stays inactive until the user validates it, with a threshold: **After *n* validated listings the user doesn't need to validate the listings any more**. So regulars post freely while newcomers are checked. |
-| **Signed-in posters skip the e-mail confirmation** | Skips that e-mail step for anyone who is signed in. |
-| **E-mail the owner when a listing is approved** | Shown while a moderation or confirmation switch above is on. When an admin activates or enables a listing that waited since it was posted, the owner gets the **Listing approved** e-mail, once. Re-activating a listing that was live before sends nothing. On by default. |
+| **Posters confirm new listings by email** | A new listing stays inactive until the user validates it, with a threshold: **After *n* validated listings the user doesn't need to validate the listings any more**. So regulars post freely while newcomers are checked. |
+| **Signed-in posters skip the email confirmation** | Skips that e-mail step for anyone who is signed in. |
+| **Email the owner when a listing is approved** | Shown while a moderation or confirmation switch above is on. When an admin activates or enables a listing that waited since it was posted, the owner gets the **Listing approved** e-mail, once. Re-activating a listing that was live before sends nothing. On by default. |
 | **Warn about expiration** | Days of notice a seller gets before a listing expires. 0 sends no warning. |
 | **Search count limit** | The most matches a search page or the API counts. Past it the total shows as "1,000+", which keeps big sites fast. 0 counts every match. New sites start at 1000; updated sites start at 0. |
 | **Photos** | **Attach *n* images per listing**, the photo limit (0 means no limit), and **Minimum photos**, used when Photos is Required in Listing basics. It cannot be more than the limit. An edit counts the photos the listing keeps plus new uploads, so removing one counts down. |
@@ -73,7 +73,7 @@ The bell, the Listings menu and the top bar count what waits for you:
 | Held messages and reported conversations | Bell, **Messages** sub-item (while messaging is on) |
 | Returns to answer and orders to ship | Bell, **Billing** menu and **Orders** sub-item (shop mode) |
 
-Listings, comments, messages and new users can also reach you by e-mail, each time or as one summary per hour. Set it in **Settings → General → Admin e-mail**: see [e-mail templates and alerts](/docs/use/emails-and-alerts/).
+Listings, comments, messages and new users can also reach you by e-mail, each time or as one summary per hour. Set it in **Settings → General → Admin email**: see [e-mail templates and alerts](/docs/use/emails-and-alerts/).
 
 Orders to ship is always current. The other numbers can lag a change by up to a minute. Moderators see only the counts for screens they can open.
 
@@ -142,7 +142,7 @@ and on what terms:
 - **Comments per page**: break comments into pages, with *n* per page.
 - **Notifications**: e-mail the listing's owner when **there's a new comment on
   his listing**. The mail to you about a new comment is set in **Settings →
-  General → Admin e-mail**; a held comment mails like any other.
+  General → Admin email**; a held comment mails like any other.
 
 Comments are moderated from the **Listings → Comments** screen, with the
 same enable/disable/spam/delete actions as listings.

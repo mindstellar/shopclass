@@ -840,7 +840,7 @@ msgid "Administrators"
 msgstr ""
 
 #: oc-includes/osclass/classes/admin/form/AdminAccountForm.php
-msgid "Administrators have total control over all aspects of your installation, "
+msgid "Administrators can change everything. Moderators can only moderate listings, comments and media."
 msgstr ""
 
 #: oc-admin/themes/modern/admins/index.php
@@ -1291,7 +1291,7 @@ msgid "Author (A–Z)"
 msgstr ""
 
 #: oc-admin/themes/modern/comments/frm.php
-msgid "Author's e-mail"
+msgid "Author's email"
 msgstr ""
 
 #: oc-includes/osclass/classes/admin/form/SpamSettingsForm.php
@@ -1445,7 +1445,7 @@ msgstr ""
 
 #: oc-admin/themes/modern/users/ban.php
 msgid ""
-"Ban rules block registration, listings or comments matching an IP or e-mail "
+"Ban rules block registration, listings or comments matching an IP or email "
 "pattern."
 msgstr ""
 
@@ -2308,10 +2308,6 @@ msgstr ""
 
 #: oc-includes/osclass/classes/admin/form/MainSettingsForm.php
 msgid "Contact settings"
-msgstr ""
-
-#: oc-includes/osclass/classes/admin/form/MainSettingsForm.php
-msgid "Contact e-mail"
 msgstr ""
 
 #: oc-includes/osclass/installer/gui/install-target.php
@@ -3192,35 +3188,21 @@ msgstr ""
 msgid "Duration (days)"
 msgstr ""
 
-#: oc-admin/themes/modern/stats/users.php
-msgid "E-Mail"
-msgstr ""
-
-#: oc-admin/gui/recover.php
-#: oc-admin/themes/modern/admins/index.php
-#: oc-admin/themes/modern/items/frm.php
-#: oc-admin/themes/modern/users/frm.php
 #: oc-includes/osclass/classes/admin/form/AdminAccountForm.php
-#: oc-includes/osclass/classes/datatables/AlertsDataTable.php
-#: oc-includes/osclass/classes/datatables/UsersDataTable.php
-msgid "E-mail"
-msgstr ""
-
-#: oc-includes/osclass/classes/admin/form/AdminAccountForm.php
-msgid "E-mail <em>(required)</em>"
+msgid "Email <em>(required)</em>"
 msgstr ""
 
 #: oc-includes/osclass/classes/admin/form/CommentSettingsForm.php
-msgid "E-mail admin whenever"
+msgid "Email admin whenever"
 msgstr ""
 
 #: oc-includes/osclass/classes/admin/form/BanRuleForm.php
 #: oc-includes/osclass/classes/datatables/BanRulesDataTable.php
-msgid "E-mail rule"
+msgid "Email rule"
 msgstr ""
 
 #: oc-includes/osclass/classes/admin/form/CommentSettingsForm.php
-msgid "E-mail user whenever"
+msgid "Email user whenever"
 msgstr ""
 
 #: oc-includes/osclass/classes/Dependencies.php
@@ -3826,7 +3808,7 @@ msgid "For sale"
 msgstr ""
 
 #: oc-includes/osclass/classes/admin/form/AdminAccountForm.php
-msgid "For security, type <b>your current password</b>"
+msgid "For security, type your current password."
 msgstr ""
 
 #: oc-includes/osclass/classes/admin/form/MediaSettingsForm.php
@@ -6914,7 +6896,7 @@ msgid ""
 msgstr ""
 
 #: oc-admin/gui/recover.php
-msgid "Please enter your username or e-mail address"
+msgid "Please enter your username or email address"
 msgstr ""
 
 #: oc-admin/themes/modern/tools/upgrade.php

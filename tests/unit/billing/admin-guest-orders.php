@@ -54,7 +54,7 @@ $html = drive('order', [], ['id' => $guest->getId()])['html'];
 check('says Guest', str_contains($html, '>Guest</') || str_contains($html, 'Guest <span'));
 check('shows the e-mail escaped', str_contains($html, 'Gail+&lt;i&gt;x&lt;/i&gt;@Example.test') && !str_contains($html, '<i>x</i>@'));
 check('no wallet link and no deleted-account line', !str_contains($html, 'action=wallet') && !str_contains($html, 'This account has been deleted'));
-check('offers the link button', str_contains($html, 'value="order_link"') && str_contains($html, 'E-mail the order link'));
+check('offers the link button', str_contains($html, 'value="order_link"') && str_contains($html, 'Email the order link'));
 $html = drive('order', [], ['id' => $plain->getId()])['html'];
 check('a typed name with markup is escaped', !str_contains($html, '<b>Gail</b>'));
 $html = drive('order', [], ['id' => $account->getId()])['html'];
@@ -90,7 +90,7 @@ preg_match('~href="([^"]*(?:&amp;|[?&])key=[^"]+)"~', (string) ($sent[0]['body']
 $url = html_entity_decode($m[1] ?? '');
 parse_str((string) parse_url($url, PHP_URL_QUERY), $query);
 check('the mail carries a link that opens the order', ($query['key'] ?? '') !== '' && OrderLink::opens(OrderStore::find($plain->getId()), (string) $query['key']));
-check('says it was sent', str_contains(implode(' ', $page['messages']), 'e-mailed'));
+check('says it was sent', str_contains(implode(' ', $page['messages']), 'emailed'));
 test_record_mail();
 $page = drive('order_link', ['id' => $plain->getId()]);
 pin('a second press inside a minute sends nothing', [0, true], [count(TestMailer::$sent), str_contains(implode(' ', $page['messages']), 'warning:')]);
@@ -109,6 +109,6 @@ harness_section('demo');
 $inDemo = $make(0, 'dora@example.test', 'Dora');
 define('DEMO', true);
 $page = drive('order_link', ['id' => $inDemo->getId()]);
-pin('a demo site is refused with its message', [false, true], [str_contains(implode(' ', $page['messages']), 'e-mailed'), str_contains(implode(' ', $page['messages']), \mindstellar\security\Demo::message())]);
+pin('a demo site is refused with its message', [false, true], [str_contains(implode(' ', $page['messages']), 'emailed'), str_contains(implode(' ', $page['messages']), \mindstellar\security\Demo::message())]);
 
 exit(harness_result());

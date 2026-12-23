@@ -69,7 +69,7 @@ $comment = __get('comment');
                             $comment['fk_i_user_id']; ?>"><?php _e('Edit user'); ?></a>
                         <?php } ?>
                 <?php osc_admin_form_row_close(); ?>
-                <?php osc_admin_form_row_open(__("Author's e-mail"), array('for' => 'authorEmail')); ?>
+                <?php osc_admin_form_row_open(__("Author's email"), array('for' => 'authorEmail')); ?>
                         <?php CommentForm::email_input_text($comment); ?>
                 <?php osc_admin_form_row_close(); ?>
                 <?php osc_admin_form_row_open(_x('Visible', 'comment is shown on the site')); ?>

@@ -89,7 +89,7 @@ final class MainSettingsScreen extends SettingsScreen
             ->text('pageDesc', __('Page description'), __('Search engines show it under your home page. Left empty, the home page has no description.'))
                 ->translate()
                 ->default((string) getPreference('pageDesc'))
-            ->email('contactEmail', __('Contact e-mail'))
+            ->email('contactEmail', __('Contact email'))
                 ->required();
 
         if (Demo::active()) {
@@ -99,20 +99,20 @@ final class MainSettingsScreen extends SettingsScreen
         }
 
         $form
-            ->group(__('Admin e-mail'))
-            ->radio('admin_review_mail', __('Send admin e-mails'), array(
+            ->group(__('Admin email'))
+            ->radio('admin_review_mail', __('Send admin emails'), array(
                 'each' => __('Each time'),
                 'hourly' => __('One summary per hour'),
                 'off' => __('Off'),
             ), __('One summary per hour needs Automatic cron below or a cron job.'))
                 ->default('each')
-            ->number('admin_review_mail_max', __('Most e-mails per hour, per kind'), __('More go into the next summary. 0 sends every one.'))
+            ->number('admin_review_mail_max', __('Most emails per hour, per kind'), __('More go into the next summary. 0 sends every one.'))
                 ->set('min', 0)
                 ->set('max', ReviewMail::FLOOD_CAP)
                 ->sanitize(static fn ($value) => min(ReviewMail::FLOOD_CAP, max(0, (int) $value)))
                 ->default(ReviewMail::FLOOD)
             ->custom('notify_row_open', static function () {
-                osc_admin_form_row_open(__('E-mail admin whenever'));
+                osc_admin_form_row_open(__('Email admin whenever'));
             })
                 ->set('row', false)
             ->checkbox('notify_new_item', osc_mode_text(__('Notify admin when a new listing is added'), __('Notify admin when a new product is added')))
@@ -236,7 +236,7 @@ final class MainSettingsScreen extends SettingsScreen
                 ->default(\mindstellar\storage\UploadMimes::DEFAULT_ATTACHMENT_MAX_MB)
             ->checkbox(
                 'guest_message_confirm',
-                __('Guests confirm their e-mail before a message is sent'),
+                __('Guests confirm their email before a message is sent'),
                 __('Stops most spam from the contact forms, and proves the address belongs to the sender. When it is off, messages are sent at once.')
             )
                 ->rowLabel(__('Guest messages'))
@@ -288,7 +288,7 @@ final class MainSettingsScreen extends SettingsScreen
             ->checkbox(
                 'auto_security_updates',
                 __('Install security updates by themselves.'),
-                __('A security fix for the version you run (6.4.0 to 6.4.1) is installed at night once it is a day old, and the contact e-mail is told how it went. Off by default.')
+                __('A security fix for the version you run (6.4.0 to 6.4.1) is installed at night once it is a day old, and the contact email is told how it went. Off by default.')
             )
                 ->rowLabel(__('Security updates'))
             ->custom('layout_clear', static function () {
@@ -344,7 +344,7 @@ final class MainSettingsScreen extends SettingsScreen
     {
         $link = '<a href="' . osc_esc_html(osc_admin_base_url(true) . '?page=settings') . '">'
             . osc_esc_html(__('Settings → General')) . '</a>';
-        echo '<div class="help-box">' . sprintf(osc_esc_html(__('Admin e-mails are set in %s.')), $link) . '</div>';
+        echo '<div class="help-box">' . sprintf(osc_esc_html(__('Admin emails are set in %s.')), $link) . '</div>';
     }
 
     /**

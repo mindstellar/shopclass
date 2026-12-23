@@ -147,7 +147,7 @@ class CAdminUsers extends AdminSecBaseModel
         switch ($success) {
             case 1:
                 osc_add_flash_ok_message(
-                    _m("The user has been created. We've sent an activation e-mail"),
+                    _m("The user has been created. We've sent an activation email"),
                     'admin'
                 );
                 break;
@@ -297,7 +297,7 @@ class CAdminUsers extends AdminSecBaseModel
     {
         $this->roleAnswer(
             static fn (RoleService $roles, int $userId, string $roleId, Actor $by): bool => $roles->approve($userId, $roleId, $by),
-            _m('The request was approved. The user got an e-mail.')
+            _m('The request was approved. The user got an email.')
         );
     }
 
@@ -309,7 +309,7 @@ class CAdminUsers extends AdminSecBaseModel
         $reason = (string) Params::getParamString('reason', false, false, false);
         $this->roleAnswer(
             static fn (RoleService $roles, int $userId, string $roleId, Actor $by): bool => $roles->refuse($userId, $roleId, $reason, $by),
-            _m('The request was refused. The user got an e-mail.')
+            _m('The request was refused. The user got an email.')
         );
     }
 
@@ -360,7 +360,7 @@ class CAdminUsers extends AdminSecBaseModel
         }
         if ($done > 0) {
             osc_add_flash_ok_message(sprintf(
-                _mn('%d request approved. The user got an e-mail.', '%d requests approved. Each user got an e-mail.', $done),
+                _mn('%d request approved. The user got an email.', '%d requests approved. Each user got an email.', $done),
                 $done
             ), 'admin');
         } elseif (Params::getParamArray('req') !== array()) {
@@ -495,7 +495,7 @@ class CAdminUsers extends AdminSecBaseModel
             ),
         );
         if (empty($user['b_active'])) {
-            $routine[] = array('label' => __('Resend activation e-mail'), 'url' => $url('resend_activation'));
+            $routine[] = array('label' => __('Resend activation email'), 'url' => $url('resend_activation'));
         }
         $routine[] = array(
             'label' => __('Sign out everywhere'),

@@ -658,7 +658,7 @@ final class Receipts
                 throw new RuntimeException('receipt not sent');
             }
         });
-        osc_job_describe(self::JOB, __('Payment receipt e-mail'));
+        osc_job_describe(self::JOB, __('Payment receipt email'));
         osc_job_register_handler(self::MAIL_JOB, static function ($job) {
             $kind = (string) $job->get('kind');
             $sent = match ($kind) {
@@ -672,7 +672,7 @@ final class Receipts
                 throw new RuntimeException('order e-mail not sent');
             }
         });
-        osc_job_describe(self::MAIL_JOB, __('Order e-mail'));
+        osc_job_describe(self::MAIL_JOB, __('Order email'));
     }
 
     /**

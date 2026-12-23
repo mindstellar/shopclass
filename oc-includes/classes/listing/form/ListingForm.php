@@ -94,7 +94,7 @@ final class ListingForm
                     'width'  => 'half',
                     'legacy' => static fn (array $rules): array => array('item_contact_name_required' => $required($rules)),
                 ) + $anyMode,
-                array('name' => 'contact_email', 'label' => __('E-mail'), 'group' => 'contact', 'width' => 'half') + $locked,
+                array('name' => 'contact_email', 'label' => __('Email'), 'group' => 'contact', 'width' => 'half') + $locked,
                 array('name' => 'contact_phone', 'label' => __('Phone'), 'group' => 'contact', 'width' => 'half') + $anyMode,
             ),
         ));

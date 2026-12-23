@@ -121,8 +121,8 @@ $main = array(
 harness_section('General draws the block');
 $run = rm_drive('CAdminSettingsMain', '');
 $html = $run['drawn'];
-check('the group is titled', str_contains($html, 'Admin e-mail'));
-foreach (array('Each time', 'One summary per hour', 'Most e-mails per hour, per kind', 'A new comment is posted',
+check('the group is titled', str_contains($html, 'Admin email'));
+foreach (array('Each time', 'One summary per hour', 'Most emails per hour, per kind', 'A new comment is posted',
     'When a new user is registered', 'Held messages and reported conversations') as $label) {
     check('it shows "' . $label . '"', str_contains($html, $label));
 }
@@ -171,7 +171,7 @@ pin('saving Listings, Comments and Users leaves all three on', array('1', '1', '
 foreach (array('CAdminItems' => 'settings', 'CAdminSettingsComments' => 'comments', 'CAdminUsers' => 'settings') as $controller => $action) {
     $drawn = $controller === 'CAdminItems' ? rm_drive($controller, 'settings')['drawn']
         : ($controller === 'CAdminUsers' ? rm_drive($controller, 'settings')['drawn'] : rm_drive($controller, 'comments')['drawn']);
-    check($controller . ' points to General', str_contains($drawn, 'Admin e-mails are set in') && str_contains($drawn, 'page=settings"'));
+    check($controller . ' points to General', str_contains($drawn, 'Admin emails are set in') && str_contains($drawn, 'page=settings"'));
     check($controller . ' has no admin e-mail checkbox left', !preg_match('/name="notify_new_(item|comment|user)"/', $drawn));
 }
 

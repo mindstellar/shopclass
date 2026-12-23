@@ -237,7 +237,7 @@ if ($tab === 'profile') {
                                 <?php if ($open) { ?>
                                     <div class="osc-role-refuse">
                                         <label for="role-why-<?php echo $key; ?>"><?php echo osc_esc_html(sprintf(
-                                            __('Why not? %s sees this in the e-mail and in My account.'),
+                                            __('Why not? %s sees this in the email and in My account.'),
                                             (string) ($user['s_name'] !== '' ? $user['s_name'] : $user['s_email'])
                                         )); ?></label>
                                         <textarea id="role-why-<?php echo $key; ?>" name="reason" form="role-refuse-<?php echo $key; ?>" class="form-control form-control-sm" rows="3"
@@ -300,7 +300,7 @@ if ($tab === 'profile') {
         <?php UserForm::username_text($user); ?>
         <div id="available"></div>
     <?php osc_admin_form_row_close(); ?>
-    <?php osc_admin_form_row_open('', array('for' => 's_email', 'label_html' => osc_esc_html(__('E-mail')) . ' <span class="osc-field-required"></span>')); ?>
+    <?php osc_admin_form_row_open('', array('for' => 's_email', 'label_html' => osc_esc_html(__('Email')) . ' <span class="osc-field-required"></span>')); ?>
         <?php UserForm::email_text($user); ?>
     <?php osc_admin_form_row_close(); ?>
     <?php osc_admin_form_row_open(__('Cell phone'), array('for' => 's_phone_mobile')); ?>

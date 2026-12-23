@@ -90,7 +90,7 @@ class CWebUserNonSecure extends BaseModel
             osc_add_flash_ok_message(_m('Your email has been changed successfully'));
             $this->redirectTo(osc_user_profile_url());
         } elseif ($change['status'] === 'taken') {
-            osc_add_flash_error_message(_m('The specified e-mail is already in use'));
+            osc_add_flash_error_message(_m('The specified email is already in use'));
             $this->redirectTo(osc_home_url());
         } elseif ($change['status'] === 'failed') {
             osc_add_flash_error_message(_m('Your email could not be changed. Please try again.'));

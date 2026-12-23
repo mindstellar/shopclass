@@ -462,7 +462,7 @@ $webTaken = $record(static fn () => $webRegister($form('Dee', 'dee@example.test'
 $apiTaken = $record(static fn () => $apiRegister($body('Eve', 'eve@example.test')));
 pin('a taken e-mail fires these, in order', ['before_user_register', 'register_email_taken', 'user_add_flash_error', 'user_register_failed'], $webTaken);
 pin('the API fires the same, in the same order', $webTaken, $apiTaken);
-pin('with activation off, a taken e-mail is refused on both sides', ['The specified e-mail is already in use' . PHP_EOL, 422], [
+pin('with activation off, a taken e-mail is refused on both sides', ['The specified email is already in use' . PHP_EOL, 422], [
     $webRegister($form('Dee', 'dee@example.test')), $apiRegister($body('Eve', 'eve@example.test'))->status(),
 ]);
 $webRegister($form('Hal', 'hal@example.test', 'hal'));

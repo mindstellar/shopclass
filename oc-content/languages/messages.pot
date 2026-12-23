@@ -194,8 +194,8 @@ msgstr[0] ""
 msgstr[1] ""
 
 #: oc-includes/osclass/classes/controller/admin/CAdminUsers.php
-msgid "%d request approved. The user got an e-mail."
-msgid_plural "%d requests approved. Each user got an e-mail."
+msgid "%d request approved. The user got an email."
+msgid_plural "%d requests approved. Each user got an email."
 msgstr[0] ""
 msgstr[1] ""
 
@@ -506,7 +506,7 @@ msgid "Activity log settings saved"
 msgstr ""
 
 #: oc-includes/classes/listing/ListingService.php
-msgid "Add a contact e-mail."
+msgid "Add a contact email."
 msgstr ""
 
 #: oc-includes/classes/listing/ListingValidator.php
@@ -1454,7 +1454,6 @@ msgstr ""
 msgid "Download your data"
 msgstr ""
 
-#: oc-includes/classes/user/AccountService.php
 #: oc-includes/osclass/gui/billing/parts/checkout-guest.php
 msgid "E-mail"
 msgstr ""
@@ -1474,6 +1473,10 @@ msgstr ""
 
 #: oc-includes/classes/user/AddressFormat.php
 msgid "Eircode"
+msgstr ""
+
+#: oc-includes/classes/user/AccountService.php
+msgid "Email"
 msgstr ""
 
 #: oc-includes/osclass/gui/account/user-recover-content.php
@@ -1932,8 +1935,8 @@ msgid "Keep this under %d characters."
 msgstr ""
 
 #: oc-includes/osclass/classes/controller/admin/CAdminLanguages.php
-msgid "Kept your changes in %1$d e-mail: %2$s."
-msgid_plural "Kept your changes in %1$d e-mails: %2$s."
+msgid "Kept your changes in %1$d email: %2$s."
+msgid_plural "Kept your changes in %1$d emails: %2$s."
 msgstr[0] ""
 msgstr[1] ""
 
@@ -3343,7 +3346,7 @@ msgid "Returns for this order closed on %s."
 msgstr ""
 
 #: oc-includes/osclass/classes/controller/admin/CAdminLanguages.php
-msgid "Review e-mails"
+msgid "Review emails"
 msgstr ""
 
 #: oc-includes/osclass/gui/account/user-api_access-content.php
@@ -4459,7 +4462,7 @@ msgid "The order is marked packed"
 msgstr ""
 
 #: oc-includes/osclass/classes/controller/admin/CAdminBilling.php
-msgid "The order link was e-mailed to %s"
+msgid "The order link was emailed to %s"
 msgstr ""
 
 #: oc-includes/classes/admin/form/BillingSettingsScreen.php
@@ -4584,7 +4587,7 @@ msgid "The report has been cleared"
 msgstr ""
 
 #: oc-includes/osclass/classes/controller/admin/CAdminUsers.php
-msgid "The request was approved. The user got an e-mail."
+msgid "The request was approved. The user got an email."
 msgstr ""
 
 #: oc-includes/classes/core/exception/InvalidException.php
@@ -4593,7 +4596,7 @@ msgid "The request was refused."
 msgstr ""
 
 #: oc-includes/osclass/classes/controller/admin/CAdminUsers.php
-msgid "The request was refused. The user got an e-mail."
+msgid "The request was refused. The user got an email."
 msgstr ""
 
 #: oc-includes/osclass/classes/controller/CWebUser.php
@@ -4665,15 +4668,15 @@ msgstr ""
 
 #: oc-includes/classes/user/AccountService.php
 #: oc-includes/osclass/classes/controller/CWebUserNonSecure.php
-msgid "The specified e-mail is already in use"
+msgid "The specified email is already in use"
 msgstr ""
 
 #: oc-includes/classes/user/AccountService.php
-msgid "The specified e-mail is already used by %s"
+msgid "The specified email is already used by %s"
 msgstr ""
 
 #: oc-includes/classes/user/AccountService.php
-msgid "The specified e-mail is not valid"
+msgid "The specified email is not valid"
 msgstr ""
 
 #: oc-includes/classes/user/AccountService.php
@@ -4731,7 +4734,7 @@ msgid "The user has been created. An activation email has been sent"
 msgstr ""
 
 #: oc-includes/osclass/classes/controller/admin/CAdminUsers.php
-msgid "The user has been created. We've sent an activation e-mail"
+msgid "The user has been created. We've sent an activation email"
 msgstr ""
 
 #: oc-includes/osclass/classes/controller/CWebLogin.php
@@ -5171,7 +5174,7 @@ msgid "Too many comments in an hour. Try again later."
 msgstr ""
 
 #: oc-includes/classes/user/AccountService.php
-msgid "Too many e-mail changes. Try again later."
+msgid "Too many email changes. Try again later."
 msgstr ""
 
 #: oc-includes/osclass/helpers/hSecurity.php

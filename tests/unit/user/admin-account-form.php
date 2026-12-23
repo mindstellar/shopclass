@@ -487,7 +487,7 @@ pin('nothing was inserted for a form of invalid fields', $count, rows($admin));
 pin('and all four problems are reported together', array(
     array('warning', 'Name cannot be left empty'),
     array('warning', 'Usernames can only have letters, numbers and underscores'),
-    array('warning', 'E-mail is not a valid email address'),
+    array('warning', 'Email is not a valid email address'),
     array('warning', 'New password cannot be left empty'),
 ), $driven['flashes']);
 check('with the form drawn again', strpos($driven['drawn'], '<form ') !== false, $driven['drawn']);
@@ -508,7 +508,7 @@ foreach (array('john doe@example.test', '<b>joe</b>@example.test', 'joe@@example
     )));
     pin(
         'it is refused, in the screen\'s own words (' . $typed . ')',
-        array(array('warning', 'E-mail is not a valid email address')),
+        array(array('warning', 'Email is not a valid email address')),
         $driven['flashes']
     );
     pin('nothing was inserted for it (' . $typed . ')', $count, rows($admin));
@@ -1010,21 +1010,21 @@ pin(
     . '<div class="form-row"><div class="form-label"><label for="field-s_username">Username <em>(required)</em></label></div>'
     . '<div class="form-controls"><input type="text" id="field-s_username" name="s_username" class="input-text field-text"'
     . ' value="" required /></div></div>'
-    . '<div class="form-row"><div class="form-label"><label for="field-s_email">E-mail <em>(required)</em></label></div>'
+    . '<div class="form-row"><div class="form-label"><label for="field-s_email">Email <em>(required)</em></label></div>'
     . '<div class="form-controls"><input type="email" id="field-s_email" name="s_email" class="input-text field-text"'
     . ' value="" required maxlength="100" /></div></div>'
     . '<div class="form-row"><div class="form-label"><label for="field-b_moderator">Admin type <em>(required)</em></label></div>'
     . '<div class="form-controls"><select id="field-b_moderator" name="b_moderator" class="field-select" required>'
     . '<option value="0" selected>Administrator</option><option value="1">Moderator</option></select>'
-    . '<div class="help-box">Administrators have total control over all aspects of your installation,'
-    . ' while moderators are only allowed to moderate listings, comments and media files</div></div></div>'
+    . '<div class="help-box">Administrators can change everything.'
+    . ' Moderators can only moderate listings, comments and media.</div></div></div>'
     . '<div class="form-row"><div class="form-label"><label for="field-s_password">New password</label></div>'
     . '<div class="form-controls"><input type="password" id="field-s_password" name="s_password"'
     . ' class="input-text field-text" value="" autocomplete="off" spellcheck="false" required /></div></div>'
     . '<div class="form-row"><div class="form-label"><label for="field-old_password">Your current password</label></div>'
     . '<div class="form-controls"><input type="password" id="field-old_password" name="old_password"'
     . ' class="input-text field-text" value="" autocomplete="off" spellcheck="false" />'
-    . '<div class="help-box">For security, type <b>your current password</b></div></div></div>'
+    . '<div class="help-box">For security, type your current password.</div></div></div>'
     . '<!--plugin-row--></div></section>'
     . '<div class="form-actions" data-osc-dirty-bar data-osc-dirty-one="1 unsaved change" data-osc-dirty-many="%d unsaved changes"><p class="form-actions-status" role="status" aria-live="polite"></p>'
     . '<button type="submit" class="btn btn-sm btn-submit">Add admin</button></div>'

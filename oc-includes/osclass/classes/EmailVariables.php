@@ -46,7 +46,7 @@ class EmailVariables
             'email_user_registration'                 => __('Welcome, new account'),
             'email_user_validation'                   => __('Confirm your account'),
             'email_user_forgot_password'              => __('Password reset'),
-            'email_new_email'                         => __('Confirm a new e-mail address'),
+            'email_new_email'                         => __('Confirm a new email address'),
             'email_item_validation'                   => __('Confirm a new listing'),
             'email_item_validation_non_register_user' => __('Confirm a new listing, guest'),
             'email_new_item_non_register_user'        => __('Listing posted, guest'),

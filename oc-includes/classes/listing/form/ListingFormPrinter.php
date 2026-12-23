@@ -159,7 +159,7 @@ final class ListingFormPrinter
                 ItemForm::contact_email_text($item);
                 echo '<label class="oe-item-field__check" for="showEmail">';
                 ItemForm::show_email_checkbox($item);
-                echo ' ' . osc_esc_html(__('Show the e-mail address on the listing')) . '</label>';
+                echo ' ' . osc_esc_html(__('Show the email address on the listing')) . '</label>';
                 break;
             case 'contact_phone':
                 ItemForm::contact_phone_text($item);

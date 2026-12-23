@@ -85,7 +85,7 @@ class AlertsDataTable extends DataTable
     {
 
         $this->addColumn('bulkactions', $this->bulkHeader());
-        $this->addColumn('email', __('E-mail'));
+        $this->addColumn('email', __('Email'));
         $this->addColumn('alert', __('Alert'));
         $this->addColumn('date', __('Date'));
 

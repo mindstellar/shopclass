@@ -71,17 +71,17 @@ is how core finds the template, so it cannot be changed.
 
 ## Notifications to you
 
-**Settings → General → Admin e-mail** decides when the admin hears about things that wait for review.
+**Settings → General → Admin email** decides when the admin hears about things that wait for review.
 
-**Send admin e-mails**:
+**Send admin emails**:
 
 - **Each time**: one mail per item, as it happens. This is the default.
 - **One summary per hour**: no single mails. One hour after the first item, you get one mail with the items since the last summary and what still waits. Summaries are a background job (`review.summary`), so they need **Automatic cron** or a [cron job](/docs/configure/cron/).
 - **Off**: no review e-mails. The bell and the counts in the admin still work.
 
-**Most e-mails per hour, per kind** (default 10, 0 sends every one). In Each time mode, a kind past the limit stops mailing one by one. The rest go into the next summary.
+**Most emails per hour, per kind** (default 10, 0 sends every one). In Each time mode, a kind past the limit stops mailing one by one. The rest go into the next summary.
 
-**E-mail admin whenever** has five switches, and a sixth while a plugin has added a role:
+**Email admin whenever** has five switches, and a sixth while a plugin has added a role:
 
 | Switch | Mails you when |
 |---|---|
@@ -120,14 +120,14 @@ taken at once from an open role send none, and there is no "we got your request"
 
 Besides the common placeholders, they can use `{ROLE}`, `{ROLE_LINK}` (approved), and `{ROLE_ANSWER}`, `{ASK_AGAIN_DATE}` and
 `{ACCOUNT_LINK}` (refused). `{ROLE_ANSWER}` is the whole "The site's answer" paragraph and is empty when you gave no reason. Both
-templates are in **Settings → E-mail templates** and go out in the user's language.
+templates are in **Settings → Email templates** and go out in the user's language.
 
 ## Order e-mails
 
 A shop sends the buyer ten mails. Each goes once per order, except one per parcel and one per part refund, and a failed send is tried again later.
 
 - **Order received**: a bank transfer or cash on delivery order was placed. You get a new-order mail too.
-- **Order confirmation and receipt**: the order was paid. Turn it off with the **Receipt e-mail** setting under Billing.
+- **Order confirmation and receipt**: the order was paid. Turn it off with the **Receipt email** setting under Billing.
 - **Part shipped**: one per parcel that leaves items still to send, with its items and tracking link.
 - **Shipped**: the last item went, with the carrier and tracking link.
 - **Delivered**: with a "Rate it" link for each product.

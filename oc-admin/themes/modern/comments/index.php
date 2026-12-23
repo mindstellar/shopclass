@@ -51,7 +51,7 @@ osc_current_admin_theme_path('parts/header.php'); ?>
                 'name'        => 'sSearch',
                 'id'          => 'fComment',
                 'label'       => __('Search comments'),
-                'placeholder' => __('Author, e-mail or text'),
+                'placeholder' => __('Author, email or text'),
                 'value'       => Params::getParam('sSearch'),
             ),
             array(

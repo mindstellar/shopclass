@@ -226,7 +226,7 @@ if (Receipts::available($order)) {
         'value' => '<a href="' . osc_esc_html($base . '&action=receipt&id=' . $order->getId()) . '" target="_blank" rel="noopener">'
                    . osc_esc_html(__('View receipt')) . '</a>'
                    . ($receiptSent !== null
-                       ? ' <span class="text-muted">' . osc_esc_html(__('e-mailed')) . ' '
+                       ? ' <span class="text-muted">' . osc_esc_html(__('emailed')) . ' '
                          . osc_admin_date((string) $receiptSent, true) . '</span>'
                        : ''),
         'html'  => true,
@@ -385,7 +385,7 @@ $returnPanel = static function () use ($return, $returnDraft, $returnNote, $canR
         echo '<form class="return-refuse" id="return-refuse-box" method="post" action="' . osc_esc_html($actionUrl) . '" hidden>' . $fields('order_return_refuse')
             . '<label class="form-label osc-field-required" for="return-refuse-answer">' . osc_esc_html(__('Answer to the buyer')) . '</label>'
             . '<textarea id="return-refuse-answer" name="answer" class="form-control" maxlength="500" required></textarea>'
-            . '<div class="help-box">' . osc_esc_html(__('Required. The buyer gets it by e-mail and sees it on the order.')) . '</div>'
+            . '<div class="help-box">' . osc_esc_html(__('Required. The buyer gets it by email and sees it on the order.')) . '</div>'
             . '<div class="return-actions"><button type="submit" class="btn btn-danger">' . osc_esc_html(__('Refuse return')) . '</button>'
             . '<button type="button" class="btn btn-dim" data-osc-toggle="#return-refuse-box">' . osc_esc_html(__('Cancel')) . '</button></div></form>';
     }
@@ -844,12 +844,12 @@ osc_admin_page(array(
 
         <?php if ($order->isGuest()) { ?>
             <?php osc_admin_panel_open(__('Order link')); ?>
-                <p class="panel-subtitle"><?php _e('Sends the order e-mail again to the guest, with a new link to the order. Earlier links keep working until they run out.'); ?></p>
+                <p class="panel-subtitle"><?php _e('Sends the order email again to the guest, with a new link to the order. Earlier links keep working until they run out.'); ?></p>
                 <form method="post" action="<?php echo osc_esc_html($actionUrl); ?>">
                     <input type="hidden" name="page" value="billing"/>
                     <input type="hidden" name="action" value="order_link"/>
                     <input type="hidden" name="id" value="<?php echo (int)$order->getId(); ?>"/>
-                    <button type="submit" class="btn btn-dim"><?php _e('E-mail the order link'); ?></button>
+                    <button type="submit" class="btn btn-dim"><?php _e('Email the order link'); ?></button>
                 </form>
             <?php osc_admin_panel_close(); ?>
         <?php } ?>

@@ -416,7 +416,7 @@ pin('signing in to the new, unconfirmed account answers as a wrong password does
 Preference::getInstance()->set('enabled_user_validation', '0');
 osc_reset_preferences();
 $open = $call('POST', 'users', array('username' => '') + $signup, null, array(), '203.0.113.8');
-pin('without activation a taken e-mail cannot be hidden, so it is refused', array(422, 'The specified e-mail is already in use'), array($open->status(), $open->body()['errors'][0]['message'] ?? null));
+pin('without activation a taken e-mail cannot be hidden, so it is refused', array(422, 'The specified email is already in use'), array($open->status(), $open->body()['errors'][0]['message'] ?? null));
 Preference::getInstance()->set('enabled_user_validation', '1');
 osc_reset_preferences();
 pin('a sign-up with a taken e-mail makes no second account', 1, (int) $admin->query("SELECT COUNT(*) FROM {$p}t_user WHERE s_email = 'neo@example.test'")->fetch_row()[0]);

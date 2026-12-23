@@ -1819,7 +1819,7 @@ msgstr ""
 #: oc-includes/classes/admin/form/MainSettingsScreen.php
 msgid ""
 "A security fix for the version you run (6.4.0 to 6.4.1) is installed at "
-"night once it is a day old, and the contact e-mail is told how it went. Off "
+"night once it is a day old, and the contact email is told how it went. Off "
 "by default."
 msgstr ""
 
@@ -1866,7 +1866,7 @@ msgid ""
 "A webhook tells another system when something happens here, such as a new "
 "listing, by sending it a signed POST. A delivery that fails is tried again "
 "for about two hours; an endpoint that fails 8 times in a row is paused and "
-"you get an e-mail."
+"you get an email."
 msgstr ""
 
 #: oc-includes/osclass/installer/data/sample-shop.php
@@ -2033,7 +2033,7 @@ msgid "Activated"
 msgstr ""
 
 #: oc-includes/classes/user/SignUpMail.php
-msgid "Activation e-mail"
+msgid "Activation email"
 msgstr ""
 
 #: oc-admin/themes/modern/appearance/dependencies.php
@@ -2472,11 +2472,11 @@ msgid "Admin default"
 msgstr ""
 
 #: oc-includes/classes/admin/form/MainSettingsScreen.php
-msgid "Admin e-mail"
+msgid "Admin email"
 msgstr ""
 
 #: oc-includes/classes/admin/form/MainSettingsScreen.php
-msgid "Admin e-mails are set in %s."
+msgid "Admin emails are set in %s."
 msgstr ""
 
 #: oc-admin/themes/modern/settings/api.php
@@ -2506,7 +2506,7 @@ msgid "Admin password reset"
 msgstr ""
 
 #: oc-includes/classes/admin/review/ReviewMail.php
-msgid "Admin review summary e-mail"
+msgid "Admin review summary email"
 msgstr ""
 
 #: oc-admin/themes/modern/parts/header.php
@@ -2531,7 +2531,8 @@ msgstr ""
 
 #: oc-includes/classes/admin/form/AdminAccountForm.php
 msgid ""
-"Administrators have total control over all aspects of your installation, "
+"Administrators can change everything. Moderators can only moderate listings, "
+"comments and media."
 msgstr ""
 
 #: oc-admin/themes/modern/admins/index.php
@@ -2962,7 +2963,7 @@ msgid "Any distance"
 msgstr ""
 
 #: oc-admin/themes/modern/users/index.php
-msgid "Any e-mail"
+msgid "Any email"
 msgstr ""
 
 #: oc-admin/themes/modern/users/index.php
@@ -3282,11 +3283,11 @@ msgid "Author (A–Z)"
 msgstr ""
 
 #: oc-admin/themes/modern/comments/frm.php
-msgid "Author's e-mail"
+msgid "Author's email"
 msgstr ""
 
 #: oc-admin/themes/modern/comments/index.php
-msgid "Author, e-mail or text"
+msgid "Author, email or text"
 msgstr ""
 
 #: oc-admin/themes/modern/fields/builtin_field.php
@@ -3572,7 +3573,7 @@ msgstr ""
 
 #: oc-admin/themes/modern/users/ban.php
 msgid ""
-"Ban rules block registration, listings or comments matching an IP or e-mail "
+"Ban rules block registration, listings or comments matching an IP or email "
 "pattern."
 msgstr ""
 
@@ -4957,7 +4958,7 @@ msgid ""
 msgstr ""
 
 #: oc-includes/osclass/classes/EmailVariables.php
-msgid "Confirm a new e-mail address"
+msgid "Confirm a new email address"
 msgstr ""
 
 #: oc-includes/osclass/classes/EmailVariables.php
@@ -5031,9 +5032,6 @@ msgid "Contact a user"
 msgstr ""
 
 #: oc-includes/classes/admin/form/MainSettingsScreen.php
-msgid "Contact e-mail"
-msgstr ""
-
 #: oc-includes/osclass/installer/gui/install-target.php
 msgid "Contact email"
 msgstr ""
@@ -6544,56 +6542,8 @@ msgstr ""
 msgid "Duration (days)"
 msgstr ""
 
-#: oc-admin/themes/modern/stats/users.php
-msgid "E-Mail"
-msgstr ""
-
 #: oc-includes/osclass/installer/data/categories-shop.php
 msgid "E-books"
-msgstr ""
-
-#: oc-admin/themes/modern/admins/index.php
-#: oc-admin/themes/modern/items/frm.php
-#: oc-admin/themes/modern/login/forgot.php
-#: oc-admin/themes/modern/users/frm.php
-#: oc-includes/classes/admin/form/AdminAccountForm.php
-#: oc-includes/classes/listing/form/ListingForm.php
-#: oc-includes/osclass/classes/datatables/AlertsDataTable.php
-#: oc-includes/osclass/classes/datatables/UsersDataTable.php
-msgid "E-mail"
-msgstr ""
-
-#: oc-includes/classes/admin/form/AdminAccountForm.php
-msgid "E-mail <em>(required)</em>"
-msgstr ""
-
-#: oc-includes/classes/admin/form/BillingSettingsScreen.php
-msgid "E-mail a receipt when an order is paid"
-msgstr ""
-
-#: oc-includes/classes/admin/form/MainSettingsScreen.php
-msgid "E-mail admin whenever"
-msgstr ""
-
-#: oc-includes/classes/admin/form/BanRuleForm.php
-#: oc-includes/osclass/classes/datatables/BanRulesDataTable.php
-msgid "E-mail rule"
-msgstr ""
-
-#: oc-admin/themes/modern/billing/order.php
-msgid "E-mail the order link"
-msgstr ""
-
-#: oc-includes/classes/admin/form/ItemSettingsScreen.php
-msgid "E-mail the owner when a listing is approved"
-msgstr ""
-
-#: oc-includes/classes/admin/form/ItemSettingsScreen.php
-msgid "E-mail the owner when a product is approved"
-msgstr ""
-
-#: oc-includes/classes/admin/form/CommentSettingsScreen.php
-msgid "E-mail user whenever"
 msgstr ""
 
 #: oc-includes/osclass/installer/data/fields-shop.php
@@ -6819,17 +6769,43 @@ msgstr ""
 msgid "Electronics"
 msgstr ""
 
+#: oc-admin/themes/modern/admins/index.php
 #: oc-admin/themes/modern/billing/credits.php
+#: oc-admin/themes/modern/items/frm.php
 #: oc-admin/themes/modern/items/index.php
+#: oc-admin/themes/modern/login/forgot.php
+#: oc-admin/themes/modern/stats/users.php
+#: oc-admin/themes/modern/users/frm.php
 #: oc-admin/themes/modern/users/index.php
+#: oc-includes/classes/admin/form/AdminAccountForm.php
 #: oc-includes/classes/listing/fields/FieldTypeRegistry.php
+#: oc-includes/classes/listing/form/ListingForm.php
 #: oc-includes/osclass/classes/AdminMenu.php
+#: oc-includes/osclass/classes/datatables/AlertsDataTable.php
 #: oc-includes/osclass/classes/datatables/ItemsDataTable.php
+#: oc-includes/osclass/classes/datatables/UsersDataTable.php
 msgid "Email"
+msgstr ""
+
+#: oc-includes/classes/admin/form/AdminAccountForm.php
+msgid "Email <em>(required)</em>"
+msgstr ""
+
+#: oc-includes/classes/admin/form/BillingSettingsScreen.php
+msgid "Email a receipt when an order is paid"
+msgstr ""
+
+#: oc-includes/classes/admin/form/MainSettingsScreen.php
+msgid "Email admin whenever"
 msgstr ""
 
 #: oc-includes/osclass/classes/EmailVariables.php
 msgid "Email of the friend who wants send"
+msgstr ""
+
+#: oc-includes/classes/admin/form/BanRuleForm.php
+#: oc-includes/osclass/classes/datatables/BanRulesDataTable.php
+msgid "Email rule"
 msgstr ""
 
 #: oc-includes/classes/admin/ajax/SystemAjax.php
@@ -6843,6 +6819,22 @@ msgstr ""
 
 #: oc-admin/themes/modern/emails/index.php
 msgid "Email templates are registered by the core and by installed plugins."
+msgstr ""
+
+#: oc-admin/themes/modern/billing/order.php
+msgid "Email the order link"
+msgstr ""
+
+#: oc-includes/classes/admin/form/ItemSettingsScreen.php
+msgid "Email the owner when a listing is approved"
+msgstr ""
+
+#: oc-includes/classes/admin/form/ItemSettingsScreen.php
+msgid "Email the owner when a product is approved"
+msgstr ""
+
+#: oc-includes/classes/admin/form/CommentSettingsScreen.php
+msgid "Email user whenever"
 msgstr ""
 
 #: oc-includes/osclass/classes/controller/CWebContact.php
@@ -7472,7 +7464,7 @@ msgid ""
 msgstr ""
 
 #: oc-admin/themes/modern/items/frm.php
-msgid "Filled with your shop e-mail. You can change it."
+msgid "Filled with your shop email. You can change it."
 msgstr ""
 
 #: oc-admin/themes/modern/items/frm.php
@@ -7665,7 +7657,7 @@ msgid "For parts"
 msgstr ""
 
 #: oc-includes/classes/admin/form/AdminAccountForm.php
-msgid "For security, type <b>your current password</b>"
+msgid "For security, type your current password."
 msgstr ""
 
 #: oc-includes/classes/admin/form/MainSettingsScreen.php
@@ -8051,7 +8043,7 @@ msgid "Guest messages"
 msgstr ""
 
 #: oc-includes/classes/admin/form/MainSettingsScreen.php
-msgid "Guests confirm their e-mail before a message is sent"
+msgid "Guests confirm their email before a message is sent"
 msgstr ""
 
 #: oc-admin/themes/modern/appearance/add_widget.php
@@ -9578,8 +9570,8 @@ msgstr ""
 
 #: oc-admin/themes/modern/messages/settings.php
 msgid ""
-"Limits for the forms that send e-mail: contact, contact the seller, contact "
-"a user and share a listing."
+"Limits for the forms that send email: contact, contact the seller, contact a "
+"user and share a listing."
 msgstr ""
 
 #: oc-includes/osclass/installer/data/sample-shop.php
@@ -10835,7 +10827,7 @@ msgid "Most downloaded"
 msgstr ""
 
 #: oc-includes/classes/admin/form/MainSettingsScreen.php
-msgid "Most e-mails per hour, per kind"
+msgid "Most emails per hour, per kind"
 msgstr ""
 
 #: oc-includes/classes/admin/form/BillingSettingsScreen.php
@@ -11187,7 +11179,7 @@ msgid ""
 msgstr ""
 
 #: oc-includes/classes/admin/form/ApiSettingsScreen.php
-msgid "New accounts get the same activation e-mail as the sign-up form sends."
+msgid "New accounts get the same activation email as the sign-up form sends."
 msgstr ""
 
 #: oc-admin/themes/modern/settings/locations/preview.php
@@ -11298,7 +11290,7 @@ msgid "New message about {ITEM_TITLE} on {WEB_TITLE}"
 msgstr ""
 
 #: oc-includes/osclass/helpers/hJobs.php
-msgid "New message e-mail"
+msgid "New message email"
 msgstr ""
 
 #: oc-includes/classes/core/mail/CoreEmails.php
@@ -11827,7 +11819,7 @@ msgstr ""
 
 #: oc-admin/themes/modern/items/frm.php
 msgid ""
-"No shop e-mail is set, so yours is filled in. Set the shop e-mail in General "
+"No shop email is set, so yours is filled in. Set the shop email in General "
 "settings."
 msgstr ""
 
@@ -12776,11 +12768,11 @@ msgid "Order and nesting:"
 msgstr ""
 
 #: oc-includes/osclass/installer/gui/install-site-type.php
-msgid "Order and shipping e-mails"
+msgid "Order and shipping emails"
 msgstr ""
 
 #: oc-includes/classes/billing/Receipts.php
-msgid "Order e-mail"
+msgid "Order email"
 msgstr ""
 
 #: oc-includes/classes/billing/Fulfilment.php
@@ -12800,7 +12792,7 @@ msgid "Order number prefix"
 msgstr ""
 
 #: oc-admin/themes/modern/billing/index.php
-msgid "Order number, name or e-mail"
+msgid "Order number, name or email"
 msgstr ""
 
 #: oc-includes/osclass/gui/billing/receipt.php
@@ -13245,7 +13237,7 @@ msgid ""
 msgstr ""
 
 #: oc-includes/classes/billing/Receipts.php
-msgid "Payment receipt e-mail"
+msgid "Payment receipt email"
 msgstr ""
 
 #: oc-includes/classes/billing/Receipts.php
@@ -13489,7 +13481,7 @@ msgid "Places per purchase"
 msgstr ""
 
 #: oc-admin/themes/modern/login/forgot.php
-msgid "Please enter your username or e-mail address"
+msgid "Please enter your username or email address"
 msgstr ""
 
 #: oc-includes/osclass/classes/Plugins.php
@@ -13598,11 +13590,11 @@ msgid "Position %1$d of %2$d, level %3$d"
 msgstr ""
 
 #: oc-includes/classes/admin/form/ItemSettingsScreen.php
-msgid "Posters confirm new listings by e-mail"
+msgid "Posters confirm new listings by email"
 msgstr ""
 
 #: oc-includes/classes/admin/form/ItemSettingsScreen.php
-msgid "Posters confirm new products by e-mail"
+msgid "Posters confirm new products by email"
 msgstr ""
 
 #: oc-includes/classes/core/form/FormRegistry.php
@@ -14156,7 +14148,7 @@ msgid "Receipt %s"
 msgstr ""
 
 #: oc-includes/classes/admin/form/BillingSettingsScreen.php
-msgid "Receipt e-mail"
+msgid "Receipt email"
 msgstr ""
 
 #: oc-includes/classes/billing/Receipts.php
@@ -14787,7 +14779,7 @@ msgid "Required only when…"
 msgstr ""
 
 #: oc-admin/themes/modern/billing/order.php
-msgid "Required. The buyer gets it by e-mail and sees it on the order."
+msgid "Required. The buyer gets it by email and sees it on the order."
 msgstr ""
 
 #: oc-admin/themes/modern/parts/market.php
@@ -14811,7 +14803,7 @@ msgid "Resend activation"
 msgstr ""
 
 #: oc-includes/osclass/classes/controller/admin/CAdminUsers.php
-msgid "Resend activation e-mail"
+msgid "Resend activation email"
 msgstr ""
 
 #: oc-includes/osclass/classes/controller/admin/CAdminUsers.php
@@ -15432,7 +15424,7 @@ msgstr ""
 
 #: oc-admin/themes/modern/settings/spamNbots.php
 msgid ""
-"Search alerts e-mail visitors about new listings that match a saved search. "
+"Search alerts email visitors about new listings that match a saved search. "
 "Requiring sign-in stops strangers subscribing other people."
 msgstr ""
 
@@ -15449,7 +15441,7 @@ msgid "Search by"
 msgstr ""
 
 #: oc-includes/classes/admin/ui/Picker.php
-msgid "Search by name or e-mail"
+msgid "Search by name or email"
 msgstr ""
 
 #: oc-includes/classes/admin/ui/Picker.php
@@ -15885,7 +15877,7 @@ msgid "Send admin a copy of the \"share product\" email"
 msgstr ""
 
 #: oc-includes/classes/admin/form/MainSettingsScreen.php
-msgid "Send admin e-mails"
+msgid "Send admin emails"
 msgstr ""
 
 #: oc-admin/themes/modern/billing/order.php
@@ -15945,7 +15937,7 @@ msgstr ""
 
 #: oc-admin/themes/modern/billing/order.php
 msgid ""
-"Sends the order e-mail again to the guest, with a new link to the order. "
+"Sends the order email again to the guest, with a new link to the order. "
 "Earlier links keep working until they run out."
 msgstr ""
 
@@ -16457,11 +16449,11 @@ msgstr ""
 
 #: oc-admin/themes/modern/items/frm.php
 #: oc-includes/classes/listing/form/ListingFormPrinter.php
-msgid "Show the e-mail address on the listing"
+msgid "Show the email address on the listing"
 msgstr ""
 
 #: oc-admin/themes/modern/items/frm.php
-msgid "Show the e-mail address on the product"
+msgid "Show the email address on the product"
 msgstr ""
 
 #: oc-admin/themes/modern/categories/iframe.php
@@ -16626,7 +16618,7 @@ msgid "Sign-in protection is off, so nothing slows down password guessing."
 msgstr ""
 
 #: oc-includes/classes/user/SignUpMail.php
-msgid "Sign-up e-mail"
+msgid "Sign-up email"
 msgstr ""
 
 #: oc-includes/classes/admin/form/ApiSettingsScreen.php
@@ -16646,7 +16638,7 @@ msgid "Signed URLs"
 msgstr ""
 
 #: oc-includes/classes/admin/form/ItemSettingsScreen.php
-msgid "Signed-in posters skip the e-mail confirmation"
+msgid "Signed-in posters skip the email confirmation"
 msgstr ""
 
 #: oc-includes/osclass/installer/data/sample-classifieds.php
@@ -18200,7 +18192,7 @@ msgid "The product is hidden from the shop until it is unblocked."
 msgstr ""
 
 #: oc-admin/themes/modern/messages/index.php
-msgid "The recipient will get this message and the new-message e-mail."
+msgid "The recipient will get this message and the new-message email."
 msgstr ""
 
 #: oc-includes/classes/billing/Billing.php
@@ -18345,7 +18337,7 @@ msgstr ""
 #: oc-includes/classes/admin/SystemChecks.php
 msgid ""
 "The site address comes from each visitor's request, so account activation "
-"and password reset e-mails are not sent. Set WEB_PATH or OSC_CLI_URL to the "
+"and password reset emails are not sent. Set WEB_PATH or OSC_CLI_URL to the "
 "site address."
 msgstr ""
 
@@ -21050,7 +21042,7 @@ msgid "Why hidden"
 msgstr ""
 
 #: oc-admin/themes/modern/users/frm.php
-msgid "Why not? %s sees this in the e-mail and in My account."
+msgid "Why not? %s sees this in the email and in My account."
 msgstr ""
 
 #: oc-admin/themes/modern/appearance/widgets.php
@@ -21291,7 +21283,7 @@ msgid "You sign in with your password and a code from your authenticator app."
 msgstr ""
 
 #: oc-admin/themes/modern/login/forgot.php
-msgid "You will receive a link to set a new password by e-mail."
+msgid "You will receive a link to set a new password by email."
 msgstr ""
 
 #: oc-admin/themes/modern/settings/storage.php
@@ -21831,7 +21823,7 @@ msgid "downloads"
 msgstr ""
 
 #: oc-admin/themes/modern/billing/order.php
-msgid "e-mailed"
+msgid "emailed"
 msgstr ""
 
 #: oc-includes/classes/admin/SystemChecks.php

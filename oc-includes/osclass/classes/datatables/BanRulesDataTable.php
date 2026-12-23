@@ -75,7 +75,7 @@ class BanRulesDataTable extends DataTable
         $this->addColumn('bulkactions', $this->bulkHeader());
         $this->addColumn('name', __('Ban name / Reason'));
         $this->addColumn('ip', __('IP rule'));
-        $this->addColumn('email', __('E-mail rule'));
+        $this->addColumn('email', __('Email rule'));
         $this->addColumn('blocks', __('Blocks'));
 
         $dummy = &$this;

@@ -669,7 +669,7 @@ pin(
     . '<div class="form-row"><div class="form-label"><label for="field-s_ip">IP rule</label></div>'
     . '<div class="form-controls"><input type="text" id="field-s_ip" name="s_ip" class="input-text field-text" value="" />'
     . '<div class="help-box">(e.g. 192.168.10-20.*) A range such as 203.0.113.0/24 or 2001:db8::/32 also works.</div></div></div>'
-    . '<div class="form-row"><div class="form-label"><label for="field-s_email">E-mail rule</label></div>'
+    . '<div class="form-row"><div class="form-label"><label for="field-s_email">Email rule</label></div>'
     . '<div class="form-controls"><input type="text" id="field-s_email" name="s_email" class="input-text field-text" value="" />'
     . '<div class="help-box">(e.g. *@badsite.com, *@subdomain.badsite.com, *@*badsite.com)</div></div></div>'
     . '</div></section><div class="form-actions" data-osc-dirty-bar data-osc-dirty-one="1 unsaved change" data-osc-dirty-many="%d unsaved changes"><p class="form-actions-status" role="status" aria-live="polite"></p>'

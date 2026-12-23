@@ -197,7 +197,7 @@ osc_admin_page(array(
                         }
                         osc_admin_table(array(
                             'id'    => 'ID',
-                            'email' => __('E-Mail'),
+                            'email' => __('Email'),
                             'name'  => __('Name'),
                         ), $tableRows, array('wrap' => false));
                         ?>

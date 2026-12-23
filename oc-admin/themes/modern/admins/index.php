@@ -44,7 +44,7 @@ osc_current_admin_theme_path('parts/header.php');
                 \mindstellar\admin\ui\Form::bulkHeader(),
                 __('Username'),
                 __('Name'),
-                __('E-mail'),
+                __('Email'),
             )),
             'aRows'    => array_map(static fn ($row) => array_combine($keys, $row), $aData['aaData']),
         ), array(

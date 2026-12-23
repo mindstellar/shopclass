@@ -164,10 +164,10 @@ class CAdminLanguages extends AdminSecBaseModel
             $titles = array_map(static fn (string $name): string => osc_esc_html(EmailVariables::label($name)), $kept);
             osc_add_flash_info_message(
                 sprintf(
-                    _mn('Kept your changes in %1$d e-mail: %2$s.', 'Kept your changes in %1$d e-mails: %2$s.', count($kept)),
+                    _mn('Kept your changes in %1$d email: %2$s.', 'Kept your changes in %1$d emails: %2$s.', count($kept)),
                     count($kept),
                     implode(', ', $titles)
-                ) . ' <a href="' . osc_admin_base_url(true) . '?page=emails">' . _m('Review e-mails') . '</a>',
+                ) . ' <a href="' . osc_admin_base_url(true) . '?page=emails">' . _m('Review emails') . '</a>',
                 'admin'
             );
         }

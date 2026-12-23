@@ -1498,7 +1498,7 @@ final class ListingService
     {
         return osc_validate_email($email)
             ? array()
-            : array(ListingValidator::entry('/contact_email', 'invalid', $email === '' ? _m('Add a contact e-mail.') : _m('Email invalid.')));
+            : array(ListingValidator::entry('/contact_email', 'invalid', $email === '' ? _m('Add a contact email.') : _m('Email invalid.')));
     }
 
     /** Whether a save takes City area or Address: an admin's own always does, else only when the field is asked. */

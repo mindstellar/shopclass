@@ -17,7 +17,7 @@ osc_admin_page(array(
     'heading' => __('Messages'),
     'title'   => __('Messages'),
     'docs'    => 'use/spam-and-abuse/#messages',
-    'help'    => __('Limits for the forms that send e-mail: contact, contact the seller, contact a user and share a listing.'),
+    'help'    => __('Limits for the forms that send email: contact, contact the seller, contact a user and share a listing.'),
 ));
 
 osc_current_admin_theme_path('parts/header.php');

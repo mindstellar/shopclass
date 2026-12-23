@@ -61,7 +61,7 @@ final class BanRuleForm
                 ->set('maxlength', 250)
             ->text('s_ip', __('IP rule'), __('(e.g. 192.168.10-20.*)') . ' ' . __('A range such as 203.0.113.0/24 or 2001:db8::/32 also works.'))
                 ->set('maxlength', 50)
-            ->text('s_email', __('E-mail rule'), __('(e.g. *@badsite.com, *@subdomain.badsite.com, *@*badsite.com)'))
+            ->text('s_email', __('Email rule'), __('(e.g. *@badsite.com, *@subdomain.badsite.com, *@*badsite.com)'))
                 // Addresses are matched lower-cased, so they are stored that way.
                 ->sanitize(static fn ($value) => strtolower($value))
                 ->set('maxlength', 250)

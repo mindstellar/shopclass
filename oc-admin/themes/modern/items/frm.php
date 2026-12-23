@@ -749,9 +749,9 @@ osc_current_admin_theme_path('parts/header.php'); ?>
         'label'  => $itemUser === null ? __('Find a registered user') : __('Change the seller'),
         'help'   => osc_mode_text(
             __('Picking a user fills the contact fields below. The listing belongs to'
-               . ' whichever account matches the contact e-mail.'),
+               . ' whichever account matches the contact email.'),
             __('Picking a user fills the contact fields below. The product belongs to'
-               . ' whichever account matches the contact e-mail.')
+               . ' whichever account matches the contact email.')
         ),
         'source' => osc_admin_base_url(true) . '?page=ajax&action=userajax',
         'fields' => array('name' => 'contactName', 'email' => 'contactEmail'),
@@ -790,10 +790,10 @@ osc_current_admin_theme_path('parts/header.php'); ?>
         'type'   => 'text',
         'id'     => 'contactEmail',
         'name'   => 'contactEmail',
-        'label'  => ListingFormPrinter::label('contact_email', __('E-mail')),
+        'label'  => ListingFormPrinter::label('contact_email', __('Email')),
         'placeholder' => ListingFormPrinter::words('contact_email')['placeholder'],
         'layout' => 'stacked',
-        'help'   => $itemHelp('contact_email', $shopOwned ? (osc_contact_email() !== '' ? __('Filled with your shop e-mail. You can change it.') : __('No shop e-mail is set, so yours is filled in. Set the shop e-mail in General settings.')) : ''),
+        'help'   => $itemHelp('contact_email', $shopOwned ? (osc_contact_email() !== '' ? __('Filled with your shop email. You can change it.') : __('No shop email is set, so yours is filled in. Set the shop email in General settings.')) : ''),
         'value'  => $contactEmail,
         'error'  => $itemErrors['contactEmail'] ?? '',
     ));
@@ -824,7 +824,7 @@ osc_current_admin_theme_path('parts/header.php'); ?>
         'id'      => 'showEmail',
         'value'   => '1',
         'checked' => $showEmail,
-        'label'   => osc_mode_text(__('Show the e-mail address on the listing'), __('Show the e-mail address on the product')),
+        'label'   => osc_mode_text(__('Show the email address on the listing'), __('Show the email address on the product')),
     ));
 
     if (!$new_item) {

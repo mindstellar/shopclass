@@ -169,7 +169,7 @@ osc_admin_pagination($aData);
                                 <div class="row-wrapper">
                                     <?php osc_admin_form_row_open(__('Email'), array('for' => 's_email')); ?>
                                             <input id="s_email" name="s_email" type="text"
-                                                   placeholder="<?php echo osc_esc_html(__('Any e-mail')); ?>"
+                                                   placeholder="<?php echo osc_esc_html(__('Any email')); ?>"
                                                    value="<?php echo osc_esc_html(Params::getParamString('s_email')); ?>"/>
                                     <?php osc_admin_form_row_close(); ?>
                                     <?php osc_admin_form_row_open(__('Name'), array('for' => 's_name')); ?>

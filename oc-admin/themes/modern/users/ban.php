@@ -77,7 +77,7 @@ $rows    = $aData['aRows'];
                 'direction' => $direction,
                 'empty'     => array(
                     'title'  => __('No ban rules yet'),
-                    'text'   => __('Ban rules block registration, listings or comments matching an IP or e-mail pattern.'),
+                    'text'   => __('Ban rules block registration, listings or comments matching an IP or email pattern.'),
                     'action' => array(
                         'label'   => __('Add ban rule'),
                         'url'     => osc_admin_base_url(true) . '?page=users&action=create_ban_rule',

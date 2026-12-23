@@ -69,7 +69,7 @@ osc_review_changed('lms.course', $courseId, 'Algebra 101 waits for approval'); /
 ```
 
 `osc_review_changed(string $kind, int $subjectId = 0, ?string $text = null)`. With a `$text` the admins are also
-mailed, as the kind's switch and the **Send admin e-mails** mode say, with at most one mail per subject a day. A kind
+mailed, as the kind's switch and the **Send admin emails** mode say, with at most one mail per subject a day. A kind
 this site does not show does nothing. The helper needs Shopclass 7.2, so guard the call with `function_exists()`.
 
 ## Example for a plugin that collects applications
@@ -106,7 +106,7 @@ osc_add_hook('form_submitted', static function ($submissionId, $form) use ($form
 
 ## The admin's switch
 
-A kind with a `mailPref` gets a switch under **Settings → General → Admin e-mail**, named by `mailLabel` with the
+A kind with a `mailPref` gets a switch under **Settings → General → Admin email**, named by `mailLabel` with the
 source after it, saved to your preference. Your plugin sets the default on install. Role requests have a switch there
 too: "A user asks for a role".
 
