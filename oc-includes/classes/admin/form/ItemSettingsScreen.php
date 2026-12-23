@@ -69,7 +69,7 @@ final class ItemSettingsScreen extends SettingsScreen
         $shop = osc_is_shop_mode();
         self::rowOpen($form, 'settings', __('Settings'));
         if (!$shop) {
-            $form->checkbox('reg_user_post', osc_mode_text(__('Only logged in users can post listings'), __('Only logged in users can post products')))
+            $form->checkbox('reg_user_post', osc_mode_text(__('Only signed-in users can post listings'), __('Only signed-in users can post products')))
                 ->set('row', false);
         }
         $form

@@ -217,7 +217,7 @@ The settings that do the most, and are easiest to forget:
 - **Listings → Settings → An user has to wait _n_ seconds between each listing
   added.** A bulk poster is stopped by a delay long before they are stopped by a
   CAPTCHA.
-- **Listings → Settings → Only logged in users can post listings.** The single
+- **Listings → Settings → Only signed-in users can post listings.** The single
   biggest reduction in spam volume, at the cost of some genuine posts.
 - **Listings → Users → Settings have to validate their listings.** Holding new
   listings until they are validated stops spam reaching visitors at all. Set the

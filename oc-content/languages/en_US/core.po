@@ -6561,11 +6561,11 @@ msgid ""
 msgstr ""
 
 #: oc-admin/themes/modern/items/settings.php
-msgid "Only logged in users can post listings"
+msgid "Only signed-in users can post listings"
 msgstr ""
 
 #: oc-includes/osclass/classes/admin/form/SpamSettingsForm.php
-msgid "Only logged-in users can subscribe to search alerts"
+msgid "Only signed-in users can subscribe to search alerts"
 msgstr ""
 
 #: oc-admin/themes/modern/settings/locations.php
@@ -10073,7 +10073,7 @@ msgid "Users have to validate their listings"
 msgstr ""
 
 #: oc-includes/osclass/classes/admin/form/CommentSettingsForm.php
-msgid "Users must be registered and logged in to comment"
+msgid "Users must sign in to comment"
 msgstr ""
 
 #: oc-admin/themes/modern/users/settings.php

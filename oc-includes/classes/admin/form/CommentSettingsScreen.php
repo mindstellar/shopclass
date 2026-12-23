@@ -62,7 +62,7 @@ final class CommentSettingsScreen extends SettingsScreen
                 ->set('row', false)
             ->checkbox('enabled_comments', __('Allow people to post comments on listings'))
                 ->set('row', false)
-            ->checkbox('reg_user_post_comments', __('Users must be registered and logged in to comment'))
+            ->checkbox('reg_user_post_comments', __('Users must sign in to comment'))
                 ->set('row', false)
             ->checkbox(
                 'enabled_recaptcha_comments',

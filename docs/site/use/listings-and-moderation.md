@@ -15,7 +15,7 @@ Set them before you have users, not after.
 
 | Setting | What it decides |
 |---|---|
-| **Only logged in users can post listings** | Whether publishing needs an account. Off means anyone can post; on cuts spam sharply, and cuts volume too. |
+| **Only signed-in users can post listings** | Whether publishing needs an account. Off means anyone can post; on cuts spam sharply, and cuts volume too. |
 | **Hold new listings for admin moderation** | New listings from users are disabled until an admin approves them. Listings an admin posts are never held. |
 | **Hold edited listings for admin moderation** | The same, for edits to an existing listing. An admin's own edits are never held. |
 | **Posters confirm new listings by e-mail** | A new listing stays inactive until the user validates it, with a threshold: **After *n* validated listings the user doesn't need to validate the listings any more**. So regulars post freely while newcomers are checked. |
@@ -131,7 +131,7 @@ Two things worth knowing:
 and on what terms:
 
 - **Allow people to post comments on listings**: the master switch.
-- **Users must be registered and logged in to comment**.
+- **Users must sign in to comment**.
 - **Require a CAPTCHA to post a comment**: see [spam and abuse](/docs/use/spam-and-abuse/).
 - **Allow signed-in users to add a star rating (1 to 5) to a comment**: turns
   comments into reviews. Each user rates a listing once. Until you save this
