@@ -26,8 +26,11 @@ if (api_admin_isolated(__FILE__)) {
 }
 
 use mindstellar\auth\Actor;
+use mindstellar\form\FormSettings;
+use mindstellar\listing\form\ListingForm;
 use mindstellar\listing\ListingInput;
 use mindstellar\listing\ListingService;
+use mindstellar\listing\PhotoService;
 use mindstellar\moderation\ListingApproval;
 use mindstellar\moderation\ListingModeration;
 
@@ -116,9 +119,39 @@ Session::getInstance()->_setMessage('pubMessages', $saved, 'ok', true, 'listing:
 pin('the save\'s message is the only one', [$saved], $notice($held));
 pin('opened later, the page still says it waits', 1, count($notice($held)));
 
-harness_section('an edit of a blocked listing');
-ListingModeration::make()->apply('disable', $id, $bossId, '');
-$service->update(ListingInput::fromArray(['id' => (string) $id, 'title' => ['en_US' => 'Blue sedan, once more']] + $form, $member, false), $member);
-pin('it stays blocked and does not wait again', ['0', null], [(string) $admin->query("SELECT b_enabled FROM {$p}t_item WHERE pk_i_id = $id")->fetch_row()[0], ListingApproval::why($id)]);
+harness_section('the admin is mailed only when the listing waits');
+ListingForm::declare();
+(new FormSettings())->saveRules('listing', 'photos', ['mode' => 'optional']);
+$set('notify_new_item', '1');
+$text = static fn () => $service->update(ListingInput::fromArray(['id' => (string) $id, 'title' => ['en_US' => 'Blue sedan, once more']] + $form, $member, false), $member);
+$photo = static function () use ($id, $member): void {
+    $file = UPLOADS_PATH . 'temp/' . bin2hex(random_bytes(6)) . '.png';
+    imagepng(imagecreatetruecolor(40, 30), $file);
+    $files = ['name' => ['a.png'], 'type' => ['image/png'], 'tmp_name' => [$file], 'error' => [UPLOAD_ERR_OK], 'size' => [filesize($file)]];
+    check('the photo is stored', count((new PhotoService())->add($id, $files, $member)) === 1);
+};
+foreach (['numImages@items' => '9', 'maxSizeKb' => '2048', 'allowedExt' => 'png,jpg', 'dimThumbnail' => '240x200', 'dimPreview' => '480x340', 'dimNormal' => '640x480'] as $name => $value) {
+    osc_set_preference($name, $value);
+}
+osc_reset_preferences();
+$state = static fn (): array => [(string) $admin->query("SELECT b_enabled FROM {$p}t_item WHERE pk_i_id = $id")->fetch_row()[0], ListingApproval::why($id), count(TestMailer::$sent)];
+foreach (['a text edit' => $text, 'a new photo' => $photo] as $what => $change) {
+    $admin->query("UPDATE {$p}t_item SET b_enabled = 1 WHERE pk_i_id = $id");
+    ListingApproval::drop($id);
+    TestMailer::$sent = [];
+    $change();
+    pin("$what on a live listing: it waits, with a mail", ['0', 'edit', 1], $state());
+    TestMailer::$sent = [];
+    $change();
+    pin("$what on a waiting edit: the same", ['0', 'edit', 1], $state());
+    ListingApproval::await($id);
+    TestMailer::$sent = [];
+    $change();
+    pin("$what on a waiting new listing: it keeps its reason, with a mail", ['0', 'post', 1], $state());
+    ListingModeration::make()->apply('disable', $id, $bossId, '');
+    TestMailer::$sent = [];
+    $change();
+    pin("$what on a blocked listing: it stays blocked, no mail", ['0', null, 0], $state());
+}
 
 exit(harness_result());

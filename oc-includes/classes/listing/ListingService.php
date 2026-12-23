@@ -760,12 +760,43 @@ final class ListingService
     }
 
     /**
+     * Hold an edit for the admin: hide the listing, and mark a live one as waiting. The admins are
+     * mailed only when it waits for them, so not for a listing they blocked.
+     *
+     * @param array<string,mixed> $before the t_item row before the edit
+     * @param array<string,mixed> $item   the edited t_item row with its texts
+     *
+     * @return array<string,mixed> $item as it is now
+     */
+    public function holdEdit(array $before, array $item, bool $mail = true): array
+    {
+        $id = (int) $item['pk_i_id'];
+        if ($this->disable($id, $item)) {
+            $item['b_enabled'] = '0';
+        }
+        $why = ListingApproval::why($id);
+        // Only a live listing's edit waits as an edit; one waiting as a new post keeps that reason.
+        if ($why === null && (int) ($before['b_enabled'] ?? 0) === 1) {
+            $why = ListingApproval::EDIT;
+            ListingApproval::await($id, $why);
+        }
+        if ($why !== null) {
+            ReviewQueue::getInstance()->changed('listing.held');
+            if ($mail) {
+                $this->notifyHeldEdit($item);
+            }
+        }
+
+        return $item;
+    }
+
+    /**
      * Mail the admins that a member's edit waits for their approval, when they get the
      * new-listing mail. A mail that cannot be written is logged and the edit stays saved.
      *
      * @param array<string,mixed> $item the edited t_item row with its texts
      */
-    public function notifyHeldEdit(array $item): void
+    private function notifyHeldEdit(array $item): void
     {
         if (!osc_notify_new_item()) {
             return;
@@ -1392,18 +1423,8 @@ final class ListingService
             : \Item::getInstance()->findByPrimaryKey($aItem['idItem']);
 
         $held = !$unpaid && !self::rolePost($actor) && (!$actor->isAdmin() || $import) && osc_moderate_admin_edit();
-        if ($held && $this->disable($aItem['idItem'], $edited ?: null) && $edited) {
-            $edited['b_enabled'] = '0';
-        }
         if ($held && $edited) {
-            // Only a live listing's edit waits as an edit; one waiting as a new post keeps that reason.
-            if ((int) ($old_item['b_enabled'] ?? 0) === 1 && ListingApproval::why((int) $aItem['idItem']) === null) {
-                ListingApproval::await((int) $aItem['idItem'], ListingApproval::EDIT);
-            }
-            ReviewQueue::getInstance()->changed('listing.held');
-        }
-        if ($held && !$actor->isAdmin() && $edited) {
-            $this->notifyHeldEdit($edited);
+            $edited = $this->holdEdit($old_item, $edited, !$actor->isAdmin());
         }
 
         osc_run_hook('edited_item', $edited);

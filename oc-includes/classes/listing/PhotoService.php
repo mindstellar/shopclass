@@ -405,12 +405,9 @@ final class PhotoService
                     return array();
                 }
                 // A listing waiting for payment is not waiting for the admin, as in ListingService::update().
-                $unpaid   = ListingStatus::isHeld(\Item::getInstance()->findByPrimaryKey($itemId) ?: array());
-                $listings = !$unpaid && !$actor->isAdmin() && osc_moderate_admin_edit() ? new ListingService() : null;
-                $listings?->disable($itemId);
                 $item = \Item::getInstance()->findByPrimaryKey($itemId);
-                if ($listings !== null && $item) {
-                    $listings->notifyHeldEdit($item);
+                if ($item && !ListingStatus::isHeld($item) && !$actor->isAdmin() && osc_moderate_admin_edit()) {
+                    $item = (new ListingService())->holdEdit($item, $item);
                 }
                 osc_run_hook('edited_item', $item);
 
