@@ -46,8 +46,9 @@ $set = static function (array $values): void {
     scratchdb_forget_cache();
     osc_reset_preferences();
 };
+scratchdb_pin_site_mode($admin, 'shop');
 $set(['moderate_items' => '-1', 'items_wait_time' => '0', 'language' => 'en_US', 'title_character_length' => '100',
-    'description_character_length' => '5000', 'site_mode' => 'shop',
+    'description_character_length' => '5000',
     'shop_country' => 'United States', 'shop_region' => 'Texas', 'shop_city' => 'Austin']);
 $_SERVER['REMOTE_ADDR'] = '192.0.2.72';
 
@@ -87,7 +88,7 @@ pin('an edit keeps a typed city', array('United States', 'Ohio', 'Dayton', (stri
 pin('an edit with the location cleared takes the store address', array('United States', 'Texas', 'Austin', (string) $austin), $edit([]));
 
 harness_section('classifieds');
-osc_set_preference('site_mode', 'classifieds');
+scratchdb_pin_site_mode($admin, 'classifieds');
 $set([]);
 pin('a classifieds site has no store address to give', null, LocationService::storeAddress());
 
