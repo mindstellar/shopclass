@@ -46,6 +46,9 @@ final class JobQueue
     /** A `running` row older than this is treated as a dead worker's and recovered. */
     public const STALE_LOCK_SECONDS = 900;
 
+    /** The reason a running job carries until it ends; what is left of it when PHP dies. */
+    public const STOPPED = 'PHP stopped while this job ran: a crash, a memory limit or a timeout.';
+
     /** The signal a listening worker waits on; see wake(). */
     public const SIGNAL = 'jobs';
 
@@ -100,11 +103,17 @@ final class JobQueue
             's_type'      => $type,
             's_payload'   => '{}',
             's_status'    => 'running',
+            's_worker'    => $this->begun[$id] ?? null,
+            'i_attempts'  => 1,
+            's_last_error' => self::STOPPED,
             'dt_next_run' => $now,
             'dt_created'  => $now,
             'dt_locked'   => $now,
         ));
     }
+
+    /** @var array<int,string> the job running now => the token it was claimed under */
+    private array $begun = array();
 
     /** Rows per INSERT in enqueueMany(). */
     private const BULK_CHUNK = 200;
@@ -381,7 +390,7 @@ final class JobQueue
     }
 
     /**
-     * Recover stale locks, then claim up to $batch due jobs under a fresh token.
+     * Claim up to $batch due jobs under a fresh token.
      *
      * The claim is an UPDATE that stamps a token onto rows still pending, followed by a
      * SELECT of that token, so two workers running at once cannot take the same row.
@@ -391,34 +400,22 @@ final class JobQueue
      *
      * @param int         $batch
      * @param string|null $typePrefix claim only types that start with this
+     * @param string[]    $skip       types to leave alone
      *
      * @return array<int,array<string,string|null>> the claimed rows in the order to run them
      */
-    public function claim(int $batch = 20, ?string $typePrefix = null): array
+    public function claim(int $batch = 20, ?string $typePrefix = null, array $skip = array()): array
     {
         $table = $this->table();
         $now   = date('Y-m-d H:i:s');
-        $stale = date('Y-m-d H:i:s', time() - self::STALE_LOCK_SECONDS);
         $token = uniqid('w', true);
-
-        // A hiccup recovering stale locks must not abort the claim below, so it is
-        // absorbed: the worst case is that a dead worker's rows wait one more tick.
-        try {
-            Db::execute(
-                'UPDATE ' . $table . ' SET s_status = ?, s_worker = NULL'
-                . ' WHERE s_status = ? AND dt_locked < ?',
-                array(self::STATUS_PENDING, self::STATUS_RUNNING, $stale)
-            );
-        } catch (DbException $e) {
-            // absorbed
-        }
 
         // Picking takes no locks; the one UPDATE by id decides who gets a job. When other workers
         // took every picked job first, pick again: a worker stops at an empty answer.
         try {
             $rows = array();
             for ($try = 0; $rows === array() && $try < 5; $try++) {
-                $ids = $this->pick(max(1, $batch), $typePrefix, $now);
+                $ids = $this->pick(max(1, $batch), $typePrefix, $now, $skip);
                 if ($ids === array()) {
                     return array();
                 }
@@ -454,7 +451,7 @@ final class JobQueue
         }
         if ($keyed !== array()) {
             try {
-                Db::table($table)->whereIn('pk_i_id', $keyed)->update(array('s_unique' => null));
+                Db::retryOnce(static fn () => Db::table($table)->whereIn('pk_i_id', $keyed)->update(array('s_unique' => null)));
             } catch (DbException $e) {
                 // absorbed
             }
@@ -469,13 +466,19 @@ final class JobQueue
      * @param int         $batch
      * @param string|null $typePrefix
      * @param string      $now
+     * @param string[]    $skip
      *
      * @return array<int,int>
      * @throws DbException
      */
-    private function pick(int $batch, ?string $typePrefix, string $now): array
+    private function pick(int $batch, ?string $typePrefix, string $now, array $skip): array
     {
-        $due = function (string $only, array $types) use ($batch, $now): array {
+        $in  = static fn (array $types): string => 's_type IN (' . implode(',', array_fill(0, count($types), '?')) . ')';
+        $due = function (string $only, array $types) use ($batch, $now, $skip, $in): array {
+            if ($skip !== array()) {
+                $only .= ' AND NOT ' . $in($skip);
+                $types = array_merge($types, $skip);
+            }
             $rows = Db::select(
                 'SELECT pk_i_id FROM ' . $this->table() . ' WHERE s_status = ? AND dt_next_run <= ?' . $only
                 . ' ORDER BY pk_i_id LIMIT ' . $batch,
@@ -496,7 +499,6 @@ final class JobQueue
         if ($ranked === array()) {
             return $due('', array());
         }
-        $in        = static fn (array $types): string => 's_type IN (' . implode(',', array_fill(0, count($types), '?')) . ')';
         $urgentIds = $urgent === array() ? array() : $due(' AND ' . $in($urgent), $urgent);
         $normalIds = $due(' AND NOT ' . $in($ranked), $ranked);
         $lowIds    = $low === array() ? array() : $due(' AND ' . $in($low), $low);
@@ -634,16 +636,93 @@ final class JobQueue
     }
 
     /**
-     * The job is done. Remove it.
+     * Put jobs whose worker died back on the queue. The one that was running waits as after any
+     * failure, and gives up on its MAX_ATTEMPTS-th try, or a job that crashes PHP would come back for ever.
      *
-     * @param int $id
+     * @return array<int,array<string,string|null>> the jobs that gave up
+     */
+    public function recoverStale(): array
+    {
+        $table = $this->table();
+        $stale = date('Y-m-d H:i:s', time() - self::STALE_LOCK_SECONDS);
+        $where = ' WHERE s_status = ? AND dt_locked < ?';
+        $gone  = array();
+        try {
+            $rows = Db::select('SELECT * FROM ' . $table . $where, array(self::STATUS_RUNNING, $stale));
+            foreach ($rows as $row) {
+                $tries   = $row['s_last_error'] === self::STOPPED ? (int) $row['i_attempts'] : 0;
+                $over    = $tries >= self::MAX_ATTEMPTS;
+                $next    = $tries > 0 ? date('Y-m-d H:i:s', time() + self::backoff($tries)) : $row['dt_next_run'];
+                $changed = Db::execute(
+                    'UPDATE ' . $table . ' SET s_status = ?, dt_next_run = ?, s_worker = NULL, dt_locked = NULL' . $where . ' AND pk_i_id = ?',
+                    array($over ? self::STATUS_ERROR : self::STATUS_PENDING, $next, self::STATUS_RUNNING, $stale, (int) $row['pk_i_id'])
+                );
+                if ($over && $changed > 0) {
+                    $gone[] = $row;
+                }
+            }
+        } catch (DbException $e) {
+            error_log('Stopped jobs were not put back: ' . $e->getMessage());
+        }
+
+        return $gone === array() ? array() : Db::stringifyRows($gone);
+    }
+
+    /**
+     * A claimed job starts now. The try is counted here, so one that crashes PHP counts too, and
+     * the lock time is set afresh, so a slow job before it in the batch does not make it stale.
+     *
+     * @param int    $id
+     * @param string $worker the token it was claimed under
+     *
+     * @return bool false when another worker has it by now
+     * @throws DbException
+     */
+    public function begin(int $id, string $worker): bool
+    {
+        $this->begun = array($id => $worker);
+
+        return Db::retryOnce(fn (): int => Db::execute(
+            'UPDATE ' . $this->table() . ' SET dt_locked = ?, i_attempts = i_attempts + 1, s_last_error = ?'
+            . ' WHERE pk_i_id = ? AND s_worker = ? AND s_status = ?',
+            array(date('Y-m-d H:i:s'), self::STOPPED, $id, $worker, self::STATUS_RUNNING)
+        )) > 0;
+    }
+
+    /**
+     * Hold back the due jobs of a type that keeps failing, without counting a try.
+     *
+     * @param string $type
+     * @param int    $seconds
      *
      * @return void
      */
-    public function complete(int $id): void
+    public function setAside(string $type, int $seconds): void
+    {
+        $now = date('Y-m-d H:i:s');
+        try {
+            Db::execute(
+                'UPDATE ' . $this->table() . ' SET dt_next_run = ? WHERE s_type = ? AND s_status = ? AND dt_next_run <= ? ORDER BY dt_next_run LIMIT 1000',
+                array(date('Y-m-d H:i:s', time() + $seconds), $type, self::STATUS_PENDING, $now)
+            );
+        } catch (DbException $e) {
+            error_log('Jobs ' . $type . ' were not held back: ' . $e->getMessage());
+        }
+    }
+
+    /**
+     * The job is done. Remove it.
+     *
+     * @param int         $id
+     * @param string|null $worker the token of a job that went through begin(): a job another
+     *                            worker has taken over since is then left alone
+     *
+     * @return void
+     */
+    public function complete(int $id, ?string $worker = null): void
     {
         try {
-            Db::table($this->table())->where('pk_i_id', $id)->delete();
+            Db::retryOnce(fn () => $this->owned($id, $worker)->delete());
         } catch (DbException $e) {
             // The row stays claimed and a later tick recovers it as a stale lock. A
             // handler that ran twice is what idempotence is for.
@@ -657,25 +736,28 @@ final class JobQueue
      * @param int                 $id
      * @param array<string,mixed> $payload
      * @param int                 $delaySeconds
+     * @param string|null         $worker       as in complete(); the try begin() counted is given back
      *
      * @return void
      */
-    public function repeat(int $id, array $payload, int $delaySeconds = 0): void
+    public function repeat(int $id, array $payload, int $delaySeconds = 0, ?string $worker = null): void
     {
         try {
             $encoded = self::encode($payload, 'Repeat payload');
         } catch (InvalidArgumentException $e) {
-            $this->fail($id, $e->getMessage());
+            $this->fail($id, $e->getMessage(), null, null, $worker);
 
             return;
         }
 
+        $values = array($encoded, self::STATUS_PENDING, date('Y-m-d H:i:s', time() + max(0, $delaySeconds)));
+        $sql    = 'UPDATE ' . $this->table() . ' SET s_payload = ?, s_status = ?, dt_next_run = ?, s_worker = NULL, dt_locked = NULL';
+        if ($worker !== null) {
+            $sql .= ', s_last_error = NULL, i_attempts = GREATEST(i_attempts, 1) - 1';
+        }
+        $sql .= ' WHERE pk_i_id = ?' . ($worker !== null ? ' AND (s_worker = ? OR s_worker IS NULL)' : '');
         try {
-            Db::table($this->table())->where('pk_i_id', $id)->update(self::resetColumns(array(
-                's_payload'   => $encoded,
-                's_status'    => self::STATUS_PENDING,
-                'dt_next_run' => date('Y-m-d H:i:s', time() + max(0, $delaySeconds)),
-            )));
+            Db::retryOnce(static fn () => Db::execute($sql, array_merge($values, array($id), $worker !== null ? array($worker) : array())));
         } catch (DbException $e) {
             // absorbed; the stale-lock sweep recovers it
             return;
@@ -693,7 +775,8 @@ final class JobQueue
      */
     private static function wake(): void
     {
-        \mindstellar\cache\RedisCache::site()?->signal(self::SIGNAL);
+        // After the commit: a worker woken earlier would not see the job yet.
+        Db::afterCommit(static fn () => \mindstellar\cache\RedisCache::site()?->signal(self::SIGNAL));
     }
 
     /**
@@ -707,6 +790,27 @@ final class JobQueue
     public function waitForWake(int $seconds): ?bool
     {
         return \mindstellar\cache\RedisCache::site()?->waitSignal(self::SIGNAL, $seconds);
+    }
+
+    /** Seconds until the next try after this many: 1, 2, 4 minutes and so on up to an hour or so. */
+    private static function backoff(int $attempts): int
+    {
+        return (2 ** min($attempts - 1, 6)) * 60;
+    }
+
+    /**
+     * One job, and only while no other worker than $worker holds it, when given.
+     *
+     * @param int         $id
+     * @param string|null $worker
+     *
+     * @return QueryBuilder
+     */
+    private function owned(int $id, ?string $worker): QueryBuilder
+    {
+        $q = Db::table($this->table())->where('pk_i_id', $id);
+
+        return $worker !== null ? $q->whereRaw('(s_worker = ? OR s_worker IS NULL)', array($worker)) : $q;
     }
 
     /**
@@ -764,25 +868,30 @@ final class JobQueue
      * Hand claimed jobs back unrun, so the next tick takes them at once rather than after
      * the stale-lock ceiling.
      *
-     * @param int[] $ids
+     * @param int[]       $ids
+     * @param bool        $wake   false when the jobs are about to be held back
+     * @param string|null $worker as in complete()
      *
      * @return void
      */
-    public function release(array $ids): void
+    public function release(array $ids, bool $wake = true, ?string $worker = null): void
     {
         if ($ids === array()) {
             return;
         }
         try {
-            Db::table($this->table())
+            $q = Db::table($this->table())
                 ->whereIn('pk_i_id', array_map('intval', $ids))
-                ->where('s_status', self::STATUS_RUNNING)
+                ->where('s_status', self::STATUS_RUNNING);
+            ($worker !== null ? $q->where('s_worker', $worker) : $q)
                 ->update(self::resetColumns(array('s_status' => self::STATUS_PENDING)));
         } catch (DbException $e) {
             // absorbed; the stale-lock sweep recovers them
             return;
         }
-        self::wake();
+        if ($wake) {
+            self::wake();
+        }
     }
 
     /**
@@ -792,13 +901,14 @@ final class JobQueue
      * @param string   $error
      * @param int|null $delay       seconds until the next try, in place of the standard backoff
      * @param int|null $maxAttempts tries before giving up, in place of MAX_ATTEMPTS
+     * @param string|null $worker   as in complete(); begin() has already counted the try
      *
      * @return bool true when the job gave up for good
      */
-    public function fail(int $id, string $error, ?int $delay = null, ?int $maxAttempts = null): bool
+    public function fail(int $id, string $error, ?int $delay = null, ?int $maxAttempts = null, ?string $worker = null): bool
     {
         try {
-            $row = Db::table($this->table())->where('pk_i_id', $id)->first();
+            $row = $this->owned($id, $worker)->first();
         } catch (DbException $e) {
             return false;
         }
@@ -806,7 +916,7 @@ final class JobQueue
             return false;
         }
 
-        $attempts = (int) $row['i_attempts'] + 1;
+        $attempts = (int) $row['i_attempts'] + ($worker === null ? 1 : 0);
 
         $values = self::resetColumns(array(
             'i_attempts'   => $attempts,
@@ -816,13 +926,13 @@ final class JobQueue
         if ($attempts >= ($maxAttempts ?? self::MAX_ATTEMPTS)) {
             $values['s_status'] = self::STATUS_ERROR;
         } else {
-            $wait                  = $delay !== null ? max(1, $delay) : (2 ** min($attempts - 1, 6)) * 60;
+            $wait                  = $delay !== null ? max(1, $delay) : self::backoff($attempts);
             $values['s_status']    = self::STATUS_PENDING;
             $values['dt_next_run'] = date('Y-m-d H:i:s', time() + $wait);
         }
 
         try {
-            Db::table($this->table())->where('pk_i_id', $id)->update($values);
+            Db::retryOnce(fn () => $this->owned($id, $worker)->update($values));
         } catch (DbException $e) {
             // absorbed
         }
@@ -927,6 +1037,32 @@ final class JobQueue
         }
 
         return $rows === array() ? array() : Db::stringifyRows($rows);
+    }
+
+    /**
+     * Waiting and running jobs per type, the biggest first.
+     *
+     * @return array<int,array{type:string,pending:int,running:int}>
+     */
+    public function countsByType(): array
+    {
+        try {
+            $rows = Db::select(
+                'SELECT s_type, SUM(s_status = ?) AS pending, SUM(s_status = ?) AS running FROM ' . $this->table()
+                . ' WHERE s_status IN (?, ?) GROUP BY s_type ORDER BY COUNT(*) DESC, s_type',
+                array(self::STATUS_PENDING, self::STATUS_RUNNING, self::STATUS_PENDING, self::STATUS_RUNNING)
+            );
+        } catch (DbException $e) {
+            error_log('Jobs could not be counted by type: ' . $e->getMessage());
+
+            return array();
+        }
+
+        return array_map(static fn (array $row): array => array(
+            'type'    => (string) $row['s_type'],
+            'pending' => (int) $row['pending'],
+            'running' => (int) $row['running'],
+        ), $rows);
     }
 
     /**

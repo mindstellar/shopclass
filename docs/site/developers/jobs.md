@@ -146,12 +146,18 @@ makes the work survivable on a shared host.
 ## When a job fails
 
 Throw. The queue catches it, records the message, and retries with a growing delay: 1, 2,
-4 minutes and so on up to an hour. After 8 attempts it stops retrying and the job sits in
-`error` with its last message, where **Tools → System info → Jobs** shows it. Nothing is ever
-dropped silently.
+4 minutes and so on up to an hour. A job that crashes PHP or hits the memory limit counts as
+a failed attempt too. After 8 attempts it stops retrying and the job sits in `error` with its
+last message, where **Tools → System info → Jobs** shows it. Nothing is ever dropped silently.
 
 A job whose type nothing registered is treated the same way. The usual cause is a plugin
 deactivated with work still queued, and reactivating it is enough to let the jobs run.
+
+When a type fails twice in a row in one run, the rest of that type waits five minutes and
+no attempt is counted for it, so a mail server that is down does not hold up other work.
+
+Keep one run of a handler under ten minutes, and use `$job->repeat()` for more. After 15
+minutes the queue takes the worker for dead and gives the job to another one.
 
 ## What a handler receives
 
@@ -196,7 +202,7 @@ That is enough for most sites.
 Webhook deliveries (`api.webhook_` jobs) are also run right after the response that queued
 them, on PHP-FPM and LiteSpeed.
 
-To pick work up sooner than cron runs, add the worker on its own. `jobs:work` drains the
+To pick work up sooner than cron runs, add the worker beside it. `jobs:work` drains the
 queue and does nothing else, so it is safe to run every minute:
 
 ```

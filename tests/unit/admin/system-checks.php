@@ -199,6 +199,9 @@ pin('...and none when there is none', 'none saved on the server', array_column(S
 harness_section('Cron');
 
 check('exactly 25 hours: fine', $issue('jobs', $env(array('cron_last' => $now - SystemChecks::CRON_MAX_AGE)), 'cron_stale') === null);
+$twoHours = array('cron_last' => $now - 7200);
+check('two hours without cron and nothing waiting: fine', $issue('jobs', $env($twoHours), 'cron_stale') === null);
+check('two hours without cron while a job waits: stopped', $issue('jobs', $env($twoHours + array('jobs' => array('overdue' => date('Y-m-d H:i:s', $now - 7000)))), 'cron_stale') !== null);
 check('a minute later: stopped', $issue('jobs', $env(array('cron_last' => $now - SystemChecks::CRON_MAX_AGE - 60)), 'cron_stale') !== null);
 pin('the facts say when', 'ran 5 minutes ago', $facts['Cron']);
 

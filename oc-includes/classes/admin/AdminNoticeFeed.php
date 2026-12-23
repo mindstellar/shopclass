@@ -95,7 +95,7 @@ class AdminNoticeFeed
         try {
             $store = new AdminNoticeStore();
             $copy  = $store->checks();
-            if ($copy !== null && time() - (int) ($copy['env']['cron_last'] ?? 0) > SystemChecks::CRON_MAX_AGE) {
+            if ($copy !== null && time() - (int) ($copy['env']['cron_last'] ?? 0) > SystemChecks::JOBS_OVERDUE) {
                 $store->forgetChecks();
             }
         } catch (\Throwable $e) {

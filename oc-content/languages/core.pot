@@ -16777,6 +16777,10 @@ msgid ""
 "waits here. Cron runs it on every tick."
 msgstr ""
 
+#: oc-includes/classes/core/job/JobWorker.php
+msgid "Slow: %s"
+msgstr ""
+
 #: oc-admin/themes/modern/settings/locations/form.php
 msgid "Slug"
 msgstr ""
@@ -19675,6 +19679,7 @@ msgstr ""
 #: oc-admin/themes/modern/fields/ui.php
 #: oc-admin/themes/modern/media/index.php
 #: oc-admin/themes/modern/settings/api.php
+#: oc-admin/themes/modern/tools/system-info/jobs.php
 msgid "Type"
 msgstr ""
 

@@ -559,7 +559,7 @@ final class SystemChecks
     }
 
     /**
-     * Cron that never ran, or has not run for more than a day.
+     * Cron that never ran, has not run for more than a day, or for an hour while jobs wait.
      *
      * @param array<string,mixed> $env
      *
@@ -573,7 +573,8 @@ final class SystemChecks
             return array(self::issue('cron_never', 'warning', __('Cron has never run. Update checks, alert emails and cleanup wait for it.'), $action));
         }
         $age = self::now($env) - $last;
-        if ($age > self::CRON_MAX_AGE) {
+        $due = strtotime((string) ($env['jobs']['overdue'] ?? ''));
+        if ($age > self::CRON_MAX_AGE || ($age > self::JOBS_OVERDUE && $due !== false && self::now($env) - $due > self::JOBS_OVERDUE)) {
             return array(self::issue('cron_stale', 'warning', sprintf(__('Cron has not run for %s.'), osc_admin_duration($age)), $action));
         }
 

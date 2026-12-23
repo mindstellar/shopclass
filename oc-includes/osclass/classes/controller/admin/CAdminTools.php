@@ -1011,6 +1011,7 @@ class CAdminTools extends AdminSecBaseModel
         if ($tab === 'jobs') {
             $queue = \mindstellar\job\JobQueue::getInstance();
             $this->_exportVariableToView('jobs_failed', $queue->page(\mindstellar\job\JobQueue::STATUS_ERROR, null, 50));
+            $this->_exportVariableToView('jobs_types', $queue->countsByType());
             $this->_exportVariableToView('jobs_active', array_merge(
                 $queue->page(\mindstellar\job\JobQueue::STATUS_RUNNING, null, 50),
                 $queue->page(\mindstellar\job\JobQueue::STATUS_PENDING, null, 50)

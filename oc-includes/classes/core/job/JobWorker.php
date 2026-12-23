@@ -13,13 +13,14 @@ namespace mindstellar\job;
 
 use mindstellar\cache\CacheGroup;
 use mindstellar\database\Db;
+use mindstellar\database\DbException;
 use Throwable;
 
 /**
  * Drains the queue for as long as it is given.
  *
  * Runs on the `cron` hook, from `oc-cli.php jobs:run`, and wherever an admin screen wants
- * a job to happen now. It costs one COUNT when the queue is empty, which is the normal
+ * a job to happen now. It costs two short queries when the queue is empty, which is the normal
  * case on a site that never queues anything.
  *
  * Handlers are registered through the `register_jobs` hook before the first claim, so a
@@ -35,6 +36,24 @@ final class JobWorker
 
     /** @var string|null the .maintenance file read, when not the site's own */
     private static $maintenance = null;
+
+    /** @var array<int,array{row:array<string,string|null>,begun:bool}> claimed jobs not finished yet, by id */
+    private static array $held = [];
+
+    /** @var bool whether handBack() runs at shutdown */
+    private static bool $guarded = false;
+
+    /** @var string|null memory freed at shutdown, so handBack() can work after a memory limit */
+    private static ?string $reserve = null;
+
+    /** Failures in a row, in one run, after which the rest of a type is held back. */
+    public const FAILING_AFTER = 2;
+
+    /** How long a failing type is held back. */
+    public const FAILING_WAIT = 300;
+
+    /** A job slower than this is named in the run log. */
+    public const SLOW_SECONDS = 30;
 
     /** @var array<string,true> type prefixes that already have an after-response run this request */
     private static array $afterResponse = [];
@@ -53,6 +72,9 @@ final class JobWorker
         self::registerHandlers();
 
         $queue = JobQueue::getInstance();
+        foreach ($queue->recoverStale() as $row) {
+            self::gaveUp((int) $row['pk_i_id'], (string) $row['s_type'], self::payloadOf($row), JobQueue::STOPPED);
+        }
         if ($queue->count(JobQueue::STATUS_PENDING) === 0) {
             return 0;
         }
@@ -70,34 +92,130 @@ final class JobWorker
         $ran      = 0;
         $outcomes = array();
         $types    = array();
+        $failures = array();
+        $aside    = array();
+        $slow     = array();
+        self::guard();
 
         while ((time() - $start) < $maxSeconds) {
-            $rows = $queue->claim($batch, $only);
+            $rows = $queue->claim($batch, $only, $aside);
             if ($rows === array()) {
                 break;
             }
+            foreach ($rows as $row) {
+                self::$held[(int) $row['pk_i_id']] = array('row' => $row, 'begun' => false);
+            }
 
-            foreach ($rows as $i => $row) {
-                $outcome            = self::process($queue, $row);
+            foreach ($rows as $row) {
+                $id   = (int) $row['pk_i_id'];
+                $type = (string) $row['s_type'];
+                if (in_array($type, $aside, true)) {
+                    continue;
+                }
+                $began   = time();
+                try {
+                    $mine = $queue->begin($id, (string) $row['s_worker']);
+                } catch (DbException $e) {
+                    error_log('Job ' . $type . ' #' . $id . ' could not start: ' . $e->getMessage());
+                    continue;
+                }
+                if (!$mine) {
+                    unset(self::$held[$id]);
+                    continue;
+                }
+                self::$held[$id]['begun'] = true;
+                $outcome = self::process($queue, $row);
+                unset(self::$held[$id]);
                 $outcomes[$outcome] = ($outcomes[$outcome] ?? 0) + 1;
-                $type               = (string) $row['s_type'];
                 $types[$type]       = ($types[$type] ?? 0) + 1;
                 $ran++;
+                if (time() - $began >= self::SLOW_SECONDS) {
+                    $slow[] = JobRegistry::name($type) . ' #' . $id . ' (' . (time() - $began) . ' s)';
+                }
+
+                // With a mail server down, every email waits out the timeout and nothing else gets a turn.
+                $failures[$type] = in_array($outcome, array('failing', 'gave_up'), true) ? ($failures[$type] ?? 0) + 1 : 0;
+                if ($failures[$type] >= self::FAILING_AFTER) {
+                    $aside[] = $type;
+                }
 
                 // A single job can outlast the budget -- a category batch, a large
                 // upload. Stop there, and hand back the claimed jobs not yet run.
                 if ((time() - $start) >= $maxSeconds) {
-                    $queue->release(array_map('intval', array_column(array_slice($rows, $i + 1), 'pk_i_id')));
                     break;
                 }
+            }
+            $left = array_intersect_key(self::$held, array_flip(array_column($rows, 'pk_i_id')));
+            // Within the budget only a failing type is left over, and that one is held back next.
+            $queue->release(array_keys($left), (time() - $start) >= $maxSeconds, (string) $rows[0]['s_worker']);
+            self::$held = array_diff_key(self::$held, $left);
+            foreach ($aside as $type) {
+                $queue->setAside($type, self::FAILING_WAIT);
             }
         }
 
         if ($ran > 0) {
-            self::logRun($outcomes, $types);
+            self::logRun($outcomes, $types, $slow);
         }
 
         return $ran;
+    }
+
+    /**
+     * Hand jobs back when a handler ends PHP, instead of leaving them locked for 15 minutes.
+     *
+     * @return void
+     */
+    private static function guard(): void
+    {
+        self::$reserve ??= str_repeat('x', 262144);
+        if (!self::$guarded) {
+            self::$guarded = true;
+            register_shutdown_function(static fn () => self::handBack());
+        }
+    }
+
+    /**
+     * PHP is ending: the job that was running has failed, the ones behind it have not run.
+     *
+     * @return void
+     */
+    private static function handBack(): void
+    {
+        self::$reserve = null;
+        $held          = self::$held;
+        self::$held    = array();
+        if ($held === array()) {
+            return;
+        }
+        try {
+            Db::unwind('a job that ended PHP');
+            $queue = JobQueue::getInstance();
+            $fatal = error_get_last();
+            $error = $fatal !== null && in_array($fatal['type'], array(E_ERROR, E_CORE_ERROR, E_COMPILE_ERROR), true)
+                ? 'PHP stopped: ' . $fatal['message'] : JobQueue::STOPPED;
+            foreach ($held as $id => $one) {
+                if ($one['begun']) {
+                    self::failed($queue, $id, (string) $one['row']['s_type'], self::payloadOf($one['row']), $error, (string) $one['row']['s_worker']);
+                } else {
+                    $queue->release(array($id), true, (string) $one['row']['s_worker']);
+                }
+            }
+        } catch (Throwable $e) {
+            error_log('Jobs handed back at shutdown: ' . $e->getMessage());
+        }
+    }
+
+    /**
+     * @param array<string,string|null> $row
+     *
+     * @return array<string,mixed>
+     */
+    private static function payloadOf(array $row): array
+    {
+        $payload = json_decode((string) $row['s_payload'], true);
+
+        return is_array($payload) ? $payload : array();
     }
 
     /**
@@ -218,10 +336,11 @@ final class JobWorker
      *
      * @param array<string,int> $outcomes outcome => count
      * @param array<string,int> $types    type => count
+     * @param string[]          $slow     jobs slower than SLOW_SECONDS
      *
      * @return void
      */
-    private static function logRun(array $outcomes, array $types): void
+    private static function logRun(array $outcomes, array $types, array $slow): void
     {
         $words = array(
             'done'    => __('%d done'),
@@ -229,7 +348,9 @@ final class JobWorker
             'retry'   => __('%d to retry'),
             'gave_up' => __('%d gave up'),
         );
-        $parts = array();
+        // A handler that set its own wait counts as a retry like any other here.
+        $outcomes['retry'] = ($outcomes['retry'] ?? 0) + ($outcomes['failing'] ?? 0);
+        $parts             = array();
         foreach ($words as $outcome => $word) {
             if (!empty($outcomes[$outcome])) {
                 $parts[] = sprintf($word, $outcomes[$outcome]);
@@ -240,7 +361,8 @@ final class JobWorker
             $names[] = JobRegistry::name($type) . ' (' . $count . ')';
         }
 
-        self::log('run', 0, implode(', ', $parts) . ': ' . implode(', ', $names));
+        self::log('run', 0, implode(', ', $parts) . ': ' . implode(', ', $names)
+            . ($slow !== array() ? '. ' . sprintf(__('Slow: %s'), implode(', ', array_slice($slow, 0, 5))) : ''));
     }
 
     /**
@@ -279,12 +401,13 @@ final class JobWorker
      * @param JobQueue                  $queue
      * @param array<string,string|null> $row a t_job_queue row
      *
-     * @return string done|repeat|retry|gave_up
+     * @return string done|repeat|retry|failing|gave_up
      */
     private static function process(JobQueue $queue, array $row): string
     {
         $id   = (int) $row['pk_i_id'];
         $type = (string) $row['s_type'];
+        $mine = (string) $row['s_worker'];
         // The worker outlives a request, so each job reads cache generations afresh.
         CacheGroup::forgetGenerations();
 
@@ -294,15 +417,11 @@ final class JobWorker
             // that names the type, because the usual cause is a plugin that was
             // deactivated with its jobs still queued -- and reactivating it should be
             // enough to let them run.
-            return self::failed($queue, $id, $type, array(), 'No handler registered for job type "' . $type . '"');
+            return self::failed($queue, $id, $type, array(), 'No handler registered for job type "' . $type . '"', $mine);
         }
 
-        $payload = json_decode((string) $row['s_payload'], true);
-        if (!is_array($payload)) {
-            $payload = array();
-        }
-
-        $job = new Job($row, $payload);
+        $payload = self::payloadOf($row);
+        $job     = new Job($row, $payload);
 
         try {
             \mindstellar\auth\Actor::runAsSystem(static fn () => $handler($job));
@@ -310,22 +429,30 @@ final class JobWorker
             Db::unwind('the end of job ' . $type);
             $retry = $e instanceof JobRetry ? $e : null;
 
-            return self::failed($queue, $id, $type, $payload, $e->getMessage(), $retry?->delay(), $retry?->maxAttempts());
+            if ($retry === null) {
+                error_log('Job ' . $type . ' #' . $id . ' failed: ' . $e);
+            }
+            // A PHP error is a bug in the handler, so its author needs the place.
+            $error   = $e instanceof \Error ? substr($e->getMessage(), 0, 180) . ' (' . basename($e->getFile()) . ':' . $e->getLine() . ')' : $e->getMessage();
+            $outcome = self::failed($queue, $id, $type, $payload, $error, $mine, $retry?->delay(), $retry?->maxAttempts());
+
+            // JobRetry is a handler's own plan for this one job, so it says nothing about its type.
+            return $retry !== null && $outcome === 'failing' ? 'retry' : $outcome;
         }
 
         // A begin() the handler left open is undone, so it cannot hold or block the jobs after it.
         if (Db::unwind('the end of job ' . $type)) {
-            return self::failed($queue, $id, $type, $payload, 'The job left a transaction open, so its writes were rolled back');
+            return self::failed($queue, $id, $type, $payload, 'The job left a transaction open, so its writes were rolled back', $mine);
         }
 
         $repeat = $job->repeatRequest();
         if ($repeat !== null) {
-            $queue->repeat($id, $repeat['payload'], $repeat['delay']);
+            $queue->repeat($id, $repeat['payload'], $repeat['delay'], $mine);
 
             return 'repeat';
         }
 
-        $queue->complete($id);
+        $queue->complete($id, $mine);
 
         return 'done';
     }
@@ -339,21 +466,35 @@ final class JobWorker
      * @param string              $type
      * @param array<string,mixed> $payload
      * @param string              $error
+     * @param string              $worker      the token the job was claimed under
      * @param int|null            $delay       the handler's own wait before the next try
      * @param int|null            $maxAttempts the handler's own try limit
      *
-     * @return string retry|gave_up
+     * @return string failing|gave_up
      */
-    private static function failed(JobQueue $queue, int $id, string $type, array $payload, string $error, ?int $delay = null, ?int $maxAttempts = null): string
+    private static function failed(JobQueue $queue, int $id, string $type, array $payload, string $error, string $worker, ?int $delay = null, ?int $maxAttempts = null): string
     {
-        if (!$queue->fail($id, $error, $delay, $maxAttempts)) {
-            return 'retry';
+        if (!$queue->fail($id, $error, $delay, $maxAttempts, $worker)) {
+            return 'failing';
         }
+        self::gaveUp($id, $type, $payload, $error);
+
+        return 'gave_up';
+    }
+
+    /**
+     * @param int                 $id
+     * @param string              $type
+     * @param array<string,mixed> $payload
+     * @param string              $error
+     *
+     * @return void
+     */
+    private static function gaveUp(int $id, string $type, array $payload, string $error): void
+    {
         $detail = JobRegistry::detail($type, $payload);
         self::log('gave_up', $id, JobRegistry::name($type) . ($detail !== '' ? ' - ' . $detail : '') . ': ' . $error);
         osc_run_hook('job_gave_up', $type, $payload, $error, $id);
-
-        return 'gave_up';
     }
 
     /**

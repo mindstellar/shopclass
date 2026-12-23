@@ -19,6 +19,16 @@ ShopClass uses one for all of these jobs.
 **If cron does not run, none of these jobs happen.** This is the most common
 reason alerts never send and expired listings still show.
 
+## Which one do I need?
+
+| Your hosting | Use |
+|---|---|
+| Shared hosting with a cron screen, or a server with crontab | One line: [`oc-cli.php cron`](#the-recommended-setup) |
+| Only web addresses can be scheduled | [`?page=cron`](#when-you-have-no-ssh-access) |
+| Nothing can be scheduled | [Automatic cron process](#the-built-in-fallback) |
+| A VPS where a process can stay running | [`jobs:work --listen`](#background-jobs), and no cron line |
+| The Docker image | Nothing. It is set up already. |
+
 ## The recommended setup
 
 1. Add this line to your server's **crontab** (its list of cron jobs):
@@ -142,20 +152,24 @@ php /path/to/site/oc-cli.php cron --type=hourly
 Plugins add their own jobs through the `cron_hourly`, `cron_daily` and
 `cron_weekly` hooks.
 
-## Background jobs want their own line
+## Background jobs
 
 Some slow work runs in the background: moving uploaded images to remote storage,
 emptying a large category, the hourly [admin e-mail summary](/docs/use/emails-and-alerts/#notifications-to-you),
-or work a plugin adds. Every cron run also works
-through this queue. To pick new work up within a minute, add a second line that
-does only this work:
+or work a plugin adds. **The `cron` line above runs this work too**, so most sites need
+nothing more.
 
-```cron
-* * * * * php /path/to/site/oc-cli.php jobs:work --max-seconds=50 >/dev/null 2>&1
-```
+To start this work sooner, pick one:
 
-It is safe to run every minute. With no work waiting, it costs one database
-query, so you can add it before you need it. Where you can keep a process running,
-`jobs:work --listen` starts each job as soon as it is due instead. It also runs the
-scheduled tasks every five minutes, so it replaces both lines. See the
-[CLI reference](/docs/cli/) and [Background jobs](/docs/developers/jobs/).
+- **You can keep a process running** (a VPS): run `jobs:work --listen` and remove the
+  `cron` line. It starts each job within seconds and also runs the scheduled tasks. The
+  Docker image does this for you. See the [CLI reference](/docs/cli/#maintenance-and-health).
+- **You only have crontab**: keep the `cron` line and add this one. It runs only the
+  background work, each minute, and costs a query or two when nothing waits:
+
+  ```cron
+  * * * * * php /path/to/site/oc-cli.php jobs:work --max-seconds=50 >/dev/null 2>&1
+  ```
+
+They all work through the same queue and never take the same job, so running two of them at
+once does no harm. For plugin authors: [Background jobs](/docs/developers/jobs/).

@@ -255,12 +255,14 @@ $truncate();
 
 $truncate();
 $stale = $seed('test.one', 'running', '2000-01-01 00:00:00', '2000-01-01 00:00:00', 0, 'deadworker');
+pin('recovering an old lock reports no job that gave up', array(), $queue->recoverStale());
 pin('a lock older than the ceiling is recovered and re-claimed', 1, count($queue->claim(10)));
 $fresh = $rowState($stale);
 check('and it is running under a new worker', strpos((string) $fresh, ':wSET') !== false);
 
 $truncate();
 $seed('test.one', 'running', '2000-01-01 00:00:00', date('Y-m-d H:i:s'), 0, 'liveworker');
+$queue->recoverStale();
 check('a fresh lock is left alone', $queue->claim(10) === array());
 
 /* ---------------------------------------------------------------------------
@@ -416,6 +418,111 @@ $id = $queue->enqueue('test.boom', array());
 JobWorker::run(10);
 pin('a throwing handler fails its job', 'pending:a1:wNULL:lkNULL', $rowState($id));
 pin('with the exception message as the reason', 'handler said no', $column($id, 's_last_error'));
+
+JobRegistry::register('test.bug', static function () {
+    strlen();
+});
+$truncate();
+$id = $queue->enqueue('test.bug');
+JobWorker::run(10);
+check('a PHP error names the place in the handler', preg_match('/\(jobqueue\.php:\d+\)$/', (string) $column($id, 's_last_error')) === 1, (string) $column($id, 's_last_error'));
+
+$truncate();
+$late = $seed('test.ok');
+$row  = $queue->claim(1)[0];
+$admin->query("UPDATE $table SET s_worker = 'other' WHERE pk_i_id = $late");
+check('a job another worker took over is not started', !$queue->begin($late, $row['s_worker']));
+$queue->complete($late, $row['s_worker']);
+$queue->repeat($late, array(), 0, $row['s_worker']);
+$queue->fail($late, 'late', null, null, $row['s_worker']);
+pin('...nor finished, repeated or failed by the first one', 'running:a0:wSET:lk' . $column($late, 'dt_locked'), $rowState($late));
+
+$truncate();
+$slow = $queue->enqueue('test.ok');
+$row  = $queue->claim(1)[0];
+$queue->begin($slow, $row['s_worker']);
+$admin->query("UPDATE $table SET dt_locked = '2000-01-01' WHERE pk_i_id = $slow");
+$queue->recoverStale();
+$queue->repeat($slow, array('after' => 5), 0, $row['s_worker']);
+pin('a slow job taken for dead but not started again keeps its next step', '{"after":5}', $column($slow, 's_payload'));
+$row = $queue->claim(1)[0];
+$queue->begin($slow, $row['s_worker']);
+$admin->query("UPDATE $table SET dt_locked = '2000-01-01' WHERE pk_i_id = $slow");
+$queue->recoverStale();
+pin('a job whose worker died waits before its next try', array('pending', array()), array($column($slow, 's_status'), $queue->claim(1)));
+$queue->complete($slow, $row['s_worker']);
+pin('a slow job taken for dead but not started again is removed when it ends', null, $rowState($slow));
+
+$truncate();
+JobRegistry::register('test.batches', static function (Job $job): void {
+    $job->repeat(array('n' => 1), 60);
+});
+$id = $queue->enqueue('test.batches');
+JobWorker::run(10);
+pin('a repeated job counts no try', 'pending:a0:wNULL:lkNULL', $rowState($id));
+
+// A restore replaces the table while its own job runs.
+$truncate();
+JobRegistry::register('test.restore', static function (Job $job) use ($queue, $admin, $table): void {
+    if ($job->payload() !== array()) {
+        return;
+    }
+    $admin->query("DELETE FROM $table");
+    $queue->reinstate($job->id(), 'test.restore', 'test.restore%');
+    $job->repeat(array('stage' => 'files'), 60);
+});
+$id = $queue->enqueue('test.restore');
+JobWorker::run(10);
+pin('a job put back after a restore goes on with its next step', array('pending:a0:wNULL:lkNULL', '{"stage":"files"}'), array($rowState($id), $column($id, 's_payload')));
+
+$truncate();
+$okRuns = 0;
+JobRegistry::register('test.down', static function (): void {
+    throw new RuntimeException('server down');
+}, array('priority' => 'urgent'));
+JobRegistry::register('test.fine', static function () use (&$okRuns): void {
+    $okRuns++;
+});
+$down = array();
+for ($i = 0; $i < 30; $i++) {
+    $down[] = $queue->enqueue('test.down');
+    $queue->enqueue('test.fine');
+}
+JobWorker::run(10);
+$tried = (int) $admin->query("SELECT COUNT(*) FROM $table WHERE i_attempts > 0")->fetch_row()[0];
+$due   = (int) $admin->query("SELECT COUNT(*) FROM $table WHERE dt_next_run <= NOW()")->fetch_row()[0];
+pin('a type that fails twice in a row is held back, and the others all run', array(2, 0, 30, 30), array($tried, $due, $okRuns, $queue->count('pending')));
+
+// A handler that ends PHP, in a process of its own.
+$truncate();
+$die   = $queue->enqueue('test.die');
+$after = $queue->enqueue('test.fine');
+$run   = static function () use ($admin, $table): void {
+    $admin->query("UPDATE $table SET dt_next_run = '2000-01-01' WHERE s_status = 'pending'");
+    exec(PHP_BINARY . ' ' . escapeshellarg(__DIR__ . '/../../lib/job-crash-child.php') . ' ' . escapeshellarg(DB_NAME) . ' 2>/dev/null');
+};
+$run();
+pin('a job that ends PHP counts a try, and the one behind it goes back', array('pending:a1:wNULL:lkNULL', 'pending:a0:wNULL:lkNULL'), array($rowState($die), $rowState($after)));
+check('...with the reason', str_contains((string) $column($die, 's_last_error'), 'memory'), (string) $column($die, 's_last_error'));
+for ($i = 0; $i < 8; $i++) {
+    $run();
+}
+pin('it gives up in the end, and the other one has run', array('error:a8:wNULL:lkNULL', null), array($rowState($die), $rowState($after)));
+
+$truncate();
+$killed = $seed('test.ok', 'running', '2000-01-01 00:00:00', '2000-01-01 00:00:00', JobQueue::MAX_ATTEMPTS, 'dead');
+$admin->query("UPDATE $table SET s_last_error = '" . JobQueue::STOPPED . "' WHERE pk_i_id = $killed");
+$waited = $seed('test.ok', 'running', '2999-01-01 00:00:00', '2000-01-01 00:00:00', JobQueue::MAX_ATTEMPTS, 'dead');
+$gone   = $queue->recoverStale();
+pin('a job killed on its last try gives up; one that had not started waits again', array(array((string) $killed), 'error', 'pending'), array(array_column($gone, 'pk_i_id'), $column($killed, 's_status'), $column($waited, 's_status')));
+
+$truncate();
+$queue->enqueueMany('test.one', array(array(), array(), array()));
+$queue->enqueue('test.ok');
+pin('jobs are counted per type, the biggest first', array(array('type' => 'test.one', 'pending' => 3, 'running' => 0), array('type' => 'test.ok', 'pending' => 1, 'running' => 0)), $queue->countsByType());
+$truncate();
+$id = $queue->enqueue('test.boom', array());
+JobWorker::run(10);
 
 $gaveUp = array();
 osc_add_hook('job_gave_up', static function ($type, $payload, $error, $jobId) use (&$gaveUp) {

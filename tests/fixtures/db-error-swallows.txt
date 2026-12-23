@@ -4,7 +4,7 @@ oc-includes/classes/billing/OrderStore.php 1
 oc-includes/classes/content/pages/PageService.php 1
 oc-includes/classes/content/widgets/WidgetStore.php 1
 oc-includes/classes/core/job/CategoryJobs.php 2
-oc-includes/classes/core/job/JobQueue.php 21
+oc-includes/classes/core/job/JobQueue.php 20
 oc-includes/classes/core/routing/FrontController.php 1
 oc-includes/classes/core/security/MessageGuard.php 2
 oc-includes/classes/core/utility/Utils.php 2

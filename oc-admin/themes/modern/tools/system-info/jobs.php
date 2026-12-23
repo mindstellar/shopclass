@@ -16,6 +16,7 @@ use mindstellar\job\JobRegistry;
 $view    = View::getInstance();
 $failed  = (array) ($view->_get('jobs_failed') ?: array());
 $active  = (array) ($view->_get('jobs_active') ?: array());
+$byType  = (array) ($view->_get('jobs_types') ?: array());
 $history = (array) ($view->_get('jobs_history') ?: array());
 $demo    = \mindstellar\security\Demo::active();
 
@@ -103,6 +104,18 @@ $describe = static function (array $row) use ($levels): void {
             <?php osc_admin_empty(array('title' => __('Nothing is waiting.'))); ?>
         <?php } else { ?>
             <?php
+            // The list below stops at 50 a state, so a type with thousands of jobs would hide the others.
+            if (array_sum(array_column($byType, 'pending')) + array_sum(array_column($byType, 'running')) > count($active)) {
+                osc_admin_table(array(
+                    'type'    => array('label' => __('Type'), 'td_class' => 'sysinfo-list-main'),
+                    'pending' => array('label' => __('Waiting'), 'class' => 'text-end', 'td_class' => 'sysinfo-list-meta'),
+                    'running' => array('label' => __('Running'), 'class' => 'text-end', 'td_class' => 'sysinfo-list-meta'),
+                ), array_map(static fn (array $row): array => array(
+                    'type'    => JobRegistry::name($row['type']),
+                    'pending' => number_format($row['pending']),
+                    'running' => number_format($row['running']),
+                ), $byType), array('class' => 'sysinfo-list'));
+            }
             $activeRows = array();
             foreach ($active as $row) {
                 $running = (string) $row['s_status'] === 'running';
