@@ -112,7 +112,7 @@ final class MainSettingsScreen extends SettingsScreen
                 ->sanitize(static fn ($value) => min(ReviewMail::FLOOD_CAP, max(0, (int) $value)))
                 ->default(ReviewMail::FLOOD)
             ->custom('notify_row_open', static function () {
-                osc_admin_form_row_open(__('Email admin whenever'));
+                osc_admin_form_row_open(__('Email the admin when'));
             })
                 ->set('row', false)
             ->checkbox('notify_new_item', osc_mode_text(__('Notify admin when a new listing is added'), __('Notify admin when a new product is added')))
@@ -137,7 +137,7 @@ final class MainSettingsScreen extends SettingsScreen
             })
                 ->set('row', false)
             ->group()
-            ->radio('site_mode', __('Site is a'), array(
+            ->radio('site_mode', __('Site type'), array(
                 SiteMode::CLASSIFIEDS => array(
                     'label'       => __('Classifieds site'),
                     'custom_html' => '<span class="field-choice-desc">'
@@ -150,7 +150,7 @@ final class MainSettingsScreen extends SettingsScreen
                 ),
             ), __('Switching changes the wording, the admin menus, cart and checkout, and who can post. Your theme and plugins say which of these they work for.'))
                 ->default(SiteMode::CLASSIFIEDS);
-        // Under "Site is a": for each mode, who does not say they work with it. The shared
+        // Under "Site type": for each mode, who does not say they work with it. The shared
         // dependsOn() shows the one for the chosen mode, before anything is saved.
         foreach (self::modeNotices() as $mode => $html) {
             $form
@@ -187,21 +187,21 @@ final class MainSettingsScreen extends SettingsScreen
                 ->set('id', 'dateFormat')
             ->hidden('timeFormat', __('Time format'))
                 ->set('id', 'timeFormat')
-            ->number('num_rss_items', __('RSS shows'))
+            ->number('num_rss_items', osc_mode_text(__('Listings in the RSS feed'), __('Products in the RSS feed')))
                 ->set('min', 0)
-                ->suffix(osc_mode_text(__('listings at most'), __('products at most')))
+                ->suffix(__('at most'))
                 ->sanitize(self::intOrZero())
                 ->default(0)
-            ->number('max_latest_items_at_home', osc_mode_text(__('Latest listings shown'), __('Latest products shown')))
+            ->number('max_latest_items_at_home', osc_mode_text(__('Latest listings on the home page'), __('Latest products on the home page')))
                 ->column('maxLatestItems@home')
                 ->set('min', 0)
                 ->suffix(__('at most'))
                 ->sanitize(self::intOrZero())
                 ->default(0)
-            ->number('default_results_per_page', __('Search page shows'))
+            ->number('default_results_per_page', __('Results per page'))
                 ->column('defaultResultsPerPage@search')
                 ->set('min', 0)
-                ->suffix(osc_mode_text(__('listings at most'), __('products at most')))
+                ->suffix(__('at most'))
                 ->sanitize(self::intOrZero())
                 ->default(0)
             ->checkbox('geo_search', __('Visitors can search within a distance of a city or of where they are'))

@@ -18,16 +18,16 @@ Set them before you have users, not after.
 | **Only signed-in users can post listings** | Whether publishing needs an account. Off means anyone can post; on cuts spam sharply, and cuts volume too. |
 | **Hold new listings for admin moderation** | New listings from users are disabled until an admin approves them. Listings an admin posts are never held. |
 | **Hold edited listings for admin moderation** | The same, for edits to an existing listing. An admin's own edits are never held. |
-| **Posters confirm new listings by email** | A new listing stays inactive until the user validates it, with a threshold: **After *n* validated listings the user doesn't need to validate the listings any more**. So regulars post freely while newcomers are checked. |
+| **Posters confirm new listings by email** | A new listing stays inactive until the user validates it, with a threshold: **Listings a user confirms before being trusted**. 0 means every listing needs confirmation. So regulars post freely while newcomers are checked. |
 | **Signed-in posters skip the email confirmation** | Skips that e-mail step for anyone who is signed in. |
 | **Email the owner when a listing is approved** | Shown while a moderation or confirmation switch above is on. When an admin activates or enables a listing that waited since it was posted, the owner gets the **Listing approved** e-mail, once. Re-activating a listing that was live before sends nothing. On by default. |
 | **Warn about expiration** | Days of notice a seller gets before a listing expires. 0 sends no warning. |
 | **Search count limit** | The most matches a search page or the API counts. Past it the total shows as "1,000+", which keeps big sites fast. 0 counts every match. New sites start at 1000; updated sites start at 0. |
-| **Photos** | **Attach *n* images per listing**, the photo limit (0 means no limit), and **Minimum photos**, used when Photos is Required in Listing basics. It cannot be more than the limit. An edit counts the photos the listing keeps plus new uploads, so removing one counts down. |
+| **Minimum photos** and **Maximum photos per listing** | The minimum is used when Photos is Required in Listing basics. It cannot be more than the maximum. A maximum of 0 means no limit. An edit counts the photos the listing keeps plus new uploads, so removing one counts down. |
 | **Title length** and **Description length** | The most characters a seller may type. The page refuses a length outside the allowed range and shows why. |
 | **Require a captcha to add or edit a listing** | A captcha on the posting form, once Turnstile or reCAPTCHA is set up. |
 | **Allow attached files in contact publisher form** | Whether the contact form takes a file: a picture, PDF, text or office document, up to the size set in **Settings → General**. |
-| **An user has to wait *n* seconds between each listing added** | Rate limit on posting: the cheapest defence against a bulk poster. 0 means no wait. |
+| **Wait between listings from one user** | Rate limit on posting: the cheapest defence against a bulk poster. 0 means no wait. |
 | **Only allow registered users to contact publisher** | Whether the contact form needs an account. |
 | **Enable the "send to a friend" form** | A sharing form on the listing page. |
 
@@ -37,8 +37,7 @@ a Required field, and the web form, the admin, the API and imports all refuse a 
 without it. Existing choices were moved there when you updated.
 
 :::note
-**RSS shows** and **Latest listings shown** (how many listings appear in the
-RSS feed and on the home page) live under **Settings → General**, not here.
+**Listings in the RSS feed** and **Latest listings on the home page** live under **Settings → General**, not here.
 So do the site contact form's **Attachments** switch and **Largest attached file**
 (5 MB unless you change it), which also limits files sent to a publisher.
 :::
@@ -106,7 +105,7 @@ The item sells at the listing price; change that price to change what buyers pay
 **This product comes in options** for option rows (Colour x Size and so on): each row has its own
 SKU, price and stock, and a row with no price sells at the listing price.
 
-Switch **Sell online** off to stop selling. Only admins see these fields. When **Settings → General → Site is a**
+Switch **Sell online** off to stop selling. Only admins see these fields. When **Settings → General → Site type**
 is set to shop, only admins can add listings at all.
 
 ## Reported listings
@@ -137,9 +136,9 @@ and on what terms:
   comments into reviews. Each user rates a listing once. Until you save this
   screen, it is on for a shop and off for a classifieds site.
 - **A comment is being held for moderation**: turns moderation on, with a
-  threshold next to it: **Moderated comments** (the number of previously
-  approved comments an author needs before theirs appear without review).
-- **Comments per page**: break comments into pages, with *n* per page.
+  threshold next to it: **Approved comments before an author is trusted**.
+  0 means an administrator approves every comment.
+- **Comments per page**: 0 shows all comments.
 - **Notifications**: e-mail the listing's owner when **there's a new comment on
   his listing**. The mail to you about a new comment is set in **Settings →
   General → Admin email**; a held comment mails like any other.

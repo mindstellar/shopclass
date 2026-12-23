@@ -57,7 +57,7 @@ final class CommentSettingsScreen extends SettingsScreen
             // Five switches and a number under one label, as the screen has always drawn
             // them: the row is opened and closed around them rather than once per control.
             ->custom('default_row_open', static function () {
-                osc_admin_form_row_open(__('Default comment settings'));
+                osc_admin_form_row_open(__('Posting and moderation'));
             })
                 ->set('row', false)
             ->checkbox('enabled_comments', __('Allow people to post comments on listings'))
@@ -89,12 +89,11 @@ final class CommentSettingsScreen extends SettingsScreen
                 ->set('row', false)
             ->number(
                 'num_moderate_comments',
-                __('Moderated comments'),
-                __('If the value is zero, an administrator must always approve comments')
+                __('Approved comments before an author is trusted'),
+                __('0 means an administrator approves every comment.')
             )
                 ->set('row', false)
-                ->prefix(__('Before a comment appears, comment author must have at least'))
-                ->suffix(__('previously approved comments'))
+                ->prefix(__('Approved comments before an author is trusted'))
                 ->required()
                 // On screen only while moderation is on. The browser refuses to submit a
                 // form holding a required control it cannot show, so Save would look dead.
@@ -112,10 +111,7 @@ final class CommentSettingsScreen extends SettingsScreen
                 osc_admin_form_row_close();
             })
                 ->set('row', false)
-            ->number('comments_per_page', __('Comments per page'), __('If the value is zero all comments are shown'))
-                ->rowLabel(__('Other comment settings'))
-                ->prefix(__('Break comments into pages with'))
-                ->suffix(__('comments per page'))
+            ->number('comments_per_page', __('Comments per page'), __('0 shows all comments.'))
                 ->required()
                 ->set('min', 0)
                 // A count, not a measurement: without this a posted "2.5" is stored verbatim.
@@ -127,7 +123,7 @@ final class CommentSettingsScreen extends SettingsScreen
             })
                 ->set('row', false)
             ->checkbox('notify_new_comment_user', __("There's a new comment on their listing"))
-                ->rowLabel(__('Email user whenever'))
+                ->rowLabel(__('Email the listing owner when'))
             ->register();
     }
 }

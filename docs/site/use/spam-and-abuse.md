@@ -214,8 +214,7 @@ refused.
 
 The settings that do the most, and are easiest to forget:
 
-- **Listings → Settings → An user has to wait _n_ seconds between each listing
-  added.** A bulk poster is stopped by a delay long before they are stopped by a
+- **Listings → Settings → Wait between listings from one user.** A bulk poster is stopped by a delay long before they are stopped by a
   captcha.
 - **Listings → Settings → Only signed-in users can post listings.** The single
   biggest reduction in spam volume, at the cost of some genuine posts.

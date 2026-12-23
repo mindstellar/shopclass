@@ -2760,7 +2760,7 @@ msgid "Decimal point: this field is required"
 msgstr ""
 
 #: oc-includes/osclass/classes/admin/form/CommentSettingsForm.php
-msgid "Default comment settings"
+msgid "Posting and moderation"
 msgstr ""
 
 #: oc-includes/osclass/classes/admin/form/MainSettingsForm.php
@@ -4910,15 +4910,15 @@ msgid "Latest listings added in"
 msgstr ""
 
 #: oc-includes/osclass/classes/admin/form/MainSettingsForm.php
-msgid "Latest listings shown"
+msgid "Latest listings on the home page"
 msgstr ""
 
 #: oc-admin/themes/modern/settings/index.php
-msgid "Latest listings shown: this field is required"
+msgid "Latest listings on the home page: this field is required"
 msgstr ""
 
 #: oc-admin/themes/modern/settings/index.php
-msgid "Latest listings shown: this field must only contain numeric characters"
+msgid "Latest listings on the home page: this field must only contain numeric characters"
 msgstr ""
 
 #: oc-includes/osclass/classes/AdminMenu.php
@@ -5181,11 +5181,11 @@ msgid ""
 msgstr ""
 
 #: oc-admin/themes/modern/settings/index.php
-msgid "Listings shown in RSS feed: this field is required"
+msgid "Listings in the RSS feed: this field is required"
 msgstr ""
 
 #: oc-admin/themes/modern/settings/index.php
-msgid "Listings shown in RSS feed: this field must only contain numeric characters"
+msgid "Listings in the RSS feed: this field must only contain numeric characters"
 msgstr ""
 
 #: oc-admin/themes/modern/tools/cleanup.php
@@ -5641,15 +5641,15 @@ msgid "Missing"
 msgstr ""
 
 #: oc-includes/osclass/classes/admin/form/CommentSettingsForm.php
-msgid "Moderated comments"
+msgid "Approved comments before an author is trusted"
 msgstr ""
 
 #: oc-admin/themes/modern/settings/comments.php
-msgid "Moderated comments: this field is required"
+msgid "Approved comments before an author is trusted: this field is required"
 msgstr ""
 
 #: oc-admin/themes/modern/settings/comments.php
-msgid "Moderated comments: this field must only contain numeric characters"
+msgid "Approved comments before an author is trusted: this field must only contain numeric characters"
 msgstr ""
 
 #: oc-admin/themes/modern/settings/keywordBlock.php
@@ -7117,7 +7117,7 @@ msgid ""
 msgstr ""
 
 #: oc-includes/osclass/classes/admin/form/MainSettingsForm.php
-msgid "RSS shows"
+msgid "Listings in the RSS feed"
 msgstr ""
 
 #: oc-includes/osclass/installer/basic_data.php
@@ -7518,7 +7518,7 @@ msgid "Retail"
 msgstr ""
 
 #: oc-admin/themes/modern/items/settings.php
-msgid "Rich edit"
+msgid "Description editor"
 msgstr ""
 
 #: oc-includes/osclass/classes/market/Installer.php
@@ -7752,7 +7752,7 @@ msgid "Search keyword user"
 msgstr ""
 
 #: oc-includes/osclass/classes/admin/form/MainSettingsForm.php
-msgid "Search page shows"
+msgid "Results per page"
 msgstr ""
 
 #: oc-admin/themes/modern/parts/market.php
@@ -8859,11 +8859,11 @@ msgid "The search could not be run. Check your connection and try again."
 msgstr ""
 
 #: oc-admin/themes/modern/settings/index.php
-msgid "The search page shows: this field is required"
+msgid "Results per page: this field is required"
 msgstr ""
 
 #: oc-admin/themes/modern/settings/index.php
-msgid "The search page shows: this field must only contain numeric characters"
+msgid "Results per page: this field must only contain numeric characters"
 msgstr ""
 
 #: oc-admin/themes/modern/tools/system-info.php

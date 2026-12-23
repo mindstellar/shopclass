@@ -53,7 +53,7 @@ final class ItemSettingsScreen extends SettingsScreen
                 $max    = (int) ($values['numImages@items'] ?? 0);
                 $min    = (int) ($values['photos_min'] ?? 0);
                 if ($max > 0 && $min > $max) {
-                    $errors[] = sprintf(osc_mode_text(__('At least %1$d photos is more than the %2$d images a listing can have.'), __('At least %1$d photos is more than the %2$d images a product can have.')), $min, $max);
+                    $errors[] = sprintf(osc_mode_text(__('At least %1$d photos is more than the %2$d photos a listing can have.'), __('At least %1$d photos is more than the %2$d photos a product can have.')), $min, $max);
                 }
 
                 return $errors;
@@ -67,18 +67,17 @@ final class ItemSettingsScreen extends SettingsScreen
 
         // A shop has no poster sign-up or e-mail confirmation; leaving the fields out keeps their stored values.
         $shop = osc_is_shop_mode();
-        self::rowOpen($form, 'settings', __('Settings'));
+        $form
+            ->number('items_wait_time', osc_mode_text(__('Wait between listings from one user'), __('Wait between products from one user')), __('0 means no wait.'))
+                ->suffix(__('seconds'))
+                ->clampMin(0)
+                ->default(0);
+        self::rowOpen($form, 'settings', __('Posting and moderation'));
         if (!$shop) {
             $form->checkbox('reg_user_post', osc_mode_text(__('Only signed-in users can post listings'), __('Only signed-in users can post products')))
                 ->set('row', false);
         }
         $form
-            ->number('items_wait_time', __('Wait time'), __('0 means no wait.'))
-                ->set('row', false)
-                ->prefix(__('Wait'))
-                ->suffix(osc_mode_text(__('seconds between two listings from one user'), __('seconds between two products from one user')))
-                ->clampMin(0)
-                ->default(0)
             ->checkbox('moderate_admin_post', osc_mode_text(__('Hold new listings for admin moderation'), __('Hold new products for admin moderation')))
                 ->set('row', false)
             ->checkbox('moderate_admin_edit', osc_mode_text(__('Hold edited listings for admin moderation'), __('Hold edited products for admin moderation')))
@@ -180,7 +179,7 @@ final class ItemSettingsScreen extends SettingsScreen
                 ->writeOnly()
                 ->default(osc_max_characters_per_description())
             ->checkbox('tinymce', __('Enable TinyMCE on frontend'))
-                ->rowLabel(__('Rich edit'))
+                ->rowLabel(__('Description editor'))
                 ->column('tinymce_frontend');
 
         $types = ListingTypes::forRequest()->options();
@@ -222,11 +221,8 @@ final class ItemSettingsScreen extends SettingsScreen
         })
             ->set('row', false);
 
-        self::rowOpen($form, 'photos', __('Photos'));
         $form
             ->number('photos_min', __('Minimum photos'), __('Used when Photos is set to Required in Forms → Manage forms.'))
-                ->set('row', false)
-                ->prefix(__('At least'))
                 ->suffix(__('photos'))
                 ->clampMin(1)
                 ->set('max', FormSettings::MIN_LIMIT)
@@ -235,15 +231,12 @@ final class ItemSettingsScreen extends SettingsScreen
                 ->default($photosMin)
             ->number(
                 'numImages@items',
-                osc_mode_text(__('Images per listing'), __('Images per product')),
+                osc_mode_text(__('Maximum photos per listing'), __('Maximum photos per product')),
                 __('0 means no limit.')
             )
-                ->set('row', false)
-                ->prefix(__('Attach'))
-                ->suffix(osc_mode_text(__('images per listing'), __('images per product')))
+                ->suffix(__('photos'))
                 ->clampMin(0)
                 ->default(0);
-        self::rowClose($form, 'photos');
 
         $form->register();
     }
@@ -253,6 +246,7 @@ final class ItemSettingsScreen extends SettingsScreen
      */
     private static function emailConfirmation(FormSpec $form, int $moderated): void
     {
+        $trusted = osc_mode_text(__('Listings a user confirms before being trusted'), __('Products a user confirms before being trusted'));
         $form
             ->checkbox('moderate_items', osc_mode_text(__('Posters confirm new listings by email'), __('Posters confirm new products by email')))
                 ->set('row', false)
@@ -268,12 +262,11 @@ final class ItemSettingsScreen extends SettingsScreen
                 ->set('row', false)
             ->number(
                 'num_moderate_items',
-                osc_mode_text(__('Number of moderated listings'), __('Number of moderated products')),
-                osc_mode_text(__('0 means every listing needs validation.'), __('0 means every product needs validation.'))
+                $trusted,
+                osc_mode_text(__('0 means every listing needs confirmation.'), __('0 means every product needs confirmation.'))
             )
                 ->set('row', false)
-                ->prefix(__('After'))
-                ->suffix(osc_mode_text(__("validated listings the user doesn't need to validate the listings any more"), __("validated products the user doesn't need to validate the products any more")))
+                ->prefix($trusted)
                 ->clampMin(0)
                 // Not stored: it is the value the switch above stores.
                 ->persist(false)

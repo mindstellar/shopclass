@@ -1317,12 +1317,16 @@ msgstr ""
 msgid "0 makes delivery free."
 msgstr ""
 
-#: oc-includes/classes/admin/form/ItemSettingsScreen.php
-msgid "0 means every listing needs validation."
+#: oc-includes/classes/admin/form/CommentSettingsScreen.php
+msgid "0 means an administrator approves every comment."
 msgstr ""
 
 #: oc-includes/classes/admin/form/ItemSettingsScreen.php
-msgid "0 means every product needs validation."
+msgid "0 means every listing needs confirmation."
+msgstr ""
+
+#: oc-includes/classes/admin/form/ItemSettingsScreen.php
+msgid "0 means every product needs confirmation."
 msgstr ""
 
 #: oc-includes/classes/admin/form/ItemSettingsScreen.php
@@ -1331,6 +1335,10 @@ msgstr ""
 
 #: oc-includes/classes/admin/form/ItemSettingsScreen.php
 msgid "0 means no wait."
+msgstr ""
+
+#: oc-includes/classes/admin/form/CommentSettingsScreen.php
+msgid "0 shows all comments."
 msgstr ""
 
 #: oc-includes/classes/admin/form/ApiSettingsScreen.php
@@ -2570,10 +2578,6 @@ msgstr ""
 msgid "Advanced: customize URL structure"
 msgstr ""
 
-#: oc-includes/classes/admin/form/ItemSettingsScreen.php
-msgid "After"
-msgstr ""
-
 #: oc-admin/themes/modern/categories/index.php
 msgid "After %d day"
 msgid_plural "After %d days"
@@ -3071,6 +3075,20 @@ msgstr ""
 msgid "Approve"
 msgstr ""
 
+#: oc-includes/classes/admin/form/CommentSettingsScreen.php
+msgid "Approved comments before an author is trusted"
+msgstr ""
+
+#: oc-admin/themes/modern/settings/comments.php
+msgid "Approved comments before an author is trusted: this field is required"
+msgstr ""
+
+#: oc-admin/themes/modern/settings/comments.php
+msgid ""
+"Approved comments before an author is trusted: this field must only contain "
+"numeric characters"
+msgstr ""
+
 #: oc-admin/themes/modern/tools/system-info/security.php
 msgid "Apps signing in through the API"
 msgstr ""
@@ -3214,15 +3232,11 @@ msgid "Asks for the role %s"
 msgstr ""
 
 #: oc-includes/classes/admin/form/ItemSettingsScreen.php
-msgid "At least"
+msgid "At least %1$d photos is more than the %2$d photos a listing can have."
 msgstr ""
 
 #: oc-includes/classes/admin/form/ItemSettingsScreen.php
-msgid "At least %1$d photos is more than the %2$d images a listing can have."
-msgstr ""
-
-#: oc-includes/classes/admin/form/ItemSettingsScreen.php
-msgid "At least %1$d photos is more than the %2$d images a product can have."
+msgid "At least %1$d photos is more than the %2$d photos a product can have."
 msgstr ""
 
 #: oc-admin/themes/modern/fields/builtin_field.php
@@ -3246,10 +3260,6 @@ msgstr ""
 
 #: oc-includes/classes/billing/Billing.php
 msgid "At most %s is left to refund"
-msgstr ""
-
-#: oc-includes/classes/admin/form/ItemSettingsScreen.php
-msgid "Attach"
 msgstr ""
 
 #: oc-includes/osclass/classes/datatables/MediaDataTable.php
@@ -3625,10 +3635,6 @@ msgstr ""
 msgid "Before %s goes live"
 msgstr ""
 
-#: oc-includes/classes/admin/form/CommentSettingsScreen.php
-msgid "Before a comment appears, comment author must have at least"
-msgstr ""
-
 #: oc-includes/osclass/installer/gui/install.php
 msgid "Before we begin, let's make sure your server has everything it needs."
 msgstr ""
@@ -3819,10 +3825,6 @@ msgstr ""
 
 #: oc-admin/themes/modern/parts/ui.php
 msgid "Breadcrumb"
-msgstr ""
-
-#: oc-includes/classes/admin/form/CommentSettingsScreen.php
-msgid "Break comments into pages with"
 msgstr ""
 
 #: oc-includes/osclass/installer/data/sample-classifieds.php
@@ -5826,10 +5828,6 @@ msgstr ""
 msgid "Default admin language"
 msgstr ""
 
-#: oc-includes/classes/admin/form/CommentSettingsScreen.php
-msgid "Default comment settings"
-msgstr ""
-
 #: oc-includes/classes/admin/form/MainSettingsScreen.php
 msgid "Default language"
 msgstr ""
@@ -6205,6 +6203,10 @@ msgstr ""
 
 #: oc-admin/themes/modern/appearance/add_widget.php
 msgid "Description (for internal purposes only)"
+msgstr ""
+
+#: oc-includes/classes/admin/form/ItemSettingsScreen.php
+msgid "Description editor"
 msgstr ""
 
 #: oc-includes/classes/admin/SystemChecks.php
@@ -6795,10 +6797,6 @@ msgstr ""
 msgid "Email a receipt when an order is paid"
 msgstr ""
 
-#: oc-includes/classes/admin/form/MainSettingsScreen.php
-msgid "Email admin whenever"
-msgstr ""
-
 #: oc-includes/osclass/classes/EmailVariables.php
 msgid "Email of the friend who wants send"
 msgstr ""
@@ -6821,6 +6819,14 @@ msgstr ""
 msgid "Email templates are registered by the core and by installed plugins."
 msgstr ""
 
+#: oc-includes/classes/admin/form/MainSettingsScreen.php
+msgid "Email the admin when"
+msgstr ""
+
+#: oc-includes/classes/admin/form/CommentSettingsScreen.php
+msgid "Email the listing owner when"
+msgstr ""
+
 #: oc-admin/themes/modern/billing/order.php
 msgid "Email the order link"
 msgstr ""
@@ -6831,10 +6837,6 @@ msgstr ""
 
 #: oc-includes/classes/admin/form/ItemSettingsScreen.php
 msgid "Email the owner when a product is approved"
-msgstr ""
-
-#: oc-includes/classes/admin/form/CommentSettingsScreen.php
-msgid "Email user whenever"
 msgstr ""
 
 #: oc-includes/osclass/classes/controller/CWebContact.php
@@ -8431,14 +8433,6 @@ msgstr ""
 msgid "If a captcha widget shows below, the active provider is set up"
 msgstr ""
 
-#: oc-includes/classes/admin/form/CommentSettingsScreen.php
-msgid "If the value is zero all comments are shown"
-msgstr ""
-
-#: oc-includes/classes/admin/form/CommentSettingsScreen.php
-msgid "If the value is zero, an administrator must always approve comments"
-msgstr ""
-
 #: oc-includes/classes/core/security/AdminTwoFactor.php
 msgid ""
 "If this was not you, change your password now. Until you do, the code step "
@@ -8465,14 +8459,6 @@ msgstr ""
 
 #: oc-includes/classes/admin/form/MediaSettingsScreen.php
 msgid "ImageMagick library is not loaded"
-msgstr ""
-
-#: oc-includes/classes/admin/form/ItemSettingsScreen.php
-msgid "Images per listing"
-msgstr ""
-
-#: oc-includes/classes/admin/form/ItemSettingsScreen.php
-msgid "Images per product"
 msgstr ""
 
 #: oc-includes/classes/admin/SystemChecks.php
@@ -9385,19 +9371,21 @@ msgid "Latest listings added in"
 msgstr ""
 
 #: oc-includes/classes/admin/form/MainSettingsScreen.php
-msgid "Latest listings shown"
+msgid "Latest listings on the home page"
 msgstr ""
 
 #: oc-admin/themes/modern/settings/index.php
-msgid "Latest listings shown: this field is required"
+msgid "Latest listings on the home page: this field is required"
 msgstr ""
 
 #: oc-admin/themes/modern/settings/index.php
-msgid "Latest listings shown: this field must only contain numeric characters"
+msgid ""
+"Latest listings on the home page: this field must only contain numeric "
+"characters"
 msgstr ""
 
 #: oc-includes/classes/admin/form/MainSettingsScreen.php
-msgid "Latest products shown"
+msgid "Latest products on the home page"
 msgstr ""
 
 #: oc-admin/themes/modern/settings/searches.php
@@ -9838,6 +9826,10 @@ msgstr ""
 msgid "Listings"
 msgstr ""
 
+#: oc-includes/classes/admin/form/ItemSettingsScreen.php
+msgid "Listings a user confirms before being trusted"
+msgstr ""
+
 #: oc-includes/classes/admin/SystemChecks.php
 msgid ""
 "Listings allow %1$d photos, but PHP takes only %2$d files per request and "
@@ -9915,6 +9907,19 @@ msgstr ""
 msgid "Listings in %s now never expire."
 msgstr ""
 
+#: oc-includes/classes/admin/form/MainSettingsScreen.php
+msgid "Listings in the RSS feed"
+msgstr ""
+
+#: oc-admin/themes/modern/settings/index.php
+msgid "Listings in the RSS feed: this field is required"
+msgstr ""
+
+#: oc-admin/themes/modern/settings/index.php
+msgid ""
+"Listings in the RSS feed: this field must only contain numeric characters"
+msgstr ""
+
 #: oc-admin/themes/modern/categories/iframe.php
 msgid "Listings in this category"
 msgstr ""
@@ -9946,15 +9951,6 @@ msgstr ""
 msgid ""
 "Listings reported by visitors for spam, being misclassified, duplicate, "
 "expired, or offensive content show up here."
-msgstr ""
-
-#: oc-admin/themes/modern/settings/index.php
-msgid "Listings shown in RSS feed: this field is required"
-msgstr ""
-
-#: oc-admin/themes/modern/settings/index.php
-msgid ""
-"Listings shown in RSS feed: this field must only contain numeric characters"
 msgstr ""
 
 #: oc-includes/classes/admin/form/CleanupSettingsScreen.php
@@ -10514,6 +10510,14 @@ msgstr ""
 msgid "Maximum"
 msgstr ""
 
+#: oc-includes/classes/admin/form/ItemSettingsScreen.php
+msgid "Maximum photos per listing"
+msgstr ""
+
+#: oc-includes/classes/admin/form/ItemSettingsScreen.php
+msgid "Maximum photos per product"
+msgstr ""
+
 #: oc-includes/classes/admin/form/MediaSettingsScreen.php
 msgid "Maximum size"
 msgstr ""
@@ -10727,18 +10731,6 @@ msgstr ""
 #: oc-includes/osclass/installer/data/fields-classifieds.php
 #: oc-includes/osclass/installer/data/fields-shop.php
 msgid "Model"
-msgstr ""
-
-#: oc-includes/classes/admin/form/CommentSettingsScreen.php
-msgid "Moderated comments"
-msgstr ""
-
-#: oc-admin/themes/modern/settings/comments.php
-msgid "Moderated comments: this field is required"
-msgstr ""
-
-#: oc-admin/themes/modern/settings/comments.php
-msgid "Moderated comments: this field must only contain numeric characters"
 msgstr ""
 
 #: oc-admin/themes/modern/comments/frm.php
@@ -12257,14 +12249,6 @@ msgstr ""
 msgid "Number of items listed"
 msgstr ""
 
-#: oc-includes/classes/admin/form/ItemSettingsScreen.php
-msgid "Number of moderated listings"
-msgstr ""
-
-#: oc-includes/classes/admin/form/ItemSettingsScreen.php
-msgid "Number of moderated products"
-msgstr ""
-
 #: oc-admin/themes/modern/stats/items.php
 msgid "Number of new alerts"
 msgstr ""
@@ -12854,10 +12838,6 @@ msgstr ""
 msgid "Other Services"
 msgstr ""
 
-#: oc-includes/classes/admin/form/CommentSettingsScreen.php
-msgid "Other comment settings"
-msgstr ""
-
 #: oc-admin/themes/modern/appearance/index.php
 msgid "Other themes"
 msgstr ""
@@ -13378,7 +13358,6 @@ msgstr ""
 
 #: oc-admin/themes/modern/items/frm.php
 #: oc-includes/classes/admin/LogView.php
-#: oc-includes/classes/admin/form/ItemSettingsScreen.php
 #: oc-includes/classes/admin/ui/PhotoGrid.php
 #: oc-includes/classes/listing/form/ListingForm.php
 msgid "Photos"
@@ -13605,6 +13584,11 @@ msgstr ""
 msgid "Posters must fill it in."
 msgstr ""
 
+#: oc-includes/classes/admin/form/CommentSettingsScreen.php
+#: oc-includes/classes/admin/form/ItemSettingsScreen.php
+msgid "Posting and moderation"
+msgstr ""
+
 #: oc-includes/classes/admin/form/MainSettingsScreen.php
 msgid "Posting fees, promotions and packages."
 msgstr ""
@@ -13820,8 +13804,16 @@ msgstr ""
 msgid "Products"
 msgstr ""
 
+#: oc-includes/classes/admin/form/ItemSettingsScreen.php
+msgid "Products a user confirms before being trusted"
+msgstr ""
+
 #: oc-includes/classes/admin/dashboard/CoreWidgets.php
 msgid "Products by category"
+msgstr ""
+
+#: oc-includes/classes/admin/form/MainSettingsScreen.php
+msgid "Products in the RSS feed"
 msgstr ""
 
 #: oc-includes/classes/admin/form/MainSettingsScreen.php
@@ -14017,10 +14009,6 @@ msgstr ""
 #: oc-includes/classes/admin/ui/Form.php
 msgctxt "pre-release badge"
 msgid "RC"
-msgstr ""
-
-#: oc-includes/classes/admin/form/MainSettingsScreen.php
-msgid "RSS shows"
 msgstr ""
 
 #: oc-includes/classes/listing/fields/FieldTypeRegistry.php
@@ -14445,6 +14433,10 @@ msgstr ""
 
 #: oc-includes/classes/admin/form/ApiSettingsScreen.php
 msgid "Registration"
+msgstr ""
+
+#: oc-includes/classes/admin/form/UserSettingsScreen.php
+msgid "Registration and messaging"
 msgstr ""
 
 #: oc-includes/classes/admin/form/KeywordBlockSettingsScreen.php
@@ -14905,6 +14897,18 @@ msgstr ""
 msgid "Result"
 msgstr ""
 
+#: oc-includes/classes/admin/form/MainSettingsScreen.php
+msgid "Results per page"
+msgstr ""
+
+#: oc-admin/themes/modern/settings/index.php
+msgid "Results per page: this field is required"
+msgstr ""
+
+#: oc-admin/themes/modern/settings/index.php
+msgid "Results per page: this field must only contain numeric characters"
+msgstr ""
+
 #: oc-includes/classes/billing/ReturnRequest.php
 msgid "Return %1$d asked: %2$s"
 msgstr ""
@@ -14984,10 +14988,6 @@ msgstr ""
 
 #: oc-admin/themes/modern/settings/api.php
 msgid "Revoked and expired keys (%d)"
-msgstr ""
-
-#: oc-includes/classes/admin/form/ItemSettingsScreen.php
-msgid "Rich edit"
 msgstr ""
 
 #: oc-includes/osclass/installer/data/categories-classifieds.php
@@ -15520,10 +15520,6 @@ msgstr ""
 
 #: oc-admin/themes/modern/media/index.php
 msgid "Search media"
-msgstr ""
-
-#: oc-includes/classes/admin/form/MainSettingsScreen.php
-msgid "Search page shows"
 msgstr ""
 
 #: oc-admin/themes/modern/plugins/index.php
@@ -16098,8 +16094,6 @@ msgstr ""
 #: oc-admin/themes/modern/users/index.php
 #: oc-admin/themes/modern/users/requests.php
 #: oc-includes/classes/admin/SystemChecks.php
-#: oc-includes/classes/admin/form/ItemSettingsScreen.php
-#: oc-includes/classes/admin/form/UserSettingsScreen.php
 #: oc-includes/osclass/classes/AdminMenu.php
 #: oc-includes/osclass/classes/controller/admin/CAdminMedia.php
 #: oc-includes/osclass/classes/datatables/PluginsDataTable.php
@@ -16691,14 +16685,11 @@ msgstr ""
 msgid "Site home page url."
 msgstr ""
 
-#: oc-includes/classes/admin/form/MainSettingsScreen.php
-msgid "Site is a"
-msgstr ""
-
 #: oc-includes/osclass/installer/gui/install-target.php
 msgid "Site name"
 msgstr ""
 
+#: oc-includes/classes/admin/form/MainSettingsScreen.php
 #: oc-includes/osclass/installer/gui/install-site-type.php
 #: oc-includes/osclass/installer/gui/install.php
 msgid "Site type"
@@ -18280,14 +18271,6 @@ msgstr ""
 
 #: oc-admin/themes/modern/settings/locations.php
 msgid "The search could not be run. Check your connection and try again."
-msgstr ""
-
-#: oc-admin/themes/modern/settings/index.php
-msgid "The search page shows: this field is required"
-msgstr ""
-
-#: oc-admin/themes/modern/settings/index.php
-msgid "The search page shows: this field must only contain numeric characters"
 msgstr ""
 
 #: oc-includes/classes/content/widgets/Customiser.php
@@ -20629,11 +20612,11 @@ msgid "Volunteers"
 msgstr ""
 
 #: oc-includes/classes/admin/form/ItemSettingsScreen.php
-msgid "Wait"
+msgid "Wait between listings from one user"
 msgstr ""
 
 #: oc-includes/classes/admin/form/ItemSettingsScreen.php
-msgid "Wait time"
+msgid "Wait between products from one user"
 msgstr ""
 
 #: oc-admin/themes/modern/billing/order.php
@@ -21773,7 +21756,6 @@ msgstr ""
 msgid "client ip"
 msgstr ""
 
-#: oc-includes/classes/admin/form/CommentSettingsScreen.php
 #: oc-includes/osclass/helpers/hAdminUi.php
 msgid "comments per page"
 msgstr ""
@@ -21891,14 +21873,6 @@ msgstr ""
 msgid "https://… or /path"
 msgstr ""
 
-#: oc-includes/classes/admin/form/ItemSettingsScreen.php
-msgid "images per listing"
-msgstr ""
-
-#: oc-includes/classes/admin/form/ItemSettingsScreen.php
-msgid "images per product"
-msgstr ""
-
 #: oc-includes/classes/admin/finder/FinderCatalogue.php
 msgid "images photos s3 bucket"
 msgstr ""
@@ -21984,10 +21958,6 @@ msgstr ""
 
 #: oc-admin/themes/modern/media/index.php
 msgid "listing photos"
-msgstr ""
-
-#: oc-includes/classes/admin/form/MainSettingsScreen.php
-msgid "listings at most"
 msgstr ""
 
 #: oc-admin/themes/modern/tools/backup.php
@@ -22236,14 +22206,6 @@ msgid ""
 "over %1$s fail with an empty form."
 msgstr ""
 
-#: oc-includes/classes/admin/form/CommentSettingsScreen.php
-msgid "previously approved comments"
-msgstr ""
-
-#: oc-includes/classes/admin/form/MainSettingsScreen.php
-msgid "products at most"
-msgstr ""
-
 #: oc-admin/themes/modern/categories/index.php
 msgid "put under the category above"
 msgstr ""
@@ -22344,16 +22306,9 @@ msgid "scheduled jobs"
 msgstr ""
 
 #: oc-includes/classes/admin/form/ApiSettingsScreen.php
+#: oc-includes/classes/admin/form/ItemSettingsScreen.php
 #: oc-includes/classes/admin/form/StorageSettingsScreen.php
 msgid "seconds"
-msgstr ""
-
-#: oc-includes/classes/admin/form/ItemSettingsScreen.php
-msgid "seconds between two listings from one user"
-msgstr ""
-
-#: oc-includes/classes/admin/form/ItemSettingsScreen.php
-msgid "seconds between two products from one user"
 msgstr ""
 
 #: oc-admin/themes/modern/categories/index.php
@@ -22463,16 +22418,6 @@ msgstr ""
 
 #: oc-includes/osclass/install-functions.php
 msgid "username: %s"
-msgstr ""
-
-#: oc-includes/classes/admin/form/ItemSettingsScreen.php
-msgid ""
-"validated listings the user doesn't need to validate the listings any more"
-msgstr ""
-
-#: oc-includes/classes/admin/form/ItemSettingsScreen.php
-msgid ""
-"validated products the user doesn't need to validate the products any more"
 msgstr ""
 
 #: oc-includes/classes/admin/SystemChecks.php

@@ -50,16 +50,16 @@ function customHead()
                         email: '<?php echo osc_esc_js(__('Invalid email address')); ?>.'
                     },
                     num_rss_items: {
-                        required: '<?php echo osc_esc_js(__('Listings shown in RSS feed: this field is required')); ?>.',
-                        digits: '<?php echo osc_esc_js(__('Listings shown in RSS feed: this field must only contain numeric characters')); ?>.'
+                        required: '<?php echo osc_esc_js(__('Listings in the RSS feed: this field is required')); ?>.',
+                        digits: '<?php echo osc_esc_js(__('Listings in the RSS feed: this field must only contain numeric characters')); ?>.'
                     },
                     max_latest_items_at_home: {
-                        required: '<?php echo osc_esc_js(__('Latest listings shown: this field is required')); ?>.',
-                        digits: '<?php echo osc_esc_js(__('Latest listings shown: this field must only contain numeric characters')); ?>.'
+                        required: '<?php echo osc_esc_js(__('Latest listings on the home page: this field is required')); ?>.',
+                        digits: '<?php echo osc_esc_js(__('Latest listings on the home page: this field must only contain numeric characters')); ?>.'
                     },
                     default_results_per_page: {
-                        required: '<?php echo osc_esc_js(__('The search page shows: this field is required')); ?>.',
-                        digits: '<?php echo osc_esc_js(__('The search page shows: this field must only contain numeric characters')); ?>.'
+                        required: '<?php echo osc_esc_js(__('Results per page: this field is required')); ?>.',
+                        digits: '<?php echo osc_esc_js(__('Results per page: this field must only contain numeric characters')); ?>.'
                     }
                 },
                 errorContainer: '#error_list',

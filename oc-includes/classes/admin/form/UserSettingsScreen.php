@@ -36,7 +36,7 @@ final class UserSettingsScreen extends SettingsScreen
             })
             ->group(__('User Settings'))
             ->custom('settings_row_open', static function () {
-                osc_admin_form_row_open(__('Settings'));
+                osc_admin_form_row_open(__('Registration and messaging'));
             })
                 ->set('row', false)
             ->checkbox('enabled_users', __('Users enabled'))

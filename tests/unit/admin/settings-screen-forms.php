@@ -377,6 +377,7 @@ pin(
 role_kit_unload();
 review_kit_unload();
 $freshRegistry();
+$noun = osc_mode_text('Listings', 'Products');
 pin(
     'the money form on the Currencies screen',
     array('currency' => 'osclass/currency') + (osc_is_shop_mode() ? array() : array('billing_currency' => 'osclass/billing_currency')),
@@ -399,8 +400,8 @@ pin(
 pin(
     'the listing settings screen keeps the field names and preferences it always had, less the poster rows a shop hides',
     array_diff_key(array(
-        'reg_user_post'               => 'osclass/reg_user_post',
         'items_wait_time'             => 'osclass/items_wait_time',
+        'reg_user_post'               => 'osclass/reg_user_post',
         'moderate_admin_post'         => 'osclass/moderate_admin_post',
         'moderate_admin_edit'         => 'osclass/moderate_admin_edit',
         'moderate_items'              => 'osclass/moderate_items',
@@ -746,7 +747,7 @@ pin(
 pin('and the stored admin language is untouched', array('es_ES', 'STRING'), pref($admin, 'admin_language'));
 
 $run = drive('CAdminSettingsMain', 'update', array('num_rss_items' => '-1') + $main);
-pin('a negative count is refused', array('warning:RSS shows must be 0 or more'), flashed($run));
+pin('a negative count is refused', array('warning:' . $noun . ' in the RSS feed must be 0 or more'), flashed($run));
 $run = drive('CAdminSettingsMain', 'update', array('num_rss_items' => '') + $main);
 pin('and a blank one is the zero the screen has always stored', array('0', 'INTEGER'), pref($admin, 'num_rss_items'));
 drive('CAdminSettingsMain', 'update', array('attachment_max_mb' => '3') + $main);
@@ -851,7 +852,7 @@ check(
 $run = drive('CAdminSettingsComments', 'comments_post', array('num_moderate_comments' => '') + $comments);
 pin(
     'and an empty box with moderation on is still refused, by the save',
-    array('warning:Moderated comments cannot be left empty'),
+    array('warning:Approved comments before an author is trusted cannot be left empty'),
     flashed($run)
 );
 $run = drive('CAdminSettingsComments', 'comments_post', array(

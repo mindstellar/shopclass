@@ -81,7 +81,7 @@ is how core finds the template, so it cannot be changed.
 
 **Most emails per hour, per kind** (default 10, 0 sends every one). In Each time mode, a kind past the limit stops mailing one by one. The rest go into the next summary.
 
-**Email admin whenever** has five switches, and a sixth while a plugin has added a role:
+**Email the admin when** has five switches, and a sixth while a plugin has added a role:
 
 | Switch | Mails you when |
 |---|---|
