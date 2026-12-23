@@ -1152,7 +1152,7 @@ final class OrderStore extends Model
      * @param array    $filters Same keys as search()
      * @param int|null $count   searchCount($filters) when the caller has it already
      *
-     * @return array{count:int, paid:int, pending:int, statuses:array<string, int>} `statuses` as statusCounts() gives it
+     * @return array{count:int, paid:int, pending:int, statuses:array<string, int>} `statuses` is the count per status tab, whatever status or To ship view is open
      */
     public static function summary(array $filters, ?int $count = null): array
     {
@@ -1176,7 +1176,7 @@ final class OrderStore extends Model
 
     /**
      * How many orders each status tab would list: every status, zeros included. The search and the
-     * payment method count; the open status and To ship do not, because a tab replaces them.
+     * payment method count; the open status and To ship (with its goods-only rule) do not, because a tab replaces them.
      *
      * @param array $filters Same keys as search()
      *
