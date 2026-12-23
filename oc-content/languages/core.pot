@@ -18067,6 +18067,12 @@ msgstr ""
 msgid "The list could not be loaded. Check your connection and try again."
 msgstr ""
 
+#: oc-includes/classes/billing/ListingCheckout.php
+msgid ""
+"The listing is blocked. Refund the order, or unblock the listing to publish "
+"it."
+msgstr ""
+
 #: oc-includes/osclass/classes/controller/admin/CAdminItems.php
 msgid "The listing is hidden from the site and counted"
 msgstr ""

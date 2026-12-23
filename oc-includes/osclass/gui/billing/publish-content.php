@@ -50,6 +50,8 @@ if ($payReady) {
     $payHeld     = in_array($payStep, array('pay', 'waiting', 'failed'), true);
     $payFields   = array('page' => 'billing', 'action' => 'publish', 'itemId' => $payItemId);
     $payFailed   = $payStep === 'failed' ? (string) ($payState['failed']['reason'] ?? '') : '';
+    // The seller is not told that an admin marked the listing as spam.
+    $payFailed   = $payFailed === 'spam' ? 'refused' : $payFailed;
     $payRefused  = $payFailed === 'refused';
     $payOrder    = $payStep === 'waiting' && ($payState['order'] ?? null) instanceof Order ? $payState['order'] : null;
     $payHowTo    = $payOrder === null ? null : PaymentGatewayRegistry::getInstance()->instructions($payOrder);
@@ -92,7 +94,7 @@ if ($payReady) {
             <p class="oe-meta"><?php echo osc_esc_html(match ($payStep) {
                 'validation' => _m('Check your inbox to validate your listing'),
                 'moderation' => _m('Your listing will be published after an admin approves it.'),
-                default      => _m('This listing is not waiting for payment.'),
+                default      => !empty($payState['blocked']) ? _m('This listing is blocked. You cannot pay for it.') : _m('This listing is not waiting for payment.'),
             }); ?></p>
             <div class="oe-bill-actions">
                 <a class="oe-btn oe-btn--primary oe-bill-btn" href="<?php echo osc_esc_html(osc_user_list_items_url()); ?>"><?php echo osc_esc_html(_m('Your listings')); ?></a>

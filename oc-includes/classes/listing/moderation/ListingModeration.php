@@ -13,6 +13,7 @@ declare(strict_types=1);
 namespace mindstellar\moderation;
 
 use mindstellar\auth\Actor;
+use mindstellar\billing\ListingCheckout;
 use mindstellar\database\Db;
 use mindstellar\exception\ConflictException;
 use mindstellar\exception\InvalidException;
@@ -128,9 +129,10 @@ final class ListingModeration
         if ($row === null) {
             throw new NotFoundException(_m('No such listing.'));
         }
-        // A listing that is off for its account, its category or an approval is not blocked yet; a Block outlasts those.
+        // A listing that is off for its account, its category, an approval or payment is not blocked yet; a Block outlasts those.
         if (!empty($flags['blocked']) && !(int) $row['b_enabled'] && (ListingStore::blockedByAccount($id)
-            || ListingApproval::why($id) !== null || ListingStore::hiddenByCategory($id, (int) $row['fk_i_category_id']))) {
+            || ListingApproval::why($id) !== null || ListingStore::hiddenByCategory($id, (int) $row['fk_i_category_id'])
+            || ListingHoldJobs::holds($id, Db::stringifyRow($row)))) {
             $row['b_enabled'] = 1;
         }
 
@@ -194,11 +196,26 @@ final class ListingModeration
             throw new ConflictException(_m('The listing is waiting for payment. Publish it instead.'));
         }
         $is = static fn (string $column, int $value): bool => (int) $row[$column] === $value;
+        if (in_array($action, ['enable', 'deactivate', 'bump'], true) && ListingHoldJobs::blocked($id, $row)) {
+            if ($action !== 'enable') {
+                return null;
+            }
+            ListingHoldJobs::unblock($id);
+            // Publishing locks the seller before the listing, so it waits for this transaction to end.
+            Db::afterCommit(static fn () => ListingCheckout::onUnblocked($id));
+
+            return true;
+        }
 
         if ($action === 'disable') {
             // A listing that waits for approval is hidden already; blocking it is the admin's no.
             $waited = ListingApproval::drop($id);
             $marked = ListingStore::keepOffWithCategory($id);
+            if (ListingHoldJobs::holds($id, $row)) {
+                ListingHoldJobs::block($id);
+
+                return true;
+            }
             if ($is('b_enabled', 0)) {
                 return ListingStore::forgetAccountBlock($id) || $waited || $marked ?: null;
             }

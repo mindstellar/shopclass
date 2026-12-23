@@ -263,6 +263,8 @@ With an empty body the site takes the listing's credits from the user's balance.
 | `200` with `order` and `next` | A `package` and `gateway` were sent. The order is started and the listing stays `unpaid` until it is paid. `payment` is set. |
 | `422 insufficient_credits` | The balance is too low. `payment` says the price and the shortfall. |
 | `403 insufficient_scope` | The credential lacks `orders:write`. |
+| `403 listing_blocked` | An admin blocked the listing before it was paid for. Nothing is spent. |
+| `422` | The site does not allow this listing to be published. Nothing is spent. |
 | `404` | Not your listing, or it does not exist. |
 
 `payment.publish_url` is the site's pay page. It needs the seller signed in on the site, so an app should use the order path instead.

@@ -67,14 +67,15 @@ final class ListingCheckout
 
     /**
      * Spend the credits and put the listing live. Nothing is spent when it is not held, the
-     * balance is short or a plugin refuses it through `billing_can_publish` (reason `refused`).
+     * balance is short, it is marked as spam and would stay hidden (reason `spam`), or a plugin
+     * refuses it through `billing_can_publish` (reason `refused`).
      * Locking the seller makes two simultaneous calls, for one listing or two, spend once.
      * `landing` is where the listing stands afterwards (see landing()). Once it commits, the
      * seller's other orders still waiting to pay for the listing are cancelled.
      *
      * @return array{published: bool, reason: ?string, landing: string, quote: array{held: bool, live: bool, slots: int, credits: int, balance: int, shortfall: int}}
      *
-     * @throws ForbiddenException when the actor is not the listing's owner
+     * @throws ForbiddenException when the actor is not the listing's owner, or an admin blocked it before it was paid
      */
     public static function publish(int $itemId, Actor $actor): array
     {
@@ -89,12 +90,16 @@ final class ListingCheckout
             if ($row === null || $userId <= 0 || (int) $row['fk_i_user_id'] !== $userId) {
                 throw new ForbiddenException('', ForbiddenException::NOT_OWNER);
             }
+            self::checkNotBlocked($itemId);
             $row   = Db::stringifyRow($row);
             $quote = self::price($row, $userId, true);
             $kept  = static fn (string $reason): array => array('published' => false, 'reason' => $reason, 'landing' => self::landing($row), 'quote' => $quote);
 
             if (!$quote['held']) {
                 return $kept('not_held');
+            }
+            if (!empty($row['b_spam'])) {
+                return $kept('spam');
             }
             if ($quote['shortfall'] > 0) {
                 return $kept('insufficient_credits');
@@ -191,12 +196,17 @@ final class ListingCheckout
      *
      * @return array{order: Order, next: CheckoutIntent}
      *
-     * @throws ForbiddenException when the listing is not the user's
+     * @throws ForbiddenException when the listing is not the user's, or an admin blocked it before it was paid
      * @throws InvalidException with `/package` (nothing_to_pay, unavailable, too_small) or `/gateway` (unavailable)
      */
     public static function startOrder(int $itemId, int $userId, int $packageId, string $gatewayId): array
     {
-        $quote = self::quote($itemId, $userId);
+        $row   = self::ownedRow($itemId, $userId);
+        $quote = self::price($row, $userId);
+        self::checkNotBlocked($itemId);
+        if ($quote['held'] && !empty($row['b_spam'])) {
+            throw new InvalidException('/package', 'unavailable', _m('This site does not allow this listing to be published. Contact the site owner.'));
+        }
         if ($quote['shortfall'] <= 0) {
             throw new InvalidException('/package', 'nothing_to_pay', _m('You have enough credits to publish this listing.'));
         }
@@ -249,7 +259,7 @@ final class ListingCheckout
 
     /**
      * A paid listing order publishes its listing when it is still held and still the payer's.
-     * Otherwise the credits stay in the wallet and nothing else happens.
+     * Otherwise the credits stay in the wallet; the order and the admin bell say so when an admin blocked it.
      */
     public static function onOrderPaid(OrderPaid $e): void
     {
@@ -259,7 +269,7 @@ final class ListingCheckout
             return;
         }
         $row = ListingStore::find($itemId, array('fk_i_user_id', 'b_enabled', 'b_active', 'dt_first_pub_date'));
-        if ($row === null || !ListingStatus::isHeld(Db::stringifyRow($row))) {
+        if ($row === null || (!ListingStatus::isHeld(Db::stringifyRow($row)) && !ListingStore::blockedUnpaid($itemId))) {
             return;
         }
         if ((int) $row['fk_i_user_id'] !== $order->getUserId()) {
@@ -267,25 +277,101 @@ final class ListingCheckout
 
             return;
         }
+        $reason = self::publishPaid($order, $itemId);
+        if ($reason !== null) {
+            self::noteUnpublished($order, $itemId, $reason);
+        }
+    }
+
+    /**
+     * An admin unblocked a listing that was not paid when it was blocked. A paid order for it publishes it now;
+     * without one, or when the seller spent the credits elsewhere, it waits for payment again.
+     */
+    public static function onUnblocked(int $itemId): void
+    {
+        $row = ListingStore::find($itemId, array('fk_i_user_id', 'b_enabled', 'b_active', 'dt_first_pub_date'));
+        if ($row === null || !ListingStatus::isHeld(Db::stringifyRow($row))) {
+            return;
+        }
+        $userId = (int) $row['fk_i_user_id'];
+        $order  = OrderStore::paidForListing($userId, $itemId);
+        if ($order === null) {
+            return;
+        }
+        $reason = self::publishPaid($order, $itemId);
+        AdminNotices::getInstance()->clear('order_publish:' . $order->getId());
+        if ($reason === 'insufficient_credits') {
+            OrderStore::clearPublishFailed($order->getId());
+        } elseif ($reason !== null) {
+            self::noteUnpublished($order, $itemId, $reason);
+        }
+    }
+
+    /**
+     * A refunded order no longer waits for the admin to publish its listing. Runs on `billing_order_refunded`.
+     *
+     * @param int|string $orderId
+     */
+    public static function onOrderRefunded($orderId): void
+    {
+        AdminNotices::getInstance()->clear('order_publish:' . (int) $orderId);
+        OrderStore::clearPublishFailed((int) $orderId);
+    }
+
+    /**
+     * Publish the listing a paid order is for, with its owner's credits. The order is read again under the locks
+     * publish() takes, so it sees a refund or a Block made meanwhile.
+     *
+     * @return string|null why it did not publish, or null when it did or was no longer held
+     */
+    private static function publishPaid(Order $order, int $itemId): ?string
+    {
         // The payment is already settled, so a failure here must not fail the gateway's callback.
         try {
-            $result = self::publish($itemId, Actor::user($order->getUserId()));
-            $reason = $result['published'] || $result['reason'] === 'not_held' ? null : (string) $result['reason'];
+            $result = Db::transaction(static function () use ($order, $itemId): ?array {
+                $userId = $order->getUserId();
+                EntitlementStore::lockSeller($userId);
+                Wallet::lock($userId);
+                $row = ListingStore::find($itemId, array('pk_i_id'), true);
+
+                return $row === null || OrderStore::paidForListing($userId, $itemId) === null
+                    ? null
+                    : self::publish($itemId, Actor::user($userId));
+            });
+
+            return $result === null || $result['published'] || $result['reason'] === 'not_held' ? null : (string) $result['reason'];
         } catch (Throwable $t) {
-            $reason = get_class($t);
+            return $t instanceof ForbiddenException && $t->reason() === ForbiddenException::LISTING_BLOCKED ? $t->reason() : get_class($t);
         }
-        if ($reason !== null) {
-            error_log(sprintf('Billing: order #%d could not publish listing #%d: %s', $order->getId(), $itemId, $reason));
-            OrderStore::notePublishFailed($order->getId(), $reason);
-            AdminNotices::getInstance()->raise('error', sprintf(__('Order #%d was paid, but its listing did not publish.'), $order->getId()), array(
-                'id'         => 'order_publish:' . $order->getId(),
-                'detail'     => __('The buyer paid and the listing is still waiting. Open the order to publish it.'),
-                'link'       => '?page=billing&action=order&id=' . $order->getId(),
-                'link_label' => __('Open the order'),
-                'menu'       => 'billing',
-                'submenu'    => 'billing_orders',
-                'source'     => __('Orders'),
-            ));
+    }
+
+    /**
+     * Tell the admin, on the order and in the bell, that a paid order's listing did not go live.
+     */
+    private static function noteUnpublished(Order $order, int $itemId, string $reason): void
+    {
+        error_log(sprintf('Billing: order #%d could not publish listing #%d: %s', $order->getId(), $itemId, $reason));
+        OrderStore::notePublishFailed($order->getId(), $reason);
+        AdminNotices::getInstance()->raise('error', sprintf(__('Order #%d was paid, but its listing did not publish.'), $order->getId()), array(
+            'id'         => 'order_publish:' . $order->getId(),
+            'detail'     => $reason === ForbiddenException::LISTING_BLOCKED
+                ? __('The listing is blocked. Refund the order, or unblock the listing to publish it.')
+                : __('The buyer paid and the listing is still waiting. Open the order to publish it.'),
+            'link'       => '?page=billing&action=order&id=' . $order->getId(),
+            'link_label' => __('Open the order'),
+            'menu'       => 'billing',
+            'submenu'    => 'billing_orders',
+            'source'     => __('Orders'),
+        ));
+    }
+
+    /**
+     * @throws ForbiddenException when an admin blocked the listing before it was paid
+     */
+    private static function checkNotBlocked(int $itemId): void
+    {
+        if (ListingStore::blockedUnpaid($itemId)) {
+            throw new ForbiddenException(_m('This listing is blocked. You cannot pay for it.'), ForbiddenException::LISTING_BLOCKED);
         }
     }
 
@@ -332,9 +418,10 @@ final class ListingCheckout
      * note a paid order carries when its listing could not be published. `step` is one of
      * `published`, `validation` (waits for the seller's e-mail check), `moderation` (waits for
      * an admin), `closed` (expired, spam), `waiting` (order pending), `failed` (order paid,
-     * listing still held) or `pay`. `deadline` is when a held listing is deleted unless paid.
+     * listing still held) or `pay`. `blocked` is true, with `closed`, when an admin blocked it before it was
+     * paid. `deadline` is when a held listing is deleted unless paid.
      *
-     * @return array{step: string, quote: array{held: bool, live: bool, slots: int, credits: int, balance: int, shortfall: int}, order: ?Order, failed: ?array, deadline: ?string}
+     * @return array{step: string, blocked: bool, quote: array{held: bool, live: bool, slots: int, credits: int, balance: int, shortfall: int}, order: ?Order, failed: ?array, deadline: ?string}
      *
      * @throws ForbiddenException when the listing is not the user's
      */
@@ -347,7 +434,10 @@ final class ListingCheckout
         $failed = $order === null ? null : $order->meta(OrderStore::PUBLISH_FAILED);
         $failed = is_array($failed) ? $failed : null;
 
-        if (!$quote['held']) {
+        $blocked = !$quote['held'] && ListingStore::blockedUnpaid($itemId);
+        if ($blocked) {
+            $step = 'closed';
+        } elseif (!$quote['held']) {
             $step = match (self::landing($row)) {
                 self::LANDING_LIVE       => 'published',
                 self::LANDING_VALIDATION => 'validation',
@@ -364,7 +454,7 @@ final class ListingCheckout
 
         $deadline = $quote['held'] && !empty($row['dt_expiration']) ? (string) $row['dt_expiration'] : null;
 
-        return array('step' => $step, 'quote' => $quote, 'order' => $order, 'failed' => $failed, 'deadline' => $deadline);
+        return array('step' => $step, 'blocked' => $blocked, 'quote' => $quote, 'order' => $order, 'failed' => $failed, 'deadline' => $deadline);
     }
 
     /**
@@ -376,6 +466,8 @@ final class ListingCheckout
         return match ($reason) {
             'insufficient_credits' => _m('the price went up before the payment arrived'),
             'refused'              => _m('this site does not allow it to be published'),
+            'spam'                 => _m('the listing is marked as spam'),
+            ForbiddenException::LISTING_BLOCKED => _m('an admin blocked the listing'),
             default                => _m('an error stopped it'),
         };
     }

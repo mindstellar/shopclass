@@ -31,10 +31,12 @@ use mindstellar\exception\RefusedException;
 use mindstellar\install\SampleData;
 use mindstellar\listing\ListingCounters;
 use mindstellar\listing\ListingEnableVetoException;
+use mindstellar\listing\ListingHoldJobs;
 use mindstellar\listing\ListingInput;
 use mindstellar\listing\ListingQuery;
 use mindstellar\listing\ListingService;
 use mindstellar\listing\ListingStatus;
+use mindstellar\listing\ListingStore;
 use mindstellar\listing\PhotoService;
 use mindstellar\listing\SavedListing;
 use mindstellar\moderation\ListingApproval;
@@ -279,7 +281,10 @@ class CAdminItems extends AdminSecBaseModel
         $done = array(
             'activate'   => _m('The listing has been activated'),
             'deactivate' => _m('The listing has been deactivated'),
-            'enable'     => _m('The listing has been enabled'),
+            // Read after the change: an unpaid listing does not go live with it.
+            'enable'     => static fn (): string => ListingStatus::isHeld(ListingStore::find($id, array('b_enabled', 'b_active', 'dt_first_pub_date')) ?? array())
+                ? _m('The listing is no longer blocked. It waits for payment again.')
+                : _m('The listing has been enabled'),
             'disable'    => _m('The listing has been disabled'),
         );
         $this->moderate($action, $id, $done[$action], _m("The listing can't be activated because it's blocked"));
@@ -699,6 +704,8 @@ class CAdminItems extends AdminSecBaseModel
             $actions[] = '<a class="btn btn-outline-secondary" href="' . osc_admin_base_url(true)
                 . '?page=items&amp;action=publish_free&amp;id=' . $item['pk_i_id'] . '&amp;' . $csrf_token
                 . '">' . __('Publish without payment') . '</a>';
+        } elseif (ListingHoldJobs::blocked((int) $item['pk_i_id'], $item)) {
+            $actions = array();
         } elseif ($item['b_active']) {
             $actions[] = '<a class="btn btn-outline-danger" href="' . osc_admin_base_url(true)
                 . '?page=items&amp;action=status&amp;id=' . $item['pk_i_id'] . '&amp;' . $csrf_token
@@ -708,17 +715,14 @@ class CAdminItems extends AdminSecBaseModel
                 . '?page=items&amp;action=status&amp;id=' . $item['pk_i_id'] . '&amp;' . $csrf_token
                 . '&amp;value=ACTIVE">' . __('Activate') . '</a>';
         }
-        // A held listing is hidden by design; Block and Unblock do not apply.
-        if (!$held) {
-            if ($item['b_enabled']) {
-                $actions[] = '<a class="btn btn-outline-danger" href="' . osc_admin_base_url(true)
-                    . '?page=items&amp;action=status&amp;id=' . $item['pk_i_id'] . '&amp;' . $csrf_token
-                    . '&amp;value=DISABLE">' . __('Block') . '</a>';
-            } else {
-                $actions[] = '<a class="btn btn-outline-secondary" href="' . osc_admin_base_url(true)
-                    . '?page=items&amp;action=status&amp;id=' . $item['pk_i_id'] . '&amp;' . $csrf_token
-                    . '&amp;value=ENABLE">' . __('Unblock') . '</a>';
-            }
+        if ($held || $item['b_enabled']) {
+            $actions[] = '<a class="btn btn-outline-danger" href="' . osc_admin_base_url(true)
+                . '?page=items&amp;action=status&amp;id=' . $item['pk_i_id'] . '&amp;' . $csrf_token
+                . '&amp;value=DISABLE">' . __('Block') . '</a>';
+        } else {
+            $actions[] = '<a class="btn btn-outline-secondary" href="' . osc_admin_base_url(true)
+                . '?page=items&amp;action=status&amp;id=' . $item['pk_i_id'] . '&amp;' . $csrf_token
+                . '&amp;value=ENABLE">' . __('Unblock') . '</a>';
         }
         if ($item['b_premium']) {
             $actions[] = '<a class="btn btn-outline-secondary" href="' . osc_admin_base_url(true)
@@ -836,12 +840,27 @@ class CAdminItems extends AdminSecBaseModel
                 . '&value=' . $value;
         };
 
+        $block = array(
+            'label' => osc_mode_text(__('Block listing'), __('Block product')),
+            'url'   => $url('status', 'DISABLE'),
+            'attrs' => array(
+                'data-osc-confirm'        => osc_mode_text(
+                    __('The listing is hidden from the site and from'
+                    . " the seller's account until it is unblocked."),
+                    __('The product is hidden from the shop until it is unblocked.')
+                ),
+                'data-osc-confirm-title'  => osc_mode_text(__('Block this listing?'), __('Block this product?')),
+                'data-osc-confirm-label'  => osc_mode_text(__('Block listing'), __('Block product')),
+                'data-osc-confirm-cancel' => __('Cancel'),
+            ),
+        );
+
         if (ListingStatus::isHeld($item)) {
             return array(
                 'routine' => array(array('label' => __('Publish without payment'), 'url' => $url('publish_free', ''))),
-                'danger'  => empty($item['b_spam'])
-                    ? array(array('label' => __('Mark as spam'), 'url' => $url('status_spam', '1')))
-                    : array(array('label' => __('Unmark as spam'), 'url' => $url('status_spam', '0'))),
+                'danger'  => array($block, empty($item['b_spam'])
+                    ? array('label' => __('Mark as spam'), 'url' => $url('status_spam', '1'))
+                    : array('label' => __('Unmark as spam'), 'url' => $url('status_spam', '0'))),
             );
         }
 
@@ -853,25 +872,15 @@ class CAdminItems extends AdminSecBaseModel
                 ? array('label' => __('Remove premium'), 'url' => $url('status_premium', '0'))
                 : array('label' => __('Mark as premium'), 'url' => $url('status_premium', '1')),
         );
+        if (ListingHoldJobs::blocked((int) $item['pk_i_id'], $item)) {
+            array_shift($routine);
+        }
 
         // Only the two that take a listing off the site ask: activating and premium are one
         // click to undo, and a confirm nobody needs is a confirm nobody reads.
         $danger = array(
             !empty($item['b_enabled'])
-                ? array(
-                    'label' => osc_mode_text(__('Block listing'), __('Block product')),
-                    'url'   => $url('status', 'DISABLE'),
-                    'attrs' => array(
-                        'data-osc-confirm'        => osc_mode_text(
-                            __('The listing is hidden from the site and from'
-                            . " the seller's account until it is unblocked."),
-                            __('The product is hidden from the shop until it is unblocked.')
-                        ),
-                        'data-osc-confirm-title'  => osc_mode_text(__('Block this listing?'), __('Block this product?')),
-                        'data-osc-confirm-label'  => osc_mode_text(__('Block listing'), __('Block product')),
-                        'data-osc-confirm-cancel' => __('Cancel'),
-                    ),
-                )
+                ? $block
                 : array('label' => osc_mode_text(__('Unblock listing'), __('Unblock product')), 'url' => $url('status', 'ENABLE')),
             empty($item['b_spam'])
                 ? array(
@@ -1018,11 +1027,11 @@ class CAdminItems extends AdminSecBaseModel
      * Run one moderation action on a listing and flash the outcome. A listing already in the
      * asked state counts as done.
      */
-    private function moderate(string $action, int $id, string $done, string $conflict): bool
+    private function moderate(string $action, int $id, string|\Closure $done, string $conflict): bool
     {
         try {
             ListingModeration::make()->apply($action, $id, (int) osc_logged_admin_id(), '');
-            osc_add_flash_ok_message($done, 'admin');
+            osc_add_flash_ok_message(is_string($done) ? $done : $done(), 'admin');
 
             return true;
         } catch (ConflictException $e) {

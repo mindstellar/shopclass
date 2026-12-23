@@ -21,6 +21,9 @@ require_once __DIR__ . '/../../lib/harness.php';
 require_once __DIR__ . '/../../lib/api-admin-kit.php';
 require_once __DIR__ . '/../../lib/race.php';
 
+use mindstellar\billing\Order;
+use mindstellar\billing\OrderStore;
+use mindstellar\billing\Wallet;
 use mindstellar\listing\ListingHoldJobs;
 use mindstellar\listing\VariantStore;
 use mindstellar\security\ActionThrottle;
@@ -38,7 +41,7 @@ $cat = seed_category($admin, 'Cars', seed_category($admin, 'Vehicles', null, $lo
 $sue = seed_user($admin, 'sue', 'sue@example.test');
 foreach (['moderate_items' => '-1', 'items_wait_time' => '0', 'language' => 'en_US', 'title_character_length' => '100',
     'description_character_length' => '5000', 'moderate_admin_edit' => '1', 'map_type' => 'openstreet', 'numImages@items' => '3', 'enableField#images@items' => '1', 'maxSizeKb' => '2048',
-    'allowedExt' => 'png,gif,jpg,jpeg,webp', 'billing_enabled' => '1', 'billing_currency' => 'USD', 'dimNormal' => '640x480', 'dimPreview' => '480x340', 'dimThumbnail' => '240x200'] as $k => $v) {
+    'allowedExt' => 'png,gif,jpg,jpeg,webp', 'billing_enabled' => '1', 'billing_currency' => 'USD', 'billing_credits_enabled' => '1', 'billing_bump_enabled' => '1', 'billing_bump_credits' => '5', 'dimNormal' => '640x480', 'dimPreview' => '480x340', 'dimThumbnail' => '240x200'] as $k => $v) {
     osc_set_preference($k, $v, 'osclass', 'STRING');
 }
 scratchdb_forget_cache();
@@ -60,11 +63,11 @@ $strict = race_snapshot_isolation($admin);
 $child  = __DIR__ . '/../../lib/listing-write-child.php';
 
 /**
- * Hold $lockSql, run one child, wait until the server has it waiting on a lock, release.
+ * Hold $lockSql, run one child, wait until the server has it waiting on a lock, run $thenSql, release.
  *
  * @return array{0:int,1:string} how many transactions waited, and what the child printed
  */
-$raceOne = static function (string $lockSql, string $mode, int $item) use ($admin, $db, $child, $sue, $uploads): array {
+$raceOne = static function (string $lockSql, string $mode, int $item, ?string $thenSql = null) use ($admin, $db, $child, $sue, $uploads): array {
     race_hold($admin, $lockSql);
     $run     = race_run($child, $db, [$mode, $item, $sue, $uploads]);
     $waiting = 0;
@@ -74,6 +77,9 @@ $raceOne = static function (string $lockSql, string $mode, int $item) use ($admi
         $waiting = (int) $admin->query(
             "SELECT COUNT(*) FROM information_schema.PROCESSLIST WHERE ID <> CONNECTION_ID() AND DB = '$db' AND COMMAND = 'Query' AND TIME >= 1"
         )->fetch_row()[0];
+    }
+    if ($thenSql !== null) {
+        $admin->query($thenSql);
     }
     $out = race_release($admin, [$run]);
 
@@ -141,6 +147,33 @@ pin('publish waited on the held job rows', 1, $waiting);
 pin('and then succeeded', 'ok', $out);
 osc_set_preference('moderate_items', '-1', 'osclass', 'STRING');
 pin('the jobs are gone', '0', (string) $value("SELECT COUNT(*) FROM {$p}t_job_queue WHERE s_unique = '$id' AND s_type LIKE 'listing.unpaid%'"));
+
+harness_section('a block that lands first wins over a payment');
+$id = $listing(0);
+$admin->query("UPDATE {$p}t_item SET b_enabled = 0, dt_first_pub_date = NULL WHERE pk_i_id = $id");
+ListingHoldJobs::queue($id, 3);
+[$waiting, $out] = $raceOne("UPDATE {$p}t_item SET b_active = 1 WHERE pk_i_id = $id", 'publish', $id);
+pin('publish waited, then left the blocked listing alone', [1, 'false', '0'], [$waiting, $out, (string) $value("SELECT b_enabled FROM {$p}t_item WHERE pk_i_id = $id")]);
+$id = $listing(0);
+$admin->query("UPDATE {$p}t_item SET b_enabled = 0, dt_first_pub_date = NULL WHERE pk_i_id = $id");
+ListingHoldJobs::queue($id, 3);
+$order = OrderStore::create($sue, 'fake', 1000000, 'USD', 5, ['_kind' => Order::KIND_LISTING, '_item' => $id, '_label' => 'Tee']);
+[$waiting, $out] = $raceOne(
+    "UPDATE {$p}t_item SET b_active = 1 WHERE pk_i_id = $id",
+    'paid',
+    $id,
+    "INSERT INTO {$p}t_key_value (s_group, s_key, dt_created) VALUES ('listing.unpaid_block', '$id', UTC_TIMESTAMP())"
+);
+pin('a payment beside a Block: the credits are kept and the order says why', [1, 'ok', 5, 'listing_blocked'], [$waiting, $out, Wallet::balance($sue),
+    OrderStore::find($order->getId())->meta(OrderStore::PUBLISH_FAILED)['reason'] ?? null]);
+Wallet::credit($sue, 15, Wallet::REASON_GRANT);
+$id = $listing(1);
+$admin->query("UPDATE {$p}t_item SET dt_pub_date = '2026-01-01 00:00:00' WHERE pk_i_id = $id");
+[$waiting, $out] = $raceOne("UPDATE {$p}t_item SET b_enabled = 0 WHERE pk_i_id = $id", 'bump', $id);
+pin('a bump waited, then took no credits', [1, 'false', 20], [$waiting, $out, Wallet::balance($sue)]);
+$admin->query("UPDATE {$p}t_item SET b_enabled = 1 WHERE pk_i_id = $id");
+[$waiting, $out] = $raceOne($touch($id), 'bump', $id);
+pin('a bump of a live one waited, then took them', [1, 'ok', 15], [$waiting, $out, Wallet::balance($sue)]);
 
 harness_section('a post counts its rate limit after it commits');
 $posts = static fn (): string => (string) $value('SELECT COUNT(*) FROM ' . DB_TABLE_PREFIX . 't_item');

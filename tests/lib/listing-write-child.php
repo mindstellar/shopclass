@@ -13,7 +13,7 @@
  * "threw <class>: <message>".
  *
  * Usage:  php tests/lib/listing-write-child.php <database> <mode> <listing id> <user id> <uploads dir>
- * Modes: delete, edit, activate, enable, spam, premium, photo, post, publish, block
+ * Modes: delete, edit, activate, enable, spam, premium, photo, post, publish, block, bump, paid
  */
 
 [, $database, $mode, $itemId, $userId, $uploads] = $argv;
@@ -88,6 +88,13 @@ try {
             imagejpeg($img, $jpeg, 80);
             $files = ['name' => [basename($jpeg)], 'type' => ['image/*'], 'tmp_name' => [$jpeg], 'error' => [UPLOAD_ERR_OK], 'size' => [(int) filesize($jpeg)]];
             $done  = (new PhotoService())->add($itemId, $files, Actor::user($userId)) !== [];
+            break;
+        case 'paid':
+            $done = \mindstellar\billing\Billing::markPaid(\mindstellar\billing\OrderStore::pendingForListing($userId, $itemId)[0]);
+            break;
+        case 'bump':
+            osc_register_billing_item_upgrades();
+            $done = \mindstellar\billing\Billing::spend($userId, 'item.bump', ['itemId' => $itemId, 'ref_type' => 'item', 'ref_id' => $itemId]);
             break;
         case 'publish':
             $done = $service->publish($itemId, Actor::user($userId));

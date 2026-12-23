@@ -69,6 +69,37 @@ final class ListingHoldJobs
     }
 
     /**
+     * Block a listing holds() names: it stays unpublished, and no job reminds its owner or deletes it.
+     */
+    public static function block(int $itemId): void
+    {
+        ListingStore::markUnpaidBlock($itemId);
+        self::cancel($itemId);
+    }
+
+    /**
+     * Whether block() blocked the listing. Its b_active then only marks that.
+     *
+     * @param array<string,mixed> $row a t_item row with b_enabled and dt_first_pub_date
+     */
+    public static function blocked(int $itemId, array $row): bool
+    {
+        return ListingStatus::neverPublished($row) && ListingStore::blockedUnpaid($itemId);
+    }
+
+    /**
+     * Undo block(): the listing waits for payment again, with a full new hold period.
+     *
+     * @throws \RuntimeException when a job could not be queued
+     */
+    public static function unblock(int $itemId): void
+    {
+        $days = osc_billing_hold_days();
+        ListingStore::releaseUnpaidBlock($itemId, date('Y-m-d H:i:s', time() + self::daysAhead($days)));
+        self::queue($itemId, $days);
+    }
+
+    /**
      * Whether core holds the listing for payment: the held columns and its queued delete job.
      * A hidden row a plugin wrote without a first publish date has no job, so moderation may change it.
      *

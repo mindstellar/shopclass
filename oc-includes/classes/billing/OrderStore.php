@@ -216,6 +216,26 @@ final class OrderStore extends Model
     }
 
     /**
+     * The user's newest order for the listing that is paid, with no refund done or asked for, or null.
+     */
+    public static function paidForListing(int $userId, int $itemId): ?Order
+    {
+        $rows = self::table()
+            ->where('fk_i_user_id', $userId)
+            ->where('s_status', Order::STATUS_PAID)
+            ->orderBy('pk_i_id', 'DESC')
+            ->get();
+        foreach ($rows as $row) {
+            $order = Order::fromRow($row);
+            if ($order->listingId() === $itemId && $order->meta(self::REFUND_REQUESTED) === null) {
+                return $order;
+            }
+        }
+
+        return null;
+    }
+
+    /**
      * Drop the link once the listing is published or gone.
      *
      * @param int $itemId
@@ -436,8 +456,20 @@ final class OrderStore extends Model
     }
 
     /**
-     * Where a listing order's listing stands: "held" (waiting for payment), "live" (it went
-     * live at some point) or "gone" (deleted).
+     * Drop the note notePublishFailed() left.
+     */
+    public static function clearPublishFailed(int $orderId): void
+    {
+        self::withMeta($orderId, static function (array $meta): array {
+            unset($meta[self::PUBLISH_FAILED]);
+
+            return $meta;
+        });
+    }
+
+    /**
+     * Where a listing order's listing stands: "held" (it never went live, whether it waits for
+     * payment or was blocked meanwhile), "live" (it went live at some point) or "gone" (deleted).
      *
      * @param int $itemId
      *
@@ -445,12 +477,12 @@ final class OrderStore extends Model
      */
     public static function listingState(int $itemId): string
     {
-        $row = ListingStore::find($itemId, array('b_enabled', 'b_active', 'b_spam', 'dt_first_pub_date'));
+        $row = ListingStore::find($itemId, array('b_enabled', 'dt_first_pub_date'));
         if ($row === null) {
             return 'gone';
         }
 
-        return ListingStatus::of($row) === ListingStatus::UNPAID ? 'held' : 'live';
+        return ListingStatus::neverPublished($row) ? 'held' : 'live';
     }
 
     /**

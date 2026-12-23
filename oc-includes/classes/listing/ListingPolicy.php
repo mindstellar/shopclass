@@ -272,8 +272,8 @@ final class ListingPolicy
     }
 
     /**
-     * Whether a seller may spend credits on the listing: never on a blocked one, and only on a live one for an
-     * upgrade that needs it. In shop mode the plugin that owns the role decides about a block, as in mayEdit().
+     * Whether a seller may spend credits on the listing: never on a blocked or spam one, and only on a live one for
+     * an upgrade that needs it. In shop mode the plugin that owns the role decides about a block, as in mayEdit().
      *
      * @param array<string,mixed> $item the t_item row
      *
@@ -282,9 +282,9 @@ final class ListingPolicy
     public static function maySpendOn(array $item, bool $needsLive): string
     {
         return match (true) {
-            !osc_is_shop_mode() && self::isBlocked($item)   => self::BLOCKED,
-            $needsLive && !ListingStatus::isLive($item)     => self::NOT_LIVE,
-            default                                         => self::ALLOWED,
+            !osc_is_shop_mode() && self::isBlocked($item) => self::BLOCKED,
+            !empty($item['b_spam']), $needsLive && !ListingStatus::isLive($item) => self::NOT_LIVE,
+            default => self::ALLOWED,
         };
     }
 

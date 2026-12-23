@@ -215,6 +215,11 @@ get a reminder e-mail a day before (edit it in Settings → Emails). Turn the sw
 and an over-limit seller is stopped at the form. In **Listings**, filter by Waiting for
 payment, and use **Publish without payment** to put one live free.
 
+**Block** stops a listing that waits for payment: its seller cannot pay for it, gets no reminder,
+and it is not deleted as unpaid. If a payment was already on its way, the credits go to the seller's wallet, the
+listing stays blocked and the order shows a note: refund the order or unblock the listing. **Unblock**
+publishes a listing with a paid order. Otherwise it waits for payment again, with the full time to pay.
+
 ### Before charging anyone
 
 - Take a [backup](/docs/use/backups-and-maintenance/).

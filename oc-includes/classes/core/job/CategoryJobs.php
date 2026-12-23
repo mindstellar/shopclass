@@ -120,7 +120,7 @@ final class CategoryJobs
             return;
         }
 
-        $rows = ListingStore::idsInCategories($ids, self::BATCH, $after);
+        $rows = ListingStore::idsInCategories($ids, self::BATCH, $after, true);
 
         $items = Item::getInstance();
         foreach ($rows as $row) {

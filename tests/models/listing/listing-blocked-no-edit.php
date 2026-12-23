@@ -251,7 +251,7 @@ osc_register_billing_feature('test.files', [
 $spend = static fn (int $id, string $feature = 'test.files'): bool => Billing::spend($owner, $feature, ['itemId' => $id, 'ref_type' => 'item', 'ref_id' => $id]);
 pin('a plugin upgrade is sold for one that waits, is expired or unpaid', [true, true, true, 39], [
     $spend($notLive['waiting']), $spend($notLive['expired']), $spend($notLive['unpaid']), Wallet::balance($owner)]);
-pin('but not for a blocked one', [false, 3, 39], [$spend($byRow), count($sold), Wallet::balance($owner)]);
+pin('but not for a blocked one, or spam', [false, false, 3, 39], [$spend($byRow), $spend($notLive['spam']), count($sold), Wallet::balance($owner)]);
 pin('spend() itself refuses a bump of one that is not live', [false, 39], [$spend($notLive['expired'], 'item.bump'), Wallet::balance($owner)]);
 $racing = $live;
 osc_add_filter('billing_feature_price', static function ($price) use (&$racing, $moderate) {

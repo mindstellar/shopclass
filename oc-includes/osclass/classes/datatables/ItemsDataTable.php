@@ -14,6 +14,7 @@
 
 use mindstellar\admin\ListPaging;
 use mindstellar\currency\CurrencyCode;
+use mindstellar\listing\ListingHoldJobs;
 use mindstellar\listing\ListingQuery;
 use mindstellar\search\SearchRunner;
 use mindstellar\utility\Sanitize;
@@ -373,8 +374,11 @@ class ItemsDataTable extends DataTable
                 );
                 if (osc_item_is_unpaid()) {
                     $options_more[] = $rowLink('publish_free&amp;id=' . $aRow['pk_i_id'] . '&amp;' . $csrf_token_url, __('Publish without payment'));
+                    $options_more[] = $status('DISABLE', __('Block'));
                 } else {
-                    $options_more[] = $aRow['b_active'] ? $status('INACTIVE', __('Deactivate')) : $status('ACTIVE', __('Activate'));
+                    if (!ListingHoldJobs::blocked((int) $aRow['pk_i_id'], $aRow)) {
+                        $options_more[] = $aRow['b_active'] ? $status('INACTIVE', __('Deactivate')) : $status('ACTIVE', __('Activate'));
+                    }
                     $options_more[] = $aRow['b_enabled'] ? $status('DISABLE', __('Block')) : $status('ENABLE', __('Unblock'));
                 }
                 if ($aRow['b_premium']) {

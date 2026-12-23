@@ -410,6 +410,9 @@ final class ListingService
 
             return true;
         }
+        if (ListingStore::blockedUnpaid($id)) {
+            return false;
+        }
         if (($reason = self::vetoOf($id)) !== null) {
             throw new ListingEnableVetoException($reason);
         }
@@ -881,7 +884,7 @@ final class ListingService
     {
         return (bool) DeferredMail::transaction(function () use ($id, $actor, $charge): bool {
             $row = ListingStore::lockForWrite($id);
-            if ($row === null || !ListingStatus::isHeld(Db::stringifyRow($row))) {
+            if ($row === null || !ListingStatus::isHeld(Db::stringifyRow($row)) || ListingStore::blockedUnpaid($id)) {
                 return false;
             }
             if (($reason = self::vetoOf($id)) !== null) {
@@ -1418,7 +1421,8 @@ final class ListingService
 
         // Premium keeps an expired listing counted, as the recount does.
         $oldIsExpired  = empty($old_item['b_premium']) && osc_isExpired($old_item['dt_expiration']);
-        $dt_expiration = $unpaid || self::sameExpiry($aItem['dt_expiration'], $old_item)
+        $keepsExpiry   = $unpaid || ListingHoldJobs::blocked((int) $aItem['idItem'], $old_item);
+        $dt_expiration = $keepsExpiry || self::sameExpiry($aItem['dt_expiration'], $old_item)
             ? false
             : \Item::getInstance()->updateExpirationDate($aItem['idItem'], $aItem['dt_expiration'], false);
         if ($dt_expiration === false) {

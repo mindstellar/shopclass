@@ -410,7 +410,7 @@ final class EntitlementStore extends Model
      * which is the whole point of a slot model: deletion frees the slot by
      * construction, with no sweep and no bookkeeping.
      *
-     * A held listing (hidden, inactive and dt_first_pub_date NULL: not yet paid for) is not
+     * A hidden listing with no dt_first_pub_date (not yet paid for, blocked meanwhile or not) is not
      * counted: it has not published, so it must not raise the price of the seller's next one.
      * A live row a plugin wrote without dt_first_pub_date still counts.
      *
@@ -428,7 +428,7 @@ final class EntitlementStore extends Model
     {
         return (int) Db::scalar(
             'SELECT COUNT(*) FROM ' . DB_TABLE_PREFIX . 't_item'
-            . ' WHERE fk_i_user_id = ? AND NOT ' . ListingStatus::heldSql()
+            . ' WHERE fk_i_user_id = ? AND NOT ' . ListingStatus::neverPublishedSql()
             . ' AND (b_premium = 1 OR dt_expiration >= ?)'
             . ($current ? ' LOCK IN SHARE MODE' : ''),
             array($userId, date('Y-m-d H:i:s'))

@@ -127,6 +127,14 @@ $first = $call('POST', 'listings/' . $idaHeld . '/publish', [], $idaKey, ['Idemp
 $again = $call('POST', 'listings/' . $idaHeld . '/publish', [], $idaKey, ['Idempotency-Key' => 'pub-1']);
 pin('the second answer is the first, replayed; one debit', [200, null, 'true', true, 1], [$again->status(), $first->header('Idempotency-Replayed'), $again->header('Idempotency-Replayed'), $first->body() === $again->body(), $debits($ida)]);
 
+harness_section('blocked before it was paid for');
+
+[$bea, $beaKey, , $beaHeld] = $seller(5);
+\mindstellar\listing\ListingHoldJobs::queue($beaHeld, 7);
+\mindstellar\moderation\ListingModeration::make()->apply('disable', $beaHeld, 1, '');
+pin('with credits: 403, nothing spent', ['403 listing_blocked', 5], [$code($call('POST', 'listings/' . $beaHeld . '/publish', [], $beaKey)), Wallet::balance($bea)]);
+pin('with a package: 403, no order', ['403 listing_blocked', 0], [$code($call('POST', 'listings/' . $beaHeld . '/publish', ['package' => $five, 'gateway' => 'lcgw'], $beaKey)), $orders($bea)]);
+
 harness_section('who may call it');
 
 [$sue, $sueKey, , $sueHeld] = $seller(5);

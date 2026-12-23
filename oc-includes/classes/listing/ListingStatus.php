@@ -146,6 +146,26 @@ final class ListingStatus
             && !self::flag($item['b_active'] ?? 0);
     }
 
+    /**
+     * Hidden and never published: it waits for payment, or an admin blocked it while it did.
+     *
+     * @param array<string,mixed> $item a t_item row
+     */
+    public static function neverPublished(array $item): bool
+    {
+        return self::isHeld(array('b_active' => 0) + $item);
+    }
+
+    /**
+     * neverPublished() as SQL, in brackets.
+     *
+     * @param string $alias column qualifier ending in a dot (e.g. 'i.'), or '' for none
+     */
+    public static function neverPublishedSql(string $alias = ''): string
+    {
+        return sprintf('(%1$sb_enabled = 0 AND %1$sdt_first_pub_date IS NULL)', $alias);
+    }
+
     private static function flag(mixed $value): bool
     {
         return $value === true || (string) $value === '1';

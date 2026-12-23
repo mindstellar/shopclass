@@ -552,7 +552,7 @@ class CWebBilling extends WebSecBaseModel
                     return;
             }
         } catch (ForbiddenException $e) {
-            osc_add_flash_error_message(_m('That listing does not belong to you'));
+            osc_add_flash_error_message($e->getMessage() !== '' ? $e->getMessage() : _m('That listing does not belong to you'));
             $this->redirectTo(osc_user_list_items_url());
         } catch (InvalidException $e) {
             osc_add_flash_error_message($e->getMessage());
@@ -584,7 +584,7 @@ class CWebBilling extends WebSecBaseModel
 
             return;
         }
-        if ($result['reason'] === 'refused') {
+        if (in_array($result['reason'], array('refused', 'spam'), true)) {
             osc_add_flash_error_message(_m('This site does not allow this listing to be published. Contact the site owner.'));
 
             return;

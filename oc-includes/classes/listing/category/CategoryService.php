@@ -594,7 +594,7 @@ final class CategoryService
         }
         if ($listings > 0) {
             $items = Item::getInstance();
-            foreach (ListingStore::idsInCategories($targets, $listings) as $row) {
+            foreach (ListingStore::idsInCategories($targets, $listings, 0, true) as $row) {
                 $items->updateExpirationDate((int) $row['pk_i_id'], $days);
             }
         }

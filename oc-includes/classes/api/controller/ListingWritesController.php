@@ -154,7 +154,7 @@ final class ListingWritesController
                     ['payment' => self::payment($id, $quote)]
                 );
             }
-            if ($result['reason'] === 'refused') {
+            if (in_array($result['reason'], ['refused', 'spam'], true)) {
                 throw ProblemException::from(Problem::rejected('This site does not allow this listing to be published.'));
             }
             return $this->saved($call, new ListingOutcome($id, ListingCheckout::isPending($result['landing']), 0), false);

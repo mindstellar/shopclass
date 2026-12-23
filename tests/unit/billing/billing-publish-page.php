@@ -262,6 +262,8 @@ Wallet::credit($uid, 5, Wallet::REASON_GRANT);
 $r = pay($uid, $held);
 check('a refusal says so and points to the site owner', str_contains($r['html'], 'this site does not allow it to be published.') && str_contains($r['html'], 'Contact the site owner.'));
 check('with no retry button that would only be refused again', !str_contains($r['html'], 'value="credits"'));
+OrderStore::notePublishFailed($order->getId(), 'spam');
+pin('spam reads the same: the seller is not told', $r['html'], pay($uid, $held)['html']);
 
 harness_section('a publish that throws');
 

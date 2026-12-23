@@ -79,6 +79,7 @@ None.
 ### v1: blocked listings
 
 - `PATCH /listings/{id}`, `POST /listings/{id}/photos` and `DELETE /listings/{id}/photos/{photo}` answer `403 listing_blocked` for a listing an admin blocked. Before, its owner could edit it.
+- `POST /listings/{id}/publish` answers `403 listing_blocked` for a listing an admin blocked before it was paid for. `PATCH /admin/listings/{id}` with `{"blocked": true}` now works on an unpaid listing.
 
 ### v1: photo sizes
 

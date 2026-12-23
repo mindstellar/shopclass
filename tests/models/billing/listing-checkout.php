@@ -257,6 +257,11 @@ osc_remove_filter('billing_can_publish', $veto);
 pin('a plugin refusal stops it and spends nothing', [false, 'refused', 5, null], [$r['published'], $r['reason'], Wallet::balance($uid), $row($held)['dt_first_pub_date']]);
 
 [$uid, , $held] = $seller(5);
+$admin->query("UPDATE {$p}t_item SET b_spam = 1 WHERE pk_i_id = $held");
+$r = ListingCheckout::publish($held, Actor::user($uid));
+pin('one marked as spam takes no credits', [false, 'spam', 5, null], [$r['published'], $r['reason'], Wallet::balance($uid), $row($held)['dt_first_pub_date']]);
+
+[$uid, , $held] = $seller(5);
 OrderStore::linkListing($held, $listing->getId(), time() + 3600);
 (new \mindstellar\listing\ListingService())->publish($held, Actor::user($uid));
 pin('the listing service leaves the order link to the checkout', $listing->getId(), OrderStore::listingOrder($held)?->getId());
@@ -358,6 +363,9 @@ pin('the link lapses a day after the hold', 86400, $kvEnds);
 
 $before = $orders($uid);
 pin('a package short of the shortfall is refused', '/package too_small', $refusal(fn () => ListingCheckout::startOrder($held, $uid, $small, 'lcgw')));
+$admin->query("UPDATE {$p}t_item SET b_spam = 1 WHERE pk_i_id = $held");
+pin('so is any package for a listing marked as spam', '/package unavailable', $refusal(fn () => ListingCheckout::startOrder($held, $uid, $req['packageId'], 'lcgw')));
+$admin->query("UPDATE {$p}t_item SET b_spam = 0 WHERE pk_i_id = $held");
 pin('a disabled package is refused', '/package unavailable', $refusal(fn () => ListingCheckout::startOrder($held, $uid, $disabled, 'lcgw')));
 pin('an unknown gateway is refused', '/gateway unavailable', $refusal(fn () => ListingCheckout::startOrder($held, $uid, $pkg, 'nope')));
 pin('and none of them wrote an order', $before, $orders($uid));

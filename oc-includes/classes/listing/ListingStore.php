@@ -29,6 +29,9 @@ final class ListingStore extends Model
     /** Key-value group of listings that were off on their own when their category was switched off. */
     public const KEPT_OFF = 'category.kept_off';
 
+    /** Key-value group of listings an admin blocked while they waited for payment. */
+    private const UNPAID_BLOCK = 'listing.unpaid_block';
+
     /**
      * One listing's columns, or null. With $lock the row is held (FOR UPDATE) until the
      * transaction ends.
@@ -141,6 +144,34 @@ final class ListingStore extends Model
     public static function forgetAccountBlock(int $itemId): bool
     {
         return (new KeyValue())->delete(self::ACCOUNT_BLOCK, (string) $itemId) > 0;
+    }
+
+    /**
+     * Mark a listing that waits for payment as blocked. b_active = 1 stops the row from reading as unpaid, and it
+     * has no deadline until releaseUnpaidBlock().
+     */
+    public static function markUnpaidBlock(int $itemId): void
+    {
+        (new KeyValue())->set(self::UNPAID_BLOCK, (string) $itemId, null);
+        self::table()->where('pk_i_id', $itemId)->update(['b_active' => 1, 'dt_expiration' => '9999-12-31 23:59:59']);
+    }
+
+    /** Whether an admin blocked the listing while it waited for payment. */
+    public static function blockedUnpaid(int $itemId): bool
+    {
+        return (new KeyValue())->get(self::UNPAID_BLOCK, (string) $itemId) !== null;
+    }
+
+    /** Make a listing blockedUnpaid() names wait for payment again, until $deadline. */
+    public static function releaseUnpaidBlock(int $itemId, string $deadline): void
+    {
+        self::forgetUnpaidBlock($itemId);
+        self::table()->where('pk_i_id', $itemId)->update(['b_active' => 0, 'dt_expiration' => $deadline]);
+    }
+
+    public static function forgetUnpaidBlock(int $itemId): void
+    {
+        (new KeyValue())->delete(self::UNPAID_BLOCK, (string) $itemId);
     }
 
     /**
@@ -277,6 +308,32 @@ final class ListingStore extends Model
     }
 
     /**
+     * Whether the listing's delete job, ListingHoldJobs::EXPIRE, is queued; binds one value, the job type. The id
+     * is cast to ascii_bin, as s_unique is, so the two compare without a collation error.
+     */
+    private static function holdJobSql(string $id): string
+    {
+        return 'EXISTS (SELECT 1 FROM ' . DB_TABLE_PREFIX . 't_job_queue j'
+            . ' WHERE j.s_type = ? AND j.s_unique = CAST(' . $id . ' AS CHAR CHARACTER SET ascii) COLLATE ascii_bin)';
+    }
+
+    /**
+     * A listing that waits for payment, or was blocked while it did: a category must not make it live.
+     *
+     * @param string $table the t_item table name or alias, without a dot
+     *
+     * @return array{0:string,1:string[]} the condition in brackets, and its values
+     */
+    private static function unpaidSql(string $table): array
+    {
+        return [
+            '(EXISTS (SELECT 1 FROM ' . DB_TABLE_PREFIX . KeyValue::TABLE . ' u WHERE u.s_group = ? AND CAST(u.s_key AS UNSIGNED) = ' . $table . '.pk_i_id)'
+            . ' OR (' . ListingStatus::heldSql($table . '.') . ' AND ' . self::holdJobSql($table . '.pk_i_id') . '))',
+            [self::UNPAID_BLOCK, ListingHoldJobs::EXPIRE],
+        ];
+    }
+
+    /**
      * Listings held for payment whose deadline passed before $before and whose delete job is
      * still queued, oldest id first.
      *
@@ -285,12 +342,10 @@ final class ListingStore extends Model
      */
     public static function heldPast(string $before, int $limit): array
     {
-        // The id is cast to ascii_bin, as s_unique is, so the two compare without a collation error.
         return Db::select(
             'SELECT i.pk_i_id, i.s_secret FROM ' . self::tableName() . ' i'
             . ' WHERE ' . ListingStatus::heldSql('i.') . ' AND i.dt_expiration < ?'
-            . ' AND EXISTS (SELECT 1 FROM ' . DB_TABLE_PREFIX . 't_job_queue j'
-            . ' WHERE j.s_type = ? AND j.s_unique = CAST(i.pk_i_id AS CHAR CHARACTER SET ascii) COLLATE ascii_bin)'
+            . ' AND ' . self::holdJobSql('i.pk_i_id')
             . ' ORDER BY i.pk_i_id LIMIT ' . $limit,
             array($before, ListingHoldJobs::EXPIRE)
         );
@@ -403,7 +458,8 @@ final class ListingStore extends Model
     }
 
     /**
-     * Restoring a category skips listings that were already disabled. Direct bulk enables include them.
+     * Restoring a category skips listings that were already disabled. Direct bulk enables include them. Neither
+     * takes a listing that is not paid for.
      *
      * @param int[] $categoryIds
      * @return list<int>
@@ -411,8 +467,9 @@ final class ListingStore extends Model
     public static function disabledInCategories(array $categoryIds, bool $restore, int $after, int $limit): array
     {
         $in = implode(',', array_fill(0, count($categoryIds), '?'));
-        $args = array_values($categoryIds);
-        $where = 'i.b_enabled = 0 AND i.fk_i_category_id IN (' . $in . ')';
+        [$unpaid, $unpaidArgs] = self::unpaidSql('i');
+        $where = 'i.b_enabled = 0 AND i.fk_i_category_id IN (' . $in . ') AND NOT ' . $unpaid;
+        $args  = array_merge(array_values($categoryIds), $unpaidArgs);
         if ($restore) {
             $where .= ' AND NOT EXISTS (SELECT 1 FROM ' . DB_TABLE_PREFIX . KeyValue::TABLE
                 . ' k WHERE k.s_group = ? AND CAST(k.s_key AS UNSIGNED) = i.pk_i_id)';
@@ -435,8 +492,9 @@ final class ListingStore extends Model
     public static function enableListings(array $ids, array $categoryIds): void
     {
         if ($ids) {
+            [$unpaid, $args] = self::unpaidSql(self::tableName());
             self::table()->whereIn('pk_i_id', $ids)->whereIn('fk_i_category_id', $categoryIds)
-                ->where('b_enabled', 0)->update(['b_enabled' => 1]);
+                ->where('b_enabled', 0)->whereRaw('NOT ' . $unpaid, $args)->update(['b_enabled' => 1]);
         }
     }
 
@@ -455,19 +513,24 @@ final class ListingStore extends Model
      * The first $limit listing ids above $after in these categories, lowest first.
      *
      * @param int[] $categoryIds
+     * @param bool  $published leave out listings that never went live, whose date is their time to pay
      *
      * @return array<int,array<string,mixed>> rows with pk_i_id
      * @throws \mindstellar\database\DbException
      */
-    public static function idsInCategories(array $categoryIds, int $limit, int $after = 0): array
+    public static function idsInCategories(array $categoryIds, int $limit, int $after = 0, bool $published = false): array
     {
-        return self::table()
+        $query = self::table()
             ->select('pk_i_id')
             ->whereIn('fk_i_category_id', $categoryIds)
             ->where('pk_i_id', '>', $after)
             ->orderBy('pk_i_id', 'ASC')
-            ->limit($limit)
-            ->get();
+            ->limit($limit);
+        if ($published) {
+            $query = $query->whereRaw('NOT ' . ListingStatus::neverPublishedSql());
+        }
+
+        return $query->get();
     }
 
     /**
