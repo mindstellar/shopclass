@@ -29,9 +29,11 @@ class El {
   closest(sel) { return sel === '.media-picker-item' && this.cls === 'media-picker-item' ? this : null; }
 }
 
+let reply = () => Promise.resolve({ json: () => ({ items: [] }) });
+
 function boot() {
   const parts = {};
-  ['media-picker-grid', 'media-picker-empty', 'media-picker-loading', 'media-picker-error', 'media-picker-file',
+  ['media-picker-grid', 'media-picker-empty', 'media-picker-loading', 'media-picker-error', 'media-picker-failed', 'media-picker-retry', 'media-picker-file',
     'media-picker-link-input', 'media-picker-link-error', 'media-picker-upload', 'media-picker-link-add', 'media-picker-drop']
     .forEach((c) => { parts[c] = new El(c); });
   const dialog = new El('media-picker', { 'data-list-url': '/list', 'data-upload-url': '/upload', 'data-msg-upload': 'failed' });
@@ -48,7 +50,7 @@ function boot() {
   };
   const ctx = {
     window: {}, document, URL, FormData: class {}, Event: class {},
-    fetch: () => Promise.resolve({ json: () => ({ items: [] }) }),
+    fetch: () => reply(),
   };
   vm.createContext(ctx);
   vm.runInContext(code, ctx);
@@ -99,5 +101,20 @@ assert.equal(dialog.open, false);
 got = null;
 parts['media-picker-grid'].fire('click', { target: item });
 assert.equal(got, null);
+
+// A list that cannot be loaded says so, and Try again loads it.
+const settle = () => new Promise((done) => { setTimeout(done, 0); });
+await settle();
+const shown = () => ['empty', 'loading', 'failed'].filter((name) => !parts[`media-picker-${name}`].hidden);
+for (const bad of [() => Promise.reject(new Error('offline')), () => Promise.resolve({ json: () => ({ error: 'session' }) })]) {
+  reply = bad;
+  picker.open(() => {});
+  await settle();
+  assert.deepEqual(shown(), ['failed']);
+}
+reply = () => Promise.resolve({ json: () => ({ items: [] }) });
+parts['media-picker-retry'].fire('click');
+await settle();
+assert.deepEqual(shown(), ['empty']);
 
 console.log('media-picker-js: ok');

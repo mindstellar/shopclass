@@ -64,7 +64,11 @@ $mpUploadUrl = adminLibraryUploadUrl();
         <div class="media-picker-status media-picker-loading" hidden><?php _e('Loading…'); ?></div>
         <div class="media-picker-status media-picker-empty" hidden>
             <i class="bi bi-images" aria-hidden="true"></i>
-            <?php _e('No images yet. Upload one or add a link above.'); ?>
+            <?php _e('No images yet. Only images for pages and settings show here. Upload one or add a link above.'); ?>
+        </div>
+        <div class="media-picker-status media-picker-failed" role="alert" hidden>
+            <?php _e('The list could not be loaded. Check your connection and try again.'); ?>
+            <button type="button" class="btn btn-secondary btn-sm media-picker-retry"><?php _e('Try again'); ?></button>
         </div>
         <div class="media-picker-grid" role="group" aria-labelledby="oscMediaPickerLibrary"></div>
     </div>

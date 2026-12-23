@@ -433,6 +433,9 @@ class CAdminAppearance extends AdminSecBaseModel
             } elseif ($widgetRow !== null && is_string($location) && isset($locations[$location])) {
                 WidgetStore::moveTo($moved, $location);
                 $ok = WidgetStore::reorderWithin($location, $ids);
+                if (!$ok) {
+                    WidgetStore::moveTo($moved, (string) $widgetRow['s_location']);
+                }
                 osc_purge_page_cache('widget');
             }
         } catch (Throwable $e) {

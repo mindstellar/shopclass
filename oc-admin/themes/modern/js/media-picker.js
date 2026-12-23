@@ -14,7 +14,7 @@
  */
 window.oscMediaPicker = (function () {
     'use strict';
-    var dialog, grid, emptyBox, loadingBox, errorBox, fileInput, linkInput, linkError, callback = null;
+    var dialog, grid, emptyBox, loadingBox, failedBox, errorBox, fileInput, linkInput, linkError, callback = null;
 
     // What an image link may be: an http(s) address or a site path, as WidgetConfig::imageValue() keeps.
     function linkValue(value) {
@@ -37,6 +37,7 @@ window.oscMediaPicker = (function () {
         grid       = dialog.querySelector('.media-picker-grid');
         emptyBox   = dialog.querySelector('.media-picker-empty');
         loadingBox = dialog.querySelector('.media-picker-loading');
+        failedBox  = dialog.querySelector('.media-picker-failed');
         errorBox   = dialog.querySelector('.media-picker-error');
         fileInput  = dialog.querySelector('.media-picker-file');
         linkInput  = dialog.querySelector('.media-picker-link-input');
@@ -54,6 +55,7 @@ window.oscMediaPicker = (function () {
         });
         linkInput.addEventListener('input', function () { showLinkError(false); });
         grid.addEventListener('click', onPick);
+        dialog.querySelector('.media-picker-retry').addEventListener('click', load);
 
         dialog.addEventListener('dragover', function (e) {
             if (!hasFiles(e)) { return; }
@@ -118,11 +120,16 @@ window.oscMediaPicker = (function () {
     function load() {
         grid.innerHTML = '';
         emptyBox.hidden = true;
+        failedBox.hidden = true;
         setBusy(true);
         fetch(dialog.getAttribute('data-list-url'), { credentials: 'same-origin', headers: { 'X-Requested-With': 'XMLHttpRequest' } })
             .then(function (r) { return r.json(); })
-            .then(function (j) { setBusy(false); render(j && j.items); })
-            .catch(function () { setBusy(false); });
+            .then(function (j) {
+                if (!j || !Array.isArray(j.items)) { throw new Error('no list'); }
+                setBusy(false);
+                render(j.items);
+            })
+            .catch(function () { setBusy(false); failedBox.hidden = false; });
     }
 
     function onPick(e) {

@@ -301,25 +301,64 @@ foreach (Widget::getInstance()->distinctLocations() as $stored) {
         }
     }
 
+    // The order the server has, by section: { section, ids }.
+    var saved = Array.prototype.map.call(document.querySelectorAll('.widget-section'), function (section) {
+        return { section: section, ids: idsOf(listOf(section)) };
+    });
+    function savedOf(section) {
+        return saved.find(function (entry) { return entry.section === section; });
+    }
+
+    function putBack() {
+        var focused = document.activeElement;
+        saved.forEach(function (entry) {
+            var list = listOf(entry.section);
+            entry.ids.forEach(function (id) {
+                var row = document.querySelector('.widget-row[data-widget-id="' + id + '"]');
+                if (row) { list.appendChild(row); }
+            });
+        });
+        saved.forEach(function (entry) { refreshSection(entry.section); });
+        if (focused && focused !== document.activeElement) { focused.focus(); }
+    }
+
     // Persist the order of a section. `movedId` is set when the widget arrived from
     // another section, which also has to change its location — a plain reorder
     // deliberately refuses ids that do not already live here.
+    // Saves run one after the other; a failed one puts the saved order back and drops the ones behind it.
+    var saving = Promise.resolve();
+    var round  = 0;
     function persist(section, movedId) {
-        var list = listOf(section);
+        var ids  = idsOf(listOf(section));
+        var mine = round;
         var body = new URLSearchParams();
         body.set('location', section.getAttribute('data-location') || '');
-        idsOf(list).forEach(function (id) { body.append('ids[]', id); });
+        ids.forEach(function (id) { body.append('ids[]', id); });
         var action = 'reorder_widgets_post';
         if (movedId) { body.set('id', movedId); action = 'widget_move_post'; }
 
         setStatus(section, 'saving');
-        fetch(ADMIN + '?page=appearance&action=' + action + '&' + CSRF, {
-            method: 'POST', credentials: 'same-origin',
-            headers: { 'X-Requested-With': 'XMLHttpRequest' }, body: body
-        }).then(function (r) { return r.json(); }).then(function (o) {
-            if (o && o.error === 0) { clearError(section); setStatus(section, 'saved'); }
-            else { showError(section, o && o.message); setStatus(section, ''); }
-        }).catch(function () { showError(section); setStatus(section, ''); });
+        saving = saving.then(function () {
+            if (mine !== round) { setStatus(section, ''); return; }
+            return fetch(ADMIN + '?page=appearance&action=' + action + '&' + CSRF, {
+                method: 'POST', credentials: 'same-origin',
+                headers: { 'X-Requested-With': 'XMLHttpRequest' }, body: body
+            }).then(function (r) { return r.json(); }).catch(function () { return null; }).then(function (o) {
+                if (o && o.error === 0) {
+                    saved.forEach(function (entry) {
+                        entry.ids = entry.ids.filter(function (id) { return id !== String(movedId); });
+                    });
+                    savedOf(section).ids = ids;
+                    clearError(section);
+                    setStatus(section, 'saved');
+                    return;
+                }
+                round++;
+                putBack();
+                showError(section, o && o.message);
+                setStatus(section, '');
+            });
+        });
     }
 
     // ---- Inline editor (opens in the widget's own row) ----------------------
@@ -412,6 +451,8 @@ foreach (Widget::getInstance()->distinctLocations() as $stored) {
             var ref = (typeof index === 'number') ? list.children[index] : null;
             list.insertBefore(li, ref || null);
             refreshSection(section);
+            // The server puts a new widget last.
+            savedOf(section).ids.push(String(o.id));
             persist(section, o.id);
             // A fresh widget has no configuration yet, so go straight to its editor.
             openEditor(li, editUrl(o.id, section.getAttribute('data-location') || ''));
@@ -446,7 +487,7 @@ foreach (Widget::getInstance()->distinctLocations() as $stored) {
                     group: { name: 'widgets', pull: true, put: false },
                     handle: '.chip-grip', ghostClass: 'chip-ghost',
                     onStart: closeEditors,
-                    onRemove: function (evt) { refreshSection(section); persist(section); }
+                    onRemove: function () { refreshSection(section); }
                 });
                 return;
             }
@@ -473,7 +514,7 @@ foreach (Widget::getInstance()->distinctLocations() as $stored) {
                     refreshSection(section);
                     persist(section, el.getAttribute('data-widget-id'));
                 },
-                onRemove: function () { refreshSection(section); persist(section); },
+                onRemove: function () { refreshSection(section); },
                 onUpdate: function () { persist(section); }
             });
         });
