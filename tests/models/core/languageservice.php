@@ -190,7 +190,7 @@ Page::getInstance()->updateDescription((int) $admin->insert_id, 'dd_DD', 'T', 'A
 $flash = new ReflectionMethod(CAdminLanguages::class, 'flashKeptMails');
 $flash->invoke((new ReflectionClass(CAdminLanguages::class))->newInstanceWithoutConstructor(), array('email_new_item_admin', 'email_ls_probe'));
 $notice = (string) (Session::getInstance()->_getMessage('admin')[0]['msg'] ?? '');
-check('the kept notice names the e-mails and links to them', str_contains($notice, 'Kept your changes in 2 e-mails: ') && str_contains($notice, '?page=emails"') && str_contains($notice, EmailVariables::label('email_new_item_admin')));
+check('the kept notice names the e-mails and links to them', str_contains($notice, 'Kept your changes in 2 emails: ') && str_contains($notice, '?page=emails"') && str_contains($notice, EmailVariables::label('email_new_item_admin')));
 check('an install reports the e-mails that kept the admin\'s text', ($service->install($manifest, 'dd_DD', $probe('Pack two'))['kept'] ?? null) === array('email_ls_probe'));
 
 harness_section('Saving the row');
