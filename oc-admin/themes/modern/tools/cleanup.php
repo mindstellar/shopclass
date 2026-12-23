@@ -12,6 +12,10 @@
 
 $running     = \mindstellar\job\CleanupJobs::isRunning();
 $history     = View::getInstance()->_get('cleanup_history') ?: array();
+$sampleText  = osc_mode_text(
+    __('Deletes the sample listings the installer added, with their photos, fields and field groups. Categories stay.'),
+    __('Deletes the sample products the installer added, with their photos, fields and field groups. Categories stay.')
+);
 
 osc_admin_page(array(
     'section' => __('Tools'),
@@ -48,6 +52,12 @@ osc_admin_body_open(); ?>
     <?php $form = __get('cleanup_form');
     osc_admin_settings_form($form['id'], $form); ?>
 
+    <?php if (__get('sample_present')) { ?>
+        <?php osc_admin_section(__('Sample data'), array('intro' => $sampleText)); ?>
+        <div><button type="button" class="btn btn-sm btn-outline-danger" data-osc-dialog-open="#sample-remove-dialog"><?php _e('Remove sample data'); ?></button></div>
+        <?php osc_admin_section_close(); ?>
+    <?php } ?>
+
     <?php osc_admin_section(__('Recent cleanups')); ?>
     <?php if ($history === array()) { ?>
         <?php osc_admin_empty(array('title' => __('Nothing has been cleaned up yet.'))); ?>
@@ -77,4 +87,14 @@ osc_admin_body_open(); ?>
             'text'    => __("This permanently deletes the matching listings, users and profile pictures for every enabled rule. It runs in the background. This can't be undone."),
             'confirm' => __('Delete matching items'),
         )); ?>
+    <?php if (__get('sample_present')) {
+        osc_admin_confirm_dialog(array(
+            'id'      => 'sample-remove-dialog',
+            'method'  => 'post',
+            'fields'  => array('page' => 'items', 'action' => 'remove_sample'),
+            'title'   => __('Remove sample data?'),
+            'text'    => $sampleText . ' ' . __("This can't be undone."),
+            'confirm' => __('Remove sample data'),
+        ));
+    } ?>
 <?php osc_current_admin_theme_path('parts/footer.php'); ?>

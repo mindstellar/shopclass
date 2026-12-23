@@ -92,18 +92,8 @@ $sort      = in_array($sort, array_keys($columns), true) ? $sort : '';
 $direction = in_array($direction, array('asc', 'desc'), true) ? $direction : '';
 $rows    = $aData['aRows'];
 
-osc_current_admin_theme_path('parts/header.php'); ?>
-<?php $sampleCount = (int) __get('sampleCount'); ?>
-<?php if (__get('samplePresent')) { ?>
-    <form method="post" action="<?php echo osc_admin_base_url(true); ?>" class="text-muted small mb-2">
-        <input type="hidden" name="page" value="items" />
-        <input type="hidden" name="action" value="remove_sample" />
-        <?php echo osc_csrf_token_form(); ?>
-        <?php echo osc_esc_html(\mindstellar\install\SampleData::note($sampleCount)); ?>
-        <button type="submit" class="btn btn-link btn-sm p-0 align-baseline"><?php _e('Remove sample data'); ?></button>
-    </form>
-<?php } ?>
-<?php
+osc_current_admin_theme_path('parts/header.php');
+
 $filterChips = is_array(__get('filterChips')) ? __get('filterChips') : array();
 $unpaidTab   = Params::getParamString('status') === 'unpaid';
 $statusChips = array();

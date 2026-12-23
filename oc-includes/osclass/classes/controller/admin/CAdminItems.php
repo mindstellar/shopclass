@@ -234,7 +234,7 @@ class CAdminItems extends AdminSecBaseModel
         }
         (new SampleData())->remove(Actor::fromSession(true));
         osc_add_flash_ok_message(_m('The sample data has been removed'), 'admin');
-        $this->redirectTo(osc_admin_base_url(true) . '?page=items');
+        $this->redirectTo(osc_admin_base_url(true) . '?page=tools&action=cleanup');
     }
 
     /**
@@ -659,10 +659,6 @@ class CAdminItems extends AdminSecBaseModel
         $this->_exportVariableToView('statusUrls', $statusUrls);
         $this->_exportVariableToView('statusCounts', (new ListingQuery())->adminTabCounts());
         $this->_exportVariableToView('aRawRows', $itemsDataTable->rawRows());
-        $sample        = new SampleData();
-        $samplePresent = !osc_is_moderator() && $sample->present();
-        $this->_exportVariableToView('samplePresent', $samplePresent);
-        $this->_exportVariableToView('sampleCount', $samplePresent ? count($sample->installed()) : 0);
 
         $bulk_options = BulkAction::options(
             array(

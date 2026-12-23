@@ -34,6 +34,7 @@ use mindstellar\backup\BackupJobs;
 use mindstellar\backup\BackupService;
 use mindstellar\backup\BackupStore;
 use mindstellar\backup\RestoreUpload;
+use mindstellar\install\SampleData;
 use mindstellar\logger\LogStore;
 use mindstellar\security\AdminReauth;
 use mindstellar\security\Demo;
@@ -669,6 +670,7 @@ class CAdminTools extends AdminSecBaseModel
     {
         $this->_exportVariableToView('cleanup_history', $this->jobLog(array('cleanup'), 10));
         $this->_exportVariableToView('cleanup_form', CleanupSettingsScreen::formVars($values));
+        $this->_exportVariableToView('sample_present', !osc_is_moderator() && (new SampleData())->present());
         $this->doView('tools/cleanup.php');
     }
 

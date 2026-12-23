@@ -160,14 +160,6 @@ foreach (array(
     }
 }
 
-$notes = static function (string $mode) use ($setMode): array {
-    $setMode($mode);
-
-    return array(\mindstellar\install\SampleData::note(1), \mindstellar\install\SampleData::note(2));
-};
-pin('the sample note counts listings on a classifieds site', array('1 sample listing is on this site.', '2 sample listings are on this site.'), $notes('classifieds'));
-pin('and products in a shop', array('1 sample product is on this site.', '2 sample products are on this site.'), $notes('shop'));
-
 harness_section('widget sections');
 osc_add_theme_support('widget_locations', array('footer' => array('label' => 'Footer', 'description' => 'Bottom of every page')));
 seed_widget($admin, 'home', 'old', '<p>x</p>');

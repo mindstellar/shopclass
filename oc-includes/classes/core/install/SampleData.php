@@ -70,21 +70,6 @@ final class SampleData
     }
 
     /**
-     * The admin line that says sample data is on the site, with how many sample listings.
-     */
-    public static function note(int $count): string
-    {
-        if ($count < 1) {
-            return __('Sample fields from the installer are on this site.');
-        }
-
-        return sprintf(osc_mode_text(
-            _n('%d sample listing is on this site.', '%d sample listings are on this site.', $count),
-            _n('%d sample product is on this site.', '%d sample products are on this site.', $count)
-        ), $count);
-    }
-
-    /**
      * How many batches the sample listings of a site type are added in.
      *
      * @param string $type 'classifieds' or 'shop'

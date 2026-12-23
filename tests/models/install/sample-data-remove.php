@@ -105,7 +105,7 @@ foreach ($sample->installed() as $id) {
     $service->delete($id, (string) \Item::getInstance()->findByPrimaryKey($id)['s_secret'], $actor);
 }
 check('no sample listing is installed', $sample->installed() === array());
-check('the Listings line still shows, as fields remain', $sample->present());
+check('sample data is still present, as fields remain', $sample->present());
 $removed = $sample->remove($actor);
 check('the fields and groups are removed', $removed['listings'] === 0 && $removed['fields'] > 0 && $removed['groups'] === 7);
 check('nothing is present after', !$sample->present() && $count("SELECT COUNT(*) FROM {$p}t_meta_fields") === 0);

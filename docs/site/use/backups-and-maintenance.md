@@ -178,6 +178,9 @@ The same screen also has a **Listing statistics** section: whether to count
 listing views at all, whether to count crawler visits as views (off by
 default), and how many days of daily view history to keep.
 
+While the installer's example content is on the site, a **Sample data** section offers
+to remove it.
+
 ## The activity log
 
 :::note[Changed in 7.1]

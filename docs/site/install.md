@@ -101,9 +101,9 @@ Tick **Add example content** to start with example listings (or products) and cu
 fields. Example photos are downloaded when the site is online; with no internet the
 listings install without photos.
 
-While example content is on the site, the top of **Listings** shows a line with a
-**Remove sample data** button. It removes the example listings, their photos, fields
-and groups; categories stay. The line goes once they are removed.
+While example content is on the site, **Tools → Cleanup** has a **Remove sample data**
+button. It removes the example listings, their photos, fields and groups; categories
+stay. The button goes once they are removed.
 
 Either way the site starts with a ready category tree. Classifieds gets Vehicles,
 Property, Jobs, Electronics, Home & Garden, Fashion, Baby & Kids, Sports & Hobbies,
