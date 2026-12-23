@@ -768,13 +768,13 @@ $qPost = harness_query_count(static function () use ($call, $listing, $sueToken,
 $qPatch = harness_query_count(static fn () => $call('PATCH', 'listings/' . $qMade, array('price' => '999'), $sueToken));
 echo "  POST /listings: $qPost queries, PATCH: $qPatch\n";
 pin('POST /listings, no photos: 32 queries (the variants read is one; each custom field also costs two savepoint pairs (its write and its filter rows) and a delete and insert of its filter row; one checks the sign-in is live, one checks the places and one reads them, one sets the search point; ban rules and the category custom fields come from the cache; a category with no end date rule gives the listing its never-ends date, two more)', 32, $qPost);
-pin('PATCH /listings/{id}, no photos: 21 queries (the listing is locked with its stats and variants first, the variants read is one, and a price change reads the variants with no price of their own; an unchanged location and custom field are not rewritten; edited_item reuses the locked row and the texts; the custom fields come from the cache)', 21, $qPatch);
+pin('PATCH /listings/{id}, no photos: 22 queries (the check that it is not blocked; the listing is locked with its stats and variants first, the variants read is one, and a price change reads the variants with no price of their own; an unchanged location and custom field are not rewritten; edited_item reuses the locked row and the texts; the custom fields come from the cache)', 22, $qPatch);
 $qGet     = harness_query_count(static fn () => $call('GET', 'listings/' . $qMade, null, $sueToken));
 $qEtag    = (string) $call('GET', 'listings/' . $qMade, null, $sueToken)->header('ETag');
 $qMatched = harness_query_count(static fn () => $call('PATCH', 'listings/' . $qMade, array('price' => '998'), $sueToken, array('If-Match' => $qEtag)));
 echo "  GET /listings/{id} as its owner: $qGet queries, PATCH with If-Match: $qMatched\n";
 pin('GET /listings/{id} as its owner: 7 queries (sign-in, row version for the ETag, t_item, texts, stats and location, photos, variants; the seller is the signed-in user)', 7, $qGet);
-pin('PATCH with If-Match: 30 queries, the 21 plus the owner check, 5 locked row hashes (photos too), the new version and the outer transaction', 30, $qMatched);
+pin('PATCH with If-Match: 31 queries, the 22 plus the owner check, 5 locked row hashes (photos too), the new version and the outer transaction', 31, $qMatched);
 $sellerOf = static function (?\mindstellar\api\auth\MemoisedRows $known) use ($qMade): mixed {
     $reader = new \mindstellar\api\read\ListingReader(\mindstellar\api\read\CategoryCatalog::fromSite(), $GLOBALS['lw_services']->listingSerializer(), $known);
 
@@ -812,6 +812,23 @@ $before = $writes();
 $r = $call('PATCH', 'listings/' . $qMade, array('address' => '9 New Road', 'custom_fields' => array((string) $colour => 'blue')), $sueToken);
 pin('a changed address and custom field are written', array(2, 1, '9 New Road'), array_merge($delta($before), array($r->body()['data']['location']['address'] ?? null)));
 pin('and stored', 'blue', $admin->query("SELECT s_value FROM {$p}t_item_meta WHERE fk_i_item_id = $qMade AND fk_i_field_id = $colour")->fetch_assoc()['s_value'] ?? null);
+
+harness_section('a blocked listing');
+$blocked = (int) ($call('POST', 'listings', $listing(array('title' => 'Blocked car')), $sueToken)->body()['data']['id'] ?? 0);
+$photoOf = (int) ($call('POST', 'listings/' . $blocked . '/photos', null, $sueToken, array(), $photoFile($jpeg))->body()['data']['id'] ?? 0);
+\mindstellar\moderation\ListingModeration::make()->apply('disable', $blocked, 1, '');
+$fired = array();
+pin('its owner cannot edit it, or add or remove a photo', array_fill(0, 3, '403 listing_blocked'), array(
+    $code($call('PATCH', 'listings/' . $blocked, array('title' => 'Another name'), $sueToken)),
+    $code($call('POST', 'listings/' . $blocked . '/photos', null, $sueToken, array(), $photoFile($jpeg))),
+    $code($call('DELETE', 'listings/' . $blocked . '/photos/' . $photoOf, null, $sueToken)),
+));
+pin('nothing was saved', array(array(), 'Blocked car', '1'), array(
+    $fired,
+    $admin->query("SELECT s_title FROM {$p}t_item_description WHERE fk_i_item_id = $blocked")->fetch_row()[0],
+    $admin->query("SELECT COUNT(*) FROM {$p}t_resource WHERE s_owner_type = 'item' AND i_owner_id = $blocked")->fetch_row()[0],
+));
+pin('the owner deletes it: 204', 204, $call('DELETE', 'listings/' . $blocked, null, $sueToken)->status());
 
 harness_section('deleting a listing');
 pin('another seller cannot delete it', '403 not_owner', $code($call('DELETE', 'listings/' . $made, null, $tomToken)));

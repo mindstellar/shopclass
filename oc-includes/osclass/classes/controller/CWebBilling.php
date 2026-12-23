@@ -29,6 +29,7 @@ use mindstellar\billing\Wallet;
 use mindstellar\exception\ConflictException;
 use mindstellar\exception\ForbiddenException;
 use mindstellar\exception\InvalidException;
+use mindstellar\listing\ListingPolicy;
 
 /**
  * The buyer-facing side of billing: wallet, checkout, orders, and featuring a listing.
@@ -377,6 +378,11 @@ class CWebBilling extends WebSecBaseModel
         $item = Item::getInstance()->findByPrimaryKey($itemId);
         if (empty($item) || (int) $item['fk_i_user_id'] !== $userId) {
             osc_add_flash_error_message(_m('That listing does not belong to you'));
+            $this->redirectTo(osc_user_list_items_url());
+        }
+
+        if (ListingPolicy::mayEdit($itemId, Actor::visitor(), $item) === ListingPolicy::BLOCKED) {
+            osc_add_flash_warning_message(_m('This listing is blocked. You cannot promote it.'));
             $this->redirectTo(osc_user_list_items_url());
         }
 

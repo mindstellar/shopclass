@@ -44,6 +44,7 @@ mindstellar\api\Problem code invalid_header = 400
 mindstellar\api\Problem code invalid_json = 400
 mindstellar\api\Problem code invalid_request = 400
 mindstellar\api\Problem code invalid_scope = 400
+mindstellar\api\Problem code listing_blocked = 403
 mindstellar\api\Problem code listing_limit = 422
 mindstellar\api\Problem code login_blocked = 429
 mindstellar\api\Problem code maintenance = 503

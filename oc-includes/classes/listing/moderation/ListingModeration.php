@@ -124,12 +124,13 @@ final class ListingModeration
      */
     public function applyFlags(int $id, array $flags, int $adminId, string $note): array
     {
-        $row = ListingStore::find($id, ['pk_i_id', 'b_active', 'b_enabled', 'b_spam', 'b_premium', 'dt_first_pub_date'], true);
+        $row = ListingStore::find($id, ['pk_i_id', 'fk_i_category_id', 'b_active', 'b_enabled', 'b_spam', 'b_premium', 'dt_first_pub_date'], true);
         if ($row === null) {
             throw new NotFoundException(_m('No such listing.'));
         }
-        // An account block is temporary and a waiting listing is only held. An explicit block must outlast both.
-        if (!empty($flags['blocked']) && !(int) $row['b_enabled'] && (ListingStore::blockedByAccount($id) || ListingApproval::why($id) !== null)) {
+        // Off for its account, its category or an approval is not blocked: an explicit block must outlast them.
+        if (!empty($flags['blocked']) && !(int) $row['b_enabled'] && (ListingStore::blockedByAccount($id)
+            || ListingApproval::why($id) !== null || ListingStore::hiddenByCategory($id, (int) $row['fk_i_category_id']))) {
             $row['b_enabled'] = 1;
         }
 
@@ -197,9 +198,13 @@ final class ListingModeration
         if ($action === 'disable') {
             // A listing that waits for approval is hidden already; blocking it is the admin's no.
             $waited = ListingApproval::drop($id);
+            $marked = ListingStore::keepOffWithCategory($id);
             if ($is('b_enabled', 0)) {
-                return ListingStore::forgetAccountBlock($id) || $waited ?: null;
+                return ListingStore::forgetAccountBlock($id) || $waited || $marked ?: null;
             }
+        }
+        if ($action === 'enable') {
+            ListingStore::forgetKeptOff($id);
         }
 
         return match ($action) {

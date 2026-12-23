@@ -386,20 +386,21 @@ final class PhotoService
      *
      * @return int[] the photos stored; none when the listing has as many as it may hold, or Photos is set to Off
      *
-     * @throws \mindstellar\exception\ForbiddenException when ListingPolicy::mayChange() refuses the actor
+     * @throws \mindstellar\exception\ForbiddenException when ListingPolicy::mayEdit() refuses the actor
      */
     public function add(int $itemId, array $files, Actor $actor): array
     {
         if (!ListingForm::asked('photos')) {
             return array();
         }
-        ListingPolicy::checkChange($itemId, $actor);
+        ListingPolicy::checkEdit($itemId, $actor);
 
         return self::cleanUpOnFailure($this, function () use ($itemId, $files, $actor): array {
             $this->prepare($files, self::room($itemId, ListingStore::ownerId($itemId)));
 
             return DeferredMail::transaction(function () use ($itemId, $files, $actor): array {
-                ListingStore::lockForWrite($itemId);
+                // Asked again on the locked row: an admin may have blocked it since the check.
+                ListingPolicy::checkEdit($itemId, $actor, ListingStore::lockForWrite($itemId));
                 $this->store($files, $itemId);
                 if ($this->storedIds === array()) {
                     return array();
@@ -421,7 +422,7 @@ final class PhotoService
      *
      * @return bool false when there is no such photo, or its row could not be deleted
      *
-     * @throws \mindstellar\exception\ForbiddenException when ListingPolicy::mayChange() refuses the actor
+     * @throws \mindstellar\exception\ForbiddenException when ListingPolicy::mayEdit() refuses the actor
      */
     public function delete(int $photoId, ?int $itemId, Actor $actor, ?string $code = null): bool
     {
@@ -432,7 +433,7 @@ final class PhotoService
         ) {
             return false;
         }
-        ListingPolicy::checkChange((int) $resource['fk_i_item_id'], $actor);
+        ListingPolicy::checkEdit((int) $resource['fk_i_item_id'], $actor);
 
         // One transaction, so the files go only when the row is gone too.
         try {

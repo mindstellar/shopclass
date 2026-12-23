@@ -15,6 +15,7 @@ namespace mindstellar\listing;
 use mindstellar\auth\Actor;
 use mindstellar\container\Container;
 use mindstellar\exception\ForbiddenException;
+use mindstellar\moderation\ListingApproval;
 use mindstellar\security\ActionThrottle;
 use mindstellar\user\role\RolePolicy;
 use mindstellar\user\role\UserRoles;
@@ -32,6 +33,9 @@ final class ListingPolicy
 
     /** mayPost(): the site is a shop and only admins post. */
     public const SHOP_MODE = 'shop_mode';
+
+    /** An admin blocked the listing, so its seller cannot edit it. */
+    public const BLOCKED = 'blocked';
 
     /** mayPost(): a ban rule matches the contact e-mail. */
     public const BANNED_EMAIL = 'banned_email';
@@ -212,11 +216,66 @@ final class ListingPolicy
     }
 
     /**
-     * The message for an edit or delete mayChange() refuses.
+     * mayChange() for an edit of the listing or its photos: a seller cannot edit a blocked listing, only delete
+     * it. In shop mode the plugin that owns the role decides that for its products.
+     *
+     * @param array<string,mixed>|null $item the t_item row when the caller has it
+     *
+     * @return string ALLOWED, SHOP_MODE or BLOCKED
      */
-    public static function changeRefusal(): string
+    public static function mayEdit(int $itemId, Actor $actor, ?array $item = null): string
     {
-        return _m('Only the shop owner can change or delete products');
+        $refusal = self::mayChange($itemId, $actor);
+        if ($refusal !== self::ALLOWED || $actor->isAdmin() || osc_is_shop_mode()) {
+            return $refusal;
+        }
+        $item ??= ListingStore::find($itemId, ['pk_i_id', 'fk_i_category_id', 'b_enabled', 'b_active', 'b_spam', 'dt_first_pub_date']);
+
+        return $item !== null && self::isBlocked($item) ? self::BLOCKED : self::ALLOWED;
+    }
+
+    /**
+     * Refuse an edit of the listing, or of its photos, that mayEdit() refuses.
+     *
+     * @param array<string,mixed>|null $item the t_item row when the caller has it
+     *
+     * @throws ForbiddenException
+     */
+    public static function checkEdit(int $itemId, Actor $actor, ?array $item = null): void
+    {
+        $refusal = self::mayEdit($itemId, $actor, $item);
+        if ($refusal !== self::ALLOWED) {
+            throw new ForbiddenException(
+                self::changeRefusal($refusal),
+                $refusal === self::BLOCKED ? ForbiddenException::LISTING_BLOCKED : ForbiddenException::DISABLED
+            );
+        }
+    }
+
+    /**
+     * Whether an admin blocked the listing: it is off, and not for payment, spam, an approval it waits for, a block
+     * of its owner's account or a switched-off category.
+     *
+     * @param array<string,mixed> $item a t_item row; the status columns and the category are enough
+     */
+    public static function isBlocked(array $item): bool
+    {
+        $id = (int) $item['pk_i_id'];
+
+        return ListingStatus::of($item) === ListingStatus::DISABLED
+            && ListingApproval::why($id) === null
+            && !ListingStore::blockedByAccount($id)
+            && !ListingStore::hiddenByCategory($id, (int) $item['fk_i_category_id']);
+    }
+
+    /**
+     * The message for an edit or delete mayChange() or mayEdit() refuses.
+     */
+    public static function changeRefusal(string $refusal = self::SHOP_MODE): string
+    {
+        return $refusal === self::BLOCKED
+            ? _m('This listing is blocked. You cannot edit it.')
+            : _m('Only the shop owner can change or delete products');
     }
 
     /**

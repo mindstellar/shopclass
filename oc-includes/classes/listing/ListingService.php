@@ -143,12 +143,12 @@ final class ListingService
      *                                         carries it; an admin saving plain data has none
      * @param callable|null       $then        more writes for the edit's transaction, given the saved edit
      *
-     * @throws ForbiddenException when ListingPolicy::mayChange() refuses the actor
+     * @throws ForbiddenException when ListingPolicy::mayEdit() refuses the actor
      * @throws InvalidException   with the form's errors, each with its member, code and message
      */
     public function update(array $data, Actor $actor, bool $import = false, bool $matchSecret = true, ?callable $then = null): SavedListing
     {
-        ListingPolicy::checkChange((int) ($data['idItem'] ?? 0), $actor);
+        ListingPolicy::checkEdit((int) ($data['idItem'] ?? 0), $actor);
         $data = self::withoutPhotosOff($data);
         // An edit whose secret does not match resizes no photo.
         $files = empty($data['photos']['error']) ? null : $data['photos'];
@@ -1308,6 +1308,10 @@ final class ListingService
         // Locking the listing row first keeps the lock order of an If-Match edit, so the two cannot deadlock.
         $old_item = ListingStore::lockForWrite((int) $aItem['idItem']);
         $old_item = $old_item === null ? array() : Db::stringifyRow($old_item);
+        if ($old_item !== array()) {
+            // Asked again on the locked row: an admin may have blocked it since the check.
+            ListingPolicy::checkEdit((int) $aItem['idItem'], $actor, $old_item);
+        }
         // A listing waiting for payment keeps its hold and its deadline through an edit.
         $unpaid = $old_item !== array() && ListingStatus::isHeld($old_item);
 

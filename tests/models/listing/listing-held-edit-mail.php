@@ -149,24 +149,15 @@ foreach (['a text edit' => $text, 'a new photo' => $photo] as $what => $change) 
     TestMailer::$sent = [];
     $change();
     pin("$what on a waiting new listing: it keeps its reason, with a mail", ['0', 'post', 1], $state());
-    ListingModeration::make()->apply('disable', $id, $bossId, '');
-    TestMailer::$sent = [];
-    $change();
-    pin("$what on a blocked listing: it stays blocked, no mail", ['0', null, 0], $state());
 }
 
 harness_section('a photo added while the category is off');
 $switch = static fn (bool $on) => CategoryService::make()->setEnabled($cat, $on, (array) $admin->query("SELECT * FROM {$p}t_category WHERE pk_i_id = $cat")->fetch_assoc());
-foreach (['live' => ['0', 'edit', 1], 'blocked' => ['0', null, 0]] as $was => $expected) {
-    ListingModeration::make()->apply('enable', $id, $bossId, '');
-    if ($was === 'blocked') {
-        ListingModeration::make()->apply('disable', $id, $bossId, '');
-    }
-    $switch(false);
-    TestMailer::$sent = [];
-    $photo();
-    $switch(true);
-    pin("the category comes back: the $was listing stays off", $expected, $state());
-}
+ListingModeration::make()->apply('enable', $id, $bossId, '');
+$switch(false);
+TestMailer::$sent = [];
+$photo();
+$switch(true);
+pin('the category comes back: the listing waits, with a mail', ['0', 'edit', 1], $state());
 
 exit(harness_result());

@@ -76,6 +76,10 @@ None.
 
 ## Changes
 
+### v1: blocked listings
+
+- `PATCH /listings/{id}`, `POST /listings/{id}/photos` and `DELETE /listings/{id}/photos/{photo}` answer `403 listing_blocked` for a listing an admin blocked. Before, its owner could edit it.
+
 ### v1: photo sizes
 
 - Every photo has `sizes`: each file with its `name`, `url`, `width` and `height`, smallest first. Build `srcset` from it. The original is listed only when the site keeps originals and sets no watermark. The list is empty until the photo's size is recorded; older photos get it when they are regenerated.

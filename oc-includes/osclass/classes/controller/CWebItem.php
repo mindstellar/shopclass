@@ -295,6 +295,7 @@ class CWebItem extends BaseModel
         $secret = Params::getParamString('secret');
         $id     = Params::getParamInt('id');
         $item   = $this->editable($id, $secret);
+        $this->turnAwayBlocked($item, $secret);
         if ($item !== null) {
             $form     = count(Session::getInstance()->_getForm());
             $keepForm = count(Session::getInstance()->_getKeepForm());
@@ -347,6 +348,7 @@ class CWebItem extends BaseModel
         $secret = Params::getParamString('secret');
         $id     = Params::getParamInt('id');
         $item   = $this->editable($id, $secret);
+        $this->turnAwayBlocked($item, $secret);
 
         if ($item !== null) {
             $this->_exportVariableToView('item', $item);
@@ -532,9 +534,9 @@ class CWebItem extends BaseModel
             osc_add_flash_error_message(_m("The listing doesn't belong to you"));
             $this->redirectTo(osc_item_edit_url($secret, $item));
         }
-        if (ListingPolicy::mayChange((int) $item, $actor) !== ListingPolicy::ALLOWED) {
-            osc_add_flash_warning_message(ListingPolicy::changeRefusal());
-            $this->redirectTo(osc_item_edit_url($secret, $item));
+        $refusal = ListingPolicy::mayEdit((int) $item, $actor, $aItem);
+        if ($refusal !== ListingPolicy::ALLOWED) {
+            $this->turnAway($refusal);
         }
 
         $result = ItemResource::getInstance()->existResource((int) $id, $code);
@@ -1145,9 +1147,26 @@ class CWebItem extends BaseModel
     private function turnAwayInShop(): void
     {
         if (ListingPolicy::mayChange(Params::getParamInt('id'), Actor::visitor()) !== ListingPolicy::ALLOWED) {
-            osc_add_flash_warning_message(ListingPolicy::changeRefusal());
-            $this->redirectTo($this->user !== null ? osc_user_list_items_url() : osc_home_url());
+            $this->turnAway(ListingPolicy::SHOP_MODE);
         }
+    }
+
+    /**
+     * Turn away an edit of a blocked listing.
+     *
+     * @param array<string,mixed>|null $item what editable() answered
+     */
+    private function turnAwayBlocked(?array $item, string $secret): void
+    {
+        if ($item !== null && ListingPolicy::mayEdit((int) $item['pk_i_id'], Actor::visitor($secret), $item) === ListingPolicy::BLOCKED) {
+            $this->turnAway(ListingPolicy::BLOCKED);
+        }
+    }
+
+    private function turnAway(string $refusal): void
+    {
+        osc_add_flash_warning_message(ListingPolicy::changeRefusal($refusal));
+        $this->redirectTo($this->user !== null ? osc_user_list_items_url() : osc_home_url());
     }
 
     /**

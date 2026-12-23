@@ -365,15 +365,24 @@ final class ListingStore extends Model
             && (new KeyValue())->get(self::KEPT_OFF, (string) $itemId) === null;
     }
 
-    /** Leave this listing off when its switched-off category comes back; nothing when the category is on. */
-    public static function keepOffWithCategory(int $itemId): void
+    /**
+     * Leave this listing off when its switched-off category comes back; nothing when the category is on.
+     *
+     * @return bool whether the listing is marked now and was not before
+     */
+    public static function keepOffWithCategory(int $itemId): bool
     {
-        Db::execute(
+        return Db::execute(
             'INSERT IGNORE INTO ' . DB_TABLE_PREFIX . KeyValue::TABLE . ' (s_group, s_key, s_value, dt_created)'
             . ' SELECT ?, CAST(i.pk_i_id AS CHAR), NULL, ? FROM ' . self::tableName() . ' i'
             . ' JOIN ' . DB_TABLE_PREFIX . 't_category c ON c.pk_i_id = i.fk_i_category_id WHERE c.b_enabled = 0 AND i.pk_i_id = ?',
             array(self::KEPT_OFF, gmdate('Y-m-d H:i:s'), $itemId)
-        );
+        ) > 0;
+    }
+
+    public static function forgetKeptOff(int $itemId): void
+    {
+        (new KeyValue())->delete(self::KEPT_OFF, (string) $itemId);
     }
 
     /**

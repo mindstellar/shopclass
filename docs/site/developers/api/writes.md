@@ -237,6 +237,8 @@ curl -X DELETE $API/listings/412 -H "Authorization: Bearer $TOKEN"
 
 `204`, no body. The listing and its photos are removed as the web delete does it.
 
+A listing an admin blocked answers `403 listing_blocked` to its owner's `PATCH` and to a photo add or remove. The owner can still delete it.
+
 In shop mode a user's `PATCH /listings/{id}`, `DELETE /listings/{id}` and photo add or remove on a product answer `403 feature_disabled`: only an admin changes products there.
 
 ## Publish a listing

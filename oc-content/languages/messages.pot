@@ -729,6 +729,7 @@ msgstr ""
 msgid "Awaiting payment"
 msgstr ""
 
+#: oc-includes/osclass/gui/account/parts/item-row.php
 #: oc-includes/osclass/gui/account/parts/messenger-chat.php
 #: oc-includes/osclass/gui/account/parts/messenger-list.php
 msgid "Awaiting review"
@@ -5010,6 +5011,14 @@ msgstr ""
 
 #: oc-includes/osclass/classes/controller/CWebBilling.php
 msgid "This listing is already published"
+msgstr ""
+
+#: oc-includes/classes/listing/ListingPolicy.php
+msgid "This listing is blocked. You cannot edit it."
+msgstr ""
+
+#: oc-includes/osclass/classes/controller/CWebBilling.php
+msgid "This listing is blocked. You cannot promote it."
 msgstr ""
 
 #: oc-includes/osclass/gui/billing/publish-content.php

@@ -386,9 +386,6 @@ pin('a held post edited by its owner keeps the post reason', ListingApproval::PO
 $moderation->apply('enable', $jeep, 1, '');
 pin('and approving it with only edit moderation on mails nobody', [], $approvedTo());
 
-$truck = seed_item($admin, $cat, $seller, 'Old truck', 19.5, 1, 0);
-$ownerEdit($truck, 'Old truck, runs');
-pin('an owner\'s edit of a listing an admin blocked gets no marker', null, ListingApproval::why($truck));
 osc_set_preference('notify_item_approved', '0', 'osclass', 'BOOLEAN');
 osc_reset_preferences();
 

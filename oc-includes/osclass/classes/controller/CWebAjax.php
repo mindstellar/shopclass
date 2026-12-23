@@ -222,8 +222,9 @@ class CWebAjax extends BaseModel
 
             return;
         }
-        if (ListingPolicy::mayChange((int) $item, $actor) !== ListingPolicy::ALLOWED) {
-            AjaxResponse::json(array('success' => false, 'msg' => ListingPolicy::changeRefusal()));
+        $refusal = ListingPolicy::mayEdit((int) $item, $actor, $aItem);
+        if ($refusal !== ListingPolicy::ALLOWED) {
+            AjaxResponse::json(array('success' => false, 'msg' => ListingPolicy::changeRefusal($refusal)));
 
             return;
         }

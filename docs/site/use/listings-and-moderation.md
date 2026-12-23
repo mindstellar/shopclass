@@ -78,6 +78,8 @@ Orders to ship is always current. The other numbers can lag a change by up to a 
 
 A listing with an owner has a **Sign in as user** link in its row, for admins who can open **Users**.
 
+A blocked listing is off until you unblock it. Its seller cannot edit it, change its photos or spend credits on it, only delete it.
+
 You can enable, disable, mark as spam or delete selected listings in bulk.
 If a plugin blocks **Enable**, you see its reason. The success count includes
 only the listings that changed.
