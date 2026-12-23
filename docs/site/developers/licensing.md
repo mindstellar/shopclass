@@ -33,7 +33,7 @@ Libraries, fonts, images and icons you include keep their own licences. Check th
 
 ## The ShopClass market
 
-The market lists add-ons published as GitHub releases. Paid or closed-source add-ons can be sold anywhere you like.
+The market lists add-ons published as GitHub releases, under any licence, with a `LICENSE` file. Paid or closed-source add-ons can be sold anywhere you like.
 
 ## Questions
 

@@ -452,8 +452,9 @@ safe; renaming and deleting are not.
 
 ## 11. Licensing
 
-Shopclass is GPL-3.0-or-later. A package may use any licence its author chooses, as the
-Plugin and Theme Exception (`LICENSE-EXCEPTION`) allows. Code copied from Shopclass or from a
+Shopclass is GPL-3.0-or-later. A package that works with it only through its public
+interface may use any licence its author chooses, as the Plugin and Theme Exception
+(`LICENSE-EXCEPTION`) allows. Code copied from Shopclass or from a
 GPL package keeps its GPL licence. A package distributed through the registry must carry a
 `LICENSE` file and a matching SPDX identifier in `shopclass.json`; use `LicenseRef-<name>`
 for a licence of your own.
