@@ -560,10 +560,9 @@ class Search extends DAO
      */
     public function countMatches(bool $cached = false, int $cap = 0): int
     {
-        $dao   = $this->pluginDao();
         $cap   = min($cap, self::COUNT_CAP_MAX);
         $limit = $cap > 0 ? $cap + 1 : 0;
-        $total = fn (): int => SearchExecutor::total(SearchCompiler::count(SearchCompiler::results($this->parts, $dao, true), $limit));
+        $total = fn (): int => SearchExecutor::total(SearchCompiler::count($this->matchesStatement(), $limit));
         if (!$cached) {
             $found = $total();
         } else {
@@ -573,6 +572,17 @@ class Search extends DAO
         $this->total_capped = $cap > 0 && $found > $cap;
 
         return $this->total_results = $this->total_capped ? $cap : $found;
+    }
+
+    /**
+     * The match list a count wraps, one row per match with `pk_i_id`, as SQL and its values.
+     *
+     * @internal
+     * @return array{0:string,1:array<int,mixed>}
+     */
+    public function matchesStatement(): array
+    {
+        return SearchCompiler::results($this->parts, $this->pluginDao(), true);
     }
 
     /**

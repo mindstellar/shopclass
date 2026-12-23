@@ -163,7 +163,7 @@ pin('edit without a price is refused', array('/price' => 'Add a price.'), $edit(
 pin('a price of 0 counts', 'saved', $add(array('price' => '0')));
 $zero = (int) $admin->query("SELECT MAX(pk_i_id) FROM {$p}t_item")->fetch_row()[0];
 pin('and is stored as 0, which shows as Free', '0', $admin->query("SELECT i_price FROM {$p}t_item WHERE pk_i_id = $zero")->fetch_row()[0]);
-pin('text that is no number is no price', array('/price' => 'Add a price.'), $add(array('price' => 'ask me')));
+pin('text that is no number is refused as that, not as missing', array('/price' => 'Price must be a number.'), $add(array('price' => 'ask me')));
 $free = seed_category($admin, 'Giveaways', null, $en);
 $admin->query("UPDATE {$p}t_category SET b_price_enabled = 0 WHERE pk_i_id = $free");
 scratchdb_forget_cache();
@@ -171,8 +171,26 @@ scratchdb_forget_cache();
 pin('a category that takes no price asks for none', 'saved', $add(array('price' => '', 'catId' => (string) $free)));
 $setPref(array('item_price_required' => '0'));
 pin('optional saves without a price', 'saved', $add(array('price' => '')));
+$notNumber = array('/price' => 'Price must be a number.');
+pin('optional still refuses text that is no number', array_fill(0, 3, $notNumber), array_map(static fn (string $text) => $add(array('price' => $text)), array('ask me', '5 EUR', '1.2.3')));
+pin('...but not in a category that takes no price', 'saved', $add(array('price' => 'ask me', 'catId' => (string) $free)));
+$stored = static fn () => $admin->query("SELECT i_price FROM {$p}t_item ORDER BY pk_i_id DESC LIMIT 1")->fetch_row()[0];
+$typed  = static fn (string $text) => array($add(array('price' => $text)), $stored());
+$marks  = static function (string $thousands, string $decimal) use ($admin, $p): void {
+    $admin->query("UPDATE {$p}t_locale SET s_thousands_sep = '$thousands', s_dec_point = '$decimal'");
+    scratchdb_forget_cache();
+    View::getInstance()->_erase('locales');
+};
+foreach (array(array(',', '.', ' 1234.5 '), array(',', '.', '1,234.50'), array('.', ',', '1.234,50'), array(' ', ',', '1 234,50')) as [$thousands, $decimal, $text]) {
+    $marks($thousands, $decimal);
+    pin('a price typed as "' . $text . '" is read', array('saved', '1234500000'), $typed($text));
+}
+$marks(',', '.');
+pin('and so is 1e3', array('saved', '1000000000'), $typed('1e3'));
+pin('an edit with a bad price is refused', $notNumber, $edit(array('price' => 'ask me')));
 $setPref(array('enableField#f_price@items' => '0', 'item_price_required' => '1'));
 pin('prices off require none, whatever the flag', array(false, 'saved'), array(osc_item_price_required(), $add(array('price' => ''))));
+pin('and do not check one that is sent', 'saved', $add(array('price' => 'ask me')));
 $setPref(array('enableField#f_price@items' => '1'));
 $dropPref('item_price_required');
 pin('a site with no flag reads optional', false, osc_item_price_required());

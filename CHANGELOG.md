@@ -48,6 +48,11 @@ Shopclass 7.3 is in development.
 - `?lang=` (a language's URL prefix or its code) now sets the language on every public page, and a form post keeps the language of the page it was sent from.
 
 ### Fixed
+- A price that is not a number, such as "ask me", is refused with a message instead of being saved as no price.
+- The numbers on the listing tabs follow the search and the filters.
+- Every result of the admin search opens at its field or section.
+- A widget order that cannot be saved goes back to the last saved order.
+- The image picker says when its list cannot be loaded, with a Try again button.
 - Deleting a user or a category now sends `listing.deleted` and fires `after_delete_item` for each of its listings.
 - A premium listing renewed while the hourly clean-up runs keeps its premium.
 - The username check on the sign-up form shows a name as taken while a sign-up from an app holds it.

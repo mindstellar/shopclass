@@ -1687,6 +1687,9 @@ final class ListingService
             $catId                       = (int) $aItem['catId'];
             $aItem['categoryTakesPrice'] = $catId <= 0 || CategoryStore::takesPrice($catId);
         }
+        if ($import || !self::takesPrice($aItem, $actor) || !($aItem['categoryTakesPrice'] ?? true)) {
+            unset($aItem['priceInvalid']);
+        }
 
         return $aItem;
     }

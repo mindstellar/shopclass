@@ -662,7 +662,7 @@ class CAdminItems extends AdminSecBaseModel
             $statusUrls[$tab] = ItemsDataTable::statusUrl($params, $tab);
         }
         $this->_exportVariableToView('statusUrls', $statusUrls);
-        $this->_exportVariableToView('statusCounts', (new ListingQuery())->adminTabCounts());
+        $this->_exportVariableToView('statusCounts', $itemsDataTable->tabCounts());
         $this->_exportVariableToView('aRawRows', $itemsDataTable->rawRows());
 
         $bulk_options = BulkAction::options(

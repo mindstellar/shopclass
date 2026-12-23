@@ -177,7 +177,7 @@ final class ListingValidator
         if (!osc_validate_category($aItem['catId'])) {
             $errors[] = self::entry('/category_id', 'invalid', _m('Category invalid.'));
         }
-        if (!osc_validate_number($aItem['price'])) {
+        if (!osc_validate_number($aItem['price']) || !empty($aItem['priceInvalid'])) {
             $errors[] = self::entry('/price', 'invalid', _m('Price must be a number.'));
         }
         if ($aItem['price'] !== null && !osc_validate_max(number_format($aItem['price'], 0, '', ''), 15)) {
@@ -248,7 +248,7 @@ final class ListingValidator
      */
     public static function missingPrice(array $aItem, bool $required, bool $categoryTakesPrice = true): array
     {
-        if (!$required || !$categoryTakesPrice || ($aItem['price'] ?? null) !== null) {
+        if (!$required || !$categoryTakesPrice || ($aItem['price'] ?? null) !== null || !empty($aItem['priceInvalid'])) {
             return array();
         }
 

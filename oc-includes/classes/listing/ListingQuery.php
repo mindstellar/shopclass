@@ -149,17 +149,21 @@ final class ListingQuery
     /**
      * Listings per admin tab, in one query.
      *
+     * @param array{0:string,1:array<int,mixed>}|null $matches count only these, from
+     *                                                         Search::matchesStatement(); null counts every listing
+     *
      * @return array{all:int,live:int,waiting:int,blocked:int,unpaid:int}
      * @throws \mindstellar\database\DbException
      */
-    public function adminTabCounts(): array
+    public function adminTabCounts(?array $matches = null): array
     {
         $now  = $this->clock->now();
         $sums = array_map(
             static fn (string $tab): string => 'SUM(CASE WHEN ' . self::adminTabSql($tab, 'i', $now) . ' THEN 1 ELSE 0 END) AS ' . $tab,
             self::ADMIN_TABS
         );
-        $row = Db::selectOne('SELECT COUNT(*) AS all_rows, ' . implode(', ', $sums) . ' FROM ' . DB_TABLE_PREFIX . 't_item i') ?? [];
+        $row = Db::selectOne('SELECT COUNT(*) AS all_rows, ' . implode(', ', $sums) . ' FROM ' . DB_TABLE_PREFIX . 't_item i'
+            . ($matches === null ? '' : ' JOIN (' . $matches[0] . ') m ON m.pk_i_id = i.pk_i_id'), $matches[1] ?? []) ?? [];
 
         $counts = ['all' => (int) ($row['all_rows'] ?? 0)];
         foreach (self::ADMIN_TABS as $tab) {

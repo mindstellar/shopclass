@@ -107,6 +107,33 @@ $queries = harness_query_count(static function () use (&$counts): void {
 });
 pin('the badge counts match the rows', ['all' => 11] + array_map('count', $tabs), $counts);
 pin('...in one query', 1, $queries);
+
+// A tab's number is what a click on it lists, under each filter.
+$tabbed = static function (array $query) use ($rows): array {
+    $table = new ItemsDataTable();
+    $table->table($query + ['sort' => 'date', 'direction' => 'desc']);
+    $listed = [];
+    foreach (['all' => '', 'live' => 'live', 'waiting' => 'waiting', 'blocked' => 'blocked', 'unpaid' => 'unpaid'] as $tab => $status) {
+        parse_str((string) parse_url(ItemsDataTable::statusUrl($query, $status), PHP_URL_QUERY), $link);
+        $listed[$tab] = count($rows($link));
+    }
+
+    return [$table->tabCounts(), $listed];
+};
+foreach (['no filter' => [], 'a category' => ['catId' => (string) $bikes], 'a keyword' => ['sSearch' => 'Held'], 'a user' => ['userId' => (string) $sue], 'an item id' => ['itemId' => (string) $post], 'premium' => ['b_premium' => '1'], 'a category in a tab' => ['catId' => (string) $cars, 'status' => 'live'], 'the old waiting=1 link' => ['waiting' => '1'], 'no match' => ['sSearch' => 'zzzz']] as $name => $query) {
+    [$badges, $listed] = $tabbed($query);
+    pin("the badges match the links with $name", $listed, $badges);
+}
+pin('the category filter narrows the badges', ['all' => 1, 'live' => 0, 'waiting' => 1, 'blocked' => 0, 'unpaid' => 0], $tabbed(['catId' => (string) $bikes])[0]);
+$narrow = static function (Search $search) use ($live): void {
+    $search->addConditions(DB_TABLE_PREFIX . 't_item.pk_i_id = ' . $live);
+};
+osc_add_hook('manage_item_search_conditions', $narrow);
+pin("a plugin's condition narrows the badges too", 1, $tabbed([])[0]['all']);
+osc_remove_hook('manage_item_search_conditions', $narrow);
+$table = new ItemsDataTable();
+$table->table(['catId' => (string) $cars]);
+pin('the filtered badges take one query', 1, harness_query_count(static fn () => $table->tabCounts()));
 check('the tab links keep the other filters', str_contains(ItemsDataTable::statusUrl(['catId' => (string) $cars], 'live'), 'catId=' . $cars . '&status=live'));
 
 harness_section('why hidden');

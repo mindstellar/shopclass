@@ -34,6 +34,8 @@ class ItemsDataTable extends DataTable
      */
     private $mSearch;
     private $withFilters = false;
+    /** @var array{0:string,1:array<int,mixed>}|null the filtered matches before the status tab narrows them; null for every listing */
+    private ?array $tabMatches = null;
 
     /**
      * The filters a request applies, each with the link that drops it. The status tab is not
@@ -96,7 +98,7 @@ class ItemsDataTable extends DataTable
     public static function statusUrl(array $params, string $status): string
     {
         $keep = self::keptParams($params);
-        unset($keep['status']);
+        unset($keep['status'], $keep['waiting']);
 
         return osc_admin_base_url(true) . '?' . http_build_query($keep + ($status !== '' ? array('status' => $status) : array()));
     }
@@ -144,6 +146,10 @@ class ItemsDataTable extends DataTable
         $this->getDBParams($params);
 
         osc_run_hook('manage_item_search_conditions', $this->mSearch);
+        if ($this->withFilters || Plugins::hasHook('manage_item_search_conditions')) {
+            $this->tabMatches = $this->mSearch->matchesStatement();
+        }
+        $this->addTabCondition($params);
 
         // A search backend may answer first; it gets the same full rows doSearch() gives.
         $answer = SearchRunner::answer($this->mSearch, 'admin', false);
@@ -158,6 +164,36 @@ class ItemsDataTable extends DataTable
         $this->total = $this->mSearch->countAll();
 
         return $this->getData();
+    }
+
+    /**
+     * Listings per status tab under the current search and filters: what each tab's link lists.
+     *
+     * @return array{all:int,live:int,waiting:int,blocked:int,unpaid:int}
+     * @throws \mindstellar\database\DbException
+     */
+    public function tabCounts(): array
+    {
+        return (new ListingQuery())->adminTabCounts($this->tabMatches);
+    }
+
+    /**
+     * Narrows the search to the open status tab; the old waiting=1 link opens the Waiting tab.
+     *
+     * @param array<string,mixed> $params
+     */
+    private function addTabCondition(array $params): void
+    {
+        $table  = Item::getInstance()->getTableName();
+        $status = $params['status'] ?? null;
+        if (is_string($status) && in_array($status, ListingQuery::ADMIN_TABS, true)) {
+            $this->mSearch->addConditions(ListingQuery::adminTabSql($status, $table));
+            $this->withFilters = true;
+        }
+        if (($params['waiting'] ?? null) === '1') {
+            $this->mSearch->addConditions(\mindstellar\moderation\ListingReviewQuery::waitingSql($table));
+            $this->withFilters = true;
+        }
     }
 
     /**
@@ -288,14 +324,6 @@ class ItemsDataTable extends DataTable
             }
             if ($k === 'currency' && is_string($v) && ($code = CurrencyCode::normalize($v)) !== null) {
                 $this->mSearch->addConditions(Item::getInstance()->getTableName() . ".fk_c_currency_code = '" . $code . "'");
-                $this->withFilters = true;
-            }
-            if ($k === 'status' && is_string($v) && in_array($v, ListingQuery::ADMIN_TABS, true)) {
-                $this->mSearch->addConditions(ListingQuery::adminTabSql($v, Item::getInstance()->getTableName()));
-                $this->withFilters = true;
-            }
-            if ($k === 'waiting' && $v === '1') {
-                $this->mSearch->addConditions(\mindstellar\moderation\ListingReviewQuery::waitingSql(Item::getInstance()->getTableName()));
                 $this->withFilters = true;
             }
             if ($k === 'user' && $v != '') {

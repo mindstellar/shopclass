@@ -577,9 +577,9 @@ final class ListingInput
         $currencyCode = (string) ($aItem['currency'] ?? '');
         $decimals     = Money::decimals($currencyCode === '' ? null : $currencyCode);
         if ($aItem['price'] !== null) {
-            // A price that is not a number after the locale's separators are read is no price; one with more
-            // decimals than its currency has is rounded.
-            $aItem['price'] = Money::parse((string) $aItem['price'], $decimals);
+            // One with more decimals than its currency has is rounded. The validator refuses text that is no number.
+            $aItem['price']        = Money::parse((string) $aItem['price'], $decimals);
+            $aItem['priceInvalid'] = $aItem['price'] === null;
         }
 
         if ($aItem['catId'] == '') {
