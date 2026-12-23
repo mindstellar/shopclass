@@ -312,6 +312,7 @@ FeatureRegistry::getInstance()->register('listing.premium', array(
     'description' => '',                             // optional
     'consumes'    => Feature::CONSUMES_DURATION,      // ::CONSUMES_QUANTITY | ::CONSUMES_DURATION | ::CONSUMES_CAPACITY
     'scope'       => Feature::SCOPE_ITEM,             // ::SCOPE_USER (default) | ::SCOPE_ITEM
+    'needs_live'  => true,                            // item scope only: sold only while the listing is live; default false
     'price'       => 0,                               // int, or callable(): int
     'duration'    => 0,                               // int, or callable(): int; quantity features leave this at 0
     'apply'       => function (int $userId, array $ctx): bool { /* … */ },
@@ -330,6 +331,10 @@ the default) or against one of the buyer's items (`SCOPE_ITEM`). It exists so th
 `upgrade` route (§7) can build an allow-list of feature ids it may spend on behalf of an
 item id taken from the request — a feature that never declares `SCOPE_ITEM` is simply
 unreachable through that route, no matter what the request names.
+
+`needs_live` is for item upgrades that promote a listing, such as core's four. `Billing::spend()`
+refuses them unless the listing is live. Without it, an upgrade can also be bought for a waiting,
+expired or unpaid listing. A blocked listing is refused either way.
 
 `consumes = Feature::CONSUMES_CAPACITY` is a third kind, alongside quantity (spent down by
 `consume()`) and duration (expires): a ceiling that is *read*, never spent. Buying "10

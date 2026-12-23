@@ -43,6 +43,8 @@ final class FeatureRegistry extends Registry
      *                                        against an item id taken from the request
      *                                        (see CWebBilling::upgradePost()) -- every
      *                                        other feature stays unreachable that way.
+     *   'needs_live'  => bool               Optional, defaults to false. For SCOPE_ITEM: sold only
+     *                                        while the listing is live. A blocked listing is always refused.
      *   'apply'       => callable(int $userId, array $ctx): bool  Required.
      *
      * @param string $id   Lower-case slug, see isValidId()

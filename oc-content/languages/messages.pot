@@ -5017,7 +5017,7 @@ msgstr ""
 msgid "This listing is blocked. You cannot edit it."
 msgstr ""
 
-#: oc-includes/osclass/classes/controller/CWebBilling.php
+#: oc-includes/classes/listing/ListingPolicy.php
 msgid "This listing is blocked. You cannot promote it."
 msgstr ""
 
@@ -5031,6 +5031,10 @@ msgstr ""
 
 #: oc-includes/classes/listing/ProductAlerts.php
 msgid "This listing is not for sale."
+msgstr ""
+
+#: oc-includes/classes/listing/ListingPolicy.php
+msgid "This listing is not live. You can promote it when it is live."
 msgstr ""
 
 #: oc-includes/osclass/gui/billing/publish-content.php

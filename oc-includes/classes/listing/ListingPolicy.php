@@ -37,6 +37,9 @@ final class ListingPolicy
     /** An admin blocked the listing, so its seller cannot edit it. */
     public const BLOCKED = 'blocked';
 
+    /** maySpendOn(): the upgrade is only for a live listing, and this one is not. */
+    public const NOT_LIVE = 'not_live';
+
     /** mayPost(): a ban rule matches the contact e-mail. */
     public const BANNED_EMAIL = 'banned_email';
 
@@ -266,6 +269,33 @@ final class ListingPolicy
             && ListingApproval::why($id) === null
             && !ListingStore::blockedByAccount($id)
             && !ListingStore::hiddenByCategory($id, (int) $item['fk_i_category_id']);
+    }
+
+    /**
+     * Whether a seller may spend credits on the listing: never on a blocked one, and only on a live one for an
+     * upgrade that needs it. In shop mode the plugin that owns the role decides about a block, as in mayEdit().
+     *
+     * @param array<string,mixed> $item the t_item row
+     *
+     * @return string ALLOWED, BLOCKED or NOT_LIVE
+     */
+    public static function maySpendOn(array $item, bool $needsLive): string
+    {
+        return match (true) {
+            !osc_is_shop_mode() && self::isBlocked($item)   => self::BLOCKED,
+            $needsLive && !ListingStatus::isLive($item)     => self::NOT_LIVE,
+            default                                         => self::ALLOWED,
+        };
+    }
+
+    /**
+     * The message for a maySpendOn() refusal.
+     */
+    public static function spendRefusal(string $refusal): string
+    {
+        return $refusal === self::BLOCKED
+            ? _m('This listing is blocked. You cannot promote it.')
+            : _m('This listing is not live. You can promote it when it is live.');
     }
 
     /**

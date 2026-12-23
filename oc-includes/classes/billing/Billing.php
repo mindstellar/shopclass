@@ -17,6 +17,8 @@ use mindstellar\billing\event\OrderFailed;
 use mindstellar\billing\event\OrderPaid;
 use mindstellar\boot\CoreServices;
 use mindstellar\database\Db;
+use mindstellar\listing\ListingPolicy;
+use mindstellar\listing\ListingStore;
 use RuntimeException;
 use Throwable;
 
@@ -883,6 +885,9 @@ final class Billing
 
         try {
             $applied = Db::transaction(static function () use ($userId, $price, $feature, $ctx, $refType, $refId): bool {
+                if (!self::listingTakesSpend($userId, $feature, $ctx)) {
+                    return false;
+                }
                 if ($price > 0 && !Wallet::debit($userId, $price, Wallet::REASON_SPEND, null, $refType, $refId)) {
                     return false; // insufficient credit -- nothing was written
                 }
@@ -915,6 +920,26 @@ final class Billing
         }
 
         return $applied;
+    }
+
+    /**
+     * Ask ListingPolicy::maySpendOn() about an item feature's listing on its locked row, so a listing blocked a
+     * moment ago takes no credits. The wallet is locked first, the order ListingCheckout::publish() takes.
+     *
+     * @param array<string,mixed> $ctx
+     */
+    private static function listingTakesSpend(int $userId, Feature $feature, array $ctx): bool
+    {
+        $itemId = (int) ($ctx['itemId'] ?? (($ctx['ref_type'] ?? '') === 'item' ? $ctx['ref_id'] ?? 0 : 0));
+        if ($feature->getScope() !== Feature::SCOPE_ITEM || $itemId <= 0) {
+            return true;
+        }
+        Wallet::lock($userId);
+        $row = ListingStore::find($itemId, array('*'), true);
+
+        return $row === null
+            ? !$feature->needsLive()
+            : ListingPolicy::maySpendOn($row, $feature->needsLive()) === ListingPolicy::ALLOWED;
     }
 
     /**

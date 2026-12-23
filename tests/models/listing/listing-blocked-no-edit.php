@@ -28,6 +28,8 @@ require_once __DIR__ . '/../../lib/stops-at-redirect.php';
 require_once ABS_PATH . 'oc-includes/osclass/gui/page-fn.php';
 
 use mindstellar\auth\Actor;
+use mindstellar\billing\Billing;
+use mindstellar\billing\Feature;
 use mindstellar\billing\Wallet;
 use mindstellar\category\CategoryService;
 use mindstellar\exception\ForbiddenException;
@@ -213,6 +215,54 @@ pin('a bump of a blocked listing is refused and costs nothing', [['warning:' . _
 $admin->query("UPDATE {$p}t_item SET dt_pub_date = '2026-01-01 00:00:00' WHERE pk_i_id = $free");
 $buy($free);
 pin('a live one is bumped', 45, Wallet::balance($owner));
+
+$state = static function (string $columns) use ($admin, $cat, $owner, $p): int {
+    $id = seed_item($admin, $cat, $owner, 'Lamp');
+    $admin->query("UPDATE {$p}t_item SET dt_pub_date = '2026-01-01 00:00:00', $columns WHERE pk_i_id = $id");
+
+    return $id;
+};
+$notLive = [
+    'waiting' => $state('b_enabled = 0'),
+    'not validated' => $state('b_active = 0'),
+    'spam' => $state('b_spam = 1'),
+    'expired' => $state("dt_expiration = '2026-01-02 00:00:00'"),
+    'unpaid' => $state('b_enabled = 0, b_active = 0, dt_first_pub_date = NULL'),
+];
+ListingApproval::await($notLive['waiting'], ListingApproval::POST);
+$text = 'warning:' . _m('This listing is not live. You can promote it when it is live.');
+foreach ($notLive as $name => $id) {
+    pin("a bump of one that is not live is refused: $name", [[$text], 45], [$buy($id)['messages'], Wallet::balance($owner)]);
+}
+$offers = static fn (int $id): array => osc_item_upgrade_offers(Item::getInstance()->findByPrimaryKey($id));
+test_sign_in_user(User::getInstance()->findByPrimaryKey($owner));
+$live = $state('b_active = 1');
+pin('the buttons follow the same rule', [true] + array_fill(1, 5, false), array_map(static fn (int $id): bool => $offers($id) !== [], [$live, ...array_values($notLive)]));
+
+$sold = [];
+osc_register_billing_feature('test.files', [
+    'label' => 'Files', 'consumes' => Feature::CONSUMES_QUANTITY, 'scope' => Feature::SCOPE_ITEM, 'price' => 2,
+    'apply' => static function (int $userId, array $ctx) use (&$sold): bool {
+        $sold[] = $ctx['itemId'];
+
+        return true;
+    },
+]);
+$spend = static fn (int $id, string $feature = 'test.files'): bool => Billing::spend($owner, $feature, ['itemId' => $id, 'ref_type' => 'item', 'ref_id' => $id]);
+pin('a plugin upgrade is sold for one that waits, is expired or unpaid', [true, true, true, 39], [
+    $spend($notLive['waiting']), $spend($notLive['expired']), $spend($notLive['unpaid']), Wallet::balance($owner)]);
+pin('but not for a blocked one', [false, 3, 39], [$spend($byRow), count($sold), Wallet::balance($owner)]);
+pin('spend() itself refuses a bump of one that is not live', [false, 39], [$spend($notLive['expired'], 'item.bump'), Wallet::balance($owner)]);
+$racing = $live;
+osc_add_filter('billing_feature_price', static function ($price) use (&$racing, $moderate) {
+    if ($racing !== null) {
+        [$id, $racing] = [$racing, null];
+        $moderate('disable', $id);
+    }
+
+    return $price;
+});
+pin('a listing blocked while the seller pays takes no credits', [['warning:' . _m('This listing is blocked. You cannot promote it.')], 39], [$buy($live)['messages'], Wallet::balance($owner)]);
 
 harness_section('the seller\'s list');
 $row = static function (int $id) use ($owner): string {

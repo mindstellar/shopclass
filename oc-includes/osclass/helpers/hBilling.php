@@ -23,6 +23,7 @@ use mindstellar\billing\PackageStore;
 use mindstellar\billing\PaymentGatewayRegistry;
 use mindstellar\billing\Wallet;
 use mindstellar\listing\ListingService;
+use mindstellar\listing\ListingStatus;
 
 /**
  * Register a feature so credits can be spent on it. Thin wrapper over
@@ -1368,8 +1369,7 @@ function osc_item_upgrade_offers(?array $item = null): array
     $userId = (int) osc_logged_user_id();
     if (!osc_billing_enabled() || !is_array($item) || empty($item['pk_i_id']) || $userId === 0
         || (int) ($item['fk_i_user_id'] ?? 0) !== $userId
-        || empty($item['b_enabled']) || empty($item['b_active'])
-        || (empty($item['b_premium']) && osc_isExpired((string) ($item['dt_expiration'] ?? '')))
+        || !ListingStatus::isLive($item)
     ) {
         return array();
     }
@@ -1547,18 +1547,19 @@ function osc_register_billing_premium(): void
     }
 
     osc_register_billing_feature('listing.premium', array(
-        'label'    => 'Featured listing',
-        'consumes' => Feature::CONSUMES_DURATION,
-        'scope'    => Feature::SCOPE_ITEM,
-        'price'    => static function () {
+        'label'      => 'Featured listing',
+        'consumes'   => Feature::CONSUMES_DURATION,
+        'scope'      => Feature::SCOPE_ITEM,
+        'needs_live' => true,
+        'price'      => static function () {
             return osc_billing_premium_credits();
         },
-        'duration' => static function () {
+        'duration'   => static function () {
             return osc_billing_premium_days();
         },
         // Ownership is the caller's job (the public "feature this listing" action), not
         // this feature's -- it only knows how to apply itself once asked to.
-        'apply'    => static function (int $userId, array $ctx): bool {
+        'apply'      => static function (int $userId, array $ctx): bool {
             $itemId = $ctx['itemId'] ?? null;
             if (empty($itemId)) {
                 return false;
@@ -1592,14 +1593,15 @@ function osc_register_billing_item_upgrades(): void
 {
     if (osc_billing_bump_enabled()) {
         osc_register_billing_feature('item.bump', array(
-            'label'    => 'Bump to top',
-            'consumes' => Feature::CONSUMES_QUANTITY,
-            'scope'    => Feature::SCOPE_ITEM,
-            'price'    => static function () {
+            'label'      => 'Bump to top',
+            'consumes'   => Feature::CONSUMES_QUANTITY,
+            'scope'      => Feature::SCOPE_ITEM,
+            'needs_live' => true,
+            'price'      => static function () {
                 return osc_billing_bump_credits();
             },
             // No ownership check here either, for the same reason as listing.premium.
-            'apply'    => static function (int $userId, array $ctx): bool {
+            'apply'      => static function (int $userId, array $ctx): bool {
                 $itemId = $ctx['itemId'] ?? null;
                 if (empty($itemId)) {
                     return false;
@@ -1626,16 +1628,17 @@ function osc_register_billing_item_upgrades(): void
 
     if (osc_billing_highlight_enabled()) {
         osc_register_billing_feature('item.highlight', array(
-            'label'    => 'Highlighted listing',
-            'consumes' => Feature::CONSUMES_DURATION,
-            'scope'    => Feature::SCOPE_ITEM,
-            'price'    => static function () {
+            'label'      => 'Highlighted listing',
+            'consumes'   => Feature::CONSUMES_DURATION,
+            'scope'      => Feature::SCOPE_ITEM,
+            'needs_live' => true,
+            'price'      => static function () {
                 return osc_billing_highlight_credits();
             },
-            'duration' => static function () {
+            'duration'   => static function () {
                 return osc_billing_highlight_days();
             },
-            'apply'    => static function (int $userId, array $ctx): bool {
+            'apply'      => static function (int $userId, array $ctx): bool {
                 $itemId = $ctx['itemId'] ?? null;
                 if (empty($itemId)) {
                     return false;
@@ -1650,16 +1653,17 @@ function osc_register_billing_item_upgrades(): void
 
     if (osc_billing_urgent_enabled()) {
         osc_register_billing_feature('item.urgent', array(
-            'label'    => 'Urgent listing',
-            'consumes' => Feature::CONSUMES_DURATION,
-            'scope'    => Feature::SCOPE_ITEM,
-            'price'    => static function () {
+            'label'      => 'Urgent listing',
+            'consumes'   => Feature::CONSUMES_DURATION,
+            'scope'      => Feature::SCOPE_ITEM,
+            'needs_live' => true,
+            'price'      => static function () {
                 return osc_billing_urgent_credits();
             },
-            'duration' => static function () {
+            'duration'   => static function () {
                 return osc_billing_urgent_days();
             },
-            'apply'    => static function (int $userId, array $ctx): bool {
+            'apply'      => static function (int $userId, array $ctx): bool {
                 $itemId = $ctx['itemId'] ?? null;
                 if (empty($itemId)) {
                     return false;

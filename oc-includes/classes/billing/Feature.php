@@ -113,6 +113,14 @@ final class Feature
     }
 
     /**
+     * Whether an item feature is only for a live listing. Without it, only a blocked listing is refused.
+     */
+    public function needsLive(): bool
+    {
+        return !empty($this->spec['needs_live']);
+    }
+
+    /**
      * Credit price, after billing_feature_price runs. Never negative.
      *
      * $userId is who the price is for -- an admin granting on someone's behalf or a

@@ -36,6 +36,7 @@ Shopclass 7.3 is in development.
 - Block works on a listing that waits for approval: it moves to Blocked.
 - A seller's list shows "Awaiting review" for a listing that waits for approval, not "Blocked".
 - Sellers can no longer edit a blocked listing, change its photos or spend credits on it. They can still delete it.
+- Sellers can bump, feature, highlight or mark a listing urgent only while it is live. Plugin upgrades ask for the same with `'needs_live' => true`.
 - Moderators no longer see System status or the Users total on the dashboard, because they cannot open those pages.
 - Updates: a site updates to 7.3 from 7.1.0 or newer. An older site is offered the newest 7.1 first.
 - New and updated sites default to Product unless you choose another listing type.

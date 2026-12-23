@@ -30,6 +30,7 @@ use mindstellar\exception\ConflictException;
 use mindstellar\exception\ForbiddenException;
 use mindstellar\exception\InvalidException;
 use mindstellar\listing\ListingPolicy;
+use mindstellar\listing\ListingStore;
 
 /**
  * The buyer-facing side of billing: wallet, checkout, orders, and featuring a listing.
@@ -381,17 +382,18 @@ class CWebBilling extends WebSecBaseModel
             $this->redirectTo(osc_user_list_items_url());
         }
 
-        if (ListingPolicy::mayEdit($itemId, Actor::visitor(), $item) === ListingPolicy::BLOCKED) {
-            osc_add_flash_warning_message(_m('This listing is blocked. You cannot promote it.'));
-            $this->redirectTo(osc_user_list_items_url());
-        }
-
         // A feature id in the allow-list is simply unregistered when its own
         // *_enabled preference is off -- listing.premium included, now that it
         // follows the same split as every other feature here.
         $feature = FeatureRegistry::getInstance()->get($featureId);
         if ($feature === null) {
             osc_add_flash_error_message(_m('This upgrade is not available right now'));
+            $this->redirectTo(osc_user_list_items_url());
+        }
+
+        $refusal = ListingPolicy::maySpendOn($item, $feature->needsLive());
+        if ($refusal !== ListingPolicy::ALLOWED) {
+            osc_add_flash_warning_message(ListingPolicy::spendRefusal($refusal));
             $this->redirectTo(osc_user_list_items_url());
         }
 
@@ -428,7 +430,14 @@ class CWebBilling extends WebSecBaseModel
         } elseif ($featureId === 'item.bump' && osc_billing_bump_paused($userId, true)) {
             osc_add_flash_warning_message(osc_billing_bump_paused_message($userId));
         } else {
-            self::notEnoughCreditsFlash();
+            // The listing may have been blocked or taken offline since the check above.
+            $row     = ListingStore::find($itemId, array('*'));
+            $refusal = $row === null ? ListingPolicy::ALLOWED : ListingPolicy::maySpendOn($row, $feature->needsLive());
+            if ($refusal !== ListingPolicy::ALLOWED) {
+                osc_add_flash_warning_message(ListingPolicy::spendRefusal($refusal));
+            } else {
+                self::notEnoughCreditsFlash();
+            }
         }
 
         $this->redirectTo(osc_user_list_items_url());
