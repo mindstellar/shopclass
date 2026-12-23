@@ -25,7 +25,7 @@ Set them before you have users, not after.
 | **Search count limit** | The most matches a search page or the API counts. Past it the total shows as "1,000+", which keeps big sites fast. 0 counts every match. New sites start at 1000; updated sites start at 0. |
 | **Photos** | **Attach *n* images per listing**, the photo limit (0 means no limit), and **Minimum photos**, used when Photos is Required in Listing basics. It cannot be more than the limit. An edit counts the photos the listing keeps plus new uploads, so removing one counts down. |
 | **Title length** and **Description length** | The most characters a seller may type. The page refuses a length outside the allowed range and shows why. |
-| **Show reCAPTCHA in add/edit listing form** | A captcha on the posting form, once reCAPTCHA is set up. |
+| **Require a CAPTCHA to add or edit a listing** | A captcha on the posting form, once Turnstile or reCAPTCHA is set up. |
 | **Allow attached files in contact publisher form** | Whether the contact form takes a file: a picture, PDF, text or office document, up to the size set in **Settings → General**. |
 | **An user has to wait *n* seconds between each listing added** | Rate limit on posting: the cheapest defence against a bulk poster. 0 means no wait. |
 | **Only allow registered users to contact publisher** | Whether the contact form needs an account. |

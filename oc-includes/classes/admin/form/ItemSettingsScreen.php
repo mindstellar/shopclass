@@ -100,7 +100,11 @@ final class ItemSettingsScreen extends SettingsScreen
             })
                 ->set('row', false);
         $form
-            ->checkbox('enabled_recaptcha_items', osc_mode_text(__('Show reCAPTCHA in add/edit listing form'), __('Show reCAPTCHA in add/edit product form')), __('Needs reCAPTCHA keys first.'))
+            ->checkbox(
+                'enabled_recaptcha_items',
+                osc_mode_text(__('Require a CAPTCHA to add or edit a listing'), __('Require a CAPTCHA to add or edit a product')),
+                sprintf(__('Needs a CAPTCHA provider configured under %s; otherwise no challenge is shown.'), osc_admin_captcha_settings_path())
+            )
                 ->set('row', false);
         self::rowClose($form, 'settings');
 
@@ -130,7 +134,7 @@ final class ItemSettingsScreen extends SettingsScreen
         $form
             ->checkbox('notify_contact_item', __('Send admin a copy of the "contact publisher" email'))
                 ->set('row', false)
-            ->checkbox('notify_contact_friends', osc_mode_text(__('Send admin a copy to "share listing" email'), __('Send admin a copy to "share product" email')))
+            ->checkbox('notify_contact_friends', osc_mode_text(__('Send admin a copy of the "share listing" email'), __('Send admin a copy of the "share product" email')))
                 ->set('row', false);
         self::rowClose($form, 'notify');
         $form

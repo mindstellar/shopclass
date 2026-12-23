@@ -2868,11 +2868,7 @@ msgid "Your profile has been updated successfully"
 msgstr ""
 
 #: oc-includes/osclass/classes/controller/admin/settings/CAdminSettingsSpamnBots.php
-msgid "Your reCAPTCHA key has been cleared"
-msgstr ""
-
-#: oc-includes/osclass/classes/controller/admin/settings/CAdminSettingsSpamnBots.php
-msgid "Your reCAPTCHA key has been updated"
+msgid "Captcha settings have been updated"
 msgstr ""
 
 #: oc-includes/osclass/classes/Csrf.php

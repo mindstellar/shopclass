@@ -900,6 +900,10 @@ msgstr ""
 msgid "Cancelled"
 msgstr ""
 
+#: oc-includes/osclass/classes/controller/admin/settings/CAdminSettingsSpamnBots.php
+msgid "Captcha settings have been updated"
+msgstr ""
+
 #: oc-includes/classes/billing/gateway/CashOnDeliveryGateway.php
 msgid "Cash on delivery"
 msgstr ""
@@ -6083,14 +6087,6 @@ msgstr ""
 
 #: oc-includes/osclass/gui/item-comments-content.php
 msgid "Your rating"
-msgstr ""
-
-#: oc-includes/osclass/classes/controller/admin/settings/CAdminSettingsSpamnBots.php
-msgid "Your reCAPTCHA key has been cleared"
-msgstr ""
-
-#: oc-includes/osclass/classes/controller/admin/settings/CAdminSettingsSpamnBots.php
-msgid "Your reCAPTCHA key has been updated"
 msgstr ""
 
 #: oc-includes/osclass/gui/account/user-dashboard-content.php

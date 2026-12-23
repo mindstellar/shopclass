@@ -70,11 +70,7 @@ class CAdminSettingsSpamnBots extends AdminSecBaseModel
                     break;
                 }
 
-                if ($result['values']['recaptchaPubKey'] === '') {
-                    osc_add_flash_info_message(_m('Your reCAPTCHA key has been cleared'), 'admin');
-                } else {
-                    osc_add_flash_ok_message(_m('Your reCAPTCHA key has been updated'), 'admin');
-                }
+                osc_add_flash_ok_message(_m('Captcha settings have been updated'), 'admin');
                 $this->redirectTo(self::tabUrl('captcha'));
                 break;
             case ('alerts_post'):

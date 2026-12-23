@@ -7969,7 +7969,7 @@ msgid "Send admin a copy of the \"contact publisher\" email"
 msgstr ""
 
 #: oc-admin/themes/modern/items/settings.php
-msgid "Send admin a copy to \"share listing\" email"
+msgid "Send admin a copy of the \"share listing\" email"
 msgstr ""
 
 #: oc-admin/themes/modern/emails/frm.php
@@ -8237,7 +8237,7 @@ msgid "Show password"
 msgstr ""
 
 #: oc-admin/themes/modern/items/settings.php
-msgid "Show reCAPTCHA in add/edit listing form"
+msgid "Require a CAPTCHA to add or edit a listing"
 msgstr ""
 
 #: oc-admin/themes/modern/categories/index.php

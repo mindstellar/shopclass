@@ -11118,6 +11118,7 @@ msgid "Needs PHP %s"
 msgstr ""
 
 #: oc-includes/classes/admin/form/CommentSettingsScreen.php
+#: oc-includes/classes/admin/form/ItemSettingsScreen.php
 #: oc-includes/classes/admin/form/KeywordBlockSettingsScreen.php
 msgid ""
 "Needs a CAPTCHA provider configured under %s; otherwise no challenge is "
@@ -11143,10 +11144,6 @@ msgstr ""
 
 #: oc-includes/osclass/installer/gui/install-site-type.php
 msgid "Needs internet. You can switch to shop mode later in the admin."
-msgstr ""
-
-#: oc-includes/classes/admin/form/ItemSettingsScreen.php
-msgid "Needs reCAPTCHA keys first."
 msgstr ""
 
 #: oc-admin/themes/modern/settings/billing.php
@@ -14747,6 +14744,14 @@ msgstr ""
 msgid "Requests"
 msgstr ""
 
+#: oc-includes/classes/admin/form/ItemSettingsScreen.php
+msgid "Require a CAPTCHA to add or edit a listing"
+msgstr ""
+
+#: oc-includes/classes/admin/form/ItemSettingsScreen.php
+msgid "Require a CAPTCHA to add or edit a product"
+msgstr ""
+
 #: oc-includes/classes/admin/form/CommentSettingsScreen.php
 msgid "Require a CAPTCHA to post a comment"
 msgstr ""
@@ -15872,11 +15877,11 @@ msgid "Send admin a copy of the \"contact publisher\" email"
 msgstr ""
 
 #: oc-includes/classes/admin/form/ItemSettingsScreen.php
-msgid "Send admin a copy to \"share listing\" email"
+msgid "Send admin a copy of the \"share listing\" email"
 msgstr ""
 
 #: oc-includes/classes/admin/form/ItemSettingsScreen.php
-msgid "Send admin a copy to \"share product\" email"
+msgid "Send admin a copy of the \"share product\" email"
 msgstr ""
 
 #: oc-includes/classes/admin/form/MainSettingsScreen.php
@@ -16440,14 +16445,6 @@ msgstr ""
 #: oc-includes/osclass/installer/gui/fields.php
 #: oc-includes/osclass/installer/gui/install.php
 msgid "Show password"
-msgstr ""
-
-#: oc-includes/classes/admin/form/ItemSettingsScreen.php
-msgid "Show reCAPTCHA in add/edit listing form"
-msgstr ""
-
-#: oc-includes/classes/admin/form/ItemSettingsScreen.php
-msgid "Show reCAPTCHA in add/edit product form"
 msgstr ""
 
 #: oc-admin/themes/modern/categories/index.php
