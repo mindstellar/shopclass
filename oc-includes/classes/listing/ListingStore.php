@@ -349,12 +349,25 @@ final class ListingStore extends Model
         if ($ids === array()) {
             return;
         }
-        Db::execute(
+        self::markKeptOff(
+            'c.b_enabled = 1 AND i.b_enabled = 0 AND i.fk_i_category_id IN (' . implode(',', array_fill(0, count($ids), '?')) . ')',
+            $ids
+        );
+    }
+
+    /**
+     * @param string $where on the listing `i` and its category `c`
+     * @param int[]  $args
+     *
+     * @return int how many were not marked before
+     */
+    private static function markKeptOff(string $where, array $args): int
+    {
+        return Db::execute(
             'INSERT IGNORE INTO ' . DB_TABLE_PREFIX . KeyValue::TABLE . ' (s_group, s_key, s_value, dt_created)'
             . ' SELECT ?, CAST(i.pk_i_id AS CHAR), NULL, ? FROM ' . self::tableName() . ' i'
-            . ' JOIN ' . DB_TABLE_PREFIX . 't_category c ON c.pk_i_id = i.fk_i_category_id'
-            . ' WHERE c.b_enabled = 1 AND i.b_enabled = 0 AND i.fk_i_category_id IN (' . implode(',', array_fill(0, count($ids), '?')) . ')',
-            array_merge(array(self::KEPT_OFF, gmdate('Y-m-d H:i:s')), $ids)
+            . ' JOIN ' . DB_TABLE_PREFIX . 't_category c ON c.pk_i_id = i.fk_i_category_id WHERE ' . $where,
+            array_merge(array(self::KEPT_OFF, gmdate('Y-m-d H:i:s')), $args)
         );
     }
 
@@ -372,12 +385,7 @@ final class ListingStore extends Model
      */
     public static function keepOffWithCategory(int $itemId): bool
     {
-        return Db::execute(
-            'INSERT IGNORE INTO ' . DB_TABLE_PREFIX . KeyValue::TABLE . ' (s_group, s_key, s_value, dt_created)'
-            . ' SELECT ?, CAST(i.pk_i_id AS CHAR), NULL, ? FROM ' . self::tableName() . ' i'
-            . ' JOIN ' . DB_TABLE_PREFIX . 't_category c ON c.pk_i_id = i.fk_i_category_id WHERE c.b_enabled = 0 AND i.pk_i_id = ?',
-            array(self::KEPT_OFF, gmdate('Y-m-d H:i:s'), $itemId)
-        ) > 0;
+        return self::markKeptOff('c.b_enabled = 0 AND i.pk_i_id = ?', array($itemId)) > 0;
     }
 
     public static function forgetKeptOff(int $itemId): void

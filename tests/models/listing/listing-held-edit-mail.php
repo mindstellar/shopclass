@@ -159,5 +159,11 @@ TestMailer::$sent = [];
 $photo();
 $switch(true);
 pin('the category comes back: the listing waits, with a mail', ['0', 'edit', 1], $state());
+ListingModeration::make()->apply('enable', $id, $bossId, '');
+ListingApproval::await($id, ListingApproval::VALIDATE);
+$switch(false);
+$photo();
+$switch(true);
+pin('one that also waits for its e-mail link stays off too', ['0', 'validate'], array_slice($state(), 0, 2));
 
 exit(harness_result());

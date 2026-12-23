@@ -128,7 +128,7 @@ final class ListingModeration
         if ($row === null) {
             throw new NotFoundException(_m('No such listing.'));
         }
-        // Off for its account, its category or an approval is not blocked: an explicit block must outlast them.
+        // A listing that is off for its account, its category or an approval is not blocked yet; a Block outlasts those.
         if (!empty($flags['blocked']) && !(int) $row['b_enabled'] && (ListingStore::blockedByAccount($id)
             || ListingApproval::why($id) !== null || ListingStore::hiddenByCategory($id, (int) $row['fk_i_category_id']))) {
             $row['b_enabled'] = 1;

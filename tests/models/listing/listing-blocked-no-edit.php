@@ -180,6 +180,29 @@ $switch(true);
 pin('the category comes back: only the blocked ones stay off', ['1', '0', '0', '1'], [$enabled($free), $enabled($byRow), $enabled($byFlag), $enabled($undone)]);
 pin('and they are still blocked', [ListingPolicy::BLOCKED, ListingPolicy::BLOCKED], [$may($byRow), $may($byFlag)]);
 
+harness_section('a listing moved out of a switched-off category');
+$other = seed_category($admin, 'Chairs', seed_category($admin, 'Rooms'));
+$hold  = static function (string $value): void {
+    osc_set_preference('moderate_admin_edit', $value, 'osclass', 'BOOLEAN');
+    osc_reset_preferences();
+};
+$move = static function (Actor $actor, ?callable $before = null) use ($admin, $cat, $owner, $form, $other, $switch, $enabled): array {
+    $id = seed_item($admin, $cat, $owner, 'Lamp');
+    $switch(false);
+    if ($before !== null) {
+        $before($id);
+    }
+    (new ListingService())->update(ListingInput::fromArray(['catId' => (string) $other] + $form($id), $actor, false), $actor);
+    $switch(true);
+
+    return [$enabled($id), ListingApproval::why($id)];
+};
+$hold('0');
+pin('it goes live, by the seller or the admin', [['1', null], ['1', null]], [$move($seller), $move($boss)]);
+pin('a blocked one the admin moves stays blocked', ['0', null], $move($boss, static fn (int $id) => $moderate('disable', $id)));
+$hold('1');
+pin('with edits held it waits', ['0', ListingApproval::EDIT], $move($seller));
+
 harness_section('credits');
 Wallet::credit($owner, 50, Wallet::REASON_GRANT);
 osc_register_billing_item_upgrades();

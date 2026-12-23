@@ -34,6 +34,7 @@ Shopclass 7.3 is in development.
 - Settings labels are plainer: numbers have a label and a unit instead of a sentence around the box, and "Site is a" is now "Site type".
 - **Remove sample data** moved from the Listings page to Tools, Cleanup.
 - Block works on a listing that waits for approval: it moves to Blocked.
+- A seller's list shows "Awaiting review" for a listing that waits for approval, not "Blocked".
 - Sellers can no longer edit a blocked listing, change its photos or spend credits on it. They can still delete it.
 - Moderators no longer see System status or the Users total on the dashboard, because they cannot open those pages.
 - Updates: a site updates to 7.3 from 7.1.0 or newer. An older site is offered the newest 7.1 first.
@@ -45,6 +46,7 @@ Shopclass 7.3 is in development.
 
 ### Fixed
 - With edits held for approval, a photo added to a live listing puts it on Waiting.
+- A listing moved out of a switched-off category goes live again.
 - A listing blocked while its category is off stays blocked when the category comes back.
 - With edits held for approval, a photo added while the category is off no longer goes live unapproved when the category comes back.
 - A Block no longer gets lost when another admin approves the listing at the same moment.

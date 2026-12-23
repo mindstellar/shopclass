@@ -789,12 +789,11 @@ final class ListingService
         $why = ListingApproval::why($id);
         // Only a live listing's edit waits as an edit; one waiting as a new post keeps that reason.
         // One hidden with its category would go live with it, so its edit waits too.
-        $category = (int) ($before['fk_i_category_id'] ?? 0);
-        if ($why === null && ((int) ($before['b_enabled'] ?? 0) === 1 || ListingStore::hiddenByCategory($id, $category))) {
-            $why = ListingApproval::EDIT;
-            ListingApproval::await($id, $why);
-            if ($category === (int) $item['fk_i_category_id']) {
-                ListingStore::keepOffWithCategory($id);
+        if ((int) ($before['b_enabled'] ?? 0) === 1 || ListingStore::hiddenByCategory($id, (int) ($before['fk_i_category_id'] ?? 0))) {
+            ListingStore::keepOffWithCategory($id);
+            if ($why === null) {
+                $why = ListingApproval::EDIT;
+                ListingApproval::await($id, $why);
             }
         }
         if ($why !== null) {
@@ -1446,6 +1445,8 @@ final class ListingService
         $held = self::holdsEdit($old_item, $actor, $import);
         if ($held && $edited) {
             $edited = $this->holdEdit($old_item, $edited, !$actor->isAdmin());
+        } elseif ($edited && $this->leavesHiddenCategory($old_item, $edited)) {
+            $edited['b_enabled'] = '1';
         }
 
         osc_run_hook('edited_item', $edited);
@@ -1454,6 +1455,29 @@ final class ListingService
         $pending = $held || ($old_item !== array() && ListingStatus::of($old_item) === ListingStatus::PENDING);
 
         return new SavedListing((int) $aItem['idItem'], $pending, $result === false ? false : (int) $result, $unpaid);
+    }
+
+    /**
+     * Enable a listing that was off only with its category and was moved to one that is on.
+     *
+     * @param array<string,mixed> $before the t_item row before the edit
+     * @param array<string,mixed> $item   the edited t_item row
+     */
+    private function leavesHiddenCategory(array $before, array $item): bool
+    {
+        $id   = (int) $item['pk_i_id'];
+        $from = (int) ($before['fk_i_category_id'] ?? 0);
+        if ($from === (int) $item['fk_i_category_id'] || ListingStatus::of($before) !== ListingStatus::DISABLED
+            || !ListingStore::hiddenByCategory($id, $from) || ListingStore::hiddenByCategory($id, (int) $item['fk_i_category_id'])
+            || ListingStore::blockedByAccount($id) || ListingApproval::why($id) !== null
+        ) {
+            return false;
+        }
+        try {
+            return $this->enable($id);
+        } catch (ListingEnableVetoException) {
+            return false;
+        }
     }
 
     /**
