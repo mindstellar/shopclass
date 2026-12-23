@@ -1152,26 +1152,51 @@ final class OrderStore extends Model
      * @param array    $filters Same keys as search()
      * @param int|null $count   searchCount($filters) when the caller has it already
      *
-     * @return array{count:int, paid:int, pending:int}
+     * @return array{count:int, paid:int, pending:int, statuses:array<string, int>} `statuses` as statusCounts() gives it
      */
     public static function summary(array $filters, ?int $count = null): array
     {
-        $count ??= self::searchCount($filters);
-        $status = (string) ($filters['status'] ?? '');
+        $count  ??= self::searchCount($filters);
+        $statuses = self::statusCounts($filters);
+        $status   = (string) ($filters['status'] ?? '');
         if ($status !== '') {
             // The status filter already narrows the count; paid and pending are what it matches.
-            return array(
-                'count'   => $count,
-                'paid'    => $status === Order::STATUS_PAID ? $count : 0,
-                'pending' => $status === Order::STATUS_PENDING ? $count : 0,
-            );
+            $paid    = $status === Order::STATUS_PAID ? $count : 0;
+            $pending = $status === Order::STATUS_PENDING ? $count : 0;
+        } elseif (!empty($filters['to_ship'])) {
+            $paid    = self::searchCount(array('status' => Order::STATUS_PAID) + $filters);
+            $pending = self::searchCount(array('status' => Order::STATUS_PENDING) + $filters);
+        } else {
+            $paid    = $statuses[Order::STATUS_PAID];
+            $pending = $statuses[Order::STATUS_PENDING];
         }
 
-        return array(
-            'count'   => $count,
-            'paid'    => self::searchCount(array_merge($filters, array('status' => Order::STATUS_PAID))),
-            'pending' => self::searchCount(array_merge($filters, array('status' => Order::STATUS_PENDING))),
-        );
+        return array('count' => $count, 'paid' => $paid, 'pending' => $pending, 'statuses' => $statuses);
+    }
+
+    /**
+     * How many orders each status tab would list: every status, zeros included. The search and the
+     * payment method count; the open status and To ship do not, because a tab replaces them.
+     *
+     * @param array $filters Same keys as search()
+     *
+     * @return array<string, int>
+     */
+    private static function statusCounts(array $filters): array
+    {
+        if (!empty($filters['to_ship'])) {
+            $filters = array_diff_key($filters, self::TO_SHIP);
+        }
+        unset($filters['status']);
+
+        $counts = array_fill_keys(Order::STATUSES, 0);
+        foreach (self::filtered($filters)->select('s_status')->selectRaw('COUNT(*) AS n')->groupBy('s_status')->get() as $row) {
+            if (isset($counts[$row['s_status']])) {
+                $counts[$row['s_status']] = (int) $row['n'];
+            }
+        }
+
+        return $counts;
     }
 
     /**

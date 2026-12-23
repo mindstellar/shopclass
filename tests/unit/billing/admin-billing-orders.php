@@ -207,6 +207,20 @@ pin('a shipped filter reports no paid or pending', [0, 0], [$sum['paid'], $sum['
 $sum = OrderStore::summary(['status' => '']);
 check('no filter still counts both', $sum['paid'] >= 1 && $sum['count'] >= $sum['paid']);
 pin('a count the list already has is not read again', [$sum['count'], 999], [OrderStore::summary(['status' => ''], $sum['count'])['count'], OrderStore::summary(['status' => ''], 999)['count']]);
+$each = static fn (array $filters): array => array_combine(Order::STATUSES, array_map(
+    static fn (string $status): int => OrderStore::searchCount(['status' => $status] + $filters),
+    Order::STATUSES
+));
+$all = $each([]);
+check('the orders so far cover several statuses, and leave some empty', count(array_filter($all)) >= 3 && in_array(0, $all, true));
+pin('every status has its count, zeros too', $all, OrderStore::summary(['status' => ''])['statuses']);
+pin('an open status does not change them', $all, OrderStore::summary(['status' => 'shipped'])['statuses']);
+pin('nor does To ship', $all, OrderStore::summary(OrderStore::TO_SHIP)['statuses']);
+OrderStore::create($tom, 'bank', $m(7), 'USD', 0);
+$bank = OrderStore::summary(['status' => 'paid', 'gateway' => 'bank'])['statuses'];
+pin('the payment method narrows them', [$each(['gateway' => 'bank']), 1], [$bank, array_sum($bank)]);
+$one = OrderStore::summary(['q' => '#' . $toShip->getId()])['statuses'];
+pin('the search narrows them', [1, 1], [$one['paid'], array_sum($one)]);
 $page = drive('index', [], ['status' => 'shipped']);
 check('the shipped list shows one count, not paid and awaiting', str_contains($page['html'], 'billing-summary') && !str_contains($page['html'], 'awaiting payment'));
 $page = drive('index', [], []);
