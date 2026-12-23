@@ -13,6 +13,7 @@ declare(strict_types=1);
 namespace mindstellar\moderation;
 
 use mindstellar\admin\review\ReviewQueue;
+use mindstellar\listing\ListingStatus;
 use mindstellar\listing\ListingStore;
 use mindstellar\mail\CoreEmails;
 use mindstellar\model\KeyValue;
@@ -60,6 +61,15 @@ final class ListingApproval
         $row = (new KeyValue())->get(self::GROUP, (string) $id);
 
         return $row === null ? null : ($row['state'] ?? self::POST);
+    }
+
+    /** Whether approving is all the listing needs: its post or edit is held for the admin, and it is not spam or unpaid. */
+    public static function waits(int $id): bool
+    {
+        $row = ListingStore::find($id, ['b_enabled', 'b_active', 'b_spam', 'dt_first_pub_date']);
+
+        return $row !== null && (int) $row['b_enabled'] === 0 && (int) $row['b_spam'] === 0 && !ListingStatus::isHeld($row)
+            && in_array(self::why($id), [self::POST, self::EDIT], true);
     }
 
     /**

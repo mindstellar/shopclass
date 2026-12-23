@@ -19,6 +19,7 @@ Shopclass 7.3 is in development.
 - **Paid orders are delivered by retried jobs**: what a plugin gives the buyer, such as course access, is tried again when it fails, and the order page shows each step with a Try again button. A refund takes it back the same way.
 - **Job priorities**: order and sign-up emails no longer wait behind bulk jobs; plugins mark a job type `urgent` or `low` in `osc_job_register_handler()`.
 - **Safer background jobs**: a job that crashes PHP gives up after 8 tries, and a mail server that is down no longer holds up other jobs. The cron warning comes after an hour when jobs wait.
+- **Save and approve in one step**: an admin theme can add a button to the listing editor that saves a waiting listing and approves it (`after_save=approve`).
 - **Hidden secret keys**: Settings, Security no longer shows the Akismet, reCAPTCHA and Turnstile secret keys. An empty box keeps the saved key; Remove key clears it.
 - **Email template search**: Settings > Email templates finds a template by name or subject.
 

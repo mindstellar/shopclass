@@ -37,6 +37,7 @@ use mindstellar\listing\ListingService;
 use mindstellar\listing\ListingStatus;
 use mindstellar\listing\PhotoService;
 use mindstellar\listing\SavedListing;
+use mindstellar\moderation\ListingApproval;
 use mindstellar\moderation\ListingModeration;
 
 class CAdminItems extends AdminSecBaseModel
@@ -440,6 +441,19 @@ class CAdminItems extends AdminSecBaseModel
     }
 
     /**
+     * Say that the edit was saved. With after_save=approve, a listing that waits for approval is approved as well.
+     */
+    private function savedMessage(int $id, bool $mayApprove): void
+    {
+        if ($mayApprove && Params::getParamString('after_save') === 'approve' && ListingApproval::waits($id)
+            && $this->moderate('enable', $id, osc_mode_text(_m('Changes saved and listing approved'), _m('Changes saved and product approved')), _m('That change could not be applied.'))
+        ) {
+            return;
+        }
+        osc_add_flash_ok_message(_m('Changes saved'), 'admin');
+    }
+
+    /**
      * Save the listing editor.
      */
     private function itemEditPost(): void
@@ -456,7 +470,8 @@ class CAdminItems extends AdminSecBaseModel
 
         // A save that changed nothing affected no rows and is still a save.
         if ($saved instanceof SavedListing && $saved->rows() !== false) {
-            osc_add_flash_ok_message(_m('Changes saved'), 'admin');
+            // A wrong secret leaves the listing's own row alone and is not refused, so it must not approve.
+            $this->savedMessage(Params::getParamInt('id'), hash_equals((string) ($stored['s_secret'] ?? ''), Params::getParamString('secret')));
             $url = osc_admin_base_url(true) . '?page=items';
             // if Referer is saved that means referer is ManageListings or ReportListings
             if (Session::getInstance()->_get('osc_admin_referer') != '') {
@@ -1007,16 +1022,20 @@ class CAdminItems extends AdminSecBaseModel
      * Run one moderation action on a listing and flash the outcome. A listing already in the
      * asked state counts as done.
      */
-    private function moderate(string $action, int $id, string $done, string $conflict): void
+    private function moderate(string $action, int $id, string $done, string $conflict): bool
     {
         try {
             ListingModeration::make()->apply($action, $id, (int) osc_logged_admin_id(), '');
             osc_add_flash_ok_message($done, 'admin');
+
+            return true;
         } catch (ConflictException $e) {
             osc_add_flash_error_message($e->getMessage() !== '' ? osc_esc_html($e->getMessage()) : $conflict, 'admin');
         } catch (RefusedException | RuntimeException $e) {
             osc_add_flash_error_message(_m('That change could not be applied.'), 'admin');
         }
+
+        return false;
     }
 
     /**

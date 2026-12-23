@@ -38,6 +38,8 @@ require_once __DIR__ . '/../../lib/seeds.php';
 require_once __DIR__ . '/../../lib/stops-at-redirect.php';
 require_once __DIR__ . '/../../lib/admin-shell.php';
 
+use mindstellar\moderation\ListingApproval;
+
 $admin = scratchdb_session('osc_admin_editor_save');
 
 /* ----------------------------------------------------------------------------
@@ -56,7 +58,8 @@ seed_currency($admin, 'EUR', 'Euro');
 foreach (array('enableField#f_price@items' => '1', 'currency' => 'EUR', 'language' => 'en_US', 'admin_language' => 'en_US', 'admin_theme' => 'modern', 'version' => OSCLASS_VERSION) as $name => $value) {
     osc_set_preference($name, $value);
 }
-test_sign_in_admin(seed_admin($admin));
+$adminId = seed_admin($admin);
+test_sign_in_admin($adminId);
 
 $regionId = seed_region($admin, 'US', 'California');
 $cityId   = seed_city($admin, $regionId, 'San Jose', 'US');
@@ -289,6 +292,81 @@ $wrongSecret['secret'] = 'not-the-secret';
 $wrongSecret['price']  = '1.00';
 drive('CAdminItems', $wrongSecret, array('page' => 'items', 'action' => 'item_edit_post'));
 pin('a wrong secret writes no row', '19900000', row($admin, 't_item', 'pk_i_id', $itemId)['i_price']);
+
+harness_section('the listing save approves a waiting listing when asked');
+
+$approvals = 0;
+osc_add_hook('item_approved', static function () use (&$approvals): void {
+    $approvals++;
+});
+$itemTable = DB_TABLE_PREFIX . 't_item';
+$wait      = static function (bool $marked) use ($admin, $itemTable, $itemId): void {
+    $admin->query("UPDATE $itemTable SET b_enabled = 0, b_active = 1, b_spam = 0 WHERE pk_i_id = $itemId");
+    (new \mindstellar\model\KeyValue())->delete(ListingApproval::GROUP, (string)$itemId);
+    if ($marked) {
+        ListingApproval::await($itemId);
+    }
+};
+// The price is posted anew each time, so a save that did not happen shows.
+$save = static function (array $over) use (&$itemPost, $admin, $itemId, &$approvals): array {
+    $approvals = 0;
+    $result    = drive('CAdminItems', $over + $itemPost, array('page' => 'items', 'action' => 'item_edit_post'));
+    $row       = row($admin, 't_item', 'pk_i_id', $itemId);
+
+    return array($result['messages'], $row['i_price'], $row['b_enabled'], $approvals);
+};
+$logged = static fn (): int => (int)$admin->query('SELECT COUNT(*) FROM ' . DB_TABLE_PREFIX . "t_log WHERE s_section = 'item' AND s_action = 'enable' AND fk_i_id = $itemId")->fetch_row()[0];
+
+$wait(true);
+pin('a plain save leaves it waiting', array(array('ok:Changes saved'), '21000000', '0', 0), $save(array('price' => '21')));
+$before = $logged();
+pin('save and approve does both, with one message', array(array('ok:' . osc_mode_text('Changes saved and listing approved', 'Changes saved and product approved')), '22000000', '1', 1), $save(array('price' => '22', 'after_save' => 'approve')));
+pin('the approval is logged and the listing waits no more', array($before + 1, null), array($logged(), ListingApproval::why($itemId)));
+pin('one already approved is only saved', array(array('ok:Changes saved'), '23000000', '1', 0), $save(array('price' => '23', 'after_save' => 'approve')));
+$wait(false);
+pin('a blocked one is only saved', array(array('ok:Changes saved'), '24000000', '0', 0), $save(array('price' => '24', 'after_save' => 'approve')));
+
+$wait(true);
+$admin->query("UPDATE $itemTable SET b_spam = 1 WHERE pk_i_id = $itemId");
+pin('a waiting one marked as spam is only saved', array(array('ok:Changes saved'), '24000000', '0', 0), $save(array('price' => '24', 'after_save' => 'approve')));
+
+$wait(false);
+ListingApproval::await($itemId, ListingApproval::VALIDATE);
+pin('one blocked while its owner had not confirmed it is only saved', array(array('ok:Changes saved'), '24000000', '0', 0), $save(array('price' => '24', 'after_save' => 'approve')));
+
+$wait(true);
+$firstPublished = $admin->query("SELECT dt_first_pub_date FROM $itemTable WHERE pk_i_id = $itemId")->fetch_row()[0];
+$admin->query("UPDATE $itemTable SET b_active = 0, dt_first_pub_date = NULL WHERE pk_i_id = $itemId");
+pin('one waiting for payment is only saved', array(array('ok:Changes saved'), '24000000', '0', 0), $save(array('price' => '24', 'after_save' => 'approve')));
+$admin->query("UPDATE $itemTable SET dt_first_pub_date = " . ($firstPublished === null ? 'NOW()' : "'$firstPublished'") . " WHERE pk_i_id = $itemId");
+
+$wait(true);
+$refused = $save(array('price' => '25', 'secret' => 'not-the-secret', 'after_save' => 'approve'));
+pin('a wrong secret saves and approves nothing', array('24000000', '0', 0), array_slice($refused, 1));
+ob_start();
+$refused = $save(array('price' => '25', 'title' => array('en_US' => '', 'es_ES' => ''), 'after_save' => 'approve'));
+ob_end_clean();
+pin('a save that is refused approves nothing', array('24000000', '0', 0), array_slice($refused, 1));
+
+$vetoing = true;
+\mindstellar\boot\CoreServices::dispatcher()->listen(\mindstellar\listing\event\ListingEnabling::class, static function (object $event) use (&$vetoing): void {
+    if ($vetoing) {
+        $event->veto('Held by a plugin');
+    }
+});
+$wait(true);
+pin(
+    'when a plugin refuses the approval, the admin reads why and that the edit was saved',
+    array(array('error:Held by a plugin', 'ok:Changes saved'), '24000000', '0', 0),
+    $save(array('price' => '24', 'after_save' => 'approve'))
+);
+$vetoing = false;
+
+osc_add_filter('moderator_access', static fn (array $pages): array => array_values(array_diff($pages, array('items'))));
+test_sign_in_admin(seed_admin($admin, 'mod', array('b_moderator' => 1)));
+$denied = $save(array('price' => '26', 'after_save' => 'approve'));
+pin('a moderator kept off the listings neither saves nor approves', array(array("error:You don't have enough permissions"), '24000000', '0', 0), $denied);
+test_sign_in_admin($adminId);
 
 /* ----------------------------------------------------------------------------
  * The page editor's save.

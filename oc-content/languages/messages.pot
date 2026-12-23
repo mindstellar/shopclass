@@ -936,6 +936,14 @@ msgstr ""
 msgid "Changes saved"
 msgstr ""
 
+#: oc-includes/osclass/classes/controller/admin/CAdminItems.php
+msgid "Changes saved and listing approved"
+msgstr ""
+
+#: oc-includes/osclass/classes/controller/admin/CAdminItems.php
+msgid "Changes saved and product approved"
+msgstr ""
+
 #: oc-includes/osclass/gui/billing/parts/guest-account-offer.php
 msgid "Check out faster with your saved address"
 msgstr ""
