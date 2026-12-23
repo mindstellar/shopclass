@@ -116,7 +116,7 @@ function sidebar_shell_html(string $menu, string $sub): string
 
 /**
  * Loads the sidebar page in Chrome, runs $driver (an async body with t and r), returns r plus
- * errors. Options: width, height, dark, reduce, rail, nojs, menu, sub, rtl. Returns null with
+ * errors. Options: width, height, dark, reduce, rail, nojs, menu, sub, rtl, touch. Returns null with
  * no browser (a failure on CI).
  *
  * @param array<string,mixed> $opts
@@ -159,7 +159,7 @@ import {readFileSync} from 'node:fs';
 export default async function (context, dir, cfg) {
     const o = JSON.parse(cfg);
     const tab = await context.newPage();
-    await tab.setViewport({width: o.width, height: o.height, deviceScaleFactor: o.scale || 1});
+    await tab.setViewport({width: o.width, height: o.height, deviceScaleFactor: o.scale || 1, hasTouch: o.touch, isMobile: o.touch});
     await tab.emulateMediaFeatures([{name: 'prefers-reduced-motion', value: o.reduce ? 'reduce' : 'no-preference'}]);
     const errors = [];
     tab.on('pageerror', (e) => errors.push(String(e.message)));
@@ -168,6 +168,7 @@ export default async function (context, dir, cfg) {
     await tab.exposeFunction('mouseMove', async (x, y) => { await tab.mouse.move(x, y); });
     await tab.exposeFunction('mouseDown', async () => { await tab.mouse.down(); });
     await tab.exposeFunction('mouseUp', async () => { await tab.mouse.up(); });
+    await tab.exposeFunction('tap', async (x, y) => { await tab.touchscreen.tap(x, y); });
     await tab.exposeFunction('snap', async (path) => { await tab.screenshot({path}); });
     const out = await tab.evaluate(async (src) => {
         const t = {};
@@ -213,10 +214,12 @@ export default async function (context, dir, cfg) {
 MJS);
     $cfg = (string) json_encode(array(
         'width' => (int) ($opts['width'] ?? 1440), 'height' => (int) ($opts['height'] ?? 900),
-        'reduce' => !empty($opts['reduce']), 'scale' => (int) ($opts['scale'] ?? 1),
+        'reduce' => !empty($opts['reduce']), 'scale' => (int) ($opts['scale'] ?? 1), 'touch' => !empty($opts['touch']),
     ));
     $out = chrome_session_run($tmp . '/run.mjs', array($tmp, $cfg),
-        array('--hide-scrollbars', '--blink-settings=primaryHoverType=2,availableHoverTypes=2,primaryPointerType=4,availablePointerTypes=4'));
+        array('--hide-scrollbars', '--blink-settings=' . (empty($opts['touch'])
+            ? 'primaryHoverType=2,availableHoverTypes=2,primaryPointerType=4,availablePointerTypes=4'
+            : 'primaryHoverType=1,availableHoverTypes=1,primaryPointerType=2,availablePointerTypes=2')));
     shell_exec('rm -rf ' . escapeshellarg($tmp));
     $r = json_decode(trim((string) strrchr("\n" . trim($out), "\n")), true);
     check('the browser run produced a reading', is_array($r), substr($out, 0, 600));

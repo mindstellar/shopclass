@@ -48,6 +48,7 @@ Shopclass 7.3 is in development.
 - `?lang=` (a language's URL prefix or its code) now sets the language on every public page, and a form post keeps the language of the page it was sent from.
 
 ### Fixed
+- On a touch screen, a tap in the admin menu shows no scrollbar that can swallow it, and a quick second tap on the menu button no longer closes the menu.
 - A price that is not a number, such as "ask me", is refused with a message instead of being saved as no price.
 - The numbers on the listing tabs follow the search and the filters.
 - Every result of the admin search opens at its field or section.

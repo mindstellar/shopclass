@@ -1163,7 +1163,8 @@ osc.offcanvas = (function () {
         opener = trigger || document.activeElement;
         backdrop = document.createElement('div');
         backdrop.className = 'offcanvas-backdrop fade';
-        backdrop.addEventListener('click', function () { hide(panel); });
+        // A second tap on the menu button lands here while the panel still slides in.
+        backdrop.addEventListener('click', function () { if (panel.classList.contains('show')) { hide(panel); } });
         document.body.appendChild(backdrop);
         document.body.style.overflow = 'hidden';
         panel.setAttribute('role', 'dialog');
@@ -1850,7 +1851,8 @@ osc.sidebar = (function () {
     }
 
     // The native scrollbar is hidden; this thin overlay tracks it, shows on scroll or
-    // hover and fades when idle, and its thumb can be dragged.
+    // hover and fades when idle, and its thumb can be dragged. Not on touch: iOS can drop
+    // the click of a tap that makes something appear.
     function initScrollbar(frame, scroller) {
         var bar = document.createElement('div');
         bar.className = 'ghost-scrollbar';
@@ -1859,11 +1861,12 @@ osc.sidebar = (function () {
         bar.appendChild(thumb);
         frame.appendChild(bar);
 
+        var hover = window.matchMedia('(hover: hover)');
         var hideTimer, dragging = false, startY = 0, startScroll = 0;
         function measure() {
             var ch = scroller.clientHeight;
             var sh = scroller.scrollHeight;
-            if (sh - ch <= 1) {
+            if (!hover.matches || sh - ch <= 1) {
                 bar.classList.remove('is-active');
                 bar.style.display = 'none';
                 return null;

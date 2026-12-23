@@ -262,6 +262,72 @@ if ($r !== null) {
     pin('rows, chevrons and submenu links are 44px', array(44, 44, 44, 44), $r['targets'] ?? null);
 }
 
+harness_section('a tap while the phone menu slides in');
+$r = sidebar_run(<<<'JS'
+const nav = t.$('#sidebar-wrapper'), toggler = t.$('#header .navbar-toggler');
+const closed = async () => { for (let i = 0; i < 40 && osc.offcanvas.isOpen(nav); i++) { await t.wait(25); } return !osc.offcanvas.isOpen(nav); };
+toggler.click();
+t.$('.offcanvas-backdrop').click();
+r.early = osc.offcanvas.isOpen(nav) && !nav.classList.contains('hiding');
+for (let i = 0; i < 40 && !nav.classList.contains('show'); i++) { await t.wait(25); }
+t.$('.offcanvas-backdrop')?.click();
+r.closed = await closed();
+toggler.click();
+await pressKey('Escape');
+r.escape = await closed();
+JS, array('width' => 390, 'height' => 844));
+if ($r !== null) {
+    pin('no script errors', array(), $r['errors'] ?? null);
+    pin('nothing thrown', null, $r['thrown'] ?? null);
+    check('the backdrop ignores it', $r['early'] ?? false);
+    pin('the backdrop closes the open menu, and Escape a moving one', array(true, true), array($r['closed'] ?? null, $r['escape'] ?? null));
+}
+
+harness_section('the first tap on a touch screen');
+$r = sidebar_run(<<<'JS'
+const scroller = t.$('.sidebar-scroll'), bar = t.$('.ghost-scrollbar');
+r.device = [matchMedia('(hover: hover)').matches, scroller.scrollHeight > scroller.clientHeight + 1];
+document.addEventListener('click', (e) => e.preventDefault());
+const seen = [];
+['mouseover', 'mousemove', 'click'].forEach((type) => document.addEventListener(type, (e) => {
+    seen.push([type, e.target.closest('.nav-item') === t.item('Dashboard'), bar.classList.contains('is-active')]);
+}, true));
+const link = t.box(t.row('Dashboard').querySelector('a'));
+await tap(link.x + 40, link.cy);
+await t.wait(50);
+r.seen = seen.slice();
+t.chevron('Users').click();
+await t.finish();
+r.section = [t.panel('Users').classList.contains('show'), bar.classList.contains('is-active')];
+JS, array('width' => 1180, 'height' => 420, 'touch' => true));
+if ($r !== null) {
+    pin('no script errors', array(), $r['errors'] ?? null);
+    pin('nothing thrown', null, $r['thrown'] ?? null);
+    pin('the device cannot hover and the menu scrolls', array(false, true), $r['device'] ?? null);
+    pin('a tap reaches the link and shows no scrollbar on the way', array(array('mouseover', true, false), array('mousemove', true, false), array('click', true, false)), $r['seen'] ?? null);
+    pin('a section opens, with no overlay bar', array(true, false), $r['section'] ?? null);
+}
+
+harness_section('the overlay scrollbar with a mouse');
+$r = sidebar_run(<<<'JS'
+const scroller = t.$('.sidebar-scroll'), bar = t.$('.ghost-scrollbar'), thumb = t.$('.ghost-scrollbar-thumb');
+await mouseMove(900, 300);
+r.idle = bar.classList.contains('is-active');
+const row = t.box(t.row('Dashboard'));
+await mouseMove(row.cx, row.cy);
+r.enter = bar.classList.contains('is-active');
+const b = t.box(thumb), from = scroller.scrollTop;
+await mouseMove(b.cx, b.cy); await mouseDown(); await mouseMove(b.cx, b.cy + 40); await mouseUp();
+r.dragged = scroller.scrollTop > from;
+await mouseMove(900, 300);
+await t.wait(1200);
+r.faded = !bar.classList.contains('is-active');
+JS, array('height' => 420));
+if ($r !== null) {
+    pin('no script errors', array(), $r['errors'] ?? null);
+    pin('it shows on hover, drags and fades', array(false, true, true, true), array($r['idle'] ?? null, $r['enter'] ?? null, $r['dragged'] ?? null, $r['faded'] ?? null));
+}
+
 harness_section('right to left');
 $r = sidebar_run(<<<'JS'
 const nav = t.$('.dashboard-sidebar');
