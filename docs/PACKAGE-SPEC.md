@@ -452,9 +452,11 @@ safe; renaming and deleting are not.
 
 ## 11. Licensing
 
-Shopclass is GPL-3.0-or-later. A package distributed through the registry must carry a
-`LICENSE` file with a GPL-compatible licence and a matching SPDX identifier in
-`shopclass.json`.
+Shopclass is GPL-3.0-or-later. A package may use any licence its author chooses, as the
+Plugin and Theme Exception (`LICENSE-EXCEPTION`) allows. Code copied from Shopclass or from a
+GPL package keeps its GPL licence. A package distributed through the registry must carry a
+`LICENSE` file and a matching SPDX identifier in `shopclass.json`; use `LicenseRef-<name>`
+for a licence of your own.
 
 Original code must not carry an Osclass copyright notice. Files derived from Osclass keep
 their original Apache-2.0 attribution alongside the GPL notice — see any core file's

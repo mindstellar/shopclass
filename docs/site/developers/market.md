@@ -96,13 +96,15 @@ update check. One cached catalog request answers for every package at once.
 
 ## Requirements for listing
 
-- **GPL-compatible licence.** ShopClass is GPLv3; the ecosystem is too.
+- **A licence.** Any licence you choose, with its text in a `LICENSE` file. Code
+  copied from ShopClass or a GPL add-on stays GPL: see the
+  [licensing policy](/docs/developers/licensing/).
 - **A working `index.php` header block**: see the
   [package specification](/docs/developers/package-spec/).
 - **A real support URL**, so users have somewhere to go.
 
 Commercial plugins are welcome to list a free or trial edition and sell
-elsewhere; what the catalog serves has to be installable and GPL-compatible.
+elsewhere; what the catalog serves has to be installable.
 
 ## The full design
 
