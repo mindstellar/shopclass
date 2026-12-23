@@ -221,8 +221,8 @@ final class FacetJobs
                 return;
             }
             $job->repeat(array('after' => $last));
-        });
-        osc_job_register_handler(FacetIndex::JOB_PACK, static fn () => self::packJob(PHP_SAPI, self::tableBytes()));
+        }, array('priority' => 'low'));
+        osc_job_register_handler(FacetIndex::JOB_PACK, static fn () => self::packJob(PHP_SAPI, self::tableBytes()), array('priority' => 'low'));
         /*
          * A type change queued while this runs is lost with the running row, so the last batch checks the
          * field's kind against the queued one and starts over when it moved. Two changes in one run that
@@ -248,7 +248,7 @@ final class FacetJobs
                 && osc_job_count('pending', FacetIndex::JOB_FIELD) === 0 && osc_job_count('running', FacetIndex::JOB_FIELD) <= 1) {
                 FacetIndex::markReady();
             }
-        });
+        }, array('priority' => 'low'));
         osc_job_describe(FacetIndex::JOB_BUILD, __('Listing filter index'), static fn (array $payload): string => sprintf(__('After listing #%d'), (int) ($payload['after'] ?? 0)));
         osc_job_describe(FacetIndex::JOB_PACK, __('Compact the listing filter index'));
         osc_job_describe(FacetIndex::JOB_FIELD, __('Filter index of one field'), static fn (array $payload): string => sprintf(__('After listing #%d'), (int) ($payload['after'] ?? 0)));

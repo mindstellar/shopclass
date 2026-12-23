@@ -722,7 +722,7 @@ Core defines 1331 helpers, 30 of them deprecated. Generated from the source; do 
 | `osc_job_ensure(string $type, array $payload = array(), array $options = array())` | Queue a job of $type only when none is pending or running. |
 | `osc_job_forget(int $id)` | Throw away a job that stopped retrying. |
 | `osc_job_has_handler(string $type)` | Whether a handler is registered for a job type. |
-| `osc_job_register_handler(string $type, callable $handler)` | Say which callable runs $type. Register from the `register_jobs` hook, so the handler exists in a cron request too -- not only where the job was queued. |
+| `osc_job_register_handler(string $type, callable $handler, array $options = array())` | Say which callable runs $type. Register from the `register_jobs` hook, so the handler exists in a cron request too -- not only where the job was queued. |
 | `osc_job_registered_types()` | Every type something has registered for, sorted. |
 | `osc_job_retry(int $id)` | Put a job that stopped retrying back on the queue, attempts cleared. |
 | `osc_job_run(int $maxSeconds = 20)` | Drain the queue now, for up to $maxSeconds. Cron already does this; call it only where a job should happen without waiting for the next tick. |

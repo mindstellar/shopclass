@@ -78,11 +78,11 @@ final class SignUpMail
             if (!osc_sendMail($job->payload())) {
                 throw new \RuntimeException('sign-up e-mail not sent');
             }
-        });
+        }, ['priority' => 'urgent']);
         osc_job_describe(self::JOB, __('Sign-up email'), static fn (array $payload): string => (string) ($payload['to'] ?? ''));
         osc_job_register_handler(self::ACTIVATION_JOB, static function ($job): void {
             self::sendActivation((int) ($job->payload()['user'] ?? 0));
-        });
+        }, ['priority' => 'urgent']);
         osc_job_describe(self::ACTIVATION_JOB, __('Activation email'), static fn (array $payload): string => sprintf(__('User #%d'), (int) ($payload['user'] ?? 0)));
     }
 }

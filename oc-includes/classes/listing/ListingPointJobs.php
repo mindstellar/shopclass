@@ -37,7 +37,7 @@ final class ListingPointJobs
             if ($last > 0) {
                 $job->repeat(array('after' => $last));
             }
-        });
+        }, array('priority' => 'low'));
         osc_job_describe(self::JOB, __('Listing search points'), static fn (array $payload): string => sprintf(__('After listing #%d'), (int) ($payload['after'] ?? 0)));
     }
 }

@@ -117,15 +117,16 @@ if (!function_exists('osc_job_register_handler')) {
      * Say which callable runs $type. Register from the `register_jobs` hook, so the
      * handler exists in a cron request too -- not only where the job was queued.
      *
-     * @param string   $type    namespaced
-     * @param callable $handler fn(\mindstellar\job\Job $job): void -- throw to retry
+     * @param string              $type    namespaced
+     * @param callable            $handler fn(\mindstellar\job\Job $job): void -- throw to retry
+     * @param array<string,mixed> $options priority: urgent, normal (the default) or low
      *
      * @return void
      * @throws InvalidArgumentException on a malformed type
      */
-    function osc_job_register_handler(string $type, callable $handler): void
+    function osc_job_register_handler(string $type, callable $handler, array $options = array()): void
     {
-        JobRegistry::register($type, $handler);
+        JobRegistry::register($type, $handler, $options);
     }
 }
 

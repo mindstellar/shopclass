@@ -22,8 +22,15 @@ use InvalidArgumentException;
  */
 final class JobRegistry
 {
+    public const URGENT = 'urgent';
+    public const NORMAL = 'normal';
+    public const LOW    = 'low';
+
     /** @var array<string,callable> type => handler */
     private static $handlers = array();
+
+    /** @var array<string,string> type => urgent, normal or low */
+    private static $priorities = array();
 
     /** @var array<string,array{name:string,detail:?callable}> type => how the admin names it */
     private static $names = array();
@@ -34,16 +41,45 @@ final class JobRegistry
      * Registering a type twice replaces the first handler, so a plugin can override
      * one of core's deliberately. The last registration before the worker runs wins.
      *
-     * @param string   $type    namespaced, e.g. 'invoice.send'
-     * @param callable $handler fn(Job $job): void -- throw to fail the job
+     * @param string              $type    namespaced, e.g. 'invoice.send'
+     * @param callable            $handler fn(Job $job): void -- throw to fail the job
+     * @param array<string,mixed> $options priority: urgent, normal or low. Left out, a type
+     *                                     registered before keeps its priority.
      *
      * @return void
      * @throws InvalidArgumentException on a malformed type
      */
-    public static function register(string $type, callable $handler): void
+    public static function register(string $type, callable $handler, array $options = array()): void
     {
         self::assertType($type);
-        self::$handlers[$type] = $handler;
+        $priority = $options['priority'] ?? self::priority($type);
+        if (!in_array($priority, array(self::URGENT, self::NORMAL, self::LOW), true)) {
+            // Not thrown: that would end register_jobs, and no job of any plugin would run.
+            trigger_error('The priority of job type "' . $type . '" must be urgent, normal or low.', E_USER_WARNING);
+            $priority = self::NORMAL;
+        }
+        self::$handlers[$type]   = $handler;
+        self::$priorities[$type] = $priority;
+    }
+
+    /**
+     * @param string $type
+     *
+     * @return string urgent, normal or low
+     */
+    public static function priority(string $type): string
+    {
+        return self::$priorities[$type] ?? self::NORMAL;
+    }
+
+    /**
+     * @param string $priority
+     *
+     * @return array<int,string> the types registered with $priority
+     */
+    public static function typesWithPriority(string $priority): array
+    {
+        return array_map('strval', array_keys(self::$priorities, $priority, true));
     }
 
     /**
@@ -56,7 +92,7 @@ final class JobRegistry
      */
     public static function forget(string $type): void
     {
-        unset(self::$handlers[$type]);
+        unset(self::$handlers[$type], self::$priorities[$type]);
     }
 
     /**

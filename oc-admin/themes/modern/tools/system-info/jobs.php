@@ -27,7 +27,8 @@ $historyWords = array(
 );
 
 /** The job's name, what it works on, and its id and type. */
-$describe = static function (array $row): void {
+$levels   = array('urgent' => ' · ' . __('Urgent'), 'low' => ' · ' . __('Low priority'));
+$describe = static function (array $row) use ($levels): void {
     $type    = (string) $row['s_type'];
     $payload = json_decode((string) ($row['s_payload'] ?? ''), true);
     $detail  = JobRegistry::detail($type, is_array($payload) ? $payload : array()); ?>
@@ -35,7 +36,7 @@ $describe = static function (array $row): void {
     <?php if ($detail !== '') { ?>
         <span class="sysinfo-list-sub"><?php echo osc_esc_html($detail); ?></span>
     <?php } ?>
-    <span class="sysinfo-list-sub">#<?php echo (int) $row['pk_i_id']; ?> · <code><?php echo osc_esc_html($type); ?></code></span>
+    <span class="sysinfo-list-sub">#<?php echo (int) $row['pk_i_id']; ?> · <code><?php echo osc_esc_html($type); ?></code><?php echo osc_esc_html($levels[JobRegistry::priority($type)] ?? ''); ?></span>
     <?php
 };
 ?>

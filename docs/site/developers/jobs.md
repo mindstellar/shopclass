@@ -100,6 +100,25 @@ osc_job_enqueue_many('acme.reindex', $payloads, array(
 ));
 ```
 
+## Job priority
+
+The worker takes the oldest job first. Give a type a priority when it should not wait
+behind others, or when others should not wait behind it:
+
+```php
+osc_job_register_handler('acme.send_receipt', 'acme_send_receipt', array('priority' => 'urgent'));
+osc_job_register_handler('acme.import_row', 'acme_import_row', array('priority' => 'low'));
+```
+
+- `urgent`: someone is waiting for it, such as an order email or a payment event.
+- `normal`: the default.
+- `low`: bulk work, such as an import or a rebuild.
+
+The priority belongs to the type, not to one job. For both a fast and a bulk version of the
+same work, use two types. While jobs of every priority wait, a batch of 20 takes 13 urgent, 5
+normal and 2 low ones, and one of each runs first, so bulk work keeps moving. A job that is already running is never
+stopped. Before 7.3 the priority is ignored and the job still runs.
+
 ## Work that is too big for one run
 
 A handler that cannot finish in one tick does one batch, says where to carry on from, and
@@ -154,7 +173,7 @@ deactivated with work still queued, and reactivating it is enough to let the job
 | `osc_job_enqueue_many($type, $payloads, $options)` | queue many jobs in a few inserts; returns how many |
 | `osc_job_ensure($type, $payload, $options)` | queue a job only when none of that type is waiting or running |
 | `osc_job_stats($type)` | `pending`, `running` and `error` counts, and `oldest`, when the oldest pending job was created |
-| `osc_job_register_handler($type, $handler)` | say which callable runs a type |
+| `osc_job_register_handler($type, $handler, $options)` | say which callable runs a type; `$options['priority']` is `urgent`, `normal` or `low` |
 | `osc_job_describe($type, $name, $detail)` | name a type for the admin; `$detail` is an optional `fn(array $payload): string` for one job |
 | `osc_job_has_handler($type)` | whether anything registered for a type |
 | `osc_job_registered_types()` | every registered type, sorted |

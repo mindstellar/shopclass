@@ -10117,6 +10117,10 @@ msgstr ""
 msgid "Lost your password"
 msgstr ""
 
+#: oc-admin/themes/modern/tools/system-info/jobs.php
+msgid "Low priority"
+msgstr ""
+
 #: oc-admin/themes/modern/billing/package.php
 msgid "Lower numbers list first at checkout."
 msgstr ""
@@ -20075,6 +20079,7 @@ msgstr ""
 msgid "Uptime"
 msgstr ""
 
+#: oc-admin/themes/modern/tools/system-info/jobs.php
 #: oc-includes/classes/admin/form/BillingSettingsScreen.php
 msgid "Urgent"
 msgstr ""

@@ -65,7 +65,7 @@ final class ListingGeocode
             if ($next !== null) {
                 $job->repeat(['after' => $next[0]], $next[1]);
             }
-        });
+        }, ['priority' => 'low']);
         osc_job_describe(self::BACKFILL, __('Map positions of older listings'), static fn (array $payload): string => sprintf(__('After listing #%d'), (int) ($payload['after'] ?? 0)));
     }
 

@@ -27,7 +27,7 @@ final class CleanupJobs
      */
     public static function register(): void
     {
-        JobRegistry::register(self::TYPE, static fn (Job $job) => self::purge($job));
+        JobRegistry::register(self::TYPE, static fn (Job $job) => self::purge($job), array('priority' => JobRegistry::LOW));
         JobRegistry::describe(
             self::TYPE,
             __('Cleanup'),

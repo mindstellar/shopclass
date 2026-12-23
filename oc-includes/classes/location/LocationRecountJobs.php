@@ -37,7 +37,7 @@ final class LocationRecountJobs
 
     public static function register(): void
     {
-        JobRegistry::register(self::TYPE, static fn (Job $job) => self::recount($job));
+        JobRegistry::register(self::TYPE, static fn (Job $job) => self::recount($job), array('priority' => JobRegistry::LOW));
         JobRegistry::describe(self::TYPE, __('Location listing counts'), static fn (array $p): string => (string) ($p['level'] ?? ''));
     }
 

@@ -188,6 +188,71 @@ $truncate();
 $seed('test.one', 'pending', '2999-01-01 00:00:00');
 check('a job due in the future is not claimed', $queue->claim(10) === array());
 
+$nothing = static function (): void {
+};
+$levels = array('test.urgent' => 'urgent', 'test.plain' => 'normal', 'test.bulk' => 'low');
+foreach ($levels as $type => $level) {
+    JobRegistry::register($type, $nothing, array('priority' => $level));
+}
+$seedMany = static function (array $counts) use ($seed): void {
+    foreach ($counts as $type => $count) {
+        for ($i = 0; $i < $count; $i++) {
+            $seed($type);
+        }
+    }
+};
+$typesOf = static fn (array $rows): array => array_count_values(array_column($rows, 's_type'));
+
+$truncate();
+$seedMany(array('test.bulk' => 30, 'test.one' => 30, 'test.urgent' => 1));
+$rows = $queue->claim(20);
+pin('one urgent job behind 60 others runs first', 'test.urgent', $rows[0]['s_type'] ?? null);
+pin('normal jobs, registered or not, go before low ones', array('test.urgent' => 1, 'test.one' => 17, 'test.bulk' => 2), $typesOf($rows));
+
+$truncate();
+$seedMany(array('test.bulk' => 30, 'test.plain' => 30, 'test.urgent' => 30));
+pin('every priority gets places while all wait', array('test.urgent' => 13, 'test.plain' => 5, 'test.bulk' => 2), $typesOf($queue->claim(20)));
+$truncate();
+$seedMany(array('test.bulk' => 9, 'test.plain' => 9, 'test.urgent' => 30));
+pin('one of each runs first, so a run that ends early still moves all three', array('test.urgent', 'test.plain', 'test.bulk', 'test.urgent'), array_slice(array_column($queue->claim(20), 's_type'), 0, 4));
+pin('a batch of one takes the urgent job', array('test.urgent' => 1), $typesOf($queue->claim(1)));
+
+foreach (array_keys($levels) as $type) {
+    $truncate();
+    $seedMany(array($type => 25));
+    pin('a batch of only ' . $type . ' jobs is full', array($type => 20), $typesOf($queue->claim(20)));
+}
+
+$truncate();
+$seed('test.urgent', 'pending', '2999-01-01 00:00:00');
+$plain = $seed('test.plain');
+pin('an urgent job still waits for its delay', array((string) $plain), array_column($queue->claim(20), 'pk_i_id'));
+
+$truncate();
+$seedMany(array('test.urgent' => 30, 'test.plain' => 1));
+pin('places nobody needs go to urgent jobs', array('test.urgent' => 19, 'test.plain' => 1), $typesOf($queue->claim(20)));
+
+$truncate();
+$seedMany(array('test.urgent' => 1, 'test.bulk' => 1));
+pin('a claim for one prefix takes only that', array('test.bulk' => 1), $typesOf($queue->claim(20, 'test.bulk')));
+
+JobRegistry::register('test.urgent', $nothing);
+pin('a new handler for a type keeps its priority', 'urgent', JobRegistry::priority('test.urgent'));
+$warned = '';
+set_error_handler(static function (int $level, string $text) use (&$warned): bool {
+    $warned = $text;
+
+    return true;
+});
+JobRegistry::register('test.plain', $nothing, array('priority' => 'high'));
+restore_error_handler();
+check('an unknown priority warns and counts as normal', str_contains($warned, 'test.plain') && JobRegistry::priority('test.plain') === 'normal');
+foreach (array_keys($levels) as $type) {
+    JobRegistry::forget($type);
+}
+pin('a forgotten type is normal again', 'normal', JobRegistry::priority('test.urgent'));
+$truncate();
+
 $truncate();
 $stale = $seed('test.one', 'running', '2000-01-01 00:00:00', '2000-01-01 00:00:00', 0, 'deadworker');
 pin('a lock older than the ceiling is recovered and re-claimed', 1, count($queue->claim(10)));

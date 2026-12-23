@@ -383,14 +383,16 @@ final class JobQueue
     /**
      * Recover stale locks, then claim up to $batch due jobs under a fresh token.
      *
-     * The claim is an UPDATE that stamps a token onto the rows, followed by a SELECT of
-     * that token. Two workers running at once therefore cannot take the same row: the
-     * second one's UPDATE finds nothing still pending, and its SELECT comes back empty.
+     * The claim is an UPDATE that stamps a token onto rows still pending, followed by a
+     * SELECT of that token, so two workers running at once cannot take the same row.
+     *
+     * Urgent types go first, then normal, then low. While they wait, a quarter of the batch is
+     * kept for normal jobs and a tenth for low ones, so bulk work keeps moving.
      *
      * @param int         $batch
      * @param string|null $typePrefix claim only types that start with this
      *
-     * @return array<int,array<string,string|null>> the claimed rows, oldest id first
+     * @return array<int,array<string,string|null>> the claimed rows in the order to run them
      */
     public function claim(int $batch = 20, ?string $typePrefix = null): array
     {
@@ -411,31 +413,34 @@ final class JobQueue
             // absorbed
         }
 
-        // ORDER BY and LIMIT on an UPDATE are not expressible through the builder, so
-        // this is hand-written: the table name is built from a constant, every value is
-        // a bound '?', and the limit is cast to int.
+        // Picking takes no locks; the one UPDATE by id decides who gets a job. When other workers
+        // took every picked job first, pick again: a worker stops at an empty answer.
         try {
-            $params = array(self::STATUS_RUNNING, $token, $now, self::STATUS_PENDING, $now);
-            $only   = '';
-            if ($typePrefix !== null) {
-                $only     = " AND s_type LIKE ? ESCAPE '!'";
-                $params[] = str_replace(array('!', '%', '_'), array('!!', '!%', '!_'), $typePrefix) . '%';
+            $rows = array();
+            for ($try = 0; $rows === array() && $try < 5; $try++) {
+                $ids = $this->pick(max(1, $batch), $typePrefix, $now);
+                if ($ids === array()) {
+                    return array();
+                }
+                // The time is checked again: another worker may have run the job and put it off since.
+                $claimed = Db::execute(
+                    'UPDATE ' . $table . ' SET s_status = ?, s_worker = ?, dt_locked = ?'
+                    . ' WHERE pk_i_id IN (' . implode(',', array_fill(0, count($ids), '?')) . ')'
+                    . ' AND s_status = ? AND dt_next_run <= ?',
+                    array_merge(array(self::STATUS_RUNNING, $token, $now), $ids, array(self::STATUS_PENDING, $now))
+                );
+                if ($claimed > 0) {
+                    $rows = Db::select(
+                        'SELECT * FROM ' . $table . ' WHERE s_worker = ? AND s_status = ?',
+                        array($token, self::STATUS_RUNNING)
+                    );
+                }
             }
-            Db::execute(
-                'UPDATE ' . $table . ' SET s_status = ?, s_worker = ?, dt_locked = ?'
-                . ' WHERE s_status = ? AND dt_next_run <= ?' . $only
-                . ' ORDER BY pk_i_id LIMIT ' . (int) max(1, $batch),
-                $params
-            );
-
-            $rows = Db::select(
-                'SELECT * FROM ' . $table . ' WHERE s_worker = ? AND s_status = ?'
-                . ' ORDER BY pk_i_id',
-                array($token, self::STATUS_RUNNING)
-            );
         } catch (DbException $e) {
             return array();
         }
+        $place = array_flip($ids);
+        usort($rows, static fn (array $a, array $b): int => $place[(int) $a['pk_i_id']] <=> $place[(int) $b['pk_i_id']]);
 
         // A claimed job gives up its key, so a change that arrives mid-run queues a new job.
         // By primary key, so only the claimed rows are locked; before migration 0050 the
@@ -456,6 +461,61 @@ final class JobQueue
         }
 
         return $rows === array() ? array() : Db::stringifyRows($rows);
+    }
+
+    /**
+     * The ids of the due jobs to claim next, in the order to run them.
+     *
+     * @param int         $batch
+     * @param string|null $typePrefix
+     * @param string      $now
+     *
+     * @return array<int,int>
+     * @throws DbException
+     */
+    private function pick(int $batch, ?string $typePrefix, string $now): array
+    {
+        $due = function (string $only, array $types) use ($batch, $now): array {
+            $rows = Db::select(
+                'SELECT pk_i_id FROM ' . $this->table() . ' WHERE s_status = ? AND dt_next_run <= ?' . $only
+                . ' ORDER BY pk_i_id LIMIT ' . $batch,
+                array_merge(array(self::STATUS_PENDING, $now), $types)
+            );
+
+            return array_map('intval', array_column($rows, 'pk_i_id'));
+        };
+        if ($typePrefix !== null) {
+            $like = str_replace(array('!', '%', '_'), array('!!', '!%', '!_'), $typePrefix) . '%';
+
+            return $due(" AND s_type LIKE ? ESCAPE '!'", array($like));
+        }
+
+        $urgent = JobRegistry::typesWithPriority(JobRegistry::URGENT);
+        $low    = JobRegistry::typesWithPriority(JobRegistry::LOW);
+        $ranked = array_merge($urgent, $low);
+        if ($ranked === array()) {
+            return $due('', array());
+        }
+        $in        = static fn (array $types): string => 's_type IN (' . implode(',', array_fill(0, count($types), '?')) . ')';
+        $urgentIds = $urgent === array() ? array() : $due(' AND ' . $in($urgent), $urgent);
+        $normalIds = $due(' AND NOT ' . $in($ranked), $ranked);
+        $lowIds    = $low === array() ? array() : $due(' AND ' . $in($low), $low);
+
+        $forLow    = min(count($lowIds), intdiv($batch, 10));
+        $forNormal = min(count($normalIds), intdiv($batch, 4));
+        $urgentIds = array_slice($urgentIds, 0, $batch - $forNormal - $forLow);
+        $normalIds = array_slice($normalIds, 0, $batch - count($urgentIds) - $forLow);
+        $lowIds    = array_slice($lowIds, 0, $batch - count($urgentIds) - count($normalIds));
+
+        // One of each goes first: a run that ends early hands back the rest of its batch.
+        return array_merge(
+            array_splice($urgentIds, 0, 1),
+            array_splice($normalIds, 0, 1),
+            array_splice($lowIds, 0, 1),
+            $urgentIds,
+            $normalIds,
+            $lowIds
+        );
     }
 
     /**

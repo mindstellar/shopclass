@@ -657,7 +657,7 @@ final class Receipts
             if (!self::send((int) $job->get('order_id'))) {
                 throw new RuntimeException('receipt not sent');
             }
-        });
+        }, array('priority' => 'urgent'));
         osc_job_describe(self::JOB, __('Payment receipt email'));
         osc_job_register_handler(self::MAIL_JOB, static function ($job) {
             $kind = (string) $job->get('kind');
@@ -671,7 +671,7 @@ final class Receipts
             if (!$sent) {
                 throw new RuntimeException('order e-mail not sent');
             }
-        });
+        }, array('priority' => 'urgent'));
         osc_job_describe(self::MAIL_JOB, __('Order email'));
     }
 

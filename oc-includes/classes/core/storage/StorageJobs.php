@@ -42,13 +42,14 @@ final class StorageJobs
             osc_storage_register_remote();
         }
 
-        JobRegistry::register('storage.delete', static fn (Job $job) => self::delete($job));
-        JobRegistry::register('storage.offload', static fn (Job $job) => self::offload($job));
-        JobRegistry::register('storage.restore', static fn (Job $job) => self::restore($job));
-        JobRegistry::register('storage.adopt', static fn (Job $job) => self::adopt($job));
-        JobRegistry::register('storage.regenerate', static fn (Job $job) => self::regenerate($job));
-        JobRegistry::register('storage.seed', static fn (Job $job) => self::seed($job));
-        JobRegistry::register('storage.purge', static fn (Job $job) => self::purge($job));
+        $low = array('priority' => JobRegistry::LOW);
+        JobRegistry::register('storage.delete', static fn (Job $job) => self::delete($job), $low);
+        JobRegistry::register('storage.offload', static fn (Job $job) => self::offload($job), $low);
+        JobRegistry::register('storage.restore', static fn (Job $job) => self::restore($job), $low);
+        JobRegistry::register('storage.adopt', static fn (Job $job) => self::adopt($job), $low);
+        JobRegistry::register('storage.regenerate', static fn (Job $job) => self::regenerate($job), $low);
+        JobRegistry::register('storage.seed', static fn (Job $job) => self::seed($job), $low);
+        JobRegistry::register('storage.purge', static fn (Job $job) => self::purge($job), $low);
 
         $photo = static fn (array $p): string => !empty($p['fk_i_item_id'])
             ? sprintf(__('Photo #%1$d of listing #%2$d'), (int) ($p['pk_i_id'] ?? 0), (int) $p['fk_i_item_id'])
