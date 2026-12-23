@@ -368,7 +368,7 @@ osc_current_admin_theme_path('parts/header.php'); ?>
         'type'   => 'text',
         'id'     => 's_internal_name',
         'name'   => 's_internal_name',
-        'label'  => __('Internal name') . ' / ' . __('Slug'),
+        'label'  => __('Internal name (slug)'),
         'layout' => 'stacked',
         'value'  => $pageInternalName,
         'help'   => __('Used to identify this page. Left empty on a new page, it is built from the title.'),

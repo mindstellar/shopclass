@@ -8779,6 +8779,10 @@ msgstr ""
 msgid "Internal name"
 msgstr ""
 
+#: oc-admin/themes/modern/pages/frm.php
+msgid "Internal name (slug)"
+msgstr ""
+
 #: oc-includes/osclass/installer/data/fields-classifieds.php
 msgid "Internship"
 msgstr ""
@@ -16760,7 +16764,6 @@ msgid ""
 "waits here. Cron runs it on every tick."
 msgstr ""
 
-#: oc-admin/themes/modern/pages/frm.php
 #: oc-admin/themes/modern/settings/locations/form.php
 msgid "Slug"
 msgstr ""
