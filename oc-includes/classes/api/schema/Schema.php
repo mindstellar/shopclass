@@ -19,6 +19,7 @@ use mindstellar\api\Warning;
 use mindstellar\billing\CartPricer;
 use mindstellar\currency\CurrencyCode;
 use mindstellar\form\FormRegistry;
+use mindstellar\listing\ListingOffReasons;
 use mindstellar\listing\ListingStatus;
 use mindstellar\listing\WishlistService;
 use mindstellar\location\CountryCode;
@@ -411,6 +412,11 @@ final class Schema
             'updated_at'   => self::time(),
             'expires_at'   => self::time('Null when the listing never expires.'),
             'show_email'   => ['type' => 'boolean', 'description' => 'Owner and admin view.'],
+            'off_reasons'  => [
+                'type'        => 'array',
+                'description' => 'Owner and admin view: why the listing is not live, most important first; empty when it is live.',
+                'items'       => ['type' => 'string', 'enum' => ListingOffReasons::ALL],
+            ],
             'approved'     => ['type' => 'boolean', 'description' => 'Admin view: false while it waits for moderation.'],
             'blocked'      => ['type' => 'boolean', 'description' => 'Admin view.'],
             'spam'         => ['type' => 'boolean', 'description' => 'Admin view.'],

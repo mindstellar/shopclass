@@ -29,6 +29,7 @@ use mindstellar\category\CategoryService;
 use mindstellar\database\Connection;
 use mindstellar\database\Db;
 use mindstellar\exception\ForbiddenException;
+use mindstellar\listing\ListingHoldJobs;
 use mindstellar\listing\ListingInput;
 use mindstellar\listing\ListingOffReasons as Off;
 use mindstellar\listing\ListingPolicy;
@@ -225,6 +226,30 @@ pin('a blocked one comes on; a blocked owner\'s and a waiting one stay off', [1,
 check('and the block mark is gone', (new KeyValue())->get(Off::GROUP, (string) $blocked) === null);
 $account($banned, true);
 pin('the owner comes back, and so does the listing', 1, $enabled($ofBanned));
+
+harness_section('a listing paid for while its category or its owner is off');
+$counted = static fn (int $userId): int => (int) Db::scalar("SELECT i_items FROM {$p}t_user WHERE pk_i_id = ?", [$userId]);
+$held    = static function (int $cat, int $owner) use ($admin, $p): int {
+    $id = seed_item($admin, $cat, $owner, 'Lamp', 10, 0, 0);
+    Db::execute("UPDATE {$p}t_item SET dt_first_pub_date = NULL WHERE pk_i_id = ?", [$id]);
+    ListingHoldJobs::queue($id, 7);
+
+    return $id;
+};
+$cat   = $category();
+$owner = $user();
+$id    = $held($cat, $owner);
+$switch($cat, false);
+check('it is published', (new ListingService())->publish($id, Actor::user($owner, '10.0.0.9')));
+pin('and is off with its category, uncounted', [0, [Off::CATEGORY], 0], [$enabled($id), $why($id), $counted($owner)]);
+$switch($cat, true);
+pin('it is on when the category is back', [1, []], [$enabled($id), $why($id)]);
+$id = $held($cat, $owner);
+$account($owner, false);
+check('the admin publishes it without payment', (new ListingService())->publish($id, $boss));
+pin('and it is off with its owner', [0, [Off::ACCOUNT]], [$enabled($id), $why($id)]);
+$account($owner, true);
+pin('it is on when the owner is back, and both listings are counted', [1, [], 2], [$enabled($id), $why($id), $counted($owner)]);
 
 harness_section('a deleted listing');
 $id = seed_item($admin, $cat, $owner, 'Lamp');

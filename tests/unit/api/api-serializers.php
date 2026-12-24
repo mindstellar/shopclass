@@ -178,6 +178,8 @@ $mine = $hiding->one($item, $relations, $ctx($owner));
 pin('the owner always sees the e-mail', 'ana@example.test', $mine['contact']['email']);
 pin('the owner sees the phone, even when it is hidden from the public', '+49 30 1234', $mine['contact']['phone']);
 check('the owner sees the show-email switch', !$mine['show_email']);
+pin('and why the listing is not live: nothing for a live one', [], $mine['off_reasons']);
+check('the public view has no such member', !array_key_exists('off_reasons', $public));
 check('the owner does not see the IP or the counters', !array_key_exists('ip', $mine) && !array_key_exists('stats', $mine));
 check('nor the secret', !str_contains((string) json_encode($mine), 'SECRET123'));
 $all = $hiding->one($item, $relations, $ctx($admin));

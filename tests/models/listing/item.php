@@ -915,8 +915,9 @@ check('enableByCategory returns a truthy result on success', $enRet !== false, d
 pin('both items in the category were disabled', 0, (int) $admin->query("SELECT SUM(b_enabled) s FROM $itemTable WHERE fk_i_category_id = $bulkCat")->fetch_assoc()['s']);
 pin('the announce hook fired with the int category ids', array((int) $bulkCat), $hookSeen['ids']);
 pin('...and the new enable value', 0, $hookSeen['enable']);
-$extra = array_fill(0, 499, "($bulkCat, NOW(), 'bulk@example.test', 0)");
-$admin->query("INSERT INTO $itemTable (fk_i_category_id, dt_pub_date, s_contact_email, b_enabled) VALUES " . implode(',', $extra));
+// Published and active, so they are off only with the category and not waiting for payment.
+$extra = array_fill(0, 499, "($bulkCat, NOW(), NOW(), 'bulk@example.test', 0, 1)");
+$admin->query("INSERT INTO $itemTable (fk_i_category_id, dt_pub_date, dt_first_pub_date, s_contact_email, b_enabled, b_active) VALUES " . implode(',', $extra));
 $seenIds = [];
 $pending = [$bulk1 => true];
 $hold = static function (\mindstellar\listing\event\ListingEnabling $event) use (&$seenIds, &$pending): void {

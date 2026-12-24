@@ -37,7 +37,9 @@ Shopclass 7.3 is in development.
 - Block works on a listing that waits for payment: it cannot be paid for or go live until you unblock it. A payment already on its way stays in the seller's wallet, and the order says why.
 - A listing marked as spam takes no payment and no credits.
 - A seller's list shows "Awaiting review" for a listing that waits for approval, not "Blocked".
-- Sellers can no longer edit a blocked listing, change its photos or spend credits on it. They can still delete it.
+- Sellers can no longer edit a blocked listing, change its photos or spend credits on it. They can still delete it. The same holds for a listing hidden after reports or by the keyword filter.
+- The listings table, the listing editor and the seller's list say why a listing is off: blocked, hidden after reports or by the keyword filter, or off with its owner's account or its category.
+- A listing that is off only with its owner or its category shows Block, not Unblock, and its seller can still edit it. Unblock on a blocked one removes the block; it stays off, and the message says why.
 - Sellers can bump, feature, highlight or mark a listing urgent only while it is live. Plugin upgrades ask for the same with `'needs_live' => true`.
 - Moderators no longer see System status or the Users total on the dashboard, because they cannot open those pages.
 - Updates: a site updates to 7.3 from 7.1.0 or newer. An older site is offered the newest 7.1 first.
@@ -70,6 +72,11 @@ Shopclass 7.3 is in development.
 - A listing blocked while its category is off stays blocked when the category comes back.
 - With edits held for approval, a photo added while the category is off no longer goes live unapproved when the category comes back.
 - A Block no longer gets lost when another admin approves the listing at the same moment.
+- A blocked listing stays off when its owner is unblocked or its category is switched on, and a listing that waits for approval stays off when its category comes back.
+- A listing off with its owner or its category no longer goes live on Unblock, on payment or on a move to another category or owner that is off.
+- A listing hidden after reports or by the keyword filter stays off when its category or its owner comes back.
+- A listing that waits for approval for more than a year no longer reads as blocked.
+- With edits held for approval, an edit to a listing that still waits for its owner's email waits for the admin.
 - On MariaDB 11.6 and later, a payment for a listing no longer fails to publish it when a background job or a page view touches the listing at the same moment.
 - A bad or used admin password-reset link now shows its error on the login page.
 - Storefront no longer duplicates Open Graph tags, Twitter cards or breadcrumb data.
@@ -84,7 +91,9 @@ Shopclass 7.3 is in development.
 ### For developers
 - `Item::deleteByPrimaryKey()` fires `after_delete_item` itself; a plugin that calls it should not fire the hook again. `hook_email_new_email` gets the user row as a third argument.
 - Themes print photos with `osc_resource_image()` and `osc_resource_image_data()`, and suggest sizes with `osc_add_theme_support('image-sizes', ...)`. See [Listing photos](https://mindstellar.com/docs/developers/listing-photos/).
-- REST API: each photo has a `sizes` list.
+- REST API: each photo has a `sizes` list. The owner and admin views of a listing have `off_reasons`, why it is not live.
+- `mindstellar\listing\ListingOffReasons` names why a listing is off. `ListingService::enable()` and `ItemActions::enable()` answer false, and remove the block, when the owner or the category is still off.
+- `ListingService::disable()` takes the reason as its third argument (`ListingOffReasons::ADMIN`, `REPORTS`, `KEYWORD`, `ACCOUNT`, ...); `true` and `false` still work. The marks `account.blocked_listing` and `category.kept_off` are no longer read.
 - `osc_head()` prints the hreflang links. A theme that prints its own turns this off with `osc_add_theme_support('head', ['hreflang' => false])`.
 - `osc_head()` prints the `social` and `jsonld` parts; a theme passes its logo with the `image` key. Plugins add listing types on the `seo_listing_types` hook, and a plugin that owns a listing (a course, a job) can claim it with `claims`.
 - The sitemap is built and cached once, in the default language: `sitemap_*` filters run in it, and custom URLs get no alternates.

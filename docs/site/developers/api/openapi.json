@@ -58038,6 +58038,25 @@
                         "type": "boolean",
                         "description": "Owner and admin view."
                     },
+                    "off_reasons": {
+                        "type": "array",
+                        "description": "Owner and admin view: why the listing is not live, most important first; empty when it is live.",
+                        "items": {
+                            "type": "string",
+                            "enum": [
+                                "admin",
+                                "reports",
+                                "keyword",
+                                "unpaid",
+                                "approval",
+                                "account",
+                                "category",
+                                "spam",
+                                "validation",
+                                "ended"
+                            ]
+                        }
+                    },
                     "approved": {
                         "type": "boolean",
                         "description": "Admin view: false while it waits for moderation."

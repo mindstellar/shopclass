@@ -45,6 +45,8 @@ final class ListingOffReasons
     /** Read from the owner's row and the category's row; a listing comes back when they do. */
     public const PARENTS = [self::ACCOUNT, self::CATEGORY];
 
+    public const ALL = [...self::BLOCKS, self::UNPAID, self::APPROVAL, ...self::PARENTS, self::SPAM, self::VALIDATION, self::ENDED];
+
     private function __construct()
     {
     }

@@ -872,8 +872,8 @@ final class ListingService
             $this->notifyNew($item, $active, $actor);
         }
 
-        // A spam-flagged listing is not counted.
-        if (!$rolePost && $active !== 'INACTIVE' && (int) ($item['b_spam'] ?? 0) === 0) {
+        // A spam-flagged listing is not counted, nor one published while its owner or category is off.
+        if (!$rolePost && $active !== 'INACTIVE' && (int) ($item['b_spam'] ?? 0) === 0 && (int) ($item['b_enabled'] ?? 1) === 1) {
             $location ??= ListingStore::location((int) $item['pk_i_id']) ?? array();
             ListingStats::increase(array(
                 'fk_i_user_id'      => $item['fk_i_user_id'] === null ? null : (int) $item['fk_i_user_id'],
@@ -923,6 +923,8 @@ final class ListingService
             if (($reason = self::vetoOf($id)) !== null) {
                 throw new ListingEnableVetoException($reason);
             }
+            // Paid for while its owner or its category is off: it is published, and comes on with them.
+            $on = array_intersect(ListingOffReasons::of(Db::stringifyRow($row)), ListingOffReasons::PARENTS) === array();
             if ($charge !== null) {
                 $charge();
             }
@@ -931,9 +933,9 @@ final class ListingService
             $now     = date('Y-m-d H:i:s');
 
             $updated = Db::execute(
-                'UPDATE ' . $this->items->getTableName() . ' SET b_enabled = 1, b_active = ?, dt_pub_date = ?, dt_first_pub_date = ?, dt_mod_date = ?'
+                'UPDATE ' . $this->items->getTableName() . ' SET b_enabled = ?, b_active = ?, dt_pub_date = ?, dt_first_pub_date = ?, dt_mod_date = ?'
                 . ' WHERE pk_i_id = ? AND dt_first_pub_date IS NULL',
-                array($active === 'ACTIVE' ? 1 : 0, $now, $now, $now, $id)
+                array($on ? 1 : 0, $active === 'ACTIVE' ? 1 : 0, $now, $now, $now, $id)
             );
             if (!$updated) {
                 return false;

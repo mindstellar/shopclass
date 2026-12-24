@@ -26,6 +26,7 @@ final class ListingRelations
      * @param array<int,array<int,array<string,mixed>>> $variants   item id => t_item_variant rows
      * @param array<int,array{count:int,average:?float}> $ratings    item id => its approved ratings
      * @param array<int,array<int,int>>                 $stars       item id => stars 5 to 1 => count, for a single listing
+     * @param array<int,string[]>                       $offReasons item id => why it is not live
      */
     public function __construct(
         private CategoryCatalog $categories,
@@ -35,7 +36,8 @@ final class ListingRelations
         private array $currencies = [],
         private array $variants = [],
         private array $ratings = [],
-        private array $stars = []
+        private array $stars = [],
+        private array $offReasons = []
     ) {
     }
 
@@ -90,6 +92,14 @@ final class ListingRelations
     public function stars(int $itemId): ?array
     {
         return $this->stars[$itemId] ?? null;
+    }
+
+    /**
+     * @return string[] why the listing is not live; [] when it is, or when the page did not load it
+     */
+    public function offReasons(int $itemId): array
+    {
+        return $this->offReasons[$itemId] ?? [];
     }
 
     /**

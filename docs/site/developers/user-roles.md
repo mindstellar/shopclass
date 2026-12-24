@@ -158,7 +158,8 @@ $saved = (new ListingService())->create($data, $actor);
   makes no difference.
 - The product is saved disabled, outside core's approval list, with no new-listing mail and no hold. Your plugin
   puts it live with `ListingService::enable()` when it approves. Unblocking a seller restores
-  only listings hidden by that block. A separate moderation decision keeps the listing hidden.
+  every listing of theirs that has no block of its own and waits for no approval or payment. `enable()` answers
+  false, and removes the block, when the owner or the category is still off.
 - A role post takes the price and the default sell row from `product`. Options and stock stay admin-only.
 - The description of a role post keeps sanitised HTML, as an admin's does, so a plugin can offer a rich text editor.
 - In shop mode only an admin, or the owner posting as the held role the product was posted as, edits or deletes a
