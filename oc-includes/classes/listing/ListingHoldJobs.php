@@ -14,6 +14,7 @@ namespace mindstellar\listing;
 
 use mindstellar\auth\Actor;
 use mindstellar\billing\EntitlementStore;
+use mindstellar\billing\OrderStore;
 use mindstellar\database\Db;
 use mindstellar\job\Job;
 use mindstellar\job\JobQueue;
@@ -120,11 +121,13 @@ final class ListingHoldJobs
     public static function unblock(int $itemId, array $row): bool
     {
         $days = osc_billing_hold_days();
-        if (!ListingStatus::neverPublished($row)
-            || !ListingStore::releaseUnpaidBlock($itemId, date('Y-m-d H:i:s', time() + self::daysAhead($days)))) {
+        $ends = time() + self::daysAhead($days);
+        if (!ListingStatus::neverPublished($row) || !ListingStore::releaseUnpaidBlock($itemId, date('Y-m-d H:i:s', $ends))) {
             return false;
         }
         self::queue($itemId, $days);
+        // After the job rows are locked: a read before them fails on MariaDB when another request changed them.
+        OrderStore::relinkListing($itemId, (int) ($row['fk_i_user_id'] ?? 0), $ends + 86400);
 
         return true;
     }
@@ -167,7 +170,7 @@ final class ListingHoldJobs
                     Db::transaction(static function () use ($itemId): void {
                         $row = ListingStore::lockForWrite($itemId);
                         if ($row !== null && self::holds($itemId, $row)) {
-                            self::restart($itemId);
+                            self::restart($itemId, (int) $row['fk_i_user_id']);
                         }
                     });
                 } catch (\Throwable $e) {
@@ -178,17 +181,21 @@ final class ListingHoldJobs
     }
 
     /**
-     * Start the hold period of a held listing again. Call it with the row locked.
+     * Start the hold period of a held listing again, and keep its open order linked for as long.
+     * Call it with the row locked.
      *
      * @throws \RuntimeException when a job could not be queued
      */
-    private static function restart(int $itemId): void
+    private static function restart(int $itemId, int $ownerId): void
     {
         $days = osc_billing_hold_days();
+        $ends = time() + self::daysAhead($days);
         self::lock($itemId);
         self::cancel($itemId);
-        ListingStore::setHoldDeadline($itemId, date('Y-m-d H:i:s', time() + self::daysAhead($days)));
+        ListingStore::setHoldDeadline($itemId, date('Y-m-d H:i:s', $ends));
         self::queue($itemId, $days);
+        // The link outlasts the deadline by a day, as ListingCheckout::startOrder() sets it.
+        OrderStore::relinkListing($itemId, $ownerId, $ends + 86400);
     }
 
     /**
@@ -292,7 +299,7 @@ final class ListingHoldJobs
                 return false;
             }
             if (self::paused($row)) {
-                self::restart($itemId);
+                self::restart($itemId, $ownerId);
 
                 return false;
             }

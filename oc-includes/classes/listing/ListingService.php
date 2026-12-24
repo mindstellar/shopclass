@@ -443,7 +443,7 @@ final class ListingService
      */
     public function enable(int $id): bool
     {
-        $row = ListingStore::find($id, array('pk_i_id', 'fk_i_user_id', 'fk_i_category_id', 'b_enabled', 'b_active', 'dt_first_pub_date'), Db::inTransaction());
+        $row = ListingStore::find($id, array('pk_i_id', 'fk_i_user_id', 'fk_i_category_id', 'b_enabled', 'b_active', 'b_spam', 'dt_first_pub_date'), Db::inTransaction());
         if ($row === null || ListingHoldJobs::holds($id, Db::stringifyRow($row))) {
             return false;
         }
@@ -466,7 +466,7 @@ final class ListingService
         }
         $on = !$staysOff && $this->switchOn($id);
         // Approved, but not live yet: the owner is told when it is.
-        if (in_array(ListingOffReasons::APPROVAL, $reasons, true) && ($staysOff || ($on && (int) $row['b_active'] !== 1))) {
+        if (in_array(ListingOffReasons::APPROVAL, $reasons, true) && ($staysOff || ($on && ((int) $row['b_active'] !== 1 || (int) $row['b_spam'] === 1)))) {
             ListingApproval::approveLater($id);
         }
 
@@ -1505,6 +1505,11 @@ final class ListingService
 
         if ($edited) {
             self::keepBlock($old_item, $edited);
+            // An unpaid listing that left a category or an owner that is off: its time to pay starts again.
+            if (ListingStatus::isHeld($old_item) && !self::sameParents($old_item, $edited)
+                && ListingHoldJobs::paused($old_item) && !ListingHoldJobs::paused($edited)) {
+                ListingHoldJobs::restartAll(array((int) $edited['pk_i_id']));
+            }
         }
         $held = self::holdsEdit($old_item, $actor, $import);
         if ($held && $edited) {

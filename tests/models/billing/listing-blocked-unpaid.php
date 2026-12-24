@@ -230,6 +230,42 @@ $admin->query("UPDATE {$p}t_item SET dt_expiration = DATE_SUB(NOW(), INTERVAL 1 
 $runDue($tooLate);
 pin('with the category on, the deadline deletes an unpaid one as before', null, $one("SELECT pk_i_id FROM {$p}t_item WHERE pk_i_id = $tooLate"));
 
+harness_section('An order that waits for its payment while the category is off');
+[$buyer, $bought] = $seller();
+$open = ListingCheckout::startOrder($bought, $buyer, $pkg, 'lcgw')['order'];
+$switch(false);
+$state = ListingCheckout::state($bought, $buyer);
+pin('the pay step still awaits the payment, says the category is off, and shows no deadline', ['waiting', 'category', null], [$state['step'], $state['off_with'], $state['deadline']]);
+$admin->query("UPDATE {$p}t_key_value SET dt_expires = DATE_SUB(UTC_TIMESTAMP(), INTERVAL 1 HOUR) WHERE s_group = 'listing_unpaid' AND s_key = '$bought'");
+$switch(true);
+$state = ListingCheckout::state($bought, $buyer);
+pin('the category comes back after the old deadline: the order is still the listing\'s', ['waiting', $open->getId()], [$state['step'], $state['order']?->getId()]);
+$linkDays = round(((int) strtotime((string) $one("SELECT dt_expires FROM {$p}t_key_value WHERE s_group = 'listing_unpaid' AND s_key = '$bought'") . ' UTC') - time()) / 86400);
+pin('for as long as the new time to pay, and a day', (float) osc_billing_hold_days() + 1, $linkDays);
+Billing::markPaid($open);
+pin('and its payment publishes the listing', ['live'], $tab($bought));
+
+harness_section('An unpaid listing moved out of a category that is off');
+$other = seed_category($admin, 'Vans', seed_category($admin, 'Vehicles'), 'en_US', 1, 30);
+[$mover, $moved] = $seller();
+$switch(false);
+$move = static function (int $to) use ($admin, $p, $one, $moved, $mover): void {
+    $admin->query("UPDATE {$p}t_item SET dt_expiration = DATE_ADD(NOW(), INTERVAL 1 HOUR) WHERE pk_i_id = $moved");
+    (new ListingService())->update(\mindstellar\listing\ListingInput::fromArray([
+        'id' => (string) $moved, 'secret' => (string) $one("SELECT s_secret FROM {$p}t_item WHERE pk_i_id = $moved"), 'catId' => (string) $to,
+        'countryId' => 'US', 'country' => 'United States', 'region' => 'Texas', 'city' => 'Austin', 'title' => ['en_US' => 'Moved van'],
+        'description' => ['en_US' => 'A van moved to another category.'], 'price' => '12', 'contactName' => 'Olga',
+        'contactEmail' => (string) $one("SELECT s_email FROM {$p}t_user WHERE pk_i_id = $mover"),
+    ], Actor::admin(1), false), Actor::admin(1));
+};
+$move($other);
+pin('it can be paid for, with the full time to pay', [(string) $other, 'pay', (float) osc_billing_hold_days(), 2], [
+    $one("SELECT fk_i_category_id FROM {$p}t_item WHERE pk_i_id = $moved"), ListingCheckout::state($moved, $mover)['step'], $daysLeft($moved), $jobs($moved),
+]);
+$move(seed_category($admin, 'Trucks', (int) $one("SELECT fk_i_parent_id FROM {$p}t_category WHERE pk_i_id = $other"), 'en_US', 1, 30));
+pin('a move between categories that are on gives no more time', 0.0, $daysLeft($moved));
+$switch(true);
+
 harness_section('Paying while the owner is not active');
 $inactive = _m('This listing cannot be published now: your account is not active. You have not been charged.');
 foreach (['blocked' => 'b_enabled', 'not confirmed' => 'b_active'] as $name => $flag) {

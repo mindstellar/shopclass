@@ -243,6 +243,15 @@ $count = $orders($uid);
 $r     = pay($uid, $held, array('do' => 'order', 'packageId' => $five, 'gateway' => 'ppwire'));
 pin('the same choice again reuses the open order', array($count, $order->getId(), osc_billing_publish_url($held)), array($orders($uid), OrderStore::listingOrder($held)?->getId(), $r['redirect']));
 
+harness_section('an open order while the category is off');
+
+$admin->query("UPDATE {$p}t_category SET b_enabled = 0 WHERE pk_i_id = {$cat}");
+$r = pay($uid, $held);
+check('the payment is still awaited, with how to pay it', str_contains($r['html'], 'Waiting for the payment to be confirmed.') && str_contains($r['html'], 'Pay into account 42'));
+check('the page says why nothing else can be paid now', str_contains($r['html'], 'its category is switched off. It is kept'));
+check('with no deadline and no other way to pay', !str_contains($r['html'], 'oe-bill-deadline') && !str_contains($r['html'], 'Pay another way') && !str_contains($r['html'], 'value="order"'));
+$admin->query("UPDATE {$p}t_category SET b_enabled = 1 WHERE pk_i_id = {$cat}");
+
 harness_section('paid, not published');
 
 [$uid, $held] = $seller(0);

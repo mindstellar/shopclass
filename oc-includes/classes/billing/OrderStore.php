@@ -177,6 +177,23 @@ final class OrderStore extends Model
     }
 
     /**
+     * Keep a held listing's order linked until its new deadline. A link that lapsed meanwhile is
+     * made again for the seller's newest order that still waits for payment.
+     *
+     * @param int $expiresAt Unix time the link lapses
+     */
+    public static function relinkListing(int $itemId, int $userId, int $expiresAt): void
+    {
+        if ((new KeyValue())->touch(self::LISTING_GROUP, (string) $itemId, $expiresAt) > 0) {
+            return;
+        }
+        $pending = self::pendingForListing($userId, $itemId);
+        if ($pending !== array()) {
+            self::linkListing($itemId, end($pending)->getId(), $expiresAt);
+        }
+    }
+
+    /**
      * The open order linked to a held listing, or null when the link lapsed or the order is gone.
      *
      * @param int $itemId
