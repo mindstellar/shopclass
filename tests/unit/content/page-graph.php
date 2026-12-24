@@ -31,7 +31,7 @@ test_locales(array('en_US'));
 /** Back to a theme that declared `head` support and nothing else. */
 $declared = static function (array $args = array()): void {
     \mindstellar\theme\ThemeSupports::getInstance()->reset();
-    osc_add_theme_support('head', $args === array() ? true : $args);
+    osc_add_theme_support('head', $args + array('social' => true, 'jsonld' => true));
 };
 $declared();
 
@@ -231,7 +231,7 @@ $out = $head();
 pin('a static page prints its trail', array('BreadcrumbList'), array_keys($nodes($out)));
 check('og:type article', str_contains($out, 'og:type" content="article"'));
 
-harness_section('opt-out');
+harness_section('opt-in');
 $listing();
 $declared(array('social' => false));
 $out = $head();
@@ -245,6 +245,13 @@ check('both off: no og tags, no script', !str_contains($out, 'og:') && !str_cont
 \mindstellar\theme\ThemeSupports::getInstance()->reset();
 $out = $head();
 check('a theme that declared nothing keeps its own: no og tags, no script', !str_contains($out, 'og:') && !str_contains($out, 'ld+json'));
+foreach (array('head support alone' => true, 'head support with other keys' => array('feed' => false)) as $what => $args) {
+    \mindstellar\theme\ThemeSupports::getInstance()->reset();
+    osc_add_theme_support('head', $args);
+    $out = $head();
+    check($what . ' keeps the theme\'s own tags', !str_contains($out, 'og:') && !str_contains($out, 'ld+json'));
+}
+\mindstellar\theme\ThemeSupports::getInstance()->reset();
 $declared();
 
 harness_section('the owner\'s switches');

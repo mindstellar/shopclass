@@ -38,13 +38,13 @@ final class PageGraph
     public const CONTACT_PREFERENCE = 'listing_type_contact';
 
     /**
-     * Whether core prints the `social` or `jsonld` part: the theme declared `head` support without
-     * declining it, and the owner has not switched it off. A theme that declared nothing keeps its own tags.
+     * Whether core prints the `social` or `jsonld` part: the theme set that key of its `head` support to
+     * true, and the owner has not switched it off. Any other theme keeps its own tags.
      */
     public static function prints(string $part): bool
     {
         $head = osc_theme_supports('head');
-        if ($head === false || (is_array($head) && ($head[$part] ?? null) === false)) {
+        if (!is_array($head) || ($head[$part] ?? null) !== true) {
             return false;
         }
 

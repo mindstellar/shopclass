@@ -765,8 +765,8 @@ function osc_body_class($class = '', bool $echo = true): string
  * function itself works whether or not the theme declared anything.
  *
  * Two parts print structured data: `social` (Open Graph and Twitter tags) and `jsonld` (one
- * schema.org script). Unlike the others, they need the `head` declaration, and the owner can
- * switch them off. `'image' => callable` returns the theme's raster logo URL, the share image
+ * schema.org script). Unlike the others, they are opt-in (`'social' => true, 'jsonld' => true`),
+ * and the owner can switch them off. `'image' => callable` returns the theme's raster logo URL, the share image
  * for pages without a photo.
  *
  * Runs the `header` hook itself -- a theme calling osc_head() must not also call

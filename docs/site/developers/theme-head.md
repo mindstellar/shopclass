@@ -55,23 +55,35 @@ osc_add_theme_support('head', array('feed' => false));
 Anything not named stays on, so `osc_add_theme_support('head')` on its own means
 "core owns all of it". The declaration is also how core knows your head is
 core-managed; `osc_head()` itself works whether or not you declared anything.
-`social` and `jsonld` are the exception: they print only for a theme that declared
-`head` support, so an older theme's own tags are not doubled.
+`social` and `jsonld` are the exception: they are opt-in, so an older theme's own tags
+are not doubled.
 
 ### Share tags and structured data
 
-Core prints `social` and `jsonld` only where they apply. A theme that prints
-its own tags can turn off either part or both.
+From 7.3, core prints `social` and `jsonld` for a theme that asks for them, and only where they apply:
 
 ```php
-osc_add_theme_support('head', array('social' => false, 'jsonld' => false));
+osc_add_theme_support('head', array('social' => true, 'jsonld' => true));
+```
+
+Older versions ignore the two keys. One theme can serve them all: keep your own tags, and
+print them only where core cannot.
+
+```php
+if (!class_exists(\mindstellar\seo\PageGraph::class)) {
+    osc_current_web_theme_path('common/head-seo.php');
+}
 ```
 
 Pass the theme's logo as a raster URL (not SVG) with the `image` key. Core uses it
 for `og:image` when a page has no photo, and as the Organization logo:
 
 ```php
-osc_add_theme_support('head', array('image' => fn () => osc_current_web_theme_url('img/logo.png')));
+osc_add_theme_support('head', array(
+    'social' => true,
+    'jsonld' => true,
+    'image'  => fn () => osc_current_web_theme_url('img/logo.png'),
+));
 ```
 
 With `jsonld` on, `osc_breadcrumb()` prints its list without microdata, so
