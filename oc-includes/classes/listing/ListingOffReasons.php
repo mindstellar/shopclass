@@ -34,6 +34,9 @@ final class ListingOffReasons
     public const KEYWORD = 'keyword';
     public const BLOCKS  = [self::ADMIN, self::REPORTS, self::KEYWORD];
 
+    /** State of the mark of a listing a plugin refused to switch on: it reads as ADMIN, and is tried again. */
+    public const REFUSED = 'refused';
+
     public const UNPAID     = 'unpaid';
     public const APPROVAL   = 'approval';
     public const ACCOUNT    = 'account';
@@ -168,6 +171,12 @@ final class ListingOffReasons
         return !$had;
     }
 
+    /** A plugin refused the listing when its owner or its category came back: the next time tries it again. */
+    public static function refused(int $id): void
+    {
+        (new KeyValue())->set(self::GROUP, (string) $id, null, null, self::REFUSED);
+    }
+
     /** Drop the block mark. Returns whether there was one. */
     public static function unblock(int $id): bool
     {
@@ -194,12 +203,14 @@ final class ListingOffReasons
      * @param string                $where on the listing `i`, from code
      * @param array<int,int|string> $args
      *
+     * @param string                $index the t_item index $where reads by, from code
+     *
      * @return int[] ids above $after, lowest first
      * @throws \mindstellar\database\DbException
      */
-    public static function restorable(string $where, array $args, int $after, int $limit): array
+    public static function restorable(string $where, array $args, int $after, int $limit, string $index = ''): array
     {
-        return ListingStore::restorable($where, $args, $after, $limit);
+        return ListingStore::restorable($where, $args, $after, $limit, $index);
     }
 
     /** A deleted listing: drop its marks. */

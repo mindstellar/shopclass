@@ -275,7 +275,11 @@ final class ListingService
      */
     public function disable(int|string $id, ?array $item = null, bool|string $why = ListingOffReasons::ADMIN): bool
     {
-        $why    = is_bool($why) ? ($why ? ListingOffReasons::ACCOUNT : ListingOffReasons::ADMIN) : $why;
+        $why = is_bool($why) ? ($why ? ListingOffReasons::ACCOUNT : ListingOffReasons::ADMIN) : $why;
+        // One that waits for payment is blocked as an admin's Block does it, so it cannot be paid for.
+        if (in_array($why, ListingOffReasons::BLOCKS, true) && self::blockUnpaid((int) $id)) {
+            return true;
+        }
         $result = $this->items->update(
             array('b_enabled' => 0),
             array('pk_i_id' => $id)
@@ -299,6 +303,15 @@ final class ListingService
         }
 
         return false;
+    }
+
+    private static function blockUnpaid(int $id): bool
+    {
+        return (bool) Db::transaction(static function () use ($id): bool {
+            $row = ListingStore::lockForWrite($id);
+
+            return $row !== null && ListingHoldJobs::block($id, Db::stringifyRow($row));
+        });
     }
 
     /**
@@ -382,11 +395,18 @@ final class ListingService
             foreach ($ids as $id) {
                 if (self::vetoOf($id) === null) {
                     $allowed[] = $id;
+                } else {
+                    ListingOffReasons::refused($id);
                 }
                 $after = $id;
             }
+            if ($allowed !== []) {
+                // The mark of one a plugin refused before.
+                ListingStore::forgetBlocks('i.pk_i_id IN (' . implode(',', array_fill(0, count($allowed), '?')) . ')', $allowed);
+            }
             ListingStore::enableListings($allowed, $categoryIds);
         } while (count($ids) === 500);
+        ListingStats::recountCategories($categoryIds);
     }
 
     /**
@@ -397,10 +417,12 @@ final class ListingService
     {
         $after = 0;
         do {
-            $ids = ListingOffReasons::restorable('i.fk_i_user_id = ?', array($userId), $after, 500);
+            $ids = ListingOffReasons::restorable('i.fk_i_user_id = ?', array($userId), $after, 500, 'fk_i_user_id');
             foreach ($ids as $id) {
-                if (self::vetoOf($id) === null) {
-                    $this->switchOn($id);
+                if (self::vetoOf($id) !== null) {
+                    ListingOffReasons::refused($id);
+                } elseif ($this->switchOn($id)) {
+                    ListingOffReasons::unblock($id);
                 }
                 $after = $id;
             }
@@ -438,7 +460,10 @@ final class ListingService
         if (!$staysOff && ($reason = self::vetoOf($id)) !== null) {
             throw new ListingEnableVetoException($reason);
         }
-        ListingOffReasons::unblock($id);
+        // No enable_item fires while it stays off, so the reports that blocked it are cleared here.
+        if (ListingOffReasons::unblock($id) && $staysOff) {
+            osc_item_report_clear($id);
+        }
         if ($staysOff) {
             if (in_array(ListingOffReasons::APPROVAL, $reasons, true)) {
                 ListingApproval::drop($id);
@@ -1485,6 +1510,8 @@ final class ListingService
             $edited = $this->holdEdit($old_item, $edited, !$actor->isAdmin());
         } elseif ($edited && $this->leavesOffParent($old_item, $edited)) {
             $edited['b_enabled'] = '1';
+        } elseif ($edited && $this->joinsOffOwner($old_item, $edited)) {
+            $edited['b_enabled'] = '0';
         }
 
         osc_run_hook('edited_item', $edited);
@@ -1515,6 +1542,24 @@ final class ListingService
         } catch (ListingEnableVetoException) {
             return false;
         }
+    }
+
+    /**
+     * Switch off a live listing that was given to an owner whose account is off.
+     *
+     * @param array<string,mixed> $before the t_item row before the edit
+     * @param array<string,mixed> $item   the edited t_item row
+     */
+    private function joinsOffOwner(array $before, array $item): bool
+    {
+        $owner = (int) ($item['fk_i_user_id'] ?? 0);
+        if ((int) ($item['b_enabled'] ?? 0) !== 1 || $owner === 0 || $owner === (int) ($before['fk_i_user_id'] ?? 0)
+            || !in_array(ListingOffReasons::ACCOUNT, ListingOffReasons::of(array('b_enabled' => 0) + $item), true)
+        ) {
+            return false;
+        }
+
+        return $this->disable((int) $item['pk_i_id'], null, ListingOffReasons::ACCOUNT);
     }
 
     /**

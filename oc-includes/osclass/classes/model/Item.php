@@ -1143,6 +1143,8 @@ class Item extends DAO
                     'UPDATE ' . DB_TABLE_PREFIX . 't_item SET b_enabled = ? WHERE fk_i_category_id IN (' . implode(',', $aIds) . ')',
                     array((int) $enable)
                 );
+                // The update moved no total, one listing at a time does.
+                ListingStats::recountCategories($aIds);
             }
             $result = true;
         } catch (\mindstellar\database\DbException $e) {

@@ -10,7 +10,9 @@
 
 namespace mindstellar\listing;
 
+use mindstellar\category\CategoryStore;
 use mindstellar\database\Db;
+use mindstellar\user\UserStore;
 
 /**
  * The listing totals kept per user, category, country, region and city, moved as a listing
@@ -82,6 +84,52 @@ final class ListingStats
         Db::afterCommit(static function () use ($from, $to): void {
             self::shift($from, $to);
         });
+    }
+
+    /**
+     * Count again what the listings of these categories count in, after they were switched on or
+     * off together: their owners, their places, and the categories with their parents.
+     *
+     * @param int[] $categoryIds
+     */
+    public static function recountCategories(array $categoryIds): void
+    {
+        $categoryIds = array_values(array_unique(array_map('intval', $categoryIds)));
+        if ($categoryIds === array()) {
+            return;
+        }
+        Db::afterCommit(static function () use ($categoryIds): void {
+            UserStore::recountInCategories($categoryIds);
+            foreach (array(ListingCountStore::countries(), ListingCountStore::regions(), ListingCountStore::cities()) as $places) {
+                $places->recountInCategories($categoryIds);
+            }
+            self::recountCategoryTotals($categoryIds);
+        });
+    }
+
+    /**
+     * Set the totals of these categories and of their parents: the live listings in each and below it.
+     *
+     * @param int[] $categoryIds
+     */
+    private static function recountCategoryTotals(array $categoryIds): void
+    {
+        $tree  = CategoryStore::tree();
+        $count = array();
+        foreach ($categoryIds as $id) {
+            $count += array_fill_keys(array_merge(array($id), $tree->ancestors($id)), 0);
+        }
+        $below = array();
+        foreach (array_keys($count) as $id) {
+            $below[$id] = $tree->subtree($id) ?: array($id);
+        }
+        $own = ListingStore::liveByCategory(array_values(array_unique(array_merge(...array_values($below)))));
+        foreach ($below as $id => $ids) {
+            $count[$id] = array_sum(array_intersect_key($own, array_flip($ids)));
+        }
+        foreach (array_chunk($count, 500, true) as $chunk) {
+            ListingCountStore::categories()->set($chunk);
+        }
     }
 
     /**

@@ -25,6 +25,9 @@ final class ListingStore extends Model
 {
     protected const TABLE = 't_item';
 
+    /** @deprecated 7.3 no longer read: a listing kept off has a ListingOffReasons::GROUP mark. */
+    public const KEPT_OFF = 'category.kept_off';
+
     /** Key-value group of listings an admin blocked while they waited for payment. */
     public const UNPAID_BLOCK = 'listing.unpaid_block';
 
@@ -151,10 +154,17 @@ final class ListingStore extends Model
         return $marks;
     }
 
-    /** Listings `i` with their category `c` and owner `u`, for unexplainedSql(). */
-    private static function withParentsSql(): string
+    /** On withParentsSql(): the category and the owner are on. */
+    private const PARENTS_ON = 'c.b_enabled = 1 AND (u.pk_i_id IS NULL OR (u.b_enabled = 1 AND u.b_active = 1))';
+
+    /**
+     * Listings `i` with their category `c` and owner `u`.
+     *
+     * @param string $index the t_item index to read by, when the caller knows the best one
+     */
+    private static function withParentsSql(string $index = ''): string
     {
-        return self::tableName() . ' i JOIN ' . DB_TABLE_PREFIX . 't_category c ON c.pk_i_id = i.fk_i_category_id'
+        return self::tableName() . ' i' . ($index === '' ? '' : ' FORCE INDEX (' . $index . ')') . ' JOIN ' . DB_TABLE_PREFIX . 't_category c ON c.pk_i_id = i.fk_i_category_id'
             . ' LEFT JOIN ' . DB_TABLE_PREFIX . 't_user u ON u.pk_i_id = i.fk_i_user_id';
     }
 
@@ -169,8 +179,8 @@ final class ListingStore extends Model
             . " WHERE k.s_group = '" . $group . "' AND k.s_key = CAST(i.pk_i_id AS CHAR CHARACTER SET utf8mb4) COLLATE utf8mb4_bin" . $and . ')';
 
         return 'i.b_enabled = 0 AND NOT ' . ListingStatus::heldSql('i.')
-            . ' AND c.b_enabled = 1 AND (u.pk_i_id IS NULL OR (u.b_enabled = 1 AND u.b_active = 1))'
-            . $mark(ListingOffReasons::GROUP) . $mark(self::UNPAID_BLOCK)
+            . ' AND ' . self::PARENTS_ON
+            . $mark(ListingOffReasons::GROUP, " AND (k.s_state IS NULL OR k.s_state <> '" . ListingOffReasons::REFUSED . "')") . $mark(self::UNPAID_BLOCK)
             . $mark(ListingApproval::GROUP, " AND (k.s_state IS NULL OR k.s_state <> '" . ListingApproval::VALIDATE . "')");
     }
 
@@ -201,7 +211,45 @@ final class ListingStore extends Model
     }
 
     /**
-     * Drop the block mark of the listings that are off.
+     * How many live listings each of these categories holds itself.
+     *
+     * @param int[] $categoryIds
+     *
+     * @return array<int,int> category id => count; a category with none is left out
+     * @throws \mindstellar\database\DbException
+     */
+    public static function liveByCategory(array $categoryIds): array
+    {
+        $counts = array();
+        foreach (array_chunk($categoryIds, 1000) as $ids) {
+            $rows = Db::select(
+                'SELECT fk_i_category_id AS id, COUNT(*) AS n FROM ' . self::tableName() . ' WHERE ' . implode(' AND ', ListingStatus::liveConditions())
+                . ' AND fk_i_category_id IN (' . implode(',', array_fill(0, count($ids), '?')) . ') GROUP BY fk_i_category_id',
+                array_values($ids)
+            );
+            $counts += array_map('intval', array_column($rows, 'n', 'id'));
+        }
+
+        return $counts;
+    }
+
+    /**
+     * @deprecated 7.3 use ListingOffReasons::keepOff()
+     *
+     * @param int[] $categoryIds
+     *
+     * @throws \mindstellar\database\DbException
+     */
+    public static function rememberOffInCategories(array $categoryIds): void
+    {
+        $ids = array_values(array_map('intval', $categoryIds));
+        if ($ids !== array()) {
+            self::keepOff('i.fk_i_category_id IN (' . implode(',', array_fill(0, count($ids), '?')) . ')', $ids);
+        }
+    }
+
+    /**
+     * Drop the block mark of the listings that are off and whose category and owner are on.
      *
      * @param string                $where on the listing `i`
      * @param array<int,int|string> $args
@@ -211,9 +259,9 @@ final class ListingStore extends Model
     public static function forgetBlocks(string $where, array $args): void
     {
         Db::execute(
-            'DELETE k FROM ' . DB_TABLE_PREFIX . KeyValue::TABLE . ' k JOIN ' . self::tableName() . ' i'
+            'DELETE k FROM ' . self::withParentsSql() . ' JOIN ' . DB_TABLE_PREFIX . KeyValue::TABLE . ' k'
             . ' ON k.s_key = CAST(i.pk_i_id AS CHAR CHARACTER SET utf8mb4) COLLATE utf8mb4_bin'
-            . ' WHERE k.s_group = ? AND i.b_enabled = 0 AND (' . $where . ')',
+            . ' WHERE k.s_group = ? AND i.b_enabled = 0 AND ' . self::PARENTS_ON . ' AND (' . $where . ')',
             array_merge(array(ListingOffReasons::GROUP), $args)
         );
     }
@@ -223,14 +271,16 @@ final class ListingStore extends Model
      *
      * @param string $where on the listing `i`
      * @param array<int,int|string> $args
+     * @param string $index the t_item index $where reads by; without it a seller's listings are looked for among all
      *
      * @return int[] ids above $after, lowest first
      * @throws \mindstellar\database\DbException
      */
-    public static function restorable(string $where, array $args, int $after, int $limit): array
+    public static function restorable(string $where, array $args, int $after, int $limit, string $index = ''): array
     {
         $rows = Db::select(
-            'SELECT i.pk_i_id FROM ' . self::withParentsSql() . ' WHERE ' . self::unexplainedSql() . ' AND (' . $where . ')'
+            // With an index named, the listings are read first, in the order asked for.
+            'SELECT ' . ($index === '' ? '' : 'STRAIGHT_JOIN ') . 'i.pk_i_id FROM ' . self::withParentsSql($index) . ' WHERE ' . self::unexplainedSql() . ' AND (' . $where . ')'
             . ' AND i.pk_i_id > ? ORDER BY i.pk_i_id LIMIT ' . max(1, $limit),
             array_merge($args, array($after))
         );

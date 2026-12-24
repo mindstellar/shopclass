@@ -818,7 +818,7 @@ final class AccountService
         }
 
         $done = (bool) Db::transaction(function () use ($userId, $hash, $user): bool {
-            UserStore::lock($userId);
+            UserStore::lockOwned($userId);
             UserStore::lockGuestListings((string) $user['s_email']);
             // A fresh plaintext secret replaces the used code; the account-delete link reads it.
             $updated = $this->users->update(
@@ -829,6 +829,10 @@ final class AccountService
                 return false;
             }
             $this->roles()->accountStateChanged($userId);
+            // An account the admin deactivated had its listings switched off with it.
+            if ((int) $user['b_enabled'] === 1) {
+                $this->syncListings($userId, true);
+            }
             $this->claimGuestListings($userId);
 
             return true;

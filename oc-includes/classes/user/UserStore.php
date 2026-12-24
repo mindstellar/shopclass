@@ -173,6 +173,40 @@ final class UserStore extends Model
             . ' WHERE dt_mod_date >= ? AND dt_expiration < ? AND fk_i_user_id IS NOT NULL',
             [$since, $until, $since, $since, $since, $since]
         ), 'id'));
+
+        return self::recountItems($ids, $chunk);
+    }
+
+    /**
+     * Recount i_items of the sellers who have a listing in these categories.
+     *
+     * @param int[] $categoryIds
+     *
+     * @return int sellers whose count changed
+     * @throws \mindstellar\database\DbException
+     */
+    public static function recountInCategories(array $categoryIds): int
+    {
+        if ($categoryIds === []) {
+            return 0;
+        }
+
+        return self::recountItems(array_map('intval', array_column(Db::select(
+            'SELECT DISTINCT fk_i_user_id AS id FROM ' . DB_TABLE_PREFIX . 't_item'
+            . ' WHERE fk_i_category_id IN (' . implode(', ', array_fill(0, count($categoryIds), '?')) . ') AND fk_i_user_id IS NOT NULL',
+            array_values($categoryIds)
+        ), 'id')));
+    }
+
+    /**
+     * @param int[] $ids user ids
+     *
+     * @return int sellers whose count changed
+     * @throws \mindstellar\database\DbException
+     */
+    private static function recountItems(array $ids, int $chunk = 1000): int
+    {
+        $p       = DB_TABLE_PREFIX;
         $live    = implode(' AND ', ListingStatus::liveConditions('i.'));
         $changed = 0;
         foreach (array_chunk($ids, max(1, $chunk)) as $chunk) {
