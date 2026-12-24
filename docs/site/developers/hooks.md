@@ -301,7 +301,7 @@ Core fires 706 names. Generated from the source; do not edit by hand.
 | `admin_base_url` | filter | `$path, $with_index` | `oc-includes/osclass/helpers/hDefines.php` |
 | `admin_billing_carriers` | event | `CarriersListing` | `oc-includes/classes/billing/event/CarriersListing.php` |
 | `admin_billing_order_details` | event | `OrderDetailsListing` | `oc-includes/classes/billing/event/OrderDetailsListing.php` |
-| `admin_body_class` | filter | `array` | `oc-admin/themes/modern/parts/header.php` |
+| `admin_body_class` | filter | `value` | `oc-admin/themes/modern/parts/header.php` |
 | `admin_bulk_filter` | filter | `$bulk_options` | `oc-includes/osclass/classes/controller/admin/CAdminAdmins.php` |
 | `admin_comments_table` | action | `$dummy` | `oc-includes/osclass/classes/datatables/CommentsDataTable.php` |
 | `admin_contact_form` | action | none | `oc-includes/osclass/gui/contact-content.php` |
