@@ -1754,6 +1754,9 @@ osc_add_filter('cart_totals', array(CashOnDeliveryGateway::class, 'feeLine'), 5)
 /*
  * Bank transfer and cash on delivery orders hold stock; a daily job cancels those left unpaid.
  */
+// Why a seller's listing is off, before the held rows below take over.
+osc_add_filter('listing_row_badges', array(\mindstellar\listing\SellerRow::class, 'badges'));
+osc_add_filter('listing_row_actions', array(\mindstellar\listing\SellerRow::class, 'actions'));
 // The My listings rows of a held listing (listeners live in hItems.php, which loads first).
 osc_add_filter('listing_row_badges', 'osc_listing_row_unpaid_badge');
 osc_add_filter('listing_row_actions', 'osc_listing_row_unpaid_actions');

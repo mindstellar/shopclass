@@ -11,7 +11,7 @@
 declare(strict_types=1);
 
 /**
- * What an admin theme can add to Modern's templates: header slots, its own charts, and the approval state in the listing editor.
+ * What an admin theme can add to Modern's templates: header slots, its own charts. The listing editor shows the approval state in every theme.
  * Usage: php tests/unit/admin/admin-theme-parts.php
  */
 
@@ -83,7 +83,8 @@ check('no slot adds markup', !str_contains($plain, 'my-') && !str_contains($plai
 check('the breadcrumb is in the top bar', str_contains($plain, 'class="admin-breadcrumb"'));
 $chart = html_of(static fn () => (require AdminThemes::partPath('stats/chart.php'))('by_country', [], 'Country'));
 check('Modern keeps its chart box and the empty message', str_contains($chart, 'id="by_country" class="graph-placeholder" style="height:200px"') && str_contains($chart, 'There are no statistics yet'));
-pin('a held listing is shown as blocked', $block, $editor($held));
+$waits = [['waiting', 'Waiting for approval'], 'Approve'];
+pin('a held listing can be approved in any theme', $waits, $editor($held));
 
 harness_section('a theme with its own parts');
 $theme->own = $fixture;
@@ -106,7 +107,7 @@ pin('the theme draws the chart from the same data', ['placeholder', 'Views', 'vi
     static fn (string $name): string => $drawn->evaluate("string(//table/@data-$name)"),
     ['chart', 'label', 'series', 'rows']
 ));
-pin('a held listing can be approved', [['waiting', 'Waiting for approval'], 'Approve'], $editor($held));
+pin('a held listing can be approved', $waits, $editor($held));
 pin('a block is never an approval', $block, $editor($blocked));
 
 exit(harness_result());

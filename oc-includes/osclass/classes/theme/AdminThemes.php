@@ -24,8 +24,7 @@ class AdminThemes extends Themes
     /**
      * Features change markup independently of the theme's CSS classes.
      * - folded-columns copies secondary values into the row title at narrow widths.
-     * - full-titles keeps complete listing names. listing-tabs supplies the status views
-     *   and shows a listing held for approval as waiting, with Approve.
+     * - full-titles keeps complete listing names. listing-tabs supplies the status views.
      * - listing-editor lets the theme arrange the listing form and its actions.
      * - record-rows groups the user email and username and page slug with the title,
      *   renders order buttons, sortable headings and date controls for folded columns.

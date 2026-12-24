@@ -77,9 +77,6 @@ class ItemsDataTable extends DataTable
     /** @var array<int,string[]> why each row of the page is not live, by listing id */
     private array $reasons = array();
 
-    /** Whether the theme shows a listing that waits for approval as waiting, not blocked. */
-    private bool $showsWaiting = false;
-
     /**
      * The filters a request applies, each with the link that drops it. The status tab is not
      * one of them: the tab strip already shows it.
@@ -419,8 +416,7 @@ class ItemsDataTable extends DataTable
             $theme = AdminThemes::getInstance();
             $fullTitles = $theme->supports('full-titles');
             $records = $fullTitles && $theme->supports('record-rows');
-            $this->showsWaiting = $theme->supports('listing-tabs');
-            $this->reasons      = ListingOffReasons::among($items);
+            $this->reasons = ListingOffReasons::among($items);
             $csrf_token_url = osc_csrf_token_url();
             $canOpenUsers   = !osc_is_moderator() || in_array('users', \mindstellar\admin\ModeratorAccess::pages(), true);
             foreach ($items as $aRow) {
@@ -655,7 +651,7 @@ class ItemsDataTable extends DataTable
 
         if (!osc_item_is_enabled()) {
             $why = $this->reasons[(int) osc_item_id()] ?? array();
-            if ($this->showsWaiting && in_array(ListingOffReasons::APPROVAL, $why, true) && !ListingOffReasons::hasBlock($why)) {
+            if (in_array(ListingOffReasons::APPROVAL, $why, true) && !ListingOffReasons::hasBlock($why)) {
                 return array(
                     'class' => 'status-waiting',
                     'text'  => __('Waiting for approval')

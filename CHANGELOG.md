@@ -9,7 +9,7 @@ Shopclass 7.3 is in development.
 ### New
 - **Sharper photos**: pages load the photo size that fits the screen, and photos are never enlarged. New sites start with 480x360, 960x720 and 1600x1200.
 - **Photo sizes from your theme**: Settings, Media shows the sizes the theme suggests, with a Use suggested sizes button; after a theme switch the bell tells you.
-- **Structured data and share tags from core**: themes that declare `head` support get Open Graph, Twitter and JSON-LD, and you choose what a listing is, per category, with a site default. Each can be switched off in Listings, Settings.
+- **Structured data and share tags from core**: themes that ask for them get Open Graph, Twitter and JSON-LD, and you choose what a listing is, per category, with a site default. Each can be switched off in Listings, Settings.
 - **Admin notices by level**: critical problems show in a band above every admin page and cannot be hidden; the dashboard lists what needs attention; plugin, theme and language updates show in the bell.
 - **Login screens from the admin theme**: an admin theme can style sign in, forgot password, new password and two-step sign-in; Modern keeps today's screens.
 - **Admin finder data**: admin themes can offer one search over pages, settings, actions and help; each admin sees only what they may open.
@@ -24,7 +24,6 @@ Shopclass 7.3 is in development.
 - **Email template search**: Settings > Email templates finds a template by name or subject.
 
 ### Breaking
-- Themes that declare `head` support and print their own Open Graph or JSON-LD should switch the parts off with `osc_add_theme_support('head', ['social' => false, 'jsonld' => false])`.
 - With core JSON-LD on, `osc_breadcrumb()` prints no microdata (`itemscope`, `itemprop`); its class names are unchanged.
 - `oc-admin/gui/` and `oc-admin/style/` are removed; the login screens now live in `oc-admin/themes/<theme>/login/`, and the login view no longer has `login_admin_form`.
 - The `oc_userLocale` cookie is gone: only the URL sets the language. Theme and plugin home links should use `osc_home_url()` instead of `osc_base_url()`, and their own forms to `index.php` should print `\mindstellar\language\RequestLocale::formField()`.
@@ -36,7 +35,7 @@ Shopclass 7.3 is in development.
 - Block works on a listing that waits for approval: it moves to Blocked.
 - Block works on a listing that waits for payment: it cannot be paid for or go live until you unblock it. A payment already on its way stays in the seller's wallet, and the order says why.
 - A listing marked as spam takes no payment and no credits.
-- A seller's list shows "Awaiting review" for a listing that waits for approval, not "Blocked".
+- A seller's list shows "Awaiting review" for a listing that waits for approval, not "Blocked". The admin list and editor show "Waiting for approval", with Approve.
 - Sellers can no longer edit a blocked listing, change its photos or spend credits on it. They can still delete it.
 - The listings table and the listing editor say why a listing is off: blocked, hidden after reports, or off with its owner's account or its category. One the keyword filter hid reads Spam until you unmark it. Only a blocked one shows Unblock, and the seller's list says when the category is off.
 - Sellers can bump, feature, highlight or mark a listing urgent only while it is live. Plugin upgrades ask for the same with `'needs_live' => true`.
@@ -90,9 +89,10 @@ Shopclass 7.3 is in development.
 - `Item::deleteByPrimaryKey()` fires `after_delete_item` itself; a plugin that calls it should not fire the hook again. `hook_email_new_email` gets the user row as a third argument.
 - Themes print photos with `osc_resource_image()` and `osc_resource_image_data()`, and suggest sizes with `osc_add_theme_support('image-sizes', ...)`. See [Listing photos](https://mindstellar.com/docs/developers/listing-photos/).
 - REST API: each photo has a `sizes` list.
+- The `listing_row_badges` and `listing_row_actions` filters carry why a seller's listing is off, and drop Edit on a blocked one, so themes that draw their own rows get both.
 - `mindstellar\listing\ListingOffReasons` names why a listing is off, and the REST owner and admin views of a listing have `off_reasons`. `ListingService::enable()` answers false while the owner or the category is off, and `disable()` takes the reason as its third argument.
 - `osc_head()` prints the hreflang links. A theme that prints its own turns this off with `osc_add_theme_support('head', ['hreflang' => false])`.
-- `osc_head()` prints the `social` and `jsonld` parts; a theme passes its logo with the `image` key. Plugins add listing types on the `seo_listing_types` hook, and a plugin that owns a listing (a course, a job) can claim it with `claims`.
+- `osc_head()` prints the `social` and `jsonld` parts for a theme that declares `osc_add_theme_support('head', ['social' => true, 'jsonld' => true])`; other themes keep their own tags. A theme passes its logo with the `image` key. Plugins add listing types on the `seo_listing_types` hook, and a plugin that owns a listing (a course, a job) can claim it with `claims`.
 - The sitemap is built and cached once, in the default language: `sitemap_*` filters run in it, and custom URLs get no alternates.
 - `osc_add_admin_notice()` takes a `level` (`headsup`, `action`, `critical`) and a `title`. Admin themes override the notice panel and band parts; the bell refresh uses the same parts.
 - An admin theme takes over the login screens with five files in `login/` (`frame`, `sign-in`, `forgot`, `new-password`, `two-factor`); with any file missing, Modern's set is used. See [Admin screens](https://mindstellar.com/docs/developers/admin-screens/).

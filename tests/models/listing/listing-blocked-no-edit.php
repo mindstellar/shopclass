@@ -291,6 +291,20 @@ $shut   = seed_category($admin, 'Shades', seed_category($admin, 'Attic'));
 $inShut = seed_item($admin, $shut, $owner, 'Lamp');
 CategoryService::make()->setEnabled($shut, false, (array) $admin->query("SELECT * FROM {$p}t_category WHERE pk_i_id = $shut")->fetch_assoc());
 pin('off with its category: it says so and keeps Edit', ['Not shown: its category is switched off', true, true], $shown($row($inShut)));
+$own = static function (int $id): array {
+    $item = Item::getInstance()->findByPrimaryKey($id);
+    $mine = ['status' => ['label' => 'Blocked', 'class' => 'danger', 'icon' => 'ban']];
+
+    return [
+        osc_apply_filter('listing_row_badges', $mine, $item, 'user_items')['status']['label'],
+        isset(osc_apply_filter('listing_row_actions', ['edit' => ['label' => 'Edit', 'url' => 'e']], $item, 'user_items')['edit']),
+    ];
+};
+pin(
+    'a theme that draws its own rows gets the reason and the right Edit from the filters',
+    [['Blocked', false], ['Awaiting review', true], ['Not shown: its category is switched off', true]],
+    [$own($byRow), $own($waiting), $own($inShut)]
+);
 $notice = static function (int $id): array {
     Session::getInstance()->_dropMessage('pubMessages');
     (new ReflectionMethod(CWebItem::class, 'flashStatusNotice'))->invoke((new ReflectionClass(CWebItem::class))->newInstanceWithoutConstructor(), (array) Item::getInstance()->findByPrimaryKey($id));

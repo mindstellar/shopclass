@@ -12,10 +12,6 @@ if (!defined('ABS_PATH')) {
  * SPDX-License-Identifier: GPL-3.0-or-later
  */
 
-use mindstellar\auth\Actor;
-use mindstellar\listing\ListingOffReasons;
-use mindstellar\listing\ListingPolicy;
-
 /**
  * One listing in an account list. Included from inside a `while (osc_has_items())`
  * loop, so it reads the current item through the osc_item_* helpers.
@@ -37,14 +33,8 @@ $rowPrice   = (string) osc_apply_filter('listing_row_price', osc_item_formatted_
 
 $rowBadges = array();
 if ($rowOwned) {
-    // The first true state is the one the seller has to act on.
-    $rowWhy = $rowReasons[(int) osc_item_id()] ?? ListingOffReasons::of($rowItem);
-    $rowFree = !osc_item_is_enabled() && !ListingOffReasons::hasBlock($rowWhy);
-    if ($rowFree && in_array(ListingOffReasons::APPROVAL, $rowWhy, true)) {
-        $rowBadges['status'] = array('label' => _m('Awaiting review'), 'class' => 'pending');
-    } elseif ($rowFree && in_array(ListingOffReasons::CATEGORY, $rowWhy, true)) {
-        $rowBadges['status'] = array('label' => _m('Not shown: its category is switched off'), 'class' => 'pending');
-    } elseif (!osc_item_is_enabled()) {
+    // The first true state is the one the seller has to act on. SellerRow then says why a listing is off.
+    if (!osc_item_is_enabled()) {
         $rowBadges['status'] = array('label' => _m('Blocked'), 'class' => 'cancelled');
     } elseif (osc_item_is_spam()) {
         $rowBadges['status'] = array('label' => _m('Marked as spam'), 'class' => 'cancelled');
@@ -82,9 +72,7 @@ $rowMeta = (array) osc_apply_filter('listing_row_meta', $rowMeta, $rowItem, $row
 
 $rowActions = array();
 if ($rowOwned) {
-    if (ListingPolicy::mayEdit((int) osc_item_id(), Actor::visitor(), $rowItem, $rowWhy) !== ListingPolicy::BLOCKED) {
-        $rowActions['edit'] = array('label' => _m('Edit'), 'url' => osc_item_edit_url());
-    }
+    $rowActions['edit']   = array('label' => _m('Edit'), 'url' => osc_item_edit_url());
     $rowActions['delete'] = array(
         'label'   => _m('Delete'),
         'url'     => osc_base_url(true),
