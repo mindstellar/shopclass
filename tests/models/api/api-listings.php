@@ -475,9 +475,21 @@ pin('a signed-in user sees the contact e-mail and phone', array('contact@example
 )));
 $admin->query("UPDATE {$p}t_item SET b_show_email = 0 WHERE pk_i_id = {$live[0]}");
 $why = static fn (int $id, string $key): mixed => $get('listings/' . $id, array(), $key)->body()['data']['off_reasons'] ?? null;
-pin('the owner and an admin read why a listing is not live', array(array('admin'), array('admin'), array('unpaid'), array('spam'), array('validation'), array('ended')), array(
-    $why($disabled, $sellerKey), $why($disabled, $adminKey), $why($held, $sellerKey), $why($spam, $sellerKey), $why($pending, $sellerKey), $why($expired, $sellerKey),
+pin('the owner and an admin read why a listing is not live', array(array('admin'), array('admin'), array('unpaid'), array('pending'), array('expired')), array(
+    $why($disabled, $sellerKey), $why($disabled, $adminKey), $why($held, $sellerKey), $why($pending, $sellerKey), $why($expired, $sellerKey),
 ));
+\mindstellar\listing\ListingOffReasons::block($spam, 'keyword');
+$admin->query("UPDATE {$p}t_item SET b_enabled = 0 WHERE pk_i_id = $spam");
+pin('the owner is not told which filter hid it; an admin is', array(array('admin', 'spam'), array('keyword', 'spam')), array($why($spam, $sellerKey), $why($spam, $adminKey)));
+\mindstellar\listing\ListingOffReasons::unblock($spam);
+$admin->query("UPDATE {$p}t_item SET b_enabled = 1 WHERE pk_i_id = $spam");
+pin('spam alone reads the same for both', array(array('spam'), array('spam')), array($why($spam, $sellerKey), $why($spam, $adminKey)));
+\mindstellar\listing\ListingOffReasons::refused($disabled);
+pin('a plugin\'s refusal reads as a block', array(array('admin'), array('admin')), array($why($disabled, $sellerKey), $why($disabled, $adminKey)));
+\mindstellar\listing\ListingOffReasons::unblock($disabled);
+$admin->query("UPDATE {$p}t_category c JOIN {$p}t_item i ON i.fk_i_category_id = c.pk_i_id SET c.b_enabled = 0 WHERE i.pk_i_id = $held");
+pin('unpaid in a category that is off: both, so a client knows it cannot be paid now', array('unpaid', 'category'), $why($held, $sellerKey));
+$admin->query("UPDATE {$p}t_category c JOIN {$p}t_item i ON i.fk_i_category_id = c.pk_i_id SET c.b_enabled = 1 WHERE i.pk_i_id = $held");
 pin('a live one has none, and the public is not told', array(array(), null, null), array($why($live[0], $sellerKey), $why($live[0], $publicKey), $why($expired, $publicKey)));
 check('only admins see the IP', !isset($get('listings/' . $live[0], array(), $sellerKey)->body()['data']['ip']) && $get('listings/' . $live[0], array(), $adminKey)->body()['data']['ip'] === '127.0.0.1');
 pin('an admin key without admin:listings sees no hidden listing', 404, $get('listings/' . $pending, array(), $narrowKey)->status());

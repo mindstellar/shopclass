@@ -173,40 +173,6 @@ final class UserStore extends Model
             . ' WHERE dt_mod_date >= ? AND dt_expiration < ? AND fk_i_user_id IS NOT NULL',
             [$since, $until, $since, $since, $since, $since]
         ), 'id'));
-
-        return self::recountItems($ids, $chunk);
-    }
-
-    /**
-     * Recount i_items of the sellers who have a listing in these categories.
-     *
-     * @param int[] $categoryIds
-     *
-     * @return int sellers whose count changed
-     * @throws \mindstellar\database\DbException
-     */
-    public static function recountInCategories(array $categoryIds): int
-    {
-        if ($categoryIds === []) {
-            return 0;
-        }
-
-        return self::recountItems(array_map('intval', array_column(Db::select(
-            'SELECT DISTINCT fk_i_user_id AS id FROM ' . DB_TABLE_PREFIX . 't_item'
-            . ' WHERE fk_i_category_id IN (' . implode(', ', array_fill(0, count($categoryIds), '?')) . ') AND fk_i_user_id IS NOT NULL',
-            array_values($categoryIds)
-        ), 'id')));
-    }
-
-    /**
-     * @param int[] $ids user ids
-     *
-     * @return int sellers whose count changed
-     * @throws \mindstellar\database\DbException
-     */
-    private static function recountItems(array $ids, int $chunk = 1000): int
-    {
-        $p       = DB_TABLE_PREFIX;
         $live    = implode(' AND ', ListingStatus::liveConditions('i.'));
         $changed = 0;
         foreach (array_chunk($ids, max(1, $chunk)) as $chunk) {
@@ -221,6 +187,57 @@ final class UserStore extends Model
                 array_map('osc_invalidate_user_cache', $chunk);
             }
             $changed += $rows;
+        }
+
+        return $changed;
+    }
+
+    /**
+     * Recount i_items of the sellers who have a listing in these categories. Read, then written:
+     * a count in the UPDATE itself would lock their listings and stop a post made meanwhile.
+     *
+     * @param int[] $categoryIds
+     *
+     * @return int sellers whose count changed
+     * @throws \mindstellar\database\DbException
+     */
+    public static function recountInCategories(array $categoryIds): int
+    {
+        if ($categoryIds === []) {
+            return 0;
+        }
+        $p     = DB_TABLE_PREFIX;
+        $live  = implode(' AND ', ListingStatus::liveConditions('i.'));
+        $users = array_column(Db::select(
+            'SELECT DISTINCT fk_i_user_id AS id FROM ' . $p . 't_item'
+            . ' WHERE fk_i_category_id IN (' . implode(', ', array_fill(0, count($categoryIds), '?')) . ') AND fk_i_user_id IS NOT NULL',
+            array_values($categoryIds)
+        ), 'id');
+        $changed = 0;
+        foreach (array_chunk(array_map('intval', $users), 1000) as $ids) {
+            $rows = Db::select(
+                'SELECT u.pk_i_id AS id, u.i_items, (SELECT COUNT(*) FROM ' . $p . 't_item i WHERE i.fk_i_user_id = u.pk_i_id AND ' . $live . ') AS n'
+                . ' FROM ' . $p . 't_user u WHERE u.pk_i_id IN (' . implode(', ', array_fill(0, count($ids), '?')) . ')',
+                $ids
+            );
+            $params = $wrong = [];
+            foreach ($rows as $row) {
+                if ((int) $row['i_items'] !== (int) $row['n']) {
+                    $wrong[] = (int) $row['id'];
+                    array_push($params, (int) $row['id'], (int) $row['n']);
+                }
+            }
+            if ($wrong === []) {
+                continue;
+            }
+            $changed += Db::execute(
+                'UPDATE ' . $p . 't_user SET i_items = CASE pk_i_id ' . str_repeat('WHEN ? THEN ? ', count($wrong)) . 'ELSE i_items END'
+                . ' WHERE pk_i_id IN (' . implode(', ', array_fill(0, count($wrong), '?')) . ')',
+                array_merge($params, $wrong)
+            );
+            if (function_exists('osc_invalidate_user_cache')) {
+                array_map('osc_invalidate_user_cache', $wrong);
+            }
         }
 
         return $changed;

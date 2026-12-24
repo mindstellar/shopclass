@@ -87,10 +87,23 @@ approving a blocked one; send `blocked: false` in the same call. A listing that 
 (`status: "unpaid"`) refuses `approved: true` and `blocked: false` with `409`: publish it instead. The e-mails the screens send
 go out after the change is saved.
 
-`blocked` is true for every listing that is off. `off_reasons` says why, most important first: `admin`,
-`reports`, `keyword`, `unpaid`, `approval`, `account` (the owner is off), `category` (the category is off),
-`spam`, `validation`, `ended`. `blocked: false` removes a block; the listing stays off while its owner or its
-category is off.
+`blocked` is true for every listing that is off. `off_reasons` says why, most important first:
+
+| Value | The listing |
+|---|---|
+| `admin` | was blocked by an admin, or is off with nothing else on record |
+| `reports` | was hidden after reports |
+| `keyword` | was hidden by the keyword filter; it has `spam` too |
+| `unpaid` | waits for payment |
+| `approval` | waits for an admin's approval. `approved` can still be true: that member says the owner confirmed the listing. `blocked: false` approves it |
+| `account` | has an owner whose account is blocked, deactivated or not confirmed |
+| `category` | is in a category that is switched off |
+| `spam` | is marked as spam |
+| `pending` | waits for its owner to confirm it |
+| `expired` | is past its end date |
+
+`blocked: false` removes a block; the listing stays off while its owner or its category is off, and comes
+back with them. The owner's view has the same member, with `admin` for any block.
 
 ```bash
 curl -X PATCH $API/admin/listings/412 -H "Authorization: Bearer $KEY" \

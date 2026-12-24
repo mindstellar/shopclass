@@ -117,6 +117,21 @@ $r = test_admin_request($items, 'items', 'bulk_actions', ['page' => 'items', 'ac
 pin('both are blocked and counted', ['ok:2 listings have been disabled'], $r['messages']);
 pin('the waiting one waits no more', [0, null], [$flags($live)['b_enabled'], \mindstellar\moderation\ListingApproval::why($waiting)]);
 
+harness_section('enable_all on listings that cannot go live');
+$closed  = seed_category($admin, 'Closed', null, $en, 0);
+$plain   = seed_item($admin, $cat, $seller, 'Blocked', enabled: 0);
+$inOff   = seed_item($admin, $closed, $seller, 'Blocked in an off category', enabled: 0);
+$ofGone  = seed_item($admin, $cat, seed_user($admin, 'gone', 'gone@example.test', 1, 0), 'Blocked, of a blocked owner', enabled: 0);
+foreach ([$inOff, $ofGone] as $id) {
+    \mindstellar\listing\ListingOffReasons::block($id);
+}
+$r = test_admin_request($items, 'items', 'bulk_actions', ['page' => 'items', 'action' => 'bulk_actions', 'bulk_actions' => 'enable_all', 'id' => [(string) $plain, (string) $inOff, (string) $ofGone]]);
+pin('the message counts the ones that went live apart from the ones that stay off', ['ok:1 listing has been enabled', 'ok:2 listings are no longer blocked. They stay off: the status of each says why.'], $r['messages']);
+pin('and that is what happened', [1, 0, 0], [$flags($plain)['b_enabled'], $flags($inOff)['b_enabled'], $flags($ofGone)['b_enabled']]);
+\mindstellar\listing\ListingOffReasons::block($ofGone);
+$r = test_admin_request($items, 'items', 'status', ['page' => 'items', 'action' => 'status', 'id' => (string) $ofGone, 'value' => 'ENABLE']);
+pin('one Unblock says the owner\'s account is not active', ['ok:The listing is no longer blocked. It stays off: the owner\'s account is not active.'], $r['messages']);
+
 if (!defined('MODELS_RUNNER')) {
     exit(harness_result());
 }

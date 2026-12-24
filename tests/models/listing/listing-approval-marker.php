@@ -72,6 +72,8 @@ pin('an unknown reason is refused', 'refused', $refused);
 harness_section('the waiting filter');
 $validate = $item(1, 0);
 ListingApproval::await($validate, ListingApproval::VALIDATE);
+$offValidate = $item(0, 0);
+ListingApproval::await($offValidate, ListingApproval::VALIDATE);
 $blocked = $item();
 $liveMarked = $item(1);
 ListingApproval::await($liveMarked);
@@ -124,6 +126,15 @@ osc_reset_preferences();
 
 $moderation->apply('enable', $post, 1, '');
 pin('a held post with no moderation on mails nobody, as before', [], $approved());
+
+harness_section('approving a listing marked as spam');
+$spam = $item();
+ListingApproval::await($spam, ListingApproval::EDIT);
+$admin->query("UPDATE {$p}t_item SET b_spam = 1 WHERE pk_i_id = $spam");
+check('the admin enables it', $moderation->apply('enable', $spam, 1, ''));
+pin('the owner is not told it is approved while it does not show', [], $approved());
+$moderation->apply('unspam', $spam, 1, '');
+pin('but is when the spam mark is taken off', [['contact@example.test'], null], [$approved(), ListingApproval::why($spam)]);
 
 harness_section('blocking a waiting listing');
 $tab = static fn (int $id): array => array_values(array_filter(

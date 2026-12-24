@@ -17,7 +17,6 @@ declare(strict_types=1);
 
 use mindstellar\listing\ListingOffReasons;
 use mindstellar\moderation\ListingApproval;
-use mindstellar\moderation\ListingReviewQuery;
 
 define('OC_ADMIN', true);
 
@@ -41,11 +40,6 @@ $db->query('UPDATE ' . DB_TABLE_PREFIX . "t_item SET b_enabled = 0 WHERE pk_i_id
 ListingApproval::await($pending);
 ListingApproval::await($enabled, ListingApproval::VALIDATE);
 ListingApproval::await($other, ListingApproval::EDIT);
-$page = [$blocked, $pending, $enabled];
-pin('a block, e-mail confirmation and a hold on another page do not count as waiting here', [$pending => true], ListingReviewQuery::waitingAmong($page));
-pin('a pending edit is also waiting', [$other => true], ListingReviewQuery::waitingAmong([$other]));
-pin('no disabled rows', [], ListingReviewQuery::waitingAmong([]));
-
 harness_section('the listings table');
 require_once __DIR__ . '/../../lib/admin-shell.php';
 
@@ -68,6 +62,8 @@ $withCategory = seed_item($db, $closed, $seller, 'Coat in a closed category', en
 $withOwner    = seed_item($db, $category, seed_user($db, 'bob', 'bob@example.test', 1, 0), 'Coat of a blocked owner', enabled: 0);
 $reported     = seed_item($db, $category, $seller, 'Reported coat', enabled: 0);
 ListingOffReasons::block($reported, ListingOffReasons::REPORTS);
+$refused = seed_item($db, $category, $seller, 'Coat a plugin refused', enabled: 0);
+ListingOffReasons::refused($refused);
 
 osc_add_filter('items_processing_row', static function (array $row, array $item) use ($other): array {
     if ((int) $item['pk_i_id'] === $other && $row['status'] === __('Waiting for approval')) {
@@ -112,7 +108,8 @@ $offer = static fn (int $id): array => array_map(
     iterator_to_array($html->query($rowFor($id) . "//a[contains(@href,'value=ENABLE') or contains(@href,'value=DISABLE')]"))
 );
 pin('off with its category: the row says so and offers Block, not Unblock', [true, ['Block']], [$says($withCategory, 'Off: its category is switched off'), $offer($withCategory)]);
-pin('off with its owner: the same', [true, ['Block']], [$says($withOwner, 'Off: the owner\'s account is blocked'), $offer($withOwner)]);
+pin('off with its owner: the same', [true, ['Block']], [$says($withOwner, 'Off: the owner\'s account is not active'), $offer($withOwner)]);
+pin('one a plugin refused reads as blocked, and offers Unblock and Block', [true, ['Unblock', 'Block']], [$says($refused, 'Blocked'), $offer($refused)]);
 pin('hidden after reports: the row says so and offers Unblock', [true, ['Unblock']], [$says($reported, 'Hidden after reports'), $offer($reported)]);
 pin('the list does not repeat the site mode on each row', 0, (int) $html->evaluate("count(//table//span[@data-tone='product'])"));
 

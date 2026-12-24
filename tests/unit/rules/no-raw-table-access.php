@@ -33,6 +33,7 @@ const ALLOWED = array(
     'oc-includes/classes/core/cli/Cli.php'                    => array(3, 'CLI installer: the first admin and site preferences, as install-functions.php'),
     'oc-includes/classes/user/privacy/PersonalData.php'       => array(1, 'reads a fixed map of account tables for the data export'),
     'oc-includes/classes/messaging/push/PushSubscriptions.php'     => array(4, 'push rows in t_key_value: delete by user key prefix, count the group'),
+    'oc-includes/classes/listing/ListingOffReasons.php'       => array(8, 'holds the rule for an off listing once, in PHP and in SQL'),
     'oc-includes/classes/search/'                        => array(55, 'the search compiler builds listing SQL that plugins extend with raw fragments'),
 );
 

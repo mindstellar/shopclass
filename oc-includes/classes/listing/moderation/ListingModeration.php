@@ -102,7 +102,8 @@ final class ListingModeration
             if ($result === false) {
                 throw new \RuntimeException('The listing could not be changed.');
             }
-            if ($result === true && $why !== null) {
+            // One approved earlier is announced by ListingApproval::settle() when it goes live.
+            if ($result === true && $why !== null && $why !== ListingApproval::APPROVED) {
                 ListingApproval::approved($id, $why);
             }
 
@@ -144,10 +145,11 @@ final class ListingModeration
             // A Block cancels these jobs, and may not wait for them after another flag's plain read.
             ListingHoldJobs::lock($id);
         }
-        if (!empty($flags['blocked']) && !(int) $row['b_enabled']
-            && (!ListingOffReasons::hasBlock(ListingOffReasons::of(Db::stringifyRow($row))) || ListingOffReasons::isRefused($id))
-        ) {
-            $row['b_enabled'] = 1;
+        if (!empty($flags['blocked']) && !(int) $row['b_enabled']) {
+            $reasons = ListingOffReasons::of(Db::stringifyRow($row));
+            if (!ListingOffReasons::hasBlock($reasons) || in_array(ListingOffReasons::REFUSED, $reasons, true)) {
+                $row['b_enabled'] = 1;
+            }
         }
 
         return StatusFlags::run($flags, Db::stringifyRow($row), self::FLAG_ACTIONS, fn (string $action) => $this->apply($action, $id, $adminId, $note));

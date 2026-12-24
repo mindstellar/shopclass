@@ -14,6 +14,7 @@ namespace mindstellar\listing;
 
 use mindstellar\auth\Actor;
 use mindstellar\billing\EntitlementStore;
+use mindstellar\billing\OrderStore;
 use mindstellar\database\Db;
 use mindstellar\job\Job;
 use mindstellar\job\JobQueue;
@@ -120,11 +121,13 @@ final class ListingHoldJobs
     public static function unblock(int $itemId, array $row): bool
     {
         $days = osc_billing_hold_days();
-        if (!ListingStatus::neverPublished($row)
-            || !ListingStore::releaseUnpaidBlock($itemId, date('Y-m-d H:i:s', time() + self::daysAhead($days)))) {
+        $ends = time() + self::daysAhead($days);
+        if (!ListingStatus::neverPublished($row) || !ListingStore::releaseUnpaidBlock($itemId, date('Y-m-d H:i:s', $ends))) {
             return false;
         }
         self::queue($itemId, $days);
+        // After the job rows are locked: a read before them fails on MariaDB when another request changed them.
+        OrderStore::relinkListing($itemId, (int) ($row['fk_i_user_id'] ?? 0), $ends + 86400);
 
         return true;
     }
@@ -138,6 +141,61 @@ final class ListingHoldJobs
     public static function holds(int $itemId, array $row): bool
     {
         return ListingStatus::isHeld($row) && JobQueue::getInstance()->hasKey(self::EXPIRE, (string) $itemId);
+    }
+
+    /**
+     * Whether the listing's category or owner is off. It cannot be paid for then, so it is not
+     * deleted and its owner is not reminded.
+     *
+     * @param array<string,mixed> $row a t_item row with its id, owner, category and status columns
+     */
+    public static function paused(array $row): bool
+    {
+        return array_intersect(ListingOffReasons::of($row), ListingOffReasons::PARENTS) !== array();
+    }
+
+    /**
+     * After a category or an owner came back: their unpaid listings get the full time to pay again.
+     *
+     * @param int[] $itemIds listings held for payment
+     */
+    public static function restartAll(array $itemIds): void
+    {
+        if ($itemIds === array()) {
+            return;
+        }
+        Db::afterCommit(static function () use ($itemIds): void {
+            foreach ($itemIds as $itemId) {
+                try {
+                    Db::transaction(static function () use ($itemId): void {
+                        $row = ListingStore::lockForWrite($itemId);
+                        if ($row !== null && self::holds($itemId, $row)) {
+                            self::restart($itemId, (int) $row['fk_i_user_id']);
+                        }
+                    });
+                } catch (\Throwable $e) {
+                    error_log('Unpaid listing ' . $itemId . ' got no new deadline: ' . $e->getMessage());
+                }
+            }
+        });
+    }
+
+    /**
+     * Start the hold period of a held listing again, and keep its open order linked for as long.
+     * Call it with the row locked.
+     *
+     * @throws \RuntimeException when a job could not be queued
+     */
+    private static function restart(int $itemId, int $ownerId): void
+    {
+        $days = osc_billing_hold_days();
+        $ends = time() + self::daysAhead($days);
+        self::lock($itemId);
+        self::cancel($itemId);
+        ListingStore::setHoldDeadline($itemId, date('Y-m-d H:i:s', $ends));
+        self::queue($itemId, $days);
+        // The link outlasts the deadline by a day, as ListingCheckout::startOrder() sets it.
+        OrderStore::relinkListing($itemId, $ownerId, $ends + 86400);
     }
 
     /**
@@ -206,7 +264,7 @@ final class ListingHoldJobs
         });
         osc_job_register_handler(self::REMIND, static function (Job $job): void {
             $row = self::heldRow($job);
-            if ($row !== null) {
+            if ($row !== null && !self::paused($row)) {
                 self::remind($row);
             }
         });
@@ -217,7 +275,8 @@ final class ListingHoldJobs
     }
 
     /**
-     * Delete a listing that is still waiting for payment. It re-reads the row under the seller
+     * Delete a listing that is still waiting for payment; one whose category or owner is off gets
+     * a new deadline. It re-reads the row under the seller
      * lock and then the row lock, the order ListingCheckout::publish() takes, so a listing paid
      * at the same moment is kept and the two never deadlock.
      *
@@ -237,6 +296,11 @@ final class ListingHoldJobs
             }
             $row = ListingStore::lockForWrite($itemId);
             if ($row === null || !ListingStatus::isHeld($row)) {
+                return false;
+            }
+            if (self::paused($row)) {
+                self::restart($itemId, $ownerId);
+
                 return false;
             }
             if ((int) $row['fk_i_user_id'] !== $ownerId

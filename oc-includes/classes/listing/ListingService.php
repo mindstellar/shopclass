@@ -383,14 +383,13 @@ final class ListingService
             return;
         }
         $categoryIds = array_values(array_map('intval', $categoryIds));
-        $where       = 'i.fk_i_category_id IN (' . implode(',', array_fill(0, count($categoryIds), '?')) . ')';
         if (!$restore) {
-            ListingStore::forgetBlocks($where, $categoryIds);
+            ListingOffReasons::forgetBlocksInCategories($categoryIds);
         }
 
         $after = 0;
         do {
-            $ids = ListingOffReasons::restorable($where, $categoryIds, $after, 500);
+            $ids = ListingOffReasons::restorableInCategories($categoryIds, $after, 500);
             $allowed = [];
             foreach ($ids as $id) {
                 if (self::vetoOf($id) === null) {
@@ -400,13 +399,13 @@ final class ListingService
                 }
                 $after = $id;
             }
-            if ($allowed !== []) {
-                // The mark of one a plugin refused before.
-                ListingStore::forgetBlocks('i.pk_i_id IN (' . implode(',', array_fill(0, count($allowed), '?')) . ')', $allowed);
-            }
+            // The mark of one a plugin refused before.
+            ListingOffReasons::forgetBlocksOf($allowed);
             ListingStore::enableListings($allowed, $categoryIds);
+            ListingApproval::settleApproved($allowed);
         } while (count($ids) === 500);
         ListingStats::recountCategories($categoryIds);
+        ListingHoldJobs::restartAll(ListingStore::heldInCategories($categoryIds));
     }
 
     /**
@@ -417,7 +416,7 @@ final class ListingService
     {
         $after = 0;
         do {
-            $ids = ListingOffReasons::restorable('i.fk_i_user_id = ?', array($userId), $after, 500, 'fk_i_user_id');
+            $ids = ListingOffReasons::restorableOfUser($userId, $after, 500);
             foreach ($ids as $id) {
                 if (self::vetoOf($id) !== null) {
                     ListingOffReasons::refused($id);
@@ -427,6 +426,7 @@ final class ListingService
                 $after = $id;
             }
         } while (count($ids) === 500);
+        ListingHoldJobs::restartAll(ListingStore::heldOfUser($userId));
     }
 
     private static function vetoOf(int $id): ?string
@@ -443,7 +443,7 @@ final class ListingService
      */
     public function enable(int $id): bool
     {
-        $row = ListingStore::find($id, array('pk_i_id', 'fk_i_user_id', 'fk_i_category_id', 'b_enabled', 'b_active', 'dt_first_pub_date'), Db::inTransaction());
+        $row = ListingStore::find($id, array('pk_i_id', 'fk_i_user_id', 'fk_i_category_id', 'b_enabled', 'b_active', 'b_spam', 'dt_first_pub_date'), Db::inTransaction());
         if ($row === null || ListingHoldJobs::holds($id, Db::stringifyRow($row))) {
             return false;
         }
@@ -464,15 +464,13 @@ final class ListingService
         if (ListingOffReasons::unblock($id) && $staysOff) {
             osc_item_report_clear($id);
         }
-        if ($staysOff) {
-            if (in_array(ListingOffReasons::APPROVAL, $reasons, true)) {
-                ListingApproval::drop($id);
-            }
-
-            return false;
+        $on = !$staysOff && $this->switchOn($id);
+        // Approved, but not live yet: the owner is told when it is.
+        if (in_array(ListingOffReasons::APPROVAL, $reasons, true) && ($staysOff || ($on && ((int) $row['b_active'] !== 1 || (int) $row['b_spam'] === 1)))) {
+            ListingApproval::approveLater($id);
         }
 
-        return $this->switchOn($id);
+        return $on;
     }
 
     /** Set b_enabled, fire `enable_item` and count the listing. The caller has checked that no reason is left. */
@@ -849,7 +847,7 @@ final class ListingService
         // One off with its category or owner would go live with it, so its edit waits too.
         if ((int) ($before['b_enabled'] ?? 0) === 1 || ListingOffReasons::onlyParents(ListingOffReasons::of($before))) {
             // A mark that only waited for the owner's e-mail would not keep the listing off.
-            if ($why === null || $why === ListingApproval::VALIDATE) {
+            if ($why === null || in_array($why, ListingApproval::NOT_WAITING, true)) {
                 $why = ListingApproval::EDIT;
                 ListingApproval::await($id, $why);
             }
@@ -1505,6 +1503,14 @@ final class ListingService
             ? \Item::getInstance()->extendRows(array(self::editedRow($old_item, $aUpdate, $dt_expiration)), null, self::textRows($aItem['idItem'], $texts))[0]
             : \Item::getInstance()->findByPrimaryKey($aItem['idItem']);
 
+        if ($edited) {
+            self::keepBlock($old_item, $edited);
+            // An unpaid listing that left a category or an owner that is off: its time to pay starts again.
+            if (ListingStatus::isHeld($old_item) && !self::sameParents($old_item, $edited)
+                && ListingHoldJobs::paused($old_item) && !ListingHoldJobs::paused($edited)) {
+                ListingHoldJobs::restartAll(array((int) $edited['pk_i_id']));
+            }
+        }
         $held = self::holdsEdit($old_item, $actor, $import);
         if ($held && $edited) {
             $edited = $this->holdEdit($old_item, $edited, !$actor->isAdmin());
@@ -1531,8 +1537,7 @@ final class ListingService
      */
     private function leavesOffParent(array $before, array $item): bool
     {
-        if ((int) ($before['b_enabled'] ?? 1) === 1
-            || ((string) ($before['fk_i_category_id'] ?? '') === (string) $item['fk_i_category_id'] && (string) ($before['fk_i_user_id'] ?? '') === (string) ($item['fk_i_user_id'] ?? ''))
+        if ((int) ($before['b_enabled'] ?? 1) === 1 || self::sameParents($before, $item)
             || !ListingOffReasons::onlyParents(ListingOffReasons::of($before))
         ) {
             return false;
@@ -1540,8 +1545,37 @@ final class ListingService
         try {
             return $this->enable((int) $item['pk_i_id']);
         } catch (ListingEnableVetoException) {
+            ListingOffReasons::refused((int) $item['pk_i_id']);
+
             return false;
         }
+    }
+
+    /**
+     * Record the block of a listing that was off with nothing on record, once it has another
+     * owner or category: when that one is off, the listing would come back with it.
+     *
+     * @param array<string,mixed> $before the t_item row before the edit
+     * @param array<string,mixed> $item   the edited t_item row
+     */
+    private static function keepBlock(array $before, array $item): void
+    {
+        if ((int) ($before['b_enabled'] ?? 1) === 0 && !self::sameParents($before, $item)) {
+            $reasons = ListingOffReasons::of($before);
+            if (ListingOffReasons::onlyAdminBlock($reasons) && !in_array(ListingOffReasons::REFUSED, $reasons, true)) {
+                ListingOffReasons::block((int) $item['pk_i_id']);
+            }
+        }
+    }
+
+    /**
+     * @param array<string,mixed> $before
+     * @param array<string,mixed> $item
+     */
+    private static function sameParents(array $before, array $item): bool
+    {
+        return (string) ($before['fk_i_category_id'] ?? '') === (string) $item['fk_i_category_id']
+            && (string) ($before['fk_i_user_id'] ?? '') === (string) ($item['fk_i_user_id'] ?? '');
     }
 
     /**

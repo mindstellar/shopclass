@@ -589,6 +589,7 @@ if (defined('OC_ADMIN') && OC_ADMIN) {
 // A listing that goes live no longer waits for the approval mail, whoever made it live.
 osc_add_hook('activate_item', array(\mindstellar\moderation\ListingApproval::class, 'settle'));
 osc_add_hook('enable_item', array(\mindstellar\moderation\ListingApproval::class, 'settle'));
+osc_add_hook('item_spam_off', array(\mindstellar\moderation\ListingApproval::class, 'settle'));
 
 osc_add_hook('theme_activate', array(\mindstellar\image\ImageSizes::class, 'activated'));
 osc_add_hook('init_admin', array(\mindstellar\image\ImageSizes::class, 'register'));

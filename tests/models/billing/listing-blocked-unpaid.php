@@ -207,9 +207,77 @@ pin('a payment that was on its way is not lost: the listing is paid for and off 
 ]);
 $state = ListingCheckout::state($ordered, $payer);
 pin('its pay step says the category is off, not that an admin has to approve', ['moderation', 'category'], [$state['step'], $state['off_with']]);
+$state = ListingCheckout::state($waits, $rich);
+pin('the pay step of an unpaid one says it cannot be paid now, with no deadline', ['paused', 'category', null], [$state['step'], $state['off_with'], $state['deadline']]);
+$daysLeft = static fn (int $id): float => round((strtotime((string) $one("SELECT dt_expiration FROM {$p}t_item WHERE pk_i_id = $id")) - time()) / 86400);
+$runDue   = static function (int ...$ids) use ($admin, $p): void {
+    $admin->query("UPDATE {$p}t_job_queue SET dt_next_run = DATE_SUB(NOW(), INTERVAL 1 DAY) WHERE s_type = '" . ListingHoldJobs::EXPIRE . "' AND s_unique IN (" . implode(',', $ids) . ')');
+    \mindstellar\job\JobWorker::resetRegistration();
+    \mindstellar\job\JobWorker::run(10);
+};
+$admin->query("UPDATE {$p}t_item SET dt_expiration = DATE_SUB(NOW(), INTERVAL 1 HOUR) WHERE pk_i_id IN ($waits, $tooLate)");
+$runDue($waits);
+pin('its deadline passes while the category is off: it is kept, with a new deadline and its jobs', [['unpaid'], (float) osc_billing_hold_days(), 2], [$tab($waits), $daysLeft($waits), $jobs($waits)]);
+$admin->query("UPDATE {$p}t_item SET dt_expiration = DATE_SUB(NOW(), INTERVAL 3 DAY) WHERE pk_i_id = $tooLate");
+ListingHoldJobs::sweep();
+pin('the daily sweep keeps one too', [['unpaid'], (float) osc_billing_hold_days()], [$tab($tooLate), $daysLeft($tooLate)]);
+$admin->query("UPDATE {$p}t_item SET dt_expiration = DATE_ADD(NOW(), INTERVAL 1 HOUR) WHERE pk_i_id = $waits");
 $switch(true);
 pin('the category comes back: the paid one is live, the others still wait', [['live'], ['unpaid']], [$tab($ordered), $tab($waits)]);
+pin('with the full time to pay again', [(float) osc_billing_hold_days(), 2, 'pay'], [$daysLeft($waits), $jobs($waits), ListingCheckout::state($waits, $rich)['step']]);
 pin('and credits work again', true, ListingCheckout::publish($waits, Actor::user($rich))['published']);
+$admin->query("UPDATE {$p}t_item SET dt_expiration = DATE_SUB(NOW(), INTERVAL 1 HOUR) WHERE pk_i_id = $tooLate");
+$runDue($tooLate);
+pin('with the category on, the deadline deletes an unpaid one as before', null, $one("SELECT pk_i_id FROM {$p}t_item WHERE pk_i_id = $tooLate"));
+
+harness_section('An order that waits for its payment while the category is off');
+[$buyer, $bought] = $seller();
+$open = ListingCheckout::startOrder($bought, $buyer, $pkg, 'lcgw')['order'];
+$switch(false);
+$state = ListingCheckout::state($bought, $buyer);
+pin('the pay step still awaits the payment, says the category is off, and shows no deadline', ['waiting', 'category', null], [$state['step'], $state['off_with'], $state['deadline']]);
+$admin->query("UPDATE {$p}t_key_value SET dt_expires = DATE_SUB(UTC_TIMESTAMP(), INTERVAL 1 HOUR) WHERE s_group = 'listing_unpaid' AND s_key = '$bought'");
+$switch(true);
+$state = ListingCheckout::state($bought, $buyer);
+pin('the category comes back after the old deadline: the order is still the listing\'s', ['waiting', $open->getId()], [$state['step'], $state['order']?->getId()]);
+$linkDays = round(((int) strtotime((string) $one("SELECT dt_expires FROM {$p}t_key_value WHERE s_group = 'listing_unpaid' AND s_key = '$bought'") . ' UTC') - time()) / 86400);
+pin('for as long as the new time to pay, and a day', (float) osc_billing_hold_days() + 1, $linkDays);
+Billing::markPaid($open);
+pin('and its payment publishes the listing', ['live'], $tab($bought));
+
+harness_section('An unpaid listing moved out of a category that is off');
+$other = seed_category($admin, 'Vans', seed_category($admin, 'Vehicles'), 'en_US', 1, 30);
+[$mover, $moved] = $seller();
+$switch(false);
+$move = static function (int $to) use ($admin, $p, $one, $moved, $mover): void {
+    $admin->query("UPDATE {$p}t_item SET dt_expiration = DATE_ADD(NOW(), INTERVAL 1 HOUR) WHERE pk_i_id = $moved");
+    (new ListingService())->update(\mindstellar\listing\ListingInput::fromArray([
+        'id' => (string) $moved, 'secret' => (string) $one("SELECT s_secret FROM {$p}t_item WHERE pk_i_id = $moved"), 'catId' => (string) $to,
+        'countryId' => 'US', 'country' => 'United States', 'region' => 'Texas', 'city' => 'Austin', 'title' => ['en_US' => 'Moved van'],
+        'description' => ['en_US' => 'A van moved to another category.'], 'price' => '12', 'contactName' => 'Olga',
+        'contactEmail' => (string) $one("SELECT s_email FROM {$p}t_user WHERE pk_i_id = $mover"),
+    ], Actor::admin(1), false), Actor::admin(1));
+};
+$move($other);
+pin('it can be paid for, with the full time to pay', [(string) $other, 'pay', (float) osc_billing_hold_days(), 2], [
+    $one("SELECT fk_i_category_id FROM {$p}t_item WHERE pk_i_id = $moved"), ListingCheckout::state($moved, $mover)['step'], $daysLeft($moved), $jobs($moved),
+]);
+$move(seed_category($admin, 'Trucks', (int) $one("SELECT fk_i_parent_id FROM {$p}t_category WHERE pk_i_id = $other"), 'en_US', 1, 30));
+pin('a move between categories that are on gives no more time', 0.0, $daysLeft($moved));
+$switch(true);
+
+harness_section('Paying while the owner is not active');
+$inactive = _m('This listing cannot be published now: your account is not active. You have not been charged.');
+foreach (['blocked' => 'b_enabled', 'not confirmed' => 'b_active'] as $name => $flag) {
+    [$owner, $theirs] = $seller(9);
+    $admin->query("UPDATE {$p}t_user SET $flag = 0 WHERE pk_i_id = $owner");
+    pin("an owner who is $name: credits are refused, and none are spent", [$inactive, 9, ['unpaid']], [$refusal(static fn () => ListingCheckout::publish($theirs, Actor::user($owner))), Wallet::balance($owner), $tab($theirs)]);
+    $state = ListingCheckout::state($theirs, $owner);
+    pin('and the pay step says so', ['paused', 'account'], [$state['step'], $state['off_with']]);
+}
+$admin->query("UPDATE {$p}t_item SET dt_expiration = DATE_ADD(NOW(), INTERVAL 1 HOUR) WHERE pk_i_id = $theirs");
+(new \mindstellar\user\AccountService())->activate($owner, Actor::admin(1));
+pin('the account is confirmed: the full time to pay again', [(float) osc_billing_hold_days(), 'pay'], [$daysLeft($theirs), ListingCheckout::state($theirs, $owner)['step']]);
 
 harness_section('A payment that comes in while it is blocked');
 $paid = static function () use ($seller, $do, $pkg): array {

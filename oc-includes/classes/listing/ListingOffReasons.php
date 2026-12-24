@@ -13,6 +13,7 @@ declare(strict_types=1);
 namespace mindstellar\listing;
 
 use mindstellar\category\CategoryStore;
+use mindstellar\database\Db;
 use mindstellar\model\KeyValue;
 use mindstellar\moderation\ListingApproval;
 use mindstellar\user\UserStore;
@@ -34,7 +35,10 @@ final class ListingOffReasons
     public const KEYWORD = 'keyword';
     public const BLOCKS  = [self::ADMIN, self::REPORTS, self::KEYWORD];
 
-    /** State of the mark of a listing a plugin refused to switch on: it reads as ADMIN, and is tried again. */
+    /**
+     * State of the mark of a listing a plugin refused to switch on, and the reason of() adds after
+     * ADMIN for it. It is tried again when its owner or category next comes back; a Block replaces it.
+     */
     public const REFUSED = 'refused';
 
     public const UNPAID     = 'unpaid';
@@ -42,13 +46,13 @@ final class ListingOffReasons
     public const ACCOUNT    = 'account';
     public const CATEGORY   = 'category';
     public const SPAM       = 'spam';
-    public const VALIDATION = 'validation';
-    public const ENDED      = 'ended';
+    public const PENDING    = 'pending';
+    public const EXPIRED    = 'expired';
 
     /** Read from the owner's row and the category's row; a listing comes back when they do. */
     public const PARENTS = [self::ACCOUNT, self::CATEGORY];
 
-    public const ALL = [...self::BLOCKS, self::UNPAID, self::APPROVAL, ...self::PARENTS, self::SPAM, self::VALIDATION, self::ENDED];
+    public const ALL = [...self::BLOCKS, self::UNPAID, self::APPROVAL, ...self::PARENTS, self::SPAM, self::PENDING, self::EXPIRED];
 
     private function __construct()
     {
@@ -107,10 +111,10 @@ final class ListingOffReasons
                 $why[] = self::SPAM;
             }
             if (!$unpaid && !self::flag($row['b_active'] ?? 1)) {
-                $why[] = self::VALIDATION;
+                $why[] = self::PENDING;
             }
             if (!$unpaid && array_key_exists('dt_expiration', $row) && ListingStatus::isExpired($row, $now)) {
-                $why[] = self::ENDED;
+                $why[] = self::EXPIRED;
             }
             $reasons[$id] = $why;
         }
@@ -177,7 +181,7 @@ final class ListingOffReasons
         (new KeyValue())->set(self::GROUP, (string) $id, null, null, self::REFUSED);
     }
 
-    /** Whether the listing's mark only says a plugin refused it. That is no block: a Block replaces it. */
+    /** Whether the listing's mark only says a plugin refused it. */
     public static function isRefused(int $id): bool
     {
         return ((new KeyValue())->get(self::GROUP, (string) $id)['state'] ?? null) === self::REFUSED;
@@ -190,33 +194,103 @@ final class ListingOffReasons
     }
 
     /**
-     * Before a category or an owner goes off: give its listings that are already off for no
-     * recorded reason the block mark, so they stay off when it comes back.
+     * Before categories go off: give their listings that are already off for no recorded reason
+     * the block mark, so they stay off when the category comes back.
      *
-     * @param string                $where on the listing `i`, from code
-     * @param array<int,int|string> $args
+     * @param int[] $categoryIds
      *
      * @throws \mindstellar\database\DbException
      */
-    public static function keepOff(string $where, array $args): void
+    public static function keepOffInCategories(array $categoryIds): void
     {
-        ListingStore::keepOff($where, $args);
+        if ($categoryIds !== []) {
+            self::keepOff(self::inSql('i.fk_i_category_id', $categoryIds), array_values($categoryIds));
+        }
     }
 
     /**
-     * After a category or an owner comes back: its listings that are off with no reason left.
+     * keepOffInCategories() for the listings of an owner who goes off.
      *
-     * @param string                $where on the listing `i`, from code
-     * @param array<int,int|string> $args
+     * @throws \mindstellar\database\DbException
+     */
+    public static function keepOffOfUser(int $userId): void
+    {
+        self::keepOff('i.fk_i_user_id = ?', [$userId]);
+    }
+
+    /**
+     * keepOffInCategories() for the guest listings posted with this e-mail, before an account
+     * that may be off takes them.
      *
-     * @param string                $index the t_item index $where reads by, from code
+     * @throws \mindstellar\database\DbException
+     */
+    public static function keepOffOfGuest(string $email): void
+    {
+        self::keepOff('i.fk_i_user_id IS NULL AND i.s_contact_email = ?', [$email]);
+    }
+
+    /**
+     * Whether these reasons are of a listing that is off with nothing on record, or with an admin
+     * block only. A new owner or category that is off would hide that it is blocked.
+     *
+     * @param string[] $reasons as of() gives them
+     */
+    public static function onlyAdminBlock(array $reasons): bool
+    {
+        return array_values(array_intersect($reasons, [...self::BLOCKS, self::UNPAID, self::APPROVAL, ...self::PARENTS])) === [self::ADMIN];
+    }
+
+    /**
+     * After categories come back: their listings that are off with no reason left.
+     *
+     * @param int[] $categoryIds
      *
      * @return int[] ids above $after, lowest first
      * @throws \mindstellar\database\DbException
      */
-    public static function restorable(string $where, array $args, int $after, int $limit, string $index = ''): array
+    public static function restorableInCategories(array $categoryIds, int $after, int $limit): array
     {
-        return ListingStore::restorable($where, $args, $after, $limit, $index);
+        return $categoryIds === [] ? [] : self::restorable(self::inSql('i.fk_i_category_id', $categoryIds), array_values($categoryIds), $after, $limit);
+    }
+
+    /**
+     * restorableInCategories() for the listings of an owner who comes back.
+     *
+     * @return int[]
+     * @throws \mindstellar\database\DbException
+     */
+    public static function restorableOfUser(int $userId, int $after, int $limit): array
+    {
+        // Without the index a seller's listings are looked for among all.
+        return self::restorable('i.fk_i_user_id = ?', [$userId], $after, $limit, 'fk_i_user_id');
+    }
+
+    /**
+     * Drop the block mark of the listings in these categories that only a block keeps off.
+     *
+     * @param int[] $categoryIds
+     *
+     * @throws \mindstellar\database\DbException
+     */
+    public static function forgetBlocksInCategories(array $categoryIds): void
+    {
+        if ($categoryIds !== []) {
+            self::forgetBlocks(self::inSql('i.fk_i_category_id', $categoryIds), array_values($categoryIds));
+        }
+    }
+
+    /**
+     * forgetBlocksInCategories() for these listings.
+     *
+     * @param int[] $ids
+     *
+     * @throws \mindstellar\database\DbException
+     */
+    public static function forgetBlocksOf(array $ids): void
+    {
+        if ($ids !== []) {
+            self::forgetBlocks(self::inSql('i.pk_i_id', $ids), array_values($ids));
+        }
     }
 
     /** A deleted listing: drop its marks. */
@@ -228,21 +302,20 @@ final class ListingOffReasons
         }
     }
 
-    /** The admin text for a reason. */
+    /**
+     * The text for a reason shown() gives.
+     *
+     * @throws \InvalidArgumentException on another reason
+     */
     public static function label(string $reason): string
     {
         return match ($reason) {
-            self::ADMIN      => __('Blocked'),
-            self::REPORTS    => __('Hidden after reports'),
-            self::KEYWORD    => __('Hidden by the keyword filter'),
-            self::UNPAID     => __('Waiting for payment'),
-            self::APPROVAL   => __('Waiting for approval'),
-            self::ACCOUNT    => __('Off: the owner\'s account is blocked'),
-            self::CATEGORY   => __('Off: its category is switched off'),
-            self::SPAM       => __('Spam'),
-            self::VALIDATION => __('Inactive'),
-            self::ENDED      => __('Expired'),
-            default          => throw new \InvalidArgumentException('Unknown reason ' . $reason . '.'),
+            self::ADMIN    => __('Blocked'),
+            self::REPORTS  => __('Hidden after reports'),
+            self::KEYWORD  => __('Hidden by the keyword filter'),
+            self::ACCOUNT  => __('Off: the owner\'s account is not active'),
+            self::CATEGORY => __('Off: its category is switched off'),
+            default        => throw new \InvalidArgumentException('No text for the reason ' . $reason . '.'),
         };
     }
 
@@ -259,15 +332,19 @@ final class ListingOffReasons
         $unpaidBlock = array_key_exists(ListingStore::UNPAID_BLOCK, $marks);
         $why         = [];
         if (array_key_exists(self::GROUP, $marks)) {
-            $why[] = in_array($marks[self::GROUP], self::BLOCKS, true) ? $marks[self::GROUP] : self::ADMIN;
+            array_push($why, ...match (true) {
+                in_array($marks[self::GROUP], self::BLOCKS, true) => [$marks[self::GROUP]],
+                $marks[self::GROUP] === self::REFUSED             => [self::ADMIN, self::REFUSED],
+                default                                           => [self::ADMIN],
+            });
         } elseif ($unpaidBlock) {
             $why[] = self::ADMIN;
         }
         if ($unpaidBlock || ListingStatus::isHeld($row)) {
             $why[] = self::UNPAID;
         }
-        // An approval mark with the state "validate" only waits for the owner's e-mail.
-        if (array_key_exists(ListingApproval::GROUP, $marks) && $marks[ListingApproval::GROUP] !== ListingApproval::VALIDATE) {
+        // A mark may only wait for the owner's e-mail, or for the listing to go live.
+        if (array_key_exists(ListingApproval::GROUP, $marks) && !in_array($marks[ListingApproval::GROUP], ListingApproval::NOT_WAITING, true)) {
             $why[] = self::APPROVAL;
         }
         if ($ownerOff) {
@@ -278,6 +355,99 @@ final class ListingOffReasons
         }
 
         return $why === [] ? [self::ADMIN] : $why;
+    }
+
+    /**
+     * offReasons() in SQL, for a listing `i` with its category `c` and owner `u`: off, and none
+     * of its reasons holds. Keep the two alike; tests/models/listing/off-reasons.php compares them.
+     *
+     * @param bool $butBlock true leaves the block mark out: the rows only a block keeps off
+     */
+    private static function unexplainedSql(bool $butBlock = false): string
+    {
+        // One primary key lookup per group.
+        $mark = static fn (string $group, string $and = ''): string => ' AND NOT EXISTS (SELECT 1 FROM ' . DB_TABLE_PREFIX . KeyValue::TABLE . ' k'
+            . " WHERE k.s_group = '" . $group . "' AND k.s_key = CAST(i.pk_i_id AS CHAR CHARACTER SET utf8mb4) COLLATE utf8mb4_bin" . $and . ')';
+
+        return 'i.b_enabled = 0 AND NOT ' . ListingStatus::heldSql('i.')
+            . ' AND c.b_enabled = 1 AND (u.pk_i_id IS NULL OR (u.b_enabled = 1 AND u.b_active = 1))'
+            . ($butBlock ? '' : $mark(self::GROUP, " AND (k.s_state IS NULL OR k.s_state <> '" . self::REFUSED . "')"))
+            . $mark(ListingStore::UNPAID_BLOCK)
+            . $mark(ListingApproval::GROUP, ' AND ' . ListingApproval::waitingSql('k'));
+    }
+
+    /**
+     * Listings `i` with their category `c` and owner `u`.
+     *
+     * @param string $index the t_item index to read by, when the caller knows the best one
+     */
+    private static function withParentsSql(string $index = ''): string
+    {
+        return DB_TABLE_PREFIX . 't_item' . ' i' . ($index === '' ? '' : ' FORCE INDEX (' . $index . ')')
+            . ' JOIN ' . DB_TABLE_PREFIX . 't_category c ON c.pk_i_id = i.fk_i_category_id'
+            . ' LEFT JOIN ' . DB_TABLE_PREFIX . 't_user u ON u.pk_i_id = i.fk_i_user_id';
+    }
+
+    /**
+     * @param array<int,int|string> $args
+     *
+     * @throws \mindstellar\database\DbException
+     */
+    private static function keepOff(string $where, array $args): void
+    {
+        $marks = DB_TABLE_PREFIX . KeyValue::TABLE;
+        // A listing that is on needs no mark.
+        Db::execute(
+            'DELETE k FROM ' . $marks . ' k JOIN ' . DB_TABLE_PREFIX . 't_item' . ' i'
+            . ' ON k.s_key = CAST(i.pk_i_id AS CHAR CHARACTER SET utf8mb4) COLLATE utf8mb4_bin'
+            . ' WHERE k.s_group = ? AND i.b_enabled = 1 AND ' . $where,
+            array_merge([self::GROUP], $args)
+        );
+        Db::execute(
+            'INSERT IGNORE INTO ' . $marks . ' (s_group, s_key, s_state, dt_created)'
+            . ' SELECT ?, CAST(i.pk_i_id AS CHAR), ?, ? FROM ' . self::withParentsSql()
+            . ' WHERE ' . self::unexplainedSql() . ' AND ' . $where,
+            array_merge([self::GROUP, self::ADMIN, gmdate('Y-m-d H:i:s')], $args)
+        );
+    }
+
+    /**
+     * @param array<int,int|string> $args
+     *
+     * @return int[]
+     * @throws \mindstellar\database\DbException
+     */
+    private static function restorable(string $where, array $args, int $after, int $limit, string $index = ''): array
+    {
+        $rows = Db::select(
+            // With an index named, the listings are read first, in the order asked for.
+            'SELECT ' . ($index === '' ? '' : 'STRAIGHT_JOIN ') . 'i.pk_i_id FROM ' . self::withParentsSql($index) . ' WHERE ' . self::unexplainedSql() . ' AND ' . $where
+            . ' AND i.pk_i_id > ? ORDER BY i.pk_i_id LIMIT ' . max(1, $limit),
+            array_merge($args, [$after])
+        );
+
+        return array_map('intval', array_column($rows, 'pk_i_id'));
+    }
+
+    /**
+     * @param array<int,int|string> $args
+     *
+     * @throws \mindstellar\database\DbException
+     */
+    private static function forgetBlocks(string $where, array $args): void
+    {
+        $rows = Db::select('SELECT i.pk_i_id FROM ' . self::withParentsSql() . ' WHERE ' . self::unexplainedSql(true) . ' AND ' . $where, $args);
+        foreach (array_chunk(array_map('strval', array_column($rows, 'pk_i_id')), 1000) as $keys) {
+            Db::table(DB_TABLE_PREFIX . KeyValue::TABLE)->where('s_group', self::GROUP)->whereIn('s_key', $keys)->delete();
+        }
+    }
+
+    /**
+     * @param int[] $ids
+     */
+    private static function inSql(string $column, array $ids): string
+    {
+        return $column . ' IN (' . implode(',', array_fill(0, count($ids), '?')) . ')';
     }
 
     private static function flag(mixed $value): bool

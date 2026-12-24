@@ -237,7 +237,7 @@ curl -X DELETE $API/listings/412 -H "Authorization: Bearer $TOKEN"
 
 `204`, no body. The listing and its photos are removed as the web delete does it.
 
-A listing an admin blocked answers `403 listing_blocked` to its owner's `PATCH` and to a photo add or remove. The owner can still delete it.
+A blocked listing answers `403 listing_blocked` to its owner's `PATCH` and to a photo add or remove, whether an admin, reports or the keyword filter blocked it. The owner can still delete it.
 
 In shop mode a user's `PATCH /listings/{id}`, `DELETE /listings/{id}` and photo add or remove on a product answer `403 feature_disabled`: only an admin changes products there.
 
@@ -263,10 +263,12 @@ With an empty body the site takes the listing's credits from the user's balance.
 | `200` with `order` and `next` | A `package` and `gateway` were sent. The order is started and the listing stays `unpaid` until it is paid. `payment` is set. |
 | `422 insufficient_credits` | The balance is too low. `payment` says the price and the shortfall. |
 | `403 insufficient_scope` | The credential lacks `orders:write`. |
-| `403 listing_blocked` | An admin blocked the listing before it was paid for. Nothing is spent. |
+| `403 listing_blocked` | The listing was blocked before it was paid for, by an admin or by the keyword filter. Nothing is spent. |
 | `422` | The site does not allow this listing to be published. Nothing is spent. |
-| `409` | The listing's category is switched off, so it would not show. Nothing is spent and no order starts. |
+| `409` | The listing's category is switched off, or its owner's account is not active, so it would not show. Nothing is spent and no order starts. |
 | `404` | Not your listing, or it does not exist. |
+
+While a listing cannot be paid for, its `off_reasons` has `category` or `account` beside `unpaid`. It is not deleted meanwhile, and the full time to pay starts again when the category or the account is back.
 
 `payment.publish_url` is the site's pay page. It needs the seller signed in on the site, so an app should use the order path instead.
 

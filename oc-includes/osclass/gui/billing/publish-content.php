@@ -48,6 +48,11 @@ if ($payReady) {
     $payPackages = (array) __get('packages');
     $payGateways = (array) __get('gateways');
     $payHeld     = in_array($payStep, array('pay', 'waiting', 'failed'), true);
+    // Off with its category or its owner: an order under way still shows, and nothing new can be paid.
+    $payOff      = $payHeld && !empty($payState['off_with']);
+    $payOffText  = ($payState['off_with'] ?? null) === \mindstellar\listing\ListingOffReasons::CATEGORY
+        ? _m('This listing cannot be paid for now: its category is switched off. It is kept, and you can pay when the category is on again.')
+        : _m('This listing cannot be paid for now: your account is not active. It is kept, and you can pay when your account is active again.');
     $payFields   = array('page' => 'billing', 'action' => 'publish', 'itemId' => $payItemId);
     $payFailed   = $payStep === 'failed' ? (string) ($payState['failed']['reason'] ?? '') : '';
     // The seller is not told that an admin marked the listing as spam.
@@ -90,9 +95,10 @@ if ($payReady) {
             <div class="oe-bill-actions">
                 <a class="oe-btn oe-btn--primary oe-bill-btn" href="<?php echo osc_esc_html((string) $payItem['url']); ?>"><?php echo osc_esc_html(_m('View your listing')); ?></a>
             </div>
-        <?php } elseif (in_array($payStep, array('validation', 'moderation', 'closed'), true)) { ?>
+        <?php } elseif (in_array($payStep, array('validation', 'moderation', 'paused', 'closed'), true)) { ?>
             <p class="oe-meta"><?php echo osc_esc_html(match ($payStep) {
                 'validation' => _m('Check your inbox to validate your listing'),
+                'paused'     => $payOffText,
                 'moderation' => match ($payState['off_with'] ?? null) {
                     null                                             => _m('Your listing will be published after an admin approves it.'),
                     \mindstellar\listing\ListingOffReasons::CATEGORY => _m('Your listing is paid for. It will show when its category is switched on again.'),
@@ -117,7 +123,9 @@ if ($payReady) {
                     } ?></p>
             <?php } ?>
 
-            <?php if ($payCredits === 0) { ?>
+            <?php if ($payOff) { ?>
+                <p class="oe-meta"><?php echo osc_esc_html($payOffText); ?></p>
+            <?php } elseif ($payCredits === 0) { ?>
                 <p class="oe-meta"><?php echo osc_esc_html(_m('This listing is free to publish now.')); ?></p>
             <?php } elseif ($payHowTo !== null || $checkoutHtml !== '') { ?>
                 <p class="oe-meta"><?php echo osc_esc_html(sprintf(
@@ -145,7 +153,7 @@ if ($payReady) {
                     osc_format_date((string) $payState['deadline'])
                 )); ?></p>
             <?php } ?>
-            <?php if ($payHeld && $payShort === 0 && !$payRefused) { ?>
+            <?php if ($payHeld && !$payOff && $payShort === 0 && !$payRefused) { ?>
                 <form class="oe-inline-form nocsrf oe-bill-actions" method="post" action="<?php echo osc_esc_html(osc_base_url(true)); ?>"><?php echo \mindstellar\language\RequestLocale::formField(); ?>
                     <?php echo osc_csrf_token_form(); ?>
                     <?php foreach ($payFields + array('do' => 'credits') as $payName => $payValue) { ?>
@@ -163,7 +171,7 @@ if ($payReady) {
     <?php osc_gui_panel_close('div'); ?>
 
     <?php if ($payHeld) { ?>
-        <?php if ($payShort > 0) { ?>
+        <?php if ($payShort > 0 && !$payOff) { ?>
         <?php if ($payStep === 'waiting') { ?>
         <details class="oe-bill-other">
             <summary><?php echo osc_esc_html(_m('Pay another way')); ?></summary>

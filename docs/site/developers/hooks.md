@@ -251,6 +251,9 @@ The listing stays disabled, `enable_item` does not fire and publication spends n
 The admin API returns 409. A bulk action counts only changes it made. If unblocking a user
 hits a veto, the next unblock retries that listing.
 
+Listings that come back with their category are switched on together: the veto is asked for
+each, but `enable_item` does not fire for them. Listings that come back with their owner fire it.
+
 Record approval before calling `ListingService::enable($id)`. A veto throws
 `mindstellar\listing\ListingEnableVetoException`, a subclass of `ConflictException`. The older
 `ItemActions::enable()` returns false on a veto. Repeating an enable on a live listing

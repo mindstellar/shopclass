@@ -35,8 +35,23 @@ final class ListingApproval
     /** A new listing waiting for its owner's e-mail confirmation. */
     public const VALIDATE = 'validate';
 
+    /** Approved while it could not go live; settle() tells the owner when it does. The mark's value is why it waited. */
+    public const APPROVED = 'approved';
+
+    /** The states of a mark that does not keep its listing off. */
+    public const NOT_WAITING = [self::VALIDATE, self::APPROVED];
+
     private function __construct()
     {
+    }
+
+    /**
+     * Whether the mark `$alias`, a key-value row, keeps its listing off, in SQL. waits() and
+     * ListingOffReasons ask the same of a state.
+     */
+    public static function waitingSql(string $alias): string
+    {
+        return '(' . $alias . '.s_state IS NULL OR ' . $alias . ".s_state NOT IN ('" . implode("', '", self::NOT_WAITING) . "'))";
     }
 
     /**
@@ -84,18 +99,50 @@ final class ListingApproval
     }
 
     /**
-     * Drop the marker once the listing is live, whoever made it live. Runs on `activate_item` and `enable_item`.
+     * An admin approved a listing that cannot go live yet: its owner has not confirmed it, it is
+     * marked as spam, or its category or its owner is off. It no longer waits, and settle() tells the owner when it is live.
+     */
+    public static function approveLater(int $id): void
+    {
+        $marks = new KeyValue();
+        $mark  = $marks->get(self::GROUP, (string) $id);
+        if ($mark !== null && !in_array($mark['state'], self::NOT_WAITING, true)) {
+            $marks->set(self::GROUP, (string) $id, $mark['state'] ?? self::POST, null, self::APPROVED);
+            ReviewQueue::getInstance()->changed('listing.held');
+        }
+    }
+
+    /**
+     * Drop the marker once the listing is live, whoever made it live, and tell the owner of an
+     * approval given before. Runs on `activate_item`, `enable_item` and `item_spam_off`.
      *
      * @param int|string $id
      */
     public static function settle($id): void
     {
         $id  = (int) $id;
-        $row = ListingStore::find($id, ['b_active', 'b_enabled']);
+        $row = ListingStore::find($id, ['b_active', 'b_enabled', 'b_spam']);
         if ($row === null || !self::live($row)) {
             return;
         }
-        self::drop($id);
+        $mark = (new KeyValue())->get(self::GROUP, (string) $id);
+        if (self::drop($id) && $mark !== null && $mark['state'] === self::APPROVED) {
+            self::approved($id, $mark['value'] ?? self::POST);
+        }
+    }
+
+    /**
+     * settle() for listings switched on with their category, which fires no hook for them.
+     *
+     * @param int[] $ids
+     */
+    public static function settleApproved(array $ids): void
+    {
+        foreach (ListingStore::offMarks($ids) as $id => $marks) {
+            if (($marks[self::GROUP] ?? null) === self::APPROVED) {
+                self::settle($id);
+            }
+        }
     }
 
     /** Drop the marker: the listing went live or an admin blocked it. Returns whether there was one. */
@@ -136,6 +183,6 @@ final class ListingApproval
     /** @param array<string,mixed> $row */
     private static function live(array $row): bool
     {
-        return (int) ($row['b_active'] ?? 0) === 1 && (int) ($row['b_enabled'] ?? 0) === 1;
+        return (int) ($row['b_active'] ?? 0) === 1 && (int) ($row['b_enabled'] ?? 0) === 1 && (int) ($row['b_spam'] ?? 0) === 0;
     }
 }
