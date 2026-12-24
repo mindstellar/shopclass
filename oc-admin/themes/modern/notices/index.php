@@ -32,6 +32,8 @@ osc_admin_page(array(
     'section' => __('Notices'),
     'title'   => __('Notices'),
     'heading' => __('Notices'),
+    'docs'    => 'use/notices/',
+    'help'    => __('A notice tells you about a problem to fix or news that can wait. It goes away when the problem is gone. Hide for 7 days hides a notice for you only, and it comes back if the problem is still there. The Hidden tab lists what you hid; Show again brings a notice back now. You cannot hide a critical notice.'),
 ));
 ?>
 <?php osc_current_admin_theme_path('parts/header.php'); ?>

@@ -14,7 +14,7 @@ Shopclass 7.3 is in development.
 - **Login screens from the admin theme**: an admin theme can style sign in, forgot password, new password and two-step sign-in; Modern keeps today's screens.
 - **Admin finder data**: admin themes can offer one search over pages, settings, actions and help; each admin sees only what they may open.
 - **Admin themes draw settings forms**: a theme can restyle settings pages through parts under `form/`, falling back to Modern file by file.
-- **Docs links in page help**: the help on admin pages links to the matching docs page, and the Dashboard has help text.
+- **Docs links in page help**: the help on admin pages links to the matching docs page, and the Dashboard and Notices have help text.
 - **Dashboard widgets and chart series**: plugins add panels to the dashboard and daily numbers to its chart; each admin's layout and chart choice are saved, and moderators see only what they may open.
 - **Paid orders are delivered by retried jobs**: what a plugin gives the buyer, such as course access, is tried again when it fails, and the order page shows each step with a Try again button. A refund takes it back the same way.
 - **Job priorities**: order and sign-up emails no longer wait behind bulk jobs; plugins mark a job type `urgent` or `low` in `osc_job_register_handler()`.

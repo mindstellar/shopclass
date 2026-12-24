@@ -25,10 +25,10 @@ The panel shows the first 30 notices. **See all** opens the Notices screen.
 ## Hide for 7 days
 
 **Hide for 7 days** on a row puts it away for you only. Other admins still see it. After 7
-days it comes back if the problem is still there.
+days it comes back if the problem is still there. A critical notice cannot be hidden.
 
 To bring a hidden notice back sooner, open the Hidden list in the panel or on the Notices
-screen and choose **Show**.
+screen and choose **Show again**.
 
 A buyer asking to return items adds the notice "Order #N: the buyer asked to return items." It clears when you accept or refuse the return, or the buyer withdraws it.
 

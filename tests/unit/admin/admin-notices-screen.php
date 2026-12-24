@@ -69,6 +69,10 @@ check('the Area is the section label, as plain text', strpos($out, '>Tools </td>
 check('an area with no section is blank, not an error', (bool) preg_match('~Plugins</td>~', $out));
 $menuProp->setValue(AdminMenu::getInstance(), []);
 
+harness_section('page help');
+$help = html_of(static fn () => osc_run_hook('help_box'));
+check('the help explains hiding and links to the docs', str_contains($help, 'hides a notice for you only') && str_contains($help, 'use/notices/'), $help);
+
 harness_section('escaping');
 check('no HTML comment reaches the page', strpos($out, '<!--') === false);
 check('hostile text is escaped', strpos($out, '&lt;b&gt;Stripe&lt;/b&gt;') !== false && strpos($out, '<b>Stripe') === false);
