@@ -24,7 +24,8 @@ class AdminThemes extends Themes
     /**
      * Features change markup independently of the theme's CSS classes.
      * - folded-columns copies secondary values into the row title at narrow widths.
-     * - full-titles keeps complete listing names. listing-tabs supplies the status views.
+     * - full-titles keeps complete listing names. listing-tabs supplies the status views
+     *   and shows a listing held for approval as waiting, with Approve.
      * - listing-editor lets the theme arrange the listing form and its actions.
      * - record-rows groups the user email and username and page slug with the title,
      *   renders order buttons, sortable headings and date controls for folded columns.
@@ -69,22 +70,15 @@ class AdminThemes extends Themes
         }
     }
 
-    /** Extra class names for an existing class attribute, including the separating space. */
+    /** Extra class names for an existing class attribute, including the separating space; '' for a part this version does not know. */
     public function classFor(string $part): string
     {
-        if (!in_array($part, self::PARTS, true)) {
-            throw new InvalidArgumentException('Unknown admin theme part ' . $part);
-        }
-
         return $this->classes[$part] ?? '';
     }
 
+    /** False for a feature this version does not know. */
     public function supports(string $feature): bool
     {
-        if (!in_array($feature, self::FEATURES, true)) {
-            throw new InvalidArgumentException('Unknown admin theme feature ' . $feature);
-        }
-
         return in_array($feature, $this->features, true);
     }
 

@@ -215,12 +215,7 @@ pin('no class without a declaration', '', $theme->classFor('table'));
 $theme->declare(['classes' => ['table' => ' compact striped ', 'future' => 'future', 'hint' => 'x" onclick="x']]);
 pin('classes include a single leading space', ' compact striped', $theme->classFor('table'));
 pin('markup cannot enter a class attribute', '', $theme->classFor('hint'));
-try {
-    $theme->classFor('misspelling');
-    check('a typo in the caller fails', false);
-} catch (InvalidArgumentException $e) {
-    check('a typo in the caller fails', true);
-}
+pin('a name from a newer version changes nothing', ['', false], [$theme->classFor('later-part'), $theme->supports('later-thing')]);
 $theme->declare([]);
 pin('a new declaration replaces earlier classes', '', $theme->classFor('table'));
 $columns = ['name' => 'Name', 'seller' => 'Person', 'date' => 'Date', 'extra' => 'Plugin'];
@@ -268,6 +263,8 @@ foreach ([$spanning, ['date' => 'June 2']] as $i => $row) {
     $body = explode('<tbody>', table_html($columns, [$row], $options))[1];
     check("no folded cells on incomplete row $i", !str_contains($body, 'data-fold'));
 }
+$rows[0]['seller'] = ['html' => 'Ann<div class="actions"><ul><li><a href="/edit">Edit</a></li></ul></div>'];
+check('row actions stay in place', !str_contains(table_html($columns, $rows, $options), 'data-column="seller"'));
 $icon = ['name' => 'Chair', 'seller' => ['html' => '<i class="bi" aria-hidden="true"></i> Name']];
 $button = ['name' => 'Chair', 'seller' => ['html' => '<button>Change</button>']];
 $one = ['fold' => ['into' => 'name', 'columns' => ['seller' => 1]]];

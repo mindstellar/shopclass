@@ -18,9 +18,14 @@ if ($oscSidebar !== 'collapsed') {
 }
 $slotFile = AdminThemes::partPath('parts/header-slots.php');
 $slots = $slotFile === null ? [] : require $slotFile;
+// Core prints these itself; a second copy in the tag would win over it.
+$htmlAttrs = array_diff_key($slots['html'] ?? [], ['lang' => 0, 'dir' => 0, 'data-bs-theme' => 0, 'data-osc-sidebar' => 0]);
+$bodyAttrs = $slots['body'] ?? [];
+$bodyClass = osc_esc_html((string) ($bodyAttrs['class'] ?? ''));
+unset($bodyAttrs['class']);
 ?>
 <!DOCTYPE html>
-<html lang="<?php echo osc_esc_html(substr(osc_current_admin_locale(), 0, 2)); ?>"<?php echo osc_admin_locale_text_direction() === 'rtl' ? ' dir="rtl"' : ''; ?><?php echo \mindstellar\admin\ui\Field::attrsString($slots['html'] ?? []); ?> data-bs-theme="<?php echo $oscAdminTheme; ?>" data-osc-sidebar="<?php echo $oscSidebar; ?>">
+<html lang="<?php echo osc_esc_html(substr(osc_current_admin_locale(), 0, 2)); ?>"<?php echo osc_admin_locale_text_direction() === 'rtl' ? ' dir="rtl"' : ''; ?><?php echo \mindstellar\admin\ui\Field::attrsString($htmlAttrs); ?> data-bs-theme="<?php echo $oscAdminTheme; ?>" data-osc-sidebar="<?php echo $oscSidebar; ?>">
 <head>
     <meta charset="utf-8">
     <title><?php echo osc_apply_filter('admin_title', osc_page_title() . ' - ShopClass'); ?></title>
@@ -31,7 +36,7 @@ $slots = $slotFile === null ? [] : require $slotFile;
     <?php echo osc_api_admin_session_meta(); ?>
     <?php osc_run_hook('admin_header'); ?>
 </head>
-<body<?php echo \mindstellar\admin\ui\Field::attrsString($slots['body'] ?? []); ?> class="<?php echo implode(' ', osc_apply_filter('admin_body_class', array())); ?>">
+<body<?php echo \mindstellar\admin\ui\Field::attrsString($bodyAttrs); ?> class="<?php echo implode(' ', osc_apply_filter('admin_body_class', $bodyClass === '' ? array() : array($bodyClass))); ?>">
 <div id="content" class="container-fluid">
     <div class="row flex-nowrap">
         <nav id="sidebar-wrapper" class="col-auto dashboard-sidebar"

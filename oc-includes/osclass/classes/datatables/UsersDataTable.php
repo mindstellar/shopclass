@@ -365,12 +365,12 @@ class UsersDataTable extends DataTable
                     && !str_contains(($row['name'] ?? '') . ($row['username'] ?? ''), '<a ')) {
                     $username = $row['username'] ?? '';
                     $name = $row['name'] ?? '';
-                    $this->recordCells[count($this->aRows)]['name'] = [
+                    $this->addRecord('name', [
                         'title' => (trim($name) !== '' ? $name : (trim($username) !== '' ? $username : $email)) . $badges,
                         'url' => in_array($edit, $options, true) ? osc_admin_base_url(true) . '?page=users&action=edit&id=' . (int) $aRow['pk_i_id'] : '',
                         'meta' => $email . (trim($username) !== '' ? ' · ' . $username : ''),
                         'after' => $actions,
-                    ];
+                    ]);
                     if (isset($row['items']) && !str_contains((string) $row['items'], '<a ')) {
                         $row['items'] = '<a class="osc-item-link' . AdminThemes::getInstance()->classFor('link') . '" href="' . osc_esc_html($itemsUrl) . '">' . $row['items'] . '</a>';
                     }

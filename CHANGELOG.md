@@ -86,7 +86,7 @@ Shopclass 7.3 is in development.
 - The sitemap is built and cached once, in the default language: `sitemap_*` filters run in it, and custom URLs get no alternates.
 - `osc_add_admin_notice()` takes a `level` (`headsup`, `action`, `critical`) and a `title`. Admin themes override the notice panel and band parts; the bell refresh uses the same parts.
 - An admin theme takes over the login screens with five files in `login/` (`frame`, `sign-in`, `forgot`, `new-password`, `two-factor`); with any file missing, Modern's set is used. See [Admin screens](https://mindstellar.com/docs/developers/admin-screens/).
-- An admin theme adds its own CSS classes and turns on layout features in Modern's templates with `AdminThemes::declare()`, and fills places in the header with `parts/header-slots.php`. See [Admin screens](https://mindstellar.com/docs/developers/admin-screens/).
+- An admin theme adds its own CSS classes and turns on layout features in Modern's templates with `AdminThemes::declare()`, fills places in the header with `parts/header-slots.php`, and can draw the statistics charts with `stats/chart.php`. See [Admin screens](https://mindstellar.com/docs/developers/admin-screens/).
 - The `admin_menu_items` filter changes the titles, icons and group headings of the admin sidebar. See [Admin menus](https://mindstellar.com/docs/developers/admin-menus/).
 - `osc_admin_table()` and `osc_admin_data_table()` take `fold`, which moves less important columns under the row title on narrow screens in themes that support it.
 - Plugins add finder actions and help topics on the `admin_finder_rows` hook. See [Admin menus](https://mindstellar.com/docs/developers/admin-menus/).

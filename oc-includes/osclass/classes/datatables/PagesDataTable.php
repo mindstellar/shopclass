@@ -42,10 +42,10 @@ class PagesDataTable extends DataTable
         $this->limit = ListPaging::length();
         $this->start = ListPaging::start(ListPaging::page(), $this->limit);
 
-        $pages = Page::getInstance()->listAll(0, null, null, $this->start, $this->limit);
+        $this->total = Page::getInstance()->count(0);
+        $pages       = Page::getInstance()->listAll(0, null, null, $this->start, $this->limit);
         $this->processData($pages);
 
-        $this->total          = Page::getInstance()->count(0);
         $this->total_filtered = $this->total;
         $this->totalFiltered  = $this->total_filtered;
 
@@ -57,20 +57,6 @@ class PagesDataTable extends DataTable
         $data = parent::getData();
         if (isset($data['aColumns']['internal_name'], $data['aColumns']['title']) && $this->recordCells && count($this->recordCells) === count($data['aRows'])) {
             unset($data['aColumns']['internal_name']);
-            foreach ($data['aRows'] as $index => &$row) {
-                $page = $this->rawRows[$index];
-                $title = $data['records'][$index]['title']['title'];
-                $row['order'] = '<div class="order-box">' . (int) $page['i_order'];
-                foreach (['up' => __('Up'), 'down' => __('Down')] as $key => $label) {
-                    $edge = $this->start + $index === ($key === 'up' ? 0 : $this->total - 1);
-                    $row['order'] .= '<button type="button" class="osc-page-order' . AdminThemes::getInstance()->classFor('button') . '" data-tone="icon" data-order="' . $key
-                        . '" aria-label="' . osc_esc_html($label) . ' · ' . $title . '" onclick="order_' . $key
-                        . '(' . (int) $page['pk_i_id'] . ')"' . ($edge ? ' disabled' : '') . '>'
-                        . '<i class="bi bi-arrow-' . $key . '" aria-hidden="true"></i></button>';
-                }
-                $row['order'] .= '</div>';
-            }
-            unset($row);
         } else {
             unset($data['records']);
         }
@@ -93,6 +79,36 @@ class PagesDataTable extends DataTable
 
         $dummy = &$this;
         osc_run_hook('admin_pages_table', $dummy);
+    }
+
+    /**
+     * The place in the order with its Up and Down controls.
+     *
+     * @param array<string,mixed> $page
+     * @param string              $title Escaped.
+     */
+    private function orderCell(array $page, string $title): string
+    {
+        $theme = AdminThemes::getInstance();
+        if (!$theme->supports('record-rows')) {
+            return '<div class="order-box">' . $page['i_order'] . ' <img class="up" onclick="order_up('
+                . $page['pk_i_id'] . ')" src="' . osc_current_admin_theme_url('images/arrow_up.png') . '" alt="'
+                . __('Up') . '" title="' . __('Up') . '" />  <img class="down" onclick="order_down('
+                . $page['pk_i_id'] . ')" src="' . osc_current_admin_theme_url('images/arrow_down.png') . '" alt="'
+                . __('Down') . '" title="' . __('Down') . '" /></div>';
+        }
+
+        $html  = '<div class="order-box">' . (int) $page['i_order'];
+        $place = $this->start + count($this->aRows);
+        foreach (['up' => __('Up'), 'down' => __('Down')] as $key => $label) {
+            $edge  = $place === ($key === 'up' ? 0 : $this->total - 1);
+            $html .= '<button type="button" class="osc-page-order' . $theme->classFor('button') . '" data-tone="icon" data-order="' . $key
+                . '" aria-label="' . osc_esc_html($label) . ' · ' . $title . '" onclick="order_' . $key
+                . '(' . (int) $page['pk_i_id'] . ')"' . ($edge ? ' disabled' : '') . '>'
+                . '<i class="bi bi-arrow-' . $key . '" aria-hidden="true"></i></button>';
+        }
+
+        return $html . '</div>';
     }
 
     /**
@@ -145,21 +161,16 @@ class PagesDataTable extends DataTable
                 $row['bulkactions']   = $this->bulkCheckbox($aRow['pk_i_id'], $aRow['s_internal_name']);
                 $row['internal_name'] = osc_esc_html($aRow['s_internal_name']) . $actions;
                 $row['title']         = osc_esc_html($content['s_title']);
-                $row['order']         =
-                    '<div class="order-box">' . $aRow['i_order'] . ' <img class="up" onclick="order_up('
-                    . $aRow['pk_i_id'] . ')" src="' . osc_current_admin_theme_url('images/arrow_up.png') . '" alt="'
-                    . __('Up') . '" title="' . __('Up') . '" />  <img class="down" onclick="order_down('
-                    . $aRow['pk_i_id'] . ')" src="' . osc_current_admin_theme_url('images/arrow_down.png') . '" alt="'
-                    . __('Down') . '" title="' . __('Down') . '" /></div>';
+                $row['order']         = $this->orderCell($aRow, trim($row['title']) !== '' ? $row['title'] : osc_esc_html($aRow['s_internal_name']));
 
                 $stock = $row;
                 $row = osc_apply_filter('pages_processing_row', $row, $aRow);
                 if (AdminThemes::getInstance()->supports('record-rows') && !array_diff_assoc($stock, $row)) {
                     $slug = osc_esc_html($aRow['s_internal_name']);
                     $title = trim($row['title']) !== '' ? $row['title'] : $slug;
-                    $this->recordCells[count($this->aRows)]['title'] = [
+                    $this->addRecord('title', [
                         'title' => $title, 'url' => $editUrl, 'meta' => $slug === $title ? '' : $slug, 'after' => $actions,
-                    ];
+                    ]);
                 }
 
                 $this->addRow($row);

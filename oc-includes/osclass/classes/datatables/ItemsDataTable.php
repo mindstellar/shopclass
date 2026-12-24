@@ -587,10 +587,10 @@ class ItemsDataTable extends DataTable
                 $stockTitle = $row['title'];
                 $row = osc_apply_filter('items_processing_row', $row, $aRow);
                 if ($records && ($row['title'] ?? null) === $stockTitle) {
-                    $this->recordCells[count($this->aRows)]['title'] = [
+                    $this->addRecord('title', [
                         'url' => $url, 'target' => '_blank', 'title' => $title,
                         'after' => $actions . ($moderationBadge !== '' ? '<div class="listing-keyword">' . $moderationBadge . '</div>' : ''),
-                    ];
+                    ]);
                 }
 
                 $this->addRow($row);
@@ -625,6 +625,8 @@ class ItemsDataTable extends DataTable
     }
 
     /**
+     * Get the status of the row: unpaid, spam, waiting, blocked, inactive, premium, expired or active.
+     *
      * @return array{class:string,text:string}
      * @since 3.2 -> 3.4.x
      *
@@ -963,9 +965,9 @@ class ItemsDataTable extends DataTable
                 $row = osc_apply_filter('items_processing_reported_row', $row, $aRow);
                 if (AdminThemes::getInstance()->supports('full-titles') && AdminThemes::getInstance()->supports('record-rows')
                     && ($row['title'] ?? null) === $stockTitle) {
-                    $this->recordCells[count($this->aRows)]['title'] = [
+                    $this->addRecord('title', [
                         'url' => $url, 'target' => '_blank', 'title' => osc_esc_html($title), 'after' => $actions,
-                    ];
+                    ]);
                 }
 
                 $this->addRow($row);

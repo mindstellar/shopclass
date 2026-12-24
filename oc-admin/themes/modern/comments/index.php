@@ -78,7 +78,7 @@ osc_current_admin_theme_path('parts/header.php'); ?>
         $settingsUrl = AdminThemes::getInstance()->supports('empty-actions') && !osc_is_moderator()
             ? AdminMenu::getInstance()->get_array_menu()['settings']['sub']['settings_comments'][1] ?? null : null;
         osc_admin_data_table($aData, array(
-            'fold' => array('into' => 'comment', 'columns' => array('author' => 1, 'date' => 2)),
+            'fold' => array('into' => 'comment', 'columns' => array('date' => 2)),
             'sort'      => $sort,
             'direction' => $direction,
             'row_class' => static fn ($key, $row) => osc_apply_filter('datatable_comment_class', array(), $aRawRows[$key], $row),

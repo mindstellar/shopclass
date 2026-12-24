@@ -102,9 +102,10 @@ $unpaidTab    = Params::getParamString('status') === 'unpaid';
 $statusUrls   = (array) __get('statusUrls');
 $statusChips  = array();
 $searchFields = array('iDisplayLength' => $iDisplayLength);
+$status       = $unpaidTab ? 'unpaid' : '';
 if ($listingTabs) {
     $tabs = ['' => __('All'), 'waiting' => __('Waiting'), 'live' => __('Active'), 'blocked' => __('Blocked')];
-    if (osc_billing_enabled()) {
+    if (osc_billing_enabled() || $unpaidTab) {
         $tabs['unpaid'] = __('Unpaid');
     }
     $status = Params::getParamString('status');
@@ -186,7 +187,7 @@ if ($listingTabs) {
                 </li>
             <?php } ?>
             <?php if (count($filterChips) > 1) { ?>
-                <li><a class="osc-filter-chips-clear" href="<?php echo osc_esc_html(osc_admin_base_url(true) . '?page=items' . ($unpaidTab ? '&status=unpaid' : '')); ?>"><?php _e('Clear all'); ?></a></li>
+                <li><a class="osc-filter-chips-clear" href="<?php echo osc_esc_html(osc_admin_base_url(true) . '?page=items' . ($status !== '' ? '&status=' . $status : '')); ?>"><?php _e('Clear all'); ?></a></li>
             <?php } ?>
         </ul>
     <?php } ?>
@@ -343,14 +344,16 @@ osc_admin_pagination($aData);
                                                                 : '') ?>><?php _e('OFF'); ?></option>
                                     </select>
                             <?php osc_admin_form_row_close(); ?>
-                            <?php osc_admin_form_row_open(__('Waiting for approval'), array('for' => 'waiting')); ?>
+                            <?php if (!$listingTabs) {
+                                osc_admin_form_row_open(__('Waiting for approval'), array('for' => 'waiting')); ?>
                                     <select class="form-select" id="waiting" name="waiting">
                                         <option value="" <?php echo !$waiting ? 'selected="selected"' : ''; ?>><?php _e('Choose an option'); ?></option>
                                         <option value="1" <?php echo $waiting ? 'selected="selected"' : ''; ?>><?php _e('ON'); ?></option>
                                     </select>
-                            <?php osc_admin_form_row_close(); ?>
-                            <?php if ($unpaidTab) { ?>
-                                <input type="hidden" name="status" value="unpaid" />
+                                <?php osc_admin_form_row_close();
+                            } ?>
+                            <?php if ($status !== '') { ?>
+                                <input type="hidden" name="status" value="<?php echo osc_esc_html($status); ?>" />
                             <?php } ?>
                         </div>
                     </div>

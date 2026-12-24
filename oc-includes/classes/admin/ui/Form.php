@@ -634,6 +634,7 @@ class Form
                 } elseif ($records && isset($aData['records'][$key][$column])) {
                     $cells[$column] = ['record' => $aData['records'][$key][$column]];
                 } elseif ($column === 'status' && $value !== null) {
+                    // The badge is added here so the processing_row filters still see the plain word.
                     $cells[$column] = ['html' => self::statusBadge($state, (string) $value)];
                 } elseif ($records && $column === ($opts['fold']['into'] ?? null) && !preg_match('/<(?:a |button|input|div)/i', (string) $value)) {
                     $cells[$column] = ['record' => ['title' => (string) $value]];
@@ -712,7 +713,7 @@ class Form
         }
     }
 
-    /** @param array<string,string> $record Title, meta and surrounding HTML are prepared by the column owner. */
+    /** @param array<string,string> $record 'title', 'meta', 'before' and 'after' print as HTML, so escape user text first. */
     private static function record(array $record, string $folded): void
     {
         $theme = \AdminThemes::getInstance();
@@ -730,7 +731,7 @@ class Form
         echo '</' . $tag . '>' . ($record['after'] ?? '');
     }
 
-    /** Complex cells can supply a plain 'fold' value. Leave controls and hidden content in place. */
+    /** Complex cells can supply a plain 'fold' value. Leave controls, row actions and hidden content in place. */
     private static function foldedText(mixed &$cell): ?string
     {
         if (!is_array($cell)) {
@@ -753,7 +754,7 @@ class Form
             return null;
         }
         $html = preg_replace('~<i\b[^>]*>\s*</i>~i', '', $cell['html']);
-        if (preg_match('~<(?:script|style|svg|input|button|select|textarea)\b|<[^>]*\bhidden\b~i', $html)) {
+        if (preg_match('~<(?:script|style|svg|input|button|select|textarea)\b|<[^>]*\bhidden\b|<div class="actions"~i', $html)) {
             return null;
         }
 

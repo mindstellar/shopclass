@@ -763,7 +763,7 @@ class CAdminItems extends AdminSecBaseModel
         $this->_exportVariableToView('actions', $this->itemStateActions($item));
         $pills = $this->itemStatePills($item);
         $waiting = $pills[0][0] === 'blocked'
-            && AdminThemes::getInstance()->supports('listing-editor')
+            && AdminThemes::getInstance()->supports('listing-tabs')
             && ListingReviewQuery::waitingAmong([(int) $item['pk_i_id']]) !== [];
         if ($waiting) {
             $pills[0] = ['waiting', __('Waiting for approval')];

@@ -227,6 +227,16 @@ abstract class DataTable
     }
 
     /**
+     * The title link of the row that addRow() adds next.
+     *
+     * @param array<string,string> $record See Form::record(); its HTML must be escaped.
+     */
+    protected function addRecord(string $column, array $record): void
+    {
+        $this->recordCells[count($this->aRows)][$column] = $record;
+    }
+
+    /**
      * Flattens the priority buckets into a single ordered column map.
      *
      * @return array<string,string>

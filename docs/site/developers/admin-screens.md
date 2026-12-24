@@ -126,8 +126,10 @@ AdminThemes::getInstance()->declare([
 ]);
 ```
 
-Each call replaces the previous declaration. Unknown keys are ignored. The supported
-names are listed in `AdminThemes`. A shared part appends `classFor('panel')` to its
+Each call replaces the previous declaration. Unknown names are ignored, and `supports()`
+and `classFor()` answer `false` and `''` for them, so a theme can use a name from a newer
+version. A class value may hold letters, digits, spaces, `-` and `_`; any other character
+drops the whole value. The supported names are listed in `AdminThemes`. A shared part appends `classFor('panel')` to its
 class list and checks `supports('full-titles')` when the markup differs. Leave a
 feature out to keep the standard markup. For example, a theme that declares
 `header-actions` must supply the Forms add buttons and the Messages settings link.
@@ -136,6 +138,55 @@ Use the `record`, `record-title` and `record-meta` parts for a list entry, its t
 and its second line. `sort-links` holds the date sort controls when columns fold.
 `progress` marks the line between order stages.
 
+`menu-groups` prints the sidebar group headings, wraps each section name in
+`.osc-nav-name`, and shows a count once: on the section, not again in its submenu.
+
+With `empty-headings`, a list with nothing to show uses a heading. Add
+`parts/empty-sign.php` to print a picture before it.
+
+When a theme declares a class for `button` or `status`, those parts also carry
+`data-tone` for their colour. A theme that sets
+`--osc-reorder-duration` and `--osc-reorder-easing` changes the speed of moved rows.
+Settings → Locations fires `osc:locations-updated` on each part it redraws.
+
+### Folded columns
+
+A list names the columns that move under the row title on narrow screens:
+
+```php
+osc_admin_data_table($data, [
+    'fold' => ['into' => 'title', 'columns' => ['user' => 1, 'date' => 2]],
+]);
+```
+
+The number says which columns go first: `1` before `2`. With `folded-columns` declared,
+the header and cell get `data-fold`, and the title cell gets a text copy in
+`data-folded`. The theme's CSS shows one or the other. A cell with a form control or row
+actions stays in place. In `osc_admin_table()`, a cell can give its own text with `fold`.
+
+A cell can also be a `record`, a title link with a second line:
+
+```php
+['record' => ['title' => osc_esc_html($name), 'url' => $url, 'meta' => osc_esc_html($email)]]
+```
+
+`title`, `meta`, `before` and `after` print as HTML. Escape every value a user typed.
+
+### Statistics charts
+
+Add `stats/chart.php` to draw the charts yourself. It returns a function:
+
+```php
+return static function (string $id, array $rows, string $label, array $series = []): void {
+    // Print the chart.
+};
+```
+
+`$id` names the chart, such as `placeholder` or `by_country`. `$rows` holds the numbers by
+date, or the database rows for places. `$label` is the name of the numbers, and `$series`
+the names of the lines when there are several. Escape place names; users type them.
+Modern's Google Charts script does not load with your own file.
+
 ### Header slots
 
 A theme using Modern's header can add `parts/header-slots.php`. It returns an array.
@@ -143,7 +194,7 @@ Every key is optional. The file can read `$oscAdminTheme` (`light` or `dark`).
 
 | Key | Value |
 |---|---|
-| `html`, `body` | Extra attributes for the corresponding element. Supply raw values. Core escapes them. |
+| `html`, `body` | Extra attributes for the corresponding element. Supply raw values. Core escapes them. A `class` on `body` joins the plugins' classes. `lang`, `dir`, `data-bs-theme` and `data-osc-sidebar` on `html` are ignored. |
 | `brand` | A closure that adds content inside the site link before its icon. |
 | `sidebar_head` | A closure that adds content between the site link and the scrolling menu. |
 | `topbar_start` | A closure that replaces the breadcrumb after the menu button. |
