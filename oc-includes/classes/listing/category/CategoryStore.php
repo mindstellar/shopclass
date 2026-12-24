@@ -191,6 +191,24 @@ final class CategoryStore extends Model
     }
 
     /**
+     * Which of these categories are switched off.
+     *
+     * @param int[] $ids
+     *
+     * @return int[]
+     * @throws \mindstellar\database\DbException
+     */
+    public static function disabledAmong(array $ids): array
+    {
+        if ($ids === array()) {
+            return array();
+        }
+        $rows = self::table()->select('pk_i_id')->whereIn('pk_i_id', array_map('intval', $ids))->where('b_enabled', 0)->get();
+
+        return array_map('intval', array_column($rows, 'pk_i_id'));
+    }
+
+    /**
      * The enabled flag and listing count of a category, or null when it does not exist.
      *
      * @return array{b_enabled:mixed,i_num_items:mixed}|null

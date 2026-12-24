@@ -3750,6 +3750,7 @@ msgstr ""
 #: oc-admin/themes/modern/comments/frm.php
 #: oc-admin/themes/modern/items/index.php
 #: oc-admin/themes/modern/users/frm.php
+#: oc-includes/classes/listing/ListingOffReasons.php
 #: oc-includes/osclass/classes/controller/admin/CAdminItems.php
 #: oc-includes/osclass/classes/datatables/DataTable.php
 #: oc-includes/osclass/classes/datatables/ItemsDataTable.php
@@ -7262,6 +7263,7 @@ msgstr ""
 
 #: oc-admin/themes/modern/settings/api.php
 #: oc-admin/themes/modern/stats/reports.php
+#: oc-includes/classes/listing/ListingOffReasons.php
 #: oc-includes/osclass/classes/controller/admin/CAdminItems.php
 #: oc-includes/osclass/classes/datatables/ItemsDataTable.php
 msgid "Expired"
@@ -8177,8 +8179,16 @@ msgstr ""
 msgid "Hidden"
 msgstr ""
 
+#: oc-includes/classes/listing/ListingOffReasons.php
+msgid "Hidden after reports"
+msgstr ""
+
 #: oc-includes/classes/admin/form/BillingSettingsScreen.php
 msgid "Hidden at checkout until you write instructions."
+msgstr ""
+
+#: oc-includes/classes/listing/ListingOffReasons.php
+msgid "Hidden by the keyword filter"
 msgstr ""
 
 #: oc-admin/themes/modern/parts/notices-panel.php
@@ -8644,6 +8654,7 @@ msgstr ""
 
 #: oc-admin/themes/modern/comments/frm.php
 #: oc-admin/themes/modern/users/frm.php
+#: oc-includes/classes/listing/ListingOffReasons.php
 #: oc-includes/osclass/classes/controller/admin/CAdminItems.php
 #: oc-includes/osclass/classes/datatables/DataTable.php
 #: oc-includes/osclass/classes/datatables/ItemsDataTable.php
@@ -12413,6 +12424,14 @@ msgstr ""
 
 #: oc-admin/themes/modern/billing/order.php
 msgid "Off to only record a refund you have already made."
+msgstr ""
+
+#: oc-includes/classes/listing/ListingOffReasons.php
+msgid "Off: its category is switched off"
+msgstr ""
+
+#: oc-includes/classes/listing/ListingOffReasons.php
+msgid "Off: the owner's account is blocked"
 msgstr ""
 
 #: oc-admin/themes/modern/messages/index.php
@@ -16953,6 +16972,7 @@ msgstr ""
 #: oc-admin/themes/modern/items/index.php
 #: oc-admin/themes/modern/messages/index.php
 #: oc-admin/themes/modern/stats/reports.php
+#: oc-includes/classes/listing/ListingOffReasons.php
 #: oc-includes/osclass/classes/controller/admin/CAdminItems.php
 #: oc-includes/osclass/classes/datatables/ItemsDataTable.php
 #: oc-includes/osclass/functions.php
@@ -20736,6 +20756,7 @@ msgid "Waiting and running"
 msgstr ""
 
 #: oc-admin/themes/modern/items/index.php
+#: oc-includes/classes/listing/ListingOffReasons.php
 #: oc-includes/osclass/classes/controller/admin/CAdminItems.php
 #: oc-includes/osclass/classes/datatables/ItemsDataTable.php
 msgid "Waiting for approval"
@@ -20744,6 +20765,7 @@ msgstr ""
 #: oc-admin/themes/modern/billing/index.php
 #: oc-admin/themes/modern/billing/order.php
 #: oc-admin/themes/modern/items/index.php
+#: oc-includes/classes/listing/ListingOffReasons.php
 #: oc-includes/osclass/classes/controller/admin/CAdminItems.php
 #: oc-includes/osclass/classes/datatables/ItemsDataTable.php
 msgid "Waiting for payment"

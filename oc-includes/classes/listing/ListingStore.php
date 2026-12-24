@@ -15,6 +15,7 @@ namespace mindstellar\listing;
 use mindstellar\base\Model;
 use mindstellar\database\Db;
 use mindstellar\model\KeyValue;
+use mindstellar\moderation\ListingApproval;
 
 /**
  * Small t_item reads and writes for the listing services. The legacy Item model keeps
@@ -30,7 +31,7 @@ final class ListingStore extends Model
     public const KEPT_OFF = 'category.kept_off';
 
     /** Key-value group of listings an admin blocked while they waited for payment. */
-    private const UNPAID_BLOCK = 'listing.unpaid_block';
+    public const UNPAID_BLOCK = 'listing.unpaid_block';
 
     /**
      * One listing's columns, or null. With $lock the row is held (FOR UPDATE) until the
@@ -177,6 +178,100 @@ final class ListingStore extends Model
     public static function forgetUnpaidBlock(int $itemId): bool
     {
         return (new KeyValue())->delete(self::UNPAID_BLOCK, (string) $itemId) > 0;
+    }
+
+    /**
+     * The marks that can keep these listings off, by listing id: key-value group => state.
+     *
+     * @param int[] $ids
+     *
+     * @return array<int,array<string,?string>>
+     * @throws \mindstellar\database\DbException
+     */
+    public static function offMarks(array $ids): array
+    {
+        if ($ids === array()) {
+            return array();
+        }
+        $rows = Db::table(DB_TABLE_PREFIX . KeyValue::TABLE)->select('s_group', 's_key', 's_state')
+            ->whereIn('s_group', array(ListingOffReasons::GROUP, self::UNPAID_BLOCK, ListingApproval::GROUP))
+            ->whereIn('s_key', array_map('strval', $ids))
+            ->get();
+        $marks = array();
+        foreach ($rows as $row) {
+            $marks[(int) $row['s_key']][(string) $row['s_group']] = $row['s_state'] === null ? null : (string) $row['s_state'];
+        }
+
+        return $marks;
+    }
+
+    /** Listings `i` with their category `c` and owner `u`, for unexplainedSql(). */
+    private static function withParentsSql(): string
+    {
+        return self::tableName() . ' i JOIN ' . DB_TABLE_PREFIX . 't_category c ON c.pk_i_id = i.fk_i_category_id'
+            . ' LEFT JOIN ' . DB_TABLE_PREFIX . 't_user u ON u.pk_i_id = i.fk_i_user_id';
+    }
+
+    /**
+     * Off with no reason on record: not waiting for payment, no block or approval mark, and the
+     * category and the owner are on. This is the row ListingOffReasons::of() reads as an admin block.
+     */
+    private static function unexplainedSql(): string
+    {
+        // One primary key lookup per group.
+        $mark = static fn (string $group, string $and = ''): string => ' AND NOT EXISTS (SELECT 1 FROM ' . DB_TABLE_PREFIX . KeyValue::TABLE . ' k'
+            . " WHERE k.s_group = '" . $group . "' AND k.s_key = CAST(i.pk_i_id AS CHAR CHARACTER SET utf8mb4) COLLATE utf8mb4_bin" . $and . ')';
+
+        return 'i.b_enabled = 0 AND NOT ' . ListingStatus::heldSql('i.')
+            . ' AND c.b_enabled = 1 AND (u.pk_i_id IS NULL OR (u.b_enabled = 1 AND u.b_active = 1))'
+            . $mark(ListingOffReasons::GROUP) . $mark(self::UNPAID_BLOCK)
+            . $mark(ListingApproval::GROUP, " AND (k.s_state IS NULL OR k.s_state <> '" . ListingApproval::VALIDATE . "')");
+    }
+
+    /**
+     * Give the listings that are off with no reason on record a block mark, and drop the mark of
+     * those that are on. Call it before their category or owner is switched off.
+     *
+     * @param string $where on the listing `i`
+     * @param array<int,int|string> $args
+     *
+     * @throws \mindstellar\database\DbException
+     */
+    public static function keepOff(string $where, array $args): void
+    {
+        $marks = DB_TABLE_PREFIX . KeyValue::TABLE;
+        Db::execute(
+            'DELETE k FROM ' . $marks . ' k JOIN ' . self::tableName() . ' i'
+            . ' ON k.s_key = CAST(i.pk_i_id AS CHAR CHARACTER SET utf8mb4) COLLATE utf8mb4_bin'
+            . ' WHERE k.s_group = ? AND i.b_enabled = 1 AND (' . $where . ')',
+            array_merge(array(ListingOffReasons::GROUP), $args)
+        );
+        Db::execute(
+            'INSERT IGNORE INTO ' . $marks . ' (s_group, s_key, s_state, dt_created)'
+            . ' SELECT ?, CAST(i.pk_i_id AS CHAR), ?, ? FROM ' . self::withParentsSql()
+            . ' WHERE ' . self::unexplainedSql() . ' AND (' . $where . ')',
+            array_merge(array(ListingOffReasons::GROUP, ListingOffReasons::ADMIN, gmdate('Y-m-d H:i:s')), $args)
+        );
+    }
+
+    /**
+     * Listings that are off with no reason left, after their category or owner came back.
+     *
+     * @param string $where on the listing `i`
+     * @param array<int,int|string> $args
+     *
+     * @return int[] ids above $after, lowest first
+     * @throws \mindstellar\database\DbException
+     */
+    public static function restorable(string $where, array $args, int $after, int $limit): array
+    {
+        $rows = Db::select(
+            'SELECT i.pk_i_id FROM ' . self::withParentsSql() . ' WHERE ' . self::unexplainedSql() . ' AND (' . $where . ')'
+            . ' AND i.pk_i_id > ? ORDER BY i.pk_i_id LIMIT ' . max(1, $limit),
+            array_merge($args, array($after))
+        );
+
+        return array_map('intval', array_column($rows, 'pk_i_id'));
     }
 
     /**
