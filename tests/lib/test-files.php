@@ -144,6 +144,43 @@ function test_files_pick_or_exit(array $all, array $args, array $other): array
 }
 
 /**
+ * The tests that reach the test database server: the file, or a tests/lib file it names, uses
+ * lib/scratchdb.php or the DRIFT_DB_* settings. Comments do not count.
+ *
+ * @param array<string, string> $files
+ *
+ * @return array<string, string>
+ */
+function test_files_on_database(array $files, string $testsDir): array
+{
+    $libs = array();
+    foreach (test_files_walk($testsDir . '/lib') as $lib) {
+        $libs[basename($lib)] = $testsDir . '/lib/' . $lib;
+    }
+    $code = array();
+    $uses = static function (string $path) use ($libs, &$code): bool {
+        $queue = array($path);
+        for ($i = 0; $i < count($queue); $i++) {
+            $file = $queue[$i];
+            $code[$file] ??= php_strip_whitespace($file);
+            if (basename($file) === 'scratchdb.php' || str_contains($code[$file], 'DRIFT_DB_')) {
+                return true;
+            }
+            preg_match_all('~[\w-]+\.php\b~', $code[$file], $m);
+            foreach (array_intersect_key($libs, array_flip($m[0])) as $lib) {
+                if (!in_array($lib, $queue, true)) {
+                    $queue[] = $lib;
+                }
+            }
+        }
+
+        return false;
+    };
+
+    return array_filter($files, $uses);
+}
+
+/**
  * Both runners call this first: prints the problems and exits 2 when the tree has any.
  */
 function test_files_require_clean(string $testsDir): void

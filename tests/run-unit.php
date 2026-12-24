@@ -14,6 +14,8 @@
  * Usage:  php tests/run-unit.php [-j N] [name | folder/ ...]   run all (or the named) tests, 4 at a time
  *         php tests/run-unit.php --both-modes [...]  run them as classifieds, then repeat as a shop those
  *                                                    that ask for the site mode
+ *         php tests/run-unit.php --database [...]    only the tests that use the database server, to
+ *                                                    try another server
  *         php tests/run-unit.php --check             fail if a test file has no docblock
  *                                                    saying what it checks, or no exit() that can
  *                                                    be non-zero (no tests run)
@@ -46,11 +48,14 @@ $jobs  = 4;
 $names = array();
 $check = false;
 $both  = false;
+$onDb  = false;
 for ($i = 0; $i < count($args); $i++) {
     if ($args[$i] === '--check') {
         $check = true;
     } elseif ($args[$i] === '--both-modes') {
         $both = true;
+    } elseif ($args[$i] === '--database') {
+        $onDb = true;
     } elseif ($args[$i] === '-j' && isset($args[$i + 1])) {
         $jobs = max(1, (int) $args[++$i]);
     } else {
@@ -78,7 +83,16 @@ if ($check) {
     exit($problems === array() ? 0 : 1);
 }
 
-$all = array_keys(test_files_pick_or_exit($files, $names, test_files($dir, 'models')));
+$picked = test_files_pick_or_exit($files, $names, test_files($dir, 'models'));
+if ($onDb) {
+    $count  = count($picked);
+    $picked = test_files_on_database($picked, $dir);
+    printf("%d of %d tests use the database server.\n", count($picked), $count);
+    if ($picked === array()) {
+        exit(2);
+    }
+}
+$all = array_keys($picked);
 
 test_sweep_temp_dirs();
 $notes = $both ? test_mode_notes_start() : null;

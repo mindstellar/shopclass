@@ -235,14 +235,22 @@ copy($testsRoot . '/lib/test-files.php', $root . '/lib/test-files.php');
 check('a tree with no tests exits 2', $code === 2 && str_contains($out, 'No unit tests found'), "exit $code: $out");
 test_remove_dir($root);
 
+/** A temporary tests/ tree with the real unit runner and an empty unit/core. */
+function tf_unit_tree(string $testsRoot): string
+{
+    $root = tf_tree(array('run-unit.php'));
+    mkdir($root . '/lib');
+    mkdir($root . '/unit/core', 0777, true);
+    foreach (array('run-unit.php', 'lib/mode-notes.php', 'lib/temp-dir.php', 'lib/test-files.php') as $file) {
+        copy($testsRoot . '/' . $file, $root . '/' . $file);
+    }
+
+    return $root;
+}
+
 harness_section('run-unit.php --both-modes');
 
-$root = tf_tree(array('run-unit.php'));
-mkdir($root . '/lib');
-mkdir($root . '/unit/core', 0777, true);
-foreach (array('run-unit.php', 'lib/mode-notes.php', 'lib/temp-dir.php', 'lib/test-files.php') as $file) {
-    copy($testsRoot . '/' . $file, $root . '/' . $file);
-}
+$root = tf_unit_tree($testsRoot);
 // A shop run says 2 passed.
 $fake = static fn (string $asks, string $fails): string => strtr(<<<'PHP'
 <?php
@@ -265,6 +273,33 @@ pin('with none that asks, nothing runs again', array(0, 0), array($code, substr_
 file_put_contents($root . '/unit/core/asks.php', $fake('test_note_mode();', 'shop'));
 [$code] = tf_run($root, '--both-modes');
 pin('a failure in shop mode alone fails the run', 1, $code);
+test_remove_dir($root);
+
+harness_section('run-unit.php --database');
+
+$root = tf_unit_tree($testsRoot);
+file_put_contents($root . '/lib/scratchdb.php', "<?php\n");
+file_put_contents($root . '/lib/kit.php', "<?php\nfunction kit(): void\n{\n    require_once __DIR__ . '/scratchdb.php';\n}\n");
+file_put_contents($root . '/lib/race-child.php', "<?php\n\$host = getenv('DRIFT_DB_HOST');\n");
+file_put_contents($root . '/lib/plain.php', "<?php\n// Unlike scratchdb.php, needs no DRIFT_DB_HOST.\n");
+$bodies = array(
+    'direct'              => "require_once __DIR__ . '/../../lib/scratchdb.php';",
+    'by-kit'              => "require_once __DIR__ . '/../../lib/kit.php';",
+    'by-child'            => "\$child = dirname(__DIR__, 2) . '/lib/race-child.php';",
+    'by-settings'         => "\$port = getenv('DRIFT_DB_PORT');",
+    'only-a-comment'      => "// lib/scratchdb.php and DRIFT_DB_PORT are not used here.\nrequire_once __DIR__ . '/../../lib/plain.php';",
+    'categories-table-ui' => '',
+    'category-screen'     => '',
+    'category-table'      => '',
+);
+foreach ($bodies as $name => $body) {
+    file_put_contents($root . '/unit/core/' . $name . '.php', "<?php\n/** Fake. */\n$body\necho \"RESULT: 1 passed, 0 failed\\n\";\n");
+}
+pin('a test uses the database by itself, through a lib file, a child process or the settings', array('by-child', 'by-kit', 'by-settings', 'direct'), array_keys(test_files_on_database(test_files($root, 'unit'), $root)));
+[$code, $out] = tf_run($root, '--database');
+check('only those run', $code === 0 && str_contains($out, '4 of 8 tests use the database server') && str_contains($out, '4 files, 4 passed') && !str_contains($out, 'only-a-comment'), "exit $code: $out");
+[$code] = tf_run($root, '--database only-a-comment');
+pin('a run with nothing to do is not a pass', 2, $code);
 test_remove_dir($root);
 
 harness_section('run-models.php in a copied tree');
@@ -309,6 +344,9 @@ $ran = static function (string $out): array {
 
 [$code, $out] = tf_run($root, '', 'run-models.php');
 pin('a clean tree runs every model test by name and no unit test', array(0, array('one', 'three', 'two')), array($code, $ran($out)));
+file_put_contents($root . '/models/a/two.php', "<?php\n\$files = array();\n");
+[$code, $out] = tf_run($root, '', 'run-models.php');
+check('the file count is right when a test sets $files itself', $code === 0 && str_contains($out, "\n3 files in "), $out);
 [$code, $out] = tf_run($root, 'two', 'run-models.php');
 pin('one name runs one test', array(0, array('two')), array($code, $ran($out)));
 [$code, $out] = tf_run($root, 'b/', 'run-models.php');

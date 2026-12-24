@@ -115,7 +115,7 @@ echo "\n########## summary ##########\n";
 foreach ($runnerResults as $runnerName => $r) {
     printf("  %-28s %3d passed, %3d failed %6.1fs%s\n", $runnerName, $r['ok'], $r['fail'], $r['time'], $r['fail'] > 0 ? '  <-- FAILED' : '');
 }
-printf("\n%d files in %.1fs\n", count($files), microtime(true) - $runnerStart);
+printf("\n%d files in %.1fs\n", count($runnerResults), microtime(true) - $runnerStart);
 
 $runnerCode = harness_result();
 if ($runnerNotes !== null) {

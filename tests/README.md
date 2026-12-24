@@ -26,12 +26,15 @@ database and drops it when it ends.
 A name works without its folder. Five model tests share a name with a folder (admin, billing,
 category, search, user): `billing` runs the test, `billing/` the whole folder.
 
-`OSC_TEST_SITE_MODE=shop` runs the database tests with the site in shop mode, as CI does in a
-second run. A test whose checks hold in one mode only calls `scratchdb_pin_site_mode()`.
+`OSC_TEST_SITE_MODE=shop` runs the database tests with the site in shop mode. A test whose checks
+hold in one mode only calls `scratchdb_pin_site_mode()`.
 
 `--both-modes`, on either runner, runs the tests as classifieds and then repeats in shop mode only
 those that asked for the site mode. A test that starts its own `php -S` calls `test_note_mode()`, so
 it is repeated too; `test_site_server()` and `test_builtin_get()` do that already.
+
+`php tests/run-unit.php --database` runs only the unit tests that use the database server: those
+that name `lib/scratchdb.php` or a `DRIFT_DB_*` setting, or a `tests/lib` file that does.
 
 ## Two kinds of test
 
@@ -48,7 +51,9 @@ covers; `ls tests/unit` shows the folders. Its name must be unique among the uni
 Both runners exit 2 and name any file that sits in the wrong place; `tests/lib/test-files.php` lists
 what may be where. Names that start with a dot or end in `~` are ignored, so such a test does not run.
 
-CI runs every test the runners find. A new test needs no workflow change.
+CI runs every test the runners find on the newest MariaDB, with `--both-modes`. The other database
+servers get the model tests and the unit tests that use the database. A new test needs no workflow
+change.
 
 ## Write a test
 

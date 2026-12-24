@@ -66,10 +66,9 @@ jobs:
       - name: Parse check
         run: bash tests/php-lint.sh
 
-  # Characterization tests for the DAO base layer and the models built on it.
-  # These pin observable behaviour against a live database so that rewriting a
-  # model's query layer is provably behaviour-preserving.
-  model-contracts:
+  # Every unit test on the newest MariaDB, first as a classifieds site. Those that ask for the
+  # site mode then run again as a shop.
+  unit-tests:
     runs-on: ubuntu-latest
     services:
       mariadb:
@@ -158,16 +157,67 @@ jobs:
       - name: Every test says what it checks
         run: php tests/run-unit.php --check
       # Every test in tests/unit, four at a time. A new test needs no step here.
-      - name: Unit and contract tests
-        run: php tests/run-unit.php -j 4
-      - name: Model contracts
-        run: php tests/run-models.php
+      - name: Unit and contract tests, both site modes
+        run: php tests/run-unit.php --both-modes -j 4
       # Every tests/js/*.test.mjs drives one admin or installer script, against a stub DOM or in the Chrome named above.
       - name: Script tests
         run: for f in tests/js/*.test.mjs; do node "$f" || exit 1; done
 
-  # The same suites on the oldest supported servers and the newest MySQL. The main job above
-  # runs the newest MariaDB.
+  # Characterization tests for the DAO base layer and the models built on it, in both site modes.
+  # These pin observable behaviour against a live database so that rewriting a
+  # model's query layer is provably behaviour-preserving.
+  model-contracts:
+    runs-on: ubuntu-latest
+    services:
+      mariadb:
+        image: mariadb:11
+        env:
+          MARIADB_ROOT_PASSWORD: root
+        ports:
+          - 3306:3306
+        options: >-
+          --health-cmd="healthcheck.sh --connect --innodb_initialized"
+          --health-interval=10s
+          --health-timeout=5s
+          --health-retries=10
+          --tmpfs /var/lib/mysql
+      valkey:
+        image: valkey/valkey:8-alpine
+        ports:
+          - 6379:6379
+    env:
+      OSC_TEST_REDIS: 127.0.0.1:6379
+      DRIFT_DB_HOST: 127.0.0.1
+      DRIFT_DB_PORT: 3306
+      DRIFT_DB_USER: root
+      DRIFT_DB_PASS: root
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+      - name: Setup PHP
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.3'
+          extensions: mysqli, redis, igbinary
+      - name: Install PHP dependencies
+        run: composer install --no-dev --no-interaction --prefer-dist
+      # Scratch data needs no crash safety; without disk syncs the suite runs several times faster.
+      - name: Fast scratch database
+        run: php -r '$db = new mysqli("127.0.0.1", "root", "root", "", 3306); $db->query("SET GLOBAL innodb_flush_log_at_trx_commit = 0"); $db->query("SET GLOBAL sync_binlog = 0");'
+      - name: Setup Node
+        uses: actions/setup-node@v7
+        with:
+          node-version: '22'
+          cache: 'npm'
+      - name: Build admin assets
+        run: |
+          npm ci
+          npm run build
+      - name: Model contracts, both site modes
+        run: php tests/run-models.php --both-modes
+
+  # The tests that use the database, on the oldest supported servers and the newest MySQL. The
+  # jobs above run the newest MariaDB. The PHP 8.6 entry runs every unit test.
   database-versions:
     name: database (${{ matrix.db }}, PHP ${{ matrix.php }})
     runs-on: ubuntu-latest
@@ -222,56 +272,6 @@ jobs:
           npm ci
           npm run build
       - name: Unit and contract tests
-        run: php tests/run-unit.php -j 4
-      - name: Model contracts
-        run: php tests/run-models.php
-
-  # The same suites with the site in shop mode, on one server and one PHP. The jobs above run
-  # the default, classifieds. A test that only holds in one mode pins it.
-  shop-mode:
-    name: shop mode (mariadb:11, PHP 8.3)
-    runs-on: ubuntu-latest
-    services:
-      db:
-        image: mariadb:11
-        env:
-          MARIADB_ROOT_PASSWORD: root
-        ports:
-          - 3306:3306
-        options: >-
-          --health-cmd="healthcheck.sh --connect --innodb_initialized"
-          --health-interval=10s
-          --health-timeout=5s
-          --health-retries=10
-          --tmpfs /var/lib/mysql
-    env:
-      OSC_TEST_SITE_MODE: shop
-      DRIFT_DB_HOST: 127.0.0.1
-      DRIFT_DB_PORT: 3306
-      DRIFT_DB_USER: root
-      DRIFT_DB_PASS: root
-    steps:
-      - name: Checkout
-        uses: actions/checkout@v7
-      - name: Setup PHP
-        uses: shivammathur/setup-php@v2
-        with:
-          php-version: '8.3'
-          extensions: mysqli
-      - name: Install PHP dependencies
-        run: composer install --no-dev --no-interaction --prefer-dist
-      - name: Fast scratch database
-        run: php -r '$db = new mysqli("127.0.0.1", "root", "root", "", 3306); $db->query("SET GLOBAL innodb_flush_log_at_trx_commit = 0"); $db->query("SET GLOBAL sync_binlog = 0");'
-      - name: Setup Node
-        uses: actions/setup-node@v7
-        with:
-          node-version: '22'
-          cache: 'npm'
-      - name: Build admin assets
-        run: |
-          npm ci
-          npm run build
-      - name: Unit and contract tests
-        run: php tests/run-unit.php -j 4
+        run: php tests/run-unit.php ${{ !matrix.experimental && '--database' || '' }} -j 4
       - name: Model contracts
         run: php tests/run-models.php
