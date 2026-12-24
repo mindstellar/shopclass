@@ -856,6 +856,10 @@ final class AccountService
         }
 
         try {
+            if (!UserStore::isLive($user)) {
+                // One that is off with nothing on record is blocked, and would come back with the account.
+                ListingOffReasons::keepOffOfGuest((string) $user['s_email']);
+            }
             $claimed = UserStore::claimGuestListings($userId, (string) $user['s_email'], $user['s_name']);
             if ($claimed > 0) {
                 $this->users->increaseNumItems($userId, $claimed);
@@ -987,7 +991,7 @@ final class AccountService
             $follows = (int) $user[$other] === 1;
             if ($follows && $value === 0) {
                 // While the owner is still on: their listings that are off already stay off when the owner is back.
-                ListingOffReasons::keepOff('i.fk_i_user_id = ?', [$userId]);
+                ListingOffReasons::keepOffOfUser($userId);
             }
             $this->users->update([$column => $value], ['pk_i_id' => $userId]);
             $this->roles()->accountStateChanged($userId);

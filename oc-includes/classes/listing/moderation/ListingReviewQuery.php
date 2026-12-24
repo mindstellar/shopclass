@@ -29,8 +29,8 @@ final class ListingReviewQuery
     }
 
     /**
-     * Listings with an approval marker that are still blocked; a marker of a listing waiting for
-     * its owner's e-mail (still enabled) is left out.
+     * Listings that are off with an approval marker; a marker that only waits for the owner's
+     * e-mail, or for the listing to go live, is left out.
      *
      * @throws \mindstellar\database\DbException
      */
@@ -39,24 +39,6 @@ final class ListingReviewQuery
         return (int) Db::scalar(
             'SELECT COUNT(*) FROM ' . DB_TABLE_PREFIX . 't_item i WHERE ' . self::waitingSql('i')
         );
-    }
-
-    /**
-     * Which of these listings are in the approval queue.
-     *
-     * @param int[] $itemIds
-     * @return array<int,true> keyed by listing id
-     */
-    public static function waitingAmong(array $itemIds): array
-    {
-        if ($itemIds === []) {
-            return [];
-        }
-        $table = DB_TABLE_PREFIX . 't_item';
-        $rows  = Db::table($table)->select('pk_i_id')->whereIn('pk_i_id', $itemIds)
-            ->whereRaw(self::waitingSql($table))->get();
-
-        return array_fill_keys(array_column($rows, 'pk_i_id'), true);
     }
 
     /**
@@ -71,7 +53,7 @@ final class ListingReviewQuery
         self::checkAlias($itemAlias);
 
         return '(' . $itemAlias . '.b_enabled = 0 AND ' . $itemAlias . '.pk_i_id IN (SELECT CAST(rq_kv.s_key AS UNSIGNED) FROM '
-            . DB_TABLE_PREFIX . "t_key_value rq_kv WHERE rq_kv.s_group = '" . ListingApproval::GROUP . "'"
+            . DB_TABLE_PREFIX . "t_key_value rq_kv WHERE rq_kv.s_group = '" . ListingApproval::GROUP . "' AND " . ListingApproval::waitingSql('rq_kv')
             . ' AND (rq_kv.dt_expires IS NULL OR rq_kv.dt_expires > UTC_TIMESTAMP())))';
     }
 

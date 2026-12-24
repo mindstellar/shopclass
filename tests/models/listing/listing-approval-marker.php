@@ -72,6 +72,8 @@ pin('an unknown reason is refused', 'refused', $refused);
 harness_section('the waiting filter');
 $validate = $item(1, 0);
 ListingApproval::await($validate, ListingApproval::VALIDATE);
+$offValidate = $item(0, 0);
+ListingApproval::await($offValidate, ListingApproval::VALIDATE);
 $blocked = $item();
 $liveMarked = $item(1);
 ListingApproval::await($liveMarked);

@@ -158,7 +158,7 @@ $id     = seed_item($admin, $cat, $owner, 'Lamp', 10, 0);
 ListingApproval::await($id, ListingApproval::VALIDATE);
 osc_set_preference('moderate_admin_edit', '1', 'osclass', 'BOOLEAN');
 osc_reset_preferences();
-pin('the edit is saved and the listing waits for approval', ['saved', [Off::APPROVAL, Off::VALIDATION]], [$edit($id, $seller), $why($id)]);
+pin('the edit is saved and the listing waits for approval', ['saved', [Off::APPROVAL, Off::PENDING]], [$edit($id, $seller), $why($id)]);
 pin('its seller may still edit it', 'saved', $edit($id, $seller));
 osc_set_preference('moderate_admin_edit', '0', 'osclass', 'BOOLEAN');
 osc_reset_preferences();
@@ -242,12 +242,17 @@ Db::execute("UPDATE {$p}t_item SET b_active = 0, dt_first_pub_date = NULL WHERE 
 $plain = $off($open, $here);
 ListingApproval::await($plain);
 Db::execute("UPDATE {$p}t_key_value SET dt_expires = ? WHERE s_group = ? AND s_key = ?", ['2030-01-01 00:00:00', ListingApproval::GROUP, (string) $plain]);
+// Past the migration's first batches: hundreds of listings that are off, then one more to mark.
+Db::execute("INSERT INTO {$p}t_item (fk_i_user_id, fk_i_category_id, dt_pub_date, dt_first_pub_date, s_contact_email, b_enabled, b_active) VALUES "
+    . implode(',', array_fill(0, 1100, "($here, $closed, NOW(), NOW(), 'bulk@example.test', 0, 1)")));
+$lastBlock = $off($open, $gone);
 $count = static fn (): int => (int) Db::scalar("SELECT COUNT(*) FROM {$p}t_key_value WHERE s_group = ?", [Off::GROUP]);
 $had   = $count();
 $migration->up(Connection::getInstance());
 $once = $count();
 $migration->up(Connection::getInstance());
-pin('two runs mark the three blocked listings once', [3, 3], [$once - $had, $count() - $had]);
+pin('two runs mark the four blocked listings once', [4, 4], [$once - $had, $count() - $had]);
+pin('the last one, after more than two batches of listings, is marked', [Off::ADMIN, Off::ACCOUNT], $why($lastBlock));
 pin('the blocked ones read as blocked', [[Off::ADMIN, Off::CATEGORY], [Off::ADMIN, Off::ACCOUNT]], [$why($keptOff), $why($ownBlock)]);
 pin('so does one that was kept off while it waited for its owner\'s e-mail only', [Off::ADMIN, Off::CATEGORY], $why($keptUnconfirmed));
 pin('the ones off only with their parent do not', [[Off::CATEGORY], [Off::ACCOUNT, Off::CATEGORY], [Off::ACCOUNT]], [$why($withCategory), $why($keptAccount), $why($withAccount)]);

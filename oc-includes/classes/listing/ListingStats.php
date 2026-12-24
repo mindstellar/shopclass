@@ -109,7 +109,12 @@ final class ListingStats
         } finally {
             $ids            = self::$together;
             self::$together = null;
-            self::recountCategories($ids);
+            try {
+                self::recountCategories($ids);
+            } catch (\Throwable $e) {
+                // The changes are saved, so this is only logged.
+                error_log('ListingStats: the totals were not recounted: ' . $e->getMessage());
+            }
         }
     }
 

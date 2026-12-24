@@ -414,7 +414,7 @@ final class Schema
             'show_email'   => ['type' => 'boolean', 'description' => 'Owner and admin view.'],
             'off_reasons'  => [
                 'type'        => 'array',
-                'description' => 'Owner and admin view: why the listing is not live, most important first; empty when it is live.',
+                'description' => 'Owner and admin view: why the listing is not live, most important first. The owner reads `admin` for any block and no `spam`.',
                 'items'       => ['type' => 'string', 'enum' => ListingOffReasons::ALL],
             ],
             'approved'     => ['type' => 'boolean', 'description' => 'Admin view: false while it waits for moderation.'],

@@ -15,6 +15,7 @@ namespace mindstellar\api\serializer;
 use mindstellar\api\read\ListingRelations;
 use mindstellar\api\read\ListingText;
 use mindstellar\fields\FieldQuery;
+use mindstellar\listing\ListingOffReasons;
 use mindstellar\listing\ListingPolicy;
 use mindstellar\listing\ListingStatus;
 use mindstellar\listing\PhotoSizes;
@@ -118,7 +119,7 @@ final class ListingSerializer
             'updated_at'   => static fn () => Format::time($item['dt_mod_date'] ?? null),
             'expires_at'   => static fn () => Format::time($item['dt_expiration'] ?? null),
             'show_email'   => $view !== ViewContext::PUBLIC ? static fn () => Format::bool($item['b_show_email'] ?? 0) : null,
-            'off_reasons'  => $view !== ViewContext::PUBLIC ? static fn () => $relations->offReasons($id) : null,
+            'off_reasons'  => $view !== ViewContext::PUBLIC ? static fn () => self::offReasons($relations->offReasons($id), $view === ViewContext::ADMIN) : null,
             'approved'     => $view === ViewContext::ADMIN ? static fn () => Format::bool($item['b_active'] ?? 0) : null,
             'blocked'      => $view === ViewContext::ADMIN ? static fn () => !Format::bool($item['b_enabled'] ?? 0) : null,
             'spam'         => $view === ViewContext::ADMIN ? static fn () => Format::bool($item['b_spam'] ?? 0) : null,
@@ -157,6 +158,25 @@ final class ListingSerializer
             // A live listing costs no query.
             'off_reasons' => $context->wants('off_reasons'),
         ];
+    }
+
+    /**
+     * Why the listing is not live, in the documented values. The owner reads `admin` for any block
+     * and no `spam`, so the keyword filter cannot be probed.
+     *
+     * @param string[] $reasons as ListingOffReasons gives them
+     *
+     * @return string[]
+     */
+    private static function offReasons(array $reasons, bool $admin): array
+    {
+        $reasons = array_values(array_intersect($reasons, ListingOffReasons::ALL));
+        if ($admin) {
+            return $reasons;
+        }
+        $reasons = array_map(static fn (string $reason): string => in_array($reason, ListingOffReasons::BLOCKS, true) ? ListingOffReasons::ADMIN : $reason, $reasons);
+
+        return array_values(array_unique(array_diff($reasons, [ListingOffReasons::SPAM])));
     }
 
     /**

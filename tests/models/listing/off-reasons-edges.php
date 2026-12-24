@@ -39,6 +39,7 @@ use mindstellar\moderation\ListingApproval;
 use mindstellar\moderation\ListingModeration;
 use mindstellar\security\ActionToken;
 use mindstellar\user\AccountService;
+use mindstellar\user\UserStore;
 
 $admin = api_admin_boot('osc_models_off_reasons_edges');
 require __DIR__ . '/../../lib/off-reasons-kit.php';
@@ -80,8 +81,11 @@ $banned = $user();
 $account($banned, false);
 $id = seed_item($admin, $cat, $user(), 'Lamp');
 pin('it goes off with the new owner', ['saved', 0, [Off::ACCOUNT]], [$edit($id, $boss, ['ownerId' => (string) $banned]), $enabled($id), $why($id)]);
+$off = seed_item($admin, $cat, $user(), 'Lamp', 10, 1, 0);
+pin('one that was off with nothing on record keeps its block under the new owner', ['saved', [Off::ADMIN, Off::ACCOUNT]], [$edit($off, $boss, ['ownerId' => (string) $banned]), $why($off)]);
 $account($banned, true);
 pin('and comes back with them', 1, $enabled($id));
+pin('the blocked one does not', [0, [Off::ADMIN]], [$enabled($off), $why($off)]);
 
 harness_section('a bulk enable while the category is still off');
 $cat     = $category();
@@ -127,6 +131,23 @@ $switch($cat, false);
 $switch($cat, true);
 pin('the next time the category comes back it is tried again, and keeps no mark', [1, null], [$enabled($id), (new KeyValue())->get(Off::GROUP, (string) $id)]);
 
+harness_section('a listing moved out of an off category that a plugin refuses');
+$shut = $category();
+$open = $category();
+$id   = seed_item($admin, $shut, $user(), 'Lamp');
+$switch($shut, false);
+$vetoMove = true;
+CoreServices::dispatcher()->listen(ListingEnabling::class, static function (ListingEnabling $event) use (&$vetoMove, $id): void {
+    if ($vetoMove && $event->itemId() === $id) {
+        $event->veto('Not yet.');
+    }
+});
+pin('it is moved and stays off, marked as refused', ['saved', 0, true], [$edit($id, $boss, ['catId' => (string) $open]), $enabled($id), Off::isRefused($id)]);
+$vetoMove = false;
+$switch($open, false);
+$switch($open, true);
+pin('so it is tried again when its category next comes back', 1, $enabled($id));
+
 harness_section('a block after a plugin refused the listing');
 $mark  = static fn (int $id): ?string => (new KeyValue())->get(Off::GROUP, (string) $id)['state'] ?? null;
 $again = ['an admin\'s Block' => Off::ADMIN, 'blocked: true, as the API sends it' => Off::ADMIN, 'the keyword filter' => Off::KEYWORD];
@@ -158,7 +179,8 @@ foreach (['activated by the admin', 'confirmed from the link'] as $how) {
     $cat   = $category();
     $owner = $user(0, 0);
     $guest = seed_item($admin, $cat, null, 'Lamp');
-    Db::execute("UPDATE {$p}t_item SET s_contact_email = (SELECT s_email FROM {$p}t_user WHERE pk_i_id = ?) WHERE pk_i_id = ?", [$owner, $guest]);
+    $off   = seed_item($admin, $cat, null, 'Lamp', 10, 1, 0);
+    Db::execute("UPDATE {$p}t_item SET s_contact_email = (SELECT s_email FROM {$p}t_user WHERE pk_i_id = ?) WHERE pk_i_id IN (?, ?)", [$owner, $guest, $off]);
     if ($how === 'activated by the admin') {
         (new AccountService())->activate($owner, $boss);
     } else {
@@ -166,8 +188,10 @@ foreach (['activated by the admin', 'confirmed from the link'] as $how) {
         (new AccountService())->confirm($owner, 'code');
     }
     pin("$how: the listing is theirs and off with them", [$owner, 0, [Off::ACCOUNT]], [(int) $row($guest)['fk_i_user_id'], $enabled($guest), $why($guest)]);
+    pin('one that was off with nothing on record keeps its block', [$owner, [Off::ADMIN, Off::ACCOUNT]], [(int) $row($off)['fk_i_user_id'], $why($off)]);
     $account($owner, true);
     pin('and on when they are unblocked', 1, $enabled($guest));
+    pin('the blocked one stays off', [0, [Off::ADMIN]], [$enabled($off), $why($off)]);
 }
 
 harness_section('a bulk enable of a listing that is blocked and waits for approval');
@@ -177,6 +201,56 @@ ListingApproval::await($id, ListingApproval::EDIT);
 (new ListingService())->disable($id, null, Off::KEYWORD);
 Item::getInstance()->enableByCategory(1, [$cat]);
 pin('it stays off, and keeps its block', [0, [Off::KEYWORD, Off::APPROVAL]], [$enabled($id), $why($id)]);
+
+harness_section('approved while it cannot go live yet');
+require_once __DIR__ . '/../../lib/mail-recorder.php';
+test_record_mail();
+foreach (['moderate_admin_post' => '1', 'notify_item_approved' => '1'] as $k => $v) {
+    Preference::getInstance()->replace($k, $v);
+}
+osc_reset_preferences();
+$approvals = [];
+osc_add_hook('item_approved', static function ($id) use (&$approvals): void {
+    $approvals[] = (int) $id;
+});
+$told = static fn (): int => count(array_filter(TestMailer::$sent, static fn (array $mail): bool => str_contains($mail['subject'], 'approved')));
+$cat  = $category();
+$id   = seed_item($admin, $cat, $user(), 'Lamp', 10, 0, 0);
+ListingApproval::await($id);
+check('approved before its owner confirmed it', $moderate('enable', $id));
+pin('it waits for its owner only, and nobody is told yet', [[Off::PENDING], [], 0], [$why($id), $approvals, $told()]);
+$switch($cat, false);
+$switch($cat, true);
+pin('after its category went off and on it does not wait for approval again', [Off::PENDING], $why($id));
+(new ListingService())->activate($id);
+pin('its owner confirms it: live, and the approval is told once', [[], [$id], 1, null], [$why($id), $approvals, $told(), ListingApproval::why($id)]);
+
+$approvals = TestMailer::$sent = [];
+$cat = $category();
+$id  = seed_item($admin, $cat, $user(), 'Lamp', 10, 1, 0);
+ListingApproval::await($id);
+$switch($cat, false);
+check('approved while its category is off', $moderate('enable', $id));
+pin('it is off with its category only, and nobody is told yet', [[Off::CATEGORY], [], 0], [$why($id), $approvals, $told()]);
+$switch($cat, true);
+pin('the category comes back: live, and the approval is told once', [1, [$id], 1, null], [$enabled($id), $approvals, $told(), ListingApproval::why($id)]);
+$switch($cat, false);
+$switch($cat, true);
+pin('and not again the next time', [[$id], 1], [$approvals, $told()]);
+
+$approvals = TestMailer::$sent = [];
+$owner = $user();
+$id    = seed_item($admin, $category(), $owner, 'Lamp', 10, 1, 0);
+ListingApproval::await($id);
+$account($owner, false);
+$moderate('enable', $id);
+$account($owner, true);
+pin('approved while its owner was blocked: told once when the owner is back', [1, [$id], 1], [$enabled($id), $approvals, $told()]);
+foreach (['moderate_admin_post' => '0'] as $k => $v) {
+    Preference::getInstance()->replace($k, $v);
+}
+osc_reset_preferences();
+TestMailer::$sent = [];
 
 harness_section('the totals after the category and the owner went off and on');
 $live   = implode(' AND ', ListingStatus::liveConditions());
@@ -240,5 +314,42 @@ $bulk = static fn (string $action): array => [
 ];
 pin('two categories switched off together: the totals of both are right', [[], true, true, 0], [...$bulk('disable'), $stored($owner2, $cat2)[0]]);
 pin('and on together', [[], true, true, 1], [...$bulk('enable'), $stored($owner2, $cat2)[0]]);
+
+harness_section('a recount that fails');
+[$cat, $owner, $id] = $start();
+$admin->query("RENAME TABLE {$p}t_item_location TO {$p}t_item_location_off");
+$log = ini_set('error_log', '/dev/null');
+try {
+    $saved = CategoryService::make()->bulk('disable', [$cat])['failed'] === [] ? 'saved' : 'not saved';
+} catch (\Throwable $e) {
+    $saved = 'threw ' . $e::class;
+}
+ini_set('error_log', (string) $log);
+$admin->query("RENAME TABLE {$p}t_item_location_off TO {$p}t_item_location");
+pin('categories switched off together are saved all the same, with their listings', ['saved', 0, 0], [$saved, (int) Db::scalar("SELECT b_enabled FROM {$p}t_category WHERE pk_i_id = ?", [$cat]), $enabled($id)]);
+
+harness_section('a recount while a listing is being posted');
+[$cat, $owner] = $start();
+$admin->begin_transaction();
+seed_item($admin, $cat, $owner, 'Being posted');
+Db::execute('SET SESSION innodb_lock_wait_timeout = 1');
+$recounted = static function (callable $recount): string {
+    try {
+        $recount();
+    } catch (\mindstellar\database\DbException $e) {
+        return 'waited for the post';
+    }
+
+    return 'done';
+};
+pin('the places are recounted without waiting for it', 'done', $recounted(static fn () => ListingCountStore::countries()->recountInCategories([$cat])));
+pin('and the sellers', 'done', $recounted(static fn () => UserStore::recountInCategories([$cat])));
+$admin->rollback();
+Db::execute('SET SESSION innodb_lock_wait_timeout = 50');
+[$cat, $owner, $id] = $start();
+Db::execute("UPDATE {$p}t_user SET i_items = 7 WHERE pk_i_id = ?", [$owner]);
+Db::execute("UPDATE {$p}t_country SET i_num_items = 7 WHERE pk_c_code = 'US'");
+ListingCountStore::countries()->recountInCategories([$cat]);
+pin('a recount corrects a wrong total: one seller changed', [1, true], [UserStore::recountInCategories([$cat]), $stored($owner, $cat) === $counted($owner, $cat)]);
 
 exit(harness_result());

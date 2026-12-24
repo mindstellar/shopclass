@@ -624,7 +624,7 @@ final class CategoryService
     {
         $ids = array_values(array_map('intval', $ids));
         if ($ids !== array()) {
-            ListingOffReasons::keepOff('i.fk_i_category_id IN (' . implode(',', array_fill(0, count($ids), '?')) . ')', $ids);
+            ListingOffReasons::keepOffInCategories($ids);
         }
         Item::getInstance()->enableByCategory(0, $ids);
     }
