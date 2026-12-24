@@ -362,6 +362,15 @@ pin(
 );
 $vetoing = false;
 
+$wait(true);
+$admin->query('UPDATE ' . DB_TABLE_PREFIX . "t_category SET b_enabled = 0 WHERE pk_i_id = $otherCat");
+pin(
+    'one whose category is off is approved and stays off, and the admin reads that',
+    array(array('ok:Changes saved and listing approved. It stays off: its category is switched off.'), '24000000', '0', 0),
+    $save(array('price' => '24', 'after_save' => 'approve'))
+);
+$admin->query('UPDATE ' . DB_TABLE_PREFIX . "t_category SET b_enabled = 1 WHERE pk_i_id = $otherCat");
+
 osc_add_filter('moderator_access', static fn (array $pages): array => array_values(array_diff($pages, array('items'))));
 test_sign_in_admin(seed_admin($admin, 'mod', array('b_moderator' => 1)));
 $denied = $save(array('price' => '26', 'after_save' => 'approve'));

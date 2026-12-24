@@ -202,11 +202,18 @@ class CAdminItems extends AdminSecBaseModel
         }
 
         $warnings = [];
+        $stayOff = 0;
         $moderation = ListingModeration::make();
         $adminId = (int) osc_logged_admin_id();
-        $apply = static function ($id) use ($moderation, $action, $adminId, &$warnings): bool {
+        $apply = static function ($id) use ($moderation, $action, $adminId, &$warnings, &$stayOff): bool {
             try {
-                return $moderation->apply($action, (int) $id, $adminId, '');
+                $changed = $moderation->apply($action, (int) $id, $adminId, '');
+                // Unblocked, but still off: with its category or its owner, or it waits for payment again.
+                if ($changed && $action === 'enable' && (int) (ListingStore::find((int) $id, ['b_enabled'])['b_enabled'] ?? 1) === 0) {
+                    $stayOff++;
+                }
+
+                return $changed;
             } catch (ListingEnableVetoException $e) {
                 $warnings[$e->getMessage() ?: _m('That change could not be applied.')] = true;
 
@@ -215,9 +222,16 @@ class CAdminItems extends AdminSecBaseModel
                 return false;
             }
         };
-        $count = BulkAction::countChanges($ids, $apply);
-        if ($count || !$warnings) {
+        $count = BulkAction::countChanges($ids, $apply) - $stayOff;
+        if ($count || (!$warnings && !$stayOff)) {
             osc_add_flash_ok_message(sprintf($message($count), $count), 'admin');
+        }
+        if ($stayOff) {
+            osc_add_flash_ok_message(sprintf(_mn(
+                '%d listing is no longer blocked. It stays off: its status says why.',
+                '%d listings are no longer blocked. They stay off: the status of each says why.',
+                $stayOff
+            ), $stayOff), 'admin');
         }
         foreach (array_keys($warnings) as $message) {
             osc_add_flash_warning_message(osc_esc_html($message), 'admin');
@@ -284,7 +298,7 @@ class CAdminItems extends AdminSecBaseModel
             // Read after the change: an unpaid listing, or one whose owner or category is off, does not go live with it.
             'enable'     => static fn (): string => match (ListingOffReasons::of(ListingStore::find($id, array('*')) ?? array('pk_i_id' => $id))[0] ?? '') {
                 ListingOffReasons::UNPAID   => _m('The listing is no longer blocked. It waits for payment again.'),
-                ListingOffReasons::ACCOUNT  => _m('The listing is no longer blocked. It stays off: the owner\'s account is blocked.'),
+                ListingOffReasons::ACCOUNT  => _m('The listing is no longer blocked. It stays off: the owner\'s account is not active.'),
                 ListingOffReasons::CATEGORY => _m('The listing is no longer blocked. It stays off: its category is switched off.'),
                 default                     => _m('The listing has been enabled'),
             },
@@ -453,8 +467,14 @@ class CAdminItems extends AdminSecBaseModel
      */
     private function savedMessage(int $id, bool $mayApprove): void
     {
+        // Read after the change: a listing whose owner or category is off is approved and stays off.
+        $done = static fn (): string => match (ListingOffReasons::of(ListingStore::find($id, array('*')) ?? array('pk_i_id' => $id))[0] ?? '') {
+            ListingOffReasons::ACCOUNT  => _m('Changes saved and listing approved. It stays off: the owner\'s account is not active.'),
+            ListingOffReasons::CATEGORY => _m('Changes saved and listing approved. It stays off: its category is switched off.'),
+            default                     => osc_mode_text(_m('Changes saved and listing approved'), _m('Changes saved and product approved')),
+        };
         if ($mayApprove && Params::getParamString('after_save') === 'approve' && ListingApproval::waits($id)
-            && $this->moderate('enable', $id, osc_mode_text(_m('Changes saved and listing approved'), _m('Changes saved and product approved')), _m('That change could not be applied.'))
+            && $this->moderate('enable', $id, $done, _m('That change could not be applied.'))
         ) {
             return;
         }
@@ -718,14 +738,17 @@ class CAdminItems extends AdminSecBaseModel
                 . '?page=items&amp;action=status&amp;id=' . $item['pk_i_id'] . '&amp;' . $csrf_token
                 . '&amp;value=ACTIVE">' . __('Activate') . '</a>';
         }
-        if ($held || $item['b_enabled'] || ListingOffReasons::onlyParents($reasons)) {
-            $actions[] = '<a class="btn btn-outline-danger" href="' . osc_admin_base_url(true)
-                . '?page=items&amp;action=status&amp;id=' . $item['pk_i_id'] . '&amp;' . $csrf_token
-                . '&amp;value=DISABLE">' . __('Block') . '</a>';
-        } else {
+        // One a plugin refused gets both: an admin may also make that a block.
+        $refused = in_array(ListingOffReasons::REFUSED, $reasons, true);
+        if (!$held && !$item['b_enabled'] && !ListingOffReasons::onlyParents($reasons)) {
             $actions[] = '<a class="btn btn-outline-secondary" href="' . osc_admin_base_url(true)
                 . '?page=items&amp;action=status&amp;id=' . $item['pk_i_id'] . '&amp;' . $csrf_token
                 . '&amp;value=ENABLE">' . __('Unblock') . '</a>';
+        }
+        if ($held || $item['b_enabled'] || $refused || ListingOffReasons::onlyParents($reasons)) {
+            $actions[] = '<a class="btn btn-outline-danger" href="' . osc_admin_base_url(true)
+                . '?page=items&amp;action=status&amp;id=' . $item['pk_i_id'] . '&amp;' . $csrf_token
+                . '&amp;value=DISABLE">' . __('Block') . '</a>';
         }
         if ($item['b_premium']) {
             $actions[] = '<a class="btn btn-outline-secondary" href="' . osc_admin_base_url(true)
@@ -908,6 +931,11 @@ class CAdminItems extends AdminSecBaseModel
                 )
                 : array('label' => __('Unmark as spam'), 'url' => $url('status_spam', '0')),
         );
+
+        // One a plugin refused gets both: an admin may also make that a block.
+        if (in_array(ListingOffReasons::REFUSED, $reasons, true)) {
+            array_splice($danger, 1, 0, array($block));
+        }
 
         return array('routine' => $routine, 'danger' => $danger);
     }

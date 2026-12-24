@@ -461,6 +461,10 @@ class ItemsDataTable extends DataTable
                     $options_more[] = $aRow['b_enabled'] || ListingOffReasons::onlyParents($why)
                         ? $status('DISABLE', __('Block'))
                         : $status('ENABLE', $state['class'] === 'status-waiting' ? __('Approve') : __('Unblock'));
+                    // A plugin refused it: an admin may also make that a block.
+                    if (in_array(ListingOffReasons::REFUSED, $why, true)) {
+                        $options_more[] = $status('DISABLE', __('Block'));
+                    }
                 }
                 if ($aRow['b_premium']) {
                     $options_more[] =
