@@ -160,7 +160,9 @@ export default async function (context, dir, cfg) {
     const o = JSON.parse(cfg);
     const tab = await context.newPage();
     await tab.setViewport({width: o.width, height: o.height, deviceScaleFactor: o.scale || 1, hasTouch: o.touch, isMobile: o.touch});
-    await tab.emulateMediaFeatures([{name: 'prefers-reduced-motion', value: o.reduce ? 'reduce' : 'no-preference'}]);
+    const reduceMotion = (on) => tab.emulateMediaFeatures([{name: 'prefers-reduced-motion', value: on ? 'reduce' : 'no-preference'}]);
+    await reduceMotion(o.reduce);
+    await tab.exposeFunction('reduceMotion', reduceMotion);
     const errors = [];
     tab.on('pageerror', (e) => errors.push(String(e.message)));
     await tab.goto('file://' + dir + '/page.html', {waitUntil: 'load'});

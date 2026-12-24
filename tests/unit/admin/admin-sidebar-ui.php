@@ -235,6 +235,106 @@ if ($r !== null) {
     pin('the rail collapses at once', array('collapsed', 0, 56), $r['rail'] ?? null);
 }
 
+harness_section('live motion preference');
+$r = sidebar_run(<<<'JS'
+const nav = t.$('.dashboard-sidebar');
+const panel = document.createElement('div');
+panel.className = 'collapse';
+panel.innerHTML = '<p>Section</p>';
+document.body.appendChild(panel);
+osc.collapse.show(panel);
+t.$('#oscSidebarToggle').click();
+t.seek(45);
+r.started = [panel.getAnimations().length, document.documentElement.dataset.oscSidebar];
+await reduceMotion(true);
+await t.frame();
+r.ended = [panel.getAnimations().length, panel.style.overflow, panel.classList.contains('show'), document.documentElement.dataset.oscSidebar];
+JS);
+if ($r !== null) {
+    pin('a disclosure and the rail start moving', array(1, 'collapsing'), $r['started'] ?? null);
+    pin('turning on reduced motion finishes both', array(0, '', true, 'collapsed'), $r['ended'] ?? null);
+}
+
+harness_section('drawer completion');
+$r = sidebar_run(<<<'JS'
+const nav = t.$('#sidebar-wrapper');
+const opener = t.$('#header .navbar-toggler');
+const events = [];
+for (const name of ['shown', 'hidden']) {
+    nav.addEventListener('osc:offcanvas:' + name, () => events.push(name));
+}
+await t.frame();
+void nav.offsetWidth;
+opener.click();
+t.seek(40);
+r.opening = nav.classList.contains('showing');
+osc.offcanvas.hide(nav);
+await t.finish();
+r.reversed = [events.slice(), osc.offcanvas.isOpen(nav)];
+const rules = document.createElement('style');
+rules.textContent = '@media (prefers-reduced-motion: no-preference) { #sidebar-wrapper, #slide { transition-duration: 440ms; } }';
+document.head.appendChild(rules);
+document.body.insertAdjacentHTML('beforeend', '<div id="slide" class="osc-drawer" hidden><button>Child</button></div><div id="shade" hidden></div>');
+const drawer = t.$('#slide');
+const panel = oscDrawer({drawer, backdrop: t.$('#shade'), empty: false});
+panel.open(opener);
+await t.finish();
+panel.close();
+opener.click();
+t.seek(35);
+drawer.firstChild.dispatchEvent(new TransitionEvent('transitionend', { bubbles: true, propertyName: 'transform' }));
+r.child = drawer.hidden;
+await t.wait(450);
+r.paused = [drawer.hidden, nav.classList.contains('showing')];
+await t.finish();
+r.done = [drawer.hidden, nav.classList.contains('show')];
+osc.offcanvas.hide(nav);
+t.seek(40);
+await reduceMotion(true);
+await t.frame();
+r.closed = [osc.offcanvas.isOpen(nav), document.activeElement === opener, !!t.$('.offcanvas-backdrop')];
+panel.open(opener);
+panel.close();
+r.still = drawer.hidden;
+JS, array('width' => 390, 'height' => 844));
+if ($r !== null) {
+    pin('no drawer errors', array(), $r['errors'] ?? null);
+    pin('the reversal begins while opening', true, $r['opening'] ?? null);
+    pin('closing during opening never announces an open menu', array(array('hidden'), false), $r['reversed'] ?? null);
+    pin('a child transition cannot close the drawer', false, $r['child'] ?? null);
+    pin('both drawers wait for their own slide', array(false, true), $r['paused'] ?? null);
+    pin('both settle when the slide ends', array(true, true), $r['done'] ?? null);
+    pin('reduced motion closes the menu and restores focus', array(false, true, false), $r['closed'] ?? null);
+    pin('a stationary drawer closes immediately', true, $r['still'] ?? null);
+}
+
+harness_section('tabs in reading order');
+$r = sidebar_run(<<<'JS'
+const group = document.createElement('div');
+group.className = 'osc-tab';
+group.innerHTML = '<ul>' + [0, 1, 2].map(i => '<li><a href="#part' + i + '">' + i + '</a></li>').join('') + '</ul>'
+    + [0, 1, 2].map(i => '<div id="part' + i + '">Panel ' + i + '</div>').join('');
+document.body.appendChild(group);
+oscInitTabs(document);
+const tabs = t.$$('[role="tab"]', group);
+for (const dir of ['ltr', 'rtl']) {
+    group.dir = dir;
+    tabs[0].focus();
+    r[dir] = [];
+    for (const key of ['ArrowRight', 'Home', 'ArrowLeft', 'End']) {
+        await pressKey(key);
+        const i = tabs.indexOf(document.activeElement);
+        const ok = tabs.every((tab, k) => tab.tabIndex === (k === i ? 0 : -1)
+            && tab.getAttribute('aria-selected') === String(k === i) && t.$('#part' + k).hidden === (k !== i));
+        r[dir].push(ok ? i : -1);
+    }
+}
+JS);
+if ($r !== null) {
+    pin('tabs, focus and panels agree left to right', array(1, 0, 2, 2), $r['ltr'] ?? null);
+    pin('tabs, focus and panels agree right to left', array(2, 0, 1, 2), $r['rtl'] ?? null);
+}
+
 harness_section('phone');
 $r = sidebar_run(<<<'JS'
 const nav = t.$('#sidebar-wrapper');

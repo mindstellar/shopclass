@@ -986,6 +986,18 @@ function oscDirtyInit(root) {
 }
 
 document.addEventListener('DOMContentLoaded', function () { oscDirtyInit(document); });
+document.addEventListener('osc:item-fields-loaded', function () {
+    var fields = document.getElementById('plugin-hook');
+    var bar = fields?.closest('form')?.querySelector('[data-osc-dirty-bar]');
+    if (!bar) { return; }
+    // Category fields arrive after the first snapshot. Keep any earlier edits.
+    oscDirtyControls(fields).forEach(function (control) {
+        if (!control.hasAttribute('data-osc-was')) {
+            control.setAttribute('data-osc-was', oscControlValue(control));
+        }
+    });
+    oscDirtySync(bar);
+});
 document.addEventListener('change', function (e) {
     var bar = e.target && e.target.form && e.target.form.querySelector('[data-osc-dirty-bar]');
     if (bar) { oscDirtySync(bar); }
@@ -1025,6 +1037,11 @@ document.addEventListener('input', function (e) {
     if (oscDependsIsMaster(e.target)) { oscSyncDepends(document); }
 });
 
+function oscDurationMs(value) {
+    var match = /^(\d*\.?\d+)(m?s)$/.exec(value.trim());
+    return match ? Number(match[1]) * (match[2] === 's' ? 1000 : 1) : null;
+}
+
 // osc.collapse — show and hide a .collapse panel from a [data-osc-collapse="#panel"] button,
 // an accordion with data-osc-parent. See docs/site/developers/scripts-and-styles.md.
 // The panel can set --osc-collapse-duration and --osc-collapse-easing; a click while it moves
@@ -1047,9 +1064,8 @@ osc.collapse = (function () {
 
     function timing(panel) {
         var css = getComputedStyle(panel);
-        var m = /^([\d.]+)(m?s)$/.exec(css.getPropertyValue('--osc-collapse-duration').trim());
         return {
-            duration: m ? parseFloat(m[1]) * (m[2] === 's' ? 1000 : 1) : DURATION,
+            duration: oscDurationMs(css.getPropertyValue('--osc-collapse-duration')) ?? DURATION,
             easing: css.getPropertyValue('--osc-collapse-easing').trim() || 'ease'
         };
     }
@@ -1072,13 +1088,13 @@ osc.collapse = (function () {
         var to = open ? full : 0;
         var t = timing(panel);
         var duration = full > 0 ? t.duration * Math.abs(to - from) / full : 0;
-        var reduce = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+        var reduce = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)');
         function end() {
             panel.style.overflow = '';
             if (!open) { panel.classList.remove('show'); }
             done();
         }
-        if (reduce || duration <= 0 || !panel.animate) {
+        if ((reduce && reduce.matches) || duration <= 0 || !panel.animate) {
             end();
             return;
         }
@@ -1086,7 +1102,13 @@ osc.collapse = (function () {
         var state = {open: open};
         state.anim = panel.animate([{height: from + 'px'}, {height: to + 'px'}], {duration: duration, easing: t.easing, fill: 'forwards'});
         moving.set(panel, state);
-        state.anim.onfinish = function () {
+        if (reduce) {
+            reduce.onchange = function () {
+                if (reduce.matches && moving.get(panel) === state) { state.anim.finish(); }
+            };
+        }
+        state.anim.onfinish = state.anim.oncancel = function () {
+            if (reduce) { reduce.onchange = null; }
             if (moving.get(panel) !== state) { return; }
             moving.delete(panel);
             end();
@@ -1143,18 +1165,11 @@ osc.offcanvas = (function () {
         return panel.dispatchEvent(new CustomEvent('osc:offcanvas:' + name, {bubbles: true, cancelable: !!cancelable}));
     }
 
+    // The panel owns the slide. A child or the backdrop may finish sooner.
     function settle(panel, done) {
-        var finished = false;
-        function finish() { if (!finished) { finished = true; done(); } }
-        var css = getComputedStyle(panel);
-        if ((parseFloat(css.transitionDuration) || 0) + (parseFloat(css.transitionDelay) || 0) === 0) {
-            finish();
-            return;
-        }
-        panel.addEventListener('transitionend', function end(e) {
-            if (e.target === panel) { panel.removeEventListener('transitionend', end); finish(); }
-        });
-        setTimeout(finish, 400);
+        var slide = panel.getAnimations().find(function (a) { return a.transitionProperty === 'transform'; });
+        if (slide) { slide.finished.then(done, done); }
+        else { done(); }
     }
 
     function show(panel, trigger) {
@@ -1173,6 +1188,7 @@ osc.offcanvas = (function () {
         void panel.offsetHeight;
         backdrop.classList.add('show');
         settle(panel, function () {
+            if (!panel.classList.contains('showing')) { return; }
             panel.classList.remove('showing');
             panel.classList.add('show');
             var focusable = panel.querySelector('a[href], button:not([disabled]), [tabindex]:not([tabindex="-1"])');
@@ -1182,7 +1198,8 @@ osc.offcanvas = (function () {
     }
 
     function hide(panel) {
-        if (!panel || open !== panel || !emit(panel, 'hide', true)) { return; }
+        if (!panel || open !== panel || panel.classList.contains('hiding') || !emit(panel, 'hide', true)) { return; }
+        panel.classList.remove('showing');
         panel.classList.add('hiding');
         if (backdrop) { backdrop.classList.remove('show'); }
         settle(panel, function () {
@@ -1487,14 +1504,34 @@ osc.flatTree = (function () {
 // SortableJS is read from window at call time, so only screens that enqueue 'sortablejs' load it.
 osc.sortable = (function () {
     var instances = new WeakMap();
+    var reduced;
+
+    function motion(el) {
+        var css = getComputedStyle(el);
+        var time = oscDurationMs(css.getPropertyValue('--osc-reorder-duration'));
+        var ease = css.getPropertyValue('--osc-reorder-easing').trim();
+        var opts = {};
+        if (time !== null) { opts.animation = time; }
+        if (ease && CSS.supports('transition-timing-function', ease)) { opts.easing = ease; }
+        return opts;
+    }
+
+    // One listener covers all drag targets without keeping removed lists alive.
+    function updateMotion() {
+        document.querySelectorAll('[data-osc-sort-duration]').forEach(function (list) {
+            var instance = instances.get(list);
+            if (instance) {
+                instance.option('animation', reduced.matches ? 0 : Number(list.dataset.oscSortDuration));
+            }
+        });
+    }
 
     function defaults() {
-        var still = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
         return {
             delay: 250,
             delayOnTouchOnly: true,
             touchStartThreshold: 5,
-            animation: still ? 0 : 150,
+            animation: 150,
             ghostClass: 'is-drag-ghost',
             chosenClass: 'is-drag-chosen',
             dragClass: 'is-drag-active',
@@ -1509,13 +1546,19 @@ osc.sortable = (function () {
     return function (el, options) {
         if (el && options && options.tree) {
             if (!instances.has(el) && osc.treeDrag) {
-                instances.set(el, osc.treeDrag(el, options, function () { instances.delete(el); }));
+                instances.set(el, osc.treeDrag(el, Object.assign(motion(el), options), function () { instances.delete(el); }));
             }
             return instances.get(el) || null;
         }
         if (!el || typeof window.Sortable === 'undefined') { return null; }
         if (instances.has(el)) { return instances.get(el); }
-        var opts = Object.assign(defaults(), options || {});
+        var opts = Object.assign(defaults(), motion(el), options || {});
+        if (!reduced && window.matchMedia) {
+            reduced = window.matchMedia('(prefers-reduced-motion: reduce)');
+            reduced.addEventListener('change', updateMotion);
+        }
+        el.dataset.oscSortDuration = opts.animation;
+        if (reduced && reduced.matches) { opts.animation = 0; }
         if (opts.nested) {
             opts = Object.assign({fallbackOnBody: true, swapThreshold: 0.12}, opts);
         }
@@ -1816,13 +1859,13 @@ osc.sidebar = (function () {
     var railRun = 0;
     function changeRail(nav, next) {
         var run = ++railRun;
-        var reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+        var reduce = window.matchMedia('(prefers-reduced-motion: reduce)');
         var panels = Array.prototype.slice.call(nav.querySelectorAll('#dashboard-menu .sidebar-submenu.show'));
         var from = panels.map(function (p) {
             return root.getAttribute('data-osc-sidebar') === 'collapsed' ? 0 : p.getBoundingClientRect().height;
         });
         panels.forEach(function (p) { if (p.oscRail) { p.oscRail.cancel(); p.oscRail = null; } });
-        if (reduce || !desktop.matches || !nav.animate) {
+        if (reduce.matches || !desktop.matches || !nav.animate) {
             root.setAttribute('data-osc-sidebar', next);
             return;
         }
@@ -1836,6 +1879,7 @@ osc.sidebar = (function () {
             p.oscRail = p.animate([{height: from[i] + 'px'}, {height: to + 'px'}], {duration: duration, easing: css.transitionTimingFunction, fill: 'forwards'});
         });
         function done() {
+            reduce.onchange = null;
             if (run !== railRun) { return; }
             root.setAttribute('data-osc-sidebar', next);
             panels.forEach(function (p) {
@@ -1847,7 +1891,10 @@ osc.sidebar = (function () {
             done();
             return;
         }
-        width.finished.then(done, function () {});
+        reduce.onchange = function () {
+            if (reduce.matches && run === railRun) { width.finish(); }
+        };
+        width.finished.then(done, done);
     }
 
     // The native scrollbar is hidden; this thin overlay tracks it, shows on scroll or

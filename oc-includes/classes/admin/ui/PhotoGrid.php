@@ -252,6 +252,8 @@ class PhotoGrid
             'type'      => __('{file} is not an image this site accepts.'),
             'size'      => __('{file} is too large.'),
             'tooMany'   => __('No room for more photos.'),
+            'uploading' => __('Uploading…'),
+            'uploaded'  => __('Uploaded'),
             'failed'    => __('{file} could not be uploaded.'),
             'gone'      => __('That photo could not be removed.'),
             'countMax'  => __('{n} of {max} photos.'),

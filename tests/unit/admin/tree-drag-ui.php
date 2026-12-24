@@ -26,7 +26,7 @@ require_once __DIR__ . '/../../lib/categories-browser.php';
 /**
  * Runs one driver body (the inside of an async function taking t) on the static page.
  *
- * @param array<string,mixed> $opts limit (levels), rtl, reduced (prefers-reduced-motion), width
+ * @param array<string,mixed> $opts limit (levels), rtl, reduced (prefers-reduced-motion), sortable, width
  *
  * @return array<string,mixed>
  */
@@ -60,6 +60,7 @@ function tree_ui_run(string $body, array $opts = array()): array
         . 'window.__treeOpts = ' . $json(array('limit' => (int) ($opts['limit'] ?? 0))) . ';</script>'
         . '<script src="file://' . $theme . 'js/osc.js"></script>'
         . '<script src="file://' . $theme . 'js/ui-osc.js"></script>'
+        . (!empty($opts['sortable']) ? '<script src="file://' . $assets . 'sortablejs/Sortable.min.js"></script>' : '')
         . '<script src="file://' . $theme . 'js/tree-drag.js"></script>'
         . '<script src="file://' . __DIR__ . '/../../lib/tree-pointer.js"></script>'
         . '<script>' . categories_browser_helpers_js() . '</script>'
@@ -429,6 +430,37 @@ pin('Undo closes it', true, $r['closed'] ?? null);
 pin('no undo, no Undo button', array(false, true, 'Third'), $r['noUndo'] ?? null);
 pin('it closes after ms', true, $r['timedOut'] ?? null);
 pin('an old handle cannot close a newer toast', false, $r['oldHandle'] ?? null);
+
+echo "Reorder timing and a change of motion preference\n";
+$r = tree_ui_run(<<<'JS'
+var media = new EventTarget();
+media.matches = false;
+var original = window.matchMedia;
+window.matchMedia = function (query) {
+    return query === '(prefers-reduced-motion: reduce)' ? media : original.call(window, query);
+};
+var list = t.$('#plain');
+list.style.setProperty('--osc-reorder-duration', '.18s');
+list.style.setProperty('--osc-reorder-easing', 'linear');
+var other = list.cloneNode(true);
+other.removeAttribute('id');
+document.body.appendChild(other);
+var flat = osc.sortable(list);
+var tree = osc.sortable(other, { tree: { rows: 'li' } });
+tree.flip(function () { other.appendChild(other.firstElementChild); });
+var timing = other.firstElementChild.getAnimations()[0].effect.getTiming();
+r.timing = [flat.option('animation'), flat.option('easing'), timing.duration, timing.easing];
+media.matches = true;
+media.dispatchEvent(new Event('change'));
+var nested = osc.sortable(document.body.appendChild(document.createElement('ul')), { nested: true });
+r.still = [flat.option('animation'), nested.option('animation')];
+media.matches = false;
+media.dispatchEvent(new Event('change'));
+r.restored = [flat.option('animation'), nested.option('animation')];
+JS, array('sortable' => true));
+pin('tree and flat rows use the theme timing', array(180, 'linear', 180, 'linear'), $r['timing'] ?? null);
+pin('reduced motion covers existing and new lists', array(0, 0), $r['still'] ?? null);
+pin('each list gets its own timing back', array(180, 150), $r['restored'] ?? null);
 
 echo "Plain osc.sortable is unchanged\n";
 $r = tree_ui_run(<<<'JS'

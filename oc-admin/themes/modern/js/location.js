@@ -48,6 +48,11 @@
         const dataRegion = document.getElementById('loc-data');
         const csrf = app.getAttribute('data-csrf') || '';
 
+        // Tell themes which fragment is ready after navigation or an inline update.
+        function updated(root) {
+            root.dispatchEvent(new CustomEvent('osc:locations-updated', { bubbles: true }));
+        }
+
         let listRequest = null;
         let formRequest = null;
         let countsRequest = null;
@@ -253,6 +258,7 @@
                 browseHref = href;
                 listStale = false;
                 enhanceList();
+                updated(region);
                 const list = region.querySelector('.loc-list');
                 if (list) {
                     announce(list.getAttribute('data-loc-summary'));
@@ -492,6 +498,7 @@
             });
 
             body.replaceChildren(results);
+            updated(body);
             const az = list.querySelector('.loc-az');
             if (az) {
                 az.remove();
@@ -582,6 +589,7 @@
 
         function fillDrawer(html) {
             drawer.innerHTML = html;
+            updated(drawer);
             if (!isDrawerOpen()) {
                 openDrawerShell(drawerOpener);
             }
@@ -802,6 +810,7 @@
         function showDialog(html, opener) {
             dialogOpener = opener || null;
             dialog.innerHTML = html;
+            updated(dialog);
             const form = dialog.querySelector('.loc-form');
             dialog.classList.toggle('osc-dialog-danger', !!(form && form.classList.contains('loc-form-danger')));
             dialog.classList.toggle('loc-dialog-wide', !!(form && form.classList.contains('loc-preview')));
@@ -1039,6 +1048,7 @@
                     link.removeAttribute('aria-current');
                 }
             });
+            updated(app);
         }
 
         function showBrowse(history) {
@@ -1101,6 +1111,7 @@
                 dataRegion.replaceChildren(template.content);
                 setHistory(opts.history, clean.toString());
                 enhanceData();
+                updated(dataRegion);
                 const count = dataRegion.querySelector('[data-loc-catalog-count]');
                 if (count) {
                     announce(count.textContent.trim());

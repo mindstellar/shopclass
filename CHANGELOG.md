@@ -54,6 +54,9 @@ Shopclass 7.3 is in development.
 - Every result of the admin search opens at its field or section.
 - A widget order that cannot be saved goes back to the last saved order.
 - The image picker says when its list cannot be loaded, with a Try again button.
+- Copy buttons in the admin say Copied only when the copy worked, and tell you when it did not.
+- The photo uploader tells screen readers about progress, finished uploads and a new cover, and keeps the keyboard focus on the photos.
+- Admin motion follows a change of the device's reduced motion setting at once.
 - Deleting a user or a category now sends `listing.deleted` and fires `after_delete_item` for each of its listings.
 - A premium listing renewed while the hourly clean-up runs keeps its premium.
 - The username check on the sign-up form shows a name as taken while a sign-up from an app holds it.
@@ -83,6 +86,9 @@ Shopclass 7.3 is in development.
 - The sitemap is built and cached once, in the default language: `sitemap_*` filters run in it, and custom URLs get no alternates.
 - `osc_add_admin_notice()` takes a `level` (`headsup`, `action`, `critical`) and a `title`. Admin themes override the notice panel and band parts; the bell refresh uses the same parts.
 - An admin theme takes over the login screens with five files in `login/` (`frame`, `sign-in`, `forgot`, `new-password`, `two-factor`); with any file missing, Modern's set is used. See [Admin screens](https://mindstellar.com/docs/developers/admin-screens/).
+- An admin theme adds its own CSS classes and turns on layout features in Modern's templates with `AdminThemes::declare()`, and fills places in the header with `parts/header-slots.php`. See [Admin screens](https://mindstellar.com/docs/developers/admin-screens/).
+- The `admin_menu_items` filter changes the titles, icons and group headings of the admin sidebar. See [Admin menus](https://mindstellar.com/docs/developers/admin-menus/).
+- `osc_admin_table()` and `osc_admin_data_table()` take `fold`, which moves less important columns under the row title on narrow screens in themes that support it.
 - Plugins add finder actions and help topics on the `admin_finder_rows` hook. See [Admin menus](https://mindstellar.com/docs/developers/admin-menus/).
 - Settings forms render from admin theme parts (`form/page.php`, `form/section.php`, `form/field/<kind>.php` and others); a theme overrides only the files it needs. See [Admin screens](https://mindstellar.com/docs/developers/admin-screens/).
 - `osc_admin_page()` takes `docs` (a docs page path) and `help_title` for the help box.

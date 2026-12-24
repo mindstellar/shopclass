@@ -89,7 +89,7 @@ osc.treeDrag = (function () {
 
     // FLIP: rows in view slide from where they were to where they are after mutate(). `list`
     // returns the rows to watch; `first` may give a starting top (a dropped row starts at the ghost).
-    function flipRows(list, mutate, first, ease) {
+    function flipRows(list, mutate, first, motion) {
         if (reduced()) {
             mutate();
             return;
@@ -104,13 +104,13 @@ osc.treeDrag = (function () {
         now.forEach(function (top, el) {
             if (!seen.has(el)) {
                 if (had) {
-                    slide(el, [{opacity: 0}, {opacity: 1}], {duration: 160, easing: ease});
+                    slide(el, [{opacity: 0}, {opacity: 1}], motion.fade);
                 }
                 return;
             }
             var dy = seen.get(el) - top;
             if (Math.abs(dy) >= 1) {
-                slide(el, [{transform: 'translateY(' + dy + 'px)'}, {transform: 'none'}], {duration: 200, easing: ease});
+                slide(el, [{transform: 'translateY(' + dy + 'px)'}, {transform: 'none'}], motion.move);
             } else {
                 stopSlides(el);
             }
@@ -173,7 +173,11 @@ osc.treeDrag = (function () {
         var placed = null;
         var hint = keyHint(cfg.keys && Array.isArray(cfg.hint) && cfg.hint.length >= 3 ? cfg.hint : null);
         var swallow = false;
-        var ease = getComputedStyle(document.documentElement).getPropertyValue('--osc-ease').trim() || 'cubic-bezier(.2, 0, 0, 1)';
+        var ease = options.easing || getComputedStyle(container).getPropertyValue('--osc-ease').trim() || 'cubic-bezier(.2, 0, 0, 1)';
+        function timing(ms) {
+            return {duration: options.animation === undefined ? ms : options.animation, easing: ease};
+        }
+        var motion = {move: timing(200), fade: timing(160), lift: timing(140)};
         layer();
 
         function rows() {
@@ -240,7 +244,7 @@ osc.treeDrag = (function () {
         }
 
         function flip(mutate, first) {
-            flipRows(rows, mutate, first, ease);
+            flipRows(rows, mutate, first, motion);
         }
 
         function flash(row) {
@@ -410,10 +414,10 @@ osc.treeDrag = (function () {
             for (var k = lo; k < hi; k++) {
                 var y = d.top + topOf(k);
                 if (y + d.hs[k] > -100 && y < vh + 100) {
-                    slide(d.vis[k], [{transform: 'translateY(' + dy + 'px)'}, {transform: 'none'}], {duration: 200, easing: ease});
+                    slide(d.vis[k], [{transform: 'translateY(' + dy + 'px)'}, {transform: 'none'}], motion.move);
                 }
             }
-            slide(d.slot, [{translate: '0 ' + (to > old ? -span : span) + 'px'}, {translate: '0 0'}], {duration: 200, easing: ease});
+            slide(d.slot, [{translate: '0 ' + (to > old ? -span : span) + 'px'}, {translate: '0 0'}], motion.move);
         }
 
         function setHost(host) {
@@ -582,7 +586,7 @@ osc.treeDrag = (function () {
             layer().appendChild(ghost);
             drag.ghostW = ghost.offsetWidth;
             if (!reduced()) {
-                ghost.animate([{scale: 0.96, opacity: 0.6}, {scale: 1, opacity: 1}], {duration: 140, easing: ease});
+                ghost.animate([{scale: 0.96, opacity: 0.6}, {scale: 1, opacity: 1}], motion.lift);
             }
             window.addEventListener('scroll', onScroll, true);
             window.addEventListener('resize', onResize);
@@ -619,9 +623,9 @@ osc.treeDrag = (function () {
             var anim = ghost.animate([
                 {translate: '0 0', opacity: 1},
                 {translate: (b.left - a.left) + 'px ' + (b.top - a.top) + 'px', opacity: 0}
-            ], {duration: 200, easing: ease, fill: 'forwards'});
+            ], Object.assign({fill: 'forwards'}, motion.move));
             anim.onfinish = function () { ghost.remove(); };
-            setTimeout(function () { ghost.remove(); }, 400);
+            setTimeout(function () { ghost.remove(); }, motion.move.duration + 200);
         }
 
         function cancel(reason) {

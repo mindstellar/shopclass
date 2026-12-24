@@ -377,10 +377,8 @@ document.addEventListener('DOMContentLoaded', function () {
 /* ===================================================
  * osc drawer
  * ===================================================
- * The slide-over panel the Categories and Locations screens edit in. Both wrote the same
- * open/close dance -- unhide, force a reflow so the slide starts from the closed position,
- * toggle a class, then wait for transitionend with a timeout because a reduced-motion
- * transition never fires one -- and both trapped Tab inside it.
+ * The slide-over panel the Categories and Locations screens edit in.
+ * Wait for the drawer's own slide and trap Tab inside it.
  *
  * oscDrawer({
  *     drawer:      the panel element                              (required)
@@ -405,6 +403,7 @@ window.oscDrawer = function (options) {
     var FOCUSABLE = 'a[href], button:not([disabled]), input:not([disabled]):not([type="hidden"]), '
         + 'select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
     var opener = null;
+    var closing = null;
 
     function isOpen() {
         return !!drawer && targets.some(function (t) {
@@ -416,6 +415,7 @@ window.oscDrawer = function (options) {
         // An explicit null means this panel has nothing to give focus back to; only an
         // absent argument falls back to whatever had focus when it opened.
         opener = from === undefined ? document.activeElement : (from || null);
+        closing = null;
         drawer.hidden = false;
         backdrop.hidden = false;
         // Reflow, so the slide runs from the closed position rather than jumping.
@@ -439,12 +439,11 @@ window.oscDrawer = function (options) {
             if (t) { t.classList.remove(openClass); }
         });
 
-        var settled = false;
+        var slide = drawer.getAnimations().find(function (a) { return a.transitionProperty === 'transform'; });
+        closing = slide;
         var done = function () {
-            if (settled || isOpen()) {
-                return;
-            }
-            settled = true;
+            if (closing !== slide || isOpen()) { return; }
+            closing = null;
             drawer.hidden = true;
             backdrop.hidden = true;
             if (options.empty !== false) {
@@ -454,10 +453,8 @@ window.oscDrawer = function (options) {
                 options.afterClose();
             }
         };
-        // A reduced-motion transition never fires transitionend, so the timeout is the
-        // one that actually lands on those machines -- not a safety net.
-        drawer.addEventListener('transitionend', done, { once: true });
-        window.setTimeout(done, 320);
+        if (slide) { slide.finished.then(done, done); }
+        else { done(); }
 
         if (restoreFocus !== false && opener && opener.isConnected) {
             opener.focus();

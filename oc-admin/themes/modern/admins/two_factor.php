@@ -123,11 +123,7 @@ $codeBox = static function (string $label, string $help = '') {
             }
             var root = document.getElementById('two-factor');
             if (!root) { return; }
-            var done = function (button) {
-                var label = button.textContent;
-                button.textContent = <?php echo json_encode(__('Copied')); ?>;
-                setTimeout(function () { button.textContent = label; }, 1500);
-            };
+            <?php require __DIR__ . '/../parts/copy-text.php'; ?>
             root.addEventListener('click', function (event) {
                 var button = event.target.closest('[data-two-factor]');
                 if (!button) { return; }
@@ -141,8 +137,8 @@ $codeBox = static function (string $label, string $help = '') {
                     link.download = 'backup-codes.txt';
                     link.click();
                     URL.revokeObjectURL(link.href);
-                } else if (navigator.clipboard) {
-                    navigator.clipboard.writeText(text).then(function () { done(button); });
+                } else {
+                    copyText(text);
                 }
             });
         });

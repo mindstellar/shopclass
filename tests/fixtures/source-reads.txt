@@ -1,7 +1,9 @@
 tests/js/address-form-js.test.mjs runs
+tests/js/admin-dirty-fields.test.mjs runs
 tests/js/bulk-actions-js.test.mjs runs
 tests/js/customiser-preview-js.test.mjs runs
 tests/js/customise-drag-js.test.mjs runs
+tests/js/editor-photos-js.test.mjs runs
 tests/js/forms-builtin-order-js.test.mjs runs
 tests/js/forms-fields-js.test.mjs runs
 tests/js/forms-list-js.test.mjs runs

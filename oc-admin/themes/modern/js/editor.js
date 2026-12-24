@@ -550,6 +550,8 @@
         var grid = root.querySelector('[data-osc-photo-grid]');
         var add = root.querySelector('[data-osc-photo-add]');
         var count = root.querySelector('[data-osc-photo-count]');
+        var live = document.querySelector('[data-osc-live="polite"]');
+        var cover;
         if (!grid || !add) {
             return;
         }
@@ -635,10 +637,17 @@
                 }
             });
 
+            if (cover && all[0] && cover !== all[0]) {
+                window.osc.announce(live, text.cover + ' ' + all[0].getAttribute('data-label'));
+            }
+            cover = all[0];
             if (count) {
-                count.textContent = max > 0
+                var line = max > 0
                     ? say('countMax', { n: all.length, max: max })
                     : say('count', { n: all.length });
+                if (count.textContent !== line) {
+                    count.textContent = line;
+                }
             }
             add.hidden = max > 0 && all.length >= max;
             // A list with no items fails the accessibility check, so an empty grid is a group.
@@ -700,6 +709,8 @@
 
             var bar = document.createElement('span');
             bar.className = 'osc-photo-bar';
+            bar.setAttribute('role', 'progressbar');
+            bar.setAttribute('aria-label', text.uploading + ' ' + file.name);
             var fill = document.createElement('span');
             bar.appendChild(fill);
             tile.appendChild(bar);
@@ -727,13 +738,22 @@
             xhr.withCredentials = true;
             if (xhr.upload) {
                 xhr.upload.addEventListener('progress', function (e) {
-                    if (e.lengthComputable) {
-                        fill.style.inlineSize = Math.round((e.loaded / e.total) * 100) + '%';
+                    if (!e.lengthComputable || !e.total) {
+                        bar.removeAttribute('aria-valuenow');
+                        fill.style.removeProperty('inline-size');
+
+                        return;
                     }
+                    var percent = Math.floor((e.loaded / e.total) * 100);
+                    bar.setAttribute('aria-valuenow', String(percent));
+                    fill.style.inlineSize = percent + '%';
                 });
             }
             xhr.addEventListener('loadend', function () {
                 URL.revokeObjectURL(preview);
+                if (!grid.contains(tile)) {
+                    return;
+                }
                 bar.remove();
                 var answer;
                 try {
@@ -748,6 +768,13 @@
                     var badge = tile.querySelector('.osc-photo-cover');
                     if (badge) {
                         badge.remove();
+                    }
+                    var make = tile.querySelector('[data-osc-photo-cover]');
+                    if (make) {
+                        if (make === document.activeElement) {
+                            focusPhoto(tile);
+                        }
+                        make.remove();
                     }
                     var failed = document.createElement('p');
                     failed.className = 'osc-photo-msg';
@@ -768,6 +795,7 @@
                 carry.value = answer.uploadName;
                 tile.appendChild(carry);
                 refresh();
+                window.osc.announce(live, text.uploaded + ' ' + file.name + (tile === cover ? ' ' + text.cover : ''));
             });
             xhr.send(body);
         }
@@ -787,6 +815,29 @@
             }
         }
 
+        // The cover button disappears after the move. Keep focus off the Remove button.
+        function focusPhoto(tile) {
+            tile.tabIndex = -1;
+            tile.focus();
+        }
+
+        function removeTile(tile) {
+            var restore = tile.contains(document.activeElement);
+            var next = tile.nextElementSibling;
+            var previous = tile.previousElementSibling;
+            tile.remove();
+            refresh();
+            if (restore) {
+                if (next !== add) {
+                    focusPhoto(next);
+                } else if (add.hidden) {
+                    focusPhoto(previous);
+                } else {
+                    input.focus();
+                }
+            }
+        }
+
         function drop(tile) {
             // A tile with nothing behind it -- a refused file, or an upload that never
             // finished -- is only on screen, so there is nothing to ask the server about.
@@ -800,8 +851,7 @@
                     + '&secret=' + encodeURIComponent(tile.getAttribute('data-secret'));
             }
             if (query === null) {
-                tile.remove();
-                refresh();
+                removeTile(tile);
 
                 return;
             }
@@ -816,8 +866,7 @@
                     if (answer && answer.success === false) {
                         throw new Error('refused');
                     }
-                    tile.remove();
-                    refresh();
+                    removeTile(tile);
                 })
                 .catch(function () {
                     tile.classList.add('is-error');
@@ -850,6 +899,7 @@
                 e.preventDefault();
                 grid.insertBefore(tile, grid.firstChild);
                 refresh();
+                focusPhoto(tile);
             }
         });
 

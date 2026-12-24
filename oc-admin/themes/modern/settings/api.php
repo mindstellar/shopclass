@@ -521,6 +521,7 @@ osc_add_hook('admin_footer', static function () { ?>
         document.addEventListener('DOMContentLoaded', function () {
             var root = document.getElementById('api-settings');
             if (!root) { return; }
+            <?php require __DIR__ . '/../parts/copy-text.php'; ?>
             root.addEventListener('click', function (event) {
                 var opener = event.target.closest('[data-api-key]');
                 if (opener) {
@@ -532,12 +533,8 @@ osc_add_hook('admin_footer', static function () { ?>
                     document.querySelector(hook.getAttribute('data-osc-dialog-open')).querySelector('input[name="webhook"]').value = hook.getAttribute('data-api-webhook');
                 }
                 var copy = event.target.closest('[data-api-copy]');
-                if (copy && navigator.clipboard) {
-                    navigator.clipboard.writeText(document.getElementById(copy.getAttribute('data-api-copy')).textContent).then(function () {
-                        var label = copy.textContent;
-                        copy.textContent = <?php echo json_encode(__('Copied'), JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT); ?>;
-                        setTimeout(function () { copy.textContent = label; }, 1500);
-                    });
+                if (copy) {
+                    copyText(document.getElementById(copy.getAttribute('data-api-copy')).textContent);
                 }
             });
             var scopes = document.getElementById('api-key-scopes');

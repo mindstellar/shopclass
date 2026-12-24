@@ -307,4 +307,15 @@ JS);
 pin('the confirm opens', true, $r['open'] ?? null);
 pin('closing it puts focus back on its button', true, $r['back'] ?? null);
 
+harness_section('editor shortcuts with builder links');
+$editor = menus_fixture_editor();
+check('Modern keeps the plain actions', !str_contains(menus_browser_html($editor), 'test-save'));
+AdminThemes::getInstance()->declare(['features' => ['builder-links'], 'classes' => ['save' => 'test-save']]);
+$page = test_html_xpath(menus_browser_html($editor));
+foreach (['menu-add-category', 'menu-new-label'] as $id) {
+    pin("a shortcut reaches $id", "#$id", $page->evaluate("string(//nav/a[@href='#$id']/@href)"));
+    pin("the target $id exists", 1.0, $page->evaluate("count(//*[@id='$id'])"));
+}
+pin('the save bar submits the edited menu', 1.0, $page->evaluate("count(//form[@id='menu-form']//div[contains(@class,'test-save')]/button[@id='menu-save' and @type='submit'])"));
+
 exit(harness_result());
