@@ -12,6 +12,10 @@
  * SPDX-License-Identifier: GPL-3.0-or-later
  */
 
+use mindstellar\admin\event\MenuItemsResolving;
+use mindstellar\boot\CoreServices;
+use mindstellar\event\Dispatcher;
+
 /**
  * AdminMenu class
  *
@@ -59,6 +63,9 @@ class AdminMenu
     /** Submenu keys per section as core left them, before anyone else registered. */
     private $aCoreSubmenus = array();
 
+    /** Core labels still in use. Replacing an entry keeps its position but gives it a new owner. */
+    private array $coreItems = [];
+
     /** @var array<string,array<string,int>> weight a plugin gave each entry it added, per section */
     private $aWeight = array();
 
@@ -73,6 +80,9 @@ class AdminMenu
 
     /** @var array<string,\mindstellar\admin\review\ReviewKind> the review kinds this admin may open, by id */
     private array $reviewKinds = array();
+
+    /** @var array<string,array<string,int>> Visible counts by parent and queue. */
+    private array $reviewBadges = [];
 
     /**
      * Start with an empty menu tree.
@@ -475,7 +485,8 @@ class AdminMenu
         // entries from ours. Both arrive after this line — plugins on the hook below, the
         // admin theme's functions.php once oc-load has finished here.
         foreach ($this->aMenu as $menuId => $value) {
-            $this->aCoreSubmenus[$menuId] = isset($value['sub']) ? array_keys($value['sub']) : array();
+            $this->aCoreSubmenus[$menuId] = array_keys($value['sub'] ?? []);
+            $this->coreItems[$menuId] = array_fill_keys($this->aCoreSubmenus[$menuId], true);
         }
 
         osc_run_hook('admin_menu_init');
@@ -508,6 +519,9 @@ class AdminMenu
         $this->aMenu['appearance']['sub'] = array_slice($sub, 0, $at, true) + array('appearance_customise' => $entry)
             + array_slice($sub, $at, null, true);
         $this->aCoreSubmenus['appearance'][] = 'appearance_customise';
+        if (isset($this->coreItems['appearance'])) {
+            $this->coreItems['appearance']['appearance_customise'] = true;
+        }
 
         $page = $spec['settings']['page'];
         $menu = $page === '' ? '' : (string) (osc_settings_page($page)['menu'] ?? '');
@@ -523,7 +537,7 @@ class AdminMenu
      * The count badge beside a menu title: nothing at zero. The admin theme's own
      * osc_admin_count() is used when it is loaded, else the core one.
      */
-    private static function countBadge(int $count): string
+    private static function countBadge(int $count, string $title = ''): string
     {
         if ($count <= 0) {
             return '';
@@ -532,7 +546,20 @@ class AdminMenu
             require_once ABS_PATH . 'oc-includes/osclass/helpers/hAdminUi.php';
         }
 
-        return osc_admin_count($count);
+        return osc_admin_count($count, '', $title);
+    }
+
+    private function queueDescription(string $menu, ?string $submenu = null): string
+    {
+        $labels = [];
+        foreach ($this->reviewBadges[$menu] ?? [] as $id => $count) {
+            $kind = $this->reviewKinds[$id];
+            if ($submenu === null || $kind->submenu === $submenu) {
+                $labels[] = $kind->text($count);
+            }
+        }
+
+        return implode(' ', $labels);
     }
 
     /**
@@ -545,6 +572,7 @@ class AdminMenu
             if ($n <= 0 || !isset($this->aMenu[$kind->menu])) {
                 continue;
             }
+            $this->reviewBadges[$kind->menu][$id] = $n;
             $this->aMenu[$kind->menu]['count'] = ($this->aMenu[$kind->menu]['count'] ?? 0) + $n;
             if (isset($this->aMenu[$kind->menu]['sub'][$kind->submenu])) {
                 $this->aMenu[$kind->menu]['sub'][$kind->submenu]['count'] = ($this->aMenu[$kind->menu]['sub'][$kind->submenu]['count'] ?? 0) + $n;
@@ -596,6 +624,7 @@ class AdminMenu
             $icon_url,
             $position
         );
+        unset($this->coreItems[$menu_id]);
         $this->aMenu[$menu_id] = $array;
     }
 
@@ -658,7 +687,7 @@ class AdminMenu
             $this->setOwner($menu_id, $submenu_id, (string) $url);
         }
         $sub = $this->aMenu[$menu_id]['sub'] ?? array();
-        unset($sub[$submenu_id]);
+        unset($sub[$submenu_id], $this->coreItems[$menu_id][$submenu_id]);
         $at = null;
         if ($group !== null) {
             // The short name ('content') and the full heading id ('settings_group_content') mean the same group.
@@ -747,20 +776,81 @@ class AdminMenu
      */
     public function renderAdminMenu()
     {
-        $aMenu = $this->get_array_menu();
         [$current_menu, $current_submenu] = $this->currentIds();
+        $view = $this->sidebar();
+        $group = '';
+        $bands = !array_filter(array_column($view->aMenu, 'group'));
 
         $sMenu = '<div class="px-1 pt-2">' .
                   PHP_EOL;
         $sMenu .= '<ul id="dashboard-menu" class="oscmenu col-md-12 nav nav-pills flex-column">' .
                   PHP_EOL;
 
-        foreach ($aMenu as $key => $value) {
-            $sMenu .= $this->renderMenu($key, $value, $current_menu, $current_submenu);
+        foreach ($view->aMenu as $key => $value) {
+            $row = $view->renderMenu($key, $value, $current_menu, $current_submenu, $bands);
+            if ($row === '') {
+                continue;
+            }
+            $heading = $value['group'] ?? '';
+            if ($heading !== '' && $heading !== $group) {
+                $sMenu .= '<li class="osc-nav-label">' . osc_esc_html($heading) . '</li>';
+                $group = $heading;
+            }
+            $sMenu .= $row;
         }
 
         $sMenu .= '</ul></div>' . PHP_EOL;
         echo $sMenu;
+    }
+
+    /** Settings and Plugins read the whole tree while drawing their groups. Filter a copy only. */
+    private function sidebar(): self
+    {
+        $view = clone $this;
+        $view->aMenu = $this->get_array_menu();
+        $dispatcher = CoreServices::dispatcher();
+        if ($dispatcher instanceof Dispatcher && !$dispatcher->hasListeners(MenuItemsResolving::class)) {
+            return $view;
+        }
+
+        $items = [];
+        foreach ($view->aMenu as $id => $menu) {
+            if (!self::isSection($menu)) {
+                continue;
+            }
+            $sub = [];
+            foreach ($menu['sub'] ?? [] as $key => $entry) {
+                $sub[$key] = ['title' => $entry[0], 'core' => isset($this->coreItems[$id][$key])];
+            }
+            $items[$id] = [
+                'title' => $menu[0], 'icon' => $menu[4] ?? '', 'core' => isset($this->coreItems[$id]),
+                'group' => '', 'sub' => $sub,
+            ];
+        }
+
+        $event = new MenuItemsResolving($items);
+        $dispatcher->dispatch($event);
+        foreach ($event->items() as $id => $item) {
+            if ($item === $items[$id]) {
+                continue;
+            }
+            $menu = $view->aMenu[$id];
+            $menu['group'] = $item['group'];
+            if ($item['icon'] !== $items[$id]['icon']) {
+                $menu['icon'] = osc_esc_html($item['icon']);
+            }
+            if ($item['title'] !== $menu[0]) {
+                $menu[0] = osc_esc_html($item['title']);
+            }
+            foreach ($item['sub'] as $key => $sub) {
+                if ($sub['title'] !== $menu['sub'][$key][0]) {
+                    $menu['sub'][$key][0] = osc_esc_html($sub['title']);
+                }
+            }
+            $view->aMenu[$id] = $menu;
+        }
+
+        return $view;
     }
 
     /**
@@ -1415,7 +1505,7 @@ class AdminMenu
      *
      * @return string
      */
-    private function renderMenu($menuId, $value, $activeMenu, $activeSubmenu)
+    private function renderMenu($menuId, $value, $activeMenu, $activeSubmenu, bool $bands = true)
     {
         if (!self::isSection($value)) {
             return '';
@@ -1434,14 +1524,15 @@ class AdminMenu
         }
         //If user is moderator and menu access is not available don't print menu
         if (!$is_moderator || ($value[3] === 'moderator')) {
-            if (!$value[4] || strpos($value[4], "http") === 0) {
-                $menuTag = '<i class="bi bi-app"></i> ';
-            } else {
-                $menuTag = '<i class="' . $value[4] . '"></i> ';
+            $grouped = AdminThemes::getInstance()->supports('menu-groups');
+            $icon = $value['icon'] ?? $value[4];
+            if (!$icon || str_starts_with($icon, 'http')) {
+                $icon = 'bi bi-app';
             }
+            $menuTag = '<i class="' . $icon . '"' . (isset($value['icon']) ? ' aria-hidden="true"></i>' : '></i> ');
 
             $isCurrent = ($activeMenu === $menuId);
-            $band      = in_array($menuId, self::BAND_STARTS, true) ? ' nav-item-band' : '';
+            $band = $bands && in_array($menuId, self::BAND_STARTS, true) ? ' nav-item-band' : '';
 
             $str .= '<li class="nav-item mb-1' . $band . '">';
             $str .= '<div class="nav-link ' . ($isCurrent ? 'active' : '') . '">';
@@ -1449,8 +1540,16 @@ class AdminMenu
             // submenu the child link is the actual current page, and two aria-currents in
             // one tree tell a screen reader the user is in two places at once.
             $ariaSection = ($isCurrent && empty($value['sub'])) ? ' aria-current="page"' : '';
+            $label = $value[0];
+            if ($grouped) {
+                $label = '<span class="osc-nav-name">' . $label . '</span>';
+            }
+            $description = $grouped ? $this->queueDescription((string) $menuId) : '';
+            if ($description !== '') {
+                $ariaSection .= ' aria-description="' . osc_esc_html($description) . '"';
+            }
             $str .= '<a class="h6" href="' . $value[1] . '"' . $ariaSection . '>';
-            $str .= $menuTag . ' ' . $value[0] . self::countBadge($value['count'] ?? 0) . '</a>';
+            $str .= $menuTag . ' ' . $label . self::countBadge($value['count'] ?? 0, $description) . '</a>';
 
             if (isset($value['sub']) && !empty($value['sub'])) {
                 $isOpen = ($activeMenu === $menuId);
@@ -1525,6 +1624,7 @@ class AdminMenu
         // group ahead of them. It carries no label: naming the group would mean inventing
         // a translated string for "everything else", and the boundary is the whole point.
         $break = $this->firstAddedKey($parentMenuId, $visible);
+        $parentCount = AdminThemes::getInstance()->supports('menu-groups') && !empty($this->aMenu[$parentMenuId]['count']);
 
         foreach ($visible as $i => list($isDivider, $arrSubMenu, $key)) {
             if ($break !== null && $key === $break) {
@@ -1539,12 +1639,15 @@ class AdminMenu
                 $str .= '<li class="submenu-divide">' . $arrSubMenu[0] . '</li>' . PHP_EOL;
             } else {
                 $isCurrent = ($activeSubmenu === $arrSubMenu[2]);
+                $description = $parentCount && !empty($arrSubMenu['count'])
+                    ? osc_esc_html($this->queueDescription((string) $parentMenuId, (string) $arrSubMenu[2])) : '';
                 $str       .= '<li><a class="nav-link py-1 ' . ($isCurrent ? 'sub-active' : '')
                               . '" id="' . $arrSubMenu[2] . '" href="' . $arrSubMenu[1] . '"'
+                              . ($description !== '' ? ' aria-description="' . $description . '" title="' . $description . '"' : '')
                               . ($isCurrent ? ' aria-current="page"' : '') . '>'
                               . $arrSubMenu[0]
                               . (($arrSubMenu['hint'] ?? '') !== '' ? ' <span class="submenu-hint">' . osc_esc_html($arrSubMenu['hint']) . '</span>' : '')
-                              . self::countBadge($arrSubMenu['count'] ?? 0)
+                              . ($parentCount ? '' : self::countBadge($arrSubMenu['count'] ?? 0))
                               . '</a></li>' . PHP_EOL;
             }
         }
@@ -1604,6 +1707,7 @@ class AdminMenu
             $menu_id,
             $capability
         );
+        unset($this->coreItems[$menu_id]['divider_' . $submenu_id]);
         $this->aMenu[$menu_id]['sub']['divider_' . $submenu_id] = $array;
         $this->setOwner($menu_id, 'divider_' . $submenu_id, '');
     }

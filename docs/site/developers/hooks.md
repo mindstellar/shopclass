@@ -291,9 +291,9 @@ Every name core fires, with where it is fired and what it passes.
 
 <!-- generated:hooks -->
 
-Core fires 705 names. Generated from the source; do not edit by hand.
+Core fires 706 names. Generated from the source; do not edit by hand.
 
-### Admin (88)
+### Admin (89)
 
 | Name | Kind | Arguments | Fired at |
 |---|---|---|---|
@@ -333,6 +333,7 @@ Core fires 705 names. Generated from the source; do not edit by hand.
 | `admin_logs_table` | action | `$dummy` | `oc-includes/osclass/classes/datatables/LogsDataTable.php` |
 | `admin_media_table` | action | `$dummy` | `oc-includes/osclass/classes/datatables/MediaDataTable.php` |
 | `admin_menu_init` | action | none | `oc-includes/osclass/classes/AdminMenu.php` |
+| `admin_menu_items` | event | `MenuItemsResolving` | `oc-includes/classes/admin/event/MenuItemsResolving.php` |
 | `admin_page_description` | filter | `$description, $page, $pageLocale` | `oc-admin/themes/modern/pages/frm.php` |
 | `admin_page_header` | action | none | `oc-admin/themes/modern/parts/header.php` |
 | `admin_page_routes` | filter | `$core` | `oc-includes/classes/core/routing/PageDispatcher.php` |

@@ -13,6 +13,7 @@ declare(strict_types=1);
 namespace mindstellar\boot;
 
 use mindstellar\admin\dashboard\event\DashboardWidgetsCollecting;
+use mindstellar\admin\event\MenuItemsResolving;
 use mindstellar\admin\finder\event\FinderRowsCollecting;
 use mindstellar\admin\review\event\ReviewKindsCollecting;
 use mindstellar\admin\review\ReviewMail;
@@ -245,6 +246,7 @@ final class CoreServices
         'register_user_roles' => RolesCollecting::class,
         'seo_listing_types' => ListingTypesCollecting::class,
         'admin_review_kinds' => ReviewKindsCollecting::class,
+        'admin_menu_items' => MenuItemsResolving::class,
         'admin_finder_rows' => FinderRowsCollecting::class,
         'admin_dashboard_widgets' => DashboardWidgetsCollecting::class,
         'admin_stat_series' => StatSeriesCollecting::class,

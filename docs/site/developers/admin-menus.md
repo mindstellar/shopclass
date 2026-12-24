@@ -78,6 +78,31 @@ osc_add_admin_submenu_page(
 );
 ```
 
+## Sidebar labels and groups
+
+Since 7.3, `admin_menu_items` filters a copy of the menu once per sidebar render.
+Each section has a `title`, `icon`, `core` flag, `group` and `sub` entries keyed by id.
+A child has a `title` and `core`. Replacing an entry during `admin_menu_init` clears its
+`core` flag. Check this flag before renaming a core entry.
+
+```php
+osc_add_filter('admin_menu_items', static function (array $items): array {
+    if (!empty($items['pages']['core'])) {
+        $items['pages']['group'] = __('Content', 'mytheme');
+        $items['pages']['icon'] = 'bi bi-book';
+    }
+
+    return $items;
+});
+```
+
+Core accepts plain text for titles and group headings, and CSS classes for icons.
+A heading appears when the group changes. An ungrouped section does not end the
+current group. Without groups, the sidebar keeps its usual dividers.
+Links, order, permissions, breadcrumbs, tabs and search results stay the same.
+Typed listeners use `mindstellar\admin\event\MenuItemsResolving`
+with `items()` and `setItems()`.
+
 ## Search admin
 
 The admin finder (opened with `/` in themes that offer it) searches one list with five kinds of row.

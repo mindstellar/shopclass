@@ -90,5 +90,32 @@ pin(
 );
 osc_remove_filter('moderator_access', $drop);
 
+harness_section('the grouped sidebar after permission checks');
+AdminThemes::getInstance()->declare(['features' => ['menu-groups']]);
+osc_add_filter('admin_menu_items', static function (array $items): array {
+    $items['items']['group'] = 'Workspace';
+    $items['pages']['group'] = $items['stats']['group'] = 'Website';
+    $items['tools']['group'] = 'Administration';
+
+    return $items;
+});
+$badges(['listing.held' => 2], true);
+$menu = new AdminMenu();
+$menu->add_menu('Listings', '/items', 'items', 'moderator', 'bi bi-list-ul');
+$menu->add_submenu('items', 'All listings', '/items', 'items_manage', 'moderator');
+$menu->add_menu('Pages', '/pages', 'pages', 'administrator');
+$menu->add_menu('Statistics', '/stats', 'stats', 'moderator');
+$menu->add_menu('Tools', '/tools', 'tools', 'administrator');
+(new ReflectionMethod($menu, 'addReviewBadges'))->invoke($menu);
+ob_start();
+$menu->renderAdminMenu();
+$html = ob_get_clean();
+$tree = test_html_xpath($html);
+pin('one parent badge for both levels', 1.0, $tree->evaluate("count(//span[@class='osc-count' and text()='2'])"));
+pin('the queue is described on its parent', 1.0, $tree->evaluate("count(//a[@class='h6' and @href='/items' and contains(@aria-description,'approval')])"));
+pin('the child describes its own queue', 1.0, $tree->evaluate("count(//a[@id='items_manage' and contains(@aria-description,'approval')])"));
+pin('no empty administration section', 2.0, $tree->evaluate("count(//li[@class='osc-nav-label'])"));
+pin('the first allowed website entry follows its heading', 1.0, $tree->evaluate("count(//li[text()='Website']/following-sibling::li[1]//a[@href='/stats'])"));
+check('restricted links are absent', !str_contains($html, '/pages') && !str_contains($html, '/tools'));
 unlink($logFile);
 exit(harness_result());

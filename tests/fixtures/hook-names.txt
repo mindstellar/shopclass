@@ -376,6 +376,7 @@ filter admin_item_description
 filter admin_item_shipping_fields
 filter admin_item_title
 filter admin_locations_row_actions
+filter admin_menu_items
 filter admin_page_description
 filter admin_page_routes
 filter admin_page_title
