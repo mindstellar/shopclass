@@ -42,6 +42,9 @@ final class ListingOffReasons
     public const VALIDATION = 'validation';
     public const ENDED      = 'ended';
 
+    /** Read from the owner's row and the category's row; a listing comes back when they do. */
+    public const PARENTS = [self::ACCOUNT, self::CATEGORY];
+
     private function __construct()
     {
     }

@@ -25,11 +25,6 @@ final class ListingStore extends Model
 {
     protected const TABLE = 't_item';
 
-    private const ACCOUNT_BLOCK = 'account.blocked_listing';
-
-    /** Key-value group of listings that were off on their own when their category was switched off. */
-    public const KEPT_OFF = 'category.kept_off';
-
     /** Key-value group of listings an admin blocked while they waited for payment. */
     public const UNPAID_BLOCK = 'listing.unpaid_block';
 
@@ -86,65 +81,16 @@ final class ListingStore extends Model
     }
 
     /**
-     * Record only listings that are live before the block. The account and its listings
-     * are locked by the caller. A repeated block leaves earlier markers intact.
+     * A user's listings that are on, lowest id first.
      *
-     * @return int[] listings to disable
+     * @return int[]
+     * @throws \mindstellar\database\DbException
      */
-    public static function markAccountBlock(int $userId): array
+    public static function enabledByUser(int $userId): array
     {
-        $rows = self::table()->select('pk_i_id')->where('fk_i_user_id', $userId)
-            ->where('b_enabled', 1)->orderBy('pk_i_id')->get();
-        if ($rows !== []) {
-            Db::execute(
-                'INSERT INTO ' . DB_TABLE_PREFIX . KeyValue::TABLE . ' (s_group, s_key, s_value, dt_created)'
-                . ' SELECT ?, CAST(pk_i_id AS CHAR), ?, ? FROM ' . self::tableName()
-                . ' WHERE fk_i_user_id = ? AND b_enabled = 1'
-                . ' ON DUPLICATE KEY UPDATE s_value = ?',
-                [self::ACCOUNT_BLOCK, (string) $userId, gmdate('Y-m-d H:i:s'), $userId, (string) $userId]
-            );
-        }
+        $rows = self::table()->select('pk_i_id')->where('fk_i_user_id', $userId)->where('b_enabled', 1)->orderBy('pk_i_id')->get();
 
         return array_map('intval', array_column($rows, 'pk_i_id'));
-    }
-
-    /**
-     * Consume the markers in the caller's transaction. A reassigned listing cannot
-     * inherit a previous owner's permission to restore it.
-     *
-     * @return int[] listings to enable
-     */
-    public static function releaseAccountBlock(int $userId): array
-    {
-        $join = ' FROM ' . self::tableName() . ' i JOIN ' . DB_TABLE_PREFIX . KeyValue::TABLE . ' k'
-            . ' ON k.s_group = ? AND k.s_key = CAST(i.pk_i_id AS CHAR CHARACTER SET utf8mb4) COLLATE utf8mb4_bin'
-            . ' WHERE i.fk_i_user_id = ? AND k.s_value = ?';
-        $params = [self::ACCOUNT_BLOCK, $userId, (string) $userId];
-        $rows = Db::select('SELECT i.pk_i_id, i.b_enabled' . $join . ' ORDER BY i.pk_i_id', $params);
-        if ($rows !== []) {
-            Db::execute('DELETE k' . $join, $params);
-        }
-
-        $hidden = array_filter($rows, static fn (array $row): bool => !(int) $row['b_enabled']);
-
-        return array_map('intval', array_column($hidden, 'pk_i_id'));
-    }
-
-    /** Retry this listing on the next unblock of the same owner. */
-    public static function keepAccountBlock(int $itemId, int $userId): void
-    {
-        (new KeyValue())->set(self::ACCOUNT_BLOCK, (string) $itemId, (string) $userId);
-    }
-
-    public static function blockedByAccount(int $itemId): bool
-    {
-        return (new KeyValue())->get(self::ACCOUNT_BLOCK, (string) $itemId) !== null;
-    }
-
-    /** An independent moderation decision supersedes the account block. */
-    public static function forgetAccountBlock(int $itemId): bool
-    {
-        return (new KeyValue())->delete(self::ACCOUNT_BLOCK, (string) $itemId) > 0;
     }
 
     /**
@@ -251,6 +197,24 @@ final class ListingStore extends Model
             . ' SELECT ?, CAST(i.pk_i_id AS CHAR), ?, ? FROM ' . self::withParentsSql()
             . ' WHERE ' . self::unexplainedSql() . ' AND (' . $where . ')',
             array_merge(array(ListingOffReasons::GROUP, ListingOffReasons::ADMIN, gmdate('Y-m-d H:i:s')), $args)
+        );
+    }
+
+    /**
+     * Drop the block mark of the listings that are off.
+     *
+     * @param string                $where on the listing `i`
+     * @param array<int,int|string> $args
+     *
+     * @throws \mindstellar\database\DbException
+     */
+    public static function forgetBlocks(string $where, array $args): void
+    {
+        Db::execute(
+            'DELETE k FROM ' . DB_TABLE_PREFIX . KeyValue::TABLE . ' k JOIN ' . self::tableName() . ' i'
+            . ' ON k.s_key = CAST(i.pk_i_id AS CHAR CHARACTER SET utf8mb4) COLLATE utf8mb4_bin'
+            . ' WHERE k.s_group = ? AND i.b_enabled = 0 AND (' . $where . ')',
+            array_merge(array(ListingOffReasons::GROUP), $args)
         );
     }
 
@@ -478,100 +442,12 @@ final class ListingStore extends Model
     }
 
     /**
-     * Before these categories are switched off, note the listings in them that are off on their
-     * own (a category that is still on), so switching the categories back on leaves them off.
-     *
-     * @param int[] $categoryIds
-     *
-     * @throws \mindstellar\database\DbException
-     */
-    public static function rememberOffInCategories(array $categoryIds): void
-    {
-        $ids = array_values(array_map('intval', $categoryIds));
-        if ($ids === array()) {
-            return;
-        }
-        self::markKeptOff(
-            'c.b_enabled = 1 AND i.b_enabled = 0 AND i.fk_i_category_id IN (' . implode(',', array_fill(0, count($ids), '?')) . ')',
-            $ids
-        );
-    }
-
-    /**
-     * @param string $where on the listing `i` and its category `c`
-     * @param int[]  $args
-     *
-     * @return int how many were not marked before
-     */
-    private static function markKeptOff(string $where, array $args): int
-    {
-        return Db::execute(
-            'INSERT IGNORE INTO ' . DB_TABLE_PREFIX . KeyValue::TABLE . ' (s_group, s_key, s_value, dt_created)'
-            . ' SELECT ?, CAST(i.pk_i_id AS CHAR), NULL, ? FROM ' . self::tableName() . ' i'
-            . ' JOIN ' . DB_TABLE_PREFIX . 't_category c ON c.pk_i_id = i.fk_i_category_id WHERE ' . $where,
-            array_merge(array(self::KEPT_OFF, gmdate('Y-m-d H:i:s')), $args)
-        );
-    }
-
-    /** Whether the listing is off only because this category is, so it goes live again with it. */
-    public static function hiddenByCategory(int $itemId, int $categoryId): bool
-    {
-        return (int) Db::scalar('SELECT COUNT(*) FROM ' . DB_TABLE_PREFIX . 't_category WHERE pk_i_id = ? AND b_enabled = 0', array($categoryId)) === 1
-            && (new KeyValue())->get(self::KEPT_OFF, (string) $itemId) === null;
-    }
-
-    /**
-     * Leave this listing off when its switched-off category comes back; nothing when the category is on.
-     *
-     * @return bool whether the listing is marked now and was not before
-     */
-    public static function keepOffWithCategory(int $itemId): bool
-    {
-        return self::markKeptOff('c.b_enabled = 0 AND i.pk_i_id = ?', array($itemId)) > 0;
-    }
-
-    public static function forgetKeptOff(int $itemId): void
-    {
-        (new KeyValue())->delete(self::KEPT_OFF, (string) $itemId);
-    }
-
-    /**
      * @deprecated 7.2 Use ListingService::enableInCategories().
      * @param int[] $categoryIds
      */
     public static function enableInCategories(array $categoryIds): void
     {
         ListingService::enableInCategories($categoryIds);
-    }
-
-    /**
-     * Restoring a category skips listings that were already disabled. Direct bulk enables include them. Neither
-     * takes a listing that is not paid for.
-     *
-     * @param int[] $categoryIds
-     * @return list<int>
-     */
-    public static function disabledInCategories(array $categoryIds, bool $restore, int $after, int $limit): array
-    {
-        $in = implode(',', array_fill(0, count($categoryIds), '?'));
-        $where = 'i.b_enabled = 0 AND i.fk_i_category_id IN (' . $in . ')'
-            . ' AND NOT EXISTS (SELECT 1 FROM ' . DB_TABLE_PREFIX . KeyValue::TABLE
-            . ' u WHERE u.s_group = ? AND CAST(u.s_key AS UNSIGNED) = i.pk_i_id)'
-            . ' AND NOT (' . ListingStatus::heldSql('i.') . ' AND ' . self::holdJobSql('i.pk_i_id') . ')';
-        $args  = array_merge(array_values($categoryIds), array(self::UNPAID_BLOCK, ListingHoldJobs::EXPIRE));
-        if ($restore) {
-            $where .= ' AND NOT EXISTS (SELECT 1 FROM ' . DB_TABLE_PREFIX . KeyValue::TABLE
-                . ' k WHERE k.s_group = ? AND CAST(k.s_key AS UNSIGNED) = i.pk_i_id)';
-            $args[] = self::KEPT_OFF;
-        }
-        $args[] = $after;
-        $rows = Db::select(
-            'SELECT i.pk_i_id FROM ' . self::tableName() . ' i WHERE ' . $where
-            . ' AND i.pk_i_id > ? ORDER BY i.pk_i_id LIMIT ' . $limit,
-            $args
-        );
-
-        return array_map('intval', array_column($rows, 'pk_i_id'));
     }
 
     /**
@@ -584,17 +460,6 @@ final class ListingStore extends Model
             self::table()->whereIn('pk_i_id', $ids)->whereIn('fk_i_category_id', $categoryIds)
                 ->where('b_enabled', 0)->update(['b_enabled' => 1]);
         }
-    }
-
-    /** @param int[] $categoryIds */
-    public static function forgetCategoryBlock(array $categoryIds): void
-    {
-        $in = implode(',', array_fill(0, count($categoryIds), '?'));
-        Db::execute(
-            'DELETE k FROM ' . DB_TABLE_PREFIX . KeyValue::TABLE . ' k JOIN ' . self::tableName() . ' i ON CAST(k.s_key AS UNSIGNED) = i.pk_i_id'
-            . ' WHERE k.s_group = ? AND i.fk_i_category_id IN (' . $in . ')',
-            array_merge(array(self::KEPT_OFF), array_values($categoryIds))
-        );
     }
 
     /**

@@ -169,7 +169,7 @@ $admin->query("UPDATE {$p}t_item SET b_enabled = 0 WHERE pk_i_id = {$deep[0]}");
 $service->setEnabled($a1a, false, ['fk_i_parent_id' => $a1]);
 $service->setEnabled($a1a, true, ['fk_i_parent_id' => $a1]);
 pin('a listing switched off on its own stays off after off and on', ['0', '1'], $col("SELECT b_enabled FROM {$p}t_item WHERE pk_i_id IN ({$deep[0]}, {$deep[1]}) ORDER BY pk_i_id"));
-pin('...and nothing is left noted', '0', $one("SELECT COUNT(*) FROM {$p}t_key_value WHERE s_group = 'category.kept_off'"));
+pin('...and reads as blocked', [\mindstellar\listing\ListingOffReasons::ADMIN], \mindstellar\listing\ListingOffReasons::of(['pk_i_id' => $deep[0], 'fk_i_category_id' => $a1a, 'b_enabled' => 0, 'b_active' => 1]));
 $service->setEnabled($a1x, false, ['fk_i_parent_id' => $a1a]);
 $service->setEnabled($a1, false, ['fk_i_parent_id' => $b]);
 $service->setEnabled($a1, true, ['fk_i_parent_id' => $b]);

@@ -22,6 +22,7 @@ use mindstellar\exception\NotFoundException;
 use mindstellar\exception\RefusedException;
 use mindstellar\job\CategoryJobs;
 use mindstellar\listing\ListingCountStore;
+use mindstellar\listing\ListingOffReasons;
 use mindstellar\listing\ListingService;
 use mindstellar\listing\ListingStore;
 use mindstellar\routing\ReservedSlugs;
@@ -617,7 +618,10 @@ final class CategoryService
      */
     private static function listingsOff(array $ids): void
     {
-        ListingStore::rememberOffInCategories($ids);
+        $ids = array_values(array_map('intval', $ids));
+        if ($ids !== array()) {
+            ListingOffReasons::keepOff('i.fk_i_category_id IN (' . implode(',', array_fill(0, count($ids), '?')) . ')', $ids);
+        }
         Item::getInstance()->enableByCategory(0, $ids);
     }
 

@@ -26,7 +26,6 @@ if (api_admin_isolated(__FILE__)) {
 use mindstellar\auth\Actor;
 use mindstellar\database\Connection;
 use mindstellar\listing\ListingRole;
-use mindstellar\listing\ListingStore;
 use mindstellar\model\KeyValue;
 use mindstellar\moderation\ListingApproval;
 use mindstellar\user\AccountService;
@@ -53,7 +52,7 @@ $offCategory = seed_category($admin, 'Archived');
 $archived = seed_item($admin, $offCategory, $blocked, 'Archived listing', 10, 1, 0);
 $admin->query("UPDATE {$p}t_category SET b_enabled = 0 WHERE pk_i_id = $offCategory");
 $holds = [];
-foreach ([ListingRole::GROUP, ListingStore::KEPT_OFF, ListingApproval::GROUP] as $group) {
+foreach ([ListingRole::GROUP, 'category.kept_off', ListingApproval::GROUP] as $group) {
     $id = $hidden($blocked);
     (new KeyValue())->set($group, (string) $id, 'held');
     $holds[] = $id;
@@ -62,19 +61,21 @@ $enabled = static fn (int $id): int => (int) $admin->query("SELECT b_enabled FRO
 $accounts = new AccountService();
 $migration = require ABS_PATH . 'oc-includes/osclass/installer/migrations/0107_account_blocks.php';
 $markers = static fn (): int => (int) $admin->query("SELECT COUNT(*) FROM {$p}t_key_value WHERE s_group = 'account.blocked_listing'")->fetch_row()[0];
+$marked = static fn (int $id): bool => (new KeyValue())->get('account.blocked_listing', (string) $id) !== null;
 $migration->up(Connection::getInstance());
-check('one run marks the listing past the first 500-row page', ListingStore::blockedByAccount($second));
-$marked = $markers();
+check('one run marks the listing past the first 500-row page', $marked($second));
+$count = $markers();
 $migration->up(Connection::getInstance());
-pin('a second run adds no markers', $marked, $markers());
+pin('a second run adds no markers', $count, $markers());
 pin('the upgrade does not publish any listings', [0, 0, 0], array_map($enabled, [$first, $second, $manual]));
-check('a disabled listing owned by an active user has no marker', !ListingStore::blockedByAccount($manual));
-check('an enabled listing has no marker', !ListingStore::blockedByAccount($visible));
+check('a disabled listing owned by an active user has no marker', !$marked($manual));
+check('an enabled listing has no marker', !$marked($visible));
+// The next migration turns the other holds into block marks.
+(require ABS_PATH . 'oc-includes/osclass/installer/migrations/0110_listing_block_marks.php')->up(Connection::getInstance());
 $accounts->enable($blocked, $boss);
 pin('unblocking restores the ordinary listing', 1, $enabled($first));
 pin('unblocking cannot restore a listing in a disabled category', 0, $enabled($archived));
 pin('known independent holds survive the upgrade', [0, 0, 0], array_map($enabled, $holds));
-check('restoration consumes the marker', !ListingStore::blockedByAccount($first));
 $accounts->activate($inactive, $boss);
 pin('reactivation restores a listing hidden before upgrade', 1, $enabled($second));
 

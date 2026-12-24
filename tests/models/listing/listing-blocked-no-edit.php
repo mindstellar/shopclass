@@ -34,9 +34,9 @@ use mindstellar\billing\Wallet;
 use mindstellar\category\CategoryService;
 use mindstellar\exception\ForbiddenException;
 use mindstellar\listing\ListingInput;
+use mindstellar\listing\ListingOffReasons;
 use mindstellar\listing\ListingPolicy;
 use mindstellar\listing\ListingService;
-use mindstellar\listing\ListingStore;
 use mindstellar\listing\PhotoService;
 use mindstellar\model\KeyValue;
 use mindstellar\moderation\ListingApproval;
@@ -146,15 +146,19 @@ $may    = static fn (int $id): string => ListingPolicy::mayEdit($id, $seller);
 $states = [
     'waiting for the admin'         => static fn (int $id) => ListingApproval::await($id),
     'an edit waiting for the admin' => static fn (int $id) => ListingApproval::await($id, ListingApproval::EDIT),
-    'waiting for its e-mail link'   => static fn (int $id) => ListingApproval::await($id, ListingApproval::VALIDATE),
     'unpaid'                        => static fn (int $id) => $admin->query("UPDATE {$p}t_item SET b_active = 0, dt_first_pub_date = NULL WHERE pk_i_id = $id"),
-    'spam'                          => static fn (int $id) => $admin->query("UPDATE {$p}t_item SET b_spam = 1 WHERE pk_i_id = $id"),
 ];
 foreach ($states as $what => $make) {
     $id = seed_item($admin, $cat, $owner, 'Lamp', 10.0, 1, 0);
     $make($id);
     pin($what, ListingPolicy::ALLOWED, $may($id));
 }
+$unconfirmed = seed_item($admin, $cat, $owner, 'Lamp', 10.0, 0);
+ListingApproval::await($unconfirmed, ListingApproval::VALIDATE);
+pin('waiting for its e-mail link', ListingPolicy::ALLOWED, $may($unconfirmed));
+$spam = seed_item($admin, $cat, $owner, 'Lamp');
+$moderate('spam', $spam);
+pin('spam', ListingPolicy::ALLOWED, $may($spam));
 $expired = seed_item($admin, $cat, $owner, 'Lamp');
 $admin->query("UPDATE {$p}t_item SET dt_expiration = '2020-01-01 00:00:00' WHERE pk_i_id = $expired");
 pin('expired', ListingPolicy::ALLOWED, $may($expired));
@@ -177,7 +181,7 @@ pin('and so is the blocked flag', ['disable'], ListingModeration::make()->applyF
 $moderate('disable', $undone);
 pin('the seller cannot edit them', [ListingPolicy::BLOCKED, ListingPolicy::BLOCKED], [$may($byRow), $may($byFlag)]);
 $moderate('enable', $undone);
-pin('Unblock removes the mark', null, (new KeyValue())->get(ListingStore::KEPT_OFF, (string) $undone));
+pin('Unblock removes the mark', null, (new KeyValue())->get(ListingOffReasons::GROUP, (string) $undone));
 $switch(true);
 pin('the category comes back: only the blocked ones stay off', ['1', '0', '0', '1'], [$enabled($free), $enabled($byRow), $enabled($byFlag), $enabled($undone)]);
 pin('and they are still blocked', [ListingPolicy::BLOCKED, ListingPolicy::BLOCKED], [$may($byRow), $may($byFlag)]);
@@ -278,7 +282,7 @@ $shown = static function (string $html): array {
 };
 $waiting = seed_item($admin, $cat, $owner, 'Lamp', 10.0, 1, 0);
 ListingApproval::await($waiting, ListingApproval::EDIT);
-$unsure = seed_item($admin, $cat, $owner, 'Lamp', 10.0, 0, 0);
+$unsure = seed_item($admin, $cat, $owner, 'Lamp', 10.0, 0);
 ListingApproval::await($unsure, ListingApproval::VALIDATE);
 pin('blocked: no Edit, but Delete', ['Blocked', false, true], $shown($row($byRow)));
 pin('waiting for the admin', ['Awaiting review', true, true], $shown($row($waiting)));

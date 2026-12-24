@@ -19,6 +19,7 @@ use mindstellar\exception\ConflictException;
 use mindstellar\exception\InvalidException;
 use mindstellar\exception\NotFoundException;
 use mindstellar\listing\ListingHoldJobs;
+use mindstellar\listing\ListingOffReasons;
 use mindstellar\listing\ListingService;
 use mindstellar\listing\ListingStatus;
 use mindstellar\listing\ListingStore;
@@ -84,7 +85,7 @@ final class ListingModeration
         $at      = date('Y-m-d H:i:s', $this->clock->now());
         $changed = (bool) DeferredMail::transaction(static function () use ($action, $id, $at): bool {
             // Locked, so an admin who blocks while another approves acts on what the other left.
-            $row = ListingStore::find($id, ['pk_i_id', 'b_active', 'b_enabled', 'b_spam', 'b_premium', 'dt_first_pub_date'], true);
+            $row = ListingStore::find($id, ['pk_i_id', 'fk_i_user_id', 'fk_i_category_id', 'b_active', 'b_enabled', 'b_spam', 'b_premium', 'dt_first_pub_date'], true);
             if ($row === null) {
                 throw new NotFoundException(_m('No such listing.'));
             }
@@ -133,7 +134,7 @@ final class ListingModeration
      */
     public function applyFlags(int $id, array $flags, int $adminId, string $note): array
     {
-        $row = ListingStore::find($id, ['pk_i_id', 'fk_i_category_id', 'b_active', 'b_enabled', 'b_spam', 'b_premium', 'dt_first_pub_date'], true);
+        $row = ListingStore::find($id, ['pk_i_id', 'fk_i_user_id', 'fk_i_category_id', 'b_active', 'b_enabled', 'b_spam', 'b_premium', 'dt_first_pub_date'], true);
         if ($row === null) {
             throw new NotFoundException(_m('No such listing.'));
         }
@@ -143,9 +144,7 @@ final class ListingModeration
             // A Block cancels these jobs, and may not wait for them after another flag's plain read.
             ListingHoldJobs::lock($id);
         }
-        if (!empty($flags['blocked']) && !(int) $row['b_enabled'] && ($unpaid
-            || ListingStore::blockedByAccount($id) || ListingApproval::why($id) !== null
-            || ListingStore::hiddenByCategory($id, (int) $row['fk_i_category_id']))) {
+        if (!empty($flags['blocked']) && !(int) $row['b_enabled'] && !ListingOffReasons::hasBlock(ListingOffReasons::of(Db::stringifyRow($row)))) {
             $row['b_enabled'] = 1;
         }
 
@@ -217,22 +216,19 @@ final class ListingModeration
             $unpaid = ListingHoldJobs::block($id, $row);
             // A listing that waits for approval is hidden already; blocking it is the admin's no.
             $waited = ListingApproval::drop($id);
-            $marked = ListingStore::keepOffWithCategory($id);
             if ($unpaid) {
                 return true;
             }
             if ($is('b_enabled', 0)) {
-                return ListingStore::forgetAccountBlock($id) || $waited || $marked ?: null;
+                // Off for its owner, its category or an approval is not blocked yet: the mark makes it so.
+                return (!ListingHoldJobs::blocked($id, $row) && ListingOffReasons::block($id)) || $waited ?: null;
             }
-        }
-        if ($action === 'enable') {
-            ListingStore::forgetKeptOff($id);
         }
 
         return match ($action) {
             'activate'   => ($is('b_active', 1) ? null : self::activate($id, $row, $listings)),
             'deactivate' => ($is('b_active', 0) ? null : $listings->deactivate($id)),
-            'enable'     => ($is('b_enabled', 1) ? null : $listings->enable($id)),
+            'enable'     => ($is('b_enabled', 1) ? null : self::enable($id, $row, $listings)),
             'disable'    => $listings->disable($id),
             'spam'       => ($is('b_spam', 1) ? null : $listings->spam($id, true)),
             'unspam'     => ($is('b_spam', 0) ? null : $listings->spam($id, false)),
@@ -241,6 +237,25 @@ final class ListingModeration
             'bump'       => self::bump($id, $at, $listings),
             default      => throw new \InvalidArgumentException('Unknown listing action'),
         };
+    }
+
+    /**
+     * Unblock or approve. A listing whose owner or category is off stays off: that is a change when a
+     * block or an approval ended, and nothing to do otherwise.
+     *
+     * @param array<string,string> $row
+     */
+    private static function enable(int $id, array $row, ListingService $listings): ?bool
+    {
+        $reasons = ListingOffReasons::of($row);
+        if ($listings->enable($id)) {
+            return true;
+        }
+        if (array_intersect($reasons, ListingOffReasons::PARENTS) === []) {
+            return false;
+        }
+
+        return ListingOffReasons::hasBlock($reasons) || in_array(ListingOffReasons::APPROVAL, $reasons, true) ?: null;
     }
 
     /**

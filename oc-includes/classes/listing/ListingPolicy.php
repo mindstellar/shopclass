@@ -15,7 +15,6 @@ namespace mindstellar\listing;
 use mindstellar\auth\Actor;
 use mindstellar\container\Container;
 use mindstellar\exception\ForbiddenException;
-use mindstellar\moderation\ListingApproval;
 use mindstellar\security\ActionThrottle;
 use mindstellar\user\role\RolePolicy;
 use mindstellar\user\role\UserRoles;
@@ -232,7 +231,7 @@ final class ListingPolicy
         if ($refusal !== self::ALLOWED || $actor->isAdmin() || osc_is_shop_mode()) {
             return $refusal;
         }
-        $item ??= ListingStore::find($itemId, ['pk_i_id', 'fk_i_category_id', 'b_enabled', 'b_active', 'b_spam', 'dt_first_pub_date']);
+        $item ??= ListingStore::find($itemId, ['pk_i_id', 'fk_i_user_id', 'fk_i_category_id', 'b_enabled', 'b_active', 'b_spam', 'dt_first_pub_date']);
 
         return $item !== null && self::isBlocked($item) ? self::BLOCKED : self::ALLOWED;
     }
@@ -256,19 +255,14 @@ final class ListingPolicy
     }
 
     /**
-     * Whether an admin blocked the listing: it is off, and not for payment, spam, an approval it waits for, a block
-     * of its owner's account or a switched-off category.
+     * Whether the listing is blocked: by an admin, after reports or by the keyword filter. One that is off only for
+     * payment, an approval it waits for, its owner's account or a switched-off category is not.
      *
-     * @param array<string,mixed> $item a t_item row; the status columns and the category are enough
+     * @param array<string,mixed> $item a t_item row; the id, owner, category and status columns are enough
      */
     public static function isBlocked(array $item): bool
     {
-        $id = (int) $item['pk_i_id'];
-
-        return ListingStatus::of($item) === ListingStatus::DISABLED
-            && ListingApproval::why($id) === null
-            && !ListingStore::blockedByAccount($id)
-            && !ListingStore::hiddenByCategory($id, (int) $item['fk_i_category_id']);
+        return ListingOffReasons::hasBlock(ListingOffReasons::of($item));
     }
 
     /**

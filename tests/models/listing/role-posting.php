@@ -40,7 +40,6 @@ use mindstellar\listing\form\ListingForm;
 use mindstellar\listing\ListingInput;
 use mindstellar\listing\ListingPolicy;
 use mindstellar\listing\ListingService;
-use mindstellar\listing\ListingStore;
 use mindstellar\listing\PhotoService;
 use mindstellar\listing\VariantStore;
 use mindstellar\moderation\ListingApproval;
@@ -251,31 +250,23 @@ $quote = (new CartPricer())->quote([['variant' => $variant, 'qty' => 1]]);
 pin('then it can be bought at its price', [[], 25 * 1000000], [$quote->problems(), (int) ($quote->lines()[0]['unit'] ?? 0)]);
 pin('an admin product goes live as before', '1', $row($post(Actor::admin(1, T6_IP), [], new ListingService()))['b_enabled']);
 
-harness_section('retry a vetoed account restore');
+harness_section('a vetoed account restore');
 $retry = seed_item($admin, $cat, $other, 'Waiting for review');
 $visible = seed_item($admin, $cat, $other, 'No veto');
-$heldAfterVeto = seed_item($admin, $cat, $other, 'Moderated after a veto');
 $accounts->disable($other, $boss);
-$holdRestore = static function (ListingEnabling $event) use ($retry, $heldAfterVeto): void {
-    if (in_array($event->itemId(), [$retry, $heldAfterVeto], true)) {
+$holdRestore = static function (ListingEnabling $event) use ($retry): void {
+    if ($event->itemId() === $retry) {
         $event->veto('Review in progress.');
     }
 };
 CoreServices::dispatcher()->listen(ListingEnabling::class, $holdRestore);
 $accounts->enable($other, $boss);
 CoreServices::dispatcher()->remove(ListingEnabling::class, $holdRestore);
-pin('only vetoed listings stay off', ['0', '0', '1'], [$row($retry)['b_enabled'], $row($heldAfterVeto)['b_enabled'], $row($visible)['b_enabled']]);
-pin('only vetoed markers remain', [true, true, false], [
-    ListingStore::blockedByAccount($retry),
-    ListingStore::blockedByAccount($heldAfterVeto),
-    ListingStore::blockedByAccount($visible),
-]);
-$moderation->apply('disable', $heldAfterVeto, 1, '');
-check('a later admin hold cancels the retry', !ListingStore::blockedByAccount($heldAfterVeto));
+pin('only the vetoed listing stays off', ['0', '1'], [$row($retry)['b_enabled'], $row($visible)['b_enabled']]);
 $accounts->disable($other, $boss);
 $accounts->enable($other, $boss);
-pin('the next unblock retries only the pending restore', ['1', '0'], [$row($retry)['b_enabled'], $row($heldAfterVeto)['b_enabled']]);
-check('a successful retry clears the marker', !ListingStore::blockedByAccount($retry));
+pin('the next unblock leaves it off', '0', $row($retry)['b_enabled']);
+check('the plugin puts it live', $service->enable($retry));
 
 harness_section('who is refused');
 $before = $count();

@@ -35,9 +35,6 @@ final class ListingApproval
     /** A new listing waiting for its owner's e-mail confirmation. */
     public const VALIDATE = 'validate';
 
-    /** How long a marker waits for an approval before the daily clean-up drops it. */
-    private const TTL = 365 * 86400;
-
     private function __construct()
     {
     }
@@ -52,7 +49,7 @@ final class ListingApproval
         if (!in_array($why, [self::POST, self::EDIT, self::VALIDATE], true)) {
             throw new \InvalidArgumentException('A listing waits for a post, an edit or a validation.');
         }
-        (new KeyValue())->set(self::GROUP, (string) $id, null, time() + self::TTL, $why);
+        (new KeyValue())->set(self::GROUP, (string) $id, null, null, $why);
     }
 
     /** Why the listing waits, or null when it does not. */
