@@ -465,8 +465,9 @@ final class ListingCheckout
      * note a paid order carries when its listing could not be published. `step` is one of
      * `published`, `validation` (waits for the seller's e-mail check), `moderation` (waits for
      * an admin), `closed` (expired, spam), `waiting` (order pending), `failed` (order paid,
-     * listing still held) or `pay`. `blocked` is true, with `closed`, when an admin blocked it before it was
-     * paid. `deadline` is when a held listing is deleted unless paid.
+     * listing still held), `paused` (cannot be paid for while its category or its owner is off;
+     * `off_with` names which) or `pay`. `blocked` is true, with `closed`, when an admin blocked it before it was
+     * paid. `deadline` is when a held listing is deleted unless paid; a paused one has none.
      *
      * @return array{step: string, blocked: bool, off_with: ?string, quote: array{held: bool, live: bool, slots: int, credits: int, balance: int, shortfall: int}, order: ?Order, failed: ?array, deadline: ?string}
      *
@@ -499,10 +500,13 @@ final class ListingCheckout
             $step = 'pay';
         }
 
-        $deadline = $quote['held'] && !empty($row['dt_expiration']) ? (string) $row['dt_expiration'] : null;
-
         // Paid for and off with its category or its owner: it waits for them, not for an admin.
         $offWith = $step === 'moderation' && ListingOffReasons::onlyParents(ListingOffReasons::of($row)) ? self::offWith($row) : null;
+        if ($step === 'pay' && ($offWith = self::offWith($row)) !== null) {
+            $step = 'paused';
+        }
+
+        $deadline = $quote['held'] && $step !== 'paused' && !empty($row['dt_expiration']) ? (string) $row['dt_expiration'] : null;
 
         return array('step' => $step, 'blocked' => $blocked, 'off_with' => $offWith, 'quote' => $quote, 'order' => $order, 'failed' => $failed, 'deadline' => $deadline);
     }

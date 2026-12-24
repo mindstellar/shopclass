@@ -90,9 +90,12 @@ if ($payReady) {
             <div class="oe-bill-actions">
                 <a class="oe-btn oe-btn--primary oe-bill-btn" href="<?php echo osc_esc_html((string) $payItem['url']); ?>"><?php echo osc_esc_html(_m('View your listing')); ?></a>
             </div>
-        <?php } elseif (in_array($payStep, array('validation', 'moderation', 'closed'), true)) { ?>
+        <?php } elseif (in_array($payStep, array('validation', 'moderation', 'paused', 'closed'), true)) { ?>
             <p class="oe-meta"><?php echo osc_esc_html(match ($payStep) {
                 'validation' => _m('Check your inbox to validate your listing'),
+                'paused'     => $payState['off_with'] === \mindstellar\listing\ListingOffReasons::CATEGORY
+                    ? _m('This listing cannot be paid for now: its category is switched off. It is kept, and you can pay when the category is on again.')
+                    : _m('This listing cannot be paid for now: your account is not active. It is kept, and you can pay when your account is active again.'),
                 'moderation' => match ($payState['off_with'] ?? null) {
                     null                                             => _m('Your listing will be published after an admin approves it.'),
                     \mindstellar\listing\ListingOffReasons::CATEGORY => _m('Your listing is paid for. It will show when its category is switched on again.'),
