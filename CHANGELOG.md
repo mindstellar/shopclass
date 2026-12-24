@@ -4,6 +4,8 @@ Older releases are archived in [ChangelogHistory.txt](ChangelogHistory.txt).
 
 ## Shopclass 7.2.0.rc2
 
+Refunds and orders stay safe when two requests clash on a new MariaDB, and a shop installed from the command line can take orders.
+
 ### Fixed
 - A shop installed from the command line can take orders: `--country=US` (`OSC_COUNTRY` in Docker) adds the places of a country, and the admin shows a notice when a shop has none.
 - The installer picks the main time zone of a country with several, such as New York for the United States.
