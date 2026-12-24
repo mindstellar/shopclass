@@ -466,4 +466,37 @@ if ($r !== null) {
     pin('on a phone the menu opens from the right', array(true, 390), $r['drawer'] ?? null);
 }
 
+harness_section('a full top bar stays on the screen');
+$tools = '';
+foreach (array('ShopClass 7.3.0 is available', 'New comments', 'Spam', 'Theme updates', 'Plugin updates', 'Language updates') as $label) {
+    $tools .= '<li class="nav-item"><a class="nav-link action-btn"><i class="bi bi-plug"></i><span class="toolbar-label">' . $label . '</span><i class="circle circle-green">16</i></a></li>';
+}
+$tools .= '<li class="nav-item"><a class="nav-link action-btn" id="no-icon"><span class="toolbar-label">Text</span></a></li>';
+$crumb = '<nav class="admin-breadcrumb"><ol><li class="admin-breadcrumb-section"><a href="#">Listings</a></li>'
+    . '<li class="admin-breadcrumb-page" aria-current="page">' . str_repeat('A long page name ', 8) . '</li></ol></nav>';
+$bar = json_encode(array(sidebar_header_html(), $crumb, $tools));
+foreach (array(320 => false, 390 => false, 768 => false, 992 => false, 1100 => false, 1280 => false, 1500 => false, 1799 => false, 1800 => true) as $width => $labels) {
+    $r = sidebar_run('const [html, crumb, tools] = ' . $bar . ';' . <<<'JS'
+const list = new DOMParser().parseFromString(html, 'text/html').querySelector('#header .admin-topbar-tools');
+list.querySelector('.admin-topbar-divider').insertAdjacentHTML('beforebegin', tools);
+t.$('#header').insertAdjacentHTML('beforeend', crumb);
+t.$('#header').append(list);
+await t.frame();
+r.wide = document.documentElement.scrollWidth - document.documentElement.clientWidth;
+const b = t.box(t.$('#userDropdown'));
+r.account = b.w > 0 && b.x >= 0 && b.x + b.w <= document.documentElement.clientWidth;
+r.labels = t.box(t.$('.toolbar-label')).w > 1;
+r.noIcon = t.box(t.$('#no-icon .toolbar-label')).w > 1;
+r.height = t.box(t.$('#header')).h;
+r.crumb = t.box(t.$('.admin-breadcrumb')).w;
+JS, array('width' => $width));
+    if ($r !== null) {
+        pin("at $width: the page is not wider, the account menu is on it, labels " . ($labels ? 'shown' : 'hidden'), array(0, true, $labels, null), array($r['wide'] ?? null, $r['account'] ?? null, $r['labels'] ?? null, $r['thrown'] ?? null));
+        check("at $width: a tool with no icon keeps its text", $r['noIcon'] ?? false);
+        if ($width >= 768) {
+            check("at $width: one line, with room for the breadcrumb", ($r['height'] ?? 99) <= 60 && ($r['crumb'] ?? 0) >= 40, json_encode($r));
+        }
+    }
+}
+
 exit(harness_result());

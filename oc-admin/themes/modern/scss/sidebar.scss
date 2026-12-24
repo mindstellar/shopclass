@@ -582,8 +582,9 @@ $sidebar-rail: 4rem;
 
   .admin-topbar-tools {
     align-items: center;
-    flex-direction: row;
+    flex-flow: row wrap;
     gap: .2rem;
+    justify-content: flex-end;
   }
 
   // Toolbar tools (comments, spam, update notices — core and plugin) render as
@@ -604,7 +605,7 @@ $sidebar-rail: 4rem;
     margin: 0;
     min-height: 2.25rem;
     padding: .4rem .6rem;
-    // Labels grow the bar horizontally; they never wrap to a second line.
+    // A label never breaks; a tool that does not fit moves to the next line whole.
     white-space: nowrap;
 
     > i {
@@ -805,12 +806,11 @@ $sidebar-rail: 4rem;
   }
 }
 
-// On phones and small tablets the bar also carries the hamburger, so drop the
-// tool labels to icon + count to keep it from overflowing. Each tool keeps its
-// title attribute, so the label is still available to a screen reader and on hover.
-@media (max-width: 767.98px) {
-  .admin-topbar .nav-link .toolbar-label {
-    display: none;
+// With every label, all the core tools need a window of about 1700px. Below 1800px a tool with an
+// icon shows icon + count, and its label stays for a screen reader.
+@media (max-width: 1799.98px) {
+  .admin-topbar .nav-link:has(> i:not(.circle)) .toolbar-label {
+    @include visually-hidden;
   }
 }
 
@@ -830,10 +830,6 @@ $sidebar-rail: 4rem;
 }
 
 // "Section › Page" on the left of the top bar. It takes only the room the tools leave.
-.admin-topbar:has(.admin-breadcrumb) .admin-topbar-tools {
-  flex-shrink: 0;
-}
-
 .admin-breadcrumb {
   // No intrinsic width, so a long title can never widen the page.
   contain: inline-size;
