@@ -23,24 +23,25 @@ return new class () implements MigrationInterface {
 
     public function up(Connection $conn): void
     {
-        $p     = DB_TABLE_PREFIX;
-        $after = 0;
+        $p           = DB_TABLE_PREFIX;
+        $categoryOff = array_flip(array_column($conn->select("SELECT pk_i_id FROM {$p}t_category WHERE b_enabled = 0"), 'pk_i_id'));
+        $after       = 0;
         do {
-            // A batch of listings that are off and not waiting for payment, by primary key.
+            // A batch of listings that are off and not waiting for payment, by primary key alone:
+            // a join here makes the server sort every listing for each batch.
             $rows = $conn->select(
-                "SELECT STRAIGHT_JOIN i.pk_i_id, c.b_enabled AS category_on, (u.b_enabled = 0 OR u.b_active = 0) AS owner_off FROM {$p}t_item i"
-                . " JOIN {$p}t_category c ON c.pk_i_id = i.fk_i_category_id"
-                . " LEFT JOIN {$p}t_user u ON u.pk_i_id = i.fk_i_user_id"
-                . ' WHERE i.pk_i_id > ? AND i.b_enabled = 0 AND NOT (i.b_active = 0 AND i.dt_first_pub_date IS NULL)'
-                . ' ORDER BY i.pk_i_id LIMIT ' . self::BATCH,
+                "SELECT pk_i_id, fk_i_category_id, fk_i_user_id FROM {$p}t_item"
+                . ' WHERE pk_i_id > ? AND b_enabled = 0 AND NOT (b_active = 0 AND dt_first_pub_date IS NULL)'
+                . ' ORDER BY pk_i_id LIMIT ' . self::BATCH,
                 [$after]
             );
             if ($rows === []) {
                 break;
             }
-            $after = (int) end($rows)['pk_i_id'];
-            $marks = $this->marks($conn, array_column($rows, 'pk_i_id'));
-            $ids   = [];
+            $after    = (int) end($rows)['pk_i_id'];
+            $ownerOff = $this->ownersOff($conn, array_unique(array_filter(array_column($rows, 'fk_i_user_id'))));
+            $marks    = $this->marks($conn, array_column($rows, 'pk_i_id'));
+            $ids      = [];
             foreach ($rows as $row) {
                 $has = $marks[(int) $row['pk_i_id']] ?? [];
                 // Waiting for approval or payment, or off with its owner: not blocked.
@@ -48,7 +49,8 @@ return new class () implements MigrationInterface {
                     || (isset($has['listing_approval']) && $has['listing_approval'] !== 'validate')) {
                     continue;
                 }
-                if (isset($has['category.kept_off']) || ((int) $row['category_on'] === 1 && (int) $row['owner_off'] === 1)) {
+                if (isset($has['category.kept_off'])
+                    || (!isset($categoryOff[$row['fk_i_category_id']]) && isset($ownerOff[(string) $row['fk_i_user_id']]))) {
                     $ids[] = (string) $row['pk_i_id'];
                 }
             }
@@ -62,6 +64,26 @@ return new class () implements MigrationInterface {
         } while (count($rows) === self::BATCH);
 
         $conn->execute("UPDATE {$p}t_key_value SET dt_expires = NULL WHERE s_group = 'listing_approval' AND dt_expires IS NOT NULL");
+    }
+
+    /**
+     * Which of these owners are blocked or not confirmed.
+     *
+     * @param array<int,int|string> $ids
+     *
+     * @return array<int|string,int> keyed by user id
+     */
+    private function ownersOff(Connection $conn, array $ids): array
+    {
+        if ($ids === []) {
+            return [];
+        }
+
+        return array_flip(array_column($conn->select(
+            'SELECT pk_i_id FROM ' . DB_TABLE_PREFIX . 't_user WHERE (b_enabled = 0 OR b_active = 0)'
+            . ' AND pk_i_id IN (' . implode(', ', array_fill(0, count($ids), '?')) . ')',
+            array_values($ids)
+        ), 'pk_i_id'));
     }
 
     /**
