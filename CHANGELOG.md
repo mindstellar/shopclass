@@ -50,6 +50,7 @@ Shopclass 7.3 is in development.
 ### Fixed
 - On a touch screen, a tap in the admin menu shows no scrollbar that can swallow it, and a quick second tap on the menu button no longer closes the menu.
 - The admin top bar no longer pushes the account menu off the screen when several counts show; below 1800 pixels its tools show as icons.
+- Listing counts stay right when one edit ends a listing and moves it, and when a guest edits a seller's listing with the edit link.
 - A price that is not a number, such as "ask me", is refused with a message instead of being saved as no price.
 - The numbers on the listing tabs follow the search and the filters.
 - Every result of the admin search opens at its field or section.

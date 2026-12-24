@@ -1335,6 +1335,7 @@ final class ListingService
             }
         }
         $location          = self::keepCoordinates($location, $old_item_location);
+        $savedLocation     = $old_item_location === false ? array() : $old_item_location;
 
         // A rejected update leaves the previous location in place and every hook
         // below still fires, so the only trace it left was the unread return value.
@@ -1342,6 +1343,8 @@ final class ListingService
             if ($locationManager->update($location, array('fk_i_item_id' => $aItem['idItem'])) === false) {
                 trigger_error('Item location update wrote no row for item ' . $aItem['idItem'] . '.', E_USER_WARNING);
             } else {
+                // The update adds no row where there is none.
+                $savedLocation = $savedLocation === array() ? array() : $location;
                 ListingStore::stampPoint((int) $aItem['idItem']);
                 if (ListingGeocode::wanted($location)) {
                     // Only a changed address is looked up again, so a failed lookup is not retried on every edit.
@@ -1400,7 +1403,8 @@ final class ListingService
         $inheriting = $oldPrice !== $newPrice ? VariantStore::inheriting((int) $aItem['idItem']) : array();
         $result     = $this->items->update($aUpdate, $where);
         // A wrong secret changes no row, so it must not attach photos either.
-        if (!$matchSecret || hash_equals((string) ($old_item['s_secret'] ?? ''), (string) $aItem['secret'])) {
+        $secretFits = !$matchSecret || hash_equals((string) ($old_item['s_secret'] ?? ''), (string) $aItem['secret']);
+        if ($secretFits) {
             $this->photos->store($aItem['photos'], $aItem['idItem']);
         }
 
@@ -1419,8 +1423,6 @@ final class ListingService
             VariantStore::listingPriceChanged((int) $aItem['idItem'], $inheriting, $oldPrice, $newPrice);
         }
 
-        // Premium keeps an expired listing counted, as the recount does.
-        $oldIsExpired  = empty($old_item['b_premium']) && osc_isExpired($old_item['dt_expiration']);
         $keepsExpiry   = $unpaid || ListingHoldJobs::blocked((int) $aItem['idItem'], $old_item);
         $dt_expiration = $keepsExpiry || self::sameExpiry($aItem['dt_expiration'], $old_item)
             ? false
@@ -1429,17 +1431,12 @@ final class ListingService
             $dt_expiration          = $old_item['dt_expiration'];
             $aItem['dt_expiration'] = $old_item['dt_expiration'];
         }
-        $newIsExpired = empty($old_item['b_premium']) && osc_isExpired($dt_expiration);
 
-        ListingStats::afterEdit(
-            $result,
-            $old_item,
-            $oldIsExpired,
-            $old_item_location,
-            $aItem,
-            $newIsExpired,
-            $location
-        );
+        if ($old_item !== array()) {
+            // 0 rows still counts as saved: the row already held these values.
+            $saved = self::editedRow($old_item, $secretFits && $result !== false ? $aUpdate : array(), $dt_expiration);
+            ListingStats::move(($old_item_location === false ? array() : $old_item_location) + $old_item, $savedLocation + $saved);
+        }
 
         // The locked row with the edit on it, when the update wrote exactly that row; else it is read again.
         $edited = $result === 1 && $old_item !== array()

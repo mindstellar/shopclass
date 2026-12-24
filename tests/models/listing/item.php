@@ -866,18 +866,20 @@ pin('a literal datetime is written verbatim through the escaped branch', '2030-0
 $expSentinel = $model->updateExpirationDate($expItem, '00', false);
 pin('a non-falsy zero-ish numeric writes the 9999 sentinel', '9999-12-31 23:59:59', $expSentinel);
 
-// A listing with no t_item_location row: the post-update read inner-joins
-// t_item_location, so $_item is null. The method must converge on false, not
-// deref null (which warned and could move the denormalised counters the wrong way).
+// A listing with no t_item_location row still reports its new date and moves the seller's total.
 $resetDao();
 $noLocItem = seed_item($admin, $cat, $user, 'Location-less');
 $admin->query("DELETE FROM $locTable WHERE fk_i_item_id = $noLocItem");
-$noLocHook = false;
-osc_add_hook('item_expiration_updated', static function ($id) use (&$noLocHook) {
-    $noLocHook = true;
+$noLocHook = array();
+osc_add_hook('item_expiration_updated', static function ($id, $date) use (&$noLocHook) {
+    $noLocHook = array($id, $date);
 });
-pin('a location-less listing returns false instead of null-derefing', false, $model->updateExpirationDate($noLocItem, '7', true));
-check('...and fires no item_expiration_updated hook', $noLocHook === false);
+$sellerTotal = static fn (): int => (int) $admin->query('SELECT i_items FROM ' . DB_TABLE_PREFIX . "t_user WHERE pk_i_id = $user")->fetch_row()[0];
+$admin->query('UPDATE ' . DB_TABLE_PREFIX . "t_user SET i_items = 5 WHERE pk_i_id = $user");
+$admin->query('UPDATE ' . DB_TABLE_PREFIX . "t_item SET b_enabled = 1, b_active = 1, b_spam = 0, b_premium = 0, dt_expiration = '9999-12-31 23:59:59' WHERE pk_i_id = $noLocItem");
+pin('a listing with no place returns its new date', '2020-01-02 03:04:05', $model->updateExpirationDate($noLocItem, '2020-01-02 03:04:05', true));
+pin('...fires item_expiration_updated with it', array($noLocItem, '2020-01-02 03:04:05'), $noLocHook);
+pin('...and leaves the total of its seller', 4, $sellerTotal());
 
 harness_section('Item::updateExpirationDate — the stats side effects on an expiry transition');
 

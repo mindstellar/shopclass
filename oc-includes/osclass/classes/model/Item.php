@@ -1083,18 +1083,15 @@ class Item extends DAO
                     $_item = Db::selectOne(
                         'SELECT i.dt_expiration, i.fk_i_user_id, i.fk_i_category_id, l.fk_c_country_code,'
                         . ' l.fk_i_region_id, l.fk_i_city_id'
-                        . ' FROM ' . $this->getTableName() . ' i, ' . DB_TABLE_PREFIX . 't_item_location l'
-                        . ' WHERE i.pk_i_id = l.fk_i_item_id AND i.pk_i_id = ?',
+                        . ' FROM ' . $this->getTableName() . ' i LEFT JOIN ' . DB_TABLE_PREFIX . 't_item_location l'
+                        . ' ON l.fk_i_item_id = i.pk_i_id WHERE i.pk_i_id = ?',
                         array($id)
                     );
                 } catch (\mindstellar\database\DbException $e) {
                     $_item = null;
                 }
                 if ($_item === null) {
-                    // The row is read with an inner join on t_item_location, so a listing
-                    // with no location row yields null here. There is nothing to announce
-                    // or re-count, and the dereferences below would fatal on it; converge
-                    // on the method's own false failure path.
+                    // Deleted since the update, or the read failed: nothing to announce or count.
                     return false;
                 }
                 $_item = Db::stringifyRow($_item);

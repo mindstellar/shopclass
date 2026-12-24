@@ -41,21 +41,7 @@ final class ListingStats
 
     private static function applyIncrease(array $item, bool $announce): void
     {
-        if ($item['fk_i_user_id'] !== null) {
-            \User::getInstance()->increaseNumItems($item['fk_i_user_id']);
-        }
-        if ($item['fk_i_category_id'] !== null && $item['fk_i_category_id'] !== '') {
-            \CategoryStats::getInstance()->increaseNumItems($item['fk_i_category_id']);
-        }
-        if ($item['fk_c_country_code'] !== null && $item['fk_c_country_code'] !== '') {
-            \CountryStats::getInstance()->increaseNumItems($item['fk_c_country_code']);
-        }
-        if ($item['fk_i_region_id'] !== null && $item['fk_i_region_id'] !== '') {
-            \RegionStats::getInstance()->increaseNumItems($item['fk_i_region_id']);
-        }
-        if ($item['fk_i_city_id'] !== null && $item['fk_i_city_id'] !== '') {
-            \CityStats::getInstance()->increaseNumItems($item['fk_i_city_id']);
-        }
+        self::shift(array(), $item);
         if ($announce) {
             osc_run_hook('item_increase_stat', $item);
         }
@@ -76,94 +62,54 @@ final class ListingStats
 
     private static function applyDecrease($item, bool $announce): void
     {
-        if ($item['fk_i_user_id'] != null) {
-            \User::getInstance()->decreaseNumItems($item['fk_i_user_id']);
-        }
-        \CategoryStats::getInstance()->decreaseNumItems($item['fk_i_category_id']);
-        \CountryStats::getInstance()->decreaseNumItems($item['fk_c_country_code']);
-        \RegionStats::getInstance()->decreaseNumItems($item['fk_i_region_id']);
-        \CityStats::getInstance()->decreaseNumItems($item['fk_i_city_id']);
+        self::shift(is_array($item) ? $item : array(), array());
         if ($announce) {
             osc_run_hook('item_decrease_stat', $item);
         }
     }
 
     /**
-     * Move the totals after an edit: in or out when the expiry crossed now, across when the
-     * owner, category or place changed. Only a live listing is counted.
+     * Move the totals after an edit: out of where the listing was live, into where it is live now.
+     * Fires no hook.
      *
-     * @param bool|int                  $result       what the item update returned
-     * @param array<string,mixed>|mixed $oldItem      the row before the edit
-     * @param bool                      $oldIsExpired
-     * @param array<string,mixed>|mixed $oldLocation  its location row before the edit
-     * @param array<string,mixed>       $aItem        the saved data
-     * @param bool                      $newIsExpired
-     * @param array<string,mixed>       $location     the location written
+     * @param array<string,mixed> $before the t_item row before the edit, with its location ids
+     * @param array<string,mixed> $after  the same row as saved
      */
-    public static function afterEdit($result, $oldItem, $oldIsExpired, $oldLocation, $aItem, $newIsExpired, $location): void
+    public static function move(array $before, array $after): void
     {
-        Db::afterCommit(static function () use ($result, $oldItem, $oldIsExpired, $oldLocation, $aItem, $newIsExpired, $location): void {
-            self::applyEdit($result, $oldItem, $oldIsExpired, $oldLocation, $aItem, $newIsExpired, $location);
+        $from = ListingStatus::isLive($before) ? $before : array();
+        $to   = ListingStatus::isLive($after) ? $after : array();
+        Db::afterCommit(static function () use ($from, $to): void {
+            self::shift($from, $to);
         });
     }
 
-    private static function applyEdit($result, $oldItem, $oldIsExpired, $oldLocation, $aItem, $newIsExpired, $location): void
+    /**
+     * Take one listing out of the totals of $from and put it in those of $to; an empty row is no place.
+     *
+     * @param array<string,mixed> $from
+     * @param array<string,mixed> $to
+     */
+    private static function shift(array $from, array $to): void
     {
-        if ($result == 1 && $oldItem['b_enabled'] == 1 && $oldItem['b_active'] == 1 && $oldItem['b_spam'] == 0) {
-            // if old item is expired and new item is not expired.
-            if ($oldIsExpired && !$newIsExpired) {
-                // increment new item stats (user, category, location_stats)
-                if (is_numeric($aItem['userId'])) {
-                    \User::getInstance()->increaseNumItems($aItem['userId']);
-                }
-                \CategoryStats::getInstance()->increaseNumItems($aItem['catId']);
-                \CountryStats::getInstance()->increaseNumItems($location['fk_c_country_code']);
-                \RegionStats::getInstance()->increaseNumItems($location['fk_i_region_id']);
-                \CityStats::getInstance()->increaseNumItems($location['fk_i_city_id']);
+        foreach (array(
+            'fk_i_user_id'      => \User::getInstance(),
+            'fk_i_category_id'  => \CategoryStats::getInstance(),
+            'fk_c_country_code' => \CountryStats::getInstance(),
+            'fk_i_region_id'    => \RegionStats::getInstance(),
+            'fk_i_city_id'      => \CityStats::getInstance(),
+        ) as $column => $totals) {
+            $old = (string) ($from[$column] ?? '');
+            $new = (string) ($to[$column] ?? '');
+            if ($old === $new) {
+                continue;
             }
-            // if old is not expired and new is expired
-            if (!$oldIsExpired && $newIsExpired) {
-                // decrement new item stats (user, category, location_stats)
-                if (is_numeric($oldItem['fk_i_user_id'])) {
-                    \User::getInstance()->decreaseNumItems($oldItem['fk_i_user_id']);
-                }
-                \CategoryStats::getInstance()->decreaseNumItems($aItem['catId']);
-                \CountryStats::getInstance()->decreaseNumItems($location['fk_c_country_code']);
-                \RegionStats::getInstance()->decreaseNumItems($location['fk_i_region_id']);
-                \CityStats::getInstance()->decreaseNumItems($location['fk_i_city_id']);
+            if ($old !== '') {
+                $totals->decreaseNumItems($old);
             }
-            // if old item is not expired and new item is not expired
-            if (!$oldIsExpired && !$newIsExpired) {
-                // Update user stats - if old user diferent to actual user, update user stats
-                if ($oldItem['fk_i_user_id'] != $aItem['userId']) {
-                    if (is_numeric($oldItem['fk_i_user_id'])) {
-                        \User::getInstance()->decreaseNumItems($oldItem['fk_i_user_id']);
-                    }
-                    if (is_numeric($aItem['userId'])) {
-                        \User::getInstance()->increaseNumItems($aItem['userId']);
-                    }
-                }
-                // Update category numbers
-                if ($oldItem['fk_i_category_id'] != $aItem['catId']) {
-                    \CategoryStats::getInstance()->increaseNumItems($aItem['catId']);
-                    \CategoryStats::getInstance()->decreaseNumItems($oldItem['fk_i_category_id']);
-                }
-                // Update location stats
-                if ($oldLocation['fk_c_country_code'] != $location['fk_c_country_code']) {
-                    \CountryStats::getInstance()->decreaseNumItems($oldLocation['fk_c_country_code']);
-                    \CountryStats::getInstance()->increaseNumItems($location['fk_c_country_code']);
-                }
-                if ($oldLocation['fk_i_region_id'] != $location['fk_i_region_id']) {
-                    \RegionStats::getInstance()->decreaseNumItems($oldLocation['fk_i_region_id']);
-                    \RegionStats::getInstance()->increaseNumItems($location['fk_i_region_id']);
-                }
-                if ($oldLocation['fk_i_city_id'] != $location['fk_i_city_id']) {
-                    \CityStats::getInstance()->decreaseNumItems($oldLocation['fk_i_city_id']);
-                    \CityStats::getInstance()->increaseNumItems($location['fk_i_city_id']);
-                }
+            if ($new !== '') {
+                $totals->increaseNumItems($new);
             }
-            // if old and new items are expired [nothing to do]
-            // if($oldIsExpired && $newIsExpired) { }
         }
     }
 }

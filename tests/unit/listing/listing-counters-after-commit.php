@@ -11,7 +11,7 @@
 /**
  * Listing counters (user, category) and their hooks wait for the commit when a transaction is
  * open: unchanged inside it, changed after it, dropped on a rollback, and immediate with no
- * transaction. Covers ListingStats::increase, decrease and afterEdit, and the delete and
+ * transaction. Covers ListingStats::increase, decrease and move, and the delete and
  * expiry-change paths of Item.
  * Usage: php tests/unit/listing/listing-counters-after-commit.php
  */
@@ -90,12 +90,10 @@ Db::transaction(function () use ($row, &$fired, $catCount) {
 pin('category down after commit', 6, $catCount($cat));
 pin('decrease hook fired after commit', 1, $fired['down']);
 
-harness_section('afterEdit: category move waits for the commit');
-$old = ['b_enabled' => 1, 'b_active' => 1, 'b_spam' => 0, 'fk_i_user_id' => $sue, 'fk_i_category_id' => $cat];
-$loc = ['fk_c_country_code' => '', 'fk_i_region_id' => '', 'fk_i_city_id' => ''];
-$new = ['userId' => $sue, 'catId' => $cat2];
-Db::transaction(function () use ($old, $loc, $new, $catCount, $cat, $cat2) {
-    ListingStats::afterEdit(1, $old, false, $loc, $new, false, $loc);
+harness_section('move: category move waits for the commit');
+$old = ['b_enabled' => 1, 'b_active' => 1, 'b_spam' => 0, 'b_premium' => 0, 'dt_expiration' => '9999-12-31 23:59:59'] + $row;
+Db::transaction(function () use ($old, $catCount, $cat, $cat2) {
+    ListingStats::move($old, ['fk_i_category_id' => $cat2] + $old);
     pin('old category unchanged inside', 6, $catCount($cat));
     pin('new category unchanged inside', 5, $catCount($cat2));
 });
