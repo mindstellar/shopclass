@@ -13,6 +13,7 @@
  * notes never pass the paid amount. A part refund racing a full refund webhook: the notes add up to
  * the paid amount exactly, with one remainder note, and the order ends refunded. The webhook takes
  * the same refund lock as a part refund, so the final part refund and the webhook write one note.
+ * A refund whose note number another order takes meanwhile is still recorded.
  * Usage: php tests/unit/billing/billing-partial-refund-race.php
  */
 
@@ -105,5 +106,18 @@ pin('one waited on the order row, one on the refund lock', [1, 1], [$onRow, $onL
 pin('nothing threw', 0, substr_count($out, 'threw'));
 pin('two notes that add up to the paid amount', [2, $m(40)], [$credit($order), DocumentStore::refundedTotal($order->getId())]);
 pin('the order is refunded', Order::STATUS_REFUNDED, OrderStore::find($order->getId())->getStatus());
+
+harness_section('a part refund while another order takes the next credit note number');
+$order = $paidOrder();
+$key   = "s_group = '" . DocumentStore::COUNTER_GROUP . "' AND s_key = 'credit_note:" . date('Y') . "'";
+[$waiting, $out] = race($admin, "UPDATE {$p}t_key_value SET s_value = s_value + 1 WHERE $key", $dbName, [[$child, [$order->getId(), 'part', $m(10)]]], "%{$p}t_key_value%");
+pin('it waited for the number and was recorded', [1, "refunded"], [$waiting, trim($out[0])]);
+pin('with one note', [1, $m(10)], [$credit($order), DocumentStore::refundedTotal($order->getId())]);
+
+harness_section('a full refund while another order takes the next credit note number');
+$order = $paidOrder();
+[$waiting, $out] = race($admin, "UPDATE {$p}t_key_value SET s_value = s_value + 1 WHERE $key", $dbName, [[$child, [$order->getId(), 'full']]], "%{$p}t_key_value%");
+pin('it waited for the number and was recorded', [1, 'refunded'], [$waiting, trim($out[0])]);
+pin('with one note for all of it', [1, $m(40)], [$credit($order), DocumentStore::refundedTotal($order->getId())]);
 
 exit(harness_result());

@@ -235,7 +235,7 @@ final class ListingHoldJobs
             if ($ownerId > 0) {
                 EntitlementStore::lockSeller($ownerId);
             }
-            $row = ListingStore::find($itemId, array('*'), true);
+            $row = ListingStore::lockForWrite($itemId);
             if ($row === null || !ListingStatus::isHeld($row)) {
                 return false;
             }

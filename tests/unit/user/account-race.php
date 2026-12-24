@@ -10,7 +10,8 @@
 
 /**
  * Account writes that run while another request holds one of the account's rows: a profile save,
- * an admin block, a delete and a sign-up confirmation wait for the row and then succeed. Guards
+ * an admin block, an edit that blocks or activates, a delete and a sign-up confirmation wait for the row and then
+ * succeed; an API edit with If-Match may answer 412 instead. Guards
  * against MariaDB's error 1020 (snapshot isolation), which a read before the lock triggers.
  * Usage: php tests/unit/user/account-race.php
  */
@@ -49,6 +50,32 @@ pin('the block waited on the listing', 1, $waiting);
 pin('and succeeded', ["ok\n"], $out);
 pin('the user is blocked', '0', $one("SELECT b_enabled FROM {$p}t_user WHERE pk_i_id = $tom"));
 pin('and both listings are disabled', '2', $one("SELECT COUNT(*) FROM {$p}t_item WHERE fk_i_user_id = $tom AND b_enabled = 0"));
+
+harness_section('admin edit that also blocks');
+$kim = seed_user($admin, 'kim', 'kim@example.test');
+$pot = seed_item($admin, $cat, $kim, 'Pot', 5.0);
+[$waiting, $out] = $run("UPDATE {$p}t_item_stats SET i_num_views = i_num_views + 1 WHERE fk_i_item_id = $pot", 'edit-block', $kim, "%{$p}t_item_stats%");
+pin('the edit waited on the listing\'s stats', 1, $waiting);
+pin('and succeeded', ["ok\n"], $out);
+pin('the user is blocked and so is the listing', ['0', '0'], [$one("SELECT b_enabled FROM {$p}t_user WHERE pk_i_id = $kim"), $one("SELECT b_enabled FROM {$p}t_item WHERE pk_i_id = $pot")]);
+
+harness_section('admin edit that also activates');
+$max = seed_user($admin, 'max', 'max@example.test', 0);
+$jug = seed_item($admin, $cat, null, 'Jug', 5.0);
+$admin->query("UPDATE {$p}t_item SET s_contact_email = 'max@example.test' WHERE pk_i_id = $jug");
+[$waiting, $out] = $run("UPDATE {$p}t_item SET s_ip = '10.0.0.5' WHERE pk_i_id = $jug", 'edit-activate', $max, "SELECT pk_i_id FROM {$p}t_item WHERE s_contact_email = % FOR UPDATE");
+pin('the edit waited on the guest listing and succeeded', [1, ["ok\n"]], [$waiting, $out]);
+pin('the listing is the account\'s', (string) $max, $one("SELECT fk_i_user_id FROM {$p}t_item WHERE pk_i_id = $jug"));
+
+harness_section('API block with If-Match');
+api_admin_seed_admin($admin, 'boss');
+$lee = seed_user($admin, 'lee', 'lee@example.test');
+$pan = seed_item($admin, $cat, $lee, 'Pan', 5.0);
+[$waiting, $out] = $run("UPDATE {$p}t_item SET s_ip = '10.0.0.4' WHERE pk_i_id = $pan", 'if-match', $lee, "SELECT pk_i_id FROM {$p}t_item WHERE fk_i_user_id = % FOR UPDATE");
+// MariaDB's snapshot isolation undoes the write, and the API says so; elsewhere it goes through.
+$lost = race_snapshot_isolation($admin);
+pin('the block waited on the listing, then was refused or done', [1, [$lost ? "412\n" : "200\n"]], [$waiting, $out]);
+pin('all or nothing', $lost ? ['1', '1'] : ['0', '0'], [$one("SELECT b_enabled FROM {$p}t_user WHERE pk_i_id = $lee"), $one("SELECT b_enabled FROM {$p}t_item WHERE pk_i_id = $pan")]);
 
 harness_section('delete');
 $ann = seed_user($admin, 'ann', 'ann@example.test');

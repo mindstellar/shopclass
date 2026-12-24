@@ -19,6 +19,7 @@ use mindstellar\container\Container;
 use mindstellar\database\Db;
 use mindstellar\event\DispatcherInterface;
 use mindstellar\exception\InvalidException;
+use mindstellar\listing\VariantStore;
 use mindstellar\user\AddressBook;
 use mindstellar\user\AddressFormat;
 use mindstellar\user\UserStore;
@@ -300,7 +301,7 @@ final class GoodsCheckout
                 GuestOrders::lock($buyer->email, $ip);
             }
             if ($free) {
-                self::limitFree($userId);
+                self::limitFree($userId, $quote);
             }
             $order = OrderStore::create($userId, $free ? Order::NO_PAYMENT : $gatewayId, $quote->total(), $quote->currency(), 0, $meta);
             OrderLineStore::add($order->getId(), self::lines($quote));
@@ -361,9 +362,11 @@ final class GoodsCheckout
      * @throws InvalidException with `/lines` too_many_free
      * @throws \mindstellar\database\DbException
      */
-    private static function limitFree(int $userId): void
+    private static function limitFree(int $userId, Quote $quote): void
     {
         EntitlementStore::lockSeller($userId);
+        // The stock rows are locked before the count: a plain read before a lock fails on MariaDB's snapshot isolation.
+        VariantStore::byIds(array_column($quote->lines(), 'variant'), true);
         if (OrderStore::countForUser($userId, Order::STATUSES, array(Order::NO_PAYMENT), date('Y-m-d H:i:s', time() - 86400)) >= self::FREE_PER_DAY) {
             throw new InvalidException('/lines', 'too_many_free', _m('You have placed too many free orders today. Try again tomorrow.'));
         }

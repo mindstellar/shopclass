@@ -444,7 +444,11 @@ final class AccountService
         }
 
         return (int) DeferredMail::transaction(function () use ($userId, $form, $input, $admin, $actor, $newUsername, $newPassword): int {
-            UserStore::lockProfile($userId);
+            // An admin's form also blocks, which writes the listings' stats and variants.
+            $admin ? UserStore::lockOwned($userId) : UserStore::lockProfile($userId);
+            if ($admin && !empty($form['b_active'])) {
+                UserStore::lockGuestListings((string) $input['s_email']);
+            }
             $claim = $newUsername !== null ? Usernames::claim($userId, $newUsername, $admin) : 'ok';
             if ($claim === 'taken') {
                 throw self::refusal(_m('The specified username is already in use'));
@@ -521,7 +525,11 @@ final class AccountService
      */
     public function adminEdit(int $userId, ?array $form, array $flags, Actor $actor): void
     {
-        DeferredMail::transaction(function () use ($userId, $form, $flags, $actor): void {
+        // Activating takes over the guest listings posted with the account's e-mail.
+        $guest = !empty($flags['active']) ? (string) ($form['s_email'] ?? UserStore::find($userId)['s_email'] ?? '') : '';
+        DeferredMail::transaction(function () use ($userId, $form, $flags, $actor, $guest): void {
+            UserStore::lockOwned($userId);
+            UserStore::lockGuestListings($guest);
             if ($form !== null) {
                 $this->update($userId, $form, $actor);
             }

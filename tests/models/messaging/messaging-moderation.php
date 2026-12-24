@@ -10,7 +10,7 @@
 
 /**
  * MessageModeration through the container: release and remove held messages, close and clear
- * reported threads, the review lists and counts, and the demo refusal.
+ * reported threads, two releases at once, the review lists and counts, and the demo refusal.
  *
  * Usage:  php tests/models/messaging/messaging-moderation.php      (standalone, own scratch database)
  *         php tests/run-models.php messaging-moderation  (as part of the suite)
@@ -19,6 +19,23 @@
 require_once __DIR__ . '/../../lib/boot.php';
 require_once __DIR__ . '/../../lib/harness.php';
 require_once __DIR__ . '/../../lib/api-admin-kit.php';
+require_once __DIR__ . '/../../lib/race.php';
+
+// The child side of the race: release one message and print what came of it.
+if (($_SERVER['argv'][2] ?? '') === '--release-child') {
+    require_once __DIR__ . '/../../lib/scratchdb.php';
+    [, $database, , $messageId] = $_SERVER['argv'] + array_fill(0, 4, '');
+    scratchdb_bootstrap($database)->select_db($database);
+    api_admin_env();
+    try {
+        \mindstellar\container\Container::root()->get(\mindstellar\moderation\MessageModeration::class)
+            ->release((int) $messageId, \mindstellar\auth\Actor::admin(1, '10.0.0.9'));
+        echo "released\n";
+    } catch (\Throwable $e) {
+        echo $e instanceof \mindstellar\exception\ConflictException ? 'conflict:' . $e->reason() . "\n" : 'threw ' . $e->getMessage() . "\n";
+    }
+    exit(0);
+}
 
 if (api_admin_isolated(__FILE__)) {
     return;
@@ -128,6 +145,14 @@ $log   = array();
 $mod->release($later->messageId(), $asAdmin);
 pin('a held message in an open thread fires message_sent only', array('message_sent'), $log);
 pin('and counts for the seller', 2, $svc->unreadCount($seller));
+
+harness_section('two admins release one message');
+$twice = $held($bike, 'And lights?', $asBuyer);
+$db    = (string) $col('SELECT DATABASE()');
+[$waiting, $out] = race($admin, "SELECT pk_i_id FROM {$p}t_conversation WHERE pk_i_id = $conv FOR UPDATE", $db, [[__FILE__, ['--release-child', $twice->messageId()]], [__FILE__, ['--release-child', $twice->messageId()]]], "%{$p}t_conversation%FOR UPDATE%");
+sort($out);
+pin('both waited for the thread; one released it, the other was told', [2, ["conflict:not_held\n", "released\n"]], [$waiting, $out]);
+pin('it counts once for the seller', 3, $svc->unreadCount($seller));
 
 harness_section('remove');
 $lone = $held($lamp, 'Pills', $asBuyer);
