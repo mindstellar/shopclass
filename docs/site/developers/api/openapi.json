@@ -58040,7 +58040,7 @@
                     },
                     "off_reasons": {
                         "type": "array",
-                        "description": "Owner and admin view: why the listing is not live, most important first. The owner reads `admin` for any block and no `spam`.",
+                        "description": "Owner and admin view: why the listing is not live, most important first. The owner reads `admin` for any block.",
                         "items": {
                             "type": "string",
                             "enum": [

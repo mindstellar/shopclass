@@ -480,10 +480,10 @@ pin('the owner and an admin read why a listing is not live', array(array('admin'
 ));
 \mindstellar\listing\ListingOffReasons::block($spam, 'keyword');
 $admin->query("UPDATE {$p}t_item SET b_enabled = 0 WHERE pk_i_id = $spam");
-pin('the owner is not told which filter hid it, nor that it is spam; an admin is', array(array('admin'), array('keyword', 'spam')), array($why($spam, $sellerKey), $why($spam, $adminKey)));
+pin('the owner is not told which filter hid it; an admin is', array(array('admin', 'spam'), array('keyword', 'spam')), array($why($spam, $sellerKey), $why($spam, $adminKey)));
 \mindstellar\listing\ListingOffReasons::unblock($spam);
 $admin->query("UPDATE {$p}t_item SET b_enabled = 1 WHERE pk_i_id = $spam");
-pin('spam alone: nothing for the owner', array(array(), array('spam')), array($why($spam, $sellerKey), $why($spam, $adminKey)));
+pin('spam alone reads the same for both', array(array('spam'), array('spam')), array($why($spam, $sellerKey), $why($spam, $adminKey)));
 \mindstellar\listing\ListingOffReasons::refused($disabled);
 pin('a plugin\'s refusal reads as a block', array(array('admin'), array('admin')), array($why($disabled, $sellerKey), $why($disabled, $adminKey)));
 \mindstellar\listing\ListingOffReasons::unblock($disabled);

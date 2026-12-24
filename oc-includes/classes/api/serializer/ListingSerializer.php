@@ -161,8 +161,8 @@ final class ListingSerializer
     }
 
     /**
-     * Why the listing is not live, in the documented values. The owner reads `admin` for any block
-     * and no `spam`, so the keyword filter cannot be probed.
+     * Why the listing is not live, in the documented values. The owner reads `admin` for any block,
+     * and so is not told that reports or the keyword filter hid it.
      *
      * @param string[] $reasons as ListingOffReasons gives them
      *
@@ -174,9 +174,11 @@ final class ListingSerializer
         if ($admin) {
             return $reasons;
         }
-        $reasons = array_map(static fn (string $reason): string => in_array($reason, ListingOffReasons::BLOCKS, true) ? ListingOffReasons::ADMIN : $reason, $reasons);
 
-        return array_values(array_unique(array_diff($reasons, [ListingOffReasons::SPAM])));
+        return array_values(array_unique(array_map(
+            static fn (string $reason): string => in_array($reason, ListingOffReasons::BLOCKS, true) ? ListingOffReasons::ADMIN : $reason,
+            $reasons
+        )));
     }
 
     /**

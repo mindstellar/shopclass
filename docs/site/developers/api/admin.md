@@ -103,7 +103,7 @@ go out after the change is saved.
 | `expired` | is past its end date |
 
 `blocked: false` removes a block; the listing stays off while its owner or its category is off, and comes
-back with them. The owner's view has the same member, with `admin` for any block and without `spam`.
+back with them. The owner's view has the same member, with `admin` for any block.
 
 ```bash
 curl -X PATCH $API/admin/listings/412 -H "Authorization: Bearer $KEY" \

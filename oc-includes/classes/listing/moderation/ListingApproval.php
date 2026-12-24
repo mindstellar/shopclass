@@ -99,8 +99,8 @@ final class ListingApproval
     }
 
     /**
-     * An admin approved a listing that cannot go live yet: its owner has not confirmed it, or its
-     * category or its owner is off. It no longer waits, and settle() tells the owner when it is live.
+     * An admin approved a listing that cannot go live yet: its owner has not confirmed it, it is
+     * marked as spam, or its category or its owner is off. It no longer waits, and settle() tells the owner when it is live.
      */
     public static function approveLater(int $id): void
     {
@@ -114,14 +114,14 @@ final class ListingApproval
 
     /**
      * Drop the marker once the listing is live, whoever made it live, and tell the owner of an
-     * approval given before. Runs on `activate_item` and `enable_item`.
+     * approval given before. Runs on `activate_item`, `enable_item` and `item_spam_off`.
      *
      * @param int|string $id
      */
     public static function settle($id): void
     {
         $id  = (int) $id;
-        $row = ListingStore::find($id, ['b_active', 'b_enabled']);
+        $row = ListingStore::find($id, ['b_active', 'b_enabled', 'b_spam']);
         if ($row === null || !self::live($row)) {
             return;
         }
@@ -183,6 +183,6 @@ final class ListingApproval
     /** @param array<string,mixed> $row */
     private static function live(array $row): bool
     {
-        return (int) ($row['b_active'] ?? 0) === 1 && (int) ($row['b_enabled'] ?? 0) === 1;
+        return (int) ($row['b_active'] ?? 0) === 1 && (int) ($row['b_enabled'] ?? 0) === 1 && (int) ($row['b_spam'] ?? 0) === 0;
     }
 }
