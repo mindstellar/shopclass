@@ -107,8 +107,15 @@ final class ListingCountStore
             . ' WHERE i.fk_i_category_id IN (' . implode(', ', array_fill(0, count($categoryIds), '?')) . ') AND l.' . $this->place . ' IS NOT NULL',
             array_values($categoryIds)
         );
+        // Read and written in one statement, so a listing counted meanwhile is not lost.
+        $count = '(SELECT COUNT(*) FROM ' . $p . 't_item_location l JOIN ' . $p . 't_item i ON i.pk_i_id = l.fk_i_item_id'
+            . ' JOIN ' . $p . 't_category c ON c.pk_i_id = i.fk_i_category_id'
+            . ' WHERE ' . implode(' AND ', ListingStatus::liveConditions('i.')) . ' AND c.b_enabled = 1 AND l.' . $this->place . ' = t.' . $this->key . ')';
         foreach (array_chunk(array_column($rows, 'k'), 1000) as $ids) {
-            $this->set($this->recount($ids));
+            Db::execute(
+                'UPDATE ' . $this->table . ' t SET t.i_num_items = ' . $count . ' WHERE t.' . $this->key . ' IN (' . implode(', ', array_fill(0, count($ids), '?')) . ')',
+                array_map('strval', $ids)
+            );
         }
     }
 

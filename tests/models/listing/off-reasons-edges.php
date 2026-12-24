@@ -25,6 +25,7 @@ if (api_admin_isolated(__FILE__)) {
 }
 
 use mindstellar\boot\CoreServices;
+use mindstellar\category\CategoryService;
 use mindstellar\database\Db;
 use mindstellar\exception\ConflictException;
 use mindstellar\listing\event\ListingEnabling;
@@ -34,6 +35,7 @@ use mindstellar\listing\ListingOffReasons as Off;
 use mindstellar\listing\ListingService;
 use mindstellar\listing\ListingStatus;
 use mindstellar\model\KeyValue;
+use mindstellar\moderation\ListingApproval;
 use mindstellar\moderation\ListingModeration;
 use mindstellar\security\ActionToken;
 use mindstellar\user\AccountService;
@@ -125,6 +127,57 @@ $switch($cat, false);
 $switch($cat, true);
 pin('the next time the category comes back it is tried again, and keeps no mark', [1, null], [$enabled($id), (new KeyValue())->get(Off::GROUP, (string) $id)]);
 
+harness_section('a block after a plugin refused the listing');
+$mark  = static fn (int $id): ?string => (new KeyValue())->get(Off::GROUP, (string) $id)['state'] ?? null;
+$again = ['an admin\'s Block' => Off::ADMIN, 'blocked: true, as the API sends it' => Off::ADMIN, 'the keyword filter' => Off::KEYWORD];
+foreach ($again as $by => $reason) {
+    $refuse = true;
+    $cat    = $category();
+    $id     = seed_item($admin, $cat, $user(), 'Lamp');
+    CoreServices::dispatcher()->listen(ListingEnabling::class, static function (ListingEnabling $event) use (&$refuse, $id): void {
+        if ($refuse && $event->itemId() === $id) {
+            $event->veto('Not yet.');
+        }
+    });
+    $switch($cat, false);
+    $switch($cat, true);
+    $changed = match ($by) {
+        'an admin\'s Block'  => $moderate('disable', $id),
+        'the keyword filter' => (new ListingService())->disable($id, null, Off::KEYWORD) || true,
+        default              => ListingModeration::make()->applyFlags($id, ['blocked' => true], 1, '') !== [],
+    };
+    pin("$by on a refused listing is a change, and is the block on record", [true, $reason], [$changed, $mark($id)]);
+    $refuse = false;
+    $switch($cat, false);
+    $switch($cat, true);
+    pin('so it stays off when the category comes back', 0, $enabled($id));
+}
+
+harness_section('guest listings claimed by an account that is blocked');
+foreach (['activated by the admin', 'confirmed from the link'] as $how) {
+    $cat   = $category();
+    $owner = $user(0, 0);
+    $guest = seed_item($admin, $cat, null, 'Lamp');
+    Db::execute("UPDATE {$p}t_item SET s_contact_email = (SELECT s_email FROM {$p}t_user WHERE pk_i_id = ?) WHERE pk_i_id = ?", [$owner, $guest]);
+    if ($how === 'activated by the admin') {
+        (new AccountService())->activate($owner, $boss);
+    } else {
+        Db::execute("UPDATE {$p}t_user SET s_secret = ? WHERE pk_i_id = ?", [ActionToken::hash('code'), $owner]);
+        (new AccountService())->confirm($owner, 'code');
+    }
+    pin("$how: the listing is theirs and off with them", [$owner, 0, [Off::ACCOUNT]], [(int) $row($guest)['fk_i_user_id'], $enabled($guest), $why($guest)]);
+    $account($owner, true);
+    pin('and on when they are unblocked', 1, $enabled($guest));
+}
+
+harness_section('a bulk enable of a listing that is blocked and waits for approval');
+$cat = $category();
+$id  = seed_item($admin, $cat, $user(), 'Lamp');
+ListingApproval::await($id, ListingApproval::EDIT);
+(new ListingService())->disable($id, null, Off::KEYWORD);
+Item::getInstance()->enableByCategory(1, [$cat]);
+pin('it stays off, and keeps its block', [0, [Off::KEYWORD, Off::APPROVAL]], [$enabled($id), $why($id)]);
+
 harness_section('the totals after the category and the owner went off and on');
 $live   = implode(' AND ', ListingStatus::liveConditions());
 $stored = static fn (int $owner, int $cat): array => [
@@ -179,5 +232,13 @@ $switch($cat, false);
 (new ListingService())->publish($id, $boss);
 $switch($cat, true);
 pin('published while the category was off: on, and the totals are right', [1, $counted($owner, $cat)], [$enabled($id), $stored($owner, $cat)]);
+
+[$cat, $owner, $id]    = $start();
+[$cat2, $owner2, $id2] = $start();
+$bulk = static fn (string $action): array => [
+    CategoryService::make()->bulk($action, [$cat, $cat2])['failed'], $stored($owner, $cat) === $counted($owner, $cat), $stored($owner2, $cat2) === $counted($owner2, $cat2),
+];
+pin('two categories switched off together: the totals of both are right', [[], true, true, 0], [...$bulk('disable'), $stored($owner2, $cat2)[0]]);
+pin('and on together', [[], true, true, 1], [...$bulk('enable'), $stored($owner2, $cat2)[0]]);
 
 exit(harness_result());

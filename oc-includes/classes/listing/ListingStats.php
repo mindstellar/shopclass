@@ -24,6 +24,9 @@ use mindstellar\user\UserStore;
  */
 final class ListingStats
 {
+    /** @var int[]|null the categories to recount when together() ends; null outside it */
+    private static ?array $together = null;
+
     private function __construct()
     {
     }
@@ -87,6 +90,30 @@ final class ListingStats
     }
 
     /**
+     * Run $work, and do the recounts it asks for with recountCategories() once, at its end.
+     *
+     * @template T
+     *
+     * @param callable():T $work
+     *
+     * @return T
+     */
+    public static function together(callable $work): mixed
+    {
+        if (self::$together !== null) {
+            return $work();
+        }
+        self::$together = array();
+        try {
+            return $work();
+        } finally {
+            $ids            = self::$together;
+            self::$together = null;
+            self::recountCategories($ids);
+        }
+    }
+
+    /**
      * Count again what the listings of these categories count in, after they were switched on or
      * off together: their owners, their places, and the categories with their parents.
      *
@@ -95,6 +122,11 @@ final class ListingStats
     public static function recountCategories(array $categoryIds): void
     {
         $categoryIds = array_values(array_unique(array_map('intval', $categoryIds)));
+        if (self::$together !== null) {
+            self::$together = array_merge(self::$together, $categoryIds);
+
+            return;
+        }
         if ($categoryIds === array()) {
             return;
         }

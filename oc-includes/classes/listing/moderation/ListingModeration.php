@@ -144,7 +144,9 @@ final class ListingModeration
             // A Block cancels these jobs, and may not wait for them after another flag's plain read.
             ListingHoldJobs::lock($id);
         }
-        if (!empty($flags['blocked']) && !(int) $row['b_enabled'] && !ListingOffReasons::hasBlock(ListingOffReasons::of(Db::stringifyRow($row)))) {
+        if (!empty($flags['blocked']) && !(int) $row['b_enabled']
+            && (!ListingOffReasons::hasBlock(ListingOffReasons::of(Db::stringifyRow($row))) || ListingOffReasons::isRefused($id))
+        ) {
             $row['b_enabled'] = 1;
         }
 

@@ -171,8 +171,10 @@ final class ListingStore extends Model
     /**
      * Off with no reason on record: not waiting for payment, no block or approval mark, and the
      * category and the owner are on. This is the row ListingOffReasons::of() reads as an admin block.
+     *
+     * @param bool $butBlock leave the block mark out: the rows only a block keeps off
      */
-    private static function unexplainedSql(): string
+    private static function unexplainedSql(bool $butBlock = false): string
     {
         // One primary key lookup per group.
         $mark = static fn (string $group, string $and = ''): string => ' AND NOT EXISTS (SELECT 1 FROM ' . DB_TABLE_PREFIX . KeyValue::TABLE . ' k'
@@ -180,7 +182,8 @@ final class ListingStore extends Model
 
         return 'i.b_enabled = 0 AND NOT ' . ListingStatus::heldSql('i.')
             . ' AND ' . self::PARENTS_ON
-            . $mark(ListingOffReasons::GROUP, " AND (k.s_state IS NULL OR k.s_state <> '" . ListingOffReasons::REFUSED . "')") . $mark(self::UNPAID_BLOCK)
+            . ($butBlock ? '' : $mark(ListingOffReasons::GROUP, " AND (k.s_state IS NULL OR k.s_state <> '" . ListingOffReasons::REFUSED . "')"))
+            . $mark(self::UNPAID_BLOCK)
             . $mark(ListingApproval::GROUP, " AND (k.s_state IS NULL OR k.s_state <> '" . ListingApproval::VALIDATE . "')");
     }
 
@@ -249,7 +252,7 @@ final class ListingStore extends Model
     }
 
     /**
-     * Drop the block mark of the listings that are off and whose category and owner are on.
+     * Drop the block mark of the listings that nothing else keeps off.
      *
      * @param string                $where on the listing `i`
      * @param array<int,int|string> $args
@@ -258,12 +261,10 @@ final class ListingStore extends Model
      */
     public static function forgetBlocks(string $where, array $args): void
     {
-        Db::execute(
-            'DELETE k FROM ' . self::withParentsSql() . ' JOIN ' . DB_TABLE_PREFIX . KeyValue::TABLE . ' k'
-            . ' ON k.s_key = CAST(i.pk_i_id AS CHAR CHARACTER SET utf8mb4) COLLATE utf8mb4_bin'
-            . ' WHERE k.s_group = ? AND i.b_enabled = 0 AND ' . self::PARENTS_ON . ' AND (' . $where . ')',
-            array_merge(array(ListingOffReasons::GROUP), $args)
-        );
+        $rows = Db::select('SELECT i.pk_i_id FROM ' . self::withParentsSql() . ' WHERE ' . self::unexplainedSql(true) . ' AND (' . $where . ')', $args);
+        foreach (array_chunk(array_map('strval', array_column($rows, 'pk_i_id')), 1000) as $keys) {
+            Db::table(DB_TABLE_PREFIX . KeyValue::TABLE)->where('s_group', ListingOffReasons::GROUP)->whereIn('s_key', $keys)->delete();
+        }
     }
 
     /**

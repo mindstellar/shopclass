@@ -860,6 +860,10 @@ final class AccountService
             if ($claimed > 0) {
                 $this->users->increaseNumItems($userId, $claimed);
             }
+            // Claimed by an account that is blocked or not confirmed: they go off with it.
+            if ($claimed > 0 && !UserStore::isLive($user)) {
+                $this->syncListings($userId, false);
+            }
             UserStore::claimGuestAlerts($userId, (string) $user['s_email']);
             \mindstellar\billing\GuestOrders::claim($userId, (string) $user['s_email']);
         } catch (\mindstellar\database\DbException $e) {

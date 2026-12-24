@@ -163,7 +163,7 @@ final class ListingOffReasons
             throw new \InvalidArgumentException('A listing is blocked by an admin, by reports or by the keyword filter.');
         }
         $marks = new KeyValue();
-        $had   = $marks->get(self::GROUP, (string) $id) !== null;
+        $had   = $marks->get(self::GROUP, (string) $id) !== null && !self::isRefused($id);
         if (!$had || $by === self::ADMIN) {
             $marks->set(self::GROUP, (string) $id, null, null, $by);
         }
@@ -175,6 +175,12 @@ final class ListingOffReasons
     public static function refused(int $id): void
     {
         (new KeyValue())->set(self::GROUP, (string) $id, null, null, self::REFUSED);
+    }
+
+    /** Whether the listing's mark only says a plugin refused it. That is no block: a Block replaces it. */
+    public static function isRefused(int $id): bool
+    {
+        return ((new KeyValue())->get(self::GROUP, (string) $id)['state'] ?? null) === self::REFUSED;
     }
 
     /** Drop the block mark. Returns whether there was one. */
