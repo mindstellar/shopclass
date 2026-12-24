@@ -21,6 +21,7 @@ use mindstellar\model\KeyValue;
 use mindstellar\security\RateLimit;
 use mindstellar\security\SignedPayload;
 use mindstellar\user\AccountService;
+use mindstellar\user\UserStore;
 
 /**
  * A guest's account from their order page. The buyer asks for a mail; its link proves the
@@ -113,6 +114,9 @@ final class GuestAccount
         $email = Buyer::normalise($order->buyerEmail());
 
         return Db::transaction(static function () use ($order, $email, $signedIn): array {
+            // A new account takes over the e-mail's listings: locked before any plain read, and before
+            // the e-mail's order row, as a sign-up confirmation does.
+            UserStore::lockGuestListings($email);
             // Two finishes for one e-mail wait for each other, so only one makes the account.
             GuestOrders::lock($email);
             $user = \User::getInstance()->findByEmail($email);

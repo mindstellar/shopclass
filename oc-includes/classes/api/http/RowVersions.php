@@ -14,9 +14,11 @@ namespace mindstellar\api\http;
 
 use mindstellar\admin\ExposedSettings;
 use mindstellar\admin\form\store\PreferenceStore;
+use mindstellar\api\ProblemException;
 use mindstellar\apikey\Credential;
 use mindstellar\billing\CartStore;
 use mindstellar\database\Db;
+use mindstellar\database\DbException;
 use mindstellar\database\RowHashQuery;
 use mindstellar\listing\WishlistStore;
 use mindstellar\security\SigningKey;
@@ -169,6 +171,14 @@ final class RowVersions implements ResourceVersions
 
     public function atomically(callable $fn): mixed
     {
-        return Db::transaction($fn);
+        try {
+            return Db::transaction($fn);
+        } catch (DbException $e) {
+            if (!in_array($e->getCode(), Db::LOST_TRANSACTION, true)) {
+                throw $e;
+            }
+            // Not run again here: settings the first run changed in memory would no longer be written.
+            throw ProblemException::of('precondition_failed', 'Another request changed the same data, so nothing was written. Fetch the resource again and retry with its new ETag.');
+        }
     }
 }

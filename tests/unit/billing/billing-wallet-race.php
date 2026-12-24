@@ -9,8 +9,8 @@
  */
 
 /**
- * Wallet writes racing another write of the same wallet: a credits order paid while the user
- * spends, and a held listing published while a credit purchase lands. Each waits on the wallet
+ * Wallet writes racing another write of the same wallet: a credits order paid or refunded while
+ * the user spends, and a held listing published while a credit purchase lands. Each waits on the wallet
  * row and then succeeds; on MariaDB 11.6+ (snapshot isolation ON) a read before that lock fails
  * the write with error 1020.
  * Usage: php tests/unit/billing/billing-wallet-race.php
@@ -55,6 +55,12 @@ pin('the payment waited on the wallet row', 1, $waiting);
 pin('it is paid without an error', "taken\n", $out[0]);
 pin('the balance has both changes', 14, Wallet::balance($uid));
 pin('and the ledger row records it', '14', $admin->query("SELECT i_balance_after FROM {$p}t_billing_ledger WHERE s_idempotency_key = 'order:{$order->getId()}'")->fetch_row()[0] ?? null);
+
+harness_section('a credits order refunded while the user spends');
+[$waiting, $out] = race($admin, $hold($uid, -1), $dbName, [[__DIR__ . '/../../lib/partial-refund-child.php', [$order->getId(), 'full']]], "%{$p}t_billing_wallet%");
+pin('the refund waited on the wallet row', 1, $waiting);
+pin('it is recorded without an error', "refunded\n", $out[0]);
+pin('the balance has both changes', 3, Wallet::balance($uid));
 
 harness_section('a held listing published while a credit purchase lands');
 $seller = seed_user($admin, 'seller', 'seller@example.test');

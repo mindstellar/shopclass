@@ -7,6 +7,8 @@ Older releases are archived in [ChangelogHistory.txt](ChangelogHistory.txt).
 ### Fixed
 - A shop installed from the command line can take orders: `--country=US` (`OSC_COUNTRY` in Docker) adds the places of a country, and the admin shows a notice when a shop has none.
 - The installer picks the main time zone of a country with several, such as New York for the United States.
+- On MariaDB 11.6 and newer, refunds, free orders, guest accounts, user blocks and the delete of unpaid listings no longer fail when another request changes the same rows.
+- Two admins who release the same held message at once no longer count it twice for the seller.
 
 ## Shopclass 7.2.0.rc1
 

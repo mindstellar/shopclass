@@ -11,6 +11,7 @@
 /**
  * Two finishes of one account link at once leave one account, and each guest order of that e-mail
  * joins it once. The test holds the e-mail's row while two child processes finish, then lets them go.
+ * A finish also waits for a guest listing of that e-mail that another request changes.
  *
  * Usage:  php tests/models/billing/guest-claim-race.php       (standalone, own scratch database)
  *         php tests/run-models.php guest-claim-race   (as part of the suite)
@@ -99,5 +100,13 @@ foreach ($orders as $i => $order) {
     $joins = array_filter(OrderStore::find($order->getId())->history(), static fn (array $entry): bool => $entry['from'] === $entry['to']);
     pin('order ' . ($i + 1) . ' joined it once', [$id, 1], [OrderStore::find($order->getId())->getUserId(), count($joins)]);
 }
+
+harness_section('a finish while the e-mail\'s guest listing changes');
+$order   = (new GoodsCheckout())->placeGuest(Buyer::guest('lister@example.com'), '198.51.100.3', [['variant' => $tee, 'qty' => 1]], $address, 'standard', 'cod')['order'];
+$listing = seed_item($admin, $cat, null, 'Guest mug', 5.0);
+$admin->query("UPDATE {$p}t_item SET s_contact_email = 'lister@example.com' WHERE pk_i_id = $listing");
+[$waiting, $out] = race($admin, "UPDATE {$p}t_item SET s_ip = '10.0.0.3' WHERE pk_i_id = $listing", $dbName, [[__FILE__, ['--claim-child', $order->getId()]]], "%{$p}t_item%s_contact_email%FOR UPDATE%");
+pin('it waited on the listing and made the account', [1, GuestAccount::CREATED], [$waiting, trim($out[0])]);
+pin('which has the listing', 'lister@example.com', $admin->query("SELECT u.s_email FROM {$p}t_item i JOIN {$p}t_user u ON u.pk_i_id = i.fk_i_user_id WHERE i.pk_i_id = $listing")->fetch_row()[0] ?? null);
 
 exit(harness_result());

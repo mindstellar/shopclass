@@ -35,7 +35,8 @@ interface ResourceVersions
     public function version(string $path, array $args, Credential $credential, bool $lock = false, bool $ownerOnly = false): ?string;
 
     /**
-     * Run $fn in one transaction: committed when it returns, rolled back when it throws.
+     * Run $fn in one transaction: committed when it returns, rolled back when it throws. A deadlock
+     * or snapshot conflict with another request is a 412.
      *
      * @template T
      * @param callable(): T $fn

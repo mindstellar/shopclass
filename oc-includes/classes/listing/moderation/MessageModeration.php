@@ -57,8 +57,9 @@ final class MessageModeration
     {
         $this->guard($admin);
         $now = date('Y-m-d H:i:s', $this->clock->now());
-        Db::transaction(function () use ($messageId, $now): void {
-            [$message, $conversation] = $this->lockHeld($messageId);
+        $threadId = $this->threadId($messageId);
+        Db::transaction(function () use ($messageId, $threadId, $now): void {
+            [$message, $conversation] = $this->lockHeld($messageId, $threadId);
             $conversationId = (int) $conversation['pk_i_id'];
             $senderId       = (int) $message['fk_i_sender_id'];
             $recipientId    = ConversationStore::otherParty($conversation, $senderId);
@@ -93,8 +94,9 @@ final class MessageModeration
     public function remove(int $messageId, Actor $admin): void
     {
         $this->guard($admin);
-        Db::transaction(function () use ($messageId): void {
-            [, $conversation] = $this->lockHeld($messageId);
+        $threadId = $this->threadId($messageId);
+        Db::transaction(function () use ($messageId, $threadId): void {
+            [, $conversation] = $this->lockHeld($messageId, $threadId);
             $conversationId   = (int) $conversation['pk_i_id'];
             $this->messages->setState($messageId, 'removed');
             ReviewQueue::getInstance()->changed('message.held');
@@ -318,17 +320,22 @@ final class MessageModeration
         return $rows;
     }
 
+    /** The message's thread, 0 for no such message. Read before the transaction, so that lockHeld() locks first. */
+    private function threadId(int $messageId): int
+    {
+        return (int) ($this->messages->find($messageId)['fk_i_conversation_id'] ?? 0);
+    }
+
     /**
      * The held message and its thread, the thread locked.
      *
      * @return array{0: array<string,mixed>, 1: array<string,mixed>}
      * @throws NotFoundException|ConflictException
      */
-    private function lockHeld(int $messageId): array
+    private function lockHeld(int $messageId, int $threadId): array
     {
-        $message      = $this->messages->find($messageId);
-        $conversation = $message !== null ? $this->conversations->lock((int) $message['fk_i_conversation_id']) : null;
-        // Read again under the thread's lock, which every change to its messages takes.
+        $conversation = $this->conversations->lock($threadId);
+        // Read under the thread's lock, which every change to its messages takes.
         $message = $conversation !== null ? $this->messages->find($messageId) : null;
         if ($message === null || $conversation === null) {
             throw new NotFoundException(_m('No such message'));

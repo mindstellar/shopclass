@@ -11,8 +11,8 @@
 /**
  * Free products and orders that cost 0: a product with the price 0 is priced with or without a
  * stored currency; an order whose total is 0 needs no payment method and is paid when it is placed,
- * with its stock, hooks and mails once; a total above 0 still needs a method; the daily limit; the
- * refund; the receipt; and the API's quote and order.
+ * with its stock, hooks and mails once; a total above 0 still needs a method; the daily limit;
+ * a free order racing for the same stock; the refund; the receipt; and the API's quote and order.
  * Usage: php tests/unit/billing/billing-free-orders.php
  */
 
@@ -331,6 +331,13 @@ $shift(23);
 pin('23 hours later it is still refused', ['/lines too_many_free'], $refused(static fn () => $place($bob, [$guide])));
 $shift(2);
 pin('25 hours later it goes through', ['not refused'], $refused(static fn () => $place($bob, [$guide])));
+
+harness_section('a free order while another buyer takes the same variant');
+$eve    = seed_user($admin, 'eve', 'eve@example.test');
+$before = (int) $stock($guide);
+[$waiting, $out] = race($admin, "UPDATE {$p}t_item_variant SET i_stock = i_stock - 1 WHERE pk_i_id = $guide", $dbName, [[$child, [$guide, 'place', $eve, '']]], "%{$p}t_item_variant%");
+pin('it waited for the stock and was placed', [1, "placed\n"], [$waiting, $out[0]]);
+pin('and both units are gone', (string) ($before - 2), $stock($guide));
 
 harness_section('credits orders');
 $credits = OrderStore::create($ann, 'card', 0, 'USD', 5);

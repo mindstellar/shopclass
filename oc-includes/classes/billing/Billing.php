@@ -312,7 +312,8 @@ final class Billing
     {
         // The credit note for what is left is composed first and stored with the status write.
         $draft    = Invoices::remainderDraft($order);
-        $reversed = Db::transaction(static function () use ($order, &$draft): bool {
+        $behind   = false;
+        $reversed = DocumentStore::atomic(static function () use ($order, $draft, &$behind): bool {
             if (!OrderStore::refund($order->getId())) {
                 return false;
             }
@@ -331,14 +332,12 @@ final class Billing
                 );
             }
 
-            if ($draft !== null && Invoices::storeNote($draft) === false) {
-                // Another note was stored since the draft, so the remainder is issued after commit.
-                $draft = false;
-            }
+            // Another note stored since the draft: the remainder is issued after commit.
+            $behind = $draft !== null && Invoices::storeNote($draft) === false;
 
             return true;
         });
-        if ($reversed && $draft === false) {
+        if ($reversed && $behind) {
             Invoices::issueOrQueue($order);
         }
 

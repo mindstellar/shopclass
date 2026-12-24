@@ -11,7 +11,7 @@
 /**
  * Listing writes lock their rows before they read, so a row another request changes meanwhile
  * makes them wait instead of failing with error 1020 (MariaDB 11.6+, snapshot isolation ON):
- * delete (t_item_stats row), edit (variant row), activate, enable, spam, premium and photo add
+ * delete, by hand or of an unpaid listing (t_item_stats row), edit (variant row), activate, enable, spam, premium and photo add
  * (t_item row), and a post counting its rate limit once its transaction has committed.
  * Usage: php tests/unit/listing/listing-write-race.php
  */
@@ -96,6 +96,13 @@ $id = $listing();
 pin('the delete waited on the held row', 1, $waiting);
 pin('and then succeeded', 'ok', $out);
 pin('the listing is gone', '0', (string) $value("SELECT COUNT(*) FROM {$p}t_item WHERE pk_i_id = $id"));
+
+harness_section('the delete of an unpaid listing waits for the stats row');
+$id = $listing(0);
+$admin->query("UPDATE {$p}t_item SET b_enabled = 0, dt_first_pub_date = NULL, dt_expiration = DATE_SUB(NOW(), INTERVAL 2 DAY) WHERE pk_i_id = $id");
+ListingHoldJobs::queue($id, 7);
+[$waiting, $out] = race($admin, "UPDATE {$p}t_item_stats SET i_num_views = i_num_views + 1 WHERE fk_i_item_id = $id", $db, [[__DIR__ . '/../../lib/listing-expire-child.php', [$id, 'sweep']]], "%{$p}t_item_stats%");
+pin('the delete waited and then succeeded', [1, 'deleted'], [$waiting, trim($out[0])]);
 
 harness_section('edit waits for a variant row');
 $id      = $listing();

@@ -9,9 +9,10 @@
  */
 
 /**
- * One account write for tests/unit/user/account-race.php. Prints "ok", or "threw" and the error.
+ * One account write for tests/unit/user/account-race.php. Prints "ok", or "threw" and the error;
+ * "if-match" prints the status of the API's answer.
  *
- * Usage:  php tests/lib/account-race-child.php <database> <profile|disable|delete|confirm> <user id>
+ * Usage:  php tests/lib/account-race-child.php <database> <profile|edit-block|edit-activate|if-match|disable|delete|confirm> <user id>
  */
 
 require_once __DIR__ . '/boot.php';
@@ -37,6 +38,18 @@ try {
         case 'profile':
             $service->update((int) $userId, ['s_name' => 'Renamed', 's_username' => 'renamed', 's_email' => 'sue@example.test'], $staff);
             break;
+        case 'edit-block':
+            $service->update((int) $userId, ['s_name' => 'Kim', 's_username' => 'kim', 's_email' => 'kim@example.test', 'b_active' => 1], $staff);
+            break;
+        case 'edit-activate':
+            $service->update((int) $userId, ['s_name' => 'Max', 's_username' => 'max', 's_email' => 'max@example.test', 'b_enabled' => 1, 'b_active' => 1], $staff);
+            break;
+        case 'if-match':
+            $call = api_admin_caller();
+            $key  = api_admin_key(1);
+            $etag = (string) $call('GET', 'admin/users/' . $userId, null, $key)->header('ETag');
+            echo $call('PATCH', 'admin/users/' . $userId, ['blocked' => true], $key, ['If-Match' => $etag])->status() . "\n";
+            exit(0);
         case 'disable':
             $service->disable((int) $userId, $staff);
             break;
