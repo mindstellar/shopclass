@@ -56,13 +56,9 @@ function customHead()
     $users_by_country = __get('users_by_country');
     $users_by_region  = __get('users_by_region');
     $pieJson = JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_INVALID_UTF8_SUBSTITUTE;
-    // Pie rows as [label, count]; an empty and a missing place are one "Unknown" slice.
-    $pieRows = static function (array $rows, string $key): array {
-        $out = array();
-        foreach ($rows as $row) {
-            $label       = (string) ($row[$key] ?? '') !== '' ? (string) $row[$key] : __('Unknown');
-            $out[$label] = ($out[$label] ?? 0) + (int) $row['num'];
-        }
+    $places = require __DIR__ . '/places.php';
+    $pieRows = static function (array $rows, string $key) use ($places): array {
+        $out = $places($rows, $key);
 
         return array_map(static fn ($label, $num) => array($label, $num), array_keys($out), $out);
     };
@@ -129,7 +125,7 @@ function customHead()
     <?php }
     }
 
-osc_add_hook('admin_header', 'customHead', 10);
+$chart = require AdminThemes::partPath('stats/chart.php');
 
 $stats_ranges = array(
     'month' => __('Last 10 months'),
@@ -160,25 +156,13 @@ osc_admin_page(array(
 <?php osc_current_admin_theme_path('parts/header.php'); ?>
     <?php osc_admin_body_open(array('id' => 'stats-page', 'layout' => 'grid', 'class' => 'stats-grid')); ?>
         <?php osc_admin_panel_open(__('New users')); ?>
-                    <div id="placeholder" class="graph-placeholder" style="height:150px">
-                        <?php if (count($users) == 0) {
-                            _e("There are no statistics yet");
-                        } ?>
-                    </div>
+        <?php $chart('placeholder', $users, __('New users')); ?>
         <?php osc_admin_panel_close(); ?>
         <?php osc_admin_panel_open(__('Users per country')); ?>
-                    <div id="by_country" class="graph-placeholder" style="height:200px">
-                        <?php if (count($users_by_country) == 0) {
-                            _e("There are no statistics yet");
-                        } ?>
-                    </div>
+        <?php $chart('by_country', $users_by_country, __('Country')); ?>
         <?php osc_admin_panel_close(); ?>
         <?php osc_admin_panel_open(__('Users per region')); ?>
-                    <div id="by_region" class="graph-placeholder" style="height:200px">
-                        <?php if (count($users_by_region) == 0) {
-                            _e("There are no statistics yet");
-                        } ?>
-                    </div>
+        <?php $chart('by_region', $users_by_region, __('Region')); ?>
         <?php osc_admin_panel_close(); ?>
         <?php osc_admin_panel_open(__('Latest users on the web')); ?>
                     <?php if (count($latest_users) > 0) { ?>

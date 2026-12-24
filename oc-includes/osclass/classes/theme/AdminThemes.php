@@ -21,6 +21,73 @@ class AdminThemes extends Themes
 
     public const FALLBACK_THEME = 'modern';
 
+    /**
+     * Features change markup independently of the theme's CSS classes.
+     * - folded-columns copies secondary values into the row title at narrow widths.
+     * - full-titles keeps complete listing names. listing-tabs supplies the status views.
+     * - listing-editor lets the theme arrange the listing form and its actions.
+     * - record-rows groups the user email and username and page slug with the title,
+     *   renders order buttons, sortable headings and date controls for folded columns.
+     * - order-stages draws the fulfilment steps. menu-groups draws section labels.
+     * - header-actions supplies the Messages settings
+     *   and Forms add controls in the header in place of their inline copies.
+     * - builder-links, profile-sections and language-sections use grouped controls.
+     * - empty-headings uses heading elements. empty-actions offers the comments settings link.
+     * - single-page-counts keeps the range on short lists. footer-page-size moves
+     *   the toolbar selector to the next pager. filter-tabs uses current-page links.
+     * - mode-chart-labels uses the site's listing name for the statistics series.
+     */
+    private const FEATURES = [
+        'folded-columns', 'full-titles', 'listing-tabs', 'listing-editor', 'order-stages',
+        'record-rows', 'menu-groups', 'header-actions', 'empty-actions', 'mode-chart-labels', 'builder-links', 'profile-sections',
+        'language-sections', 'empty-headings', 'single-page-counts', 'footer-page-size', 'filter-tabs',
+    ];
+
+    private const PARTS = [
+        'panel', 'field', 'error', 'hint', 'input', 'table', 'title', 'toolbar', 'dialog',
+        'save', 'status', 'button', 'switch', 'editor', 'comment-editor', 'messages', 'empty', 'link', 'pager', 'page-number',
+        'views', 'view', 'current-view', 'record', 'record-title', 'record-meta', 'sort-links', 'progress',
+    ];
+
+    /** @var array<string,string> */
+    private array $classes = [];
+
+    /** @var list<string> */
+    private array $features = [];
+
+    /** @param array{features?:list<string>,classes?:array<string,string>} $options */
+    public function declare(array $options): void
+    {
+        // A newer theme may declare features this version cannot use.
+        $this->features = array_values(array_intersect(self::FEATURES, $options['features'] ?? []));
+        $this->classes = [];
+        foreach (self::PARTS as $part) {
+            $class = trim($options['classes'][$part] ?? '');
+            if ($class !== '' && preg_match('/^[a-zA-Z0-9_ -]+$/D', $class)) {
+                $this->classes[$part] = ' ' . $class;
+            }
+        }
+    }
+
+    /** Extra class names for an existing class attribute, including the separating space. */
+    public function classFor(string $part): string
+    {
+        if (!in_array($part, self::PARTS, true)) {
+            throw new InvalidArgumentException('Unknown admin theme part ' . $part);
+        }
+
+        return $this->classes[$part] ?? '';
+    }
+
+    public function supports(string $feature): bool
+    {
+        if (!in_array($feature, self::FEATURES, true)) {
+            throw new InvalidArgumentException('Unknown admin theme feature ' . $feature);
+        }
+
+        return in_array($feature, $this->features, true);
+    }
+
     /** The theme name if its folder exists, otherwise Modern. */
     public static function themeOrModern(string $theme): string
     {

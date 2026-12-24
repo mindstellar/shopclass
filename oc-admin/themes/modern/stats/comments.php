@@ -89,7 +89,7 @@ function customHead()
     <?php }
     }
 
-osc_add_hook('admin_header', 'customHead', 10);
+$chart = require AdminThemes::partPath('stats/chart.php');
 
 $stats_ranges = array(
     'month' => __('Last 10 months'),
@@ -119,11 +119,7 @@ osc_admin_page(array(
 <?php osc_current_admin_theme_path('parts/header.php'); ?>
     <?php osc_admin_body_open(array('id' => 'stats-page', 'layout' => 'grid', 'class' => 'stats-grid')); ?>
         <?php osc_admin_panel_open(__('Comments')); ?>
-                    <div id="placeholder" class="graph-placeholder" style="height:150px">
-                        <?php if (count($comments) == 0) {
-                            _e('There are no statistics yet');
-                        } ?>
-                    </div>
+        <?php $chart('placeholder', $comments, __('Comments')); ?>
         <?php osc_admin_panel_close(); ?>
         <?php osc_admin_panel_open(__('Latest comments on the web')); ?>
                     <?php if (count($latest_comments) > 0) { ?>

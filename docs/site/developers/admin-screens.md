@@ -115,6 +115,49 @@ No core screen calls `osc_admin_field_row()`, `osc_admin_secret()` or `osc_admin
   `mb-*`, `<hr>` or `<br>` between blocks. A block that needs space has the wrong parent.
 - **A long form** ends in one right-aligned Save bar, sticky at the foot of the window.
 
+## Admin theme markup
+
+At the top of the admin theme's `functions.php`, declare the classes and features its templates use.
+
+```php
+AdminThemes::getInstance()->declare([
+    'classes'  => ['panel' => 'my-panel', 'table' => 'my-table'],
+    'features' => ['full-titles', 'folded-columns'],
+]);
+```
+
+Each call replaces the previous declaration. Unknown keys are ignored. The supported
+names are listed in `AdminThemes`. A shared part appends `classFor('panel')` to its
+class list and checks `supports('full-titles')` when the markup differs. Leave a
+feature out to keep the standard markup. For example, a theme that declares
+`header-actions` must supply the Forms add buttons and the Messages settings link.
+
+Use the `record`, `record-title` and `record-meta` parts for a list entry, its title
+and its second line. `sort-links` holds the date sort controls when columns fold.
+`progress` marks the line between order stages.
+
+### Header slots
+
+A theme using Modern's header can add `parts/header-slots.php`. It returns an array.
+Every key is optional. The file can read `$oscAdminTheme` (`light` or `dark`).
+
+| Key | Value |
+|---|---|
+| `html`, `body` | Extra attributes for the corresponding element. Supply raw values. Core escapes them. |
+| `brand` | A closure that adds content inside the site link before its icon. |
+| `sidebar_head` | A closure that adds content between the site link and the scrolling menu. |
+| `topbar_start` | A closure that replaces the breadcrumb after the menu button. |
+
+Each closure takes no arguments and prints its own markup. Escape text and URLs
+with `osc_esc_html()`.
+
+### Sidebar labels
+
+The `admin_menu_items` filter changes sidebar labels, icons and group headings.
+It receives a copy of the menu keyed by id. A plugin's own entry has `core` set to
+`false`. Section order, destinations, access checks and the search index stay unchanged.
+A heading appears when the group changes. An ungrouped section keeps the previous group open.
+
 ## Login screens
 
 An admin theme owns the four logged-out screens. Put five files under `login/` in the
@@ -160,8 +203,8 @@ Keep this in the parts:
   messages with an `.ico-close` outside `.flashmessage` must still close.
 - **Forms:** `method="post"` to `$login['action']`, hidden `page=login` and `action`, and
   these field names: `user`, `password`, `locale`, `remember`, `email`, `new_password`,
-  `new_password2`, `adminId`, `code`. The two-factor form takes a one-time or backup code in
-  `two_factor_code`. Do not print a CSRF token: core adds it to every POST form.
+  `new_password2`, `adminId`, `code`. The two-factor input uses `id="two_factor_code"` and
+  `name="code"` for both one-time and backup codes. Core adds the CSRF token to every POST form.
 - **Form hooks, in order:** sign in `login_admin_form`, then `admin_login_form`, then the
   captcha (`osc_show_captcha('admin_login')`); forgot: the captcha
   (`osc_show_captcha()`), then `admin_forgot_password_form`; new password:

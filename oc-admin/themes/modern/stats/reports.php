@@ -92,7 +92,7 @@ function customHead()
     <?php }
     }
 
-osc_add_hook('admin_header', 'customHead', 10);
+$chart = require AdminThemes::partPath('stats/chart.php');
 
 $stats_ranges = array(
     'month' => __('Last 10 months'),
@@ -122,11 +122,13 @@ osc_admin_page(array(
 <?php osc_current_admin_theme_path('parts/header.php'); ?>
     <?php osc_admin_body_open(array('id' => 'stats-page')); ?>
         <?php osc_admin_panel_open(__('Total number of reports')); ?>
-                    <div id="placeholder" class="graph-placeholder" style="height:150px">
-                        <?php if (count($reports) == 0) {
-                            _e('There are no statistics yet');
-                        } ?>
-                    </div>
+        <?php $chart('placeholder', $reports, __('Total number of reports'), [
+            'spam' => __('Spam'),
+            'repeated' => __('Duplicated'),
+            'bad_classified' => __('Bad category'),
+            'offensive' => __('Offensive'),
+            'expired' => __('Expired'),
+        ]); ?>
         <?php osc_admin_panel_close(); ?>
     <?php osc_admin_body_close(); ?>
 <?php osc_current_admin_theme_path('parts/footer.php'); ?>

@@ -15,9 +15,12 @@ if ($oscAdminTheme !== 'dark' && $oscAdminTheme !== 'light') {
 $oscSidebar = osc_get_preference((string) osc_logged_admin_id(), 'admin_sidebar');
 if ($oscSidebar !== 'collapsed') {
     $oscSidebar = 'expanded';
-} ?>
+}
+$slotFile = AdminThemes::partPath('parts/header-slots.php');
+$slots = $slotFile === null ? [] : require $slotFile;
+?>
 <!DOCTYPE html>
-<html lang="<?php echo osc_esc_html(substr(osc_current_admin_locale(), 0, 2)); ?>"<?php echo osc_admin_locale_text_direction() === 'rtl' ? ' dir="rtl"' : ''; ?> data-bs-theme="<?php echo $oscAdminTheme; ?>" data-osc-sidebar="<?php echo $oscSidebar; ?>">
+<html lang="<?php echo osc_esc_html(substr(osc_current_admin_locale(), 0, 2)); ?>"<?php echo osc_admin_locale_text_direction() === 'rtl' ? ' dir="rtl"' : ''; ?><?php echo \mindstellar\admin\ui\Field::attrsString($slots['html'] ?? []); ?> data-bs-theme="<?php echo $oscAdminTheme; ?>" data-osc-sidebar="<?php echo $oscSidebar; ?>">
 <head>
     <meta charset="utf-8">
     <title><?php echo osc_apply_filter('admin_title', osc_page_title() . ' - ShopClass'); ?></title>
@@ -28,7 +31,7 @@ if ($oscSidebar !== 'collapsed') {
     <?php echo osc_api_admin_session_meta(); ?>
     <?php osc_run_hook('admin_header'); ?>
 </head>
-<body class="<?php echo implode(' ', osc_apply_filter('admin_body_class', array())); ?>">
+<body<?php echo \mindstellar\admin\ui\Field::attrsString($slots['body'] ?? []); ?> class="<?php echo implode(' ', osc_apply_filter('admin_body_class', array())); ?>">
 <div id="content" class="container-fluid">
     <div class="row flex-nowrap">
         <nav id="sidebar-wrapper" class="col-auto dashboard-sidebar"
@@ -36,10 +39,14 @@ if ($oscSidebar !== 'collapsed') {
             <a id="osc_toolbar_home" class="sidebar-brand" target="_blank" rel="noopener"
                href="<?php echo osc_base_url(); ?>"
                title="<?php echo osc_esc_html(__('View your site')); ?>">
-                <i class="bi bi-house-door" aria-hidden="true"></i>
+                <?php if (isset($slots['brand'])) {
+                    $slots['brand']();
+                } ?><i class="bi bi-house-door" aria-hidden="true"></i>
                 <span class="sidebar-brand-label"><?php echo osc_esc_html(osc_page_title()); ?></span>
             </a>
-            <div class="sidebar-scroll-frame">
+            <?php if (isset($slots['sidebar_head'])) {
+                $slots['sidebar_head']();
+            } ?><div class="sidebar-scroll-frame">
                 <div class="sidebar-scroll">
                     <?php osc_draw_admin_menu(); ?>
                 </div>
@@ -62,7 +69,11 @@ if ($oscSidebar !== 'collapsed') {
                         data-label-open="<?php echo osc_esc_html(__('Open menu')); ?>" data-label-close="<?php echo osc_esc_html(__('Close menu')); ?>">
                     <i class="bi bi-list admin-topbar-menu-open" aria-hidden="true"></i>
                 </button>
-                <?php osc_admin_breadcrumb(); ?>
+                <?php if (isset($slots['topbar_start'])) {
+                    $slots['topbar_start']();
+                } else {
+                    osc_admin_breadcrumb();
+                } ?>
                 <ul class="navbar-nav admin-topbar-tools ms-auto">
                     <?php if (!osc_is_moderator()) {
                         $findLabel = osc_esc_html(__('Find a setting')); ?>

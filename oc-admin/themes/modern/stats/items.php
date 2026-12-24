@@ -162,7 +162,7 @@ function customHead()
     <?php }
     }
 
-osc_add_hook('admin_header', 'customHead', 10);
+$chart = require AdminThemes::partPath('stats/chart.php');
 
 $stats_ranges = array(
     'month' => __('Last 10 months'),
@@ -195,32 +195,16 @@ osc_admin_page(array(
 <?php osc_current_admin_theme_path('parts/header.php'); ?>
     <?php osc_admin_body_open(array('id' => 'stats-page', 'layout' => 'grid', 'class' => 'stats-grid')); ?>
         <?php osc_admin_panel_open(osc_mode_text(__('New listing'), __('New products')), array('hint' => osc_mode_text(__('Number of new listings'), __('Number of new products')))); ?>
-                    <div id="placeholder" class="graph-placeholder" style="height:150px">
-                        <?php if (count($items) == 0) {
-                            _e("There are no statistics yet");
-                        } ?>
-                    </div>
+        <?php $chart('placeholder', $items, AdminThemes::getInstance()->supports('mode-chart-labels') ? osc_mode_text(__('Listings'), __('Products')) : __('Items')); ?>
         <?php osc_admin_panel_close(); ?>
         <?php osc_admin_panel_open(osc_mode_text(__('Listings\' views'), __('Product views')), array('hint' => osc_mode_text(__("Total number of listings' views"), __('Total number of product views')))); ?>
-                    <div id="placeholder_total" class="graph-placeholder" style="height:150px">
-                        <?php if (count($reports) == 0) {
-                            _e("There are no statistics yet");
-                        } ?>
-                    </div>
+        <?php $chart('placeholder_total', $reports, __('Views'), ['views' => __('Views')]); ?>
         <?php osc_admin_panel_close(); ?>
         <?php osc_admin_panel_open(__('New alerts'), array('hint' => __('Number of new alerts'))); ?>
-                    <div id="placeholder_alerts" class="graph-placeholder" style="height:150px">
-                        <?php if (count($alerts) == 0) {
-                            _e("There are no statistics yet");
-                        } ?>
-                    </div>
+        <?php $chart('placeholder_alerts', $alerts, __('Alerts')); ?>
         <?php osc_admin_panel_close(); ?>
         <?php osc_admin_panel_open(__('New subscribers'), array('hint' => __('Number of new subscribers'))); ?>
-                    <div id="placeholder_subscribers" class="graph-placeholder" style="height:150px">
-                        <?php if (count($subscribers) == 0) {
-                            _e("There are no statistics yet");
-                        } ?>
-                    </div>
+        <?php $chart('placeholder_subscribers', $subscribers, __('Subscribers')); ?>
         <?php osc_admin_panel_close(); ?>
     <?php osc_admin_body_close(); ?>
 <?php osc_current_admin_theme_path('parts/footer.php'); ?>
