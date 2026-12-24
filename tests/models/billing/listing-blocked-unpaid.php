@@ -37,6 +37,7 @@ use mindstellar\billing\PackageStore;
 use mindstellar\billing\PaymentGatewayRegistry;
 use mindstellar\billing\Wallet;
 use mindstellar\category\CategoryService;
+use mindstellar\exception\ConflictException;
 use mindstellar\exception\ForbiddenException;
 use mindstellar\listing\ListingHoldJobs;
 use mindstellar\listing\ListingPolicy;
@@ -167,6 +168,48 @@ pin('it waits for payment again, with both jobs', [true, ['unpaid'], 2], [$do('e
 $left = (strtotime((string) $one("SELECT dt_expiration FROM {$p}t_item WHERE pk_i_id = $id")) - time()) / 86400;
 pin('and a full new hold period', (float) osc_billing_hold_days(), round($left));
 pin('then it can be paid for', true, ListingCheckout::publish($id, Actor::user($uid))['published']);
+
+harness_section('Hidden by the keyword filter while it waits for payment');
+seed_exec($admin, "INSERT INTO {$p}t_keyword_block (s_keyword, s_scope, b_substring, dt_date) VALUES ('casino', 'all', 0, '2026-01-01 00:00:00')", '', []);
+osc_set_preference('keyword_spam_enabled', '1', 'osclass', 'BOOLEAN');
+osc_reset_preferences();
+[$gambler, $casino] = $seller(9);
+$admin->query("UPDATE {$p}t_item_description SET s_title = 'Casino night' WHERE fk_i_item_id = $casino");
+osc_keyword_spam_enforce(Item::getInstance()->findByPrimaryKey($casino));
+pin('it is blocked, with no job left to delete it', [['blocked'], 0], [$tab($casino), $jobs($casino)]);
+pin('it cannot be paid for, and no credits go', [$refused, 9], [$why(static fn () => ListingCheckout::publish($casino, Actor::user($gambler))), Wallet::balance($gambler)]);
+check('nor published', !(new ListingService())->publish($casino, Actor::admin(1)));
+$do('unspam', $casino);
+pin('Unblock makes it wait for payment again', [true, ['unpaid'], 2], [$do('enable', $casino), $tab($casino), $jobs($casino)]);
+pin('then it can be paid for', true, ListingCheckout::publish($casino, Actor::user($gambler))['published']);
+
+harness_section('Paying while the category is off');
+$refusal = static function (callable $call): string {
+    try {
+        $call();
+    } catch (ConflictException $e) {
+        return $e->getMessage();
+    }
+
+    return 'done';
+};
+$closed = _m('This listing cannot be published now: its category is switched off. You have not been charged.');
+[$rich, $waits]    = $seller(9);
+[$payer, $ordered] = $seller();
+[$late, $tooLate]  = $seller();
+$order = ListingCheckout::startOrder($ordered, $payer, $pkg, 'lcgw')['order'];
+$switch(false);
+pin('credits are refused, and none are spent', [$closed, 9, ['unpaid'], 2], [$refusal(static fn () => ListingCheckout::publish($waits, Actor::user($rich))), Wallet::balance($rich), $tab($waits), $jobs($waits)]);
+pin('no new order starts', [$closed, 0], [$refusal(static fn () => ListingCheckout::startOrder($tooLate, $late, $pkg, 'lcgw')), count(OrderStore::pendingForListing($late, $tooLate))]);
+Billing::markPaid($order);
+pin('a payment that was on its way is not lost: the listing is paid for and off with its category', [2, ['0', '1'], null], [
+    Wallet::balance($payer), $admin->query("SELECT b_enabled, dt_first_pub_date IS NOT NULL FROM {$p}t_item WHERE pk_i_id = $ordered")->fetch_row(), $note($order),
+]);
+$state = ListingCheckout::state($ordered, $payer);
+pin('its pay step says the category is off, not that an admin has to approve', ['moderation', 'category'], [$state['step'], $state['off_with']]);
+$switch(true);
+pin('the category comes back: the paid one is live, the others still wait', [['live'], ['unpaid']], [$tab($ordered), $tab($waits)]);
+pin('and credits work again', true, ListingCheckout::publish($waits, Actor::user($rich))['published']);
 
 harness_section('A payment that comes in while it is blocked');
 $paid = static function () use ($seller, $do, $pkg): array {

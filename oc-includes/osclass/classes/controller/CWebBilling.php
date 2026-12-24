@@ -554,7 +554,7 @@ class CWebBilling extends WebSecBaseModel
         } catch (ForbiddenException $e) {
             osc_add_flash_error_message($e->getMessage() !== '' ? $e->getMessage() : _m('That listing does not belong to you'));
             $this->redirectTo(osc_user_list_items_url());
-        } catch (InvalidException $e) {
+        } catch (InvalidException | ConflictException $e) {
             osc_add_flash_error_message($e->getMessage());
         }
 
@@ -571,7 +571,7 @@ class CWebBilling extends WebSecBaseModel
     {
         try {
             $result = ListingCheckout::publish($itemId, Actor::user($userId));
-        } catch (ForbiddenException $e) {
+        } catch (ForbiddenException | ConflictException $e) {
             throw $e;
         } catch (Throwable $e) {
             error_log(sprintf('Billing: listing #%d could not be published with credits: %s', $itemId, $e->getMessage()));

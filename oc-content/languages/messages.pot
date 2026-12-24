@@ -5007,6 +5007,18 @@ msgid ""
 "extend"
 msgstr ""
 
+#: oc-includes/classes/billing/ListingCheckout.php
+msgid ""
+"This listing cannot be published now: its category is switched off. You have "
+"not been charged."
+msgstr ""
+
+#: oc-includes/classes/billing/ListingCheckout.php
+msgid ""
+"This listing cannot be published now: your account is not active. You have "
+"not been charged."
+msgstr ""
+
 #: oc-includes/osclass/gui/billing/publish-content.php
 msgid "This listing costs %1$s. You have %2$s."
 msgstr ""
@@ -6018,6 +6030,17 @@ msgstr ""
 #: oc-includes/osclass/classes/controller/CWebBilling.php
 #: oc-includes/osclass/classes/controller/CWebItem.php
 msgid "Your listing has been published"
+msgstr ""
+
+#: oc-includes/osclass/gui/billing/publish-content.php
+msgid ""
+"Your listing is paid for. It will show when its category is switched on "
+"again."
+msgstr ""
+
+#: oc-includes/osclass/gui/billing/publish-content.php
+msgid ""
+"Your listing is paid for. It will show when your account is active again."
 msgstr ""
 
 #: oc-includes/osclass/gui/billing/publish-content.php
