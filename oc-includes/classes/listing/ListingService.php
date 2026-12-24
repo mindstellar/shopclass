@@ -822,8 +822,9 @@ final class ListingService
         $why = ListingApproval::why($id);
         // Only a live listing's edit waits as an edit; one waiting as a new post keeps that reason.
         // One off with its category or owner would go live with it, so its edit waits too.
-        if ((int) ($before['b_enabled'] ?? 0) === 1 || self::offOnlyWithParent(ListingOffReasons::of($before))) {
-            if ($why === null) {
+        if ((int) ($before['b_enabled'] ?? 0) === 1 || ListingOffReasons::onlyParents(ListingOffReasons::of($before))) {
+            // A mark that only waited for the owner's e-mail would not keep the listing off.
+            if ($why === null || $why === ListingApproval::VALIDATE) {
                 $why = ListingApproval::EDIT;
                 ListingApproval::await($id, $why);
             }
@@ -1503,7 +1504,7 @@ final class ListingService
     {
         if ((int) ($before['b_enabled'] ?? 1) === 1
             || ((string) ($before['fk_i_category_id'] ?? '') === (string) $item['fk_i_category_id'] && (string) ($before['fk_i_user_id'] ?? '') === (string) ($item['fk_i_user_id'] ?? ''))
-            || !self::offOnlyWithParent(ListingOffReasons::of($before))
+            || !ListingOffReasons::onlyParents(ListingOffReasons::of($before))
         ) {
             return false;
         }
@@ -1512,17 +1513,6 @@ final class ListingService
         } catch (ListingEnableVetoException) {
             return false;
         }
-    }
-
-    /**
-     * Whether a listing is off with its owner's account or its category, and nothing else keeps it off.
-     *
-     * @param string[] $reasons as ListingOffReasons::of() gives them
-     */
-    private static function offOnlyWithParent(array $reasons): bool
-    {
-        return array_intersect($reasons, ListingOffReasons::PARENTS) !== array()
-            && array_intersect($reasons, array(...ListingOffReasons::BLOCKS, ListingOffReasons::UNPAID, ListingOffReasons::APPROVAL)) === array();
     }
 
     /**

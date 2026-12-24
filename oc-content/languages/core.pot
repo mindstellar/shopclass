@@ -3751,9 +3751,7 @@ msgstr ""
 #: oc-admin/themes/modern/items/index.php
 #: oc-admin/themes/modern/users/frm.php
 #: oc-includes/classes/listing/ListingOffReasons.php
-#: oc-includes/osclass/classes/controller/admin/CAdminItems.php
 #: oc-includes/osclass/classes/datatables/DataTable.php
-#: oc-includes/osclass/classes/datatables/ItemsDataTable.php
 msgid "Blocked"
 msgstr ""
 

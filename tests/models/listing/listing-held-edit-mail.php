@@ -164,6 +164,6 @@ ListingApproval::await($id, ListingApproval::VALIDATE);
 $switch(false);
 $photo();
 $switch(true);
-pin('one that also waits for its e-mail link stays off too', ['0', 'validate'], array_slice($state(), 0, 2));
+pin('one that waited for its e-mail link stays off too, and waits for the admin', ['0', 'edit'], array_slice($state(), 0, 2));
 
 exit(harness_result());

@@ -24,8 +24,10 @@ return new class () implements MigrationInterface {
     public function up(Connection $conn): void
     {
         $p    = DB_TABLE_PREFIX;
-        $mark = static fn (string $group): string => "EXISTS (SELECT 1 FROM {$p}t_key_value k WHERE k.s_group = '$group'"
-            . ' AND k.s_key = CAST(i.pk_i_id AS CHAR CHARACTER SET utf8mb4) COLLATE utf8mb4_bin)';
+        $mark = static fn (string $group, string $and = ''): string => "EXISTS (SELECT 1 FROM {$p}t_key_value k WHERE k.s_group = '$group'"
+            . ' AND k.s_key = CAST(i.pk_i_id AS CHAR CHARACTER SET utf8mb4) COLLATE utf8mb4_bin' . $and . ')';
+        // A mark that only waits for the owner's e-mail keeps no listing off.
+        $waits = $mark('listing_approval', " AND (k.s_state IS NULL OR k.s_state <> 'validate')");
         $after = 0;
         do {
             $rows = $conn->select(
@@ -33,7 +35,7 @@ return new class () implements MigrationInterface {
                 . " JOIN {$p}t_category c ON c.pk_i_id = i.fk_i_category_id"
                 . " LEFT JOIN {$p}t_user u ON u.pk_i_id = i.fk_i_user_id"
                 . ' WHERE i.pk_i_id > ? AND i.b_enabled = 0 AND NOT (i.b_active = 0 AND i.dt_first_pub_date IS NULL)'
-                . ' AND NOT ' . $mark('listing_approval') . ' AND NOT ' . $mark('listing.unpaid_block') . ' AND NOT ' . $mark('account.blocked_listing')
+                . ' AND NOT ' . $waits . ' AND NOT ' . $mark('listing.unpaid_block') . ' AND NOT ' . $mark('account.blocked_listing')
                 . ' AND (' . $mark('category.kept_off') . ' OR (c.b_enabled = 1 AND (u.b_enabled = 0 OR u.b_active = 0)))'
                 . ' ORDER BY i.pk_i_id LIMIT ' . self::BATCH,
                 [$after]

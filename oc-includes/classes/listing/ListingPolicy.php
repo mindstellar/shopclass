@@ -221,11 +221,12 @@ final class ListingPolicy
      * mayChange() for an edit of the listing or its photos: a seller cannot edit a blocked listing, only delete
      * it. In shop mode the plugin that owns the role decides that for its products.
      *
-     * @param array<string,mixed>|null $item the t_item row when the caller has it
+     * @param array<string,mixed>|null $item    the t_item row when the caller has it
+     * @param string[]|null            $reasons ListingOffReasons::of() for that row when the caller has it
      *
      * @return string ALLOWED, SHOP_MODE or BLOCKED
      */
-    public static function mayEdit(int $itemId, Actor $actor, ?array $item = null): string
+    public static function mayEdit(int $itemId, Actor $actor, ?array $item = null, ?array $reasons = null): string
     {
         $refusal = self::mayChange($itemId, $actor);
         if ($refusal !== self::ALLOWED || $actor->isAdmin() || osc_is_shop_mode()) {
@@ -233,7 +234,7 @@ final class ListingPolicy
         }
         $item ??= ListingStore::find($itemId, ['pk_i_id', 'fk_i_user_id', 'fk_i_category_id', 'b_enabled', 'b_active', 'b_spam', 'dt_first_pub_date']);
 
-        return $item !== null && self::isBlocked($item) ? self::BLOCKED : self::ALLOWED;
+        return $item !== null && ListingOffReasons::hasBlock($reasons ?? ListingOffReasons::of($item)) ? self::BLOCKED : self::ALLOWED;
     }
 
     /**

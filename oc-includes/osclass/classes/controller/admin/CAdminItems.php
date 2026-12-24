@@ -31,8 +31,8 @@ use mindstellar\exception\RefusedException;
 use mindstellar\install\SampleData;
 use mindstellar\listing\ListingCounters;
 use mindstellar\listing\ListingEnableVetoException;
-use mindstellar\listing\ListingHoldJobs;
 use mindstellar\listing\ListingInput;
+use mindstellar\listing\ListingOffReasons;
 use mindstellar\listing\ListingQuery;
 use mindstellar\listing\ListingService;
 use mindstellar\listing\ListingStatus;
@@ -41,7 +41,6 @@ use mindstellar\listing\PhotoService;
 use mindstellar\listing\SavedListing;
 use mindstellar\moderation\ListingApproval;
 use mindstellar\moderation\ListingModeration;
-use mindstellar\moderation\ListingReviewQuery;
 
 class CAdminItems extends AdminSecBaseModel
 {
@@ -282,10 +281,13 @@ class CAdminItems extends AdminSecBaseModel
         $done = array(
             'activate'   => _m('The listing has been activated'),
             'deactivate' => _m('The listing has been deactivated'),
-            // Read after the change: an unpaid listing does not go live with it.
-            'enable'     => static fn (): string => ListingStatus::isHeld(ListingStore::find($id, array('b_enabled', 'b_active', 'dt_first_pub_date')) ?? array())
-                ? _m('The listing is no longer blocked. It waits for payment again.')
-                : _m('The listing has been enabled'),
+            // Read after the change: an unpaid listing, or one whose owner or category is off, does not go live with it.
+            'enable'     => static fn (): string => match (ListingOffReasons::of(ListingStore::find($id, array('*')) ?? array('pk_i_id' => $id))[0] ?? '') {
+                ListingOffReasons::UNPAID   => _m('The listing is no longer blocked. It waits for payment again.'),
+                ListingOffReasons::ACCOUNT  => _m('The listing is no longer blocked. It stays off: the owner\'s account is blocked.'),
+                ListingOffReasons::CATEGORY => _m('The listing is no longer blocked. It stays off: its category is switched off.'),
+                default                     => _m('The listing has been enabled'),
+            },
             'disable'    => _m('The listing has been disabled'),
         );
         $this->moderate($action, $id, $done[$action], _m("The listing can't be activated because it's blocked"));
@@ -692,10 +694,11 @@ class CAdminItems extends AdminSecBaseModel
      * it has always been; this is only where they are built.
      *
      * @param array<string,mixed> $item
+     * @param string[]            $reasons ListingOffReasons::of() for the listing
      *
      * @return array<int,string>
      */
-    private function itemStateActions(array $item)
+    private function itemStateActions(array $item, array $reasons)
     {
         $actions    = array();
         $csrf_token = osc_csrf_token_url();
@@ -704,7 +707,7 @@ class CAdminItems extends AdminSecBaseModel
             $actions[] = '<a class="btn btn-outline-secondary" href="' . osc_admin_base_url(true)
                 . '?page=items&amp;action=publish_free&amp;id=' . $item['pk_i_id'] . '&amp;' . $csrf_token
                 . '">' . __('Publish without payment') . '</a>';
-        } elseif (ListingHoldJobs::blocked((int) $item['pk_i_id'], $item)) {
+        } elseif (in_array(ListingOffReasons::UNPAID, $reasons, true)) {
             $actions = array();
         } elseif ($item['b_active']) {
             $actions[] = '<a class="btn btn-outline-danger" href="' . osc_admin_base_url(true)
@@ -715,7 +718,7 @@ class CAdminItems extends AdminSecBaseModel
                 . '?page=items&amp;action=status&amp;id=' . $item['pk_i_id'] . '&amp;' . $csrf_token
                 . '&amp;value=ACTIVE">' . __('Activate') . '</a>';
         }
-        if ($held || $item['b_enabled']) {
+        if ($held || $item['b_enabled'] || ListingOffReasons::onlyParents($reasons)) {
             $actions[] = '<a class="btn btn-outline-danger" href="' . osc_admin_base_url(true)
                 . '?page=items&amp;action=status&amp;id=' . $item['pk_i_id'] . '&amp;' . $csrf_token
                 . '&amp;value=DISABLE">' . __('Block') . '</a>';
@@ -760,17 +763,18 @@ class CAdminItems extends AdminSecBaseModel
      */
     private function exportItemState(array $item)
     {
-        $this->_exportVariableToView('actions', $this->itemStateActions($item));
-        $pills = $this->itemStatePills($item);
+        $reasons = ListingOffReasons::of($item);
+        $this->_exportVariableToView('actions', $this->itemStateActions($item, $reasons));
+        $pills = $this->itemStatePills($item, $reasons);
         $waiting = $pills[0][0] === 'blocked'
             && AdminThemes::getInstance()->supports('listing-tabs')
-            && ListingReviewQuery::waitingAmong([(int) $item['pk_i_id']]) !== [];
+            && in_array(ListingOffReasons::APPROVAL, $reasons, true) && !ListingOffReasons::hasBlock($reasons);
         if ($waiting) {
             $pills[0] = ['waiting', __('Waiting for approval')];
         }
         $this->_exportVariableToView('itemStatus', $pills);
         $this->_exportVariableToView('itemProduct', ListingInput::productForm((int) ($item['pk_i_id'] ?? 0), (string) ($item['fk_c_currency_code'] ?? '') ?: null));
-        $this->_exportVariableToView('itemActions', $this->itemStateMoves($item, $waiting));
+        $this->_exportVariableToView('itemActions', $this->itemStateMoves($item, $waiting, $reasons));
 
         $expired = ListingStatus::isExpired($item);
         $this->_exportVariableToView('itemFacts', array(
@@ -803,17 +807,18 @@ class CAdminItems extends AdminSecBaseModel
      * else is true of it.
      *
      * @param array<string,mixed> $item
+     * @param string[]            $reasons ListingOffReasons::of() for the listing
      *
      * @return array<int,array<int,string>>
      */
-    private function itemStatePills(array $item)
+    private function itemStatePills(array $item, array $reasons)
     {
         if (ListingStatus::isHeld($item)) {
             $pills = array(array('unpaid', __('Waiting for payment')));
         } elseif (!empty($item['b_spam'])) {
             $pills = array(array('spam', __('Spam')));
         } elseif (empty($item['b_enabled'])) {
-            $pills = array(array('blocked', __('Blocked')));
+            $pills = array(array('blocked', ListingOffReasons::label(ListingOffReasons::shown($reasons))));
         } elseif (empty($item['b_active'])) {
             $pills = array(array('inactive', __('Inactive')));
         } else {
@@ -835,10 +840,11 @@ class CAdminItems extends AdminSecBaseModel
      * that hide a listing, which ask first.
      *
      * @param array<string,mixed> $item
+     * @param string[]            $reasons ListingOffReasons::of() for the listing
      *
      * @return array{routine: array<int,array<string,mixed>>, danger: array<int,array<string,mixed>>}
      */
-    private function itemStateMoves(array $item, bool $waiting)
+    private function itemStateMoves(array $item, bool $waiting, array $reasons)
     {
         // Plain ampersands: an action spec's url is escaped where it is drawn.
         $url = static function ($action, $value) use ($item) {
@@ -878,14 +884,14 @@ class CAdminItems extends AdminSecBaseModel
                 ? array('label' => __('Remove premium'), 'url' => $url('status_premium', '0'))
                 : array('label' => __('Mark as premium'), 'url' => $url('status_premium', '1')),
         );
-        if (ListingHoldJobs::blocked((int) $item['pk_i_id'], $item)) {
+        if (in_array(ListingOffReasons::UNPAID, $reasons, true)) {
             array_shift($routine);
         }
 
         // Only the two that take a listing off the site ask: activating and premium are one
         // click to undo, and a confirm nobody needs is a confirm nobody reads.
         $danger = array(
-            !empty($item['b_enabled'])
+            !empty($item['b_enabled']) || ListingOffReasons::onlyParents($reasons)
                 ? $block
                 : array('label' => $waiting ? __('Approve') : osc_mode_text(__('Unblock listing'), __('Unblock product')), 'url' => $url('status', 'ENABLE')),
             empty($item['b_spam'])

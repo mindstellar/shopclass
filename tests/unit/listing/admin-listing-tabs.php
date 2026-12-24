@@ -15,6 +15,7 @@ declare(strict_types=1);
  * Usage: php tests/unit/listing/admin-listing-tabs.php
  */
 
+use mindstellar\listing\ListingOffReasons;
 use mindstellar\moderation\ListingApproval;
 use mindstellar\moderation\ListingReviewQuery;
 
@@ -62,6 +63,12 @@ $db->query("UPDATE {$p}t_item SET b_spam = 1 WHERE pk_i_id = $spam");
 ListingApproval::await($unpaid);
 ListingApproval::await($spam);
 
+$closed       = seed_category($db, 'Closed', null, $locale, 0);
+$withCategory = seed_item($db, $closed, $seller, 'Coat in a closed category', enabled: 0);
+$withOwner    = seed_item($db, $category, seed_user($db, 'bob', 'bob@example.test', 1, 0), 'Coat of a blocked owner', enabled: 0);
+$reported     = seed_item($db, $category, $seller, 'Reported coat', enabled: 0);
+ListingOffReasons::block($reported, ListingOffReasons::REPORTS);
+
 osc_add_filter('items_processing_row', static function (array $row, array $item) use ($other): array {
     if ((int) $item['pk_i_id'] === $other && $row['status'] === __('Waiting for approval')) {
         $row['status'] = '<em>Review requested</em>';
@@ -98,6 +105,15 @@ check('the pending row has a waiting class', str_contains($html->evaluate('strin
 check('the approval row carries the waiting badge', $html->evaluate('count(' . $rowFor($pending) . "//span[@data-tone='waiting'])") === 1.0);
 check('a changed title keeps its plugin markup', $html->evaluate('count(' . $rowFor($other) . "//em[text()='Custom title'])") === 1.0);
 check('the status cell accepts the plugin value', $html->evaluate('count(' . $rowFor($other) . "//span[@data-tone='waiting']/em)") === 1.0);
+$says = static fn (int $id, string $text): bool => str_contains($html->evaluate('string(' . $rowFor($id) . ')'), $text)
+    && str_contains($html->evaluate('string(' . $rowFor($id) . '/@class)'), 'status-blocked');
+$offer = static fn (int $id): array => array_map(
+    static fn (DOMNode $a): string => trim($a->textContent),
+    iterator_to_array($html->query($rowFor($id) . "//a[contains(@href,'value=ENABLE') or contains(@href,'value=DISABLE')]"))
+);
+pin('off with its category: the row says so and offers Block, not Unblock', [true, ['Block']], [$says($withCategory, 'Off: its category is switched off'), $offer($withCategory)]);
+pin('off with its owner: the same', [true, ['Block']], [$says($withOwner, 'Off: the owner\'s account is blocked'), $offer($withOwner)]);
+pin('hidden after reports: the row says so and offers Unblock', [true, ['Unblock']], [$says($reported, 'Hidden after reports'), $offer($reported)]);
 pin('the list does not repeat the site mode on each row', 0, (int) $html->evaluate("count(//table//span[@data-tone='product'])"));
 
 // The template defines customHead(), so only render it once in a process.

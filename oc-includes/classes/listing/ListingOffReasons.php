@@ -122,6 +122,29 @@ final class ListingOffReasons
     }
 
     /**
+     * Whether the listing is off with its owner or its category and nothing else keeps it off, so
+     * it comes back with them.
+     *
+     * @param string[] $reasons as of() gives them
+     */
+    public static function onlyParents(array $reasons): bool
+    {
+        return array_intersect($reasons, self::PARENTS) !== []
+            && array_intersect($reasons, [...self::BLOCKS, self::UNPAID, self::APPROVAL]) === [];
+    }
+
+    /**
+     * The one reason an admin screen shows for a listing that is off: its block, else its owner
+     * or its category. With neither it reads as an admin block.
+     *
+     * @param string[] $reasons as of() gives them
+     */
+    public static function shown(array $reasons): string
+    {
+        return array_values(array_intersect($reasons, [...self::BLOCKS, ...self::PARENTS]))[0] ?? self::ADMIN;
+    }
+
+    /**
      * Record a block. A block from reports or the keyword filter leaves an earlier block as it is.
      *
      * @param string $by one of BLOCKS

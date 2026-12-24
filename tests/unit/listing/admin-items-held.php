@@ -202,4 +202,17 @@ pin('a live listing keeps Deactivate, Mark as premium, Block listing, Mark as sp
 pin('and its first pill is active', 'active', __get('itemStatus')[0][0] ?? null);
 pin('a live listing shows its publish date', osc_format_date('2020-01-01 00:00:00'), __get('itemFacts')['published'] ?? null);
 
+harness_section('off with its category');
+$closed = seed_category($admin, 'Closed', null, 'en_US', 0);
+$inside = seed_item($admin, $closed, $tom, 'In a closed category', 10, 1, 0);
+drive('item_edit', array('id' => $inside));
+pin('the first pill is blocked and names the category', array('blocked', 'Off: its category is switched off'), __get('itemStatus')[0] ?? null);
+pin('the editor offers Block, not Unblock', array(osc_mode_text('Block listing', 'Block product'), 'Mark as spam'), array_column(__get('itemActions')['danger'], 'label'));
+drive('status', array('id' => $inside, 'value' => 'DISABLE'));
+drive('item_edit', array('id' => $inside));
+pin('blocked there, the pill reads Blocked and the editor offers Unblock', array('Blocked', osc_mode_text('Unblock listing', 'Unblock product')), array(__get('itemStatus')[0][1] ?? null, __get('itemActions')['danger'][0]['label'] ?? null));
+$page = drive('status', array('id' => $inside, 'value' => 'ENABLE'));
+pin('Unblock says why it stays off', array('ok:The listing is no longer blocked. It stays off: its category is switched off.'), $page['flashes']);
+pin('and it is off', '0/1/0', $state($inside));
+
 exit(harness_result());
