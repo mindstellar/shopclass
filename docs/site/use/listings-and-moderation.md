@@ -80,7 +80,9 @@ A listing with an owner has a **Sign in as user** link in its row, for admins wh
 
 A blocked listing is off until you unblock it. Its seller cannot edit it, change its photos or spend credits on it, only delete it. The same holds for a listing hidden after reports or by the keyword filter.
 
-The status of a listing that is off says why: **Blocked**, **Hidden after reports**, **Hidden by the keyword filter**, **Off: the owner's account is blocked** or **Off: its category is switched off**. A listing that is off only with its owner or its category has no Unblock: it comes back when they do, and its seller can still edit it. You can block it, and then it stays off. Unblock on a blocked listing whose owner or category is off removes the block; the listing stays off, and the message says why. A listing that waits for payment cannot be paid for while its category is off.
+The status of a listing that is off says why: **Blocked**, **Hidden after reports**, **Hidden by the keyword filter**, **Off: the owner's account is not active** (blocked, deactivated or not confirmed) or **Off: its category is switched off**. A listing the keyword filter hid is also marked as spam, so its status reads **Spam** until you unmark it. A listing that is off only with its owner or its category has no Unblock: it comes back when they do. Its seller can still edit it when the category is off; a blocked owner cannot sign in. You can block it, and then it stays off. Unblock on a blocked listing whose owner or category is off removes the block; the listing stays off, and the message says why.
+
+A listing that waits for payment cannot be paid for while its category or its owner is off. It is not deleted meanwhile, no reminder goes out, and the full time to pay starts again when they are back.
 
 Sellers can bump, feature, highlight or mark a listing urgent only while it is live.
 

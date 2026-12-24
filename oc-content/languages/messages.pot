@@ -133,6 +133,14 @@ msgstr[0] ""
 msgstr[1] ""
 
 #: oc-includes/osclass/classes/controller/admin/CAdminItems.php
+msgid "%d listing is no longer blocked. It stays off: its status says why."
+msgid_plural ""
+"%d listings are no longer blocked. They stay off: the status of each says "
+"why."
+msgstr[0] ""
+msgstr[1] ""
+
+#: oc-includes/osclass/classes/controller/admin/CAdminItems.php
 msgid "%d listing is no longer marked as spam"
 msgid_plural "%d listings are no longer marked as spam"
 msgstr[0] ""
@@ -939,6 +947,18 @@ msgstr ""
 
 #: oc-includes/osclass/classes/controller/admin/CAdminItems.php
 msgid "Changes saved and listing approved"
+msgstr ""
+
+#: oc-includes/osclass/classes/controller/admin/CAdminItems.php
+msgid ""
+"Changes saved and listing approved. It stays off: its category is switched "
+"off."
+msgstr ""
+
+#: oc-includes/osclass/classes/controller/admin/CAdminItems.php
+msgid ""
+"Changes saved and listing approved. It stays off: the owner's account is not "
+"active."
 msgstr ""
 
 #: oc-includes/osclass/classes/controller/admin/CAdminItems.php
@@ -4379,8 +4399,8 @@ msgstr ""
 
 #: oc-includes/osclass/classes/controller/admin/CAdminItems.php
 msgid ""
-"The listing is no longer blocked. It stays off: the owner's account is "
-"blocked."
+"The listing is no longer blocked. It stays off: the owner's account is not "
+"active."
 msgstr ""
 
 #: oc-includes/osclass/classes/controller/admin/CAdminItems.php
@@ -5005,6 +5025,18 @@ msgstr ""
 msgid ""
 "This listing already has that upgrade, permanently -- there is nothing to "
 "extend"
+msgstr ""
+
+#: oc-includes/osclass/gui/billing/publish-content.php
+msgid ""
+"This listing cannot be paid for now: its category is switched off. It is "
+"kept, and you can pay when the category is on again."
+msgstr ""
+
+#: oc-includes/osclass/gui/billing/publish-content.php
+msgid ""
+"This listing cannot be paid for now: your account is not active. It is kept, "
+"and you can pay when your account is active again."
 msgstr ""
 
 #: oc-includes/classes/billing/ListingCheckout.php
