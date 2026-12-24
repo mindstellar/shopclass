@@ -38,6 +38,7 @@ Shopclass 7.3 is in development.
 - A listing marked as spam takes no payment and no credits.
 - A seller's list shows "Awaiting review" for a listing that waits for approval, not "Blocked".
 - Sellers can no longer edit a blocked listing, change its photos or spend credits on it. They can still delete it.
+- The listings table, the listing editor and the seller's list say why a listing is off: blocked, hidden after reports or by the keyword filter, or off with its owner's account or its category. Only a blocked one shows Unblock, and its seller cannot edit it.
 - Sellers can bump, feature, highlight or mark a listing urgent only while it is live. Plugin upgrades ask for the same with `'needs_live' => true`.
 - Moderators no longer see System status or the Users total on the dashboard, because they cannot open those pages.
 - Updates: a site updates to 7.3 from 7.1.0 or newer. An older site is offered the newest 7.1 first.
@@ -70,6 +71,8 @@ Shopclass 7.3 is in development.
 - A listing blocked while its category is off stays blocked when the category comes back.
 - With edits held for approval, a photo added while the category is off no longer goes live unapproved when the category comes back.
 - A Block no longer gets lost when another admin approves the listing at the same moment.
+- A blocked listing, and one that waits for approval, stays off when its owner or its category comes back. One that is off only with them comes back with them, and does not go live before.
+- A listing cannot be paid for with credits while its category is off, and the listing totals stay right when categories and owners are switched off and on.
 - On MariaDB 11.6 and later, a payment for a listing no longer fails to publish it when a background job or a page view touches the listing at the same moment.
 - A bad or used admin password-reset link now shows its error on the login page.
 - Storefront no longer duplicates Open Graph tags, Twitter cards or breadcrumb data.
@@ -85,6 +88,7 @@ Shopclass 7.3 is in development.
 - `Item::deleteByPrimaryKey()` fires `after_delete_item` itself; a plugin that calls it should not fire the hook again. `hook_email_new_email` gets the user row as a third argument.
 - Themes print photos with `osc_resource_image()` and `osc_resource_image_data()`, and suggest sizes with `osc_add_theme_support('image-sizes', ...)`. See [Listing photos](https://mindstellar.com/docs/developers/listing-photos/).
 - REST API: each photo has a `sizes` list.
+- `mindstellar\listing\ListingOffReasons` names why a listing is off, and the REST owner and admin views of a listing have `off_reasons`. `ListingService::enable()` answers false while the owner or the category is off, and `disable()` takes the reason as its third argument.
 - `osc_head()` prints the hreflang links. A theme that prints its own turns this off with `osc_add_theme_support('head', ['hreflang' => false])`.
 - `osc_head()` prints the `social` and `jsonld` parts; a theme passes its logo with the `image` key. Plugins add listing types on the `seo_listing_types` hook, and a plugin that owns a listing (a course, a job) can claim it with `claims`.
 - The sitemap is built and cached once, in the default language: `sitemap_*` filters run in it, and custom URLs get no alternates.

@@ -93,7 +93,11 @@ if ($payReady) {
         <?php } elseif (in_array($payStep, array('validation', 'moderation', 'closed'), true)) { ?>
             <p class="oe-meta"><?php echo osc_esc_html(match ($payStep) {
                 'validation' => _m('Check your inbox to validate your listing'),
-                'moderation' => _m('Your listing will be published after an admin approves it.'),
+                'moderation' => match ($payState['off_with'] ?? null) {
+                    null                                             => _m('Your listing will be published after an admin approves it.'),
+                    \mindstellar\listing\ListingOffReasons::CATEGORY => _m('Your listing is paid for. It will show when its category is switched on again.'),
+                    default                                          => _m('Your listing is paid for. It will show when your account is active again.'),
+                },
                 default      => !empty($payState['blocked']) ? _m('This listing is blocked. You cannot pay for it.') : _m('This listing is not waiting for payment.'),
             }); ?></p>
             <div class="oe-bill-actions">

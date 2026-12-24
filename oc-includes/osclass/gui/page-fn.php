@@ -158,6 +158,8 @@ if (!function_exists('osc_gui_listing_list')) {
 
         $rowOwned   = $owned;
         $rowContext = $context;
+        // Read once for the list; a row included on its own reads its own.
+        $rowReasons = $owned ? \mindstellar\listing\ListingOffReasons::among((array) View::getInstance()->_get('items')) : array();
         echo '<ul class="oe-list">';
         while (osc_has_items()) {
             require ABS_PATH . 'oc-includes/osclass/gui/account/parts/item-row.php';

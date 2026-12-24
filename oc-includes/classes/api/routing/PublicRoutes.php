@@ -193,7 +193,7 @@ final class PublicRoutes
                 scope: 'listings:write',
                 body: 'ListingPublishInput',
                 response: 'ListingPublished',
-                errors: [403, 404, 429]
+                errors: [403, 404, 409, 429]
             ),
             'POST photos' => RouteSpec::write(
                 handler: [PhotosController::class, 'stage'],

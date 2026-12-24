@@ -87,6 +87,11 @@ approving a blocked one; send `blocked: false` in the same call. A listing that 
 (`status: "unpaid"`) refuses `approved: true` and `blocked: false` with `409`: publish it instead. The e-mails the screens send
 go out after the change is saved.
 
+`blocked` is true for every listing that is off. `off_reasons` says why, most important first: `admin`,
+`reports`, `keyword`, `unpaid`, `approval`, `account` (the owner is off), `category` (the category is off),
+`spam`, `validation`, `ended`. `blocked: false` removes a block; the listing stays off while its owner or its
+category is off.
+
 ```bash
 curl -X PATCH $API/admin/listings/412 -H "Authorization: Bearer $KEY" \
   -H "Content-Type: application/json" -d '{"approved": true}'

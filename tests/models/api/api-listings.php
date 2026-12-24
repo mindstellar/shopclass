@@ -474,6 +474,11 @@ pin('a signed-in user sees the contact e-mail and phone', array('contact@example
     array('email' => 1, 'phone' => 1)
 )));
 $admin->query("UPDATE {$p}t_item SET b_show_email = 0 WHERE pk_i_id = {$live[0]}");
+$why = static fn (int $id, string $key): mixed => $get('listings/' . $id, array(), $key)->body()['data']['off_reasons'] ?? null;
+pin('the owner and an admin read why a listing is not live', array(array('admin'), array('admin'), array('unpaid'), array('spam'), array('validation'), array('ended')), array(
+    $why($disabled, $sellerKey), $why($disabled, $adminKey), $why($held, $sellerKey), $why($spam, $sellerKey), $why($pending, $sellerKey), $why($expired, $sellerKey),
+));
+pin('a live one has none, and the public is not told', array(array(), null, null), array($why($live[0], $sellerKey), $why($live[0], $publicKey), $why($expired, $publicKey)));
 check('only admins see the IP', !isset($get('listings/' . $live[0], array(), $sellerKey)->body()['data']['ip']) && $get('listings/' . $live[0], array(), $adminKey)->body()['data']['ip'] === '127.0.0.1');
 pin('an admin key without admin:listings sees no hidden listing', 404, $get('listings/' . $pending, array(), $narrowKey)->status());
 check('nor the IP of a live one', !isset($get('listings/' . $live[0], array(), $narrowKey)->body()['data']['ip']));

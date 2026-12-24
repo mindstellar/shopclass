@@ -38,7 +38,7 @@ final class ListingSerializer
     ];
 
     /** Sent to the owner and admins. */
-    public const OWNER_MEMBERS = ['show_email'];
+    public const OWNER_MEMBERS = ['show_email', 'off_reasons'];
 
     /** Sent to admins only. */
     public const ADMIN_MEMBERS = ['approved', 'blocked', 'spam', 'ip', 'stats'];
@@ -118,6 +118,7 @@ final class ListingSerializer
             'updated_at'   => static fn () => Format::time($item['dt_mod_date'] ?? null),
             'expires_at'   => static fn () => Format::time($item['dt_expiration'] ?? null),
             'show_email'   => $view !== ViewContext::PUBLIC ? static fn () => Format::bool($item['b_show_email'] ?? 0) : null,
+            'off_reasons'  => $view !== ViewContext::PUBLIC ? static fn () => $relations->offReasons($id) : null,
             'approved'     => $view === ViewContext::ADMIN ? static fn () => Format::bool($item['b_active'] ?? 0) : null,
             'blocked'      => $view === ViewContext::ADMIN ? static fn () => !Format::bool($item['b_enabled'] ?? 0) : null,
             'spam'         => $view === ViewContext::ADMIN ? static fn () => Format::bool($item['b_spam'] ?? 0) : null,
@@ -143,7 +144,7 @@ final class ListingSerializer
      * The members a page needs looked up: sellers, photos, custom field values, variants.
      * Variant photos come from the listing's photos, so `product` loads those too.
      *
-     * @return array{seller:bool,photos:bool,fields:bool,product:bool,rating:bool}
+     * @return array{seller:bool,photos:bool,fields:bool,product:bool,rating:bool,off_reasons:bool}
      */
     public static function lookups(ViewContext $context): array
     {
@@ -153,6 +154,8 @@ final class ListingSerializer
             'fields' => $context->includes('custom_fields') && $context->wants('custom_fields'),
             'product' => $context->wants('product'),
             'rating' => $context->includes('rating') && $context->wants('rating'),
+            // A live listing costs no query.
+            'off_reasons' => $context->wants('off_reasons'),
         ];
     }
 

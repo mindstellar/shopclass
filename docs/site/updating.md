@@ -230,6 +230,10 @@ or inactive. On upgrade, those listings remain hidden until the owner is enabled
 active. Unblocking restores them as in 7.1, except for known approval, payment and
 category holds. Check older listings before unblocking if you also hid them manually.
 
+From 7.3 a listing that is off with nothing on record reads as blocked. The update marks as blocked
+the listings that were kept off while their category was off, and the listings that were off
+before their owner was blocked.
+
 If a page already uses `email_role_approved` or `email_role_refused` as its internal name,
 the upgrade leaves it alone and logs the page ID. The affected role email uses the
 bundled English text. Renaming the page later frees the name but does not create an

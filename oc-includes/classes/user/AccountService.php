@@ -25,7 +25,7 @@ use mindstellar\exception\ConflictException;
 use mindstellar\exception\ForbiddenException;
 use mindstellar\exception\InvalidException;
 use mindstellar\exception\NotFoundException;
-use mindstellar\listing\ListingEnableVetoException;
+use mindstellar\listing\ListingOffReasons;
 use mindstellar\listing\ListingService;
 use mindstellar\listing\ListingStore;
 use mindstellar\location\LocationService;
@@ -818,7 +818,7 @@ final class AccountService
         }
 
         $done = (bool) Db::transaction(function () use ($userId, $hash, $user): bool {
-            UserStore::lock($userId);
+            UserStore::lockOwned($userId);
             UserStore::lockGuestListings((string) $user['s_email']);
             // A fresh plaintext secret replaces the used code; the account-delete link reads it.
             $updated = $this->users->update(
@@ -829,6 +829,10 @@ final class AccountService
                 return false;
             }
             $this->roles()->accountStateChanged($userId);
+            // An account the admin deactivated had its listings switched off with it.
+            if ((int) $user['b_enabled'] === 1) {
+                $this->syncListings($userId, true);
+            }
             $this->claimGuestListings($userId);
 
             return true;
@@ -855,6 +859,10 @@ final class AccountService
             $claimed = UserStore::claimGuestListings($userId, (string) $user['s_email'], $user['s_name']);
             if ($claimed > 0) {
                 $this->users->increaseNumItems($userId, $claimed);
+            }
+            // Claimed by an account that is blocked or not confirmed: they go off with it.
+            if ($claimed > 0 && !UserStore::isLive($user)) {
+                $this->syncListings($userId, false);
             }
             UserStore::claimGuestAlerts($userId, (string) $user['s_email']);
             \mindstellar\billing\GuestOrders::claim($userId, (string) $user['s_email']);
@@ -976,10 +984,15 @@ final class AccountService
 
         return (bool) DeferredMail::transaction(function () use ($userId, $user, $actor, $column, $value, $logAction, $other, $hook): bool {
             UserStore::lockOwned($userId);
+            $follows = (int) $user[$other] === 1;
+            if ($follows && $value === 0) {
+                // While the owner is still on: their listings that are off already stay off when the owner is back.
+                ListingOffReasons::keepOff('i.fk_i_user_id = ?', [$userId]);
+            }
             $this->users->update([$column => $value], ['pk_i_id' => $userId]);
             $this->roles()->accountStateChanged($userId);
             \Log::getInstance()->insertLog('user', $logAction, $userId, $user['s_email'], $actor->logRole(), $actor->logId());
-            if ((int) $user[$other] === 1) {
+            if ($follows) {
                 $this->syncListings($userId, $value === 1);
             }
             $hook($user);
@@ -989,23 +1002,19 @@ final class AccountService
     }
 
     /**
-     * Run a listing action on each of the user's listings. The caller has taken UserStore::lockOwned().
+     * Switch the user's listings off with the account, or back on unless another reason keeps one off.
+     * The caller has taken UserStore::lockOwned().
      */
     private function syncListings(int $userId, bool $restore): void
     {
         $listings = $this->listings ??= new ListingService();
         if ($restore) {
-            foreach (ListingStore::releaseAccountBlock($userId) as $id) {
-                try {
-                    $listings->enable($id);
-                } catch (ListingEnableVetoException) {
-                    ListingStore::keepAccountBlock($id, $userId);
-                }
-            }
-        } else {
-            foreach (ListingStore::markAccountBlock($userId) as $id) {
-                $listings->disable($id, accountBlock: true);
-            }
+            $listings->enableOfUser($userId);
+
+            return;
+        }
+        foreach (ListingStore::enabledByUser($userId) as $id) {
+            $listings->disable($id, null, ListingOffReasons::ACCOUNT);
         }
     }
 

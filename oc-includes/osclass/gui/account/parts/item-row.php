@@ -13,8 +13,8 @@ if (!defined('ABS_PATH')) {
  */
 
 use mindstellar\auth\Actor;
+use mindstellar\listing\ListingOffReasons;
 use mindstellar\listing\ListingPolicy;
-use mindstellar\moderation\ListingApproval;
 
 /**
  * One listing in an account list. Included from inside a `while (osc_has_items())`
@@ -38,11 +38,12 @@ $rowPrice   = (string) osc_apply_filter('listing_row_price', osc_item_formatted_
 $rowBadges = array();
 if ($rowOwned) {
     // The first true state is the one the seller has to act on.
-    $rowWaits = osc_item_is_enabled() ? null : ListingApproval::why((int) osc_item_id());
-    if ($rowWaits === ListingApproval::VALIDATE) {
-        $rowBadges['status'] = array('label' => _m('Awaiting validation'), 'class' => 'pending');
-    } elseif ($rowWaits !== null) {
+    $rowWhy = $rowReasons[(int) osc_item_id()] ?? ListingOffReasons::of($rowItem);
+    $rowFree = !osc_item_is_enabled() && !ListingOffReasons::hasBlock($rowWhy);
+    if ($rowFree && in_array(ListingOffReasons::APPROVAL, $rowWhy, true)) {
         $rowBadges['status'] = array('label' => _m('Awaiting review'), 'class' => 'pending');
+    } elseif ($rowFree && in_array(ListingOffReasons::CATEGORY, $rowWhy, true)) {
+        $rowBadges['status'] = array('label' => _m('Not shown: its category is switched off'), 'class' => 'pending');
     } elseif (!osc_item_is_enabled()) {
         $rowBadges['status'] = array('label' => _m('Blocked'), 'class' => 'cancelled');
     } elseif (osc_item_is_spam()) {
@@ -81,7 +82,7 @@ $rowMeta = (array) osc_apply_filter('listing_row_meta', $rowMeta, $rowItem, $row
 
 $rowActions = array();
 if ($rowOwned) {
-    if (ListingPolicy::mayEdit((int) osc_item_id(), Actor::visitor(), $rowItem) !== ListingPolicy::BLOCKED) {
+    if (ListingPolicy::mayEdit((int) osc_item_id(), Actor::visitor(), $rowItem, $rowWhy) !== ListingPolicy::BLOCKED) {
         $rowActions['edit'] = array('label' => _m('Edit'), 'url' => osc_item_edit_url());
     }
     $rowActions['delete'] = array(

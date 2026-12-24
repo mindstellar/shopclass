@@ -22,7 +22,9 @@ use mindstellar\exception\NotFoundException;
 use mindstellar\exception\RefusedException;
 use mindstellar\job\CategoryJobs;
 use mindstellar\listing\ListingCountStore;
+use mindstellar\listing\ListingOffReasons;
 use mindstellar\listing\ListingService;
+use mindstellar\listing\ListingStats;
 use mindstellar\listing\ListingStore;
 use mindstellar\routing\ReservedSlugs;
 use mindstellar\utility\DeferredMail;
@@ -488,35 +490,38 @@ final class CategoryService
         $parent   = isset($args['parent']) && (int) $args['parent'] > 0 ? (int) $args['parent'] : null;
         $position = (int) ($args['position'] ?? 0);
         $error    = $action === 'delete' ? __('An error occurred while deleting') : __('An error occurred while updating');
-        foreach ($top as $id) {
-            try {
-                switch ($action) {
-                    case 'enable':
-                    case 'disable':
-                        $row = ['pk_i_id' => $id, 'fk_i_parent_id' => $tree->ancestors($id)[0] ?? null];
-                        if ($this->enableIn($tree, $id, $action === 'enable', $row) === null) {
-                            $out['failed'][$id] = __('Parent category is disabled, you can not enable that category');
-                            continue 2;
-                        }
-                        break;
-                    case 'move':
-                        $tree = $this->moveIn($tree, $id, $parent, $position);
-                        $position++;
-                        break;
-                    case 'delete':
-                        if ($this->delete($id, $queue) === 'queued') {
-                            $out['queued'][] = $id;
-                            continue 2;
-                        }
-                        break;
+        // One recount of the listing totals for all of them.
+        ListingStats::together(function () use ($top, $action, $queue, $parent, $position, $error, &$tree, &$out): void {
+            foreach ($top as $id) {
+                try {
+                    switch ($action) {
+                        case 'enable':
+                        case 'disable':
+                            $row = ['pk_i_id' => $id, 'fk_i_parent_id' => $tree->ancestors($id)[0] ?? null];
+                            if ($this->enableIn($tree, $id, $action === 'enable', $row) === null) {
+                                $out['failed'][$id] = __('Parent category is disabled, you can not enable that category');
+                                continue 2;
+                            }
+                            break;
+                        case 'move':
+                            $tree = $this->moveIn($tree, $id, $parent, $position);
+                            $position++;
+                            break;
+                        case 'delete':
+                            if ($this->delete($id, $queue) === 'queued') {
+                                $out['queued'][] = $id;
+                                continue 2;
+                            }
+                            break;
+                    }
+                    $out['done'][] = $id;
+                } catch (InvalidException | NotFoundException | ConflictException $e) {
+                    $out['failed'][$id] = $e->getMessage();
+                } catch (\RuntimeException $e) {
+                    $out['failed'][$id] = $error;
                 }
-                $out['done'][] = $id;
-            } catch (InvalidException | NotFoundException | ConflictException $e) {
-                $out['failed'][$id] = $e->getMessage();
-            } catch (\RuntimeException $e) {
-                $out['failed'][$id] = $error;
             }
-        }
+        });
 
         return $out;
     }
@@ -617,7 +622,10 @@ final class CategoryService
      */
     private static function listingsOff(array $ids): void
     {
-        ListingStore::rememberOffInCategories($ids);
+        $ids = array_values(array_map('intval', $ids));
+        if ($ids !== array()) {
+            ListingOffReasons::keepOff('i.fk_i_category_id IN (' . implode(',', array_fill(0, count($ids), '?')) . ')', $ids);
+        }
         Item::getInstance()->enableByCategory(0, $ids);
     }
 

@@ -265,6 +265,7 @@ With an empty body the site takes the listing's credits from the user's balance.
 | `403 insufficient_scope` | The credential lacks `orders:write`. |
 | `403 listing_blocked` | An admin blocked the listing before it was paid for. Nothing is spent. |
 | `422` | The site does not allow this listing to be published. Nothing is spent. |
+| `409` | The listing's category is switched off, so it would not show. Nothing is spent and no order starts. |
 | `404` | Not your listing, or it does not exist. |
 
 `payment.publish_url` is the site's pay page. It needs the seller signed in on the site, so an app should use the order path instead.

@@ -19,6 +19,7 @@ use mindstellar\comment\CommentQuery;
 use mindstellar\currency\CurrencyService;
 use mindstellar\database\Db;
 use mindstellar\fields\FieldQuery;
+use mindstellar\listing\ListingOffReasons;
 use mindstellar\listing\ListingQuery;
 use mindstellar\listing\VariantStore;
 use mindstellar\user\UserQuery;
@@ -161,7 +162,7 @@ final class ListingReader
 
     /**
      * @param array<int,array<string,mixed>> $items   extended listing rows
-     * @param array<string,bool>             $lookups which of seller, photos, fields, product, rating to load
+     * @param array<string,bool>             $lookups which of seller, photos, fields, product, rating, off_reasons to load
      * @param bool                           $single  one listing: its rating also comes with the count of each star
      */
     private function load(array $items, array $lookups, bool $single = false): ListingRelations
@@ -207,7 +208,8 @@ final class ListingReader
             $currencies,
             ($lookups['product'] ?? false) ? VariantStore::ofItems($ids) : [],
             $ratings,
-            $stars
+            $stars,
+            ($lookups['off_reasons'] ?? false) ? ListingOffReasons::among($items) : []
         );
     }
 

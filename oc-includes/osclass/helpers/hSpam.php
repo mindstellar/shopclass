@@ -87,7 +87,7 @@ function osc_keyword_spam_enforce($item)
     $itemId      = (int)$item['pk_i_id'];
     $listings = new \mindstellar\listing\ListingService();
     $listings->spam($itemId, true);
-    $listings->disable($itemId);
+    $listings->disable($itemId, null, \mindstellar\listing\ListingOffReasons::KEYWORD);
 
     ItemModerationLog::getInstance()->add($itemId, 'keyword', $hit['keyword'], $hit['field'], 'spam');
     \mindstellar\admin\review\ReviewQueue::getInstance()->changed('listing.flagged');
@@ -191,7 +191,7 @@ function osc_item_report_record($id, $as)
 
     // disable(), not spam(): an automated, reversible hide pending review — not a
     // judgement that the listing IS spam.
-    (new \mindstellar\listing\ListingService())->disable($id);
+    (new \mindstellar\listing\ListingService())->disable($id, $item, \mindstellar\listing\ListingOffReasons::REPORTS);
 
     ItemModerationLog::getInstance()->add($id, 'report_threshold', 'reports:' . $reporters, '', 'disable');
 }

@@ -80,6 +80,8 @@ None.
 
 - `PATCH /listings/{id}`, `POST /listings/{id}/photos` and `DELETE /listings/{id}/photos/{photo}` answer `403 listing_blocked` for a listing an admin blocked. Before, its owner could edit it.
 - `POST /listings/{id}/publish` answers `403 listing_blocked` for a listing an admin blocked before it was paid for. `PATCH /admin/listings/{id}` with `{"blocked": true}` now works on an unpaid listing.
+- A listing's owner and admin views have `off_reasons`: why it is not live, most important first. `blocked: false` removes a block; the listing stays off while its owner or its category is off.
+- `POST /listings/{id}/publish` answers `409` while the listing's category is off. Nothing is spent and no order starts.
 
 ### v1: photo sizes
 

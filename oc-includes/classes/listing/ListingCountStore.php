@@ -90,6 +90,36 @@ final class ListingCountStore
     }
 
     /**
+     * Recount and save the places that have a listing in these categories.
+     *
+     * @param int[] $categoryIds
+     *
+     * @throws \mindstellar\database\DbException
+     */
+    public function recountInCategories(array $categoryIds): void
+    {
+        if ($this->place === null || $categoryIds === array()) {
+            return;
+        }
+        $p    = DB_TABLE_PREFIX;
+        $rows = Db::select(
+            'SELECT DISTINCT l.' . $this->place . ' AS k FROM ' . $p . 't_item i JOIN ' . $p . 't_item_location l ON l.fk_i_item_id = i.pk_i_id'
+            . ' WHERE i.fk_i_category_id IN (' . implode(', ', array_fill(0, count($categoryIds), '?')) . ') AND l.' . $this->place . ' IS NOT NULL',
+            array_values($categoryIds)
+        );
+        // Read and written in one statement, so a listing counted meanwhile is not lost.
+        $count = '(SELECT COUNT(*) FROM ' . $p . 't_item_location l JOIN ' . $p . 't_item i ON i.pk_i_id = l.fk_i_item_id'
+            . ' JOIN ' . $p . 't_category c ON c.pk_i_id = i.fk_i_category_id'
+            . ' WHERE ' . implode(' AND ', ListingStatus::liveConditions('i.')) . ' AND c.b_enabled = 1 AND l.' . $this->place . ' = t.' . $this->key . ')';
+        foreach (array_chunk(array_column($rows, 'k'), 1000) as $ids) {
+            Db::execute(
+                'UPDATE ' . $this->table . ' t SET t.i_num_items = ' . $count . ' WHERE t.' . $this->key . ' IN (' . implode(', ', array_fill(0, count($ids), '?')) . ')',
+                array_map('strval', $ids)
+            );
+        }
+    }
+
+    /**
      * The places whose count compares with 0 by $zero, as rows of $columns, ordered by $order.
      * $zero and $order fall back to '>' and $defaultOrder when they are not a plain operator and
      * '<column> ASC|DESC'; $where adds column = value filters, which are bound.

@@ -14,9 +14,8 @@
 
 use mindstellar\admin\ListPaging;
 use mindstellar\currency\CurrencyCode;
-use mindstellar\listing\ListingHoldJobs;
+use mindstellar\listing\ListingOffReasons;
 use mindstellar\listing\ListingQuery;
-use mindstellar\moderation\ListingReviewQuery;
 use mindstellar\search\SearchRunner;
 use mindstellar\utility\Sanitize;
 
@@ -75,8 +74,11 @@ class ItemsDataTable extends DataTable
     /** @var array{0:string,1:array<int,mixed>}|null the filtered matches before the status tab narrows them; null for every listing */
     private ?array $tabMatches = null;
 
-    /** @var array<int, true> */
-    private array $waiting = array();
+    /** @var array<int,string[]> why each row of the page is not live, by listing id */
+    private array $reasons = array();
+
+    /** Whether the theme shows a listing that waits for approval as waiting, not blocked. */
+    private bool $showsWaiting = false;
 
     /**
      * The filters a request applies, each with the link that drops it. The status tab is not
@@ -417,10 +419,8 @@ class ItemsDataTable extends DataTable
             $theme = AdminThemes::getInstance();
             $fullTitles = $theme->supports('full-titles');
             $records = $fullTitles && $theme->supports('record-rows');
-            if ($theme->supports('listing-tabs')) {
-                $disabled = array_filter($items, static fn (array $item): bool => !$item['b_enabled']);
-                $this->waiting = ListingReviewQuery::waitingAmong(array_column($disabled, 'pk_i_id'));
-            }
+            $this->showsWaiting = $theme->supports('listing-tabs');
+            $this->reasons      = ListingOffReasons::among($items);
             $csrf_token_url = osc_csrf_token_url();
             $canOpenUsers   = !osc_is_moderator() || in_array('users', \mindstellar\admin\ModeratorAccess::pages(), true);
             foreach ($items as $aRow) {
@@ -449,14 +449,16 @@ class ItemsDataTable extends DataTable
                     $label
                 );
                 $state = $this->get_row_status();
+                $why   = $this->reasons[(int) $aRow['pk_i_id']] ?? array();
                 if ($state['class'] === 'status-unpaid') {
                     $options_more[] = $rowLink('publish_free&amp;id=' . $aRow['pk_i_id'] . '&amp;' . $csrf_token_url, __('Publish without payment'));
                     $options_more[] = $status('DISABLE', __('Block'));
                 } else {
-                    if (!ListingHoldJobs::blocked((int) $aRow['pk_i_id'], $aRow)) {
+                    // Not for a listing blocked while it waited for payment.
+                    if (!in_array(ListingOffReasons::UNPAID, $why, true)) {
                         $options_more[] = $aRow['b_active'] ? $status('INACTIVE', __('Deactivate')) : $status('ACTIVE', __('Activate'));
                     }
-                    $options_more[] = $aRow['b_enabled']
+                    $options_more[] = $aRow['b_enabled'] || ListingOffReasons::onlyParents($why)
                         ? $status('DISABLE', __('Block'))
                         : $status('ENABLE', $state['class'] === 'status-waiting' ? __('Approve') : __('Unblock'));
                 }
@@ -648,7 +650,8 @@ class ItemsDataTable extends DataTable
         }
 
         if (!osc_item_is_enabled()) {
-            if (isset($this->waiting[osc_item_id()])) {
+            $why = $this->reasons[(int) osc_item_id()] ?? array();
+            if ($this->showsWaiting && in_array(ListingOffReasons::APPROVAL, $why, true) && !ListingOffReasons::hasBlock($why)) {
                 return array(
                     'class' => 'status-waiting',
                     'text'  => __('Waiting for approval')
@@ -657,7 +660,7 @@ class ItemsDataTable extends DataTable
 
             return array(
                 'class' => 'status-blocked',
-                'text'  => __('Blocked')
+                'text'  => ListingOffReasons::label(ListingOffReasons::shown($why))
             );
         }
 

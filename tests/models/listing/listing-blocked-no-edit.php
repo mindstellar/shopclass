@@ -34,9 +34,9 @@ use mindstellar\billing\Wallet;
 use mindstellar\category\CategoryService;
 use mindstellar\exception\ForbiddenException;
 use mindstellar\listing\ListingInput;
+use mindstellar\listing\ListingOffReasons;
 use mindstellar\listing\ListingPolicy;
 use mindstellar\listing\ListingService;
-use mindstellar\listing\ListingStore;
 use mindstellar\listing\PhotoService;
 use mindstellar\model\KeyValue;
 use mindstellar\moderation\ListingApproval;
@@ -146,15 +146,19 @@ $may    = static fn (int $id): string => ListingPolicy::mayEdit($id, $seller);
 $states = [
     'waiting for the admin'         => static fn (int $id) => ListingApproval::await($id),
     'an edit waiting for the admin' => static fn (int $id) => ListingApproval::await($id, ListingApproval::EDIT),
-    'waiting for its e-mail link'   => static fn (int $id) => ListingApproval::await($id, ListingApproval::VALIDATE),
     'unpaid'                        => static fn (int $id) => $admin->query("UPDATE {$p}t_item SET b_active = 0, dt_first_pub_date = NULL WHERE pk_i_id = $id"),
-    'spam'                          => static fn (int $id) => $admin->query("UPDATE {$p}t_item SET b_spam = 1 WHERE pk_i_id = $id"),
 ];
 foreach ($states as $what => $make) {
     $id = seed_item($admin, $cat, $owner, 'Lamp', 10.0, 1, 0);
     $make($id);
     pin($what, ListingPolicy::ALLOWED, $may($id));
 }
+$unconfirmed = seed_item($admin, $cat, $owner, 'Lamp', 10.0, 0);
+ListingApproval::await($unconfirmed, ListingApproval::VALIDATE);
+pin('waiting for its e-mail link', ListingPolicy::ALLOWED, $may($unconfirmed));
+$spam = seed_item($admin, $cat, $owner, 'Lamp');
+$moderate('spam', $spam);
+pin('spam', ListingPolicy::ALLOWED, $may($spam));
 $expired = seed_item($admin, $cat, $owner, 'Lamp');
 $admin->query("UPDATE {$p}t_item SET dt_expiration = '2020-01-01 00:00:00' WHERE pk_i_id = $expired");
 pin('expired', ListingPolicy::ALLOWED, $may($expired));
@@ -177,7 +181,7 @@ pin('and so is the blocked flag', ['disable'], ListingModeration::make()->applyF
 $moderate('disable', $undone);
 pin('the seller cannot edit them', [ListingPolicy::BLOCKED, ListingPolicy::BLOCKED], [$may($byRow), $may($byFlag)]);
 $moderate('enable', $undone);
-pin('Unblock removes the mark', null, (new KeyValue())->get(ListingStore::KEPT_OFF, (string) $undone));
+pin('Unblock removes the mark', null, (new KeyValue())->get(ListingOffReasons::GROUP, (string) $undone));
 $switch(true);
 pin('the category comes back: only the blocked ones stay off', ['1', '0', '0', '1'], [$enabled($free), $enabled($byRow), $enabled($byFlag), $enabled($undone)]);
 pin('and they are still blocked', [ListingPolicy::BLOCKED, ListingPolicy::BLOCKED], [$may($byRow), $may($byFlag)]);
@@ -278,11 +282,37 @@ $shown = static function (string $html): array {
 };
 $waiting = seed_item($admin, $cat, $owner, 'Lamp', 10.0, 1, 0);
 ListingApproval::await($waiting, ListingApproval::EDIT);
-$unsure = seed_item($admin, $cat, $owner, 'Lamp', 10.0, 0, 0);
+$unsure = seed_item($admin, $cat, $owner, 'Lamp', 10.0, 0);
 ListingApproval::await($unsure, ListingApproval::VALIDATE);
 pin('blocked: no Edit, but Delete', ['Blocked', false, true], $shown($row($byRow)));
 pin('waiting for the admin', ['Awaiting review', true, true], $shown($row($waiting)));
 pin('waiting for its e-mail link', ['Awaiting validation', true, true], $shown($row($unsure)));
+$shut   = seed_category($admin, 'Shades', seed_category($admin, 'Attic'));
+$inShut = seed_item($admin, $shut, $owner, 'Lamp');
+CategoryService::make()->setEnabled($shut, false, (array) $admin->query("SELECT * FROM {$p}t_category WHERE pk_i_id = $shut")->fetch_assoc());
+pin('off with its category: it says so and keeps Edit', ['Not shown: its category is switched off', true, true], $shown($row($inShut)));
+$notice = static function (int $id): array {
+    Session::getInstance()->_dropMessage('pubMessages');
+    (new ReflectionMethod(CWebItem::class, 'flashStatusNotice'))->invoke((new ReflectionClass(CWebItem::class))->newInstanceWithoutConstructor(), (array) Item::getInstance()->findByPrimaryKey($id));
+    $queued = Session::getInstance()->_getMessage('pubMessages');
+    Session::getInstance()->_dropMessage('pubMessages');
+
+    return is_array($queued) ? array_column($queued, 'msg') : [];
+};
+pin('its page says the same, a blocked one\'s that it is blocked', [['Not shown: its category is switched off'], ['The listing has been blocked or is awaiting moderation from the admin']], [$notice($inShut), $notice($byRow)]);
+$blockedRows = [];
+for ($i = 0; $i < 8; $i++) {
+    $blockedRows[] = seed_item($admin, $cat, $owner, 'Lamp');
+    $moderate('disable', end($blockedRows));
+}
+$blockedRows = array_map(static fn (int $id) => Item::getInstance()->findByPrimaryKey($id), $blockedRows);
+$list = static function (int $n) use ($blockedRows): void {
+    View::getInstance()->_exportVariableToView('items', array_slice($blockedRows, 0, $n));
+    html_of(static fn () => osc_gui_listing_list('dashboard', true));
+};
+// Once first, so what the request caches is not counted.
+$list(8);
+harness_assert_no_n_plus_1('the list reads why its rows are off once, not per row', $list);
 
 $result = harness_result();
 ob_end_flush();

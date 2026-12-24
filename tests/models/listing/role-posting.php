@@ -38,11 +38,12 @@ use mindstellar\form\FormSettings;
 use mindstellar\listing\event\ListingEnabling;
 use mindstellar\listing\form\ListingForm;
 use mindstellar\listing\ListingInput;
+use mindstellar\listing\ListingOffReasons;
 use mindstellar\listing\ListingPolicy;
 use mindstellar\listing\ListingService;
-use mindstellar\listing\ListingStore;
 use mindstellar\listing\PhotoService;
 use mindstellar\listing\VariantStore;
+use mindstellar\model\KeyValue;
 use mindstellar\moderation\ListingApproval;
 use mindstellar\moderation\ListingModeration;
 use mindstellar\moderation\ListingReviewQuery;
@@ -265,17 +266,11 @@ CoreServices::dispatcher()->listen(ListingEnabling::class, $holdRestore);
 $accounts->enable($other, $boss);
 CoreServices::dispatcher()->remove(ListingEnabling::class, $holdRestore);
 pin('only vetoed listings stay off', ['0', '0', '1'], [$row($retry)['b_enabled'], $row($heldAfterVeto)['b_enabled'], $row($visible)['b_enabled']]);
-pin('only vetoed markers remain', [true, true, false], [
-    ListingStore::blockedByAccount($retry),
-    ListingStore::blockedByAccount($heldAfterVeto),
-    ListingStore::blockedByAccount($visible),
-]);
 $moderation->apply('disable', $heldAfterVeto, 1, '');
-check('a later admin hold cancels the retry', !ListingStore::blockedByAccount($heldAfterVeto));
 $accounts->disable($other, $boss);
 $accounts->enable($other, $boss);
-pin('the next unblock retries only the pending restore', ['1', '0'], [$row($retry)['b_enabled'], $row($heldAfterVeto)['b_enabled']]);
-check('a successful retry clears the marker', !ListingStore::blockedByAccount($retry));
+pin('the next unblock retries the refused one, not one an admin blocked since', ['1', '0'], [$row($retry)['b_enabled'], $row($heldAfterVeto)['b_enabled']]);
+check('the retried one keeps no mark', (new KeyValue())->get(ListingOffReasons::GROUP, (string) $retry) === null);
 
 harness_section('who is refused');
 $before = $count();

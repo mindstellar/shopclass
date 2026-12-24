@@ -19,10 +19,12 @@ use mindstellar\billing\event\OrderPaid;
 use mindstellar\billing\event\OrderReturnUrlResolving;
 use mindstellar\billing\gateway\CashOnDeliveryGateway;
 use mindstellar\database\Db;
+use mindstellar\exception\ConflictException;
 use mindstellar\exception\ForbiddenException;
 use mindstellar\exception\InvalidException;
 use mindstellar\listing\ListingEnableVetoException;
 use mindstellar\listing\ListingHoldJobs;
+use mindstellar\listing\ListingOffReasons;
 use mindstellar\listing\ListingQuery;
 use mindstellar\listing\ListingService;
 use mindstellar\listing\ListingStatus;
@@ -52,7 +54,7 @@ final class ListingCheckout
     public const POST_REFUSE  = 'refuse';
 
     /** The columns landing() reads. */
-    private const STATUS_COLUMNS = array('fk_i_user_id', 'b_enabled', 'b_active', 'b_spam', 'b_premium', 'dt_expiration', 'dt_first_pub_date');
+    private const STATUS_COLUMNS = array('pk_i_id', 'fk_i_user_id', 'fk_i_category_id', 'b_enabled', 'b_active', 'b_spam', 'b_premium', 'dt_expiration', 'dt_first_pub_date');
 
     /**
      * The price of putting the listing live, worked out fresh on every call.
@@ -77,12 +79,24 @@ final class ListingCheckout
      * @return array{published: bool, reason: ?string, landing: string, quote: array{held: bool, live: bool, slots: int, credits: int, balance: int, shortfall: int}}
      *
      * @throws ForbiddenException when the actor is not the listing's owner, or an admin blocked it before it was paid
+     * @throws ConflictException when its category or its owner is off, so it would not show
      */
     public static function publish(int $itemId, Actor $actor): array
     {
+        return self::publishHeld($itemId, $actor, false);
+    }
+
+    /**
+     * publish(). A payment that already came in ($paid) also publishes a listing whose category or
+     * owner is off: it shows when they come back.
+     *
+     * @return array{published: bool, reason: ?string, landing: string, quote: array{held: bool, live: bool, slots: int, credits: int, balance: int, shortfall: int}}
+     */
+    private static function publishHeld(int $itemId, Actor $actor, bool $paid): array
+    {
         $userId = (int) $actor->userId();
 
-        return Db::transaction(static function () use ($itemId, $actor, $userId): array {
+        return Db::transaction(static function () use ($itemId, $actor, $userId, $paid): array {
             // The seller, the wallet, the listing, then its jobs, all before the first plain read: the price
             // depends on the seller's other listings, and the spend writes the wallet.
             EntitlementStore::lockSeller($userId);
@@ -109,6 +123,9 @@ final class ListingCheckout
             }
             if (!EntitlementStore::canPublish($userId, array('item' => $row), true)) {
                 return $kept('refused');
+            }
+            if (!$paid) {
+                self::checkWouldShow($row);
             }
             // Billing::spend fires hooks that a database rollback cannot undo.
             $charge = static function () use ($quote, $userId, $itemId): void {
@@ -209,6 +226,9 @@ final class ListingCheckout
         self::checkNotBlocked($itemId);
         if ($quote['held'] && !empty($row['b_spam'])) {
             throw new InvalidException('/package', 'unavailable', _m('This site does not allow this listing to be published. Contact the site owner.'));
+        }
+        if ($quote['held']) {
+            self::checkWouldShow($row);
         }
         if ($quote['shortfall'] <= 0) {
             throw new InvalidException('/package', 'nothing_to_pay', _m('You have enough credits to publish this listing.'));
@@ -336,7 +356,7 @@ final class ListingCheckout
 
                 return $fresh === null || !$fresh->isPaid() || $fresh->meta(OrderStore::REFUND_REQUESTED) !== null
                     ? null
-                    : self::publish($itemId, Actor::user($fresh->getUserId()));
+                    : self::publishHeld($itemId, Actor::user($fresh->getUserId()), true);
             });
 
             return $result === null || $result['published'] || $result['reason'] === 'not_held' ? null : (string) $result['reason'];
@@ -373,6 +393,33 @@ final class ListingCheckout
         if (ListingStore::blockedUnpaid($itemId)) {
             throw new ForbiddenException(_m('This listing is blocked. You cannot pay for it.'), ForbiddenException::LISTING_BLOCKED);
         }
+    }
+
+    /**
+     * @param array<string,string|null> $row a held listing, with its id, owner and category
+     *
+     * @throws ConflictException when its category or its owner is off: paying now would lose run time
+     */
+    private static function checkWouldShow(array $row): void
+    {
+        $why = self::offWith($row);
+        if ($why !== null) {
+            throw new ConflictException($why === ListingOffReasons::CATEGORY
+                ? _m('This listing cannot be published now: its category is switched off. You have not been charged.')
+                : _m('This listing cannot be published now: your account is not active. You have not been charged.'));
+        }
+    }
+
+    /**
+     * @param array<string,string|null> $row a listing that is off, with its id, owner and category
+     *
+     * @return string|null ListingOffReasons::CATEGORY or ACCOUNT when that is off, the category first
+     */
+    private static function offWith(array $row): ?string
+    {
+        $parents = array_intersect(ListingOffReasons::of($row), ListingOffReasons::PARENTS);
+
+        return in_array(ListingOffReasons::CATEGORY, $parents, true) ? ListingOffReasons::CATEGORY : (array_values($parents)[0] ?? null);
     }
 
     /**
@@ -421,7 +468,7 @@ final class ListingCheckout
      * listing still held) or `pay`. `blocked` is true, with `closed`, when an admin blocked it before it was
      * paid. `deadline` is when a held listing is deleted unless paid.
      *
-     * @return array{step: string, blocked: bool, quote: array{held: bool, live: bool, slots: int, credits: int, balance: int, shortfall: int}, order: ?Order, failed: ?array, deadline: ?string}
+     * @return array{step: string, blocked: bool, off_with: ?string, quote: array{held: bool, live: bool, slots: int, credits: int, balance: int, shortfall: int}, order: ?Order, failed: ?array, deadline: ?string}
      *
      * @throws ForbiddenException when the listing is not the user's
      */
@@ -454,7 +501,10 @@ final class ListingCheckout
 
         $deadline = $quote['held'] && !empty($row['dt_expiration']) ? (string) $row['dt_expiration'] : null;
 
-        return array('step' => $step, 'blocked' => $blocked, 'quote' => $quote, 'order' => $order, 'failed' => $failed, 'deadline' => $deadline);
+        // Paid for and off with its category or its owner: it waits for them, not for an admin.
+        $offWith = $step === 'moderation' && ListingOffReasons::onlyParents(ListingOffReasons::of($row)) ? self::offWith($row) : null;
+
+        return array('step' => $step, 'blocked' => $blocked, 'off_with' => $offWith, 'quote' => $quote, 'order' => $order, 'failed' => $failed, 'deadline' => $deadline);
     }
 
     /**

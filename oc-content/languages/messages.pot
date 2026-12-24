@@ -2478,6 +2478,11 @@ msgstr ""
 msgid "Not on the list. It will be shown as you typed it."
 msgstr ""
 
+#: oc-includes/osclass/classes/controller/CWebItem.php
+#: oc-includes/osclass/gui/account/parts/item-row.php
+msgid "Not shown: its category is switched off"
+msgstr ""
+
 #: oc-includes/osclass/gui/billing/guest-order-content.php
 msgid "Note"
 msgstr ""
@@ -4368,6 +4373,17 @@ msgid "The listing is marked as spam. Unmark it in order to make it public"
 msgstr ""
 
 #: oc-includes/osclass/classes/controller/admin/CAdminItems.php
+msgid ""
+"The listing is no longer blocked. It stays off: its category is switched off."
+msgstr ""
+
+#: oc-includes/osclass/classes/controller/admin/CAdminItems.php
+msgid ""
+"The listing is no longer blocked. It stays off: the owner's account is "
+"blocked."
+msgstr ""
+
+#: oc-includes/osclass/classes/controller/admin/CAdminItems.php
 msgid "The listing is no longer blocked. It waits for payment again."
 msgstr ""
 
@@ -4989,6 +5005,18 @@ msgstr ""
 msgid ""
 "This listing already has that upgrade, permanently -- there is nothing to "
 "extend"
+msgstr ""
+
+#: oc-includes/classes/billing/ListingCheckout.php
+msgid ""
+"This listing cannot be published now: its category is switched off. You have "
+"not been charged."
+msgstr ""
+
+#: oc-includes/classes/billing/ListingCheckout.php
+msgid ""
+"This listing cannot be published now: your account is not active. You have "
+"not been charged."
 msgstr ""
 
 #: oc-includes/osclass/gui/billing/publish-content.php
@@ -6002,6 +6030,17 @@ msgstr ""
 #: oc-includes/osclass/classes/controller/CWebBilling.php
 #: oc-includes/osclass/classes/controller/CWebItem.php
 msgid "Your listing has been published"
+msgstr ""
+
+#: oc-includes/osclass/gui/billing/publish-content.php
+msgid ""
+"Your listing is paid for. It will show when its category is switched on "
+"again."
+msgstr ""
+
+#: oc-includes/osclass/gui/billing/publish-content.php
+msgid ""
+"Your listing is paid for. It will show when your account is active again."
 msgstr ""
 
 #: oc-includes/osclass/gui/billing/publish-content.php

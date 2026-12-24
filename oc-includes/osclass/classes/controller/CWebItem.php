@@ -27,6 +27,7 @@ use mindstellar\listing\ListingCounters;
 use mindstellar\listing\ListingInput;
 use mindstellar\listing\ListingMailService;
 use mindstellar\listing\ListingNotices;
+use mindstellar\listing\ListingOffReasons;
 use mindstellar\listing\ListingPolicy;
 use mindstellar\listing\ListingQuery;
 use mindstellar\listing\ListingService;
@@ -934,15 +935,20 @@ class CWebItem extends BaseModel
                 _m("The listing hasn't been validated. Please validate it in order to make it public")
             );
         } elseif ($item['b_enabled'] == 0 || ($item['b_spam'] ?? 0) == 1) {
+            $reasons = ListingOffReasons::of($item);
+            // Off only with its owner or its category: nobody has to enable it.
+            $follows = ListingOffReasons::onlyParents($reasons);
             if (osc_is_admin_user_logged_in()) {
-                osc_add_flash_warning_message(
-                    $item['b_enabled'] == 0
-                        ? _m("The listing hasn't been enabled. Please enable it in order to make it public")
-                        : _m('The listing is marked as spam. Unmark it in order to make it public')
-                );
+                osc_add_flash_warning_message(match (true) {
+                    $follows                => ListingOffReasons::label(ListingOffReasons::shown($reasons)),
+                    $item['b_enabled'] == 0 => _m("The listing hasn't been enabled. Please enable it in order to make it public"),
+                    default                 => _m('The listing is marked as spam. Unmark it in order to make it public'),
+                });
             } elseif (!Session::getInstance()->_hasTopic('pubMessages', 'listing:' . $item['pk_i_id'])) {
                 osc_add_flash_warning_message(
-                    _m('The listing has been blocked or is awaiting moderation from the admin')
+                    $follows && in_array(ListingOffReasons::CATEGORY, $reasons, true)
+                        ? _m('Not shown: its category is switched off')
+                        : _m('The listing has been blocked or is awaiting moderation from the admin')
                 );
             }
         }

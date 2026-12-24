@@ -1143,6 +1143,8 @@ class Item extends DAO
                     'UPDATE ' . DB_TABLE_PREFIX . 't_item SET b_enabled = ? WHERE fk_i_category_id IN (' . implode(',', $aIds) . ')',
                     array((int) $enable)
                 );
+                // The update moved no total, one listing at a time does.
+                ListingStats::recountCategories($aIds);
             }
             $result = true;
         } catch (\mindstellar\database\DbException $e) {
@@ -1301,8 +1303,7 @@ class Item extends DAO
                 }
                 Db::table(DB_TABLE_PREFIX . 't_resource')->where('s_owner_type', ItemResource::OWNER)->where('i_owner_id', $id)->delete();
                 \mindstellar\listing\ListingHoldJobs::cancel((int) $id);
-                \mindstellar\listing\ListingStore::forgetAccountBlock((int) $id);
-                \mindstellar\listing\ListingStore::forgetUnpaidBlock((int) $id);
+                \mindstellar\listing\ListingOffReasons::forget((int) $id);
                 \mindstellar\listing\ListingRole::forget((int) $id);
 
                 // Not parent::deleteByPrimaryKey(): the inherited DAO reports a failed
