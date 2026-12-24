@@ -44,6 +44,10 @@ $add = array('icon' => 'bi-plus-circle-fill', 'url' => 'http://localhost/add', '
 
 // The header title is recorded once per request, so the screen with no heading goes first.
 harness_section('no heading');
+AdminThemes::getInstance()->declare(array('features' => array('empty-headings')));
+$untitled = render(static fn () => osc_admin_empty(array('title' => 'No pages')));
+check('the empty heading is an h3 without an h1 title row', str_contains($untitled, '<h3 class="osc-empty-title">No pages</h3>'), $untitled);
+AdminThemes::getInstance()->declare(array());
 $old = render(static fn () => osc_admin_page_header('Pages', array('actions' => array($add), 'help' => true)));
 check('the section is the h1', (bool)preg_match('~<h1>Pages\s*<a~', $old), $old);
 check('...with the icon actions inside it, help last', preg_match('~Create page.*bi-question-circle.*</a>\s*</h1>~s', $old) === 1, $old);
@@ -127,5 +131,32 @@ View::getInstance()->_exportVariableToView('settings_page', osc_settings_page('h
 View::getInstance()->_exportVariableToView('settings_values', array());
 $screen = render(static fn () => require ABS_PATH . 'oc-includes/osclass/gui/admin/settings-page.php');
 check('a registered settings screen declares its title as the header title row', (bool)preg_match('~<div class="page-head">\s*<h1 class="render-title osc-page-title">Shipping rules</h1>~', $screen), $screen);
+
+harness_section('theme options');
+AdminThemes::getInstance()->declare(array(
+    'classes' => array('title' => 'page-title', 'button' => 'theme-button', 'empty' => 'blank', 'link' => 'text-link'),
+    'features' => array('empty-headings'),
+));
+foreach (Plugins::callbacks('admin_page_header') as $callback) {
+    osc_remove_hook('admin_page_header', $callback);
+}
+osc_admin_page(array(
+    'heading' => 'Media',
+    'icons_first' => true,
+    'help' => 'Choose media',
+    'actions' => array(array('icon' => 'bi-upload', 'title' => 'Upload <media>', 'show_title' => true)),
+    'buttons' => array(array('label' => 'More')),
+));
+$header = render(static fn () => osc_run_hook('admin_page_header'));
+check('the theme can put help and icon links before the buttons', preg_match('~bi-question-circle.*bi-upload.*<span>Upload &lt;media&gt;</span>.*More~s', $header) === 1, $header);
+check('the help link gets the theme button style', str_contains($header, 'bi-question-circle theme-button" data-tone="icon"'), $header);
+check('the text action is primary', str_contains($header, 'aria-label="Upload &lt;media&gt;" data-tone="primary"'), $header);
+check('the page title gets the extra class', str_contains($header, 'osc-page-title page-title'), $header);
+$empty = render(static fn () => osc_admin_empty(array(
+    'title' => 'No <media>',
+    'action' => array('label' => 'Upload', 'url' => '/upload', 'class' => 'pick', 'attrs' => array('data-pick' => 'image')),
+)));
+check('the empty heading follows the page h1 and escapes the title', str_contains($empty, 'class="osc-empty blank"') && str_contains($empty, '<h2 class="osc-empty-title">No &lt;media&gt;</h2>'), $empty);
+check('the text action keeps its handler and target', str_contains($empty, '<a class="text-link pick" href="/upload" data-pick="image">Upload</a>'), $empty);
 
 exit(harness_result());

@@ -81,9 +81,8 @@ A widget is a block of content placed into a section of the page. Theme
 templates declare which sections exist: a sidebar, a footer column, a strip
 above the listing grid.
 
-**Appearance → Manage widgets** shows every section with what is in it. **Add widget**
-picks a type, then **Add to which section?** places it. The list names each section by its label; a section the theme no longer declares reads **Unused: slug**. Drag to reorder within a
-section; the order is the order visitors see.
+**Appearance → Manage widgets** shows every section with what is in it. Under **Available widgets**, choose **Add to a section** beside a widget and select its destination.
+A section the theme no longer declares reads **Unused: slug**. Drag widgets into the order visitors should see.
 
 ### Built-in widget types
 

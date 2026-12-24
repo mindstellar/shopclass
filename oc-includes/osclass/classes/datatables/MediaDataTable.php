@@ -92,9 +92,9 @@ class MediaDataTable extends DataTable
         $this->addColumn('action', __('Action'));
         $this->addColumn(
             'attached_to',
-            '<a href="' . osc_esc_html($url_base . $arg_item) . '">' . __('Attached to') . '</a>'
+            \mindstellar\admin\ui\Form::sortLink($url_base . $arg_item, __('Attached to'))
         );
-        $this->addColumn('date', '<a href="' . osc_esc_html($url_base . $arg_date) . '">' . __('Date') . '</a>');
+        $this->addColumn('date', \mindstellar\admin\ui\Form::sortLink($url_base . $arg_date, __('Date')));
 
         $dummy = &$this;
         osc_run_hook('admin_media_table', $dummy);

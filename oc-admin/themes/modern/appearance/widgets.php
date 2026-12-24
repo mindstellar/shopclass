@@ -81,6 +81,11 @@ foreach (Widget::getInstance()->distinctLocations() as $stored) {
     <?php osc_admin_empty(array('title' => __('The current theme does not declare any widget sections.'))); ?>
 <?php } else { ?>
 <div class="widgets-builder">
+    <?php if (AdminThemes::getInstance()->supports('builder-links')) { ?>
+        <nav class="osc-section-links osc-builder-links" aria-label="<?php echo osc_esc_html(__('On this page')); ?>">
+            <a href="#<?php echo osc_esc_html(\mindstellar\admin\ui\Form::anchor(__('Available widgets'))); ?>"><?php _e('Available widgets'); ?></a>
+        </nav>
+    <?php } ?>
     <div class="widgets-builder-grid">
 
         <?php osc_admin_section(__('Sections'), array(
@@ -247,7 +252,7 @@ foreach (Widget::getInstance()->distinctLocations() as $stored) {
         hideOne: '<?php echo osc_esc_js(__('Hide %s')); ?>',
         showOne: '<?php echo osc_esc_js(__('Show %s')); ?>'
     };
-    var STILL = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    var reducedMotion = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)');
 
     // data-locations is a space-separated list of sections a typed widget fits; absent means all.
     function fits(el, location) {
@@ -406,7 +411,7 @@ foreach (Widget::getInstance()->distinctLocations() as $stored) {
                     if (old.src) { sc.src = old.src; } else { sc.textContent = old.textContent; }
                     old.parentNode.replaceChild(sc, old);
                 });
-                slot.scrollIntoView({ behavior: STILL ? 'auto' : 'smooth', block: 'nearest' });
+                slot.scrollIntoView({ behavior: reducedMotion && reducedMotion.matches ? 'instant' : 'smooth', block: 'nearest' });
                 var first = slot.querySelector('input:not([type=hidden]), select, textarea');
                 if (first) { first.focus({ preventScroll: true }); }
             });

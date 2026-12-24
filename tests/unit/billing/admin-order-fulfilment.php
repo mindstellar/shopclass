@@ -169,4 +169,22 @@ foreach ([
     drive($action, ['id' => $target] + $fields);
     check("$action with one is done", OrderStore::find($target) != $before);
 }
+
+harness_section('the order stage list keeps payment separate from fulfilment');
+[$cash] = $make('cod', false);
+drive('order_processing', ['id' => $cash]);
+check('Modern keeps its order layout', !str_contains(drive('order', [], ['id' => $cash])['html'], 'osc-order-stages'));
+AdminThemes::getInstance()->declare(['features' => ['order-stages', 'record-rows', 'folded-columns']]);
+$detail = drive('order', [], ['id' => $cash])['html'];
+check('cash still owed during processing', str_contains($detail, 'Waiting for payment')
+    && test_html_xpath($detail)->evaluate("normalize-space(//li[@aria-current='step']/span[@data-tone='progress'])") === 'Processing');
+check('the payment column also flags cash still owed', str_contains(drive('index', [], ['status' => 'processing'])['html'], 'Waiting for payment'));
+check('the shipment action remains available', str_contains($detail, 'value="order_shipment"'));
+drive('order_cancel', ['id' => $cash]);
+check('a cancelled order has no shipping steps', !str_contains(drive('order', [], ['id' => $cash])['html'], 'osc-order-stages'));
+$detail = drive('order', [], ['id' => $id])['html'];
+check('a delivered order shows the final step', test_html_xpath($detail)->evaluate("normalize-space(//li[@aria-current='step']/span[@data-tone='live'])") === 'Delivered');
+check('the purchase appears before the summary', str_contains($detail, 'Mug &lt;b&gt;') && str_contains($detail, 'billing-detail-summary')
+    && strpos($detail, 'Mug &lt;b&gt;') < strpos($detail, 'billing-detail-summary'));
+
 exit(harness_result());

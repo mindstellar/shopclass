@@ -110,6 +110,14 @@ check('a guest row says Guest and escapes the name', str_contains($html, '&lt;b&
 check('an account row links the user, not "Guest" twice', str_contains($html, 'page=users&amp;action=edit&amp;id=' . $jonas));
 check('each row has its items, reason, to refund and the order link', str_contains($html, '1 × Stoneware Mug') && str_contains($html, '1 × Cotton Tee') && str_contains($html, 'Damaged or faulty') && str_contains($html, 'Changed my mind') && str_contains($html, '12.00 USD'));
 check('the statuses are named', str_contains($html, 'Waiting for you') && str_contains($html, 'Accepted'));
+AdminThemes::getInstance()->declare(['features' => ['record-rows']]);
+$list = test_html_xpath($show());
+$link = "//a[contains(@href,'action=order&id=" . $guest->getId() . "')]";
+pin('one link holds the order number and return number', 1, $list->query(
+    $link . "[span[@class='osc-record-title']='#" . $guest->getId() . "' and span[@class='osc-record-meta']='Return 1']"
+)->length);
+AdminThemes::getInstance()->declare([]);
+
 $html = $show('all');
 check('closed returns show their words under All returns', str_contains($html, 'Refused') && str_contains($html, 'Withdrawn') && str_contains($html, 'Refunded'));
 

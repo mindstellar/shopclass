@@ -85,6 +85,7 @@ $alertsUrl = osc_admin_base_url(true) . '?page=users&action=alerts';
             )); ?>
             <?php
             osc_admin_data_table($aData, array(
+                'fold' => array('into' => 'alert', 'columns' => array('email' => 1, 'date' => 2)),
                 'sort'      => $sort,
                 'direction' => $direction,
                 'empty'     => Params::getParam('sSearch') !== '' || $heldOnly

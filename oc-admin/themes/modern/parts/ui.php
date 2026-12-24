@@ -62,6 +62,7 @@ if (!function_exists('osc_admin_page')) {
      *   'docs'    => string  Path of the docs page on this screen, such as
      *                        'configure/mail-server/'. The help box ends with a link to it.
      *   'actions' => array   Header icon actions; see osc_admin_page_header().
+     *   'icons_first' => bool  Draw Help and the icon actions before the buttons.
      *
      * Callables are resolved when the header is drawn, so they may read data the screen
      * computes before including parts/header.php.
@@ -72,51 +73,7 @@ if (!function_exists('osc_admin_page')) {
      */
     function osc_admin_page(array $opts)
     {
-        osc_admin_page_declared($opts);
-        $section   = $opts['section'] ?? '';
-        $actions   = $opts['actions'] ?? array();
-        $help      = $opts['help'] ?? null;
-        $heading   = $opts['heading'] ?? null;
-        $docsUrl   = \mindstellar\utility\ProjectLinks::docs((string) ($opts['docs'] ?? ''));
-        $helpTitle = (string) ($opts['help_title'] ?? '');
-
-        if ($section !== '' || $actions !== array() || $heading !== null) {
-            osc_add_hook('admin_page_header', static function () use ($section, $actions, $help, $heading, $docsUrl, $helpTitle, $opts) {
-                osc_admin_page_header($section, array(
-                    'actions'      => $actions,
-                    'help'         => $help !== null,
-                    'help_title'   => $helpTitle,
-                    'docs_url'     => $docsUrl,
-                    'heading'      => $heading,
-                    'buttons'      => $opts['buttons'] ?? array(),
-                    'buttons_html' => $opts['buttons_html'] ?? null,
-                ));
-            });
-        }
-
-        if ($help !== null) {
-            osc_add_hook('help_box', static function () use ($help, $helpTitle, $docsUrl) {
-                if ($helpTitle !== '') {
-                    echo '<h2>' . osc_esc_html($helpTitle) . '</h2>';
-                }
-                if (!is_string($help) && is_callable($help)) {
-                    $help();
-                } else {
-                    echo '<p>' . $help . '</p>';
-                }
-                if ($docsUrl !== '') {
-                    echo '<p><a href="' . osc_esc_html($docsUrl) . '" target="_blank" rel="noopener">'
-                        . osc_esc_html(__('Read the docs')) . '</a></p>';
-                }
-            });
-        }
-
-        if (!empty($opts['title'])) {
-            $prefix = (string) $opts['title'];
-            osc_add_filter('admin_title', static function ($title) use ($prefix) {
-                return sprintf(__('%1$s &raquo; %2$s'), $prefix, $title);
-            });
-        }
+        \mindstellar\admin\ui\PageState::register($opts);
     }
 }
 
@@ -259,7 +216,20 @@ if (!function_exists('osc_admin_page_header')) {
      */
     function osc_admin_page_header($section, array $opts = array())
     {
-        $icons = static function () use ($opts) {
+        $first = !empty($opts['icons_first']);
+        $button = AdminThemes::getInstance()->classFor('button');
+        $help = static function () use ($opts, $button) {
+            if (!empty($opts['help'])) { ?>
+                <a class="osc-head-action bi bi-question-circle<?php echo $button; ?>"<?php if ($button !== '') { ?> data-tone="icon"<?php } ?> data-osc-collapse="#help-box" href="#help-box"
+                   aria-controls="help-box" aria-expanded="false" role="button"
+                   title="<?php echo osc_esc_html(__('Help')); ?>"
+                   aria-label="<?php echo osc_esc_html(__('Help')); ?>"></a>
+            <?php }
+        };
+        $icons = static function () use ($opts, $first, $help, $button) {
+            if ($first) {
+                $help();
+            }
             foreach (($opts['actions'] ?? array()) as $action) {
                 // `label` is what osc_admin_action_button() calls the visible text, so a
                 // caller who builds an action spec there and reuses it here would
@@ -270,22 +240,22 @@ if (!function_exists('osc_admin_page_header')) {
                     $attrs .= ' ' . osc_esc_html($name) . '="' . osc_esc_html($value) . '"';
                 }
                 // A plus icon marks the page's add action, which shows its title as text.
-                $isAdd     = in_array($action['icon'] ?? '', array('bi-plus', 'bi-plus-lg', 'bi-plus-circle', 'bi-plus-circle-fill'), true);
-                $headClass = trim('osc-head-action ' . ($isAdd ? 'osc-head-add ' : '') . (string) ($action['class'] ?? '')); ?>
+                $isAdd     = !empty($action['show_title']) || in_array($action['icon'] ?? '', array('bi-plus', 'bi-plus-lg', 'bi-plus-circle', 'bi-plus-circle-fill'), true);
+                $headClass = trim('osc-head-action ' . ($isAdd ? 'osc-head-add ' : '') . (string) ($action['class'] ?? '')) . $button;
+                if ($button !== '' && !isset($action['attrs']['data-tone'])) {
+                    $attrs .= $isAdd ? ' data-tone="primary"' : ' data-tone="icon"';
+                } ?>
                 <a href="<?php echo osc_esc_html($action['url'] ?? '#'); ?>" class="<?php echo osc_esc_html($headClass); ?>"
                    <?php if (!empty($action['onclick'])) { ?>onclick="<?php echo osc_esc_html($action['onclick']); ?>"<?php } ?>
                    title="<?php echo osc_esc_html($label); ?>"
-                   <?php if (!$isAdd) { ?>aria-label="<?php echo osc_esc_html($label); ?>"<?php } ?><?php echo $attrs; ?>>
+                   <?php if (!$isAdd || ($button !== '' && !isset($action['attrs']['aria-label']))) { ?>aria-label="<?php echo osc_esc_html($label); ?>"<?php } ?><?php echo $attrs; ?>>
                     <i class="bi <?php echo osc_esc_html($action['icon'] ?? 'bi-circle'); ?>" aria-hidden="true"></i>
                     <?php if ($isAdd) { ?><span><?php echo osc_esc_html($label); ?></span><?php } ?>
                 </a>
             <?php }
-            if (!empty($opts['help'])) { ?>
-                <a class="osc-head-action bi bi-question-circle" data-osc-collapse="#help-box" href="#help-box"
-                   aria-controls="help-box" aria-expanded="false" role="button"
-                   title="<?php echo osc_esc_html(__('Help')); ?>"
-                   aria-label="<?php echo osc_esc_html(__('Help')); ?>"></a>
-            <?php }
+            if (!$first) {
+                $help();
+            }
         };
 
         $heading = (string) osc_admin_page_resolve($opts['heading'] ?? '');
@@ -293,20 +263,24 @@ if (!function_exists('osc_admin_page_header')) {
             $buttons     = osc_admin_page_resolve($opts['buttons'] ?? array());
             $buttonsHtml = $opts['buttons_html'] ?? null;
             osc_admin_page_head($heading, is_array($buttons) ? $buttons : array(), array(
-                'level'        => 1,
-                'actions_html' => static function () use ($buttonsHtml, $icons) {
+                'level'               => 1,
+                'before_actions_html' => $first ? $icons : null,
+                'actions_html'        => static function () use ($buttonsHtml, $icons, $first) {
                     if (is_callable($buttonsHtml)) {
                         $buttonsHtml();
                     }
-                    $icons();
+                    if (!$first) {
+                        $icons();
+                    }
                 },
             ));
 
             return;
         }
 
-        $section = osc_admin_section_label((string) osc_admin_page_resolve($section)); ?>
-        <h1><?php echo osc_esc_html($section); ?>
+        $section = osc_admin_section_label((string) osc_admin_page_resolve($section));
+        $class   = trim(AdminThemes::getInstance()->classFor('title')); ?>
+        <h1<?php if ($class !== '') { ?> class="<?php echo $class; ?>"<?php } ?>><?php echo osc_esc_html($section); ?>
             <?php $icons(); ?>
         </h1>
         <?php
@@ -433,20 +407,26 @@ if (!function_exists('osc_admin_filter_chips')) {
      */
     function osc_admin_filter_chips(array $links, $class = '', array $opts = array())
     {
-        echo '<div class="osc-chips' . ($class !== '' ? ' ' . osc_esc_html($class) : '') . '" role="group" aria-label="'
+        $theme = AdminThemes::getInstance();
+        $tabs = $theme->supports('filter-tabs');
+        echo '<div class="osc-chips' . $theme->classFor('views') . ($class !== '' ? ' ' . osc_esc_html($class) : '') . '" role="group" aria-label="'
             . osc_esc_html((string)($opts['aria_label'] ?? __('Filter'))) . '">';
 
         foreach ($links as $link) {
             $active = !empty($link['active']);
             $attrs  = $link['attrs'] ?? array();
-            $attrs  = array(
-                'class'        => trim('osc-chip' . ($active ? ' is-active' : '') . ' ' . ($attrs['class'] ?? '')),
-                'role'         => 'button',
-                'aria-pressed' => $active ? 'true' : 'false',
-            ) + $attrs;
+            $classes = 'osc-chip' . $theme->classFor('view');
+            if ($active) {
+                $classes .= ' is-active' . $theme->classFor('current-view');
+            }
+            $state = $tabs
+                ? ($active ? ['aria-current' => 'page'] : [])
+                : ['role' => 'button', 'aria-pressed' => $active ? 'true' : 'false'];
+            $attrs = ['class' => trim($classes . ' ' . ($attrs['class'] ?? ''))] + $state + $attrs;
+            $label = osc_esc_html($link['label'] ?? '');
             echo '<a href="' . osc_esc_html($link['url'] ?? '#') . '"' . \mindstellar\admin\ui\Field::attrsString($attrs) . '>'
-                . osc_esc_html($link['label'] ?? '')
-                . (isset($link['count']) ? osc_admin_count((int)$link['count'], (string)($link['count_id'] ?? '')) : '') . '</a>';
+                . ($tabs ? '<span>' . $label . '</span>' : $label)
+                . (isset($link['count']) ? \mindstellar\admin\ui\Form::countBadge((int)$link['count'], (string)($link['count_id'] ?? ''), '', $tabs) : '') . '</a>';
         }
 
         echo '</div>';
@@ -493,6 +473,7 @@ if (!function_exists('osc_admin_empty')) {
      *
      * Keys: title, text, action (a single action spec), id, class and tag ('div' or 'li').
      * icon is accepted and ignored.
+     * Themes with empty-headings can supply parts/empty-sign.php before the heading.
      *
      * @param array<string,mixed> $opts
      *
@@ -501,13 +482,22 @@ if (!function_exists('osc_admin_empty')) {
     function osc_admin_empty(array $opts)
     {
         $tag   = ($opts['tag'] ?? 'div') === 'li' ? 'li' : 'div';
-        $class = trim('osc-empty ' . (string)($opts['class'] ?? ''));
+        $theme = AdminThemes::getInstance();
+        $heading = $theme->supports('empty-headings');
+        $title = $heading ? (\mindstellar\admin\ui\PageState::headerTitle() !== null ? 'h2' : 'h3') : 'p';
+        $class = trim('osc-empty' . $theme->classFor('empty') . ' ' . (string)($opts['class'] ?? ''));
+        $link = trim($theme->classFor('link'));
+        if ($link !== '' && !empty($opts['action'])) {
+            $opts['action']['link_class'] = $link;
+        }
         $attrs = array(
             'id'     => ($opts['id'] ?? '') ?: null,
             'class'  => $class,
         ); ?>
         <<?php echo $tag . \mindstellar\admin\ui\Field::attrsString($attrs); ?>>
-            <p class="osc-empty-title"><?php echo osc_esc_html($opts['title'] ?? ''); ?></p>
+            <?php if ($heading && ($sign = AdminThemes::partPath('parts/empty-sign.php')) !== null) {
+                require $sign;
+            } ?><<?php echo $title; ?> class="osc-empty-title"><?php echo osc_esc_html($opts['title'] ?? ''); ?></<?php echo $title; ?>>
             <?php if (!empty($opts['text'])) { ?>
                 <p class="osc-empty-text"><?php echo osc_esc_html($opts['text']); ?></p>
             <?php } ?>
@@ -608,6 +598,7 @@ if (!function_exists('osc_admin_toolbar_open')) {
     {
         $align = $opts['align'] ?? 'between';
         echo '<div class="osc-toolbar osc-toolbar-' . osc_esc_html($align)
+            . AdminThemes::getInstance()->classFor('toolbar')
             . (!empty($opts['class']) ? ' ' . osc_esc_html($opts['class']) : '') . '">';
     }
 }
@@ -639,7 +630,9 @@ if (!function_exists('osc_admin_pager')) {
         $page    = max(1, (int) ($opts['page'] ?? 1));
         $params  = $opts['params'] ?? array();
 
-        if ($total <= $perPage) {
+        if ($total === 0 || ($total <= $perPage && !AdminThemes::getInstance()->supports('single-page-counts')
+            && !AdminThemes::getInstance()->supports('footer-page-size'))) {
+            \mindstellar\admin\ui\PageState::takePageSize();
             return;
         }
 
@@ -772,7 +765,7 @@ if (!function_exists('osc_admin_bulk_confirm_dialog')) {
     function osc_admin_bulk_confirm_dialog(array $opts = array())
     { ?>
         <dialog id="<?php echo osc_esc_html($opts['id'] ?? 'bulkActionsModal'); ?>"
-                class="osc-dialog osc-dialog-danger"<?php
+                class="osc-dialog osc-dialog-danger<?php echo AdminThemes::getInstance()->classFor('dialog'); ?>"<?php
                 if (!empty($opts['empty'])) {
                     echo ' data-empty-message="' . osc_esc_html($opts['empty']) . '"';
                 } ?>>
@@ -803,6 +796,7 @@ if (!function_exists('osc_admin_list_filter')) {
      * Keys: 'page' (the screen's page parameter), 'fields', 'hidden' => name => value,
      *       'advanced' => a dialog selector, 'active' => bool, 'reset' => url,
      *       'id' => form id, 'submit' => the find button's title, 'class' => extra form class,
+     *       'tools_html' => trusted controls before the search form.
      *       'chips' => status filter links for osc_admin_filter_chips(), drawn after the bulk actions.
      *
      * A field is one of:
@@ -822,7 +816,7 @@ if (!function_exists('osc_admin_list_filter')) {
         $fields = $opts['fields'] ?? array();
         $active = !empty($opts['active']);
         $chips  = $opts['chips'] ?? array();
-        $row    = isset($opts['bulk']) || isset($opts['per_page']) || $chips !== array();
+        $row    = isset($opts['bulk']) || isset($opts['per_page']) || $chips !== array() || !empty($opts['tools_html']);
 
         if ($row) {
             osc_admin_toolbar_open(array('align' => isset($opts['bulk']) || $chips !== array() ? 'between' : 'end'));
@@ -833,6 +827,7 @@ if (!function_exists('osc_admin_list_filter')) {
                 osc_admin_filter_chips($chips);
             }
             echo '<div class="osc-toolbar-group">';
+            echo $opts['tools_html'] ?? '';
         } ?>
         <form method="get" action="<?php echo osc_esc_html(osc_admin_base_url(true)); ?>"
               class="osc-filter nocsrf<?php echo !empty($opts['class']) ? ' ' . osc_esc_html($opts['class']) : ''; ?>"<?php echo isset($opts['id'])
@@ -996,13 +991,22 @@ if (!function_exists('osc_admin_per_page')) {
      */
     function osc_admin_per_page(array $opts = array())
     {
+        if (empty($opts['footer']) && AdminThemes::getInstance()->supports('footer-page-size')) {
+            \mindstellar\admin\ui\PageState::deferPageSize(['footer' => true] + $opts);
+
+            return;
+        }
         $name    = $opts['name'] ?? 'iDisplayLength';
         $options = $opts['options'] ?? array(10, 25, 50, 100, 250, 500);
         $label   = $opts['label'] ?? __('%d per page');
-        $current = (int) ($opts['current'] ?? Params::getParam($name) ?: 0); ?>
+        $current = (int) ($opts['current'] ?? Params::getParam($name) ?: 0);
+        if (!empty($opts['footer']) && $current > 0 && !in_array($current, $options, true)) {
+            $options[] = $current;
+            sort($options);
+        } ?>
         <form method="get" action="<?php echo osc_esc_html(osc_admin_base_url(true)); ?>" class="inline nocsrf">
             <?php foreach (Params::getParamsAsArray('get') as $key => $value) {
-                if ($key === $name || is_array($value)) {
+                if ($key === $name || is_array($value) || (!empty($opts['footer']) && in_array($key, ['iPage', 'pageNum', 'partial'], true))) {
                     continue;
                 } ?>
                 <input type="hidden" name="<?php echo osc_esc_html($key); ?>"
@@ -1071,7 +1075,7 @@ if (!function_exists('osc_admin_confirm_dialog')) {
         $danger = ($opts['tone'] ?? 'danger') === 'danger';
         $form   = ($opts['form'] ?? true) !== false; ?>
         <dialog id="<?php echo osc_esc_html($opts['id'] ?? 'confirmDialog'); ?>"
-                class="osc-dialog<?php echo $danger ? ' osc-dialog-danger' : ''; ?>"<?php echo \mindstellar\admin\ui\Field::attrsString($opts['attrs'] ?? array()); ?>>
+                class="osc-dialog<?php echo $danger ? ' osc-dialog-danger' : ''; ?><?php echo AdminThemes::getInstance()->classFor('dialog'); ?>"<?php echo \mindstellar\admin\ui\Field::attrsString($opts['attrs'] ?? array()); ?>>
             <?php if ($form) { ?>
             <form method="<?php echo osc_esc_html($opts['method'] ?? 'post'); ?>"
                   action="<?php echo osc_esc_html($opts['url'] ?? osc_admin_base_url(true)); ?>">

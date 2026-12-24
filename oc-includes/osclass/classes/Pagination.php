@@ -36,6 +36,7 @@ class Pagination
     protected $nofollow;
     protected $listClass;
     protected $showLast;
+    private string $linkClass = '';
 
     /**
      * Pagination constructor.
@@ -55,6 +56,8 @@ class Pagination
         $this->text_last          = $params['text_last'] ?? '&raquo;';
         $this->text_prev          = $params['text_prev'] ?? '&lt;';
         $this->text_next          = $params['text_next'] ?? '&gt;';
+        $linkClass                = trim($params['link_class'] ?? '');
+        $this->linkClass          = $linkClass === '' ? '' : ' ' . $linkClass;
         $this->class_selected     = $params['class_selected'] ?? 'searchPaginationSelected';
         $this->class_non_selected = $params['class_non_selected'] ?? 'searchPaginationNonSelected';
         $this->delimiter          = $params['delimiter'] ?? ' ';
@@ -131,7 +134,7 @@ class Pagination
         $links = array();
         $count = count($items);
         foreach ($items as $i => $it) {
-            $class = $it['class'];
+            $class = $it['class'] . $this->linkClass;
             if ($i === 0) {
                 $class .= ' list-first';
             }

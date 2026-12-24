@@ -131,7 +131,7 @@ class PluginsDataTable extends DataTable
             $current = self::SORTABLE[$id] === $order['column_name'];
             $next    = $current && $order['type'] === 'ASC' ? 'desc' : 'asc';
 
-            return '<a href="' . osc_esc_html($base . '&sort=' . $id . '&direction=' . $next) . '">' . osc_esc_html($label) . '</a>';
+            return \mindstellar\admin\ui\Form::sortLink($base . '&sort=' . $id . '&direction=' . $next, osc_esc_html($label));
         };
 
         $this->addColumn('bulkactions', $this->bulkHeader());

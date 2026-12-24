@@ -26,6 +26,9 @@ abstract class DataTable
     protected $aRows;
     protected $rawRows;
 
+    /** @var array<int,array<string,array<string,string>>> Title links kept apart from the columns seen by row filters. */
+    protected array $recordCells = [];
+
     protected $limit;
     protected $start;
     protected $iPage;
@@ -204,7 +207,7 @@ abstract class DataTable
     /**
      * Returns the table payload consumed by the admin datatable renderer.
      *
-     * @return array{aColumns:array<string,string>,aRows:array<int,array<string,mixed>>,iDisplayLength:int|null,iTotalDisplayRecords:int|null,iTotalRecords:int|null,iPage:int|null}
+     * @return array{aColumns:array<string,string>,aRows:array<int,array<string,mixed>>,iDisplayLength:int|null,iTotalDisplayRecords:int|null,iTotalRecords:int|null,iPage:int|null,records?:array<int,array<string,array<string,string>>>}
      */
     public function getData()
     {
@@ -220,7 +223,7 @@ abstract class DataTable
             'iTotalRecords'        => $this->total
             ,
             'iPage'                => $this->iPage
-        );
+        ) + ($this->recordCells ? ['records' => $this->recordCells] : []);
     }
 
     /**

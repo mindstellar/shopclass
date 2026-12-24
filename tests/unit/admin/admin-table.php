@@ -193,4 +193,91 @@ $new = table_html(
 );
 check('the header and a row match the hand-written markup', squeeze($old) === squeeze($new), squeeze($new));
 
+harness_section('numbered columns');
+ob_start();
+osc_admin_data_table(['aColumns' => ['First'], 'aRows' => [['content']]], [
+    'cell' => static fn ($column, string $value): string => gettype($column) . $column . ':' . $value,
+]);
+check('the cell callback receives a string key', str_contains((string) ob_get_clean(), '>string0:content</td>'));
+
+harness_section('secondary columns');
+require_once __DIR__ . '/../../lib/cache-swap.php';
+$theme = (new ReflectionClass(AdminThemes::class))->newInstanceWithoutConstructor();
+test_instance(AdminThemes::class, $theme);
+$badge = [\mindstellar\admin\ui\Form::class, 'statusBadge'];
+pin('Modern keeps its status HTML', '<span class="osc-status status-failed">Failed</span>', $badge('failed', 'Failed'));
+$theme->declare(['classes' => ['status' => 'state']]);
+foreach (['processing' => 'progress', 'failed' => 'blocked', 'premium' => 'live', 'pending' => 'waiting'] as $state => $tone) {
+    check("the badge for $state uses $tone", str_contains($badge($state, ''), ' state" data-tone="' . $tone . '"'));
+}
+check('an unknown state has no tone', !str_contains($badge('other', ''), 'data-tone'));
+pin('no class without a declaration', '', $theme->classFor('table'));
+$theme->declare(['classes' => ['table' => ' compact striped ', 'future' => 'future', 'hint' => 'x" onclick="x']]);
+pin('classes include a single leading space', ' compact striped', $theme->classFor('table'));
+pin('markup cannot enter a class attribute', '', $theme->classFor('hint'));
+try {
+    $theme->classFor('misspelling');
+    check('a typo in the caller fails', false);
+} catch (InvalidArgumentException $e) {
+    check('a typo in the caller fails', true);
+}
+$theme->declare([]);
+pin('a new declaration replaces earlier classes', '', $theme->classFor('table'));
+$columns = ['name' => 'Name', 'seller' => 'Person', 'date' => 'Date', 'extra' => 'Plugin'];
+$rows = [[
+    'name'   => 'Desk',
+    'seller' => ['html' => '<a id="seller" href="/profile">A &amp; B &lt;shop&gt;</a>'],
+    'date'   => 'June 2',
+    'extra'  => ['html' => '<input id="x" name="x">'],
+]];
+$options = ['fold' => ['into' => 'name', 'columns' => ['seller' => 1, 'date' => 2]]];
+$plain = table_html($columns, $rows);
+pin('the default output is byte-identical', $plain, table_html($columns, $rows, $options));
+$theme->declare(['features' => ['folded-columns']]);
+pin('a table without folding keeps its markup', $plain, table_html($columns, $rows));
+$html = table_html($columns, $rows, $options);
+pin('both headers and both cells carry priority', 4, substr_count($html, ' data-fold="'));
+check('secondary text is escaped once', str_contains($html, 'data-column="seller">A &amp; B &lt;shop&gt;</span>'));
+foreach (["Tom & Ann", "O'Brien <x>"] as $name) {
+    $person = ['html' => '<a>' . osc_esc_html($name) . '</a>'];
+    $table = table_html($columns, [['name' => 'Chair', 'seller' => $person]], $options);
+    preg_match('/data-column="seller">([^<]*)<\/span>/', $table, $match);
+    pin('the folded name reads as typed', $name, html_entity_decode($match[1] ?? '', ENT_QUOTES | ENT_HTML5, 'UTF-8'));
+}
+pin('no repeated link', 1, substr_count($html, 'id="seller"'));
+pin('plugin controls are never duplicated', 1, substr_count($html, 'id="x"'));
+pin('only declared columns fold', 2, substr_count($html, ' data-folded="'));
+$calls = 0;
+$rows[0]['seller'] = ['render' => static function () use (&$calls): void {
+    $calls++;
+    echo '<a id="seller">A &amp; B</a>';
+}];
+$html = table_html($columns, $rows, $options);
+pin('a folded renderer runs once', 1, $calls);
+pin('the rendered value appears twice, with no repeated link', [2, 1], [substr_count($html, 'A &amp; B'), substr_count($html, 'id="seller"')]);
+$theme->declare(['features' => ['folded-columns', 'later-thing']]);
+check('newer feature names do not disable supported features', $theme->supports('folded-columns'));
+$rows[0]['seller'] = ['html' => '<div>A</div><div>B<br/>C<br />D</div>'];
+check('words stay apart', str_contains(table_html($columns, $rows, $options), '>A B C D</span>'));
+$rows[0]['seller'] = ['html' => '<span class="visually-hidden">Quiet</span>Visible'];
+pin('no hidden content in the copy', 1, substr_count(table_html($columns, $rows, $options), 'Quiet'));
+$rows[0]['seller']['fold'] = 'Visible';
+check('complex cells can provide plain text', str_contains(table_html($columns, $rows, $options), '>Visible</span>'));
+$spanning = ['name' => ['html' => 'Desk', 'colspan' => 2], 'date' => 'June 2'];
+foreach ([$spanning, ['date' => 'June 2']] as $i => $row) {
+    $body = explode('<tbody>', table_html($columns, [$row], $options))[1];
+    check("no folded cells on incomplete row $i", !str_contains($body, 'data-fold'));
+}
+$icon = ['name' => 'Chair', 'seller' => ['html' => '<i class="bi" aria-hidden="true"></i> Name']];
+$button = ['name' => 'Chair', 'seller' => ['html' => '<button>Change</button>']];
+$one = ['fold' => ['into' => 'name', 'columns' => ['seller' => 1]]];
+$html = table_html($columns, [$icon], $one);
+check('an empty icon does not prevent folding', str_contains($html, 'data-column="seller">Name</span>'));
+$html = table_html($columns, [$icon, $button], $one);
+check('one interactive cell keeps the entire column', !str_contains($html, 'data-fold'));
+unset($columns['seller']);
+check('an omitted column stays private', !str_contains(table_html($columns, $rows, $options), 'seller'));
+unset($columns['name']);
+pin('without a title no value is hidden', table_html($columns, $rows), table_html($columns, $rows, $options));
+
 exit(harness_result());

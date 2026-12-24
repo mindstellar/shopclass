@@ -172,6 +172,20 @@ if ($tab === 'profile') {
     ));
     UserForm::primary_input_hidden($user);
 
+    $profileSections = AdminThemes::getInstance()->supports('profile-sections');
+    $section = static function (string $title, string $class) use ($profileSections): void {
+        if ($profileSections) {
+            osc_admin_section($title, ['class' => $class]);
+        } else {
+            osc_admin_form_section($title);
+        }
+    };
+    $endSection = static function () use ($profileSections): void {
+        if ($profileSections) {
+            osc_admin_section_close();
+        }
+    };
+
     if ($aux['edit']) {
         $userMoves = (array) __get('userMoves');
         $userRoles = (array) __get('userRoles') + array('badges' => array(), 'choices' => array());
@@ -186,11 +200,16 @@ if ($tab === 'profile') {
         $badges = \mindstellar\admin\ui\Form::roleBadges($userRoles['badges']) . ($asked !== '' ? '<span class="osc-role-badges">' . $asked . '</span>' : ''); ?>
         <input type="hidden" name="b_enabled" value="<?php echo (int) $user['b_enabled']; ?>"/>
         <input type="hidden" name="b_active" value="<?php echo (int) $user['b_active']; ?>"/>
-        <?php osc_admin_form_section(__('Account')); ?>
+        <?php $section(__('Account'), 'osc-user-account'); ?>
         <?php
-        $lastSeen = !empty($user['dt_access_date'])
-            ? osc_admin_date((string) $user['dt_access_date']) . ' ' . osc_esc_html(sprintf(__('from %s'), (string) $user['s_access_ip']))
-            : osc_esc_html(__('Never'));
+        $accessDate = (string) ($user['dt_access_date'] ?? '');
+        $lastSeen = osc_esc_html(__('Never'));
+        if ($accessDate !== '' && (!$profileSections || $accessDate > '1000-01-01 00:00:00')) {
+            $lastSeen = osc_admin_date($accessDate);
+            if (!$profileSections || !empty($user['s_access_ip'])) {
+                $lastSeen .= ' ' . osc_esc_html(sprintf(__('from %s'), (string) $user['s_access_ip']));
+            }
+        }
         osc_admin_definition(array(
             array('label' => __('Status'), 'html' => true, 'value' => '<div class="user-editor-status">'
                 . \mindstellar\admin\ui\Form::statusBadge(!empty($user['b_active']) ? 'active' : 'inactive', osc_esc_html(!empty($user['b_active']) ? __('Active') : __('Inactive')))
@@ -213,8 +232,9 @@ if ($tab === 'profile') {
                 } ?>
             </div>
         <?php osc_admin_form_row_close(); ?>
+        <?php $endSection(); ?>
         <?php if ($userRoles['choices'] !== array()) { ?>
-            <?php osc_admin_form_section(__('Roles')); ?>
+            <?php $section(__('Roles'), 'osc-user-roles'); ?>
             <?php if ($requests !== array()) { ?>
                 <?php osc_admin_form_row_open('', array('label_html' => '<span id="role-reqs-label">' . osc_esc_html(__('Requests')) . '</span>')); ?>
                     <ul class="osc-role-reqs" role="group" aria-labelledby="role-reqs-label">
@@ -289,10 +309,11 @@ if ($tab === 'profile') {
                     <div class="help-box"><?php _e('Roles work only once the account is active and not blocked.'); ?></div>
                 <?php } ?>
             <?php osc_admin_form_row_close(); ?>
+            <?php $endSection(); ?>
         <?php } ?>
     <?php } ?>
 
-    <?php osc_admin_form_section(__('Profile')); ?>
+    <?php $section(__('Profile'), 'osc-user-profile'); ?>
     <?php osc_admin_form_row_open(__('Name'), array('for' => 's_name')); ?>
         <?php UserForm::name_text($user); ?>
     <?php osc_admin_form_row_close(); ?>
@@ -334,7 +355,9 @@ if ($tab === 'profile') {
         <?php UserForm::multilanguage_info($locales, $user); ?>
     <?php osc_admin_form_row_close(); ?>
 
-    <?php osc_admin_form_section(__('Location')); ?>
+    <?php $endSection(); ?>
+    <?php if ($profileSections) { ?><div class="osc-stack osc-user-side"><?php } ?>
+    <?php $section(__('Location'), 'osc-user-location'); ?>
     <?php osc_admin_form_row_open(__('Country'), array('for' => count($countries) > 1 ? 'countryId' : 'country')); ?>
         <?php UserForm::country_select($countries, $user); ?>
     <?php osc_admin_form_row_close(); ?>
@@ -354,7 +377,8 @@ if ($tab === 'profile') {
         <?php UserForm::address_text($user); ?>
     <?php osc_admin_form_row_close(); ?>
 
-    <?php osc_admin_form_section(__('Password')); ?>
+    <?php $endSection(); ?>
+    <?php $section(__('Password'), 'osc-user-password'); ?>
     <?php osc_admin_form_row_open($aux['edit'] ? __('New password') : __('Password'), array('for' => 's_password')); ?>
         <?php UserForm::password_text($user); ?>
         <?php if ($aux['edit']) { ?>
@@ -365,6 +389,8 @@ if ($tab === 'profile') {
         <?php UserForm::check_password_text($user); ?>
     <?php osc_admin_form_row_close(); ?>
 
+    <?php $endSection(); ?>
+    <?php if ($profileSections) { ?></div><?php } ?>
     <?php
     // Plugin fields print their own rows; they get a heading only when one prints.
     ob_start();
@@ -376,8 +402,9 @@ if ($tab === 'profile') {
     }
     $pluginFields = (string) ob_get_clean();
     if (trim($pluginFields) !== '') {
-        osc_admin_form_section(__('More'));
+        $section(__('More'), 'osc-user-more');
         echo $pluginFields;
+        $endSection();
     }
 
     osc_admin_form_close(array(

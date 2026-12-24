@@ -411,4 +411,19 @@ $list = drive('', [], [])['html'];
 check('the list shows the name kept on the order, marked deleted', str_contains($list, 'Gina &lt;b&gt;Gone&lt;/b&gt; (deleted)'));
 check('an order with no kept name still says Deleted user', str_contains($list, 'Deleted user'));
 
+harness_section('the order stage view names the two refund actions');
+AdminThemes::getInstance()->declare(['features' => ['order-stages', 'record-rows', 'folded-columns']]);
+$payment = $make('pendingpay');
+Billing::markPaid($payment, 'ext_' . $payment->getId());
+$detail = drive('order', [], ['id' => $payment->getId()])['html'];
+check('sending money goes to the gateway confirmation', str_contains($detail, 'data-osc-dialog-open="#order-refund-gateway-dialog">Send refund'));
+check('recording money goes to the manual confirmation', str_contains($detail, 'data-osc-dialog-open="#order-refund-dialog">Record a refund'));
+
+$dialogs = test_html_xpath($detail);
+foreach (['order-refund-dialog' => 'order_refund', 'order-refund-gateway-dialog' => 'order_refund_gateway'] as $id => $action) {
+    $form = "//dialog[@id='$id']//form[@method='post' and .//input[@name='action' and @value='$action']"
+        . " and .//input[@name='id' and @value='{$payment->getId()}'] and .//input[@name='page' and @value='billing']]";
+    pin("$id posts $action for this order", 1.0, $dialogs->evaluate("count($form)"));
+}
+
 exit(harness_result());

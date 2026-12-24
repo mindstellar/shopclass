@@ -16,6 +16,7 @@ use mindstellar\admin\ListPaging;
 use mindstellar\currency\CurrencyCode;
 use mindstellar\listing\ListingHoldJobs;
 use mindstellar\listing\ListingQuery;
+use mindstellar\moderation\ListingReviewQuery;
 use mindstellar\search\SearchRunner;
 use mindstellar\utility\Sanitize;
 
@@ -29,6 +30,43 @@ use mindstellar\utility\Sanitize;
  */
 class ItemsDataTable extends DataTable
 {
+    /** @var array<string,array{heading:string,link:string}> */
+    private array $dateSorts = [];
+
+    public function getData()
+    {
+        $data = parent::getData();
+        $links = '';
+        foreach ($this->dateSorts as $key => $sort) {
+            if (($data['aColumns'][$key] ?? null) === $sort['heading']) {
+                $links .= $sort['link'];
+            }
+        }
+        if ($links !== '' && $data['aRows']) {
+            $data['dateSorts'] = '<div class="osc-sort-links' . AdminThemes::getInstance()->classFor('sort-links') . '">' . $links . '</div>';
+        }
+
+        return $data;
+    }
+
+    /** Keep the sort links available when the date columns fold. */
+    private function dateColumns(string $date, string $expiration, bool $reported = false): void
+    {
+        $fold = AdminThemes::getInstance()->supports('record-rows');
+        foreach (['date' => __('Date'), 'expiration' => __('Expiration date')] as $key => $label) {
+            $url = $key === 'date' ? $date : $expiration;
+            $heading = \mindstellar\admin\ui\Form::sortLink($url, $label, $reported ? 'order_' . $key : '');
+            $this->addColumn($key, $heading);
+            if ($fold) {
+                $ascending = Params::getParamString('sort') === $key && Params::getParamString('direction') === 'asc';
+                $direction = $ascending ? 'up' : 'down';
+                $link = '<a class="osc-sort-action' . AdminThemes::getInstance()->classFor('button') . '" data-tone="quiet" data-column="' . $key . '" href="' . osc_esc_html($url) . '">'
+                    . osc_esc_html($label) . '<i class="bi bi-arrow-' . $direction . '" aria-hidden="true"></i></a>';
+                $this->dateSorts[$key] = ['heading' => $heading, 'link' => $link];
+            }
+        }
+    }
+
     /**
      * @var Search
      */
@@ -36,6 +74,9 @@ class ItemsDataTable extends DataTable
     private $withFilters = false;
     /** @var array{0:string,1:array<int,mixed>}|null the filtered matches before the status tab narrows them; null for every listing */
     private ?array $tabMatches = null;
+
+    /** @var array<int, true> */
+    private array $waiting = array();
 
     /**
      * The filters a request applies, each with the link that drops it. The status tab is not
@@ -233,11 +274,7 @@ class ItemsDataTable extends DataTable
         $this->addColumn('user', __('User'));
         $this->addColumn('category', __('Category'));
         $this->addColumn('location', __('Location'));
-        $this->addColumn('date', '<a href="' . osc_esc_html($url_base . $arg_date) . '">' . __('Date') . '</a>');
-        $this->addColumn(
-            'expiration',
-            '<a href="' . osc_esc_html($url_base . $arg_expiration) . '">' . __('Expiration date') . '</a>'
-        );
+        $this->dateColumns($url_base . $arg_date, $url_base . $arg_expiration);
 
         $dummy = &$this;
         osc_run_hook('admin_items_table', $dummy);
@@ -377,6 +414,13 @@ class ItemsDataTable extends DataTable
     private function processData($items)
     {
         if (!empty($items)) {
+            $theme = AdminThemes::getInstance();
+            $fullTitles = $theme->supports('full-titles');
+            $records = $fullTitles && $theme->supports('record-rows');
+            if ($theme->supports('listing-tabs')) {
+                $disabled = array_filter($items, static fn (array $item): bool => !$item['b_enabled']);
+                $this->waiting = ListingReviewQuery::waitingAmong(array_column($disabled, 'pk_i_id'));
+            }
             $csrf_token_url = osc_csrf_token_url();
             $canOpenUsers   = !osc_is_moderator() || in_array('users', \mindstellar\admin\ModeratorAccess::pages(), true);
             foreach ($items as $aRow) {
@@ -385,7 +429,7 @@ class ItemsDataTable extends DataTable
                 $options = array();
                 // -- prepare data --
                 // prepare item title
-                $title = mb_substr($aRow['s_title'], 0, 30, 'UTF-8');
+                $title = $fullTitles ? $aRow['s_title'] : mb_substr($aRow['s_title'], 0, 30, 'UTF-8');
                 if ($title != $aRow['s_title']) {
                     $title .= '...';
                 }
@@ -404,14 +448,17 @@ class ItemsDataTable extends DataTable
                     'status&amp;id=' . $aRow['pk_i_id'] . '&amp;' . $csrf_token_url . '&amp;value=' . $value,
                     $label
                 );
-                if (osc_item_is_unpaid()) {
+                $state = $this->get_row_status();
+                if ($state['class'] === 'status-unpaid') {
                     $options_more[] = $rowLink('publish_free&amp;id=' . $aRow['pk_i_id'] . '&amp;' . $csrf_token_url, __('Publish without payment'));
                     $options_more[] = $status('DISABLE', __('Block'));
                 } else {
                     if (!ListingHoldJobs::blocked((int) $aRow['pk_i_id'], $aRow)) {
                         $options_more[] = $aRow['b_active'] ? $status('INACTIVE', __('Deactivate')) : $status('ACTIVE', __('Activate'));
                     }
-                    $options_more[] = $aRow['b_enabled'] ? $status('DISABLE', __('Block')) : $status('ENABLE', __('Unblock'));
+                    $options_more[] = $aRow['b_enabled']
+                        ? $status('DISABLE', __('Block'))
+                        : $status('ENABLE', $state['class'] === 'status-waiting' ? __('Approve') : __('Unblock'));
                 }
                 if ($aRow['b_premium']) {
                     $options_more[] =
@@ -484,11 +531,10 @@ class ItemsDataTable extends DataTable
                 $actions = '<div class="actions">' . $auxOptions . '</div>' . PHP_EOL;
 
                 // fill a row
-                $status               = $this->get_row_status();
                 $row['status-border'] = '';
                 $row['bulkactions']   =
                     $this->bulkCheckbox($aRow['pk_i_id'], $aRow['s_title'], 'id[]', array('active' => $aRow['b_active'], 'blocked' => $aRow['b_enabled']));
-                $row['status']        = $status['text'];
+                $row['status']        = $state['text'];
 
                 // A spam-quarantined listing has no user reports behind it (that is the
                 // reported-listings screen's job) — this is its only "why" surface, so
@@ -504,7 +550,8 @@ class ItemsDataTable extends DataTable
                         );
                     }
                 }
-                $itemUrl    = osc_esc_html(osc_item_url());
+                $url        = osc_item_url();
+                $itemUrl    = osc_esc_html($url);
 
                 // Dedicated image column: the listing's first photo (storage-aware) or a
                 // placeholder icon, linking through to the listing.
@@ -537,7 +584,14 @@ class ItemsDataTable extends DataTable
                         ? osc_admin_date($aRow['dt_expiration'])
                         : __('Never expires');
 
+                $stockTitle = $row['title'];
                 $row = osc_apply_filter('items_processing_row', $row, $aRow);
+                if ($records && ($row['title'] ?? null) === $stockTitle) {
+                    $this->recordCells[count($this->aRows)]['title'] = [
+                        'url' => $url, 'target' => '_blank', 'title' => $title,
+                        'after' => $actions . ($moderationBadge !== '' ? '<div class="listing-keyword">' . $moderationBadge . '</div>' : ''),
+                    ];
+                }
 
                 $this->addRow($row);
                 $this->rawRows[] = $aRow;
@@ -571,19 +625,7 @@ class ItemsDataTable extends DataTable
     }
 
     /**
-     * Get the status of the row. There are five status:
-     *     - spam
-     *     - blocked
-     *     - inactive
-     *     - premium
-     *     - active
-     *     - expired
-     *
-     * @return array{class:string,text:string} Array with the class and text of the status of the listing in this row. Example:
-     *     array(
-     *         'class' => '',
-     *         'text'  => ''
-     *     )
+     * @return array{class:string,text:string}
      * @since 3.2 -> 3.4.x
      *
      */
@@ -604,6 +646,13 @@ class ItemsDataTable extends DataTable
         }
 
         if (!osc_item_is_enabled()) {
+            if (isset($this->waiting[osc_item_id()])) {
+                return array(
+                    'class' => 'status-waiting',
+                    'text'  => __('Waiting for approval')
+                );
+            }
+
             return array(
                 'class' => 'status-blocked',
                 'text'  => __('Blocked')
@@ -810,19 +859,15 @@ class ItemsDataTable extends DataTable
         // distinct from the raw, un-deduplicated i_num_* columns to their right.
         $this->addColumn('reporters', __('Unique reporters'));
         $this->addColumn('reason', __('Why hidden'));
-        $this->addColumn('spam', '<a id="order_spam" href="' . osc_esc_html($url_spam) . '">' . __('Spam') . '</a>');
+        $this->addColumn('spam', \mindstellar\admin\ui\Form::sortLink($url_spam, __('Spam'), 'order_spam'));
         $this->addColumn(
             'bad',
-            '<a id="order_bad" href="' . osc_esc_html($url_bad) . '">' . __('Misclassified') . '</a>'
+            \mindstellar\admin\ui\Form::sortLink($url_bad, __('Misclassified'), 'order_bad')
         );
-        $this->addColumn('rep', '<a id="order_rep" href="' . osc_esc_html($url_rep) . '">' . __('Duplicated') . '</a>');
-        $this->addColumn('exp', '<a id="order_exp" href="' . osc_esc_html($url_exp) . '">' . __('Expired') . '</a>');
-        $this->addColumn('off', '<a id="order_off" href="' . osc_esc_html($url_off) . '">' . __('Offensive') . '</a>');
-        $this->addColumn('date', '<a id="order_date" href="' . osc_esc_html($url_date) . '">' . __('Date') . '</a>');
-        $this->addColumn(
-            'expiration',
-            '<a id="order_expiration" href="' . osc_esc_html($url_expiration) . '">' . __('Expiration date') . '</a>'
-        );
+        $this->addColumn('rep', \mindstellar\admin\ui\Form::sortLink($url_rep, __('Duplicated'), 'order_rep'));
+        $this->addColumn('exp', \mindstellar\admin\ui\Form::sortLink($url_exp, __('Expired'), 'order_exp'));
+        $this->addColumn('off', \mindstellar\admin\ui\Form::sortLink($url_off, __('Offensive'), 'order_off'));
+        $this->dateColumns($url_date, $url_expiration, true);
 
         $dummy = &$this;
         osc_run_hook('admin_items_reported_table', $dummy);
@@ -845,7 +890,7 @@ class ItemsDataTable extends DataTable
                 $options = array();
                 // -- prepare data --
                 // prepare item title
-                $title = mb_substr($aRow['s_title'], 0, 30, 'UTF-8');
+                $title = AdminThemes::getInstance()->supports('full-titles') ? $aRow['s_title'] : mb_substr($aRow['s_title'], 0, 30, 'UTF-8');
                 if ($title != $aRow['s_title']) {
                     $title .= '...';
                 }
@@ -898,7 +943,8 @@ class ItemsDataTable extends DataTable
                 // fill a row
                 $row['bulkactions'] =
                     $this->bulkCheckbox($aRow['pk_i_id'], $aRow['s_title'], 'id[]', array('active' => $aRow['b_active'], 'blocked' => $aRow['b_enabled']));
-                $row['title']       = '<a href="' . osc_esc_html(osc_item_url()) . '" target="_blank">' . osc_esc_html($title) . '</a>' . $actions;
+                $url = osc_item_url();
+                $row['title']       = '<a href="' . osc_esc_html($url) . '" target="_blank">' . osc_esc_html($title) . '</a>' . $actions;
                 $row['user']        = osc_esc_html($aRow['s_user_name']);
                 $row['reporters']   = $this->reportersCell((int) $aRow['pk_i_id']);
                 $row['reason']      = $this->reasonCell((int) $aRow['pk_i_id']);
@@ -913,7 +959,14 @@ class ItemsDataTable extends DataTable
                         ? osc_admin_date($aRow['dt_expiration'])
                         : __('Never expires');
 
+                $stockTitle = $row['title'];
                 $row = osc_apply_filter('items_processing_reported_row', $row, $aRow);
+                if (AdminThemes::getInstance()->supports('full-titles') && AdminThemes::getInstance()->supports('record-rows')
+                    && ($row['title'] ?? null) === $stockTitle) {
+                    $this->recordCells[count($this->aRows)]['title'] = [
+                        'url' => $url, 'target' => '_blank', 'title' => osc_esc_html($title), 'after' => $actions,
+                    ];
+                }
 
                 $this->addRow($row);
                 $this->rawRows[] = $aRow;

@@ -52,6 +52,32 @@ class PagesDataTable extends DataTable
         return $this->getData();
     }
 
+    public function getData()
+    {
+        $data = parent::getData();
+        if (isset($data['aColumns']['internal_name'], $data['aColumns']['title']) && $this->recordCells && count($this->recordCells) === count($data['aRows'])) {
+            unset($data['aColumns']['internal_name']);
+            foreach ($data['aRows'] as $index => &$row) {
+                $page = $this->rawRows[$index];
+                $title = $data['records'][$index]['title']['title'];
+                $row['order'] = '<div class="order-box">' . (int) $page['i_order'];
+                foreach (['up' => __('Up'), 'down' => __('Down')] as $key => $label) {
+                    $edge = $this->start + $index === ($key === 'up' ? 0 : $this->total - 1);
+                    $row['order'] .= '<button type="button" class="osc-page-order' . AdminThemes::getInstance()->classFor('button') . '" data-tone="icon" data-order="' . $key
+                        . '" aria-label="' . osc_esc_html($label) . ' · ' . $title . '" onclick="order_' . $key
+                        . '(' . (int) $page['pk_i_id'] . ')"' . ($edge ? ' disabled' : '') . '>'
+                        . '<i class="bi bi-arrow-' . $key . '" aria-hidden="true"></i></button>';
+                }
+                $row['order'] .= '</div>';
+            }
+            unset($row);
+        } else {
+            unset($data['records']);
+        }
+
+        return $data;
+    }
+
     /**
      * Registers the page columns and lets plugins extend them via admin_pages_table.
      *
@@ -96,8 +122,10 @@ class PagesDataTable extends DataTable
                 $options[] = '<a href="' . osc_static_page_url() . '" target="_blank">' . __('View page') . '</a>';
                 // A Page builder page opens its block editor; its form stays one link away.
                 $formUrl = osc_admin_base_url(true) . '?page=pages&action=edit&id=' . (int) $aRow['pk_i_id'];
+                $editUrl = $formUrl;
                 if (PageBlocks::isBuilderMeta((string) ($aRow['s_meta'] ?? ''))) {
-                    $options[] = '<a href="' . osc_esc_html(PageBlocks::editUrl((int) $aRow['pk_i_id'])) . '">' . __('Edit') . '</a>';
+                    $editUrl = PageBlocks::editUrl((int) $aRow['pk_i_id']);
+                    $options[] = '<a href="' . osc_esc_html($editUrl) . '">' . __('Edit') . '</a>';
                     $options[] = '<a href="' . osc_esc_html($formUrl) . '">' . __('Page settings') . '</a>';
                 } else {
                     $options[] = '<a href="' . osc_esc_html($formUrl) . '">' . __('Edit') . '</a>';
@@ -124,7 +152,15 @@ class PagesDataTable extends DataTable
                     . $aRow['pk_i_id'] . ')" src="' . osc_current_admin_theme_url('images/arrow_down.png') . '" alt="'
                     . __('Down') . '" title="' . __('Down') . '" /></div>';
 
+                $stock = $row;
                 $row = osc_apply_filter('pages_processing_row', $row, $aRow);
+                if (AdminThemes::getInstance()->supports('record-rows') && !array_diff_assoc($stock, $row)) {
+                    $slug = osc_esc_html($aRow['s_internal_name']);
+                    $title = trim($row['title']) !== '' ? $row['title'] : $slug;
+                    $this->recordCells[count($this->aRows)]['title'] = [
+                        'title' => $title, 'url' => $editUrl, 'meta' => $slug === $title ? '' : $slug, 'after' => $actions,
+                    ];
+                }
 
                 $this->addRow($row);
                 $this->rawRows[] = $aRow;

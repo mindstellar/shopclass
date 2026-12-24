@@ -36,25 +36,25 @@ $new_item = __get('new_item');
 /**
  * One label from the listing form's copy, keyed by name.
  *
- * @param string $return One of 'title', 'subtitle' or 'button'
+ * @param string $return One of 'title', 'subtitle', 'button', 'view' or 'back'
  *
  * @return string
  */
 function customText($return = 'title')
 {
-    $new_item      = __get('new_item');
-    $text          = array();
-    $shop           = osc_is_shop_mode();
-    $text['title'] = osc_mode_text(__('Listing'), _x('Product', 'item for sale'));
-    if ($new_item) {
-        $text['subtitle'] = osc_mode_text(__('Add listing'), __('Add product'));
-        $text['button']   = osc_mode_text(__('Add listing'), __('Add product'));
-    } else {
-        $text['subtitle'] = osc_mode_text(__('Edit listing'), __('Edit product'));
-        $text['button']   = __('Save changes');
+    $product = osc_is_shop_mode();
+    if ($return === 'button' && !__get('new_item')) {
+        return __('Save changes');
     }
 
-    return $text[$return];
+    return match ($return) {
+        'view' => $product ? __('View product') : __('View listing'),
+        'back' => $product ? __('Back to products') : __('Back to listings'),
+        'subtitle', 'button' => __get('new_item')
+            ? ($product ? __('Add product') : __('Add listing'))
+            : ($product ? __('Edit product') : __('Edit listing')),
+        default => $product ? _x('Product', 'item for sale') : __('Listing'),
+    };
 }
 
 /**
@@ -210,6 +210,7 @@ $itemMoves   = is_array(__get('itemActions')) ? __get('itemActions') : array();
 $itemUser    = is_array(__get('itemUser')) ? __get('itemUser') : null;
 
 $itemShop    = osc_is_shop_mode();
+$listingEditor = AdminThemes::getInstance()->supports('listing-editor');
 
 /** The help under a seller field: what the admin wrote for it, then the form's own note. */
 $itemHelp = static fn (string $name, string $note): string => trim(ListingFormPrinter::words($name)['help'] . ' ' . $note);
@@ -243,6 +244,10 @@ foreach ($itemErrors as $errorKey => $errorText) {
         if ($itemErrorFields === array()) {
             $itemFixAdd('sec-product');
         }
+        continue;
+    }
+    if ($listingEditor && $itemShop && $errorKey === 'product') {
+        $itemFixAdd('sec-product');
         continue;
     }
     $errorKey = strtok($errorKey, '[');
@@ -302,23 +307,24 @@ $itemSellField = static function (string $key, string $label, string $inputmode,
 $headActions = array();
 if ($itemViewUrl !== '') {
     $headActions[] = array(
-        'label' => osc_mode_text(__('View listing'), __('View product')),
+        'label' => customText('view'),
         'url'   => $itemViewUrl,
         'icon'  => 'bi-box-arrow-up-right',
         'attrs' => array('target' => '_blank', 'rel' => 'noopener'),
     );
 }
-$headActions[] = array('label' => (osc_mode_text(__('Back to listings'), __('Back to products'))), 'url' => $itemBackUrl, 'variant' => 'dim');
+$headActions[] = array('label' => customText('back'), 'url' => $itemBackUrl, 'variant' => 'dim');
 
 osc_admin_page(array(
     'section' => static fn () => customText('title'),
-    'heading' => customText('subtitle'),
+    'heading' => customText('subtitle') . ($listingEditor && !$new_item ? ' #' . (int)osc_item_id() : ''),
     'buttons' => $headActions,
 ));
 
 osc_current_admin_theme_path('parts/header.php'); ?>
 <?php osc_admin_body_open(array(
     'id'    => 'adminItemForm',
+    'class' => trim(AdminThemes::getInstance()->classFor('editor')),
     'attrs' => array('data-osc-mode' => $itemShop ? 'shop' : 'classifieds', 'data-osc-new' => $new_item ? '1' : '0'),
 )); ?>
     <?php
@@ -364,7 +370,7 @@ osc_current_admin_theme_path('parts/header.php'); ?>
     };
 
     // 1. What it is.
-    $itemSection('sec-product', osc_mode_text(__('Listing'), _x('Product', 'item for sale')), __('Name, category and description'));
+    $itemSection('sec-product', customText('title'), $listingEditor ? '' : __('Name, category and description'));
 
     // The posted names are the ones the save has always read; only what draws them is new.
     osc_admin_field(array(
@@ -395,6 +401,25 @@ osc_current_admin_theme_path('parts/header.php'); ?>
         'error'    => $itemErrors['catId'] ?? '',
         'help'     => __('Changing the category changes which details apply below.'),
     ));
+
+    $sellSwitch = static function () use ($itemErrors, $sellValues): void {
+        echo '<div class="osc-sell-fields">';
+        echo '<input type="hidden" name="product[sell]" value="0">';
+        $sellError = (string)($itemErrors['product'] ?? '');
+        echo '<div class="form-check form-switch osc-sell-switch">';
+        echo '<input class="form-check-input' . AdminThemes::getInstance()->classFor('switch') . '" type="checkbox" role="switch" id="product-sell" name="product[sell]" value="1"'
+            . ($sellValues['sell'] ? ' checked' : '')
+            . ' aria-describedby="product-sell-help' . ($sellError === '' ? '' : ' product-sell-error') . '"'
+            . ($sellError === '' ? '' : ' aria-invalid="true"') . '>';
+        echo '<label class="form-check-label" for="product-sell">' . osc_esc_html(__('Sell online')) . '</label>';
+        echo '<div class="form-text" id="product-sell-help">' . osc_esc_html(__('Buyers can add this product to a cart.')) . '</div>';
+        \mindstellar\admin\ui\Field::errorText('product-sell', array('error' => $sellError));
+        echo '</div>';
+        echo '</div>';
+    };
+    if ($itemShop && $listingEditor) {
+        $sellSwitch();
+    }
 
     // Neither preset: a listing description wants tables and a colour picker but no
     // embedded image or media, so the pair is passed here rather than earning a preset of
@@ -454,20 +479,8 @@ osc_current_admin_theme_path('parts/header.php'); ?>
             $itemShop ? __('What buyers pay and how many you have') : ''
         );
 
-        if ($itemShop) {
-            echo '<div class="osc-sell-fields">';
-            echo '<input type="hidden" name="product[sell]" value="0">';
-            $sellError = (string)($itemErrors['product'] ?? '');
-            echo '<div class="form-check form-switch osc-sell-switch">';
-            echo '<input class="form-check-input" type="checkbox" role="switch" id="product-sell" name="product[sell]" value="1"'
-                . ($sellValues['sell'] ? ' checked' : '')
-                . ' aria-describedby="product-sell-help' . ($sellError === '' ? '' : ' product-sell-error') . '"'
-                . ($sellError === '' ? '' : ' aria-invalid="true"') . '>';
-            echo '<label class="form-check-label" for="product-sell">' . osc_esc_html(__('Sell online')) . '</label>';
-            echo '<div class="form-text" id="product-sell-help">' . osc_esc_html(__('Buyers can add this product to a cart.')) . '</div>';
-            \mindstellar\admin\ui\Field::errorText('product-sell', array('error' => $sellError));
-            echo '</div>';
-            echo '</div>';
+        if ($itemShop && !$listingEditor) {
+            $sellSwitch();
         }
 
         echo '<div class="osc-editor-cols">';
@@ -555,7 +568,7 @@ osc_current_admin_theme_path('parts/header.php'); ?>
         $itemSection('sec-options', __('Options'), __('Sizes, colours and other choices'), array('attrs' => array('data-osc-needs-sell' => true)));
         echo '<input type="hidden" name="product[hasOptions]" value="0">';
         echo '<div class="form-check form-switch osc-variant-switch">';
-        echo '<input class="form-check-input" type="checkbox" role="switch" id="product-has-options" name="product[hasOptions]" value="1" data-variant-switch'
+        echo '<input class="form-check-input' . AdminThemes::getInstance()->classFor('switch') . '" type="checkbox" role="switch" id="product-has-options" name="product[hasOptions]" value="1" data-variant-switch'
             . ($hasOptions ? ' checked' : '') . '>';
         echo '<label class="form-check-label" for="product-has-options">' . osc_esc_html(__('This product comes in options')) . '</label>';
         echo '<div class="form-text">' . osc_esc_html(__('Like sizes or colours, each with its own stock.')) . '</div>';
@@ -848,7 +861,8 @@ osc_current_admin_theme_path('parts/header.php'); ?>
     // Status: the state, the dates behind it, the moves that change it, and the expiry.
     $publishRows = array();
     if (!empty($itemFacts['published'])) {
-        $publishRows[] = array('label' => __('Published'), 'value' => $itemFacts['published']);
+        $dateLabel = ($itemStatus[0][0] ?? '') === 'waiting' ? __('Date') : __('Published');
+        $publishRows[] = array('label' => $dateLabel, 'value' => $itemFacts['published']);
     }
     if (!$new_item) {
         $publishRows[] = array(
@@ -890,6 +904,9 @@ osc_current_admin_theme_path('parts/header.php'); ?>
     echo '</div>';
     $expiryHtml = (string)ob_get_clean();
 
+    if ($listingEditor && $itemShop && !$new_item && $sellValues['sell']) {
+        $itemStatus[] = array('product', _x('Product', 'item for sale'));
+    }
     osc_admin_publish_panel(array(
         'title'     => __('Publishing'),
         'status'    => $itemStatus !== array()
@@ -920,9 +937,10 @@ osc_current_admin_theme_path('parts/header.php'); ?>
     echo '</ul></nav>';
     osc_admin_panel_close();
 
-    osc_admin_editor_close(array(
+    $saveActions = array(
         array('label' => customText('button'), 'type' => 'submit', 'variant' => 'primary'),
         array('label' => __('Cancel'), 'url' => $itemBackUrl, 'variant' => 'dim'),
-    ));
+    );
+    osc_admin_editor_close($listingEditor ? array_reverse($saveActions) : $saveActions);
     osc_admin_body_close(); ?>
 <?php osc_current_admin_theme_path('parts/footer.php'); ?>

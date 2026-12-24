@@ -743,7 +743,11 @@ class CAdminLanguages extends AdminSecBaseModel
                 osc_admin_status('active', __('Admin default'));
             }
             $badge = (string) ob_get_clean() . self::updateBadge((string) $l['pk_c_code'], $aLanguagesToUpdate);
-            $row[] = osc_esc_html($l['s_name']) . $badge . $actions;
+            $name = osc_esc_html($l['s_name']) . $badge;
+            if (AdminThemes::getInstance()->supports('record-rows')) {
+                $array['records'][count($aData)]['name'] = ['title' => $name, 'after' => $actions];
+            }
+            $row[] = $name . $actions;
             $row[] = osc_esc_html($l['s_short_name']);
             $row[] = self::prefixCell($prefixes->prefixFor((string) $l['pk_c_code']));
             $row[] = osc_esc_html($l['s_description']);

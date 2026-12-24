@@ -76,6 +76,44 @@ foreach (array(
     }
 }
 
+harness_section('two-line records');
+require_once ABS_PATH . 'oc-admin/themes/modern/parts/ui.php';
+AdminThemes::getInstance()->declare(['features' => ['record-rows', 'folded-columns']]);
+seed_page($admin, 'sample-page', TAG);
+foreach ([new UsersDataTable(), new PagesDataTable()] as $list) {
+    $data = $list->table(Params::getParamsAsArray());
+    pin('a later getData call returns the same records and columns', $data, $list->getData());
+    ob_start();
+    osc_admin_data_table($data);
+    $html = (string) ob_get_clean();
+    check('the title survives as escaped text', str_contains($html, '<span class="osc-record-title">' . ESCAPED)
+        && !str_contains($html, TAG), $html);
+    if ($list instanceof PagesDataTable) {
+        ob_start();
+        osc_admin_data_table($data, ['cell' => static fn ($key) => $key === 'title' ? '<em>Override</em>' : null]);
+        $custom = (string) ob_get_clean();
+        check('a cell callback overrides the default record', str_contains($custom, '<em>Override</em>') && !str_contains($custom, 'osc-record'));
+        check('the only page cannot move in either direction', substr_count($html, ' disabled>') === 2, $html);
+        check('the internal name is beside the title', str_contains($html, 'osc-record-meta">sample-page</span>'), $html);
+    } else {
+        check('email and username belong to the name', str_contains($html, ESCAPED . ' · ' . ESCAPED)
+            && !str_contains($html, 'col-email'), $html);
+        check('the item count links to this user', str_contains($html, '?page=items&amp;userId=' . $user . '&amp;user='), $html);
+    }
+}
+
+seed_page($admin, 'plugin-page', 'Second page');
+osc_add_filter('pages_processing_row', static function (array $row, array $page): array {
+    if ($page['s_internal_name'] === 'plugin-page') {
+        $row['title'] = '<em>Plugin page</em>';
+    }
+
+    return $row;
+});
+$data = (new PagesDataTable())->table(Params::getParamsAsArray());
+check('a changed row keeps the slug column on all pages', isset($data['aColumns']['internal_name']) && !isset($data['records']));
+check('the plugin title survives', in_array('<em>Plugin page</em>', array_column($data['aRows'], 'title'), true));
+
 exit(harness_result());
 
 /* file end: ./tests/unit/admin/admin-lists-escape.php */

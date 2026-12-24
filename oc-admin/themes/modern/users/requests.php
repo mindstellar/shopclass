@@ -56,9 +56,10 @@ foreach ($rows as $i => $req) {
             . '</div>'),
     );
 }
-if ($tableRows === array()) {
+$empty = array('title' => __('Requests'), 'text' => __('No role requests wait. New ones show here and in Needs your review.'));
+if ($tableRows === array() && !AdminThemes::getInstance()->supports('empty-headings')) {
     $tableRows[] = array('cells' => array(
-        'pick' => array('colspan' => 6, 'html' => '<p class="help-box">' . osc_esc_html(__('No role requests wait. New ones show here and in Needs your review.')) . '</p>'),
+        'pick' => array('colspan' => 6, 'html' => '<p class="help-box">' . osc_esc_html($empty['text']) . '</p>'),
     ), 'class' => 'osc-table-empty-row');
 }
 ?>
@@ -97,7 +98,7 @@ if ($tableRows === array()) {
                 'note' => array('label' => __('Note'), 'class' => 'col-note'),
                 'date' => array('label' => __('Asked'), 'class' => 'col-date', 'sorted' => 'asc'),
                 'act'  => array('label' => __('Answer'), 'hide_label' => true, 'class' => 'col-act', 'col_name' => false),
-            ), $tableRows, array('wrap' => 'actions', 'id' => 'role-requests', 'stack' => true)); ?>
+            ), $tableRows, array('wrap' => 'actions', 'id' => 'role-requests', 'stack' => true, 'empty' => $empty)); ?>
         </form>
         <?php foreach ($rows as $i => $req) { ?>
             <form id="role-row-<?php echo (int) $i; ?>" action="<?php echo osc_esc_html(osc_admin_base_url(true)); ?>" method="post">

@@ -155,7 +155,7 @@ osc_admin_page(array(
 ));
 
 osc_current_admin_theme_path('parts/header.php'); ?>
-<?php osc_admin_body_open(array('id' => 'adminPageForm')); ?>
+<?php osc_admin_body_open(array('id' => 'adminPageForm', 'class' => trim(AdminThemes::getInstance()->classFor('editor')))); ?>
     <?php
     // The mode class sets the initial view; the template select toggles it live (see the
     // mode script + .page-mode-* CSS). The title always shows; the text editor and the

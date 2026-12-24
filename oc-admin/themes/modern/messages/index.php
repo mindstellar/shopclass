@@ -44,7 +44,7 @@ $banUrl = static function (string $email): string {
 
 osc_current_admin_theme_path('parts/header.php'); ?>
 <?php osc_current_admin_theme_path('messages/tabs.php'); ?>
-<?php osc_admin_body_open(array('class' => 'relative')); ?>
+<?php osc_admin_body_open(array('class' => 'relative' . AdminThemes::getInstance()->classFor('messages'))); ?>
     <?php
     $listing  = osc_mode_text(__('Listing'), __('Product'));
     $dateCell = static fn ($date) => osc_format_date((string) $date, osc_admin_date_format());

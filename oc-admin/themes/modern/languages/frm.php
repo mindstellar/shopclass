@@ -37,8 +37,9 @@ $aLocale = __get('aLocale');
 $sPrefix = __get('sPrefix');
 $isDefault = $aLocale['pk_c_code'] === osc_language();
 
-osc_current_admin_theme_path('parts/header.php'); ?>
-<?php osc_admin_body_open(array('id' => 'language-form', 'class' => 'col-lg-6')); ?>
+osc_current_admin_theme_path('parts/header.php');
+$languageSections = AdminThemes::getInstance()->supports('language-sections'); ?>
+<?php osc_admin_body_open(array('id' => 'language-form', 'class' => $languageSections ? 'osc-language' : 'col-lg-6')); ?>
         <ul id="error_list"></ul>
         <?php osc_admin_form_open(array(
             'name'   => 'language_form',
@@ -46,7 +47,10 @@ osc_current_admin_theme_path('parts/header.php'); ?>
             'action' => 'edit_post',
             'fields' => array('pk_c_code' => $aLocale['pk_c_code']),
         )); ?>
-            <?php osc_admin_form_row_open(__('Current version')); ?>
+            <?php if ($languageSections) {
+                osc_admin_section(__('Language'));
+            }
+            osc_admin_form_row_open(__('Current version')); ?>
                     <?php echo osc_esc_html($aLocale['s_version']); ?>
             <?php osc_admin_form_row_close(); ?>
             <?php osc_admin_text(array('name' => 's_name', 'label' => __('Name'), 'value' => $aLocale['s_name'] ?? '')); ?>
@@ -68,12 +72,20 @@ osc_current_admin_theme_path('parts/header.php'); ?>
                 'selected' => $aLocale['s_direction'] ?? 'ltr',
                 'options'  => array('ltr' => 'ltr', 'rtl' => 'rtl'),
             )); ?>
-            <?php osc_admin_text(array('name' => 's_currency_format', 'label' => __('Currency format'), 'value' => $aLocale['s_currency_format'] ?? '')); ?>
+            <?php if ($languageSections) {
+                osc_admin_section_close();
+                osc_admin_section(__('Numbers and dates'));
+            }
+            osc_admin_text(array('name' => 's_currency_format', 'label' => __('Currency format'), 'value' => $aLocale['s_currency_format'] ?? '')); ?>
             <?php osc_admin_number(array('name' => 'i_num_dec', 'label' => __('Number of decimals'), 'value' => $aLocale['i_num_dec'] ?? '', 'min' => 0)); ?>
             <?php osc_admin_text(array('name' => 's_dec_point', 'label' => __('Decimal point'), 'value' => $aLocale['s_dec_point'] ?? '')); ?>
             <?php osc_admin_text(array('name' => 's_thousands_sep', 'label' => __('Thousands separator'), 'value' => $aLocale['s_thousands_sep'] ?? '')); ?>
             <?php osc_admin_text(array('name' => 's_date_format', 'label' => __('Date format'), 'value' => $aLocale['s_date_format'] ?? '')); ?>
-            <?php osc_admin_textarea(array('name' => 's_stop_words', 'label' => __('Stopwords'), 'value' => $aLocale['s_stop_words'] ?? '')); ?>
+            <?php if ($languageSections) {
+                osc_admin_section_close();
+                osc_admin_section(__('Search and availability'));
+            }
+            osc_admin_textarea(array('name' => 's_stop_words', 'label' => __('Stopwords'), 'value' => $aLocale['s_stop_words'] ?? '')); ?>
             <?php osc_admin_form_row_open(__('Availability'), array('for' => 'b_enabled')); ?>
                     <?php osc_admin_checkbox(array(
                         'name'    => 'b_enabled',
@@ -90,7 +102,10 @@ osc_current_admin_theme_path('parts/header.php'); ?>
                         'checked' => ($aLocale['b_enabled_bo'] ?? 0) == 1,
                     )); ?>
             <?php osc_admin_form_row_close(); ?>
-        <?php osc_admin_form_close(array(
+        <?php if ($languageSections) {
+            osc_admin_section_close();
+        }
+        osc_admin_form_close(array(
             array('label' => __('Cancel'), 'url' => osc_admin_base_url(true) . '?page=languages', 'variant' => 'dim'),
             array('label' => __('Save changes'), 'type' => 'submit', 'variant' => 'primary'),
         )); ?>

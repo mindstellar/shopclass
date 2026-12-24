@@ -11,6 +11,7 @@
 namespace mindstellar\admin\ui;
 
 use mindstellar\market\Compatibility;
+use mindstellar\utility\Sanitize;
 
 /**
  * The scaffolding behind osc_admin_form_open()/_close(), osc_admin_form_section() and the
@@ -235,7 +236,7 @@ class Form
     public static function sectionOpen(string $title, array $opts = array()): void
     {
         $id    = (string)($opts['id'] ?? ($title !== '' ? self::anchor($title) : ''));
-        $class = 'osc-section'
+        $class = 'osc-section' . \AdminThemes::getInstance()->classFor('panel')
             . (!empty($opts['class']) ? ' ' . $opts['class'] : '');
 
         echo '<section class="' . osc_esc_html($class) . '"' . self::idAndAttrs($opts, $id) . '>';
@@ -351,6 +352,27 @@ class Form
         echo '</section>';
     }
 
+    /** A sortable column heading, with the same trusted label HTML as a plain heading. */
+    public static function sortLink(string $url, string $labelHtml, string $id = ''): string
+    {
+        $attr = \AdminThemes::getInstance()->supports('record-rows') ? ' data-sort' : '';
+
+        return '<a' . $attr . ($id === '' ? '' : ' id="' . osc_esc_html($id) . '"')
+            . ' href="' . osc_esc_html($url) . '">' . $labelHtml . '</a>';
+    }
+
+    public static function countBadge(int $count, string $id = '', string $title = '', bool $bold = false): string
+    {
+        $sep = function_exists('osc_locale_thousands_sep') ? (string)osc_locale_thousands_sep() : ',';
+
+        $tag = $bold ? 'b' : 'span';
+
+        return ' <' . $tag . ' class="osc-count' . ($count === 0 ? ' is-zero' : '') . '"'
+            . ($id !== '' ? ' id="' . osc_esc_html($id) . '"' : '')
+            . ($title !== '' ? ' title="' . osc_esc_html($title) . '"' : '') . '>'
+            . osc_esc_html(number_format($count, 0, '.', $sep)) . '</' . $tag . '>';
+    }
+
     /**
      * The select-all checkbox for a table's header. Its id is what the check-all script looks for.
      */
@@ -386,8 +408,26 @@ class Form
      */
     public static function statusBadge(string $state, string $html, string $title = ''): string
     {
-        return '<span class="osc-status' . ($state !== '' ? ' status-' . osc_esc_html($state) : '') . '"'
+        $class = 'osc-status' . ($state !== '' ? ' status-' . $state : '');
+
+        return '<span ' . self::statusAttributes($state, $class)
             . ($title !== '' ? ' title="' . osc_esc_html($title) . '"' : '') . '>' . $html . '</span>';
+    }
+
+    /** Package rows put the state on a wrapper instead of on the badge itself. */
+    public static function statusAttributes(string $state, string $class = 'osc-status'): string
+    {
+        $extra = \AdminThemes::getInstance()->classFor('status');
+        $tone = match ($state) {
+            'active', 'live', 'premium', 'paid', 'shipped', 'delivered' => 'live',
+            'waiting', 'unpaid', 'pending', 'update' => 'waiting',
+            'processing', 'updating' => 'progress',
+            'spam', 'blocked', 'failed' => 'blocked',
+            'product' => 'product',
+            default => '',
+        };
+
+        return 'class="' . osc_esc_html($class) . $extra . '"' . ($extra !== '' && $tone !== '' ? ' data-tone="' . $tone . '"' : '');
     }
 
     /**
@@ -460,6 +500,35 @@ class Form
      */
     public static function table(array $columns, array $rows, array $opts = array()): void
     {
+        $records = \AdminThemes::getInstance()->supports('record-rows');
+        $fold = $opts['fold'] ?? [];
+        $target = $fold['into'] ?? null;
+        $priorities = [];
+        $summaries = [];
+        if ($target !== null && isset($columns[$target], $fold['columns']) && \AdminThemes::getInstance()->supports('folded-columns')) {
+            $priorities = array_intersect_key($fold['columns'], $columns);
+            unset($priorities[$target]);
+            asort($priorities);
+            // Never hide a heading if a cell under it must stay visible.
+            foreach ($rows as $index => &$row) {
+                $cells = &$row;
+                if (is_array($row['cells'] ?? null)) {
+                    $cells = &$row['cells'];
+                }
+                if (!isset($cells[$target]) || array_column($cells, 'colspan')) {
+                    continue;
+                }
+                foreach ($priorities as $key => $priority) {
+                    $text = isset($cells[$key]) ? self::foldedText($cells[$key]) : '';
+                    if ($text === null) {
+                        unset($priorities[$key]);
+                    } else {
+                        $summaries[$index][$key] = $text;
+                    }
+                }
+            }
+            unset($row, $cells);
+        }
         $wrap = $opts['wrap'] ?? 'responsive';
         if ($wrap !== false) {
             echo '<div' . Field::attrsString(array(
@@ -471,7 +540,7 @@ class Form
         $attrs = $opts['attrs'] ?? array();
         echo '<table' . Field::attrsString(self::withClass(
             array_filter(array('id' => $opts['id'] ?? null)) + $attrs,
-            'table',
+            'table' . \AdminThemes::getInstance()->classFor('table'),
             $opts['class'] ?? '',
             !empty($opts['stack']) ? 'osc-table-stack' : ''
         )) . '>';
@@ -486,9 +555,14 @@ class Form
             $column  = is_array($column) ? $column : array('label' => (string)$column);
             $numeric = !empty($column['numeric']) ? 'col-numeric' : '';
             $name    = $column['col_name'] ?? ($column['label'] ?? '');
+            if ($records && $name === false) {
+                $name = $column['label'] ?? '';
+            }
 
             echo '<th' . Field::attrsString(array(
-                'scope' => 'col',
+                'scope'     => 'col',
+                'aria-sort' => $records && isset($column['sorted']) ? ($column['sorted'] === 'asc' ? 'ascending' : 'descending') : null,
+                'data-fold' => $priorities[$key] ?? null,
                 'class' => self::classList($numeric, $column['class'] ?? '', isset($column['sorted']) ? 'sorting_' . $column['sorted'] : ''),
             )) . '>' . self::tableHead($column) . '</th>';
 
@@ -499,13 +573,13 @@ class Form
         }
         echo '</tr></thead><tbody>';
 
-        foreach ($rows as $row) {
+        foreach ($rows as $index => $row) {
             $spec    = is_array($row['cells'] ?? null);
             $cells   = $spec ? $row['cells'] : $row;
             $trAttrs = $spec ? ($row['attrs'] ?? array()) : array();
 
             echo '<tr' . Field::attrsString(self::withClass($trAttrs, $spec ? ($row['class'] ?? '') : '')) . '>';
-            self::tableRowCells($cellAttrs, $cells);
+            self::tableRowCells($cellAttrs, $cells, $target, $priorities, $summaries[$index] ?? []);
             echo '</tr>';
         }
 
@@ -535,6 +609,7 @@ class Form
         $sort      = is_scalar($opts['sort'] ?? null) ? (string)$opts['sort'] : '';
         $sorted    = ($opts['direction'] ?? '') === 'desc' ? 'desc' : 'asc';
 
+        $records = \AdminThemes::getInstance()->supports('record-rows');
         $columns = array();
         foreach ($titles as $key => $title) {
             $columns[$key] = array(
@@ -552,7 +627,19 @@ class Form
             $state = preg_match('/(?:^|\s)status-(?!border(?:\s|$))([\w-]+)/', $class, $m) === 1 ? $m[1] : '';
             $cells = array();
             foreach (array_keys($columns) as $column) {
-                $cells[$column] = array('html' => self::dataTableCell((string)$column, $row[$column] ?? null, $key, $state, $opts));
+                $value = $row[$column] ?? null;
+                $html = isset($opts['cell']) ? $opts['cell']((string) $column, $value, $key) : null;
+                if ($html !== null) {
+                    $cells[$column] = ['html' => (string) $html];
+                } elseif ($records && isset($aData['records'][$key][$column])) {
+                    $cells[$column] = ['record' => $aData['records'][$key][$column]];
+                } elseif ($column === 'status' && $value !== null) {
+                    $cells[$column] = ['html' => self::statusBadge($state, (string) $value)];
+                } elseif ($records && $column === ($opts['fold']['into'] ?? null) && !preg_match('/<(?:a |button|input|div)/i', (string) $value)) {
+                    $cells[$column] = ['record' => ['title' => (string) $value]];
+                } else {
+                    $cells[$column] = ['html' => (string) $value];
+                }
             }
             $rows[] = array(
                 'cells' => $cells,
@@ -563,6 +650,7 @@ class Form
 
         self::table($columns, $rows, array(
             'wrap'    => 'actions',
+            'fold'    => $opts['fold'] ?? null,
             'wrap_id' => $opts['wrap_id'] ?? '',
             'class'   => $opts['class'] ?? '',
             'stack'   => $opts['stack'] ?? !array_key_exists('bulkactions', $titles),
@@ -571,34 +659,15 @@ class Form
     }
 
     /**
-     * One DataTable cell: the screen's own markup when its 'cell' callback gives any, else the
-     * value, with status as a badge here so the processing_row filters still see the plain word.
-     * The badge takes its state from the row's status-* class.
-     *
-     * @param mixed               $value
-     * @param int|string          $row
-     * @param array<string,mixed> $opts
-     */
-    private static function dataTableCell(string $column, $value, $row, string $state, array $opts): string
-    {
-        $html = isset($opts['cell']) ? $opts['cell']($column, $value, $row) : null;
-        if ($html !== null) {
-            return (string)$html;
-        }
-
-        return $column === 'status' && $value !== null
-            ? self::statusBadge($state, (string)$value)
-            : (string)$value;
-    }
-
-    /**
      * Print one row's cells. A 'colspan' cell takes the place of the columns it covers, never
      * running past the last column, so the row always fills the table.
      *
      * @param array<int|string,array<string,mixed>> $cellAttrs column key => class list and name
      * @param array<int|string,mixed>               $cells
+     * @param array<int|string,int>                 $priorities
+     * @param array<int|string,string>              $summary
      */
-    private static function tableRowCells(array $cellAttrs, array $cells): void
+    private static function tableRowCells(array $cellAttrs, array $cells, int|string|null $target, array $priorities, array $summary): void
     {
         $total    = count($cellAttrs);
         $position = 0;
@@ -620,10 +689,77 @@ class Form
                 'class'         => self::classList(...array_merge($attr['class'], array($spec['class'] ?? ''))),
                 'colspan'       => $span > 1 ? (string)$span : null,
                 'data-col-name' => $attr['name'],
+                'data-fold'     => isset($summary[$key]) ? ($priorities[$key] ?? null) : null,
             )) . '>';
-            self::tableCell($cell);
+            $folded = '';
+            $hasMeta = ($spec['record']['meta'] ?? '') !== '';
+            if ($key === $target) {
+                foreach ($summary as $source => $text) {
+                    if (isset($priorities[$source]) && $text !== '') {
+                        $folded .= '<span data-folded="' . $priorities[$source] . '" data-column="' . osc_esc_html((string)$source) . '">'
+                            . ($hasMeta ? ' · ' : '') . osc_esc_html($text) . '</span>';
+                        $hasMeta = true;
+                    }
+                }
+            }
+            if (isset($spec['record'])) {
+                self::record($spec['record'], $folded);
+            } else {
+                self::tableCell($cell);
+                echo $folded;
+            }
             echo '</' . $tag . '>';
         }
+    }
+
+    /** @param array<string,string> $record Title, meta and surrounding HTML are prepared by the column owner. */
+    private static function record(array $record, string $folded): void
+    {
+        $theme = \AdminThemes::getInstance();
+        $link = ($record['url'] ?? '') !== '';
+        $tag = $link ? 'a' : 'span';
+        $meta = ($record['meta'] ?? '') . $folded;
+        echo ($record['before'] ?? '') . '<' . $tag . Field::attrsString([
+            'class' => trim('osc-record' . $theme->classFor('record') . ' ' . ($record['class'] ?? '')),
+            'href' => $link ? $record['url'] : null,
+            'target' => $record['target'] ?? null,
+        ]) . '><span class="osc-record-title' . $theme->classFor('record-title') . '">' . $record['title'] . '</span>';
+        if ($meta !== '') {
+            echo '<span class="' . osc_esc_html(trim('osc-record-meta' . $theme->classFor('record-meta') . ' ' . ($record['meta_class'] ?? ''))) . '">' . $meta . '</span>';
+        }
+        echo '</' . $tag . '>' . ($record['after'] ?? '');
+    }
+
+    /** Complex cells can supply a plain 'fold' value. Leave controls and hidden content in place. */
+    private static function foldedText(mixed &$cell): ?string
+    {
+        if (!is_array($cell)) {
+            return trim((string)$cell);
+        }
+        if (isset($cell['fold'])) {
+            return (string)$cell['fold'];
+        }
+        // A summary may precede its source cell. Render a callback once for both places.
+        if (isset($cell['render']) && !isset($cell['html'])) {
+            ob_start();
+            try {
+                ($cell['render'])();
+                $cell['html'] = ob_get_contents();
+            } finally {
+                ob_end_clean();
+            }
+        }
+        if (!isset($cell['html'])) {
+            return null;
+        }
+        $html = preg_replace('~<i\b[^>]*>\s*</i>~i', '', $cell['html']);
+        if (preg_match('~<(?:script|style|svg|input|button|select|textarea)\b|<[^>]*\bhidden\b~i', $html)) {
+            return null;
+        }
+
+        $html = preg_replace('~<br\b[^>]*>|</(?:div|p|li|dd|dt|tr|h[1-6]|span)>~i', ' ', $html);
+
+        return trim(Sanitize::stripTags((string)$html));
     }
 
     /**

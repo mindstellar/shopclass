@@ -52,9 +52,12 @@ foreach ($aCurrencies as $currency) {
             . '?page=settings&amp;action=currencies&amp;type=delete&amp;code=' . $url . '">' . __('Delete') . '</a>';
     }
     $tag = !empty($meta['site']) ? __('Site currency') : (!empty($meta['fees']) ? __('Site fees') : '');
-    $row['code'] = '<strong>' . $url . '</strong>' . ($tag !== '' ? ' <span class="cur-tag">' . osc_esc_html($tag) . '</span>' : '')
-        . '<div class="cur-name">' . osc_esc_html((string) $currency['s_name']) . '</div>'
-        . '<div class="actions"><ul><li>' . implode('</li><li>', $options) . '</li></ul></div>';
+    $title = '<strong>' . $url . '</strong>' . ($tag !== '' ? ' <span class="cur-tag">' . osc_esc_html($tag) . '</span>' : '');
+    $name = osc_esc_html((string) $currency['s_name']);
+    $actions = '<div class="actions"><ul><li>' . implode('</li><li>', $options) . '</li></ul></div>';
+    $row['code'] = AdminThemes::getInstance()->supports('record-rows')
+        ? ['record' => ['title' => $title, 'meta' => $name, 'after' => $actions]]
+        : $title . '<div class="cur-name">' . $name . '</div>' . $actions;
 
     $row['symbol']   = osc_esc_html((string) $currency['s_description']);
     $row['decimals'] = (string) ($currency['i_decimals'] ?? \mindstellar\currency\CurrencyCode::decimals($code));
@@ -168,8 +171,13 @@ osc_current_admin_theme_path('parts/header.php'); ?>
                     unset($row['offered']);
                 }
 
-                return array_map(static fn ($html) => array('html' => $html), $row);
-            }, $aData), array('wrap' => 'actions', 'class' => 'cur-table', 'stack' => true));
+                return array_map(static fn ($html) => is_array($html) ? $html : array('html' => $html), $row);
+            }, $aData), array(
+                'wrap' => 'actions',
+                'class' => 'cur-table',
+                'stack' => true,
+                'fold' => array('into' => 'code', 'columns' => array('methods' => 1)),
+            ));
             ?>
         <?php osc_admin_form_close(null, array('horizontal' => false)); ?>
             <?php if (!$shop) {

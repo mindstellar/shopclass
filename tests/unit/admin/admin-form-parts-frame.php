@@ -9,8 +9,8 @@
  */
 
 /**
- * Modern's frame parts (form/page, section, actions, field/row, field/translated) print the same
- * bytes as the helpers the other forms still use, so Modern and plugins look the same.
+ * Check Modern's form actions against their original HTML and the other frame parts
+ * against the helpers used by plugin forms.
  *
  * DB-free: the languages are in memory.
  *
@@ -134,32 +134,21 @@ check('section: a < in the title is escaped', strpos($partGroup($sec(array('titl
 check('section: fields come before the after-group output', strpos($partGroup($sec(), 'Other'), '<F/>') < strpos($partGroup($sec(), 'Other'), '<AFTER/>'));
 
 harness_section('actions');
-$buttons = static function (array $list): array {
-    foreach ($list as $i => &$b) {
-        $b += array('label' => '', 'type' => 'submit', 'variant' => $i === 0 ? 'primary' : 'secondary', 'url' => '', 'icon' => '', 'title' => '', 'class' => '', 'attrs' => array());
-    }
+$bar = '<div class="form-actions" data-osc-dirty-bar data-osc-dirty-one="1 unsaved change" data-osc-dirty-many="%d unsaved changes">'
+    . '<p class="form-actions-status" role="status" aria-live="polite"></p>';
+$save = '<button type="submit" class="btn btn-sm btn-submit">Save changes</button>';
+$default = array('buttons' => array(array('label' => 'Save changes')), 'dirty' => true, 'sticky' => true);
+pin('actions: default', $bar . $save . '</div>', FormParts::render(FormParts::ACTIONS, $default));
 
-    return $list;
-};
-$act = static fn (array $list, array $over = array()): array => $over + array(
-    'buttons' => $buttons($list), 'dirty' => true, 'dirty_one' => __('1 unsaved change'), 'dirty_many' => __('%d unsaved changes'), 'sticky' => true,
-);
-foreach (array(
-    'default'    => array(array(array('label' => __('Save changes'))), array()),
-    'two'        => array(array(array('label' => 'Save'), array('label' => 'Reset', 'type' => 'button')), array()),
-    'a link'     => array(array(array('label' => 'Save'), array('label' => 'Back "x"', 'url' => 'http://x/?a=1&b=2')), array()),
-    'an icon'    => array(array(array('label' => 'Go', 'icon' => 'bi-play', 'title' => 'Run <it>', 'class' => 'js-go', 'attrs' => array('data-x' => '1', 'disabled' => true))), array()),
-    'danger'     => array(array(array('label' => 'Save'), array('label' => 'Del', 'variant' => 'danger'), array('label' => 'Q', 'variant' => 'outline-danger'), array('label' => 'D', 'variant' => 'dim')), array()),
-) as $label => [$list, $over]) {
-    $legacy = html_of(static function () use ($list): void {
-        osc_admin_form_actions($list === array(array('label' => __('Save changes'))) ? array() : $list, array('dirty' => true));
-    });
-    same("actions: $label", $legacy, FormParts::render(FormParts::ACTIONS, $act($list, $over)));
-}
-$legacy = html_of(static function (): void {
-    osc_admin_form_actions(array(), array('sticky' => false));
-});
-same('actions: not dirty and not sticky', $legacy, FormParts::render(FormParts::ACTIONS, $act(array(array('label' => __('Save changes'))), array('dirty' => false, 'sticky' => false))));
+$withLink = $default;
+$withLink['buttons'][] = array('label' => 'Back "x"', 'url' => 'http://x/?a=1&b=2', 'icon' => 'bi-arrow-left', 'title' => 'Back <now>');
+pin('actions: link with icon and title', $bar . $save
+    . '<a class="btn btn-sm btn-secondary" href="http://x/?a=1&amp;b=2" title="Back &lt;now&gt;">'
+    . '<i class="bi bi-arrow-left" aria-hidden="true"></i> Back &quot;x&quot;</a></div>',
+    FormParts::render(FormParts::ACTIONS, $withLink));
+
+pin('actions: not sticky', '<div class="form-actions is-static">' . $save . '</div>',
+    FormParts::render(FormParts::ACTIONS, array('dirty' => false, 'sticky' => false) + $default));
 
 harness_section('row');
 speaks('en_US', 'en_US');

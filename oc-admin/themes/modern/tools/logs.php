@@ -72,6 +72,7 @@ osc_admin_body_open(); ?>
         <?php osc_admin_toolbar_close(); ?>
         <?php
         osc_admin_data_table($aData, array(
+            'fold' => array('into' => 'action', 'columns' => array('who' => 1, 'date' => 2)),
             'sort'      => $sort,
             'direction' => $direction,
             'empty'     => $hasFilter

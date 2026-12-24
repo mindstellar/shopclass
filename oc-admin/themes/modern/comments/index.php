@@ -75,12 +75,16 @@ osc_current_admin_theme_path('parts/header.php'); ?>
         <input type="hidden" name="page" value="comments"/>
         <input type="hidden" name="action" value="bulk_actions"/>
         <?php
+        $settingsUrl = AdminThemes::getInstance()->supports('empty-actions') && !osc_is_moderator()
+            ? AdminMenu::getInstance()->get_array_menu()['settings']['sub']['settings_comments'][1] ?? null : null;
         osc_admin_data_table($aData, array(
+            'fold' => array('into' => 'comment', 'columns' => array('author' => 1, 'date' => 2)),
             'sort'      => $sort,
             'direction' => $direction,
             'row_class' => static fn ($key, $row) => osc_apply_filter('datatable_comment_class', array(), $aRawRows[$key], $row),
             'empty'     => array(
                 'title' => __('No comments to moderate'),
+                'action' => $settingsUrl ? array('url' => $settingsUrl, 'label' => __('Comment settings')) : null,
                 'text'  => __('Comments visitors leave on listings appear here for approval.'),
             ),
         ));

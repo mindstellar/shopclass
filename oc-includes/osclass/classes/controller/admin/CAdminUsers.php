@@ -959,8 +959,7 @@ class CAdminUsers extends AdminSecBaseModel
         $params = Params::getParamsAsArray();
 
         $usersDataTable = new UsersDataTable();
-        $usersDataTable->table($params);
-        $aData = $usersDataTable->getData();
+        $aData = $usersDataTable->table($params);
         $this->_exportVariableToView('countries', Country::getInstance()->listAll());
 
         $pastEnd = ListPaging::pastEnd($aData, (int) $page);

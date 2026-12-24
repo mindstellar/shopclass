@@ -129,6 +129,7 @@ if ($roleList->any()) {
             <input type="hidden" name="page" value="users"/>
             <?php
             osc_admin_data_table($aData, array(
+                'fold' => array('into' => 'name', 'columns' => array('date' => 2)),
                 'sort'      => $sort,
                 'direction' => $direction,
                 'row_class' => static fn ($key, $row) => osc_apply_filter('datatable_user_class', array(), $aRawRows[$key], $row),

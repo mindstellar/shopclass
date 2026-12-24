@@ -107,4 +107,18 @@ pin('a prefix is shown', '<code>en-gb</code>', CAdminLanguages::prefixCell('en-g
 pin('the default says so', true, str_contains(CAdminLanguages::prefixCell(''), 'No prefix'));
 pin('a language without one shows a dash', true, str_contains(CAdminLanguages::prefixCell(null), '&mdash;'));
 
+harness_section('a language editor with sections');
+osc_set_preference('admin_theme', 'modern');
+osc_reset_preferences();
+require_once __DIR__ . '/../../lib/admin-shell.php';
+AdminThemes::getInstance()->declare(['features' => ['language-sections']]);
+$editor = test_admin_request(static fn () => (new CAdminLanguages())->doModel(), 'languages', 'edit', query: ['id' => 'en_GB']);
+$form = test_html_xpath($editor['html']);
+$sections = "//form[@name='language_form']//section";
+pin('the existing prefix remains editable', 1.0, $form->evaluate("count({$sections}[1]//input[@name='s_prefix' and @value='en-gb' and not(@disabled or @readonly)])"));
+pin('date formatting has its own group', 1.0, $form->evaluate("count({$sections}[2]//input[@name='s_date_format'])"));
+foreach (['b_enabled', 'b_enabled_bo'] as $name) {
+    pin("$name stays in availability", 1.0, $form->evaluate("count({$sections}[3]//input[@type='checkbox' and @name='$name' and not(@disabled)])"));
+}
+
 exit(harness_result());

@@ -43,7 +43,7 @@ if (!function_exists('osc_package_state')) {
         $word  = $word !== '' ? $word : $words[$state];
         ?>
         <span class="osc-pkg-state status-<?php echo osc_esc_html($state); ?>">
-            <span class="osc-status"><?php echo osc_esc_html($word); ?></span>
+            <span <?php echo \mindstellar\admin\ui\Form::statusAttributes($state); ?>><?php echo osc_esc_html($word); ?></span>
         </span>
         <?php
     }

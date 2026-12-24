@@ -42,6 +42,24 @@ final class ListingReviewQuery
     }
 
     /**
+     * Which of these listings are in the approval queue.
+     *
+     * @param int[] $itemIds
+     * @return array<int,true> keyed by listing id
+     */
+    public static function waitingAmong(array $itemIds): array
+    {
+        if ($itemIds === []) {
+            return [];
+        }
+        $table = DB_TABLE_PREFIX . 't_item';
+        $rows  = Db::table($table)->select('pk_i_id')->whereIn('pk_i_id', $itemIds)
+            ->whereRaw(self::waitingSql($table))->get();
+
+        return array_fill_keys(array_column($rows, 'pk_i_id'), true);
+    }
+
+    /**
      * The waiting() condition for one t_item row, to add to a listing search.
      *
      * @param string $itemAlias the t_item table name or alias in the outer query, without a dot

@@ -48,7 +48,8 @@ osc_current_admin_theme_path('parts/header.php'); ?>
         </select>
     <?php })); ?>
         <div class="osc-toolbar-group">
-            <?php if ($sort !== 'date') { ?>
+            <?php echo $aData['dateSorts'] ?? '';
+            if ($sort !== 'date') { ?>
                 <a id="btn-reset-filters" class="btn btn-sm btn-dim" href="<?php
                    echo osc_admin_base_url(true); ?>?page=items&action=items_reported"><?php _e('Reset filters'); ?></a>
             <?php } ?>
@@ -64,6 +65,7 @@ osc_current_admin_theme_path('parts/header.php'); ?>
         <input type="hidden" name="action" value="bulk_actions" />
         <?php
         osc_admin_data_table($aData, array(
+            'fold' => array('into' => 'title', 'columns' => array('user' => 1, 'location' => 1, 'date' => 2, 'expiration' => 2)),
             'sort'      => $sort,
             'direction' => $direction,
             'cell'      => static fn ($column, $value, $key) => in_array($column, array('spam', 'bad', 'rep', 'exp', 'off'), true) && (int) $value === 0 ? '' : null,

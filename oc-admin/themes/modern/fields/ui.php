@@ -313,9 +313,15 @@ function cfields_ui_pop(bool $reuse = true): string
 {
     $hint = osc_esc_html($reuse ? __('Find a field, or name a new one') : __('Enter field name'));
 
+    $field = AdminThemes::getInstance()->classFor('field');
+    $search = !$reuse && $field !== ''
+        ? '<label class="fb-pop-search' . $field . '">' . osc_esc_html(__('Field name'))
+            . '<input type="text" class="form-control form-control-sm' . AdminThemes::getInstance()->classFor('input') . '" autocomplete="off"></label>'
+        : '<label class="fb-pop-search"><span class="visually-hidden">' . $hint . '</span>' . cfields_ui_icon($reuse ? 'bi-search' : 'bi-input-cursor-text')
+        . '<input type="' . ($reuse ? 'search' : 'text') . '" class="form-control form-control-sm" autocomplete="off" placeholder="' . $hint . '"></label>';
+
     return '<div class="fb-pop" role="dialog" aria-label="' . osc_esc_html(__('Add a field')) . '" hidden>'
-        . '<label class="fb-pop-search"><span class="visually-hidden">' . $hint . '</span>' . cfields_ui_icon($reuse ? 'bi-search' : 'bi-input-cursor-text')
-        . '<input type="' . ($reuse ? 'search' : 'text') . '" class="form-control form-control-sm" autocomplete="off" placeholder="' . $hint . '"></label>'
+        . $search
         . '<p class="fb-pop-error fb-quiet" role="alert" hidden></p>'
         . '<h4 class="fb-pop-title">' . osc_esc_html(__('Create a new field as')) . '</h4>' . cfields_ui_type_grid()
         . ($reuse ? '<h4 class="fb-pop-title">' . osc_esc_html(__('Or reuse a field you already have')) . '</h4><ul class="fb-reuse"></ul>' : '') . '</div>';

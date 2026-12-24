@@ -126,6 +126,12 @@ $meDepth = static function (array $cat) use ($meCats): int {
 ?>
 <?php osc_admin_body_open(array('id' => 'menus-page', 'class' => 'menus-page')); ?>
 
+    <?php if (AdminThemes::getInstance()->supports('builder-links')) { ?>
+        <nav class="osc-section-links osc-builder-links" aria-label="<?php echo osc_esc_html(__('On this page')); ?>">
+            <a href="#menu-add-category"><?php _e('Add items'); ?></a>
+            <a href="#menu-new-label"><?php _e('New menu'); ?></a>
+        </nav>
+    <?php } ?>
     <div class="widgets-builder-grid">
         <div class="widgets-col">
             <form class="menu-pick nocsrf" method="get" action="<?php echo osc_esc_html(osc_admin_base_url(true)); ?>">
@@ -172,8 +178,13 @@ $meDepth = static function (array $cat) use ($meCats): int {
                     <p class="form-empty" id="menu-empty" hidden><span><?php _e('No items yet. Add some under Add items.'); ?></span></p>
                 </div>
 
-                <div class="menu-actions">
-                    <button type="submit" class="btn btn-submit btn-sm" id="menu-save"><?php _e('Save menu'); ?></button>
+                <div class="menu-actions<?php echo AdminThemes::getInstance()->classFor('save'); ?>">
+                    <?php osc_admin_action_button([
+                        'type' => 'submit',
+                        'variant' => 'primary',
+                        'attrs' => ['id' => 'menu-save'],
+                        'label' => __('Save menu'),
+                    ]); ?>
                     <?php if ($menuEditor['core'] && $menuEditor['saved']) { ?>
                         <button type="button" class="btn btn-dim btn-sm menu-delete" data-osc-dialog-open="#menuDeleteDialog"><?php _e('Use the automatic menu'); ?></button>
                     <?php } elseif (!$menuEditor['core'] && $menuEditor['saved']) { ?>

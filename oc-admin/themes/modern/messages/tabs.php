@@ -19,7 +19,7 @@ $links  = array(
     array('label' => __('Held'), 'url' => $base, 'active' => $tab === 'held', 'count' => (int) ($counts['held'] ?? 0)),
     array('label' => __('Reported'), 'url' => $base . '&action=reported', 'active' => $tab === 'reported', 'count' => (int) ($counts['reported'] ?? 0)),
 );
-if (!osc_is_moderator()) {
+if (!osc_is_moderator() && !AdminThemes::getInstance()->supports('header-actions')) {
     $links[] = array('label' => __('Settings'), 'url' => $base . '&action=settings', 'active' => $tab === 'settings');
 }
 osc_admin_tab_nav($links);

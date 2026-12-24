@@ -69,8 +69,10 @@ osc_current_admin_theme_path('parts/header.php');
                 __('Enabled (website)'),
                 __('Enabled (oc-admin)'),
             )),
+            'records'  => $aData['records'] ?? array(),
             'aRows'    => array_map(static fn ($row) => array_combine($keys, $row), $aData['aaData']),
         ), array(
+            'fold' => array('into' => 'name', 'columns' => array('short-name' => 1, 'description' => 1)),
             'empty' => array(
                 'title'  => __('No languages yet'),
                 'text'   => __('Import a language from the catalog or upload a package to add one.'),

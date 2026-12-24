@@ -20,6 +20,7 @@ use mindstellar\admin\AdminNoticeFeed;
 use mindstellar\admin\BulkAction;
 use mindstellar\admin\form\AdminAccountForm;
 use mindstellar\admin\ListPaging;
+use mindstellar\admin\ui\Form;
 
 /**
  * Class CAdminAdmins
@@ -244,7 +245,7 @@ class CAdminAdmins extends AdminSecBaseModel
             $actions = '<div class="actions">' . $auxOptions . '</div>' . PHP_EOL;
 
             $row   = array();
-            $row[] = '<input type="checkbox" name="id[]" value="' . $admin['pk_i_id'] . '" />';
+            $row[] = Form::bulkCell('id[]', $admin['pk_i_id'], $admin['s_username']);
             $row[] = osc_esc_html($admin['s_username']) . $actions;
             $row[] = osc_esc_html($admin['s_name']);
             $row[] = osc_esc_html($admin['s_email']);

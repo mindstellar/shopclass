@@ -13,10 +13,13 @@
  * SPDX-License-Identifier: GPL-3.0-or-later
  */
 
+$listingTabs = AdminThemes::getInstance()->supports('listing-tabs');
+$listTitle   = $listingTabs ? osc_mode_text(__('Listings'), __('Products')) : osc_mode_text(__('Manage listings'), __('Manage products'));
+$addTitle    = osc_mode_text(__('Add listing'), __('Add product'));
 osc_admin_page(array(
     'section' => osc_mode_text(__('Listings'), __('Products')),
-    'heading' => osc_mode_text(__('Manage listings'), __('Manage products')),
-    'title'   => osc_mode_text(__('Manage listings'), __('Manage products')),
+    'heading' => $listTitle,
+    'title'   => $listTitle,
     'docs'    => osc_mode_text('use/listings-and-moderation/#moderating', 'use/shop/#2-add-a-product'),
     'help'    => osc_mode_text(
         __('Manage all the listings on your site: edit, delete or block the latest listings published. You can also filter by several parameters: user, region, city, etc.'),
@@ -26,7 +29,7 @@ osc_admin_page(array(
         array(
             'icon'  => 'bi-plus-circle-fill',
             'url'   => osc_admin_base_url(true) . '?page=items&amp;action=post',
-            'title' => osc_mode_text(__('Add listing'), __('Add product')),
+            'title' => $addTitle,
         ),
         array(
             'icon'  => 'bi-gear-fill',
@@ -93,25 +96,40 @@ $direction = in_array($direction, array('asc', 'desc'), true) ? $direction : '';
 $rows    = $aData['aRows'];
 
 osc_current_admin_theme_path('parts/header.php');
-
-$filterChips = is_array(__get('filterChips')) ? __get('filterChips') : array();
-$unpaidTab   = Params::getParamString('status') === 'unpaid';
-$statusChips = array();
-// Shown while pay-at-post is on, or while a bookmarked link still asks for it.
-if (osc_billing_pay_at_post() || $unpaidTab) {
-    $statusUrls  = (array) __get('statusUrls');
-    $statusChips = array(
-        array('label' => __('All'), 'url' => $statusUrls[''] ?? '', 'active' => !$unpaidTab),
-        array('label' => __('Waiting for payment'), 'url' => $statusUrls['unpaid'] ?? '', 'active' => $unpaidTab),
-    );
+$filterChips  = is_array(__get('filterChips')) ? __get('filterChips') : array();
+$waiting      = Params::getParamString('waiting') === '1';
+$unpaidTab    = Params::getParamString('status') === 'unpaid';
+$statusUrls   = (array) __get('statusUrls');
+$statusChips  = array();
+$searchFields = array('iDisplayLength' => $iDisplayLength);
+if ($listingTabs) {
+    $tabs = ['' => __('All'), 'waiting' => __('Waiting'), 'live' => __('Active'), 'blocked' => __('Blocked')];
+    if (osc_billing_enabled()) {
+        $tabs['unpaid'] = __('Unpaid');
+    }
+    $status = Params::getParamString('status');
+    if (!isset($tabs[$status]) || $status === '') {
+        $status = $waiting ? 'waiting' : '';
+    }
+    if ($status !== '') {
+        $searchFields['status'] = $status;
+    }
+    $counts = __get('statusCounts');
+    foreach ($tabs as $key => $label) {
+        $statusChips[] = ['label' => $label, 'url' => $statusUrls[$key], 'active' => $key === $status, 'count' => $counts[$key ?: 'all']];
+    }
+} elseif (osc_billing_pay_at_post() || $unpaidTab) {
+    $statusChips[] = array('label' => __('All'), 'url' => $statusUrls[''] ?? '', 'active' => !$unpaidTab);
+    $statusChips[] = array('label' => __('Waiting for payment'), 'url' => $statusUrls['unpaid'] ?? '', 'active' => $unpaidTab);
 }
 ?>
-<?php osc_admin_body_open(array('class' => 'relative')); ?>
+<?php osc_admin_body_open($listingTabs ? array('id' => 'osc-list', 'class' => 'relative' . AdminThemes::getInstance()->classFor('panel')) : array('class' => 'relative')); ?>
     <?php osc_admin_list_filter(array(
             'page'     => 'items',
             'id'       => 'shortcut-filters',
+            'tools_html' => $aData['dateSorts'] ?? '',
             'chips'    => $statusChips,
-            'hidden'   => array('iDisplayLength' => $iDisplayLength),
+            'hidden'   => $searchFields,
             'active'   => $withFilters,
             'advanced' => '#display-filters',
             'reset'    => osc_admin_base_url(true) . '?page=items',
@@ -157,7 +175,7 @@ if (osc_billing_pay_at_post() || $unpaidTab) {
                 'options' => __get('bulk_options'),
                 'form'    => 'datatablesForm',
             ),
-            'per_page' => array('label' => osc_mode_text(__('%d Listings'), __('%d Products')), 'current' => $iDisplayLength),
+            'per_page' => array('label' => $listingTabs ? __('%d per page') : osc_mode_text(__('%d Listings'), __('%d Products')), 'current' => $iDisplayLength),
         )); ?>
     <?php if ($filterChips !== array()) { ?>
         <ul class="osc-filter-chips" aria-label="<?php echo osc_esc_html(__('Active filters')); ?>">
@@ -177,6 +195,7 @@ if (osc_billing_pay_at_post() || $unpaidTab) {
         <input type="hidden" name="action" value="bulk_actions" />
         <?php
         osc_admin_data_table($aData, array(
+            'fold' => array('into' => 'title', 'columns' => array('user' => 1, 'location' => 1, 'date' => 2, 'expiration' => 2)),
             'sort'      => $sort,
             'direction' => $direction,
             'row_class' => static fn ($key, $row) => osc_apply_filter('datatable_listing_class', array(), $aRawRows[$key], $row),
@@ -197,8 +216,8 @@ if (osc_billing_pay_at_post() || $unpaidTab) {
                     : array(
                         'title'  => __('No listings found'),
                         'text'   => __('Listings published by your users appear here, and you can post one yourself.'),
-                        'action' => array(
-                            'label'   => osc_mode_text(__('Add listing'), __('Add product')),
+                        'action' => $listingTabs ? null : array(
+                            'label'   => $addTitle,
                             'url'     => osc_admin_base_url(true) . '?page=items&amp;action=post',
                             'variant' => 'primary',
                         ),
@@ -326,8 +345,8 @@ osc_admin_pagination($aData);
                             <?php osc_admin_form_row_close(); ?>
                             <?php osc_admin_form_row_open(__('Waiting for approval'), array('for' => 'waiting')); ?>
                                     <select class="form-select" id="waiting" name="waiting">
-                                        <option value="" <?php echo Params::getParamString('waiting') !== '1' ? 'selected="selected"' : ''; ?>><?php _e('Choose an option'); ?></option>
-                                        <option value="1" <?php echo Params::getParamString('waiting') === '1' ? 'selected="selected"' : ''; ?>><?php _e('ON'); ?></option>
+                                        <option value="" <?php echo !$waiting ? 'selected="selected"' : ''; ?>><?php _e('Choose an option'); ?></option>
+                                        <option value="1" <?php echo $waiting ? 'selected="selected"' : ''; ?>><?php _e('ON'); ?></option>
                                     </select>
                             <?php osc_admin_form_row_close(); ?>
                             <?php if ($unpaidTab) { ?>

@@ -189,7 +189,7 @@ function osc_market_render_compat_badge($compat)
     $title = (string) ($compat['reason'] ?? '');
     ?>
     <div class="market-card-status status-<?php echo osc_esc_html($class); ?>">
-        <span class="osc-status"<?php echo $title !== '' ? ' title="' . osc_esc_html($title) . '"' : ''; ?>>
+        <span <?php echo \mindstellar\admin\ui\Form::statusAttributes($class); ?><?php echo $title !== '' ? ' title="' . osc_esc_html($title) . '"' : ''; ?>>
             <?php echo osc_esc_html($compat['badge'] ?? ''); ?>
         </span>
     </div>
@@ -482,7 +482,7 @@ function osc_market_render_browse($rows, $meta, $type)
                                 <?php osc_market_render_compat_badge($row['compat']); ?>
                                 <?php echo Form::prereleaseBadge($row['version']); ?>
                                 <?php if ($modeOnly !== '') : ?>
-                                    <span class="osc-status market-mode-label"><?php echo osc_esc_html(osc_market_mode_label($modeOnly)); ?></span>
+                                    <span <?php echo \mindstellar\admin\ui\Form::statusAttributes('', 'osc-status market-mode-label'); ?>><?php echo osc_esc_html(osc_market_mode_label($modeOnly)); ?></span>
                                 <?php endif; ?>
                             </div>
                             <p class="market-card-author">

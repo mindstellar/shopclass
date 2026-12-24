@@ -326,8 +326,7 @@ class CAdminPages extends AdminSecBaseModel
         $params = Params::getParamsAsArray();
 
         $pagesDataTable = new PagesDataTable();
-        $pagesDataTable->table($params);
-        $aData = $pagesDataTable->getData();
+        $aData = $pagesDataTable->table($params);
 
         $pastEnd = ListPaging::pastEnd($aData, (int) $page);
         if ($pastEnd !== null) {

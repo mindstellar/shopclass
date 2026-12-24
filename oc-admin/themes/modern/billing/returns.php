@@ -74,6 +74,7 @@ osc_admin_page(array(
             'text'  => $show === 'all' ? __('A return appears here when a shopper asks for one.') : __('Nothing is waiting here. Refused, withdrawn and refunded returns show under All returns.'),
         ));
     } else {
+        $records = AdminThemes::getInstance()->supports('record-rows');
         $tableRows = array();
         foreach ($rows as $row) {
             $order  = $row['order'];
@@ -85,10 +86,14 @@ osc_admin_page(array(
             }
             [$tone, $word] = array(ReturnRequest::adminBadge($return->state), ReturnRequest::adminLabel($return->state));
             $orderUrl      = $base . '&action=order&id=' . $order->getId();
+            $number = '#' . $order->getId();
+            $label = osc_esc_html(sprintf(__('Return %d'), $return->n));
             $tableRows[] = array(
                 'status' => array('html' => \mindstellar\admin\ui\Form::statusBadge($tone, osc_esc_html($word))),
-                'order'  => array('html' => '<a class="billing-order-link" href="' . osc_esc_html($orderUrl) . '"><strong>' . osc_esc_html('#' . $order->getId()) . '</strong></a>'
-                    . '<br><span class="text-muted">' . osc_esc_html(sprintf(__('Return %d'), $return->n)) . '</span>'),
+                'order'  => $records
+                    ? ['record' => ['class' => 'billing-order-link', 'url' => $orderUrl, 'title' => $number, 'meta' => $label]]
+                    : array('html' => '<a class="billing-order-link" href="' . osc_esc_html($orderUrl) . '"><strong>' . $number . '</strong></a>'
+                        . '<br><span class="text-muted">' . $label . '</span>'),
                 'buyer'  => array('render' => static function () use ($order, $user): void {
                     if ($order->isGuest()) {
                         echo osc_esc_html($order->buyerName() ?: $order->buyerEmail()); ?><br><span class="text-muted"><?php _e('Guest'); ?></span>
@@ -108,7 +113,7 @@ osc_admin_page(array(
             'status' => array('label' => __('Status'), 'class' => 'col-status', 'col_name' => false),
             'order'  => _x('Order', 'purchase order'),
             'buyer'  => __('Buyer'),
-            'items'  => __('Items'),
+            'items'  => $records ? ['label' => __('Items'), 'class' => 'col-items'] : __('Items'),
             'reason' => __('Reason'),
             'refund' => array('label' => __('To refund'), 'numeric' => true),
             'asked'  => __('Asked'),

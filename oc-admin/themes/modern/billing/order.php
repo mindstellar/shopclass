@@ -401,39 +401,84 @@ osc_admin_page(array(
 ?>
 <?php osc_current_admin_theme_path('parts/header.php'); ?>
 
-    <?php osc_admin_body_open(array('layout' => 'split', 'class' => 'billing-detail-grid')); ?>
+    <?php
+    $goodsStages = AdminThemes::getInstance()->supports('order-stages') && $isGoods;
+    $summary = static function () use ($rows): void {
+        osc_admin_panel_open(_x('Order', 'purchase order'), array('class' => 'billing-detail-summary'));
+        osc_admin_definition($rows);
+        osc_admin_panel_close();
+    };
+    osc_admin_body_open(array('layout' => 'split', 'class' => 'billing-detail-grid'));
+    ?>
+        <?php if ($goodsStages && $order->needsShipping() && ($order->isPaid() || $order->awaitsCash())) {
+            $steps = array(Order::STATUS_PROCESSING, Order::STATUS_SHIPPED, Order::STATUS_DELIVERED);
+            $current = $order->getStatus();
+            if ($order->isPaid() && (!$order->isFree() || $current === Order::STATUS_PAID)) {
+                array_unshift($steps, Order::STATUS_PAID);
+            }
+            $currentIndex = array_search($current, $steps, true);
+            ?>
+            <div class="osc-order-progress">
+                <div class="osc-order-payment">
+                    <strong><?php echo osc_esc_html(osc_admin_money($order->getAmount(), $order->getCurrency())); ?></strong>
+                    <?php echo osc_esc_html($gatewayLabel); ?>
+                    <?php if ($order->awaitsCash()) {
+                        osc_admin_status('waiting', __('Waiting for payment'));
+                    } ?>
+                    <?php if ($partly) {
+                        osc_admin_status('refunded', __('Partly refunded'));
+                    } ?>
+                </div>
+                <ol class="osc-order-stages" aria-label="<?php echo osc_esc_html(__('Fulfilment')); ?>">
+                    <?php foreach ($steps as $index => $step) {
+                        $tone = $currentIndex !== false && $index <= $currentIndex
+                            ? ($current === $step && $step === Order::STATUS_PROCESSING ? 'progress' : 'live') : '';
+                        ?>
+                        <li<?php if ($current === $step) { ?> aria-current="step"<?php } ?>>
+                            <?php if ($index > 0) { ?><span class="osc-stage-progress<?php echo AdminThemes::getInstance()->classFor('progress'); ?>" aria-hidden="true"><span></span></span><?php } ?>
+                            <span class="osc-stage-status<?php echo AdminThemes::getInstance()->classFor('status'); ?>"<?php if ($tone !== '') { ?> data-tone="<?php echo $tone; ?>"<?php } ?>><?php echo osc_esc_html($statusWords[$step]); ?></span>
+                        </li>
+                    <?php } ?>
+                </ol>
+            </div>
+        <?php } ?>
         <?php if ($return !== null && $return->isOpen()) {
             $returnPanel();
         } ?>
-        <?php osc_admin_panel_open(_x('Order', 'purchase order'), array('class' => 'billing-detail-summary')); ?>
-            <?php osc_admin_definition($rows); ?>
-        <?php osc_admin_panel_close(); ?>
+        <?php if (!$goodsStages) {
+            $summary();
+        } ?>
         <?php if ($return !== null && !$return->isOpen()) {
             $returnPanel();
         } ?>
 
-        <?php if ($documents !== array()) { ?>
-            <?php osc_admin_panel_open(__('Documents')); ?>
-                <?php
-                $documentRows = array();
-                foreach ($documents as $doc) {
-                    $documentRows[] = array(
-                        'number' => array('html' => osc_esc_html($doc->number)
-                            . ($doc->isCreditNote() ? ' <span class="text-muted">· ' . osc_esc_html(__('Credit note')) . '</span>' : '')),
-                        'date'   => array('html' => osc_admin_date($doc->date, true)),
-                        'total'  => DocumentPage::sign($doc) . osc_admin_money($doc->total, $doc->currency),
-                        'view'   => array('html' => '<a href="' . osc_esc_html(DocumentPage::adminUrl($doc)) . '" target="_blank" rel="noopener">' . osc_esc_html(__('View')) . '</a>'),
-                    );
-                }
-                osc_admin_table(array(
-                    'number' => __('Number'),
-                    'date'   => __('Date'),
-                    'total'  => array('label' => __('Total'), 'numeric' => true),
-                    'view'   => array('label' => __('View'), 'hide_label' => true, 'col_name' => false),
-                ), $documentRows, array('class' => 'order-documents', 'stack' => true));
-                ?>
-            <?php osc_admin_panel_close(); ?>
-        <?php } ?>
+        <?php
+        $showDocuments = static function () use ($documents): void {
+            if ($documents === array()) {
+                return;
+            }
+            osc_admin_panel_open(__('Documents'));
+            $documentRows = array();
+            foreach ($documents as $doc) {
+                $documentRows[] = array(
+                    'number' => array('html' => osc_esc_html($doc->number)
+                        . ($doc->isCreditNote() ? ' <span class="text-muted">· ' . osc_esc_html(__('Credit note')) . '</span>' : '')),
+                    'date'   => array('html' => osc_admin_date($doc->date, true)),
+                    'total'  => DocumentPage::sign($doc) . osc_admin_money($doc->total, $doc->currency),
+                    'view'   => array('html' => '<a href="' . osc_esc_html(DocumentPage::adminUrl($doc)) . '" target="_blank" rel="noopener">' . osc_esc_html(__('View')) . '</a>'),
+                );
+            }
+            osc_admin_table(array(
+                'number' => __('Number'),
+                'date'   => __('Date'),
+                'total'  => array('label' => __('Total'), 'numeric' => true),
+                'view'   => array('label' => __('View'), 'hide_label' => true, 'col_name' => false),
+            ), $documentRows, array('class' => 'order-documents', 'stack' => true));
+            osc_admin_panel_close();
+        };
+        if (!$goodsStages) {
+            $showDocuments();
+        } ?>
 
         <?php $publishFailed = $order->meta(OrderStore::PUBLISH_FAILED);
         if ($listingId !== null && is_array($publishFailed)) {
@@ -554,6 +599,9 @@ osc_admin_page(array(
                 ?>
             <?php osc_admin_panel_close(); ?>
 
+            <?php if ($goodsStages) {
+                $showDocuments();
+            } ?>
             <?php osc_admin_panel_open(__('Delivery address and buyer'), array('stack' => true)); ?>
                 <p>
                     <?php echo implode('<br>', array_map('osc_esc_html', Receipts::addressLines($address))); ?>
@@ -863,7 +911,10 @@ osc_admin_page(array(
             <?php osc_admin_panel_close(); ?>
         <?php } ?>
 
-        <?php osc_admin_panel_open(__('About this order'), array('stack' => true)); ?>
+        <?php if ($goodsStages) {
+            $summary();
+        } ?>
+        <?php osc_admin_panel_open(__('About this order'), array('stack' => true, 'collapsible' => $goodsStages)); ?>
             <p class="panel-subtitle">
                 <?php _e('An order records one attempt to pay. ShopClass stores what was bought and what '
                          . 'happened to it; the payment plugin handles the money itself and never gives '
@@ -906,7 +957,7 @@ osc_admin_page(array(
                     </p>
                     <div class="d-flex flex-wrap gap-2">
                         <button type="button" class="btn btn-danger"
-                                data-osc-dialog-open="#order-refund-gateway-dialog"><?php _e('Refund'); ?></button>
+                                data-osc-dialog-open="#order-refund-gateway-dialog"><?php echo osc_esc_html(AdminThemes::getInstance()->supports('order-stages') ? __('Send refund') : __('Refund')); ?></button>
                         <button type="button" class="btn btn-dim"
                                 data-osc-dialog-open="#order-refund-dialog"><?php _e('Record a refund'); ?></button>
                     </div>

@@ -80,7 +80,7 @@ class Field
         $row     = self::hasRow($type, $spec);
 
         if ($stacked && $locales === array()) {
-            echo '<div class="osc-field">';
+            echo '<div class="osc-field' . \AdminThemes::getInstance()->classFor('field') . '">';
             self::stackedLabel($id, $spec);
         }
 
@@ -1091,7 +1091,7 @@ class Field
             return;
         }
 
-        echo '<p class="field-error" id="' . osc_esc_html($id . '-error') . '">'
+        echo '<p class="field-error' . \AdminThemes::getInstance()->classFor('error') . '" id="' . osc_esc_html($id . '-error') . '">'
             . osc_esc_html($error) . '</p>';
     }
 
@@ -1428,6 +1428,10 @@ class Field
         // field-select is a select's appearance, not just its width, so it stays on even when
         // the caller asks for a different width -- the width classes carry !important and win
         // that part on their own.
+        $input = trim(\AdminThemes::getInstance()->classFor('input'));
+        if ($input !== '' && !in_array($type, ['color', 'file', 'richtext'], true)) {
+            $classes[] = $input;
+        }
         if ($type === 'select' && $width !== 'field-select') {
             $classes[] = 'field-select';
         }
@@ -1455,7 +1459,7 @@ class Field
     {
         // 'help_tone' => 'warning' makes it a caution: warning ink and icon, same box.
         $warn  = ($spec['help_tone'] ?? '') === 'warning';
-        $class = 'help-box' . ($warn ? ' help-box--warning' : '');
+        $class = 'help-box' . ($warn ? ' help-box--warning' : \AdminThemes::getInstance()->classFor('hint'));
         $icon  = $warn ? '<i class="bi bi-exclamation-triangle" aria-hidden="true"></i> ' : '';
         $html = self::helpHtml($spec);
         if (!empty($html)) {

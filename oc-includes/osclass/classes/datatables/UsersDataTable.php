@@ -88,6 +88,24 @@ class UsersDataTable extends DataTable
         return $this->getData();
     }
 
+    public function getData()
+    {
+        $data = parent::getData();
+        $columns = $data['aColumns'];
+        if (isset($columns['name'], $columns['email'], $columns['username']) && $this->recordCells && count($this->recordCells) === count($data['aRows'])) {
+            unset($columns['email'], $columns['username']);
+            if (!array_filter(array_column($data['aRows'], 'update_date'), static fn ($value) => (string) $value !== '')) {
+                unset($columns['update_date']);
+            }
+            $order = array_flip(['status-border', 'bulkactions', 'name']);
+            $data['aColumns'] = array_replace(array_intersect_key($order, $columns), $columns);
+        } else {
+            unset($data['records']);
+        }
+
+        return $data;
+    }
+
     /**
      * Registers the user columns and lets plugins extend them via admin_users_table.
      *
@@ -315,6 +333,7 @@ class UsersDataTable extends DataTable
                 }
                 $moreOptions .= '</ul>' . PHP_EOL . '</li>' . PHP_EOL;
 
+                $edit = $options[0];
                 $options = osc_apply_filter('actions_manage_users', $options, $aRow);
                 // create list of actions
                 $auxOptions = '<ul>' . PHP_EOL;
@@ -330,18 +349,32 @@ class UsersDataTable extends DataTable
                 $row['status-border'] = '';
                 $row['bulkactions']   = $this->bulkCheckbox($aRow['pk_i_id'], $aRow['s_email']);
                 $row['status']        = $status['text'];
-                $row['email']         =
-                    '<a href="' . osc_admin_base_url(true) . '?page=items&userId=' . $aRow['pk_i_id'] . '&user='
-                    . rawurlencode($aRow['s_name']) . '">' . osc_esc_html($aRow['s_email']) . '</a>'
-                    . Form::roleBadges(array_values($policy->labelsFor($held[(int) $aRow['pk_i_id']] ?? array())))
-                    . $actions;
+                $itemsUrl = osc_admin_base_url(true) . '?page=items&userId=' . $aRow['pk_i_id'] . '&user=' . rawurlencode($aRow['s_name']);
+                $badges = Form::roleBadges(array_values($policy->labelsFor($held[(int) $aRow['pk_i_id']] ?? array())));
+                $email = osc_esc_html($aRow['s_email']);
+                $row['email']         = '<a href="' . $itemsUrl . '">' . $email . '</a>' . $badges . $actions;
                 $row['username']      = osc_esc_html($aRow['s_username']);
                 $row['name']          = osc_esc_html($aRow['s_name']);
-                $row['date']          = osc_admin_date($aRow['dt_reg_date']);
+                $row['date']          = osc_admin_date($aRow['dt_reg_date'], AdminThemes::getInstance()->supports('record-rows'));
                 $row['items']         = $aRow['i_items'];
                 $row['update_date']   = osc_admin_date($aRow['dt_mod_date']);
 
+                $stockEmail = $row['email'];
                 $row = osc_apply_filter('users_processing_row', $row, $aRow);
+                if (AdminThemes::getInstance()->supports('record-rows') && ($row['email'] ?? null) === $stockEmail
+                    && !str_contains(($row['name'] ?? '') . ($row['username'] ?? ''), '<a ')) {
+                    $username = $row['username'] ?? '';
+                    $name = $row['name'] ?? '';
+                    $this->recordCells[count($this->aRows)]['name'] = [
+                        'title' => (trim($name) !== '' ? $name : (trim($username) !== '' ? $username : $email)) . $badges,
+                        'url' => in_array($edit, $options, true) ? osc_admin_base_url(true) . '?page=users&action=edit&id=' . (int) $aRow['pk_i_id'] : '',
+                        'meta' => $email . (trim($username) !== '' ? ' · ' . $username : ''),
+                        'after' => $actions,
+                    ];
+                    if (isset($row['items']) && !str_contains((string) $row['items'], '<a ')) {
+                        $row['items'] = '<a class="osc-item-link' . AdminThemes::getInstance()->classFor('link') . '" href="' . osc_esc_html($itemsUrl) . '">' . $row['items'] . '</a>';
+                    }
+                }
 
                 $this->addRow($row);
                 $this->rawRows[] = $aRow;

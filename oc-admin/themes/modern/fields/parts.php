@@ -43,6 +43,16 @@ function cfields_field_row(array $field, array $alsoIn = array()): string
     ));
 }
 
+/** The main button can sit in the page header or beside the tabs. */
+function cfields_page_action(string $current): void
+{
+    if ($current === 'forms') {
+        osc_admin_action_button(array('label' => __('New form'), 'icon' => 'bi-plus-lg', 'variant' => 'primary', 'attrs' => array('id' => 'add-form-button', 'data-fb-new' => 'form')));
+    } else { ?>
+            <div class="fb-add"><?php osc_admin_action_button(array('label' => __('Add field'), 'icon' => 'bi-plus-lg', 'variant' => 'primary', 'attrs' => array('data-fb-add' => '', 'aria-haspopup' => 'dialog', 'aria-expanded' => 'false'))); ?></div>
+            <?php }
+}
+
 /**
  * The page head: intro line and the tab's main button, then the tabs. $current is forms (search and New form) or fields (Add field).
  */
@@ -58,10 +68,10 @@ function cfields_page_head(string $current, int $formCount, int $fieldCount): vo
                 <?php echo cfields_ui_icon('bi-search'); ?>
                 <input type="search" class="form-control form-control-sm" id="fb-search" autocomplete="off" placeholder="<?php echo osc_esc_html(__('Find a field or form')); ?>">
             </label>
-                <?php osc_admin_action_button(array('label' => __('New form'), 'icon' => 'bi-plus-lg', 'variant' => 'primary', 'attrs' => array('id' => 'add-form-button', 'data-fb-new' => 'form')));
-            } else { ?>
-            <div class="fb-add"><?php osc_admin_action_button(array('label' => __('Add field'), 'icon' => 'bi-plus-lg', 'variant' => 'primary', 'attrs' => array('data-fb-add' => '', 'aria-haspopup' => 'dialog', 'aria-expanded' => 'false'))); ?></div>
-            <?php } ?>
+                <?php }
+            if (!AdminThemes::getInstance()->supports('header-actions')) {
+                cfields_page_action($current);
+            } ?>
         </div>
     </div>
     <?php osc_admin_tab_nav(array(

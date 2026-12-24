@@ -817,7 +817,8 @@ if (!function_exists('osc_admin_page_head')) {
      * @param array<int,array<string,mixed>> $actions Action specs; see osc_admin_action_button()
      * @param array<string,mixed>            $opts    'class' => extra classes on the heading; 'level' => 3 for a section inside a page,
      *                                                1 for the header's title row; 'actions_html' => callable printing a control that
-     *                                                is not a button (a segmented toggle, a select), after $actions
+     *                                                is not a button (a segmented toggle, a select), after $actions;
+     *                                                'before_actions_html' => the same before $actions
      *
      * @return void
      */
@@ -826,7 +827,7 @@ if (!function_exists('osc_admin_page_head')) {
         // Level 2 is the page title; a section inside a page asks for 3 (see the heading scale in render-page.scss).
         $level = (int)($opts['level'] ?? 2);
         $level = in_array($level, array(1, 3), true) ? $level : 2;
-        $hasActions = $actions !== array() || !empty($opts['actions_html']);
+        $hasActions = $actions !== array() || !empty($opts['actions_html']) || !empty($opts['before_actions_html']);
         // The header already drew this title: only its actions, if any, are still to draw.
         $drawn = false;
         $header = \mindstellar\admin\ui\PageState::headerTitle();
@@ -845,6 +846,9 @@ if (!function_exists('osc_admin_page_head')) {
             \mindstellar\admin\ui\PageState::markTitled();
         }
         $class = 'render-title' . ($level <= 2 ? ' osc-page-title' : ' osc-section-title') . (!empty($opts['class']) ? ' ' . $opts['class'] : '');
+        if ($level <= 2) {
+            $class .= AdminThemes::getInstance()->classFor('title');
+        }
         // A section under the header's h1 title is an h2, so the outline does not skip a level.
         if ($level === 3 && $header !== null) {
             $level = 2;
@@ -863,7 +867,10 @@ if (!function_exists('osc_admin_page_head')) {
                 <h<?php echo $level; ?> class="<?php echo osc_esc_html($class); ?>"><?php echo osc_esc_html($title); ?></h<?php echo $level; ?>>
             <?php } ?>
             <div class="page-head-actions">
-                <?php foreach ($actions as $action) {
+                <?php if (!empty($opts['before_actions_html'])) {
+                    ($opts['before_actions_html'])();
+                }
+                foreach ($actions as $action) {
                     osc_admin_action_button($action);
                 }
                 // Composes with $actions rather than replacing it: a screen with both a
@@ -885,7 +892,7 @@ if (!function_exists('osc_admin_action_button')) {
      * One action, as a link or a button.
      *
      * Keys: label, url, variant (primary|secondary|danger|dim), icon, title, attrs, type,
-     * class (extra classes, for a button a script has to find).
+     * class (extra classes, for a button a script has to find), link_class (text action instead of a button).
      *
      * @param array $action
      *
@@ -905,7 +912,18 @@ if (!function_exists('osc_admin_action_button')) {
         }
         $classes   = 'btn btn-sm ' . $variantClass
             . (!empty($action['class']) ? ' ' . $action['class'] : '');
-        $attrs     = osc_admin_field_attrs($action['attrs'] ?? array());
+        $button = AdminThemes::getInstance()->classFor('button');
+        if ($button !== '') {
+            $classes .= $button;
+            if (in_array($variant, ['primary', 'danger'], true)) {
+                $action['attrs']['data-tone'] ??= $variant;
+            }
+        }
+        if (!empty($action['link_class'])) {
+            $classes = trim($action['link_class'] . ' ' . ($action['class'] ?? ''));
+            unset($action['attrs']['data-tone']);
+        }
+        $attrs = osc_admin_field_attrs($action['attrs'] ?? array());
         if (!empty($action['title'])) {
             $attrs .= ' title="' . osc_esc_html($action['title']) . '"';
         }
@@ -951,7 +969,11 @@ if (!function_exists('osc_admin_form_actions')) {
               . ' data-osc-dirty-many="' . osc_esc_html(__('%d unsaved changes')) . '"'
             : '';
 
-        echo '<div class="form-actions' . (($opts['sticky'] ?? true) ? '' : ' is-static') . '"' . $dirty . '>';
+        $sticky = AdminThemes::getInstance()->classFor('save');
+        if ($dirty !== '' && $sticky !== '') {
+            $dirty .= ' data-osc-saving="' . osc_esc_html(__('Saving…')) . '"';
+        }
+        echo '<div class="form-actions' . (($opts['sticky'] ?? true) ? $sticky : ' is-static') . '"' . $dirty . '>';
         if ($dirty !== '') {
             echo '<p class="form-actions-status" role="status" aria-live="polite"></p>';
         }
@@ -983,7 +1005,7 @@ if (!function_exists('osc_admin_panel_open')) {
         $tag = empty($opts['collapsible']) ? 'div' : 'details';
         $GLOBALS['osc_admin_panel_stack'][] = $tag;
 
-        echo '<' . $tag . ' class="osc-panel'
+        echo '<' . $tag . ' class="osc-panel' . AdminThemes::getInstance()->classFor('panel')
             . (!empty($opts['stack']) ? ' osc-panel-stack' : '')
             . (!empty($opts['class']) ? ' ' . osc_esc_html($opts['class']) : '') . '"'
             . (!empty($opts['id']) ? ' id="' . osc_esc_html($opts['id']) . '"' : '')
@@ -1151,6 +1173,8 @@ if (!function_exists('osc_admin_table')) {
      *                       'stack' => true (cards on a phone); 'empty' => what no rows shows:
      *                       'title', 'text', 'action' (a button spec); 'caption' (escaped, for
      *                       screen readers)
+     *                     'fold' => ['into' => title key, 'columns' => [key => 1 or 2]] for themes
+     *                     supporting folded-columns. Priority 1 folds first as the table narrows.
      */
     function osc_admin_table(array $columns, array $rows, array $opts = array()): void
     {
@@ -1171,6 +1195,8 @@ if (!function_exists('osc_admin_data_table')) {
      *                     'row_attrs' => fn($key, $row): array of <tr> attributes;
      *                     'cell' => fn($column, $value, $key): ?string (markup, null for the default);
      *                     'empty' => what no rows shows: 'title', 'text', 'action' (a button spec)
+     *                     'fold' => ['into' => title key, 'columns' => [key => 1 or 2]] for themes
+     *                     supporting folded-columns. Priority 1 folds first as the table narrows.
      */
     function osc_admin_data_table(array $aData, array $opts = array()): void
     {
@@ -1193,12 +1219,7 @@ if (!function_exists('osc_admin_count')) {
      */
     function osc_admin_count(int $count, string $id = '', string $title = ''): string
     {
-        $sep = function_exists('osc_locale_thousands_sep') ? (string)osc_locale_thousands_sep() : ',';
-
-        return ' <span class="osc-count' . ($count === 0 ? ' is-zero' : '') . '"'
-            . ($id !== '' ? ' id="' . osc_esc_html($id) . '"' : '')
-            . ($title !== '' ? ' title="' . osc_esc_html($title) . '"' : '') . '>'
-            . osc_esc_html(number_format($count, 0, '.', $sep)) . '</span>';
+        return \mindstellar\admin\ui\Form::countBadge($count, $id, $title);
     }
 }
 

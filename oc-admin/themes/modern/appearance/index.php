@@ -184,7 +184,18 @@ osc_current_admin_theme_path('parts/header.php'); ?>
                 . urlencode(osc_theme())) . '">' . osc_esc_html(__('Fix it')) . '</a>', array('html' => true)); ?>
         <?php endif; ?>
         <?php osc_package_list_open('osc-pkg-list--themes'); ?>
-        <?php osc_package_row(array(
+        <?php
+        $links = [
+            '<a href="' . osc_esc_html(osc_admin_base_url(true) . '?page=appearance&action=widgets') . '">'
+                . osc_esc_html(__('Widgets')) . '</a>',
+        ];
+        if (AdminThemes::getInstance()->supports('builder-links') && !osc_is_moderator()) {
+            $links[] = '<a href="' . osc_esc_html(osc_admin_base_url(true) . '?page=appearance&action=menus') . '">'
+                . osc_esc_html(__('Menus')) . '</a>';
+        }
+        $links[] = '<a target="_blank" rel="noopener" href="' . osc_esc_html(osc_base_url(true)) . '">'
+            . osc_esc_html(__('View site')) . '</a>';
+        osc_package_row(array(
             'art'         => array('src' => osc_theme_screenshot_url(), 'has' => osc_theme_has_screenshot()),
             'slug'        => osc_theme(),
             'name'        => ucfirst($info['name']),
@@ -224,12 +235,7 @@ osc_current_admin_theme_path('parts/header.php'); ?>
                     'label' => __('Customise'),
                     'url'   => osc_admin_base_url(true) . '?page=appearance&action=customise',
                 ) : null,
-                'links' => array(
-                    '<a href="' . osc_esc_html(osc_admin_base_url(true) . '?page=appearance&action=widgets') . '">'
-                        . osc_esc_html(__('Widgets')) . '</a>',
-                    '<a target="_blank" rel="noopener" href="' . osc_esc_html(osc_base_url(true)) . '">'
-                        . osc_esc_html(__('View site')) . '</a>',
-                ),
+                'links' => $links,
             ),
             'detail'      => $themeDetail($info),
         )); ?>

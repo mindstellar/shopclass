@@ -50,7 +50,7 @@ osc_add_hook('admin_header', 'customHead', 10);
 $comment = __get('comment');
 ?>
 <?php osc_current_admin_theme_path('parts/header.php'); ?>
-<?php osc_admin_body_open(array('id' => 'language-form')); ?>
+<?php osc_admin_body_open(array('id' => 'language-form', 'class' => trim(AdminThemes::getInstance()->classFor('comment-editor')))); ?>
         <ul id="error_list"></ul>
         <?php osc_admin_form_open(array(
             'name'       => 'language_form',

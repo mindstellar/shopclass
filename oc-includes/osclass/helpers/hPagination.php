@@ -162,6 +162,7 @@ function osc_show_pagination_admin($aData)
     $pageActual = max(1, (int) ($aData['iPage'] ?? \mindstellar\admin\ListPaging::page()));
     $filtered   = (int) ($aData['iTotalDisplayRecords'] ?? 0);
     $pageTotal  = (int) ceil($filtered / $perPage);
+    $size       = \mindstellar\admin\ui\PageState::takePageSize() ?: ($aData['page_size'] ?? []);
     $urlActual  = isset($aData['base_url'])
         ? (string) $aData['base_url']
         : osc_admin_base_url(true) . '?' . Params::getServerParam('QUERY_STRING', false, false);
@@ -180,13 +181,17 @@ function osc_show_pagination_admin($aData)
     $from  = (($pageActual - 1) * $perPage) + 1;
     $total = isset($aData['iTotalRecords']) ? (int) $aData['iTotalRecords'] : null;
     ?>
-    <div class="has-pagination">
+    <div class="has-pagination<?php echo AdminThemes::getInstance()->classFor('pager'); ?>">
         <?php osc_run_hook('before_show_pagination_admin');
         // An empty list has no range to state; the empty row inside the table says it.
         if (!empty($aData['show_range']) && $shown > 0) {
             echo '<ul class="showing-results"><li><span>'
-                . osc_pagination_showing($from, $from + $shown - 1, $filtered, $total)
+                . ($filtered === 1 && isset($aData['single_result']) ? osc_esc_html($aData['single_result'])
+                    : osc_pagination_showing($from, $from + $shown - 1, $filtered, $total))
                 . '</span></li></ul>';
+        }
+        if ($size && $filtered > 0) {
+            osc_admin_per_page(['footer' => true, 'label' => __('%d per page'), 'current' => $perPage] + $size);
         }
         $sides = 5;
         // The jump box is only for lists longer than the page links can show.
@@ -213,6 +218,7 @@ function osc_show_pagination_admin($aData)
                 'total'    => $pageTotal,
                 'selected' => $pageActual - 1,
                 'url'      => $urlActual . '&iPage={PAGE}',
+                'link_class' => AdminThemes::getInstance()->classFor('page-number'),
                 'sides'    => $sides
             ));
             echo $pagination->doPagination();

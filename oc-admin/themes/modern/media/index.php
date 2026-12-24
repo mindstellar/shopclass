@@ -376,7 +376,12 @@ $ownerLabels = array('item' => __('Listing'), 'user' => __('User'), 'page' => __
                              alt="<?php echo osc_esc_html($usageText); ?>"/>
                     </a>
                 <?php }),
-                'used'        => array('render' => static function () use ($usage, $usageName) {
+                'used'        => $mediaView !== 'grid' && AdminThemes::getInstance()->supports('record-rows') ? ['record' => [
+                    'title' => osc_esc_html($usage !== null ? $usageName : __('Not used in a page')),
+                    'url' => $usage['url'] ?? '',
+                    'class' => $usage === null ? 'media-owner-unattached' : ($usage['url'] === '' ? '' : 'media-link-' . $usage['type']),
+                    'meta' => $usage !== null ? osc_esc_html($usage['label']) : '',
+                ]] : array('render' => static function () use ($usage, $usageName) {
                     if ($usage !== null) { ?>
                         <span class="media-owner-tag media-owner-<?php echo osc_esc_html($usage['type']); ?>">
                             <?php echo osc_esc_html($usage['label']); ?>
@@ -425,6 +430,7 @@ $ownerLabels = array('item' => __('Listing'), 'user' => __('User'), 'page' => __
             'uploaded'    => __('Uploaded'),
             'actions'     => array('label' => __('Actions'), 'class' => 'text-end', 'td_class' => 'media-row-actions'),
         ), $tableRows, array(
+            'fold' => $mediaView === 'grid' ? null : array('into' => 'used', 'columns' => array('uploaded' => 2)),
             'wrap'    => 'actions',
             'wrap_id' => 'media-table',
             'class'   => $mediaView === 'grid' ? 'media-grid' : '',

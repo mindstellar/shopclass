@@ -147,10 +147,19 @@ osc_admin_page(array(
         }
         $columns['date'] = __('Date');
 
+        $orderRows = AdminThemes::getInstance()->supports('record-rows');
+        if ($orderRows) {
+            $columns = [
+                'order'   => $columns['order'],
+                'user'    => ['label' => __('Buyer'), 'class' => 'col-buyer'],
+                'gateway' => __('Payment'),
+            ] + $columns;
+        }
         $tableRows = array();
         foreach ($orders as $order) {
             $user     = $users[$order->getUserId()] ?? null;
             $orderUrl = $base . '&action=order&id=' . $order->getId();
+            $held = $order->isListing() && $order->meta(OrderStore::PUBLISH_FAILED) !== null && OrderStore::listingState((int) $order->listingId()) === 'held';
             $cells    = array(
                 'status' => array('render' => static function () use ($order, $statusWords, $partly): void {
                     osc_admin_status($order->shownStatus(), $statusWords[$order->shownStatus()] ?? $order->shownStatus());
@@ -158,7 +167,7 @@ osc_admin_page(array(
                         <br><span class="text-muted"><?php _e('Partly refunded'); ?></span>
                     <?php }
                 }),
-                'order' => array('render' => static function () use ($order, $orderUrl): void { ?>
+                'order' => array('render' => static function () use ($order, $orderUrl, $held): void { ?>
                     <a class="billing-order-link" href="<?php echo osc_esc_html($orderUrl); ?>">
                         <?php echo osc_esc_html('#' . $order->getId()); ?>
                     </a>
@@ -166,7 +175,7 @@ osc_admin_page(array(
                         <br><span class="text-muted"><?php echo osc_esc_html($order->getLabel()); ?></span>
                     <?php } elseif ($order->isListing()) { ?>
                         <br><span class="text-muted"><?php echo osc_esc_html($order->getLabel()); ?></span>
-                        <?php if ($order->meta(OrderStore::PUBLISH_FAILED) !== null && OrderStore::listingState((int) $order->listingId()) === 'held') { ?>
+                        <?php if ($held) { ?>
                             <span class="text-muted">· <?php _e('listing not published'); ?></span>
                         <?php } ?>
                     <?php }
@@ -189,12 +198,32 @@ osc_admin_page(array(
                 'amount'  => osc_admin_money($order->getAmount(), $order->getCurrency()),
                 'date'    => array('html' => osc_admin_date($order->getDate(), true)),
             );
+            if ($orderRows) {
+                $cells['order'] = ['record' => [
+                    'class' => 'billing-order-link', 'url' => $orderUrl, 'title' => '#' . $order->getId(),
+                    'meta' => $order->isGoods() || $order->isListing() ? osc_esc_html($order->getLabel()) : '',
+                    'after' => '<div class="osc-row-actions"><a class="osc-row-view' . AdminThemes::getInstance()->classFor('link') . '" href="' . osc_esc_html($orderUrl)
+                        . '" aria-label="' . osc_esc_html(__('View')) . ' #' . $order->getId() . '">' . osc_esc_html(__('View')) . '</a></div>',
+                ]];
+                if ($held) {
+                    $cells['order']['record']['after'] .= '<span class="text-muted">· ' . osc_esc_html(__('listing not published')) . '</span>';
+                }
+            }
+            if ($orderRows && ($order->shownStatus() === Order::STATUS_PENDING || (!$order->isFree() && ($order->isPaid() || $order->awaitsCash())))) {
+                $payment = $order->isPaid() ? __('Paid') : __('Waiting for payment');
+                $cells['gateway'] = array('html' => '<strong>' . osc_esc_html($payment) . '</strong>'
+                    . '<br><span class="text-muted">' . osc_esc_html($cells['gateway']) . '</span>');
+            }
             if ($showCredits) {
                 $cells['credits'] = $order->isGoods() ? '–' : number_format($order->getCredits());
             }
             $tableRows[] = $cells;
         }
-        osc_admin_table($columns, $tableRows, array('class' => 'billing-orders', 'stack' => true));
+        osc_admin_table($columns, $tableRows, array(
+            'class' => 'billing-orders',
+            'stack' => true,
+            'fold' => array('into' => 'order', 'columns' => array('user' => 1, 'date' => 2)),
+        ));
         ?>
     <?php } ?>
 

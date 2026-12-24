@@ -41,6 +41,7 @@ use mindstellar\listing\PhotoService;
 use mindstellar\listing\SavedListing;
 use mindstellar\moderation\ListingApproval;
 use mindstellar\moderation\ListingModeration;
+use mindstellar\moderation\ListingReviewQuery;
 
 class CAdminItems extends AdminSecBaseModel
 {
@@ -609,8 +610,7 @@ class CAdminItems extends AdminSecBaseModel
         $params = Params::getParamsAsArray();
 
         $itemsDataTable = new ItemsDataTable();
-        $itemsDataTable->tableReported($params);
-        $aData = $itemsDataTable->getData();
+        $aData = $itemsDataTable->tableReported($params);
 
         $pastEnd = ListPaging::pastEnd($aData, (int) $page);
         if ($pastEnd !== null) {
@@ -761,9 +761,16 @@ class CAdminItems extends AdminSecBaseModel
     private function exportItemState(array $item)
     {
         $this->_exportVariableToView('actions', $this->itemStateActions($item));
-        $this->_exportVariableToView('itemStatus', $this->itemStatePills($item));
+        $pills = $this->itemStatePills($item);
+        $waiting = $pills[0][0] === 'blocked'
+            && AdminThemes::getInstance()->supports('listing-editor')
+            && ListingReviewQuery::waitingAmong([(int) $item['pk_i_id']]) !== [];
+        if ($waiting) {
+            $pills[0] = ['waiting', __('Waiting for approval')];
+        }
+        $this->_exportVariableToView('itemStatus', $pills);
         $this->_exportVariableToView('itemProduct', ListingInput::productForm((int) ($item['pk_i_id'] ?? 0), (string) ($item['fk_c_currency_code'] ?? '') ?: null));
-        $this->_exportVariableToView('itemActions', $this->itemStateMoves($item));
+        $this->_exportVariableToView('itemActions', $this->itemStateMoves($item, $waiting));
 
         $expired = ListingStatus::isExpired($item);
         $this->_exportVariableToView('itemFacts', array(
@@ -831,7 +838,7 @@ class CAdminItems extends AdminSecBaseModel
      *
      * @return array{routine: array<int,array<string,mixed>>, danger: array<int,array<string,mixed>>}
      */
-    private function itemStateMoves(array $item)
+    private function itemStateMoves(array $item, bool $waiting)
     {
         // Plain ampersands: an action spec's url is escaped where it is drawn.
         $url = static function ($action, $value) use ($item) {
@@ -880,7 +887,7 @@ class CAdminItems extends AdminSecBaseModel
         $danger = array(
             !empty($item['b_enabled'])
                 ? $block
-                : array('label' => osc_mode_text(__('Unblock listing'), __('Unblock product')), 'url' => $url('status', 'ENABLE')),
+                : array('label' => $waiting ? __('Approve') : osc_mode_text(__('Unblock listing'), __('Unblock product')), 'url' => $url('status', 'ENABLE')),
             empty($item['b_spam'])
                 ? array(
                     'label' => __('Mark as spam'),
