@@ -789,8 +789,7 @@ class CAdminItems extends AdminSecBaseModel
         $reasons = ListingOffReasons::of($item);
         $this->_exportVariableToView('actions', $this->itemStateActions($item, $reasons));
         $pills = $this->itemStatePills($item, $reasons);
-        $waiting = $pills[0][0] === 'blocked'
-            && in_array(ListingOffReasons::APPROVAL, $reasons, true) && !ListingOffReasons::hasBlock($reasons);
+        $waiting = $pills[0][0] === 'blocked' && ListingOffReasons::awaitsApproval($reasons);
         if ($waiting) {
             $pills[0] = ['waiting', __('Waiting for approval')];
         }

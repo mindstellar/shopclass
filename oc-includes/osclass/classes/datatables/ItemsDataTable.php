@@ -651,7 +651,7 @@ class ItemsDataTable extends DataTable
 
         if (!osc_item_is_enabled()) {
             $why = $this->reasons[(int) osc_item_id()] ?? array();
-            if (in_array(ListingOffReasons::APPROVAL, $why, true) && !ListingOffReasons::hasBlock($why)) {
+            if (ListingOffReasons::awaitsApproval($why)) {
                 return array(
                     'class' => 'status-waiting',
                     'text'  => __('Waiting for approval')

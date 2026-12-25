@@ -35,12 +35,9 @@ final class SellerRow
             return $badges;
         }
         $why = self::reasons($item);
-        if (ListingOffReasons::hasBlock($why)) {
-            return $badges;
-        }
-        if (in_array(ListingOffReasons::APPROVAL, $why, true)) {
+        if (ListingOffReasons::awaitsApproval($why)) {
             $badges['status'] = ['label' => _m('Awaiting review'), 'class' => 'pending'];
-        } elseif (in_array(ListingOffReasons::CATEGORY, $why, true)) {
+        } elseif (in_array(ListingOffReasons::CATEGORY, $why, true) && !ListingOffReasons::hasBlock($why)) {
             $badges['status'] = ['label' => _m('Not shown: its category is switched off'), 'class' => 'pending'];
         }
 
@@ -57,7 +54,7 @@ final class SellerRow
      */
     public static function actions(mixed $actions, ?array $item): mixed
     {
-        if (isset($actions['edit']) && self::isOff($item)
+        if (isset($actions['edit']) && !osc_is_shop_mode() && self::isOff($item)
             && ListingPolicy::mayEdit((int) $item['pk_i_id'], Actor::visitor(), $item, self::reasons($item)) === ListingPolicy::BLOCKED) {
             unset($actions['edit']);
         }

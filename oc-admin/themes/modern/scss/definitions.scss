@@ -39,6 +39,7 @@ $status-badge: (
         "premium":  (tint: var(--osc-bronze-tint),  ink: var(--osc-bronze),       icon: "\f586"), // ★ star
         "inactive": (tint: var(--osc-bench-sunk),   ink: var(--osc-ink-emphasis), icon: "\f2e6"), // ⊖ barred ring
         "expired":  (tint: var(--osc-bench-sunk),   ink: var(--osc-ink-emphasis), icon: "\f28a"), // ○ hollow ring
+        "waiting":  (tint: var(--osc-warning-tint), ink: var(--osc-warning-deep), icon: "\f41f"), // ⧗ hourglass
         "blocked":  (tint: var(--osc-danger-tint),  ink: var(--osc-danger),       icon: "\f567"), // ⊘ slashed ring
         "spam":     (tint: var(--osc-danger-tint),  ink: var(--osc-danger),       icon: "\f33a"), // ⚠ triangle
 

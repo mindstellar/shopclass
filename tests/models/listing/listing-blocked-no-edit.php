@@ -38,6 +38,7 @@ use mindstellar\listing\ListingOffReasons;
 use mindstellar\listing\ListingPolicy;
 use mindstellar\listing\ListingService;
 use mindstellar\listing\PhotoService;
+use mindstellar\listing\SellerRow;
 use mindstellar\model\KeyValue;
 use mindstellar\moderation\ListingApproval;
 use mindstellar\moderation\ListingModeration;
@@ -321,6 +322,7 @@ for ($i = 0; $i < 8; $i++) {
 }
 $blockedRows = array_map(static fn (int $id) => Item::getInstance()->findByPrimaryKey($id), $blockedRows);
 $list = static function (int $n) use ($blockedRows): void {
+    (new ReflectionProperty(SellerRow::class, 'reasons'))->setValue(null, []);
     View::getInstance()->_exportVariableToView('items', array_slice($blockedRows, 0, $n));
     html_of(static fn () => osc_gui_listing_list('dashboard', true));
 };

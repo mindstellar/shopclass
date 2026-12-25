@@ -48,8 +48,10 @@ account and login pages list none. Without friendly URLs the addresses carry
 
 ## What a listing is, for search engines
 
-With a supported theme, ShopClass prints share tags (Open Graph, Twitter) and adds
-structured data (JSON-LD) where it applies. The bundled themes support both.
+ShopClass prints share tags (Open Graph, Twitter) and adds
+structured data (JSON-LD) where it applies. A theme must ask for them; the bundled
+themes do from their ShopClass 7.3 releases. An older theme keeps printing its own tags,
+and these settings change nothing there.
 If your theme or a plugin prints its own, untick **Print share
 tags** or **Print structured data** in Listings, Settings, "Search engines".
 
@@ -78,7 +80,7 @@ shows publicly goes in. The street, map point and phone are left out unless you 
 is left out when guests cannot see it. The
 home page also gets WebSite (with search) and Organization, and listing,
 category and static pages get a breadcrumb trail. Expired listings keep the trail and their selected type.
-Their product offers are marked **OutOfStock**. A theme that prints its own can turn these off.
+Their product offers are marked **OutOfStock**. ShopClass prints none of this for a theme that does not ask for it.
 
 ## The XML sitemap
 

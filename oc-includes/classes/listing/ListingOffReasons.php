@@ -131,6 +131,16 @@ final class ListingOffReasons
     }
 
     /**
+     * Whether the listing waits for approval and nobody blocked it.
+     *
+     * @param string[] $reasons as of() gives them
+     */
+    public static function awaitsApproval(array $reasons): bool
+    {
+        return in_array(self::APPROVAL, $reasons, true) && !self::hasBlock($reasons);
+    }
+
+    /**
      * Whether the listing is off with its owner or its category and nothing else keeps it off, so
      * it comes back with them.
      *
