@@ -79,6 +79,7 @@ Shopclass 7.3 is in development.
 - Storefront no longer duplicates Open Graph tags, Twitter cards or breadcrumb data.
 - Expired listings keep their breadcrumbs and show product offers as out of stock.
 - Listing metadata respects the photo setting and identifies company sellers as organizations.
+- With friendly URLs off, an unknown address shows the 404 page instead of the homepage.
 
 ### Performance
 - Listing cards fetch photos together and read uncached photos in one query.

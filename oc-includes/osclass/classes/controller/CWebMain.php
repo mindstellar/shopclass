@@ -29,7 +29,7 @@ class CWebMain extends BaseModel
     //Business Layer...
     /**
      * Logs the visitor out and redirects home on the `logout` action; otherwise renders the
-     * homepage template.
+     * homepage template, or a 404 for an address that is not the homepage's.
      *
      * @return void
      */
@@ -51,6 +51,9 @@ class CWebMain extends BaseModel
 
             $this->redirectTo(osc_home_url());
         } else {
+            if (!$this->isHomeAddress()) {
+                $this->do404();
+            }
             // Self-referential canonical for the homepage (SEO).
             \mindstellar\language\LanguageAlternates::announceAll();
             $this->_exportVariableToView('canonical', osc_home_url());
@@ -58,6 +61,21 @@ class CWebMain extends BaseModel
             osc_mark_response_cacheable();
             $this->doView(osc_locate_template(array('main.php'), 'home'));
         }
+    }
+
+    /**
+     * With friendly URLs off nothing else checks the path, so an unknown one ends up here.
+     * The script's own folder counts as home too: behind a proxy it can differ from WEB_PATH.
+     */
+    private function isHomeAddress(): bool
+    {
+        if (osc_rewrite_enabled()) {
+            return true;
+        }
+        $path   = trim(explode('?', (string) Rewrite::getInstance()->get_raw_request_uri(), 2)[0], '/');
+        $folder = trim(dirname((string) Params::getServerParam('SCRIPT_NAME')), '/.');
+
+        return $path === '' || $path === $folder || stripos($path, 'index.php') === 0;
     }
 
     //hopefully generic...
