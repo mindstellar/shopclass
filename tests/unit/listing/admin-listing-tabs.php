@@ -96,7 +96,9 @@ check('approval uses the enable action', $action($pending, 'Approve'));
 check('an explicit block stays Unblock', $action($blocked, 'Unblock'));
 check('unpaid keeps its payment action', $html->evaluate('count(' . $rowFor($unpaid) . "//a[contains(@href,'action=publish_free')])") === 1.0
     && !$action($unpaid, 'Approve'));
-check('spam stays Unblock', $action($spam, 'Unblock'));
+check('spam that waits for approval offers Approve', $action($spam, 'Approve'));
+$awaits = static fn (int $id): bool => str_contains($html->evaluate('string(' . $rowFor($id) . '/@class)'), 'awaits-approval');
+pin('only the rows that wait carry awaits-approval', [true, true, false, false], array_map($awaits, [$pending, $spam, $blocked, $withCategory]));
 check('the pending row has a waiting class', str_contains($html->evaluate('string(' . $rowFor($pending) . '/@class)'), 'status-waiting'));
 check('the approval row carries the waiting badge', $html->evaluate('count(' . $rowFor($pending) . "//span[@data-tone='waiting'])") === 1.0);
 check('a changed title keeps its plugin markup', $html->evaluate('count(' . $rowFor($other) . "//em[text()='Custom title'])") === 1.0);

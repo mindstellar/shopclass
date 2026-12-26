@@ -212,7 +212,12 @@ drive('status', array('id' => $inside, 'value' => 'DISABLE'));
 drive('item_edit', array('id' => $inside));
 pin('blocked there, the pill reads Blocked and the editor offers Unblock', array('Blocked', osc_mode_text('Unblock listing', 'Unblock product')), array(__get('itemStatus')[0][1] ?? null, __get('itemActions')['danger'][0]['label'] ?? null));
 $page = drive('status', array('id' => $inside, 'value' => 'ENABLE'));
-pin('Unblock says why it stays off', array('ok:The listing is no longer blocked. It stays off: its category is switched off.'), $page['flashes']);
+$spam = seed_item($admin, $cat, $tom, 'Spam that waits', enabled: 0);
+\mindstellar\moderation\ListingApproval::await($spam);
+$admin->query("UPDATE {$p}t_item SET b_spam = 1 WHERE pk_i_id = {$spam}");
+pin('Unblock says why it stays off', array('ok:The listing stays off: its category is switched off.'), $page['flashes']);
 pin('and it is off', '0/1/0', $state($inside));
+drive('item_edit', array('id' => $spam));
+pin('spam that waits for approval keeps its pill and offers Approve', array('spam', 'Approve'), array(__get('itemStatus')[0][0] ?? null, __get('itemActions')['danger'][0]['label'] ?? null));
 
 exit(harness_result());

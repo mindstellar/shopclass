@@ -103,19 +103,6 @@ msgstr[0] ""
 msgstr[1] ""
 
 #: oc-includes/osclass/classes/controller/admin/CAdminItems.php
-msgid "%d listing has been approved"
-msgid_plural "%d listings have been approved"
-msgstr[0] ""
-msgstr[1] ""
-
-#: oc-includes/osclass/classes/controller/admin/CAdminItems.php
-msgid "%d listing has been approved. It stays off: its status says why."
-msgid_plural ""
-"%d listings have been approved. They stay off: the status of each says why."
-msgstr[0] ""
-msgstr[1] ""
-
-#: oc-includes/osclass/classes/controller/admin/CAdminItems.php
 msgid "%d listing has been blocked"
 msgid_plural "%d listings have been blocked"
 msgstr[0] ""
@@ -140,16 +127,8 @@ msgstr[0] ""
 msgstr[1] ""
 
 #: oc-includes/osclass/classes/controller/admin/CAdminItems.php
-msgid "%d listing has been unblocked"
-msgid_plural "%d listings have been unblocked"
-msgstr[0] ""
-msgstr[1] ""
-
-#: oc-includes/osclass/classes/controller/admin/CAdminItems.php
-msgid "%d listing is no longer blocked. It stays off: its status says why."
-msgid_plural ""
-"%d listings are no longer blocked. They stay off: the status of each says "
-"why."
+msgid "%d listing is live now"
+msgid_plural "%d listings are live now"
 msgstr[0] ""
 msgstr[1] ""
 
@@ -162,6 +141,12 @@ msgstr[1] ""
 #: oc-includes/osclass/classes/controller/admin/CAdminItems.php
 msgid "%d listing is no longer premium"
 msgid_plural "%d listings are no longer premium"
+msgstr[0] ""
+msgstr[1] ""
+
+#: oc-includes/osclass/classes/controller/admin/CAdminItems.php
+msgid "%d listing stays off: its status says why."
+msgid_plural "%d listings stay off: the status of each says why."
 msgstr[0] ""
 msgstr[1] ""
 
@@ -4355,21 +4340,6 @@ msgid "The listing has been activated"
 msgstr ""
 
 #: oc-includes/osclass/classes/controller/admin/CAdminItems.php
-msgid "The listing has been approved"
-msgstr ""
-
-#: oc-includes/osclass/classes/controller/admin/CAdminItems.php
-msgid ""
-"The listing has been approved. It stays off: its category is switched off."
-msgstr ""
-
-#: oc-includes/osclass/classes/controller/admin/CAdminItems.php
-msgid ""
-"The listing has been approved. It stays off: the owner's account is not "
-"active."
-msgstr ""
-
-#: oc-includes/osclass/classes/controller/admin/CAdminItems.php
 msgid "The listing has been blocked"
 msgstr ""
 
@@ -4383,10 +4353,6 @@ msgstr ""
 
 #: oc-includes/osclass/classes/controller/admin/CAdminItems.php
 msgid "The listing has been deleted"
-msgstr ""
-
-#: oc-includes/osclass/classes/controller/admin/CAdminItems.php
-msgid "The listing has been unblocked"
 msgstr ""
 
 #: oc-includes/osclass/classes/controller/admin/CAdminItems.php
@@ -4416,19 +4382,12 @@ msgstr ""
 msgid "The listing is blocked. Enable it first."
 msgstr ""
 
+#: oc-includes/osclass/classes/controller/admin/CAdminItems.php
+msgid "The listing is live now"
+msgstr ""
+
 #: oc-includes/osclass/classes/controller/CWebItem.php
 msgid "The listing is marked as spam. Unmark it in order to make it public"
-msgstr ""
-
-#: oc-includes/osclass/classes/controller/admin/CAdminItems.php
-msgid ""
-"The listing is no longer blocked. It stays off: its category is switched off."
-msgstr ""
-
-#: oc-includes/osclass/classes/controller/admin/CAdminItems.php
-msgid ""
-"The listing is no longer blocked. It stays off: the owner's account is not "
-"active."
 msgstr ""
 
 #: oc-includes/osclass/classes/controller/admin/CAdminItems.php
@@ -4449,6 +4408,26 @@ msgstr ""
 
 #: oc-includes/classes/listing/moderation/ListingModeration.php
 msgid "The listing is waiting for payment. Publish it instead."
+msgstr ""
+
+#: oc-includes/osclass/classes/controller/admin/CAdminItems.php
+msgid "The listing stays off: it has expired."
+msgstr ""
+
+#: oc-includes/osclass/classes/controller/admin/CAdminItems.php
+msgid "The listing stays off: it is inactive."
+msgstr ""
+
+#: oc-includes/osclass/classes/controller/admin/CAdminItems.php
+msgid "The listing stays off: it is marked as spam."
+msgstr ""
+
+#: oc-includes/osclass/classes/controller/admin/CAdminItems.php
+msgid "The listing stays off: its category is switched off."
+msgstr ""
+
+#: oc-includes/osclass/classes/controller/admin/CAdminItems.php
+msgid "The listing stays off: the owner's account is not active."
 msgstr ""
 
 #: oc-includes/classes/listing/ProductAlerts.php

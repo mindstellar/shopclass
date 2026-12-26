@@ -320,7 +320,7 @@ $free = test_admin_request($items, 'items', 'publish_free', ['id' => $unpaid]);
 pin('publishing without charge shows the escaped veto', ['error:Approval &lt;required&gt;.'], $free['messages']);
 $events->remove(ListingEnabling::class, $hold);
 $conflict = test_admin_request($items, 'items', 'bulk_actions', ['bulk_actions' => 'enable_all', 'id' => [$unpaid]]);
-pin('a payment hold gives the count without a veto warning', ['ok:0 listings have been unblocked'], $conflict['messages']);
+pin('a payment hold stays off, without a veto warning', ['ok:1 listing stays off: its status says why.'], $conflict['messages']);
 $state('the reviews are still waiting', $want);
 
 harness_section('dealing with each');
@@ -331,12 +331,12 @@ $holdEdit = static function (ListingEnabling $event) use ($live): void {
     }
 };
 $events->listen(ListingEnabling::class, $holdEdit);
-pin('a partial enable reports the count and the warning', ['ok:1 listing has been approved', 'warning:Approval &lt;required&gt;.'], $bulk()['messages']);
+pin('a partial enable reports the count and the warning', ['ok:1 listing is live now', 'warning:Approval &lt;required&gt;.'], $bulk()['messages']);
 $events->remove(ListingEnabling::class, $holdEdit);
 $want['listing.held'] = 1;
 $state('post approved', $want);
 check('the admin enables the held edit', $moderation->apply('enable', $live, 1, ''));
-pin('already enabled gives a count', ['ok:0 listings have been unblocked'], $bulk()['messages']);
+pin('already live ones count as live', ['ok:2 listings are live now'], $bulk()['messages']);
 $want['listing.held'] = 0;
 $state('edit approved', $want);
 $service->spam($flagged, false);

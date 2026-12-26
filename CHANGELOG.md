@@ -80,7 +80,7 @@ Shopclass 7.3 is in development.
 - Expired listings keep their breadcrumbs and show product offers as out of stock.
 - Listing metadata respects the photo setting and identifies company sellers as organizations.
 - With friendly URLs off, an unknown address shows the 404 page instead of the homepage.
-- The messages after Block, Unblock and Approve in the admin use the same words as the buttons.
+- After Unblock or Approve the admin says whether the listing is live now, or why it stays off.
 
 ### Performance
 - Listing cards fetch photos together and read uncached photos in one query.
