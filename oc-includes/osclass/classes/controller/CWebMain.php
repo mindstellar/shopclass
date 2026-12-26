@@ -75,7 +75,11 @@ class CWebMain extends BaseModel
         $path   = trim(explode('?', (string) Rewrite::getInstance()->get_raw_request_uri(), 2)[0], '/');
         $folder = trim(dirname((string) Params::getServerParam('SCRIPT_NAME')), '/.');
 
-        return $path === '' || $path === $folder || stripos($path, 'index.php') === 0;
+        if ($folder !== '' && str_starts_with($path . '/', $folder . '/')) {
+            $path = (string) substr($path, strlen($folder) + 1);
+        }
+
+        return $path === '' || preg_match('#^index\.php(/|$)#i', $path) === 1;
     }
 
     //hopefully generic...
