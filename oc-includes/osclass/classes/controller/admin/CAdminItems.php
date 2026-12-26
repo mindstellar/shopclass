@@ -113,10 +113,15 @@ class CAdminItems extends AdminSecBaseModel
         osc_csrf_check();
         switch (Params::getParam('bulk_actions')) {
             case 'enable_all':
-                $this->bulkModerate('enable', static fn (int $n) => _mn('%d listing has been enabled', '%d listings have been enabled', $n));
+                $this->bulkModerate('enable', static fn (int $n, string $kind) => match ($kind) {
+                    'approved'      => _mn('%d listing has been approved', '%d listings have been approved', $n),
+                    'approved_off'  => _mn('%d listing has been approved. It stays off: its status says why.', '%d listings have been approved. They stay off: the status of each says why.', $n),
+                    'unblocked_off' => _mn('%d listing is no longer blocked. It stays off: its status says why.', '%d listings are no longer blocked. They stay off: the status of each says why.', $n),
+                    default         => _mn('%d listing has been unblocked', '%d listings have been unblocked', $n),
+                });
                 break;
             case 'disable_all':
-                $this->bulkModerate('disable', static fn (int $n) => _mn('%d listing has been disabled', '%d listings have been disabled', $n));
+                $this->bulkModerate('disable', static fn (int $n) => _mn('%d listing has been blocked', '%d listings have been blocked', $n));
                 break;
             case 'activate_all':
                 $this->bulkModerate('activate', static fn (int $n) => _mn('%d listing has been activated', '%d listings have been activated', $n));
@@ -193,7 +198,12 @@ class CAdminItems extends AdminSecBaseModel
         $this->redirectTo(Params::getServerParam('HTTP_REFERER', false, false));
     }
 
-    /** @param \Closure(int):string $message */
+    /**
+     * One message per kind of change. An enable is 'approved' or 'unblocked', as the row's button
+     * says, with '_off' when the listing stays off with its category or owner, or unpaid.
+     *
+     * @param \Closure(int, string):string $message
+     */
     private function bulkModerate(string $action, \Closure $message): void
     {
         $ids = Params::getParamArray('id');
@@ -202,18 +212,21 @@ class CAdminItems extends AdminSecBaseModel
         }
 
         $warnings = [];
-        $stayOff = 0;
+        $counts = [];
         $moderation = ListingModeration::make();
         $adminId = (int) osc_logged_admin_id();
-        $apply = static function ($id) use ($moderation, $action, $adminId, &$warnings, &$stayOff): bool {
+        $apply = static function ($id) use ($moderation, $action, $adminId, &$warnings, &$counts): bool {
             try {
-                $changed = $moderation->apply($action, (int) $id, $adminId, '');
-                // Unblocked, but still off: with its category or its owner, or it waits for payment again.
-                if ($changed && $action === 'enable' && (int) (ListingStore::find((int) $id, ['b_enabled'])['b_enabled'] ?? 1) === 0) {
-                    $stayOff++;
+                $kind = $action === 'enable' ? (self::awaitsApproval((int) $id) ? 'approved' : 'unblocked') : '';
+                if (!$moderation->apply($action, (int) $id, $adminId, '')) {
+                    return false;
                 }
+                if ($kind !== '' && (int) (ListingStore::find((int) $id, ['b_enabled'])['b_enabled'] ?? 1) === 0) {
+                    $kind .= '_off';
+                }
+                $counts[$kind] = ($counts[$kind] ?? 0) + 1;
 
-                return $changed;
+                return true;
             } catch (ListingEnableVetoException $e) {
                 $warnings[$e->getMessage() ?: _m('That change could not be applied.')] = true;
 
@@ -222,16 +235,11 @@ class CAdminItems extends AdminSecBaseModel
                 return false;
             }
         };
-        $count = BulkAction::countChanges($ids, $apply) - $stayOff;
-        if ($count || (!$warnings && !$stayOff)) {
-            osc_add_flash_ok_message(sprintf($message($count), $count), 'admin');
+        if (BulkAction::countChanges($ids, $apply) === 0 && !$warnings) {
+            $counts[''] = 0;
         }
-        if ($stayOff) {
-            osc_add_flash_ok_message(sprintf(_mn(
-                '%d listing is no longer blocked. It stays off: its status says why.',
-                '%d listings are no longer blocked. They stay off: the status of each says why.',
-                $stayOff
-            ), $stayOff), 'admin');
+        foreach ($counts as $kind => $count) {
+            osc_add_flash_ok_message(sprintf($message($count, $kind), $count), 'admin');
         }
         foreach (array_keys($warnings) as $message) {
             osc_add_flash_warning_message(osc_esc_html($message), 'admin');
@@ -292,22 +300,36 @@ class CAdminItems extends AdminSecBaseModel
         if ($id <= 0 || $action === '') {
             return false;
         }
+        // Read before the change, which takes the listing out of the queue.
+        $approve = $action === 'enable' && self::awaitsApproval($id);
         $done = array(
             'activate'   => _m('The listing has been activated'),
             'deactivate' => _m('The listing has been deactivated'),
             // Read after the change: an unpaid listing, or one whose owner or category is off, does not go live with it.
             'enable'     => static fn (): string => match (ListingOffReasons::of(ListingStore::find($id, array('*')) ?? array('pk_i_id' => $id))[0] ?? '') {
                 ListingOffReasons::UNPAID   => _m('The listing is no longer blocked. It waits for payment again.'),
-                ListingOffReasons::ACCOUNT  => _m('The listing is no longer blocked. It stays off: the owner\'s account is not active.'),
-                ListingOffReasons::CATEGORY => _m('The listing is no longer blocked. It stays off: its category is switched off.'),
-                default                     => _m('The listing has been enabled'),
+                ListingOffReasons::ACCOUNT  => $approve
+                    ? _m('The listing has been approved. It stays off: the owner\'s account is not active.')
+                    : _m('The listing is no longer blocked. It stays off: the owner\'s account is not active.'),
+                ListingOffReasons::CATEGORY => $approve
+                    ? _m('The listing has been approved. It stays off: its category is switched off.')
+                    : _m('The listing is no longer blocked. It stays off: its category is switched off.'),
+                default                     => $approve ? _m('The listing has been approved') : _m('The listing has been unblocked'),
             },
-            'disable'    => _m('The listing has been disabled'),
+            'disable'    => _m('The listing has been blocked'),
         );
         $this->moderate($action, $id, $done[$action], _m("The listing can't be activated because it's blocked"));
         $this->redirectTo(Params::getServerParam('HTTP_REFERER', false, false));
 
         return null;
+    }
+
+    /** Whether the listing's button says Approve and not Unblock. */
+    private static function awaitsApproval(int $id): bool
+    {
+        $row = ListingStore::find($id, array('*'));
+
+        return $row !== null && ListingOffReasons::awaitsApproval(ListingOffReasons::of($row));
     }
 
     /**
