@@ -220,4 +220,15 @@ pin('and it is off', '0/1/0', $state($inside));
 drive('item_edit', array('id' => $spam));
 pin('spam that waits for approval keeps its pill and offers Approve', array('spam', 'Approve'), array(__get('itemStatus')[0][0] ?? null, __get('itemActions')['danger'][0]['label'] ?? null));
 
+harness_section('the mark on Approve in the editor');
+$wait = seed_item($admin, $cat, $tom, 'Waits', enabled: 0);
+\mindstellar\moderation\ListingApproval::await($wait);
+$stopped = seed_item($admin, $cat, $tom, 'Stopped', enabled: 0);
+$marks = array();
+foreach (array($wait, $spam, $stopped) as $id) {
+    drive('item_edit', array('id' => $id));
+    $marks[] = __get('itemActions')['danger'][0]['attrs']['data-awaits-approval'] ?? null;
+}
+pin('a waiting listing has it, spam too, and a blocked one does not', array('1', '1', null), $marks);
+
 exit(harness_result());

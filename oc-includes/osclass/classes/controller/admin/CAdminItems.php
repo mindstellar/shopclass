@@ -939,7 +939,9 @@ class CAdminItems extends AdminSecBaseModel
         $danger = array(
             !empty($item['b_enabled']) || ListingOffReasons::onlyParents($reasons)
                 ? $block
-                : array('label' => $waiting ? __('Approve') : osc_mode_text(__('Unblock listing'), __('Unblock product')), 'url' => $url('status', 'ENABLE')),
+                : ($waiting
+                    ? array('label' => __('Approve'), 'url' => $url('status', 'ENABLE'), 'attrs' => array('data-awaits-approval' => '1'))
+                    : array('label' => osc_mode_text(__('Unblock listing'), __('Unblock product')), 'url' => $url('status', 'ENABLE'))),
             empty($item['b_spam'])
                 ? array(
                     'label' => __('Mark as spam'),
