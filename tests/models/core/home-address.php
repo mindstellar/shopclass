@@ -72,9 +72,11 @@ foreach (['/', '/?utm_source=mail', '/index.php', '/index.php?theme=demo'] as $p
     pin("$path is the homepage", [200, 'home'], $seen($path));
 }
 pin('the folder of index.php is the homepage behind a proxy', [200, 'home'], $seen('/shop/?a=1', ['X-Test-Script' => '/shop/index.php']));
+pin('and so is index.php in it', [200, 'home'], $seen('/shop/index.php?a=1', ['X-Test-Script' => '/shop/index.php']));
+pin('index.php with a path after it is the homepage', [200, 'home'], $seen('/index.php/extra'));
 
 harness_section('an address no page owns');
-foreach (['/nothing', '/nothing/333', '/nothing/?a=/index.php', '/favicon-missing.ico'] as $path) {
+foreach (['/index.phpfoo', '/nothing/index.php', '/nothing', '/nothing/333', '/nothing/?a=/index.php', '/favicon-missing.ico'] as $path) {
     pin("$path is a 404", [404, ''], $seen($path));
 }
 pin('a path below that folder is a 404', [404, ''], $seen('/shop/nothing', ['X-Test-Script' => '/shop/index.php']));
