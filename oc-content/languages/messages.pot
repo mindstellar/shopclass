@@ -103,20 +103,27 @@ msgstr[0] ""
 msgstr[1] ""
 
 #: oc-includes/osclass/classes/controller/admin/CAdminItems.php
+msgid "%d listing has been approved"
+msgid_plural "%d listings have been approved"
+msgstr[0] ""
+msgstr[1] ""
+
+#: oc-includes/osclass/classes/controller/admin/CAdminItems.php
+msgid "%d listing has been approved. It stays off: its status says why."
+msgid_plural ""
+"%d listings have been approved. They stay off: the status of each says why."
+msgstr[0] ""
+msgstr[1] ""
+
+#: oc-includes/osclass/classes/controller/admin/CAdminItems.php
+msgid "%d listing has been blocked"
+msgid_plural "%d listings have been blocked"
+msgstr[0] ""
+msgstr[1] ""
+
+#: oc-includes/osclass/classes/controller/admin/CAdminItems.php
 msgid "%d listing has been deactivated"
 msgid_plural "%d listings have been deactivated"
-msgstr[0] ""
-msgstr[1] ""
-
-#: oc-includes/osclass/classes/controller/admin/CAdminItems.php
-msgid "%d listing has been disabled"
-msgid_plural "%d listings have been disabled"
-msgstr[0] ""
-msgstr[1] ""
-
-#: oc-includes/osclass/classes/controller/admin/CAdminItems.php
-msgid "%d listing has been enabled"
-msgid_plural "%d listings have been enabled"
 msgstr[0] ""
 msgstr[1] ""
 
@@ -129,6 +136,12 @@ msgstr[1] ""
 #: oc-includes/osclass/classes/controller/admin/CAdminItems.php
 msgid "%d listing has been marked as spam"
 msgid_plural "%d listings have been marked as spam"
+msgstr[0] ""
+msgstr[1] ""
+
+#: oc-includes/osclass/classes/controller/admin/CAdminItems.php
+msgid "%d listing has been unblocked"
+msgid_plural "%d listings have been unblocked"
 msgstr[0] ""
 msgstr[1] ""
 
@@ -4167,13 +4180,13 @@ msgstr ""
 msgid "The comment has been approved"
 msgstr ""
 
+#: oc-includes/osclass/classes/controller/admin/CAdminItemComments.php
+msgid "The comment has been blocked"
+msgstr ""
+
 #: oc-includes/osclass/classes/controller/CWebItem.php
 #: oc-includes/osclass/classes/controller/admin/CAdminItemComments.php
 msgid "The comment has been deleted"
-msgstr ""
-
-#: oc-includes/osclass/classes/controller/admin/CAdminItemComments.php
-msgid "The comment has been disabled"
 msgstr ""
 
 #: oc-includes/osclass/classes/controller/admin/CAdminItemComments.php
@@ -4181,7 +4194,7 @@ msgid "The comment has been disapproved"
 msgstr ""
 
 #: oc-includes/osclass/classes/controller/admin/CAdminItemComments.php
-msgid "The comment has been enabled"
+msgid "The comment has been unblocked"
 msgstr ""
 
 #: oc-includes/classes/content/comment/CommentService.php
@@ -4341,6 +4354,25 @@ msgstr ""
 msgid "The listing has been activated"
 msgstr ""
 
+#: oc-includes/osclass/classes/controller/admin/CAdminItems.php
+msgid "The listing has been approved"
+msgstr ""
+
+#: oc-includes/osclass/classes/controller/admin/CAdminItems.php
+msgid ""
+"The listing has been approved. It stays off: its category is switched off."
+msgstr ""
+
+#: oc-includes/osclass/classes/controller/admin/CAdminItems.php
+msgid ""
+"The listing has been approved. It stays off: the owner's account is not "
+"active."
+msgstr ""
+
+#: oc-includes/osclass/classes/controller/admin/CAdminItems.php
+msgid "The listing has been blocked"
+msgstr ""
+
 #: oc-includes/osclass/classes/controller/CWebItem.php
 msgid "The listing has been blocked or is awaiting moderation from the admin"
 msgstr ""
@@ -4354,11 +4386,7 @@ msgid "The listing has been deleted"
 msgstr ""
 
 #: oc-includes/osclass/classes/controller/admin/CAdminItems.php
-msgid "The listing has been disabled"
-msgstr ""
-
-#: oc-includes/osclass/classes/controller/admin/CAdminItems.php
-msgid "The listing has been enabled"
+msgid "The listing has been unblocked"
 msgstr ""
 
 #: oc-includes/osclass/classes/controller/admin/CAdminItems.php

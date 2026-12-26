@@ -152,10 +152,10 @@ class CAdminItemComments extends AdminSecBaseModel
             osc_add_flash_ok_message(_m('The comment has been disapproved'), 'admin');
         } elseif ($value === 'ENABLE') {
             $this->moderation->enable($id);
-            osc_add_flash_ok_message(_m('The comment has been enabled'), 'admin');
+            osc_add_flash_ok_message(_m('The comment has been unblocked'), 'admin');
         } elseif ($value === 'DISABLE') {
             $this->moderation->disable($id);
-            osc_add_flash_ok_message(_m('The comment has been disabled'), 'admin');
+            osc_add_flash_ok_message(_m('The comment has been blocked'), 'admin');
         }
 
         $this->redirectTo(osc_admin_base_url(true) . '?page=comments');
