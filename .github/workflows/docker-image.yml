@@ -1,0 +1,73 @@
+# Builds the production image for a pull request that can change it, starts it and checks it.
+# It pushes nothing and needs no secrets, so a Dependabot pull request runs it too.
+name: Docker image
+
+on:
+  pull_request:
+    paths:
+      - 'Dockerfile'
+      - '.dockerignore'
+      - '.docker/**'
+      - '!.docker/hub/**'
+      - 'scripts/**'
+      - 'composer.json'
+      - 'composer.lock'
+      - 'package.json'
+      - 'package-lock.json'
+      - 'tests/image-smoke.sh'
+      - '.github/workflows/docker-image.yml'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: docker-image-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  image:
+    name: Image builds and starts
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Checkout Code
+        uses: actions/checkout@v7
+
+      # The image copies the working tree, so the built output has to exist first.
+      - name: Setup PHP
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.3'
+          coverage: none
+
+      - name: Install PHP dependencies
+        run: composer install --no-dev --no-interaction --prefer-dist
+
+      - name: Setup Node
+        uses: actions/setup-node@v7
+        with:
+          node-version: '22'
+          cache: 'npm'
+
+      - name: Build admin assets
+        run: |
+          npm ci
+          npm run build
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v4
+
+      - name: Build the image
+        uses: docker/build-push-action@v7
+        with:
+          context: .
+          push: false
+          load: true
+          tags: shopclass:check
+          provenance: false
+          # The automatic, read-only token: it avoids the API rate limit when the themes are picked.
+          secrets: |
+            "gh_token=${{ github.token }}"
+
+      - name: Start the image and check it
+        run: bash tests/image-smoke.sh shopclass:check
