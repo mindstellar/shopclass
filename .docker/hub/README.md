@@ -80,4 +80,6 @@ Every setting is in the [Docker guide](https://mindstellar.com/docs/deploy/docke
 - `beta`, `rc`: the newest beta or release candidate
 - `6.4.0` and the like: one exact version
 
+Each tag holds an image for amd64 and one for arm64, and Docker picks the right one.
+
 To upgrade, pull a newer tag and start the container again. It updates the database by itself.
