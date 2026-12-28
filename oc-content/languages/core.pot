@@ -13001,6 +13001,13 @@ msgstr ""
 msgid "PHP extension missing"
 msgstr ""
 
+#: oc-admin/themes/modern/tools/system-info/server.php
+msgid ""
+"PHP reads this line only from the server's main %s, not from a file for one "
+"site. On shared hosting, turn on OPcache in the PHP extensions list of your "
+"hosting panel, or ask your host."
+msgstr ""
+
 #: oc-includes/classes/admin/SystemChecks.php
 msgid "PHP runs as"
 msgstr ""

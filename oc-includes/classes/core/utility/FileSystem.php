@@ -464,11 +464,21 @@ class FileSystem
     }
 
     /**
+     * Whether both are readable files with the same bytes.
+     */
+    public static function sameContent(string $a, string $b): bool
+    {
+        return is_file($a) && is_file($b) && is_readable($a) && is_readable($b)
+            && filesize($a) === filesize($b) && hash_file('sha256', $a) === hash_file('sha256', $b);
+    }
+
+    /**
      * Copies a file.
      *
      * If the target file is older than the origin file, it's always overwritten.
      * If the target file is newer, it is overwritten only when the
      * $overwriteNewerFiles option is set to true.
+     * A target that already holds the same bytes is left alone, so it may be read-only.
      *
      * @param string $originFile
      * @param string $targetFile
@@ -491,7 +501,7 @@ class FileSystem
             $doCopy = filemtime($originFile) > filemtime($targetFile);
         }
 
-        if ($doCopy) {
+        if ($doCopy && !($originIsLocal && self::sameContent($originFile, $targetFile))) {
             // https://bugs.php.net/64634
             if (false === $source = @fopen($originFile, 'rb')) {
                 throw new RuntimeException(sprintf(

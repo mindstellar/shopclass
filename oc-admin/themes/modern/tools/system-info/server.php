@@ -77,6 +77,7 @@ post_max_size = 20M</pre>
                     <div class="sysinfo-help-title"><?php _e('Turn on OPcache'); ?></div>
                     <p><?php _e('The cheapest speed-up there is — PHP stops recompiling every file on every request.'); ?></p>
                     <pre>opcache.enable = 1</pre>
+                    <p><?php printf(__('PHP reads this line only from the server\'s main %s, not from a file for one site. On shared hosting, turn on OPcache in the PHP extensions list of your hosting panel, or ask your host.'), '<code>php.ini</code>'); ?></p>
                 </div>
 
                 <div class="sysinfo-help-item">

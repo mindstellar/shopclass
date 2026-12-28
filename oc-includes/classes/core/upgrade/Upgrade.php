@@ -169,7 +169,7 @@ class Upgrade
 
     /**
      * Target paths the package would write but this PHP user cannot. A new file counts as
-     * writable when its nearest existing parent folder is.
+     * writable when its nearest existing parent folder is; one that would not change does not count.
      *
      * @param string        $originDir
      * @param string        $targetDir
@@ -196,7 +196,7 @@ class Upgrade
                 continue;
             }
             $checked[$path] = true;
-            if (!is_writable($path)) {
+            if (!is_writable($path) && !FileSystem::sameContent($file->getPathname(), $path)) {
                 $blocked[] = $path;
                 if (count($blocked) >= $limit) {
                     break;

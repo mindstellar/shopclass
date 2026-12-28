@@ -55,7 +55,35 @@ pin('a skipped folder is never checked', false, in_array($target . '/oc-content'
 
 chmod($target . '/oc-includes', 0755);
 chmod($target . '/oc-content', 0755);
+
+harness_section('A read-only file the update would not change');
+
+file_put_contents($origin . '/oc-load.php', 'same');
+file_put_contents($target . '/oc-load.php', 'same');
+chmod($target . '/oc-load.php', 0444);
+touch($target . '/oc-load.php', time() - 3600);
+pin('only the file that changes is blocked', [$target . '/index.php'], Upgrade::unwritable($origin, $target, ['oc-content']));
+
+$files = new mindstellar\utility\FileSystem();
+$error = '';
+try {
+    $files->copy($origin . '/oc-load.php', $target . '/oc-load.php');
+} catch (Throwable $e) {
+    $error = $e->getMessage();
+}
+pin('the copy leaves it alone', '', $error);
+file_put_contents($origin . '/oc-load.php', 'more');
+touch($origin . '/oc-load.php', time());
+try {
+    $files->copy($origin . '/oc-load.php', $target . '/oc-load.php');
+} catch (Throwable $e) {
+    $error = $e->getMessage();
+}
+check('one of the same size with other text still stops the copy', str_contains($error, 'could not be opened for writing'));
+chmod($target . '/oc-load.php', 0644);
+$files->copy($origin . '/oc-load.php', $target . '/oc-load.php');
+pin('and is copied once it is writable', 'more', file_get_contents($target . '/oc-load.php'));
 chmod($target . '/index.php', 0644);
-(new mindstellar\utility\FileSystem())->remove($base);
+$files->remove($base);
 
 exit(harness_result());

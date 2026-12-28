@@ -54,6 +54,8 @@ Shopclass 7.3 is in development.
 - The Docker image is about 35 MB smaller.
 
 ### Fixed
+- An update no longer stops at a read-only file that it would not change.
+- System info says how to turn on OPcache on shared hosting.
 - An admin's listing save with a wrong secret is refused, and no longer changes the text.
 - Translators can translate the messages after a bulk action on listings, users, comments, alerts, ban rules and keywords.
 - A blocked listing's messages say "Unblock", or "Approve" when it waits for approval.
