@@ -126,11 +126,11 @@ foreach ([$inOff, $ofGone] as $id) {
     \mindstellar\listing\ListingOffReasons::block($id);
 }
 $r = test_admin_request($items, 'items', 'bulk_actions', ['page' => 'items', 'action' => 'bulk_actions', 'bulk_actions' => 'enable_all', 'id' => [(string) $plain, (string) $inOff, (string) $ofGone]]);
-pin('the message counts the ones that went live apart from the ones that stay off', ['ok:1 listing is live now', 'ok:2 listings stay off: the status of each says why.'], $r['messages']);
+pin('the message counts the ones that went live apart from the ones that stay off', ['ok:1 listing is live now', 'warning:2 listings stay off: the status of each says why.'], $r['messages']);
 pin('and that is what happened', [1, 0, 0], [$flags($plain)['b_enabled'], $flags($inOff)['b_enabled'], $flags($ofGone)['b_enabled']]);
 \mindstellar\listing\ListingOffReasons::block($ofGone);
 $r = test_admin_request($items, 'items', 'status', ['page' => 'items', 'action' => 'status', 'id' => (string) $ofGone, 'value' => 'ENABLE']);
-pin('one Unblock says the owner\'s account is not active', ['ok:The listing stays off: the owner\'s account is not active.'], $r['messages']);
+pin('one Unblock says the owner\'s account is not active', ['warning:The listing stays off: the owner\'s account is not active.'], $r['messages']);
 
 harness_section('one Block, Unblock or Approve says the result');
 $status = static fn (int $id, string $value): array => test_admin_request($items, 'items', 'status', ['page' => 'items', 'action' => 'status', 'id' => (string) $id, 'value' => $value])['messages'];
@@ -144,17 +144,17 @@ $one = seed_item($admin, $cat, $seller, 'One');
 pin('Block', ['ok:The listing has been blocked'], $status($one, 'DISABLE'));
 pin('Unblock', ['ok:The listing is live now'], $status($one, 'ENABLE'));
 pin('Approve', ['ok:The listing is live now'], $status($queue('Waits', $cat), 'ENABLE'));
-pin('Approve while its category is off', ['ok:The listing stays off: its category is switched off.'], $status($queue('Waits in an off category', $closed), 'ENABLE'));
+pin('Approve while its category is off', ['warning:The listing stays off: its category is switched off.'], $status($queue('Waits in an off category', $closed), 'ENABLE'));
 $spam = $queue('Waits and is spam', $cat);
 $admin->query("UPDATE {$p}t_item SET b_spam = 1 WHERE pk_i_id = $spam");
-pin('Approve of a spam listing', ['ok:The listing stays off: it is marked as spam.'], $status($spam, 'ENABLE'));
-pin('Unblock of an inactive listing', ['ok:The listing stays off: it is inactive.'], $status(seed_item($admin, $cat, $seller, 'Idle', active: 0, enabled: 0), 'ENABLE'));
+pin('Approve of a spam listing', ['warning:The listing stays off: it is marked as spam.'], $status($spam, 'ENABLE'));
+pin('Unblock of an inactive listing', ['warning:The listing stays off: it is inactive.'], $status(seed_item($admin, $cat, $seller, 'Idle', active: 0, enabled: 0), 'ENABLE'));
 $ended = seed_item($admin, $cat, $seller, 'Ended', enabled: 0);
 $admin->query("UPDATE {$p}t_item SET dt_expiration = '2020-01-01 00:00:00' WHERE pk_i_id = $ended");
-pin('Unblock of an expired listing', ['ok:The listing stays off: it has expired.'], $status($ended, 'ENABLE'));
+pin('Unblock of an expired listing', ['warning:The listing stays off: it has expired.'], $status($ended, 'ENABLE'));
 $blocked = [seed_item($admin, $cat, $seller, 'B1', enabled: 0), seed_item($admin, $cat, $seller, 'B2', enabled: 0)];
 $r = test_admin_request($items, 'items', 'bulk_actions', ['page' => 'items', 'action' => 'bulk_actions', 'bulk_actions' => 'enable_all', 'id' => array_map('strval', [...$blocked, $queue('W1', $cat), $queue('W2', $closed)])]);
-pin('a mixed bulk counts the live ones and the ones that stay off', ['ok:3 listings are live now', 'ok:1 listing stays off: its status says why.'], $r['messages']);
+pin('a mixed bulk counts the live ones and the ones that stay off', ['ok:3 listings are live now', 'warning:1 listing stays off: its status says why.'], $r['messages']);
 
 $comments = static fn () => (new class () extends CAdminItemComments {
     use StopsAtRedirect;
