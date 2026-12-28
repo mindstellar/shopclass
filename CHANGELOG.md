@@ -4,6 +4,8 @@ Older releases are archived in [ChangelogHistory.txt](ChangelogHistory.txt).
 
 ## Shopclass 7.2.0.rc3
 
+A search sorted by relevance works again on MySQL, and an update no longer stops at a read-only file that it would not change.
+
 ### Fixed
 - On MySQL, a search sorted by relevance no longer comes back empty when the server's row estimate for the listings is 0.
 - An update no longer stops at a read-only file that it would not change.
