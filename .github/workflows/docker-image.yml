@@ -1,5 +1,9 @@
-# Builds the production image for a pull request that can change it, starts it and checks it.
-# It pushes nothing and needs no secrets, so a Dependabot pull request runs it too.
+# Builds the production image for amd64 and arm64, starts each one and checks it.
+#
+# A pull request that can change the image stops there: it publishes nothing and needs no
+# secrets, so a Dependabot pull request runs it too. The release (build.yml) and the edge
+# build (edge-image.yml) call it with tags, and only when both platforms pass are the two
+# images joined under those tags.
 name: Docker image
 
 on:
@@ -16,22 +20,59 @@ on:
       - 'package-lock.json'
       - 'tests/image-smoke.sh'
       - '.github/workflows/docker-image.yml'
+  workflow_call:
+    inputs:
+      ref:
+        description: Commit to build
+        required: true
+        type: string
+      tags:
+        description: Tags to publish, separated by spaces, such as "7.3.0 latest"
+        required: true
+        type: string
+      version:
+        description: The version label of the image
+        required: true
+        type: string
+      edge_stamp:
+        description: Build time of an edge build, 12 digits
+        required: false
+        type: string
+    secrets:
+      DOCKERHUB_USERNAME:
+        required: false
+      DOCKERHUB_TOKEN:
+        required: false
 
 permissions:
   contents: read
 
+# A called run gets a group of its own, so nothing can cancel a release.
 concurrency:
-  group: docker-image-${{ github.ref }}
+  group: docker-image-${{ inputs.tags && github.run_id || github.ref }}
   cancel-in-progress: true
 
 jobs:
-  image:
-    name: Image builds and starts
-    runs-on: ubuntu-latest
+  build:
+    name: Image builds and starts (${{ matrix.arch }})
+    strategy:
+      matrix:
+        include:
+          - arch: amd64
+            runner: ubuntu-latest
+          - arch: arm64
+            runner: ubuntu-24.04-arm
+    runs-on: ${{ matrix.runner }}
     timeout-minutes: 30
     steps:
       - name: Checkout Code
         uses: actions/checkout@v7
+        with:
+          ref: ${{ inputs.ref }}
+
+      - name: Read the commit
+        id: commit
+        run: echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
 
       # The image copies the working tree, so the built output has to exist first.
       - name: Setup PHP
@@ -57,17 +98,91 @@ jobs:
       - name: Set up Docker Buildx
         uses: docker/setup-buildx-action@v4
 
+      # One build, two copies: one to start and check here, one to publish as it is.
       - name: Build the image
         uses: docker/build-push-action@v7
         with:
           context: .
-          push: false
-          load: true
-          tags: shopclass:check
+          outputs: |
+            type=docker,name=shopclass:check
+            type=oci,tar=false,dest=${{ runner.temp }}/image
           provenance: false
-          # The automatic, read-only token: it avoids the API rate limit when the themes are picked.
+          build-args: |
+            EDGE_STAMP=${{ inputs.edge_stamp }}
+            EDGE_REVISION=${{ inputs.edge_stamp && steps.commit.outputs.sha }}
+          # The automatic token avoids the API rate limit when the themes are picked.
           secrets: |
             "gh_token=${{ github.token }}"
+          labels: |
+            org.opencontainers.image.version=${{ inputs.version }}
+            org.opencontainers.image.revision=${{ steps.commit.outputs.sha }}
 
       - name: Start the image and check it
         run: bash tests/image-smoke.sh shopclass:check
+
+      - name: Keep the image for publishing
+        if: inputs.tags
+        uses: actions/upload-artifact@v7
+        with:
+          name: image-${{ matrix.arch }}
+          path: ${{ runner.temp }}/image
+          retention-days: 1
+          compression-level: 0
+          if-no-files-found: error
+
+  publish:
+    name: Publish
+    needs: build
+    if: inputs.tags
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    env:
+      # Docker Hub too when its secrets are set.
+      DOCKERHUB_ENABLED: ${{ secrets.DOCKERHUB_USERNAME != '' && secrets.DOCKERHUB_TOKEN != '' }}
+    steps:
+      - name: Get both images
+        uses: actions/download-artifact@v8
+        with:
+          pattern: image-*
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v4
+
+      - name: Log in to GHCR
+        uses: docker/login-action@v4
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Log in to Docker Hub
+        if: env.DOCKERHUB_ENABLED == 'true'
+        uses: docker/login-action@v4
+        with:
+          username: ${{ secrets.DOCKERHUB_USERNAME }}
+          password: ${{ secrets.DOCKERHUB_TOKEN }}
+
+      # The tags move only after every layer of both images is in the registry.
+      - name: Join both images under the tags
+        shell: bash
+        env:
+          TAGS: ${{ inputs.tags }}
+          DOCKERHUB_NAMESPACE: ${{ vars.DOCKERHUB_NAMESPACE || secrets.DOCKERHUB_USERNAME }}
+        run: |
+          set -euo pipefail
+          IMAGES="ghcr.io/${GITHUB_REPOSITORY,,}"
+          if [ "${DOCKERHUB_ENABLED}" = "true" ]; then
+            IMAGES="${IMAGES} docker.io/${DOCKERHUB_NAMESPACE,,}/shopclass"
+          fi
+          ARGS=()
+          for IMAGE in ${IMAGES}; do
+            for TAG in ${TAGS}; do
+              ARGS+=(--tag "${IMAGE}:${TAG}")
+            done
+          done
+          for ARCH in amd64 arm64; do
+            ARGS+=("oci-layout://${PWD}/image-${ARCH}@$(jq -er '.manifests[0].digest' "image-${ARCH}/index.json")")
+          done
+          docker buildx imagetools create "${ARGS[@]}"

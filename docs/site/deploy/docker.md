@@ -15,7 +15,8 @@ docker pull ghcr.io/mindstellar/shopclass:latest
 ```
 
 Tags are published per release, with `:latest` tracking the newest **stable**
-release. The published image runs **PHP 8.5**.
+release. The published image runs **PHP 8.5**. The same tag works on amd64 (Intel
+and AMD) and arm64 (64-bit ARM) servers; Docker picks the right one.
 
 To build the image from a clone instead, run `composer install --no-dev` and
 `npm ci && npm run build` first, then `docker build`. Otherwise use the published image.
