@@ -249,7 +249,7 @@ class CAdminItems extends AdminSecBaseModel
             osc_add_flash_ok_message(sprintf(_mn('%d listing is live now', '%d listings are live now', $live), $live), 'admin');
         }
         if ($off) {
-            osc_add_flash_ok_message(sprintf(_mn(
+            osc_add_flash_warning_message(sprintf(_mn(
                 '%d listing stays off: its status says why.',
                 '%d listings stay off: the status of each says why.',
                 $off
@@ -317,22 +317,35 @@ class CAdminItems extends AdminSecBaseModel
         $done = array(
             'activate'   => _m('The listing has been activated'),
             'deactivate' => _m('The listing has been deactivated'),
-            // Read after the change: unblocked or approved, the listing can still be off for another reason.
-            'enable'     => static fn (): string => match (ListingOffReasons::of(ListingStore::find($id, array('*')) ?? array('pk_i_id' => $id))[0] ?? '') {
-                ListingOffReasons::UNPAID   => _m('The listing is no longer blocked. It waits for payment again.'),
-                ListingOffReasons::ACCOUNT  => _m('The listing stays off: the owner\'s account is not active.'),
-                ListingOffReasons::CATEGORY => _m('The listing stays off: its category is switched off.'),
-                ListingOffReasons::SPAM     => _m('The listing stays off: it is marked as spam.'),
-                ListingOffReasons::PENDING  => _m('The listing stays off: it is inactive.'),
-                ListingOffReasons::EXPIRED  => _m('The listing stays off: it has expired.'),
-                default                     => _m('The listing is live now'),
-            },
+            'enable'     => static fn () => self::enabledMessage($id),
             'disable'    => _m('The listing has been blocked'),
         );
         $this->moderate($action, $id, $done[$action], _m("The listing can't be activated because it's blocked"));
         $this->redirectTo(Params::getServerParam('HTTP_REFERER', false, false));
 
         return null;
+    }
+
+    /**
+     * Say that the listing is live, or warn why it stays off. Read after the change: unblocked or
+     * approved, it can still be off for another reason.
+     */
+    private static function enabledMessage(int $id): void
+    {
+        $stays = match (ListingOffReasons::of(ListingStore::find($id, array('*')) ?? array('pk_i_id' => $id))[0] ?? '') {
+            ListingOffReasons::UNPAID   => _m('The listing is no longer blocked. It waits for payment again.'),
+            ListingOffReasons::ACCOUNT  => _m('The listing stays off: the owner\'s account is not active.'),
+            ListingOffReasons::CATEGORY => _m('The listing stays off: its category is switched off.'),
+            ListingOffReasons::SPAM     => _m('The listing stays off: it is marked as spam.'),
+            ListingOffReasons::PENDING  => _m('The listing stays off: it is inactive.'),
+            ListingOffReasons::EXPIRED  => _m('The listing stays off: it has expired.'),
+            default                     => '',
+        };
+        if ($stays === '') {
+            osc_add_flash_ok_message(_m('The listing is live now'), 'admin');
+        } else {
+            osc_add_flash_warning_message($stays, 'admin');
+        }
     }
 
     /**
@@ -493,11 +506,11 @@ class CAdminItems extends AdminSecBaseModel
     private function savedMessage(int $id, bool $mayApprove): void
     {
         // Read after the change: a listing whose owner or category is off is approved and stays off.
-        $done = static fn (): string => match (ListingOffReasons::of(ListingStore::find($id, array('*')) ?? array('pk_i_id' => $id))[0] ?? '') {
+        $done = static fn () => osc_add_flash_ok_message(match (ListingOffReasons::of(ListingStore::find($id, array('*')) ?? array('pk_i_id' => $id))[0] ?? '') {
             ListingOffReasons::ACCOUNT  => _m('Changes saved and listing approved. It stays off: the owner\'s account is not active.'),
             ListingOffReasons::CATEGORY => _m('Changes saved and listing approved. It stays off: its category is switched off.'),
             default                     => osc_mode_text(_m('Changes saved and listing approved'), _m('Changes saved and product approved')),
-        };
+        }, 'admin');
         if ($mayApprove && Params::getParamString('after_save') === 'approve' && ListingApproval::waits($id)
             && $this->moderate('enable', $id, $done, _m('That change could not be applied.'))
         ) {
@@ -1096,7 +1109,11 @@ class CAdminItems extends AdminSecBaseModel
     {
         try {
             ListingModeration::make()->apply($action, $id, (int) osc_logged_admin_id(), '');
-            osc_add_flash_ok_message(is_string($done) ? $done : $done(), 'admin');
+            if (is_string($done)) {
+                osc_add_flash_ok_message($done, 'admin');
+            } else {
+                $done();
+            }
 
             return true;
         } catch (ConflictException $e) {

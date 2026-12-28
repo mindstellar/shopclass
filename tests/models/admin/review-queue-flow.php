@@ -320,7 +320,7 @@ $free = test_admin_request($items, 'items', 'publish_free', ['id' => $unpaid]);
 pin('publishing without charge shows the escaped veto', ['error:Approval &lt;required&gt;.'], $free['messages']);
 $events->remove(ListingEnabling::class, $hold);
 $conflict = test_admin_request($items, 'items', 'bulk_actions', ['bulk_actions' => 'enable_all', 'id' => [$unpaid]]);
-pin('a payment hold stays off, without a veto warning', ['ok:1 listing stays off: its status says why.'], $conflict['messages']);
+pin('a payment hold stays off, without a veto warning', ['warning:1 listing stays off: its status says why.'], $conflict['messages']);
 $state('the reviews are still waiting', $want);
 
 harness_section('dealing with each');
