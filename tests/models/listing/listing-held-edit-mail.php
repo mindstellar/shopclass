@@ -75,7 +75,7 @@ $id   = $service->create(ListingInput::fromArray($form, $member, true), $member)
 $edit = static function (Actor $actor, string $title) use ($service, $form, $id, $admin, $p): void {
     $admin->query("UPDATE {$p}t_item SET b_enabled = 1, b_active = 1 WHERE pk_i_id = $id");
     TestMailer::$sent = [];
-    $service->update(ListingInput::fromArray(['id' => (string) $id, 'title' => ['en_US' => $title]] + $form, $actor, false), $actor);
+    $service->update(ListingInput::fromArray(['id' => (string) $id, 'title' => ['en_US' => $title]] + $form, $actor, false), $actor, matchSecret: false);
 };
 $set = static function (string $name, string $value): void {
     osc_set_preference($name, $value, 'osclass', 'BOOLEAN');
@@ -124,7 +124,7 @@ harness_section('the admin is mailed only when the listing waits');
 ListingForm::declare();
 (new FormSettings())->saveRules('listing', 'photos', ['mode' => 'optional']);
 $set('notify_new_item', '1');
-$text = static fn () => $service->update(ListingInput::fromArray(['id' => (string) $id, 'title' => ['en_US' => 'Blue sedan, once more']] + $form, $member, false), $member);
+$text = static fn () => $service->update(ListingInput::fromArray(['id' => (string) $id, 'title' => ['en_US' => 'Blue sedan, once more']] + $form, $member, false), $member, matchSecret: false);
 $photo = static function () use ($id, $member): void {
     $file = UPLOADS_PATH . 'temp/' . bin2hex(random_bytes(6)) . '.png';
     imagepng(imagecreatetruecolor(40, 30), $file);

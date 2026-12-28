@@ -54,6 +54,11 @@ Shopclass 7.3 is in development.
 - The Docker image is about 35 MB smaller.
 
 ### Fixed
+- An admin's listing save with a wrong secret is refused, and no longer changes the text.
+- Translators can translate the messages after a bulk action on listings, users, comments, alerts, ban rules and keywords.
+- A blocked listing's messages say "Unblock", or "Approve" when it waits for approval.
+- The user editor shows no wrong "Last seen" date or empty address.
+- Plugins no longer get a typed secret when a refused settings form is drawn again.
 - On a touch screen, a tap in the admin menu shows no scrollbar that can swallow it, and a quick second tap on the menu button no longer closes the menu.
 - The admin top bar no longer pushes the account menu off the screen when several counts show; below 1800 pixels its tools show as icons.
 - Listing counts stay right when one edit ends a listing and moves it, and when a guest edits a seller's listing with the edit link.

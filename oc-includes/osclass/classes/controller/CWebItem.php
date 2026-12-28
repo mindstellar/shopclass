@@ -941,7 +941,9 @@ class CWebItem extends BaseModel
             if (osc_is_admin_user_logged_in()) {
                 osc_add_flash_warning_message(match (true) {
                     $follows                => ListingOffReasons::label(ListingOffReasons::shown($reasons)),
-                    $item['b_enabled'] == 0 => _m("The listing hasn't been enabled. Please enable it in order to make it public"),
+                    $item['b_enabled'] == 0 => ListingOffReasons::awaitsApproval($reasons)
+                        ? _m('The listing is waiting for approval. Approve it to make it public')
+                        : _m('The listing is blocked. Unblock it to make it public'),
                     default                 => _m('The listing is marked as spam. Unmark it in order to make it public'),
                 });
             } elseif (!Session::getInstance()->_hasTopic('pubMessages', 'listing:' . $item['pk_i_id'])) {

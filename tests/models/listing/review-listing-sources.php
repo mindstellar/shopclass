@@ -75,7 +75,7 @@ $post = static fn (Actor $actor, string $title = 'Blue sedan', bool $import = fa
 $edit = static function (Actor $actor, int $id, string $title) use ($service, $form, $admin, $p): void {
     $admin->query("UPDATE {$p}t_item SET b_enabled = 1, b_active = 1 WHERE pk_i_id = $id");
     TestMailer::$sent = [];
-    $service->update(ListingInput::fromArray(['id' => (string) $id, 'title' => ['en_US' => $title]] + $form($title), $actor, false), $actor);
+    $service->update(ListingInput::fromArray(['id' => (string) $id, 'title' => ['en_US' => $title]] + $form($title), $actor, false), $actor, matchSecret: false);
 };
 $counts = static fn (): array => ReviewQueue::getInstance()->counts();
 $n      = static fn (string $kind): int => $counts()[$kind] ?? -1;

@@ -153,8 +153,17 @@ foreach (['the seller' => Actor::user($sue, '192.0.2.72'), 'a guest with the edi
 }
 
 $id = $post($stay);
-$service->update(ListingInput::fromArray($form(['id' => (string) $id, 'secret' => 'wrong'] + $move + ['dt_expiration' => $future]), $staff, false), $staff, false, true);
-pin('a wrong secret leaves the category', (string) $cars, $admin->query("SELECT fk_i_category_id FROM {$p}t_item WHERE pk_i_id = $id")->fetch_row()[0]);
+$titles = static fn (): array => $admin->query("SELECT s_title, s_description FROM {$p}t_item_description WHERE fk_i_item_id = $id")->fetch_all();
+$before = $titles();
+$refused = '';
+try {
+    $service->update(ListingInput::fromArray($form(['id' => (string) $id, 'secret' => 'wrong', 'title' => ['en_US' => 'Changed without the secret']] + $move + ['dt_expiration' => $future]), $staff, false), $staff, false, true);
+} catch (\mindstellar\exception\InvalidException $e) {
+    $refused = $e->getMessage();
+}
+pin('a wrong secret is refused', 'Your listing could not be saved. Please try again.', $refused);
+pin('...and leaves the text', $before, $titles());
+pin('...and the category', (string) $cars, $admin->query("SELECT fk_i_category_id FROM {$p}t_item WHERE pk_i_id = $id")->fetch_row()[0]);
 pin('and the totals are right', $real(), $stored());
 
 // A filter names a region that does not exist, so the database refuses the new place.

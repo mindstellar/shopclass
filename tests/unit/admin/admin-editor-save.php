@@ -123,6 +123,14 @@ function drive(string $controller, array $fields, array $query, bool $token = tr
     return test_admin_request(static fn () => (new $controller())->doModel(), $query['page'], $query['action'], $fields, $query, $token);
 }
 
+/** Draws no form: Modern's listing form can be drawn only once in a process. */
+class UndrawnAdminItems extends CAdminItems
+{
+    public function doView($file)
+    {
+    }
+}
+
 /** One row by primary key, read with raw SQL. */
 function row(mysqli $admin, string $table, string $pk, $id): array
 {
@@ -290,8 +298,11 @@ harness_section('the listing save needs the secret the form carried');
 $wrongSecret           = $itemPost;
 $wrongSecret['secret'] = 'not-the-secret';
 $wrongSecret['price']  = '1.00';
-drive('CAdminItems', $wrongSecret, array('page' => 'items', 'action' => 'item_edit_post'));
-pin('a wrong secret writes no row', '19900000', row($admin, 't_item', 'pk_i_id', $itemId)['i_price']);
+$wrongSecret['title']  = array_map(static fn (): string => 'Changed without the secret', $itemPost['title']);
+$refused = drive('UndrawnAdminItems', $wrongSecret, array('page' => 'items', 'action' => 'item_edit_post'));
+pin('a wrong secret says nothing was saved', false, in_array('ok:Changes saved', $refused['messages'], true));
+pin('...and leaves the title', 0, (int) $admin->query('SELECT COUNT(*) FROM ' . DB_TABLE_PREFIX . "t_item_description WHERE s_title = 'Changed without the secret'")->fetch_row()[0]);
+pin('...and the row', '19900000', row($admin, 't_item', 'pk_i_id', $itemId)['i_price']);
 
 harness_section('the listing save approves a waiting listing when asked');
 
@@ -308,9 +319,9 @@ $wait      = static function (bool $marked) use ($admin, $itemTable, $itemId): v
     }
 };
 // The price is posted anew each time, so a save that did not happen shows.
-$save = static function (array $over) use (&$itemPost, $admin, $itemId, &$approvals): array {
+$save = static function (array $over, string $controller = 'CAdminItems') use (&$itemPost, $admin, $itemId, &$approvals): array {
     $approvals = 0;
-    $result    = drive('CAdminItems', $over + $itemPost, array('page' => 'items', 'action' => 'item_edit_post'));
+    $result    = drive($controller, $over + $itemPost, array('page' => 'items', 'action' => 'item_edit_post'));
     $row       = row($admin, 't_item', 'pk_i_id', $itemId);
 
     return array($result['messages'], $row['i_price'], $row['b_enabled'], $approvals);
@@ -347,7 +358,7 @@ pin('one waiting for payment is only saved', array(array('ok:Changes saved'), '2
 $admin->query("UPDATE $itemTable SET dt_first_pub_date = " . ($firstPublished === null ? 'NOW()' : "'$firstPublished'") . " WHERE pk_i_id = $itemId");
 
 $wait(true);
-$refused = $save(array('price' => '25', 'secret' => 'not-the-secret', 'after_save' => 'approve'));
+$refused = $save(array('price' => '25', 'secret' => 'not-the-secret', 'after_save' => 'approve'), 'UndrawnAdminItems');
 pin('a wrong secret saves and approves nothing', array('24000000', '0', 0), array_slice($refused, 1));
 ob_start();
 $refused = $save(array('price' => '25', 'title' => array('en_US' => '', 'es_ES' => ''), 'after_save' => 'approve'));

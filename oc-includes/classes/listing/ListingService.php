@@ -1369,6 +1369,9 @@ final class ListingService
         if ($old_item !== array()) {
             // Asked again on the locked row: an admin may have blocked it since the check.
             ListingPolicy::checkEdit((int) $aItem['idItem'], $actor, $old_item);
+            if ($matchSecret && !hash_equals((string) $old_item['s_secret'], (string) $aItem['secret'])) {
+                throw self::notSaved();
+            }
         }
         // A listing waiting for payment keeps its hold and its deadline through an edit.
         $unpaid = $old_item !== array() && ListingStatus::isHeld($old_item);
@@ -1462,11 +1465,7 @@ final class ListingService
         $newPrice   = is_numeric($aUpdate['i_price']) ? (int) round((float) $aUpdate['i_price']) : null;
         $inheriting = $oldPrice !== $newPrice ? VariantStore::inheriting((int) $aItem['idItem']) : array();
         $result     = $this->items->update($aUpdate, $where);
-        // A wrong secret changes no row, so it must not attach photos either.
-        $secretFits = !$matchSecret || hash_equals((string) ($old_item['s_secret'] ?? ''), (string) $aItem['secret']);
-        if ($secretFits) {
-            $this->photos->store($aItem['photos'], $aItem['idItem']);
-        }
+        $this->photos->store($aItem['photos'], $aItem['idItem']);
 
         \Log::getInstance()->insertLog(
             'item',
@@ -1494,7 +1493,7 @@ final class ListingService
 
         if ($old_item !== array()) {
             // 0 rows still counts as saved: the row already held these values.
-            $saved = self::editedRow($old_item, $secretFits && $result !== false ? $aUpdate : array(), $dt_expiration);
+            $saved = self::editedRow($old_item, $result !== false ? $aUpdate : array(), $dt_expiration);
             ListingStats::move(($old_item_location === false ? array() : $old_item_location) + $old_item, $savedLocation + $saved);
         }
 

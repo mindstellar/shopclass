@@ -453,8 +453,7 @@ class CAdminUsers extends AdminSecBaseModel
         $accounts = new AccountService();
         $sent     = BulkAction::apply(
             static fn ($id) => $accounts->resendActivation((int) $id),
-            'Activation email sent to one user',
-            'Activation email sent to %s users',
+            static fn (int $n) => _mn('Activation email sent to %d user', 'Activation email sent to %d users', $n),
             ''
         );
         if ($sent === 0) {
@@ -531,8 +530,7 @@ class CAdminUsers extends AdminSecBaseModel
         $actor    = $this->actor();
         BulkAction::apply(
             static fn ($id) => $accounts->activate((int) $id, $actor),
-            'One user has been activated',
-            '%s users have been activated',
+            static fn (int $n) => _mn('%d user has been activated', '%d users have been activated', $n),
             _m('No users have been activated')
         );
         $this->redirectTo(Params::getServerParam('HTTP_REFERER', false, false));
@@ -548,8 +546,7 @@ class CAdminUsers extends AdminSecBaseModel
         $actor    = $this->actor();
         BulkAction::apply(
             static fn ($id) => $accounts->deactivate((int) $id, $actor),
-            'One user has been deactivated',
-            '%s users have been deactivated',
+            static fn (int $n) => _mn('%d user has been deactivated', '%d users have been deactivated', $n),
             _m('No users have been deactivated')
         );
         $this->redirectTo(Params::getServerParam('HTTP_REFERER', false, false));
@@ -565,9 +562,8 @@ class CAdminUsers extends AdminSecBaseModel
         $actor    = $this->actor();
         BulkAction::apply(
             static fn ($id) => $accounts->enable((int) $id, $actor),
-            'One user has been unblocked',
-            '%s users have been unblocked',
-            _m('No users have been enabled')
+            static fn (int $n) => _mn('%d user has been unblocked', '%d users have been unblocked', $n),
+            _m('No users have been unblocked')
         );
         $this->redirectTo(Params::getServerParam('HTTP_REFERER', false, false));
     }
@@ -582,9 +578,8 @@ class CAdminUsers extends AdminSecBaseModel
         $actor    = $this->actor();
         BulkAction::apply(
             static fn ($id) => $accounts->disable((int) $id, $actor),
-            'One user has been blocked',
-            '%s users have been blocked',
-            _m('No users have been disabled')
+            static fn (int $n) => _mn('%d user has been blocked', '%d users have been blocked', $n),
+            _m('No users have been blocked')
         );
         $this->redirectTo(Params::getServerParam('HTTP_REFERER', false, false));
     }
@@ -597,8 +592,7 @@ class CAdminUsers extends AdminSecBaseModel
         osc_csrf_check();
         BulkAction::apply(
             static fn ($id) => \mindstellar\auth\SignOut::everywhereUser((int) $id),
-            'One user has been signed out of all devices',
-            '%s users have been signed out of all devices',
+            static fn (int $n) => _mn('%d user has been signed out of all devices', '%d users have been signed out of all devices', $n),
             _m('No users have been signed out')
         );
         $this->redirectTo(Params::getServerParam('HTTP_REFERER', false, false));
@@ -622,8 +616,7 @@ class CAdminUsers extends AdminSecBaseModel
 
                 return true;
             },
-            'One user has been deleted',
-            '%s users have been deleted',
+            static fn (int $n) => _mn('%d user has been deleted', '%d users have been deleted', $n),
             _m('No users have been deleted')
         );
         $this->redirectTo(osc_admin_base_url(true) . '?page=users');
@@ -654,8 +647,7 @@ class CAdminUsers extends AdminSecBaseModel
 
                 return $userAlerts->delete((int)$id);
             },
-            'One alert has been deleted',
-            '%s alerts have been deleted',
+            static fn (int $n) => _mn('%d alert has been deleted', '%d alerts have been deleted', $n),
             _m('No alerts have been deleted'),
             'alert_id'
         );
@@ -698,8 +690,9 @@ class CAdminUsers extends AdminSecBaseModel
         }
         BulkAction::apply(
             static fn ($id) => $userAlerts->setActive((int)$id, $activating),
-            $activating ? 'One alert has been activated' : 'One alert has been deactivated',
-            $activating ? '%s alerts have been activated' : '%s alerts have been deactivated',
+            static fn (int $n) => $activating
+                ? _mn('%d alert has been activated', '%d alerts have been activated', $n)
+                : _mn('%d alert has been deactivated', '%d alerts have been deactivated', $n),
             $activating ? _m('No alerts have been activated') : _m('No alerts have been deactivated'),
             'alert_id'
         );
@@ -897,8 +890,7 @@ class CAdminUsers extends AdminSecBaseModel
                     return false;
                 }
             },
-            'One ban rule has been deleted',
-            '%s ban rules have been deleted',
+            static fn (int $n) => _mn('%d ban rule has been deleted', '%d ban rules have been deleted', $n),
             _m('No rules have been deleted')
         );
         $this->redirectTo(osc_admin_base_url(true) . '?page=users&action=ban');

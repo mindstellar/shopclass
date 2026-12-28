@@ -37,7 +37,7 @@ $select = static function (array $params): void {
 $run = static function (array $params, callable $action, $one = '%d thing', $many = '%d things') use ($select) {
     $select($params);
     Session::getInstance()->_dropMessage('admin');
-    $changed = BulkAction::apply($action, $one, $many);
+    $changed = BulkAction::apply($action, static fn (int $n): string => _mn($one, $many, $n));
 
     return array($changed, array_column(Session::getInstance()->_getMessage('admin') ?: array(), 'msg'));
 };

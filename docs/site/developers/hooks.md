@@ -319,7 +319,7 @@ Core fires 706 names. Generated from the source; do not edit by hand.
 | `admin_forgot_password_form` | action | none | `oc-admin/themes/modern/login/forgot.php` |
 | `admin_form_after_save` | action | `$pageId, $exposed, $savedId` | `oc-includes/osclass/helpers/hSettings.php` |
 | `admin_form_before_save` | filter | `$exposed, $pageId` | `oc-includes/osclass/helpers/hSettings.php` |
-| `admin_form_render_field` | filter | `$field, $pageId, $values` | `oc-includes/classes/admin/ui/SettingsForm.php` |
+| `admin_form_render_field` | filter | `$field, $pageId, $hookValues` | `oc-includes/classes/admin/ui/SettingsForm.php` |
 | `admin_form_save_failed` | action | `$pageId, $errors, array` | `oc-includes/osclass/helpers/hSettings.php` |
 | `admin_header` | action | none | `oc-admin/themes/modern/parts/header.php` |
 | `admin_item_description` | filter | `$description, $itemRecord, $itemLocale` | `oc-admin/themes/modern/items/frm.php` |

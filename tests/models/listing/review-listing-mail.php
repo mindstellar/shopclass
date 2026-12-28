@@ -68,7 +68,7 @@ $post = static fn (Actor $actor, string $title): int => $service
     ->create(ListingInput::fromArray($form($title), $actor, true), $actor)->id();
 $edit = static function (Actor $actor, int $id, string $title) use ($service, $form, $admin, $p): void {
     $admin->query("UPDATE {$p}t_item SET b_enabled = 1, b_active = 1 WHERE pk_i_id = $id");
-    $service->update(ListingInput::fromArray(['id' => (string) $id, 'title' => ['en_US' => $title]] + $form($title), $actor, false), $actor);
+    $service->update(ListingInput::fromArray(['id' => (string) $id, 'title' => ['en_US' => $title]] + $form($title), $actor, false), $actor, matchSecret: false);
 };
 $reset = static function () use ($admin, $p): void {
     $admin->query("DELETE FROM {$p}t_key_value WHERE s_group IN ('review_feed', 'review_mailed')");

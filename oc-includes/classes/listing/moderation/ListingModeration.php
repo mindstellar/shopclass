@@ -270,8 +270,11 @@ final class ListingModeration
     private static function activate(int $id, array $row, ListingService $listings): bool
     {
         // One that is off only with its owner or its category is not blocked.
-        if ((int) $row['b_enabled'] !== 1 && !ListingOffReasons::onlyParents(ListingOffReasons::of($row))) {
-            throw new ConflictException(_m('The listing is blocked. Enable it first.'));
+        $reasons = (int) $row['b_enabled'] === 1 ? [] : ListingOffReasons::of($row);
+        if ((int) $row['b_enabled'] !== 1 && !ListingOffReasons::onlyParents($reasons)) {
+            throw new ConflictException(ListingOffReasons::awaitsApproval($reasons)
+                ? _m('The listing is waiting for approval. Approve it first.')
+                : _m('The listing is blocked. Unblock it first.'));
         }
 
         return $listings->activate($id) === true;

@@ -6,8 +6,8 @@ sidebar:
 ---
 
 A classifieds site with an open publish form is found by bots within days of
-going live. ShopClass ships several defences; none of them is on by default,
-because each one costs a real visitor something.
+going live. ShopClass ships several defences. Login throttling and the email check for guest
+messages are on by default. The others are off, because each one costs a real visitor something.
 
 **Settings → Security** holds most of them, in four tabs: **Sign-in**, **Captcha**,
 **Spam filter** (Akismet and the keyword blocklist) and **Limits**.

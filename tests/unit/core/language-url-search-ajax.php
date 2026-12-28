@@ -19,6 +19,7 @@
 define('WEB_PATH', 'http://example.com/');
 require_once __DIR__ . '/../../lib/boot.php';
 require_once __DIR__ . '/../../lib/harness.php';
+require_once __DIR__ . '/../../lib/wait-port.php';
 
 if (isset($_GET['mode'])) {
     test_locales(array('en_US', 'es_ES'));
@@ -108,7 +109,7 @@ pin('place field ajax base', 'http://example.com/index.php?lang=es', rtrim(_osc_
 test_locale(null);
 
 harness_section('localized ajax answer');
-$port   = 20000 + random_int(0, 9999);
+$port   = test_free_port();
 $server = proc_open(
     array(PHP_BINARY, '-S', '127.0.0.1:' . $port, __FILE__),
     array(array('file', '/dev/null', 'r'), array('file', '/dev/null', 'w'), array('file', '/dev/null', 'w')),

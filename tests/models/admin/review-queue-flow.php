@@ -234,7 +234,7 @@ $ownerEdit = static function (int $id, string $title) use ($service, $form, $mem
         osc_reset_preferences();
     }
     try {
-        return $service->update(ListingInput::fromArray(['id' => (string) $id, 'title' => ['en_US' => $title]] + $form($title), $member, false), $member);
+        return $service->update(ListingInput::fromArray(['id' => (string) $id, 'title' => ['en_US' => $title]] + $form($title), $member, false), $member, matchSecret: false);
     } finally {
         if ($shop) {
             osc_set_preference('site_mode', $mode);

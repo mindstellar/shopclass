@@ -553,7 +553,7 @@ pin('a second publish sends nothing', [], $types());
 
 $held2 = $post()->id();
 $clearJobs();
-$service->update(ListingInput::fromArray($form + ['id' => (string) $held2, 'title' => ['en_US' => 'Edited held bike']], $sActor, false), $sActor);
+$service->update(ListingInput::fromArray($form + ['id' => (string) $held2, 'title' => ['en_US' => 'Edited held bike']], $sActor, false), $sActor, matchSecret: false);
 $edit = $mine();
 pin('an edit of a held listing sends the thin payload', [['listing.updated'], ['id', 'url', 'live']], [$types(), array_keys($edit[0]['data'] ?? [])]);
 pin('and it says the listing is not live', false, $edit[0]['data']['live'] ?? null);

@@ -204,9 +204,9 @@ if ($tab === 'profile') {
         <?php
         $accessDate = (string) ($user['dt_access_date'] ?? '');
         $lastSeen = osc_esc_html(__('Never'));
-        if ($accessDate !== '' && (!$profileSections || $accessDate > '1000-01-01 00:00:00')) {
+        if ($accessDate > '1000-01-01 00:00:00') {
             $lastSeen = osc_admin_date($accessDate);
-            if (!$profileSections || !empty($user['s_access_ip'])) {
+            if (!empty($user['s_access_ip'])) {
                 $lastSeen .= ' ' . osc_esc_html(sprintf(__('from %s'), (string) $user['s_access_ip']));
             }
         }

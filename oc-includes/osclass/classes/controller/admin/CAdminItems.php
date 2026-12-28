@@ -144,27 +144,26 @@ class CAdminItems extends AdminSecBaseModel
 
                         return $item && (new ListingService())->delete((int) $item['pk_i_id'], (string) $item['s_secret'], Actor::fromSession(true));
                     },
-                    '%d listing has been deleted',
-                    '%d listings have been deleted'
+                    static fn (int $n) => _mn('%d listing has been deleted', '%d listings have been deleted', $n)
                 );
                 break;
             case 'clear_spam_all':
-                $this->bulkClearStat('spam', '%d listing has been unmarked as spam', '%d listings have been unmarked as spam');
+                $this->bulkClearStat('spam', static fn (int $n) => _mn('%d listing has been unmarked as spam', '%d listings have been unmarked as spam', $n));
                 break;
             case 'clear_bad_all':
-                $this->bulkClearStat('bad', '%d listing has been unmarked as missclassified', '%d listings have been unmarked as missclassified');
+                $this->bulkClearStat('bad', static fn (int $n) => _mn('%d listing has been unmarked as misclassified', '%d listings have been unmarked as misclassified', $n));
                 break;
             case 'clear_dupl_all':
-                $this->bulkClearStat('duplicated', '%d listing has been unmarked as duplicated', '%d listings have been unmarked as duplicated');
+                $this->bulkClearStat('duplicated', static fn (int $n) => _mn('%d listing has been unmarked as duplicated', '%d listings have been unmarked as duplicated', $n));
                 break;
             case 'clear_expi_all':
-                $this->bulkClearStat('expired', '%d listing has been unmarked as expired', '%d listings have been unmarked as expired');
+                $this->bulkClearStat('expired', static fn (int $n) => _mn('%d listing has been unmarked as expired', '%d listings have been unmarked as expired', $n));
                 break;
             case 'clear_offe_all':
-                $this->bulkClearStat('offensive', '%d listing has been unmarked as offensive', '%d listings have been unmarked as offensive');
+                $this->bulkClearStat('offensive', static fn (int $n) => _mn('%d listing has been unmarked as offensive', '%d listings have been unmarked as offensive', $n));
                 break;
             case 'clear_all':
-                $this->bulkClearStat('all', '%d listing has been unmarked', '%d listings have been unmarked');
+                $this->bulkClearStat('all', static fn (int $n) => _mn('%d listing has been unmarked', '%d listings have been unmarked', $n));
                 break;
             case 'clear_reports_all':
                 // 'clear_all' only resets the raw t_item_stats counters. This also
@@ -180,8 +179,7 @@ class CAdminItems extends AdminSecBaseModel
 
                         return true;
                     },
-                    '%d listing has had its reports cleared',
-                    '%d listings have had their reports cleared'
+                    static fn (int $n) => _mn('%d listing has had its reports cleared', '%d listings have had their reports cleared', $n)
                 );
                 break;
             default:
@@ -503,10 +501,10 @@ class CAdminItems extends AdminSecBaseModel
     /**
      * Say that the edit was saved. With after_save=approve, a listing that waits for approval is approved as well.
      */
-    private function savedMessage(int $id, bool $mayApprove): void
+    private function savedMessage(int $id): void
     {
         osc_add_flash_ok_message(_m('Changes saved'), 'admin');
-        if ($mayApprove && Params::getParamString('after_save') === 'approve' && ListingApproval::waits($id)) {
+        if (Params::getParamString('after_save') === 'approve' && ListingApproval::waits($id)) {
             $this->moderate('enable', $id, static fn () => self::enabledMessage($id), _m('That change could not be applied.'));
         }
     }
@@ -528,8 +526,7 @@ class CAdminItems extends AdminSecBaseModel
 
         // A save that changed nothing affected no rows and is still a save.
         if ($saved instanceof SavedListing && $saved->rows() !== false) {
-            // A wrong secret leaves the listing's own row alone and is not refused, so it must not approve.
-            $this->savedMessage(Params::getParamInt('id'), hash_equals((string) ($stored['s_secret'] ?? ''), Params::getParamString('secret')));
+            $this->savedMessage(Params::getParamInt('id'));
             $url = osc_admin_base_url(true) . '?page=items';
             // if Referer is saved that means referer is ManageListings or ReportListings
             if (Session::getInstance()->_get('osc_admin_referer') != '') {
@@ -1124,13 +1121,12 @@ class CAdminItems extends AdminSecBaseModel
      * A listing that no longer exists is not counted: `clearReport()` reports nothing, so the
      * row has to be looked up for the number to mean what it says.
      *
-     * @param string $stat
-     * @param string $one  singular message, taking the count
-     * @param string $many plural message, taking the count
+     * @param string   $stat
+     * @param callable $message as BulkAction::apply() takes it
      *
      * @return void
      */
-    private function bulkClearStat($stat, $one, $many)
+    private function bulkClearStat($stat, callable $message)
     {
         $manager = $this->itemManager;
 
@@ -1143,8 +1139,7 @@ class CAdminItems extends AdminSecBaseModel
 
                 return true;
             },
-            $one,
-            $many
+            $message
         );
     }
 }

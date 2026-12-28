@@ -424,6 +424,21 @@ check(
     var_export($seen[0], true)
 );
 
+// A refused save draws the form again with what was typed.
+SettingsPageRegistry::getInstance()->register('secrets-drawn', array('title' => 'Secrets', 'fields' => array(
+    array('type' => 'secret', 'name' => 's_key', 'label' => 'Key', 'write_only' => true),
+    array('type' => 'custom', 'name' => 'note', 'label' => 'Note', 'render' => static function (array $field): void {
+        echo '<p>note:' . osc_esc_html((string) ($field['values']['s_key'] ?? 'none')) . '</p>';
+    }),
+)));
+reset_log();
+ob_start();
+\mindstellar\admin\ui\SettingsForm::render(SettingsPageRegistry::getInstance()->get('secrets-drawn'), array('s_key' => 'hunter3'));
+$html = (string) ob_get_clean();
+pin('admin_form_render_field fired for both fields', 2, count($payloads('admin_form_render_field', 0)));
+check('and was handed no secret', !str_contains((string) json_encode($GLOBALS['hookLog']), 'hunter3'), (string) json_encode($GLOBALS['hookLog']));
+check('while the custom field the page declares still gets it', str_contains($html, 'note:hunter3'), $html);
+
 // A filter that cannot read the secret must not be able to write one either, or the leak is
 // simply reversed: a listener would set the password after every rule had already passed.
 reset_log();

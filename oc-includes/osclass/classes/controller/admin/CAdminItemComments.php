@@ -82,36 +82,31 @@ class CAdminItemComments extends AdminSecBaseModel
             case ('delete_all'):
                 BulkAction::apply(
                     static fn ($id) => $moderation->delete((int) $id),
-                    '%d comment has been deleted',
-                    '%d comments have been deleted'
+                    static fn (int $n) => _mn('%d comment has been deleted', '%d comments have been deleted', $n)
                 );
                 break;
             case ('activate_all'):
                 BulkAction::apply(
                     static fn ($id) => $moderation->activate((int) $id),
-                    '%d comment has been approved',
-                    '%d comments have been approved'
+                    static fn (int $n) => _mn('%d comment has been approved', '%d comments have been approved', $n)
                 );
                 break;
             case ('deactivate_all'):
                 BulkAction::apply(
                     static fn ($id) => $moderation->deactivate((int) $id),
-                    '%d comment has been disapproved',
-                    '%d comments have been disapproved'
+                    static fn (int $n) => _mn('%d comment has been disapproved', '%d comments have been disapproved', $n)
                 );
                 break;
             case ('enable_all'):
                 BulkAction::apply(
                     static fn ($id) => $moderation->enable((int) $id),
-                    '%d comment has been unblocked',
-                    '%d comments have been unblocked'
+                    static fn (int $n) => _mn('%d comment has been unblocked', '%d comments have been unblocked', $n)
                 );
                 break;
             case ('disable_all'):
                 BulkAction::apply(
                     static fn ($id) => $moderation->disable((int) $id),
-                    '%d comment has been blocked',
-                    '%d comments have been blocked'
+                    static fn (int $n) => _mn('%d comment has been blocked', '%d comments have been blocked', $n)
                 );
                 break;
             default:

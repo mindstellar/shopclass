@@ -34,7 +34,7 @@ $zip->open($serve . '/release.zip', ZipArchive::CREATE);
 $zip->addFile($serve . '/shopclass/index.php', 'shopclass/index.php');
 $zip->close();
 
-$port   = 18000 + random_int(0, 999);
+$port   = test_free_port();
 $server = proc_open([PHP_BINARY, '-S', '127.0.0.1:' . $port, '-t', $serve], [['pipe', 'r'], ['file', '/dev/null', 'w'], ['file', '/dev/null', 'w']], $pipes);
 test_wait_for_port($port);
 

@@ -72,7 +72,7 @@ class CAdminMedia extends AdminSecBaseModel
                     }
                 }
                 if ($deleted > 0) {
-                    osc_add_flash_ok_message(sprintf(_mn('One file deleted', '%d files deleted', $deleted), $deleted), 'admin');
+                    osc_add_flash_ok_message(sprintf(_mn('%d file deleted', '%d files deleted', $deleted), $deleted), 'admin');
                 } else {
                     osc_add_flash_info_message(_m('No files were selected'), 'admin');
                 }

@@ -141,7 +141,7 @@ $activity = static function (int $reports = 1) use ($shop, $service, $member, $f
     if (!$shop) {
         $id = $service->create(ListingInput::fromArray($form('Sedan ' . $i), $member, true), $member)->id();
         $admin->query("UPDATE {$p}t_item SET b_enabled = 1, b_active = 1 WHERE pk_i_id = $id");
-        $service->update(ListingInput::fromArray(['id' => (string) $id, 'title' => ['en_US' => 'Sedan ' . $i . ' edited']] + $form('Sedan ' . $i . ' edited'), $member, false), $member);
+        $service->update(ListingInput::fromArray(['id' => (string) $id, 'title' => ['en_US' => 'Sedan ' . $i . ' edited']] + $form('Sedan ' . $i . ' edited'), $member, false), $member, matchSecret: false);
     }
     for ($r = 0; $r < $reports; $r++) {
         $reported = seed_item($admin, $cat, $seller, 'Reported ' . $i . '-' . $r);

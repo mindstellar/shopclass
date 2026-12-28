@@ -221,6 +221,8 @@ function oscValidateForm(form, config) {
             if (errors[0].el && errors[0].el.focus) { errors[0].el.focus(); }
         } else {
             setTimeout(function () {
+                // Another listener stopped this submit, so the form can be sent again.
+                if (e.defaultPrevented) { return; }
                 form.querySelectorAll('button[type=submit], input[type=submit]').forEach(function (btn) {
                     btn.disabled = true;
                 });

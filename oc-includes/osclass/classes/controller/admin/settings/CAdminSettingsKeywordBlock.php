@@ -102,8 +102,7 @@ class CAdminSettingsKeywordBlock extends AdminSecBaseModel
 
                 BulkAction::apply(
                     static fn (int $id) => KeywordBlockStore::delete($id),
-                    'One keyword has been deleted',
-                    '%s keywords have been deleted',
+                    static fn (int $n) => _mn('%d keyword has been deleted', '%d keywords have been deleted', $n),
                     _m('No keywords have been deleted')
                 );
                 $this->redirectTo(osc_admin_base_url(true) . '?page=settings&action=keyword_block');

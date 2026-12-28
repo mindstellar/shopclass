@@ -673,6 +673,12 @@ msgid_plural ""
 msgstr[0] ""
 msgstr[1] ""
 
+#: oc-includes/osclass/classes/controller/admin/settings/CAdminSettingsLocations.php
+msgid "%d location has been deleted"
+msgid_plural "%d locations have been deleted"
+msgstr[0] ""
+msgstr[1] ""
+
 #: oc-includes/classes/admin/review/ReviewKinds.php
 msgid "%d message held for review"
 msgid_plural "%d messages held for review"
@@ -12531,12 +12537,6 @@ msgstr ""
 #: oc-admin/themes/modern/fields/iframe.php
 msgid "One line per parent value: \"ParentValue: option1, option2\"."
 msgstr ""
-
-#: oc-includes/osclass/classes/controller/admin/settings/CAdminSettingsLocations.php
-msgid "One location has been deleted"
-msgid_plural "%s locations have been deleted"
-msgstr[0] ""
-msgstr[1] ""
 
 #: oc-admin/themes/modern/items/frm.php
 msgid "One row per combination. Generating again keeps the rows you filled in."

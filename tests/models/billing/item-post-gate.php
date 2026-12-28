@@ -236,6 +236,8 @@ pin('and its page adds nothing, whatever the wording', 1, count($pageOn($newId))
 
 $signIn(null, $adm);
 Session::getInstance()->_setMessage('pubMessages', 'Saved', 'ok', true, 'listing:' . $newId);
-check('an admin viewing it still gets the admin note', in_array(_m("The listing hasn't been enabled. Please enable it in order to make it public"), $pageOn($newId), true));
+check('an admin viewing it is told to approve it', in_array('The listing is waiting for approval. Approve it to make it public', $pageOn($newId), true));
+\mindstellar\listing\ListingOffReasons::block($newId);
+check('...or to unblock it, when it is blocked', in_array('The listing is blocked. Unblock it to make it public', $pageOn($newId), true));
 
 exit(harness_result());

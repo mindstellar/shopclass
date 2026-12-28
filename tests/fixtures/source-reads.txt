@@ -17,6 +17,7 @@ tests/js/media-picker-js.test.mjs runs
 tests/js/place-field-js.test.mjs runs
 tests/js/tree-drag-js.test.mjs runs
 tests/js/ui-osc-postjson.test.mjs runs
+tests/js/ui-osc-validate-form.test.mjs runs
 tests/js/widget-fields-js.test.mjs runs
 tests/models/api/api-admin-users.php rule
 tests/models/core/languageservice.php rule

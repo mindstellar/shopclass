@@ -624,7 +624,7 @@ class CAdminSettingsLocations extends AdminSecBaseModel
         }
         $this->respond(
             'ok',
-            sprintf(_n('One location has been deleted', '%s locations have been deleted', $deleted), $deleted),
+            sprintf(_n('%d location has been deleted', '%d locations have been deleted', $deleted), $deleted),
             $back
         );
     }

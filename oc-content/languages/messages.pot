@@ -61,6 +61,60 @@ msgstr ""
 msgid "%1$s: %2$s. You have %3$s."
 msgstr ""
 
+#: oc-includes/osclass/classes/controller/admin/CAdminUsers.php
+msgid "%d alert has been activated"
+msgid_plural "%d alerts have been activated"
+msgstr[0] ""
+msgstr[1] ""
+
+#: oc-includes/osclass/classes/controller/admin/CAdminUsers.php
+msgid "%d alert has been deactivated"
+msgid_plural "%d alerts have been deactivated"
+msgstr[0] ""
+msgstr[1] ""
+
+#: oc-includes/osclass/classes/controller/admin/CAdminUsers.php
+msgid "%d alert has been deleted"
+msgid_plural "%d alerts have been deleted"
+msgstr[0] ""
+msgstr[1] ""
+
+#: oc-includes/osclass/classes/controller/admin/CAdminUsers.php
+msgid "%d ban rule has been deleted"
+msgid_plural "%d ban rules have been deleted"
+msgstr[0] ""
+msgstr[1] ""
+
+#: oc-includes/osclass/classes/controller/admin/CAdminItemComments.php
+msgid "%d comment has been approved"
+msgid_plural "%d comments have been approved"
+msgstr[0] ""
+msgstr[1] ""
+
+#: oc-includes/osclass/classes/controller/admin/CAdminItemComments.php
+msgid "%d comment has been blocked"
+msgid_plural "%d comments have been blocked"
+msgstr[0] ""
+msgstr[1] ""
+
+#: oc-includes/osclass/classes/controller/admin/CAdminItemComments.php
+msgid "%d comment has been deleted"
+msgid_plural "%d comments have been deleted"
+msgstr[0] ""
+msgstr[1] ""
+
+#: oc-includes/osclass/classes/controller/admin/CAdminItemComments.php
+msgid "%d comment has been disapproved"
+msgid_plural "%d comments have been disapproved"
+msgstr[0] ""
+msgstr[1] ""
+
+#: oc-includes/osclass/classes/controller/admin/CAdminItemComments.php
+msgid "%d comment has been unblocked"
+msgid_plural "%d comments have been unblocked"
+msgstr[0] ""
+msgstr[1] ""
+
 #: oc-includes/osclass/gui/billing/publish-content.php
 #: oc-includes/osclass/gui/billing/slot-prompt.php
 msgid "%d credit"
@@ -80,9 +134,21 @@ msgstr ""
 msgid "%d credits removed"
 msgstr ""
 
+#: oc-includes/osclass/classes/controller/admin/CAdminMedia.php
+msgid "%d file deleted"
+msgid_plural "%d files deleted"
+msgstr[0] ""
+msgstr[1] ""
+
 #: oc-includes/osclass/classes/controller/admin/CAdminTools.php
 msgid "%d job ran."
 msgid_plural "%d jobs ran."
+msgstr[0] ""
+msgstr[1] ""
+
+#: oc-includes/osclass/classes/controller/admin/settings/CAdminSettingsKeywordBlock.php
+msgid "%d keyword has been deleted"
+msgid_plural "%d keywords have been deleted"
 msgstr[0] ""
 msgstr[1] ""
 
@@ -115,6 +181,12 @@ msgstr[0] ""
 msgstr[1] ""
 
 #: oc-includes/osclass/classes/controller/admin/CAdminItems.php
+msgid "%d listing has been deleted"
+msgid_plural "%d listings have been deleted"
+msgstr[0] ""
+msgstr[1] ""
+
+#: oc-includes/osclass/classes/controller/admin/CAdminItems.php
 msgid "%d listing has been marked as premium"
 msgid_plural "%d listings have been marked as premium"
 msgstr[0] ""
@@ -123,6 +195,48 @@ msgstr[1] ""
 #: oc-includes/osclass/classes/controller/admin/CAdminItems.php
 msgid "%d listing has been marked as spam"
 msgid_plural "%d listings have been marked as spam"
+msgstr[0] ""
+msgstr[1] ""
+
+#: oc-includes/osclass/classes/controller/admin/CAdminItems.php
+msgid "%d listing has been unmarked"
+msgid_plural "%d listings have been unmarked"
+msgstr[0] ""
+msgstr[1] ""
+
+#: oc-includes/osclass/classes/controller/admin/CAdminItems.php
+msgid "%d listing has been unmarked as duplicated"
+msgid_plural "%d listings have been unmarked as duplicated"
+msgstr[0] ""
+msgstr[1] ""
+
+#: oc-includes/osclass/classes/controller/admin/CAdminItems.php
+msgid "%d listing has been unmarked as expired"
+msgid_plural "%d listings have been unmarked as expired"
+msgstr[0] ""
+msgstr[1] ""
+
+#: oc-includes/osclass/classes/controller/admin/CAdminItems.php
+msgid "%d listing has been unmarked as misclassified"
+msgid_plural "%d listings have been unmarked as misclassified"
+msgstr[0] ""
+msgstr[1] ""
+
+#: oc-includes/osclass/classes/controller/admin/CAdminItems.php
+msgid "%d listing has been unmarked as offensive"
+msgid_plural "%d listings have been unmarked as offensive"
+msgstr[0] ""
+msgstr[1] ""
+
+#: oc-includes/osclass/classes/controller/admin/CAdminItems.php
+msgid "%d listing has been unmarked as spam"
+msgid_plural "%d listings have been unmarked as spam"
+msgstr[0] ""
+msgstr[1] ""
+
+#: oc-includes/osclass/classes/controller/admin/CAdminItems.php
+msgid "%d listing has had its reports cleared"
+msgid_plural "%d listings have had their reports cleared"
 msgstr[0] ""
 msgstr[1] ""
 
@@ -208,6 +322,42 @@ msgstr[1] ""
 #: oc-includes/osclass/gui/item-comments-content.php
 msgid "%d star"
 msgid_plural "%d stars"
+msgstr[0] ""
+msgstr[1] ""
+
+#: oc-includes/osclass/classes/controller/admin/CAdminUsers.php
+msgid "%d user has been activated"
+msgid_plural "%d users have been activated"
+msgstr[0] ""
+msgstr[1] ""
+
+#: oc-includes/osclass/classes/controller/admin/CAdminUsers.php
+msgid "%d user has been blocked"
+msgid_plural "%d users have been blocked"
+msgstr[0] ""
+msgstr[1] ""
+
+#: oc-includes/osclass/classes/controller/admin/CAdminUsers.php
+msgid "%d user has been deactivated"
+msgid_plural "%d users have been deactivated"
+msgstr[0] ""
+msgstr[1] ""
+
+#: oc-includes/osclass/classes/controller/admin/CAdminUsers.php
+msgid "%d user has been deleted"
+msgid_plural "%d users have been deleted"
+msgstr[0] ""
+msgstr[1] ""
+
+#: oc-includes/osclass/classes/controller/admin/CAdminUsers.php
+msgid "%d user has been signed out of all devices"
+msgid_plural "%d users have been signed out of all devices"
+msgstr[0] ""
+msgstr[1] ""
+
+#: oc-includes/osclass/classes/controller/admin/CAdminUsers.php
+msgid "%d user has been unblocked"
+msgid_plural "%d users have been unblocked"
 msgstr[0] ""
 msgstr[1] ""
 
@@ -502,6 +652,12 @@ msgstr ""
 #: oc-includes/classes/user/AccountService.php
 msgid "Account validation failed"
 msgstr ""
+
+#: oc-includes/osclass/classes/controller/admin/CAdminUsers.php
+msgid "Activation email sent to %d user"
+msgid_plural "Activation email sent to %d users"
+msgstr[0] ""
+msgstr[1] ""
 
 #: oc-includes/osclass/gui/account/user-alerts-content.php
 msgid "Active"
@@ -2437,6 +2593,10 @@ msgid "No users have been activated"
 msgstr ""
 
 #: oc-includes/osclass/classes/controller/admin/CAdminUsers.php
+msgid "No users have been blocked"
+msgstr ""
+
+#: oc-includes/osclass/classes/controller/admin/CAdminUsers.php
 msgid "No users have been deactivated"
 msgstr ""
 
@@ -2445,19 +2605,15 @@ msgid "No users have been deleted"
 msgstr ""
 
 #: oc-includes/osclass/classes/controller/admin/CAdminUsers.php
-msgid "No users have been disabled"
-msgstr ""
-
-#: oc-includes/osclass/classes/controller/admin/CAdminUsers.php
-msgid "No users have been enabled"
-msgstr ""
-
-#: oc-includes/osclass/classes/controller/admin/CAdminUsers.php
 msgid "No users have been selected"
 msgstr ""
 
 #: oc-includes/osclass/classes/controller/admin/CAdminUsers.php
 msgid "No users have been signed out"
+msgstr ""
+
+#: oc-includes/osclass/classes/controller/admin/CAdminUsers.php
+msgid "No users have been unblocked"
 msgstr ""
 
 #: oc-includes/osclass/gui/account/parts/roles.php
@@ -2568,12 +2724,6 @@ msgstr ""
 #: oc-includes/osclass/classes/controller/admin/settings/CAdminSettingsCurrencies.php
 msgid "One currency has been deleted"
 msgstr ""
-
-#: oc-includes/osclass/classes/controller/admin/CAdminMedia.php
-msgid "One file deleted"
-msgid_plural "%d files deleted"
-msgstr[0] ""
-msgstr[1] ""
 
 #: oc-includes/classes/listing/PhotoService.php
 msgid "One of the files you tried to upload exceeds the maximum size"
@@ -4352,11 +4502,6 @@ msgstr ""
 msgid "The listing has been validated"
 msgstr ""
 
-#: oc-includes/osclass/classes/controller/CWebItem.php
-msgid ""
-"The listing hasn't been enabled. Please enable it in order to make it public"
-msgstr ""
-
 #: oc-includes/osclass/classes/controller/admin/CAdminItems.php
 msgid "The listing hasn't been unmarked as"
 msgstr ""
@@ -4368,7 +4513,11 @@ msgid ""
 msgstr ""
 
 #: oc-includes/classes/listing/moderation/ListingModeration.php
-msgid "The listing is blocked. Enable it first."
+msgid "The listing is blocked. Unblock it first."
+msgstr ""
+
+#: oc-includes/osclass/classes/controller/CWebItem.php
+msgid "The listing is blocked. Unblock it to make it public"
 msgstr ""
 
 #: oc-includes/osclass/classes/controller/admin/CAdminItems.php
@@ -4393,6 +4542,14 @@ msgstr ""
 
 #: oc-includes/osclass/classes/controller/admin/CAdminItems.php
 msgid "The listing is published; the seller was not charged"
+msgstr ""
+
+#: oc-includes/classes/listing/moderation/ListingModeration.php
+msgid "The listing is waiting for approval. Approve it first."
+msgstr ""
+
+#: oc-includes/osclass/classes/controller/CWebItem.php
+msgid "The listing is waiting for approval. Approve it to make it public"
 msgstr ""
 
 #: oc-includes/classes/listing/moderation/ListingModeration.php

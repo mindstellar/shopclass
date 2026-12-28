@@ -53,11 +53,12 @@ if (PHP_SAPI === 'cli-server') {
 }
 
 require_once __DIR__ . '/../../lib/harness.php';
+require_once __DIR__ . '/../../lib/wait-port.php';
 require_once __DIR__ . '/../../../oc-includes/vendor/autoload.php';
 
 use mindstellar\exception\ForbiddenException;
 
-$port   = 20000 + random_int(0, 9999);
+$port   = test_free_port();
 $server = proc_open(
     array(PHP_BINARY, '-S', '127.0.0.1:' . $port, __FILE__),
     array(array('file', '/dev/null', 'r'), array('file', '/dev/null', 'w'), array('file', '/dev/null', 'w')),

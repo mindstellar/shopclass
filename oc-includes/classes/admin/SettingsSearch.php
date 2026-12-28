@@ -121,7 +121,7 @@ final class SettingsSearch
         'settings_api'           => array('Keys' => 'api-keys', 'New key' => 'api-key-new', 'Webhooks' => 'api-webhooks', 'New webhook endpoint' => 'api-webhook-new'),
         'settings_sitemap'       => array('Sitemap settings' => 'sitemap-general-settings', 'Custom sitemap URLs' => 'sitemap-custom-urls'),
         'settings_keyword_block' => array('Keyword blocklist' => 'keyword-block-settings', 'Import keyword list' => 'keyword-block-import', 'Blocked keywords'),
-        'settings_permalinks'    => array('Server rules (nginx)', 'Server rules (.htaccess)'), // The screen shows one of them.
+        'settings_permalinks'    => array('Server rules (%s)'), // The web server's name, or .htaccess.
         'settings_storage'       => array('Connection test', 'Storage queue', 'Migration'),
     );
 
@@ -201,10 +201,13 @@ final class SettingsSearch
                 continue;
             }
             foreach ($titles as $key => $value) {
-                if ($entryId === 'settings_permalinks' && (!osc_rewrite_enabled() || str_contains($value, 'nginx') !== osc_server_is_nginx())) {
+                if ($entryId === 'settings_permalinks' && !osc_rewrite_enabled()) {
                     continue;
                 }
                 $title  = __(is_string($key) ? $key : $value);
+                if ($entryId === 'settings_permalinks') {
+                    $title = sprintf($title, osc_server_is_nginx() ? 'nginx' : '.htaccess');
+                }
                 $id     = is_string($key) ? $value : Form::anchor($title);
                 $rows[] = array(self::TYPE_SECTION, $title, $entries[$entryId]['path'], $entries[$entryId]['url'] . '#' . $id, '');
             }

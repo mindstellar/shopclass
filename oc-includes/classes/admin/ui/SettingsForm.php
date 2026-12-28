@@ -271,9 +271,18 @@ final class SettingsForm
         // A filter over the field spec: a listener can add a hint, retitle a field or mark
         // it readonly. It cannot suppress the control or put a different one in its place
         // -- the field below renders regardless.
-        $filtered = osc_apply_filter('admin_form_render_field', $field, $pageId, $values);
+        // It is handed no secret, as osc_settings_hook_values() says, and cannot set one.
+        $declared   = array_column(array_merge(...array_column($page['groups'], 'fields')), null, 'name');
+        $hookValues = osc_settings_hook_values($declared, $values);
+        $kept       = array_intersect_key($field, match ($field['type']) {
+            'secret' => array('value' => 1),
+            'custom' => array('values' => 1),
+            default  => array(),
+        });
+        $field      = array_replace($field, array_map(static fn ($value) => is_array($value) ? $hookValues : '', $kept));
+        $filtered   = osc_apply_filter('admin_form_render_field', $field, $pageId, $hookValues);
 
-        $data = (new Field(is_array($filtered) ? $filtered : $field))->data(true);
+        $data = (new Field(array_replace(is_array($filtered) ? $filtered : $field, $kept)))->data(true);
 
         return self::row($data, $errors);
     }

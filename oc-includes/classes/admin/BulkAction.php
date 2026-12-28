@@ -41,17 +41,15 @@ final class BulkAction
      * other than a numeric primary key needs its own helper, not a looser one here.
      *
      * @param callable    $action fn(int $id): bool
-     * @param string      $one    singular message, taking the count
-     * @param string      $many   plural message, taking the count
-     * @param string|null $none   message when nothing changed; the plural with 0 if omitted
+     * @param callable    $message fn(int $count): string, the text for that count; it may hold the count as %d or %s
+     * @param string|null $none   message when nothing changed; $message with 0 if omitted
      * @param string      $param
      *
      * @return int rows changed
      */
     public static function apply(
         callable $action,
-        string $one,
-        string $many,
+        callable $message,
         ?string $none = null,
         string $param = 'id'
     ): int {
@@ -62,7 +60,7 @@ final class BulkAction
 
         $changed = self::countChanges($ids, $action);
         osc_add_flash_ok_message(
-            ($changed === 0 && $none !== null) ? $none : sprintf(_mn($one, $many, $changed), $changed),
+            ($changed === 0 && $none !== null) ? $none : sprintf($message($changed), $changed),
             'admin'
         );
 
