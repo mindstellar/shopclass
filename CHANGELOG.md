@@ -85,6 +85,7 @@ Shopclass 7.3 is in development.
 - With friendly URLs off, an unknown address shows the 404 page instead of the homepage.
 - After Unblock or Approve the admin says whether the listing is live now, or why it stays off.
 - A form that core checks before it is sent now sends the name and value of the button you press, and its buttons work again when another script stops it.
+- On MySQL, a search sorted by relevance no longer comes back empty when the server's row estimate for the listings is 0.
 
 ### Performance
 - Listing cards fetch photos together and read uncached photos in one query.
