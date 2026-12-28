@@ -23,6 +23,7 @@ Shopclass 7.3 is in development.
 - **Hidden secret keys**: Settings, Security no longer shows the Akismet, reCAPTCHA and Turnstile secret keys. An empty box keeps the saved key; Remove key clears it.
 - **Email template search**: Settings > Email templates finds a template by name or subject.
 - **ARM servers**: the Docker image runs on 64-bit ARM as well as on Intel and AMD.
+- **Signed Docker image**: check where an image comes from with `gh attestation verify`; it also carries the list of its packages.
 
 ### Breaking
 - With core JSON-LD on, `osc_breadcrumb()` prints no microdata (`itemscope`, `itemprop`); its class names are unchanged.

@@ -3,7 +3,7 @@
 # A pull request that can change the image stops there: it publishes nothing and needs no
 # secrets, so a Dependabot pull request runs it too. The release (build.yml) and the edge
 # build (edge-image.yml) call it with tags, and only when both platforms pass are the two
-# images joined under those tags.
+# images joined under those tags and signed.
 name: Docker image
 
 on:
@@ -106,7 +106,9 @@ jobs:
           outputs: |
             type=docker,name=shopclass:check
             type=oci,tar=false,dest=${{ runner.temp }}/image
-          provenance: false
+          # Both travel in the published image: how it was built, and the list of its packages.
+          provenance: mode=max
+          sbom: true
           build-args: |
             EDGE_STAMP=${{ inputs.edge_stamp }}
             EDGE_REVISION=${{ inputs.edge_stamp && steps.commit.outputs.sha }}
@@ -138,6 +140,8 @@ jobs:
     permissions:
       contents: read
       packages: write
+      id-token: write
+      attestations: write
     env:
       # Docker Hub too when its secrets are set.
       DOCKERHUB_ENABLED: ${{ secrets.DOCKERHUB_USERNAME != '' && secrets.DOCKERHUB_TOKEN != '' }}
@@ -166,6 +170,7 @@ jobs:
 
       # The tags move only after every layer of both images is in the registry.
       - name: Join both images under the tags
+        id: join
         shell: bash
         env:
           TAGS: ${{ inputs.tags }}
@@ -185,4 +190,14 @@ jobs:
           for ARCH in amd64 arm64; do
             ARGS+=("oci-layout://${PWD}/image-${ARCH}@$(jq -er '.manifests[0].digest' "image-${ARCH}/index.json")")
           done
-          docker buildx imagetools create "${ARGS[@]}"
+          docker buildx imagetools create --metadata-file join.json "${ARGS[@]}"
+          echo "digest=$(jq -er '."containerimage.descriptor".digest' join.json)" >> "$GITHUB_OUTPUT"
+          echo "name=ghcr.io/${GITHUB_REPOSITORY,,}" >> "$GITHUB_OUTPUT"
+
+      # Signed with this workflow's own identity, so there is no key to keep. The signature is for
+      # the digest, which is the same on both registries.
+      - name: Sign the image
+        uses: actions/attest@v4
+        with:
+          subject-name: ${{ steps.join.outputs.name }}
+          subject-digest: ${{ steps.join.outputs.digest }}
