@@ -381,7 +381,7 @@ class Form extends FormInputs
             : "window.scrollTo({top: 0, behavior: 'smooth'});";
         $reenable  = (int) ($options['reenableAfter'] ?? 0);
         $reenable  = $reenable > 0
-            ? 'setTimeout(function () { btns.forEach(function (b) { b.disabled = false; }); }, ' . $reenable . ');'
+            ? 'setTimeout(function () { sent = null; btns.forEach(function (b) { b.disabled = false; }); }, ' . $reenable . ');'
             : '';
 
         return <<<JS
@@ -413,7 +413,9 @@ class Form extends FormInputs
         if (mismatch) { return {el: el, msg: msgFor(name, 'equalTo')}; }
         return null;
     };
+    var sent = null;
     form.addEventListener('submit', function (e) {
+        if (sent && !sent.defaultPrevented) { e.preventDefault(); return; }
         var errors = [];
         form.querySelectorAll('.is-invalid').forEach(function (el) { el.classList.remove('is-invalid'); });
         Object.keys(rules).forEach(function (name) {
@@ -431,8 +433,13 @@ class Form extends FormInputs
             if (errors[0].el.focus) { errors[0].el.focus(); }
         } else {
             var btns = form.querySelectorAll('button[type=submit], input[type=submit]');
-            btns.forEach(function (b) { b.disabled = true; });
-            $reenable
+            sent = e;
+            // The browser reads the form after this event and leaves out a disabled button's name and value.
+            setTimeout(function () {
+                if (e.defaultPrevented) { return; }
+                btns.forEach(function (b) { b.disabled = true; });
+                $reenable
+            }, 0);
         }
     });
 })($rules, $messages);
