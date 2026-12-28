@@ -943,26 +943,6 @@ msgstr ""
 msgid "Changes saved"
 msgstr ""
 
-#: oc-includes/osclass/classes/controller/admin/CAdminItems.php
-msgid "Changes saved and listing approved"
-msgstr ""
-
-#: oc-includes/osclass/classes/controller/admin/CAdminItems.php
-msgid ""
-"Changes saved and listing approved. It stays off: its category is switched "
-"off."
-msgstr ""
-
-#: oc-includes/osclass/classes/controller/admin/CAdminItems.php
-msgid ""
-"Changes saved and listing approved. It stays off: the owner's account is not "
-"active."
-msgstr ""
-
-#: oc-includes/osclass/classes/controller/admin/CAdminItems.php
-msgid "Changes saved and product approved"
-msgstr ""
-
 #: oc-includes/osclass/gui/billing/parts/guest-account-offer.php
 msgid "Check out faster with your saved address"
 msgstr ""
