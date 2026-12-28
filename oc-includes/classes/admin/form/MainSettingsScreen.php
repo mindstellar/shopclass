@@ -330,7 +330,7 @@ final class MainSettingsScreen extends SettingsScreen
                 __('For the sign-in page and for every admin who has not chosen a theme. Each admin can choose one: account menu, My admin layout.')
             )
                 ->disabled($demo)
-                ->persist($demo ? false : static fn ($value) => $value === \AdminThemes::themeOrModern((string) osc_admin_theme()) ? null : $value);
+                ->persist($demo ? false : static fn ($value) => ($value === \AdminThemes::themeOrModern((string) osc_admin_theme()) ? null : $value));
     }
 
     /**
