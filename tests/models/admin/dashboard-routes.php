@@ -116,12 +116,14 @@ $board  = static fn (): array => array_column(__get('dashboard')['widgets'], nul
 $ids    = static fn (array $answer): array => array_column($answer['widgets'] ?? [], 'id');
 
 harness_section('the page is the one from before');
+// Free space changes when another program writes to the disk, so both pages show this size.
+$GLOBALS['dashFreeDisk'] = '12.5 GB';
 $old    = static fn (): string => squeeze(html_of(static fn () => require __DIR__ . '/../../lib/legacy-dashboard.php'));
-/** The new page without the plugin's widgets and the script that loads them. */
+/** The new page without the plugin's widgets and the script that loads them, with the fixed free space. */
 $plain = static function (string $html): string {
     $html = (string) preg_replace('#<script src="[^"]*js/dashboard\.js[^"]*" defer></script>#', '', $html);
 
-    return $html;
+    return (string) preg_replace('#(' . __('Free disk space') . '(?:\s|<[^>]*>)*)[1-9][\d.,]* [KMGT]?B#', '${1}' . $GLOBALS['dashFreeDisk'], $html);
 };
 $kit = static function (string $html): string {
     $dom = new DOMDocument();
@@ -135,6 +137,18 @@ $kit = static function (string $html): string {
 };
 $html = $page($boss);
 pin('classifieds, with a comment waiting', $kit($old()), $kit($plain($html)));
+// The space is read before and after the page, until no other program changed it in between.
+$free = static fn (): string => \mindstellar\utility\Formatting::bytes((int) disk_free_space(osc_uploads_path()));
+$same = $html;
+for ($try = 0; $try < 20; $try++) {
+    $before = $free();
+    $same   = $page($boss);
+    if ($before === $free()) {
+        break;
+    }
+}
+check('System status shows the free disk space', (bool) preg_match('#' . __('Free disk space') . '(?:\s|<[^>]*>)*' . preg_quote($before, '#') . '\s*<#', $same), $before);
+$html = $page($boss);
 check('the comment tile is flagged', str_contains($html, 'dash-stat-flag'));
 $was = static function (string $method): array {
     $days = [];

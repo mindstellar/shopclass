@@ -75,11 +75,12 @@ function dash_scene(bool $shop, bool $notices, bool $orders): array
     } elseif ($shop) {
         $toShip = array('count' => 0, 'orders' => array());
     }
-    $freeDisk = function_exists('disk_free_space') ? @disk_free_space(osc_uploads_path()) : false;
-    $system   = array(
+    // One value for both templates: another program can write to the disk between two reads.
+    $GLOBALS['dashFreeDisk'] = '12.5 GB';
+    $system = array(
         array('label' => __('ShopClass version'), 'value' => OSCLASS_VERSION),
         array('label' => __('PHP version'), 'value' => PHP_VERSION),
-        array('label' => __('Free disk space'), 'value' => is_numeric($freeDisk) && $freeDisk > 0 ? \mindstellar\utility\Formatting::bytes((int) $freeDisk) : '—'),
+        array('label' => __('Free disk space'), 'value' => $GLOBALS['dashFreeDisk']),
         array('label' => __('Max upload size'), 'value' => ini_get('upload_max_filesize') ?: '—'),
         array('label' => __('Memory limit'), 'value' => ini_get('memory_limit') ?: '—'),
     );
