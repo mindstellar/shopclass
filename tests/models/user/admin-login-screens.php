@@ -113,6 +113,7 @@ $serve = static function (string $defines = '') use (&$servers, $dir, $root, $p,
     }
     $router = $dir . 'router' . md5($defines) . '.php';
     file_put_contents($router, '<?php
+define("ABS_PATH", ' . var_export(ABS_PATH, true) . ');
 define("UPLOADS_PATH", ' . var_export(UPLOADS_PATH, true) . ');
 define("PLUGINS_PATH", ' . var_export($dir . 'plugins/', true) . ');
 define("LOGIN_PROBE_MAIL", ' . var_export($mailed, true) . ');

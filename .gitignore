@@ -73,7 +73,9 @@ robots.txt
 /tools/lint/vendor/
 
 /oc-admin/themes/modern/scss/bootstrap/
-/oc-admin/themes/template/
+/oc-admin/themes/*
+!/oc-admin/themes/index.php
+!/oc-admin/themes/modern
 .vscode/settings.json
 .vscode/launch.json
 info.php

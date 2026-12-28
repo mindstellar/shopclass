@@ -34,6 +34,10 @@ Dockerfile
 oc-content/plugins/sample-forms
 oc-content/plugins/sample-widgets
 oc-content/plugins/test-gateway
+# Only the admin theme of this repository ships in the image.
+oc-admin/themes/*
+!oc-admin/themes/index.php
+!oc-admin/themes/modern
 # Source maps and the admin theme's Sass are debug and build input only.
 **/*.map
 oc-admin/themes/modern/scss

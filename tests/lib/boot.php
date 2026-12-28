@@ -27,7 +27,8 @@ require_once __DIR__ . '/temp-dir.php';
 
 /**
  * A temporary site: links to the code, and an oc-content of its own with nothing in it. A file
- * core writes in the site root is not linked, or a test would change the checkout's.
+ * core writes in the site root is not linked, or a test would change the checkout's. Modern is the only
+ * admin theme, also when the checkout has another one.
  */
 function test_site_root(?string $code = null): string
 {
@@ -36,9 +37,14 @@ function test_site_root(?string $code = null): string
     foreach (['uploads/temp', 'downloads/oc-temp', 'plugins', 'themes', 'languages'] as $dir) {
         mkdir($root . 'oc-content/' . $dir, 0777, true);
     }
-    foreach (array_diff(scandir($code) ?: [], ['.', '..', '.git', '.htaccess', '.maintenance', 'config.php', 'oc-content', 'robots.txt']) as $entry) {
+    foreach (array_diff(scandir($code) ?: [], ['.', '..', '.git', '.htaccess', '.maintenance', 'config.php', 'oc-admin', 'oc-content', 'robots.txt']) as $entry) {
         symlink($code . $entry, $root . $entry);
     }
+    mkdir($root . 'oc-admin/themes', 0777, true);
+    foreach (array_diff(scandir($code . 'oc-admin') ?: [], ['.', '..', 'themes']) as $entry) {
+        symlink($code . 'oc-admin/' . $entry, $root . 'oc-admin/' . $entry);
+    }
+    symlink($code . 'oc-admin/themes/modern', $root . 'oc-admin/themes/modern');
 
     return $root;
 }

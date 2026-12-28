@@ -155,7 +155,12 @@ $code = test_temp_dir('code');
 foreach (array('.htaccess', '.maintenance', 'config.php', 'index.php', 'robots.txt') as $file) {
     touch($code . $file);
 }
-pin('a file core writes in the site root is not a link to the one of the checkout', array('.', '..', 'index.php', 'oc-content'), scandir(test_site_root($code)));
+foreach (array('modern', 'other') as $theme) {
+    mkdir($code . 'oc-admin/themes/' . $theme, 0777, true);
+}
+$site = test_site_root($code);
+pin('a file core writes in the site root is not a link to the one of the checkout', array('.', '..', 'index.php', 'oc-admin', 'oc-content'), scandir($site));
+pin('Modern is the only admin theme', array('.', '..', 'modern'), scandir($site . 'oc-admin/themes'));
 $done = $child($says . 'exit(3);');
 pin('also after exit()', array(3, true, false), array($done[0], $dir($done) !== '', is_dir($dir($done))));
 $done = $child($says . 'no_such_function();');

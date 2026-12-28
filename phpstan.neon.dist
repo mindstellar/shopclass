@@ -4,7 +4,8 @@ parameters:
     paths:
         - oc-includes/osclass
         - oc-includes/classes
-        - oc-admin
+        - oc-admin/index.php
+        - oc-admin/themes/modern
     excludePaths:
         analyse:
             - oc-admin/themes/modern/scss
