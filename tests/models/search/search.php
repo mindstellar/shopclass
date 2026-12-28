@@ -749,6 +749,16 @@ if (PHP_VERSION_ID < 80100) {
 $relSql = \mindstellar\search\query\SearchCompiler::results($relParts->getValue($s), null)[0];
 check('a relevance search filters by MATCH in WHERE, so the full-text index picks the rows', (bool)preg_match('/WHERE .*MATCH\(d\.s_description, d\.s_title\)/s', $relSql), $relSql);
 
+/* MySQL scores every match as infinite while it thinks the table has no rows, as it can on a busy server. */
+$ftTable = DB_TABLE_PREFIX . 't_item_description';
+$admin->query("UPDATE mysql.innodb_table_stats SET n_rows = 0 WHERE database_name = DATABASE() AND table_name = '$ftTable'");
+$admin->query("FLUSH TABLES $ftTable");
+$s = new Search();
+$s->addPattern('tv lamp');
+$s->order('relevance');
+pin('a relevance search finds its listings while the row estimate is 0', array($tvLamp), $sorted($ids($s->doSearch())));
+$admin->query("ANALYZE TABLE $ftTable");
+
 /* A custom stopword table replaces the default list. */
 $stopDb = (string)$admin->query('SELECT DATABASE()')->fetch_row()[0];
 $admin->query('DROP TABLE IF EXISTS ft_custom_stop');

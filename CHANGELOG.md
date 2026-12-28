@@ -2,6 +2,11 @@
 
 Older releases are archived in [ChangelogHistory.txt](ChangelogHistory.txt).
 
+## Shopclass 7.2.0.rc3
+
+### Fixed
+- On MySQL, a search sorted by relevance no longer comes back empty when the server's row estimate for the listings is 0.
+
 ## Shopclass 7.2.0.rc2
 
 Refunds and orders stay safe when two requests clash on a new MariaDB, and a shop installed from the command line can take orders.
