@@ -51,6 +51,7 @@ if (extension_loaded('redis')) {
 if (extension_loaded('intl')) {
     $check('intl knows other languages', (new NumberFormatter('de', NumberFormatter::DECIMAL))->format(1234.5) === '1.234,5');
 }
+$check('gd draws text from a font file', function_exists('imagettftext') && gd_info()['FreeType Support']);
 foreach (['jpeg', 'png', 'webp', 'gif'] as $type) {
     if (extension_loaded('gd')) {
         ob_start();
@@ -107,6 +108,6 @@ for path in / /oc-admin/; do
     [ "$code" = 200 ] || die "$path answered $code"
     echo "ok    $path answers 200"
 done
-docker exec "$NAME-app" php /application/oc-cli.php install --unattended | grep -qi 'already installed' \
-    || die "the site is not installed"
+again=$(docker exec "$NAME-app" php /application/oc-cli.php install --unattended || true)
+grep -qi 'already installed' <<< "$again" || die "the site is not installed"
 echo "ok    the site is installed"

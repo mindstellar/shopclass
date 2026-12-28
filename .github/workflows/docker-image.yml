@@ -47,10 +47,15 @@ on:
 permissions:
   contents: read
 
-# A called run gets a group of its own, so nothing can cancel a release.
+# Each call gets a group of its own, so nothing can cancel a release: not the next push, and not
+# the edge build of the same run.
 concurrency:
-  group: docker-image-${{ inputs.tags && github.run_id || github.ref }}
+  group: docker-image-${{ inputs.tags && format('{0}-{1}', github.run_id, inputs.tags) || github.ref }}
   cancel-in-progress: true
+
+# One run can build a release and edge; the name keeps their images apart.
+env:
+  IMAGE_DIR: ${{ inputs.edge_stamp && 'edge' || 'release' }}-image
 
 jobs:
   build:
@@ -95,6 +100,15 @@ jobs:
           npm ci
           npm run build
 
+      # Docker's older image store, the runner's default, cannot load an image that carries its package list.
+      - name: Use the containerd image store
+        run: |
+          { sudo cat /etc/docker/daemon.json 2>/dev/null || true; } \
+            | jq -s '(.[0] // {}) | .features["containerd-snapshotter"] = true' > "$RUNNER_TEMP/daemon.json"
+          sudo install -m 644 "$RUNNER_TEMP/daemon.json" /etc/docker/daemon.json
+          sudo systemctl restart docker
+          docker info --format '{{ .DriverStatus }}' | grep -F io.containerd.snapshotter
+
       - name: Set up Docker Buildx
         uses: docker/setup-buildx-action@v4
 
@@ -126,7 +140,7 @@ jobs:
         if: inputs.tags
         uses: actions/upload-artifact@v7
         with:
-          name: image-${{ matrix.arch }}
+          name: ${{ env.IMAGE_DIR }}-${{ matrix.arch }}
           path: ${{ runner.temp }}/image
           retention-days: 1
           compression-level: 0
@@ -149,7 +163,7 @@ jobs:
       - name: Get both images
         uses: actions/download-artifact@v8
         with:
-          pattern: image-*
+          pattern: ${{ env.IMAGE_DIR }}-*
 
       - name: Set up Docker Buildx
         uses: docker/setup-buildx-action@v4
@@ -188,7 +202,7 @@ jobs:
             done
           done
           for ARCH in amd64 arm64; do
-            ARGS+=("oci-layout://${PWD}/image-${ARCH}@$(jq -er '.manifests[0].digest' "image-${ARCH}/index.json")")
+            ARGS+=("oci-layout://${PWD}/${IMAGE_DIR}-${ARCH}@$(jq -er '.manifests[0].digest' "${IMAGE_DIR}-${ARCH}/index.json")")
           done
           docker buildx imagetools create --metadata-file join.json "${ARGS[@]}"
           echo "digest=$(jq -er '."containerimage.descriptor".digest' join.json)" >> "$GITHUB_OUTPUT"
