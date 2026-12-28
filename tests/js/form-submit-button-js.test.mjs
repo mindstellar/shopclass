@@ -51,6 +51,7 @@ test('the pressed button is sent with its name and value', async () => {
   await page.click('#approve');
   await pause(200);
   assert.deepEqual(posts, [{ title: 'Coat', after_save: 'approve' }]);
+  assert.deepEqual(await page.$$eval('button', (all) => all.map((b) => b.disabled)), [true, true]);
 });
 
 test('a second click on any button sends nothing more', async () => {

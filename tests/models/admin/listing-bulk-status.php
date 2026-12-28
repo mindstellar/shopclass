@@ -109,6 +109,10 @@ foreach ($cases as $action => [, $column, $want, $message]) {
     pin("$action sets $column", $want, $flags($id)[$column]);
 }
 
+harness_section('a listing that is gone');
+$r = test_admin_request($items, 'items', 'bulk_actions', ['bulk_actions' => 'enable_all', 'id' => ['999999999']]);
+pin('the admin reads that none is live', ['ok:0 listings are live now'], $r['messages']);
+
 harness_section('disable_all on live and waiting listings');
 $live    = seed_item($admin, $cat, $seller, 'Mixed live');
 $waiting = seed_item($admin, $cat, $seller, 'Mixed waiting', enabled: 0);

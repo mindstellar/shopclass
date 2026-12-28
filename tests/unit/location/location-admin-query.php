@@ -259,9 +259,19 @@ $plan = osc_db_select(
     array($bigRegion)
 );
 check('city initials read the region index', in_array($plan[0]['key'] ?? '', array('idx_region_name', 'fk_i_region_id'), true), (string) ($plan[0]['key'] ?? 'NULL'));
-$start = microtime(true);
-$q->initials('city', $bigRegion);
-check('city initials of a 20k region under 50 ms', (microtime(true) - $start) < 0.05);
+// Best of five, so a busy CI host does not fail a query that is really fast.
+$fastest = static function (callable $fn): float {
+    $best = INF;
+    for ($i = 0; $i < 5; $i++) {
+        $start = microtime(true);
+        $fn();
+        $best = min($best, (microtime(true) - $start) * 1000);
+    }
+
+    return $best;
+};
+$ms = $fastest(static fn () => $q->initials('city', $bigRegion));
+check('city initials of a 20k region under 50 ms', $ms < 50, sprintf('%.1f ms', $ms));
 
 /* ---------------------------------------------------------------------------
  * Country code case: the importer stores fk_c_country_code lowercase on some
@@ -431,17 +441,6 @@ harness_assert_no_n_plus_1(
     20
 );
 
-// Best of five, so a busy CI host does not fail a query that is really fast.
-$fastest = static function (callable $fn): float {
-    $best = INF;
-    for ($i = 0; $i < 5; $i++) {
-        $start = microtime(true);
-        $fn();
-        $best = min($best, (microtime(true) - $start) * 1000);
-    }
-
-    return $best;
-};
 foreach (array(
     'cities, deep page'     => static fn () => $q->cities($bigRegion, '', 400, 50),
     'cities, prefix search' => static fn () => $q->cities($bigRegion, 'Town 19', 5, 50),

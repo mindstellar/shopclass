@@ -144,11 +144,10 @@ if (!empty($numItemsPerCategory)) {
         <?php osc_admin_panel_close(); ?>
         <?php osc_admin_panel_open(__('System status'), array('class' => 'dash-system-card')); ?>
                     <?php
-                    $freeDisk = function_exists('disk_free_space') ? @disk_free_space(osc_uploads_path()) : false;
 $rows = array(
     array(__('ShopClass version'), OSCLASS_VERSION),
     array(__('PHP version'), PHP_VERSION),
-    array(__('Free disk space'), is_numeric($freeDisk) && $freeDisk > 0 ? \mindstellar\utility\Formatting::bytes((int) $freeDisk) : '—'),
+    array(__('Free disk space'), $GLOBALS['dashFreeDisk']),
     array(__('Max upload size'), ini_get('upload_max_filesize') ?: '—'),
     array(__('Memory limit'), ini_get('memory_limit') ?: '—'),
 );
