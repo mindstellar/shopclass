@@ -12,10 +12,9 @@ declare(strict_types=1);
 
 namespace mindstellar\webhook;
 
-use mindstellar\apikey\ApiSettings;
+use mindstellar\container\Container;
 use mindstellar\security\AddressGuard;
 use mindstellar\utility\Clock;
-use mindstellar\utility\SystemClock;
 
 /**
  * The webhook services, built on first use and shared after. site() is the one for this
@@ -23,8 +22,6 @@ use mindstellar\utility\SystemClock;
  */
 final class WebhookServices
 {
-    private static ?self $site = null;
-
     /** @var array<string,object> service name => instance */
     private array $built = [];
 
@@ -35,17 +32,12 @@ final class WebhookServices
     {
     }
 
+    /**
+     * The services of this site, shared through the site-wide container.
+     */
     public static function site(): self
     {
-        return self::$site ??= new self(new SystemClock(), ApiSettings::fromPreferences()->webhooksAllowPrivate());
-    }
-
-    /**
-     * Forget the site's services, so the next site() reads the settings again.
-     */
-    public static function reset(): void
-    {
-        self::$site = null;
+        return Container::root()->get(self::class);
     }
 
     public function endpoints(): WebhookEndpointStore

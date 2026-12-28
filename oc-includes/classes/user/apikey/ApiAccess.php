@@ -12,9 +12,8 @@ declare(strict_types=1);
 
 namespace mindstellar\apikey;
 
-use mindstellar\model\ApiCredential;
+use mindstellar\container\Container;
 use mindstellar\utility\Clock;
-use mindstellar\utility\SystemClock;
 
 /**
  * API keys, sign-ins and page tokens as the rest of core uses them: the account page, Settings
@@ -22,8 +21,6 @@ use mindstellar\utility\SystemClock;
  */
 final class ApiAccess
 {
-    private static ?self $site = null;
-
     /** @var array<string,\Closure> what the REST API registered with connect() */
     private static array $api = [];
 
@@ -39,19 +36,11 @@ final class ApiAccess
     }
 
     /**
-     * The services of this site, built once per request.
+     * The services of this site, shared through the site-wide container.
      */
     public static function site(): self
     {
-        return self::$site ??= new self(ApiSettings::fromPreferences(), Scopes::fromHooks(), new ApiCredential(), new SystemClock());
-    }
-
-    /**
-     * Forget the site's services, so the next site() reads settings and hooks again.
-     */
-    public static function reset(): void
-    {
-        self::$site = null;
+        return Container::root()->get(self::class);
     }
 
     /**

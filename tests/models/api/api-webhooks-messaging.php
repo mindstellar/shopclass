@@ -38,7 +38,6 @@ use mindstellar\webhook\Dispatcher;
 use mindstellar\webhook\Events;
 use mindstellar\webhook\WebhookEndpointStore;
 use mindstellar\webhook\WebhookService;
-use mindstellar\webhook\WebhookServices;
 
 $admin = api_admin_boot('osc_models_api_webhooks_messaging');
 $p = DB_TABLE_PREFIX;
@@ -89,18 +88,18 @@ $manager = new WebhookService(
     $clock
 );
 $clearJobs();
-WebhookServices::reset();
+Container::root()->rebuild();
 
 harness_section('nobody subscribed');
 $first = $svc->start($bike, 'Is it still free? Secret text', $asBuyer);
-WebhookServices::reset();
+Container::root()->rebuild();
 pin('a message queues nothing', 0, count($jobs()));
 $svc->reply($first->conversationId(), 'Another one', $asBuyer);
 pin('nor does a reply', 0, count($jobs()));
 
 harness_section('subscribed to both');
 [$ep] = $manager->create('https://hooks.example/msg', ['message.created', 'conversation.reported'], '', true, 1);
-WebhookServices::reset();
+Container::root()->rebuild();
 $clearJobs();
 $sent = $svc->reply($first->conversationId(), 'Third. Secret text', $asBuyer);
 $rows = $jobs();
@@ -141,7 +140,7 @@ pin('conversation.reported with ids and reason', [
 
 harness_section('no endpoint wants it');
 $manager->update($ep->id(), null, ['listing.created'], null, null);
-WebhookServices::reset();
+Container::root()->rebuild();
 harness_reset_container();
 $c    = Container::root();
 $svc  = $c->get(MessagingService::class);
@@ -156,7 +155,7 @@ $lamp = seed_item($admin, $cat, $seller, 'Lamp');
 $svc->start($lamp, 'Quiet', $asOla);
 pin('another subscription gets nothing, and the data is not built', [0, 0], [count($jobs()), $ran]);
 $manager->update($ep->id(), null, ['message.created'], null, null);
-WebhookServices::reset();
+Container::root()->rebuild();
 $desk = seed_item($admin, $cat, $seller, 'Desk');
 $svc->start($desk, 'Loud', $asOla);
 pin('once it subscribes the data is built and queued', [1, 1], [count($jobs()), $ran]);

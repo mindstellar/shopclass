@@ -20,6 +20,7 @@ function test_fresh_request(): Closure
 
     return static function () use ($site, $hooks, $core): void {
         \mindstellar\container\Container::use($site);
+        $site->rebuild();
         $hooks->setValue(null, $core);
         osc_reset_preferences();
         test_forget_settings();

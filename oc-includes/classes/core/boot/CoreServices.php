@@ -19,6 +19,9 @@ use mindstellar\admin\review\event\ReviewKindsCollecting;
 use mindstellar\admin\review\ReviewMail;
 use mindstellar\admin\review\ReviewQueue;
 use mindstellar\admin\stats\event\StatSeriesCollecting;
+use mindstellar\apikey\ApiAccess;
+use mindstellar\apikey\ApiSettings;
+use mindstellar\apikey\Scopes;
 use mindstellar\billing\CartPricer;
 use mindstellar\billing\event\CarriersListing;
 use mindstellar\billing\event\CartDiscountLines;
@@ -89,6 +92,7 @@ use mindstellar\messaging\MessageReviewMail;
 use mindstellar\messaging\MessageStore;
 use mindstellar\messaging\MessagingService;
 use mindstellar\messaging\PushNotifier;
+use mindstellar\model\ApiCredential;
 use mindstellar\model\KeyValue;
 use mindstellar\moderation\MessageModeration;
 use mindstellar\push\PushSubscriptions;
@@ -109,6 +113,7 @@ use mindstellar\user\role\UserRoleStore;
 use mindstellar\user\UserQuery;
 use mindstellar\utility\Clock;
 use mindstellar\utility\SystemClock;
+use mindstellar\webhook\WebhookServices;
 use mindstellar\widgets\event\CustomiserPublished;
 
 /**
@@ -270,6 +275,8 @@ final class CoreServices
         $c->set(GoodsCheckout::class, static fn (Container $c): GoodsCheckout => new GoodsCheckout($c->get(CartPricer::class), $c->get(DispatcherInterface::class)));
         $c->set(CoreEmails::class, static fn (Container $c): CoreEmails => new CoreEmails($c->get(DispatcherInterface::class)));
         $c->set(Clock::class, static fn (): Clock => new SystemClock());
+        $c->set(ApiAccess::class, static fn (Container $c): ApiAccess => new ApiAccess(ApiSettings::fromPreferences(), Scopes::fromHooks(), new ApiCredential(), $c->get(Clock::class)));
+        $c->set(WebhookServices::class, static fn (Container $c): WebhookServices => new WebhookServices($c->get(Clock::class), ApiSettings::fromPreferences()->webhooksAllowPrivate()));
         self::registerRoles($c);
         $c->set(LocationNameStore::class, static fn (): LocationNameStore => new LocationNameStore());
         $c->set(LocationNames::class, static fn (Container $c): LocationNames => new LocationNames($c->get(LocationNameStore::class)));

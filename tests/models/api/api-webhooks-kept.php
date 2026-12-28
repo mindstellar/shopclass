@@ -23,6 +23,7 @@ if (api_admin_isolated(__FILE__)) {
 }
 
 use mindstellar\apikey\ApiSettings;
+use mindstellar\container\Container;
 use mindstellar\job\Job;
 use mindstellar\job\JobQueue;
 use mindstellar\job\JobWorker;
@@ -37,7 +38,6 @@ use mindstellar\webhook\Transport;
 use mindstellar\webhook\TransportResult;
 use mindstellar\webhook\WebhookEndpointStore;
 use mindstellar\webhook\WebhookService;
-use mindstellar\webhook\WebhookServices;
 
 $admin = api_admin_boot('osc_models_api_webhooks_kept');
 scratchdb_pin_site_mode($admin, 'classifieds');
@@ -127,7 +127,7 @@ WebhookEndpointStore::whenOn(static function () use (&$ran): void {
     $ran++;
 });
 pin('so the event listeners are added', 1, $ran);
-WebhookServices::reset();
+Container::root()->rebuild();
 $before = count($rows($ep->id()));
 osc_run_hook('after_delete_item', 5, []);
 pin('a listing event reaches the dispatcher and is kept', [$before + 1, true], [count($rows($ep->id())), $dueIn(array_slice($rows($ep->id()), -1)[0] ?? ['dt_next_run' => '']) > 86000]);

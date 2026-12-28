@@ -91,8 +91,6 @@ use mindstellar\webhook\WebhookServices;
  */
 final class ApiServices
 {
-    private static ?self $site = null;
-
     /** @var array<string,object> service name => instance */
     private array $built = [];
 
@@ -121,33 +119,33 @@ final class ApiServices
     }
 
     /**
-     * The services of this site, built once per request.
+     * The services of this site, shared through the site-wide container. Registered here because
+     * core, which fills the container, never names an API class.
      */
     public static function site(): self
     {
-        if (self::$site === null) {
-            $access             = ApiAccess::site();
-            self::$site         = new self(
-                $access->settings(),
-                $access->scopes(),
-                $access->store(),
-                new UserRows(),
-                $access->clock(),
-                RateLimiter::fromSite($access->clock())
-            );
-            self::$site->access = $access;
+        $c = Container::root();
+        if (!$c->has(self::class)) {
+            $c->set(self::class, static fn (): self => self::fromSite());
         }
 
-        return self::$site;
+        return $c->get(self::class);
     }
 
-    /**
-     * Forget the site's services, so the next site() reads settings and hooks again.
-     */
-    public static function reset(): void
+    private static function fromSite(): self
     {
-        self::$site = null;
-        ApiAccess::reset();
+        $access       = ApiAccess::site();
+        $site         = new self(
+            $access->settings(),
+            $access->scopes(),
+            $access->store(),
+            new UserRows(),
+            $access->clock(),
+            RateLimiter::fromSite($access->clock())
+        );
+        $site->access = $access;
+
+        return $site;
     }
 
     /**

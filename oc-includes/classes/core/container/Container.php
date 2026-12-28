@@ -105,6 +105,15 @@ final class Container implements ContainerInterface
         return $this->shared[$id] = $service;
     }
 
+    /**
+     * Forget every service a factory built, so the next get() builds it from today's settings and
+     * hooks. Objects given to instance(), and registries built without a factory, stay.
+     */
+    public function rebuild(): void
+    {
+        $this->shared = array_diff_key($this->shared, $this->factories);
+    }
+
     private function canBuild(string $id): bool
     {
         if (!isset($this->buildable[$id])) {

@@ -34,6 +34,7 @@ use mindstellar\apikey\ApiSettings;
 use mindstellar\apikey\Scopes;
 use mindstellar\auth\Actor;
 use mindstellar\billing\Billing;
+use mindstellar\container\Container;
 use mindstellar\job\JobQueue;
 use mindstellar\listing\ListingInput;
 use mindstellar\listing\ListingService;
@@ -284,8 +285,7 @@ $store->delete($plugin->id());
 
 harness_section('core hooks become events');
 $clearJobs();
-ApiServices::reset();
-\mindstellar\webhook\WebhookServices::reset();
+Container::root()->rebuild();
 osc_run_hook('after_delete_user', 42);
 $rows = $jobs();
 pin('after_delete_user queues user.deleted for the endpoint that wants it', [1, $one->id()], [count($rows), json_decode($rows[0]['s_payload'] ?? '{}', true)['endpoint_id'] ?? null]);
@@ -295,7 +295,7 @@ osc_run_hook('after_delete_item', 5, []);
 pin('after_delete_item queues listing.deleted? Nobody subscribes, so nothing', 0, count($jobs()));
 $clearJobs();
 [$reportEp] = $manager()->create('https://hooks.example/reports', ['listing.reported'], '', true, 1);
-\mindstellar\webhook\WebhookServices::reset();
+Container::root()->rebuild();
 osc_run_hook('item_marked', 5, 'offensive');
 $reportRows = $jobs();
 pin('item_marked queues listing.reported with the id and reason', [1, ['id' => 5, 'reason' => 'offensive']], [
@@ -308,7 +308,7 @@ pin('the same report again within the hour sends nothing', 0, count($jobs()));
 osc_run_hook('item_marked', 5, 'spam');
 pin('another reason does', 1, count($jobs()));
 $store->delete($reportEp->id());
-\mindstellar\webhook\WebhookServices::reset();
+Container::root()->rebuild();
 
 harness_section('events built inside a write are queued after it commits');
 $clearJobs();
@@ -532,7 +532,7 @@ $form    = [
 $post = static fn (): \mindstellar\listing\SavedListing => $service->create(ListingInput::fromArray($form, $sActor, true), $sActor);
 $post();
 [$heldEp] = $manager()->create('https://hooks.example/held', ['listing.created', 'listing.activated', 'listing.updated', 'listing.deleted'], 'Held', true, 1);
-\mindstellar\webhook\WebhookServices::reset();
+Container::root()->rebuild();
 $clearJobs();
 $mine    = static fn (): array => array_values(array_filter(
     array_map(static fn (array $r): array => json_decode(json_decode($r['s_payload'], true)['body'], true) + ['_ep' => json_decode($r['s_payload'], true)['endpoint_id']], $jobs()),

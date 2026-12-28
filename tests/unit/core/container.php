@@ -158,6 +158,25 @@ check('use() returns the container it replaces', $previous === $root);
 check('use() makes the new one the root', Container::root() === $fresh);
 Container::use($root);
 
+harness_section('Rebuild');
+
+$c     = new Container();
+$built = 0;
+$given = new stdClass();
+$c->set('made', static function () use (&$built): stdClass {
+    $built++;
+
+    return new stdClass();
+});
+$c->instance('given', $given);
+$made     = $c->get('made');
+$registry = $c->get(ArrayObject::class);
+$c->rebuild();
+check('a service from a factory is built again', $c->get('made') !== $made && $built === 2);
+check('and is shared again', $c->get('made') === $c->get('made') && $built === 2);
+check('an object given to instance() stays', $c->get('given') === $given);
+check('a registry built without a factory stays', $c->get(ArrayObject::class) === $registry);
+
 harness_section('Start-up');
 
 $c = new Container();

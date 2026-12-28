@@ -43,7 +43,6 @@ use mindstellar\webhook\Dispatcher;
 use mindstellar\webhook\Events;
 use mindstellar\webhook\WebhookEndpointStore;
 use mindstellar\webhook\WebhookService;
-use mindstellar\webhook\WebhookServices;
 
 $admin = api_admin_boot('osc_models_api_webhooks_returns');
 scratchdb_pin_site_mode($admin, 'shop');
@@ -102,7 +101,7 @@ $manager = new WebhookService(
     $clock
 );
 $clearJobs();
-WebhookServices::reset();
+Container::root()->rebuild();
 
 $a    = $order();
 $tee  = $line($a, 'Tee');
@@ -116,7 +115,7 @@ Returns::withdraw($fresh($a), 1);
 
 harness_section('a request');
 [$ep] = $manager->create('https://hooks.example/ret', ['order.return_requested', 'order.return_updated'], '', true, 1);
-WebhookServices::reset();
+Container::root()->rebuild();
 $b = $order();
 $clearJobs();
 seed_return($b, [$line($b, 'Tee') => 2, $line($b, 'Mug') => 1], 'damaged', $note);
@@ -195,7 +194,7 @@ pin('a rolled-back request queues nothing', 0, count($jobs()));
 
 harness_section('an endpoint takes only what it subscribed to');
 $manager->update($ep->id(), null, ['order.return_updated'], null, null);
-WebhookServices::reset();
+Container::root()->rebuild();
 $g = $order();
 $clearJobs();
 seed_return($g, [$line($g, 'Tee') => 1], 'other', '');
