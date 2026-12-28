@@ -18,6 +18,17 @@ Tags are published per release, with `:latest` tracking the newest **stable**
 release. The published image runs **PHP 8.5**. The same tag works on amd64 (Intel
 and AMD) and arm64 (64-bit ARM) servers; Docker picks the right one.
 
+To check that an image comes from the ShopClass repository, use the
+[GitHub CLI](https://cli.github.com/), signed in to any GitHub account. Images from
+7.3 on are signed:
+
+```bash
+gh attestation verify oci://ghcr.io/mindstellar/shopclass:latest --repo mindstellar/shopclass
+```
+
+Each image also carries the list of its packages (SBOM):
+`docker buildx imagetools inspect ghcr.io/mindstellar/shopclass:latest --format '{{ json .SBOM }}'`.
+
 To build the image from a clone instead, run `composer install --no-dev` and
 `npm ci && npm run build` first, then `docker build`. Otherwise use the published image.
 

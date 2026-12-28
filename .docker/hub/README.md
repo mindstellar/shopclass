@@ -82,4 +82,10 @@ Every setting is in the [Docker guide](https://mindstellar.com/docs/deploy/docke
 
 Each tag holds an image for amd64 and one for arm64, and Docker picks the right one.
 
+Images from 7.3 on are signed. To check one with the GitHub CLI:
+
+```bash
+gh attestation verify oci://docker.io/mindstellar/shopclass:latest --repo mindstellar/shopclass
+```
+
 To upgrade, pull a newer tag and start the container again. It updates the database by itself.
