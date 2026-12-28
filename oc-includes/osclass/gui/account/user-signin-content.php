@@ -63,6 +63,7 @@ require __DIR__ . '/parts/frame-open.php';
             </form>
         <?php osc_gui_panel_close(); ?>
 
+        <?php if (!\mindstellar\auth\SignIn::emailOnly()) { ?>
         <?php osc_gui_panel_open(_m('Username'), '', 'username'); ?>
 
             <form action="<?php echo osc_esc_html(osc_base_url(true)); ?>" method="post"><?php echo \mindstellar\language\RequestLocale::formField(); ?>
@@ -80,6 +81,7 @@ require __DIR__ . '/parts/frame-open.php';
                 <?php osc_gui_actions(array(array('label' => _m('Save')))); ?>
             </form>
         <?php osc_gui_panel_close(); ?>
+        <?php } ?>
 
         <?php osc_gui_panel_open(_m('Password'), '', 'password'); ?>
 

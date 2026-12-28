@@ -94,7 +94,7 @@ final class SignIn
         $user = self::find($account);
         // Failures count under the name as typed; the account's budget is the sum over its username and e-mail.
         // A spent budget answers like a wrong password, so it cannot tell which e-mail belongs to a username.
-        $names = $user === null ? [] : [$account, (string) ($user['s_username'] ?? ''), (string) ($user['s_email'] ?? '')];
+        $names = $user === null ? [] : [$account, ...self::namesOf($user)];
         $spent = $names !== [] && LoginThrottle::evaluateAccount(Reauth::CONTEXT, $names, $captchaSolved)['status'] === LoginThrottle::BLOCKED;
 
         // An unknown account, a spent budget and a wrong password answer the same way, and take about as long.
@@ -199,14 +199,36 @@ final class SignIn
     }
 
     /**
+     * Whether users sign in with their e-mail address only. Admins are not affected.
+     */
+    public static function emailOnly(): bool
+    {
+        return (bool) osc_get_preference('user_login_email_only');
+    }
+
+    /**
+     * The names whose failed sign-ins count against an account.
+     *
+     * @param array<string,mixed> $user the t_user row
+     *
+     * @return list<string>
+     */
+    public static function namesOf(array $user): array
+    {
+        $email = (string) ($user['s_email'] ?? '');
+
+        return self::emailOnly() ? [$email] : [$email, (string) ($user['s_username'] ?? '')];
+    }
+
+    /**
      * The account an e-mail address or username names.
      *
      * @return array<string,mixed>|null
      */
     private static function find(string $account): ?array
     {
-        $user = osc_validate_email($account) ? \User::getInstance()->findByEmail($account) : null;
-        if (empty($user)) {
+        $user = self::emailOnly() || osc_validate_email($account) ? \User::getInstance()->findByEmail($account) : null;
+        if (empty($user) && !self::emailOnly()) {
             $user = \User::getInstance()->findByUsername($account);
         }
 

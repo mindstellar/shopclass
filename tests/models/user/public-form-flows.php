@@ -243,6 +243,10 @@ pin('and the form is shown again', osc_change_user_username_url(), $badSent);
 [$okSent, $okName] = $renameTo('chris_co');
 pin('a clean name is saved as typed', 'chris_co', $okName);
 pin('and goes to the profile', osc_user_profile_url(), $okSent);
+osc_set_preference('user_login_email_only', '1');
+[$offSent, $offName] = $renameTo('chris_new');
+pin('with email-only sign-in it keeps the name and shows the email form', ['chris_co', osc_change_user_email_url()], [$offName, $offSent]);
+osc_set_preference('user_login_email_only', '0');
 Session::getInstance()->_setEphemeral('userId', '');
 
 if (!defined('MODELS_RUNNER')) {

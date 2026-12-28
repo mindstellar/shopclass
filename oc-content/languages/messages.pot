@@ -1483,6 +1483,7 @@ msgstr ""
 msgid "Email"
 msgstr ""
 
+#: oc-includes/osclass/gui/account/user-login-content.php
 #: oc-includes/osclass/gui/account/user-recover-content.php
 #: oc-includes/osclass/gui/account/user-register-content.php
 #: oc-includes/osclass/gui/account/user-signin-content.php
@@ -1885,6 +1886,10 @@ msgstr ""
 
 #: oc-includes/osclass/classes/controller/CWebLogin.php
 msgid "Invalid email address"
+msgstr ""
+
+#: oc-includes/osclass/classes/controller/CWebLogin.php
+msgid "Invalid email or password"
 msgstr ""
 
 #: oc-includes/osclass/classes/controller/CWebLogin.php

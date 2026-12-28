@@ -875,6 +875,9 @@ resolve to a single **Sign-in details** page. Each keeps its own form and its ow
 action, so nothing about the controllers changed; the route that was asked for gets
 `autofocus` on its field, so an old link still lands where it used to.
 
+With "Users sign in with their email only" on (Users → Settings), the username form is not shown
+and its route goes to the email form.
+
 A theme that ships any one of those three views still wins for that route, exactly as
 before: the consolidation is core's fallback shape, not a rule imposed on themes.
 

@@ -435,6 +435,7 @@ pin(
         'enabled_users'             => 'osclass/enabled_users',
         'enabled_user_registration' => 'osclass/enabled_user_registration',
         'enabled_user_validation'   => 'osclass/enabled_user_validation',
+        'user_login_email_only'     => 'osclass/user_login_email_only',
         'enabled_messaging'         => 'osclass/enabled_messaging',
         'enabled_push'              => 'osclass/enabled_push',
         'username_blacklist'        => 'osclass/username_blacklist',

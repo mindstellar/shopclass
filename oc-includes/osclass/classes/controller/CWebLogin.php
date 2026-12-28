@@ -112,7 +112,7 @@ class CWebLogin extends BaseModel
                 $this->bounce($back, $email);
                 break;
             case \mindstellar\auth\SignIn::WRONG:
-                osc_add_flash_error_message(_m('Invalid email/username or password'));
+                osc_add_flash_error_message(\mindstellar\auth\SignIn::emailOnly() ? _m('Invalid email or password') : _m('Invalid email/username or password'));
                 $this->bounce($back, $email);
                 break;
             case \mindstellar\auth\SignIn::BANNED:

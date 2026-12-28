@@ -582,7 +582,8 @@ before that: the sign-in answers as for a wrong password. An e-mail that already
 gets the same `201` and body, and no account is made, so sign-up does not tell which addresses
 are taken. A `username` sent with a taken
 e-mail is held as a new account would hold it, so a later sign-up meets it taken either way.
-Optional: `username`, `phone_land`, `phone_mobile`. A site that is off answers
+Optional: `username`, `phone_land`, `phone_mobile`. The username is ignored when the site has
+"Users sign in with their email only" on. A site that is off answers
 `403 feature_disabled`. A banned e-mail or address answers `403 banned`.
 
 The sign-up e-mails are sent from the [job queue](/docs/developers/jobs/), so they arrive when

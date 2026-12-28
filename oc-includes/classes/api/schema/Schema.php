@@ -656,7 +656,7 @@ final class Schema
             ], ['access_token', 'token_type', 'expires_in', 'scope']),
             'TokenRequest'       => $input([
                 'grant_type'    => ['type' => 'string', 'maxLength' => 100, 'description' => '`password` or `refresh_token`; any other answers 400 `unsupported_grant_type`.'],
-                'username'      => $text(255) + ['description' => 'E-mail address or username, for the password grant.'],
+                'username'      => $text(255) + ['description' => 'E-mail address or username, for the password grant. Only the e-mail address when the site allows no other.'],
                 'password'      => $text(4096) + ['description' => 'For the password grant.'],
                 'scope'         => $text(500) + ['description' => 'Scopes to ask for, space separated; every user scope when left out.'],
                 'label'         => $text(100) + ['description' => 'A name for this sign-in, such as the device, shown in the session list.'],
@@ -708,7 +708,7 @@ final class Schema
                 'name'         => $text(AccountService::maxLength('s_name'), 1),
                 'email'        => ['type' => 'string', 'format' => 'email', 'maxLength' => AccountService::maxLength('s_email')],
                 'password'     => $text(4096, AccountService::MIN_PASSWORD_LENGTH),
-                'username'     => $text(AccountService::maxLength('s_username')),
+                'username'     => $text(AccountService::maxLength('s_username')) + ['description' => 'Ignored when users sign in with their e-mail address only.'],
                 'phone_land'   => $text(AccountService::maxLength('s_phone_land')),
                 'phone_mobile' => $text(AccountService::maxLength('s_phone_mobile')),
             ], ['name', 'email', 'password']),

@@ -98,7 +98,7 @@ curl -X POST $API/auth/token \
 | Member | Used by | Meaning |
 |---|---|---|
 | `grant_type` | both | `password` or `refresh_token`. Anything else is `400 unsupported_grant_type`. A site owner can switch `password` off in **Settings → API** ("Allow apps to sign in with a password"); it then answers `unsupported_grant_type` too, and refresh tokens keep working. |
-| `username` | `password` | E-mail address or username. |
+| `username` | `password` | E-mail address or username. Only the e-mail address when the site has "Users sign in with their email only" on. |
 | `password` | `password` | The account's password. |
 | `scope` | `password` | Scopes to ask for, space separated. Leave it out for every user scope. A list with no scope a user can hold is `400 invalid_scope`. |
 | `label` | `password` | A name for this sign-in, up to 100 characters. Shown in the session list. |

@@ -401,10 +401,21 @@ class CWebUser extends WebSecBaseModel
     }
 
     /**
+     * Send the user to the e-mail form when users have no username to manage.
+     */
+    private function requireUsernames(): void
+    {
+        if (\mindstellar\auth\SignIn::emailOnly()) {
+            $this->redirectTo(osc_change_user_email_url());
+        }
+    }
+
+    /**
      * The form to change the username.
      */
     private function changeUsernameForm(): void
     {
+        $this->requireUsernames();
         $this->doView(osc_locate_template(array('user-change_username.php'), 'user-change_username'));
     }
 
@@ -414,6 +425,7 @@ class CWebUser extends WebSecBaseModel
     private function changeUsernamePost(): void
     {
         osc_csrf_check();
+        $this->requireUsernames();
         $typed    = Params::getParamString('s_username');
         $username = (new \mindstellar\utility\Sanitize())->username($typed);
         $invalid  = Usernames::characterError($typed);

@@ -17,6 +17,7 @@ namespace mindstellar\user;
 
 use mindstellar\auth\Actor;
 use mindstellar\auth\Reauth;
+use mindstellar\auth\SignIn;
 use mindstellar\auth\SignOut;
 use mindstellar\container\Container;
 use mindstellar\database\Db;
@@ -198,6 +199,9 @@ final class AccountService
         $now   = date('Y-m-d H:i:s');
         $input = ['dt_reg_date' => $now, 'dt_access_date' => $now, 's_secret' => osc_genRandomPassword(), 's_access_ip' => $actor->ip()]
             + $this->input($form, true);
+        if (!$admin && SignIn::emailOnly()) {
+            $input['s_username'] = '';
+        }
         if (!self::validWebsite($input['s_website'])) {
             $input['s_website'] = '';
         }

@@ -59147,7 +59147,7 @@
                         "type": "string",
                         "minLength": 0,
                         "maxLength": 255,
-                        "description": "E-mail address or username, for the password grant."
+                        "description": "E-mail address or username, for the password grant. Only the e-mail address when the site allows no other."
                     },
                     "password": {
                         "type": "string",
@@ -59528,7 +59528,8 @@
                     "username": {
                         "type": "string",
                         "minLength": 0,
-                        "maxLength": 100
+                        "maxLength": 100,
+                        "description": "Ignored when users sign in with their e-mail address only."
                     },
                     "phone_land": {
                         "type": "string",

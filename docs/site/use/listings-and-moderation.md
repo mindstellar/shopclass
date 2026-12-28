@@ -168,6 +168,9 @@ account, enable or disable one, edit its details, or add a user yourself.
 - **Anyone can register**: the master switch for sign-up.
 - **Users need to validate their account**: e-mail confirmation before the
   account works.
+- **Users sign in with their email only**: off by default. When on, users can no
+  longer sign in with a username, choose one at sign-up or change it. Admins keep
+  theirs.
 - **Username blacklist**: words a username may not contain, separated by commas.
 - **Users can message sellers on the site**: off by default. When on, a
   signed-in visitor's contact-seller form starts a conversation instead of an

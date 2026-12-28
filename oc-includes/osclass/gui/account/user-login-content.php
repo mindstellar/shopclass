@@ -16,7 +16,7 @@ if (!defined('ABS_PATH')) {
  *
  * The POST is login_post and is CSRF-checked; core injects the token on
  * shutdown. Field names come from UserForm because they are core's contract:
- * `email` accepts an email address or a username.
+ * `email` accepts an email address, and a username unless the site takes emails only.
  */
 ?>
 <div class="oe-form-page">
@@ -26,7 +26,7 @@ if (!defined('ABS_PATH')) {
         <input type="hidden" name="page" value="login" />
         <input type="hidden" name="action" value="login_post" />
 
-        <?php osc_gui_field('email', _m('Email address or username'), UserForm::email_login_text(...)); ?>
+        <?php osc_gui_field('email', \mindstellar\auth\SignIn::emailOnly() ? _m('Email address') : _m('Email address or username'), UserForm::email_login_text(...)); ?>
         <?php osc_gui_field('password', _m('Password'), UserForm::password_login_text(...)); ?>
         <label class="oe-check">
             <?php UserForm::rememberme_login_checkbox(); ?>

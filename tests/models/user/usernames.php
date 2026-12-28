@@ -212,6 +212,11 @@ $register = static function (string $username, string $email) {
 
 pin('a free chosen name registers', 2, $register('newcomer', 'newcomer@example.test'));
 pin('and the account holds that name', 'newcomer', (string)(User::getInstance()->findByEmail('newcomer@example.test')['s_username'] ?? ''));
+osc_set_preference('user_login_email_only', '1');
+$register('typedname', 'mailonly@example.test');
+$mailOnly = User::getInstance()->findByEmail('mailonly@example.test');
+pin('with email-only sign-in a typed name is ignored', (string) $mailOnly['pk_i_id'], (string) $mailOnly['s_username']);
+osc_set_preference('user_login_email_only', '0');
 
 $before = $userCount();
 pin('a name another account holds is refused', "Username is already taken\n", $register('newcomer', 'second@example.test'));

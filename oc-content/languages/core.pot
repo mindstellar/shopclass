@@ -20545,6 +20545,12 @@ msgid "Users can message sellers on the site"
 msgstr ""
 
 #: oc-includes/classes/admin/form/UserSettingsScreen.php
+msgid ""
+"Users can no longer sign in with a username, choose one or change it. Admins "
+"keep theirs."
+msgstr ""
+
+#: oc-includes/classes/admin/form/UserSettingsScreen.php
 msgid "Users enabled"
 msgstr ""
 
@@ -20562,6 +20568,10 @@ msgstr ""
 
 #: oc-admin/themes/modern/stats/users.php
 msgid "Users per region"
+msgstr ""
+
+#: oc-includes/classes/admin/form/UserSettingsScreen.php
+msgid "Users sign in with their email only"
 msgstr ""
 
 #: oc-includes/classes/admin/form/MainSettingsScreen.php

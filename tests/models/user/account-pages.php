@@ -157,7 +157,16 @@ foreach (array(
     [$html] = $view($file);
     check("$file draws the form that posts $action", str_contains($html, 'name="action" value="' . $action . '"'), substr($html, 0, 200));
 }
+$label = static fn (): array => array_map(static fn (string $text): bool => str_contains($view('user-login.php')[0], $text), array('Email address or username', 'Email address'));
+pin('the sign-in form asks for an email or username', array(true, true), $label());
+osc_set_preference('user_login_email_only', '1');
+pin('with email-only sign-in it asks for the email', array(false, true), $label());
 test_sign_in_user($row($ann));
+[$signin] = $page('change_email');
+pin('and the account has no username form', array(true, false), array(str_contains($signin, 'change_email_post'), str_contains($signin, 'change_username_post')));
+pin('its old address goes to the email form', 'REDIRECT ' . osc_change_user_email_url(), $page('change_username')[0]);
+osc_set_preference('user_login_email_only', '0');
+check('off again, the form is back', str_contains($page('change_username')[0], 'change_username_post'), substr($page('change_username')[0], 0, 300));
 $public = $drive('public', 'user', 'pub_profile', array('id' => $sam));
 check('user-public-profile.php draws the profile with its contact form', str_contains($public['html'], 'name="action" value="contact_post"')
     && str_contains($public['html'], 'oe-profile-head'), $public['redirect']);

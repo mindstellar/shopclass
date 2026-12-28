@@ -22,6 +22,7 @@ Shopclass 7.3 is in development.
 - **Save and approve in one step**: an admin theme can add a button to the listing editor that saves a waiting listing and approves it (`after_save=approve`).
 - **Choose an admin theme**: when another admin theme is installed, each admin can try it, and Settings, General sets it for the site.
 - **Hidden secret keys**: Settings, Security no longer shows the Akismet, reCAPTCHA and Turnstile secret keys. An empty box keeps the saved key; Remove key clears it.
+- **Email-only sign-in**: Users, Settings has a switch so that users sign in with their email and no username. Admins keep theirs.
 - **Email template search**: Settings > Email templates finds a template by name or subject.
 - **ARM servers**: the Docker image runs on 64-bit ARM as well as on Intel and AMD.
 - **Signed Docker image**: check where an image comes from with `gh attestation verify`; it also carries the list of its packages.

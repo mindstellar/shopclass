@@ -33,7 +33,8 @@ use mindstellar\auth\SignIn;
  */
 final class AuthController
 {
-    private const WRONG_PASSWORD = 'The e-mail, username or password is wrong.';
+    private const WRONG_PASSWORD   = 'The e-mail, username or password is wrong.';
+    private const WRONG_EMAIL_ONLY = 'The e-mail or password is wrong.';
 
     private UserRows $users;
     private TokenIssuer $tokens;
@@ -115,7 +116,7 @@ final class AuthController
         match ($signIn->status()) {
             SignIn::OK                      => null,
             SignIn::BLOCKED                 => throw ProblemException::tooMany('Too many failed sign-ins. Try again later.', $signIn->retryAfter(), 'login_blocked'),
-            SignIn::WRONG, SignIn::INACTIVE => throw self::refusedGrant(self::WRONG_PASSWORD),
+            SignIn::WRONG, SignIn::INACTIVE => throw self::refusedGrant(SignIn::emailOnly() ? self::WRONG_EMAIL_ONLY : self::WRONG_PASSWORD),
             SignIn::BANNED                  => throw self::refusedGrant('This account or address may not sign in.'),
             default                         => throw self::refusedGrant('This account is suspended.'),
         };

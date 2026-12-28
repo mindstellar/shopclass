@@ -31,6 +31,7 @@ if (api_admin_isolated(__FILE__)) {
 
 use mindstellar\auth\AdminPassword;
 use mindstellar\auth\AuthStamp;
+use mindstellar\auth\Reauth;
 use mindstellar\auth\SignIn;
 use mindstellar\auth\SignOut;
 use mindstellar\exception\BlockedException;
@@ -212,6 +213,27 @@ pin('the web form reads the account again, and refuses a blocked one, before it 
 $admin->query("UPDATE {$p}t_user SET b_enabled = 1 WHERE pk_i_id = $uma");
 scratchdb_forget_cache();
 $reset();
+
+harness_section('email-only sign-in');
+osc_set_preference('user_login_email_only', '1');
+$reset();
+pin('a username is refused like a wrong password', [SignIn::WRONG, SignIn::OK], [
+    SignIn::attempt('uma', 'right-password')->status(),
+    SignIn::attempt('uma@example.test', 'right-password')->status(),
+]);
+pin('through the API too', [400, 200], [$apiLogin('uma', 'right-password'), $apiLogin('uma@example.test', 'right-password')]);
+$reset();
+for ($i = 0; $i < osc_login_throttle_max_account(); $i++) {
+    SignIn::attempt('uma', 'guess', false, "198.51.100.$i");
+}
+pin('guesses at the username do not lock the account', [SignIn::OK, Reauth::OK], [SignIn::attempt('uma@example.test', 'right-password')->status(), Reauth::attempt($row(), 'right-password')]);
+$admin->query("UPDATE {$p}t_user SET s_email = 'uma@localhost' WHERE pk_i_id = $uma");
+scratchdb_forget_cache();
+pin('an address the format check refuses still signs in', SignIn::OK, SignIn::attempt('uma@localhost', 'right-password')->status());
+$admin->query("UPDATE {$p}t_user SET s_email = 'uma@example.test' WHERE pk_i_id = $uma");
+osc_set_preference('user_login_email_only', '0');
+$reset();
+pin('off again, the username signs in', SignIn::OK, SignIn::attempt('uma', 'right-password')->status());
 
 harness_section('changing the password');
 $reset();

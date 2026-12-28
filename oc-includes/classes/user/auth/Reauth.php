@@ -45,7 +45,7 @@ final class Reauth
         $throttle = LoginThrottle::evaluate(self::CONTEXT, $account);
         if ($throttle['status'] !== LoginThrottle::BLOCKED) {
             // Sign-in failures by username count toward the same budget.
-            $throttle = LoginThrottle::evaluateAccount(self::CONTEXT, [$account, (string)($user['s_username'] ?? '')]);
+            $throttle = LoginThrottle::evaluateAccount(self::CONTEXT, SignIn::namesOf($user));
         }
         if ($throttle['status'] === LoginThrottle::BLOCKED) {
             return max(1, (int)$throttle['retry_after']);
