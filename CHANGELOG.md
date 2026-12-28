@@ -48,7 +48,7 @@ Shopclass 7.3 is in development.
 - Pages announce their other languages (hreflang) once, and each canonical is the page's address in the language shown; listings and pages list only languages they have text in.
 - The sitemap has one entry per language, with alternates and `x-default`; an item file holds the per-file setting divided by the number of languages, so item file numbers change.
 - `?lang=` (a language's URL prefix or its code) now sets the language on every public page, and a form post keeps the language of the page it was sent from.
-- The Docker image is about 35 MB smaller. PHP in it no longer reads AVIF and XPM pictures, which ShopClass does not use.
+- The Docker image is about 35 MB smaller.
 
 ### Fixed
 - On a touch screen, a tap in the admin menu shows no scrollbar that can swallow it, and a quick second tap on the menu button no longer closes the menu.
