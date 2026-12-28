@@ -9,35 +9,16 @@ LABEL maintainer="navjottomer@gmail.com"
 ARG PUID=1000
 ARG PGID=1000
 
-# Download the extension installer script.
-ADD https://github.com/mlocati/docker-php-extension-installer/releases/latest/download/install-php-extensions /usr/local/bin/
-RUN chmod +x /usr/local/bin/install-php-extensions
+# The same PHP extensions as the production image.
+RUN --mount=type=bind,source=.docker/php-extensions.sh,target=/tmp/php-extensions.sh /tmp/php-extensions.sh
 
-# System packages + the PHP extensions Shopclass actually uses. (openssl, json,
-# ctype, iconv and posix are already in the base image.)
 RUN apk add --no-cache \
       coreutils \
       curl \
       git \
       msmtp \
       shadow \
-      zip unzip \
-    && PHP_EXTENSIONS=" \
-      bcmath \
-      curl \
-      exif \
-      fileinfo \
-      gd \
-      gettext \
-      imagick \
-      intl \
-      mbstring \
-      memcached \
-      mysqli \
-      opcache \
-      zip \
-    " \
-    && install-php-extensions $PHP_EXTENSIONS
+      zip unzip
 
 # Align the www-data worker with the host user/group.
 RUN groupmod -o -g "${PGID}" www-data \
