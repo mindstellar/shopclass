@@ -22,6 +22,8 @@ Shopclass 7.3 is in development.
 - **Save and approve in one step**: an admin theme can add a button to the listing editor that saves a waiting listing and approves it (`after_save=approve`).
 - **Hidden secret keys**: Settings, Security no longer shows the Akismet, reCAPTCHA and Turnstile secret keys. An empty box keeps the saved key; Remove key clears it.
 - **Email template search**: Settings > Email templates finds a template by name or subject.
+- **ARM servers**: the Docker image runs on 64-bit ARM as well as on Intel and AMD.
+- **Signed Docker image**: check where an image comes from with `gh attestation verify`; it also carries the list of its packages.
 
 ### Breaking
 - With core JSON-LD on, `osc_breadcrumb()` prints no microdata (`itemscope`, `itemprop`); its class names are unchanged.
@@ -46,6 +48,7 @@ Shopclass 7.3 is in development.
 - Pages announce their other languages (hreflang) once, and each canonical is the page's address in the language shown; listings and pages list only languages they have text in.
 - The sitemap has one entry per language, with alternates and `x-default`; an item file holds the per-file setting divided by the number of languages, so item file numbers change.
 - `?lang=` (a language's URL prefix or its code) now sets the language on every public page, and a form post keeps the language of the page it was sent from.
+- The Docker image is about 35 MB smaller.
 
 ### Fixed
 - On a touch screen, a tap in the admin menu shows no scrollbar that can swallow it, and a quick second tap on the menu button no longer closes the menu.
@@ -79,6 +82,10 @@ Shopclass 7.3 is in development.
 - Storefront no longer duplicates Open Graph tags, Twitter cards or breadcrumb data.
 - Expired listings keep their breadcrumbs and show product offers as out of stock.
 - Listing metadata respects the photo setting and identifies company sellers as organizations.
+- With friendly URLs off, an unknown address shows the 404 page instead of the homepage.
+- After Unblock or Approve the admin says whether the listing is live now, or why it stays off.
+- A form that core checks before it is sent now sends the name and value of the button you press, and its buttons work again when another script stops it.
+- On MySQL, a search sorted by relevance no longer comes back empty when the server's row estimate for the listings is 0.
 
 ### Performance
 - Listing cards fetch photos together and read uncached photos in one query.

@@ -456,7 +456,7 @@ class ItemsDataTable extends DataTable
                     }
                     $options_more[] = $aRow['b_enabled'] || ListingOffReasons::onlyParents($why)
                         ? $status('DISABLE', __('Block'))
-                        : $status('ENABLE', $state['class'] === 'status-waiting' ? __('Approve') : __('Unblock'));
+                        : $status('ENABLE', ListingOffReasons::awaitsApproval($why) ? __('Approve') : __('Unblock'));
                     // A plugin refused it: an admin may also make that a block.
                     if (in_array(ListingOffReasons::REFUSED, $why, true)) {
                         $options_more[] = $status('DISABLE', __('Block'));
@@ -1063,7 +1063,8 @@ class ItemsDataTable extends DataTable
     }
 
     /**
-     * datatable_listing_class filter: appends the status class for a listing row.
+     * datatable_listing_class filter: appends the status class for a listing row, and
+     * awaits-approval when its button says Approve, whatever the status.
      *
      * @param string[]            $class
      * @param array<string,mixed> $rawRow The raw item row
@@ -1076,6 +1077,9 @@ class ItemsDataTable extends DataTable
         View::getInstance()->_exportVariableToView('item', $rawRow);
         $status  = $this->get_row_status();
         $class[] = $status['class'];
+        if (ListingOffReasons::awaitsApproval($this->reasons[(int) $rawRow['pk_i_id']] ?? array())) {
+            $class[] = 'awaits-approval';
+        }
         View::getInstance()->_erase('item');
 
         return $class;

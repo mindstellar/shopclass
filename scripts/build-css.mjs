@@ -19,7 +19,7 @@ async function build() {
   const started = Date.now();
 
   const result = compile(IN, {
-    style: 'expanded',
+    style: 'compressed',
     sourceMap: true,
     sourceMapIncludeSources: true,
     // `quietDeps` alone does nothing here: it only silences files loaded from a load

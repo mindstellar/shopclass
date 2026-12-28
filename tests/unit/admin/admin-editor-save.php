@@ -320,7 +320,7 @@ $logged = static fn (): int => (int)$admin->query('SELECT COUNT(*) FROM ' . DB_T
 $wait(true);
 pin('a plain save leaves it waiting', array(array('ok:Changes saved'), '21000000', '0', 0), $save(array('price' => '21')));
 $before = $logged();
-pin('save and approve does both, with one message', array(array('ok:' . osc_mode_text('Changes saved and listing approved', 'Changes saved and product approved')), '22000000', '1', 1), $save(array('price' => '22', 'after_save' => 'approve')));
+pin('save and approve does both', array(array('ok:Changes saved', 'ok:The listing is live now'), '22000000', '1', 1), $save(array('price' => '22', 'after_save' => 'approve')));
 pin('the approval is logged and the listing waits no more', array($before + 1, null), array($logged(), ListingApproval::why($itemId)));
 pin('one already approved is only saved', array(array('ok:Changes saved'), '23000000', '1', 0), $save(array('price' => '23', 'after_save' => 'approve')));
 $wait(false);
@@ -328,7 +328,13 @@ pin('a blocked one is only saved', array(array('ok:Changes saved'), '24000000', 
 
 $wait(true);
 $admin->query("UPDATE $itemTable SET b_spam = 1 WHERE pk_i_id = $itemId");
-pin('a waiting one marked as spam is only saved', array(array('ok:Changes saved'), '24000000', '0', 0), $save(array('price' => '24', 'after_save' => 'approve')));
+pin('a waiting one marked as spam is approved and stays off as spam', array(array('ok:Changes saved', 'warning:The listing stays off: it is marked as spam.'), '24000000', '1', 0, false), array_merge($save(array('price' => '24', 'after_save' => 'approve')), array(ListingApproval::waits($itemId))));
+
+$wait(true);
+$expires = $admin->query("SELECT dt_expiration FROM $itemTable WHERE pk_i_id = $itemId")->fetch_row()[0];
+$admin->query("UPDATE $itemTable SET dt_expiration = '2020-01-01 00:00:00' WHERE pk_i_id = $itemId");
+pin('an expired one is approved, and the admin reads that it has expired', array('ok:Changes saved', 'warning:The listing stays off: it has expired.'), $save(array('price' => '24', 'after_save' => 'approve'))[0]);
+$admin->query("UPDATE $itemTable SET dt_expiration = '$expires' WHERE pk_i_id = $itemId");
 
 $wait(false);
 ListingApproval::await($itemId, ListingApproval::VALIDATE);
@@ -357,7 +363,7 @@ $vetoing = true;
 $wait(true);
 pin(
     'when a plugin refuses the approval, the admin reads why and that the edit was saved',
-    array(array('error:Held by a plugin', 'ok:Changes saved'), '24000000', '0', 0),
+    array(array('ok:Changes saved', 'error:Held by a plugin'), '24000000', '0', 0),
     $save(array('price' => '24', 'after_save' => 'approve'))
 );
 $vetoing = false;
@@ -366,7 +372,7 @@ $wait(true);
 $admin->query('UPDATE ' . DB_TABLE_PREFIX . "t_category SET b_enabled = 0 WHERE pk_i_id = $otherCat");
 pin(
     'one whose category is off is approved and stays off, and the admin reads that',
-    array(array('ok:Changes saved and listing approved. It stays off: its category is switched off.'), '24000000', '0', 0),
+    array(array('ok:Changes saved', 'warning:The listing stays off: its category is switched off.'), '24000000', '0', 0),
     $save(array('price' => '24', 'after_save' => 'approve'))
 );
 $admin->query('UPDATE ' . DB_TABLE_PREFIX . "t_category SET b_enabled = 1 WHERE pk_i_id = $otherCat");

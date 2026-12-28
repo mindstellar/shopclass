@@ -195,7 +195,7 @@ drive('status', array('id' => $held2, 'value' => 'DISABLE'));
 drive('item_edit', array('id' => $held2));
 pin('blocked: no Activate or Deactivate, only premium', array('Mark as premium'), array_column(__get('itemActions')['routine'], 'label'));
 $page = drive('status', array('id' => $held2, 'value' => 'ENABLE'));
-check('Unblock says it waits for payment again', (bool) array_filter($page['flashes'], static fn ($f) => str_contains($f, 'waits for payment again')), json_encode($page['flashes']));
+check('Unblock says it waits for payment again', (bool) array_filter($page['flashes'], static fn ($f) => str_starts_with($f, 'warning:') && str_contains($f, 'waits for payment again')), json_encode($page['flashes']));
 drive('item_edit', array('id' => $live));
 $moves = __get('itemActions');
 pin('a live listing keeps Deactivate, Mark as premium, Block listing, Mark as spam', array('Deactivate', 'Mark as premium', osc_mode_text('Block listing', 'Block product'), 'Mark as spam'), array_merge(array_column($moves['routine'], 'label'), array_column($moves['danger'], 'label')));
@@ -212,7 +212,23 @@ drive('status', array('id' => $inside, 'value' => 'DISABLE'));
 drive('item_edit', array('id' => $inside));
 pin('blocked there, the pill reads Blocked and the editor offers Unblock', array('Blocked', osc_mode_text('Unblock listing', 'Unblock product')), array(__get('itemStatus')[0][1] ?? null, __get('itemActions')['danger'][0]['label'] ?? null));
 $page = drive('status', array('id' => $inside, 'value' => 'ENABLE'));
-pin('Unblock says why it stays off', array('ok:The listing is no longer blocked. It stays off: its category is switched off.'), $page['flashes']);
+$spam = seed_item($admin, $cat, $tom, 'Spam that waits', enabled: 0);
+\mindstellar\moderation\ListingApproval::await($spam);
+$admin->query("UPDATE {$p}t_item SET b_spam = 1 WHERE pk_i_id = {$spam}");
+pin('Unblock says why it stays off', array('warning:The listing stays off: its category is switched off.'), $page['flashes']);
 pin('and it is off', '0/1/0', $state($inside));
+drive('item_edit', array('id' => $spam));
+pin('spam that waits for approval keeps its pill and offers Approve', array('spam', 'Approve'), array(__get('itemStatus')[0][0] ?? null, __get('itemActions')['danger'][0]['label'] ?? null));
+
+harness_section('the mark on Approve in the editor');
+$wait = seed_item($admin, $cat, $tom, 'Waits', enabled: 0);
+\mindstellar\moderation\ListingApproval::await($wait);
+$stopped = seed_item($admin, $cat, $tom, 'Stopped', enabled: 0);
+$marks = array();
+foreach (array($wait, $spam, $stopped) as $id) {
+    drive('item_edit', array('id' => $id));
+    $marks[] = __get('itemActions')['danger'][0]['attrs']['data-awaits-approval'] ?? null;
+}
+pin('a waiting listing has it, spam too, and a blocked one does not', array('1', '1', null), $marks);
 
 exit(harness_result());

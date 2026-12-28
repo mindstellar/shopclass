@@ -308,7 +308,8 @@ final class PatternFilter
     }
 
     /**
-     * The relevance column: a title hit counts double.
+     * The relevance column: a title hit counts double. MySQL scores a match as infinite while its row
+     * estimate for the table is 0, and fails on any sum with it, so each score has a ceiling.
      *
      * @return array{0:string,1:array<int,mixed>}
      */
@@ -317,7 +318,8 @@ final class PatternFilter
         $q = $this->booleanQuery();
 
         return array(
-            '(2 * MATCH(d.s_title) AGAINST(? IN BOOLEAN MODE) + MATCH(d.s_description, d.s_title) AGAINST(? IN BOOLEAN MODE)) as relevance',
+            '(2 * LEAST(MATCH(d.s_title) AGAINST(? IN BOOLEAN MODE), 1e9)'
+                . ' + LEAST(MATCH(d.s_description, d.s_title) AGAINST(? IN BOOLEAN MODE), 1e9)) as relevance',
             array($q, $q),
         );
     }

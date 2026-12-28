@@ -113,10 +113,10 @@ class CAdminItems extends AdminSecBaseModel
         osc_csrf_check();
         switch (Params::getParam('bulk_actions')) {
             case 'enable_all':
-                $this->bulkModerate('enable', static fn (int $n) => _mn('%d listing has been enabled', '%d listings have been enabled', $n));
+                $this->bulkEnable();
                 break;
             case 'disable_all':
-                $this->bulkModerate('disable', static fn (int $n) => _mn('%d listing has been disabled', '%d listings have been disabled', $n));
+                $this->bulkModerate('disable', static fn (int $n) => _mn('%d listing has been blocked', '%d listings have been blocked', $n));
                 break;
             case 'activate_all':
                 $this->bulkModerate('activate', static fn (int $n) => _mn('%d listing has been activated', '%d listings have been activated', $n));
@@ -201,37 +201,59 @@ class CAdminItems extends AdminSecBaseModel
             return;
         }
 
-        $warnings = [];
-        $stayOff = 0;
         $moderation = ListingModeration::make();
         $adminId = (int) osc_logged_admin_id();
-        $apply = static function ($id) use ($moderation, $action, $adminId, &$warnings, &$stayOff): bool {
+        $count = BulkAction::countChanges($ids, static function ($id) use ($moderation, $action, $adminId): bool {
             try {
-                $changed = $moderation->apply($action, (int) $id, $adminId, '');
-                // Unblocked, but still off: with its category or its owner, or it waits for payment again.
-                if ($changed && $action === 'enable' && (int) (ListingStore::find((int) $id, ['b_enabled'])['b_enabled'] ?? 1) === 0) {
-                    $stayOff++;
-                }
+                return $moderation->apply($action, (int) $id, $adminId, '');
+            } catch (RefusedException $e) {
+                return false;
+            }
+        });
+        osc_add_flash_ok_message(sprintf($message($count), $count), 'admin');
+    }
 
-                return $changed;
+    /**
+     * Unblock or approve the selected listings, and say how many are live and how many stay off.
+     */
+    private function bulkEnable(): void
+    {
+        $ids = Params::getParamArray('id');
+        if ($ids === []) {
+            return;
+        }
+
+        $live = $off = 0;
+        $warnings = [];
+        $moderation = ListingModeration::make();
+        $adminId = (int) osc_logged_admin_id();
+        BulkAction::countChanges($ids, static function ($id) use ($moderation, $adminId, &$live, &$off, &$warnings): bool {
+            $changed = false;
+            try {
+                $changed = $moderation->apply('enable', (int) $id, $adminId, '');
             } catch (ListingEnableVetoException $e) {
                 $warnings[$e->getMessage() ?: _m('That change could not be applied.')] = true;
 
                 return false;
             } catch (RefusedException $e) {
-                return false;
+                // Counted below with the listings that stay off.
             }
-        };
-        $count = BulkAction::countChanges($ids, $apply) - $stayOff;
-        if ($count || (!$warnings && !$stayOff)) {
-            osc_add_flash_ok_message(sprintf($message($count), $count), 'admin');
+            $row = ListingStore::find((int) $id, array('*'));
+            if ($row !== null) {
+                ListingOffReasons::of($row) === [] ? $live++ : $off++;
+            }
+
+            return $changed;
+        });
+        if ($live || (!$off && !$warnings)) {
+            osc_add_flash_ok_message(sprintf(_mn('%d listing is live now', '%d listings are live now', $live), $live), 'admin');
         }
-        if ($stayOff) {
-            osc_add_flash_ok_message(sprintf(_mn(
-                '%d listing is no longer blocked. It stays off: its status says why.',
-                '%d listings are no longer blocked. They stay off: the status of each says why.',
-                $stayOff
-            ), $stayOff), 'admin');
+        if ($off) {
+            osc_add_flash_warning_message(sprintf(_mn(
+                '%d listing stays off: its status says why.',
+                '%d listings stay off: the status of each says why.',
+                $off
+            ), $off), 'admin');
         }
         foreach (array_keys($warnings) as $message) {
             osc_add_flash_warning_message(osc_esc_html($message), 'admin');
@@ -295,19 +317,35 @@ class CAdminItems extends AdminSecBaseModel
         $done = array(
             'activate'   => _m('The listing has been activated'),
             'deactivate' => _m('The listing has been deactivated'),
-            // Read after the change: an unpaid listing, or one whose owner or category is off, does not go live with it.
-            'enable'     => static fn (): string => match (ListingOffReasons::of(ListingStore::find($id, array('*')) ?? array('pk_i_id' => $id))[0] ?? '') {
-                ListingOffReasons::UNPAID   => _m('The listing is no longer blocked. It waits for payment again.'),
-                ListingOffReasons::ACCOUNT  => _m('The listing is no longer blocked. It stays off: the owner\'s account is not active.'),
-                ListingOffReasons::CATEGORY => _m('The listing is no longer blocked. It stays off: its category is switched off.'),
-                default                     => _m('The listing has been enabled'),
-            },
-            'disable'    => _m('The listing has been disabled'),
+            'enable'     => static fn () => self::enabledMessage($id),
+            'disable'    => _m('The listing has been blocked'),
         );
         $this->moderate($action, $id, $done[$action], _m("The listing can't be activated because it's blocked"));
         $this->redirectTo(Params::getServerParam('HTTP_REFERER', false, false));
 
         return null;
+    }
+
+    /**
+     * Say that the listing is live, or warn why it stays off. Read after the change: unblocked or
+     * approved, it can still be off for another reason.
+     */
+    private static function enabledMessage(int $id): void
+    {
+        $stays = match (ListingOffReasons::of(ListingStore::find($id, array('*')) ?? array('pk_i_id' => $id))[0] ?? '') {
+            ListingOffReasons::UNPAID   => _m('The listing is no longer blocked. It waits for payment again.'),
+            ListingOffReasons::ACCOUNT  => _m('The listing stays off: the owner\'s account is not active.'),
+            ListingOffReasons::CATEGORY => _m('The listing stays off: its category is switched off.'),
+            ListingOffReasons::SPAM     => _m('The listing stays off: it is marked as spam.'),
+            ListingOffReasons::PENDING  => _m('The listing stays off: it is inactive.'),
+            ListingOffReasons::EXPIRED  => _m('The listing stays off: it has expired.'),
+            default                     => '',
+        };
+        if ($stays === '') {
+            osc_add_flash_ok_message(_m('The listing is live now'), 'admin');
+        } else {
+            osc_add_flash_warning_message($stays, 'admin');
+        }
     }
 
     /**
@@ -467,18 +505,10 @@ class CAdminItems extends AdminSecBaseModel
      */
     private function savedMessage(int $id, bool $mayApprove): void
     {
-        // Read after the change: a listing whose owner or category is off is approved and stays off.
-        $done = static fn (): string => match (ListingOffReasons::of(ListingStore::find($id, array('*')) ?? array('pk_i_id' => $id))[0] ?? '') {
-            ListingOffReasons::ACCOUNT  => _m('Changes saved and listing approved. It stays off: the owner\'s account is not active.'),
-            ListingOffReasons::CATEGORY => _m('Changes saved and listing approved. It stays off: its category is switched off.'),
-            default                     => osc_mode_text(_m('Changes saved and listing approved'), _m('Changes saved and product approved')),
-        };
-        if ($mayApprove && Params::getParamString('after_save') === 'approve' && ListingApproval::waits($id)
-            && $this->moderate('enable', $id, $done, _m('That change could not be applied.'))
-        ) {
-            return;
-        }
         osc_add_flash_ok_message(_m('Changes saved'), 'admin');
+        if ($mayApprove && Params::getParamString('after_save') === 'approve' && ListingApproval::waits($id)) {
+            $this->moderate('enable', $id, static fn () => self::enabledMessage($id), _m('That change could not be applied.'));
+        }
     }
 
     /**
@@ -789,8 +819,8 @@ class CAdminItems extends AdminSecBaseModel
         $reasons = ListingOffReasons::of($item);
         $this->_exportVariableToView('actions', $this->itemStateActions($item, $reasons));
         $pills = $this->itemStatePills($item, $reasons);
-        $waiting = $pills[0][0] === 'blocked' && ListingOffReasons::awaitsApproval($reasons);
-        if ($waiting) {
+        $waiting = ListingOffReasons::awaitsApproval($reasons);
+        if ($waiting && $pills[0][0] === 'blocked') {
             $pills[0] = ['waiting', __('Waiting for approval')];
         }
         $this->_exportVariableToView('itemStatus', $pills);
@@ -914,7 +944,9 @@ class CAdminItems extends AdminSecBaseModel
         $danger = array(
             !empty($item['b_enabled']) || ListingOffReasons::onlyParents($reasons)
                 ? $block
-                : array('label' => $waiting ? __('Approve') : osc_mode_text(__('Unblock listing'), __('Unblock product')), 'url' => $url('status', 'ENABLE')),
+                : ($waiting
+                    ? array('label' => __('Approve'), 'url' => $url('status', 'ENABLE'), 'attrs' => array('data-awaits-approval' => '1'))
+                    : array('label' => osc_mode_text(__('Unblock listing'), __('Unblock product')), 'url' => $url('status', 'ENABLE'))),
             empty($item['b_spam'])
                 ? array(
                     'label' => __('Mark as spam'),
@@ -1069,7 +1101,11 @@ class CAdminItems extends AdminSecBaseModel
     {
         try {
             ListingModeration::make()->apply($action, $id, (int) osc_logged_admin_id(), '');
-            osc_add_flash_ok_message(is_string($done) ? $done : $done(), 'admin');
+            if (is_string($done)) {
+                osc_add_flash_ok_message($done, 'admin');
+            } else {
+                $done();
+            }
 
             return true;
         } catch (ConflictException $e) {
