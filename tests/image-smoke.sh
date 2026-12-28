@@ -48,6 +48,9 @@ foreach ($needed as $name) {
 if (extension_loaded('redis')) {
     $check('redis can use igbinary', defined('Redis::SERIALIZER_IGBINARY'));
 }
+if (extension_loaded('intl')) {
+    $check('intl knows other languages', (new NumberFormatter('de', NumberFormatter::DECIMAL))->format(1234.5) === '1.234,5');
+}
 foreach (['jpeg', 'png', 'webp', 'gif'] as $type) {
     if (extension_loaded('gd')) {
         ob_start();
