@@ -234,6 +234,18 @@ if (!function_exists('modernDashboardWidget')) {
 
 osc_current_admin_theme_path('parts/header.php'); ?>
 <?php osc_admin_body_open(array('id' => 'dashboard')); ?>
+    <?php if (($offer = AdminThemes::offer()) !== null) { ?>
+        <?php osc_admin_panel_open(sprintf(__('Try the admin theme %s'), $offer['name']), array('id' => 'dash-admin-theme')); ?>
+        <form method="post" action="<?php echo osc_esc_html(osc_admin_base_url(true) . '?action=admin_layout'); ?>">
+            <input type="hidden" name="admin_layout" value="<?php echo osc_esc_html($offer['theme']); ?>">
+            <p><strong><?php echo osc_esc_html($offer['version']); ?></strong> · <?php _e('Only your account changes. To go back, open your account menu and choose My admin layout.'); ?></p>
+            <div class="d-flex flex-wrap gap-2">
+                <button type="submit" class="btn btn-primary"><?php _e('Try it'); ?></button>
+                <button type="submit" class="btn btn-dim" formaction="<?php echo osc_esc_html(osc_admin_base_url(true) . '?action=admin_layout_later'); ?>"><?php _e('Not now'); ?></button>
+            </div>
+        </form>
+        <?php osc_admin_panel_close(); ?>
+    <?php } ?>
     <?php
     foreach (array('attention', 'totals', 'to_ship') as $id) {
         if (isset($widgets[$id])) {

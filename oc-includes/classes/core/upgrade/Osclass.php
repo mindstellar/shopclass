@@ -149,7 +149,10 @@ class Osclass extends UpgradePackage
                 osc_delete_preference('marketDataUpdate');
             }
 
-            osc_set_preference('admin_theme', 'modern');
+            // A theme without theme.json may not fit this version.
+            if (\AdminThemes::themeInfo((string) osc_admin_theme()) === null) {
+                osc_set_preference('admin_theme', 'modern');
+            }
 
             $runner = MigrationRunner::forCore();
             $runner->ensureLedger();

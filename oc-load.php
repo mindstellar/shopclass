@@ -94,7 +94,7 @@ Styles::init();
 Plugins::init();
 if (defined('OC_ADMIN') && OC_ADMIN) {
     AdminMenu::getInstance()->init();
-    $functions_path = AdminThemes::getInstance()->getCurrentThemePath() . 'functions.php';
+    $functions_path = AdminThemes::getInstance()->filePath('functions.php');
     if (file_exists($functions_path)) {
         require_once $functions_path;
     }

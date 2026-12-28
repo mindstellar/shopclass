@@ -20,6 +20,7 @@ Shopclass 7.3 is in development.
 - **Job priorities**: order and sign-up emails no longer wait behind bulk jobs; plugins mark a job type `urgent` or `low` in `osc_job_register_handler()`.
 - **Safer background jobs**: a job that crashes PHP gives up after 8 tries, and a mail server that is down no longer holds up other jobs. The cron warning comes after an hour when jobs wait.
 - **Save and approve in one step**: an admin theme can add a button to the listing editor that saves a waiting listing and approves it (`after_save=approve`).
+- **Choose an admin theme**: when another admin theme is installed, each admin can try it, and Settings, General sets it for the site.
 - **Hidden secret keys**: Settings, Security no longer shows the Akismet, reCAPTCHA and Turnstile secret keys. An empty box keeps the saved key; Remove key clears it.
 - **Email template search**: Settings > Email templates finds a template by name or subject.
 - **ARM servers**: the Docker image runs on 64-bit ARM as well as on Intel and AMD.

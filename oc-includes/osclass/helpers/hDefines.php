@@ -182,7 +182,7 @@ function osc_current_admin_theme()
  */
 function osc_current_admin_theme_url($file = '')
 {
-    return AdminThemes::getInstance()->getCurrentThemeUrl() . $file;
+    return AdminThemes::getInstance()->fileUrl((string) $file);
 }
 
 /**
@@ -194,7 +194,7 @@ function osc_current_admin_theme_url($file = '')
  */
 function osc_current_admin_theme_path($file = '')
 {
-    require AdminThemes::getInstance()->getCurrentThemePath() . $file;
+    require AdminThemes::getInstance()->filePath((string) $file);
 }
 
 /**
@@ -206,7 +206,7 @@ function osc_current_admin_theme_path($file = '')
  */
 function osc_current_admin_theme_styles_url($file = '')
 {
-    return AdminThemes::getInstance()->getCurrentThemeStyles() . $file;
+    return AdminThemes::getInstance()->fileUrl('css/' . $file);
 }
 
 /**
@@ -218,7 +218,7 @@ function osc_current_admin_theme_styles_url($file = '')
  */
 function osc_current_admin_theme_js_url($file = '')
 {
-    return AdminThemes::getInstance()->getCurrentThemeJs() . $file;
+    return AdminThemes::getInstance()->fileUrl('js/' . $file);
 }
 
 /**

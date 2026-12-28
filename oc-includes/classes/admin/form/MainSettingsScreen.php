@@ -164,7 +164,9 @@ final class MainSettingsScreen extends SettingsScreen
         }
         $form
             ->select('language', __('Default language'), self::locales())
-            ->select('admin_language', __('Default admin language'), self::adminLocales(), __('The language the admin sign-in page offers when the browser has not chosen one.'))
+            ->select('admin_language', __('Default admin language'), self::adminLocales(), __('The language the admin sign-in page offers when the browser has not chosen one.'));
+        self::declareAdminTheme($form);
+        $form
             ->custom('currency_link', static function () {
                 echo self::currencyLink(__('The site currency is %1$s. Change it on %2$s.'), CurrencyService::siteCode());
             }, __('Currency'))
@@ -311,6 +313,24 @@ final class MainSettingsScreen extends SettingsScreen
         foreach (self::$pluginSwitches as $field => [$section, $name]) {
             osc_set_preference($name, !empty($values[$field]) ? '1' : '0', $section, 'BOOLEAN');
         }
+    }
+
+    private static function declareAdminTheme(\mindstellar\admin\ui\FormSpec $form): void
+    {
+        $themes = \AdminThemes::choices();
+        if ($themes === []) {
+            return;
+        }
+        $demo = Demo::active();
+        $form
+            ->select(
+                'admin_theme',
+                __('Admin theme'),
+                array(\AdminThemes::FALLBACK_THEME => 'Modern') + array_map(static fn (array $info): string => $info['name'] . ' ' . $info['version'], $themes),
+                __('For the sign-in page and for every admin who has not chosen a theme. Each admin can choose one: account menu, My admin layout.')
+            )
+                ->disabled($demo)
+                ->persist($demo ? false : static fn ($value) => $value === \AdminThemes::themeOrModern((string) osc_admin_theme()) ? null : $value);
     }
 
     /**

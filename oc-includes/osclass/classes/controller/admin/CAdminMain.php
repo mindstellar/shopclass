@@ -40,6 +40,12 @@ class CAdminMain extends AdminSecBaseModel
     public function doModel()
     {
         switch ($this->action) {
+            case 'admin_layout':
+                $this->chooseLayout();
+                break;
+            case 'admin_layout_later':
+                $this->hideOffer();
+                break;
             case ('logout'):     // unset only the required parameters in Session
                 osc_run_hook('logout_admin');
                 $this->logout();
@@ -86,5 +92,52 @@ class CAdminMain extends AdminSecBaseModel
                 //calling the view...
                 $this->doView('main/index.php');
         }
+    }
+
+    /** The admin's own theme. AdminThemes draws this page in Modern, so it works when a theme does not. */
+    private function chooseLayout(): void
+    {
+        $themes = AdminThemes::choices();
+        if ($themes !== [] && Params::getServerParam('REQUEST_METHOD') !== 'POST') {
+            $this->_exportVariableToView('themes', $themes);
+            $this->doView('main/admin-layout.php');
+
+            return;
+        }
+        if ($themes !== []) {
+            osc_csrf_check();
+            $theme = Params::getParamString('admin_layout');
+            if ($theme === AdminThemes::FALLBACK_THEME) {
+                foreach ($themes as $name => $info) {
+                    $this->saveOffer((string) $name, $info['version']);
+                }
+            }
+            if ($theme === AdminThemes::FALLBACK_THEME || isset($themes[$theme])) {
+                osc_set_preference((string) osc_logged_admin_id(), $theme, 'admin_layout');
+                osc_reset_preferences();
+            } else {
+                osc_add_flash_error_message(_m('That admin theme is unavailable.'), 'admin');
+            }
+        }
+        $this->redirectTo(osc_admin_base_url(true));
+    }
+
+    /** "Not now" on the dashboard card. */
+    private function hideOffer(): void
+    {
+        $theme  = Params::getParamString('admin_layout');
+        $themes = AdminThemes::choices();
+        if (isset($themes[$theme]) && Params::getServerParam('REQUEST_METHOD') === 'POST') {
+            osc_csrf_check();
+            $this->saveOffer($theme, $themes[$theme]['version']);
+            osc_reset_preferences();
+        }
+        $this->redirectTo(osc_admin_base_url(true));
+    }
+
+    /** Keep the card for this theme away from this admin until it has another version. */
+    private function saveOffer(string $theme, string $version): void
+    {
+        osc_set_preference(osc_logged_admin_id() . ':' . $theme, $version, 'admin_layout_later');
     }
 }

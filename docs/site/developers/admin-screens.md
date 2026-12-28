@@ -115,6 +115,54 @@ No core screen calls `osc_admin_field_row()`, `osc_admin_secret()` or `osc_admin
   `mb-*`, `<hr>` or `<br>` between blocks. A block that needs space has the wrong parent.
 - **A long form** ends in one right-aligned Save bar, sticky at the foot of the window.
 
+## Installing an admin theme
+
+Put the theme in `oc-admin/themes/<folder>/` with a `theme.json`. The folder name may hold letters, digits,
+`-` and `_`, up to 64.
+
+```json
+{
+    "name": "Slate",
+    "version": "1.0",
+    "parent": "modern",
+    "requires": ["css/slate.css"]
+}
+```
+
+| Key | Meaning |
+|---|---|
+| `name`, `version` | Required text, shown to the admin. |
+| `parent` | Optional. `modern` takes each file the theme does not have from Modern. |
+| `requires` | Optional. Files in the theme folder that it cannot work without, such as built CSS. |
+
+With a wrong `theme.json` or a missing required file, the whole admin uses Modern. Otherwise each admin can
+try the theme from a card on the dashboard or **My admin layout** in the account menu, and
+**Settings → General → Admin theme** sets it for the site. "Not now" hides the card until `version` changes.
+If a theme breaks the admin, open `/oc-admin/index.php?action=admin_layout`: it always uses Modern.
+
+A theme without `theme.json` still works when it is the site's admin theme, but it is not offered, and an
+update of ShopClass sets the site back to Modern.
+
+An update to a new version line, such as 7.3 to 7.4, replaces `oc-admin`. Add your theme again after it.
+
+`AdminThemes::themeInfo()` returns the `name` and `version` of the theme in use, or `null`.
+
+In a theme with a parent:
+
+- Start `functions.php`, if you have one, with `require_once AdminThemes::fallbackPath() . 'functions.php';`.
+  Modern's templates need what it loads.
+- Give the whole file name to `osc_current_admin_theme_url('css/slate.css')` and the other
+  `osc_current_admin_theme_*` functions. Without a file name they return Modern's folder.
+
+### The listing table
+
+A theme's `items/index.php` can set these variables, then require Modern's file:
+
+| Variable | Value |
+|---|---|
+| `$listingTable` | Options for `osc_admin_data_table()`. An option here replaces Modern's option of the same name. |
+| `$listingDisplay` | A closure that gets the current tab and prints after the toolbar. |
+
 ## Admin theme markup
 
 At the top of the admin theme's `functions.php`, declare the classes and features its templates use.

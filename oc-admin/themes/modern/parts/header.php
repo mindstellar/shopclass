@@ -136,6 +136,14 @@ unset($bodyAttrs['class']);
                             <a class="dropdown-item"
                                href="<?php echo osc_admin_base_url(true) . '?page=admins&action=edit&id=' . osc_logged_admin_id(); ?>">
                                 <i class="bi bi-person"></i> <?php _e('Edit profile'); ?></a>
+                            <?php if (AdminThemes::choices() !== array()) { ?>
+                                <a class="dropdown-item" href="<?php echo osc_esc_html(osc_admin_base_url(true) . '?action=admin_layout'); ?>">
+                                    <i class="bi bi-layout-sidebar" aria-hidden="true"></i> <?php _e('My admin layout'); ?>
+                                    <?php if (($themeInfo = AdminThemes::themeInfo()) !== null) { ?>
+                                        <span class="admin-topbar-version"><?php echo osc_esc_html($themeInfo['version']); ?></span>
+                                    <?php } ?>
+                                </a>
+                            <?php } ?>
                             <a class="dropdown-item" href="<?php echo osc_admin_base_url(true).'?page=settings'?>">
                                 <i class="bi bi-gear"></i> <?php _e('Settings'); ?></a>
                             <div class="dropdown-divider"></div>

@@ -178,6 +178,9 @@ if ($listingTabs) {
             ),
             'per_page' => array('label' => $listingTabs ? __('%d per page') : osc_mode_text(__('%d Listings'), __('%d Products')), 'current' => $iDisplayLength),
         )); ?>
+    <?php if (isset($listingDisplay)) {
+        $listingDisplay($status);
+    } ?>
     <?php if ($filterChips !== array()) { ?>
         <ul class="osc-filter-chips" aria-label="<?php echo osc_esc_html(__('Active filters')); ?>">
             <?php foreach ($filterChips as $chip) { ?>
@@ -195,7 +198,7 @@ if ($listingTabs) {
         <input type="hidden" name="page" value="items" />
         <input type="hidden" name="action" value="bulk_actions" />
         <?php
-        osc_admin_data_table($aData, array(
+        osc_admin_data_table($aData, ($listingTable ?? array()) + array(
             'fold' => array('into' => 'title', 'columns' => array('user' => 1, 'location' => 1, 'date' => 2, 'expiration' => 2)),
             'sort'      => $sort,
             'direction' => $direction,

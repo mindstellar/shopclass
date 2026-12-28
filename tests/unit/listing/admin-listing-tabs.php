@@ -78,7 +78,17 @@ AdminThemes::getInstance()->declare([
     'features' => ['record-rows', 'full-titles', 'folded-columns', 'listing-tabs', 'filter-tabs'],
     'classes' => ['table' => 'my-table', 'status' => 'my-status'],
 ]);
-$result = test_admin_request(static fn () => (new CAdminItems())->doModel(), 'items', '');
+// A theme's items/index.php sets these two before it requires Modern's.
+$result = test_admin_request(static fn () => (new class () extends CAdminItems {
+    public function doView($file)
+    {
+        $listingTable   = ['cell' => static fn (string $key, string $value): ?string => $key === 'user' ? '<i class="theme-cell"></i>' . $value : null];
+        $listingDisplay = static function (string $status): void {
+            echo '<div id="theme-display" data-status="' . $status . '"></div>';
+        };
+        require AdminThemes::fallbackPath() . $file;
+    }
+})->doModel(), 'items', '', query: ['status' => '']);
 $html = test_html_xpath($result['html']);
 $rowFor = static fn (int $id): string => "//table[contains(@class,'my-table')]//tr[.//input[@name='id[]' and @value='$id']]";
 $action = static fn (int $id, string $label): bool => $html->evaluate('count(' . $rowFor($id) . "//a[text()='$label' and contains(@href,'value=ENABLE')])") === 1.0;
@@ -92,6 +102,8 @@ check('the full title is in the link before scripts run', $html->evaluate('count
     . "//a[contains(@class,'osc-record')]/span[contains(.,'and a belt')])") === 1.0);
 check('folded fields belong to the same link', $html->evaluate('count(' . $rowFor($blocked)
     . "//a[contains(@class,'osc-record')]//*[@data-column='date'])") === 1.0);
+check('the theme adds to a cell', $html->evaluate('count(' . $rowFor($blocked) . "//i[contains(@class,'theme-cell')])") >= 1.0);
+pin('the theme prints between the toolbar and the table', 1.0, $html->evaluate("count(//*[@id='theme-display' and @data-status='']/following-sibling::form[@id='datatablesForm'])"));
 check('approval uses the enable action', $action($pending, 'Approve'));
 check('an explicit block stays Unblock', $action($blocked, 'Unblock'));
 check('unpaid keeps its payment action', $html->evaluate('count(' . $rowFor($unpaid) . "//a[contains(@href,'action=publish_free')])") === 1.0
