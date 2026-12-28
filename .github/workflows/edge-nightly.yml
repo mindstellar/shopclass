@@ -84,6 +84,8 @@ jobs:
     permissions:
       contents: read
       packages: write
+      id-token: write
+      attestations: write
     # develop's copy, so the build steps live in one place and master only needs this file.
     uses: mindstellar/shopclass/.github/workflows/edge-image.yml@develop
     with:
