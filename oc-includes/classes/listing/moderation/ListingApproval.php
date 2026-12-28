@@ -75,12 +75,12 @@ final class ListingApproval
         return $row === null ? null : ($row['state'] ?? self::POST);
     }
 
-    /** Whether approving is all the listing needs: its post or edit is held for the admin, and it is not spam or unpaid. */
+    /** Whether the listing can be approved: its post or edit is held for the admin, and it is not unpaid. Spam that waits counts. */
     public static function waits(int $id): bool
     {
-        $row = ListingStore::find($id, ['b_enabled', 'b_active', 'b_spam', 'dt_first_pub_date']);
+        $row = ListingStore::find($id, ['b_enabled', 'b_active', 'dt_first_pub_date']);
 
-        return $row !== null && (int) $row['b_enabled'] === 0 && (int) $row['b_spam'] === 0 && !ListingStatus::isHeld($row)
+        return $row !== null && (int) $row['b_enabled'] === 0 && !ListingStatus::isHeld($row)
             && in_array(self::why($id), [self::POST, self::EDIT], true);
     }
 

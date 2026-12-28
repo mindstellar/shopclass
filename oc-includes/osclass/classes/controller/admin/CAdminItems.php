@@ -341,14 +341,8 @@ class CAdminItems extends AdminSecBaseModel
             ListingOffReasons::EXPIRED  => _m('The listing stays off: it has expired.'),
             default                     => '',
         };
-        self::liveMessage(_m('The listing is live now'), $stays);
-    }
-
-    /** The success message, or the warning when the listing stays off. */
-    private static function liveMessage(string $live, string $stays): void
-    {
         if ($stays === '') {
-            osc_add_flash_ok_message($live, 'admin');
+            osc_add_flash_ok_message(_m('The listing is live now'), 'admin');
         } else {
             osc_add_flash_warning_message($stays, 'admin');
         }
@@ -511,21 +505,10 @@ class CAdminItems extends AdminSecBaseModel
      */
     private function savedMessage(int $id, bool $mayApprove): void
     {
-        // Read after the change: a listing whose owner or category is off is approved and stays off.
-        $done = static fn () => self::liveMessage(
-            osc_mode_text(_m('Changes saved and listing approved'), _m('Changes saved and product approved')),
-            match (ListingOffReasons::of(ListingStore::find($id, array('*')) ?? array('pk_i_id' => $id))[0] ?? '') {
-                ListingOffReasons::ACCOUNT  => _m('Changes saved and listing approved. It stays off: the owner\'s account is not active.'),
-                ListingOffReasons::CATEGORY => _m('Changes saved and listing approved. It stays off: its category is switched off.'),
-                default                     => '',
-            }
-        );
-        if ($mayApprove && Params::getParamString('after_save') === 'approve' && ListingApproval::waits($id)
-            && $this->moderate('enable', $id, $done, _m('That change could not be applied.'))
-        ) {
-            return;
-        }
         osc_add_flash_ok_message(_m('Changes saved'), 'admin');
+        if ($mayApprove && Params::getParamString('after_save') === 'approve' && ListingApproval::waits($id)) {
+            $this->moderate('enable', $id, static fn () => self::enabledMessage($id), _m('That change could not be applied.'));
+        }
     }
 
     /**
