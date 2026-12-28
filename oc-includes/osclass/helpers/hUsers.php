@@ -518,20 +518,17 @@ function osc_is_admin_user_logged_in()
                 \mindstellar\auth\AuthStamp::of($admin)
             )
         ) {
-            if (session_status() === PHP_SESSION_ACTIVE) {
-                session_regenerate_id(true);
-            }
-            Session::getInstance()->_set('adminId', $admin['pk_i_id']);
-            Session::getInstance()->_set('adminUserName', $admin['s_username']);
-            Session::getInstance()->_set('adminName', $admin['s_name']);
-            Session::getInstance()->_set('adminEmail', $admin['s_email']);
-            Session::getInstance()->_set('adminStamp', \mindstellar\auth\AuthStamp::of($admin));
-            Session::getInstance()->_set('adminLocale', Cookie::getInstance()->get_value('oc_adminLocale'));
+            \mindstellar\auth\AdminReturnCookie::startSession($admin, (string) Cookie::getInstance()->get_value('oc_adminLocale'));
 
             return true;
         }
+    }
 
-        return false;
+    $back = \mindstellar\auth\AdminReturnCookie::read();
+    if ($back !== null) {
+        \mindstellar\auth\AdminReturnCookie::startSession($back['admin'], $back['locale'], $back['since']);
+
+        return true;
     }
 
     return false;

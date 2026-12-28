@@ -43,6 +43,7 @@ class CWebMain extends BaseModel
             Session::getInstance()->_drop('userName');
             Session::getInstance()->_drop('userEmail');
             Session::getInstance()->_drop('userPhone');
+            \mindstellar\auth\AdminReturnCookie::clear(true);
             Session::getInstance()->session_end();
 
             Cookie::getInstance()->pop('oc_userId');

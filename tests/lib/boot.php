@@ -357,10 +357,11 @@ function test_sign_in_admin(int $id, bool $moderator = false): void
 {
     $session = Session::getInstance();
     if ($id === 0) {
-        foreach (['adminId', 'adminUserName', 'adminName', 'adminEmail', 'adminStamp'] as $key) {
+        foreach (['adminId', 'adminUserName', 'adminName', 'adminEmail', 'adminStamp', 'adminSince'] as $key) {
             $session->_dropEphemeral($key);
         }
         \mindstellar\auth\AdminBrowsing::clear();
+        \mindstellar\auth\AdminReturnCookie::clear();
 
         return;
     }
@@ -376,6 +377,8 @@ function test_sign_in_admin(int $id, bool $moderator = false): void
             'b_moderator'  => $moderator ? '1' : '0',
             'i_auth_stamp' => '0',
         ];
+        // Signed in too long ago for a new return cookie, which reads the admin's row in the database.
+        $session->_setEphemeral('adminSince', 1);
     }
     $row = $admins->findByPrimaryKey($id);
     if (!is_array($row)) {

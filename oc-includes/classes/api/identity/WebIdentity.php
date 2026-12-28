@@ -13,6 +13,7 @@ declare(strict_types=1);
 namespace mindstellar\api\identity;
 
 use Cookie;
+use mindstellar\auth\AdminReturnCookie;
 use Session;
 use View;
 
@@ -44,6 +45,7 @@ final class WebIdentity
         foreach (self::COOKIES as $name) {
             $cookie->pop($name);
         }
+        unset($_COOKIE[AdminReturnCookie::COOKIE]);
         // An empty user row reads as "nobody", and stops osc_resolve_web_user() looking again.
         View::getInstance()->_exportVariableToView('_loggedUser', []);
     }

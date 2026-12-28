@@ -465,6 +465,10 @@ class CAdminAdmins extends AdminSecBaseModel
                 osc_add_flash_ok_message(_m('Two-step sign-in is off.'), 'admin');
                 break;
         }
+        if ($target === $own) {
+            // The cookie is bound to the two-step secret; the next page sets a fresh one.
+            \mindstellar\auth\AdminReturnCookie::clear();
+        }
         $this->redirectTo($back);
     }
 

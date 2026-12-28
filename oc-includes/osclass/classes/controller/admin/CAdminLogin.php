@@ -340,10 +340,6 @@ class CAdminLogin extends AdminBaseModel
      */
     private function signIn(array $admin, bool $remember, string $locale): void
     {
-        // A new session id for the signed-in session, so one planted before sign-in is useless.
-        if (session_status() === PHP_SESSION_ACTIVE) {
-            session_regenerate_id(true);
-        }
         // Releases before 7.0 set the login redirect cookie on the site path; drop that copy. Can go in 8.0.
         if (osc_admin_cookie_path() !== Cookie::options(0)['path']) {
             osc_write_signed_redirect_cookie('oc_admin_login_redirect', '', time() - 3600);
@@ -366,16 +362,19 @@ class CAdminLogin extends AdminBaseModel
             );
             Cookie::getInstance()->push('oc_adminLocale', $locale);
             Cookie::getInstance()->set();
+        } elseif (Cookie::getInstance()->get_value('oc_adminId') != '') {
+            // Another admin's remember-me would sign that admin in once this session is lost.
+            Cookie::getInstance()->pop('oc_adminId');
+            Cookie::getInstance()->pop('oc_adminSecret');
+            Cookie::getInstance()->pop('oc_adminLocale');
+            Cookie::getInstance()->set_expires(osc_time_cookie());
+            Cookie::getInstance()->set();
         }
 
         // we are logged in... let's go!
-        Session::getInstance()->_set('adminId', $admin['pk_i_id']);
-        Session::getInstance()->_set('adminUserName', $admin['s_username']);
-        Session::getInstance()->_set('adminName', $admin['s_name']);
-        Session::getInstance()->_set('adminEmail', $admin['s_email']);
-        Session::getInstance()->_set('adminStamp', \mindstellar\auth\AuthStamp::of($admin));
+        \mindstellar\auth\AdminReturnCookie::startSession($admin, $locale);
+        \mindstellar\auth\AdminReturnCookie::issue($admin, $locale);
         \mindstellar\auth\AdminBrowsing::issue($admin);
-        Session::getInstance()->_set('adminLocale', $locale);
         osc_run_hook('login_admin', $admin);
     }
 

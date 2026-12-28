@@ -13,6 +13,7 @@
  * scratch site. The redirect cookie lives on the admin path, so public pages never get it, and
  * the two-step code waits in a signed cookie there, so a password alone starts no session. The
  * login offers the admin default language, and no language cookie is kept.
+ * An admin whose session the server lost is signed in again from a signed cookie.
  * Usage: php tests/models/user/admin-login-cookies.php
  */
 
@@ -56,7 +57,7 @@ $db->query("UPDATE {$p}t_admin SET s_password = '$livePass' WHERE pk_i_id IN ($t
 $secret = Totp::newSecret();
 $codes  = AdminTwoFactor::enable($twoId, $secret, Totp::code($secret));
 $otherSecret = Totp::newSecret();
-AdminTwoFactor::enable($otherId, $otherSecret, Totp::code($otherSecret));
+$otherCodes  = AdminTwoFactor::enable($otherId, $otherSecret, Totp::code($otherSecret));
 check('two admins with two-step sign-in on', is_array($codes) && AdminTwoFactor::enabled(['pk_i_id' => $otherId]));
 $twoCookie  = 'oc_admin_2fa';
 $clearTries = static function () use ($db, $p): void {
@@ -365,6 +366,9 @@ $session      = $valueOf($set, 'osclass');
 [, , , $body] = $call('/oc-admin/index.php?page=items', ['osclass' => $session]);
 check('...the admin screens use that language', str_contains($body, '<html lang="es"'), substr($body, 0, 300));
 $bag       = [md5($base . '/') => (string) strtok(substr((string) ($set[md5($base . '/')][0] ?? ''), 33), ';')];
+$clearTries();
+[, , $set] = $login('plain', 'secret-pass', $bag);
+check('signing in without "Remember me" drops an older one', $valueOf($set, 'osclass') !== '' && str_contains(implode(' ', $set[md5($base . '/')] ?? []), 'Max-Age=0'), implode(' | ', $set[md5($base . '/')] ?? []));
 [, , $set] = $call('/oc-admin/index.php?page=main&action=logout', ['osclass' => $session] + $bag);
 pin('logging out sets no language cookie', [], $set[$oldLocaleCookie] ?? []);
 pin('...and starts no new session', '', $valueOf($set, 'osclass'));
@@ -437,6 +441,115 @@ check('the same language again says it was already installed and is updated', $c
 ] + $formCsrf);
 $body = $afterRedirect($set, $session);
 check('the edit flash names the full language', $code === 302 && str_contains($body, 'English (Australia) has been updated'), (string) $code);
+
+harness_section('the server lost the session');
+
+$back = \mindstellar\auth\AdminReturnCookie::COOKIE;
+/** Open an admin page with these cookies: the status, whether it asks to sign in, and the cookies it set. */
+$open = static function (array $cookies) use ($call): array {
+    [$code, $location, $set, $body] = $call('/oc-admin/index.php?page=items', $cookies);
+
+    return ['in' => $code === 200 && !str_contains($location, 'page=login'), 'set' => $set, 'body' => $body];
+};
+$clearTries();
+[, , $set] = $signIn(['locale' => 'es_ES']);
+$session   = $valueOf($set, 'osclass');
+$token     = $valueOf($set, $back);
+$line      = $set[$back][0] ?? '';
+pin('signing in sets the cookie on the admin path', ['/oc-admin/'], $paths($set, $back));
+check('...HttpOnly, and gone when the browser closes', stripos($line, 'HttpOnly') !== false && stripos($line, 'expires') === false && stripos($line, 'Max-Age') === false, $line);
+$lost = ['osclass' => 'aaaaaaaaaaaaaaaaaaaaaaaaaa'];
+pin('without it a lost session asks to sign in', false, $open($lost)['in']);
+$r = $open($lost + [$back => $token]);
+check('with it the page opens', $r['in']);
+$again = $valueOf($r['set'], 'osclass');
+check('...in a new session, in the same language', !in_array($again, ['', $lost['osclass']], true) && str_contains($r['body'], '<html lang="es"'), $again);
+pin('...which works alone', true, $open(['osclass' => $again])['in']);
+
+[, , , $body] = $call('/oc-admin/index.php?page=languages', ['osclass' => $session]);
+$query = preg_match('/CSRFName=([^&"\']+)&(?:amp;)?CSRFToken=([^&"\']+)/', $body, $m) === 1 ? '&CSRFName=' . $m[1] . '&CSRFToken=' . $m[2] : '';
+[, , $set]    = $call('/oc-admin/index.php?page=languages&action=enable_selected' . $query, $lost + [$back => $token]);
+check('a form opened before the loss still works', str_contains($afterRedirect($set, $valueOf($set, 'osclass')), 'No language selected.'));
+
+pin('a live session with a good cookie sets no new one', [], $open(['osclass' => $session, $back => $token])['set'][$back] ?? []);
+check('a live session with none gets one', $valueOf($open(['osclass' => $session])['set'], $back) !== '');
+
+$refusedBack = static fn (string $value): bool => !$open($lost + [$back => $value])['in'];
+check('a forged cookie is refused', $refusedBack(substr($token, 0, -1) . (substr($token, -1) === 'A' ? 'E' : 'A')));
+$plain = Admin::getInstance()->findByPrimaryKey($plainId);
+$_COOKIE[$back] = $token;
+$ttl = \mindstellar\auth\AdminReturnCookie::TTL;
+pin('it lasts 8 hours', [true, false], [
+    \mindstellar\auth\AdminReturnCookie::read(time() + $ttl - 60) !== null,
+    \mindstellar\auth\AdminReturnCookie::read(time() + $ttl + 60) !== null,
+]);
+$signedInAt = time();
+$held       = ['adminId' => $plainId, 'adminStamp' => 0, 'adminLocale' => 'es_ES', 'adminSince' => $signedInAt];
+foreach ($held as $key => $value) {
+    Session::getInstance()->_setEphemeral($key, $value);
+}
+\mindstellar\auth\AdminReturnCookie::keep($signedInAt + 60);
+$young = $_COOKIE[$back];
+\mindstellar\auth\AdminReturnCookie::keep($signedInAt + 600);
+$renewed = $_COOKIE[$back];
+pin('an admin page renews it after five minutes', [true, false], [$young === $token, $renewed === $token]);
+check('...for 8 hours from then', \mindstellar\auth\AdminReturnCookie::read($signedInAt + 600 + $ttl - 60) !== null);
+$day = \mindstellar\auth\AdminReturnCookie::MAX_AGE;
+\mindstellar\auth\AdminReturnCookie::keep($signedInAt + $day - 3600);
+pin('a renewal never passes a day after sign-in', [true, false], [
+    \mindstellar\auth\AdminReturnCookie::read($signedInAt + $day - 60) !== null,
+    \mindstellar\auth\AdminReturnCookie::read($signedInAt + $day + 60) !== null,
+]);
+$last = $_COOKIE[$back];
+\mindstellar\auth\AdminReturnCookie::keep($signedInAt + $day + 60);
+pin('...and after that day no page renews it', $last, $_COOKIE[$back]);
+$_COOKIE[$back] = $renewed;
+\mindstellar\auth\AdminReturnCookie::issue($plain, 'es_ES', $signedInAt - 7200);
+$restored       = $valueOf($open($lost + [$back => $_COOKIE[$back]])['set'], 'osclass');
+$_COOKIE[$back] = $valueOf($open(['osclass' => $restored])['set'], $back);
+pin('a restored session keeps the time of the first sign-in', $signedInAt - 7200, \mindstellar\auth\AdminReturnCookie::read()['since'] ?? null);
+\mindstellar\api\identity\WebIdentity::forget();
+check('an API request does not use it', !isset($_COOKIE[$back]));
+foreach (array_keys($held) as $key) {
+    Session::getInstance()->_dropEphemeral($key);
+}
+
+$db->query("UPDATE {$p}t_admin SET s_password = '$livePass' WHERE pk_i_id = $plainId");
+check('a changed password ends it', $refusedBack($token));
+$db->query("UPDATE {$p}t_admin SET s_password = '" . $db->real_escape_string($plain['s_password']) . "' WHERE pk_i_id = $plainId");
+check('...and it works again with the old one', !$refusedBack($token));
+$db->query("UPDATE {$p}t_admin SET i_auth_stamp = i_auth_stamp + 1 WHERE pk_i_id = $plainId");
+check('signing out of all devices ends it', $refusedBack($token));
+$db->query("UPDATE {$p}t_admin SET i_auth_stamp = i_auth_stamp - 1 WHERE pk_i_id = $plainId");
+
+// A public page gets no cookie from the admin path.
+[, , $set] = $call('/index.php?page=main&action=logout', ['osclass' => $valueOf($open($lost + [$back => $token])['set'], 'osclass')]);
+check('logging out on the site clears it too', $paths($set, $back) === ['/oc-admin/'] && str_contains(implode(' ', $set[$back] ?? []), 'Max-Age=0'), implode(' | ', $set[$back] ?? []));
+[, , $set] = $call('/index.php?page=main&action=logout', $lost);
+check('...also when the server has lost the session', str_contains(implode(' ', $set[$back] ?? []), 'Max-Age=0'), implode(' | ', $set[$back] ?? []));
+[, , $set] = $call('/index.php?page=user&action=items', []);
+pin('...and a page that asks a visitor to sign in sends no such cookie', [], $set[$back] ?? []);
+
+[, , $set] = $call('/oc-admin/index.php?page=main&action=logout', ['osclass' => $session, $back => $token]);
+check('logging out clears it', str_contains(implode(' ', $set[$back] ?? []), 'Max-Age=0'), implode(' | ', $set[$back] ?? []));
+
+$clearTries();
+[, , $set] = $login('other', 'secret-pass');
+pin('the password step alone sets none', [], $set[$back] ?? []);
+$r         = $post2fa($valueOf($set, $twoCookie), Totp::code($otherSecret, Totp::step() + 1));
+$session   = $valueOf($r[2], 'osclass');
+$token     = $valueOf($r[2], $back);
+check('the two-step code sets it', $token !== '');
+[, , , $body] = $call('/oc-admin/index.php?page=admins&action=2fa&id=' . $otherId, ['osclass' => $session, $back => $token]);
+$offCsrf      = [];
+foreach (['CSRFName', 'CSRFToken'] as $field) {
+    if (preg_match('/name=[\'"]' . $field . '[\'"] value=[\'"]([^\'"]*)/', $body, $m) === 1) {
+        $offCsrf[$field] = html_entity_decode($m[1]);
+    }
+}
+[, , $set] = $call('/oc-admin/index.php', ['osclass' => $session, $back => $token], ['page' => 'admins', 'action' => '2fa_off', 'id' => (string) $otherId, 'code' => $otherCodes[0]] + $offCsrf);
+check('turning two-step sign-in off ends it', !AdminTwoFactor::enabled(['pk_i_id' => $otherId]) && $refusedBack($token));
+check('...and the browser drops it, so the next page sets a good one', str_contains(implode(' ', $set[$back] ?? []), 'Max-Age=0'), implode(' | ', $set[$back] ?? []));
 
 harness_section('a site in a subfolder');
 

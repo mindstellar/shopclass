@@ -39,6 +39,7 @@ class WebSecBaseModel extends SecBaseModel
     {
         // The chosen locale lives in its own cookie now, so it survives logout without
         // restarting a session — a logged-out visitor is left session-free (cacheable).
+        \mindstellar\auth\AdminReturnCookie::clear();
         Session::getInstance()->session_end();
         Session::getInstance()->_drop('userId');
         Session::getInstance()->_drop('userName');

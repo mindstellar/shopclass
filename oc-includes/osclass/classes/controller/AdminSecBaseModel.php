@@ -35,6 +35,7 @@ class AdminSecBaseModel extends SecBaseModel
             $this->redirectTo(osc_admin_base_url());
         }
         \mindstellar\auth\AdminBrowsing::keep((int) osc_logged_admin_id());
+        \mindstellar\auth\AdminReturnCookie::keep();
         osc_run_hook('init_admin');
 
         $config_version = OSCLASS_VERSION;
@@ -124,6 +125,7 @@ class AdminSecBaseModel extends SecBaseModel
         Session::getInstance()->_drop('adminEmail');
         Session::getInstance()->_drop('adminStamp');
         Session::getInstance()->_drop('adminLocale');
+        Session::getInstance()->_drop('adminSince');
         Session::getInstance()->session_end();
 
         Cookie::getInstance()->pop('oc_adminId');
@@ -132,6 +134,7 @@ class AdminSecBaseModel extends SecBaseModel
         Cookie::getInstance()->set();
         CAdminLogin::clearTwoFactorCookie();
         \mindstellar\auth\AdminBrowsing::clear();
+        \mindstellar\auth\AdminReturnCookie::clear();
     }
 
     /**

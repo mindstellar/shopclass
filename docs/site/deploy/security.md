@@ -113,6 +113,10 @@ database structure and sometimes credentials to anyone who can trigger one.
 - **One account per person**, so the [activity log](/docs/use/backups-and-maintenance/#the-activity-log)
   attributes actions to someone.
 - **Remove accounts when people leave.**
+- **Sign out on a shared computer.** An admin stays signed in until the browser closes or for
+  up to 8 hours after the last admin page, also when the server restarts or is updated in the
+  first day after sign-in.
+  "Remember me" makes that a year.
 
 For a site where the admin panel has no reason to be publicly reachable, put it
 behind an IP allow list, a VPN, or an identity proxy (a separate login wall in
