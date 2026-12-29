@@ -453,7 +453,11 @@ final class PluginDependencies
             }
         }
         if (!\Plugins::isEnabled($path)) {
-            \Plugins::activate($path);
+            try {
+                \Plugins::activate($path);
+            } catch (\Throwable $e) {
+                return $e->getMessage();
+            }
         }
 
         return null;

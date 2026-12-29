@@ -230,23 +230,49 @@ class CAdminPlugins extends AdminSecBaseModel
             return false;
         }
 
-        return $this->missingRequirements($plugin) ?? Plugins::activate($plugin);
+        try {
+            return $this->missingRequirements($plugin) ?? Plugins::activate($plugin);
+        } catch (Throwable $e) {
+            return sprintf(_m("%1\$s couldn't be enabled because of: %2\$s"), Plugins::slug($plugin), $e->getMessage());
+        }
     }
 
     /**
-     * Turn one installed plugin off: true when it changed.
+     * Turn one installed plugin off: true when it changed. A plugin whose own code fails is off
+     * too, with a warning.
      */
     private function disableOne(string $plugin): bool
     {
-        return Plugins::isInstalled($plugin) && Plugins::isEnabled($plugin) && Plugins::deactivate($plugin);
+        try {
+            return Plugins::isInstalled($plugin) && Plugins::isEnabled($plugin) && Plugins::deactivate($plugin);
+        } catch (Throwable $e) {
+            osc_add_flash_warning_message(osc_esc_html(sprintf(
+                _m('%1$s was disabled, but its own code failed: %2$s'),
+                Plugins::slug($plugin),
+                $e->getMessage()
+            )), 'admin');
+
+            return true;
+        }
     }
 
     /**
-     * Uninstall one installed plugin: true when it changed.
+     * Uninstall one installed plugin: true when it changed. A plugin whose own clean-up fails is
+     * uninstalled too, with a warning.
      */
     private function uninstallOne(string $plugin): bool
     {
-        return Plugins::isInstalled($plugin) && Plugins::uninstall($plugin);
+        try {
+            return Plugins::isInstalled($plugin) && Plugins::uninstall($plugin);
+        } catch (Throwable $e) {
+            osc_add_flash_warning_message(osc_esc_html(sprintf(
+                _m('%1$s was uninstalled, but its own clean-up failed: %2$s'),
+                Plugins::slug($plugin),
+                $e->getMessage()
+            )), 'admin');
+
+            return true;
+        }
     }
 
     /**

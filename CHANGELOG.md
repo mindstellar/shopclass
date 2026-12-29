@@ -54,6 +54,7 @@ Shopclass 7.3 is in development.
 - The Docker image is about 35 MB smaller.
 
 ### Fixed
+- A plugin that fails while it loads stays off and shows its error, and can always be turned off and uninstalled. Before, it could stop the whole site.
 - An update no longer stops at a read-only file that it would not change.
 - System info says how to turn on OPcache on shared hosting.
 - An admin's listing save with a wrong secret is refused, and no longer changes the text.

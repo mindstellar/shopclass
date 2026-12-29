@@ -35,6 +35,7 @@ use mindstellar\utility\Formatting;
 use Params;
 use Plugins;
 use Sitemap;
+use Throwable;
 use WebThemes;
 
 /**
@@ -1446,8 +1447,15 @@ class Cli
             return 1;
         }
 
-        if (!Plugins::activate($path)) {
-            $this->err(sprintf("Could not enable plugin '%s'.\n", $plugin));
+        try {
+            $enabled = Plugins::activate($path);
+            $reason  = '';
+        } catch (Throwable $e) {
+            $enabled = false;
+            $reason  = ' ' . $e->getMessage();
+        }
+        if (!$enabled) {
+            $this->err(sprintf("Could not enable plugin '%s'.%s\n", $plugin, $reason));
 
             return 1;
         }
@@ -1480,7 +1488,14 @@ class Cli
             return 1;
         }
 
-        if (!Plugins::deactivate($path)) {
+        try {
+            $disabled = Plugins::deactivate($path);
+        } catch (Throwable $e) {
+            $this->err(sprintf("Plugin '%s' disabled, but its own code failed: %s\n", $plugin, $e->getMessage()));
+
+            return 1;
+        }
+        if (!$disabled) {
             $this->err(sprintf("Could not disable plugin '%s'.\n", $plugin));
 
             return 1;

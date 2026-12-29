@@ -447,14 +447,14 @@ class Plugins
             self::includeAs('plugin', self::slug($path), PLUGINS_PATH . $path);
 
             self::runHook('install_' . $path);
+
+            // A crash in an earlier install can leave the plugin active but not installed; finish that install.
+            $active = self::storedList(osc_active_plugins());
+            if (!(is_array($active) && in_array($path, $active, true)) && !self::activate($path)) {
+                return array('error_code' => '');
+            }
         } catch (Throwable $e) {
             return array('error_code' => 'custom_error', 'msg' => $e->getMessage());
-        }
-
-        // A crash in an earlier install can leave the plugin active but not installed; finish that install.
-        $active = self::storedList(osc_active_plugins());
-        if (!(is_array($active) && in_array($path, $active, true)) && !self::activate($path)) {
-            return array('error_code' => '');
         }
 
         $plugins_list[] = $path;
@@ -534,6 +534,7 @@ class Plugins
      * @param string $path 'dir/index.php' path
      *
      * @return bool false when it was already active
+     * @throws Throwable what the plugin's own code threw; the plugin stays off
      */
     public static function activate($path)
     {
@@ -546,12 +547,22 @@ class Plugins
             return false;
         }
 
+        // Load it before it is saved as on, so a plugin that cannot load never stops the site.
+        if (file_exists(PLUGINS_PATH . $path)) {
+            self::includeAs('plugin', self::slug($path), PLUGINS_PATH . $path);
+        }
+
+        $before         = $plugins_list;
         $plugins_list[] = $path;
         osc_set_preference('active_plugins', serialize($plugins_list));
 
-        self::reload();
-
-        self::runHook($path . '_enable');
+        try {
+            self::reload();
+            self::runHook($path . '_enable');
+        } catch (Throwable $e) {
+            osc_set_preference('active_plugins', serialize($before));
+            throw $e;
+        }
 
         osc_run_hook('after_plugin_activate');
 
@@ -762,6 +773,7 @@ class Plugins
      * @param string $path 'dir/index.php' path
      *
      * @return bool false when the installed list could not be read
+     * @throws Throwable what the plugin's own code threw; the plugin is uninstalled all the same
      */
     public static function uninstall($path)
     {
@@ -775,27 +787,35 @@ class Plugins
             return false;
         }
 
-        self::includeAs('plugin', self::slug($path), PLUGINS_PATH . $path);
-
-        self::deactivate($path);
-        /* if( !self::deactivate($path) ) {
-          return false;
-          } */
-
-        self::runHook($path . '_uninstall');
-
+        // Drop it from the list before its code runs: a plugin that cannot load must still be removable.
         foreach ($plugins_list as $k => $v) {
             if ($v == $path) {
                 unset($plugins_list[$k]);
             }
         }
-
         osc_set_preference('installed_plugins', serialize($plugins_list));
+
+        $error = null;
+        foreach (array(
+            static fn () => self::includeAs('plugin', self::slug($path), PLUGINS_PATH . $path),
+            static fn () => self::deactivate($path),
+            static fn () => self::runHook($path . '_uninstall'),
+        ) as $step) {
+            try {
+                $step();
+            } catch (Throwable $e) {
+                $error ??= $e;
+            }
+        }
 
         $plugin = self::getInfo($path);
         self::cleanCategoryFromPlugin($plugin['short_name']);
 
         osc_run_hook('after_plugin_uninstall');
+
+        if ($error !== null) {
+            throw $error;
+        }
 
         return true;
     }
@@ -806,6 +826,7 @@ class Plugins
      * @param string $path 'dir/index.php' path
      *
      * @return bool false when the active list could not be read
+     * @throws Throwable what the plugin's own code threw; the plugin is off all the same
      */
     public static function deactivate($path)
     {
@@ -827,14 +848,23 @@ class Plugins
             }
         }
 
-        self::runHook($path . '_disable');
-
-        // update t_preference field for active plugins
+        // Saved before its own code runs, so it is off even when that code fails.
         osc_set_preference('active_plugins', serialize($plugins_list));
+
+        $error = null;
+        try {
+            self::runHook($path . '_disable');
+        } catch (Throwable $e) {
+            $error = $e;
+        }
 
         self::reload();
 
         osc_run_hook('after_plugin_deactivate');
+
+        if ($error !== null) {
+            throw $error;
+        }
 
         return true;
     }

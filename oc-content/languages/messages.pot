@@ -23,6 +23,10 @@ msgstr[1] ""
 msgid "%1$s and %2$d more"
 msgstr ""
 
+#: oc-includes/osclass/classes/controller/admin/CAdminPlugins.php
+msgid "%1$s couldn't be enabled because of: %2$s"
+msgstr ""
+
 #: oc-includes/classes/admin/form/PermalinkSettingsScreen.php
 msgid ""
 "%1$s does not read %2$s files. Check that the server rules below are in your "
@@ -42,6 +46,14 @@ msgstr ""
 
 #: oc-includes/classes/user/AddressFormat.php
 msgid "%1$s should look like %2$s."
+msgstr ""
+
+#: oc-includes/osclass/classes/controller/admin/CAdminPlugins.php
+msgid "%1$s was disabled, but its own code failed: %2$s"
+msgstr ""
+
+#: oc-includes/osclass/classes/controller/admin/CAdminPlugins.php
+msgid "%1$s was uninstalled, but its own clean-up failed: %2$s"
 msgstr ""
 
 #: oc-includes/osclass/gui/billing/parts/return-status.php
