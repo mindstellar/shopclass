@@ -105,11 +105,14 @@ $signIn = static function (int $userId, string $scope = '') use ($kit, $guest) {
 Preference::getInstance()->set('enabled_users', '1');
 $tokens = $signIn($seller, 'listings:read');
 check('a plugin gets an access and a refresh token for the user', is_array($tokens) && str_starts_with($tokens['access_token'], 'sca_') && str_starts_with($tokens['refresh_token'], 'scr_'));
+$named = (new \mindstellar\api\auth\AccessTokens(new Scopes(), new UserRows()))->check($tokens['access_token'] ?? '');
+pin('the access token names that user', $seller, $named->credential()?->userId());
 pin('with only the scope asked for', 'listings:read', $tokens['scope'] ?? null);
 $session = $admin->query('SELECT fk_i_user_id, s_name FROM ' . $p . 't_api_credential ORDER BY pk_i_id DESC LIMIT 1')->fetch_row();
 pin('the sign-in is in the user\'s session list under its label', array((string) $seller, 'My phone'), $session);
 pin('a scope no user can hold is refused', 'invalid_scope', $signIn($seller, 'nosuch:scope'));
 pin('a user who does not exist is refused', 'invalid_grant', $signIn(999999));
+check('another account signs in while nothing is wrong with it', is_array($signIn($other)));
 foreach (array('b_active' => 'an unconfirmed', 'b_enabled' => 'a suspended') as $flag => $what) {
     $admin->query('UPDATE ' . $p . 't_user SET ' . $flag . ' = 0 WHERE pk_i_id = ' . $other);
     pin($what . ' account is refused', 'invalid_grant', $signIn($other));
@@ -118,6 +121,9 @@ foreach (array('b_active' => 'an unconfirmed', 'b_enabled' => 'a suspended') as 
 $admin->query('INSERT INTO ' . $p . "t_ban_rule (s_name, s_ip, s_email) VALUES ('other', '', 'other@example.test')");
 scratchdb_forget_cache();
 pin('a banned account is refused', 'invalid_grant', $signIn($other));
+$admin->query('UPDATE ' . $p . "t_ban_rule SET s_ip = '127.0.0.1', s_email = '' WHERE s_name = 'other'");
+scratchdb_forget_cache();
+pin('and so is a banned IP address', 'invalid_grant', $signIn($other));
 Preference::getInstance()->set('enabled_users', '0');
 pin('with users switched off nobody signs in', 'feature_disabled', $signIn($seller));
 

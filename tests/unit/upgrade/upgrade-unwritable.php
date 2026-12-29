@@ -21,8 +21,8 @@ require_once dirname(__DIR__, 3) . '/oc-includes/vendor/autoload.php';
 use mindstellar\upgrade\Upgrade;
 
 if (function_exists('posix_geteuid') && posix_geteuid() === 0) {
-    echo "skip: root can write everywhere\n";
-    exit(0);
+    echo "  SKIP  root can write everywhere\n";
+    exit(harness_result());
 }
 
 $base   = sys_get_temp_dir() . '/osc-unwritable-' . bin2hex(random_bytes(4));

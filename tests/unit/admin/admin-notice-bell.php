@@ -323,6 +323,7 @@ await Promise.all(panel.getAnimations().map((a) => a.finished));
 const style = getComputedStyle(panel);
 const box = panel.getBoundingClientRect();
 r.fixed = style.position;
+r.opacity = style.opacity;
 r.atBottom = Math.round(box.bottom);
 r.modal = panel.getAttribute('aria-modal');
 r.backdrop = getComputedStyle(document.querySelector('.osc-notice-backdrop')).visibility;
@@ -342,6 +343,7 @@ if ($r !== null) {
     pin('no script errors on a phone', array(), $r['errors'] ?? null);
     pin('nothing thrown on a phone', null, $r['thrown'] ?? null);
     pin('a bottom sheet', 'fixed', $r['fixed'] ?? null);
+    pin('...that shows', '1', $r['opacity'] ?? null);
     pin('...at the bottom of the screen', 800, $r['atBottom'] ?? null);
     pin('...modal', 'true', $r['modal'] ?? null);
     pin('...with a backdrop', 'visible', $r['backdrop'] ?? null);
