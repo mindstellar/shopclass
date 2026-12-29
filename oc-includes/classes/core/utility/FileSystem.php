@@ -503,22 +503,24 @@ class FileSystem
 
         if ($doCopy && !($originIsLocal && self::sameContent($originFile, $targetFile))) {
             // https://bugs.php.net/64634
-            if (false === $source = @fopen($originFile, 'rb')) {
+            if (false === $source = self::callback('fopen', $originFile, 'rb')) {
                 throw new RuntimeException(sprintf(
-                    'Unable to copy "%s" to "%s" because source file could not be opened for reading.',
+                    'Unable to copy "%s" to "%s" because source file could not be opened for reading%s.',
                     $originFile,
-                    $targetFile
+                    $targetFile,
+                    self::openError()
                 ));
             }
 
             // Stream context created to allow files overwrite when using FTP stream wrapper - disabled by default
             if (false ===
-                $target = @fopen($targetFile, 'wb', false, stream_context_create(['ftp' => ['overwrite' => true]]))
+                $target = self::callback('fopen', $targetFile, 'wb', false, stream_context_create(['ftp' => ['overwrite' => true]]))
             ) {
                 throw new RuntimeException(sprintf(
-                    'Unable to copy "%s" to "%s" because target file could not be opened for writing.',
+                    'Unable to copy "%s" to "%s" because target file could not be opened for writing%s.',
                     $originFile,
-                    $targetFile
+                    $targetFile,
+                    self::openError()
                 ));
             }
 
@@ -546,6 +548,12 @@ class FileSystem
                 }
             }
         }
+    }
+
+    /** The system's reason for the last failed fopen(), such as ": Permission denied". */
+    private static function openError(): string
+    {
+        return self::$lastError ? ': ' . preg_replace('/^.*Failed to open stream: /s', '', self::$lastError) : '';
     }
 
     /**

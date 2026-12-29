@@ -79,7 +79,7 @@ try {
 } catch (Throwable $e) {
     $error = $e->getMessage();
 }
-check('one of the same size with other text still stops the copy', str_contains($error, 'could not be opened for writing'));
+check('one of the same size with other text still stops the copy, with the reason the server gave', str_ends_with($error, 'could not be opened for writing: Permission denied.'), $error);
 chmod($target . '/oc-load.php', 0644);
 $files->copy($origin . '/oc-load.php', $target . '/oc-load.php');
 pin('and is copied once it is writable', 'more', file_get_contents($target . '/oc-load.php'));
