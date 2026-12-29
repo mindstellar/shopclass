@@ -12,6 +12,8 @@ declare(strict_types=1);
 
 namespace mindstellar\api;
 
+use mindstellar\api\auth\PageTokenAuth;
+use mindstellar\api\auth\SignInTokens;
 use mindstellar\api\serializer\Links;
 use mindstellar\api\serializer\ListingSerializer;
 use mindstellar\api\serializer\ViewContext;
@@ -19,7 +21,7 @@ use mindstellar\listing\ListingQuery;
 
 /**
  * What a plugin handler may use of core's API services, through ApiCall::kit(): listings,
- * the site's links and the caller's view context.
+ * the site's links, the caller's view context and signing a user in.
  */
 final class ApiKit
 {
@@ -97,6 +99,32 @@ final class ApiKit
         $reader = $this->services->listingReader();
 
         return $reader->many($reader->extend($rows, $context), $context);
+    }
+
+    /**
+     * Sign a user in and answer with their API tokens, as `POST /auth/token` does. For a plugin with its own
+     * proof of who the caller is, such as social sign-in: check that proof first, as nothing else is asked here.
+     *
+     * @param string $scope the scopes asked for, space separated; '' for every user scope
+     * @param string $label a name for this sign-in, shown in the user's session list
+     *
+     * @throws ProblemException `invalid_grant` for an account that is missing, unconfirmed, suspended or banned
+     *
+     * @api
+     */
+    public function signIn(ApiCall $call, int $userId, string $scope = '', string $label = ''): Response
+    {
+        if (!osc_users_enabled()) {
+            throw ProblemException::of('feature_disabled', 'This site has no user accounts.');
+        }
+        $ip   = $call->request()->ip();
+        $this->services->users()->forget($userId);
+        $user = $this->services->users()->find($userId);
+        if ($user === null || (int) $user['b_active'] !== 1 || (int) $user['b_enabled'] !== 1 || PageTokenAuth::bannedOnSite($user, $ip)) {
+            throw SignInTokens::refused('This account may not sign in.');
+        }
+
+        return $this->services->signInTokens()->start($user, $scope, $label, $ip);
     }
 
     /** @api */

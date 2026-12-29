@@ -94,7 +94,7 @@ The schemas understand `type`, `properties`, `items`, `required`, `enum`, `minim
 ### Your own components
 
 A `$ref` may point at your own components and at these core ones: `Problem`, `Listing`,
-`ListingPage`, `Photo`, `PageMeta` and `PageLinks`, the shapes `ApiKit` and `Page::whole()`
+`ListingPage`, `Photo`, `PageMeta`, `PageLinks` and `TokenDocument`, the shapes `ApiKit` and `Page::whole()`
 answer with. Other core component names are not part of the contract. Register yours with
 `osc_api_register_schema()`, which returns the `$ref`:
 
@@ -137,7 +137,7 @@ A handler that needs nothing from the call may take no argument.
 | Class | Use |
 |---|---|
 | `ApiCall` | `request()`, `credential()`, `args()` (the path values), `arg($name)` (one value, or `null`), `intArg($name)`, `input()` (the decoded JSON body, `array()` when none was sent), `kit()`, `userId()` (0 when the caller is not a user), `actor($scope)` (the caller for core services, an `Actor` with `userId()`, `adminId()`, `isAdmin()`, `isGuest()` and `ip()`), `listingActor()` |
-| `ApiKit` | `listingContext($call)` (the full listing view for this caller, honouring `fields`, `include` and `locale` as core's listing endpoints do), `context($call, $object, $members, $includes)` (a `ViewContext` for another object), `listing($call, $id, $context)` (one listing, or `null` when it does not exist or the caller may not see it), `listingsById($call, $ids, $context)` (listings in the order given; missing ones and those the caller may not see are left out), `links()` (a `Links`: `user($id, $username)`, `avatar($userId)`, `api($path)`, `price($micros, $symbol, $code)`, where the optional currency code sets the decimals; call it, do not implement it, as core may add methods) |
+| `ApiKit` | `listingContext($call)` (the full listing view for this caller, honouring `fields`, `include` and `locale` as core's listing endpoints do), `context($call, $object, $members, $includes)` (a `ViewContext` for another object), `listing($call, $id, $context)` (one listing, or `null` when it does not exist or the caller may not see it), `listingsById($call, $ids, $context)` (listings in the order given; missing ones and those the caller may not see are left out), `signIn($call, $userId, $scope, $label)` (API tokens for a user, as `POST /auth/token` gives them; check who the caller is first, and set `replayable` to `false` on the route), `links()` (a `Links`: `user($id, $username)`, `avatar($userId)`, `api($path)`, `price($micros, $symbol, $code)`, where the optional currency code sets the decimals; call it, do not implement it, as core may add methods) |
 | `Request` | `method()`, `path()`, `version()`, `routePath()`, `query()`, `queryString($name)`, `queryInt($name)`, `queryBool($name)`, `queryList($name)`, `queryIds($name)`, `header($name)`, `input()`, `ip()` |
 | `Credential` | `kind()` (a `CredentialKind` constant: `ANONYMOUS`, `PUBLIC`, `KEY`, `USER`, `SESSION` or `GUEST`), `scopes()`, `has($scope)`, `userId()`, `adminId()`, `isAdmin()`, `isModerator()`, `isUser()`, `isSession()`, `isAdminSession()`, `isPageToken()`, `isAnonymous()` |
 | `Response` | `Response::ok($data, $status = 200)`, `Response::created($data, $location)`, `Response::collection($items, $meta, $links)`, `Response::noContent()`, `->withHeader($name, $value)`, and in hooks `->status()`, `->body()`, `->withBodyMember($name, $value)` |

@@ -107,6 +107,7 @@ Shopclass 7.3 is in development.
 - `Item::deleteByPrimaryKey()` fires `after_delete_item` itself; a plugin that calls it should not fire the hook again. `hook_email_new_email` gets the user row as a third argument.
 - Themes print photos with `osc_resource_image()` and `osc_resource_image_data()`, and suggest sizes with `osc_add_theme_support('image-sizes', ...)`. See [Listing photos](https://mindstellar.com/docs/developers/listing-photos/).
 - REST API: each photo has a `sizes` list.
+- `$call->kit()->signIn()` lets a plugin with its own sign-in, such as social login, answer with API tokens.
 - The `listing_row_badges` and `listing_row_actions` filters carry why a seller's listing is off, and drop Edit on a blocked one, so themes that draw their own rows get both.
 - `mindstellar\listing\ListingOffReasons` names why a listing is off, and the REST owner and admin views of a listing have `off_reasons`. `ListingService::enable()` answers false while the owner or the category is off, and `disable()` takes the reason as its third argument.
 - `osc_head()` prints the hreflang links. A theme that prints its own turns this off with `osc_add_theme_support('head', ['hreflang' => false])`.

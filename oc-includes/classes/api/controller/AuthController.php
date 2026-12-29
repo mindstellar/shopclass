@@ -16,9 +16,9 @@ use mindstellar\api\ApiCall;
 use mindstellar\api\ApiServices;
 use mindstellar\api\auth\PageTokenAuth;
 use mindstellar\api\auth\RefreshTokens;
+use mindstellar\api\auth\SignInTokens;
 use mindstellar\api\auth\TokenIssuer;
 use mindstellar\api\auth\UserRows;
-use mindstellar\api\identity\WebIdentity;
 use mindstellar\api\Problem;
 use mindstellar\api\ProblemException;
 use mindstellar\api\Request;
@@ -116,21 +116,12 @@ final class AuthController
         match ($signIn->status()) {
             SignIn::OK                      => null,
             SignIn::BLOCKED                 => throw ProblemException::tooMany('Too many failed sign-ins. Try again later.', $signIn->retryAfter(), 'login_blocked'),
-            SignIn::WRONG, SignIn::INACTIVE => throw self::refusedGrant(SignIn::emailOnly() ? self::WRONG_EMAIL_ONLY : self::WRONG_PASSWORD),
-            SignIn::BANNED                  => throw self::refusedGrant('This account or address may not sign in.'),
-            default                         => throw self::refusedGrant('This account is suspended.'),
+            SignIn::WRONG, SignIn::INACTIVE => throw SignInTokens::refused(SignIn::emailOnly() ? self::WRONG_EMAIL_ONLY : self::WRONG_PASSWORD),
+            SignIn::BANNED                  => throw SignInTokens::refused('This account or address may not sign in.'),
+            default                         => throw SignInTokens::refused('This account is suspended.'),
         };
 
-        try {
-            $scopes = $this->tokens->grantable((int) $user['pk_i_id'], (string) ($input['scope'] ?? ''));
-        } catch (ProblemException $e) {
-            throw ProblemException::from(Problem::make('invalid_scope', 'The scope names no scope a user can hold.', ['error' => 'invalid_scope']));
-        }
-        WebIdentity::assume($user);
-        $grant = $this->refresh->start($user, $scopes, (string) ($input['label'] ?? ''), $request->ip());
-        SignIn::complete($user);
-
-        return $this->tokens->answer($user, $scopes, $grant->family(), $grant);
+        return $this->api->signInTokens()->start($user, (string) ($input['scope'] ?? ''), (string) ($input['label'] ?? ''), $request->ip());
     }
 
     /**
@@ -152,18 +143,10 @@ final class AuthController
         if (PageTokenAuth::bannedOnSite($user, $request->ip())) {
             $this->refresh->end($grant->userId(), $grant->family());
 
-            throw self::refusedGrant('This account or address may not sign in.');
+            throw SignInTokens::refused('This account or address may not sign in.');
         }
 
         return $this->tokens->answer($user, $grant->scopes(), $grant->family(), $grant);
-    }
-
-    /**
-     * An account that may not sign in, as an OAuth `invalid_grant`.
-     */
-    private static function refusedGrant(string $detail): ProblemException
-    {
-        return ProblemException::from(Problem::make('invalid_grant', $detail, ['error' => 'invalid_grant']));
     }
 
     /**

@@ -28,7 +28,7 @@ final class Router
     public const PLUGIN_PATH = '#^ext/([a-z0-9-]+)/.+#D';
 
     /** @api The core components a plugin schema may `$ref`; its own are named `Ext...`. */
-    public const SHARED_COMPONENTS = ['Problem', 'Listing', 'ListingPage', 'Photo', 'PageMeta', 'PageLinks'];
+    public const SHARED_COMPONENTS = ['Problem', 'Listing', 'ListingPage', 'Photo', 'PageMeta', 'PageLinks', 'TokenDocument'];
 
     /** @var array<string,array<string,array<string,int>>> version => method => 'METHOD path' => index in $routes */
     private array $byVersion = [];

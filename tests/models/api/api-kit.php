@@ -92,4 +92,33 @@ pin('?fields= keeps the members asked for, ?include= switches on the includes as
 pin('without ?fields= every member is kept', true, $contextFor(array())->wants('description'));
 pin('an unknown field or include is 422', array(422, 422), array($contextFor(array('fields' => 'nosuch')), $contextFor(array('include' => 'photos'))));
 
+harness_section('signIn');
+$guest = new ApiCall(new Request('POST', 'v1/ext/acme/token', array(), array(), '127.0.0.1'), Credential::anonymous(array()));
+// The answer for a user, or the code of the problem it answers.
+$signIn = static function (int $userId, string $scope = '') use ($kit, $guest) {
+    try {
+        return $kit->signIn($guest, $userId, $scope, 'My phone')->body();
+    } catch (\mindstellar\api\ProblemException $e) {
+        return $e->response()->body()['code'];
+    }
+};
+Preference::getInstance()->set('enabled_users', '1');
+$tokens = $signIn($seller, 'listings:read');
+check('a plugin gets an access and a refresh token for the user', is_array($tokens) && str_starts_with($tokens['access_token'], 'sca_') && str_starts_with($tokens['refresh_token'], 'scr_'));
+pin('with only the scope asked for', 'listings:read', $tokens['scope'] ?? null);
+$session = $admin->query('SELECT fk_i_user_id, s_name FROM ' . $p . 't_api_credential ORDER BY pk_i_id DESC LIMIT 1')->fetch_row();
+pin('the sign-in is in the user\'s session list under its label', array((string) $seller, 'My phone'), $session);
+pin('a scope no user can hold is refused', 'invalid_scope', $signIn($seller, 'nosuch:scope'));
+pin('a user who does not exist is refused', 'invalid_grant', $signIn(999999));
+foreach (array('b_active' => 'an unconfirmed', 'b_enabled' => 'a suspended') as $flag => $what) {
+    $admin->query('UPDATE ' . $p . 't_user SET ' . $flag . ' = 0 WHERE pk_i_id = ' . $other);
+    pin($what . ' account is refused', 'invalid_grant', $signIn($other));
+    $admin->query('UPDATE ' . $p . 't_user SET ' . $flag . ' = 1 WHERE pk_i_id = ' . $other);
+}
+$admin->query('INSERT INTO ' . $p . "t_ban_rule (s_name, s_ip, s_email) VALUES ('other', '', 'other@example.test')");
+scratchdb_forget_cache();
+pin('a banned account is refused', 'invalid_grant', $signIn($other));
+Preference::getInstance()->set('enabled_users', '0');
+pin('with users switched off nobody signs in', 'feature_disabled', $signIn($seller));
+
 exit(harness_result());

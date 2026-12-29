@@ -19,6 +19,7 @@ use mindstellar\api\auth\MemoisedRows;
 use mindstellar\api\auth\PageTokenAuth;
 use mindstellar\api\auth\RefreshRetries;
 use mindstellar\api\auth\RefreshTokens;
+use mindstellar\api\auth\SignInTokens;
 use mindstellar\api\auth\TokenIssuer;
 use mindstellar\api\auth\UserRows;
 use mindstellar\api\http\CachePolicy;
@@ -405,6 +406,11 @@ final class ApiServices
     public function tokenIssuer(): TokenIssuer
     {
         return $this->once(__FUNCTION__, fn (): TokenIssuer => new TokenIssuer($this->accessTokens(), $this->scopes, $this->clock));
+    }
+
+    public function signInTokens(): SignInTokens
+    {
+        return new SignInTokens($this->tokenIssuer(), $this->refreshTokens());
     }
 
     /**

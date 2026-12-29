@@ -26,6 +26,7 @@ mindstellar\api\ApiKit::public links(): mindstellar\api\serializer\Links
 mindstellar\api\ApiKit::public listing(mindstellar\api\ApiCall $call, int $id, mindstellar\api\serializer\ViewContext $context): ?array
 mindstellar\api\ApiKit::public listingContext(mindstellar\api\ApiCall $call): mindstellar\api\serializer\ViewContext
 mindstellar\api\ApiKit::public listingsById(mindstellar\api\ApiCall $call, array $ids, mindstellar\api\serializer\ViewContext $context): array
+mindstellar\api\ApiKit::public signIn(mindstellar\api\ApiCall $call, int $userId, string $scope = '', string $label = ''): mindstellar\api\Response
 mindstellar\api\Problem code already_reviewed = 409
 mindstellar\api\Problem code api_disabled = 403
 mindstellar\api\Problem code banned = 403
@@ -120,7 +121,7 @@ mindstellar\api\Warning::PHOTO_SKIPPED = "photo_skipped"
 mindstellar\api\Warning::public static member(array $warnings): array
 mindstellar\api\read\Page::public static whole(array $items, mindstellar\api\serializer\Links $links, mindstellar\api\ApiCall $call): mindstellar\api\Response
 mindstellar\api\routing\Router::PLUGIN_PATH = "#^ext/([a-z0-9-]+)/.+#D"
-mindstellar\api\routing\Router::SHARED_COMPONENTS = ["Problem","Listing","ListingPage","Photo","PageMeta","PageLinks"]
+mindstellar\api\routing\Router::SHARED_COMPONENTS = ["Problem","Listing","ListingPage","Photo","PageMeta","PageLinks","TokenDocument"]
 mindstellar\api\schema\ExtensionSchemas::NAME = "/^Ext[A-Z][A-Za-z0-9]*$/D"
 mindstellar\api\schema\Schema::public static dateInput(string $description, bool $days = false, bool $nullable = false): array
 mindstellar\api\schema\Schema::public static listOf(array $values): array
