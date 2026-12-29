@@ -292,7 +292,7 @@ exists.
 ![The Submissions screen, listing responses to a form with their status and the date received.](../images/forms/forms-submissions.png)
 
 Each submission shows who sent it (if they were logged in), their IP, when
-it arrived, and a status of **New**, **Read** or **Spam**.
+it arrived, and a status of **New**, **Read**, **Spam** or **Archived**.
 
 Submissions are stored in the database, not e-mailed away and forgotten, so
 nothing is lost if mail delivery fails.

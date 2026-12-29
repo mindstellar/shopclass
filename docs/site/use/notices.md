@@ -14,6 +14,8 @@ failed, cron that has stopped, a payment method still in test mode, a plugin wit
 A number on the bell counts every notice. The number is red when at least one notice needs
 action and grey when all are heads-up. With no notices there is no number.
 
+![The bell opened in the admin top bar: reported listings and a comment that wait for review, and two warnings.](../images/use/bell.webp)
+
 Click the bell to open the panel. Each row has one sentence and, where there is something to
 do, a link to the right screen.
 
