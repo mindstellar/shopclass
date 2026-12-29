@@ -308,8 +308,10 @@ $queue->fail($id, 'plain');
 pin('without them the standard backoff holds: 4 minutes after the third', true, abs(strtotime((string) $column($id, 'dt_next_run')) - ($before + 240)) <= 5);
 
 $truncate();
-$queue->fail(999999, 'no such job');
-check('failing a job that is gone is a no-op', true);
+$id = $seed('test.one');
+$before = $rowState($id);
+check('failing a job that is gone reports no failure', !$queue->fail(999999, 'no such job'));
+pin('and leaves the other jobs as they were', $before, $rowState($id));
 
 /* ---------------------------------------------------------------------------
  * repeat(): how long work is split up

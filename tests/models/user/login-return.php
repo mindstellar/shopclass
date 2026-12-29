@@ -105,7 +105,7 @@ for ($i = 0; $i < 100 && $port > 0 && !$up; $i++) {
     }
 }
 if (!$up) {
-    check('skipped: the local server did not start', true);
+    check('the local server started', false);
     exit(harness_result());
 }
 

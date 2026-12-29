@@ -102,6 +102,10 @@ foreach ($files as $name => $file) {
         echo 'FAIL  ' . $name . ': uncaught ' . get_class($e) . ' — ' . $e->getMessage() . "\n";
     }
 
+    if ($GLOBALS['okCount'] + $GLOBALS['failCount'] === $runnerOkBefore + $runnerFailBefore) {
+        check($GLOBALS['runnerCurrent'] . ' checked something', false);
+    }
+
     $runnerResults[$GLOBALS['runnerCurrent']] = array(
         'ok'   => $GLOBALS['okCount'] - $runnerOkBefore,
         'fail' => $GLOBALS['failCount'] - $runnerFailBefore,

@@ -164,9 +164,7 @@ require ' . var_export($root . '/index.php', true) . ';
 };
 $base = $serve();
 if ($base === '') {
-    echo "SKIP  the local server did not start\n";
-    harness_section('skipped');
-    check('skipped: the local server did not start', true);
+    check('the local server started', false);
     exit(harness_result());
 }
 

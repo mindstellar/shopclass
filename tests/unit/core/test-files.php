@@ -200,6 +200,13 @@ file_put_contents($root . '/unit/core/stops.php', "<?php\n/**\n * Stops half way
 check('a test that exited 0 without its result line fails the run', $code === 1 && str_contains($out, 'FAIL  stops') && str_contains($out, 'without a RESULT line'), "exit $code: $out");
 unlink($root . '/unit/core/stops.php');
 
+foreach (array('' => array(1, 'checked nothing'), 'SKIP  no tool' => array(0, '1 skipped')) as $line => [$want, $said]) {
+    file_put_contents($root . '/unit/core/none.php', "<?php\n/** Checks nothing. */\necho \"$line\\nRESULT: 0 passed, 0 failed\\n\";\nexit(strlen('x') - 1);\n");
+    [$code, $out] = tf_run($root, 'none');
+    check('a test that checked nothing ' . ($want === 0 ? 'and says why is skipped' : 'fails the run'), $code === $want && str_contains($out, $said), "exit $code: $out");
+}
+unlink($root . '/unit/core/none.php');
+
 // The harness sees it too, for a test that is run by hand.
 $stop = static function (string $body) use ($testsRoot): array {
     $code = "ob_start(); register_shutdown_function(static function () { register_shutdown_function(static function () { echo 'cleaned'; }); }); require '$testsRoot/lib/harness.php'; $body exit(0);";
@@ -308,7 +315,10 @@ harness_section('run-models.php in a copied tree');
 $root = tf_tree(array('models/b/one.php', 'models/a/two.php', 'models/b/three.php', 'unit/core/u.php', 'lib/harness.php'));
 copy($testsRoot . '/run-models.php', $root . '/run-models.php');
 copy($testsRoot . '/lib/test-files.php', $root . '/lib/test-files.php');
-file_put_contents($root . '/lib/harness.php', "<?php\n\$okCount = \$failCount = 0;\nfunction harness_result(): int\n{\n    return 0;\n}\n");
+file_put_contents($root . '/lib/harness.php', "<?php\n\$okCount = \$failCount = 0;\nfunction check(string \$label, bool \$ok): void\n{\n    \$GLOBALS[\$ok ? 'okCount' : 'failCount']++;\n}\nfunction harness_result(): int\n{\n    return \$GLOBALS['failCount'] === 0 ? 0 : 1;\n}\n");
+foreach (array('b/one', 'a/two', 'b/three') as $name) {
+    file_put_contents($root . "/models/$name.php", "<?php\ncheck('a', true);\n");
+}
 file_put_contents($root . '/lib/boot.php', "<?php\n");
 file_put_contents($root . '/lib/fresh-request.php', "<?php\nfunction test_fresh_request(): Closure\n{\n    return static function (): void {\n    };\n}\n");
 file_put_contents($root . '/lib/scratchdb.php', <<<'PHP'
@@ -344,13 +354,17 @@ $ran = static function (string $out): array {
 
 [$code, $out] = tf_run($root, '', 'run-models.php');
 pin('a clean tree runs every model test by name and no unit test', array(0, array('one', 'three', 'two')), array($code, $ran($out)));
-file_put_contents($root . '/models/a/two.php', "<?php\n\$files = array();\n");
+file_put_contents($root . '/models/a/two.php', "<?php\n\$files = array();\ncheck('a', true);\n");
 [$code, $out] = tf_run($root, '', 'run-models.php');
 check('the file count is right when a test sets $files itself', $code === 0 && str_contains($out, "\n3 files in "), $out);
 [$code, $out] = tf_run($root, 'two', 'run-models.php');
 pin('one name runs one test', array(0, array('two')), array($code, $ran($out)));
 [$code, $out] = tf_run($root, 'b/', 'run-models.php');
 pin('a folder runs its tests', array(0, array('one', 'three')), array($code, $ran($out)));
+file_put_contents($root . '/models/a/two.php', "<?php\n");
+[$code] = tf_run($root, 'two', 'run-models.php');
+pin('a model test that checks nothing fails the run', 1, $code);
+file_put_contents($root . '/models/a/two.php', "<?php\ncheck('a', true);\n");
 
 $refused = array('an unknown name' => array('nothing', 'No test named nothing'), 'an unknown folder' => array('nope/', 'No folder nope/'), 'a good and an unknown name' => array('one nothing', 'No test named nothing'));
 foreach ($refused as $label => [$args, $message]) {

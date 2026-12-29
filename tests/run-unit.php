@@ -109,8 +109,9 @@ $running = array();
 $failed  = array();
 $done    = 0;
 $passed  = 0;
+$skipped = 0;
 
-$finish = static function (string $name, array $p, int $code) use (&$failed, &$done, &$passed): void {
+$finish = static function (string $name, array $p, int $code) use (&$failed, &$done, &$passed, &$skipped): void {
     $done++;
     $out = $p['out'];
     $why = "exit $code";
@@ -118,6 +119,13 @@ $finish = static function (string $name, array $p, int $code) use (&$failed, &$d
         $why = 'printed FAIL but exited 0';
     } elseif ($code === 0 && preg_match('/^RESULT: \d+ passed, 0 failed$/m', $out) !== 1) {
         $why = 'exited 0 without a RESULT line, so it stopped half way';
+    } elseif ($code === 0 && preg_match('/^RESULT: 0 passed/m', $out) === 1) {
+        if (preg_match('/^\s*(?:SKIP  |\(skipped: ).*$/m', $out, $m) === 1) {
+            $skipped++;
+            echo sprintf("skip  %-45s %s\n", $name, trim($m[0]));
+            return;
+        }
+        $why = 'checked nothing';
     } elseif ($code === 0) {
         $passed++;
         $last = trim((string) strrchr(trim($out), "\n"));
@@ -166,7 +174,7 @@ while ($queue !== array() || $running !== array()) {
 foreach ($failed as $name => $out) {
     echo "\n########## $name ##########\n" . $out . "\n";
 }
-printf("\n%d files, %d passed, %d failed, %.1fs\n", $done, $passed, count($failed), microtime(true) - $start);
+printf("\n%d files, %d passed, %d failed, %s%.1fs\n", $done, $passed, count($failed), $skipped > 0 ? "$skipped skipped, " : '', microtime(true) - $start);
 $left = scratchLeftover();
 if ($left !== null && $left > 0) {
     printf("%d osc_* scratch databases of this checkout are left on the test server.\n", $left);

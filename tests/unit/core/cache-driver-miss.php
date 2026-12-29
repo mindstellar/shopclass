@@ -18,7 +18,7 @@ require_once __DIR__ . '/../../lib/harness.php';
 harness_section('memcached with a server that does not answer');
 
 if (!class_exists('Memcached')) {
-    check('memcached extension is loaded (skipped: not installed)', true);
+    echo "SKIP  the memcached extension is not loaded\n";
 } else {
     $GLOBALS['_cache_config'] = array(array('default_host' => '127.0.0.1', 'default_port' => 1, 'default_weight' => 1));
     $cache = new \mindstellar\cache\MemcachedCache();

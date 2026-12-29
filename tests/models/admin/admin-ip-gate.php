@@ -117,8 +117,7 @@ $serve = static function (?string $allow) use (&$servers, $dir, $root, $env): st
 $locked = $serve('203.0.113.0/24, 2001:db8::/32');
 $open   = $serve(null);
 if ($locked === '' || $open === '') {
-    echo "SKIP  the local server did not start\n";
-    check('skipped: the local server did not start', true);
+    check('both local servers started', false);
     exit(harness_result());
 }
 

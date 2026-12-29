@@ -162,8 +162,7 @@ for ($i = 0; $i < 100 && $port > 0 && !$up; $i++) {
     $up   = $sock !== false && fclose($sock);
 }
 if (!$up) {
-    echo "SKIP  the local server did not start\n";
-    check('skipped: the local server did not start', true);
+    check('the local server started', false);
     exit(harness_result());
 }
 

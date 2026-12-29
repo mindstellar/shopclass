@@ -729,8 +729,9 @@ pin('an array country returns an empty array', array(), $quiet(static function (
 harness_section('listRegions — the cache');
 
 $flush();
-pin('a cold call costs exactly one query', 1, harness_query_count(static function () use ($model) {
-    $model->listRegions();
+$cold = array();
+pin('a cold call costs exactly one query', 1, harness_query_count(static function () use ($model, &$cold) {
+    $cold = $model->listRegions();
 }));
 pin('the second call is served from the cache and costs none', 0, harness_query_count(
     static function () use ($model) {
@@ -739,7 +740,7 @@ pin('the second call is served from the cache and costs none', 0, harness_query_
 ));
 pin(
     'and returns the identical rows',
-    $model->listRegions(),
+    $cold,
     $model->listRegions()
 );
 pin('a different argument set is a different cache key', 1, harness_query_count(static function () use ($model) {

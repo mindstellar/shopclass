@@ -214,8 +214,7 @@ if ($probe !== false) {
     fclose($probe);
 }
 if (!Curl::available() || $port === 0) {
-    echo "SKIP  no curl or no free port\n";
-    check('skipped: no curl or no free port', true);
+    check('curl and a free local port are there', false);
 } else {
     foreach (array('osclass_installed' => '1', 'enabled_users' => '1', 'enabled_messaging' => '1', 'enabled_push' => '1') as $name => $value) {
         $set($name, $value);

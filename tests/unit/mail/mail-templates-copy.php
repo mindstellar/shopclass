@@ -19,10 +19,11 @@ define('ABS_PATH', dirname(__DIR__, 3) . '/');
 
 require_once __DIR__ . '/../../lib/harness.php';
 
-pin(
+$installer = (string) @file_get_contents(ABS_PATH . 'oc-includes/osclass/installer/mail.json');
+check('the installer mail.json has content', $installer !== '');
+check(
     'oc-content/languages/en_US/mail.json matches oc-includes/osclass/installer/mail.json',
-    md5_file(ABS_PATH . 'oc-includes/osclass/installer/mail.json'),
-    md5_file(ABS_PATH . 'oc-content/languages/en_US/mail.json')
+    $installer === @file_get_contents(ABS_PATH . 'oc-content/languages/en_US/mail.json')
 );
 
 exit(harness_result());

@@ -46,7 +46,7 @@ unlink($uploads . '.autocron_tick');
 chmod($uploads, 0555);
 clearstatcache();
 if (is_writable($uploads)) {
-    check('a read-only folder can be tested (not as root)', true);
+    echo "SKIP  root can write in a read-only folder\n";
 } else {
     $fallback = _osc_auto_cron_stamp($uploads);
     check('a read-only uploads folder moves it to the temp folder', strpos($fallback, sys_get_temp_dir()) === 0 && strpos($fallback, $uploads) !== 0, $fallback);

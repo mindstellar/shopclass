@@ -178,7 +178,7 @@ if (is_file($storefront)) {
     check('storefront declares functions at all', count($declared) > 20);
     pin('and guards every one of them', array(), $bare);
 } else {
-    check('storefront is not installed here, skipping', true);
+    echo "SKIP  storefront is not installed\n";
 }
 
 /* Clean up. */

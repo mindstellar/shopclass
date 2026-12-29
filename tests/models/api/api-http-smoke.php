@@ -35,12 +35,6 @@ use mindstellar\utility\SystemClock;
 $db = api_admin_boot('osc_models_api_http_smoke');
 $p  = DB_TABLE_PREFIX;
 
-$smokeSkip = static function (string $why): void {
-    echo "SKIP  $why\n";
-    harness_section('skipped');
-    check('skipped: ' . $why, true);
-};
-
 $smokePort = 0;
 $probe     = @stream_socket_server('tcp://127.0.0.1:0');
 if ($probe !== false) {
@@ -48,9 +42,9 @@ if ($probe !== false) {
     fclose($probe);
 }
 if (!Curl::available()) {
-    $smokeSkip('the curl extension is missing');
+    check('the curl extension is loaded', false);
 } elseif ($smokePort === 0) {
-    $smokeSkip('no free local port');
+    check('a local port is free', false);
 } else {
     harness_section('an installed site');
     seed_locale($db, 'en_US', 'English (US)');

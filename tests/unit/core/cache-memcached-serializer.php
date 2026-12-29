@@ -21,8 +21,7 @@ require_once __DIR__ . '/../../lib/harness.php';
 
 harness_section('memcached serializer');
 if (!class_exists('Memcached')) {
-    echo "  (memcached is not loaded: nothing to check)\n";
-    check('the check runs only with the memcached extension', true);
+    echo "SKIP  the memcached extension is not loaded\n";
     exit(harness_result());
 }
 

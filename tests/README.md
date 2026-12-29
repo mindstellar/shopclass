@@ -285,6 +285,7 @@ The `*-ui.php` tests drive a real browser.
 - A PHP test keeps one Chrome open for all its page runs: `chrome_session_run()` and
   `chrome_session_dump()` in `lib/chrome-session.php`. Each run gets a fresh browser context.
 - Locally a missing browser skips the test. With `CI` set, it fails instead.
+- A test that checks nothing fails, unless a unit test prints `SKIP  <why>`. A local server that does not start fails too.
 - Timing tests are listed in `RUN_ALONE` in `run-unit.php`. They run last, one at a time.
 - The Forms screen tests share one page: `lib/forms-browser.php` renders it, and
   `lib/forms-page-file.php` writes it to a file for the `forms-*.test.mjs` tests.
