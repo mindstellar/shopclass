@@ -65,7 +65,7 @@ The shopper picks the options on the product page.
 
 ## 3. Orders
 
-![The Orders screen: a search box, a status filter and a note that no orders have come in yet.](../images/use/shop-orders.webp)
+![The Orders screen: a table of orders with status, items, buyer, payment method, amount and date.](../images/use/shop-orders.webp)
 
 **Billing → Orders** lists every order. Open one to see its items, address and buyer.
 
