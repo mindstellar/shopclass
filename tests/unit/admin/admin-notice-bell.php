@@ -318,7 +318,8 @@ if ($r !== null) {
 
 $r = bell_run($page, $shared . <<<'JS'
 bell.click();
-await t.wait(320);
+await t.wait(20);
+await Promise.all(panel.getAnimations().map((a) => a.finished));
 const style = getComputedStyle(panel);
 const box = panel.getBoundingClientRect();
 r.fixed = style.position;
