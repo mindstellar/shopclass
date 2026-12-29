@@ -1,6 +1,6 @@
 ---
 title: Upgrade an Osclass site
-description: "Step-by-step upgrade path from Osclass 3.x, 5.x or 5.2.2 to ShopClass: what carries over, what to check, and how to roll back."
+description: "Upgrade path from Osclass 3.9 or 5.x to ShopClass: what carries over, what to check, and how to roll back."
 sidebar:
   order: 3
 ---
@@ -16,31 +16,40 @@ see [what happened to Osclass](/osclass/). This page is the mechanical upgrade.
 
 | You are on | What to do |
 |---|---|
-| **Osclass 5.2.2** | Nothing special. 5.2.2 points its built-in updater at the ShopClass releases: open **Admin → Tools → Update** and take the update as you always have. |
-| **Osclass 5.0 – 5.2.1** | Update to 5.2.2 first through the built-in updater, then let it carry you across to 6.x. |
-| **Osclass 3.x** | Update up the 3.x line to 3.9.0, then to the 5.x line, then to 5.2.2. Each step migrates the schema; skipping steps does not. |
+| **Osclass 5.0 – 5.2.2** | Go straight to the newest ShopClass, [by hand](#upgrade-by-hand). |
+| **Osclass 3.9** | The same: straight to the newest ShopClass, [by hand](#upgrade-by-hand). |
+| **Osclass 3.8 or older** | Update to 3.9.0 first, then go on as above. |
 | **Nothing yet** | Skip Osclass entirely: [install ShopClass](/docs/install/). |
 
-:::caution[Back up before the first step, not after the third]
-Copy the database and `oc-content/` while the site is still working. An upgrade
-chain has several stopping points, and a backup is only useful if it predates
-all of them.
+:::caution[Do not use the Update button of Osclass 5.x]
+It does not work with ShopClass releases. It stops with "Unable to unzip package file" and
+changes nothing, so your site keeps running. Upgrade by hand instead.
 :::
 
-## Unpacking a release by hand
+## Upgrade by hand
 
-If your install has been stuck on an old version for a long time and you would
-rather not chain several updates, unpack the ShopClass release over the site
-the way [Updating ShopClass](/docs/updating/) describes. Then migrate the
-schema (bring the database's table structure up to date):
+1. Copy the **database** and the **whole site folder**, and keep the copy.
+2. Set the site to **PHP 8.2 or newer** in your hosting panel. Osclass 3.9 does not run on
+   PHP 8, so do this right before the next step.
+3. Download `shopclass_v*.zip` from the
+   [latest release](https://github.com/mindstellar/shopclass/releases/latest) and unpack it.
+4. Delete the folders `oc-admin` and `oc-includes` on the site. Keep `config.php` and
+   `oc-content`.
+5. Copy everything inside the unpacked `shopclass` folder over the site. Copy only what is
+   inside its `oc-content` into yours: your uploads, themes and plugins are in that folder.
+6. Open `/oc-admin`, sign in and press **Upgrade now**.
 
-```bash
-php oc-cli.php db:upgrade
-```
+   **Large site** (100,000 listings or more): run this from a shell instead. The button can stop
+   halfway when the server's time limit is short. If that happened, run the command to finish.
 
-This is the same migration the updater runs. Old installs where a plugin once
-added or dropped a column can still differ afterwards: check with
-`php oc-cli.php db:doctor` and fix what is missing with `db:repair`.
+   ```bash
+   php oc-cli.php db:upgrade
+   ```
+
+7. Open **Tools → System info → Database**. Press **Repair** if the screen offers it.
+
+Step 7 matters on old sites: a plugin may have added or dropped a column. From a shell, check
+with `php oc-cli.php db:doctor` and repair with `db:repair`.
 
 ## What carries over untouched
 

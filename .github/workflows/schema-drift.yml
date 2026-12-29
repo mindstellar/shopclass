@@ -81,7 +81,7 @@ jobs:
           # The oldest release an upgrade is supported from. Raising this is a
           # deliberate decision to stop supporting upgrades from older installs,
           # not a way to quieten a failing baseline.
-          SUPPORTED_UPGRADE_FLOOR: '5.0.0'
+          SUPPORTED_UPGRADE_FLOOR: '3.9.0'
         run: |
           mkdir -p /tmp/baselines
           : > /tmp/baselines/index
