@@ -2,6 +2,11 @@
 
 Older releases are archived in [ChangelogHistory.txt](ChangelogHistory.txt).
 
+## Shopclass 7.2.0.rc4
+
+### Fixed
+- After an upgrade straight from Osclass 3.9, new listings are saved again.
+
 ## Shopclass 7.2.0.rc3
 
 A search sorted by relevance works again on MySQL, and an update no longer stops at a read-only file that it would not change.
