@@ -6,6 +6,7 @@ Older releases are archived in [ChangelogHistory.txt](ChangelogHistory.txt).
 
 ### Fixed
 - After an upgrade straight from Osclass 3.9, new listings are saved again.
+- When an update cannot write a file, it shows the reason the server gave, and says when Imunify360 may be the cause.
 
 ## Shopclass 7.2.0.rc3
 
