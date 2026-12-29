@@ -52,6 +52,7 @@ Shopclass 7.3 is in development.
 - `?lang=` (a language's URL prefix or its code) now sets the language on every public page, and a form post keeps the language of the page it was sent from.
 - Admins stay signed in when the server restarts or gets a new version: until the browser closes, 8 hours after their last admin page, or a day after sign-in.
 - The Docker image is about 35 MB smaller.
+- Update checks and downloads no longer send your site's address or the admin's browser to the other server, only the ShopClass version. An update server that checked the site by its `Referer` needs a key in its address instead.
 
 ### Fixed
 - A plugin that fails while it loads stays off and shows its error, and can always be turned off and uninstalled. Before, it could stop the whole site.

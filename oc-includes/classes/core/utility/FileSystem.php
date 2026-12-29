@@ -17,7 +17,6 @@ use Exception;
 use FilesystemIterator;
 use InvalidArgumentException;
 use LengthException;
-use Params;
 use RecursiveCallbackFilterIterator;
 use RecursiveDirectoryIterator;
 use RecursiveIteratorIterator;
@@ -889,11 +888,8 @@ class FileSystem
         // indefinitely without capping a large-but-progressing download.
         @curl_setopt($ch, CURLOPT_LOW_SPEED_LIMIT, 1);
         @curl_setopt($ch, CURLOPT_LOW_SPEED_TIME, 30);
-        curl_setopt(
-            $ch,
-            CURLOPT_USERAGENT,
-            Params::getServerParam('HTTP_USER_AGENT') . ' Shopclass (v.' . OSCLASS_VERSION . ')'
-        );
+        // Names the software only: never the site's address or the visitor's browser.
+        curl_setopt($ch, CURLOPT_USERAGENT, 'Shopclass (v.' . OSCLASS_VERSION . ')');
         if (!defined('CURLOPT_RETURNTRANSFER')) {
             define('CURLOPT_RETURNTRANSFER', 1);
         }
@@ -904,7 +900,6 @@ class FileSystem
             @curl_setopt($ch, CURLOPT_PROTOCOLS, CURLPROTO_HTTP | CURLPROTO_HTTPS);
             @curl_setopt($ch, CURLOPT_REDIR_PROTOCOLS, CURLPROTO_HTTP | CURLPROTO_HTTPS);
         }
-        curl_setopt($ch, CURLOPT_REFERER, osc_base_url());
         curl_setopt($ch, CURLOPT_RETURNTRANSFER, 1);
         if (stripos($url, 'https') !== false) {
             curl_setopt($ch, CURLOPT_SSL_VERIFYPEER, $verifySsl);
