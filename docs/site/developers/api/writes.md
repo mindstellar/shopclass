@@ -639,7 +639,7 @@ curl -X POST $API/listings -H "Authorization: Bearer $TOKEN" \
 | Different request | The same key with another method, path, query, `If-Match` or body is `422 idempotency_key_reused`. |
 | Still running | The same key while the first call runs is `409 idempotency_in_flight`, with `Retry-After: 1`. A call that died is retried only after the longest a PHP request may run. |
 | Errors | A `5xx` or `429` is not kept: retry runs again. Any other `4xx` is kept and replays. Fix the request and use a **new** key. |
-| Not covered | `POST /auth/token`, `POST /account/password` and `POST /account/keys`. They carry secrets, so they never replay. |
+| Not covered | `POST /auth/token`, `POST /account/password` and `POST /account/keys`. They carry secrets, so they never replay. The same is true for any answer with sign-in tokens. |
 
 ## Limits
 

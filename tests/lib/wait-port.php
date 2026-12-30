@@ -10,7 +10,7 @@
 
 /**
  * Wait until something listens on 127.0.0.1:$port, so a test never reads before its PHP server is up.
- * Stops the test with a clear message when nothing answers in time.
+ * Throws when nothing answers in time, so that test fails and the runner goes on with the next.
  */
 function test_wait_for_port(int $port, float $seconds = 5.0): void
 {
@@ -24,8 +24,7 @@ function test_wait_for_port(int $port, float $seconds = 5.0): void
         }
         usleep(50000);
     } while (microtime(true) < $until);
-    fwrite(STDERR, "FAIL: the test server on 127.0.0.1:$port did not answer within {$seconds}s\n");
-    exit(1);
+    throw new RuntimeException("the test server on 127.0.0.1:$port did not answer within {$seconds}s");
 }
 
 /** A free port on 127.0.0.1. */
