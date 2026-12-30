@@ -371,6 +371,9 @@ final class AccountService
             if ($claim !== 'ok') {
                 throw self::refusal(_m('Your profile could not be saved. Please try again.'));
             }
+            if ($admin) {
+                UserStore::dropCodeForNewEmail($userId, (string) $input['s_email']);
+            }
             if ($this->users->update($input, ['pk_i_id' => $userId]) === false) {
                 trigger_error('User update wrote no row; profile save aborted.', E_USER_WARNING);
 
@@ -608,10 +611,11 @@ final class AccountService
      */
     public static function setPassword(int $userId, string $new, ?string $resetCode = null, string $ip = ''): bool
     {
-        $values = ['s_password' => osc_hash_password($new)];
+        // An open reset or e-mail change link must not outlive the old password.
+        $values = ['s_password' => osc_hash_password($new), 's_pass_code' => null, 's_pass_date' => null];
         $where  = ['pk_i_id' => $userId];
         if ($resetCode !== null) {
-            $values += ['s_pass_code' => null, 's_pass_date' => null, 's_pass_ip' => $ip];
+            $values['s_pass_ip']  = $ip;
             $where['s_pass_code'] = \User::passCodeHash(\User::PASS_CODE_RESET, $resetCode);
         }
 

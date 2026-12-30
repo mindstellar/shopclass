@@ -49,6 +49,14 @@ function osc_plugins_path()
 {
     return $GLOBALS['pluginsPath'];
 }
+function osc_is_moderator()
+{
+    return $GLOBALS['moderator'];
+}
+function osc_apply_filter($name, $value)
+{
+    return $name === 'moderator_access' ? array_merge($value, $GLOBALS['morePages'] ?? array()) : $value;
+}
 require_once __DIR__ . '/lib/stubs.php';
 
 /** The controller base class, stubbed: reads the action and the moderator flag only. */
@@ -181,7 +189,25 @@ pin('the file runs with $this as the controller', 'CAdminAjax|demo/ajax.php', aj
 pin('a missing file is reported', '{"error":"file doesn\'t exist"}', ajax_drive(array('action' => 'custom', 'ajaxfile' => 'demo/none.php')));
 pin('a path out of the folder is refused', '{"error":"no valid file"}', ajax_drive(array('action' => 'custom', 'ajaxfile' => '../x.php')));
 pin('no file named', '{"error":"no action defined"}', ajax_drive(array('action' => 'custom')));
-@unlink($GLOBALS['pluginsPath'] . 'demo/ajax.php');
+
+harness_section('a moderator and the admin files of a plugin');
+mkdir(osc_plugins_path() . 'demo/admin');
+foreach (array('admin/buyers', 'admin/more', 'list') as $name) {
+    file_put_contents(osc_plugins_path() . "demo/$name.php", '<?php echo "opened";');
+}
+$refused = '{"error":"You don\'t have the necessary permissions"}';
+foreach (array('demo/admin/buyers.php', 'demo/admin/more.php') as $file) {
+    pin("a moderator is refused: $file", $refused, ajax_drive(array('action' => 'custom', 'ajaxfile' => $file), true));
+}
+pin('an admin opens it', 'opened', ajax_drive(array('action' => 'custom', 'ajaxfile' => 'demo/admin/buyers.php')));
+pin('a moderator still opens another file', 'opened', ajax_drive(array('action' => 'custom', 'ajaxfile' => 'demo/list.php'), true));
+$GLOBALS['morePages'] = array('plugins');
+pin('a moderator given the Plugins screen opens it', 'opened', ajax_drive(array('action' => 'custom', 'ajaxfile' => 'demo/admin/more.php'), true));
+
+foreach (array('admin/buyers', 'admin/more', 'list', 'ajax') as $name) {
+    @unlink($GLOBALS['pluginsPath'] . "demo/$name.php");
+}
+@rmdir($GLOBALS['pluginsPath'] . 'demo/admin');
 @rmdir($GLOBALS['pluginsPath'] . 'demo');
 @rmdir($GLOBALS['pluginsPath']);
 
