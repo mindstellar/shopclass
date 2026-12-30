@@ -4,6 +4,11 @@ Older releases are archived in [ChangelogHistory.txt](ChangelogHistory.txt).
 
 ## Shopclass 7.0.27
 
+This release has a security fix. Please update soon. We give the details later.
+
+### Security
+- A security fix. Please update soon.
+
 ### Fixed
 - Categories keep the same link in every language that does not translate their name; adding a language no longer gives them `_1`, `_2` endings.
 
