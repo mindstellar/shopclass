@@ -27,6 +27,7 @@ use mindstellar\auth\AdminPassword;
 use mindstellar\auth\AdminStore;
 use mindstellar\auth\AuthStamp;
 use mindstellar\security\ActionToken;
+use mindstellar\security\SignedPayload;
 
 $admin = scratchdb_session('osc_models_adminaccount');
 $table = DB_TABLE_PREFIX . 't_admin';
@@ -46,11 +47,23 @@ check('an unknown admin still gets a hash', osc_verify_password('x', AdminPasswo
 harness_section('Password reset code');
 
 $code = AdminPassword::issueReset(5);
-pin('the code is 40 characters', 40, strlen($code));
 pin('only its fingerprint is stored', ActionToken::hash($code), $row()['s_secret']);
 pin('the password is left alone', $hash, $row()['s_password']);
 pin('the admin is not signed out elsewhere', $stamp, AuthStamp::of($row()));
+pin('the link finds the admin', '5', (string) (AdminPassword::findByReset(5, $code)['pk_i_id'] ?? ''));
+pin('not another admin', false, AdminPassword::findByReset(6, $code));
+$old = SignedPayload::pack('admin-reset', ['c' => 'x'], AdminPassword::RESET_TTL, 0, time() - AdminPassword::RESET_TTL - 5);
+$admin->query("UPDATE $table SET s_secret = '" . ActionToken::hash($old) . "' WHERE pk_i_id = 5");
+pin('a link more than a day old finds nobody', false, AdminPassword::findByReset(5, $old));
+$admin->query("UPDATE $table SET s_secret = '" . ActionToken::hash('plain') . "' WHERE pk_i_id = 5");
+pin('nor does a code with no date', false, AdminPassword::findByReset(5, 'plain'));
 check('a second request replaces the code', AdminPassword::issueReset(5) !== $code && $row()['s_secret'] !== ActionToken::hash($code));
+$code = AdminPassword::issueReset(5);
+AdminPassword::set(5, 'changed-elsewhere');
+pin('a password change ends the link', false, AdminPassword::findByReset(5, $code));
+$code = AdminPassword::issueReset(5);
+$admin->query("UPDATE $table SET s_email = 'moved@example.test' WHERE pk_i_id = 5");
+pin('so does a new e-mail address', false, AdminPassword::findByReset(5, $code));
 
 harness_section('Delete');
 

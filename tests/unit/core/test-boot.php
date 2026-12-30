@@ -96,6 +96,8 @@ test_sign_in_admin(3);
 pin('signed-in admin', array(true, 3, false, true), array(osc_is_admin_user_logged_in(), osc_logged_admin_id(), osc_is_moderator(), \mindstellar\auth\AdminBrowsing::present()));
 test_sign_in_admin(4, moderator: true);
 pin('a moderator', array(true, 4, true), array(osc_is_admin_user_logged_in(), osc_logged_admin_id(), osc_is_moderator()));
+unset(Admin::getInstance()->rows[4]);
+pin('an admin whose row is gone has only the rights of a moderator', true, osc_is_moderator());
 test_sign_in_admin(0);
 pin('signed out', array(false, 0, false), array(osc_is_admin_user_logged_in(), osc_logged_admin_id(), \mindstellar\auth\AdminBrowsing::present()));
 

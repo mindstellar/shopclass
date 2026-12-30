@@ -244,11 +244,11 @@ $clearTries();
 
 harness_section('no cache may keep an admin answer');
 $plainId = (int) $db->query("SELECT pk_i_id FROM {$p}t_admin WHERE s_username = 'plain'")->fetch_row()[0];
-$db->query("UPDATE {$p}t_admin SET s_secret = '" . \mindstellar\security\ActionToken::hash('reset-code') . "' WHERE pk_i_id = $plainId");
+$resetCode = \mindstellar\auth\AdminPassword::issueReset($plainId);
 foreach ([
     'the login'                     => [200, '/oc-admin/index.php?page=login'],
     'the forgotten password screen' => [200, '/oc-admin/index.php?page=login&action=recover'],
-    'the new password screen'       => [200, '/oc-admin/index.php?page=login&action=forgot&adminId=' . $plainId . '&code=reset-code'],
+    'the new password screen'       => [200, '/oc-admin/index.php?page=login&action=forgot&adminId=' . $plainId . '&code=' . $resetCode],
     'the way to the login'          => [302, '/oc-admin/index.php?page=items'],
 ] as $what => [$status, $path]) {
     $r = $call($path);

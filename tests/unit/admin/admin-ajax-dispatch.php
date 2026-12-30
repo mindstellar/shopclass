@@ -143,4 +143,19 @@ pin('a missing file is reported', '{"error":"file doesn\'t exist"}', ajax_drive(
 pin('a path out of the folder is refused', '{"error":"no valid file"}', ajax_drive(array('action' => 'custom', 'ajaxfile' => '../x.php')));
 pin('no file named', '{"error":"no action defined"}', ajax_drive(array('action' => 'custom')));
 
+harness_section('a moderator and the admin files of a plugin');
+mkdir(osc_plugins_path() . 'demo/admin');
+foreach (array('admin/buyers', 'admin/more', 'list') as $name) {
+    file_put_contents(osc_plugins_path() . "demo/$name.php", '<?php echo "opened";');
+}
+$refused = '{"error":"You don\'t have the necessary permissions"}';
+foreach (array('demo/admin/buyers.php', 'demo/admin/more.php') as $file) {
+    pin("a moderator is refused: $file", $refused, ajax_drive(array('action' => 'custom', 'ajaxfile' => $file), 'moderator'));
+}
+pin('an admin opens it', 'opened', ajax_drive(array('action' => 'custom', 'ajaxfile' => 'demo/admin/buyers.php')));
+pin('a moderator still opens another file', 'opened', ajax_drive(array('action' => 'custom', 'ajaxfile' => 'demo/list.php'), 'moderator'));
+$plugins = static fn (array $pages): array => array_merge($pages, array('plugins'));
+osc_add_filter('moderator_access', $plugins);
+pin('a moderator given the Plugins screen opens it', 'opened', ajax_drive(array('action' => 'custom', 'ajaxfile' => 'demo/admin/more.php'), 'moderator'));
+
 exit(harness_result());

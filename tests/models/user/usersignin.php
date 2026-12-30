@@ -282,6 +282,9 @@ pin('the right one stores the password, uses the code up and signs out', [true, 
     \mindstellar\user\AccountService::setPassword($uma, 'reset-password', $code), osc_verify_password('reset-password', $row()['s_password']), $row()['s_pass_code'], AuthStamp::of($row()), $fired,
 ]);
 pin('so the same link cannot be used twice', [false, $stamp + 1], [\mindstellar\user\AccountService::setPassword($uma, 'other-password', $code), AuthStamp::of($row())]);
+$code = User::getInstance()->issuePassCode($uma, User::PASS_CODE_RESET);
+\mindstellar\user\AccountService::setPassword($uma, 'reset-password');
+pin('a new password set without the link ends the open link', false, \mindstellar\user\AccountService::setPassword($uma, 'late-password', $code));
 $failing = static function (): void {
     throw new RuntimeException('listener failed');
 };
@@ -332,7 +335,7 @@ Session::getInstance()->_clearVariables();
 
 harness_section('an admin edit with a new password');
 $edit = static function (array $params) use ($uma) {
-    foreach (['s_name' => 'Uma', 's_email' => 'uma@example.test', 's_username' => 'uma'] + $params as $key => $value) {
+    foreach ($params + ['s_name' => 'Uma', 's_email' => 'uma@example.test', 's_username' => 'uma'] as $key => $value) {
         Params::setParam($key, $value);
     }
 
@@ -354,11 +357,32 @@ pin('a failing sign-out rolls the new password back with it', [true, $stamp + 1]
 $stamp = AuthStamp::of($row());
 Params::setParam('s_password', '');
 Params::setParam('s_password2', '');
+$code = User::getInstance()->issuePassCode($uma, User::PASS_CODE_RESET);
+$edit([]);
+check('an edit that keeps the e-mail keeps a reset link', !empty(User::getInstance()->findByIdPasswordSecret($uma, $code)));
+$edit(['s_email' => 'uma-moved@example.test']);
+pin('a new e-mail ends it', [], User::getInstance()->findByIdPasswordSecret($uma, $code));
+$edit([]);
 $edit([]);
 pin('an edit with no password signs no one out', $stamp, AuthStamp::of($row()));
 \mindstellar\user\AccountService::setPassword($uma, 'right-password');
 
 harness_section('SignOut');
+$link = static function (array $headers): bool {
+    $_SERVER = $headers + $_SERVER;
+    Params::init();
+    $allowed = SignOut::linkAllowed();
+    unset($_SERVER['HTTP_SEC_FETCH_SITE'], $_SERVER['HTTP_SEC_FETCH_DEST']);
+    Params::init();
+
+    return $allowed;
+};
+pin('a sign-out link works on the site and in a browser that sends no headers', [true, true], [
+    $link(['HTTP_SEC_FETCH_SITE' => 'same-origin', 'HTTP_SEC_FETCH_DEST' => 'document']), $link([]),
+]);
+pin('...not from another site, nor as a picture', [false, false], [
+    $link(['HTTP_SEC_FETCH_SITE' => 'cross-site', 'HTTP_SEC_FETCH_DEST' => 'document']), $link(['HTTP_SEC_FETCH_SITE' => 'same-origin', 'HTTP_SEC_FETCH_DEST' => 'image']),
+]);
 $fired = [];
 $stamp = AuthStamp::of($row());
 pin('a user: the stamp goes up, then the action runs with the id', [true, $stamp + 1, [SignOut::USER_HOOK . ':' . $uma]], [SignOut::everywhereUser($uma), AuthStamp::of($row()), $fired]);

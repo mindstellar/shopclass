@@ -439,7 +439,7 @@ class CAdminPlugins extends AdminSecBaseModel
     private function configure(): void
     {
         $plugin = Params::getParamString('plugin');
-        if ($plugin != '') {
+        if (PluginAjaxFile::resolve($plugin, osc_plugins_path()) !== null) {
             $plugin_data = Plugins::getInfo($plugin);
             $this->_exportVariableToView('categories', Category::getInstance()->toTreeAll());
             $this->_exportVariableToView(

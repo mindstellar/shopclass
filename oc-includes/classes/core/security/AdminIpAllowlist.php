@@ -102,16 +102,25 @@ final class AdminIpAllowlist
     }
 
     /**
+     * Whether this request may use the admin panel. Always true when the list is off.
+     */
+    public static function allowsRequest(): bool
+    {
+        $list = self::fromConfig();
+
+        return $list === null || $list->allows(Utils::getClientIp());
+    }
+
+    /**
      * Answer an admin request from an address outside the list with a plain 404, before any
      * session or cookie. Does nothing when the list is off or the address is in it.
      */
     public static function guard(): void
     {
-        $list = self::fromConfig();
-        $ip   = Utils::getClientIp();
-        if ($list === null || $list->allows($ip)) {
+        if (self::allowsRequest()) {
             return;
         }
+        $ip = Utils::getClientIp();
         if (defined('OSC_DEBUG') && OSC_DEBUG) {
             error_log('Admin panel refused for ' . substr(preg_replace('/[^0-9A-Fa-f.:]/', '?', $ip) ?? '', 0, 45));
         }
