@@ -46,7 +46,7 @@ class FileSystem
     // @phpstan-ignore method.unused (installed as an error handler by name)
     private static function handleError($type, $msg)
     {
-        self::$lastError = $msg;
+        self::$lastError = self::$lastError === null ? $msg : self::$lastError . '; ' . $msg;
     }
 
     /**
@@ -549,10 +549,10 @@ class FileSystem
         }
     }
 
-    /** The system's reason for the last failed fopen(), such as ": Permission denied". */
+    /** Every reason PHP gave for the last failed fopen(), such as ": Permission denied". */
     private static function openError(): string
     {
-        return self::$lastError ? ': ' . preg_replace('/^.*Failed to open stream: /s', '', self::$lastError) : '';
+        return self::$lastError ? ': ' . preg_replace('/(^|; )fopen\(.*?\): (?:Failed to open stream: )?/s', '$1', self::$lastError) : '';
     }
 
     /**
