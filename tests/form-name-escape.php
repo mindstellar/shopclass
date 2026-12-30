@@ -128,6 +128,12 @@ check('the heading is escaped, & kept as it was', !str_contains($out, '<img') &&
 $out = $capture(static fn () => FieldForm::meta(['s_name' => 'Size'] + $field, true));
 check('a plain name prints as before', str_contains($out, '<h6 id="meta_colour-label">Size</h6>'));
 
+harness_section('a choice with a quote in it');
+foreach (['RADIO', 'DROPDOWN'] as $type) {
+    $out = $capture(static fn () => FieldForm::meta(['pk_i_id' => 9, 's_slug' => 'size', 's_name' => 'Size', 'e_type' => $type, 's_options' => '5" onfocus="x,Tom &amp; Jerry', 'b_required' => 0]));
+    check($type . ' keeps the whole choice in its value', str_contains($out, 'value="5&quot; onfocus=&quot;x"') && str_contains($out, 'value="Tom &amp; Jerry"'));
+}
+
 harness_section('attribute values');
 $inputs = new \mindstellar\form\FormInputs();
 $attrs  = new ReflectionMethod($inputs, 'attributesToString');

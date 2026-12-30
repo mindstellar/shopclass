@@ -261,9 +261,10 @@ class CWebAjax extends BaseModel
      */
     private function runHook(): void
     {
-        $hook = Params::getParam('hook');
+        $hook = Params::getParamString('hook');
 
-        if ($hook == '') {
+        // ajax_admin_* hooks belong to the admin panel.
+        if ($hook === '' || (stripos($hook, 'admin_') === 0 && !(\mindstellar\security\AdminIpAllowlist::allowsRequest() && osc_is_admin_user_logged_in()))) {
             AjaxResponse::json(array('error' => 'hook parameter not defined'));
             return;
         }
@@ -327,7 +328,7 @@ class CWebAjax extends BaseModel
         // running it -- .php only, and inside the plugins directory once symlinks
         // are followed.
         $resolved = \mindstellar\security\PluginAjaxFile::resolve($file, osc_plugins_path());
-        if ($resolved === null) {
+        if ($resolved === null || (!Params::existParam('route') && !Plugins::isFileEnabled($file))) {
             AjaxResponse::json(array('error' => 'no valid ajaxFile'));
             return;
         }

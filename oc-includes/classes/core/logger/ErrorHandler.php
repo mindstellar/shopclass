@@ -11,6 +11,7 @@
 namespace mindstellar\logger;
 
 use Exception;
+use mindstellar\utility\Escape;
 use mindstellar\utility\Utils;
 
 /**
@@ -457,7 +458,7 @@ class ErrorHandler
      */
     private function htmlFormattedError(string $message, int $type, string $file, int $line, string $context): string
     {
-        $errorTrace = $context ? '<pre>' . $context . '</pre>' : '';
+        $errorTrace = $context ? '<pre>' . Escape::text($context) . '</pre>' : '';
 
         ob_start();
         ?>
@@ -510,9 +511,9 @@ class ErrorHandler
 
     <div class="error-container">
         <div class="error error-<?php echo $this->errorClass($type); ?>">
-            <strong><?php echo $this->errorType($type); ?>:</strong> <?php echo $message; ?>
+            <strong><?php echo $this->errorType($type); ?>:</strong> <?php echo Escape::text($message); ?>
             <br>
-            <strong>Error File:</strong> <?php echo $file; ?>
+            <strong>Error File:</strong> <?php echo Escape::text($file); ?>
             <br>
             <strong>Error Line:</strong> <?php echo $line; ?>
             <br>

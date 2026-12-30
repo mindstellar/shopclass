@@ -339,6 +339,19 @@ final class UserStore extends Model
     }
 
     /**
+     * End a pending reset or e-mail change code when $email is not the stored address.
+     *
+     * @throws \mindstellar\database\DbException
+     */
+    public static function dropCodeForNewEmail(int $userId, string $email): void
+    {
+        self::table()
+            ->where('pk_i_id', $userId)
+            ->where('s_email', '!=', $email)
+            ->update(['s_pass_code' => null, 's_pass_date' => null]);
+    }
+
+    /**
      * Carry a changed e-mail onto the user's listings, comments and alerts, and drop the
      * user's pending change.
      *

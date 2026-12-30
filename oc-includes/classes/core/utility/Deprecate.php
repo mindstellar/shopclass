@@ -47,7 +47,7 @@ class Deprecate
                 self::triggerError(
                     $caller,
                     sprintf(
-                        '%1$s is <strong>deprecated</strong> since version %2$s! Use %3$s instead.',
+                        '%1$s is deprecated since version %2$s! Use %3$s instead.',
                         $function,
                         $version,
                         $replacement
@@ -58,7 +58,7 @@ class Deprecate
                 self::triggerError(
                     $caller,
                     sprintf(
-                        '%1$s is <strong>deprecated</strong> since version %2$s with no alternative available.',
+                        '%1$s is deprecated since version %2$s with no alternative available.',
                         $function,
                         $version
                     ),
@@ -86,8 +86,7 @@ class Deprecate
         if ($message === null) {
             throw(new \InvalidArgumentException("Invalid error message."));
         }
-        $message .= '</strong> in <strong>' . $caller['file'] . '</strong> on line <strong>' . $caller['line']
-            . '</strong>' . "\n<br /> error handled";
+        $message .= ' in ' . $caller['file'] . ' on line ' . $caller['line'];
         trigger_error($message, $level);
     }
 
@@ -149,7 +148,7 @@ class Deprecate
                 self::triggerError(
                     $caller,
                     sprintf(
-                        '%1$s is <strong>deprecated</strong> since version %2$s! Use %3$s instead.',
+                        '%1$s is deprecated since version %2$s! Use %3$s instead.',
                         $hook,
                         $version,
                         $replacement
@@ -160,7 +159,7 @@ class Deprecate
                 self::triggerError(
                     $caller,
                     sprintf(
-                        '%1$s is <strong>deprecated</strong> since version %2$s with no alternative available.',
+                        '%1$s is deprecated since version %2$s with no alternative available.',
                         $hook,
                         $version
                     ) . $message,
@@ -231,7 +230,7 @@ class Deprecate
                 self::triggerError(
                     $caller,
                     sprintf(
-                        '%1$s is <strong>deprecated</strong> since version %2$s! Use %3$s instead.',
+                        '%1$s is deprecated since version %2$s! Use %3$s instead.',
                         $file,
                         $version,
                         $replacement
@@ -242,7 +241,7 @@ class Deprecate
                 self::triggerError(
                     $caller,
                     sprintf(
-                        '%1$s is <strong>deprecated</strong> since version %2$s with no alternative available.',
+                        '%1$s is deprecated since version %2$s with no alternative available.',
                         $file,
                         $version
                     ) . $message,

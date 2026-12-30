@@ -147,7 +147,7 @@ switch ($step) {
             && isset($publishedLocales[$install_locale])
         ) {
             mindstellar\language\LanguageService::downloadFiles($install_locale, null, (string) ($publishedLocales[$install_locale]['path'] ?? ''));
-            header('Location: ' . $_SERVER['REQUEST_URI']);
+            header('Location: ?' . http_build_query(array('step' => 1, 'install_locale' => $install_locale)));
             die;
         }
         break;
