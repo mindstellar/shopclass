@@ -94,9 +94,11 @@ final class Boot
      */
     public static function session(): void
     {
-        // Core owns Cache-Control on the front end, so PHP's session module must not add its own.
-        if (!\defined('OC_ADMIN') || OC_ADMIN !== true) {
-            session_cache_limiter('');
+        // Core owns Cache-Control, so PHP's session module must not add its own.
+        session_cache_limiter('');
+        if (\defined('OC_ADMIN') && OC_ADMIN === true && !headers_sent()) {
+            // An admin answer is never kept, unless the screen sets its own rule later.
+            header('Cache-Control: private, no-store');
         }
         \Session::getInstance()->session_resume();
         // Flash messages and form values come from signed cookies, so a page that only shows them starts no session.

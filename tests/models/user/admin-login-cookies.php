@@ -122,7 +122,7 @@ require ' . var_export($root . '/index.php', true) . ';
 ');
     $base      = 'http://127.0.0.1:' . $port;
     $servers[] = proc_open(
-        [PHP_BINARY, '-d', 'display_errors=1', '-d', 'error_reporting=' . E_ALL, '-d', 'opcache.jit=disable', '-d', 'sendmail_path=/bin/true', '-S', '127.0.0.1:' . $port, '-t', $root, $router],
+        [PHP_BINARY, '-d', 'display_errors=1', '-d', 'error_reporting=' . E_ALL, '-d', 'opcache.jit=disable', '-d', 'session.cache_limiter=public', '-d', 'sendmail_path=/bin/true', '-S', '127.0.0.1:' . $port, '-t', $root, $router],
         [0 => ['file', '/dev/null', 'r'], 1 => ['file', $dir . 'server.log', 'a'], 2 => ['file', $dir . 'server.log', 'a']],
         $pipes,
         $root,
@@ -160,7 +160,7 @@ if ($base === '') {
 }
 
 /**
- * One request: [status, Location, Set-Cookie lines keyed by name, body].
+ * One request: [status, Location, Set-Cookie lines keyed by name, body, Cache-Control].
  *
  * @param array<string,string> $cookies sent as the Cookie header
  * @param array<string,string> $post    form fields; a GET when empty
@@ -182,16 +182,19 @@ $call = static function (string $path, array $cookies = [], array $post = [], ar
     curl_close($ch);
     $location = '';
     $set      = [];
+    $cache    = '';
     foreach (explode("\r\n", substr($raw, 0, $size)) as $line) {
         if (stripos($line, 'Location:') === 0) {
             $location = trim(substr($line, 9));
         } elseif (stripos($line, 'Set-Cookie:') === 0) {
             $value = trim(substr($line, 11));
             $set[(string) strtok($value, '=')][] = $value;
+        } elseif (stripos($line, 'Cache-Control:') === 0) {
+            $cache = trim(substr($line, 14));
         }
     }
 
-    return [$code, $location, $set, substr($raw, $size)];
+    return [$code, $location, $set, substr($raw, $size), $cache];
 };
 /** The path of each Set-Cookie line for a name. */
 $paths = static function (array $set, string $name): array {
@@ -237,6 +240,26 @@ check('signing in goes to the remembered page', $code === 302 && str_contains($l
 pin('...clearing the cookie on the admin path and the old site-path copy', ['/oc-admin/', '/'], $paths($set, 'oc_admin_login_redirect'));
 [, , $set] = $login('plain', 'wrong-pass', ['oc_admin_login_redirect' => $remembered]);
 pin('a wrong password clears only the admin-path cookie', ['/oc-admin/'], $paths($set, 'oc_admin_login_redirect'));
+$clearTries();
+
+harness_section('no cache may keep an admin answer');
+$plainId = (int) $db->query("SELECT pk_i_id FROM {$p}t_admin WHERE s_username = 'plain'")->fetch_row()[0];
+$db->query("UPDATE {$p}t_admin SET s_secret = '" . \mindstellar\security\ActionToken::hash('reset-code') . "' WHERE pk_i_id = $plainId");
+foreach ([
+    'the login'                     => [200, '/oc-admin/index.php?page=login'],
+    'the forgotten password screen' => [200, '/oc-admin/index.php?page=login&action=recover'],
+    'the new password screen'       => [200, '/oc-admin/index.php?page=login&action=forgot&adminId=' . $plainId . '&code=reset-code'],
+    'the way to the login'          => [302, '/oc-admin/index.php?page=items'],
+] as $what => [$status, $path]) {
+    $r = $call($path);
+    check($what . ' is not kept', $r[0] === $status && str_contains($r[4], 'no-store'), $r[0] . ' ' . $r[4]);
+}
+[, , $set] = $call('/oc-admin/index.php', [], ['page' => 'login', 'action' => 'login_post', 'user' => 'plain', 'password' => 'secret-pass', 'remember' => '1'] + $csrf);
+$kept      = md5($base . '/');
+foreach (['a session' => 'osclass', 'only "Remember me"' => $kept] as $what => $cookie) {
+    $r = $call('/oc-admin/index.php?page=items', [$cookie => rawurlencode($valueOf($set, $cookie))]);
+    pin('nor is an admin screen with ' . $what . ', whatever PHP\'s own cache setting is', [200, 'private, no-store'], [$r[0], $r[4]]);
+}
 $clearTries();
 
 harness_section('the password step starts no session');
