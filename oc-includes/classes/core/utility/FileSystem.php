@@ -392,7 +392,7 @@ class FileSystem
                 if (!(self::callback('unlink', $link) || '\\' !== DIRECTORY_SEPARATOR
                         || self::callback('rmdir', $link))
                 ) {
-                    throw new RuntimeException(sprintf('Unable to remove symlink "%s": ' . self::$lastError, $link));
+                    throw new RuntimeException(sprintf('Unable to remove symlink "%s": %s', $link, self::$lastError));
                 }
             } elseif (is_dir($file)) {
                 $this->remove(new FilesystemIterator(
@@ -401,10 +401,10 @@ class FileSystem
                 ));
 
                 if ($isFileExists && !self::callback('rmdir', $file)) {
-                    throw new RuntimeException(sprintf('Unable to remove directory "%s": ' . self::$lastError, $file));
+                    throw new RuntimeException(sprintf('Unable to remove directory "%s": %s', $file, self::$lastError));
                 }
             } elseif ($isFileExists && !self::callback('unlink', $file)) {
-                throw new RuntimeException(sprintf('Unable to remove file "%s": ' . self::$lastError, $file));
+                throw new RuntimeException(sprintf('Unable to remove file "%s": %s', $file, self::$lastError));
             }
         }
     }
@@ -455,7 +455,7 @@ class FileSystem
             if (!self::callback('mkdir', $dir, $mode, true) && !is_dir($dir)) {
                 // The directory was not created. Let's throw an exception
                 if (self::$lastError) {
-                    throw new RuntimeException(sprintf('Unable to create "%s": ' . self::$lastError, $dir));
+                    throw new RuntimeException(sprintf('Unable to create "%s": %s', $dir, self::$lastError));
                 }
                 throw new RuntimeException(sprintf('Unable to create "%s".', $dir));
             }
