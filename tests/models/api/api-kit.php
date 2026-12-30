@@ -110,6 +110,7 @@ pin('the access token names that user', $seller, $named->credential()?->userId()
 pin('with only the scope asked for', 'listings:read', $tokens['scope'] ?? null);
 $session = $admin->query('SELECT fk_i_user_id, s_name FROM ' . $p . 't_api_credential ORDER BY pk_i_id DESC LIMIT 1')->fetch_row();
 pin('the sign-in is in the user\'s session list under its label', array((string) $seller, 'My phone'), $session);
+check('the tokens are marked as a secret', $kit->signIn($guest, $seller)->withHeader('X-Test', '1')->isSecret());
 pin('a scope no user can hold is refused', 'invalid_scope', $signIn($seller, 'nosuch:scope'));
 pin('a user who does not exist is refused', 'invalid_grant', $signIn(999999));
 check('another account signs in while nothing is wrong with it', is_array($signIn($other)));
@@ -126,5 +127,13 @@ scratchdb_forget_cache();
 pin('and so is a banned IP address', 'invalid_grant', $signIn($other));
 Preference::getInstance()->set('enabled_users', '0');
 pin('with users switched off nobody signs in', 'feature_disabled', $signIn($seller));
+Preference::getInstance()->set('enabled_users', '1');
+$off = new ApiKit(new ApiServices(new ApiSettings(false), new Scopes(), new ApiCredential(), new UserRows(), new SystemClock(), api_test_limiter(), $facts, new TestLinks()));
+try {
+    $refused = $off->signIn($guest, $seller)->status();
+} catch (\mindstellar\api\ProblemException $e) {
+    $refused = $e->response()->body()['code'];
+}
+pin('with the API switched off nobody signs in', 'api_disabled', $refused);
 
 exit(harness_result());

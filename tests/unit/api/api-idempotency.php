@@ -91,6 +91,7 @@ final class Writes
             'refuse'   => throw new RefusedException('Not allowed.'),
             'conflict' => throw new ConflictException('Taken.'),
             'busy'     => throw BlockedException::rateLimit('Slow down.', 30),
+            'secret' => Response::ok(['token' => 'x'])->asSecret()->withHeader('Pragma', 'no-cache'),
             '500'   => new Response(500, ['code' => 'server_error']),
             default => Response::ok(['run' => self::$runs, 'by' => $call->credential()->userId()], 201)->withHeader('Location', '/api/v1/things/' . self::$runs),
         };
@@ -190,6 +191,10 @@ $runs = Writes::$runs;
 $post('secrets', ['a' => 1], 'key-6');
 $post('secrets', ['a' => 1], 'key-6');
 pin('a write whose answer holds a secret ignores the key', [$runs + 2, false], [Writes::$runs, isset($kept->rows[hash('sha256', "key:1\nkey-6")])]);
+$runs = Writes::$runs;
+$post('things', ['do' => 'secret'], 'key-11');
+$post('things', ['do' => 'secret'], 'key-11');
+pin('an answer marked as a secret is not kept on any route', [$runs + 2, false], [Writes::$runs, isset($kept->rows[hash('sha256', "key:1\nkey-11")])]);
 $runs = Writes::$runs;
 $post('open', ['a' => 1], 'key-7', '');
 $post('open', ['a' => 1], 'key-7', '');

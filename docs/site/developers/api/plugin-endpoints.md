@@ -137,7 +137,7 @@ A handler that needs nothing from the call may take no argument.
 | Class | Use |
 |---|---|
 | `ApiCall` | `request()`, `credential()`, `args()` (the path values), `arg($name)` (one value, or `null`), `intArg($name)`, `input()` (the decoded JSON body, `array()` when none was sent), `kit()`, `userId()` (0 when the caller is not a user), `actor($scope)` (the caller for core services, an `Actor` with `userId()`, `adminId()`, `isAdmin()`, `isGuest()` and `ip()`), `listingActor()` |
-| `ApiKit` | `listingContext($call)` (the full listing view for this caller, honouring `fields`, `include` and `locale` as core's listing endpoints do), `context($call, $object, $members, $includes)` (a `ViewContext` for another object), `listing($call, $id, $context)` (one listing, or `null` when it does not exist or the caller may not see it), `listingsById($call, $ids, $context)` (listings in the order given; missing ones and those the caller may not see are left out), `signIn($call, $userId, $scope, $label)` (API tokens for a user, as `POST /auth/token` gives them; check who the caller is first, and set `replayable` to `false` on the route), `links()` (a `Links`: `user($id, $username)`, `avatar($userId)`, `api($path)`, `price($micros, $symbol, $code)`, where the optional currency code sets the decimals; call it, do not implement it, as core may add methods) |
+| `ApiKit` | `listingContext($call)` (the full listing view for this caller, honouring `fields`, `include` and `locale` as core's listing endpoints do), `context($call, $object, $members, $includes)` (a `ViewContext` for another object), `listing($call, $id, $context)` (one listing, or `null` when it does not exist or the caller may not see it), `listingsById($call, $ids, $context)` (listings in the order given; missing ones and those the caller may not see are left out), `signIn($call, $userId, $scope = '', $label = '')` (API tokens for a user, as `POST /auth/token` gives them; see [Sign a user in](#sign-a-user-in)), `links()` (a `Links`: `user($id, $username)`, `avatar($userId)`, `api($path)`, `price($micros, $symbol, $code)`, where the optional currency code sets the decimals; call it, do not implement it, as core may add methods) |
 | `Request` | `method()`, `path()`, `version()`, `routePath()`, `query()`, `queryString($name)`, `queryInt($name)`, `queryBool($name)`, `queryList($name)`, `queryIds($name)`, `header($name)`, `input()`, `ip()` |
 | `Credential` | `kind()` (a `CredentialKind` constant: `ANONYMOUS`, `PUBLIC`, `KEY`, `USER`, `SESSION` or `GUEST`), `scopes()`, `has($scope)`, `userId()`, `adminId()`, `isAdmin()`, `isModerator()`, `isUser()`, `isSession()`, `isAdminSession()`, `isPageToken()`, `isAnonymous()` |
 | `Response` | `Response::ok($data, $status = 200)`, `Response::created($data, $location)`, `Response::collection($items, $meta, $links)`, `Response::noContent()`, `->withHeader($name, $value)`, and in hooks `->status()`, `->body()`, `->withBodyMember($name, $value)` |
@@ -154,6 +154,29 @@ A handler that returns anything but a `Response` ends as `server_error`.
 
 `osc_api_url('ext/acme-ratings/listings/12/rating')` gives the full address, with or
 without friendly URLs.
+
+### Sign a user in
+
+`$call->kit()->signIn()` is for a plugin with its own proof of who the caller is, such as social
+sign-in. It is new in 7.3, so a plugin for older versions checks
+`method_exists('mindstellar\api\ApiKit', 'signIn')` first.
+
+Before you call it:
+
+- Check the proof. `signIn()` trusts the user id you give.
+- Limit the tries. The sign-in limits for passwords do not apply here.
+- Run `osc_run_hook('before_login')`, so other plugins can block the account.
+- Set `replayable` to `false` on the route, so no token is stored for an `Idempotency-Key`.
+
+An empty `$scope` asks for every scope a user can hold. `$label` names the sign-in in the user's
+session list. It throws a `ProblemException`; let it through:
+
+| Code | When |
+|---|---|
+| `api_disabled` | The API is off. |
+| `feature_disabled` | The site has no user accounts. |
+| `invalid_grant` | The account is missing, unconfirmed, suspended or banned. |
+| `invalid_scope` | No user can hold the scope. |
 
 ### A write endpoint
 

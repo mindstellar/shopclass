@@ -19,6 +19,7 @@
 
 require_once __DIR__ . '/../../lib/boot.php';
 require_once __DIR__ . '/../../lib/harness.php';
+require_once __DIR__ . '/../../lib/wait-port.php';
 require_once __DIR__ . '/../../lib/api-admin-kit.php';
 
 test_note_mode();
@@ -86,14 +87,9 @@ $_SERVER["SCRIPT_FILENAME"] = ' . var_export($root, true) . ' . $entry;
 chdir(dirname($_SERVER["SCRIPT_FILENAME"]));
 require $_SERVER["SCRIPT_FILENAME"];
 ');
-/** Serve the site with $allow as OSC_ADMIN_IP_ALLOW (none when null); its base URL, or '' when it did not start. */
+/** Serve the site with $allow as OSC_ADMIN_IP_ALLOW (none when null); its base URL. */
 $serve = static function (?string $allow) use (&$servers, $dir, $root, $env): string {
-    $port  = 0;
-    $probe = @stream_socket_server('tcp://127.0.0.1:0');
-    if ($probe !== false) {
-        $port = (int) substr((string) strrchr((string) stream_socket_get_name($probe, false), ':'), 1);
-        fclose($probe);
-    }
+    $port = test_free_port();
     $base      = 'http://127.0.0.1:' . $port;
     $servers[] = proc_open(
         [PHP_BINARY, '-d', 'display_errors=1', '-d', 'error_reporting=' . E_ALL, '-d', 'opcache.jit=disable', '-d', 'sendmail_path=/bin/true', '-S', '127.0.0.1:' . $port, '-t', $root, $dir . 'router.php'],
@@ -102,24 +98,12 @@ $serve = static function (?string $allow) use (&$servers, $dir, $root, $env): st
         $root,
         $env + ['WEB_PATH' => $base . '/', 'REL_WEB_URL' => '/'] + ($allow === null ? [] : ['OSC_ADMIN_IP_ALLOW' => $allow])
     );
-    for ($i = 0; $i < 100 && $port > 0; $i++) {
-        usleep(30000);
-        $sock = @fsockopen('127.0.0.1', $port, $errno, $errstr, 0.1);
-        if ($sock !== false) {
-            fclose($sock);
+    test_wait_for_port($port);
 
-            return $base;
-        }
-    }
-
-    return '';
+    return $base;
 };
 $locked = $serve('203.0.113.0/24, 2001:db8::/32');
 $open   = $serve(null);
-if ($locked === '' || $open === '') {
-    check('both local servers started', false);
-    exit(harness_result());
-}
 
 /**
  * One GET from $ip: [status, header lines, body]. Sends a flash and a session cookie, so a

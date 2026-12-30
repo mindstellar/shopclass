@@ -72,6 +72,6 @@ final class TokenIssuer
         }
 
         // The members at the top level and never cached, as RFC 6749 §5.1 has it.
-        return (new Response(200, $body))->withHeader('Cache-Control', 'no-store')->withHeader('Pragma', 'no-cache');
+        return (new Response(200, $body))->withHeader('Cache-Control', 'no-store')->withHeader('Pragma', 'no-cache')->asSecret();
     }
 }

@@ -19,6 +19,7 @@
 
 require_once __DIR__ . '/../../lib/boot.php';
 require_once __DIR__ . '/../../lib/harness.php';
+require_once __DIR__ . '/../../lib/wait-port.php';
 require_once __DIR__ . '/../../lib/api-admin-kit.php';
 
 test_note_mode();
@@ -90,14 +91,9 @@ copy(dirname(__DIR__, 3) . '/oc-content/languages/index.php', $languages . 'inde
 foreach (glob(dirname(__DIR__, 3) . '/oc-content/languages/en_US/*') ?: [] as $file) {
     copy($file, $languages . 'en_US/' . basename($file));
 }
-/** Serve the site on a free port under $prefix ('' or e.g. '/sub'); returns its base URL, or '' when it did not start. */
+/** Serve the site on a free port under $prefix ('' or e.g. '/sub'); returns its base URL. */
 $serve = static function (string $prefix, array $env = [], string $defines = '') use (&$servers, $dir, $root, $p): string {
-    $port  = 0;
-    $probe = @stream_socket_server('tcp://127.0.0.1:0');
-    if ($probe !== false) {
-        $port = (int) substr((string) strrchr((string) stream_socket_get_name($probe, false), ':'), 1);
-        fclose($probe);
-    }
+    $port = test_free_port();
     $router = $dir . 'router' . md5($prefix . $defines) . '.php';
     file_put_contents($router, '<?php
 define("UPLOADS_PATH", ' . var_export(UPLOADS_PATH, true) . ');
@@ -142,23 +138,11 @@ require ' . var_export($root . '/index.php', true) . ';
             'REL_WEB_URL'            => $prefix . '/',
         ] + $env
     );
-    for ($i = 0; $i < 100 && $port > 0; $i++) {
-        usleep(30000);
-        $sock = @fsockopen('127.0.0.1', $port, $errno, $errstr, 0.1);
-        if ($sock !== false) {
-            fclose($sock);
+    test_wait_for_port($port);
 
-            return $base;
-        }
-    }
-
-    return '';
+    return $base;
 };
 $base = $serve('');
-if ($base === '') {
-    check('the local server started', false);
-    exit(harness_result());
-}
 
 /**
  * One request: [status, Location, Set-Cookie lines keyed by name, body].

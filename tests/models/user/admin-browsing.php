@@ -16,6 +16,7 @@
 
 require_once __DIR__ . '/../../lib/boot.php';
 require_once __DIR__ . '/../../lib/harness.php';
+require_once __DIR__ . '/../../lib/wait-port.php';
 require_once __DIR__ . '/../../lib/api-admin-kit.php';
 
 test_note_mode();
@@ -130,12 +131,7 @@ $_SERVER["SCRIPT_FILENAME"] = ' . var_export($root . '/index.php', true) . ';
 chdir(' . var_export($root, true) . ');
 require ' . var_export($root . '/index.php', true) . ';
 ');
-$port  = 0;
-$probe = @stream_socket_server('tcp://127.0.0.1:0');
-if ($probe !== false) {
-    $port = (int) substr((string) strrchr((string) stream_socket_get_name($probe, false), ':'), 1);
-    fclose($probe);
-}
+$port = test_free_port();
 $base   = 'http://127.0.0.1:' . $port;
 $server = proc_open(
     [PHP_BINARY, '-d', 'display_errors=1', '-d', 'error_reporting=' . E_ALL, '-d', 'opcache.jit=disable', '-d', 'sendmail_path=/bin/true', '-S', '127.0.0.1:' . $port, '-t', $root, $dir . 'router.php'],
@@ -155,16 +151,7 @@ $server = proc_open(
         'REL_WEB_URL'            => '/',
     ]
 );
-$up = false;
-for ($i = 0; $i < 100 && $port > 0 && !$up; $i++) {
-    usleep(30000);
-    $sock = @fsockopen('127.0.0.1', $port, $errno, $errstr, 0.1);
-    $up   = $sock !== false && fclose($sock);
-}
-if (!$up) {
-    check('the local server started', false);
-    exit(harness_result());
-}
+test_wait_for_port($port);
 
 /**
  * One request: [status, Set-Cookie lines keyed by name, lower-cased headers].

@@ -20,6 +20,7 @@
 
 require_once __DIR__ . '/../../lib/boot.php';
 require_once __DIR__ . '/../../lib/harness.php';
+require_once __DIR__ . '/../../lib/wait-port.php';
 require_once __DIR__ . '/../../lib/api-admin-kit.php';
 
 test_note_mode();
@@ -207,14 +208,9 @@ ini_set('error_log', (string) $logWas);
 @unlink($errorLog);
 
 harness_section('the worker over HTTP');
-$port  = 0;
-$probe = @stream_socket_server('tcp://127.0.0.1:0');
-if ($probe !== false) {
-    $port = (int) substr((string) strrchr((string) stream_socket_get_name($probe, false), ':'), 1);
-    fclose($probe);
-}
-if (!Curl::available() || $port === 0) {
-    check('curl and a free local port are there', false);
+$port = test_free_port();
+if (!Curl::available()) {
+    check('the curl extension is loaded', false);
 } else {
     foreach (array('osclass_installed' => '1', 'enabled_users' => '1', 'enabled_messaging' => '1', 'enabled_push' => '1') as $name => $value) {
         $set($name, $value);
@@ -257,13 +253,7 @@ require ' . var_export($root . '/index.php', true) . ';
             'REL_WEB_URL'            => '/',
         )
     );
-    $up = false;
-    for ($i = 0; $i < 100 && !$up; $i++) {
-        usleep(30000);
-        $sock = @fsockopen('127.0.0.1', $port, $errno, $errstr, 0.1);
-        $up   = $sock !== false && fclose($sock);
-    }
-    check('the server started', $up);
+    test_wait_for_port($port);
 
     /** One request: [status, lower-cased headers, body]. */
     $get = static function (string $path, string $method = 'GET') use ($base): array {

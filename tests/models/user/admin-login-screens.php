@@ -17,6 +17,7 @@
 
 require_once __DIR__ . '/../../lib/boot.php';
 require_once __DIR__ . '/../../lib/harness.php';
+require_once __DIR__ . '/../../lib/wait-port.php';
 require_once __DIR__ . '/../../lib/temp-dir.php';
 require_once __DIR__ . '/../../lib/api-admin-kit.php';
 
@@ -103,14 +104,9 @@ $clearTries = static function () use ($db, $p): void {
 };
 
 $root = rtrim(ABS_PATH, '/');
-/** Serve the site on a free port; returns its base URL, or '' when it did not start. */
+/** Serve the site on a free port; returns its base URL. */
 $serve = static function (string $defines = '') use (&$servers, $dir, $root, $p, $mailed): string {
-    $port  = 0;
-    $probe = @stream_socket_server('tcp://127.0.0.1:0');
-    if ($probe !== false) {
-        $port = (int) substr((string) strrchr((string) stream_socket_get_name($probe, false), ':'), 1);
-        fclose($probe);
-    }
+    $port = test_free_port();
     $router = $dir . 'router' . md5($defines) . '.php';
     file_put_contents($router, '<?php
 define("ABS_PATH", ' . var_export(ABS_PATH, true) . ');
@@ -150,23 +146,11 @@ require ' . var_export($root . '/index.php', true) . ';
             'REL_WEB_URL'            => '/',
         ]
     );
-    for ($i = 0; $i < 100 && $port > 0; $i++) {
-        usleep(30000);
-        $sock = @fsockopen('127.0.0.1', $port, $errno, $errstr, 0.1);
-        if ($sock !== false) {
-            fclose($sock);
+    test_wait_for_port($port);
 
-            return $base;
-        }
-    }
-
-    return '';
+    return $base;
 };
 $base = $serve();
-if ($base === '') {
-    check('the local server started', false);
-    exit(harness_result());
-}
 
 /**
  * One request: [status, Location, cookies set (name => raw value, '' when deleted), body].

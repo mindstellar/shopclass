@@ -16,6 +16,7 @@
 
 require_once __DIR__ . '/../../lib/boot.php';
 require_once __DIR__ . '/../../lib/harness.php';
+require_once __DIR__ . '/../../lib/wait-port.php';
 require_once __DIR__ . '/../../lib/api-admin-kit.php';
 
 test_note_mode();
@@ -35,16 +36,9 @@ use mindstellar\utility\SystemClock;
 $db = api_admin_boot('osc_models_api_http_smoke');
 $p  = DB_TABLE_PREFIX;
 
-$smokePort = 0;
-$probe     = @stream_socket_server('tcp://127.0.0.1:0');
-if ($probe !== false) {
-    $smokePort = (int) substr((string) strrchr((string) stream_socket_get_name($probe, false), ':'), 1);
-    fclose($probe);
-}
+$smokePort = test_free_port();
 if (!Curl::available()) {
     check('the curl extension is loaded', false);
-} elseif ($smokePort === 0) {
-    check('a local port is free', false);
 } else {
     harness_section('an installed site');
     seed_locale($db, 'en_US', 'English (US)');
@@ -111,13 +105,7 @@ require ' . var_export($root . '/index.php', true) . ';
         $root,
         $env
     );
-    $up = false;
-    for ($i = 0; $i < 100 && !$up; $i++) {
-        usleep(30000);
-        $sock = @fsockopen('127.0.0.1', $smokePort, $errno, $errstr, 0.1);
-        $up   = $sock !== false && fclose($sock);
-    }
-    check('the server started', $up);
+    test_wait_for_port($smokePort);
 
     /** One request: [status, lower-cased headers, body]. */
     $call = static function (string $method, string $path, array $headers = [], ?string $body = null) use ($base): array {

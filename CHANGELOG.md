@@ -31,6 +31,7 @@ Shopclass 7.3 is in development.
 - With core JSON-LD on, `osc_breadcrumb()` prints no microdata (`itemscope`, `itemprop`); its class names are unchanged.
 - `oc-admin/gui/` and `oc-admin/style/` are removed; the login screens now live in `oc-admin/themes/<theme>/login/`, and the login view no longer has `login_admin_form`.
 - The `oc_userLocale` cookie is gone: only the URL sets the language. Theme and plugin home links should use `osc_home_url()` instead of `osc_base_url()`, and their own forms to `index.php` should print `\mindstellar\language\RequestLocale::formField()`.
+- Update checks and downloads no longer send your site's address or the admin's browser to the other server, only the ShopClass version. An update server that checked the site by its `Referer` needs a key in its address instead.
 
 ### Changed
 - The admin, the installer and the built-in account pages say "Sign in" and "Sign out", not "Log in", "Login" or "Logout", and core says "email" instead of "e-mail".
@@ -52,7 +53,6 @@ Shopclass 7.3 is in development.
 - `?lang=` (a language's URL prefix or its code) now sets the language on every public page, and a form post keeps the language of the page it was sent from.
 - Admins stay signed in when the server restarts or gets a new version: until the browser closes, 8 hours after their last admin page, or a day after sign-in.
 - The Docker image is about 35 MB smaller.
-- Update checks and downloads no longer send your site's address or the admin's browser to the other server, only the ShopClass version. An update server that checked the site by its `Referer` needs a key in its address instead.
 
 ### Fixed
 - A plugin that fails while it loads stays off and shows its error, and can always be turned off and uninstalled. Before, it could stop the whole site.

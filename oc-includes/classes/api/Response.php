@@ -31,6 +31,8 @@ final class Response
 
     private ?string $json = null;
 
+    private bool $secret = false;
+
     /**
      * @param array<string,mixed>|null $body    null sends no body
      * @param array<string,string>     $headers
@@ -127,6 +129,22 @@ final class Response
     public function isProblem(): bool
     {
         return $this->status >= 400;
+    }
+
+    /**
+     * A copy that holds a secret, so it is never stored for an Idempotency-Key.
+     */
+    public function asSecret(): self
+    {
+        $copy         = clone $this;
+        $copy->secret = true;
+
+        return $copy;
+    }
+
+    public function isSecret(): bool
+    {
+        return $this->secret;
     }
 
     /**

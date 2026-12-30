@@ -23,7 +23,7 @@ use mindstellar\utility\Clock;
 /**
  * `Idempotency-Key` on POST, PUT, PATCH and DELETE: a write sent again with the same key gets the
  * first answer back instead of running twice. Keys belong to the credential and are kept a day; a
- * clash is 409 or 422, and a 5xx or 429 answer is not kept.
+ * clash is 409 or 422, and a 5xx or 429 answer, or one that holds a secret, is not kept.
  */
 final class Idempotency
 {
@@ -80,7 +80,7 @@ final class Idempotency
 
             throw $e;
         }
-        if ($response->status() >= 500 || $response->status() === 429) {
+        if ($response->status() >= 500 || $response->status() === 429 || $response->isSecret()) {
             $this->store->release($hash, $lock);
         } else {
             $this->store->complete($hash, $lock, $response->status(), (string) json_encode(

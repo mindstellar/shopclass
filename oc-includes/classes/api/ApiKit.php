@@ -18,6 +18,7 @@ use mindstellar\api\serializer\Links;
 use mindstellar\api\serializer\ListingSerializer;
 use mindstellar\api\serializer\ViewContext;
 use mindstellar\listing\ListingQuery;
+use mindstellar\user\UserStore;
 
 /**
  * What a plugin handler may use of core's API services, through ApiCall::kit(): listings,
@@ -103,24 +104,30 @@ final class ApiKit
 
     /**
      * Sign a user in and answer with their API tokens, as `POST /auth/token` does. For a plugin with its own
-     * proof of who the caller is, such as social sign-in: check that proof first, as nothing else is asked here.
+     * proof of who the caller is, such as social sign-in: check that proof, limit the tries and run the `before_login` hook first, as none of
+     * that is done here.
      *
      * @param string $scope the scopes asked for, space separated; '' for every user scope
      * @param string $label a name for this sign-in, shown in the user's session list
      *
-     * @throws ProblemException `invalid_grant` for an account that is missing, unconfirmed, suspended or banned
+     * @throws ProblemException `api_disabled` or `feature_disabled` while the API or user accounts are off, `invalid_grant`
+     *                    for an account that is missing, unconfirmed, suspended or banned, `invalid_scope` for a
+     *                    scope no user can hold
      *
      * @api
      */
     public function signIn(ApiCall $call, int $userId, string $scope = '', string $label = ''): Response
     {
+        if (!$this->services->settings()->enabled()) {
+            throw ProblemException::apiDisabled();
+        }
         if (!osc_users_enabled()) {
             throw ProblemException::of('feature_disabled', 'This site has no user accounts.');
         }
         $ip   = $call->request()->ip();
         $this->services->users()->forget($userId);
         $user = $this->services->users()->find($userId);
-        if ($user === null || (int) $user['b_active'] !== 1 || (int) $user['b_enabled'] !== 1 || PageTokenAuth::bannedOnSite($user, $ip)) {
+        if ($user === null || !UserStore::isLive($user) || PageTokenAuth::bannedOnSite($user, $ip)) {
             throw SignInTokens::refused('This account may not sign in.');
         }
 
