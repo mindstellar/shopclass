@@ -2,6 +2,13 @@
 
 Older releases are archived in [ChangelogHistory.txt](ChangelogHistory.txt).
 
+## Shopclass 6.4.12
+
+This release has a security fix. Please update soon. We give the details later.
+
+### Security
+- A security fix. Please update soon.
+
 ## Shopclass 6.4.11
 
 ### Fixed

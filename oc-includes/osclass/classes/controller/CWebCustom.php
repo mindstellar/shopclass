@@ -57,7 +57,7 @@ class CWebCustom extends BaseModel
 
         // valid file?
         if (strpos($file, '../') !== false || strpos($file, '..\\') !== false
-            || stripos($file, '/admin/') !== false
+            || stripos(str_replace('\\', '/', $file), '/admin/') !== false
         ) { //If the file is inside an "admin" folder, it should NOT be opened in frontend
             $this->do404();
 
