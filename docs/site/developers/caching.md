@@ -88,9 +88,9 @@ osc_apply_filter('public_cache_max_age', 30);      // just the duration
 osc_apply_filter('response_cache_control', $value); // the whole header
 ```
 
-Core calls `session_cache_limiter('')` on the front end so PHP cannot inject its
+Core calls `session_cache_limiter('')` so PHP cannot inject its
 own conflicting `no-cache` headers: core owns `Cache-Control` end to end. The
-admin panel keeps PHP's default limiter, and is never cached.
+admin panel sends `private, no-store`, unless a screen sets its own.
 
 Every HTML response, admin included, also carries how long PHP took to build it:
 `Server-Timing: app;dur=84.2;desc="Page build"` (milliseconds). Browser developer
