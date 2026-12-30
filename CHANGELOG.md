@@ -58,6 +58,7 @@ Shopclass 7.3 is in development.
 - A plugin that fails while it loads stays off and shows its error, and can always be turned off and uninstalled. Before, it could stop the whole site.
 - An update no longer stops at a read-only file that it would not change.
 - When an update cannot write a file, it shows the reason the server gave, and says when Imunify360 may be the cause.
+- Caches no longer keep the admin sign-in page. Before, a cache that keeps HTML could show an old one, and signing in failed.
 - System info says how to turn on OPcache on shared hosting.
 - An admin's listing save with a wrong secret is refused, and no longer changes the text.
 - Translators can translate the messages after a bulk action on listings, users, comments, alerts, ban rules and keywords.
