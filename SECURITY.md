@@ -2,15 +2,26 @@
 
 ## Supported versions
 
-| Version | Status                |
-| ------- | --------------------- |
-| 6.2.x   | Full support          |
-| 6.1.x   | Security fixes only   |
-| < 6.1   | Unsupported           |
+| Version line                              | What it gets             |
+| ----------------------------------------- | ------------------------ |
+| The newest stable line                    | All fixes                |
+| Older lines with the same first number    | Security fixes only      |
+| The last line of the first number before  | Security fixes only      |
+| Everything older                          | Nothing, please upgrade  |
 
-The current release gets full support. The minor before it gets security fixes only — including
-across a major boundary: when 7.0.0 ships, the last 6.x release keeps receiving security fixes.
-Anything older needs an upgrade.
+A line is the first two numbers of a version: 1.2.3 is in line 1.2. The
+[latest release](https://github.com/mindstellar/shopclass/releases/latest) shows the newest stable
+line. Beta and rc versions get fixes until they become stable. Always use the newest release of
+your line.
+
+**Example.** Say the latest release is 3.2.5, and the last 2.x line was 2.8:
+
+| You run       | You get                                    |
+| ------------- | ------------------------------------------ |
+| 3.2.x         | All fixes                                  |
+| 3.1.x, 3.0.x  | Security fixes only                        |
+| 2.8.x         | Security fixes only                        |
+| 2.7 and older | Nothing, upgrade to 2.8 or, better, to 3.2 |
 
 ## Reporting a vulnerability
 
