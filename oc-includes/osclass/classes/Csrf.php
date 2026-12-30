@@ -304,6 +304,17 @@ class Csrf
     }
 
     /**
+     * Whether a sign-out link was opened as a page of this site, and not from another site
+     * or as a picture or frame. A browser that sends no Sec-Fetch headers passes.
+     */
+    public static function signOutAllowed(): bool
+    {
+        $as = strtolower(trim((string) Params::getServerParam('HTTP_SEC_FETCH_DEST')));
+
+        return !self::isCrossSite() && in_array($as, ['', 'document', 'empty'], true);
+    }
+
+    /**
      * Whether the browser says this request came from another site: Sec-Fetch-Site is
      * 'cross-site', or, when that header is absent, Origin names a host that is neither the
      * site's nor the requested one. A request with neither header passes (older browsers).

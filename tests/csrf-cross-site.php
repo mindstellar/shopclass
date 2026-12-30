@@ -83,6 +83,16 @@ check('a garbled Origin is refused', $cross(array('HTTP_ORIGIN' => 'not a url'))
 check('Origin: null passes', !$cross(array('HTTP_ORIGIN' => 'null')));
 check('no headers at all pass (older browsers)', !$cross(array()));
 
+harness_section('A sign-out link');
+$signOut = static function (string $site, string $as): bool {
+    $_SERVER = array_filter(array('HTTP_SEC_FETCH_SITE' => $site, 'HTTP_SEC_FETCH_DEST' => $as));
+    Params::init();
+
+    return Csrf::signOutAllowed();
+};
+pin('works on the site and in a browser that sends no headers', array(true, true), array($signOut('same-origin', 'document'), $signOut('', '')));
+pin('not from another site, nor as a picture', array(false, false), array($signOut('cross-site', 'document'), $signOut('same-origin', 'image')));
+
 harness_section('check() applies it to logged-out visitors only');
 $checkPasses = static function (array $headers, string $user = ''): bool {
     $arg = json_encode(array('headers' => $headers, 'user' => $user));

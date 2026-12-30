@@ -237,7 +237,9 @@ class CWebUser extends WebSecBaseModel
 
                 User::newInstance()->update(
                     array(
-                        's_password' => osc_hash_password($newPassword)
+                        's_password'  => osc_hash_password($newPassword),
+                        's_pass_code' => null,
+                        's_pass_date' => null
                     ),
                     array('pk_i_id' => Session::newInstance()->_get('userId'))
                 );

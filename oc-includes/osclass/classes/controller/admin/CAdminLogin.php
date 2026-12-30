@@ -200,7 +200,8 @@ class CAdminLogin extends AdminBaseModel
                 }
                 if (isset($admin['pk_i_id'])) {
                     require_once osc_lib_path() . 'osclass/helpers/hSecurity.php';
-                    $newPassword = osc_genRandomPassword(40);
+                    // The link works for as long as a user's reset link.
+                    $newPassword = \mindstellar\security\SignedPayload::pack('admin-reset', array('c' => osc_genRandomPassword(40), 'e' => hash('sha256', (string) $admin['s_email'])), 86400);
 
                     // Persist only a fingerprint; the plaintext code lives solely in the emailed link.
                     Admin::newInstance()->update(
@@ -216,10 +217,7 @@ class CAdminLogin extends AdminBaseModel
                 $this->redirectTo(osc_admin_base_url(true) . '?page=login');
                 break;
             case ('forgot'):         // form to recover the password (in this case we have the form in /gui/)
-                $admin = Admin::newInstance()->findByIdSecret(
-                    Params::getParam('adminId'),
-                    \mindstellar\security\ActionToken::hash(Params::getParam('code'))
-                );
+                $admin = $this->adminByResetCode();
                 if (!$admin) {
                     osc_add_flash_error_message(_m('Sorry, the link is not valid'), 'admin');
                     $this->redirectTo(osc_admin_base_url());
@@ -230,13 +228,18 @@ class CAdminLogin extends AdminBaseModel
                 break;
             case ('forgot_post'):
                 osc_csrf_check();
-                $admin = Admin::newInstance()->findByIdSecret(
-                    Params::getParam('adminId'),
-                    \mindstellar\security\ActionToken::hash(Params::getParam('code'))
-                );
+                $admin = $this->adminByResetCode();
                 if (!$admin) {
                     osc_add_flash_error_message(_m('Sorry, the link is not valid'), 'admin');
                     $this->redirectTo(osc_admin_base_url());
+                }
+
+                if (Params::getParamString('new_password', false, false) === '') {
+                    osc_add_flash_warning_message(_m('Password cannot be blank'), 'admin');
+                    $this->redirectTo(osc_forgot_admin_password_confirm_url(
+                        Params::getParamInt('adminId'),
+                        Params::getParamString('code')
+                    ));
                 }
 
                 if (Params::getParam('new_password', false, false) === Params::getParam(
@@ -276,6 +279,23 @@ class CAdminLogin extends AdminBaseModel
     }
 
     //in this case, this function is prepared for the "recover your password" form
+
+    /**
+     * The admin a reset link was mailed to.
+     *
+     * @return array|false false when the link is wrong, used, too old or mailed to another address
+     */
+    private function adminByResetCode()
+    {
+        $code = Params::getParamString('code');
+        $payload = \mindstellar\security\SignedPayload::unpack('admin-reset', $code);
+        if ($payload === null) {
+            return false;
+        }
+        $admin = Admin::newInstance()->findByIdSecret(Params::getParamInt('adminId'), \mindstellar\security\ActionToken::hash($code));
+
+        return $admin && hash_equals(hash('sha256', (string) $admin['s_email']), (string) ($payload['e'] ?? '')) ? $admin : false;
+    }
 
     /**
      * Sign the administrator in: session, remember-me cookie and locale.

@@ -119,6 +119,16 @@ class Plugins
     }
 
     /**
+     * Whether a file, named by its path in the plugins folder, belongs to a plugin that is switched on.
+     */
+    public static function isFileEnabled(string $file): bool
+    {
+        $parts = array_values(array_diff(explode('/', str_replace('\\', '/', $file)), array('', '.')));
+
+        return self::isEnabled(($parts[0] ?? '') . '/index.php');
+    }
+
+    /**
      * The active plugins, as 'dir/index.php' paths.
      *
      * @return string[]

@@ -819,6 +819,15 @@ class CAdminAjax extends AdminSecBaseModel
                     break;
                 }
 
+                // A plugin's admin files follow the same rule as the Plugins screen.
+                if ($this->isModerator()
+                    && stripos(str_replace('\\', '/', $file), '/admin/') !== false
+                    && !in_array('plugins', (array) osc_apply_filter('moderator_access', array()), true)
+                ) {
+                    AjaxResponse::json(array('error' => __("You don't have the necessary permissions")));
+                    break;
+                }
+
                 if (!file_exists(osc_plugins_path() . $file)) {
                     AjaxResponse::json(array('error' => "file doesn't exist"));
                     break;

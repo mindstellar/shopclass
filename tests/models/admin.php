@@ -480,6 +480,26 @@ pin(
     $freshWith->getFields()
 );
 
+harness_section('The reset link of an admin');
+$resetId  = (int) $admin->query('SELECT MIN(pk_i_id) AS id FROM ' . DB_TABLE_PREFIX . 't_admin')->fetch_assoc()['id'];
+$byReset  = new ReflectionMethod(CAdminLogin::class, 'adminByResetCode');
+if (PHP_VERSION_ID < 80100) {
+    $byReset->setAccessible(true);
+}
+$loginPage = (new ReflectionClass(CAdminLogin::class))->newInstanceWithoutConstructor();
+$openLink = static function (string $code) use ($admin, $byReset, $loginPage, $resetId): bool {
+    $admin->query('UPDATE ' . DB_TABLE_PREFIX . "t_admin SET s_secret = '" . \mindstellar\security\ActionToken::hash($code) . "' WHERE pk_i_id = $resetId");
+    Params::setParam('adminId', (string) $resetId);
+    Params::setParam('code', $code);
+
+    return $byReset->invoke($loginPage) !== false;
+};
+$mark = hash('sha256', (string) $admin->query('SELECT s_email FROM ' . DB_TABLE_PREFIX . "t_admin WHERE pk_i_id = $resetId")->fetch_assoc()['s_email']);
+pin('a fresh link finds the admin', true, $openLink(\mindstellar\security\SignedPayload::pack('admin-reset', array('c' => 'x', 'e' => $mark), 86400)));
+pin('a link past its time does not', false, $openLink(\mindstellar\security\SignedPayload::pack('admin-reset', array('c' => 'x', 'e' => $mark), -5)));
+pin('nor does a code with no date', false, $openLink('plain'));
+pin('nor does a link that went to an older address', false, $openLink(\mindstellar\security\SignedPayload::pack('admin-reset', array('c' => 'x', 'e' => hash('sha256', 'old@example.test')), 86400)));
+
 if (!defined('MODELS_RUNNER')) {
     exit(harness_result());
 }

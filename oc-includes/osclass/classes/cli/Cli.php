@@ -1048,7 +1048,7 @@ class Cli
         [$password, $generated] = $this->resolvePassword($args);
 
         $updated = Admin::newInstance()->update(
-            ['s_password' => osc_hash_password($password)],
+            ['s_password' => osc_hash_password($password), 's_secret' => null],
             ['pk_i_id' => $admin['pk_i_id']]
         );
         if ($updated === false) {

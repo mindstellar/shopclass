@@ -256,6 +256,9 @@ class UserActions
             //if we want to change the password
             if ($password1) {
                 $input['s_password'] = osc_hash_password($password1);
+                // An open reset or e-mail change link must not outlive the old password.
+                $input['s_pass_code'] = null;
+                $input['s_pass_date'] = null;
             }
             $input['s_username'] = $this->Sanitize->username(Params::getParam('s_username'));
         }
@@ -441,6 +444,11 @@ class UserActions
             return _m('Your profile could not be saved. Please try again.') . PHP_EOL;
         }
 
+        // A new e-mail ends a link that was mailed to the old address.
+        if ($this->is_admin && (string) ($this->manager->findByPrimaryKey($userId)['s_email'] ?? '') !== (string) $input['s_email']) {
+            $input['s_pass_code'] = null;
+            $input['s_pass_date'] = null;
+        }
         if ($this->manager->update($input, array('pk_i_id' => $userId)) === false) {
             trigger_error('User update wrote no row; profile save aborted.', E_USER_WARNING);
 

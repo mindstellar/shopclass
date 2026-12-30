@@ -1438,9 +1438,11 @@ function osc_get_osclass_section()
  */
 function osc_is_moderator()
 {
-    $admin = Admin::newInstance()->findByPrimaryKey(osc_logged_admin_id());
+    $id    = (int) osc_logged_admin_id();
+    $admin = $id > 0 ? Admin::newInstance()->findByPrimaryKey($id) : null;
 
-    return isset($admin['b_moderator']) && $admin['b_moderator'] != 0;
+    // An admin whose row cannot be read gets the smaller rights.
+    return $id > 0 && (empty($admin) || !empty($admin['b_moderator']));
 }
 
 /**

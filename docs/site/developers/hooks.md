@@ -582,7 +582,7 @@ Core fires 533 names. Generated from the source; do not edit by hand.
 | `meta_title_filter` | filter | `$text` | `oc-includes/osclass/functions.php` |
 | `mo_core_messages_path` | filter | `osc_translations_path() . $locale . '/messages.mo', $locale` | `oc-includes/osclass/classes/Translation.php` |
 | `mo_core_path` | filter | `osc_translations_path() . $locale . '/core.mo', $locale` | `oc-includes/osclass/classes/Translation.php` |
-| `moderator_access` | filter | `array( 'items', 'comments', 'media', 'login', 'admins', 'ajax', 'stats', '' )` | `oc-includes/osclass/classes/controller/base/AdminSecBaseModel.php` |
+| `moderator_access` | filter | `array()` | `oc-includes/osclass/classes/controller/admin/ajax/CAdminAjax.php` |
 | `more_actions_manage_rules` | filter | `$options_more, $aRow` | `oc-includes/osclass/classes/datatables/BanRulesDataTable.php` |
 | `ngettext` | filter | `$string` | `oc-includes/osclass/helpers/hTranslations.php` |
 | `non_remember_login_ttl` | filter | `2 * 3600` | `oc-includes/osclass/helpers/hUsers.php` |

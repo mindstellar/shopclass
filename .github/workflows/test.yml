@@ -504,6 +504,12 @@ jobs:
       # remote file execution that still returns a perfectly normal-looking response.
       - name: Plugin ajax file allowlist
         run: php tests/plugin-ajax-file.php
+      - name: Public ajax hooks
+        run: php tests/public-ajax-hooks.php
+      - name: Plugin file check
+        run: php tests/plugin-file-enabled.php
+      - name: Moderator check
+        run: php tests/moderator-check.php
       - name: Category picker keeps catId inside its script
         run: php tests/item-form-category-id-xss.php
       - name: Mail placeholders are filled in one pass

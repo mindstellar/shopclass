@@ -36,7 +36,9 @@ class CWebMain extends BaseModel
     public function doModel()
     {
         $i = $this->action;
-        if ($i === 'logout') {         // unset only the required parameters in Session
+        if ($i === 'logout' && !\mindstellar\Csrf::signOutAllowed()) {
+            $this->redirectTo(osc_base_url());
+        } elseif ($i === 'logout') {         // unset only the required parameters in Session
             osc_run_hook('logout');
 
             Session::newInstance()->_drop('userId');

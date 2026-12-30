@@ -331,6 +331,11 @@ class CAdminAdmins extends AdminSecBaseModel
             return;
         }
 
+        if ((string) ($result['values']['s_password'] ?? '') !== '') {
+            // A reset link mailed before the change stops working.
+            Admin::newInstance()->update(array('s_secret' => null), array('pk_i_id' => $id));
+        }
+
         osc_run_hook('admin_edit_completed', $id, $result['updated']);
 
         // An update that changed nothing affects no rows and is still a save: the store

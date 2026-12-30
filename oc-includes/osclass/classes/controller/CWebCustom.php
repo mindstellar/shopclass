@@ -73,7 +73,7 @@ class CWebCustom extends BaseModel
         // render target (see osc_register_render_target()): the request supplies only an id
         // there, never a path, so it carries none of the traversal risk the checks above guard.
         $themeRoot = osc_themes_path() . osc_theme() . '/';
-        if (PluginAjaxFile::resolve($file, osc_plugins_path()) === null
+        if ((PluginAjaxFile::resolve($file, osc_plugins_path()) === null || (!$fromRoute && !Plugins::isFileEnabled($file)))
             && PluginAjaxFile::resolve($file, $themeRoot . 'plugins/') === null
             && !($fromRoute && PluginAjaxFile::resolve($file, $themeRoot) !== null)
             && osc_render_target($file) === null
