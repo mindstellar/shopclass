@@ -2821,6 +2821,7 @@ msgstr ""
 #: oc-includes/classes/user/AccountService.php
 #: oc-includes/osclass/classes/controller/CWebLogin.php
 #: oc-includes/osclass/classes/controller/CWebUser.php
+#: oc-includes/osclass/classes/controller/admin/CAdminLogin.php
 msgid "Password cannot be blank"
 msgstr ""
 
