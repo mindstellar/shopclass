@@ -61,7 +61,8 @@ if (PHP_VERSION_ID < 80100) {
 }
 $enabled->setValue(null, array('demo/index.php'));
 
-$open = static function (string $file): string {
+function open_plugin_page(string $file): string
+{
     $_GET = $_REQUEST = array('page' => 'custom', 'file' => $file);
     Params::init();
     $page = new class () extends CWebCustom {
@@ -84,10 +85,10 @@ $open = static function (string $file): string {
     $page->doModel();
 
     return $page->answer;
-};
-pin('a plugin that is on opens', 'page', $open('demo/page.php'));
-pin('a switched-off plugin stays closed', '404', $open('off/page.php'));
-pin('in another spelling too', '404', $open('./off//page.php'));
+}
+pin('a plugin that is on opens', 'page', open_plugin_page('demo/page.php'));
+pin('a switched-off plugin stays closed', '404', open_plugin_page('off/page.php'));
+pin('in another spelling too', '404', open_plugin_page('./off//page.php'));
 
 foreach (array('demo', 'off') as $name) {
     unlink(PLUGINS_PATH . "$name/page.php");
