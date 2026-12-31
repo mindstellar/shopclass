@@ -2,113 +2,9 @@
 
 Older releases are archived in [ChangelogHistory.txt](ChangelogHistory.txt).
 
-## Shopclass 7.2.0.rc4
+## Shopclass 7.2.0
 
-This release has a security fix. Please update soon. We give the details later.
-
-### Security
-- A security fix. Please update soon.
-
-### Fixed
-- After an upgrade straight from Osclass 3.9, new listings are saved again.
-- When an update cannot write a file, it shows the reason the server gave, and says when Imunify360 may be the cause.
-- Caches no longer keep the admin sign-in page. Before, a cache that keeps HTML could show an old one, and signing in failed.
-
-## Shopclass 7.2.0.rc3
-
-A search sorted by relevance works again on MySQL, and an update no longer stops at a read-only file that it would not change.
-
-### Fixed
-- On MySQL, a search sorted by relevance no longer comes back empty when the server's row estimate for the listings is 0.
-- An update no longer stops at a read-only file that it would not change.
-
-## Shopclass 7.2.0.rc2
-
-Refunds and orders stay safe when two requests clash on a new MariaDB, and a shop installed from the command line can take orders.
-
-### Fixed
-- A shop installed from the command line can take orders: `--country=US` (`OSC_COUNTRY` in Docker) adds the places of a country, and the admin shows a notice when a shop has none.
-- The installer picks the main time zone of a country with several, such as New York for the United States.
-- On MariaDB 11.6 and newer, refunds, free orders, guest accounts, user blocks and the delete of unpaid listings no longer fail when another request changes the same rows.
-- Two admins who release the same held message at once no longer count it twice for the seller.
-
-## Shopclass 7.2.0.rc1
-
-The first release candidate of 7.2. Try it on a copy of your site. Update from 7.1.0 or newer, then update your theme.
-
-### Changed
-- Plugins and themes show Alpha, Beta or RC next to a pre-release version.
-- The account menu has proper spacing in themes made before 7.2.
-
-## Shopclass 7.2.0.beta7
-
-Plugin settings show saved keys again, and payment plugins can add rows to the admin order page. Update Stripe to 0.3.0-beta.1 with it to see VAT details there.
-
-### Fixed
-- A saved key in plugin settings, such as Stripe's secret key, now shows as `••••••••` instead of an empty box (#640).
-
-### For developers
-- Payment plugins can add their own rows to the admin order page with the `admin_billing_order_details` filter.
-
-## Shopclass 7.2.0.beta6
-
-The admin shows the new site title, and the product form shows weight and shipping class only with a shipping plugin. Update Shipping to 0.3.5 with it.
-
-### Fixed
-- The admin sidebar and a new product's seller name show the new site title when the admin's language is not offered to visitors (#638).
-- Products: the Shipping section shows only when a shipping plugin asks for it (#639). Update the Shipping plugin to 0.3.5 to keep setting weight and shipping class; saved values are kept.
-
-### For developers
-- A shipping plugin returns true from the `admin_item_shipping_fields` filter to show the product form's weight and shipping class. Other plugins return the value they get.
-
-## Shopclass 7.2.0.beta5
-
-### Changed
-- Updates: a site updates to 7.2 from 7.1.0 or newer. An older site is offered the newest 7.1 first.
-
-### Fixed
-- Settings, General: the Automatic cron process row shows its own name again, not the checkbox text twice.
-- Change username: a name with spaces or symbols is refused, not saved changed, so the user can still sign in with it.
-
-### For developers
-- `tools/package-lint.php` no longer reports every "Tested up to" value as invalid.
-
-## Shopclass 7.2.0.beta4
-
-### New
-- Users → Settings: set the minimum password length (5 to 64, 5 by default).
-
-### Changed
-- Languages: a language with an update shows an "Update ready" badge in its row, in place of the note at the top of the page.
-
-### Fixed
-- Categories keep the same link in every language that does not translate their name; adding a language no longer gives them `_1`, `_2` endings.
-
-## Shopclass 7.2.0.beta3
-
-Fixes found while testing the course and job plugins on 7.2.
-
-### Fixed
-- Orders: a paid order with nothing to ship, such as a course, no longer shows under To ship.
-- Guest checkout no longer shows "No account needed" when the cart needs an account.
-- The dashboard no longer shows a script error when the Google Charts script is blocked.
-
-### For developers
-- `oc-cli.php theme:activate` refuses a theme made for the other site mode, as the admin does.
-
-## Shopclass 7.2.0.beta2
-
-The search form shows custom fields in the listing form's order, and themes get two helpers that keep the visitor's language in links and forms.
-
-### Fixed
-- Search form: custom fields from forms at the same position no longer mix, so they show in the same order as on the listing form (#632).
-
-### For developers
-- `osc_home_url()` returns the front page link and `osc_language_field()` returns the hidden language field to echo in a theme's own forms. Both are plain in 7.2 and carry the language from 7.3.
-
-## Shopclass 7.2.0.beta1
-
-**Shopclass 7.2 puts everything that waits for you in one place.** Needs your review gathers listings, comments, messages, reports, returns and role requests; shops gain guest checkout and returns; plugins can add user roles such as teacher; and the listing form is set up under Forms.
+**Shopclass 7.2 puts everything that waits for you in one place.** Needs your review gathers listings, comments, messages, reports, returns and role requests; shops gain guest checkout and returns; plugins can add user roles such as teacher; and the listing form is set up under Forms. Security fix.
 
 ### New
 - **Needs your review**: everything waiting for you is counted in the bell, the sidebar badges, the top bar and the dashboard, and Listings has a Waiting for approval filter.
@@ -125,9 +21,11 @@ The search form shows custom fields in the listing form's order, and themes get 
 - **Listing approved e-mail**: the owner is told when you approve a listing that waited for moderation (Listings → Settings).
 - **Category pictures**, chosen with the media picker in the category panel.
 - **Trusted proxies**: list Cloudflare, a load balancer or nginx in `OSC_TRUSTED_PROXIES` to get the real visitor IP.
+- **Minimum password length** (Users → Settings): from 5 to 64, 5 by default.
 
 ### Breaking
 - Shopclass 7.2 needs PHP 8.2 or newer, as 7.1 did.
+- A site updates to 7.2 from 7.1.0 or newer. An older site is offered the newest 7.1 first.
 - Update your theme after core: older themes keep working, but only releases made for 7.2 style the new account menu fully.
 - While Photos is Off in Listing basics, no save adds photos, also from imports, plugins and the REST API.
 - While Price is Off, no price is saved from imports, plugins or the REST API, except an admin's price for a product.
@@ -136,6 +34,7 @@ The search form shows custom fields in the listing form's order, and themes get 
 - Themes that style `.oe-account-nav > ul` must update: the account menu is now a `<details>` with one `<ul>` per group.
 
 ### Security
+- Security fix.
 - The visitor IP is read from forwarded headers only when the request comes from a proxy listed in `OSC_TRUSTED_PROXIES`; behind Cloudflare only `CF-Connecting-IP` is read.
 
 ### Changed
@@ -149,13 +48,17 @@ The search form shows custom fields in the listing form's order, and themes get 
 - Appearance: Customise comes right after Manage themes and names the active theme, and sections and blocks can be dragged with a mouse or by touch.
 - The Listings screen has a "Log in as user" link for each listing with an owner.
 - Core's account pages follow dark mode.
+- Languages: a language with an update shows an "Update ready" badge in its row.
+- Plugins and themes show Alpha, Beta or RC next to a pre-release version.
+- Products: the Shipping section shows only when a shipping plugin asks for it (#639). Update the Shipping plugin to 0.3.5 to keep setting weight and shipping class; saved values are kept.
+- The admin top bar shows its tools as icons below 1800 pixels, so the account menu stays on the screen.
+- The release zip has Aisle 1.5.1 and Storefront 2.8.1.
 
 ### Performance
 - The admin bell, badges, top bar and dashboard read cached review counts instead of counting on every page.
 - Place name and city lookups use their indexes on any database collation.
 
 ### Fixed
-- Custom fields from forms that share a position no longer mix in the search sidebar; each form's fields stay together, in the listing form's order (#632).
 - A listing held for approval no longer shows two "waiting for the admin" messages after the save, in any language.
 - Unblocking a seller no longer puts back online the listings you had switched off yourself.
 - Listings posted in the same second no longer show twice or go missing between search pages sorted by date.
@@ -164,7 +67,16 @@ The search form shows custom fields in the listing form's order, and themes get 
 - On LiteSpeed, clearing the page cache after a change no longer delays the page.
 - Stripe and Razorpay with an empty currency list are offered in a shop whose currency is not USD.
 - Plugins → Disable says when a plugin was off already instead of counting it.
-- Every fix from 7.1.1 to 7.1.11 is included.
+- On MySQL, a search sorted by relevance no longer comes back empty when the server's row estimate for the listings is 0.
+- An update no longer stops at a read-only file that it would not change.
+- When an update cannot write a file, it shows the reason the server gave, and says when Imunify360 may be the cause.
+- A shop installed from the command line can take orders: `--country=US` (`OSC_COUNTRY` in Docker) adds the places of a country, and the admin shows a notice when a shop has none.
+- The installer picks the main time zone of a country with several, such as New York for the United States.
+- On MariaDB 11.6 and newer, refunds, free orders, user blocks and the delete of unpaid listings no longer fail when another request changes the same rows.
+- Two admins who release the same held message at once no longer count it twice for the seller.
+- A paid order with nothing to ship, such as a course, no longer shows under To ship.
+- The dashboard no longer shows a script error when the Google Charts script is blocked.
+- Every fix from 7.1.1 to 7.1.16 is included.
 
 ### For developers
 - Typed events `ListingEnabling` (veto a listing going live), `ReturnRequested`, `ReturnDecided`, `RoleRequested`, `RoleRequestDecided`, `UserRoleChanged` and `AccountLayoutResolving`. See [Hooks](https://mindstellar.com/docs/developers/hooks/#typed-events).
@@ -176,4 +88,8 @@ The search form shows custom fields in the listing form's order, and themes get 
 - `ListingInput::withPrivatePhotos()` counts photos a plugin keeps outside the listing. See [Importing listings](https://mindstellar.com/docs/developers/importing-listings/).
 - REST API: guest orders, returns, `GET /forms/listing`, offered currencies and category covers. See the [API changelog](https://mindstellar.com/docs/developers/api/changelog/).
 - New helper `osc_category_picture_url()`; the `review.summary` job sends the hourly admin summary.
+- `osc_home_url()` returns the front page link and `osc_language_field()` the hidden language field for a theme's own forms. Both are plain in 7.2 and carry the language from 7.3.
+- Payment plugins add rows to the admin order page with the `admin_billing_order_details` filter.
+- A shipping plugin returns true from the `admin_item_shipping_fields` filter to show the product form's weight and shipping class. Other plugins return the value they get.
+- `oc-cli.php theme:activate` refuses a theme made for the other site mode, as the admin does.
 - Translators: about 340 new strings in core.pot and 140 in messages.pot.
