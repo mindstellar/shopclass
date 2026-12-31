@@ -2,12 +2,19 @@
 
 Older releases are archived in [ChangelogHistory.txt](ChangelogHistory.txt).
 
-## Shopclass 7.1.15
+## Shopclass 7.1.16
 
-This release has a security fix. Please update soon. We give the details later.
+Security fix.
 
 ### Security
-- A security fix. Please update soon.
+- Security fix.
+
+## Shopclass 7.1.15
+
+Security fix.
+
+### Security
+- Security fix.
 
 ### Fixed
 - Caches no longer keep the admin sign-in page. Before, a cache that keeps HTML could show an old one, and signing in failed.
