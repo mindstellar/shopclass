@@ -13,6 +13,7 @@
  */
 
 use mindstellar\fields\FieldTypeRegistry;
+use mindstellar\pages\PageQuery;
 use mindstellar\utility\DateInput;
 use mindstellar\utility\Escape;
 use mindstellar\utility\Sanitize;
@@ -406,6 +407,10 @@ class FieldForm extends Form
             if (!empty($field['help_text'])) {
                 $options['inputHelp'] = osc_esc_html($field['help_text']);
             }
+            $link = !$search && $field['e_type'] === 'CHECKBOX' ? self::pageLink((int) ($field['link_page'] ?? 0)) : '';
+            if ($link !== '') {
+                $options['inputHelp'] = isset($options['inputHelp']) ? $options['inputHelp'] . '<br>' . $link : $link;
+            }
             // Prefill a configured default only when editing a fresh value.
             if (!$search && ($value === '' || $value === null) && isset($field['default']) && $field['default'] !== '') {
                 $value = $field['default'];
@@ -590,6 +595,25 @@ class FieldForm extends Form
                     break;
             }
         }
+    }
+
+    /**
+     * A link to one of the site's pages under its title, in a new tab so that the form stays open. '' when the page is gone.
+     */
+    private static function pageLink(int $id): string
+    {
+        $page = $id > 0 ? Page::getInstance()->findByPrimaryKey($id) : array();
+        if (empty($page) || (int) $page['b_indelible'] === 1) {
+            return '';
+        }
+        $locale = osc_current_user_locale();
+        $title  = (string) (osc_field($page, 's_title', $locale) ?: current(array_filter(array_column($page['locale'], 's_title'))));
+        if ($title === '') {
+            return '';
+        }
+
+        return '<a href="' . osc_esc_html(PageQuery::siteUrl($id, (string) $page['s_internal_name'], $title, $locale)) . '" target="_blank" rel="noopener">'
+            . osc_esc_html($title) . '</a>';
     }
 
     /**

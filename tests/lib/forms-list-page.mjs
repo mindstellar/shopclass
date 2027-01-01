@@ -30,8 +30,10 @@ export const page = (extra = '') => `<!doctype html><meta charset="utf-8"><body>
 <nav class="osc-tabnav-scroll"><ul class="osc-tabnav"><li><a href="#" aria-current="page">Forms <span class="osc-count">3</span></a></li></ul></nav>
 <div id="forms-list">
 <section class="fb-card is-current" data-fb-builtin="listing">${head('Listing basics', 5)}
-<ul class="fb-rows" data-fb-builtin="listing" data-fb-group="general">${row('data-fb-builtin="listing" data-fb-field="title"', 'Title')}${row('data-fb-builtin="listing" data-fb-field="description"', 'Description')}${row('data-fb-builtin="listing" data-fb-field="price"', 'Price')}</ul>
-<ul class="fb-rows" data-fb-builtin="listing" data-fb-group="contact">${row('data-fb-builtin="listing" data-fb-field="email"', 'E-mail')}${row('data-fb-builtin="listing" data-fb-field="phone"', 'Phone')}</ul></section>
+<div class="fb-parts"><div class="fb-part"><h3 class="fb-group"><button type="button" class="fb-grip fb-part-grip" aria-label="Reorder General"></button>General</h3>
+<ul class="fb-rows" data-fb-builtin="listing" data-fb-group="general">${row('data-fb-builtin="listing" data-fb-field="title"', 'Title')}${row('data-fb-builtin="listing" data-fb-field="description"', 'Description')}${row('data-fb-builtin="listing" data-fb-field="own_fields"', 'Your own fields').replace('fb-row"', 'fb-row fb-row-slot"')}${row('data-fb-builtin="listing" data-fb-field="price"', 'Price')}</ul></div>
+<div class="fb-part"><h3 class="fb-group"><button type="button" class="fb-grip fb-part-grip" aria-label="Reorder Contact"></button>Contact</h3>
+<ul class="fb-rows" data-fb-builtin="listing" data-fb-group="contact">${row('data-fb-builtin="listing" data-fb-field="email"', 'E-mail')}${row('data-fb-builtin="listing" data-fb-field="phone"', 'Phone')}</ul></div></div></section>
 ${form(3, 'Vehicle details', [[11, 'Make'], [12, 'Model']])}
 ${form(4, 'Property details', [[13, 'Bedrooms']])}
 </div>

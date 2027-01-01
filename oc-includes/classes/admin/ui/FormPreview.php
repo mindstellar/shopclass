@@ -67,7 +67,12 @@ final class FormPreview
         $settings = new FormSettings();
         $locale   = osc_current_admin_locale();
         $html     = '';
-        foreach ($settings->order($id) as $name) {
+        $slot     = $spec['slot'] ?? array('name' => '', 'label' => '');
+        foreach (array_merge(...array_values($settings->layout($id))) as $name) {
+            if ($name === $slot['name']) {
+                $html .= cfields_ui_pv_field(array('label' => $slot['label'], 'help' => __('The fields of your own forms show here.'), 'key' => $name));
+                continue;
+            }
             $field = $settings->describe($id, $name, $locale);
             if ($field['mode'] === 'off') {
                 continue;

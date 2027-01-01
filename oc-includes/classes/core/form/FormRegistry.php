@@ -33,7 +33,8 @@ final class FormRegistry extends Registry
     /**
      * Add a form. Each field needs name, label, group, modes and default; the rest
      * (words, levels, min, sub, width, class, legacy, choices: rule name => allowed values, the default first, control: textarea or file
-     * for the Preview tab, else a text box) is optional.
+     * for the Preview tab, else a text box) is optional. A form may have a slot, the place where the site's own
+     * fields print: name, label, group (whose heading suits them) and after (the field it follows by default).
      *
      * @param array<string,mixed> $spec
      *

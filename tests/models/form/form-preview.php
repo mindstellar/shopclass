@@ -143,7 +143,7 @@ $store->saveRules('listing', 'photos', array('mode' => 'optional'));
 $store->saveRules('listing', 'city_area', array('mode' => 'off'));
 $html = (new FormPreview())->builtin('listing');
 check('Off fields are left out', !in_array('city_area', $keys($html), true) && in_array('address', $keys($html), true), implode(',', $keys($html)));
-pin('the others follow the saved order', array_values(array_diff($store->order('listing'), array('city_area'))), $keys($html));
+pin('the others follow the saved order, with the place of the own fields', array_values(array_diff(array_merge(...array_values($store->layout('listing'))), array('city_area'))), $keys($html));
 $price = $block($html, 'price');
 check('the saved label is used, escaped', str_contains($price, 'Cost &amp; more'), $price);
 check('the saved help shows', str_contains($price, 'In rupees'), $price);

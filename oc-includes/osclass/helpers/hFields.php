@@ -150,7 +150,7 @@ osc_register_field_type('CHECKBOX', array(
     'width'  => 'half',
     'group'  => 'Choice',
     'icon'   => 'check-square',
-    'config' => array('help_text'),
+    'config' => array('help_text', 'link_page'),
 ));
 
 osc_register_field_type('URL', array(

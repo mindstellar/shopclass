@@ -6337,6 +6337,10 @@ msgstr ""
 msgid "Draft saved just now"
 msgstr ""
 
+#: oc-includes/classes/listing/form/ListingForm.php
+msgid "Drag a heading to move the whole group."
+msgstr ""
+
 #: oc-admin/themes/modern/appearance/widgets.php
 msgid ""
 "Drag a type into a section on the left to add it there. You can place the "
@@ -8853,6 +8857,10 @@ msgstr ""
 msgid "Its saved search could not be read."
 msgstr ""
 
+#: oc-admin/themes/modern/fields/iframe.php
+msgid "Its title shows as a link under the checkbox, such as your terms."
+msgstr ""
+
 #: oc-admin/themes/modern/parts/media-picker.php
 msgid "JPG, PNG, GIF or WebP"
 msgstr ""
@@ -9430,6 +9438,10 @@ msgstr ""
 
 #: oc-includes/osclass/classes/EmailVariables.php
 msgid "Link to My account"
+msgstr ""
+
+#: oc-admin/themes/modern/fields/iframe.php
+msgid "Link to a page"
 msgstr ""
 
 #: oc-includes/osclass/classes/EmailVariables.php
@@ -11414,6 +11426,10 @@ msgstr ""
 
 #: oc-admin/themes/modern/languages/index.php
 msgid "No languages yet"
+msgstr ""
+
+#: oc-admin/themes/modern/fields/iframe.php
+msgid "No link"
 msgstr ""
 
 #: oc-admin/themes/modern/categories/index.php
@@ -17547,6 +17563,11 @@ msgstr ""
 msgid "The field stays in your field list and in other forms."
 msgstr ""
 
+#: oc-admin/themes/modern/fields/ui.php
+#: oc-includes/classes/admin/ui/FormPreview.php
+msgid "The fields of your own forms show here."
+msgstr ""
+
 #: oc-includes/osclass/install-functions.php
 msgid "The file %s doesn't exist"
 msgstr ""
@@ -20936,6 +20957,10 @@ msgstr ""
 
 #: oc-includes/osclass/functions.php
 msgid "Your orders"
+msgstr ""
+
+#: oc-includes/classes/listing/form/ListingForm.php
+msgid "Your own fields"
 msgstr ""
 
 #: oc-admin/themes/modern/admins/sign_out_all.php

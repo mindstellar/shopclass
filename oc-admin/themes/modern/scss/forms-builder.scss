@@ -222,9 +222,31 @@
   border-block-start: var(--fb-rule);
   padding: .6rem var(--fb-pad) .3rem;
 
-  .fb-card-head + & {
+  .fb-part:first-child > & {
     border-block-start: 0;
   }
+
+  &:has(> .fb-part-grip) {
+    padding-inline-start: 0;
+  }
+
+  .fb-part-grip {
+    block-size: 1.5rem;
+    vertical-align: middle;
+
+    &:focus-visible {
+      outline: var(--fb-focus);
+      outline-offset: -2px;
+    }
+  }
+
+  &:hover .fb-part-grip {
+    opacity: 1;
+  }
+}
+
+.fb-part {
+  background-color: var(--osc-bench);
 }
 
 // Rows
@@ -266,6 +288,10 @@
 
   &.is-off .fb-name b {
     color: var(--osc-ink-muted);
+  }
+
+  &.fb-row-slot .fb-name {
+    padding: var(--fb-row-pad) var(--fb-pad) var(--fb-row-pad) 0;
   }
 
   &:hover .fb-grip,

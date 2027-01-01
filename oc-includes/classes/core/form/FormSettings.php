@@ -18,7 +18,7 @@ use mindstellar\utility\Sanitize;
 
 /**
  * Where a form's admin-typed words live: one preference row per form, "form_<id>",
- * holding {"v":1,"order":["<name>",…],"fields":{"<name>":{"mode":"optional","level":"city","min":1,"locale":{"en_US":{"label":"","help":"","placeholder":""}}}}}.
+ * holding {"v":1,"order":["<name>",…],"groups":["<group>",…],"fields":{"<name>":{"mode":"optional","level":"city","min":1,"locale":{"en_US":{"label":"","help":"","placeholder":""}}}}}.
  * Every write goes through write(), which also keeps the field's old preferences equal.
  */
 final class FormSettings
@@ -173,8 +173,8 @@ final class FormSettings
     }
 
     /**
-     * The field names by group, in the order the form shows them: the saved order for names still
-     * declared, then newly declared ones. No saved order = declared order.
+     * The field names by group, in the order the form shows them: the saved order for groups and names
+     * still declared, then newly declared ones. No saved order = declared order.
      *
      * @return array<string,string[]> group => names
      */
@@ -182,9 +182,41 @@ final class FormSettings
     {
         $spec   = FormRegistry::getInstance()->get($form) ?? array('groups' => array(), 'fields' => array());
         $saved  = array_filter((array) ($this->load($form)['order'] ?? array()), fn ($name): bool => is_string($name) && isset($spec['fields'][$name]));
-        $groups = array_fill_keys(array_keys($spec['groups']), array());
+        $moved  = array_filter((array) ($this->load($form)['groups'] ?? array()), fn ($group): bool => is_string($group) && isset($spec['groups'][$group]));
+        $groups = array_fill_keys(array_merge($moved, array_keys($spec['groups'])), array());
         foreach (array_unique(array_merge($saved, array_keys($spec['fields']))) as $name) {
             $groups[$spec['fields'][$name]['group']][] = $name;
+        }
+
+        return $groups;
+    }
+
+    /**
+     * orderByGroup() with the form's slot in it: the place where the site's own fields print. Until an
+     * admin moves it, it follows the field the form declares for it.
+     *
+     * @return array<string,string[]> group => names
+     */
+    public function layout(string $form): array
+    {
+        $groups = $this->orderByGroup($form);
+        $slot   = FormRegistry::getInstance()->get($form)['slot'] ?? null;
+        if ($slot === null || $groups === array()) {
+            return $groups;
+        }
+        $saved = array_values(array_filter((array) ($this->load($form)['order'] ?? array()), 'is_string'));
+        $at    = array_search($slot['name'], $saved, true);
+        $after = $slot['after'];
+        if ($at !== false) {
+            $before = array_intersect(array_slice($saved, 0, $at), $this->order($form));
+            $after  = end($before);
+        }
+        foreach ($groups as $group => $names) {
+            $index = $after === false ? 0 : array_search($after, $names, true);
+            if ($index !== false) {
+                array_splice($groups[$group], $after === false ? 0 : $index + 1, 0, array($slot['name']));
+                break;
+            }
         }
 
         return $groups;
@@ -201,8 +233,8 @@ final class FormSettings
     }
 
     /**
-     * Save the order. Refused unless it names every declared field once and keeps each group's
-     * fields together, in the declared group order.
+     * Save the order of the fields, the groups and the slot. Refused unless it names every declared
+     * field once and keeps each group's fields together. The slot may be anywhere, or left out.
      *
      * @param string[] $names
      *
@@ -210,21 +242,30 @@ final class FormSettings
      */
     public function saveOrder(string $form, array $names): ?string
     {
-        $groupOf = array();
-        foreach ($this->orderByGroup($form) as $group => $list) {
-            $groupOf += array_fill_keys($list, $group);
-        }
+        $spec   = FormRegistry::getInstance()->get($form) ?? array('fields' => array());
         $names  = array_values($names);
-        $sorted = $names;
-        $known  = array_keys($groupOf);
+        $slots  = isset($spec['slot']) ? array_keys($names, $spec['slot']['name'], true) : array();
+        $fields = array_values(array_diff_key($names, array_flip(array_slice($slots, 0, 1))));
+        $sorted = $fields;
+        $known  = array_keys($spec['fields']);
         sort($sorted);
         sort($known);
-        $groups = array_map(fn (string $name): string => $groupOf[$name] ?? '', $names);
-        if ($known === array() || $sorted !== $known || $groups !== array_values($groupOf)) {
+        if ($known === array() || $sorted !== $known) {
             return __('The order could not be saved. Reload and try again.');
         }
-        $row          = $this->load($form);
-        $row['order'] = $names;
+        $groups = array();
+        foreach ($fields as $name) {
+            $group = $spec['fields'][$name]['group'];
+            if (end($groups) !== $group) {
+                $groups[] = $group;
+            }
+        }
+        if ($groups !== array_unique($groups)) {
+            return __('The order could not be saved. Reload and try again.');
+        }
+        $row           = $this->load($form);
+        $row['order']  = $names;
+        $row['groups'] = $groups;
 
         return $this->write($form, $row) ? null : __('Could not save.');
     }

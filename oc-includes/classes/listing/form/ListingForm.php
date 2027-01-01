@@ -41,12 +41,14 @@ final class ListingForm
         $registry->register('listing', array(
             'title'   => __('Listing basics'),
             'applies' => __('every category'),
-            'note'    => __('Every listing has these fields. They cannot be removed. Drag to change their order within a group.'),
+            'note'    => __('Every listing has these fields. They cannot be removed. Drag to change their order within a group.')
+                . ' ' . __('Drag a heading to move the whole group.'),
             'groups'  => array(
                 'general'  => __('General information'),
                 'location' => __('Listing location'),
                 'contact'  => __('Your contact information'),
             ),
+            'slot'    => array('name' => 'own_fields', 'label' => __('Your own fields'), 'group' => 'general', 'after' => 'description'),
             'old'     => self::oldRules(...),
             'fields'  => array(
                 array('name' => 'title', 'label' => __('Title'), 'group' => 'general') + $locked,

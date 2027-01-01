@@ -56,7 +56,7 @@ final class FieldEditorRecorder extends CAdminAjax
 
 $set = static function (array $post): void {
     foreach (array('id', 'form', 's_name', 'field_type', 's_options', 'field_required', 'field_searchable', 'b_hidden', 'b_new_tab', 'width', 'class', 'field_slug', 'meta_s_name',
-        'rule_action', 'rule_field', 'rule_op', 'rule_value', 'cfg_cascade_parent', 'cfg_cascade_map', 'cfg_help_text', 'cfg_placeholder', 'cfg_default', 'cfg_pattern', 'cfg_min') as $k) {
+        'rule_action', 'rule_field', 'rule_op', 'rule_value', 'cfg_cascade_parent', 'cfg_cascade_map', 'cfg_help_text', 'cfg_link_page', 'cfg_placeholder', 'cfg_default', 'cfg_pattern', 'cfg_min') as $k) {
         Params::setParam($k, null);
     }
     foreach ($post as $k => $v) {
@@ -247,6 +247,43 @@ $post = $posted($editor($fuel, $formId));
 $post['rule_action'] = '';
 $save($post);
 pin('Always show clears only the rule the editor showed', array('show_when' => $both['show_when']), $meta($fuel)['rules'] ?? null);
+
+harness_section('a checkbox with a link to a page');
+$terms = seed_page($admin, 'terms', 'Terms & "rules" <b>');
+$mail  = seed_page($admin, 'email_secret', 'Mail text', 0, 1);
+$admin->query("INSERT INTO {$p}t_pages_description (fk_i_pages_id, fk_c_locale_code, s_title, s_text) VALUES ($terms, 'fr_FR', 'Conditions', 'x')");
+$agree = seed_meta_field($admin, 'I agree', 'CHECKBOX', null, 'agree');
+scratchdb_forget_cache();
+/** The field as the post form prints it. */
+$shown = static function (bool $search = false) use ($row, $meta, $agree): string {
+    ob_start();
+    FieldForm::meta($row($agree) + $meta($agree), $search);
+
+    return (string) ob_get_clean();
+};
+$html = $editor($agree);
+check('the editor lists the pages, and no email text', str_contains($html, '<option value="' . $terms . '">Terms &amp; &quot;rules&quot;') && !str_contains($html, 'Mail text'), $html);
+check('a dropdown does not offer it', (bool) preg_match('/data-fb-types="CHECKBOX" hidden><label for="fb_cfg_link_page"/', $editor($gear)), $html);
+check('with no page there is no link', !str_contains($shown(), '<a '), $shown());
+$post = $posted($html);
+$save(array('cfg_link_page' => (string) $terms, 'cfg_help_text' => 'Read them') + $post);
+check('the saved page is selected', str_contains($editor($agree), '<option value="' . $terms . '" selected>'));
+$out = $shown();
+check('the post form shows the title as a link after the help text, escaped, in a new tab', (bool) preg_match('~Read them<br><a href="[^"]*' . $terms . '[^"]*" target="_blank" rel="noopener">Terms &amp; &quot;rules&quot;[^<]*</a></p>~', $out), $out);
+$admin->query("UPDATE {$p}t_pages_description SET s_title = '' WHERE fk_i_pages_id = $terms AND fk_c_locale_code = '$en'");
+check('an empty title in this language falls back to another one', str_contains($shown(), '>Conditions</a>'), $shown());
+$admin->query("UPDATE {$p}t_pages_description SET s_title = '' WHERE fk_i_pages_id = $terms");
+scratchdb_forget_cache();
+check('a page with no title gives no link, and the editor lists its internal name', !str_contains($shown(), '<a ') && str_contains($editor($agree), '>terms</option>'), $shown());
+check('the search form has no link', !str_contains($shown(true), '<a '), $shown(true));
+Params::setParam('cfg_link_page', null);
+$save(array('cfg_link_page' => (string) $mail) + $post);
+check('an email text is never linked', !str_contains($shown(), '<a '), $shown());
+$save(array('cfg_link_page' => '"><script>') + $post);
+pin('a value that is no page is not kept', true, empty($meta($agree)['link_page']));
+$save(array('cfg_link_page' => (string) $terms) + $post);
+Page::getInstance()->deleteByPrimaryKey($terms);
+check('a deleted page leaves the checkbox without a link', !str_contains($shown(), '<a ') && str_contains($shown(), 'type="checkbox"'), $shown());
 
 harness_section('a plugin type with options');
 osc_register_field_type('acme.swatch', array('label' => 'Swatch', 'storage' => 'TEXT', 'has_options' => true));

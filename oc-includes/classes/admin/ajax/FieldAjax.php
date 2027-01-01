@@ -23,6 +23,7 @@ use mindstellar\fields\FieldSlug;
 use mindstellar\fields\FieldTypeRegistry;
 use mindstellar\form\builder\FormService;
 use mindstellar\utility\AjaxResponse;
+use Page;
 use Params;
 use RuntimeException;
 
@@ -41,6 +42,8 @@ final class FieldAjax extends AjaxHandler
         $this->controller->_exportVariableToView('form', FieldGroup::getInstance()->findByPrimaryKey(Params::getParamInt('form')) ?: null);
         // The editor warns when a save changes the field in more than one form.
         $this->controller->_exportVariableToView('form_count', (new FormService())->formCountForField($fieldId));
+        // The site's own pages, which a checkbox can link to.
+        $this->controller->_exportVariableToView('pages', (new Page())->listAll(0));
         $this->controller->doView('fields/iframe.php');
     }
 
@@ -278,6 +281,8 @@ final class FieldAjax extends AjaxHandler
             if (in_array($key, array('min', 'max', 'step', 'rows', 'maxlength'), true)) {
                 // @phpstan-ignore binaryOp.invalid (a numeric string is expected here)
                 $value = ($value === '' || $value === null) ? '' : $value + 0;
+            } elseif ($key === 'link_page') {
+                $value = Params::getParamInt('cfg_link_page') ?: '';
             } elseif (is_string($value)) {
                 $value = trim($value);
             }

@@ -48,7 +48,7 @@
     // ---- Counts and empty lines --------------------------------------------------
 
     function refreshCard(card) {
-        var total = card.querySelectorAll('.fb-rows > .fb-row').length;
+        var total = card.querySelectorAll('.fb-rows > .fb-row:not(.fb-row-slot)').length;
         forms.setCount(card.querySelector('.fb-card-title .osc-count'), total);
         navItemsOf(card).forEach(function (item) { forms.setCount(item.querySelector('.osc-count'), total); });
         var quiet = card.querySelector('.fb-card-foot > .fb-quiet');
@@ -111,12 +111,68 @@
         }
     }
 
+    // The row of the site's own fields goes anywhere in its card. The end of a group and the start of the
+    // next are one place, shown at the end. Returns the place and how many there are.
+    function placeSlot(row, to) {
+        var card = row.closest('.fb-card');
+        var others = Array.prototype.filter.call(card.querySelectorAll('.fb-rows > .fb-row'), function (r) { return r !== row; });
+        to = Math.max(0, Math.min(to, others.length));
+        if (to === 0) {
+            others[0].before(row);
+        } else {
+            others[to - 1].after(row);
+        }
+        return [to, others.length + 1];
+    }
+
+    function slotIndex(row) {
+        return Array.prototype.indexOf.call(row.closest('.fb-card').querySelectorAll('.fb-rows > .fb-row'), row);
+    }
+
     function makeSortable(ul) {
+        var isSlot = function (to, from, row) {
+            return row.classList.contains('fb-row-slot') && to.el.closest('.fb-card') === from.el.closest('.fb-card');
+        };
+        var moved = function (e) {
+            if (e.item.classList.contains('fb-row-slot')) {
+                placeSlot(e.item, slotIndex(e.item));
+            }
+            saveList(ul);
+        };
         osc.sortable(ul, {
-            group: ul.getAttribute('data-fb-builtin') ? { name: 'builtin', pull: false, put: false } : undefined,
+            group: ul.getAttribute('data-fb-builtin') ? { name: 'builtin', pull: isSlot, put: isSlot } : undefined,
             handle: '.fb-grip',
-            onUpdate: function () { saveList(ul); }
+            onUpdate: moved,
+            onAdd: moved
         });
+    }
+
+    // A group moves with all of its rows, by its heading.
+    function makePartsSortable(parts) {
+        osc.sortable(parts, { handle: '.fb-part-grip', onUpdate: function () { saveBuiltin(parts.closest('.fb-card')); } });
+    }
+
+    // Where a key moves something that is at `at` of `count`, or -1 for no move.
+    function keyTarget(e, at, count) {
+        var to = { ArrowUp: at - 1, ArrowDown: at + 1, Home: 0, End: count - 1 }[e.key];
+        if (to === undefined) {
+            return -1;
+        }
+        e.preventDefault();
+        return to < 0 || to >= count || to === at ? -1 : to;
+    }
+
+    function saidMoved(grip, to, count) {
+        grip.focus();
+        forms.announce(t.moved.replace('%1$d', to + 1).replace('%2$d', count));
+    }
+
+    function moveAmong(items, item, to) {
+        if (to < items.indexOf(item)) {
+            items[to].before(item);
+        } else {
+            items[to].after(item);
+        }
     }
 
     // Arrow keys, Home and End on a row's grip do what dragging does.
@@ -126,25 +182,29 @@
             return;
         }
         var row = grip.closest('.fb-row');
-        var ul = row.closest('.fb-rows');
-        var rows = rowsOf(ul);
-        var at = rows.indexOf(row);
-        var to = e.key === 'ArrowUp' ? at - 1 : e.key === 'ArrowDown' ? at + 1 : e.key === 'Home' ? 0 : e.key === 'End' ? rows.length - 1 : -2;
-        if (to === -2) {
+        var items;
+        var to;
+        if (row && row.classList.contains('fb-row-slot')) {
+            to = keyTarget(e, slotIndex(row), row.closest('.fb-card').querySelectorAll('.fb-rows > .fb-row').length);
+            if (to !== -1) {
+                saidMoved.apply(null, [grip].concat(placeSlot(row, to)));
+                saveBuiltin(row.closest('.fb-card'));
+            }
             return;
         }
-        e.preventDefault();
-        if (to < 0 || to >= rows.length || to === at) {
+        var item = row || grip.closest('.fb-part');
+        items = row ? rowsOf(row.closest('.fb-rows')) : Array.prototype.slice.call(item.parentNode.children);
+        to = keyTarget(e, items.indexOf(item), items.length);
+        if (to === -1) {
             return;
         }
-        if (to < at) {
-            ul.insertBefore(row, rows[to]);
+        moveAmong(items, item, to);
+        saidMoved(grip, to, items.length);
+        if (row) {
+            saveList(row.closest('.fb-rows'));
         } else {
-            ul.insertBefore(row, rows[to].nextSibling);
+            saveBuiltin(item.closest('.fb-card'));
         }
-        grip.focus();
-        forms.announce(t.moved.replace('%1$d', to + 1).replace('%2$d', rows.length));
-        saveList(ul);
     });
 
     // ---- Collapse ----------------------------------------------------------------
@@ -591,5 +651,6 @@
 
     document.querySelectorAll('.fb-tree').forEach(initTree);
     list.querySelectorAll('.fb-rows').forEach(makeSortable);
+    list.querySelectorAll('.fb-parts').forEach(makePartsSortable);
     applyCollapsed();
 })();

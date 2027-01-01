@@ -125,8 +125,14 @@ only when the location is one search box.
 
 Listing basics shows three groups: General information, Listing location and Your contact information. Drag a
 field by its grip, or focus the grip and use the arrow keys, to move it inside its group. Fields do not move
-between groups. The post form shows the same three groups, each under its heading, in this order. A group with
-nothing to ask is left out. Your custom fields come right after Description.
+between groups. The post form shows the same groups, each under its heading, in the same order. A group with
+nothing to ask is left out.
+
+From version 7.2.1 you can also:
+
+- Drag a heading to move the whole group, for example Listing location above General information.
+- Drag **Your own fields** to any place. This row marks where your custom fields and plugin fields show. They
+  come right after Description until you move it.
 
 ### Width and CSS class
 
@@ -191,7 +197,7 @@ store address. The order of the fields changes nothing, and Width, CSS class and
 | **Number** | Numeric values, with min, max and step. |
 | **Dropdown** | One choice from a list. |
 | **Radio buttons** | One choice, all options visible. |
-| **Checkbox** | A single yes/no. |
+| **Checkbox** | A single yes/no, with an optional link to one of your pages. |
 | **URL** | A link, optionally opening in a new tab. |
 | **Date** | A single date. |
 | **Date range** | A period with a start and an end. |
@@ -215,7 +221,8 @@ Editing a field opens its editor beside the list:
   any options, **Show this field** (Required or Optional) and **Offer as a
   search filter** (see [making fields searchable](#making-fields-searchable)).
 - **Words posters see** holds **Help text**, **Placeholder** and **Default value**,
-  which turn a bare input into one a seller can answer without guessing.
+  which turn a bare input into one a seller can answer without guessing. A checkbox also has
+  **Link to a page**: for terms, pick your terms page, set the field to Required and tick **Hide from visitors**.
 - **When to show it** holds the [conditional logic](#conditional-logic).
 - **Layout and code** holds the width, CSS class, identifier and, for text, a pattern.
 - **More** holds **Hide from visitors** (for a private answer such as a terms

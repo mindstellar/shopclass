@@ -182,7 +182,7 @@ It prints every field the admin set up under Forms → Manage forms: the label, 
 error, in the admin's words and order. A field that is Off prints nothing. The options are `class`, `label_class`,
 `req_class`, `hint_class` and `item` (the row when editing).
 
-Core prints each group in a fieldset with its legend, in the declared order, and the fields inside in the admin's order:
+Core prints each group in a fieldset with its legend, in the admin's order, and the fields inside it in the admin's order:
 
 ```html
 <fieldset class="oe-item-form__group oe-item-form__group--general">
@@ -201,9 +201,9 @@ legend included: for example the contact group for a signed-in poster when Phone
 City area and Address are Optional or Off; `ItemForm::city_area_text()` and `address_text()` print nothing when they are Off.
 A value posted for an Off field is ignored, and an edit keeps what the listing had.
 
-`osc_item_form_fields()` fires the custom-field and plugin hook once, right after Description.
-Plugin output on the `item_form` and `item_edit` hooks therefore shows after Description, not
-at the end of the form. Do not call `ItemForm::plugin_post_item()` or `plugin_edit_item()` as well. For a signed-in poster it skips
+`osc_item_form_fields()` fires the custom-field and plugin hook once, right after Description until the admin moves
+**Your own fields** in Listing basics (7.2.1). Between two groups the output sits in `<div class="oe-item-form__own">`, outside
+the fieldsets. So plugin output on the `item_form` and `item_edit` hooks is not always at the end of the form. Do not call `ItemForm::plugin_post_item()` or `plugin_edit_item()` as well. For a signed-in poster it skips
 contact name and e-mail. The category, captcha and submit button stay in the theme. The `ItemForm` methods are unchanged,
 so a theme that calls them directly keeps working.
 

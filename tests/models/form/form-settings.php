@@ -230,6 +230,33 @@ foreach (array(
     check($label . ' is refused', $store->saveOrder('listing', $names) !== null);
 }
 pin('a refused order saves nothing', $row, (string) osc_get_preference('form_listing'));
+
+osc_set_preference('form_listing', '');
+/** The layout as one line: each group's names, groups parted by |. */
+$layout = static fn (): string => implode(' | ', array_map(static fn (array $names): string => implode(',', $names), $store->layout('listing')));
+$place  = array('location', 'city_area', 'address');
+$who    = array('contact_name', 'contact_email', 'contact_phone');
+pin('own fields come after Description until they are moved', 'title,description,own_fields,price,photos | location,city_area,address | contact_name,contact_email,contact_phone', $layout());
+$store->saveOrder('listing', array('description', 'title', 'price', 'photos', ...$place, ...$who));
+pin('an order saved before own fields could move keeps them after Description', 'description,own_fields,title,price,photos | location,city_area,address | contact_name,contact_email,contact_phone', $layout());
+pin('whole groups can change places, and own fields can sit in any of them', array(null, 'contact_name,own_fields,contact_email,contact_phone | location,city_area,address | title,description,price,photos'), array(
+    $store->saveOrder('listing', array('contact_name', 'own_fields', 'contact_email', 'contact_phone', ...$place, 'title', 'description', 'price', 'photos')), $layout(),
+));
+pin('the plain field order follows the groups and leaves own fields out', array('contact_name', 'contact_email', 'contact_phone', 'location', 'city_area', 'address', 'title', 'description', 'price', 'photos'), $store->order('listing'));
+$store->saveOrder('listing', array('own_fields', 'title', 'description', 'price', 'photos', ...$place, ...$who));
+pin('own fields can come first', 'own_fields,title,description,price,photos | location,city_area,address | contact_name,contact_email,contact_phone', $layout());
+$store->saveOrder('listing', array('title', 'description', 'price', 'photos', ...$place, ...$who, ...array('own_fields')));
+pin('and last', 'title,description,price,photos | location,city_area,address | contact_name,contact_email,contact_phone,own_fields', $layout());
+$row = (string) osc_get_preference('form_listing');
+pin('own fields twice, or a group in two pieces, is refused and saves nothing', array(true, true, $row), array(
+    $store->saveOrder('listing', array('own_fields', 'title', 'description', 'own_fields', 'price', 'photos', ...$place, ...$who)) !== null,
+    $store->saveOrder('listing', array('title', 'description', ...$place, 'price', 'photos', ...$who)) !== null,
+    (string) osc_get_preference('form_listing'),
+));
+\mindstellar\form\FormRegistry::getInstance()->register('noslot', array('title' => 'No slot', 'groups' => array('main' => 'Main'), 'fields' => array(array('name' => 'nick', 'label' => 'Nick', 'group' => 'main', 'modes' => array('required'), 'default' => 'required'))));
+pin('a form with no place for own fields refuses an empty name', array(true, null), array($store->saveOrder('noslot', array('nick', '')) !== null, $store->saveOrder('noslot', array('nick'))));
+osc_set_preference('form_listing', '{"v":1,"order":["title","own_fields"],"groups":["gone",7,"contact"]}');
+pin('a stale group is dropped and a missing one goes last', array('contact', 'general', 'location'), array_keys($store->layout('listing')));
 $store->saveRules('listing', 'price', array('mode' => 'off'), array('en_US' => array('label' => 'Cost')));
 $store->saveOrder('listing', array('description', 'title', 'price', 'photos', 'location', 'city_area', 'address', 'contact_name', 'contact_email', 'contact_phone'));
 pin('saving the order keeps words, modes and the old keys', array('Cost', 'off', '0'), array($store->label('listing', 'price', 'en_US'), $store->mode('listing', 'price'), osc_get_preference('enableField#f_price@items')));

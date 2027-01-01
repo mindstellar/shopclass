@@ -122,11 +122,16 @@ $basics .= cfields_ui_field(__('Type'), cfields_ui_select('field_type', 'field_t
 $body .= cfields_ui_sec(__('Basics'), $basics, count($picker) > 1 ? cfields_ui_lang($picker, $open) : '');
 
 // Words posters see
+$pages = array('' => __('No link'));
+foreach (is_array(__get('pages')) ? __get('pages') : array() as $page) {
+    $pages[$page['pk_i_id']] = (string) (osc_field($page, 's_title', osc_current_admin_locale()) ?: $page['s_internal_name']);
+}
 $body .= cfields_ui_sec(
     __('Words posters see'),
     $configField('help_text', __('Help text'), __('One short line shown under the field.'))
         . $configField('placeholder', __('Placeholder'), __('An example shown inside the empty box.'))
         . $configField('default', __('Default value'))
+        . cfields_ui_field(__('Link to a page'), cfields_ui_select('fb_cfg_link_page', 'cfg_link_page', $pages, $cfg('link_page')), __('Its title shows as a link under the checkbox, such as your terms.'), 'fb_cfg_link_page', $typed($typesFor(array('link_page'))))
 );
 
 // When to show it

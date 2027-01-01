@@ -127,6 +127,40 @@ pin('right after Description, before Price', true, strpos($out, 'id="description
 $out = $capture();
 pin('with Description first in the order it still comes right after it', true, $count($out) === 1 && strpos($out, 'var catPriceEnabled') > strpos($out, 'id="descriptionen_US"') && strpos($out, 'id="titleen_US"') > strpos($out, 'var catPriceEnabled'));
 
+harness_section('moved groups and own fields');
+$rest = array('title', 'description', 'price', 'photos');
+$place = array('location', 'city_area', 'address');
+$who = array('contact_name', 'contact_email', 'contact_phone');
+/** Where the own fields print: the group around them, or "alone" between two groups, and what stands before them. */
+$own = static function () use ($capture, $count, $printed): array {
+    $out  = $capture();
+    $head = substr($out, 0, (int) strpos($out, 'var catPriceEnabled'));
+    $open = strrpos($head, '<fieldset');
+    $in   = $open !== false && $open >= (int) strrpos($head, '</fieldset>');
+    preg_match_all('/oe-item-form__group--([a-z]+)/', $head, $m);
+
+    return array($count($out), $in ? end($m[1]) : 'alone', array_slice($printed($head), -1)[0] ?? '');
+};
+$store->saveOrder('listing', array(...$place, ...$rest, ...$who));
+pin('the groups print in their saved order', array('location', 'general', 'contact'), array_column($groups($capture()), 0));
+foreach (array(
+    'inside a group they print in its fieldset' => array(array('contact_name', 'own_fields', 'contact_email', 'contact_phone', ...$place, ...$rest), array(1, 'contact', 'contact_name')),
+    'after Photos they stay in General information' => array(array(...$rest, ...array('own_fields'), ...$place, ...$who), array(1, 'general', 'photos')),
+    'after Address they print between the two groups' => array(array(...$rest, ...$place, ...array('own_fields'), ...$who), array(1, 'alone', 'address')),
+    'at the end they print after the last group' => array(array(...$rest, ...$place, ...$who, ...array('own_fields')), array(1, 'alone', 'contact_phone')),
+    'first, before a Location group, they print above it' => array(array('own_fields', ...$place, ...$rest, ...$who), array(1, 'alone', '')),
+) as $label => [$names, $want]) {
+    $store->saveOrder('listing', $names);
+    pin($label, $want, $own());
+}
+$store->saveOrder('listing', array(...$rest, ...$place, 'contact_name', 'contact_email', 'own_fields', 'contact_phone'));
+$store->saveRules('listing', 'contact_phone', array('mode' => 'off'));
+View::getInstance()->_exportVariableToView('_loggedUser', array('pk_i_id' => 5, 'b_enabled' => 1, 'b_active' => 1, 's_name' => 'Ann', 's_email' => 'ann@example.test'));
+pin('a signed-in poster with no contact group still gets them', array(1, 'alone', 'address'), $own());
+View::getInstance()->_exportVariableToView('_loggedUser', array());
+$store->saveRules('listing', 'contact_phone', array('mode' => 'optional'));
+$store->saveOrder('listing', array('description', 'title', 'photos', 'price', 'address', 'location', 'city_area', 'contact_phone', 'contact_name', 'contact_email'));
+
 harness_section('edit page');
 $page = static function (string $action): void {
     $_GET                   = array('page' => 'item', 'action' => $action);

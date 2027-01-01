@@ -103,7 +103,7 @@ pin('one built-in card per registered form, in order, before the custom forms', 
 ));
 pin('both built-in cards have the same look', $shape($x, $card('data-fb-builtin="alpha"')), $shape($x, $card('data-fb-builtin="beta"')));
 pin('each says Built in once', array(array('Built in'), array('Built in')), array($texts($x, './/span[@class="fb-tag"]', $card('data-fb-builtin="alpha"')), $texts($x, './/span[@class="fb-tag"]', $card('data-fb-builtin="beta"'))));
-pin('each has one list per group, under its heading', array('Main', 'Extra'), $texts($x, './h3[@class="fb-group"][following-sibling::ul[1][@class="fb-rows"]]', $card('data-fb-builtin="alpha"')));
+pin('each has one list per group, under its heading', array('Main', 'Extra'), $texts($x, './/h3[@class="fb-group"][following-sibling::ul[1][@class="fb-rows"]]', $card('data-fb-builtin="alpha"')));
 $ids = array_map(static fn ($n) => $n->getAttribute('id'), iterator_to_array($x->query('//*[@id]')));
 pin('no id repeats', array(), array_keys(array_filter(array_count_values($ids), static fn ($n) => $n > 1)));
 pin('the first card is the current one', 'alpha', $x->query('//section[contains(@class,"is-current")]')->item(0)?->getAttribute('data-fb-builtin'));

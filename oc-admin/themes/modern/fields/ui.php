@@ -235,6 +235,20 @@ function cfields_ui_rows(array $t, string $rowsHtml): string
     return '<ul class="fb-rows"' . $id . cfields_ui_target($t) . '>' . $rowsHtml . '</ul>';
 }
 
+/** The button that moves a row, or a group of rows with $class. */
+function cfields_ui_grip(string $name, string $class = ''): string
+{
+    return '<button type="button" class="fb-grip' . $class . '" title="' . osc_esc_html(__('Drag to reorder, or focus and use the arrow keys')) . '" aria-label="'
+        . osc_esc_html(sprintf(__('Reorder %s with the arrow keys'), $name)) . '"><i class="bi bi-grip-vertical" aria-hidden="true"></i></button>';
+}
+
+/** The row that marks where a built-in form prints the site's own fields. It moves, and has nothing to edit. */
+function cfields_ui_slot_row(string $builtinId, string $name, string $label): string
+{
+    return '<li class="fb-row fb-row-slot"' . cfields_ui_attr('data-fb-builtin', $builtinId) . cfields_ui_attr('data-fb-field', $name) . '>' . cfields_ui_grip($label)
+        . '<span class="fb-name"><b>' . osc_esc_html($label) . '</b><small>' . osc_esc_html(__('The fields of your own forms show here.')) . '</small></span></li>';
+}
+
 /**
  * One field, built-in or custom. $o: name, sub, type, mode (required, optional, off), selected, and
  * either id (a custom field) or builtin + field (a built-in field's form and name).
@@ -250,8 +264,7 @@ function cfields_ui_row(array $o): string
         : cfields_ui_attr('data-fb-builtin', $o['builtin'] ?? '') . cfields_ui_attr('data-fb-field', $o['field'] ?? '');
 
     return '<li class="fb-row' . ($mode === 'off' ? ' is-off' : '') . ($sel ? ' is-selected' : '') . '"' . $data . '>'
-        . '<button type="button" class="fb-grip" title="' . osc_esc_html(__('Drag to reorder, or focus and use the arrow keys')) . '" aria-label="'
-        . osc_esc_html(sprintf(__('Reorder %s with the arrow keys'), $name)) . '"><i class="bi bi-grip-vertical" aria-hidden="true"></i></button>'
+        . cfields_ui_grip($name)
         . '<button type="button" class="fb-open" aria-expanded="' . ($sel ? 'true' : 'false') . '" aria-controls="fb-pane">'
         . '<span class="fb-name"><b>' . osc_esc_html($name) . '</b>' . (($o['sub'] ?? '') !== '' ? '<small>' . osc_esc_html((string) $o['sub']) . '</small>' : '') . '</span>'
         . '<span class="fb-type">' . osc_esc_html((string) ($o['type'] ?? '')) . '</span>'

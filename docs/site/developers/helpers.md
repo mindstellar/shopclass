@@ -629,7 +629,7 @@ Core defines 1329 helpers, 29 of them deprecated. Generated from the source; do 
 | `osc_item_distance()` | How far the current listing is from the search's point, as a whole number in the site's unit, or null outside a distance search. |
 | `osc_item_dt_expiration()` | Gets date expiration of current item |
 | `osc_item_field($field, $locale = '')` | Gets a specific field from current item |
-| `osc_item_form_fields(array $args = array())` | Print the post form: each group in a fieldset with its legend, the fields in the admin's order. Custom and plugin fields print once, right after Description. |
+| `osc_item_form_fields(array $args = array())` | Print the post form: each group in a fieldset with its legend, the fields in the admin's order. Custom and plugin fields print once, right after Description until the admin moves them. |
 | `osc_item_formated_price()` |  |
 | `osc_item_formatted_price()` | Gets formatted price of current item |
 | `osc_item_formatted_variant_price(?int $variantId = null)` | Price of the current item as its product shows it in shop mode: the lowest variant price, with "From" when the variants differ, or the price of the one variant named. A variant without a price of its own takes the listing's. With no variants or outside shop mode it is the listing price. |

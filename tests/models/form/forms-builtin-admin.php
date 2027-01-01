@@ -224,12 +224,14 @@ $card = static function (): string {
 };
 osc_set_preference('form_listing', (string) json_encode(array('v' => 1, 'fields' => array('title' => array('locale' => array('en_US' => array('label' => '<b>Name</b>"x')))))));
 $html = $card();
-pin('the card has a row for each declared field', 10, substr_count($html, 'data-fb-field="'));
+pin('the card has a row for each declared field, and one for the own fields with nothing to open', array(11, 10), array(substr_count($html, 'data-fb-field="'), substr_count($html, 'class="fb-open"')));
 pin('a saved label shows on its row, escaped', array(true, false), array(str_contains($html, '&lt;b&gt;Name&lt;/b&gt;&quot;x'), str_contains($html, '<b>Name</b>"x')));
-pin('rows can be dragged but not removed', array(10, false), array(substr_count($html, 'class="fb-grip"'), str_contains($html, 'fb-remove')));
+pin('rows can be dragged but not removed', array(11, false), array(substr_count($html, 'class="fb-grip"'), str_contains($html, 'fb-remove')));
 pin('the card has the three group headings, each with its own list', array(3, 3), array(substr_count($html, 'class="fb-group"'), substr_count($html, '<ul class="fb-rows"')));
-osc_set_preference('form_listing', (string) json_encode(array('v' => 1, 'order' => array('description', 'title'))));
+pin('each group heading has a grip', 3, substr_count($html, 'class="fb-grip fb-part-grip"'));
+osc_set_preference('form_listing', (string) json_encode(array('v' => 1, 'order' => array('description', 'title'), 'groups' => array('contact'))));
 $html = $card();
+pin('the card draws the saved group order', true, strpos($html, 'data-fb-group="contact"') < strpos($html, 'data-fb-group="general"'));
 pin('the card draws the saved order', true, strpos($html, 'data-fb-field="description"') < strpos($html, 'data-fb-field="title"'));
 pin('each row says Required, Optional or Off', 10, preg_match_all('/osc-status status-(new|read|inactive)/', $html));
 pin('the card says it is built in and cannot lose fields', array(true, true), array(str_contains($html, 'Built in'), str_contains($html, 'cannot be removed')));

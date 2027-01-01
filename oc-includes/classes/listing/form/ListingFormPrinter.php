@@ -177,6 +177,8 @@ final class ListingFormPrinter
     /**
      * Print the whole form: each group in a fieldset with its legend, the fields in the admin's order.
      * A group with nothing to show prints nothing; a signed-in poster is not asked for name and e-mail.
+     * Custom and plugin fields print once, where the admin put them; at the edge of a group whose heading
+     * does not suit them they print outside its fieldset.
      *
      * @param array<string,mixed> $args As for field()
      */
@@ -184,22 +186,44 @@ final class ListingFormPrinter
     {
         $loggedIn = osc_is_web_user_logged_in();
         $shown    = static fn (string $name): bool => self::shown($name) && !($loggedIn && in_array($name, array('contact_name', 'contact_email'), true));
-        $labels   = FormRegistry::getInstance()->get('listing')['groups'] ?? array();
-        foreach ((new FormSettings())->orderByGroup('listing') as $group => $names) {
-            $names = array_filter($names, $shown);
+        $spec     = FormRegistry::getInstance()->get('listing') ?? array();
+        $labels   = $spec['groups'] ?? array();
+        $slot     = $spec['slot'] ?? array('name' => '', 'group' => '');
+        foreach ((new FormSettings())->layout('listing') as $group => $names) {
+            $names = array_values(array_filter($names, static fn (string $name): bool => $name === $slot['name'] || $shown($name)));
+            $alone = $group !== $slot['group'] || $names === array($slot['name']);
+            if ($alone && ($names[0] ?? '') === $slot['name']) {
+                self::ownFields();
+                array_shift($names);
+            }
             if ($names === array()) {
                 continue;
+            }
+            $last = $alone && end($names) === $slot['name'];
+            if ($last) {
+                array_pop($names);
             }
             echo '<fieldset class="oe-item-form__group oe-item-form__group--' . osc_esc_html($group) . '">'
                 . '<legend class="oe-item-form__legend">' . osc_esc_html((string) ($labels[$group] ?? '')) . '</legend>';
             foreach ($names as $name) {
-                self::field($name, $args);
-                // Custom and plugin fields print once, right after Description.
-                if ($name === 'description') {
+                if ($name === $slot['name']) {
                     osc_is_edit_page() ? ItemForm::plugin_edit_item() : ItemForm::plugin_post_item();
+                } else {
+                    self::field($name, $args);
                 }
             }
             echo '</fieldset>';
+            if ($last) {
+                self::ownFields();
+            }
         }
+    }
+
+    /** The custom and plugin fields as a block between two groups. */
+    private static function ownFields(): void
+    {
+        echo '<div class="oe-item-form__own">';
+        osc_is_edit_page() ? ItemForm::plugin_edit_item() : ItemForm::plugin_post_item();
+        echo '</div>';
     }
 }

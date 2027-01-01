@@ -245,7 +245,7 @@
         }
         host.replaceChildren(tpl.content.cloneNode(true));
         var line = host.querySelector('.fb-summary');
-        var rows = card.querySelectorAll('.fb-row');
+        var rows = card.querySelectorAll('.fb-row:not(.fb-row-slot)');
         var counts = String(osc.plural(S.fieldsN, rows.length)).replace('%d', rows.length) + ' · '
             + S.required.replace('%d', card.querySelectorAll('.fb-row .status-new').length);
         if (line) {
