@@ -15,6 +15,8 @@ Updates in your own line come first, and you choose the order of the whole post 
 ### Fixed
 - Automatic security updates go on when a newer line is out; before, the site skipped them without a message.
 - `core:update --reinstall` never installs an older version.
+- The one-click update runs the database step by itself; before, it waited for a second click while visitors saw the maintenance page.
+- When an update was killed or its database step is not done, `core:update` tells you which command finishes it.
 
 ## Shopclass 7.2.0
 

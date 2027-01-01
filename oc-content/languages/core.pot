@@ -17928,6 +17928,10 @@ msgid ""
 "Shopclass to try again."
 msgstr ""
 
+#: oc-admin/themes/modern/upgrade/index.php
+msgid "The server gave no answer"
+msgstr ""
+
 #: oc-includes/classes/admin/SystemChecks.php
 msgid "The server meets what Shopclass needs."
 msgstr ""
@@ -18069,6 +18073,12 @@ msgstr ""
 
 #: oc-admin/themes/modern/languages/add.php
 msgid "The translations folder is not writable on your server "
+msgstr ""
+
+#: oc-admin/themes/modern/upgrade/index.php
+msgid ""
+"The update may still be running. Wait a few minutes, then reload this page. "
+"A reload is safe."
 msgstr ""
 
 #: oc-admin/themes/modern/upgrade/index.php

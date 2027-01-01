@@ -31,7 +31,10 @@ if (($confirmed = getenv('OSC_TEST_CONFIRMED')) !== false) {
 }
 if (($case = getenv('OSC_TEST_CLI_UPDATE')) !== false) {
     [$tags, $flags] = array_map(static fn (string $part): array => array_filter(explode(',', $part)), explode('|', $case));
-    osc_add_filter('osclass_upgrade_package', static function () use ($tags): ?array {
+    osc_add_filter('osclass_upgrade_package', static function (?array $package) use (&$tags): ?array {
+        if (in_array('saved', $tags, true)) {
+            return $package;
+        }
         // The line the command itself asked getPackageInfo() for.
         $line = null;
         foreach (debug_backtrace() as $frame) {
@@ -53,6 +56,13 @@ if (($case = getenv('OSC_TEST_CLI_UPDATE')) !== false) {
             's_new_version' => ReleaseChannel::version($choice['release']), 's_installed_version' => OSCLASS_VERSION, 'a_newer_lines' => $choice['newer'],
         );
     });
+    if (in_array('saved', $tags, true)) {
+        osc_update_check_save('core', array('checked' => time(), 'package' => array('s_title' => 'x', 's_source_url' => 'https://example.invalid/x.zip', 's_target_directory' => ABS_PATH, 's_new_version' => '7.2.1', 's_installed_version' => '7.2.1')));
+    }
+    if (in_array('stopped', $tags, true)) {
+        file_put_contents(ABS_PATH . '.maintenance', OSC_MAINTENANCE_UPGRADE_MARKER);
+        $tags = array('7.2.1');
+    }
     try {
         exit(Cli::run(array('core:update', ...$flags)));
     } catch (RuntimeException $e) {
@@ -86,6 +96,9 @@ pin('both flags at once are refused', array('nothing', true), array($takes($both
 $out = $run(array('7.2.1', '7.4.0<7.3.5'), '--major');
 pin('a release that waits is named, and the site is not called newest', array('nothing', true, false), array($takes($out), str_contains($out, '7.4.0 needs version 7.3.5 or newer first.'), str_contains($out, 'already the newest')));
 pin('...also when nothing can be taken', array(true, false), array(str_contains($out = $run(array('7.4.0<7.3.5')), 'needs version 7.3.5'), str_contains($out, 'Could not read')));
+pin('with no answer from GitHub, the site is not called newest', array(true, false), array(str_contains($out = $run(array('saved')), 'Could not read'), str_contains($out, 'already the newest')));
+pin('...but a package from a filter counts as an answer', true, str_contains($run(array('7.2.1')), 'already the newest'));
+pin('after an update that stopped in the middle, it names the way out', true, str_contains($run(array('stopped')), 'core:update --reinstall'));
 pin('--reinstall never goes back', 'nothing', $takes($run(array('7.2.0'), '--reinstall')));
 pin('--reinstall takes the same version again', '7.2.1', $takes($run(array('7.2.1', '7.4.0'), '--reinstall')));
 $confirm = static fn (string $version): string => (string) shell_exec('https_proxy=http://127.0.0.1:9 OSC_TEST_CONFIRMED=' . $version . ' ' . escapeshellarg(PHP_BINARY) . ' ' . escapeshellarg(__FILE__) . ' 2>&1');

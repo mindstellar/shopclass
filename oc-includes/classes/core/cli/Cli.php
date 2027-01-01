@@ -601,17 +601,17 @@ class Cli
         if ($waiting !== null) {
             $this->out(sprintf("Shopclass %s needs version %s or newer first.\n", $waiting['version'], $waiting['from']));
         }
+        $reinstall = array_key_exists('reinstall', $args);
         if (!is_array($info) || empty($info['s_new_version'])) {
             if ($waiting !== null) {
-                return 0;
+                return $reinstall ? 1 : 0;
             }
             $this->err("Could not read the latest release from GitHub. Try again later.\n");
 
             return 1;
         }
 
-        $reinstall = array_key_exists('reinstall', $args);
-        $package   = new Osclass($info, $reinstall);
+        $package = new Osclass($info, $reinstall);
         $target    = (string) $package->getNewVersion();
         [$allowed, $line] = match (true) {
             $major  => array(true, ''),
@@ -628,12 +628,21 @@ class Cli
                 ));
             }
         }
+        if (!$reinstall && (!$allowed || !$package->isUpgradable()) && $this->updateUnfinished()) {
+            return 1;
+        }
         if (!$allowed || ($reinstall && version_compare(OSCLASS_VERSION, $target, '>'))) {
             $this->out(sprintf("There is no %srelease to %s. You have Shopclass %s.\n", $line, $reinstall ? 'reinstall' : 'update to', OSCLASS_VERSION));
 
             return $reinstall ? 1 : 0;
         }
         if (!$reinstall && !$package->isUpgradable()) {
+            // The saved package says nothing about today; one a filter put in its place does.
+            if (!$isFresh && $info === (osc_update_check_state('core')['package'] ?? null)) {
+                $this->err("Could not read the latest release from GitHub. Try again later.\n");
+
+                return 1;
+            }
             $this->out(sprintf($waiting === null ? "Shopclass %s is already the newest %srelease.\n" : "Shopclass %s has no %supdate to take now.\n", OSCLASS_VERSION, $line));
 
             return 0;
@@ -658,6 +667,27 @@ class Cli
         }
 
         return $code;
+    }
+
+    /**
+     * Say how to finish an update that is half done, if there is one.
+     *
+     * @return bool
+     */
+    private function updateUnfinished(): bool
+    {
+        if (osc_maintenance_is_upgrading(ABS_PATH . '.maintenance')) {
+            $this->err("An update is running, or it stopped. If it is not done in a few minutes, run: php oc-cli.php core:update --reinstall\n");
+
+            return true;
+        }
+        if (Osclass::databaseBehind()) {
+            $this->err("The database update is not done. Run: php oc-cli.php db:upgrade\n");
+
+            return true;
+        }
+
+        return false;
     }
 
     /**

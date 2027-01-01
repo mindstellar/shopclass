@@ -38,6 +38,10 @@ now. Update to it, then update again.
 
 That is the whole procedure on a healthy install.
 
+If the server stops in the middle of an update, the site can stay in maintenance. Run
+`php oc-cli.php core:update --reinstall`. It copies the files again and then runs the migrations.
+To go on to a new X.Y release, use `core:update --minor --reinstall`.
+
 The updater checks each download against the checksum GitHub publishes for it, and
 refuses a file that does not match.
 

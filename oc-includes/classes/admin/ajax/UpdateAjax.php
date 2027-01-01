@@ -147,7 +147,7 @@ final class UpdateAjax extends AjaxHandler
         return [
             'error'   => 0,
             'message' => __('The new files are in place. Updating the database...'),
-            'next'    => osc_admin_base_url(true) . '?page=upgrade',
+            'next'    => osc_admin_base_url(true) . '?page=upgrade&confirm=true',
         ];
     }
 
