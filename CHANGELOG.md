@@ -8,6 +8,7 @@ Updates in your own line come first, and you choose the order of the whole post 
 
 ### New
 - **Order of the post form**: in Listing basics, drag a heading to move the whole group, and drag **Your own fields** to any place.
+- **Link to a page** on a checkbox field, such as your terms: the page title shows as a link under the checkbox.
 
 ### Changed
 - The upgrade page and `core:update` offer 7.2.2 to a 7.2.1 site also when 7.3 is out; bigger upgrades are under **Newer versions**, `core:update --minor` and `core:update --major`.
