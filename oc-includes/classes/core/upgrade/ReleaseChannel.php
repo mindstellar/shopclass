@@ -20,6 +20,10 @@ final class ReleaseChannel
     public const RC     = 'rc';
     public const BETA   = 'beta';
 
+    /** For choose(): stay in the site's own X.Y line, or take the newest release of all. */
+    public const OWN_LINE = 'own';
+    public const ANY_LINE = 'any';
+
     /**
      * The site's channel. ENABLE_PRERELEASE in config.php still means beta.
      *
@@ -79,6 +83,44 @@ final class ReleaseChannel
         }
 
         return $best;
+    }
+
+    /**
+     * The release to offer a site, and the version of a newer X.Y line that it can take instead.
+     *
+     * @param array<int,mixed> $releases
+     * @param string           $channel
+     * @param string           $installed
+     * @param string           $line      OWN_LINE, ANY_LINE, one exact version, or '' for the own line
+     *                                    while it has an update and the newest release after that
+     *
+     * @return array{release:array<string,mixed>|null,newer:string}
+     */
+    public static function choose(array $releases, string $channel, string $installed, string $line = ''): array
+    {
+        if (self::isVersion($line)) {
+            $exact = array_filter(self::offered($releases, $channel), static fn (array $release): bool => self::version($release) === $line);
+
+            return array('release' => self::pick($exact, $channel, $installed), 'newer' => '');
+        }
+        $newest = self::pick($releases, $channel, $installed);
+        $own    = $line === self::ANY_LINE ? null : self::pick(
+            array_filter(self::offered($releases, $channel), static fn (array $release): bool => !Osclass::newMinor($installed, self::version($release))),
+            $channel,
+            $installed
+        );
+        if ($newest === null || $own === null || ($line !== self::OWN_LINE && !version_compare($installed, self::version($own), '<'))) {
+            return array('release' => $newest, 'newer' => '');
+        }
+        $newer = self::version($newest);
+
+        return array('release' => $own, 'newer' => Osclass::newMinor($installed, $newer) ? $newer : '');
+    }
+
+    /** Whether choose() reads $line as one exact version. */
+    public static function isVersion(string $line): bool
+    {
+        return preg_match('/^\d/', $line) === 1;
     }
 
     /**

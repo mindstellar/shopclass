@@ -253,10 +253,11 @@ class Osclass extends UpgradePackage
      * @param bool      $force   fetch from GitHub even when the once-a-day check clock has not elapsed
      * @param bool|null $isFresh set to true when the payload came from a live fetch, false when it is
      *                           the cached last-known-good
+     * @param string    $line    as ReleaseChannel::choose() takes it
      *
      * @return array<string,mixed>|null
      */
-    public static function getPackageInfo($force = true, &$isFresh = null)
+    public static function getPackageInfo($force = true, &$isFresh = null, string $line = '')
     {
         // Signals to the caller whether the returned payload came from a live GitHub
         // fetch this call ($isFresh = true) or is the last-known-good cache served
@@ -273,10 +274,12 @@ class Osclass extends UpgradePackage
             $json = (new FileSystem())->getContents('https://api.github.com/repos/mindstellar/shopclass/releases');
             $list = $json ? json_decode($json, true) : null;
             self::$waiting = null;
+            $choice        = array('release' => null, 'newer' => '');
             if (is_array($list)) {
-                $aSelfPackage  = ReleaseChannel::pick($list, ReleaseChannel::current(), OSCLASS_VERSION);
+                $choice        = ReleaseChannel::choose($list, ReleaseChannel::current(), OSCLASS_VERSION, $line);
                 self::$waiting = ReleaseChannel::waiting($list, ReleaseChannel::current(), OSCLASS_VERSION);
             }
+            $aSelfPackage = $choice['release'];
 
             // Require a real release payload: a GitHub error body (404 "Not Found", a rate-limit
             // message) is a non-empty array too, but carries no tag_name. Treating it as a release
@@ -302,11 +305,21 @@ class Osclass extends UpgradePackage
                 $package_info['s_target_directory']  = ABS_PATH;
                 $package_info['a_filtered_files']    = ['oc-content', 'config.php'];
                 $package_info['s_prerelease']        = $aSelfPackage['prerelease'] ?? false;
+                // The release of a newer X.Y line, which the screen offers as a second choice.
+                $package_info['s_newer_line']        = $choice['newer'];
                 $isFresh                             = true;
             }
         }
         if (empty($package_info)) {
             $package_info = is_array($saved['package'] ?? null) ? $saved['package'] : null;
+            // The saved package is the first choice, so it stands in for one exact version only when it
+            // is that version and GitHub did not answer.
+            $gotList = !empty($list) && is_array($list) && array_is_list($list);
+            if ($line === ReleaseChannel::ANY_LINE
+                || (ReleaseChannel::isVersion($line) && ($gotList || ($package_info['s_new_version'] ?? '') !== $line))
+            ) {
+                $package_info = null;
+            }
         }
 
         return Plugins::applyFilter('osclass_upgrade_package', $package_info);

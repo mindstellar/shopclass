@@ -42,6 +42,21 @@ if (($scenario = getenv('OSC_TEST_UPGRADE_SCREEN')) !== false) {
     }
     osc_remove_hook('init_admin', '_osc_admin_toolbar_init');
     test_sign_in_admin(1);
+    if (str_starts_with($scenario, 'confirm-')) {
+        osc_update_check_save('core', array('checked' => time(), 'available' => true, 'package' => array(
+            's_title' => 'x', 's_source_url' => 'https://example.test/x.zip', 's_target_directory' => ABS_PATH, 's_installed_version' => OSCLASS_VERSION,
+            's_new_version' => '6.4.2', 's_newer_line' => '6.5.0',
+        )));
+        $_GET = array('version' => substr($scenario, 8));
+        Params::init();
+        View::getInstance()->_exportVariableToView('upgrade_start', true);
+        // The script that starts the run is printed in the footer.
+        echo test_request(static function (): void {
+            osc_current_admin_theme_path('tools/upgrade.php');
+            osc_run_hook('admin_footer');
+        })['html'];
+        exit;
+    }
     echo test_admin_request(static fn () => (new CAdminTools())->doModel(), 'tools', 'upgrade')['html'];
     exit;
 }
@@ -187,6 +202,14 @@ check('the Upgrade page offers no files backup and no folder field', str_contain
 check('an edge build says how it updates, ahead of the container message', str_contains($edgeUi, 'This is an edge build. Update it by pulling the :edge image.') && !str_contains($edgeUi, 'This installation runs from a container image.'));
 check('with updates off the screen does not offer the auto-upgrade, and uses the image wording', str_contains($image, 'This site runs from a container image.') && !str_contains($image, 'can be auto-upgraded')
     && str_contains($image, 'Update by deploying a newer image tag; the database is migrated automatically when the container starts.') && str_contains($image, 'Shopclass is up to date.'), substr($image, 0, 400));
+
+$starts = static function (string $version) use ($screen): string {
+    $html = $screen('confirm-' . $version);
+
+    return preg_match('/action=upgrade&version=([^&"]*)/', stripslashes($html), $m) === 1 ? $m[1] : (str_contains($html, 'upgrade-dialog-new-line') ? 'offers again' : $html);
+};
+pin('the update starts with the version that was confirmed', array('6.4.2', '6.5.0'), array($starts('6.4.2'), $starts('6.5.0')));
+pin('...and a version no longer on offer starts nothing', array('offers again', 'offers again'), array($starts('6.4.1'), $starts('')));
 
 pin('a newer release names the image tag to deploy',
     'Shopclass 7.1.0 is available. You have 7.0.9. Deploy the image ghcr.io/mindstellar/shopclass:7.1.0.',

@@ -13,13 +13,23 @@ $remoteVersion = '';
 // A newer release that needs this site on a newer version first.
 $waiting = osc_update_check_state('core')['waiting'] ?? null;
 $waiting = is_array($waiting) && !empty($waiting['version']) && !empty($waiting['from']) ? $waiting : null;
+// The release of a newer X.Y line, offered next to the update in the site's own line.
+$newerLine = '';
 if (!empty($updateJson)) {
-    $osclassUpgrade = new Osclass(json_decode($updateJson, true));
+    $updateInfo     = json_decode($updateJson, true);
+    $osclassUpgrade = new Osclass($updateInfo);
     $isAvailable    = $osclassUpgrade->isUpgradable();
     $remoteVersion  = (string) $osclassUpgrade->getNewVersion();
+    $newerLine      = (string) ($updateInfo['s_newer_line'] ?? '');
 }
 $selfUpdateOff = osc_self_update_disabled();
-$running       = !$selfUpdateOff && $isAvailable && __get('upgrade_start') === true;
+// Only a version that is still on offer starts; else the page shows today's offer again.
+$confirmed     = Params::getParamString('version');
+$running       = !$selfUpdateOff && $isAvailable && __get('upgrade_start') === true
+    && $confirmed !== '' && in_array($confirmed, array($remoteVersion, $newerLine), true);
+if ($running) {
+    $remoteVersion = $confirmed;
+}
 
 // The run itself after confirm, the release notes before it, and a fresh version check when
 // nothing is waiting.
@@ -75,7 +85,7 @@ osc_add_hook('admin_footer', static function () use ($selfUpdateOff, $isAvailabl
             };
 
             <?php if ($running) { ?>
-            fetch(<?php echo json_encode(osc_admin_base_url(true) . '?page=ajax&action=upgrade&' . osc_csrf_token_url()); ?>, {credentials: 'same-origin'})
+            fetch(<?php echo json_encode(osc_admin_base_url(true) . '?page=ajax&action=upgrade&version=' . rawurlencode($remoteVersion) . '&' . osc_csrf_token_url()); ?>, {credentials: 'same-origin'})
                 .then(function (response) {
                     return response.json().catch(function () {
                         return null;
@@ -242,7 +252,8 @@ osc_admin_body_open(array('class' => 'upgrade-tool')); ?>
                     osc_admin_verdict(array(array(
                         'tone' => 'info',
                         'text' => __('This installation runs from a container image. Update by deploying a newer image tag; the database is migrated automatically when the container starts.')
-                            . ' ' . BuildInfo::imageUpdateText((string) osc_get_preference('version'), $isAvailable ? $remoteVersion : ''),
+                            . ' ' . BuildInfo::imageUpdateText((string) osc_get_preference('version'), $isAvailable ? $remoteVersion : '')
+                            . ($newerLine === '' ? '' : ' ' . sprintf(__('Shopclass %s is a bigger upgrade with new features. Check your themes and plugins first.'), $newerLine)),
                     )));
                 } elseif (!$isAvailable && $waiting !== null) {
                     osc_admin_verdict(array(array(
@@ -269,28 +280,40 @@ osc_admin_body_open(array('class' => 'upgrade-tool')); ?>
                             'attrs'   => array('data-osc-dialog-open' => '#upgrade-dialog'),
                         ),
                     ));
+                    if ($newerLine !== '') {
+                        $issues[] = array(
+                            'tone'   => 'info',
+                            'text'   => sprintf(__('Shopclass %s is a bigger upgrade with new features. Check your themes and plugins first.'), $newerLine),
+                            'action' => array(
+                                'label' => sprintf(__('Upgrade to %s'), $newerLine),
+                                'attrs' => array('data-osc-dialog-open' => '#upgrade-dialog-new-line'),
+                            ),
+                        );
+                    }
                     if ($waiting !== null) {
                         $issues[] = array(
                             'tone' => 'info',
-                            'text' => sprintf(__('Shopclass %1$s needs version %2$s or newer first. Update to %3$s now, then update again.'), $waiting['version'], $waiting['from'], $remoteVersion),
+                            'text' => sprintf(__('Shopclass %1$s needs version %2$s or newer first. Update to %3$s now, then update again.'), $waiting['version'], $waiting['from'], $newerLine !== '' ? $newerLine : $remoteVersion),
                         );
                     }
                     osc_admin_verdict($issues);
-                    osc_admin_confirm_dialog(array(
-                        'id'        => 'upgrade-dialog',
-                        'tone'      => 'plain',
-                        'method'    => 'post',
-                        'url'       => osc_admin_base_url(true) . '?page=tools&action=upgrade',
-                        'fields'    => array('confirm' => 'true'),
-                        'title'     => sprintf(__('Upgrade Shopclass to %s?'), $remoteVersion),
-                        'text'      => __('The Shopclass files are replaced with the new version, and any change made to core files is lost. Visitors see a maintenance page for a few minutes while it runs.'),
-                        'body_html' => '<p class="osc-dialog-text">' . sprintf(
-                            osc_esc_html(__('Back up first: %s.')),
-                            '<a href="' . osc_esc_html(osc_admin_base_url(true) . '?page=tools&action=backup') . '">'
-                            . osc_esc_html(__('Tools > Backup and restore')) . '</a>'
-                        ) . '</p>',
-                        'confirm'   => sprintf(__('Upgrade to %s'), $remoteVersion),
-                    )); ?>
+                    foreach (array_filter(array('upgrade-dialog' => $remoteVersion, 'upgrade-dialog-new-line' => $newerLine)) as $dialogId => $toVersion) {
+                        osc_admin_confirm_dialog(array(
+                            'id'        => $dialogId,
+                            'tone'      => 'plain',
+                            'method'    => 'post',
+                            'url'       => osc_admin_base_url(true) . '?page=tools&action=upgrade',
+                            'fields'    => array('confirm' => 'true', 'version' => $toVersion),
+                            'title'     => sprintf(__('Upgrade Shopclass to %s?'), $toVersion),
+                            'text'      => __('The Shopclass files are replaced with the new version, and any change made to core files is lost. Visitors see a maintenance page for a few minutes while it runs.'),
+                            'body_html' => '<p class="osc-dialog-text">' . sprintf(
+                                osc_esc_html(__('Back up first: %s.')),
+                                '<a href="' . osc_esc_html(osc_admin_base_url(true) . '?page=tools&action=backup') . '">'
+                                . osc_esc_html(__('Tools > Backup and restore')) . '</a>'
+                            ) . '</p>',
+                            'confirm'   => sprintf(__('Upgrade to %s'), $toVersion),
+                        ));
+                    } ?>
                     <?php osc_admin_section(sprintf(__("What's new in %s"), $remoteVersion), array(
                         'class' => 'upgrade-tool-notes',
                         'id'    => 'upgrade-release-notes',

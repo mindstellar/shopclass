@@ -2,6 +2,16 @@
 
 Older releases are archived in [ChangelogHistory.txt](ChangelogHistory.txt).
 
+## Shopclass 7.2.1
+
+Updates in your own line come first.
+
+### Changed
+- The upgrade page and `core:update` offer 7.2.2 to a 7.2.1 site also when 7.3 is out; the bigger upgrade is a second button and `core:update --major`.
+
+### Fixed
+- Automatic security updates go on when a newer line is out; before, the site skipped them without a message.
+
 ## Shopclass 7.2.0
 
 **Shopclass 7.2 puts everything that waits for you in one place.** Needs your review gathers listings, comments, messages, reports, returns and role requests; shops gain guest checkout and returns; plugins can add user roles such as teacher; and the listing form is set up under Forms. Security fix.

@@ -15873,6 +15873,16 @@ msgstr ""
 msgid "Shopclass %s &raquo; %s"
 msgstr ""
 
+#: oc-includes/classes/admin/ajax/UpdateAjax.php
+msgid "Shopclass %s could not be fetched. Reload the page and try again."
+msgstr ""
+
+#: oc-admin/themes/modern/tools/upgrade.php
+msgid ""
+"Shopclass %s is a bigger upgrade with new features. Check your themes and "
+"plugins first."
+msgstr ""
+
 #: oc-admin/themes/modern/parts/market.php
 msgid "Shopclass %s or newer"
 msgstr ""
