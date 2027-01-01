@@ -24,15 +24,16 @@ easier to undo when you can put them back.
    files. The page then moves on by itself and runs any pending database migrations.
 
 From 7.2.1 the page offers the newest release of your own line first (7.2.1 to 7.2.2). When a
-newer line is out (7.3), it is a second choice with its own button. On the command line,
-`core:update` stays in your line and `core:update --major` takes the newest release.
+newer line is out (7.3), it is under **Newer versions** with its own button. On the command line,
+`core:update` stays in your line, `core:update --minor` takes the newest release with your first
+number (7.2 to 7.4), and `core:update --major` takes the newest release it can take.
 
 On a new X.Y release (7.1 to 7.2), `oc-admin` and `oc-includes` are replaced whole, so
 files the release dropped are gone. Keep your own files in `oc-content`. A patch
 release (7.1.0 to 7.1.1) copies the files over the old ones.
 
-Some releases need a newer version first. The page then says, for example, "Shopclass
-7.2.0 needs version 7.1.0 or newer first", and offers the newest release you can take
+Some releases need a newer version first. The page then says, for example, "It needs version
+7.1.0 or newer first", and offers the newest release you can take
 now. Update to it, then update again.
 
 That is the whole procedure on a healthy install.

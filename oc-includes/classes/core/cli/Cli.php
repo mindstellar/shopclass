@@ -55,7 +55,7 @@ class Cli
         'install'             => ['cmdInstall', 'Headless install from env/flags (--unattended)'],
         'cron'                => ['cmdCron', 'Run the scheduled tasks that are due (--type=hourly|daily|weekly|all forces them)'],
         'db:upgrade'          => ['cmdDbUpgrade', 'Run pending migrations'],
-        'core:update'         => ['cmdCoreUpdate', 'Update Shopclass to the newest release of its own X.Y line, then migrate the database (--major, --reinstall)'],
+        'core:update'         => ['cmdCoreUpdate', 'Update Shopclass to the newest release of its own X.Y line, then migrate the database (--minor, --major, --reinstall)'],
         'db:doctor'           => ['cmdDbDoctor', 'Report schema differences and strict SQL mode readiness (--strict: readiness only); changes nothing'],
         'db:repair'           => ['cmdDbRepair', 'Bring the schema back in line with struct.sql; never drops anything (--dry-run)'],
         'search:reindex'      => ['cmdSearchReindex', 'Rebuild the listing filter index in the foreground ([--from=<id>])'],
@@ -590,8 +590,21 @@ class Cli
         }
 
         $major = array_key_exists('major', $args);
-        $info  = Osclass::getPackageInfo(true, $isFresh, $major ? ReleaseChannel::ANY_LINE : ReleaseChannel::OWN_LINE);
+        $minor = array_key_exists('minor', $args);
+        if ($major && $minor) {
+            $this->err("Use --minor or --major, not both.\n");
+
+            return 1;
+        }
+        $info = Osclass::getPackageInfo(true, $isFresh, $major ? ReleaseChannel::ANY_LINE : ($minor ? ReleaseChannel::SAME_MAJOR : ReleaseChannel::OWN_LINE));
+        $waiting = Osclass::lastWaiting();
+        if ($waiting !== null) {
+            $this->out(sprintf("Shopclass %s needs version %s or newer first.\n", $waiting['version'], $waiting['from']));
+        }
         if (!is_array($info) || empty($info['s_new_version'])) {
+            if ($waiting !== null) {
+                return 0;
+            }
             $this->err("Could not read the latest release from GitHub. Try again later.\n");
 
             return 1;
@@ -599,19 +612,29 @@ class Cli
 
         $reinstall = array_key_exists('reinstall', $args);
         $package   = new Osclass($info, $reinstall);
-        $inLine    = !Osclass::newMinor(OSCLASS_VERSION, $package->getNewVersion());
-        $newer     = $inLine ? (string) ($info['s_newer_line'] ?? '') : $package->getNewVersion();
-        if (!$major && $newer !== '' && version_compare(OSCLASS_VERSION, $newer, '<')) {
-            $this->out(sprintf("Shopclass %s is available. To take it, run: php oc-cli.php core:update --major\n", $newer));
+        $target    = (string) $package->getNewVersion();
+        [$allowed, $line] = match (true) {
+            $major  => array(true, ''),
+            $minor  => array((int) $target === (int) OSCLASS_VERSION, (int) OSCLASS_VERSION . '.x '),
+            default => array(!Osclass::newMinor(OSCLASS_VERSION, $target), implode('.', array_slice(explode('.', OSCLASS_VERSION), 0, 2)) . '.x '),
+        };
+        $open = array_column(array_filter(Osclass::newerLines($info), static fn (array $next): bool => $next['from'] === ''), 'version');
+        foreach ($allowed ? $open : array($target, ...$open) as $newer) {
+            if (version_compare(OSCLASS_VERSION, $newer, '<')) {
+                $this->out(sprintf(
+                    "Shopclass %s is available. To take it, run: php oc-cli.php core:update --%s\n",
+                    $newer,
+                    (int) $newer === (int) OSCLASS_VERSION ? 'minor' : 'major'
+                ));
+            }
         }
-        $older = version_compare(OSCLASS_VERSION, $package->getNewVersion(), '>');
-        if ((!$inLine && !$major) || ($older && (!$inLine || $reinstall))) {
-            $this->out(sprintf("There is no release to %s in the line of Shopclass %s.\n", $reinstall ? 'reinstall' : 'update to', OSCLASS_VERSION));
+        if (!$allowed || ($reinstall && version_compare(OSCLASS_VERSION, $target, '>'))) {
+            $this->out(sprintf("There is no %srelease to %s. You have Shopclass %s.\n", $line, $reinstall ? 'reinstall' : 'update to', OSCLASS_VERSION));
 
             return $reinstall ? 1 : 0;
         }
         if (!$reinstall && !$package->isUpgradable()) {
-            $this->out(sprintf("Shopclass %s is already the newest release%s.\n", OSCLASS_VERSION, $major || $newer === '' ? '' : ' of its line'));
+            $this->out(sprintf($waiting === null ? "Shopclass %s is already the newest %srelease.\n" : "Shopclass %s has no %supdate to take now.\n", OSCLASS_VERSION, $line));
 
             return 0;
         }

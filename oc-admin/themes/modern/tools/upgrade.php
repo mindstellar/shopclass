@@ -13,20 +13,21 @@ $remoteVersion = '';
 // A newer release that needs this site on a newer version first.
 $waiting = osc_update_check_state('core')['waiting'] ?? null;
 $waiting = is_array($waiting) && !empty($waiting['version']) && !empty($waiting['from']) ? $waiting : null;
-// The release of a newer X.Y line, offered next to the update in the site's own line.
-$newerLine = '';
+// The newer X.Y lines, offered below the update; one with a 'from' needs that version first.
+$newerLines = array();
 if (!empty($updateJson)) {
     $updateInfo     = json_decode($updateJson, true);
     $osclassUpgrade = new Osclass($updateInfo);
     $isAvailable    = $osclassUpgrade->isUpgradable();
     $remoteVersion  = (string) $osclassUpgrade->getNewVersion();
-    $newerLine      = (string) ($updateInfo['s_newer_line'] ?? '');
+    $newerLines     = Osclass::newerLines($updateInfo);
 }
+$openVersions = array_column(array_filter($newerLines, static fn (array $next): bool => $next['from'] === ''), 'version');
 $selfUpdateOff = osc_self_update_disabled();
 // Only a version that is still on offer starts; else the page shows today's offer again.
 $confirmed     = Params::getParamString('version');
 $running       = !$selfUpdateOff && $isAvailable && __get('upgrade_start') === true
-    && $confirmed !== '' && in_array($confirmed, array($remoteVersion, $newerLine), true);
+    && $confirmed !== '' && in_array($confirmed, array($remoteVersion, ...$openVersions), true);
 if ($running) {
     $remoteVersion = $confirmed;
 }
@@ -253,7 +254,7 @@ osc_admin_body_open(array('class' => 'upgrade-tool')); ?>
                         'tone' => 'info',
                         'text' => __('This installation runs from a container image. Update by deploying a newer image tag; the database is migrated automatically when the container starts.')
                             . ' ' . BuildInfo::imageUpdateText((string) osc_get_preference('version'), $isAvailable ? $remoteVersion : '')
-                            . ($newerLine === '' ? '' : ' ' . sprintf(__('Shopclass %s is a bigger upgrade with new features. Check your themes and plugins first.'), $newerLine)),
+                            . ($openVersions === array() ? '' : ' ' . sprintf(__('Shopclass %s is a bigger upgrade with new features. Check your themes and plugins first.'), $openVersions[0])),
                     )));
                 } elseif (!$isAvailable && $waiting !== null) {
                     osc_admin_verdict(array(array(
@@ -271,33 +272,54 @@ osc_admin_body_open(array('class' => 'upgrade-tool')); ?>
                         </div>
                     </div>
                 <?php } else {
-                    $issues = array(array(
-                        'tone'   => 'info',
-                        'text'   => sprintf(__('Shopclass %1$s is available. You have %2$s.'), $remoteVersion, osc_get_preference('version')),
-                        'action' => array(
-                            'label'   => sprintf(__('Upgrade to %s'), $remoteVersion),
-                            'variant' => 'primary',
-                            'attrs'   => array('data-osc-dialog-open' => '#upgrade-dialog'),
-                        ),
-                    ));
-                    if ($newerLine !== '') {
-                        $issues[] = array(
-                            'tone'   => 'info',
-                            'text'   => sprintf(__('Shopclass %s is a bigger upgrade with new features. Check your themes and plugins first.'), $newerLine),
-                            'action' => array(
-                                'label' => sprintf(__('Upgrade to %s'), $newerLine),
-                                'attrs' => array('data-osc-dialog-open' => '#upgrade-dialog-new-line'),
-                            ),
-                        );
-                    }
-                    if ($waiting !== null) {
-                        $issues[] = array(
-                            'tone' => 'info',
-                            'text' => sprintf(__('Shopclass %1$s needs version %2$s or newer first. Update to %3$s now, then update again.'), $waiting['version'], $waiting['from'], $newerLine !== '' ? $newerLine : $remoteVersion),
-                        );
-                    }
-                    osc_admin_verdict($issues);
-                    foreach (array_filter(array('upgrade-dialog' => $remoteVersion, 'upgrade-dialog-new-line' => $newerLine)) as $dialogId => $toVersion) {
+                    $have   = (string) osc_get_preference('version');
+                    $advice = static fn (string $version): string => sprintf((int) $version === (int) $have
+                        ? __('%s brings new features. Check your themes and plugins first.')
+                        : __('%s is a big change. Old plugins can stop working, so test them first.'), $version);
+                    $first  = Osclass::newMinor($have, $remoteVersion)
+                        ? sprintf(__('You have %s.'), $have) . ' ' . $advice($remoteVersion)
+                        : sprintf(preg_match('/[a-z]/i', $have) === 1
+                            ? __('You have %s, a test version. This is a newer release of it.')
+                            : __('You have %s. This brings fixes for your version.'), $have);
+                    $dialogs = array('upgrade-dialog' => $remoteVersion);
+                    $row     = static function (string $version, string $title, string $note, string $dialogId, string $variant = 'secondary'): void { ?>
+                        <div class="upgrade-pick-row">
+                            <div class="upgrade-pick-main">
+                                <p class="upgrade-pick-title"><?php echo osc_esc_html($title); ?></p>
+                                <p class="upgrade-pick-note"><?php echo osc_esc_html($note); ?></p>
+                                <a href="<?php echo osc_esc_html(\mindstellar\utility\ProjectLinks::RELEASES . '/tag/' . rawurlencode($version)); ?>" target="_blank" rel="noopener"><?php echo osc_esc_html(sprintf(__("What's new in %s"), $version)); ?></a>
+                            </div>
+                            <?php if ($dialogId !== '') {
+                                osc_admin_action_button(array(
+                                    'label'   => sprintf(__('Upgrade to %s'), $version),
+                                    'variant' => $variant,
+                                    'attrs'   => array('data-osc-dialog-open' => '#' . $dialogId),
+                                ));
+                            } ?>
+                        </div>
+                    <?php }; ?>
+                    <div class="upgrade-pick">
+                        <?php $row($remoteVersion, sprintf(__('Shopclass %s is ready'), $remoteVersion), $first, 'upgrade-dialog', 'primary');
+                        if ($newerLines !== array()) { ?>
+                            <details>
+                                <summary><?php echo osc_esc_html(__('Newer versions')) . ' ' . osc_admin_count(count($newerLines)); ?></summary>
+                                <?php foreach ($newerLines as $i => $next) {
+                                    $dialogId = $next['from'] === '' ? 'upgrade-dialog-' . $i : '';
+                                    if ($dialogId !== '') {
+                                        $dialogs[$dialogId] = $next['version'];
+                                    }
+                                    $row(
+                                        $next['version'],
+                                        'Shopclass ' . $next['version'],
+                                        $dialogId !== '' ? $advice($next['version']) : sprintf(__('It needs version %s or newer first.'), $next['from']),
+                                        $dialogId
+                                    );
+                                } ?>
+                            </details>
+                        <?php } ?>
+                    </div>
+                    <?php
+                    foreach ($dialogs as $dialogId => $toVersion) {
                         osc_admin_confirm_dialog(array(
                             'id'        => $dialogId,
                             'tone'      => 'plain',

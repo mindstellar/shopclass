@@ -44,13 +44,16 @@ pin('a site that can take nothing yet is told why', array('version' => '7.2.0', 
 harness_section('the own line comes first');
 
 $lines = array_merge($list, array($release('7.1.6'), $release('7.0.10')));
-$choose = static function (string $installed, string $line = '') use ($lines): array {
-    $choice = ReleaseChannel::choose($lines, ReleaseChannel::STABLE, $installed, $line);
+$choose = static function (string $installed, string $line = '', ?array $of = null) use ($lines): array {
+    $choice = ReleaseChannel::choose($of ?? $lines, ReleaseChannel::STABLE, $installed, $line);
 
-    return array($choice['release']['tag_name'] ?? null, $choice['newer']);
+    return array($choice['release']['tag_name'] ?? null, implode(', ', array_map(
+        static fn (array $next): string => $next['version'] . ($next['from'] === '' ? '' : ' after ' . $next['from']),
+        $choice['newer']
+    )));
 };
 pin('a 7.1 site gets the 7.1 update, and 7.2 as a second choice', array('7.1.6', '7.2.0'), $choose('7.1.5'));
-pin('a 7.0 site gets the 7.0 update, and the newest it can take', array('7.0.10', '7.1.6'), $choose('7.0.9'));
+pin('a 7.0 site gets the 7.0 update, then the newest it can take, then what waits', array('7.0.10', '7.1.6, 7.2.0 after 7.1.0'), $choose('7.0.9'));
 pin('a site at the end of its line gets the newer line', array('7.2.0', ''), $choose('7.1.6'));
 pin('a site on the newest line has one choice', array('7.2.0', ''), $choose('7.2.0'));
 pin('asked for any line, it gets the newest', array('7.2.0', ''), $choose('7.1.5', ReleaseChannel::ANY_LINE));
@@ -59,7 +62,20 @@ pin('a line with no release gets the newest', array('7.2.0', ''), $choose('7.3.0
 pin('asked for one version, it gets that one', array('7.1.6', ''), $choose('7.1.5', '7.1.6'));
 pin('...and nothing when it is no longer listed', array(null, ''), $choose('7.1.5', '7.1.7'));
 pin('...or when the site needs another one first', array(null, ''), $choose('7.0.9', '7.2.0'));
-pin('a GitHub error body offers nothing', array('release' => null, 'newer' => ''), ReleaseChannel::choose(array('message' => 'API rate limit exceeded'), ReleaseChannel::STABLE, '7.1.5'));
+
+$eight = array($release('8.0.0'), $release('7.4.0'), $release('7.3.1'), $release('7.2.3'), $release('8.1.0.rc1'));
+pin('small update, then the newest 7, then the newest 8', array('7.2.3', '7.4.0, 8.0.0'), $choose('7.2.1', '', $eight));
+pin('at the end of its line, the newest 7 comes before 8', array('7.4.0', '8.0.0'), $choose('7.2.3', '', $eight));
+pin('on the newest 7 it gets 8', array('8.0.0', ''), $choose('7.4.0', '', $eight));
+pin('asked to keep the first number, it gets the newest 7', array('7.4.0', '8.0.0'), $choose('7.2.1', ReleaseChannel::SAME_MAJOR, $eight));
+pin('...and stays on it when it has it', array('7.4.0', '8.0.0'), $choose('7.4.0', ReleaseChannel::SAME_MAJOR, $eight));
+pin('...and takes a small update when no newer 7 is out', array('7.2.3', '8.0.0'), $choose('7.2.1', ReleaseChannel::SAME_MAJOR, array($release('8.0.0'), $release('7.2.3'))));
+pin('any line still means the newest of all', array('8.0.0', ''), $choose('7.2.1', ReleaseChannel::ANY_LINE, $eight));
+$eight[0] = $release('8.0.0', '7.3.0');
+pin('an 8.0 that needs 7.3 waits below 7.4', array('7.2.3', '7.4.0, 8.0.0 after 7.3.0'), $choose('7.2.1', '', $eight));
+pin('a version that must wait is never the main offer', array('8.0.0', '7.4.0 after 7.3.5'), $choose('7.2.3', '', array($release('7.2.3'), $release('7.4.0', '7.3.5'), $release('8.0.0'))));
+pin('an older line is never a newer choice', array('7.0.10', ''), $choose('8.2.0', '', array($release('7.0.10'))));
+pin('a GitHub error body offers nothing', array('release' => null, 'newer' => array()), ReleaseChannel::choose(array('message' => 'API rate limit exceeded'), ReleaseChannel::STABLE, '7.1.5'));
 
 $info = array(
     's_new_version'  => ReleaseChannel::version(ReleaseChannel::choose($lines, ReleaseChannel::STABLE, '7.1.5')['release']),
@@ -85,6 +101,14 @@ pin('a plugin or theme package needs nothing', null, Upgrade::versionNeeded($bas
 
 require_once ABS_PATH . 'oc-includes/osclass/default-constants.php';
 pin('core defines the constant, as a version or empty', 1, defined('OSCLASS_UPDATE_FROM') ? preg_match('/^(\\d+\\.\\d+\\.\\d+)?$/', OSCLASS_UPDATE_FROM) : 0);
+pin('a changed package keeps the well-formed lines the site is not past', array(array('version' => '90.2.0', 'from' => '90.1.0'), array('version' => '91.0.0', 'from' => '')), mindstellar\upgrade\Osclass::newerLines(array(
+    's_new_version' => '90.3.1',
+    'a_newer_lines' => array(
+        '90.9.0', array('from' => ''), array('version' => '<b>8</b>', 'from' => ''), array('version' => '90.3.1', 'from' => ''), array('version' => '1.0.0', 'from' => ''),
+        array('version' => '90.2.0', 'from' => '90.1.0'), array('version' => '91.0.0', 'from' => ''),
+    ),
+)));
+pin('a package saved by older code has none', array(), mindstellar\upgrade\Osclass::newerLines(array('s_new_version' => '90.3.1')));
 $ci = (string) file_get_contents(ABS_PATH . '.github/workflows/build.yml');
 pin('the release build writes the line the updater reads', true, str_contains($ci, "printf '\\n\\nUpdate from %s or newer.\\n' \"\$FROM\""));
 

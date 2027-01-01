@@ -20,8 +20,9 @@ final class ReleaseChannel
     public const RC     = 'rc';
     public const BETA   = 'beta';
 
-    /** For choose(): stay in the site's own X.Y line, or take the newest release of all. */
+    /** For choose(): stay in the site's own X.Y line, keep its first number, or take the newest release of all. */
     public const OWN_LINE = 'own';
+    public const SAME_MAJOR = 'major';
     public const ANY_LINE = 'any';
 
     /**
@@ -86,35 +87,90 @@ final class ReleaseChannel
     }
 
     /**
-     * The release to offer a site, and the version of a newer X.Y line that it can take instead.
+     * The release to offer a site, and the newer X.Y lines it can take instead.
      *
      * @param array<int,mixed> $releases
      * @param string           $channel
      * @param string           $installed
-     * @param string           $line      OWN_LINE, ANY_LINE, one exact version, or '' for the own line
-     *                                    while it has an update and the newest release after that
+     * @param string           $line      OWN_LINE, SAME_MAJOR, ANY_LINE, one exact version, or '' for the own line
+     *                                    while it has an update and the nearest newer line after that
      *
-     * @return array{release:array<string,mixed>|null,newer:string}
+     * @return array{release:array<string,mixed>|null,newer:array<int,array{version:string,from:string}>}
      */
     public static function choose(array $releases, string $channel, string $installed, string $line = ''): array
     {
         if (self::isVersion($line)) {
             $exact = array_filter(self::offered($releases, $channel), static fn (array $release): bool => self::version($release) === $line);
 
-            return array('release' => self::pick($exact, $channel, $installed), 'newer' => '');
+            return array('release' => self::pick($exact, $channel, $installed), 'newer' => array());
         }
         $newest = self::pick($releases, $channel, $installed);
-        $own    = $line === self::ANY_LINE ? null : self::pick(
+        $own    = self::pick(
             array_filter(self::offered($releases, $channel), static fn (array $release): bool => !Osclass::newMinor($installed, self::version($release))),
             $channel,
             $installed
         );
-        if ($newest === null || $own === null || ($line !== self::OWN_LINE && !version_compare($installed, self::version($own), '<'))) {
-            return array('release' => $newest, 'newer' => '');
+        if ($line === self::ANY_LINE) {
+            return array('release' => $newest, 'newer' => array());
         }
-        $newer = self::version($newest);
+        $newer = self::newerLines($releases, $channel, $installed);
+        if ($line === self::SAME_MAJOR) {
+            $same = self::pick(
+                array_filter(self::offered($releases, $channel), static fn (array $release): bool => (int) self::version($release) === (int) $installed),
+                $channel,
+                $installed
+            );
 
-        return array('release' => $own, 'newer' => Osclass::newMinor($installed, $newer) ? $newer : '');
+            return array(
+                'release' => $same ?? $newest,
+                'newer'   => $same === null ? array() : array_values(array_filter($newer, static fn (array $next): bool => (int) $next['version'] !== (int) $installed)),
+            );
+        }
+        if ($own !== null && ($line === self::OWN_LINE || version_compare($installed, self::version($own), '<'))) {
+            return array('release' => $own, 'newer' => $newer);
+        }
+        foreach ($newer as $i => $next) {
+            if ($next['from'] === '') {
+                unset($newer[$i]);
+
+                return array('release' => self::choose($releases, $channel, $installed, $next['version'])['release'], 'newer' => array_values($newer));
+            }
+        }
+
+        return array('release' => $newest, 'newer' => array());
+    }
+
+    /**
+     * The newest release with the site's first number, then the newest with a higher one. `from` names
+     * the version the site must reach first, or is empty; the newest it can take now then comes before it.
+     *
+     * @param array<int,mixed> $releases
+     * @param string           $channel
+     * @param string           $installed
+     *
+     * @return array<int,array{version:string,from:string}>
+     */
+    public static function newerLines(array $releases, string $channel, string $installed): array
+    {
+        $lines = array();
+        foreach (array(true, false) as $sameMajor) {
+            $group = array_filter(self::offered($releases, $channel), static function (array $release) use ($installed, $sameMajor): bool {
+                $version = self::version($release);
+
+                return Osclass::newMinor($installed, $version) && version_compare($version, $installed, '>')
+                    && ((int) $version === (int) $installed) === $sameMajor;
+            });
+            $open = self::pick($group, $channel, $installed);
+            if ($open !== null) {
+                $lines[] = array('version' => self::version($open), 'from' => '');
+            }
+            $waiting = self::waiting($group, $channel, $installed);
+            if ($waiting !== null) {
+                $lines[] = $waiting;
+            }
+        }
+
+        return $lines;
     }
 
     /** Whether choose() reads $line as one exact version. */

@@ -918,6 +918,10 @@ msgstr ""
 msgid "%s asked"
 msgstr ""
 
+#: oc-admin/themes/modern/tools/upgrade.php
+msgid "%s brings new features. Check your themes and plugins first."
+msgstr ""
+
 #: oc-includes/osclass/helpers/hSettings.php
 msgid "%s cannot be left empty"
 msgstr ""
@@ -996,6 +1000,10 @@ msgstr ""
 #: oc-admin/themes/modern/billing/order.php
 #: oc-includes/osclass/gui/billing/parts/line-tax.php
 msgid "%s incl."
+msgstr ""
+
+#: oc-admin/themes/modern/tools/upgrade.php
+msgid "%s is a big change. Old plugins can stop working, so test them first."
 msgstr ""
 
 #: oc-admin/themes/modern/appearance/menus.php
@@ -8766,6 +8774,10 @@ msgstr ""
 msgid "It may be useful to know what queries users make."
 msgstr ""
 
+#: oc-admin/themes/modern/tools/upgrade.php
+msgid "It needs version %s or newer first."
+msgstr ""
+
 #: oc-includes/osclass/classes/datatables/AlertsDataTable.php
 msgid "It no longer sends email. Ask the user to save the search again."
 msgstr ""
@@ -11178,6 +11190,10 @@ msgstr ""
 
 #: oc-admin/themes/modern/appearance/dependencies.php
 msgid "Newer than this theme accepts"
+msgstr ""
+
+#: oc-admin/themes/modern/tools/upgrade.php
+msgid "Newer versions"
 msgstr ""
 
 #: oc-admin/themes/modern/tools/backup.php
@@ -15863,18 +15879,8 @@ msgstr ""
 msgid "Shopclass "
 msgstr ""
 
-#: oc-admin/themes/modern/tools/upgrade.php
-msgid "Shopclass %1$s is available. You have %2$s."
-msgstr ""
-
 #: oc-includes/classes/core/upgrade/BuildInfo.php
 msgid "Shopclass %1$s is available. You have %2$s. Deploy the image %3$s."
-msgstr ""
-
-#: oc-admin/themes/modern/tools/upgrade.php
-msgid ""
-"Shopclass %1$s needs version %2$s or newer first. Update to %3$s now, then "
-"update again."
 msgstr ""
 
 #: oc-admin/themes/modern/tools/upgrade.php
@@ -15897,6 +15903,10 @@ msgstr ""
 msgid ""
 "Shopclass %s is a bigger upgrade with new features. Check your themes and "
 "plugins first."
+msgstr ""
+
+#: oc-admin/themes/modern/tools/upgrade.php
+msgid "Shopclass %s is ready"
 msgstr ""
 
 #: oc-admin/themes/modern/parts/market.php
@@ -20736,6 +20746,18 @@ msgstr ""
 #: oc-includes/classes/admin/ajax/PluginAjax.php
 #: oc-includes/classes/admin/ajax/SystemAjax.php
 msgid "You don't have the necessary permissions"
+msgstr ""
+
+#: oc-admin/themes/modern/tools/upgrade.php
+msgid "You have %s, a test version. This is a newer release of it."
+msgstr ""
+
+#: oc-admin/themes/modern/tools/upgrade.php
+msgid "You have %s."
+msgstr ""
+
+#: oc-admin/themes/modern/tools/upgrade.php
+msgid "You have %s. This brings fixes for your version."
 msgstr ""
 
 #: oc-includes/classes/user/role/RoleService.php

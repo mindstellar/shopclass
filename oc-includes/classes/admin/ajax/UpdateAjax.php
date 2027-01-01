@@ -136,7 +136,7 @@ final class UpdateAjax extends AjaxHandler
             // Exactly the version the admin confirmed.
             $version = Params::getParamString('version');
             $package = ReleaseChannel::isVersion($version) ? Osclass::getPackageInfo(true, $isFresh, $version) : null;
-            if (!is_array($package) || $package === []) {
+            if (!is_array($package) || ($package['s_new_version'] ?? '') !== $version) {
                 return ['error' => 1, 'message' => sprintf(__('Shopclass %s could not be fetched. Reload the page and try again.'), osc_esc_html($version))];
             }
             (new Upgrade(new Osclass($package)))->doUpgrade();

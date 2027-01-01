@@ -283,7 +283,7 @@ class Osclass extends UpgradePackage
             $json = (new FileSystem())->getContents('https://api.github.com/repos/mindstellar/shopclass/releases?per_page=100');
             $list = $json ? json_decode($json, true) : null;
             self::$waiting = null;
-            $choice        = array('release' => null, 'newer' => '');
+            $choice        = array('release' => null, 'newer' => array());
             if (is_array($list)) {
                 $choice        = ReleaseChannel::choose($list, ReleaseChannel::current(), OSCLASS_VERSION, $line);
                 self::$waiting = ReleaseChannel::waiting($list, ReleaseChannel::current(), OSCLASS_VERSION);
@@ -314,8 +314,8 @@ class Osclass extends UpgradePackage
                 $package_info['s_target_directory']  = ABS_PATH;
                 $package_info['a_filtered_files']    = ['oc-content', 'config.php'];
                 $package_info['s_prerelease']        = $aSelfPackage['prerelease'] ?? false;
-                // The release of a newer X.Y line, which the screen offers as a second choice.
-                $package_info['s_newer_line']        = $choice['newer'];
+                // The newer X.Y lines, which the screen offers below this one.
+                $package_info['a_newer_lines']       = $choice['newer'];
                 $isFresh                             = true;
             }
         }
@@ -324,7 +324,7 @@ class Osclass extends UpgradePackage
             // The saved package is the first choice, so it stands in for one exact version only when it
             // is that version and GitHub did not answer.
             $gotList = !empty($list) && is_array($list) && array_is_list($list);
-            if ($line === ReleaseChannel::ANY_LINE
+            if (in_array($line, array(ReleaseChannel::ANY_LINE, ReleaseChannel::SAME_MAJOR), true)
                 || (ReleaseChannel::isVersion($line) && ($gotList || ($package_info['s_new_version'] ?? '') !== $line))
             ) {
                 $package_info = null;
@@ -332,6 +332,29 @@ class Osclass extends UpgradePackage
         }
 
         return Plugins::applyFilter('osclass_upgrade_package', $package_info);
+    }
+
+    /**
+     * The newer X.Y lines of a saved or filtered package, without malformed entries, the package itself and versions the site is past.
+     *
+     * @param array<string,mixed>|null $info
+     *
+     * @return array<int,array{version:string,from:string}>
+     */
+    public static function newerLines(?array $info): array
+    {
+        $lines = array();
+        foreach ((array) ($info['a_newer_lines'] ?? array()) as $next) {
+            $version = is_array($next) ? ($next['version'] ?? '') : '';
+            $from    = is_array($next) ? ($next['from'] ?? '') : '';
+            if (is_string($version) && is_string($from) && ReleaseChannel::isVersion($version)
+                && $version !== ($info['s_new_version'] ?? '') && version_compare($version, OSCLASS_VERSION, '>')
+            ) {
+                $lines[] = array('version' => $version, 'from' => $from);
+            }
+        }
+
+        return $lines;
     }
 
     /**

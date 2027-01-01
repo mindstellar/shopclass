@@ -45,11 +45,11 @@ if (($scenario = getenv('OSC_TEST_UPGRADE_SCREEN')) !== false) {
     if (str_starts_with($scenario, 'confirm-')) {
         osc_update_check_save('core', array('checked' => time(), 'available' => true, 'package' => array(
             's_title' => 'x', 's_source_url' => 'https://example.test/x.zip', 's_target_directory' => ABS_PATH, 's_installed_version' => OSCLASS_VERSION,
-            's_new_version' => '6.4.2', 's_newer_line' => '6.5.0',
+            's_new_version' => '6.4.2', 'a_newer_lines' => array(array('version' => '6.5.0', 'from' => ''), array('version' => '7.1.0', 'from' => '6.5.0'), array('version' => '<b>8</b>', 'from' => '<i>')),
         )));
         $_GET = array('version' => substr($scenario, 8));
         Params::init();
-        View::getInstance()->_exportVariableToView('upgrade_start', true);
+        View::getInstance()->_exportVariableToView('upgrade_start', $scenario !== 'confirm-none');
         // The script that starts the run is printed in the footer.
         echo test_request(static function (): void {
             osc_current_admin_theme_path('tools/upgrade.php');
@@ -206,7 +206,7 @@ check('with updates off the screen does not offer the auto-upgrade, and uses the
 $starts = static function (string $version) use ($screen): string {
     $html = $screen('confirm-' . $version);
 
-    return preg_match('/action=upgrade&version=([^&"]*)/', stripslashes($html), $m) === 1 ? $m[1] : (str_contains($html, 'upgrade-dialog-new-line') ? 'offers again' : $html);
+    return preg_match('/action=upgrade&version=([^&"]*)/', stripslashes($html), $m) === 1 ? $m[1] : (str_contains($html, 'class="upgrade-pick"') ? 'offers again' : $html);
 };
 pin('the update starts with the version that was confirmed', array('6.4.2', '6.5.0'), array($starts('6.4.2'), $starts('6.5.0')));
 pin('...and a version no longer on offer starts nothing', array('offers again', 'offers again'), array($starts('6.4.1'), $starts('')));
@@ -219,4 +219,18 @@ pin('no newer release: up to date', 'Shopclass is up to date. You have version 7
 array_map('unlink', glob($dir . '/*.php'));
 @rmdir($dir);
 
+harness_section('the offer');
+
+$html = $screen('confirm-none');
+$pick = substr($html, (int) strpos($html, 'class="upgrade-pick"'), (int) strpos($html, '</details>') - (int) strpos($html, 'class="upgrade-pick"'));
+[$top, $fold] = explode('<details>', $pick) + array('', '');
+pin('one main button, for the own line, above the fold', array(1, true, 0), array(substr_count($top, '<button'), str_contains($top, 'Upgrade to 6.4.2'), substr_count($fold, 'btn-primary')));
+pin('a newer line has its button in the fold; one that needs another version first has none', array(1, true, true), array(
+    substr_count($fold, '<button'), str_contains($fold, 'Upgrade to 6.5.0'), str_contains($fold, 'It needs version 6.5.0 or newer first.'),
+));
+pin('each version links to its release notes', 3, substr_count($pick, '/releases/tag/'));
+pin('a malformed version is not listed', false, str_contains($pick, '<b>8</b>') || str_contains($pick, '&lt;b&gt;8'));
+pin('each button has its own confirm dialog, which posts that version', array(true, true, false), array_map(
+    static fn (string $v): bool => (bool) preg_match('/name="version"[^>]*value="' . preg_quote($v, '/') . '"/', $html), array('6.4.2', '6.5.0', '7.1.0')
+));
 exit(harness_result());

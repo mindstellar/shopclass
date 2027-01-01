@@ -10,7 +10,7 @@ Updates in your own line come first, and you choose the order of the whole post 
 - **Order of the post form**: in Listing basics, drag a heading to move the whole group, and drag **Your own fields** to any place.
 
 ### Changed
-- The upgrade page and `core:update` offer 7.2.2 to a 7.2.1 site also when 7.3 is out; the bigger upgrade is a second button and `core:update --major`.
+- The upgrade page and `core:update` offer 7.2.2 to a 7.2.1 site also when 7.3 is out; bigger upgrades are under **Newer versions**, `core:update --minor` and `core:update --major`.
 
 ### Fixed
 - Automatic security updates go on when a newer line is out; before, the site skipped them without a message.
