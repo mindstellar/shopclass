@@ -14,6 +14,7 @@ Updates in your own line come first, and you choose the order of the whole post 
 
 ### Fixed
 - Automatic security updates go on when a newer line is out; before, the site skipped them without a message.
+- `core:update --reinstall` never installs an older version.
 
 ## Shopclass 7.2.0
 

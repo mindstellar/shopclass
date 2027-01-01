@@ -45,6 +45,14 @@ class Osclass extends UpgradePackage
     }
 
     /**
+     * Core never goes back to an older version, also not by force: its database cannot follow.
+     */
+    public function isUpgradable()
+    {
+        return parent::isUpgradable() && version_compare(OSCLASS_VERSION, $this->getNewVersion(), '<=');
+    }
+
+    /**
      * Releases ship shopclass_v*.zip wrapped in shopclass/, and osclass_v*.zip wrapped in
      * osclass/ for installs whose updater knows only that name.
      *
@@ -270,8 +278,9 @@ class Osclass extends UpgradePackage
             || (empty($saved['package']) && (time() - (int) $saved['checked']) > (24 * 3600))
         ) {
             // The whole list, not /releases/latest: that is the newest stable release only, and
-            // the list is not in version order, so the channel picks the highest it allows.
-            $json = (new FileSystem())->getContents('https://api.github.com/repos/mindstellar/shopclass/releases');
+            // the list is not in version order, so the channel picks the highest it allows. 100 is the most
+            // GitHub gives; the default 30 can leave out a site's whole line.
+            $json = (new FileSystem())->getContents('https://api.github.com/repos/mindstellar/shopclass/releases?per_page=100');
             $list = $json ? json_decode($json, true) : null;
             self::$waiting = null;
             $choice        = array('release' => null, 'newer' => '');

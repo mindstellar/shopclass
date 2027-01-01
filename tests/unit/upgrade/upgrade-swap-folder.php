@@ -52,6 +52,8 @@ pin('a reinstall does not', false, Osclass::newMinor('7.1.0', '7.1.0'));
 $core = static fn (string $new): array => (new Osclass(['s_title' => 'Shopclass', 's_source_url' => 'https://github.com/x.zip', 's_new_version' => $new, 's_short_name' => 'osclass', 's_target_directory' => '/tmp/', 'a_filtered_files' => []]))->getSwapFolders();
 pin('core swaps oc-admin and oc-includes on a new line', ['oc-admin', 'oc-includes'], $core('7.2.0'));
 pin('core copies file by file on a patch', [], $core('7.1.1'));
+$forced = static fn (string $new): bool => (new Osclass(['s_title' => 'Shopclass', 's_source_url' => 'https://github.com/x.zip', 's_new_version' => $new, 's_installed_version' => OSCLASS_VERSION, 's_short_name' => 'osclass', 's_target_directory' => '/tmp/', 'a_filtered_files' => []], true))->isUpgradable();
+pin('a reinstall takes the same version or a newer one, never an older one', [true, true, false, false], array_map($forced, ['7.1.0', '7.1.1', '7.0.9', '7.1.0.rc1']));
 
 [$origin, $target] = $setup('ok');
 $put($target . '/oc-includes.old/stale.php');

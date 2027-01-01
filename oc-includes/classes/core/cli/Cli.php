@@ -604,7 +604,8 @@ class Cli
         if (!$major && $newer !== '' && version_compare(OSCLASS_VERSION, $newer, '<')) {
             $this->out(sprintf("Shopclass %s is available. To take it, run: php oc-cli.php core:update --major\n", $newer));
         }
-        if (!$inLine && (!$major || version_compare(OSCLASS_VERSION, $package->getNewVersion(), '>'))) {
+        $older = version_compare(OSCLASS_VERSION, $package->getNewVersion(), '>');
+        if ((!$inLine && !$major) || ($older && (!$inLine || $reinstall))) {
             $this->out(sprintf("There is no release to %s in the line of Shopclass %s.\n", $reinstall ? 'reinstall' : 'update to', OSCLASS_VERSION));
 
             return $reinstall ? 1 : 0;
