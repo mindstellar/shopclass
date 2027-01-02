@@ -32,6 +32,17 @@ final class SignOut
     }
 
     /**
+     * Whether a sign-out link was opened as a page of this site, and not from another site
+     * or as a picture or frame. A browser that sends no Sec-Fetch headers passes.
+     */
+    public static function linkAllowed(): bool
+    {
+        $as = strtolower(trim((string) \Params::getServerParam('HTTP_SEC_FETCH_DEST')));
+
+        return !\mindstellar\security\Csrf::isCrossSite() && in_array($as, ['', 'document', 'empty'], true);
+    }
+
+    /**
      * @return bool whether the user exists
      * @throws \mindstellar\database\DbException
      */

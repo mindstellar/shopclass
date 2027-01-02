@@ -202,7 +202,7 @@ class FormInputs implements InputInterface
                         $input            .= sprintf(
                             '<input name="%s" value="%s"%s>',
                             $name,
-                            $v,
+                            Escape::htmlKeepEntities((string) $v),
                             $attributesString . ' ' . $checked
                         );
                         $input            .= ' ' . $l;
@@ -514,10 +514,10 @@ class FormInputs implements InputInterface
                     $optionLabel = $v['option']['label'] ?? '';
                     // if $optgroupLevel is set, add optgroup
                     if ($optGroupLevel === 0) {
-                        $selectOptionsString .= sprintf('<optgroup label="%s">', $optionLabel);
+                        $selectOptionsString .= sprintf('<optgroup label="%s">', Escape::htmlKeepEntities((string) $optionLabel));
                     } else {
                         $selected            = $defaultValue == $optionValue ? ' selected' : '';
-                        $selectOptionsString .= sprintf('<option value="%s"%s>%s</option>', $optionValue, $selected, $optionLabel)
+                        $selectOptionsString .= $this->optionTag($optionValue, $selected, $optionLabel)
                                                 . PHP_EOL;
                         unset($selected);
                     }
@@ -538,13 +538,29 @@ class FormInputs implements InputInterface
                     $optionLabel = $v;
                     // check if default value is set and if it matches the current value
                     $selected            = $defaultValue == $optionValue ? ' selected' : '';
-                    $selectOptionsString .= sprintf('<option value="%s"%s>%s</option>', $optionValue, $selected, $optionLabel) . PHP_EOL;
+                    $selectOptionsString .= $this->optionTag($optionValue, $selected, $optionLabel) . PHP_EOL;
                     unset($selected);
                 }
             }
         }
 
         return $selectOptionsString;
+    }
+
+    /**
+     * One <option>, escaped. Entities already in the text, such as &nbsp;, are kept.
+     *
+     * @param mixed $value
+     * @param mixed $label
+     */
+    private function optionTag($value, string $selected, $label): string
+    {
+        return sprintf(
+            '<option value="%s"%s>%s</option>',
+            Escape::htmlKeepEntities((string) $value),
+            $selected,
+            Escape::htmlKeepEntities((string) $label)
+        );
     }
 
     /**

@@ -57,7 +57,7 @@ class CWebCustom extends BaseModel
 
         // valid file?
         if (strpos($file, '../') !== false || strpos($file, '..\\') !== false
-            || stripos($file, '/admin/') !== false
+            || stripos(str_replace('\\', '/', $file), '/admin/') !== false
         ) { //If the file is inside an "admin" folder, it should NOT be opened in frontend
             $this->do404();
 
@@ -73,7 +73,7 @@ class CWebCustom extends BaseModel
         // render target (see osc_register_render_target()): the request supplies only an id
         // there, never a path, so it carries none of the traversal risk the checks above guard.
         // A child theme falls back to its parent's file.
-        if (PluginAjaxFile::resolve($file, osc_plugins_path()) === null
+        if ((PluginAjaxFile::resolve($file, osc_plugins_path()) === null || (!$fromRoute && !Plugins::isFileEnabled($file)))
             && osc_theme_route_file($file, $fromRoute) === null
             && osc_render_target($file) === null
         ) {

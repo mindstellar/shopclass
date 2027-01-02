@@ -19113,6 +19113,7 @@ msgid ""
 "dimension of thumbnails, "
 msgstr ""
 
+#: oc-includes/classes/admin/ajax/PluginAjax.php
 #: oc-includes/classes/admin/ajax/SystemAjax.php
 msgid "You don't have the necessary permissions"
 msgstr ""

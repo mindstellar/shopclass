@@ -279,6 +279,8 @@ class CWebLogin extends BaseModel
         $user = User::getInstance()
             ->findByIdPasswordSecret(Params::getParamInt('userId'), Params::getParamString('code'));
         if ($user) {
+            // The address holds the reset code.
+            header('Referrer-Policy: no-referrer');
             $this->doView(osc_locate_template(array('user-forgot_password.php'), 'user-forgot_password'));
         } else {
             osc_add_flash_error_message(_m('Sorry, the link is not valid'));

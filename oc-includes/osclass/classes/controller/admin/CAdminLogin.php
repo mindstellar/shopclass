@@ -258,14 +258,13 @@ class CAdminLogin extends AdminBaseModel
      */
     private function forgotForm(): void
     {
-        $admin = Admin::getInstance()->findByIdSecret(
-            Params::getParamInt('adminId'),
-            \mindstellar\security\ActionToken::hash(Params::getParamString('code'))
-        );
+        $admin = \mindstellar\auth\AdminPassword::findByReset(Params::getParamInt('adminId'), Params::getParamString('code'));
         if (!$admin) {
             osc_add_flash_error_message(_m('Sorry, the link is not valid'), 'admin');
             $this->redirectTo(osc_admin_base_url());
         }
+        // The address holds the reset code.
+        header('Referrer-Policy: no-referrer');
         View::getInstance()->_exportVariableToView('login_admin_page_title', osc_page_title().' &raquo;'. __('Change your password'));
         View::getInstance()->_exportVariableToView('login_admin_form', 'gui/forgot_password.php');
         $this->doView();
@@ -277,13 +276,18 @@ class CAdminLogin extends AdminBaseModel
     private function forgotPost(): void
     {
         osc_csrf_check();
-        $admin = Admin::getInstance()->findByIdSecret(
-            Params::getParamInt('adminId'),
-            \mindstellar\security\ActionToken::hash(Params::getParamString('code'))
-        );
+        $admin = \mindstellar\auth\AdminPassword::findByReset(Params::getParamInt('adminId'), Params::getParamString('code'));
         if (!$admin) {
             osc_add_flash_error_message(_m('Sorry, the link is not valid'), 'admin');
             $this->redirectTo(osc_admin_base_url());
+        }
+
+        if (Params::getParamString('new_password', false, false) === '') {
+            osc_add_flash_warning_message(_m('Password cannot be blank'), 'admin');
+            $this->redirectTo(osc_forgot_admin_password_confirm_url(
+                Params::getParamInt('adminId'),
+                Params::getParamString('code')
+            ));
         }
 
         if (Params::getParamString('new_password', false, false) === Params::getParamString(
@@ -291,13 +295,7 @@ class CAdminLogin extends AdminBaseModel
             false,
             false
         )) {
-            // Consume the reset code (single-use) by replacing its fingerprint with a
-            // fresh dead one, alongside the new password.
-            \mindstellar\auth\AdminPassword::set(
-                (int)$admin['pk_i_id'],
-                Params::getParamString('new_password', false, false),
-                array('s_secret' => \mindstellar\security\ActionToken::hash(osc_genRandomPassword(40)))
-            );
+            \mindstellar\auth\AdminPassword::set((int)$admin['pk_i_id'], Params::getParamString('new_password', false, false));
             osc_add_flash_ok_message(_m('The password has been changed'), 'admin');
             $this->redirectTo(osc_admin_base_url(true) . '?page=login');
         } else {

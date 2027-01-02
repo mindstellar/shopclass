@@ -2,6 +2,23 @@
 
 Older releases are archived in [ChangelogHistory.txt](ChangelogHistory.txt).
 
+## Shopclass 7.1.16
+
+Security fix.
+
+### Security
+- Security fix.
+
+## Shopclass 7.1.15
+
+Security fix.
+
+### Security
+- Security fix.
+
+### Fixed
+- Caches no longer keep the admin sign-in page. Before, a cache that keeps HTML could show an old one, and signing in failed.
+
 ## Shopclass 7.1.14
 
 A saved key in plugin settings no longer looks empty.

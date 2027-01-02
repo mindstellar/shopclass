@@ -334,6 +334,8 @@ pin('a wrong current password is refused on both sides', [false, 422], [
 $asUser(null);
 
 harness_section('the admin edits a user');
+// The log has no order within one second, so the users' own edits must not be in it.
+$admin->query("DELETE FROM {$p}t_log");
 $webAdminEdit = $record(static fn () => $web['adminEdit']($bossId, $sue, ['name' => 'Sue A']));
 $apiAdminEdit = $record(static fn () => $call('PATCH', 'admin/users/' . $tom, ['name' => 'Tom A'], $boss));
 pin('the users screen fires these, in order', ['pre_user_post', 'user_edit_flash_error', 'user_edit_completed'], $webAdminEdit);

@@ -13,6 +13,7 @@ declare(strict_types=1);
 
 namespace mindstellar\admin\ajax;
 
+use mindstellar\admin\ModeratorAccess;
 use mindstellar\security\PluginAjaxFile;
 use mindstellar\utility\AjaxResponse;
 use Params;
@@ -66,6 +67,15 @@ final class PluginAjax extends AjaxHandler
 
         if (strpos($file, '../') !== false || strpos($file, '..\\') !== false) {
             AjaxResponse::json(array('error' => 'no valid file'));
+
+            return;
+        }
+
+        // A plugin's admin files follow the same rule as the Plugins screen.
+        if (stripos(str_replace('\\', '/', $file), '/admin/') !== false
+            && osc_is_moderator() && !in_array('plugins', ModeratorAccess::pages(), true)
+        ) {
+            AjaxResponse::json(array('error' => __("You don't have the necessary permissions")));
 
             return;
         }
