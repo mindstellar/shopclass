@@ -11,6 +11,8 @@
 
 namespace mindstellar\billing;
 
+use mindstellar\user\UserStore;
+
 /**
  * A payment intent: who is paying, how much, in which currency, through which gateway,
  * and how many credits are minted when it settles.
@@ -299,7 +301,17 @@ final class Order
      */
     public function canShip(): bool
     {
-        return $this->status === self::STATUS_PROCESSING ? $this->isGoods() : $this->canProcess();
+        return $this->status === self::STATUS_PROCESSING ? $this->isGoods() && $this->needsShipping() : $this->canProcess();
+    }
+
+    /**
+     * Whether the order holds anything to send; false when the cart had only items that need no shipping.
+     *
+     * @return bool
+     */
+    public function needsShipping(): bool
+    {
+        return $this->meta('_ships') !== false;
     }
 
     /**
@@ -309,7 +321,7 @@ final class Order
      */
     public function canProcess(): bool
     {
-        return $this->isGoods() && (
+        return $this->isGoods() && $this->needsShipping() && (
             $this->status === self::STATUS_PAID
             || ($this->status === self::STATUS_PENDING && $this->gateway === gateway\CashOnDeliveryGateway::ID)
         );
@@ -381,6 +393,55 @@ final class Order
     }
 
     /**
+     * The buyer's return requests, oldest first.
+     *
+     * @return list<ReturnRequest>
+     */
+    public function returns(): array
+    {
+        return array_map(static fn (array $entry): ReturnRequest => ReturnRequest::fromArray($entry), self::listMeta($this->meta(OrderStore::RETURNS)));
+    }
+
+    /**
+     * The return still waiting for the shop or for its refund, or null.
+     */
+    public function openReturn(): ?ReturnRequest
+    {
+        foreach ($this->returns() as $return) {
+            if ($return->isOpen()) {
+                return $return;
+            }
+        }
+
+        return null;
+    }
+
+    /**
+     * The newest return, open or closed, or null. An open return is always the newest, as no other
+     * can be asked while it is open.
+     */
+    public function newestReturn(): ?ReturnRequest
+    {
+        $returns = $this->returns();
+
+        return $returns === array() ? null : $returns[count($returns) - 1];
+    }
+
+    /**
+     * Return number $n of this order, or null.
+     */
+    public function returnNumber(int $n): ?ReturnRequest
+    {
+        foreach ($this->returns() as $return) {
+            if ($return->n === $n) {
+                return $return;
+            }
+        }
+
+        return null;
+    }
+
+    /**
      * When and by whom the order was marked packed, or null when it is not.
      *
      * @return array{at:string,by:string,id:int|null}|null
@@ -412,6 +473,49 @@ final class Order
     public function isGoods(): bool
     {
         return $this->meta('_kind') === self::KIND_GOODS;
+    }
+
+    /**
+     * Whether a guest placed it: a goods order with no account.
+     *
+     * @return bool
+     */
+    public function isGuest(): bool
+    {
+        return $this->userId === 0 && $this->isGoods();
+    }
+
+    /**
+     * The e-mail the order's mails go to: the one kept at placement, else the account's (for orders
+     * placed before the order kept one).
+     *
+     * @return string
+     */
+    public function buyerEmail(): string
+    {
+        return $this->buyer('email', 's_email');
+    }
+
+    /**
+     * The buyer's name, read as buyerEmail() reads the e-mail; may be empty.
+     *
+     * @return string
+     */
+    public function buyerName(): string
+    {
+        return $this->buyer('name', 's_name');
+    }
+
+    private function buyer(string $key, string $column): string
+    {
+        $buyer = $this->meta('_buyer');
+        $value = is_array($buyer) ? (string) ($buyer[$key] ?? '') : '';
+        if ($value !== '' || $this->userId <= 0) {
+            return $value;
+        }
+        $user = UserStore::find($this->userId);
+
+        return (string) ($user[$column] ?? '');
     }
 
     /**

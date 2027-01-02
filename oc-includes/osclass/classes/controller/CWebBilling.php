@@ -18,12 +18,15 @@ use mindstellar\billing\Feature;
 use mindstellar\billing\FeatureRegistry;
 use mindstellar\billing\ItemUpgradeStore;
 use mindstellar\billing\ListingCheckout;
-use mindstellar\billing\Order;
+use mindstellar\billing\OrderAccess;
+use mindstellar\billing\OrderActions;
 use mindstellar\billing\OrderStore;
 use mindstellar\billing\PackageStore;
 use mindstellar\billing\PaymentGatewayRegistry;
 use mindstellar\billing\Receipts;
+use mindstellar\billing\ReturnPolicy;
 use mindstellar\billing\Wallet;
+use mindstellar\exception\ConflictException;
 use mindstellar\exception\ForbiddenException;
 use mindstellar\exception\InvalidException;
 
@@ -66,6 +69,7 @@ class CWebBilling extends WebSecBaseModel
         'user-billing-buy.php'    => 'buy-content.php',
         'user-billing-orders.php' => 'orders-content.php',
         'user-billing-publish.php' => 'publish-content.php',
+        'user-billing-return.php' => 'return-content.php',
     );
 
     /**
@@ -77,6 +81,7 @@ class CWebBilling extends WebSecBaseModel
         'user-billing-buy.php'    => 'billing/buy',
         'user-billing-orders.php' => 'billing/orders',
         'user-billing-publish.php' => 'billing/publish',
+        'user-billing-return.php' => 'billing/return',
     );
 
     /**
@@ -105,7 +110,7 @@ class CWebBilling extends WebSecBaseModel
     public function doModel()
     {
         // A shop has no credits or pay step; only the order pages stay.
-        if (osc_is_shop_mode() && !in_array($this->action, array('orders', 'receipt', 'document', 'cancel'), true)) {
+        if (osc_is_shop_mode() && !in_array($this->action, array('orders', 'receipt', 'document', 'cancel', 'return'), true)) {
             $this->do404();
 
             return;
@@ -130,6 +135,9 @@ class CWebBilling extends WebSecBaseModel
                 break;
             case ('cancel'):
                 $this->cancelPost();
+                break;
+            case ('return'):
+                $this->returnView();
                 break;
             case ('upgrade'):
                 $this->upgradePost();
@@ -237,6 +245,25 @@ class CWebBilling extends WebSecBaseModel
     }
 
     /**
+     * Core's return page for one of the user's own orders, for themes with no order page of their
+     * own: the return's status and the form. Anyone else's order, or returns switched off, is a 404.
+     *
+     * @return void
+     */
+    private function returnView()
+    {
+        $order = OrderAccess::resolve(Params::getParamInt('id'), (int) osc_logged_user_id())?->order();
+        if ($order === null || !ReturnPolicy::shown($order)) {
+            $this->do404();
+
+            return;
+        }
+
+        $this->_exportVariableToView('returnOrder', $order);
+        $this->doView('user-billing-return.php');
+    }
+
+    /**
      * Cancel one of the user's own orders still waiting for a payment made outside the site. A
      * listing it paid for stays held.
      *
@@ -246,13 +273,16 @@ class CWebBilling extends WebSecBaseModel
     {
         osc_csrf_check();
 
-        $order = OrderStore::find(Params::getParamInt('id'));
-        if ($order === null || $order->getUserId() !== (int) osc_logged_user_id()) {
+        $order = OrderAccess::resolve(Params::getParamInt('id'), (int) osc_logged_user_id())?->order();
+        if ($order === null) {
             osc_add_flash_error_message(_m('That order no longer exists'));
-        } elseif ($order->buyerMayCancel() && OrderStore::cancel($order->getId(), Order::STATUS_PENDING)) {
-            osc_add_flash_ok_message(sprintf(_m('Order %s is cancelled'), Receipts::number($order)));
         } else {
-            osc_add_flash_warning_message(_m('Only an unpaid bank transfer or cash on delivery order can be cancelled'));
+            try {
+                OrderActions::cancelByBuyer($order);
+                osc_add_flash_ok_message(sprintf(_m('Order %s is cancelled'), Receipts::number($order)));
+            } catch (ConflictException) {
+                osc_add_flash_warning_message(_m('Only an unpaid bank transfer or cash on delivery order can be cancelled'));
+            }
         }
 
         $this->redirectTo(osc_billing_orders_url());
@@ -752,7 +782,7 @@ class CWebBilling extends WebSecBaseModel
 
     /**
      * Whether the theme asks for the credits pages inside its chrome rather than its
-     * user-custom.php: it declares chrome with 'account' => true. A probed header.php and
+     * user-custom.php: it declares 'account-layout' or chrome with 'account' => true. A probed header.php and
      * footer.php are not that request, and neither is chrome declared for other pages.
      *
      * @return bool
@@ -761,7 +791,8 @@ class CWebBilling extends WebSecBaseModel
     {
         $declared = osc_theme_supports('chrome');
 
-        return is_array($declared) && !empty($declared['account']) && osc_theme_has_chrome();
+        return ((is_array($declared) && !empty($declared['account'])) || \mindstellar\theme\AccountLayout::enabled())
+            && osc_theme_has_chrome();
     }
 
     /**
@@ -780,10 +811,12 @@ class CWebBilling extends WebSecBaseModel
             'user-billing-buy.php'    => _m('Buy credits'),
             'user-billing-orders.php' => _m('Your orders'),
             'user-billing-publish.php' => _m('Publish your listing'),
+            'user-billing-return.php' => _m('Return items'),
         );
         $heading  = $headings[$file] ?? '';
 
         return array(
+            'account' => substr($file, 5, -4),
             'heading' => $heading,
             'title'   => trim($heading . ' — ' . osc_page_title(), ' —'),
             'tone'    => 'info',

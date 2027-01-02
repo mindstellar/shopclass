@@ -9,11 +9,12 @@
  */
 
 /**
- * One comment post for tests/comment-count-race.php. Prints "ok", or "threw" and the error.
+ * One comment post for tests/unit/content/comment-count-race.php. Prints "ok", or "threw" and the error.
  *
  * Usage:  php tests/lib/comment-count-child.php <database> <listing id> <user id>
  */
 
+require_once __DIR__ . '/boot.php';
 require_once __DIR__ . '/scratchdb.php';
 require_once __DIR__ . '/api-admin-kit.php';
 

@@ -22,7 +22,8 @@ use mindstellar\currency\CurrencyService;
 use mindstellar\security\Demo;
 
 /**
- * `/admin/currencies`: the currency screen's writes, through CurrencyService.
+ * `/admin/currencies`: the currency screen's writes, through CurrencyService. Answers carry
+ * `offered`, whether sellers may price new listings in it.
  */
 final class AdminCurrenciesController
 {
@@ -59,7 +60,8 @@ final class AdminCurrenciesController
             $code,
             array_key_exists('name', $input) ? (string) $input['name'] : null,
             array_key_exists('symbol', $input) ? (string) $input['symbol'] : null,
-            isset($input['decimals']) ? (int) $input['decimals'] : null
+            isset($input['decimals']) ? (int) $input['decimals'] : null,
+            array_key_exists('offered', $input) ? (bool) $input['offered'] : null
         );
 
         return Response::ok($this->currency($code));
@@ -78,7 +80,7 @@ final class AdminCurrenciesController
      */
     private function currency(string $code): array
     {
-        return (new LocationSerializer())->currency((array) $this->currencies->find($code));
+        return (new LocationSerializer())->currency((array) $this->currencies->find($code)) + ['offered' => $this->currencies->isOffered($code)];
     }
 
     /**

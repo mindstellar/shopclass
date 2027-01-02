@@ -51,6 +51,19 @@ osc_add_hook('add_admin_toolbar_menus', 'myplugin_toolbar', 0);
 The third argument is priority. Lower numbers run earlier, so `0` puts your
 node near the front of the bar.
 
+## Core counters
+
+Core adds two counters to the toolbar, ids `comments` and `spam`. They read the review counts
+that the admin bell and menu badges use, so they run no query of their own.
+
+| Id | Counts | Links to |
+|---|---|---|
+| `comments` | Comments waiting for review: not yet approved, disabled or marked as spam. | `?page=comments` |
+| `spam` | Reported listings not marked as spam, plus listings the keyword filter hid and that are still blocked. | `?page=items&action=items_reported` |
+
+Each shows only while its number is above 0. The numbers can lag a change by up to a minute.
+Before 7.2 the `spam` counter counted every listing marked as spam.
+
 ## Keep it to one
 
 The toolbar is shared by every plugin on the install, and it is narrow. Add

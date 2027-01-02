@@ -689,6 +689,31 @@ class Field
     }
 
     /**
+     * A locale strip with one panel per site language; $panel echoes one panel's body.
+     *
+     * @param string                              $prefix panel id prefix; the locale code is appended
+     * @param callable(array<string,mixed>): void $panel  takes the locale row
+     * @param array<string,mixed>                 $opts   as localeStrip()
+     */
+    public static function localeTabs(string $prefix, callable $panel, array $opts = array()): string
+    {
+        $locales = self::siteLocales();
+        $open    = self::openLocaleOf($locales);
+        $tabs    = array();
+        ob_start();
+        foreach ($locales as $locale) {
+            $code   = (string)$locale['pk_c_code'];
+            $tabs[] = self::localeTab($prefix . $code, $locale['s_name'], $code, $open);
+            echo '<div id="' . osc_esc_html($prefix . $code) . '" role="tabpanel"' . ($code === $open ? '' : ' hidden') . '>';
+            $panel($locale);
+            echo '</div>';
+        }
+        $opts['panels'] = ob_get_clean();
+
+        return self::localeStrip($tabs, $opts);
+    }
+
+    /**
      * The locale a translated field opens on: the site's default when the field offers it,
      * else the admin's own, else the first one.
      *
@@ -712,6 +737,13 @@ class Field
     {
         return self::openLocale(array_column($localeRows, 's_name', 'pk_c_code'));
     }
+
+    /** The text fields offLocales() reads for each record type; the editor and its save path both use them. */
+    public const LISTING_TEXT = array('s_title', 's_description');
+
+    public const PAGE_TEXT = array('s_title', 's_text');
+
+    public const CATEGORY_TEXT = array('s_name', 's_description');
 
     /** The languages on for the website, site default first. */
     public static function siteLocales(): array

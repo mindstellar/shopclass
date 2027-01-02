@@ -30,10 +30,49 @@ use mindstellar\api\Kernel;
 use mindstellar\api\ratelimit\RateLimiter;
 use mindstellar\api\routing\Router;
 use mindstellar\api\schema\Validator;
+use mindstellar\api\serializer\Links;
 use mindstellar\apikey\ApiKeys;
 use mindstellar\apikey\ApiSettings;
 use mindstellar\apikey\Scopes;
 use mindstellar\utility\SystemClock;
+
+/** Plain addresses below $site, and prices with two decimals. */
+final class TestLinks implements Links
+{
+    public function __construct(private string $site = 'http://localhost')
+    {
+    }
+
+    public function listing(array $item): string
+    {
+        return $this->site . '/item/' . $item['pk_i_id'];
+    }
+
+    public function photo(array $resource, string $variant): string
+    {
+        return $this->site . '/' . $resource['s_path'] . $resource['pk_i_id'] . ($variant === '' ? '' : '_' . $variant) . '.' . $resource['s_extension'];
+    }
+
+    public function user(int $id, string $username): string
+    {
+        return $this->site . '/user/' . $id;
+    }
+
+    public function avatar(int $userId): string
+    {
+        return $this->site . '/avatar/' . $userId;
+    }
+
+    public function api(string $path, ?string $version = null): string
+    {
+        return $this->site . '/api/' . ($version ?? 'v1') . '/' . $path;
+    }
+
+    public function price(?int $micros, string $symbol, ?string $code = null): string
+    {
+        return number_format((int) $micros / 1000000, 2) . ' ' . $symbol;
+    }
+}
 
 /** The Idempotency-Key store as an array. */
 final class MemoryIdempotencyStore implements IdempotencyStore

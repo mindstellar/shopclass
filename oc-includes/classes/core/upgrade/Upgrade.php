@@ -169,7 +169,7 @@ class Upgrade
 
     /**
      * Target paths the package would write but this PHP user cannot. A new file counts as
-     * writable when its nearest existing parent folder is.
+     * writable when its nearest existing parent folder is; one that would not change does not count.
      *
      * @param string        $originDir
      * @param string        $targetDir
@@ -196,7 +196,7 @@ class Upgrade
                 continue;
             }
             $checked[$path] = true;
-            if (!is_writable($path)) {
+            if (!is_writable($path) && !FileSystem::sameContent($file->getPathname(), $path)) {
                 $blocked[] = $path;
                 if (count($blocked) >= $limit) {
                     break;
@@ -422,12 +422,21 @@ class Upgrade
                 foreach ($this->objPackage->getSwapFolders() as $folder) {
                     self::swapFolder($originDir, $this->objPackage->getTargetDirectory(), $folder);
                 }
-                $this->FileSystem->sync(
-                    $originDir . '/',
-                    $this->objPackage->getTargetDirectory(),
-                    array(),
-                    $this->objPackage->getFilteredFiles() //Don't overwrite these files or directory while upgrading
-                );
+                try {
+                    $this->FileSystem->sync(
+                        $originDir . '/',
+                        $this->objPackage->getTargetDirectory(),
+                        array(),
+                        $this->objPackage->getFilteredFiles() //Don't overwrite these files or directory while upgrading
+                    );
+                } catch (RuntimeException $e) {
+                    // The PHP extension of Imunify360, a security tool of many hosts.
+                    throw extension_loaded('i360') ? new RuntimeException(
+                        $e->getMessage() . ' ' . __('This server uses Imunify360, which can stop PHP from changing files. Try again, or ask your host to allow the update.'),
+                        0,
+                        $e
+                    ) : $e;
+                }
                 // A server that caches compiled PHP would otherwise keep running the old files.
                 if (function_exists('opcache_reset')) {
                     @opcache_reset();

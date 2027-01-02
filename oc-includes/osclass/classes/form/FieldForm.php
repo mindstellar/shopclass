@@ -12,6 +12,8 @@
  * SPDX-License-Identifier: GPL-3.0-or-later
  */
 
+use mindstellar\fields\FieldTypeRegistry;
+use mindstellar\pages\PageQuery;
 use mindstellar\utility\DateInput;
 use mindstellar\utility\Escape;
 use mindstellar\utility\Sanitize;
@@ -200,8 +202,8 @@ class FieldForm extends Form
         // registry is somehow empty.
         $registered = osc_field_types();
         $selectOptions = array();
-        foreach ($registered as $id => $spec) {
-            $selectOptions[$id] = __($spec['label']);
+        foreach (array_keys($registered) as $id) {
+            $selectOptions[$id] = FieldTypeRegistry::label((string) $id);
         }
         if (empty($selectOptions)) {
             $selectOptions = array(
@@ -295,11 +297,12 @@ class FieldForm extends Form
      * Echo one custom field's input, resolving its value from the session, the request or the row.
      *
      * @param array<string,mixed>|null $field
-     * @param bool                     $search Render the search variant of the field
+     * @param bool                     $search    Render the search variant of the field
+     * @param bool                     $fieldOnly Use only the value in $field, never the session or the request
      *
      * @return void
      */
-    public static function meta($field = null, bool $search = false)
+    public static function meta($field = null, bool $search = false, bool $fieldOnly = false)
     {
 
         if ($field !== null) {
@@ -322,11 +325,13 @@ class FieldForm extends Form
                         'to'   => isset($aInterval['to']) ? (string) $aInterval['to'] : '',
                     );
                 }
-            } elseif ($isRange) {
+            } elseif ($isRange && !$fieldOnly) {
                 $field['s_value'] = self::rangeFromRequest($field['pk_i_id']);
             }
 
-            if (Session::getInstance()->_getForm('meta_' . $field['pk_i_id']) != '') {
+            if ($fieldOnly) {
+                $field['s_value'] ??= '';
+            } elseif (Session::getInstance()->_getForm('meta_' . $field['pk_i_id']) != '') {
                 $field['s_value'] = Session::getInstance()->_getForm('meta_' . $field['pk_i_id']);
             } elseif (!isset($field['s_value']) || !$field['s_value']) {
                 $s_value          = Params::getParam('meta');
@@ -401,6 +406,10 @@ class FieldForm extends Form
             }
             if (!empty($field['help_text'])) {
                 $options['inputHelp'] = osc_esc_html($field['help_text']);
+            }
+            $link = !$search && $field['e_type'] === 'CHECKBOX' ? self::pageLink((int) ($field['link_page'] ?? 0)) : '';
+            if ($link !== '') {
+                $options['inputHelp'] = isset($options['inputHelp']) ? $options['inputHelp'] . '<br>' . $link : $link;
             }
             // Prefill a configured default only when editing a fresh value.
             if (!$search && ($value === '' || $value === null) && isset($field['default']) && $field['default'] !== '') {
@@ -586,6 +595,25 @@ class FieldForm extends Form
                     break;
             }
         }
+    }
+
+    /**
+     * A link to one of the site's pages under its title, in a new tab so that the form stays open. '' when the page is gone.
+     */
+    private static function pageLink(int $id): string
+    {
+        $page = $id > 0 ? Page::getInstance()->findByPrimaryKey($id) : array();
+        if (empty($page) || (int) $page['b_indelible'] === 1) {
+            return '';
+        }
+        $locale = osc_current_user_locale();
+        $title  = (string) (osc_field($page, 's_title', $locale) ?: current(array_filter(array_column($page['locale'], 's_title'))));
+        if ($title === '') {
+            return '';
+        }
+
+        return '<a href="' . osc_esc_html(PageQuery::siteUrl($id, (string) $page['s_internal_name'], $title, $locale)) . '" target="_blank" rel="noopener">'
+            . osc_esc_html($title) . '</a>';
     }
 
     /**
@@ -790,7 +818,7 @@ class FieldForm extends Form
                 echo '<h5 class="meta-section-title">' . osc_esc_html($gname) . '</h5>';
             }
             foreach ($sectionFields as $field) {
-                echo '<div class="meta">';
+                echo '<div class="' . osc_esc_html(FieldTypeRegistry::metaWrapperClass($field, defined('OC_ADMIN') && OC_ADMIN)) . '">';
                 self::meta($field);
                 echo '</div>';
             }
@@ -957,26 +985,11 @@ class FieldForm extends Form
      */
     public static function multiLangTitle($field)
     {
-        $locales       = \mindstellar\admin\ui\Field::siteLocales();
-        $currentLocale = \mindstellar\admin\ui\Field::openLocaleOf($locales);
-
-        $tabs = array();
-        foreach ($locales as $locale) {
-            $tabs[] = \mindstellar\admin\ui\Field::localeTab(
-                'meta_' . $locale['pk_c_code'],
-                $locale['s_name'],
-                $locale['pk_c_code'],
-                $currentLocale
-            );
-        }
-        ob_start();
-        foreach ($locales as $locale) {
-            $hidden = ($locale['pk_c_code'] === $currentLocale) ? '' : ' hidden';
-            echo '<div id="meta_' . osc_esc_html($locale['pk_c_code']) . '" role="tabpanel"' . $hidden . '>';
-            self::getInstance()->printFieldTitle($locale, $field);
-            echo '</div>';
-        }
-        echo \mindstellar\admin\ui\Field::localeStrip($tabs, array('id' => 'language-tab', 'class' => 'ui-osc-tabs osc-tab mt-3', 'panels' => ob_get_clean()));
+        echo \mindstellar\admin\ui\Field::localeTabs(
+            'meta_',
+            static fn (array $locale) => self::getInstance()->printFieldTitle($locale, $field),
+            array('id' => 'language-tab', 'class' => 'ui-osc-tabs osc-tab mt-3')
+        );
     }
 
     /**
@@ -990,7 +1003,8 @@ class FieldForm extends Form
     private function printFieldTitle($locale, ?array $field = null)
     {
         $fieldTitleInputName         = 'meta_s_name' . '[' . $locale['pk_c_code'] . ']';
-        $valueTitleInput        = $field['locale'][$locale['pk_c_code']]['s_name'] ?? '';
+        $valueTitleInput        = $field['locale'][$locale['pk_c_code']]['s_name']
+            ?? ($locale['pk_c_code'] === osc_language() ? (string) ($field['s_name'] ?? '') : '');
         $fieldTitleAttributes   = [
             'id'          => $fieldTitleInputName,
             'placeholder' => __('Enter field name'),

@@ -264,6 +264,7 @@ osc_add_hook('register_jobs', static function () {
     \mindstellar\job\CategoryJobs::register();
     \mindstellar\job\CleanupJobs::register();
     \mindstellar\location\LocationRecountJobs::register();
+    \mindstellar\location\LocationNamesJob::register();
     \mindstellar\search\AlertJobs::register();
     \mindstellar\search\FacetJobs::registerJobs();
     \mindstellar\backup\BackupJobs::register();
@@ -276,6 +277,7 @@ osc_add_hook('register_jobs', static function () {
     \mindstellar\listing\ListingHoldJobs::registerJobs();
     \mindstellar\listing\ListingCounters::registerJobs();
     \mindstellar\listing\ProductAlerts::registerJobs();
+    \mindstellar\admin\review\ReviewMail::registerJobs();
     \mindstellar\webhook\Delivery::register();
     osc_job_register_handler(
         \mindstellar\messaging\MessageNotifier::JOB,
@@ -369,12 +371,7 @@ function osc_auto_cron_dispatch(bool $responseSent = false): void
     }
     $jobsOnly = !_osc_auto_cron_due('tick', $window);
 
-    $finish = null;
-    if (function_exists('fastcgi_finish_request')) {
-        $finish = 'fastcgi_finish_request';
-    } elseif (function_exists('litespeed_finish_request')) {
-        $finish = 'litespeed_finish_request';
-    }
+    $finish = JobWorker::finishFunction();
 
     // The self request runs the whole cron, so it keeps the five-minute pace.
     if ($finish === null && $jobsOnly) {

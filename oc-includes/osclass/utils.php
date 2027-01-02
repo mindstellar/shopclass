@@ -667,7 +667,7 @@ function osc_check_recaptcha()
         return false;
     }
     $recaptcha = new ReCaptcha(osc_recaptcha_private_key());
-    $resp      = $recaptcha->verify($gReCaptchaResponse, Params::getServerParam('REMOTE_ADDR'));
+    $resp      = $recaptcha->verify($gReCaptchaResponse, get_ip());
     if ($resp->isSuccess()) {
         return true;
     }
@@ -704,7 +704,7 @@ function osc_check_captcha()
                     array(
                         'secret'   => osc_turnstile_secret_key(),
                         'response' => $token,
-                        'remoteip' => Params::getServerParam('REMOTE_ADDR'),
+                        'remoteip' => get_ip(),
                     ),
                     true,
                     8

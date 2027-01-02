@@ -25,7 +25,8 @@ use mindstellar\utility\Clock;
  * counts a failure and throws, so the job queue retries on RetrySchedule and dead-letters
  * the job after its last try. A 410 Gone switches the endpoint off at once and ends the job.
  * The failure that makes PAUSE_AFTER in a row switches the endpoint off and e-mails the site once.
- * A delivery for an endpoint that is gone or off is dropped. A test delivery is sent once, whatever the endpoint's state, and is not counted.
+ * A delivery for an endpoint that is gone or switched off is dropped. One for a paused endpoint waits, without
+ * counting a try, until the pause or the event is KEEP_SECONDS old. A test delivery is sent once, whatever the endpoint's state, and is not counted.
  */
 final class Delivery
 {
@@ -53,7 +54,7 @@ final class Delivery
     public static function register(): void
     {
         osc_job_register_handler(self::TYPE, static function (Job $job): void {
-            WebhookServices::site()->delivery()->run($job->payload(), $job->attempts() + 1);
+            WebhookServices::site()->delivery()->run($job->payload(), $job->attempts() + 1, $job);
         });
         osc_job_describe(self::TYPE, __('Send a webhook'), static function (array $payload): string {
             return (string) ($payload['type'] ?? '') . ' -> ' . (string) ($payload['endpoint_id'] ?? '');
@@ -65,22 +66,28 @@ final class Delivery
      *
      * @param array<string,mixed> $payload endpoint_id, msg_id, type, body, test
      * @param int                 $attempt 1 for the first try
+     * @param Job|null            $job     the queued job, put back while its paused endpoint keeps it
      *
      * @return TransportResult|null what the endpoint answered; null when nothing was sent
      * @throws \RuntimeException when the delivery failed and should be retried
      */
-    public function run(array $payload, int $attempt = 1): ?TransportResult
+    public function run(array $payload, int $attempt = 1, ?Job $job = null): ?TransportResult
     {
         $id       = (string) ($payload['endpoint_id'] ?? '');
         $test     = !empty($payload['test']);
         $endpoint = $this->endpoints->find($id);
+        $now      = $this->clock->now();
         if ($endpoint === null || (!$endpoint->enabled() && !$test)) {
+            $until = min($endpoint?->keepsUntil() ?? 0, (int) ($payload['ts'] ?? 0) + Endpoint::KEEP_SECONDS);
+            if ($until > $now) {
+                $job?->repeat($payload, $until - $now);
+            }
+
             return null;
         }
         $msgId = (string) ($payload['msg_id'] ?? '');
         $type  = (string) ($payload['type'] ?? '');
         $body  = (string) ($payload['body'] ?? '');
-        $now   = $this->clock->now();
 
         $check   = $this->guard->check($endpoint->url());
         $secrets = $endpoint->signingSecrets($now);
@@ -163,7 +170,7 @@ final class Delivery
             $endpoint->failures(),
             (string) $endpoint->lastStatus()
         );
-        Mailer::admin(sprintf(__('[%s] A webhook endpoint was paused'), $site), [$line]);
+        Mailer::admin(sprintf(__('[%s] A webhook endpoint was paused'), $site), [$line, __('Events are kept for 24 hours, up to 1,000.')]);
     }
 
     /**

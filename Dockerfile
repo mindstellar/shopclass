@@ -35,7 +35,7 @@ RUN set -eu; \
 
 # The bundled themes, picked by the same script as the release zip. Pin one with
 # --build-arg THEME_TAGS="aisle=v1.4.1"; a gh_token build secret avoids the GitHub API rate limit.
-FROM alpine:3.22 AS themes
+FROM alpine:3.24 AS themes
 RUN apk add --no-cache bash coreutils curl jq unzip
 COPY scripts/theme-release.sh scripts/bundled-themes oc-includes/osclass/default-constants.php /pick/
 ARG THEME_TAGS=

@@ -12,6 +12,9 @@
  * SPDX-License-Identifier: GPL-3.0-or-later
  */
 
+use mindstellar\listing\form\ListingForm;
+use mindstellar\listing\form\ListingFormPrinter;
+
 /**
  * Class ItemForm
  */
@@ -432,9 +435,8 @@ class ItemForm extends Form
     {
         $locale = self::field_locale($locale);
         $value  = self::kept_text($name, $locale) ?? $value;
-        parent::generic_input_text($name . '[' . $locale . ']', $value, osc_max_characters_per_title());
 
-        return true;
+        return self::wordsText('title', $name . '[' . $locale . ']', $value, array('maxlength' => osc_max_characters_per_title()));
     }
 
     /**
@@ -456,6 +458,33 @@ class ItemForm extends Form
         // being browsed in, so an edit updates the translation it shows instead of
         // copying it into a second one.
         return osc_is_edit_page() ? osc_item_content_locale() : osc_current_user_locale();
+    }
+
+    /**
+     * A built-in listing field's control with the placeholder and help an admin saved for it.
+     *
+     * @param array<string,mixed>                   $attributes
+     * @param callable(array<string,mixed>): string $draw
+     */
+    private static function withWords(string $field, string $name, array $attributes, callable $draw): string
+    {
+        [$attributes, $help] = ListingFormPrinter::withWords($field, $attributes);
+
+        return parent::withHelp($name, $attributes, $help, $draw);
+    }
+
+    /**
+     * Echo a built-in listing field's text input, drawn as generic_input_text() draws it.
+     *
+     * @param string|int|null     $value
+     * @param array<string,mixed> $attributes
+     */
+    private static function wordsText(string $field, string $name, $value, array $attributes = array()): bool
+    {
+        $attributes = array('id' => preg_replace('|([^_a-zA-Z0-9-]+)|', '', $name)) + $attributes;
+        echo self::withWords($field, $name, $attributes, static fn (array $a): string => (new self())->text($name, $value, $a));
+
+        return true;
     }
 
     /**
@@ -509,7 +538,7 @@ class ItemForm extends Form
         $attributes['id']    = self::locale_field_id($name, $locale);
         $options['sanitize'] = null;
         $field               = $name . '[' . $locale . ']';
-        echo parent::withError($field, $attributes, static fn (array $a): string => (new self())->textarea($field, $value, $a, $options));
+        echo self::withWords('description', $field, $attributes, static fn (array $a): string => (new self())->textarea($field, $value, $a, $options));
 
         return true;
     }
@@ -523,33 +552,33 @@ class ItemForm extends Form
      */
     public static function price_input_text($item = null)
     {
+        if (!ListingForm::asked('price')) {
+            return;
+        }
         if ($item == null) {
             $item = osc_item();
         }
         if (Session::getInstance()->_getForm('price') != '') {
             $item['i_price'] = Session::getInstance()->_getForm('price');
         }
-        parent::generic_input_text(
-            'price',
-            isset($item['i_price']) ? osc_prepare_price($item['i_price'], $item['fk_c_currency_code'] ?? null) : null
-        );
+        self::wordsText('price', 'price', isset($item['i_price']) ? osc_prepare_price($item['i_price'], $item['fk_c_currency_code'] ?? null) : null);
     }
 
     /**
      * Echo the currency select, or a hidden input when only one currency exists.
      *
-     * @param array<int,array<string,mixed>>|null $currencies Defaults to the enabled currencies
+     * @param array<int,array<string,mixed>>|null $currencies Defaults to the currencies the listing may be priced in
      * @param array<string,mixed>|null            $item       Defaults to the current item
      *
      * @return void
      */
     public static function currency_select($currencies = null, $item = null)
     {
-        if ($currencies == null) {
-            $currencies = osc_get_currencies();
-        }
         if ($item == null) {
             $item = osc_item();
+        }
+        if ($currencies == null) {
+            $currencies = ListingFormPrinter::currencies(is_array($item) ? $item : null);
         }
         if (Session::getInstance()->_getForm('currency') != '') {
             $item['fk_c_currency_code'] = Session::getInstance()->_getForm('currency');
@@ -843,16 +872,16 @@ class ItemForm extends Form
      */
     public static function city_area_text($item = null)
     {
+        if (!ListingForm::asked('city_area')) {
+            return true;
+        }
         if ($item == null) {
             $item = osc_item();
         }
         if (Session::getInstance()->_getForm('cityArea') != '') {
             $item['s_city_area'] = Session::getInstance()->_getForm('cityArea');
         }
-        parent::generic_input_text(
-            'cityArea',
-            isset($item['s_city_area']) ? $item['s_city_area'] : null
-        );
+        self::wordsText('city_area', 'cityArea', isset($item['s_city_area']) ? $item['s_city_area'] : null);
         parent::generic_input_hidden(
             'cityAreaId',
             (isset($item['fk_i_city_area_id']) && $item['fk_i_city_area_id'] != null)
@@ -871,18 +900,17 @@ class ItemForm extends Form
      */
     public static function address_text($item = null)
     {
+        if (!ListingForm::asked('address')) {
+            return true;
+        }
         if ($item == null) {
             $item = osc_item();
         }
         if (Session::getInstance()->_getForm('address') != '') {
             $item['s_address'] = Session::getInstance()->_getForm('address');
         }
-        parent::generic_input_text(
-            'address',
-            isset($item['s_address']) ? $item['s_address'] : null
-        );
 
-        return true;
+        return self::wordsText('address', 'address', isset($item['s_address']) ? $item['s_address'] : null);
     }
 
     /**
@@ -914,6 +942,9 @@ class ItemForm extends Form
      */
     public static function contact_name_text($item = null)
     {
+        if (!ListingForm::asked('contact_name')) {
+            return true;
+        }
         if ($item == null) {
             $item = osc_item();
         }
@@ -923,14 +954,10 @@ class ItemForm extends Form
         $value = isset($item['s_contact_name']) ? $item['s_contact_name'] : null;
         if (self::nameRequired()) {
             // The browser asks for the name before posting, in every theme.
-            $attributes = array('id' => 'contactName', 'required' => 'required', 'minlength' => '3', 'maxlength' => '35');
-            echo self::withError('contactName', $attributes, static fn (array $a): string => (new self())->text('contactName', $value, $a));
-
-            return true;
+            return self::wordsText('contact_name', 'contactName', $value, array('required' => 'required', 'minlength' => '3', 'maxlength' => '35'));
         }
-        parent::generic_input_text('contactName', $value);
 
-        return true;
+        return self::wordsText('contact_name', 'contactName', $value);
     }
 
     /**
@@ -948,12 +975,7 @@ class ItemForm extends Form
         if (Session::getInstance()->_getForm('contactEmail') != '') {
             $item['s_contact_email'] = Session::getInstance()->_getForm('contactEmail');
         }
-        parent::generic_input_text(
-            'contactEmail',
-            isset($item['s_contact_email']) ? $item['s_contact_email'] : null
-        );
-
-        return true;
+        return self::wordsText('contact_email', 'contactEmail', isset($item['s_contact_email']) ? $item['s_contact_email'] : null);
     }
 
     /**
@@ -965,18 +987,18 @@ class ItemForm extends Form
      */
     public static function contact_phone_text($item = null)
     {
+        if (!ListingForm::asked('contact_phone')) {
+            return true;
+        }
         if ($item == null) {
             $item = osc_item();
         }
         if (Session::getInstance()->_getForm('contactPhone') != '') {
             $item['s_contact_phone'] = Session::getInstance()->_getForm('contactPhone');
         }
-        parent::generic_input_text(
-            'contactPhone',
-            isset($item['s_contact_phone']) ? $item['s_contact_phone'] : null
-        );
+        $attributes = ListingForm::required('contact_phone') ? array('required' => 'required') : array();
 
-        return true;
+        return self::wordsText('contact_phone', 'contactPhone', isset($item['s_contact_phone']) ? $item['s_contact_phone'] : null, $attributes);
     }
     // NOTHING TO DO
 
@@ -1406,6 +1428,9 @@ class ItemForm extends Form
      */
     public static function photos($resources = null)
     {
+        if (!ListingForm::asked('photos')) {
+            return;
+        }
         if ($resources == null) {
             $resources = osc_get_item_resources();
         }
@@ -1730,14 +1755,10 @@ class ItemForm extends Form
         return (int) (osc_is_edit_page() ? osc_item_region_id() : osc_user_field('fk_i_region_id'));
     }
 
-    /**
-     * Whether the publish form asks a guest for a name, as ListingService does.
-     *
-     * @return bool
-     */
+    /** Whether the publish form asks for a name: a guest's new listing, as ListingService checks. */
     private static function nameRequired(): bool
     {
-        return osc_item_contact_name_required() && !osc_is_web_user_logged_in() && !osc_is_edit_page();
+        return ListingForm::contactNameRequired(osc_is_web_user_logged_in() || osc_is_edit_page());
     }
 
     /**
@@ -1767,6 +1788,9 @@ class ItemForm extends Form
      */
     public static function ajax_photos($resources = null)
     {
+        if (!ListingForm::asked('photos')) {
+            return;
+        }
         // Core enqueues both from the head for the publish and edit routes. These
         // cover a caller somewhere else: the script still lands (scripts print in
         // the footer), the stylesheet only if the head has not been flushed yet.
@@ -1799,6 +1823,7 @@ class ItemForm extends Form
         $maxImages         = self::maxImagesForForm();
         $isAdd             = Params::getParam('action') === 'item_add';
         $secret            = Params::getParamString('secret');
+        $help              = ListingFormPrinter::words('photos')['help'];
         ?>
         <div class="osc-uploader" id="osc-uploader">
             <div class="osc-uploader-grid">
@@ -1824,11 +1849,12 @@ class ItemForm extends Form
                 <?php } ?>
             </div>
             <label class="osc-uploader-drop">
-                <input type="file" class="osc-uploader-input" multiple accept="<?php echo osc_esc_html($acceptAttr); ?>">
+                <input type="file" class="osc-uploader-input" multiple accept="<?php echo osc_esc_html($acceptAttr); ?>"<?php echo $help !== '' ? ' aria-describedby="osc-uploader-help"' : ''; ?>>
                 <span><?php _e('Click, or drop images here, to upload'); ?></span>
             </label>
             <div class="osc-uploader-errors"></div>
         </div>
+        <?php echo $help !== '' ? parent::helpLine('osc-uploader-help', $help) : ''; ?>
         <script>
             (function () {
                 // osc-uploader.js is printed in the footer (self-enqueued above), so wait

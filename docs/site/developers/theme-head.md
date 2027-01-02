@@ -117,10 +117,6 @@ stops reimplementing them, and so core can describe a page it renders itself.
 
 ## The place field
 
-:::note[New in 7.1]
-`osc_place_field()` prints the location field, with city suggestions.
-:::
-
 ```php
 <?php osc_place_field(); ?>
 ```
@@ -144,7 +140,7 @@ A theme that styles only the one box passes `'style' => 'single'`, so the site's
 switch it to markup the theme has no CSS for.
 
 On a one-country site `fields` and `dropdown` have no country control; a hidden `countryId`
-holds the code. A level whose parent has no places is a text box when **Only places from the
+holds the code. A level whose parent has no places is a text box when **Only accept places from the
 list** is off, and an empty disabled select when it is on.
 
 The form posts `city` (the text), `cityId`, `regionId` and `countryId`. An old
@@ -163,8 +159,67 @@ Style these classes: `oe-place` (with `oe-place--single`, `--fields` or `--dropd
 `--more` and `--error`) and the **Try again** button `oe-place__retry`. The list sits inside
 the box at the input's width.
 
-When **Only places from the list** refuses a save, the error is one entry on
+When **Only accept places from the list** refuses a save, the error is one entry on
 `/city` with the text "Pick your location from the list.". In `fields` and `dropdown` the
 entry is on `/country`, `/region` or `/city`, whichever level failed, and shows under that
 level as `{id}-{level}-error`. The helper prints it itself; a theme that prints its own errors reads it with `osc_form_error('/city')`.
+A level the site has no places for takes typed text even with the option on.
 With the option off, typed text is accepted and the field only suggests; the ids are then not checked against each other.
+
+## The post form
+
+:::note[New in 7.2]
+`osc_item_form_fields()` prints the post form from the admin's Listing basics.
+:::
+
+Call `osc_item_form_fields()` between your category picker and your captcha and submit button, and style the classes below:
+
+```php
+osc_item_form_fields(['class' => 'sf-field', 'req_class' => 'sf-req', 'hint_class' => 'sf-field__hint']);
+```
+
+It prints every field the admin set up under Forms → Manage forms: the label, a Required mark, the control, help and
+error, in the admin's words and order. A field that is Off prints nothing. The options are `class`, `label_class`,
+`req_class`, `hint_class` and `item` (the row when editing).
+
+Core prints each group in a fieldset with its legend, in the admin's order, and the fields inside it in the admin's order:
+
+```html
+<fieldset class="oe-item-form__group oe-item-form__group--general">
+    <legend class="oe-item-form__legend">General information</legend>
+    <!-- title, description, custom fields, price, photos -->
+</fieldset>
+<fieldset class="oe-item-form__group oe-item-form__group--location">…</fieldset>
+<fieldset class="oe-item-form__group oe-item-form__group--contact">…</fieldset>
+```
+
+The groups are General information (title, description, price, photos), Listing location (location, city area,
+address) and Your contact information (contact name, e-mail, phone). A group with nothing to show prints nothing,
+legend included: for example the contact group for a signed-in poster when Phone is Off. The theme only styles
+`.oe-item-form__group` and `.oe-item-form__legend`; it writes no section headings and no field markup of its own.
+
+City area and Address are Optional or Off; `ItemForm::city_area_text()` and `address_text()` print nothing when they are Off.
+A value posted for an Off field is ignored, and an edit keeps what the listing had.
+
+`osc_item_form_fields()` fires the custom-field and plugin hook once, right after Description until the admin moves
+**Your own fields** in Listing basics (7.2.1). Between two groups the output sits in `<div class="oe-item-form__own">`, outside
+the fieldsets. So plugin output on the `item_form` and `item_edit` hooks is not always at the end of the form. Do not call `ItemForm::plugin_post_item()` or `plugin_edit_item()` as well. For a signed-in poster it skips
+contact name and e-mail. The category, captcha and submit button stay in the theme. The `ItemForm` methods are unchanged,
+so a theme that calls them directly keeps working.
+
+Every field wrapper, built-in and custom, has the block class `oe-item-field` and carries `oe-item-field--full` or `oe-item-field--half`,
+then the CSS classes the admin typed. The width is the admin's choice, else the field's declared default
+(`'width'` on `osc_register_field_type()` for a custom field type; `full` or `half`, default `full`).
+On admin screens a custom field's wrapper stays plain `meta`. A theme that ignores the classes
+keeps one field per row, and Storefront lays half fields out in two columns on wide screens.
+
+The `ItemForm` inputs a theme calls itself print the same placeholder and help, mark a Required field and print nothing
+for an Off one. The help line is
+`<p class="form-text osc-field-help" id="{control id}-help">` right after the control, and the control's
+`aria-describedby` points to it, joined with the error line's id after a refused submit.
+Photos help sits under the uploader with the id `osc-uploader-help`. Location help follows
+the place field's own hint, with the id `{field id}-help`.
+Style `.osc-field-help`.
+
+The older helpers such as `osc_price_enabled_at_items()` still answer, and agree with the admin's choice. Setting the old
+preferences alone changes nothing.

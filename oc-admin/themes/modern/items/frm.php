@@ -13,6 +13,9 @@
  * SPDX-License-Identifier: GPL-3.0-or-later
  */
 
+use mindstellar\listing\form\ListingForm;
+use mindstellar\listing\form\ListingFormPrinter;
+
 osc_enqueue_style('osc-ui-common');
 osc_enqueue_script('osc-place-field');
 osc_enqueue_script('tiny_mce');
@@ -150,7 +153,7 @@ $itemBodies  = array();
 $sessionTitles = Session::getInstance()->_getForm('title');
 $sessionBodies = Session::getInstance()->_getForm('description');
 // A language that is off but holds this listing's text gets a tab too, with a note.
-$itemOffLocales  = \mindstellar\admin\ui\Field::offLocales((array)($itemRecord['locale'] ?? array()), array('s_title', 's_description'));
+$itemOffLocales  = \mindstellar\admin\ui\Field::offLocales((array)($itemRecord['locale'] ?? array()), \mindstellar\admin\ui\Field::LISTING_TEXT);
 $itemEditLocales = \mindstellar\admin\ui\Field::siteLocales();
 foreach ($itemOffLocales as $code => $name) {
     $itemEditLocales[] = array('pk_c_code' => $code, 's_name' => $name);
@@ -207,6 +210,9 @@ $itemMoves   = is_array(__get('itemActions')) ? __get('itemActions') : array();
 $itemUser    = is_array(__get('itemUser')) ? __get('itemUser') : null;
 
 $itemShop    = osc_is_shop_mode();
+
+/** The help under a seller field: what the admin wrote for it, then the form's own note. */
+$itemHelp = static fn (string $name, string $note): string => trim(ListingFormPrinter::words($name)['help'] . ' ' . $note);
 
 // Sell online: one default row for a plain product, or option rows (Colour x Size ...).
 $sellValues = (is_array(__get('itemProduct')) ? __get('itemProduct') : array()) + array_fill_keys(array('sku', 'price', 'compareAt', 'stock', 'weight', 'shippingClass'), '')
@@ -336,8 +342,8 @@ osc_current_admin_theme_path('parts/header.php'); ?>
         'main_id'      => 'left-side',
         'errors'       => $itemErrors,
         'error_labels' => array(
-            'title'       => __('Title'),
-            'description' => __('Description'),
+            'title'       => ListingFormPrinter::label('title'),
+            'description' => ListingFormPrinter::label('description'),
         ),
         'error_ids'    => array(
             'title'       => osc_admin_field_id(array('name' => 'title')),
@@ -365,7 +371,8 @@ osc_current_admin_theme_path('parts/header.php'); ?>
         'type'           => 'text',
         'name'           => 'title',
         'translate_name' => 'title[%s]',
-        'label'          => __('Title'),
+        'label'          => ListingFormPrinter::label('title'),
+        'help'           => ListingFormPrinter::words('title')['help'],
         'layout'         => 'stacked',
         'required'       => true,
         'translate'      => true,
@@ -374,7 +381,7 @@ osc_current_admin_theme_path('parts/header.php'); ?>
         'value'          => $itemTitles,
         'error'          => $itemErrors['title'] ?? '',
         'class'          => 'osc-editor-title',
-        'placeholder'    => __('Enter title here'),
+        'placeholder'    => ListingFormPrinter::words('title')['placeholder'] ?: __('Enter title here'),
         // The listing save decodes rather than escapes a title, so the browser's count is the stored one.
         'maxlength'      => osc_max_characters_per_title(),
         'purify'         => false,
@@ -396,7 +403,8 @@ osc_current_admin_theme_path('parts/header.php'); ?>
         'type'           => 'richtext',
         'name'           => 'description',
         'translate_name' => 'description[%s]',
-        'label'          => __('Description'),
+        'label'          => ListingFormPrinter::label('description'),
+        'help'           => ListingFormPrinter::words('description')['help'],
         'layout'         => 'stacked',
         'required'       => true,
         'translate'      => true,
@@ -420,7 +428,8 @@ osc_current_admin_theme_path('parts/header.php'); ?>
     if (osc_images_enabled_at_items()) {
         $itemSection('sec-photos', __('Photos'), '');
         osc_admin_photo_grid(array(
-            'label'      => __('Photos'),
+            'label'      => ListingFormPrinter::label('photos'),
+            'help'       => ListingFormPrinter::words('photos')['help'],
             'resources'  => $new_item ? array() : osc_get_item_resources(),
             'staged'     => $itemStaged,
             'max'        => (int)osc_max_images_per_item(),
@@ -463,7 +472,7 @@ osc_current_admin_theme_path('parts/header.php'); ?>
 
         echo '<div class="osc-editor-cols">';
         if (osc_price_enabled_at_items()) {
-            $currencies = osc_get_currencies();
+            $currencies = ListingFormPrinter::currencies($itemRecord);
             $itemPrice  = $itemTyped('price', $itemRecord['i_price'] ?? '');
             $currency   = $itemTyped(
                 'currency',
@@ -473,7 +482,7 @@ osc_current_admin_theme_path('parts/header.php'); ?>
             // The category script hides this whole block for a category that takes no price, by
             // the wrapper the price input sits in -- so the label belongs inside it.
             echo '<div class="osc-field item-price osc-price-field">';
-            echo '<label class="form-label' . (osc_item_price_required() ? ' osc-field-required' : '') . '" for="price">' . osc_esc_html(__('Price')) . '</label>';
+            echo '<label class="form-label' . (osc_item_price_required() ? ' osc-field-required' : '') . '" for="price">' . osc_esc_html(ListingFormPrinter::label('price')) . '</label>';
             // The amount and its currency are one field, so they share a row under one label.
             echo '<div class="field-group">';
             osc_admin_field(array(
@@ -486,7 +495,7 @@ osc_current_admin_theme_path('parts/header.php'); ?>
                 // A rejected save put the price in the session the way the save stores it --
                 // an integer in millionths -- so both sources take the same formatting.
                 'value'       => $itemPrice,
-                'placeholder' => __('Enter price'),
+                'placeholder' => ListingFormPrinter::words('price')['placeholder'] ?: __('Enter price'),
                 'error'       => $itemErrors['price'] ?? '',
                 'attrs'       => array('autocomplete' => 'off', 'inputmode' => 'decimal'),
             ));
@@ -514,6 +523,7 @@ osc_current_admin_theme_path('parts/header.php'); ?>
                 echo '<span class="field-suffix">' . osc_esc_html($currencies[0]['s_description']) . '</span>';
             }
             echo '</div>';
+            \mindstellar\admin\ui\Field::help(array('help' => ListingFormPrinter::words('price')['help']));
             echo '</div>';
         }
 
@@ -659,18 +669,25 @@ osc_current_admin_theme_path('parts/header.php'); ?>
 
         // 5. Shipping. A product in a digital category ships nothing; the plugin that
         // delivers it marks its output, and the form script swaps the fields for one line.
-        $itemSection('sec-shipping', __('Shipping'), __('Used to work out delivery cost'), array('attrs' => array('data-osc-needs-sell' => true)));
-        echo '<div data-osc-physical-only>';
-        echo '<div class="osc-editor-cols" data-variant-default' . ($hasOptions ? ' hidden' : '') . '>';
-        $itemSellField('weight', _x('Weight', 'product weight'), 'decimal', 0, '', osc_weight_unit() === 'imperial' ? _x('oz', 'unit: ounces') : _x('g', 'unit: grams'));
-        $itemSellField('shippingClass', __('Shipping class'), '', 40, __('A name the Shipping plugin groups items by, such as bulky.'));
-        echo '</div>';
-        echo '<p class="form-text" data-variant-with-options' . ($hasOptions ? '' : ' hidden') . '>'
-            . osc_esc_html(__('Weight and shipping class are set per row in Options.')) . '</p>';
-        echo '</div>';
-        echo '<p class="form-text" data-osc-digital-only hidden>'
-            . osc_esc_html(__('No shipping. Products in a digital category are delivered as downloads.')) . '</p>';
-        osc_admin_panel_close();
+        // Only a plugin that asks for weight and class gets them; otherwise they stay hidden and kept.
+        if (!osc_apply_filter('admin_item_shipping_fields', false)) {
+            foreach (array('weight', 'shippingClass') as $shipKey) {
+                echo '<input type="hidden" name="product[' . $shipKey . ']" value="' . osc_esc_html($sellValues[$shipKey]) . '">';
+            }
+        } else {
+            $itemSection('sec-shipping', __('Shipping'), __('Used to work out delivery cost'), array('attrs' => array('data-osc-needs-sell' => true)));
+            echo '<div data-osc-physical-only>';
+            echo '<div class="osc-editor-cols" data-variant-default' . ($hasOptions ? ' hidden' : '') . '>';
+            $itemSellField('weight', _x('Weight', 'product weight'), 'decimal', 0, '', osc_weight_unit() === 'imperial' ? _x('oz', 'unit: ounces') : _x('g', 'unit: grams'));
+            $itemSellField('shippingClass', __('Shipping class'), '', 40, __('A name the Shipping plugin groups items by, such as bulky.'));
+            echo '</div>';
+            echo '<p class="form-text" data-variant-with-options' . ($hasOptions ? '' : ' hidden') . '>'
+                . osc_esc_html(__('Weight and shipping class are set per row in Options.')) . '</p>';
+            echo '</div>';
+            echo '<p class="form-text" data-osc-digital-only hidden>'
+                . osc_esc_html(__('No shipping. Products in a digital category are delivered as downloads.')) . '</p>';
+            osc_admin_panel_close();
+        }
     }
 
     // 6. The category's own fields, fetched after load by the item_form / item_edit hook.
@@ -698,7 +715,8 @@ osc_current_admin_theme_path('parts/header.php'); ?>
         }
     }
     osc_admin_location_picker(array(
-        'place' => true,
+        'place'       => true,
+        'label_place' => ListingFormPrinter::label('location'),
         'item'  => $itemRecord,
         'value' => array(
             'cityArea'  => $itemTyped('cityArea', $itemRecord['s_city_area'] ?? ''),
@@ -739,36 +757,61 @@ osc_current_admin_theme_path('parts/header.php'); ?>
         'fields' => array('name' => 'contactName', 'email' => 'contactEmail'),
     ));
 
+    // The attributes of a contact field, or null to leave it out: an Off field is not asked,
+    // but on an edit one that holds a value is shown read-only.
+    $offFieldAttrs = static function (string $field, string $stored) use ($new_item): ?array {
+        if (ListingForm::asked($field)) {
+            return array();
+        }
+
+        return !$new_item && $stored !== '' ? array('readonly' => true) : null;
+    };
+    $nameAttrs  = $offFieldAttrs('contact_name', (string) ($itemRecord['s_contact_name'] ?? ''));
+    $phoneAttrs = $offFieldAttrs('contact_phone', (string) ($itemRecord['s_contact_phone'] ?? ''));
+
     echo '<div class="osc-editor-cols osc-contact-cols">';
-    osc_admin_field(array(
-        'type'   => 'text',
-        'id'     => 'contactName',
-        'name'   => 'contactName',
-        'label'  => __('Name'),
-        'layout' => 'stacked',
-        'help'   => $shopOwned ? __('Filled with your shop name. You can change it.') : '',
-        'value'  => $contactName,
-        'error'  => $itemErrors['contactName'] ?? '',
-    ));
+    if ($nameAttrs !== null) {
+        osc_admin_field(array(
+            'type'   => 'text',
+            'attrs'  => $nameAttrs,
+            // An old listing saved with no name can still be edited.
+            'required' => ($new_item || trim((string) ($itemRecord['s_contact_name'] ?? '')) !== '') && ListingForm::contactNameRequired($itemUser !== null),
+            'id'     => 'contactName',
+            'name'   => 'contactName',
+            'label'  => ListingFormPrinter::label('contact_name', __('Name')),
+            'placeholder' => ListingFormPrinter::words('contact_name')['placeholder'],
+            'layout' => 'stacked',
+            'help'   => $itemHelp('contact_name', $shopOwned ? __('Filled with your shop name. You can change it.') : ''),
+            'value'  => $contactName,
+            'error'  => $itemErrors['contactName'] ?? '',
+        ));
+    }
     osc_admin_field(array(
         'type'   => 'text',
         'id'     => 'contactEmail',
         'name'   => 'contactEmail',
-        'label'  => __('E-mail'),
+        'label'  => ListingFormPrinter::label('contact_email', __('E-mail')),
+        'placeholder' => ListingFormPrinter::words('contact_email')['placeholder'],
         'layout' => 'stacked',
-        'help'   => $shopOwned ? (osc_contact_email() !== '' ? __('Filled with your shop e-mail. You can change it.') : __('No shop e-mail is set, so yours is filled in. Set the shop e-mail in General settings.')) : '',
+        'help'   => $itemHelp('contact_email', $shopOwned ? (osc_contact_email() !== '' ? __('Filled with your shop e-mail. You can change it.') : __('No shop e-mail is set, so yours is filled in. Set the shop e-mail in General settings.')) : ''),
         'value'  => $contactEmail,
         'error'  => $itemErrors['contactEmail'] ?? '',
     ));
-    osc_admin_field(array(
-        'type'   => 'text',
-        'id'     => 'contactPhone',
-        'name'   => 'contactPhone',
-        'label'  => __('Phone'),
-        'layout' => 'stacked',
-        'value'  => $itemTyped('contactPhone', $itemRecord['s_contact_phone'] ?? ''),
-        'error'  => $itemErrors['contactPhone'] ?? '',
-    ));
+    if ($phoneAttrs !== null) {
+        osc_admin_field(array(
+            'type'   => 'text',
+            'attrs'  => $phoneAttrs,
+            'required' => ListingForm::required('contact_phone'),
+            'id'     => 'contactPhone',
+            'name'   => 'contactPhone',
+            'label'  => ListingFormPrinter::label('contact_phone', __('Phone')),
+            'placeholder' => ListingFormPrinter::words('contact_phone')['placeholder'],
+            'help'   => ListingFormPrinter::words('contact_phone')['help'],
+            'layout' => 'stacked',
+            'value'  => $itemTyped('contactPhone', $itemRecord['s_contact_phone'] ?? ''),
+            'error'  => $itemErrors['contactPhone'] ?? '',
+        ));
+    }
     echo '</div>';
 
     // A checkbox posts nothing when it is off, so the stored value may only be replaced

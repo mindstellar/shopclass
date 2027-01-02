@@ -61,6 +61,7 @@ curl -H "Authorization: Bearer $KEY" $API/
       "countries": "https://example.com/api/v1/countries",
       "currencies": "https://example.com/api/v1/currencies",
       "custom_fields": "https://example.com/api/v1/custom-fields",
+      "listing_form": "https://example.com/api/v1/forms/listing",
       "openapi": "https://example.com/api/v1/openapi.json"
     }
   }
@@ -286,10 +287,6 @@ More: comments, saved searches, photo uploads, limits and warnings are in
 [Writes](/docs/developers/api/writes/).
 
 ## From PHP, inside the site
-
-:::note[New in 7.1]
-`osc_api_get()` and `osc_api_call()` call the API from PHP with no key.
-:::
 
 A theme or plugin can call any route without HTTP with `osc_api_get()` and `osc_api_call()`.
 They work with the API switched off, need no key, and act as the signed-in visitor (or the

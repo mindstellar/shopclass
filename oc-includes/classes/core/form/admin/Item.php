@@ -13,6 +13,7 @@ namespace mindstellar\form\admin;
 use Exception;
 use mindstellar\base\SharedInstance;
 use mindstellar\form\FormInputs;
+use mindstellar\listing\form\ListingFormPrinter;
 use mindstellar\utility\Escape;
 use mindstellar\utility\Sanitize;
 use Session;
@@ -181,8 +182,8 @@ class Item extends FormInputs
     public function itemPrice()
     {
         if (osc_price_enabled_at_items()) {
-            $currencies = osc_get_currencies();
             $item       = osc_item();
+            $currencies = ListingFormPrinter::currencies(is_array($item) ? $item : null);
             echo '<label>' . __('Price') . '</label>';
             echo '<div class="item-price input-group input-group-sm">';
             $this->printPriceInput($item);

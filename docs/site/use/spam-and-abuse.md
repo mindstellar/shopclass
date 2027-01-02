@@ -14,6 +14,8 @@ because each one costs a real visitor something.
 
 ## CAPTCHA
 
+![The Captcha tab of Sign-in protection: a provider list and the reCAPTCHA and Turnstile key fields.](../images/use/spam-and-abuse.webp)
+
 **Settings → Security → Captcha.** Pick one provider and fill in its two keys. The admin validates them as you save
 and tells you plainly: *This key is valid*, or *The key you entered is invalid.
 Please double-check it*. That way you find out immediately rather than when a
@@ -40,8 +42,6 @@ repository or a support post.
 :::
 
 ## Login throttling
-
-![The Sign-in protection screen: the block after too many failures option and the limits per address and per account.](../images/use/sign-in-protection.webp)
 
 Repeated failed logins are throttled per IP and per account, so a password
 guesser is slowed to uselessness without locking out a real user who mistyped.
@@ -189,13 +189,11 @@ contact a seller (15), contact a user (15), send to a friend (5) and search aler
 sign-ups (10). 0 means no limit. Developers can still change them with the
 `action_throttle_limit` filter.
 
+Guest checkout has its own fixed limits, kept even when the counter cannot be read: 30 tries and 10 orders an hour per address, and 3 orders an hour per e-mail. The checkout form also asks for the captcha when one is set. The e-mail limits are soft: `name+1@` and `name+2@` count as two e-mails, so the per-address limit is the firm one.
+
 The same tab sets how many saved searches one user may keep (default 20, 0 means no limit).
 
 ## On-site messages
-
-:::note[New in 7.1]
-Messaging between buyers and sellers, with a review screen under **Listings → Messages**.
-:::
 
 When **Users → Settings → Users can message sellers on the site** is on, held
 messages and reported conversations wait under **Listings → Messages**. Admins

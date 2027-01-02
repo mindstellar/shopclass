@@ -9,12 +9,13 @@
  */
 
 /**
- * One poster for tests/listing-counters-after-commit.php: reads in a transaction, then counts a
+ * One poster for tests/unit/listing/listing-counters-after-commit.php: reads in a transaction, then counts a
  * listing in. Prints "ok", or "threw" with the error.
  *
  * Usage:  php tests/lib/listing-counter-child.php <database> <user id> <category id>
  */
 
+require_once __DIR__ . '/boot.php';
 require_once __DIR__ . '/scratchdb.php';
 require_once __DIR__ . '/api-admin-kit.php';
 

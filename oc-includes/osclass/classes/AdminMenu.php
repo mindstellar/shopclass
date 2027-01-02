@@ -68,6 +68,9 @@ class AdminMenu
     /** @var array<string,string>|null active plugin folder => name, for entries that move into Plugins */
     private $activeNames = null;
 
+    /** @var array<string,\mindstellar\admin\review\ReviewKind> the review kinds this admin may open, by id */
+    private array $reviewKinds = array();
+
     /**
      * Start with an empty menu tree.
      */
@@ -243,7 +246,7 @@ class AdminMenu
         // off the switch lives under Settings instead (see below), so this is reversible.
         if (osc_billing_enabled()) {
             // Orders waiting to ship show as a badge; Orders then opens on the To ship list.
-            $toShip = $this->ordersToShip();
+            $toShip = $this->reviewCounts()['order.to_ship'] ?? 0;
             $this->add_menu(
                 __('Billing'),
                 osc_admin_base_url(true) . '?page=billing',
@@ -251,7 +254,6 @@ class AdminMenu
                 'administrator',
                 'bi bi-receipt'
             );
-            $this->aMenu['billing']['count'] = $toShip;
             $this->add_submenu(
                 'billing',
                 __('Orders'),
@@ -262,7 +264,6 @@ class AdminMenu
                 null,
                 array(osc_admin_base_url(true) . '?page=billing')
             );
-            $this->aMenu['billing']['sub']['billing_orders']['count'] = $toShip;
             if (osc_billing_credits_enabled()) {
                 $this->add_submenu(
                     'billing',
@@ -354,15 +355,10 @@ class AdminMenu
             'administrator'
         );
         // Shown only for a theme that declares a customiser, which it does on init.
-        osc_add_hook('init_admin', static function () {
-            if (osc_customiser_spec() !== null) {
-                AdminMenu::getInstance()->add_submenu(
-                    'appearance',
-                    __('Customise'),
-                    osc_admin_base_url(true) . '?page=appearance&action=customise',
-                    'appearance_customise',
-                    'administrator'
-                );
+        osc_add_hook('init_admin', function (): void {
+            $spec = osc_customiser_spec();
+            if ($spec !== null) {
+                $this->addCustomise($spec);
             }
         });
 
@@ -480,6 +476,44 @@ class AdminMenu
         }
 
         osc_run_hook('admin_menu_init');
+        // After the hook, so entries plugins add there get their counts too.
+        $this->addReviewBadges();
+    }
+
+    /**
+     * Put Customise right after Manage themes, with the active theme's name as its hint. The
+     * settings page keeps its entry if it has fields outside the customiser.
+     *
+     * @param array{settings:array{page:string,fields:string[]}} $spec
+     */
+    private function addCustomise(array $spec): void
+    {
+        $this->add_submenu(
+            'appearance',
+            __('Customise'),
+            osc_admin_base_url(true) . '?page=appearance&action=customise',
+            'appearance_customise',
+            'administrator'
+        );
+        $sub   = $this->aMenu['appearance']['sub'];
+        $entry = $sub['appearance_customise'];
+        unset($sub['appearance_customise']);
+        $info          = WebThemes::getInstance()->loadThemeInfo(osc_theme());
+        $entry['hint'] = is_array($info) && ($info['name'] ?? '') !== '' ? (string) $info['name'] : (string) osc_theme();
+        $at            = array_search('appearance_manage', array_keys($sub), true);
+        $at            = $at === false ? 0 : $at + 1;
+        $this->aMenu['appearance']['sub'] = array_slice($sub, 0, $at, true) + array('appearance_customise' => $entry)
+            + array_slice($sub, $at, null, true);
+        $this->aCoreSubmenus['appearance'][] = 'appearance_customise';
+
+        $page = $spec['settings']['page'];
+        $menu = $page === '' ? '' : (string) (osc_settings_page($page)['menu'] ?? '');
+        if ($menu !== '') {
+            $fields = \mindstellar\settings\SettingsPageRegistry::getInstance()->fields($page);
+            if (array_diff(array_keys($fields), $spec['settings']['fields']) === []) {
+                $this->remove_submenu($menu, 'settings-page-' . $page);
+            }
+        }
     }
 
     /**
@@ -499,13 +533,42 @@ class AdminMenu
     }
 
     /**
-     * Orders waiting to ship, for the badge. Zero for a moderator, who cannot open Billing.
-     *
-     * @return int
+     * Counts of what waits for review, on each menu and the sub-item that opens each kind.
      */
-    private function ordersToShip(): int
+    private function addReviewBadges(): void
     {
-        return osc_is_moderator() || !osc_is_shop_mode() ? 0 : \mindstellar\billing\OrderStore::toShipCount();
+        foreach ($this->reviewCounts() as $id => $n) {
+            $kind = $this->reviewKinds[$id];
+            if ($n <= 0 || !isset($this->aMenu[$kind->menu])) {
+                continue;
+            }
+            $this->aMenu[$kind->menu]['count'] = ($this->aMenu[$kind->menu]['count'] ?? 0) + $n;
+            if (isset($this->aMenu[$kind->menu]['sub'][$kind->submenu])) {
+                $this->aMenu[$kind->menu]['sub'][$kind->submenu]['count'] = ($this->aMenu[$kind->menu]['sub'][$kind->submenu]['count'] ?? 0) + $n;
+            }
+        }
+    }
+
+    /**
+     * The review counts of the kinds this admin may open; a moderator gets only those whose page
+     * they can open. Empty outside the admin panel.
+     *
+     * @return array<string,int>
+     */
+    private function reviewCounts(): array
+    {
+        if (!defined('OC_ADMIN') || !OC_ADMIN) {
+            return array();
+        }
+        $queue  = \mindstellar\admin\review\ReviewQueue::getInstance();
+        $counts = $queue->counts();
+        $out    = array();
+        foreach ($queue->visible((bool) osc_is_moderator()) as $kind) {
+            $this->reviewKinds[$kind->id] = $kind;
+            $out[$kind->id]               = $counts[$kind->id] ?? 0;
+        }
+
+        return $out;
     }
 
     /**
@@ -583,7 +646,8 @@ class AdminMenu
         }
         // A public page never draws the admin menu, so it skips the owner bookkeeping and the notice.
         $drawn = (defined('OC_ADMIN') && OC_ADMIN) || !\mindstellar\utility\Utils::isWebRequest();
-        if ($drawn && defined('OSC_DEBUG') && OSC_DEBUG && !self::isSection($this->aMenu[$menu_id] ?? null)) {
+        // A menu never built (a CLI run, cron) has no sections at all, so a missing parent there is not a fault.
+        if ($drawn && array_filter($this->aMenu, static fn ($m) => self::isSection($m)) !== array() && defined('OSC_DEBUG') && OSC_DEBUG && !self::isSection($this->aMenu[$menu_id] ?? null)) {
             error_log(sprintf('Admin menu: entry "%s" was not shown, its parent menu "%s" does not exist.', $submenu_id, $menu_id));
         }
 
@@ -683,9 +747,7 @@ class AdminMenu
         $aMenu = $this->get_array_menu();
         [$current_menu, $current_submenu] = $this->currentIds();
 
-        $sMenu = '<!-- menu -->' . PHP_EOL;
-
-        $sMenu .= '<div class="px-1 pt-2">' .
+        $sMenu = '<div class="px-1 pt-2">' .
                   PHP_EOL;
         $sMenu .= '<ul id="dashboard-menu" class="oscmenu col-md-12 nav nav-pills flex-column">' .
                   PHP_EOL;
@@ -1019,7 +1081,7 @@ class AdminMenu
      *
      * @param array<string,string> $names active plugin folder => plugin name
      *
-     * @return array<int,array{plugin:string,title:string,entries:array<int,array{title:string,url:string,id:string,capability:string}>}>
+     * @return array<int,array{plugin:string,title:string,entries:array<int,array{title:string,url:string,id:string,capability:string,count:int}>}>
      */
     public function pluginGroups(array $names, bool $isModerator = false): array
     {
@@ -1035,7 +1097,7 @@ class AdminMenu
                 }
                 $title = strpos((string) $key, 'settings-page-') === 0 ? __('Settings') : $entry[0];
 
-                $groups[$slug]['entries'][] = array('title' => $title, 'url' => $entry[1], 'id' => $entry[2], 'capability' => (string) ($entry[4] ?? $entry[3]));
+                $groups[$slug]['entries'][] = array('title' => $title, 'url' => $entry[1], 'id' => $entry[2], 'capability' => (string) ($entry[4] ?? $entry[3]), 'count' => (int) ($entry['count'] ?? 0));
             }
         }
         $out = array();
@@ -1065,7 +1127,7 @@ class AdminMenu
         foreach ($this->pluginGroups($names, $isModerator) as $group) {
             $sub['divider_plugin_' . $group['plugin']] = array(osc_esc_html($group['title']), 'divider_plugin_' . $group['plugin'], 'plugins');
             foreach ($group['entries'] as $entry) {
-                $sub['plugin_entry_' . $entry['id']] = array($entry['title'], $entry['url'], $entry['id'], 'plugins', $entry['capability']);
+                $sub['plugin_entry_' . $entry['id']] = array($entry['title'], $entry['url'], $entry['id'], 'plugins', $entry['capability'], 'count' => $entry['count']);
             }
         }
 
@@ -1401,7 +1463,9 @@ class AdminMenu
                 $str       .= '<li><a class="nav-link py-1 ' . ($isCurrent ? 'sub-active' : '')
                               . '" id="' . $arrSubMenu[2] . '" href="' . $arrSubMenu[1] . '"'
                               . ($isCurrent ? ' aria-current="page"' : '') . '>'
-                              . $arrSubMenu[0] . self::countBadge($arrSubMenu['count'] ?? 0)
+                              . $arrSubMenu[0]
+                              . (($arrSubMenu['hint'] ?? '') !== '' ? ' <span class="submenu-hint">' . osc_esc_html($arrSubMenu['hint']) . '</span>' : '')
+                              . self::countBadge($arrSubMenu['count'] ?? 0)
                               . '</a></li>' . PHP_EOL;
             }
         }

@@ -42,7 +42,7 @@ final class ApiSettings
     /** The same while the listing form asks for a captcha, which the API cannot show. */
     public const LISTINGS_PER_HOUR_CAPTCHA = 10;
 
-    /** Sign-ups one address may make through the API in an hour. */
+    /** Sign-ups one address may make through the API in an hour, until the setting is saved. */
     public const SIGN_UPS_PER_ADDRESS = 5;
 
     /** preference => default */
@@ -61,6 +61,7 @@ final class ApiSettings
         'api_webhooks_allow_private' => false,
         'api_password_grant'     => true,
         'api_signups_per_hour'   => 100,
+        'api_signups_per_address' => self::SIGN_UPS_PER_ADDRESS,
         'api_photo_fetches_per_hour' => 30,
         'api_refresh_days'       => 30,
     ];
@@ -82,7 +83,8 @@ final class ApiSettings
         private bool $passwordGrant = self::DEFAULTS['api_password_grant'],
         private int $signUpsPerHour = self::DEFAULTS['api_signups_per_hour'],
         private int $photoFetchesPerHour = self::DEFAULTS['api_photo_fetches_per_hour'],
-        private int $refreshDays = self::DEFAULTS['api_refresh_days']
+        private int $refreshDays = self::DEFAULTS['api_refresh_days'],
+        private int $signUpsPerAddress = self::DEFAULTS['api_signups_per_address']
     ) {
     }
 
@@ -114,7 +116,8 @@ final class ApiSettings
             $value('api_password_grant') === '1',
             (int) $value('api_signups_per_hour'),
             (int) $value('api_photo_fetches_per_hour'),
-            (int) $value('api_refresh_days')
+            (int) $value('api_refresh_days'),
+            (int) $value('api_signups_per_address')
         );
     }
 
@@ -228,6 +231,14 @@ final class ApiSettings
     public function signUpsPerHour(): int
     {
         return max(1, $this->signUpsPerHour);
+    }
+
+    /**
+     * Sign-ups one address may make in an hour; never below 1.
+     */
+    public function signUpsPerAddress(): int
+    {
+        return max(1, $this->signUpsPerAddress);
     }
 
     /**

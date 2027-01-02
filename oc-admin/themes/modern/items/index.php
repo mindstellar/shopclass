@@ -333,6 +333,12 @@ osc_admin_pagination($aData);
                                                                 : '') ?>><?php _e('OFF'); ?></option>
                                     </select>
                             <?php osc_admin_form_row_close(); ?>
+                            <?php osc_admin_form_row_open(__('Waiting for approval'), array('for' => 'waiting')); ?>
+                                    <select class="form-select" id="waiting" name="waiting">
+                                        <option value="" <?php echo Params::getParamString('waiting') !== '1' ? 'selected="selected"' : ''; ?>><?php _e('Choose an option'); ?></option>
+                                        <option value="1" <?php echo Params::getParamString('waiting') === '1' ? 'selected="selected"' : ''; ?>><?php _e('ON'); ?></option>
+                                    </select>
+                            <?php osc_admin_form_row_close(); ?>
                             <?php if ($unpaidTab) { ?>
                                 <input type="hidden" name="status" value="unpaid" />
                             <?php } ?>

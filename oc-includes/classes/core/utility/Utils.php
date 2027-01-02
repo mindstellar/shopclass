@@ -21,6 +21,7 @@ use Item;
 use mindstellar\job\JobWorker;
 use mindstellar\location\LocationRecountJobs;
 use mindstellar\routing\ReservedSlugs;
+use mindstellar\security\TrustedProxies;
 use Params;
 use Preference;
 use Region;
@@ -367,14 +368,24 @@ class Utils
     }
 
     /**
-     * The client's IP address: REMOTE_ADDR only. Forwarded-for headers are written by the
-     * client, so a site behind a proxy has the proxy set REMOTE_ADDR instead.
+     * The client's IP address: REMOTE_ADDR, or the forwarded address when REMOTE_ADDR is a proxy
+     * listed in OSC_TRUSTED_PROXIES. Every read of the visitor's address goes through here.
      *
      * @return string
      */
     public static function getClientIp()
     {
-        return (string)Params::getServerParam('REMOTE_ADDR');
+        $remote  = (string)Params::getServerParam('REMOTE_ADDR');
+        $proxies = TrustedProxies::fromConfig();
+        if ($proxies === null) {
+            return $remote;
+        }
+
+        return $proxies->clientIp(
+            $remote,
+            (string)Params::getServerParam('HTTP_X_FORWARDED_FOR', false, false),
+            (string)Params::getServerParam('HTTP_CF_CONNECTING_IP', false, false)
+        );
     }
 
     /**

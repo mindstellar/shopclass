@@ -24,9 +24,8 @@ if (!defined('ABS_PATH')) {
  * from the account nav, and dropping the nav on the one destructive page left
  * the visitor no way back except the browser's own button.
  */
+require __DIR__ . '/account/parts/frame-open.php';
 ?>
-<div class="oe-account">
-    <div class="oe-account-main">
         <?php osc_show_flash_message(); ?>
         <?php osc_run_hook('account_page_before', 'user-delete_account'); ?>
 
@@ -42,7 +41,4 @@ if (!defined('ABS_PATH')) {
         </form>
 
         <?php osc_run_hook('account_page_after', 'user-delete_account'); ?>
-    </div>
-
-    <?php require __DIR__ . '/account/nav.php'; ?>
-</div>
+<?php require __DIR__ . '/account/parts/frame-close.php'; ?>

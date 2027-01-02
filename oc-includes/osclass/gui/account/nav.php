@@ -13,34 +13,8 @@ if (!defined('ABS_PATH')) {
  */
 
 /**
- * The account section nav, shared by every core account partial. The list comes from
- * osc_account_nav_items(), and the `user_menu` hook still fires inside it.
+ * The account section nav, shared by every core account partial. Core draws it from
+ * osc_account_nav_items(); the `user_menu` hook still fires just before log out.
  */
 
-$navItems = osc_account_nav_items();
-if ($navItems === array()) {
-    return;
-}
-?>
-<nav class="oe-account-nav" aria-label="<?php echo osc_esc_html(_m('Your account')); ?>">
-    <h2><?php echo osc_esc_html(_m('Your account')); ?></h2>
-    <ul>
-        <?php foreach ($navItems as $navItem) {
-            if (empty($navItem['name']) || empty($navItem['url'])) {
-                continue;
-            }
-            $navClass = isset($navItem['class']) ? (string) $navItem['class'] : '';
-            $isHere   = !empty($navItem['current']);
-            ?>
-            <li class="<?php echo osc_esc_html($navClass); ?>">
-                <a href="<?php echo osc_esc_html($navItem['url']); ?>"
-                   <?php echo $isHere ? 'aria-current="page"' : ''; ?>><?php
-                    echo osc_esc_html($navItem['name']); ?></a>
-            </li>
-        <?php }
-        // Inside the list, as osc_private_user_menu() has always fired it: every
-        // plugin written against this hook echoes an <li>, and outside the <ul>
-        // that is a stray element in the nav.
-        osc_run_hook('user_menu'); ?>
-    </ul>
-</nav>
+echo osc_account_nav();

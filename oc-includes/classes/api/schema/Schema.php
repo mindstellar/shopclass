@@ -18,6 +18,7 @@ use mindstellar\api\serializer\ExtensionMembers;
 use mindstellar\api\Warning;
 use mindstellar\billing\CartPricer;
 use mindstellar\currency\CurrencyCode;
+use mindstellar\form\FormRegistry;
 use mindstellar\listing\ListingStatus;
 use mindstellar\listing\WishlistService;
 use mindstellar\location\CountryCode;
@@ -38,7 +39,7 @@ final class Schema
     /** The object schemas, each written out below. */
     private const OBJECTS = [
         'Problem', 'PageMeta', 'PageLinks', 'Photo', 'CategoryRef', 'CustomFieldValue', 'Listing', 'User', 'Category', 'CustomField',
-        'Country', 'Region', 'City', 'CitySuggestion', 'CityArea', 'Currency', 'Comment', 'Site', 'OpenApiDocument',
+        'Country', 'Region', 'City', 'CitySuggestion', 'CityArea', 'Currency', 'Comment', 'Site', 'ListingFormField', 'ListingForm', 'OpenApiDocument',
         'Warning', 'TokenDocument', 'TokenRequest', 'SessionToken', 'AccountInput', 'AccountDocument', 'PasswordChange', 'Session',
         'PersonalKey', 'PersonalKeyInput', 'Registration', 'NewAccount',
         'ListingInput', 'ListingPatch', 'SavedListing', 'ListingPayment', 'ListingPublishInput', 'ListingPublished', 'PhotoToken', 'CommentInput', 'SavedComment',
@@ -56,7 +57,7 @@ final class Schema
     private const PAGES = ['Listing', 'Comment'];
 
     /** `<name>Document`: one resource. */
-    private const DOCUMENTS = ['Page', 'Listing', 'User', 'Category', 'Site', 'PersonalKey', 'NewAccount', 'Photo', 'PhotoToken', 'Alert', 'Comment', 'SessionToken', 'SearchSuggestions', 'CategorySuggestions', 'Seo', 'Address'];
+    private const DOCUMENTS = ['Page', 'Listing', 'User', 'Category', 'Site', 'PersonalKey', 'NewAccount', 'Photo', 'PhotoToken', 'Alert', 'Comment', 'SessionToken', 'SearchSuggestions', 'CategorySuggestions', 'Seo', 'Address', 'ListingForm'];
 
     private function __construct()
     {
@@ -213,6 +214,20 @@ final class Schema
                 'published_at' => self::time(),
             ], ['id', 'listing_id', 'title', 'body', 'author', 'rating', 'published_at']),
             'Site'         => self::site(),
+            'ListingFormField' => self::object([
+                'name'        => ['type' => 'string'],
+                'label'       => ['type' => 'string'],
+                'help'        => ['type' => 'string'],
+                'placeholder' => self::nullable('string', 'null for a field that takes none.'),
+                'mode'        => ['type' => 'string', 'enum' => FormRegistry::MODES],
+                'min'         => ['type' => 'integer', 'minimum' => 1, 'description' => 'Photos only: the least a poster must add when required.'],
+                'level'       => ['type' => 'string', 'enum' => ['country', 'region', 'city'], 'description' => 'Location only: how deep a required place goes.'],
+                'from_list'   => ['type' => 'boolean', 'description' => 'Location only: true when a place typed by hand is refused.'],
+            ], ['name', 'label', 'help', 'placeholder', 'mode']),
+            'ListingForm'  => self::object([
+                'locale' => ['type' => 'string'],
+                'fields' => ['type' => 'array', 'items' => self::ref('ListingFormField')],
+            ], ['locale', 'fields']),
             'OpenApiDocument' => ['type' => 'object', 'description' => 'An OpenAPI 3.1 document.'],
         ] + self::account() + self::writes() + self::suggestions() + self::pages();
 
@@ -429,6 +444,12 @@ final class Schema
             ], ['country', 'region', 'city']),
             'listings_count' => ['type' => 'integer'],
             'registered_at'  => self::time(),
+            'roles'          => [
+                'type'        => 'array',
+                'items'       => ['type' => 'string'],
+                'readOnly'    => true,
+                'description' => 'Ids of the roles the user holds, such as teacher; [] when none. Only held roles, whether or not the account is active; a role asked for or refused is never listed. The public sees only roles a plugin marks public. Set only by an admin on the site.',
+            ],
             'email'          => $private('string'),
             'phone_land'     => $private('string'),
             'phone_mobile'   => $private('string'),
@@ -462,12 +483,12 @@ final class Schema
             'children'       => ['type' => 'array', 'items' => self::ref('Category'), 'description' => 'With `tree=1`.'],
             'custom_fields'  => ['type' => 'array', 'items' => self::ref('CustomField'), 'description' => 'On a single category.'],
             'cover'          => array_merge(self::object([
-                'id'        => ['type' => 'integer'],
+                'id'        => ['type' => 'integer', 'description' => '0 for a picture linked from another site.'],
                 'thumbnail' => ['type' => 'string'],
                 'preview'   => ['type' => 'string'],
                 'normal'    => ['type' => 'string'],
                 'original'  => self::nullable('string', 'Only when the site keeps original images.'),
-            ], ['id', 'thumbnail', 'preview', 'normal', 'original']), ['type' => ['object', 'null'], 'description' => 'With `include=cover`: a photo, shaped as a listing\'s, of the newest live listing in the category or below it; null when none has one.']),
+            ], ['id', 'thumbnail', 'preview', 'normal', 'original']), ['type' => ['object', 'null'], 'description' => 'With `include=cover`: the picture chosen for the category, else a photo of the newest live listing in the category or below it, both shaped as a listing\'s photo; null when there is neither.']),
             'ext'            => $ext->schemaFor('category'),
         ], ['id', 'parent_id', 'slug', 'name']);
     }
@@ -542,6 +563,7 @@ final class Schema
                 'max_lines' => ['type' => 'integer', 'description' => 'The most lines a cart takes.'],
                 'max_qty'   => ['type' => 'integer', 'description' => 'The most of one variant a cart line takes.'],
             ], ['max_lines', 'max_qty']) + ['description' => 'The limits a cart is held to.'],
+            'guest_checkout' => ['type' => 'boolean', 'description' => 'Whether shoppers may place orders without an account.'],
             'links'          => ['type' => 'object', 'additionalProperties' => ['type' => 'string']],
         ], ['name', 'translations', 'url', 'mode', 'api_version', 'default_locale', 'locales', 'features', 'api', 'links']);
     }

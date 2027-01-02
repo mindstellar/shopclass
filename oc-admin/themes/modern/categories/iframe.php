@@ -45,6 +45,15 @@ $locales     = OSCLocale::getInstance()->listAllEnabled();
                 </div>
                 <div class="col-12">
                     <div class="cat-edit-group">
+                        <h3 class="cat-drawer-section" id="cat-picture-label"><?php _e('Category picture'); ?></h3>
+                        <div class="cat-field" role="group" aria-labelledby="cat-picture-label" aria-describedby="cat-picture-hint">
+                            <?php osc_admin_media_image_field('cat-picture', 's_icon', (string) ($category['s_icon'] ?? '')); ?>
+                            <p class="form-text" id="cat-picture-hint"><?php _e('Themes show it where they show the category. Without one, they use a photo from the newest listing.'); ?></p>
+                        </div>
+                    </div>
+                </div>
+                <div class="col-12">
+                    <div class="cat-edit-group">
                         <h3 class="cat-drawer-section"><?php _e('Listings in this category'); ?></h3>
                         <div class="cat-field">
                             <span class="form-label" id="cat-exp-label"><?php _e('Listings expire'); ?></span>

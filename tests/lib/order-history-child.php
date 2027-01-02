@@ -9,7 +9,7 @@
  */
 
 /**
- * One writer of an order, for tests/billing-order-history-race.php. "move" moves the order to
+ * One writer of an order, for tests/unit/billing/billing-order-history-race.php. "move" moves the order to
  * <to> from any status as admin <admin> and prints "moved" or "kept"; "pay" settles it paid and
  * prints "paid" or "unpaid"; "meta" stores a plugin value and prints "noted" or "lost". Any
  * error prints "threw".
@@ -18,13 +18,16 @@
  *         php tests/lib/order-history-child.php <database> <order id> pay|meta
  */
 
+require_once __DIR__ . '/boot.php';
 require_once __DIR__ . '/scratchdb.php';
 require_once __DIR__ . '/api-admin-kit.php';
+require_once __DIR__ . '/mail-recorder.php';
 
 [, $database, $id, $action] = $argv;
 $admin = scratchdb_bootstrap($database);
 $admin->select_db($database);
 api_admin_env();
+test_record_mail();
 
 use mindstellar\billing\Billing;
 use mindstellar\billing\Order;

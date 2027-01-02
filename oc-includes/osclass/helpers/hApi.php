@@ -337,7 +337,15 @@ osc_add_filter('user_menu_filter', static function ($options) {
     $options = is_array($options) ? $options : [];
     $userId  = (int) osc_logged_user_id();
     if ($userId > 0 && \mindstellar\apikey\ApiAccess::site()->accountAccess()->relevant($userId)) {
-        $options[] = ['name' => _m('API access'), 'url' => osc_user_api_access_url(), 'class' => 'opt_api_access'];
+        $options[] = [
+            'name'     => _m('API access'),
+            'url'      => osc_user_api_access_url(),
+            'class'    => 'opt_api_access',
+            'group'    => 'account',
+            'order'    => 40,
+            'icon'     => 'key',
+            'audience' => 'seller',
+        ];
     }
 
     return $options;

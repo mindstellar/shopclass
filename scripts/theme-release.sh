@@ -2,7 +2,7 @@
 # ------------------------------------------------------------------
 ## Prints "<tag><TAB><zip url>" for the newest release of a bundled theme
 ## (mindstellar/theme-<slug>) whose "Requires Shopclass" the given core version
-## meets. A prerelease core (7.1.0.rc2) counts as its release (7.1.0).
+## meets. A prerelease (7.1.0.rc2) counts as its release (7.1.0), in the core version and in the header.
 ## Used by .build.sh and by the Docker builds, so the zip and the images bundle the same themes.
 ##
 ## Usage: scripts/theme-release.sh <theme slug> <core version>
@@ -34,7 +34,7 @@ while read -r tag url; do
     echo "could not read $SLUG $tag/index.php" >&2
     exit 1
   fi
-  requires=$(printf '%s\n' "$header" | sed -nE 's/^Requires Shopclass:[[:space:]]*v?([0-9.]+).*/\1/p')
+  requires=$(printf '%s\n' "$header" | sed -nE 's/^Requires Shopclass:[[:space:]]*v?([0-9]+(\.[0-9]+)*).*/\1/p')
   requires=${requires%%$'\n'*}
   if [ -z "$requires" ] || [ "$(printf '%s\n%s\n' "$requires" "$CORE_RELEASE" | sort -V | head -1)" = "$requires" ]; then
     echo "$SLUG $tag (requires ${requires:-any}, core $CORE_RELEASE)" >&2

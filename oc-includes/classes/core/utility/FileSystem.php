@@ -47,7 +47,7 @@ class FileSystem
     // @phpstan-ignore method.unused (installed as an error handler by name)
     private static function handleError($type, $msg)
     {
-        self::$lastError = $msg;
+        self::$lastError = self::$lastError === null ? $msg : self::$lastError . '; ' . $msg;
     }
 
     /**
@@ -393,7 +393,7 @@ class FileSystem
                 if (!(self::callback('unlink', $link) || '\\' !== DIRECTORY_SEPARATOR
                         || self::callback('rmdir', $link))
                 ) {
-                    throw new RuntimeException(sprintf('Unable to remove symlink "%s": ' . self::$lastError, $link));
+                    throw new RuntimeException(sprintf('Unable to remove symlink "%s": %s', $link, self::$lastError));
                 }
             } elseif (is_dir($file)) {
                 $this->remove(new FilesystemIterator(
@@ -402,10 +402,10 @@ class FileSystem
                 ));
 
                 if ($isFileExists && !self::callback('rmdir', $file)) {
-                    throw new RuntimeException(sprintf('Unable to remove directory "%s": ' . self::$lastError, $file));
+                    throw new RuntimeException(sprintf('Unable to remove directory "%s": %s', $file, self::$lastError));
                 }
             } elseif ($isFileExists && !self::callback('unlink', $file)) {
-                throw new RuntimeException(sprintf('Unable to remove file "%s": ' . self::$lastError, $file));
+                throw new RuntimeException(sprintf('Unable to remove file "%s": %s', $file, self::$lastError));
             }
         }
     }
@@ -456,11 +456,20 @@ class FileSystem
             if (!self::callback('mkdir', $dir, $mode, true) && !is_dir($dir)) {
                 // The directory was not created. Let's throw an exception
                 if (self::$lastError) {
-                    throw new RuntimeException(sprintf('Unable to create "%s": ' . self::$lastError, $dir));
+                    throw new RuntimeException(sprintf('Unable to create "%s": %s', $dir, self::$lastError));
                 }
                 throw new RuntimeException(sprintf('Unable to create "%s".', $dir));
             }
         }
+    }
+
+    /**
+     * Whether both are readable files with the same bytes.
+     */
+    public static function sameContent(string $a, string $b): bool
+    {
+        return is_file($a) && is_file($b) && is_readable($a) && is_readable($b)
+            && filesize($a) === filesize($b) && hash_file('sha256', $a) === hash_file('sha256', $b);
     }
 
     /**
@@ -469,6 +478,7 @@ class FileSystem
      * If the target file is older than the origin file, it's always overwritten.
      * If the target file is newer, it is overwritten only when the
      * $overwriteNewerFiles option is set to true.
+     * A target that already holds the same bytes is left alone, so it may be read-only.
      *
      * @param string $originFile
      * @param string $targetFile
@@ -491,24 +501,26 @@ class FileSystem
             $doCopy = filemtime($originFile) > filemtime($targetFile);
         }
 
-        if ($doCopy) {
+        if ($doCopy && !($originIsLocal && self::sameContent($originFile, $targetFile))) {
             // https://bugs.php.net/64634
-            if (false === $source = @fopen($originFile, 'rb')) {
+            if (false === $source = self::callback('fopen', $originFile, 'rb')) {
                 throw new RuntimeException(sprintf(
-                    'Unable to copy "%s" to "%s" because source file could not be opened for reading.',
+                    'Unable to copy "%s" to "%s" because source file could not be opened for reading%s.',
                     $originFile,
-                    $targetFile
+                    $targetFile,
+                    self::openError()
                 ));
             }
 
             // Stream context created to allow files overwrite when using FTP stream wrapper - disabled by default
             if (false ===
-                $target = @fopen($targetFile, 'wb', false, stream_context_create(['ftp' => ['overwrite' => true]]))
+                $target = self::callback('fopen', $targetFile, 'wb', false, stream_context_create(['ftp' => ['overwrite' => true]]))
             ) {
                 throw new RuntimeException(sprintf(
-                    'Unable to copy "%s" to "%s" because target file could not be opened for writing.',
+                    'Unable to copy "%s" to "%s" because target file could not be opened for writing%s.',
                     $originFile,
-                    $targetFile
+                    $targetFile,
+                    self::openError()
                 ));
             }
 
@@ -536,6 +548,12 @@ class FileSystem
                 }
             }
         }
+    }
+
+    /** Every reason PHP gave for the last failed fopen(), such as ": Permission denied". */
+    private static function openError(): string
+    {
+        return self::$lastError ? ': ' . preg_replace('/(^|; )fopen\(.*?\): (?:Failed to open stream: )?/s', '$1', self::$lastError) : '';
     }
 
     /**

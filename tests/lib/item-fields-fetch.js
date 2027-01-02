@@ -1,5 +1,5 @@
 /*
- * Stands in for fetch() in tests/item-form-custom-fields.php. Category 1 answers late and
+ * Stands in for fetch() in tests/unit/form/item-form-custom-fields.php. Category 1 answers late and
  * ignores the abort signal, 2 answers fast with window.replyTwo, 3 answers HTTP 500.
  */
 window.requests = 0;

@@ -325,7 +325,7 @@ class ConnectionManager
      * site runs strict; an install upgraded from an earlier release defines nothing and
      * keeps the historic behaviour byte-for-byte until an operator adds the line.
      *
-     * tests/db-strict-mode.php replays three things on a session set strict by hand:
+     * tests/unit/database/db-strict-mode.php replays three things on a session set strict by hand:
      * the bundled schema and seed data, every migration from the oldest supported
      * upgrade baseline, and the aggregates ONLY_FULL_GROUP_BY was found to reject.
      * That is the extent of the claim. Core's remaining grouped queries are covered

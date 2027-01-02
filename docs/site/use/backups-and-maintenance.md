@@ -9,7 +9,7 @@ Everything here lives under **Tools** in the admin panel.
 
 ## Backups
 
-![The Backup and restore screen: choose what to save and where, then Make backup, with a Restore from a file box below.](../images/use/backup.webp)
+![The Backup and restore screen: choose what to back up and where to save it, a list of saved backups, and a form to restore from a file.](../images/use/backups-and-maintenance.webp)
 
 **Tools → Backup and restore** makes a backup of:
 
@@ -97,8 +97,6 @@ php oc-cli.php backup:list
 
 ## Maintenance mode
 
-![The Maintenance screen: the mode is off, with an Enable button, a Block the public site option and a message box.](../images/use/maintenance-mode.webp)
-
 **Tools → Maintenance mode** puts the site into maintenance while you work. Signed-in
 admins always keep full access. What everyone else sees is up to you.
 
@@ -183,7 +181,7 @@ default), and how many days of daily view history to keep.
 ## The activity log
 
 :::note[Changed in 7.1]
-The activity log uses plain action names, has a date filter and shows one row per action.
+The log uses plain action names, has a date filter and shows one row per action.
 :::
 
 **Tools → Activity log** records admin and listing activity, with details and

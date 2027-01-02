@@ -214,6 +214,11 @@ call `osc_purge_page_cache('my_reason')`. See [the caching contract](/docs/devel
 box. A typed listener takes a `CarriersListing` and calls `add('Blue Dart')`; an old filter gets
 the list of names and returns it. Blank names and repeats are dropped.
 
+`admin_billing_order_details` (7.2+) adds rows to the admin order page, such as a payment
+plugin's own references. A typed listener takes an `OrderDetailsListing` and calls
+`add('Charge', 'ch_1')`; an old filter gets `($rows, $order)` and returns the rows. Label and
+value are plain text (escaped), cut at 100 and 500 characters. Blank and repeated rows are dropped.
+
 `item_increase_stat` and `item_decrease_stat` fire after the transaction commits, when the
 caller is in one. They come after `posted_item` and `edited_item`, not before, and a post or edit
 that is rolled back never fires them. Do not rely on their order against those hooks.
@@ -224,21 +229,78 @@ that is rolled back never fires them. Do not rely on their order against those h
 a selection and a valid CSRF token. `plugin_bulk_enable`, `plugin_bulk_disable` and
 `plugin_bulk_uninstall` fire after core's own bulk actions, with the plugins that changed.
 
+## Keep a listing disabled
+
+In 7.2+, core sends `ListingEnabling` before enabling a disabled listing. This includes
+individual and bulk moderation, the admin API, account and category restores, and publication
+of listings held for payment. Subscribe by class.
+
+```php
+use mindstellar\boot\CoreServices;
+use mindstellar\listing\event\ListingEnabling;
+
+CoreServices::dispatcher()->listen(ListingEnabling::class, static function (ListingEnabling $event) {
+    if (my_plugin_needs_review($event->itemId())) {
+        $event->veto(__('Approve the course first.', 'my_plugin'));
+    }
+});
+```
+
+The first veto stops the remaining listeners. Give a plain-text reason for the admin.
+The listing stays disabled, `enable_item` does not fire and publication spends no credits.
+The admin API returns 409. A bulk action counts only changes it made. If unblocking a user
+hits a veto, the next unblock retries that listing.
+
+Record approval before calling `ListingService::enable($id)`. A veto throws
+`mindstellar\listing\ListingEnableVetoException`, a subclass of `ConflictException`. The older
+`ItemActions::enable()` returns false on a veto. Repeating an enable on a live listing
+fires `enable_item` without a new veto check. Keep listeners read-only as they can run
+inside a transaction.
+
+## Typed events
+
+:::note[Changed in 7.2]
+New events: `ListingEnabling`, `ReturnRequested`, `ReturnDecided`, `RoleRequested`, `RoleRequestDecided`, `UserRoleChanged` and `AccountLayoutResolving`.
+:::
+
+Some moments fire only a typed event, with no hook name. Listen with
+`\mindstellar\boot\CoreServices::dispatcher()->listen(EventClass::class, $callback)`; the callback
+gets the event object.
+
+| Event | Fires | Gives |
+|---|---|---|
+| `mindstellar\listing\event\ListingEnabling` (7.2+) | [before a disabled listing goes live](#keep-a-listing-disabled) | `itemId()`, `veto($reason)`, `reason()` |
+| `mindstellar\billing\event\ReturnRequested` (7.2+) | after a buyer's return request is stored | `orderId()`, `userId()` (0 for a guest), `n()` (the return's number on the order), `order()`, `request()` |
+| `mindstellar\billing\event\ReturnDecided` (7.2+) | after a return is accepted, refused, withdrawn or refunded | the same, and `state()`, one of the `ReturnRequest` constants |
+| `mindstellar\user\role\event\RoleRequested` (7.2+) | after a user's role request starts to wait for an answer | `userId()`, `roleId()`, `note()` |
+| `mindstellar\user\role\event\RoleRequestDecided` (7.2+) | after a role request is approved, refused or cancelled | `userId()`, `roleId()`, `outcome()` (one of its `APPROVED`, `REFUSED`, `CANCELLED` constants), `reason()`, `adminId()` |
+| `mindstellar\user\role\event\UserRoleChanged` (7.2+) | after a user is given a role or loses it | `userId()`, `roleId()`, `held()`, `adminId()` |
+
+`ReturnRequested`, `ReturnDecided` and the three role events fire after commit.
+
+## Admin e-mail hooks
+
+`hook_email_admin_new_item`, `hook_email_admin_edited_item`, `hook_email_new_comment_admin` and
+`hook_email_admin_new_user` fire for each item while their switch under Settings → General → Admin e-mail
+is on, in every mode. Core's own listener on them follows the mode: it mails now, adds the item to the hourly
+summary, or does nothing when the mode is Off.
+
 ## Reference
 
 Every name core fires, with where it is fired and what it passes.
 
 <!-- generated:hooks -->
 
-Core fires 659 names. Generated from the source; do not edit by hand.
+Core fires 701 names. Generated from the source; do not edit by hand.
 
-### Admin (82)
+### Admin (85)
 
 | Name | Kind | Arguments | Fired at |
 |---|---|---|---|
 | `admin_alerts_table` | action | `$dummy` | `oc-includes/osclass/classes/datatables/AlertsDataTable.php` |
 | `admin_base_url` | filter | `$path, $with_index` | `oc-includes/osclass/helpers/hDefines.php` |
 | `admin_billing_carriers` | event | `CarriersListing` | `oc-includes/classes/billing/event/CarriersListing.php` |
+| `admin_billing_order_details` | event | `OrderDetailsListing` | `oc-includes/classes/billing/event/OrderDetailsListing.php` |
 | `admin_body_class` | filter | `array` | `oc-admin/themes/modern/parts/header.php` |
 | `admin_bulk_filter` | filter | `$bulk_options` | `oc-includes/osclass/classes/controller/admin/CAdminAdmins.php` |
 | `admin_comments_table` | action | `$dummy` | `oc-includes/osclass/classes/datatables/CommentsDataTable.php` |
@@ -256,6 +318,7 @@ Core fires 659 names. Generated from the source; do not edit by hand.
 | `admin_form_save_failed` | action | `$pageId, $errors, array` | `oc-includes/osclass/helpers/hSettings.php` |
 | `admin_header` | action | none | `oc-admin/themes/modern/parts/header.php` |
 | `admin_item_description` | filter | `$description, $itemRecord, $itemLocale` | `oc-admin/themes/modern/items/frm.php` |
+| `admin_item_shipping_fields` | filter | `false` | `oc-admin/themes/modern/items/frm.php` |
 | `admin_item_title` | filter | `$title, $itemRecord, $itemLocale` | `oc-admin/themes/modern/items/frm.php` |
 | `admin_items_reported_table` | action | `$dummy` | `oc-includes/osclass/classes/datatables/ItemsDataTable.php` |
 | `admin_items_table` | action | `$dummy` | `oc-includes/osclass/classes/datatables/ItemsDataTable.php` |
@@ -277,6 +340,7 @@ Core fires 659 names. Generated from the source; do not edit by hand.
 | `admin_payment_test_modes` | event | `PaymentTestModes` | `oc-includes/classes/billing/event/PaymentTestModes.php` |
 | `admin_post` | action | none | `oc-includes/osclass/classes/controller/admin/CAdminPlugins.php` |
 | `admin_profile_form` | action | `__get` | `oc-includes/classes/admin/form/AdminAccountForm.php` |
+| `admin_review_kinds` | event | `ReviewKindsCollecting` | `oc-includes/classes/admin/review/event/ReviewKindsCollecting.php` |
 | `admin_rules_table` | action | `$dummy` | `oc-includes/osclass/classes/datatables/BanRulesDataTable.php` |
 | `admin_scripts_loaded` | action | none | `oc-includes/osclass/helpers/hTheme.php` |
 | `admin_signout_all_after` | action | `$adminId` | `oc-includes/classes/user/auth/SignOut.php` |
@@ -348,7 +412,7 @@ Core fires 659 names. Generated from the source; do not edit by hand.
 | `edit_comment` | action | `$id` | `oc-includes/classes/listing/moderation/CommentModeration.php` |
 | `enable_comment` | action | `$id` | `oc-includes/classes/listing/moderation/CommentModeration.php` |
 
-### Email (142)
+### Email (178)
 
 | Name | Kind | Arguments | Fired at |
 |---|---|---|---|
@@ -364,6 +428,14 @@ Core fires 659 names. Generated from the source; do not edit by hand.
 | `email_admin_new_order_description_after` | event | `MailComposing` | `oc-includes/classes/core/mail/event/MailComposing.php` |
 | `email_admin_new_order_title` | event | `MailComposing` | `oc-includes/classes/core/mail/event/MailComposing.php` |
 | `email_admin_new_order_title_after` | event | `MailComposing` | `oc-includes/classes/core/mail/event/MailComposing.php` |
+| `email_admin_review_item_description` | event | `MailComposing` | `oc-includes/classes/core/mail/event/MailComposing.php` |
+| `email_admin_review_item_description_after` | event | `MailComposing` | `oc-includes/classes/core/mail/event/MailComposing.php` |
+| `email_admin_review_item_title` | event | `MailComposing` | `oc-includes/classes/core/mail/event/MailComposing.php` |
+| `email_admin_review_item_title_after` | event | `MailComposing` | `oc-includes/classes/core/mail/event/MailComposing.php` |
+| `email_admin_review_summary_description` | event | `MailComposing` | `oc-includes/classes/core/mail/event/MailComposing.php` |
+| `email_admin_review_summary_description_after` | event | `MailComposing` | `oc-includes/classes/core/mail/event/MailComposing.php` |
+| `email_admin_review_summary_title` | event | `MailComposing` | `oc-includes/classes/core/mail/event/MailComposing.php` |
+| `email_admin_review_summary_title_after` | event | `MailComposing` | `oc-includes/classes/core/mail/event/MailComposing.php` |
 | `email_admin_user_registration_title` | filter | `s_title, $user` | `oc-includes/classes/core/mail/CoreEmails.php` |
 | `email_admin_user_registration_title_after` | filter | `mail_beauty, $user` | `oc-includes/classes/core/mail/CoreEmails.php` |
 | `email_admin_user_regsitration_description` | filter | `s_text, $user` | `oc-includes/classes/core/mail/CoreEmails.php` |
@@ -381,6 +453,14 @@ Core fires 659 names. Generated from the source; do not edit by hand.
 | `email_comment_validated_title` | filter | `s_title, $aComment` | `oc-includes/classes/core/mail/CoreEmails.php` |
 | `email_comment_validated_title_after` | filter | `mail_beauty, $aComment` | `oc-includes/classes/core/mail/CoreEmails.php` |
 | `email_description` | filter | `apply_filter` | `oc-includes/classes/core/mail/CoreEmails.php` |
+| `email_guest_account_description` | event | `MailComposing` | `oc-includes/classes/core/mail/event/MailComposing.php` |
+| `email_guest_account_description_after` | event | `MailComposing` | `oc-includes/classes/core/mail/event/MailComposing.php` |
+| `email_guest_account_title` | event | `MailComposing` | `oc-includes/classes/core/mail/event/MailComposing.php` |
+| `email_guest_account_title_after` | event | `MailComposing` | `oc-includes/classes/core/mail/event/MailComposing.php` |
+| `email_item_approved_description` | event | `MailComposing` | `oc-includes/classes/core/mail/event/MailComposing.php` |
+| `email_item_approved_description_after` | event | `MailComposing` | `oc-includes/classes/core/mail/event/MailComposing.php` |
+| `email_item_approved_title` | event | `MailComposing` | `oc-includes/classes/core/mail/event/MailComposing.php` |
+| `email_item_approved_title_after` | event | `MailComposing` | `oc-includes/classes/core/mail/event/MailComposing.php` |
 | `email_item_inquiry_description` | filter | `s_text, $aItem` | `oc-includes/classes/core/mail/CoreEmails.php` |
 | `email_item_inquiry_description_after` | filter | `mail_beauty, $aItem` | `oc-includes/classes/core/mail/CoreEmails.php` |
 | `email_item_inquiry_title` | filter | `s_title, $aItem` | `oc-includes/classes/core/mail/CoreEmails.php` |
@@ -454,6 +534,26 @@ Core fires 659 names. Generated from the source; do not edit by hand.
 | `email_product_alert_description_after` | event | `MailComposing` | `oc-includes/classes/core/mail/event/MailComposing.php` |
 | `email_product_alert_title` | event | `MailComposing` | `oc-includes/classes/core/mail/event/MailComposing.php` |
 | `email_product_alert_title_after` | event | `MailComposing` | `oc-includes/classes/core/mail/event/MailComposing.php` |
+| `email_return_accepted_description` | event | `MailComposing` | `oc-includes/classes/core/mail/event/MailComposing.php` |
+| `email_return_accepted_description_after` | event | `MailComposing` | `oc-includes/classes/core/mail/event/MailComposing.php` |
+| `email_return_accepted_title` | event | `MailComposing` | `oc-includes/classes/core/mail/event/MailComposing.php` |
+| `email_return_accepted_title_after` | event | `MailComposing` | `oc-includes/classes/core/mail/event/MailComposing.php` |
+| `email_return_refused_description` | event | `MailComposing` | `oc-includes/classes/core/mail/event/MailComposing.php` |
+| `email_return_refused_description_after` | event | `MailComposing` | `oc-includes/classes/core/mail/event/MailComposing.php` |
+| `email_return_refused_title` | event | `MailComposing` | `oc-includes/classes/core/mail/event/MailComposing.php` |
+| `email_return_refused_title_after` | event | `MailComposing` | `oc-includes/classes/core/mail/event/MailComposing.php` |
+| `email_return_requested_description` | event | `MailComposing` | `oc-includes/classes/core/mail/event/MailComposing.php` |
+| `email_return_requested_description_after` | event | `MailComposing` | `oc-includes/classes/core/mail/event/MailComposing.php` |
+| `email_return_requested_title` | event | `MailComposing` | `oc-includes/classes/core/mail/event/MailComposing.php` |
+| `email_return_requested_title_after` | event | `MailComposing` | `oc-includes/classes/core/mail/event/MailComposing.php` |
+| `email_role_approved_description` | event | `MailComposing` | `oc-includes/classes/core/mail/event/MailComposing.php` |
+| `email_role_approved_description_after` | event | `MailComposing` | `oc-includes/classes/core/mail/event/MailComposing.php` |
+| `email_role_approved_title` | event | `MailComposing` | `oc-includes/classes/core/mail/event/MailComposing.php` |
+| `email_role_approved_title_after` | event | `MailComposing` | `oc-includes/classes/core/mail/event/MailComposing.php` |
+| `email_role_refused_description` | event | `MailComposing` | `oc-includes/classes/core/mail/event/MailComposing.php` |
+| `email_role_refused_description_after` | event | `MailComposing` | `oc-includes/classes/core/mail/event/MailComposing.php` |
+| `email_role_refused_title` | event | `MailComposing` | `oc-includes/classes/core/mail/event/MailComposing.php` |
+| `email_role_refused_title_after` | event | `MailComposing` | `oc-includes/classes/core/mail/event/MailComposing.php` |
 | `email_send_friend_description` | filter | `s_text, $aItem` | `oc-includes/classes/core/mail/CoreEmails.php` |
 | `email_send_friend_description_after` | filter | `mail_beauty, $aItem` | `oc-includes/classes/core/mail/CoreEmails.php` |
 | `email_send_friend_title` | filter | `s_title, $aItem` | `oc-includes/classes/core/mail/CoreEmails.php` |
@@ -495,7 +595,7 @@ Core fires 659 names. Generated from the source; do not edit by hand.
 | `hook_email_user_validation` | action | `$user, $input` | `oc-includes/classes/user/AccountService.php` |
 | `hook_email_warn_expiration` | action | `$item` | `oc-includes/osclass/cron.php` |
 
-### Item (77)
+### Item (78)
 
 | Name | Kind | Arguments | Fired at |
 |---|---|---|---|
@@ -514,6 +614,7 @@ Core fires 659 names. Generated from the source; do not edit by hand.
 | `init_item` | action | none | `oc-includes/osclass/classes/controller/CWebItem.php` |
 | `invalidate_item_cache` | action | `$itemId` | `oc-includes/osclass/helpers/hCache.php` |
 | `item_add_prepare_data` | filter | `$aItem` | `oc-includes/classes/listing/ListingService.php` |
+| `item_approved` | action | `$id` | `oc-includes/classes/listing/moderation/ListingApproval.php` |
 | `item_bulk_filter` | filter | `$bulk_options` | `oc-includes/osclass/classes/controller/admin/CAdminItems.php` |
 | `item_bumped` | action | `$id` | `oc-includes/classes/listing/ListingService.php` |
 | `item_comments_after` | action | none | `oc-includes/osclass/gui/item-comments-content.php` |
@@ -577,10 +678,11 @@ Core fires 659 names. Generated from the source; do not edit by hand.
 | `sitemap_url_entry` | filter | `array, $type` | `oc-includes/osclass/classes/Sitemap.php` |
 | `sql_search_item_conditions` | filter | `value` | `oc-includes/classes/search/query/PluginClauses.php` |
 
-### Other (258)
+### Other (259)
 
 | Name | Kind | Arguments | Fired at |
 |---|---|---|---|
+| `account_layout` | event | `AccountLayoutResolving` | `oc-includes/classes/core/theme/event/AccountLayoutResolving.php` |
 | `account_page_after` | action | `text` | `oc-includes/osclass/gui/account/user-addresses-content.php` |
 | `account_page_before` | action | `text` | `oc-includes/osclass/gui/account/user-addresses-content.php` |
 | `account_upgrade_offers` | filter | `$offers, $userId` | `oc-includes/osclass/helpers/hBilling.php` |
@@ -892,7 +994,7 @@ Core fires 659 names. Generated from the source; do not edit by hand.
 | `theme_screenshot_url` | filter | `$url, $theme` | `oc-includes/osclass/helpers/hTheme.php` |
 | `theme_url` | filter | `$script` | `oc-includes/osclass/classes/Scripts.php` |
 
-### User (44)
+### User (45)
 
 | Name | Kind | Arguments | Fired at |
 |---|---|---|---|
@@ -917,6 +1019,7 @@ Core fires 659 names. Generated from the source; do not edit by hand.
 | `manage_user_search_with_filters` | filter | `value` | `oc-includes/osclass/classes/datatables/UsersDataTable.php` |
 | `more_actions_manage_users` | filter | `$options_more, $aRow` | `oc-includes/osclass/classes/datatables/UsersDataTable.php` |
 | `pre_user_post` | action | none | `oc-includes/classes/user/AccountService.php` |
+| `register_user_roles` | event | `RolesCollecting` | `oc-includes/classes/user/role/event/RolesCollecting.php` |
 | `user_add_flash_error` | filter | `$flash` | `oc-includes/classes/user/AccountService.php` |
 | `user_avatar_form` | action | `$profileUser` | `oc-includes/osclass/gui/account/user-profile-content.php` |
 | `user_bulk_filter` | filter | `$bulk_options` | `oc-includes/osclass/classes/controller/admin/CAdminUsers.php` |
@@ -929,8 +1032,8 @@ Core fires 659 names. Generated from the source; do not edit by hand.
 | `user_info` | filter | `$info, $userId, $locale` | `oc-includes/osclass/helpers/hUsers.php` |
 | `user_login_form` | action | none | `oc-includes/osclass/gui/account/user-login-content.php` |
 | `user_login_form_after` | action | none | `oc-includes/osclass/gui/account/user-login-content.php` |
-| `user_menu` | action | none | `oc-includes/osclass/gui/account/nav.php` |
-| `user_menu_filter` | filter | `$items` | `oc-includes/osclass/helpers/hUtils.php` |
+| `user_menu` | action | none | `oc-includes/classes/user/AccountNav.php` |
+| `user_menu_filter` | filter | `$base` | `oc-includes/classes/user/AccountNav.php` |
 | `user_profile_form` | action | `$user` | `oc-admin/themes/modern/users/frm.php` |
 | `user_profile_info` | filter | `s_info, pk_i_id, fk_c_locale_code` | `oc-includes/osclass/classes/controller/CWebUser.php` |
 | `user_register_completed` | action | `$userId` | `oc-includes/classes/user/AccountService.php` |

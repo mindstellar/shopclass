@@ -12,7 +12,7 @@ fields and e-mail templates all carry a value per active language.
 
 ## Adding a language
 
-![The Manage Languages screen: English (US) as site and admin default, with an Upload language button and an update notice.](../images/use/languages.webp)
+![The Manage Languages screen: a table of installed languages with Site default and Admin default labels and an Upload language button.](../images/use/languages.webp)
 
 **Add language** installs from the official translations. What is
 available comes from
@@ -33,10 +33,6 @@ visitors, or to give your team an admin language your visitors don't have.
 
 ## Setting the default
 
-:::note[New in 7.1]
-A **Default admin language** setting picks the language the admin opens in.
-:::
-
 The site default language is set in **Settings → General**. It is what visitors
 see before they choose, and what content falls back to.
 
@@ -47,6 +43,10 @@ change them. The admin default is the language the admin login offers first. You
 Content language tabs list the site default first and open on it. Pages,
 e-mail templates and custom fields get a tab for each language that is on for
 the website.
+
+Text saved in a language that is now off still shows in the page, e-mail
+template, listing and category editors, on a tab marked **· off**. **Copy to**
+puts it in the main language's tab.
 
 If the default is empty or its language folder is missing, Shopclass uses
 en_US, else the first language that is on.

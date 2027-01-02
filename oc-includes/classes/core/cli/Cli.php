@@ -29,6 +29,7 @@ use mindstellar\security\Demo;
 use mindstellar\site\SiteMode;
 use mindstellar\upgrade\BuildInfo;
 use mindstellar\upgrade\Osclass;
+use mindstellar\upgrade\ReleaseChannel;
 use mindstellar\upgrade\Upgrade;
 use mindstellar\utility\Formatting;
 use Params;
@@ -54,7 +55,7 @@ class Cli
         'install'             => ['cmdInstall', 'Headless install from env/flags (--unattended)'],
         'cron'                => ['cmdCron', 'Run the scheduled tasks that are due (--type=hourly|daily|weekly|all forces them)'],
         'db:upgrade'          => ['cmdDbUpgrade', 'Run pending migrations'],
-        'core:update'         => ['cmdCoreUpdate', 'Update Shopclass to the newest release on this channel, then migrate the database (--reinstall)'],
+        'core:update'         => ['cmdCoreUpdate', 'Update Shopclass to the newest release of its own X.Y line, then migrate the database (--minor, --major, --reinstall)'],
         'db:doctor'           => ['cmdDbDoctor', 'Report schema differences and strict SQL mode readiness (--strict: readiness only); changes nothing'],
         'db:repair'           => ['cmdDbRepair', 'Bring the schema back in line with struct.sql; never drops anything (--dry-run)'],
         'search:reindex'      => ['cmdSearchReindex', 'Rebuild the listing filter index in the foreground ([--from=<id>])'],
@@ -87,6 +88,7 @@ class Cli
         'market:update'       => ['cmdMarketUpdate', 'Update installed packages from the catalog (<slug>|--all [--type=plugin|theme])'],
         'location:status'     => ['cmdLocationStatus', 'Show installed location data against the published catalog'],
         'location:update'     => ['cmdLocationUpdate', 'Install or update country locations (--country=IN|--all) [--dry-run]'],
+        'location:names'      => ['cmdLocationNames', 'Fill place names in another language (--locale=el_GR) [--country=GR] [--dry-run]'],
         'doctor'              => ['cmdDoctor', 'Run environment and health checks'],
         'version'             => ['cmdVersion', 'Print the installed Shopclass version'],
         'help'                => ['cmdHelp', 'Show this help'],
@@ -218,7 +220,7 @@ class Cli
                 . "             --web-url= --site-title= --locale=\n"
                 . "  Admin:     OSC_ADMIN_EMAIL [OSC_ADMIN_USER=admin] [OSC_ADMIN_PASSWORD] [OSC_ADMIN_NAME]\n"
                 . "             --admin-email= --admin-user= --admin-password= --admin-name=\n"
-                . "  Content:   [--site-type=classifieds|shop] [--plugins=<slug,slug>] [--sample-data] [--sample-photos=<zip>]\n"
+                . "  Content:   [--site-type=classifieds|shop] [--country=US] [--plugins=<slug,slug>] [--sample-data] [--sample-photos=<zip>]\n"
             );
 
             return 2;
@@ -279,6 +281,7 @@ class Cli
         $adminName  = $opt('admin-name', $env('OSC_ADMIN_NAME'), 'Administrator');
         $createDb   = array_key_exists('create-db', $args);
         $siteType   = (string) $opt('site-type', $env('OSC_SITE_TYPE'), 'classifieds');
+        $country    = strtoupper((string) $opt('country', $env('OSC_COUNTRY'), ''));
         $sampleData = array_key_exists('sample-data', $args) || $env('OSC_SAMPLE_DATA') === '1';
         $photosZip  = $opt('sample-photos', null);
         if (array_key_exists('sample-photos', $args) && $photosZip === null) {
@@ -319,6 +322,11 @@ class Cli
 
             return 2;
         }
+        if ($country !== '' && !preg_match('/^[A-Z]{2}$/', $country)) {
+            $this->err("Invalid --country. Use a two-letter code such as US.\n");
+
+            return 2;
+        }
         if (!install_web_url_valid($webUrl)) {
             $this->err("Invalid site URL (an http:// or https:// address, with no query or fragment).\n");
 
@@ -343,7 +351,7 @@ class Cli
 
         // A language that is not bundled is downloaded first, as the web installer does.
         if (!isset(osc_listLocales()[$locale])) {
-            $published = preg_match('/^[a-z]{2,3}(_[A-Z]{2})?$/D', (string) $locale) ? LanguageService::published() : array();
+            $published = preg_match(LanguageService::LOCALE_PATTERN, (string) $locale) ? LanguageService::published() : array();
             if (!isset($published[$locale])) {
                 $this->err(sprintf(
                     "The language %s is not bundled and %s.\n",
@@ -424,6 +432,14 @@ class Cli
         }
 
         install_load_seed_helpers();
+        if ($country !== '') {
+            $this->out(sprintf("Adding the places of %s\n", $country));
+            if (!install_country($country)['status']) {
+                $this->err(sprintf("The places could not be added. Try again with: location:update --country=%s\n", $country));
+            }
+        } elseif ($siteType === SiteMode::SHOP) {
+            $this->err("No country was given. Buyers cannot enter a delivery address until you add one: location:update --country=<code>\n");
+        }
         $photos = new SamplePhotos($photosZip);
         if (!install_seed_site($siteType, $sampleData, $photos)) {
             $this->err("Starter categories or sample data could not be fully added; see the error log.\n");
@@ -573,17 +589,61 @@ class Cli
             return 1;
         }
 
-        $info = Osclass::getPackageInfo(true);
+        $major = array_key_exists('major', $args);
+        $minor = array_key_exists('minor', $args);
+        if ($major && $minor) {
+            $this->err("Use --minor or --major, not both.\n");
+
+            return 1;
+        }
+        $info = Osclass::getPackageInfo(true, $isFresh, $major ? ReleaseChannel::ANY_LINE : ($minor ? ReleaseChannel::SAME_MAJOR : ReleaseChannel::OWN_LINE));
+        $waiting = Osclass::lastWaiting();
+        if ($waiting !== null) {
+            $this->out(sprintf("Shopclass %s needs version %s or newer first.\n", $waiting['version'], $waiting['from']));
+        }
+        $reinstall = array_key_exists('reinstall', $args);
         if (!is_array($info) || empty($info['s_new_version'])) {
+            if ($waiting !== null) {
+                return $reinstall ? 1 : 0;
+            }
             $this->err("Could not read the latest release from GitHub. Try again later.\n");
 
             return 1;
         }
 
-        $reinstall = array_key_exists('reinstall', $args);
-        $package   = new Osclass($info, $reinstall);
+        $package = new Osclass($info, $reinstall);
+        $target    = (string) $package->getNewVersion();
+        [$allowed, $line] = match (true) {
+            $major  => array(true, ''),
+            $minor  => array((int) $target === (int) OSCLASS_VERSION, (int) OSCLASS_VERSION . '.x '),
+            default => array(!Osclass::newMinor(OSCLASS_VERSION, $target), implode('.', array_slice(explode('.', OSCLASS_VERSION), 0, 2)) . '.x '),
+        };
+        $open = array_column(array_filter(Osclass::newerLines($info), static fn (array $next): bool => $next['from'] === ''), 'version');
+        foreach ($allowed ? $open : array($target, ...$open) as $newer) {
+            if (version_compare(OSCLASS_VERSION, $newer, '<')) {
+                $this->out(sprintf(
+                    "Shopclass %s is available. To take it, run: php oc-cli.php core:update --%s\n",
+                    $newer,
+                    (int) $newer === (int) OSCLASS_VERSION ? 'minor' : 'major'
+                ));
+            }
+        }
+        if (!$reinstall && (!$allowed || !$package->isUpgradable()) && $this->updateUnfinished()) {
+            return 1;
+        }
+        if (!$allowed || ($reinstall && version_compare(OSCLASS_VERSION, $target, '>'))) {
+            $this->out(sprintf("There is no %srelease to %s. You have Shopclass %s.\n", $line, $reinstall ? 'reinstall' : 'update to', OSCLASS_VERSION));
+
+            return $reinstall ? 1 : 0;
+        }
         if (!$reinstall && !$package->isUpgradable()) {
-            $this->out(sprintf("Shopclass %s is already the newest release.\n", OSCLASS_VERSION));
+            // The saved package says nothing about today; one a filter put in its place does.
+            if (!$isFresh && $info === (osc_update_check_state('core')['package'] ?? null)) {
+                $this->err("Could not read the latest release from GitHub. Try again later.\n");
+
+                return 1;
+            }
+            $this->out(sprintf($waiting === null ? "Shopclass %s is already the newest %srelease.\n" : "Shopclass %s has no %supdate to take now.\n", OSCLASS_VERSION, $line));
 
             return 0;
         }
@@ -607,6 +667,27 @@ class Cli
         }
 
         return $code;
+    }
+
+    /**
+     * Say how to finish an update that is half done, if there is one.
+     *
+     * @return bool
+     */
+    private function updateUnfinished(): bool
+    {
+        if (osc_maintenance_is_upgrading(ABS_PATH . '.maintenance')) {
+            $this->err("An update is running, or it stopped. If it is not done in a few minutes, run: php oc-cli.php core:update --reinstall\n");
+
+            return true;
+        }
+        if (Osclass::databaseBehind()) {
+            $this->err("The database update is not done. Run: php oc-cli.php db:upgrade\n");
+
+            return true;
+        }
+
+        return false;
     }
 
     /**
@@ -1527,7 +1608,8 @@ class Cli
             return 0;
         }
 
-        $incompatible = PluginDependencies::refuseTheme($theme);
+        $incompatible = PluginDependencies::refuseTheme($theme)
+            ?? PluginDependencies::themeModeProblem(WebThemes::getInstance()->loadThemeInfo($theme));
         if ($incompatible !== null) {
             $this->err(sprintf("Theme '%s': %s\n", $theme, $incompatible));
 
@@ -2191,6 +2273,12 @@ class Cli
             if (!$dryRun && $row['sha'] !== '') {
                 $catalog->markInstalled($row['code'], $row['sha']);
             }
+            if (!$dryRun) {
+                $names = (new \mindstellar\location\LocationNamesRun($catalog))->afterImport(array($row['code']));
+                if (array_sum($names) > 0) {
+                    $this->out('  names    ' . $this->nameCounts($names) . "\n");
+                }
+            }
         }
 
         if ($dryRun) {
@@ -2198,6 +2286,71 @@ class Cli
         }
 
         return $failed > 0 ? 1 : 0;
+    }
+
+    /**
+     * Fill the place names of one language from the catalog, for every installed country or one.
+     *
+     * @param array<string, mixed> $args
+     *
+     * @return int Exit code; 1 when any country failed
+     */
+    private function cmdLocationNames(array $args): int
+    {
+        $locale = isset($args['locale']) && is_string($args['locale']) ? $args['locale'] : '';
+        if ($locale === '') {
+            $this->err("Usage: location:names --locale=el_GR [--country=GR] [--dry-run]\n");
+
+            return 2;
+        }
+        if (!in_array($locale, \OSCLocale::getInstance()->listAllCodes(), true)) {
+            $this->err(sprintf("The language '%s' is not installed.\n", $locale));
+
+            return 1;
+        }
+        $catalog = new \mindstellar\location\LocationCatalog();
+        if ($catalog->namesLanguage($locale) === null) {
+            $this->err(sprintf("The catalog has no place names for '%s'.\n", $locale));
+
+            return 1;
+        }
+        $country   = isset($args['country']) && is_string($args['country']) ? strtoupper($args['country']) : '';
+        $installed = array_map('strtoupper', array_keys((new \mindstellar\location\LocationQuery())->countriesWithRegions()));
+        $codes     = $country === '' ? $installed : array_intersect($installed, array($country));
+        if ($codes === array()) {
+            $this->err($country === '' ? "No countries are installed yet.\n" : sprintf("The country '%s' is not installed.\n", $country));
+
+            return 1;
+        }
+        $dryRun = array_key_exists('dry-run', $args);
+        $run    = new \mindstellar\location\LocationNamesRun($catalog, $dryRun);
+        $result = $run->step($run->start(array($locale), $codes));
+        $this->out(sprintf("%s: %s\n", $locale, $this->nameCounts($result['report'])));
+        if ($result['failed'] !== array()) {
+            $this->err(sprintf("Could not be read: %s\n", implode(', ', $result['failed'])));
+        }
+        if ($dryRun) {
+            $this->out("Nothing was written. Re-run without --dry-run to apply.\n");
+        }
+
+        return $result['failed'] === array() ? 0 : 1;
+    }
+
+    /**
+     * @param array<string, int> $counts see LocationNameImporter::EMPTY_REPORT
+     */
+    private function nameCounts(array $counts): string
+    {
+        $message = sprintf(
+            '%d filled, %d corrected, %d already set, %d skipped (same name twice in a region), %d not matched',
+            $counts['filled'],
+            $counts['updated'],
+            $counts['already'],
+            $counts['clash'],
+            $counts['unmatched']
+        );
+
+        return ($counts['changed'] ?? 0) > 0 ? $message . ' ' . sprintf('catalog spelling changed for %d of your edits', $counts['changed']) : $message;
     }
 
     /**

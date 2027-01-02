@@ -24,6 +24,9 @@ class ItemComment extends DAO
 {
     use \mindstellar\base\SharedInstance;
 
+    /** A comment (alias c) that waits for review: not validated, blocked or marked spam. */
+    public const PENDING = '( c.b_active = 0 OR c.b_enabled = 0 OR c.b_spam = 1 )';
+
     /**
      * Set data related to t_item_comment table
      */
@@ -377,7 +380,7 @@ class ItemComment extends DAO
 
         if (!$all) {
             // A fixed literal, not caller input.
-            $sql .= ' AND ( c.b_enabled = 0 OR c.b_active = 0 OR c.b_spam = 1 )';
+            $sql .= ' AND ' . self::PENDING;
         }
 
         $sql    .= self::searchClause($term, $params);
@@ -470,7 +473,7 @@ class ItemComment extends DAO
         $params    = array();
 
         if (!$all) {
-            $sql .= ' AND ( c.b_enabled = 0 OR c.b_active = 0 OR c.b_spam = 1 )';
+            $sql .= ' AND ' . self::PENDING;
         }
         $sql .= self::searchClause($term, $params);
 

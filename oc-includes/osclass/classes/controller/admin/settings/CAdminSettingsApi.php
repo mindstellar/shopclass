@@ -323,6 +323,7 @@ class CAdminSettingsApi extends AdminSecBaseModel
         $this->_exportVariableToView('api_webhook_input', $hook);
         $this->_exportVariableToView('api_webhook_secret', $secret);
         $this->_exportVariableToView('api_webhook_editing', $editing);
+        $this->_exportVariableToView('api_webhook_kept', $editing?->paused() ? $this->keptLine($webhooks->kept($editing->id())) : '');
         $this->_exportVariableToView('api_webhook_deliveries', $editing === null ? array() : $webhooks->deliveries($editing->id()));
         $this->doView('settings/api.php');
     }
@@ -373,6 +374,21 @@ class CAdminSettingsApi extends AdminSecBaseModel
     private function keys(): ApiKeyService
     {
         return ApiAccess::site()->keyService();
+    }
+
+    /**
+     * The line under a paused endpoint's callout that says what it keeps; empty when nothing.
+     *
+     * @param array{count:int, until:?int} $kept
+     */
+    private function keptLine(array $kept): string
+    {
+        if ($kept['count'] < 1) {
+            return '';
+        }
+        $until = osc_format_date(date('Y-m-d H:i:s', (int) $kept['until']), osc_date_format() . ' ' . osc_time_format());
+
+        return sprintf(_n('%1$d event is kept until %2$s. Switch the endpoint on to send it.', '%1$d events are kept until %2$s. Switch the endpoint on to send them.', $kept['count']), $kept['count'], $until);
     }
 
     private function webhooks(): WebhookService

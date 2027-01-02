@@ -441,7 +441,7 @@ final class LocationAdminView
 
     /**
      * The Names fields of the edit drawer: one per site language, the site default first.
-     * Empty when the site has fewer than two languages, so the section is not shown.
+     * Empty on a site that has English only, so the section is not shown.
      *
      * @param array<int,array<string,mixed>> $locales enabled languages (pk_c_code, s_name, s_direction)
      * @param array<string,string>           $stored  locale => stored name
@@ -451,7 +451,7 @@ final class LocationAdminView
      */
     public static function nameFields(array $locales, array $stored, string $default): array
     {
-        if (count($locales) < 2) {
+        if (!self::hasNameFields($locales)) {
             return array();
         }
         $first  = array();
@@ -473,6 +473,42 @@ final class LocationAdminView
         }
 
         return array_merge($first, $others);
+    }
+
+    /**
+     * Whether a place can have a name besides its stored one, which is in English.
+     *
+     * @param array<int,array<string,mixed>> $locales enabled languages
+     *
+     * @return bool
+     */
+    public static function hasNameFields(array $locales): bool
+    {
+        return count($locales) > 1
+            || ($locales !== array() && !str_starts_with(strtolower((string) (reset($locales)['pk_c_code'] ?? '')), 'en'));
+    }
+
+    /**
+     * What a names fill did, as one message.
+     *
+     * @param string            $language
+     * @param array<string,int> $report see LocationNameImporter::EMPTY_REPORT
+     *
+     * @return string
+     */
+    public static function namesReport(string $language, array $report): string
+    {
+        $message = sprintf(
+            _m('%1$s place names: %2$s filled, %3$s corrected, %4$s already set, %5$s skipped because another place in the region has the same name, %6$s not matched.'),
+            $language,
+            number_format($report['filled']),
+            number_format($report['updated']),
+            number_format($report['already']),
+            number_format($report['clash']),
+            number_format($report['unmatched'])
+        );
+
+        return ($report['changed'] ?? 0) > 0 ? $message . ' ' . sprintf(_m('The catalog spelling changed for %s of your edits.'), number_format($report['changed'])) : $message;
     }
 
     /**

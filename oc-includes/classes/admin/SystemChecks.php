@@ -664,6 +664,9 @@ final class SystemChecks
                 __('Visitor addresses look wrong: the site is behind a proxy (%1$s), so every visitor seems to come from %2$s. Sign-in protection and IP bans cannot tell visitors apart.'),
                 (string) ($env['proxy']['header'] ?? ''),
                 (string) ($env['proxy']['proxy'] ?? '')
+            ) . ' ' . sprintf(
+                __('List the proxy in %s in config.php, or have the web server pass the real IP.'),
+                'OSC_TRUSTED_PROXIES'
             ), array('label' => __('Set up real-IP forwarding'), 'url' => self::DOCS_PROXY));
         }
         if (($env['backup_probe'] ?? null) === true) {

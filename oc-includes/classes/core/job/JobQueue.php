@@ -536,6 +536,23 @@ final class JobQueue
     }
 
     /**
+     * How many jobs of $type carry a unique_key that starts with $prefix. A claimed job has no key, so it is not counted.
+     */
+    public function countKeyPrefix(string $type, string $prefix): int
+    {
+        try {
+            return (int) Db::scalar(
+                'SELECT COUNT(*) FROM ' . $this->table() . ' WHERE s_type = ? AND s_unique LIKE ?',
+                array($type, QueryBuilder::prefixLike($prefix))
+            );
+        } catch (DbException $e) {
+            error_log('Jobs ' . $type . ' ' . $prefix . '* could not be counted: ' . $e->getMessage());
+
+            return 0;
+        }
+    }
+
+    /**
      * Drop the waiting jobs of $type that carry this unique_key. A claimed job has no key, so
      * a running one is left alone.
      *

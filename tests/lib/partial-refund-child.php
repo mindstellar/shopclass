@@ -9,7 +9,7 @@
  */
 
 /**
- * One refund of an order, for tests/billing-partial-refund-race.php. "part" refunds <amount>
+ * One refund of an order, for tests/unit/billing/billing-partial-refund-race.php. "part" refunds <amount>
  * micros and prints "refunded" or "refused"; "full" records the whole refund, as a webhook does,
  * and prints "refunded" or "kept". Any error prints "threw".
  *
@@ -17,13 +17,16 @@
  *         php tests/lib/partial-refund-child.php <database> <order id> full
  */
 
+require_once __DIR__ . '/boot.php';
 require_once __DIR__ . '/scratchdb.php';
 require_once __DIR__ . '/api-admin-kit.php';
+require_once __DIR__ . '/mail-recorder.php';
 
 [, $database, $id, $action] = $argv;
 $admin = scratchdb_bootstrap($database);
 $admin->select_db($database);
 api_admin_env();
+test_record_mail();
 
 use mindstellar\billing\Billing;
 use mindstellar\billing\CallbackResult;

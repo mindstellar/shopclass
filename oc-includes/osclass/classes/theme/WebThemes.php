@@ -161,6 +161,19 @@ class WebThemes extends Themes
         return $parent !== $theme && \mindstellar\utility\Validate::packageName($parent) ? $parent : '';
     }
 
+    /** Resolve a core view in the active theme or its parent, without falling through to a bundled theme. */
+    public function viewPath(string $file): ?string
+    {
+        $active = $this->getCurrentThemePath();
+        if ($active !== '' && is_file($active . $file)) {
+            return $active . $file;
+        }
+        $parent = $this->parentOf((string) $this->getCurrentTheme());
+        $path   = $this->path . $parent . '/' . $file;
+
+        return $parent !== '' && is_file($path) ? $path : null;
+    }
+
     /** One "Field: value" line of a theme's header, trimmed; '' when it is missing. */
     private static function headerField(string $head, string $field): string
     {

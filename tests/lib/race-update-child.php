@@ -9,7 +9,7 @@
  */
 
 /**
- * Child for tests/race-helper.php: adds 1 to a row of race_probe in a transaction. "read-first"
+ * Child for tests/unit/core/race-helper.php: adds 1 to a row of race_probe in a transaction. "read-first"
  * does a plain SELECT before the UPDATE, "lock-first" updates first. Prints "ok", or "threw <code>".
  *
  * Usage:  php tests/lib/race-update-child.php <database> <row id> [read-first|lock-first]

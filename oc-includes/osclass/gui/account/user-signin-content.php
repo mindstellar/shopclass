@@ -41,9 +41,8 @@ if (osc_is_change_password_page()) {
 $signinFocus = static function (string $section) use ($folioSignin): string {
     return $section === $folioSignin ? ' autofocus' : '';
 };
+require __DIR__ . '/parts/frame-open.php';
 ?>
-<div class="oe-account">
-    <div class="oe-account-main">
         <?php osc_show_flash_message(); ?>
         <?php osc_run_hook('account_page_before', 'user-signin'); ?>
 
@@ -93,12 +92,12 @@ $signinFocus = static function (string $section) use ($folioSignin): string {
                 <?php }); ?>
                 <?php osc_gui_field('oe-new-password', _m('New password'), static function () { ?>
                     <input class="oe-input" id="oe-new-password" type="password" name="new_password"
-                           autocomplete="new-password" required minlength="<?php echo \mindstellar\user\AccountService::MIN_PASSWORD_LENGTH; ?>"
+                           autocomplete="new-password" required minlength="<?php echo \mindstellar\user\AccountService::minPasswordLength(); ?>"
                            aria-describedby="oe-new-password-hint" />
-                <?php }, sprintf(_m('At least %d characters.'), \mindstellar\user\AccountService::MIN_PASSWORD_LENGTH)); ?>
+                <?php }, sprintf(_m('At least %d characters.'), \mindstellar\user\AccountService::minPasswordLength())); ?>
                 <?php osc_gui_field('oe-new-password2', _m('Repeat the new password'), static function () { ?>
                     <input class="oe-input" id="oe-new-password2" type="password" name="new_password2"
-                           autocomplete="new-password" required minlength="<?php echo \mindstellar\user\AccountService::MIN_PASSWORD_LENGTH; ?>" data-match="new_password"
+                           autocomplete="new-password" required minlength="<?php echo \mindstellar\user\AccountService::minPasswordLength(); ?>" data-match="new_password"
                            data-match-message="<?php echo osc_esc_html(_m('The two passwords do not match.')); ?>" />
                 <?php }); ?>
                 <?php osc_gui_actions(array(array('label' => _m('Save')))); ?>
@@ -120,7 +119,4 @@ $signinFocus = static function (string $section) use ($folioSignin): string {
         <?php osc_gui_panel_close(); ?>
 
         <?php osc_run_hook('account_page_after', 'user-signin'); ?>
-    </div>
-
-    <?php require __DIR__ . '/nav.php'; ?>
-</div>
+<?php require __DIR__ . '/parts/frame-close.php'; ?>

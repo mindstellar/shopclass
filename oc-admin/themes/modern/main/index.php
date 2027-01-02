@@ -66,10 +66,12 @@ function chartJs()
     ?>
     <script type="text/javascript" src="https://www.gstatic.com/charts/loader.js"></script>
     <script type="text/javascript">
-        google.charts.load('1', {
-            'packages': ['corechart']
-        });
-        google.charts.setOnLoadCallback(drawChartListing);
+        if (window.google && google.charts) {
+            google.charts.load('1', {
+                'packages': ['corechart']
+            });
+            google.charts.setOnLoadCallback(drawChartListing);
+        }
 
         var oscListingChart, oscListingData;
 

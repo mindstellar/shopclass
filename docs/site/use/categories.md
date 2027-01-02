@@ -13,10 +13,10 @@ structure. They are the most consequential structural decision on the site.
 
 ## The Categories screen
 
-![The Categories screen: a list of top-level categories with their subcategory and listing counts and Edit, Add subcategory, Move to, Disable and Delete links.](../images/use/categories.webp)
+![The Categories screen: a table of top-level categories with their subcategory and listing counts and Edit, Add subcategory, Move to, Disable and Delete links.](../images/use/categories.webp)
 
 :::note[Changed in 7.1]
-The Categories screen is a tree table with search, bulk actions, Add subcategory, Move to… and Undo.
+The Categories screen is a tree table with search, bulk actions, Add subcategory, Move to and Undo.
 :::
 
 Categories are one tree table. Each row has a status (blank when enabled,
@@ -93,13 +93,9 @@ can go wrong in between after an import or a direct database change.
 
 ## Disabling versus deleting
 
-:::note[Changed in 7.1]
-Disabling a category now disables every subcategory below it. Saving a category no longer changes its listings' end dates.
-:::
-
 | Action | What happens to listings in it |
 |---|---|
-| **Disable** | The category, **every subcategory at any depth** and their listings stop appearing on the front end. Nothing is destroyed, and enabling it brings it all back. |
+| **Disable** | The category, **every subcategory at any depth** and their listings stop appearing on the front end. Enabling it restores the listings it hid. Listings disabled separately or held by a plugin stay disabled. |
 | **Delete** | The category is removed **along with its subcategories and every listing in them**, including expired and unapproved ones. |
 
 Disabling a category that has subcategories or listings asks first and says
@@ -127,8 +123,17 @@ Rename early, or not at all.
 
 ## Per-category settings
 
+:::note[New in 7.2]
+A category can have a picture, chosen with the media picker.
+:::
+
 **Edit** opens a panel with the category's own rules:
 
+- **Category picture**: an image themes show for the category, such as a
+  round photo in a category row. **Choose image** opens the media picker:
+  upload a file, pick one from the library, or link to an image. **Remove**
+  clears it. Without a picture, themes use a photo from the newest listing in
+  the category.
 - **Listings expire**: how long a listing in this category lives. This is
   where listing expiry is set, not in the global listing settings. Choose
   **Never**, 30, 60 or 90 days, or **Other**. Never means listings in this

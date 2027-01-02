@@ -101,6 +101,7 @@ class PhotoGrid
             echo ' ' . osc_esc_html(sprintf(_n('Add at least %d photo.', 'Add at least %d photos.', $min), $min));
         }
         echo '</p>';
+        Field::help($opts);
 
         echo '</div>';
     }

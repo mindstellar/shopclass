@@ -13,7 +13,9 @@
 
 namespace mindstellar\listing;
 
+use mindstellar\admin\review\ReviewQueue;
 use mindstellar\auth\Actor;
+use mindstellar\boot\CoreServices;
 use mindstellar\category\CategoryStore;
 use mindstellar\currency\CurrencyService;
 use mindstellar\database\Db;
@@ -22,7 +24,10 @@ use mindstellar\exception\ForbiddenException;
 use mindstellar\exception\InvalidException;
 use mindstellar\exception\RefusedException;
 use mindstellar\fields\FieldQuery;
+use mindstellar\listing\event\ListingEnabling;
+use mindstellar\listing\form\ListingForm;
 use mindstellar\location\LocationService;
+use mindstellar\moderation\ListingApproval;
 use mindstellar\security\ActionThrottle;
 use mindstellar\user\UserQuery;
 use mindstellar\utility\DeferredMail;
@@ -82,6 +87,7 @@ final class ListingService
     public function create(array $data, Actor $actor, bool $import = false): SavedListing
     {
         $this->mayPost($actor, (string) ($data['contactEmail'] ?? ''));
+        $data = self::withoutPhotosOff($data);
         // A post refused for coming too soon resizes no photo.
         $tooSoon = ListingPolicy::postingTooSoon($actor);
         $files   = $tooSoon || empty($data['photos']['error']) ? null : $data['photos'];
@@ -96,14 +102,14 @@ final class ListingService
 
     /**
      * Refuse a post ListingPolicy::mayPost() refuses. A caller may ask before it reads the
-     * listing; create() then does not ask again for the same actor and e-mail.
+     * listing. A role grant can change between calls, so only ordinary posts reuse the result.
      *
      * @throws ForbiddenException
      */
     public function mayPost(Actor $actor, string $email): void
     {
-        $key = implode('|', array((string) $actor->userId(), (string) $actor->adminId(), $actor->ip(), $email));
-        if ($this->allowed === $key) {
+        $key = implode('|', array((string) $actor->userId(), (string) $actor->adminId(), (string) $actor->postingRole(), $actor->ip(), $email));
+        if ($actor->postingRole() === null && $this->allowed === $key) {
             return;
         }
         $refusal = ListingPolicy::mayPost($actor, $email);
@@ -137,10 +143,13 @@ final class ListingService
      *                                         carries it; an admin saving plain data has none
      * @param callable|null       $then        more writes for the edit's transaction, given the saved edit
      *
-     * @throws InvalidException with the form's errors, each with its member, code and message
+     * @throws ForbiddenException when ListingPolicy::mayChange() refuses the actor
+     * @throws InvalidException   with the form's errors, each with its member, code and message
      */
     public function update(array $data, Actor $actor, bool $import = false, bool $matchSecret = true, ?callable $then = null): SavedListing
     {
+        ListingPolicy::checkChange((int) ($data['idItem'] ?? 0), $actor);
+        $data = self::withoutPhotosOff($data);
         // An edit whose secret does not match resizes no photo.
         $files = empty($data['photos']['error']) ? null : $data['photos'];
         $id    = (int) ($data['idItem'] ?? 0);
@@ -223,9 +232,12 @@ final class ListingService
      * `after_delete_item`.
      *
      * @return int|false rows deleted, or false
+     *
+     * @throws ForbiddenException when ListingPolicy::mayChange() refuses the actor
      */
     public function delete(int $itemId, string $secret, Actor $actor): int|false
     {
+        ListingPolicy::checkChange($itemId, $actor);
         $item = $this->items->findByPrimaryKey($itemId);
         // Before the transaction opens, so a plugin that redirects from it leaves none open.
         osc_run_hook('before_delete_item', $itemId);
@@ -247,6 +259,9 @@ final class ListingService
                     );
                 $result = $this->items->deleteByPrimaryKey($itemId, $actor);
                 if ($result !== false) {
+                    foreach (array('listing.held', 'listing.flagged', 'listing.reported') as $kind) {
+                        ReviewQueue::getInstance()->changed($kind);
+                    }
                     osc_run_hook('after_delete_item', $itemId, $item);
                 }
 
@@ -263,14 +278,16 @@ final class ListingService
      * @param int|string                $id
      * @param array<string,mixed>|null $item the listing as Item::findByPrimaryKey() gives it, when the caller has it
      */
-    public function disable(int|string $id, ?array $item = null): bool
+    public function disable(int|string $id, ?array $item = null, bool $accountBlock = false): bool
     {
         $result = $this->items->update(
             array('b_enabled' => 0),
             array('pk_i_id' => $id)
         );
 
-        // updated correctly
+        if (!$accountBlock) {
+            ListingStore::forgetAccountBlock((int) $id);
+        }
         if ($result == 1) {
             osc_run_hook('disable_item', $id);
             if ($item === null) {
@@ -346,14 +363,55 @@ final class ListingService
     }
 
     /**
-     * Put a listing back on the site after moderation. A listing waiting for payment is left
-     * alone: only publish() puts it live. Fires `enable_item`.
+     * @param int[] $categoryIds
+     */
+    public static function enableInCategories(array $categoryIds, bool $restore = true): void
+    {
+        if (!$categoryIds) {
+            return;
+        }
+
+        $after = 0;
+        do {
+            $ids = ListingStore::disabledInCategories($categoryIds, $restore, $after, 500);
+            $allowed = [];
+            foreach ($ids as $id) {
+                if (self::vetoOf($id) === null) {
+                    $allowed[] = $id;
+                }
+                $after = $id;
+            }
+            ListingStore::enableListings($allowed, $categoryIds);
+        } while (count($ids) === 500);
+
+        if ($restore) {
+            ListingStore::forgetCategoryBlock($categoryIds);
+        }
+    }
+
+    private static function vetoOf(int $id): ?string
+    {
+        return CoreServices::dispatcher()->dispatch(new ListingEnabling($id))->reason();
+    }
+
+    /**
+     * Enable a listing after moderation. Held listings still need publish().
+     *
+     * @throws ListingEnableVetoException when a plugin refuses the change
      */
     public function enable(int $id): bool
     {
         $row = ListingStore::find($id, array('b_enabled', 'b_active', 'dt_first_pub_date'), Db::inTransaction());
-        if ($row !== null && ListingHoldJobs::holds($id, Db::stringifyRow($row))) {
+        if ($row === null || ListingHoldJobs::holds($id, Db::stringifyRow($row))) {
             return false;
+        }
+        if ((int) $row['b_enabled'] === 1) {
+            osc_run_hook('enable_item', $id);
+
+            return true;
+        }
+        if (($reason = self::vetoOf($id)) !== null) {
+            throw new ListingEnableVetoException($reason);
         }
         $result = $this->items->update(
             array('b_enabled' => 1),
@@ -363,6 +421,7 @@ final class ListingService
         // updated correctly
         if ($result == 1) {
             osc_run_hook('enable_item', $id);
+            ReviewQueue::getInstance()->changed('listing.flagged');
             $item = $this->items->findByPrimaryKey($id);
             if (osc_item_is_counted(array('b_enabled' => 1) + $item)) {
                 ListingStats::increase($item);
@@ -513,6 +572,8 @@ final class ListingService
             } else {
                 osc_run_hook('item_spam_off', $id);
             }
+            // A spam mark moves a listing between the reported and keyword-hidden counts.
+            ReviewQueue::getInstance()->changed('listing.reported');
 
             $before = osc_item_is_counted($item);
             $after  = osc_item_is_counted(array('b_spam' => $on ? 1 : 0) + $item);
@@ -725,12 +786,14 @@ final class ListingService
      */
     private function announce(array $item, string $active, Actor $actor, bool $import, ?array $location = null): void
     {
-        if (!$actor->isAdmin()) {
+        // A role post starts disabled; the plugin that made it puts it live with enable().
+        $rolePost = self::rolePost($actor);
+        if (!$actor->isAdmin() && !$rolePost) {
             $this->notifyNew($item, $active, $actor);
         }
 
         // A spam-flagged listing is not counted.
-        if ($active !== 'INACTIVE' && (int) ($item['b_spam'] ?? 0) === 0) {
+        if (!$rolePost && $active !== 'INACTIVE' && (int) ($item['b_spam'] ?? 0) === 0) {
             $location ??= ListingStore::location((int) $item['pk_i_id']) ?? array();
             ListingStats::increase(array(
                 'fk_i_user_id'      => $item['fk_i_user_id'] === null ? null : (int) $item['fk_i_user_id'],
@@ -741,8 +804,15 @@ final class ListingService
             ));
         }
 
-        if ((!$actor->isAdmin() || $import) && osc_moderate_admin_post()) {
+        $held = !$rolePost && (!$actor->isAdmin() || $import) && osc_moderate_admin_post();
+        if ($held) {
             $this->disable($item['pk_i_id'], $item);
+        }
+        if ($held) {
+            ListingApproval::await((int) $item['pk_i_id'], ListingApproval::POST);
+            ReviewQueue::getInstance()->changed('listing.held');
+        } elseif ($active === 'INACTIVE') {
+            ListingApproval::await((int) $item['pk_i_id'], ListingApproval::VALIDATE);
         }
 
         // Listeners may read the new listing through osc_item_*().
@@ -752,19 +822,28 @@ final class ListingService
     /**
      * Put a held listing live: it starts its run now, takes its moderation status from its
      * owner, and gets the e-mails and `posted_item` a new listing gets. A listing that is not
-     * held, or that another call published first, is left alone. It charges nothing: a seller
-     * pays through ListingCheckout::publish(), which calls it.
+     * held, or that another call published first, is left alone. ListingCheckout::publish()
+     * supplies the charge for a paying seller.
+     *
+     * @param \Closure():void|null $charge spend the seller's credits after all checks, before publishing
+     * @throws ListingEnableVetoException before any credits are spent
      *
      * @return bool whether this call published it
      */
-    public function publish(int $id, Actor $actor): bool
+    public function publish(int $id, Actor $actor, ?\Closure $charge = null): bool
     {
-        return (bool) DeferredMail::transaction(function () use ($id, $actor): bool {
+        return (bool) DeferredMail::transaction(function () use ($id, $actor, $charge): bool {
             $row = ListingStore::lockForWrite($id);
             if ($row === null || !ListingStatus::isHeld(Db::stringifyRow($row))) {
                 return false;
             }
-            // Before any read: the worker may be claiming these jobs right now.
+            if (($reason = self::vetoOf($id)) !== null) {
+                throw new ListingEnableVetoException($reason);
+            }
+            if ($charge !== null) {
+                $charge();
+            }
+            // The worker may be claiming these jobs right now.
             ListingHoldJobs::cancel($id);
             $ownerId = (int) $row['fk_i_user_id'];
             $active  = ListingPolicy::newListingStatus($ownerId > 0 ? Actor::user($ownerId) : Actor::guest());
@@ -821,6 +900,14 @@ final class ListingService
             ListingPolicy::BANNED_EMAIL    => _m('Your current email is not allowed'),
             default                        => _m('Your current IP is not allowed'),
         };
+    }
+
+    /**
+     * Whether this is a user posting as a role in shop mode, whose product starts disabled and is not held by core.
+     */
+    private static function rolePost(Actor $actor): bool
+    {
+        return !$actor->isAdmin() && osc_is_shop_mode() && ListingPolicy::postsAsRole($actor);
     }
 
     /**
@@ -888,17 +975,17 @@ final class ListingService
         // Check status
         $active = $aItem['active'];
 
-        $aItem                 = $this->sanitize($aItem);
+        $aItem                 = $this->sanitize($aItem, $actor, $import);
         $aItem['contactName']  = trim($this->sanitize->string($aItem['contactName']));
         $aItem['contactEmail'] = $this->sanitize->email($aItem['contactEmail']);
         $aItem['cityArea']     = $aItem['cityArea'] ? self::place($aItem['cityArea']) : '';
         $aItem['address']      = $aItem['address'] ? self::place($aItem['address']) : '';
 
-        // A guest must give a name when the site asks for one; otherwise a short name is Anonymous.
+        // A listing with no owner must give a name when Contact name is Required; otherwise a short name is Anonymous.
         $errors    = self::ownerErrors($aItem, $actor);
         $nameGiven = osc_validate_text($aItem['contactName'], 3);
-        if (!$nameGiven && $actor->isGuest() && empty($aItem['userId']) && osc_item_contact_name_required()) {
-            $errors[] = ListingValidator::entry('/contact_name', 'required', _m('Add your name.'));
+        if (!$nameGiven) {
+            $errors = array_merge($errors, self::missingName($aItem));
         }
         $aItem['contactName'] = $nameGiven ? $aItem['contactName'] : __('Anonymous');
 
@@ -906,12 +993,10 @@ final class ListingService
         if (!osc_validate_max($aItem['contactName'], 35)) {
             $errors[] = ListingValidator::entry('/contact_name', 'too_long', _m('Name too long.'));
         }
-        if (!osc_validate_email($aItem['contactEmail'])) {
-            $errors[] = ListingValidator::entry('/contact_email', 'invalid', $aItem['contactEmail'] === '' ? _m('Add a contact e-mail.') : _m('Email invalid.'));
-        }
         // The name already has its tighter cap above.
         $errors = array_merge(
             $errors,
+            self::badEmail($aItem['contactEmail']),
             $this->validator->contactWidths(array('contactEmail' => $aItem['contactEmail'])),
             $this->validator->common($aItem, $notices, !$storePlace, $import)
         );
@@ -926,6 +1011,7 @@ final class ListingService
         if ($this->validator->isSpam($aItem['title'], $aItem['description'], $aItem['contactName'], $aItem['contactEmail'], (string) ($aItem['s_ip'] ?? ''))) {
             $is_spam = 1;
         }
+        $errors = array_merge($errors, $this->validator->offeredCurrency(self::currencyFor($aItem), self::offeredFor(self::currencyFor($aItem), null)));
         [$meta, $metaErrors] = $this->customFields($aItem);
         $errors              = array_merge($errors, $metaErrors);
         $errors              = array_merge($errors, $this->productErrors($aItem, $actor));
@@ -949,9 +1035,16 @@ final class ListingService
     private function insert(array $checked, Actor $actor, bool $import): SavedListing
     {
         ['item' => $aItem, 'meta' => $meta, 'spam' => $is_spam, 'active' => $active] = $checked;
-        $enabled = 1;
-        $code    = osc_genRandomPassword();
-        $hold    = false;
+        $code     = osc_genRandomPassword();
+        $hold     = false;
+        $rolePost = self::rolePost($actor);
+        // A pre_item_add listener may have changed the grant since validation.
+        if (!$rolePost && !$actor->isAdmin() && osc_is_shop_mode()) {
+            throw new ForbiddenException(self::refusalMessage(ListingPolicy::SHOP_MODE), ForbiddenException::DISABLED);
+        }
+        if ($rolePost) {
+            $active = 'ACTIVE';
+        }
 
         // The one choke point for the listing quota: guests and admin posts are not metered.
         // Over the limit the listing is held until paid for, or refused (see postingRule()).
@@ -989,7 +1082,7 @@ final class ListingService
             's_contact_phone'    => $aItem['contactPhone'],
             's_secret'           => $code,
             'b_active'           => !$hold && $active === 'ACTIVE' ? 1 : 0,
-            'b_enabled'          => $hold ? 0 : 1,
+            'b_enabled'          => $hold || $rolePost ? 0 : 1,
             'b_show_email'       => $aItem['showEmail'],
             'b_spam'             => $is_spam,
             's_ip'               => $aItem['s_ip']
@@ -1008,6 +1101,9 @@ final class ListingService
             );
 
             throw self::notSaved();
+        }
+        if ($rolePost) {
+            ListingRole::record($itemId, (string) $actor->postingRole());
         }
 
         // Written first so a refused title or description removes the new row again,
@@ -1112,7 +1208,7 @@ final class ListingService
         $aItem           = osc_apply_filter('item_edit_prepare_data', $aItem);
         $aItem['idItem'] = (int) $aItem['idItem'];
 
-        $aItem             = $this->sanitize($aItem);
+        $aItem             = $this->sanitize($aItem, $actor, $import);
         $aItem['cityArea'] = self::place($aItem['cityArea']);
         $aItem['address']  = self::place($aItem['address']);
 
@@ -1121,11 +1217,21 @@ final class ListingService
             self::ownerErrors($aItem, $actor, $aItem['idItem']),
             $this->validator->common($aItem, $notices, !$storePlace && empty($aItem[ListingValidator::PLACE_KEPT]), $import)
         );
-        // Only an admin editing a listing with no owner writes the contact name and e-mail.
+        // Only an admin editing a listing with no owner writes the contact name and e-mail. What the listing already had is not refused.
         if ($actor->isAdmin() && !$aItem['userId']) {
+            $stored = ListingStore::find($aItem['idItem'], array('s_contact_name', 's_contact_email'));
+            $kept   = static fn (string $key, string $column): bool => $stored !== null && trim((string) $aItem[$key]) === trim((string) $stored[$column]);
+            if (!$kept('contactEmail', 's_contact_email')) {
+                $aItem['contactEmail'] = $this->sanitize->email($aItem['contactEmail']);
+                $errors                = array_merge($errors, self::badEmail($aItem['contactEmail']));
+            }
+            if (!osc_validate_text((string) $aItem['contactName'], 3) && !$kept('contactName', 's_contact_name')) {
+                $errors = array_merge($errors, self::missingName($aItem));
+            }
             $errors = array_merge($errors, $this->validator->contactWidths($aItem));
         }
 
+        $errors = array_merge($errors, $this->validator->offeredCurrency(self::currencyFor($aItem), self::offeredFor(self::currencyFor($aItem), $aItem['idItem'])));
         [$meta, $metaErrors] = $this->customFields($aItem);
         $errors              = array_merge($errors, $metaErrors);
         $errors              = array_merge($errors, $this->productErrors($aItem, $actor));
@@ -1168,6 +1274,12 @@ final class ListingService
         $locationManager   = \ItemLocation::getInstance();
         $old_item_location = ListingStore::location($aItem['idItem'], true);
         $old_item_location = $old_item_location === null ? false : Db::stringifyRow($old_item_location);
+        // An edit keeps what the listing had in a field set to Off.
+        foreach (array('city_area' => 's_city_area', 'address' => 's_address') as $field => $column) {
+            if (is_array($old_item_location) && !self::takesPlace($field, $actor, $import)) {
+                $location[$column] = $old_item_location[$column] ?? null;
+            }
+        }
         $location          = self::keepCoordinates($location, $old_item_location);
 
         // A rejected update leaves the previous location in place and every hook
@@ -1188,7 +1300,12 @@ final class ListingService
             $aItem['userId'] = null;
         }
 
-        $aItem['currency'] = self::currencyFor($aItem);
+        if (!self::takesPrice($aItem, $actor)) {
+            $aItem['price']    = $old_item['i_price'] ?? null;
+            $aItem['currency'] = $old_item['fk_c_currency_code'] ?? null;
+        } else {
+            $aItem['currency'] = self::currencyFor($aItem);
+        }
 
         $aUpdate = array(
             'dt_mod_date'        => date('Y-m-d H:i:s'),
@@ -1196,8 +1313,10 @@ final class ListingService
             'i_price'            => $aItem['price'],
             'fk_c_currency_code' => $aItem['currency'],
             'b_show_email'       => $aItem['showEmail'],
-            's_contact_phone'    => $aItem['contactPhone'],
         );
+        if (ListingForm::asked('contact_phone')) {
+            $aUpdate['s_contact_phone'] = $aItem['contactPhone'];
+        }
 
         // only can change the user if you're an admin
         if ($actor->isAdmin()) {
@@ -1207,8 +1326,10 @@ final class ListingService
                 $aItem['contactEmail'] = $user['s_email'];
             }
             $aUpdate['fk_i_user_id']    = $aItem['userId'];
-            $aUpdate['s_contact_name']  = $aItem['contactName'];
             $aUpdate['s_contact_email'] = $aItem['contactEmail'];
+            if (ListingForm::contactNameKept(!empty($aItem['userId']))) {
+                $aUpdate['s_contact_name'] = $aItem['contactName'];
+            }
         } else {
             $aUpdate['s_ip'] = $aItem['s_ip'];
         }
@@ -1270,9 +1391,16 @@ final class ListingService
             ? \Item::getInstance()->extendRows(array(self::editedRow($old_item, $aUpdate, $dt_expiration)), null, self::textRows($aItem['idItem'], $texts))[0]
             : \Item::getInstance()->findByPrimaryKey($aItem['idItem']);
 
-        $held = !$unpaid && (!$actor->isAdmin() || $import) && osc_moderate_admin_edit();
+        $held = !$unpaid && !self::rolePost($actor) && (!$actor->isAdmin() || $import) && osc_moderate_admin_edit();
         if ($held && $this->disable($aItem['idItem'], $edited ?: null) && $edited) {
             $edited['b_enabled'] = '0';
+        }
+        if ($held && $edited) {
+            // Only a live listing's edit waits as an edit; one waiting as a new post keeps that reason.
+            if ((int) ($old_item['b_enabled'] ?? 0) === 1 && ListingApproval::why((int) $aItem['idItem']) === null) {
+                ListingApproval::await((int) $aItem['idItem'], ListingApproval::EDIT);
+            }
+            ReviewQueue::getInstance()->changed('listing.held');
         }
         if ($held && !$actor->isAdmin() && $edited) {
             $this->notifyHeldEdit($edited);
@@ -1348,6 +1476,97 @@ final class ListingService
     }
 
     /**
+     * The refusal for a listing with no name, when it must give one.
+     *
+     * @param array<string,mixed> $aItem
+     *
+     * @return list<array{pointer:string,code:string,message:string}>
+     */
+    private static function missingName(array $aItem): array
+    {
+        return ListingForm::contactNameRequired(!empty($aItem['userId']))
+            ? array(ListingValidator::entry('/contact_name', 'required', _m('Add your name.')))
+            : array();
+    }
+
+    /**
+     * The refusal for a contact e-mail that is empty or not one.
+     *
+     * @return list<array{pointer:string,code:string,message:string}>
+     */
+    private static function badEmail(string $email): array
+    {
+        return osc_validate_email($email)
+            ? array()
+            : array(ListingValidator::entry('/contact_email', 'invalid', $email === '' ? _m('Add a contact e-mail.') : _m('Email invalid.')));
+    }
+
+    /** Whether a save takes City area or Address: an admin's own always does, else only when the field is asked. */
+    private static function takesPlace(string $field, Actor $actor, bool $import): bool
+    {
+        return ($actor->isAdmin() && !$import) || ListingForm::asked($field);
+    }
+
+    /**
+     * Whether a save takes the price it gives. With Price set to Off only a product does, as it sells at the listing price.
+     *
+     * @param array<string,mixed> $aItem
+     */
+    private static function takesPrice(array $aItem, Actor $actor): bool
+    {
+        return ListingForm::asked('price') || (self::productOf($aItem, $actor) !== null && $aItem['price'] !== null);
+    }
+
+    /**
+     * The `product` member as this actor may save it: an admin's whole, a role post's sell switch alone, else none.
+     *
+     * @param array<string,mixed> $aItem
+     *
+     * @return array<string,mixed>|null
+     */
+    private static function productOf(array $aItem, Actor $actor): ?array
+    {
+        $product = $aItem['product'] ?? null;
+        if (!is_array($product)) {
+            return null;
+        }
+        if ($actor->isAdmin()) {
+            return $product;
+        }
+
+        return self::rolePost($actor) ? array('sell' => !empty($product['sell']), 'fields' => array()) : null;
+    }
+
+    /**
+     * The data without its photos while Photos is set to Off.
+     *
+     * @param array<string,mixed> $data
+     *
+     * @return array<string,mixed>
+     */
+    private static function withoutPhotosOff(array $data): array
+    {
+        return ListingForm::asked('photos') ? $data : array('photos' => array()) + $data;
+    }
+
+    /**
+     * The currencies a listing may be priced in, CurrencyService::offeredFor(), by code. The stored
+     * currency of $itemId is read only when $code is not allowed without it, so most saves cost no query.
+     *
+     * @return array<string,array<string,mixed>>
+     */
+    private static function offeredFor(?string $code, ?int $itemId): array
+    {
+        $service = CurrencyService::make();
+        $offered = $service->offeredFor(null);
+        if ($itemId === null || $code === null || isset($offered[strtoupper($code)])) {
+            return $offered;
+        }
+
+        return $service->offeredFor(ListingStore::find($itemId, array('fk_c_currency_code'))['fk_c_currency_code'] ?? null);
+    }
+
+    /**
      * The currency a listing is stored with: none without a price. The price 0 keeps it, unless the
      * site does not have that currency.
      *
@@ -1364,13 +1583,14 @@ final class ListingService
     }
 
     /**
-     * The sanitising a new listing and an edit share: titles, price and phone.
+     * The sanitising a new listing and an edit share: titles, price and phone. What was posted for
+     * a field set to Off is dropped; an edit keeps the stored value.
      *
      * @param array<string,mixed> $aItem
      *
      * @return array<string,mixed>
      */
-    private function sanitize(array $aItem): array
+    private function sanitize(array $aItem, Actor $actor, bool $import): array
     {
         foreach ($aItem['title'] as $key => $value) {
             $aItem['title'][$key] = $this->sanitize->title($value);
@@ -1379,6 +1599,20 @@ final class ListingService
             $aItem['price'] = $this->sanitize->price($aItem['price']);
         }
         $aItem['contactPhone'] = $this->sanitize->phone($aItem['contactPhone']);
+        foreach (array('city_area' => 'cityArea', 'address' => 'address') as $field => $key) {
+            if (!self::takesPlace($field, $actor, $import)) {
+                $aItem[$key] = '';
+            }
+        }
+        if (!self::takesPrice($aItem, $actor)) {
+            $aItem['price'] = null;
+        }
+        if (!ListingForm::asked('contact_phone')) {
+            $aItem['contactPhone'] = '';
+        }
+        if (!ListingForm::contactNameKept(!empty($aItem['userId']))) {
+            $aItem['contactName'] = '';
+        }
         if ($aItem['price'] === null) {
             $catId                       = (int) $aItem['catId'];
             $aItem['categoryTakesPrice'] = $catId <= 0 || CategoryStore::takesPrice($catId);
@@ -1388,8 +1622,8 @@ final class ListingService
     }
 
     /**
-     * Errors for the `product` member, which only an admin's save carries. A variant photo
-     * must be one the listing already has, so a new listing's rows take none.
+     * Errors for the `product` member, which an admin's save or a role post carries (see productOf()). A
+     * variant photo must be one the listing already has, so a new listing's rows take none.
      *
      * @param array<string,mixed> $aItem
      *
@@ -1397,43 +1631,49 @@ final class ListingService
      */
     private function productErrors(array $aItem, Actor $actor): array
     {
-        if (!$actor->isAdmin() || !is_array($aItem['product'] ?? null)) {
+        $product = self::productOf($aItem, $actor);
+        if ($product === null) {
             return array();
         }
         $itemId = (int) ($aItem['idItem'] ?? 0);
-        $photos = $itemId > 0 && is_array($aItem['product']['variants'] ?? null)
+        $photos = $itemId > 0 && is_array($product['variants'] ?? null)
             ? array_map(static fn (array $photo): int => (int) $photo['pk_i_id'], PhotoStore::ofItems(array($itemId)))
             : array();
 
         return array_merge(
-            $this->validator->productCurrency($aItem['product'], $aItem['currency'] ?? null),
-            $this->validator->product($aItem['product'], $photos)
+            $this->validator->productCurrency($product, $aItem['currency'] ?? null),
+            $this->validator->product($product, $photos)
         );
     }
 
     /**
      * Save the listing's default row or its option rows from the `product` member, or remove
-     * every row when it is not for sale. Ignored unless an admin saves, whatever the data holds.
+     * every row when it is not for sale. Ignored unless productOf() gives one, whatever the data holds.
      *
      * @param array<string,mixed> $aItem
      */
     private function writeProduct(int $itemId, array $aItem, Actor $actor): void
     {
-        if (!$actor->isAdmin() || !is_array($aItem['product'] ?? null)) {
+        $product = self::productOf($aItem, $actor);
+        if ($product === null) {
             return;
         }
-        if (empty($aItem['product']['sell'])) {
+        if (empty($product['sell'])) {
             VariantStore::deleteForItem($itemId);
 
             return;
         }
-        if (is_array($aItem['product']['variants'] ?? null)) {
-            VariantStore::saveSet($itemId, $aItem['product']['variants']);
+        // A role post adds the default row only; rows an admin set stay as they are.
+        if (!$actor->isAdmin() && VariantStore::isBuyable($itemId)) {
+            return;
+        }
+        if (is_array($product['variants'] ?? null)) {
+            VariantStore::saveSet($itemId, $product['variants']);
 
             return;
         }
         // A product with no options sells at the listing price, so its row keeps none of its own.
-        VariantStore::saveDefault($itemId, array('i_price' => null) + (array) ($aItem['product']['fields'] ?? array()));
+        VariantStore::saveDefault($itemId, array('i_price' => null) + (array) ($product['fields'] ?? array()));
     }
 
     /**

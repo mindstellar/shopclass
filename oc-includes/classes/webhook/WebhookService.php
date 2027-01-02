@@ -17,6 +17,7 @@ use mindstellar\exception\InvalidException;
 use mindstellar\exception\NotFoundException;
 use mindstellar\exception\RefusedException;
 use mindstellar\job\JobQueue;
+use mindstellar\job\JobWorker;
 use mindstellar\security\AddressGuard;
 use mindstellar\security\Demo;
 use mindstellar\utility\Clock;
@@ -103,7 +104,7 @@ final class WebhookService
 
     /**
      * Change some of an endpoint's settings; null leaves one as it is. Switching an endpoint
-     * on clears a pause and its failure count.
+     * on clears a pause and its failure count, and a paused one sends the events it kept.
      *
      * @param string[]|null $events
      *
@@ -128,8 +129,33 @@ final class WebhookService
         if ($changed === null) {
             throw new NotFoundException(_m('That webhook endpoint is not in the list any more.'));
         }
+        if ($changed[0]->paused() && $changed[1]->enabled()) {
+            $this->sendKept($changed[0]);
+        }
 
         return $changed[1];
+    }
+
+    /**
+     * What a paused endpoint keeps to send when it is switched on: its waiting deliveries, and
+     * until when it keeps new ones. Nothing once the keep window is over.
+     *
+     * @return array{count:int, until:?int}
+     */
+    public function kept(string $id): array
+    {
+        $until = $this->endpoints->find($id)?->keepsUntil();
+        if ($until === null || $until <= $this->clock->now()) {
+            return ['count' => 0, 'until' => null];
+        }
+        try {
+            $count = $this->deliveryRows($id)->where('s_status', JobQueue::STATUS_PENDING)->count();
+        } catch (DbException $e) {
+            error_log('Webhook endpoint ' . $id . ' kept deliveries could not be counted: ' . $e->getMessage());
+            $count = 0;
+        }
+
+        return ['count' => $count, 'until' => $until];
     }
 
     /**
@@ -232,6 +258,32 @@ final class WebhookService
         }
 
         return $endpoint;
+    }
+
+    /**
+     * Make a paused endpoint's waiting deliveries due now; they go out in the order they were queued.
+     * Those a run would drop first, because their event or the keep window is past 24 hours, are dropped here.
+     */
+    private function sendKept(Endpoint $paused): void
+    {
+        $id      = $paused->id();
+        $now     = $this->clock->now();
+        $pending = $this->deliveryRows($id)->where('s_status', JobQueue::STATUS_PENDING);
+        $expired = $pending->whereRaw('s_payload NOT LIKE ?', ['%"test":true%']);
+        if ((int) $paused->keepsUntil() > $now) {
+            $expired = $expired->where('dt_created', '<=', date('Y-m-d H:i:s', $now - Endpoint::KEEP_SECONDS));
+        }
+        try {
+            $expired->delete();
+            $moved = $pending->update(['dt_next_run' => date('Y-m-d H:i:s', $now)]);
+        } catch (DbException $e) {
+            error_log('Webhook endpoint ' . $id . ' kept deliveries were not made due, they go out when the keep window ends: ' . $e->getMessage());
+
+            return;
+        }
+        if ($moved > 0) {
+            JobWorker::afterResponse(Delivery::TYPE);
+        }
     }
 
     private function deliveryRows(string $id): \mindstellar\database\QueryBuilder

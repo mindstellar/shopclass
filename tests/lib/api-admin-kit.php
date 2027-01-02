@@ -9,7 +9,7 @@
  */
 
 /**
- * What the admin endpoint tests (tests/models/api-admin-*.php) share: a process of their
+ * What the admin endpoint tests (tests/models/api/api-admin-*.php) share: a process of their
  * own under the models runner, a seeded scratch site, an admin, a moderator and a user, and
  * a kernel wired by ApiServices as the site's is.
  */

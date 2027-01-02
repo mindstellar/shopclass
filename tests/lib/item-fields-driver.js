@@ -1,5 +1,5 @@
 /*
- * Drives the #plugin-hook loader and the date fields for tests/item-form-custom-fields.php
+ * Drives the #plugin-hook loader and the date fields for tests/unit/form/item-form-custom-fields.php
  * and writes what it saw into #osc-out.
  */
 document.addEventListener('DOMContentLoaded', function () {

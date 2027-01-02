@@ -3,6 +3,7 @@
 use Gettext\Translator;
 use mindstellar\boot\CoreServices;
 use mindstellar\language\event\TranslationLoaded;
+use mindstellar\language\LanguageService;
 
 if (!defined('ABS_PATH')) {
     exit('ABS_PATH is not loaded. Direct access is not allowed.');
@@ -27,6 +28,7 @@ class Translation
 {
     private static $instance;
     private $translator;
+    private string $locale = '';
 
     /** @var array<string,array<string,mixed>> compiled catalogues read this request, by cache path */
     private static array $compiled = array();
@@ -35,8 +37,9 @@ class Translation
      * Translation constructor.
      *
      * @param bool $install
+     * @param string|null $locale Explicit catalogue language, otherwise the current UI language
      */
-    public function __construct($install = false)
+    public function __construct($install = false, ?string $locale = null)
     {
         // gettext 4 looks up context-free strings with a null key, which PHP 8.5 deprecates.
         $this->translator = new class () extends Translator {
@@ -51,12 +54,11 @@ class Translation
             }
         };
         if (!$install) {
-            // get user/admin locale
-            if (defined('OC_ADMIN') && OC_ADMIN) {
-                $locale = osc_current_admin_locale();
-            } else {
-                $locale = osc_current_user_locale();
+            if ($locale !== null && preg_match(LanguageService::LOCALE_PATTERN, $locale) !== 1) {
+                throw new InvalidArgumentException('Invalid translation locale.');
             }
+            $locale ??= osc_current_ui_locale();
+            $this->locale = $locale;
 
             // load core
             $core_file = osc_apply_filter('mo_core_path', osc_translations_path() . $locale . '/core.mo', $locale);
@@ -324,6 +326,29 @@ class Translation
         }
 
         return self::$instance;
+    }
+
+    /**
+     * Resolve core and plugin text in one language without changing the visitor or admin session.
+     *
+     * @template T
+     * @param callable(): T $resolve
+     * @return T
+     */
+    public static function inLocale(string $locale, callable $resolve): mixed
+    {
+        $original = self::getInstance();
+        if ($original->locale === $locale) {
+            return $resolve();
+        }
+
+        try {
+            self::$instance = new self(false, $locale);
+
+            return $resolve();
+        } finally {
+            self::$instance = $original;
+        }
     }
 
     /**

@@ -12,7 +12,7 @@ Everything below lives in the admin panel at `https://example.com/oc-admin/`.
 
 ## 1. Site details
 
-![The General settings screen: page title, contact e-mail, the Classifieds or Shop choice, default language, currency and timezone.](../images/use/general-settings.webp)
+![The General Settings screen: page title, description, contact e-mail, admin e-mail options and the Classifieds or Shop choice.](../images/use/first-steps.webp)
 
 **Settings → General.**
 

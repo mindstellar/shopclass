@@ -27,6 +27,25 @@ final class AlertStore extends Model
     /** Rows converted per batch. */
     public const BATCH = 500;
 
+    /** Include pending activations, but skip unsubscribed alerts. */
+    public static function hasForUser(int $userId, string $type): bool
+    {
+        return self::userAlerts($userId, $type, false)->select('pk_i_id')->first() !== null;
+    }
+
+    /** @return array<int,array<string,mixed>> */
+    public static function forUser(int $userId, string $type, bool $unsub): array
+    {
+        return self::userAlerts($userId, $type, $unsub)->get();
+    }
+
+    private static function userAlerts(int $userId, string $type, bool $unsub): QueryBuilder
+    {
+        $query = self::table()->where('e_type', $type)->where('fk_i_user_id', $userId);
+
+        return $unsub ? $query : $query->whereRaw('dt_unsub_date IS NULL');
+    }
+
     /**
      * Lock a user's alerts in primary key order.
      *

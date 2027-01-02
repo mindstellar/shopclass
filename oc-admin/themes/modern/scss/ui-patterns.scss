@@ -108,6 +108,15 @@
   > td {
     padding-block: 0 !important;
   }
+
+  // A table that leads with a checkbox column pins that cell to the corner on phones; the
+  // empty line has no checkbox and takes the full row.
+  > td.col-bulkactions {
+    flex: 1 1 100% !important;
+    font-weight: 400 !important;
+    max-inline-size: none !important;
+    position: static !important;
+  }
 }
 
 // An empty table has no columns to read and no rows to act on: drop its header and the

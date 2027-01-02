@@ -10,12 +10,13 @@
 
 /**
  * One of several processes counting webhook failures on the same endpoint at once, for
- * tests/models/api-webhooks.php. Prints "paused" for each write of its own that paused the
+ * tests/models/api/api-webhooks.php. Prints "paused" for each write of its own that paused the
  * endpoint, then "done".
  *
  * Usage:  php tests/lib/webhook-counter-child.php <database> <endpoint id> <failures>
  */
 
+require_once __DIR__ . '/boot.php';
 require_once __DIR__ . '/scratchdb.php';
 
 [, $database, $id, $count] = $argv;

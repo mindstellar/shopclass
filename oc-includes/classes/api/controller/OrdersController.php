@@ -20,11 +20,13 @@ use mindstellar\api\read\ListSpec;
 use mindstellar\api\read\Pager;
 use mindstellar\api\Response;
 use mindstellar\api\serializer\OrderSerializer;
-use mindstellar\billing\Billing;
 use mindstellar\billing\CartPricer;
 use mindstellar\billing\GoodsCheckout;
 use mindstellar\billing\Order;
+use mindstellar\billing\OrderAccess;
+use mindstellar\billing\OrderActions;
 use mindstellar\billing\OrderStore;
+use mindstellar\billing\Returns;
 use mindstellar\container\Container;
 use mindstellar\currency\CurrencyService;
 
@@ -78,7 +80,7 @@ final class OrdersController
 
         $gateways = array();
         if (osc_billing_enabled()) {
-            foreach (GoodsCheckout::gateways($quote) as $id => $gateway) {
+            foreach (GoodsCheckout::gateways($quote, $call->userId() <= 0) as $id => $gateway) {
                 $gateways[] = array('id' => (string) $id, 'name' => $gateway->getName(), 'fee' => $this->pricer->feeFor($quote, (string) $id));
             }
         }
@@ -161,20 +163,9 @@ final class OrdersController
     public function pay(ApiCall $call): Response
     {
         $order = $this->own($call);
-        if (!$order->canPayAgain()) {
-            throw ProblemException::of('conflict', 'Only a pending card order can be paid again.');
-        }
+        OrderActions::mustBePayable($order);
         $this->api->limiter()->enforce($this->api->ratePolicy()->checkout($call->userId()), 'Too many payments started in an hour. Try again later.');
-        // A new payment page gets a full hold, so the stock is not given back while the buyer pays.
-        Billing::queueCardHold($order->getId());
-        $order = ProblemException::found(OrderStore::find($order->getId()), 'order');
-        if (!$order->canPayAgain()) {
-            throw ProblemException::of('conflict', 'Only a pending card order can be paid again.');
-        }
-        $next = Billing::checkout($order);
-        if ($next === null) {
-            throw ProblemException::of('conflict', 'That payment method is not available right now.');
-        }
+        $next = OrderActions::payAgain($order);
 
         return Response::ok(
             $this->serializer->orders(array(ProblemException::found(OrderStore::find($order->getId()), 'order')))[0],
@@ -189,10 +180,27 @@ final class OrdersController
      */
     public function cancel(ApiCall $call): Response
     {
+        return Response::ok($this->serializer->orders(array(OrderActions::cancelByBuyer($this->own($call))))[0]);
+    }
+
+    /**
+     * `POST account/orders/{id}/returns`: ask to return units of one of your shipped orders.
+     */
+    public function requestReturn(ApiCall $call): Response
+    {
         $order = $this->own($call);
-        if (!$order->buyerMayCancel() || !OrderStore::cancel($order->getId(), Order::STATUS_PENDING)) {
-            throw ProblemException::of('conflict', 'Only a pending bank transfer or cash on delivery order can be cancelled.');
-        }
+        Returns::requestFrom($order, $call->input());
+
+        return $this->api->created($call, $this->serializer->orders(array(ProblemException::found(OrderStore::find($order->getId()), 'order')))[0], 'account/orders/' . $order->getId());
+    }
+
+    /**
+     * `POST account/orders/{id}/returns/{n}/withdraw`: take back a return the shop has not answered.
+     */
+    public function withdrawReturn(ApiCall $call): Response
+    {
+        $order = $this->own($call);
+        Returns::withdraw($order, $call->intArg('n'));
 
         return Response::ok($this->serializer->orders(array(ProblemException::found(OrderStore::find($order->getId()), 'order')))[0]);
     }
@@ -204,8 +212,6 @@ final class OrdersController
      */
     private function own(ApiCall $call): Order
     {
-        $order = OrderStore::find($call->intArg());
-
-        return ProblemException::found($order !== null && $order->getUserId() === $call->userId() ? $order : null, 'order');
+        return ProblemException::found(OrderAccess::resolve($call->intArg(), $call->userId())?->order(), 'order');
     }
 }

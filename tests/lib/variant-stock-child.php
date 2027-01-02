@@ -9,7 +9,7 @@
  */
 
 /**
- * One of two buyers taking a unit of the same variant at once, for tests/item-variant.php.
+ * One of two buyers taking a unit of the same variant at once, for tests/unit/billing/item-variant.php.
  * Prints "won" when VariantStore::adjustStock() took the unit, "lost" when it refused.
  *
  * Usage:  php tests/lib/variant-stock-child.php <database> <variant id>

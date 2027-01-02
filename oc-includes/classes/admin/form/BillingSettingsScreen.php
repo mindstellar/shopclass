@@ -13,8 +13,11 @@ namespace mindstellar\admin\form;
 
 use mindstellar\billing\Billing;
 use mindstellar\billing\CodAreas;
+use mindstellar\billing\GuestOrders;
+use mindstellar\billing\Invoices;
 use mindstellar\billing\Receipts;
-use mindstellar\currency\CurrencyCode;
+use mindstellar\billing\ReturnPolicy;
+use mindstellar\billing\Returns;
 use mindstellar\currency\Money;
 use mindstellar\listing\ListingValidator;
 
@@ -149,17 +152,9 @@ final class BillingSettingsScreen
             ->number('billing_premium_days', __('Featured listing duration (days)'))
                 ->clampMin(1)
                 ->default(30)
-            ->text('billing_currency', __('Currency'), __('A 3-letter ISO 4217 code, e.g. USD, EUR.'))
-                ->default('USD')
-                ->width('num')
-                ->attrs(array('maxlength' => '3'))
-                ->required()
-                ->sanitize(static fn ($value) => strtoupper((string)$value))
-                ->validate(static function ($value) {
-                    return CurrencyCode::valid((string)$value)
-                        ? null
-                        : _m('Currency must be a 3-letter code, e.g. USD.');
-                })
+            ->custom('billing_currency_link', static function () {
+                echo MainSettingsScreen::currencyLink(__('Fees are charged in %1$s. Change it on %2$s.'), \mindstellar\currency\CurrencyService::feesCode());
+            }, __('Currency'))
             ->register();
 
         return self::PAGE_PRICING;
@@ -478,7 +473,16 @@ final class BillingSettingsScreen
                     __('Most unpaid bank transfer orders one buyer may hold at once. Cash on delivery and card orders are not limited. 0 means no limit.')
                 )
                     ->clampMin(0)
-                    ->default(3);
+                    ->default(3)
+                ->checkbox(
+                    GuestOrders::PREF,
+                    __('Let shoppers check out without an account'),
+                    trim((osc_theme_supports('guest-checkout') ? '' : __('The active theme does not place the guest checkout, so this changes nothing there.') . ' ')
+                        . (osc_captcha_provider() === 'none'
+                            ? sprintf(__('No CAPTCHA is set up, so the checkout asks guests for none. Set one up under %s.'), osc_admin_captcha_settings_path())
+                            : ''))
+                )
+                    ->rowLabel(__('Guest checkout'));
         }
 
         $page
@@ -488,8 +492,35 @@ final class BillingSettingsScreen
                 ->sanitize(static fn ($value): string => trim(html_entity_decode((string) $value, ENT_QUOTES)))
                 ->validate(static fn ($value): ?string => preg_match('/^[A-Za-z0-9-]*$/', (string) $value)
                     ? null
-                    : _m('The order number prefix can only use letters, digits and dashes.'))
-            ->register();
+                    : _m('The order number prefix can only use letters, digits and dashes.'));
+
+        if (osc_is_shop_mode()) {
+            $page
+                ->group(
+                    __('Returns'),
+                    __('Shoppers ask to return items from a paid order. You accept or refuse each request, then refund it from the order. The order pages must show the return form: core\'s pages and Aisle do, but a theme with its own order pages, such as Campus, does not yet.')
+                )
+                ->number(
+                    ReturnPolicy::DAYS_PREF,
+                    __('Days to ask for a return'),
+                    Invoices::enabled()
+                        ? __('Counted from the delivery date, or from the last parcel sent. 0 keeps returns off.')
+                        : __('Counted from the delivery date, or from the last parcel sent. 0 keeps returns off. Invoices are off, and a return needs one, so nobody can ask until you turn invoices on.')
+                )
+                    ->set('min', 0)
+                    ->set('max', ReturnPolicy::MAX_DAYS)
+                    ->sanitize(static fn ($value): int => max(0, min(ReturnPolicy::MAX_DAYS, (int) $value)))
+                    ->default(0)
+                ->textarea(
+                    ReturnPolicy::NOTE_PREF,
+                    __('Return instructions'),
+                    __('Sent to the buyer when you accept a return: where to send the goods and how. Plain text.')
+                )
+                    ->attrs(array('maxlength' => (string) Returns::INSTRUCTIONS_MAX, 'rows' => '4'))
+                    ->sanitize(static fn ($value): string => Receipts::plain(html_entity_decode((string) $value, ENT_QUOTES), Returns::INSTRUCTIONS_MAX, true));
+        }
+
+        $page->register();
 
         return self::PAGE_SHOP;
     }
@@ -542,7 +573,7 @@ final class BillingSettingsScreen
     }
 
     /**
-     * The decimals of the billing currency, the site's when billing has none yet.
+     * The decimals of the currency that applies to fees: the site's currency in a shop.
      */
     private static function decimals(): int
     {

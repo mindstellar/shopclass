@@ -118,7 +118,7 @@ class Region extends DAO
      */
     public function ajax($query, $country = null)
     {
-        $country = trim($country);
+        $country = trim((string) $country);
         // Reproduces DBCommandClass::like()'s own escaping (escapeStr($v, true)):
         // a caller-typed '%' or '_' must stay literal, never a SQL wildcard.
         $pattern = \mindstellar\database\QueryBuilder::escapeLike((string)$query) . '%';

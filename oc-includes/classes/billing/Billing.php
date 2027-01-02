@@ -312,7 +312,8 @@ final class Billing
     {
         // The credit note for what is left is composed first and stored with the status write.
         $draft    = Invoices::remainderDraft($order);
-        $reversed = Db::transaction(static function () use ($order, &$draft): bool {
+        $behind   = false;
+        $reversed = DocumentStore::atomic(static function () use ($order, $draft, &$behind): bool {
             if (!OrderStore::refund($order->getId())) {
                 return false;
             }
@@ -331,20 +332,20 @@ final class Billing
                 );
             }
 
-            if ($draft !== null && Invoices::storeNote($draft) === false) {
-                // Another note was stored since the draft, so the remainder is issued after commit.
-                $draft = false;
-            }
+            // Another note stored since the draft: the remainder is issued after commit.
+            $behind = $draft !== null && Invoices::storeNote($draft) === false;
 
             return true;
         });
-        if ($reversed && $draft === false) {
+        if ($reversed && $behind) {
             Invoices::issueOrQueue($order);
         }
 
         if ($reversed) {
             self::log('refunded', $order, $order->getExternalRef());
             osc_run_hook('billing_order_refunded', $order->getId(), $order->getUserId(), $order->getCredits());
+            // Closes the order's open return, if it has one.
+            Returns::orderRefunded($order->getId());
         }
 
         return $reversed;
@@ -452,9 +453,7 @@ final class Billing
      */
     public static function refundLockName(int $orderId): string
     {
-        $site = (defined('DB_NAME') ? DB_NAME : '') . '|' . DB_TABLE_PREFIX;
-
-        return 'osc_refund_' . substr(md5($site), 0, 12) . '_' . $orderId;
+        return Db::lockName('osc_refund_', (string) $orderId);
     }
 
     /**
@@ -594,11 +593,13 @@ final class Billing
      * @param string         $reason     Plain text, printed on the credit note
      * @param bool           $restock    Put the refunded units back in stock
      * @param bool           $viaGateway Have the order's gateway send the money back; else only record it
+     * @param (\Closure(Document):void)|null $onNote Runs with the stored credit note inside its transaction;
+     *                                              a throw there stores no note
      *
      * @return CallbackResult refunded(), or refundPending() from the provider, once the credit note
      *                        is issued; otherwise ignored() with a reason the admin can read
      */
-    public static function refundPart(Order $order, int $amount, array $lines, string $reason, bool $restock, bool $viaGateway): CallbackResult
+    public static function refundPart(Order $order, int $amount, array $lines, string $reason, bool $restock, bool $viaGateway, ?\Closure $onNote = null): CallbackResult
     {
         $clean = array();
         foreach ($lines as $lineId => $qty) {
@@ -610,7 +611,7 @@ final class Billing
         return Db::withNamedLock(
             self::refundLockName($order->getId()),
             2,
-            static fn (): CallbackResult => self::refundPartLocked($order->getId(), $amount, $clean, $reason, $restock, $viaGateway),
+            static fn (): CallbackResult => self::refundPartLocked($order->getId(), $amount, $clean, $reason, $restock, $viaGateway, $onNote),
             static fn (): CallbackResult => CallbackResult::ignored(__('A refund for this order is already running'))
         );
     }
@@ -638,7 +639,7 @@ final class Billing
      *
      * @param array<int,int>|null $lines Null refunds every unit and all money not refunded yet
      */
-    private static function refundPartLocked(int $orderId, int $amount, ?array $lines, string $reason, bool $restock, bool $viaGateway): CallbackResult
+    private static function refundPartLocked(int $orderId, int $amount, ?array $lines, string $reason, bool $restock, bool $viaGateway, ?\Closure $onNote = null): CallbackResult
     {
         $order = OrderStore::find($orderId);
         if ($order === null) {
@@ -726,7 +727,7 @@ final class Billing
             $draft = Invoices::withProviderRef($draft, $result->getExternalRef());
         }
 
-        return self::storePart($order, $draft, $lines, $restock, $result, $gateway !== null);
+        return self::storePart($order, $draft, $lines, $restock, $result, $gateway !== null, $onNote);
     }
 
     /**
@@ -736,13 +737,13 @@ final class Billing
      * @param array<string,mixed> $draft From Invoices::partDraft()
      * @param array<int,int>|null $lines
      */
-    private static function storePart(Order $order, array $draft, ?array $lines, bool $restock, CallbackResult $result, bool $sent): CallbackResult
+    private static function storePart(Order $order, array $draft, ?array $lines, bool $restock, CallbackResult $result, bool $sent, ?\Closure $onNote): CallbackResult
     {
         $orderId = $order->getId();
         $closed  = false;
         for ($try = 0; $try < 2; $try++) {
             try {
-                $note = DocumentStore::atomic(static function () use ($draft, $lines, $restock, $order, &$closed) {
+                $note = DocumentStore::atomic(static function () use ($draft, $lines, $restock, $order, $onNote, &$closed) {
                     // Order row first, then stock, then the note's counter, as refund() does.
                     $closed = false;
                     if (DocumentStore::lockOrder($order->getId()) === null) {
@@ -762,6 +763,9 @@ final class Billing
                     $note = Invoices::storeNote($draft);
                     if (!$note instanceof Document) {
                         throw new RuntimeException('credit note not stored');
+                    }
+                    if ($onNote !== null) {
+                        $onNote($note);
                     }
 
                     return $note;
@@ -794,6 +798,8 @@ final class Billing
         if ($closed) {
             self::log('refunded', $order, $result->getExternalRef());
             osc_run_hook('billing_order_refunded', $orderId, $order->getUserId(), $order->getCredits());
+            // Closes the order's open return, if it has one.
+            Returns::orderRefunded($orderId);
         }
 
         return $result;

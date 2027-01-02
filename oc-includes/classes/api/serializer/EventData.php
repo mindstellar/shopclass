@@ -17,9 +17,17 @@ use mindstellar\api\read\ListingReader;
 use mindstellar\api\read\SiteFacts;
 use mindstellar\apikey\ApiSettings;
 use mindstellar\apikey\Credential;
+use mindstellar\billing\event\ReturnDecided;
+use mindstellar\billing\event\ReturnRequested;
+use mindstellar\billing\OrderLineStore;
+use mindstellar\billing\OrderStore;
+use mindstellar\billing\Receipts;
+use mindstellar\boot\CoreServices;
 use mindstellar\comment\CommentQuery;
 use mindstellar\comment\CommentStatus;
+use mindstellar\container\Container;
 use mindstellar\database\Db;
+use mindstellar\event\Dispatcher;
 use mindstellar\listing\ListingStatus;
 use mindstellar\messaging\ConversationStore;
 use mindstellar\user\UserQuery;
@@ -121,6 +129,43 @@ final class EventData
     }
 
     /**
+     * A return and its order, ids and state only: no e-mail, note or answer.
+     *
+     * @return array<string,mixed>|null null when the order or the return is gone
+     */
+    public function orderReturn(int $orderId, int $n): ?array
+    {
+        $order  = OrderStore::find($orderId);
+        $return = $order?->returnNumber($n);
+        if ($order === null || $return === null) {
+            return null;
+        }
+        $lines = [];
+        foreach (OrderLineStore::ofOrder($orderId) as $line) {
+            if (isset($return->lines[(int) $line['id']])) {
+                $lines[] = [
+                    'line_id' => (int) $line['id'],
+                    'title'   => (string) $line['title'],
+                    'sku'     => ($line['sku'] ?? '') !== '' ? (string) $line['sku'] : null,
+                    'qty'     => $return->lines[(int) $line['id']],
+                ];
+            }
+        }
+
+        return [
+            'order'  => ['id' => $orderId, 'number' => Receipts::number($order)],
+            'return' => [
+                'n'          => $return->n,
+                'state'      => $return->state,
+                'reason'     => $return->reason,
+                'asked_at'   => Format::time($return->askedAt()),
+                'decided_at' => Format::time($return->decidedAt()),
+                'lines'      => $lines,
+            ],
+        ];
+    }
+
+    /**
      * What the event of a resource the public cannot see holds; the dispatcher sends it thin.
      *
      * @return array{id:int, url:?string, live:false}
@@ -181,6 +226,18 @@ final class EventData
         osc_add_hook('conversation_reported', static function ($conversationId, $byUserId, $reason) use ($data): void {
             self::bridge('conversation.reported', static fn (): ?array => $data()->reported((int) $conversationId, (int) $byUserId, (string) $reason));
         });
+        // Adding a typed listener wakes the hook bridge, so only a shop pays for it; days 0 still
+        // lets returns left open close with their event.
+        if (osc_is_shop_mode()) {
+            CoreServices::dispatcher();
+            $events = Container::root()->get(Dispatcher::class);
+            $events->listen(ReturnRequested::class, static function (ReturnRequested $e) use ($data): void {
+                self::bridge('order.return_requested', static fn (): ?array => $data()->orderReturn($e->orderId(), $e->n()));
+            });
+            $events->listen(ReturnDecided::class, static function (ReturnDecided $e) use ($data): void {
+                self::bridge('order.return_updated', static fn (): ?array => $data()->orderReturn($e->orderId(), $e->n()));
+            });
+        }
         osc_add_hook('after_delete_user', static function ($id): void {
             self::bridge('user.deleted', static fn (): array => self::deleted((int) $id));
         });

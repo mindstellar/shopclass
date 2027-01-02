@@ -184,6 +184,27 @@ osc_add_theme_support('views', array('item-compact', 'item-wide'));
 The site ends up with the child's two views and the parent's two widget zones. A feature the
 child says nothing about is inherited whole.
 
+## Admin menu and settings
+
+Admin menu entries and settings pages work differently from theme support. The parent's
+`functions.php` still runs, so its menu entries and settings pages still show under the child.
+
+To hide a parent entry, remove it on `init_admin`. That hook runs after both `functions.php`
+files have loaded:
+
+```php
+// CHILD functions.php
+osc_add_hook('init_admin', static function () {
+    osc_remove_admin_submenu_page('appearance', 'storefront_settings');
+});
+```
+
+Removing it straight from the child's `functions.php` does nothing. The child loads first,
+so the parent adds the entry back.
+
+Each theme stores its settings in its own preference section. A child does not see the
+values saved for its parent.
+
 ## Assets
 
 Stylesheets, scripts and images walk the same way views do. `osc_current_web_theme_url()`,

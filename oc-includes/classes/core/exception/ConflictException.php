@@ -15,7 +15,7 @@ namespace mindstellar\exception;
 /**
  * The thing is there but its state does not allow the change, such as a key already revoked.
  */
-final class ConflictException extends RefusedException
+class ConflictException extends RefusedException
 {
     /** The user already rated this listing. */
     public const ALREADY_REVIEWED = 'already_reviewed';

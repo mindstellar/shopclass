@@ -161,15 +161,14 @@ function osc_billing_premium_days(): int
 }
 
 /**
- * ISO 4217 code credits are priced in, always upper-case.
+ * ISO 4217 code fees and credits are charged in, always upper-case. A shop has one currency, so
+ * there it is the site currency; a classifieds site uses its fees currency, else the site currency.
  *
  * @return string
  */
 function osc_billing_currency(): string
 {
-    $v = osc_get_preference('billing_currency', 'osclass');
-
-    return strtoupper($v === '' || $v === null ? 'USD' : (string) $v);
+    return \mindstellar\currency\CurrencyService::feesCode();
 }
 
 /**
@@ -779,7 +778,7 @@ function osc_billing_packages(): array
 }
 
 /**
- * The payment methods that can take a credit package, which is charged in the billing currency.
+ * The payment methods that take the billing currency, the one credit packages are charged in.
  *
  * @return array<string,\mindstellar\billing\PaymentGateway>
  */
@@ -835,7 +834,8 @@ function osc_billing_orders_url(): string
 
 /**
  * Where a payment gateway sends the buyer back after paying for an order. The orders list by
- * default; a theme with its own order page returns that page through the filter.
+ * default; a theme with its own order page returns that page through the filter. A guest order
+ * goes to its own page, with its key only when this request placed it or holds its key.
  *
  * @param int $orderId
  *
@@ -843,6 +843,10 @@ function osc_billing_orders_url(): string
  */
 function osc_billing_order_return_url(int $orderId): string
 {
+    $order = \mindstellar\billing\OrderStore::find($orderId);
+    if ($order !== null && $order->isGuest()) {
+        return \mindstellar\billing\OrderLink::page($order, \mindstellar\billing\OrderLink::held($order, (string) Params::getParamString('key', false, false, false)), true);
+    }
     $event = new \mindstellar\billing\event\OrderReturnUrlResolving($orderId, osc_billing_orders_url());
     \mindstellar\boot\CoreServices::dispatcher()->dispatch($event);
 
@@ -853,6 +857,7 @@ function osc_billing_order_return_url(int $orderId): string
  * The buyer's page for one order, as order e-mails link it. The `order_url` in the active
  * theme's shopclass.json when it has one (its `order_url_friendly` when friendly URLs are on),
  * else the order on the orders list; a theme can still return its own page through the filter.
+ * A guest order's URL carries its key only when this request placed the order or holds its key.
  *
  * @param int $orderId
  *
@@ -860,19 +865,154 @@ function osc_billing_order_return_url(int $orderId): string
  */
 function osc_billing_order_url(int $orderId): string
 {
-    $pattern = defined('THEMES_PATH')
-        ? \mindstellar\market\PackageManifest::orderUrl(\mindstellar\market\PackageManifest::json(THEMES_PATH . osc_theme()), (bool) osc_rewrite_enabled())
-        : '';
-    if ($pattern === '') {
-        $url = osc_billing_orders_url() . '#order-' . $orderId;
-    } else {
-        $url = str_replace('{id}', (string) $orderId, $pattern);
-        $url = preg_match('#^https?://#i', $url) === 1 ? $url : osc_base_url() . ltrim($url, '/');
+    $order = \mindstellar\billing\OrderStore::find($orderId);
+    if ($order !== null && $order->isGuest()) {
+        return \mindstellar\billing\OrderLink::page($order, \mindstellar\billing\OrderLink::held($order, (string) Params::getParamString('key', false, false, false)));
     }
-    $event = new \mindstellar\billing\event\OrderUrlResolving($orderId, $url);
+    $event = new \mindstellar\billing\event\OrderUrlResolving($orderId, \mindstellar\billing\OrderLink::themePage($orderId) ?? osc_billing_orders_url() . '#order-' . $orderId);
     \mindstellar\boot\CoreServices::dispatcher()->dispatch($event);
 
     return $event->url();
+}
+
+/**
+ * Whether the visitor may see an order: the signed-in user who owns it, or the holder of its key
+ * (the `key` parameter). False for an unknown order. For a gateway's own return and pay pages.
+ *
+ * @param int $orderId
+ *
+ * @return bool
+ * @since 7.2.0
+ */
+function osc_billing_can_view_order(int $orderId): bool
+{
+    $order = \mindstellar\billing\OrderStore::find($orderId);
+
+    return $order !== null
+        && \mindstellar\billing\OrderAccess::of($order, (int) osc_logged_user_id(), false, (string) Params::getParamString('key', false, false, false))->canView();
+}
+
+/**
+ * The key that opens a guest order without a sign-in, for the return URL a gateway builds in
+ * createCheckout(). '' for an account order, an unknown one, or one this request did not place or open with its key.
+ *
+ * @param int $orderId
+ *
+ * @return string
+ * @since 7.2.0
+ */
+function osc_billing_order_key(int $orderId): string
+{
+    $order = \mindstellar\billing\OrderStore::find($orderId);
+
+    return $order === null ? '' : \mindstellar\billing\OrderLink::held($order, (string) Params::getParamString('key', false, false, false));
+}
+
+/**
+ * Print core's "Create an account" block on a guest order page, for a theme to place: a form that
+ * mails the buyer a link to make an account or add the order to theirs. Prints nothing unless the
+ * request holds the order's key, the order is a guest order and the site takes sign-ups.
+ *
+ * @param int $orderId
+ *
+ * @return void
+ * @since 7.2.0
+ */
+function osc_billing_guest_account_offer(int $orderId): void
+{
+    $offerOrder = \mindstellar\billing\OrderStore::find($orderId);
+    $offerKey   = (string) Params::getParamString('key', false, false, false);
+    if ($offerOrder === null || !\mindstellar\billing\GuestAccount::offered($offerOrder) || !\mindstellar\billing\OrderLink::opens($offerOrder, $offerKey)) {
+        return;
+    }
+    $offerSent = Params::getParamString('account') === 'sent';
+    require ABS_PATH . 'oc-includes/osclass/gui/billing/parts/guest-account-offer.php';
+}
+
+/**
+ * Whether this visitor may check out with no account: guest checkout is on and nobody is signed in.
+ *
+ * @return bool
+ * @since 7.2.0
+ */
+function osc_billing_guest_checkout_enabled(): bool
+{
+    return \mindstellar\billing\GuestOrders::enabled() && !osc_is_web_user_logged_in();
+}
+
+/**
+ * Print core's guest checkout fields inside a theme's checkout form: the sign-in line, the E-mail
+ * field, the "needs an account" notice and the security check, and enqueue the script behind them
+ * (osc-guest-checkout, window.oscGuestCheckout). Prints nothing unless osc_billing_guest_checkout_enabled().
+ *
+ * @param array<string,mixed> $opts `part`: '' for all, or one of 'signin', 'email', 'notice' (the
+ *                                  account notice and the security check) to place each piece apart;
+ *                                  `return`: where Sign in comes back to, this page by default
+ *
+ * @return void
+ * @since 7.2.0
+ */
+function osc_billing_guest_checkout_fields(array $opts = array()): void
+{
+    $guestPart = (string) ($opts['part'] ?? '');
+    if (!osc_billing_guest_checkout_enabled() || !in_array($guestPart, array('', 'signin', 'email', 'notice'), true)) {
+        return;
+    }
+    osc_enqueue_script('osc-guest-checkout');
+    $guestReturn  = (string) ($opts['return'] ?? Params::getServerParam('REQUEST_URI', false, false));
+    $guestCaptcha = in_array($guestPart, array('', 'notice'), true) ? (string) osc_captcha_widget_html('checkout') : '';
+    require ABS_PATH . 'oc-includes/osclass/gui/billing/parts/checkout-guest.php';
+}
+
+/**
+ * Print core's return status block for an order: the newest return asked, accepted with the shop's
+ * instructions, refused with the shop's answer, or refunded with its credit note, and Withdraw while
+ * the shop has not answered. Prints nothing unless returns are on, or that return is still open, and
+ * the visitor owns the order or holds its key (the `key` parameter).
+ *
+ * @param int $orderId
+ *
+ * @return void
+ * @since 7.2.0
+ */
+function osc_billing_return_status(int $orderId): void
+{
+    $returnKey    = Params::getParamString('key', false, false, false);
+    $returnAccess = \mindstellar\billing\OrderAccess::resolve($orderId, (int) osc_logged_user_id(), $returnKey);
+    $returnOrder  = $returnAccess?->order();
+    $return       = $returnOrder?->newestReturn();
+    if ($returnOrder === null || $return === null || $return->state === \mindstellar\billing\ReturnRequest::WITHDRAWN || !\mindstellar\billing\ReturnPolicy::shown($returnOrder)) {
+        return;
+    }
+    if ($returnAccess->byLink()) {
+        \mindstellar\billing\OrderLink::grant($returnOrder, $returnKey);
+    }
+    require ABS_PATH . 'oc-includes/osclass/gui/billing/parts/return-status.php';
+}
+
+/**
+ * Print core's "Ask to return" form for an order: the lines with how many to return, the reason
+ * and a note. Prints nothing unless the visitor owns the order or holds its key and the order may
+ * be returned now.
+ *
+ * @param int $orderId
+ *
+ * @return void
+ * @since 7.2.0
+ */
+function osc_billing_return_form(int $orderId): void
+{
+    $returnKey    = Params::getParamString('key', false, false, false);
+    $returnAccess = \mindstellar\billing\OrderAccess::resolve($orderId, (int) osc_logged_user_id(), $returnKey);
+    $returnOrder  = $returnAccess?->order();
+    $policy       = $returnOrder === null ? null : \mindstellar\billing\ReturnPolicy::of($returnOrder);
+    if ($returnOrder === null || $policy === null || !$policy->allowed()) {
+        return;
+    }
+    if ($returnAccess->byLink()) {
+        \mindstellar\billing\OrderLink::grant($returnOrder, $returnKey);
+    }
+    require ABS_PATH . 'oc-includes/osclass/gui/billing/parts/return-form.php';
 }
 
 /**
@@ -1631,6 +1771,7 @@ osc_register_render_target('billing/wallet', ABS_PATH . 'oc-includes/osclass/gui
 osc_register_render_target('billing/buy', ABS_PATH . 'oc-includes/osclass/gui/billing/buy-content.php');
 osc_register_render_target('billing/orders', ABS_PATH . 'oc-includes/osclass/gui/billing/orders-content.php');
 osc_register_render_target('billing/publish', ABS_PATH . 'oc-includes/osclass/gui/billing/publish-content.php');
+osc_register_render_target('billing/return', ABS_PATH . 'oc-includes/osclass/gui/billing/return-content.php');
 
 /**
  * A signed-in shopper's saved cart: `{variant, qty}` lines, no prices. Empty for a guest.
@@ -1664,30 +1805,27 @@ if (!function_exists('osc_billing_gateway_setup_url')) {
 }
 
 /*
- * Wallet/buy links on the account menu. This runs through the same 'user_menu_filter'
- * a theme's own account sidebar already applies its options through (see
- * osc_private_user_menu()), so it reaches every theme without either of them editing
- * the other -- no theme file has to know billing exists.
+ * Credits links on the account menu, for a seller: a user with a listing or with credits held or
+ * owed. Upgrade offers are site-wide, so they do not make a buyer a seller.
  */
 osc_add_hook('user_menu_filter', static function (array $options): array {
-    if (!osc_billing_credits_enabled()) {
+    if (!osc_billing_credits_enabled() || osc_is_shopper()) {
+        return $options;
+    }
+    $userId = (int) osc_logged_user_id();
+    $held   = osc_user_credits() !== 0;
+    if (!$held && ($userId <= 0 || (int) \Item::getInstance()->countByUserID($userId) === 0)) {
         return $options;
     }
 
-    // Both entries used to appear on the billing switch alone, so a site that enabled
-    // billing only to cap listings gave every seller two links to "no payment method is
-    // set up yet". Offer them only where they lead somewhere.
+    $entry  = array('group' => 'selling', 'icon' => 'card', 'audience' => 'seller');
+    $wallet = array('name' => _m('Credits'), 'url' => osc_billing_wallet_url(), 'class' => 'opt_billing_wallet', 'order' => 30);
+    // Buying is offered only where it leads somewhere; held credits or a free upgrade still need the wallet.
     if (osc_billing_can_buy()) {
-        $options[] = array('name' => _m('Credits'), 'url' => osc_billing_wallet_url(), 'class' => 'opt_billing_wallet');
-        $options[] = array('name' => _m('Buy credits'), 'url' => osc_billing_buy_url(), 'class' => 'opt_billing_buy');
-
-        return $options;
-    }
-
-    // No credits on sale, but credits held (or owed) need somewhere to be read, and a free
-    // account upgrade needs somewhere to be taken.
-    if (osc_user_credits() !== 0 || osc_account_upgrade_offers((int) osc_logged_user_id()) !== array()) {
-        $options[] = array('name' => _m('Credits'), 'url' => osc_billing_wallet_url(), 'class' => 'opt_billing_wallet');
+        $options[] = $wallet + $entry;
+        $options[] = array('name' => _m('Buy credits'), 'url' => osc_billing_buy_url(), 'class' => 'opt_billing_buy', 'order' => 31) + $entry;
+    } elseif ($held || osc_account_upgrade_offers($userId) !== array()) {
+        $options[] = $wallet + $entry;
     }
 
     return $options;

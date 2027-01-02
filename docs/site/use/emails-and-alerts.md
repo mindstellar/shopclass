@@ -13,7 +13,7 @@ notifications and saved-search alerts. All of them are editable.
 
 ## Editing a template
 
-![The Email templates screen: a list of templates with their subjects and an Edit link on each, beside a Mail server tab.](../images/use/email-templates.webp)
+![The Email templates screen: a list of templates with their subjects and an Edit link on each.](../images/use/emails-and-alerts.webp)
 
 Click a template to open it. Two fields, per language:
 
@@ -64,25 +64,67 @@ is how core finds the template, so it cannot be changed.
 |---|---|
 | **Account activation** | A user who never gets this cannot register. |
 | **Listing validation** | A seller who never gets this has an invisible listing. |
+| **Listing approved** | Tells the owner an admin approved a listing that waited for moderation. Switch it off under **Listings → Settings**. |
 | **Password reset** | The only self-service route back in. |
 | **Contact publisher** | The message that makes the marketplace work at all. |
 | **Alerts** | Saved-search notifications: the thing that brings users back. |
 
 ## Notifications to you
 
-Several settings decide when the admin gets mail:
+**Settings → General → Admin e-mail** decides when the admin hears about things that wait for review.
 
-- **Listings → Settings → notify admin when a new listing is added**
-- **Users → Settings → when a new user is registered**
-- **Settings → Comments → Notifications**: when a comment is posted, and when
-  one is held for moderation
+**Send admin e-mails**:
 
-All of these are useful in week one and unbearable at volume. Turn them off when
-the site is busy and moderate from the admin lists instead.
+- **Each time**: one mail per item, as it happens. This is the default.
+- **One summary per hour**: no single mails. One hour after the first item, you get one mail with the items since the last summary and what still waits. Summaries are a background job (`review.summary`), so they need **Automatic cron** or a [cron job](/docs/configure/cron/).
+- **Off**: no review e-mails. The bell and the counts in the admin still work.
+
+**Most e-mails per hour, per kind** (default 10, 0 sends every one). In Each time mode, a kind past the limit stops mailing one by one. The rest go into the next summary.
+
+**E-mail admin whenever** has five switches, and a sixth while a plugin has added a role:
+
+| Switch | Mails you when |
+|---|---|
+| Notify admin when a new listing is added | A listing is published, and when an edit is held for approval. |
+| A new comment is posted | A comment is posted, held or not. |
+| When a new user is registered | A new account is made or activated. |
+| Reported listings and listings hidden by the keyword filter | A visitor reports a listing, or the keyword filter hides one. On for new sites, off after an upgrade. |
+| Held messages and reported conversations | A message is held or a conversation is reported. On for new sites, off after an upgrade. The mail names the sender and the listing, never the message. |
+| A user asks for a role | A user asks for a role that needs your approval. On for new sites, off after an upgrade. The mail names the user and the role, not the note; read the note under **Users → Requests**. |
+
+Plugins can add more switches to this block, one for each kind of item they add to Needs your review.
+
+A listing that is reported many times, or a message or conversation that waits, mails once a day at most.
+
+Moderators only get mail about pages they can open. The new-user and role-request mails go to full administrators only.
+
+New listings, edits, comments and users keep their own templates in Each time mode. Reports, keyword hits, held messages and role requests use `email_admin_review_item`. In a summary, every kind is one line of `email_admin_review_summary`.
+
+Plugins on the old admin e-mail hooks still run for each item while its switch is on, in every mode. The mode only changes core's own mail.
+
+The new e-mails are the templates `email_admin_review_item` and `email_admin_review_summary`. Besides the common placeholders, the item mail has `{REVIEW_KIND}`, `{REVIEW_TEXT}`, `{REVIEW_LINK}` and `{REVIEW_URL}`. The summary has `{REVIEW_LIST}`, `{REVIEW_COUNTS}` and `{REVIEW_COUNT}`.
+
+All of this is useful in week one and unbearable at volume. Switch to the hourly summary when the site is busy.
+
+## Role e-mails
+
+:::note[New in 7.2]
+Users get an e-mail when you approve or refuse a role request.
+:::
+
+When you answer a role request, the user gets one mail. A plain give on the edit page, a cancelled request and a role
+taken at once from an open role send none, and there is no "we got your request" mail.
+
+- **Role request approved** (`email_role_approved`): the role, and a link to where a holder starts, or to My account.
+- **Role request refused** (`email_role_refused`): your reason if you gave one, and the date they can ask again.
+
+Besides the common placeholders, they can use `{ROLE}`, `{ROLE_LINK}` (approved), and `{ROLE_ANSWER}`, `{ASK_AGAIN_DATE}` and
+`{ACCOUNT_LINK}` (refused). `{ROLE_ANSWER}` is the whole "The site's answer" paragraph and is empty when you gave no reason. Both
+templates are in **Settings → E-mail templates** and go out in the user's language.
 
 ## Order e-mails
 
-A shop sends the buyer seven mails. Each goes once per order, except one per parcel, and a failed send is tried again later.
+A shop sends the buyer ten mails. Each goes once per order, except one per parcel and one per part refund, and a failed send is tried again later.
 
 - **Order received**: a bank transfer or cash on delivery order was placed. You get a new-order mail too.
 - **Order confirmation and receipt**: the order was paid. Turn it off with the **Receipt e-mail** setting under Billing.
@@ -90,7 +132,14 @@ A shop sends the buyer seven mails. Each goes once per order, except one per par
 - **Shipped**: the last item went, with the carrier and tracking link.
 - **Delivered**: with a "Rate it" link for each product.
 - **Cancelled**: an unpaid order was cancelled.
+- **Part refunded**: the amount and the credit note link.
 - **Refunded**: the amount and how long it takes to show up.
+- **Return accepted**: the items and your return instructions.
+- **Return refused**: your answer.
+
+You get a **Return asked** mail when a buyer asks to return items. Withdrawing sends none. A return refund sends the part refund mail, not a second one.
+
+Besides the order words, the three return mails can use `{RETURN_LINES}` (the items, as a list), `{RETURN_REASON}`, `{RETURN_NOTE}` (the buyer's note), `{RETURN_INSTRUCTIONS}` (your return instructions) and `{RETURN_ANSWER}` (your answer to a refused return). The note, instructions and answer are plain text: they are escaped and keep their line breaks.
 
 ## New-message e-mail
 

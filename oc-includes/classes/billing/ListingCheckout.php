@@ -21,6 +21,7 @@ use mindstellar\billing\gateway\CashOnDeliveryGateway;
 use mindstellar\database\Db;
 use mindstellar\exception\ForbiddenException;
 use mindstellar\exception\InvalidException;
+use mindstellar\listing\ListingEnableVetoException;
 use mindstellar\listing\ListingQuery;
 use mindstellar\listing\ListingService;
 use mindstellar\listing\ListingStatus;
@@ -98,17 +99,23 @@ final class ListingCheckout
             if ($quote['shortfall'] > 0) {
                 return $kept('insufficient_credits');
             }
-            // The slots are as good as bought here, so only a plugin's billing_can_publish can still say no.
             if (!EntitlementStore::canPublish($userId, array('item' => $row), true)) {
                 return $kept('refused');
             }
-            for ($i = 0; $i < $quote['slots']; $i++) {
-                if (!Billing::spend($userId, self::FEATURE, array('ref_type' => 'item', 'ref_id' => $itemId))) {
-                    throw new RuntimeException('Could not spend the credits for listing #' . $itemId);
+            // Billing::spend fires hooks that a database rollback cannot undo.
+            $charge = static function () use ($quote, $userId, $itemId): void {
+                for ($i = 0; $i < $quote['slots']; $i++) {
+                    if (!Billing::spend($userId, self::FEATURE, array('ref_type' => 'item', 'ref_id' => $itemId))) {
+                        throw new RuntimeException('Could not spend the credits for listing #' . $itemId);
+                    }
                 }
-            }
-            if (!(new ListingService())->publish($itemId, $actor)) {
-                throw new RuntimeException('Listing #' . $itemId . ' could not be published');
+            };
+            try {
+                if (!(new ListingService())->publish($itemId, $actor, $charge)) {
+                    throw new RuntimeException('Listing #' . $itemId . ' could not be published');
+                }
+            } catch (ListingEnableVetoException) {
+                return $kept('refused');
             }
             Db::afterCommit(static function () use ($itemId, $userId): void {
                 self::closeOrders($itemId, $userId);
@@ -126,6 +133,7 @@ final class ListingCheckout
      * it are cancelled and its order link dropped.
      *
      * @return bool whether this call published it
+     * @throws ListingEnableVetoException when a plugin vetoes publication
      */
     public static function publishFree(int $itemId, Actor $actor): bool
     {

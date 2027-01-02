@@ -15,7 +15,7 @@ need 1.6 million place names, so you install only the countries you serve.
 
 ### Data: install and update countries
 
-![The Data tab of the Locations screen: the country catalog with an Install link on each row.](../images/configure/locations.webp)
+![The Data tab of Locations: a catalog of countries, each with its city count and an Install link.](../images/configure/locations.webp)
 
 **Data** lists all 255 countries in the published catalog. Filter them by **All**,
 **Installed**, **Updates** or **Not installed**. Install a country, and its
@@ -28,6 +28,29 @@ The import works in small batches, so no single request runs long enough to time
 out.
 
 The tab also shows the date of the catalog, and a **Check for updates** button.
+
+#### Place names per language
+
+:::note[Changed in 7.2]
+Press Fill names under Locations → Data, or run `location:names`. Installing a country fills the names, and names you typed are kept.
+:::
+
+The **Place names per language** section appears when the catalog offers names
+for at least one enabled site language.
+Press **Fill names** beside a language, and ShopClass fills the names of your
+installed places in it: visitors who read Greek see *Αθήνα* instead of *Athens*.
+Installing or updating a country fills its names in all supported site languages.
+If you install without JavaScript, the site queues this step as a background job.
+
+- Your spelling stays in use while it differs from the catalog, including case and accents. Matching the catalog spelling resumes automatic updates. The report flags changes to catalog spellings behind your edits.
+- A name that came from the catalog is corrected, or removed, when a later release does so.
+- A name is skipped when another place in the same region already shows it. That
+  place keeps its stored name, for example *Aach (Konstanz)*.
+- Slugs do not change.
+- If you clear a name that came from the catalog, the next fill adds it again. To
+  keep the stored name, type it in the field.
+
+There are no files for English: the stored names are the English ones.
 
 #### Listing counts
 
@@ -58,14 +81,10 @@ hidden.
 
 #### Names per language
 
-:::note[New in 7.1]
-Countries, regions and cities can have a name in each site language.
-:::
-
 Add or edit a country, region or city to see a **Names per language** section. It has one field per
 enabled site language, with the site's default language first. Visitors reading
 the site in a language see that language's name. A blank field uses the stored
-name. The section is hidden when the site has only one language.
+name. The section is hidden when English is the site's only language.
 
 Deleting a language and adding it again wipes the place names saved in it.
 
@@ -96,7 +115,7 @@ The place field suggests cities as you type, with the region beside each
 city needs a region, and a region needs a country, or it can never be
 suggested. Hidden places are not suggested.
 
-Choose how the post and edit forms ask in **Listings → Settings → Location → Location field**:
+Choose how the post and edit forms ask in **Forms → Manage forms → Listing basics → Location → Location field**:
 
 - **One box that suggests places** (the default).
 - **Separate country, region and city boxes**: a country list, then region and city boxes that suggest places.
@@ -106,9 +125,10 @@ The admin listing form always has the one box. The public posting form has the f
 only when the theme prints `osc_place_field()`; other themes keep their own
 location boxes.
 
-With **Listings → Settings → Location → Only places from the list** on, a place
+With **Forms → Manage forms → Listing basics → Location → Only accept places from the list** on, a place
 typed by hand is refused. Turn it on only once your theme prints the place
 field: an older theme's typed city has no id, so every post from it is refused.
+Where the site has no places loaded for a level, such as no cities, a typed name is taken.
 With it off, the field still suggests places, but typed text is kept as it was
 typed.
 
@@ -119,6 +139,7 @@ php oc-cli.php location:status                    # what is installed, and wheth
 php oc-cli.php location:update --country=IN       # install or update one country
 php oc-cli.php location:update --all              # update every country already installed
 php oc-cli.php location:update --country=IN --dry-run
+php oc-cli.php location:names --locale=el_GR      # fill place names in one language
 ```
 
 :::note[`--all` does not mean "all countries"]

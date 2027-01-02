@@ -17,15 +17,14 @@ if (!defined('ABS_PATH')) {
  * Reads the `alerts` view variable. osc_has_alerts() re-exports each alert's own
  * matching listings into `items`, so the inner loop is the ordinary item loop.
  */
+require __DIR__ . '/parts/frame-open.php';
 ?>
-<div class="oe-account">
-    <div class="oe-account-main">
         <?php osc_show_flash_message(); ?>
         <?php osc_run_hook('account_page_before', 'user-alerts'); ?>
 
         <p class="oe-muted"><?php echo osc_esc_html(
             osc_is_shopper()
-                ? _m('Emails when a product you follow is back in stock or drops in price.')
+                ? _m('Emails about products you follow.')
                 : (osc_is_shop_mode()
                     ? _m('Emails when a saved search has a new product, or a product you follow is back in stock or drops in price.')
                     : _m('A saved search that emails you when a new listing matches it.'))
@@ -77,7 +76,4 @@ if (!defined('ABS_PATH')) {
         } ?>
 
         <?php osc_run_hook('account_page_after', 'user-alerts'); ?>
-    </div>
-
-    <?php require __DIR__ . '/nav.php'; ?>
-</div>
+<?php require __DIR__ . '/parts/frame-close.php'; ?>

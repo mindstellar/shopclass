@@ -378,6 +378,37 @@ final class LocationService
         }
     }
 
+    /** Save one enabled language without changing the stored name or the slug. */
+    public function saveName(string $type, int|string $id, string $locale, string $name): void
+    {
+        Demo::refuse();
+        DeferredMail::transaction(function () use ($type, $id, $locale, $name): void {
+            $place = (new LocationNameQuery())->place($type, $id, $locale, true);
+            if ($place === null) {
+                throw new NotFoundException(_m('This location no longer exists.'));
+            }
+            $this->writeNames($type, $place['id'], [$locale => $name]);
+        });
+    }
+
+    /** Resume catalog updates, or fall back to the stored name if there is no catalog entry. */
+    public function resetName(string $type, int|string $id, string $locale): void
+    {
+        Demo::refuse();
+        DeferredMail::transaction(function () use ($type, $id, $locale): void {
+            $query = new LocationNameQuery();
+            $place = $query->place($type, $id, $locale, true);
+            if ($place === null) {
+                throw new NotFoundException(_m('This location no longer exists.'));
+            }
+            $name = $place['pack'] ?? $place['stored'];
+            if ($type !== 'country' && $query->taken($type, $place, $locale, $name)) {
+                throw new InvalidException('/name', 'invalid', _m('Another place in this list already shows that name.'));
+            }
+            $this->writeNames($type, $place['id'], [$locale => $place['pack'] ?? '']);
+        });
+    }
+
     /**
      * Rename a city area, and listings' stored name with it.
      *

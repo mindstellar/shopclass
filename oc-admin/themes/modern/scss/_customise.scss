@@ -452,6 +452,7 @@
 
 .cz-grip {
   cursor: grab;
+  touch-action: none;
 }
 
 // Remove sits apart from the routine controls, in the danger colour, and asks once: the

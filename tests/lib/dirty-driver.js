@@ -1,6 +1,6 @@
 /*
  * Drives the dirty-tracking action row of a declared settings page for
- * tests/admin-form-depends-translate.php. Registered after the script under test, so its
+ * tests/unit/admin/admin-form-depends-translate.php. Registered after the script under test, so its
  * DOMContentLoaded handler has already taken the baseline by the time the first reading is.
  */
 document.addEventListener('DOMContentLoaded', function () {

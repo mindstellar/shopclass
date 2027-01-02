@@ -9,7 +9,7 @@
  */
 
 /**
- * One side of a race on orders, for tests/billing-stock.php. "pay" prints "taken" when the order
+ * One side of a race on orders, for tests/unit/billing/billing-stock.php. "pay" prints "taken" when the order
  * got its stock, "short" when it was marked oversold; "cancel" prints "cancelled" or "kept";
  * "release" prints "released" or "none". "place" orders one unit of a variant (the id in place of
  * the order id) for a buyer through a gateway and prints "placed". Any error prints "threw".
@@ -18,14 +18,17 @@
  *         php tests/lib/order-pay-child.php <database> <variant id> place <user id> <gateway>
  */
 
+require_once __DIR__ . '/boot.php';
 require_once __DIR__ . '/scratchdb.php';
 require_once __DIR__ . '/api-admin-kit.php';
+require_once __DIR__ . '/mail-recorder.php';
 
 [, $database, $id] = $argv;
 $action = $argv[3] ?? 'pay';
 $admin = scratchdb_bootstrap($database);
 $admin->select_db($database);
 api_admin_env();
+test_record_mail();
 
 use mindstellar\billing\Billing;
 use mindstellar\billing\GoodsCheckout;
@@ -34,7 +37,7 @@ use mindstellar\billing\OrderStore;
 
 try {
     if ($action === 'place') {
-        // The same in-memory settings tests/billing-stock.php runs with.
+        // The same in-memory settings tests/unit/billing/billing-stock.php runs with.
         foreach ([
             'billing_enabled'          => '1',
             'billing_currency'         => 'USD',

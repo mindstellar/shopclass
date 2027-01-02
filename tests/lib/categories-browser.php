@@ -18,6 +18,7 @@ declare(strict_types=1);
  */
 
 require_once __DIR__ . '/categories-fixture.php';
+require_once __DIR__ . '/chrome-session.php';
 
 // Headless Chrome reports no mouse, so (hover: hover) rules would never apply; this makes it report one.
 const CATEGORIES_BROWSER_MOUSE = ' --blink-settings=primaryHoverType=2,availableHoverTypes=2,primaryPointerType=4,availablePointerTypes=4';
@@ -31,16 +32,16 @@ const CATEGORIES_BROWSER_STILL_HEAD = '<style>*,*::before,*::after{transition:no
     . '<script>(function(){var later=window.setTimeout;window.setTimeout=function(fn,ms){return (+ms||0)>=1000?0:later.apply(window,arguments);};}());</script>';
 
 /**
- * Finds Chrome; stops the test (skip, or fail on CI) when there is none.
+ * Finds Chrome; stops the test (skip, or fail on CI) when there is none, or no node and puppeteer-core.
  */
 function categories_browser_chrome(): string
 {
-    $chrome = test_browser();
+    $chrome = test_puppeteer() === '' ? '' : test_browser();
     if ($chrome === '' && (string) getenv('CI') !== '') {
-        check('a browser is available to drive the script', false, 'no Chrome or Chromium, so the browser assertions did not run');
+        check('a browser is available to drive the script', false, 'no Chrome or Chromium, or no node and puppeteer-core, so the browser assertions did not run');
     }
     if ($chrome === '') {
-        echo "  (skipped: no Chrome or Chromium on this machine)\n";
+        echo "  (skipped: no Chrome or Chromium, or no node and puppeteer-core, on this machine)\n";
         exit(harness_result());
     }
 
@@ -341,18 +342,13 @@ JS;
  */
 function categories_browser_run(string $driverJs, array $tree, array $opts = array()): array
 {
-    $chrome = categories_browser_chrome();
+    categories_browser_chrome();
     $dir    = sys_get_temp_dir() . '/osc-categories-' . getmypid() . '-' . substr(md5($driverJs . microtime()), 0, 6);
     @mkdir($dir, 0700, true);
     $page = $dir . '/page.html';
     file_put_contents($page, categories_browser_page($tree, $opts + array('driver' => $driverJs)));
 
-    $out = (string) shell_exec('TZ=UTC ' . escapeshellarg($chrome)
-        . ' --headless=new --disable-gpu --no-sandbox --disable-dev-shm-usage --allow-file-access-from-files'
-        . CATEGORIES_BROWSER_MOUSE
-        . ' --window-size=' . (int) ($opts['width'] ?? 1440) . ',900'
-        . ' --user-data-dir=' . escapeshellarg($dir . '/profile')
-        . ' --virtual-time-budget=20000 --dump-dom ' . escapeshellarg('file://' . $page) . ' 2>/dev/null');
+    $out = chrome_session_dump($page, (int) ($opts['width'] ?? 1440), 900, 20000, array(trim(CATEGORIES_BROWSER_MOUSE)));
     shell_exec('rm -rf ' . escapeshellarg($dir));
 
     $r = null;

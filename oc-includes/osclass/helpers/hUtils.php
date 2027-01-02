@@ -500,85 +500,31 @@ function osc_private_user_menu($options = null)
 }
 
 /**
- * The account nav entries after `user_menu_filter`, log out last, each with a `current` flag for
- * the page being shown. Themes draw their own markup from this list.
+ * The account nav entries after `user_menu_filter`: shown once, only to who may see them, sorted
+ * by group and `order`, log out last, each with a `current` flag for the page shown. Themes print
+ * osc_account_nav(); this list is for one that must draw its own markup.
  *
- * @param array<int,array<string,string>>|null $items the entries to filter, or null for core's list
- * @param bool                                   $markCurrent false skips the `current` flags
+ * @param array<int,mixed>|null $items the entries to filter, or null for core's list
+ * @param bool                  $markCurrent false skips the `current` flags
  *
  * @return array<int,array<string,mixed>>
  */
 function osc_account_nav_items(?array $items = null, bool $markCurrent = true): array
 {
-    $items ??= array(
-        array('name' => _m('Dashboard'), 'url' => osc_user_dashboard_url(), 'class' => 'opt_dashboard'),
-        array('name' => _m('Your listings'), 'url' => osc_user_list_items_url(), 'class' => 'opt_items'),
-        array('name' => _m('Alerts'), 'url' => osc_user_alerts_url(), 'class' => 'opt_alerts'),
-        array('name'  => _m('Public profile'),
-              'url'   => osc_user_public_profile_url(osc_logged_user_id()),
-              'class' => 'opt_publicprofile'),
-        array('name' => _m('Profile'), 'url' => osc_user_profile_url(), 'class' => 'opt_account'),
-        array('name' => _m('Sign-in details'), 'url' => osc_change_user_email_url(), 'class' => 'opt_signin'),
-        array('name' => _m('Log out'), 'url' => osc_user_logout_url(), 'class' => 'opt_logout'),
-    );
-    $items = osc_apply_filter('user_menu_filter', $items);
-    if (!is_array($items)) {
-        return array();
-    }
+    return (new \mindstellar\user\AccountNav())->items($items, $markCurrent);
+}
 
-    // Plugins append their entries, so log out is moved back to the end.
-    $logout = array();
-    $rest   = array();
-    foreach ($items as $item) {
-        if (!is_array($item)) {
-            continue;
-        }
-        if (($item['class'] ?? '') === 'opt_logout') {
-            $logout[] = $item;
-        } else {
-            $rest[] = $item;
-        }
-    }
-    $items = array_merge($rest, $logout);
-    if (!$markCurrent) {
-        return $items;
-    }
-    $classes = array_column($items, 'class');
-
-    $current = '';
-    if (osc_is_user_dashboard()) {
-        $current = 'opt_dashboard';
-    } elseif (osc_is_list_items() || osc_is_current_page('billing', 'publish')) {
-        // The pay step after posting belongs to the seller's listings.
-        $current = 'opt_items';
-    } elseif (osc_is_list_alerts()) {
-        $current = 'opt_alerts';
-    } elseif (osc_is_messages_page()) {
-        $current = 'opt_messages';
-    } elseif (osc_is_user_profile() || osc_is_current_page('user', 'delete')) {
-        $current = 'opt_account';
-    } elseif (osc_is_change_email_page() || osc_is_change_password_page() || osc_is_change_username_page()) {
-        $current = 'opt_signin';
-    } elseif (osc_is_current_page('user', 'addresses') || osc_is_current_page('user', 'addresses_post')) {
-        $current = 'opt_addresses';
-    } elseif (osc_is_current_page('user', 'api_access') || osc_is_current_page('user', 'api_access_post')) {
-        $current = 'opt_api_access';
-    } elseif (osc_is_current_page('billing', 'buy') || osc_is_current_page('billing', 'checkout')) {
-        $current = 'opt_billing_buy';
-    } elseif ((osc_is_current_page('billing', 'orders') || osc_is_current_page('billing', 'receipt'))
-              && in_array('opt_billing_orders', $classes, true)
-    ) {
-        $current = 'opt_billing_orders';
-    } elseif (osc_get_osclass_location() === 'billing') {
-        // The wallet has no action of its own: CWebBilling shows it for anything else.
-        $current = 'opt_billing_wallet';
-    }
-
-    foreach ($items as $k => $item) {
-        $items[$k]['current'] = $current !== '' && ($item['class'] ?? '') === $current;
-    }
-
-    return $items;
+/**
+ * The account menu's markup, grouped, with the current entry marked. Every theme prints this
+ * where its account pages place the menu and styles core's classes.
+ *
+ * @return string
+ *
+ * @since 7.2.0
+ */
+function osc_account_nav(): string
+{
+    return (new \mindstellar\user\AccountNav())->render();
 }
 
 /**

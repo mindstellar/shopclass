@@ -12,17 +12,19 @@ declare(strict_types=1);
 
 namespace mindstellar\api\serializer;
 
+use mindstellar\user\role\RolePolicy;
+use mindstellar\user\role\UserRoles;
 use mindstellar\user\UserQuery;
 use mindstellar\user\UserStatus;
 
 /**
  * A user's profile, ending with the `api_user` filter. The user themself and admins also get
- * contact details, address and account state.
+ * contact details, address and account state. `roles` is read-only: the public sees only roles registered as public.
  */
 final class UserSerializer
 {
     public const PUBLIC_MEMBERS = [
-        'id', 'name', 'username', 'url', 'avatar', 'is_company', 'website', 'location', 'listings_count', 'registered_at',
+        'id', 'name', 'username', 'url', 'avatar', 'is_company', 'website', 'location', 'listings_count', 'registered_at', 'roles',
     ];
 
     public const PRIVATE_MEMBERS = [
@@ -32,8 +34,18 @@ final class UserSerializer
 
     public const MEMBERS = [...self::PUBLIC_MEMBERS, ...self::PRIVATE_MEMBERS, 'ext'];
 
-    public function __construct(private Links $links, private Extensions $extensions)
-    {
+    /** @var array<int, list<string>> held roles read by many() for its page, keyed by user id */
+    private array $primedRoles = [];
+
+    /**
+     * Without $roles and $registry every user has `roles` [].
+     */
+    public function __construct(
+        private Links $links,
+        private Extensions $extensions,
+        private ?RolePolicy $roles = null,
+        private ?UserRoles $registry = null
+    ) {
     }
 
     /**
@@ -45,11 +57,18 @@ final class UserSerializer
      */
     public function many(array $users, ViewContext $context): array
     {
+        $ids = array_map(static fn (array $user): int => Format::int($user['pk_i_id'] ?? 0), $users);
         if ($users !== [] && $context->wants('avatar')) {
-            (new UserQuery())->primeAvatars(array_map(static fn (array $user): int => Format::int($user['pk_i_id'] ?? 0), $users));
+            (new UserQuery())->primeAvatars($ids);
         }
-
-        return array_map(fn (array $user): array => $this->one($user, $context), array_values($users));
+        if ($users !== [] && $this->rolesWanted($context)) {
+            $this->primedRoles = $this->roles->rolesOfMany($ids);
+        }
+        try {
+            return array_map(fn (array $user): array => $this->one($user, $context), array_values($users));
+        } finally {
+            $this->primedRoles = [];
+        }
     }
 
     /**
@@ -76,6 +95,7 @@ final class UserSerializer
             ],
             'listings_count' => Format::int($user['i_items'] ?? 0),
             'registered_at'  => Format::time($user['dt_reg_date'] ?? null),
+            'roles'          => $this->rolesOf($id, $context),
         ];
         if ($context->view() !== ViewContext::PUBLIC) {
             $data += [
@@ -96,5 +116,30 @@ final class UserSerializer
         $filtered = osc_apply_filter('api_user', $data, $context);
 
         return $this->extensions->finish('api_user', 'user', self::MEMBERS, $data, $filtered, [$context], $context);
+    }
+
+    /**
+     * @phpstan-assert-if-true !null $this->roles
+     * @phpstan-assert-if-true !null $this->registry
+     */
+    private function rolesWanted(ViewContext $context): bool
+    {
+        return $this->roles !== null && $this->registry !== null && $context->wants('roles') && $this->registry->any();
+    }
+
+    /**
+     * @return list<string>
+     */
+    private function rolesOf(int $id, ViewContext $context): array
+    {
+        if ($id <= 0 || !$this->rolesWanted($context)) {
+            return [];
+        }
+        $held = $this->primedRoles[$id] ?? $this->roles->rolesOfMany([$id])[$id] ?? [];
+        if ($context->view() !== ViewContext::PUBLIC) {
+            return $held;
+        }
+
+        return array_values(array_filter($held, fn (string $role): bool => $this->registry->get($role)?->public === true));
     }
 }

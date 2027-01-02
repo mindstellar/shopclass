@@ -57,6 +57,10 @@ If your database listens on a non-default port, enter the host as `host:port`.
 
 ## 4. Run the installer
 
+:::note[Changed in 7.1]
+The installer is redesigned. It asks for the site type and can add sample data.
+:::
+
 Open your site in a browser (`https://example.com/`) and the installer starts
 automatically. If it does not, go straight to
 `https://example.com/oc-includes/osclass/install.php`.
@@ -89,8 +93,8 @@ the database, or remove the tables of an install that did not finish.
 Pick **Classifieds** (visitors post their own ads) or **Shop** (you sell your own
 products, with a cart and checkout). You can change this later in the admin.
 
-Shop downloads the Aisle theme and the shop plugins you tick, so it needs internet
-and package installs turned on. When it cannot be used, the Shop card is greyed out and
+Shop uses the Aisle theme from the release zip and downloads the shop plugins you
+tick, so it needs internet and package installs turned on. When it cannot be used, the Shop card is greyed out and
 the site installs as classifieds.
 
 Tick **Add example content** to start with example listings (or products) and custom
@@ -163,7 +167,8 @@ php oc-cli.php install --unattended
 ```
 
 Add `--site-type=classifieds|shop` (default `classifieds`) and `--sample-data` to
-choose the site type and install the sample data. See the
+choose the site type and install the sample data. Add `--country=US` (a two-letter
+code) to add the places of your country; a shop needs one to take orders. See the
 [command-line interface](/docs/cli/) for the full flag list.
 
 ## Troubleshooting

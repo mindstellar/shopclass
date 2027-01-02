@@ -10,8 +10,6 @@ appears, and where you post listings yourself.
 
 ## The listing rules
 
-![The Listing Settings screen: checkboxes for who can post, moderation, confirmation by e-mail and notifications, then length limits.](../images/use/listing-settings.webp)
-
 **Listings → Settings.** These decide how the site behaves for everyone.
 Set them before you have users, not after.
 
@@ -22,23 +20,21 @@ Set them before you have users, not after.
 | **Hold edited listings for admin moderation** | The same, for edits to an existing listing. An admin's own edits are never held. |
 | **Posters confirm new listings by e-mail** | A new listing stays inactive until the user validates it, with a threshold: **After *n* validated listings the user doesn't need to validate the listings any more**. So regulars post freely while newcomers are checked. |
 | **Signed-in posters skip the e-mail confirmation** | Skips that e-mail step for anyone who is signed in. |
+| **E-mail the owner when a listing is approved** | Shown while a moderation or confirmation switch above is on. When an admin activates or enables a listing that waited since it was posted, the owner gets the **Listing approved** e-mail, once. Re-activating a listing that was live before sends nothing. On by default. |
 | **Warn about expiration** | Days of notice a seller gets before a listing expires. 0 sends no warning. |
 | **Search count limit** | The most matches a search page or the API counts. Past it the total shows as "1,000+", which keeps big sites fast. 0 counts every match. New sites start at 1000; updated sites start at 0. |
-| **Price** | **Required**, **Optional** or **Off**. Required refuses a new or edited listing with an empty price; 0 counts and shows as Free. A category set to take no price never needs one. Off hides the price field. |
-| **Photos** | **Required**, **Optional** or **Off**, beside **Attach *n* images per listing**, the photo limit (0 means no limit). Required asks for **at least *n*** photos, which cannot be more than the limit. An edit counts the photos the listing keeps plus new uploads, so removing one counts down. Off hides the photo field. |
-| **Location** | **Required** or **Optional** (the default). Required asks for the country, the country and region, or the country, region and city. A city typed by hand counts, unless **Only places from the list** is on. |
-| **Location field** | How the post and edit forms ask for the place: one box that suggests places (default), separate country, region and city boxes, or dropdown lists. The admin form always uses one box. Needs a theme that prints the place field. |
-| **Only places from the list** | Refuses a place typed by hand. Posters must pick their town or city from the suggestions, and the form says "Pick your location from the list." if they do not. The admin form has the suggestions; the posting form has them only when the theme prints the place field, so turn this on after that. It applies to the web form, the admin, the API and imports. An old listing with a typed place needs a picked place the next time it is saved; an API edit that does not send a place is left alone. Off by default. |
+| **Photos** | **Attach *n* images per listing**, the photo limit (0 means no limit), and **Minimum photos**, used when Photos is Required in Listing basics. It cannot be more than the limit. An edit counts the photos the listing keeps plus new uploads, so removing one counts down. |
 | **Title length** and **Description length** | The most characters a seller may type. The page refuses a length outside the allowed range and shows why. |
 | **Show reCAPTCHA in add/edit listing form** | A captcha on the posting form, once reCAPTCHA is set up. |
 | **Allow attached files in contact publisher form** | Whether the contact form takes a file: a picture, PDF, text or office document, up to the size set in **Settings → General**. |
 | **An user has to wait *n* seconds between each listing added** | Rate limit on posting: the cheapest defence against a bulk poster. 0 means no wait. |
 | **Only allow registered users to contact publisher** | Whether the contact form needs an account. |
-| **Notify admin when a new listing is added** | An e-mail to you on every publish, and on every edit held for your approval. Useful early, unbearable at volume. |
 | **Enable the "send to a friend" form** | A sharing form on the listing page. |
 
-The posting forms mark a Required price, photos or location, and the web form, the admin,
-the API and imports all refuse a listing without them.
+Whether price, photos, location, contact name and phone are Required, Optional or Off
+is set per field in **Forms → Manage forms → Listing basics**. The posting forms mark
+a Required field, and the web form, the admin, the API and imports all refuse a listing
+without it. Existing choices were moved there when you updated.
 
 :::note
 **RSS shows** and **Latest listings shown** (how many listings appear in the
@@ -49,14 +45,43 @@ So do the site contact form's **Attachments** switch and **Largest attached file
 
 ## Moderating
 
-![The Manage listings screen: a table of listings with status, photo, title, user, category and date, and bulk actions above.](../images/use/listings.webp)
+![The Manage listings screen: a table of listings with status, image, title, category and date, and a search box above it.](../images/use/listings-and-moderation.webp)
+
+:::note[New in 7.2]
+Manage listings has a Waiting for approval filter, and the bell counts everything waiting for you.
+:::
 
 The listings list filters by status, so the moderation queue is a filter
 rather than a separate screen. Work through the ones awaiting validation,
 then the reported ones.
 
-Actions apply in bulk to selected listings: enable, disable, mark as spam,
-delete.
+**Listings → Manage listings** has a **Waiting for approval** filter, in the filter dialog. The bell
+and the **Manage listings** badge open the list with it on. It shows the listings held by
+**Hold new listings for admin moderation** or **Hold edited listings for admin moderation**.
+An edited listing shows *Edited, waits for approval* as the reason it is hidden. A listing that
+waits for its owner's e-mail confirmation is not in this filter.
+
+When you approve a held edit, the owner gets the "Your listing is approved" e-mail, as for a new listing.
+
+The bell, the Listings menu and the top bar count what waits for you:
+
+| Count | Where |
+|---|---|
+| Listings waiting for approval | Bell, **Listings** menu, **Manage listings** sub-item |
+| Listings hidden by the keyword filter, and reported listings not marked as spam | Bell, **Reported listings** sub-item, top bar **Spam** |
+| Comments waiting for review | Bell, **Comments** sub-item, top bar **New comments** |
+| Held messages and reported conversations | Bell, **Messages** sub-item (while messaging is on) |
+| Returns to answer and orders to ship | Bell, **Billing** menu and **Orders** sub-item (shop mode) |
+
+Listings, comments, messages and new users can also reach you by e-mail, each time or as one summary per hour. Set it in **Settings → General → Admin e-mail**: see [e-mail templates and alerts](/docs/use/emails-and-alerts/).
+
+Orders to ship is always current. The other numbers can lag a change by up to a minute. Moderators see only the counts for screens they can open.
+
+A listing with an owner has a **Log in as user** link in its row, for admins who can open **Users**.
+
+You can enable, disable, mark as spam or delete selected listings in bulk.
+If a plugin blocks **Enable**, you see its reason. The success count includes
+only the listings that changed.
 
 :::danger[Delete is permanent]
 The admin says so plainly: *this permanently deletes the listing and its
@@ -96,7 +121,7 @@ Two things worth knowing:
 - Reports are keyed by visitor IP. If your site sits behind a reverse proxy
   or CDN (a service that sits in front of your server), it must pass the
   real client IP through, or every report looks like it came from the same
-  person. See the [caching contract](/docs/developers/caching/).
+  person. See [behind a proxy or Cloudflare](/docs/deploy/security/#behind-a-proxy-or-cloudflare).
 - A high report count is a signal, not a verdict. Competitors report each
   other.
 
@@ -115,9 +140,9 @@ and on what terms:
   threshold next to it: **Moderated comments** (the number of previously
   approved comments an author needs before theirs appear without review).
 - **Comments per page**: break comments into pages, with *n* per page.
-- **Notifications**: e-mail the admin when **a new comment is posted**, and
-  e-mail the listing's owner when **there's a new comment on his listing**.
-  There is no separate notification for a comment held for moderation.
+- **Notifications**: e-mail the listing's owner when **there's a new comment on
+  his listing**. The mail to you about a new comment is set in **Settings →
+  General → Admin e-mail**; a held comment mails like any other.
 
 Comments are moderated from the **Listings → Comments** screen, with the
 same enable/disable/spam/delete actions as listings.
@@ -137,7 +162,6 @@ account, enable or disable one, edit its details, or add a user yourself.
 - **Anyone can register**: the master switch for sign-up.
 - **Users need to validate their account**: e-mail confirmation before the
   account works.
-- **When a new user is registered**: notify the admin.
 - **Username blacklist**: words a username may not contain, separated by commas.
 - **Users can message sellers on the site**: off by default. When on, a
   signed-in visitor's contact-seller form starts a conversation instead of an
@@ -148,6 +172,46 @@ account, enable or disable one, edit its details, or add a user yourself.
   covered in [spam and abuse](/docs/use/spam-and-abuse/).
 - **Send browser notifications for new messages**: each user then turns them
   on per browser from their messages page. The site must use HTTPS.
+
+Core draws one **My account** menu on every theme, in groups: the main pages, **Selling** and
+**Settings**. Some entries show only when they apply: **Addresses** once an address is saved,
+**Credits** for a user with a listing or credits, and a shopper's **Alerts** while they follow a
+product. In a shop every signed-in user gets **Your orders**. The pages still open by their link.
+
+### Roles
+
+:::note[New in 7.2]
+A plugin can add a role such as teacher. You give it on the user's page, and Users filters by role.
+:::
+
+A plugin can add roles, such as teacher. The Roles section, the filter, the Requests tab and the badges appear
+only once a plugin has added a role.
+
+- To give a role, open the user (**Users → Edit**), tick it under **Roles** and save. Untick it to take it away.
+  Only a full admin can do this, not a moderator. A change works on the user's next page load, and only while the
+  account is active and not blocked.
+- The **Users** list has a role filter (any role, one role, or no role) and shows a badge for each role a user holds.
+- **Users → Settings → Roles** lists each role, who added it and how many users hold it. Each role has a
+  "how users get it" choice:
+  - **Only the admin gives it**: you give it on the user's edit page.
+  - **Users ask, admin approves**: users ask at sign-up or in My account, with an optional note of up to 500
+    characters. You answer, and the user gets an e-mail either way.
+  - **Open to everyone**: anyone can take it at sign-up or in My account, with no check.
+- If a plugin is turned off, its roles give nothing and are marked "plugin is off" on the user's page. They come
+  back when the plugin does. Untick one there to remove it for good.
+
+#### Answering requests
+
+A role request counts in **Needs your review** (the bell and a badge on **Users**), and in the Admin e-mail
+block, which has its own switch, "A user asks for a role". Only full admins see and answer requests, not moderators.
+
+- **Users → Requests** lists who asks for what, with the note and the date. Filter by role, press **Approve**, or tick
+  several rows and use the bulk **Approve**.
+- **Refuse** opens the user's edit page. The reason is optional: the user sees it in My account and in the e-mail.
+  They can ask again after 30 days.
+- On the edit page the request shows above the role tick boxes. Ticking the role there and saving also approves it.
+- A request from an account that is not confirmed yet shows only after the user confirms.
+- If you switch a role back to "Only the admin gives it", requests already made stay and can still be answered.
 
 ### Ban rules
 

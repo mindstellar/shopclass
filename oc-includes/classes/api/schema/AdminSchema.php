@@ -15,6 +15,7 @@ namespace mindstellar\api\schema;
 use mindstellar\admin\ExposedSettings;
 use mindstellar\api\serializer\CustomFieldSerializer;
 use mindstellar\apikey\ApiKeyService;
+use mindstellar\billing\ReturnRequest;
 use mindstellar\comment\CommentStatus;
 use mindstellar\currency\CurrencyCode;
 use mindstellar\listing\VariantStore;
@@ -37,7 +38,7 @@ final class AdminSchema
         'AdminUserPatch', 'UserPage',
         'AdminCategory', 'AdminCategoryInput', 'AdminCategoryPatch', 'AdminCategoryList', 'AdminCategoryDocument',
         'RegionInput', 'RegionPatch', 'AdminRegion', 'RegionDocument', 'CityInput', 'CityPatch', 'AdminCity', 'CityDocument',
-        'CityAreaInput', 'CityAreaPatch', 'CityAreaDocument', 'CurrencyInput', 'CurrencyPatch', 'CurrencyDocument',
+        'CityAreaInput', 'CityAreaPatch', 'CityAreaDocument', 'CurrencyInput', 'CurrencyPatch', 'AdminCurrency', 'CurrencyDocument',
         'AdminCustomField', 'AdminCustomFieldInput', 'AdminCustomFieldPatch', 'AdminCustomFieldDocument',
         'Settings', 'SettingsPatch', 'SettingsDocument',
         'ApiKey', 'ApiKeyInput', 'ApiKeyList', 'ApiKeyDocument',
@@ -45,7 +46,7 @@ final class AdminSchema
         'Webhook', 'WebhookInput', 'WebhookPatch', 'WebhookList', 'WebhookDocument', 'WebhookTest', 'WebhookTestDocument',
         'WebhookDelivery', 'WebhookDeliveries', 'WebhookDeliveriesDocument', 'WebhookEvent', 'WebhookEventList',
         'WebhookMessage', 'WebhookDeleted', 'WebhookReport',
-        'WebhookMessageCreated', 'WebhookConversationReported', 'WebhookPing',
+        'WebhookMessageCreated', 'WebhookConversationReported', 'WebhookOrderReturn', 'WebhookPing',
     ];
 
     private function __construct()
@@ -64,6 +65,7 @@ final class AdminSchema
         $page   = $list;
         $id     = ['type' => 'integer', 'minimum' => 1];
         $decimals = ['type' => 'integer', 'minimum' => 0, 'maximum' => 4, 'description' => 'Digits after the point; left out, the ISO 4217 default for the code.'];
+        $offered  = ['type' => 'boolean', 'description' => 'Sellers may price new listings in it. Listings already in it keep it; the site currency is always offered.'];
         $name   = $text(100, 1);
         $names  = [
             'type'                 => 'object',
@@ -211,8 +213,15 @@ final class AdminSchema
                 'symbol' => $text(80),
                 'decimals' => $decimals,
             ], ['code', 'name']),
-            'CurrencyPatch'         => $input(['name' => $text(40, 1), 'symbol' => $text(80), 'decimals' => $decimals]),
-            'CurrencyDocument'      => $doc('Currency'),
+            'CurrencyPatch'         => $input(['name' => $text(40, 1), 'symbol' => $text(80), 'decimals' => $decimals, 'offered' => $offered]),
+            'AdminCurrency'         => Schema::object([
+                'code'     => ['type' => 'string', 'pattern' => CurrencyCode::PATTERN],
+                'name'     => ['type' => 'string'],
+                'symbol'   => Schema::nullable('string'),
+                'decimals' => ['type' => 'integer', 'minimum' => 0, 'maximum' => 4],
+                'offered'  => $offered,
+            ], ['code', 'name', 'symbol', 'decimals', 'offered']),
+            'CurrencyDocument'      => $doc('AdminCurrency'),
             'AdminCustomField'            => Schema::object([
                 'id'         => ['type' => 'integer'],
                 'slug'       => ['type' => 'string'],
@@ -374,6 +383,25 @@ final class AdminSchema
                 'reporter_id' => ['type' => 'integer'],
                 'reason'      => ['type' => 'string', 'enum' => MessagePolicy::REPORT_REASONS],
             ], ['id', 'listing_id', 'reporter_id', 'reason']),
+            'WebhookOrderReturn'        => Schema::object([
+                'order'  => Schema::object([
+                    'id'     => ['type' => 'integer'],
+                    'number' => ['type' => 'string'],
+                ], ['id', 'number']),
+                'return' => Schema::object([
+                    'n'          => ['type' => 'integer', 'description' => 'The return\'s number on the order, from 1.'],
+                    'state'      => ['type' => 'string', 'enum' => ReturnRequest::STATES],
+                    'reason'     => ['type' => 'string', 'enum' => ReturnRequest::REASONS],
+                    'asked_at'   => ['type' => ['string', 'null'], 'format' => 'date-time'],
+                    'decided_at' => ['type' => ['string', 'null'], 'format' => 'date-time', 'description' => 'When the shop or the buyer closed or answered it; null while it waits.'],
+                    'lines'      => ['type' => 'array', 'items' => Schema::object([
+                        'line_id' => ['type' => 'integer'],
+                        'title'   => ['type' => 'string'],
+                        'sku'     => ['type' => ['string', 'null']],
+                        'qty'     => ['type' => 'integer', 'minimum' => 1],
+                    ], ['line_id', 'title', 'sku', 'qty'])],
+                ], ['n', 'state', 'reason', 'asked_at', 'decided_at', 'lines']),
+            ], ['order', 'return']),
             'WebhookPing'               => Schema::object([
                 'endpoint_id' => ['type' => 'string'],
                 'message'     => ['type' => 'string'],

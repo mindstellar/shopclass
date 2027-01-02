@@ -47,9 +47,8 @@ $order        = __get('order');
 $order        = $order instanceof Order ? $order : null;
 $checkoutHtml = __get('checkoutHtml');
 $checkoutHtml = is_string($checkoutHtml) ? $checkoutHtml : '';
+require dirname(__DIR__) . '/account/parts/frame-open.php';
 ?>
-<div class="oe-account">
-<div class="oe-account-main">
 <?php osc_run_hook('account_page_before', 'billing-buy'); ?>
 <div class="oe-bill">
 
@@ -87,7 +86,4 @@ $checkoutHtml = is_string($checkoutHtml) ? $checkoutHtml : '';
 <?php } ?>
 </div>
 <?php osc_run_hook('account_page_after', 'billing-buy'); ?>
-</div>
-
-<?php require ABS_PATH . 'oc-includes/osclass/gui/account/nav.php'; ?>
-</div>
+<?php require dirname(__DIR__) . '/account/parts/frame-close.php'; ?>

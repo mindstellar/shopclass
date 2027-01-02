@@ -9,13 +9,15 @@
  */
 
 /**
+ * For theme and plugin repos; core tests load boot.php.
+ *
  * Shared no-op/passthrough stand-ins repeated across the DB-free characterization tests.
  *
  * Opt-in: a test requires this file only where the real helper (hTranslations.php,
  * hPlugins.php) is never loaded, since none of these are guarded in the real files and a
  * stub defined first would make the real one fatal with "Cannot redeclare".
  *
- * Usage:  require_once __DIR__ . '/lib/stubs.php';  (or '../lib/stubs.php' under tests/models/)
+ * Usage:  require_once __DIR__ . '/../../lib/stubs.php';
  */
 
 if (!function_exists('__')) {

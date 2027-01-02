@@ -21,6 +21,7 @@ use mindstellar\billing\DocumentExport;
 use mindstellar\billing\DocumentPage;
 use mindstellar\billing\DocumentStore;
 use mindstellar\billing\event\CarriersListing;
+use mindstellar\billing\event\OrderDetailsListing;
 use mindstellar\billing\Invoices;
 use mindstellar\billing\Order;
 use mindstellar\billing\OrderLineStore;
@@ -28,10 +29,16 @@ use mindstellar\billing\OrderStore;
 use mindstellar\billing\PackageStore;
 use mindstellar\billing\PaymentGatewayRegistry;
 use mindstellar\billing\Receipts;
+use mindstellar\billing\ReturnIndex;
+use mindstellar\billing\ReturnPolicy;
+use mindstellar\billing\Returns;
 use mindstellar\billing\Shipments;
 use mindstellar\billing\Wallet;
 use mindstellar\boot\CoreServices;
 use mindstellar\currency\Money;
+use mindstellar\exception\RefusedException;
+use mindstellar\mail\CoreEmails;
+use mindstellar\model\KeyValue;
 use mindstellar\utility\Utils;
 
 /**
@@ -52,6 +59,39 @@ class CAdminBilling extends AdminSecBaseModel
 {
     /** Rows per page across the section. */
     private const PER_PAGE = 25;
+
+    /** Action => the method that answers it; any other action lists the orders. */
+    private const ACTIONS = array(
+        'order'                   => 'orderView',
+        'receipt'                 => 'receiptView',
+        'order_paid'              => 'orderPaidPost',
+        'order_link'              => 'orderLinkPost',
+        'order_ship'              => 'orderShipPost',
+        'order_processing'        => 'orderProcessingPost',
+        'order_shipment'          => 'orderShipmentPost',
+        'order_shipment_tracking' => 'orderShipmentTrackingPost',
+        'order_packed'            => 'orderPackedPost',
+        'order_tracking'          => 'orderTrackingPost',
+        'order_delivered'         => 'orderDeliveredPost',
+        'order_cancel'            => 'orderCancelPost',
+        'order_refund'            => 'orderRefundPost',
+        'order_refund_gateway'    => 'orderRefundGatewayPost',
+        'order_refund_part'       => 'orderRefundPartPost',
+        'returns'                 => 'returnsView',
+        'order_return_accept'     => 'orderReturnAcceptPost',
+        'order_return_refuse'     => 'orderReturnRefusePost',
+        'order_return_refund'     => 'orderReturnRefundPost',
+        'documents'               => 'documentsView',
+        'document'                => 'documentView',
+        'documents_csv'           => 'documentsCsv',
+        'credits'                 => 'creditsView',
+        'wallet'                  => 'walletView',
+        'wallet_adjust'           => 'walletAdjustPost',
+        'packages'                => 'packagesView',
+        'package'                 => 'packageView',
+        'package_post'            => 'packagePost',
+        'package_delete'          => 'packageDeletePost',
+    );
 
     /**
      * Let plugins hook the billing section before anything is dispatched.
@@ -82,83 +122,8 @@ class CAdminBilling extends AdminSecBaseModel
             $this->redirectTo(osc_admin_base_url(true) . '?page=settings&action=billing');
         }
 
-        switch ($this->action) {
-            case ('order'):
-                $this->orderView();
-                break;
-            case ('receipt'):
-                $this->receiptView();
-                break;
-            case ('order_paid'):
-                $this->orderPaidPost();
-                break;
-            case ('order_ship'):
-                $this->orderShipPost();
-                break;
-            case ('order_processing'):
-                $this->orderProcessingPost();
-                break;
-            case ('order_shipment'):
-                $this->orderShipmentPost();
-                break;
-            case ('order_shipment_tracking'):
-                $this->orderShipmentTrackingPost();
-                break;
-            case ('order_packed'):
-                $this->orderPackedPost();
-                break;
-            case ('order_tracking'):
-                $this->orderTrackingPost();
-                break;
-            case ('order_delivered'):
-                $this->orderDeliveredPost();
-                break;
-            case ('order_cancel'):
-                $this->orderCancelPost();
-                break;
-            case ('order_refund'):
-                $this->orderRefundPost();
-                break;
-            case ('order_refund_gateway'):
-                $this->orderRefundGatewayPost();
-                break;
-            case ('order_refund_part'):
-                $this->orderRefundPartPost();
-                break;
-            case ('documents'):
-                $this->documentsView();
-                break;
-            case ('document'):
-                $this->documentView();
-                break;
-            case ('documents_csv'):
-                $this->documentsCsv();
-                break;
-            case ('credits'):
-                $this->creditsView();
-                break;
-            case ('wallet'):
-                $this->walletView();
-                break;
-            case ('wallet_adjust'):
-                $this->walletAdjustPost();
-                break;
-            case ('packages'):
-                $this->packagesView();
-                break;
-            case ('package'):
-                $this->packageView();
-                break;
-            case ('package_post'):
-                $this->packagePost();
-                break;
-            case ('package_delete'):
-                $this->packageDeletePost();
-                break;
-            default:
-                $this->ordersView();
-                break;
-        }
+        $method = self::ACTIONS[$this->action] ?? 'ordersView';
+        $this->$method();
     }
 
     /**
@@ -194,7 +159,7 @@ class CAdminBilling extends AdminSecBaseModel
         $this->_exportVariableToView('gateways', OrderStore::knownGateways());
         $this->_exportVariableToView('filters', $filters);
         $this->_exportVariableToView('toShip', $toShip);
-        $this->_exportVariableToView('showDocuments', $this->showDocuments());
+        $this->_exportVariableToView('tabs', $this->listTabs('orders'));
         $this->_exportVariableToView('total', $total);
         $this->_exportVariableToView('pageNum', $page);
         $this->_exportVariableToView('perPage', self::PER_PAGE);
@@ -229,10 +194,11 @@ class CAdminBilling extends AdminSecBaseModel
         $this->_exportVariableToView('refundable', Billing::refundableGateway($order) !== null);
         $this->_exportVariableToView('dashboardUrl', Billing::dashboardUrl($order));
         $this->_exportVariableToView('entries', $this->ledgerForOrder($order->getId()));
-        $this->_exportVariableToView('balance', Wallet::balance($order->getUserId()));
+        $this->_exportVariableToView('balance', $order->isGuest() ? 0 : Wallet::balance($order->getUserId()));
         $this->_exportVariableToView('lines', $order->isGoods() ? OrderLineStore::ofOrder($order->getId()) : array());
         $this->_exportVariableToView('actors', $order->isGoods() ? $this->actorNames($order) : array());
-        $this->exportDocuments($order);
+        $this->exportReturn($order, $this->exportDocuments($order));
+        $this->_exportVariableToView('details', CoreServices::dispatcher()->dispatch(new OrderDetailsListing($order))->rows());
         $this->_exportVariableToView('carriers', $order->isGoods() ? CoreServices::dispatcher()->dispatch(new CarriersListing())->names() : array());
 
         $this->doView('billing/order.php');
@@ -256,6 +222,35 @@ class CAdminBilling extends AdminSecBaseModel
             osc_admin_billing_order_url($order->getId()),
             _m('Back to the order')
         );
+    }
+
+    /**
+     * Mail a guest order's buyer the order e-mail again, with a fresh link. Once a minute for an order.
+     *
+     * @return void
+     */
+    private function orderLinkPost()
+    {
+        osc_csrf_check();
+        $order = OrderStore::find(Params::getParamInt('id'));
+        if ($order === null || !$order->isGuest()) {
+            osc_add_flash_error_message(_m('That order no longer exists'), 'admin');
+            $this->redirectTo(osc_admin_base_url(true) . '?page=billing');
+
+            return;
+        }
+        if ($this->refuseOnDemo($this->orderUrl($order))) {
+            return;
+        }
+        $free = (new KeyValue())->claim('guest_order_link', (string) $order->getId(), time() + 60, 'sent');
+        if ($free) {
+            CoreEmails::orderPlaced($order);
+            osc_add_flash_ok_message(sprintf(_m('The order link was e-mailed to %s'), $order->buyerEmail()), 'admin');
+        } else {
+            osc_add_flash_warning_message(_m('The link was sent a moment ago. Try again in a minute'), 'admin');
+        }
+
+        $this->redirectTo($this->orderUrl($order));
     }
 
     /**
@@ -492,6 +487,9 @@ class CAdminBilling extends AdminSecBaseModel
     {
         $names = array();
         $rows  = array_merge($order->history(), $order->shipments(), array($order->packed() ?? array()));
+        foreach ($order->returns() as $return) {
+            $rows = array_merge($rows, $return->steps);
+        }
         foreach (DocumentStore::forOrder($order->getId()) as $doc) {
             if ($doc->isCreditNote() && is_array($doc->data['refund']['actor'] ?? null)) {
                 $rows[] = $doc->data['refund']['actor'];
@@ -698,8 +696,10 @@ class CAdminBilling extends AdminSecBaseModel
     /**
      * What the order page needs for documents and part refunds: the documents, what is left to
      * refund, and for each item line the units not yet refunded.
+     *
+     * @return array{left:int,rows:list<array{id:int,title:string,open:int}>}
      */
-    private function exportDocuments(Order $order): void
+    private function exportDocuments(Order $order): array
     {
         $id      = $order->getId();
         $docs    = DocumentStore::forOrder($id);
@@ -720,6 +720,89 @@ class CAdminBilling extends AdminSecBaseModel
         $this->_exportVariableToView('refundRows', $rows);
         $this->_exportVariableToView('partlyRefunded', $order->isPaid() && $order->getStatus() !== Order::STATUS_REFUNDED && DocumentStore::refundedTotal($id) > 0);
         $this->_exportVariableToView('partGateway', Billing::partRefundableGateway($order));
+
+        return array('left' => $left, 'rows' => $rows);
+    }
+
+    /**
+     * The return the order page shows: the newest, which is the open one if any. For one still open, the
+     * credit note the refund would make, drawn by the same composer as the real note.
+     *
+     * @param array{left:int,rows:list<array{id:int,title:string,open:int}>} $docs
+     */
+    private function exportReturn(Order $order, array $docs): void
+    {
+        $return = $order->newestReturn();
+        $view   = array('return' => $return, 'draft' => null, 'amount' => 0, 'shipping' => 0, 'failed' => false, 'note' => null);
+        if ($return !== null && $return->isOpen()) {
+            $view = Returns::refundPreview($order, $return, $docs['left']) + $view;
+        }
+        if ($return?->documentId !== null) {
+            $view['note'] = DocumentStore::find($return->documentId);
+        }
+        $this->_exportVariableToView('returnView', $view);
+    }
+
+    /**
+     * The tabs above the billing lists: Orders, Returns while returns are on or have rows, and
+     * Invoices while they are shown.
+     *
+     * @return list<array<string,mixed>>
+     */
+    private function listTabs(string $active): array
+    {
+        $base = osc_admin_base_url(true) . '?page=billing';
+        $tabs = array(array('label' => __('Orders'), 'url' => $base, 'active' => $active === 'orders'));
+        if ($this->showReturns()) {
+            $tabs[] = array('label' => __('Returns'), 'url' => $base . '&action=returns', 'active' => $active === 'returns', 'count' => ReturnIndex::counts()['open']);
+        }
+        if ($active === 'documents' || $this->showDocuments()) {
+            $tabs[] = array('label' => __('Invoices'), 'url' => $base . '&action=documents', 'active' => $active === 'documents');
+        }
+
+        return $tabs;
+    }
+
+    /**
+     * Whether the Returns tab shows: returns are on, or the index still holds a return.
+     */
+    private function showReturns(): bool
+    {
+        if (!osc_is_shop_mode()) {
+            return false;
+        }
+        return ReturnPolicy::enabled() || ReturnIndex::any();
+    }
+
+    /**
+     * The Returns tab: one filter, the counts, and a row per return.
+     *
+     * @return void
+     */
+    private function returnsView()
+    {
+        $show = Params::getParamString('show');
+        $show = in_array($show, ReturnIndex::SHOW, true) ? $show : 'open';
+        ReturnIndex::prune();
+        $rows = ReturnIndex::listed($show);
+
+        $orders = array_map(static fn (array $row): Order => $row['order'], $rows);
+        $worth  = array();
+        foreach ($rows as $row) {
+            if ($row['return']->isOpen()) {
+                $worth[$row['order']->getId()] = Invoices::linesAmount($row['order']->getId(), $row['return']->lines);
+            }
+        }
+
+        $this->_exportVariableToView('rows', $rows);
+        $this->_exportVariableToView('titles', OrderLineStore::ofOrders(array_map(static fn (Order $o): int => $o->getId(), $orders)));
+        $this->_exportVariableToView('worth', $worth);
+        $this->_exportVariableToView('users', $this->usersFor($orders));
+        $this->_exportVariableToView('counts', ReturnIndex::counts());
+        $this->_exportVariableToView('show', $show);
+        $this->_exportVariableToView('tabs', $this->listTabs('returns'));
+
+        $this->doView('billing/returns.php');
     }
 
     /**
@@ -728,6 +811,98 @@ class CAdminBilling extends AdminSecBaseModel
      * @return void
      */
     private function orderRefundPartPost()
+    {
+        $order = $this->postedGoodsOrder();
+        if ($order === null) {
+            return;
+        }
+        $back = $this->orderUrl($order);
+        ['amount' => $amount, 'lines' => $lines, 'reason' => $reason] = $this->refundInput($order, $back);
+
+        $result = Billing::refundPart(
+            $order,
+            $amount,
+            $lines,
+            $reason,
+            Params::getParamInt('restock') === 1,
+            Params::getParamInt('via') === 1
+        );
+        $this->flashRefund($result, static function () use ($order): string {
+            $closed = OrderStore::find($order->getId())?->getStatus() === Order::STATUS_REFUNDED;
+
+            return sprintf($closed ? _m('Order #%d is refunded.') : _m('Part of order #%d is refunded.'), $order->getId());
+        });
+
+        $this->redirectTo($back);
+    }
+
+    /**
+     * Accept a return: the buyer is mailed the return instructions.
+     *
+     * @return void
+     */
+    private function orderReturnAcceptPost()
+    {
+        $this->orderReturnPost(static function (Order $order, int $n, int $admin): void {
+            Returns::accept($order, $n, $admin);
+            osc_add_flash_ok_message(sprintf(_m('Return %1$d of order #%2$d is accepted. The buyer is told how to send the items back.'), $n, $order->getId()), 'admin');
+        });
+    }
+
+    /**
+     * Refuse a return, with an answer for the buyer.
+     *
+     * @return void
+     */
+    private function orderReturnRefusePost()
+    {
+        $this->orderReturnPost(static function (Order $order, int $n, int $admin): void {
+            Returns::refuse($order, $n, Params::getParamString('answer'), $admin);
+            osc_add_flash_ok_message(sprintf(_m('Return %1$d of order #%2$d is refused. The buyer is told why.'), $n, $order->getId()), 'admin');
+        });
+    }
+
+    /**
+     * Refund an accepted return: the part refund, with the return marked in its credit note's
+     * transaction. Nothing else about a return moves money.
+     *
+     * @return void
+     */
+    private function orderReturnRefundPost()
+    {
+        $this->orderReturnPost(function (Order $order, int $n, int $admin): void {
+            ['amount' => $amount, 'lines' => $lines, 'reason' => $reason] = $this->refundInput($order, $this->orderUrl($order));
+            $result = Returns::refund($order, $n, $amount, $lines, $reason, Params::getParamInt('restock') === 1, Params::getParamInt('via') === 1, $admin);
+            $this->flashRefund($result, static fn (): string => sprintf(_m('Return %1$d of order #%2$d is refunded.'), $n, $order->getId()));
+        });
+    }
+
+    /**
+     * Run one answer to return `n` of the posted order, then go back to the order. A refusal is
+     * shown as a warning.
+     *
+     * @param callable(Order,int,int):void $answer
+     */
+    private function orderReturnPost(callable $answer): void
+    {
+        $order = $this->postedGoodsOrder();
+        if ($order === null) {
+            return;
+        }
+        try {
+            $answer($order, Params::getParamInt('n'), (int) osc_logged_admin_id());
+        } catch (RefusedException $e) {
+            osc_add_flash_warning_message(osc_esc_html($e->getMessage()), 'admin');
+        }
+
+        $this->redirectTo($this->orderUrl($order));
+    }
+
+    /**
+     * The goods order a refund or return post names, once the post is allowed: POST only, a valid
+     * token, and not a demo site. Null after sending the visitor away.
+     */
+    private function postedGoodsOrder(): ?Order
     {
         $id   = Params::getParamInt('id');
         $back = osc_admin_billing_order_url($id);
@@ -741,16 +916,32 @@ class CAdminBilling extends AdminSecBaseModel
         if ($order === null || !$order->isGoods()) {
             osc_add_flash_error_message(_m('That order no longer exists'), 'admin');
             $this->redirectTo(osc_admin_base_url(true) . '?page=billing');
+
+            return null;
+        }
+        if ($this->refuseOnDemo($back)) {
+            return null;
         }
 
+        return $order;
+    }
+
+    /**
+     * The amount (micros, 0 when empty), the units and the reason the refund dialogs post.
+     *
+     * @return array{amount:int,lines:array<int,int>,reason:string}
+     */
+    private function refundInput(Order $order, string $back): array
+    {
         $amount = 0;
         $typed  = Params::getParamString('amount');
         if (trim($typed) !== '') {
-            $amount = Money::parse($typed, Money::decimals($order->getCurrency()));
-            if ($amount === null || $amount < 1) {
+            $parsed = Money::parse($typed, Money::decimals($order->getCurrency()));
+            if ($parsed === null || $parsed < 1) {
                 osc_add_flash_error_message(_m('Enter the amount as a number above zero'), 'admin');
                 $this->redirectTo($back);
             }
+            $amount = (int) $parsed;
         }
         $lines = array();
         foreach (Params::getParamArray('qty') as $lineId => $qty) {
@@ -758,20 +949,19 @@ class CAdminBilling extends AdminSecBaseModel
                 $lines[(int) $lineId] = (int) $qty;
             }
         }
-        $reason = Receipts::plain(Params::getParamString('reason'), 200);
 
-        $result = Billing::refundPart(
-            $order,
-            (int) $amount,
-            $lines,
-            $reason,
-            Params::getParamInt('restock') === 1,
-            Params::getParamInt('via') === 1
-        );
+        return array('amount' => $amount, 'lines' => $lines, 'reason' => Receipts::plain(Params::getParamString('reason'), 200));
+    }
 
+    /**
+     * Say what a part refund did. $done gives the message for a refund that is made.
+     *
+     * @param callable():string $done
+     */
+    private function flashRefund(CallbackResult $result, callable $done): void
+    {
         if ($result->getOutcome() === CallbackResult::OUTCOME_REFUNDED) {
-            $closed = OrderStore::find($order->getId())?->getStatus() === Order::STATUS_REFUNDED;
-            osc_add_flash_ok_message(sprintf($closed ? _m('Order #%d is refunded.') : _m('Part of order #%d is refunded.'), $order->getId()), 'admin');
+            osc_add_flash_ok_message($done(), 'admin');
         } elseif ($result->getOutcome() === CallbackResult::OUTCOME_PENDING) {
             osc_add_flash_info_message(
                 sprintf(_m('The refund was sent. %s'), osc_esc_html($result->getMessage() !== '' ? $result->getMessage() : _m('The credit note is made.'))),
@@ -781,8 +971,6 @@ class CAdminBilling extends AdminSecBaseModel
             $reasonText = $result->getMessage() !== '' ? $result->getMessage() : _m('No reason was given');
             osc_add_flash_error_message(sprintf(_m('The refund was not made: %s'), osc_esc_html($reasonText)), 'admin');
         }
-
-        $this->redirectTo($back);
     }
 
     /**
@@ -822,7 +1010,7 @@ class CAdminBilling extends AdminSecBaseModel
         $docs    = DocumentStore::search($filters, self::PER_PAGE, ListPaging::start($page, self::PER_PAGE));
 
         $this->_exportVariableToView('documents', $docs);
-        $this->_exportVariableToView('showDocuments', true);
+        $this->_exportVariableToView('tabs', $this->listTabs('documents'));
         $this->_exportVariableToView('filters', $filters);
         $this->_exportVariableToView('total', DocumentStore::count($filters));
         $this->_exportVariableToView('pageNum', $page);
@@ -1157,7 +1345,9 @@ class CAdminBilling extends AdminSecBaseModel
     {
         $ids = array();
         foreach ($orders as $order) {
-            $ids[$order->getUserId()] = true;
+            if ($order->getUserId() > 0) {
+                $ids[$order->getUserId()] = true;
+            }
         }
         if ($ids === array()) {
             return array();

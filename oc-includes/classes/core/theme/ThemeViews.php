@@ -40,6 +40,7 @@ final class ThemeViews
         'contact',
         'contact-message',
         'alert-form',
+        'account-layout',
         'custom',
         'footer',
         'functions',

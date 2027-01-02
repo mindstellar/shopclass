@@ -18,7 +18,7 @@ use mindstellar\utility\Utils;
  * The addresses the admin panel answers, from OSC_ADMIN_IP_ALLOW: IPv4 and IPv6 addresses and
  * CIDR ranges, separated by commas. Unset or empty, every address is let in. Loopback is always
  * let in, so an SSH tunnel still reaches a panel that is locked to the wrong address.
- * The address checked is REMOTE_ADDR; behind a proxy the web server must set it to the visitor's.
+ * The address checked is Utils::getClientIp(), so a proxy listed in OSC_TRUSTED_PROXIES is seen through.
  */
 final class AdminIpAllowlist
 {
@@ -59,9 +59,11 @@ final class AdminIpAllowlist
      * Each good entry as "network/bits"; a bad entry is left out, and named in the error log when
      * OSC_DEBUG is on.
      *
+     * @param string $name the setting named in that log line
+     *
      * @return array<int,string>
      */
-    public static function parse(string $list): array
+    public static function parse(string $list, string $name = 'OSC_ADMIN_IP_ALLOW'): array
     {
         $ranges = array();
         $bad    = array();
@@ -74,7 +76,7 @@ final class AdminIpAllowlist
             }
         }
         if ($bad !== array() && defined('OSC_DEBUG') && OSC_DEBUG) {
-            error_log('OSC_ADMIN_IP_ALLOW: ignored ' . implode(', ', array_map(static fn ($e) => substr(preg_replace('/[^0-9A-Fa-f.:\/]/', '?', $e) ?? '', 0, 64), $bad)));
+            error_log($name . ': ignored ' . implode(', ', array_map(static fn ($e) => substr(preg_replace('/[^0-9A-Fa-f.:\/]/', '?', $e) ?? '', 0, 64), $bad)));
         }
 
         return $ranges;

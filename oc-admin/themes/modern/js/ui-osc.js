@@ -713,6 +713,32 @@ document.addEventListener('click', function (e) {
     field.focus();
 });
 
+// A button with [data-osc-toggle="#id"] shows or hides that element.
+document.addEventListener('click', function (e) {
+    var button = e.target.closest ? e.target.closest('[data-osc-toggle]') : null;
+    var box = button ? document.querySelector(button.getAttribute('data-osc-toggle')) : null;
+    if (!box) {
+        return;
+    }
+    box.hidden = !box.hidden;
+    document.querySelectorAll('[data-osc-toggle="' + button.getAttribute('data-osc-toggle') + '"][aria-expanded]').forEach(function (other) {
+        other.setAttribute('aria-expanded', box.hidden ? 'false' : 'true');
+    });
+    var first = box.hidden ? null : box.querySelector('textarea, input:not([type="hidden"]), select');
+    if (first) {
+        first.focus();
+    }
+});
+
+// Editing a field with [data-osc-clears="#id"] empties that field.
+document.addEventListener('input', function (e) {
+    var target = e.target.getAttribute ? e.target.getAttribute('data-osc-clears') : null;
+    var field = target ? document.querySelector(target) : null;
+    if (field) {
+        field.value = '';
+    }
+});
+
 // Shared behaviour for native <dialog class="osc-dialog">: a click on any
 // [data-osc-dialog-open="#id"] opens the target dialog, [data-osc-dialog-close]
 // closes its dialog, and a click on the dialog's own backdrop area (the element
@@ -1985,6 +2011,25 @@ document.addEventListener('change', function (e) {
         name.textContent = '';
     }
 });
+
+// POSTs body (an object, URLSearchParams or FormData) to url as a form and resolves with the parsed
+// JSON reply, or null when the reply is not JSON or the request fails.
+window.osc = window.osc || {};
+osc.postJson = function (url, body) {
+    var data = body instanceof FormData ? new URLSearchParams(body) : new URLSearchParams(body || {});
+    return fetch(url, {
+        method: 'POST',
+        credentials: 'same-origin',
+        headers: { 'X-Requested-With': 'XMLHttpRequest' },
+        body: data
+    }).then(function (r) {
+        return r.text();
+    }).then(function (text) {
+        return JSON.parse(text);
+    }).catch(function () {
+        return null;
+    });
+};
 
 // A button that copies one locale's controls into another's. data-osc-copy holds
 // [[fromName, toName], ...]; the text is not saved until the form is.

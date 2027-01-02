@@ -19,6 +19,8 @@ use mindstellar\billing\Order;
 use mindstellar\billing\OrderStore;
 use mindstellar\billing\PaymentGatewayRegistry;
 use mindstellar\billing\Receipts;
+use mindstellar\billing\ReturnPolicy;
+use mindstellar\billing\ReturnRequest;
 use mindstellar\currency\CurrencyService;
 
 require_once dirname(__DIR__, 2) . '/page-fn.php';
@@ -85,7 +87,9 @@ $documents  = DocumentStore::forOrders(array_map(static fn (Order $o): int => $o
                     $itemId = (int) $order->listingId();
                     $state  = OrderStore::listingState($itemId);
                     $link   = $state === 'held' ? osc_billing_publish_url($itemId) : ($state === 'live' ? osc_item_url_ns($itemId) : ''); ?>
-                    <br><span class="oe-muted"><?php if ($link !== '') { ?><a href="<?php echo osc_esc_html($link); ?>"><?php echo osc_esc_html($order->getLabel()); ?></a><?php } else { echo osc_esc_html($order->getLabel()); } ?></span>
+                    <br><span class="oe-muted"><?php if ($link !== '') { ?><a href="<?php echo osc_esc_html($link); ?>"><?php echo osc_esc_html($order->getLabel()); ?></a><?php } else {
+                    echo osc_esc_html($order->getLabel());
+                    } ?></span>
                 <?php } ?>
             </td>
             <td class="oe-num oe-bill-num" data-label="<?php echo osc_esc_html($col['amount']); ?>">
@@ -107,8 +111,18 @@ $documents  = DocumentStore::forOrders(array_map(static fn (Order $o): int => $o
                     <a href="<?php echo osc_esc_html(Receipts::url($order->getId())); ?>"><?php echo osc_esc_html($order->isFree() || isset($documents[$order->getId()]) ? _m('Receipt') : _m('Invoice')); ?></a>
                 <?php } ?>
                 <?php foreach ($documents[$order->getId()] ?? array() as $document) { ?>
-                    <a href="<?php echo osc_esc_html(DocumentPage::url($document)); ?>"><?php echo osc_esc_html($document->number); ?></a>
+                    <a href="<?php echo osc_esc_html(DocumentPage::url($document, $order)); ?>"><?php echo osc_esc_html($document->number); ?></a>
                 <?php } ?>
+                <?php if ($order->isGoods() && ReturnPolicy::shown($order)) {
+                    $newest = $order->newestReturn();
+                    if ($newest !== null && $newest->state !== ReturnRequest::WITHDRAWN) { ?>
+                        <br><span class="oe-muted"><?php echo osc_esc_html(ReturnRequest::shopperLabel($newest->state)); ?></span>
+                    <?php }
+                    if (ReturnPolicy::of($order, $documents[$order->getId()] ?? array())->allowed() || ($newest !== null && $newest->isOpen())) { ?>
+                        <a href="<?php echo osc_esc_html(osc_core_url('billing_return', array('id' => $order->getId()))); ?>"><?php
+                            echo osc_esc_html($newest !== null && $newest->isOpen() ? _m('See the return') : _m('Ask to return')); ?></a>
+                    <?php }
+                } ?>
                 <?php if ($order->buyerMayCancel()) { ?>
                     <form class="oe-inline-form nocsrf" method="post" action="<?php echo osc_esc_html(osc_base_url(true)); ?>">
                         <?php echo osc_csrf_token_form(); ?>

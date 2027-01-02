@@ -102,7 +102,7 @@ final class LocationNameStore
     }
 
     /**
-     * Save a name; a blank name removes it. An unknown locale throws a DbException.
+     * Save a name an admin chose; a blank name removes it. An unknown locale throws a DbException.
      *
      * @throws \mindstellar\database\DbException
      */
@@ -123,6 +123,123 @@ final class LocationNameStore
             'fk_c_locale_code' => $locale,
             's_name'           => $name,
         ], ['s_name']);
+        $this->changed();
+    }
+
+    /**
+     * Save names from the catalog: new ones are added and marked, marked ones are corrected, and
+     * a name an admin typed is kept even when it was saved a moment ago.
+     *
+     * @param array<int|string,string> $names place id => name
+     *
+     * @throws \mindstellar\database\DbException
+     */
+    public function fill(string $type, string $locale, array $names): void
+    {
+        foreach (array_chunk($names, 500, true) as $chunk) {
+            $params = [];
+            foreach ($chunk as $id => $name) {
+                array_push($params, $type, $this->key($type, $id), $locale, $name, $name);
+            }
+            Db::execute(
+                'INSERT INTO ' . self::tableName() . ' (e_place_type, s_place_id, fk_c_locale_code, s_name, s_pack_name) VALUES '
+                . implode(',', array_fill(0, count($chunk), '(?, ?, ?, ?, ?)'))
+                // MySQL evaluates assignments left to right. Compare with the previous spelling first.
+                . ' ON DUPLICATE KEY UPDATE s_name = IF(CAST(s_name AS BINARY) = CAST(s_pack_name AS BINARY), VALUES(s_name), s_name),'
+                . ' s_pack_name = VALUES(s_pack_name)',
+                $params
+            );
+        }
+        if ($names !== []) {
+            $this->changed();
+        }
+    }
+
+    /**
+     * Shown and catalog spellings in one language.
+     *
+     * @param array<int,int|string> $ids
+     *
+     * @return array<string,array{name:string,pack:?string}> id => name; places with no row are left out
+     */
+    public function withSource(string $type, array $ids, string $locale): array
+    {
+        if ($ids === []) {
+            return [];
+        }
+        $keys  = array_map(fn ($id): string => $this->key($type, $id), $ids);
+        $names = [];
+        foreach (Db::select(
+            'SELECT s_place_id, s_name, s_pack_name FROM ' . self::tableName()
+            . ' WHERE e_place_type = ? AND s_place_id IN (' . implode(',', array_fill(0, count($keys), '?')) . ') AND fk_c_locale_code = ?',
+            [$type, ...$keys, $locale]
+        ) as $row) {
+            $names[(string) $row['s_place_id']] = ['name' => (string) $row['s_name'], 'pack' => $row['s_pack_name']];
+        }
+
+        return $names;
+    }
+
+    /**
+     * Active cities of these regions that show one of these names in this language.
+     *
+     * @param int[]    $regionIds
+     * @param string[] $names
+     *
+     * @return array<int,array<string,mixed>> pk_i_id, fk_i_region_id, s_name
+     */
+    public function citiesShowing(array $regionIds, array $names, string $locale): array
+    {
+        if ($regionIds === [] || $names === []) {
+            return [];
+        }
+
+        return Db::select(
+            'SELECT c.pk_i_id, c.fk_i_region_id, n.s_name FROM ' . self::tableName() . ' n'
+            . ' STRAIGHT_JOIN ' . DB_TABLE_PREFIX . 't_city c ON c.pk_i_id = n.s_place_id'
+            . ' WHERE n.e_place_type = ? AND n.s_name IN (' . implode(',', array_fill(0, count($names), '?')) . ') AND n.fk_c_locale_code = ?'
+            . ' AND c.fk_i_region_id IN (' . implode(',', array_fill(0, count($regionIds), '?')) . ') AND c.b_active = 1',
+            [self::CITY, ...$names, $locale, ...$regionIds]
+        );
+    }
+
+    /**
+     * Remove names the catalog no longer has. A name an admin typed stays.
+     *
+     * @param array<int,int|string> $ids
+     */
+    public function dropPacked(string $type, string $locale, array $ids): void
+    {
+        foreach (array_chunk($ids, 500) as $chunk) {
+            $where = ' WHERE e_place_type = ? AND s_place_id IN ('
+                . implode(',', array_fill(0, count($chunk), '?')) . ') AND fk_c_locale_code = ?';
+            $params = [$type, ...array_map(fn ($id): string => $this->key($type, $id), $chunk), $locale];
+            Db::transaction(static function () use ($where, $params): void {
+                Db::execute('DELETE FROM ' . self::tableName() . $where
+                    . ' AND CAST(s_name AS BINARY) = CAST(s_pack_name AS BINARY)', $params);
+                Db::execute('UPDATE ' . self::tableName() . ' SET s_pack_name = NULL' . $where
+                    . ' AND CAST(s_name AS BINARY) <> CAST(s_pack_name AS BINARY)', $params);
+            });
+        }
+        if ($ids !== []) {
+            $this->changed();
+        }
+    }
+
+    /**
+     * How many place names each language has.
+     *
+     * @return array<string,int> locale => names
+     */
+    public function counts(): array
+    {
+        return array_map('intval', array_column(Db::select(
+            'SELECT fk_c_locale_code, COUNT(*) AS n FROM ' . self::tableName() . ' GROUP BY fk_c_locale_code'
+        ), 'n', 'fk_c_locale_code'));
+    }
+
+    private function changed(): void
+    {
         CacheGroup::changed(self::CACHE_GROUP);
         if (\Preference::getInstance()->get(self::FLAG) !== '1') {
             \Preference::getInstance()->replace(self::FLAG, '1');

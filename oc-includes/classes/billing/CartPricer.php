@@ -201,9 +201,14 @@ final class CartPricer
         $extra['fee'] = $this->fees($cart, $subtotal, $extra);
         $totals       = self::sum($subtotal, $extra);
         $freeOver     = $cart['needs_shipping'] ? $this->freeOver($subtotal, $cart) : null;
-        $problems     = array_merge($problems, self::problems($this->events()->dispatch(new CartProblems($cart))->rawProblems()));
+        $found        = $this->events()->dispatch(new CartProblems($cart));
+        $problems     = array_merge($problems, self::problems($found->rawProblems()));
+        $account      = null;
+        if ($cart['user_id'] === 0 && $cart['lines'] !== array()) {
+            $account = $found->accountMessage() ?? (Quote::paymentDue($totals['total'], $cart) ? null : _m('Free orders need an account. Sign in or create one.'));
+        }
 
-        return new Quote($currency, $items, $methods, $chosen, $extra, $totals, $freeOver, $problems, $cart, $lineTax, $asked);
+        return new Quote($currency, $items, $methods, $chosen, $extra, $totals, $freeOver, $problems, $cart, $lineTax, $asked, $account);
     }
 
     /**

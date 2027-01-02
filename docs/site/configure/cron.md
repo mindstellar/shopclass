@@ -85,7 +85,7 @@ than nothing.
 
 ## The built-in fallback
 
-![The Cron Settings group on Settings, General: the Automatic cron process row, with its box ticked.](../images/configure/cron-setting.webp)
+![The Cron Settings group on Settings, General: the Automatic cron process row, with its box ticked.](../images/configure/cron.webp)
 
 If you cannot schedule anything, ShopClass can use visits to your site as its
 timer:
@@ -96,6 +96,9 @@ When someone opens a page, ShopClass runs the jobs that are due, at most once
 every five minutes. Background jobs, such as order e-mails, run at most once a
 minute. Visitors do not wait for them. On PHP-FPM (the usual way a
 server runs PHP), the page is sent first and the jobs run after it.
+
+Webhook deliveries do not wait for that minute. On PHP-FPM and LiteSpeed they are sent right
+after the page that caused them.
 
 On other setups, ShopClass asks for its own `?page=cron` address instead.
 **This fails when your site sits behind a proxy** (a service such as a CDN in
@@ -113,8 +116,6 @@ Pick one.
 :::
 
 ## Checking that it works
-
-![The Jobs tab of System info: background jobs running normally, with waiting and running counts and recent activity.](../images/configure/cron-jobs.webp)
 
 ```bash
 php oc-cli.php doctor
@@ -144,7 +145,8 @@ Plugins add their own jobs through the `cron_hourly`, `cron_daily` and
 ## Background jobs want their own line
 
 Some slow work runs in the background: moving uploaded images to remote storage,
-emptying a large category, or work a plugin adds. Every cron run also works
+emptying a large category, the hourly [admin e-mail summary](/docs/use/emails-and-alerts/#notifications-to-you),
+or work a plugin adds. Every cron run also works
 through this queue. To pick new work up within a minute, add a second line that
 does only this work:
 

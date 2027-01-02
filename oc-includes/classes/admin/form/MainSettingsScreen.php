@@ -11,7 +11,9 @@
 
 namespace mindstellar\admin\form;
 
+use mindstellar\admin\review\ReviewMail;
 use mindstellar\base\SettingsScreen;
+use mindstellar\currency\CurrencyService;
 use mindstellar\security\Demo;
 use mindstellar\site\SiteMode;
 use mindstellar\utility\Utils;
@@ -34,6 +36,7 @@ use mindstellar\utility\Utils;
 final class MainSettingsScreen extends SettingsScreen
 {
     public const PAGE_ID = 'core.settings_main';
+    public const PAGE_MONEY = 'core.settings_money';
     protected const ACTION    = 'update';
     protected const FORM_NAME = 'settings_form';
 
@@ -52,6 +55,14 @@ final class MainSettingsScreen extends SettingsScreen
      */
     private static array $shown = array();
 
+    /**
+     * The switches of plugin review kinds, by field name: [section, preference]. They are saved
+     * to the plugin's own preference after the page saves.
+     *
+     * @var array<string,array{0:string,1:string}>
+     */
+    private static array $pluginSwitches = array();
+
     protected static function declareFields(): void
     {
         $shop = osc_is_shop_mode();
@@ -61,6 +72,7 @@ final class MainSettingsScreen extends SettingsScreen
             // are queued for their map positions once per provider.
             ->onAfterSave(static function ($values) {
                 self::saveSingleSiteText((array) $values);
+                self::savePluginSwitches((array) $values);
                 osc_update_check_save('core', array('checked' => 0));
                 \mindstellar\listing\ListingGeocode::queueForNewProvider();
             });
@@ -86,6 +98,44 @@ final class MainSettingsScreen extends SettingsScreen
         }
 
         $form
+            ->group(__('Admin e-mail'))
+            ->radio('admin_review_mail', __('Send admin e-mails'), array(
+                'each' => __('Each time'),
+                'hourly' => __('One summary per hour'),
+                'off' => __('Off'),
+            ), __('One summary per hour needs Automatic cron below or a cron job.'))
+                ->default('each')
+            ->number('admin_review_mail_max', __('Most e-mails per hour, per kind'), __('More go into the next summary. 0 sends every one.'))
+                ->set('min', 0)
+                ->set('max', ReviewMail::FLOOD_CAP)
+                ->sanitize(static fn ($value) => min(ReviewMail::FLOOD_CAP, max(0, (int) $value)))
+                ->default(ReviewMail::FLOOD)
+            ->custom('notify_row_open', static function () {
+                osc_admin_form_row_open(__('E-mail admin whenever'));
+            })
+                ->set('row', false)
+            ->checkbox('notify_new_item', osc_mode_text(__('Notify admin when a new listing is added'), __('Notify admin when a new product is added')))
+                ->set('row', false)
+                ->default(true)
+            ->checkbox('notify_new_comment', __('A new comment is posted'))
+                ->set('row', false)
+                ->default(true)
+            ->checkbox('notify_new_user', __('When a new user is registered'))
+                ->set('row', false)
+                ->default(true)
+            ->checkbox('notify_review_listings', osc_mode_text(__('Reported listings and listings hidden by the keyword filter'), __('Reported products and products hidden by the keyword filter')))
+                ->set('row', false)
+                ->default(true)
+            ->checkbox('notify_review_messages', __('Held messages and reported conversations'))
+                ->set('row', false)
+                ->default(true);
+        self::declareReviewSwitches($form);
+        $form
+            ->custom('notify_row_close', static function () {
+                osc_admin_form_row_close();
+            })
+                ->set('row', false)
+            ->group()
             ->radio('site_mode', __('Site is a'), array(
                 SiteMode::CLASSIFIEDS => array(
                     'label'       => __('Classifieds site'),
@@ -111,10 +161,9 @@ final class MainSettingsScreen extends SettingsScreen
         $form
             ->select('language', __('Default language'), self::locales())
             ->select('admin_language', __('Default admin language'), self::adminLocales(), __('The language the admin login offers when the browser has not chosen one.'))
-            ->select('currency', __('Default currency'), self::currencies())
-                // The one id on this screen that is not the control's own name, so it is
-                // the one worth keeping.
-                ->set('id', 'currency_admin')
+            ->custom('currency_link', static function () {
+                echo self::currencyLink(__('The site currency is %1$s. Change it on %2$s.'), CurrencyService::siteCode());
+            }, __('Currency'))
             ->select('weekStart', __('Week starts on'), array(
                 '0' => __('Sunday'),
                 '1' => __('Monday'),
@@ -249,6 +298,133 @@ final class MainSettingsScreen extends SettingsScreen
     }
 
     /**
+     * @param array<string,mixed> $values
+     */
+    private static function savePluginSwitches(array $values): void
+    {
+        foreach (self::$pluginSwitches as $field => [$section, $name]) {
+            osc_set_preference($name, !empty($values[$field]) ? '1' : '0', $section, 'BOOLEAN');
+        }
+    }
+
+    /**
+     * The switches of the kinds that are not core's old ones: role requests while a role is registered, and each
+     * plugin kind that has a mail switch, saved to the plugin's own preference.
+     */
+    private static function declareReviewSwitches(\mindstellar\admin\ui\FormSpec $form): void
+    {
+        self::$pluginSwitches = array();
+        foreach (\mindstellar\admin\review\ReviewQueue::getInstance()->allKinds() as $kind) {
+            if ($kind->mailPref === null) {
+                continue;
+            }
+            [$section, $name] = $kind->mailPref;
+            if ($kind->id === 'role.request') {
+                $form->checkbox($name, __('A user asks for a role'), __('Role requests are answered in Users → Requests.'))
+                    ->set('row', false)
+                    ->default(true);
+                continue;
+            }
+            $field = 'review_mail_' . str_replace('.', '_', $kind->id);
+            $form->checkbox($field, $kind->mailLabel())
+                ->set('label_html', osc_esc_html($kind->mailLabel()) . ' <span class="text-muted">(' . osc_esc_html($kind->source) . ')</span>')
+                ->set('row', false)
+                ->persist(false)
+                ->default((bool) getPreference($name, $section));
+            self::$pluginSwitches[$field] = array($section, $name);
+        }
+    }
+
+    /**
+     * The quiet line the Listings, Comments and Users screens show where the admin e-mail
+     * switches used to be.
+     */
+    public static function mailPointer(): void
+    {
+        $link = '<a href="' . osc_esc_html(osc_admin_base_url(true) . '?page=settings') . '">'
+            . osc_esc_html(__('Settings → General')) . '</a>';
+        echo '<div class="help-box">' . sprintf(osc_esc_html(__('Admin e-mails are set in %s.')), $link) . '</div>';
+    }
+
+    /**
+     * The money page of Settings > Currencies: the site currency, and on a classifieds site the
+     * currency fees are charged in. Saving makes the site currency offered to sellers.
+     *
+     * @return string the page id
+     */
+    public static function registerMoney(): string
+    {
+        if (osc_settings_page(self::PAGE_MONEY) !== null) {
+            return self::PAGE_MONEY;
+        }
+
+        $shop = osc_is_shop_mode();
+        $form = CoreSettings::page(self::PAGE_MONEY, __('Money on this site'))
+            ->onAfterSave(static function ($values) {
+                $code = strtoupper((string) (((array) $values)['currency'] ?? ''));
+                if ($code !== '') {
+                    CurrencyService::make()->setOffered($code, true);
+                }
+            })
+            ->group(__('Money on this site'))
+            ->select(
+                'currency',
+                __('Site currency'),
+                self::currencies(),
+                $shop
+                    ? __('Products, orders and invoices all use it. Shop mode has one currency.')
+                    : __('New listings start in it. The post form lists the currencies offered to sellers below.')
+            )
+                // The id the screen has always had, kept for scripts that look it up.
+                ->set('id', 'currency_admin');
+        if (!$shop) {
+            $form->select(
+                'billing_currency',
+                __('Site fees are charged in'),
+                array('' => sprintf(__('Same as the site currency (%s)'), CurrencyService::siteCode())) + self::currencies(CurrencyService::storedFeesCode()),
+                __('Posting fees, promotions and packages.')
+            )
+                ->default('');
+        }
+        $form->register();
+
+        return self::PAGE_MONEY;
+    }
+
+    /**
+     * What the Currencies screen needs to draw the money form.
+     *
+     * @param array<string,mixed>|null $values values a rejected save is handing back
+     *
+     * @return array<string,mixed> view variables for osc_admin_settings_form()
+     */
+    public static function moneyVars(?array $values = null): array
+    {
+        $vars = CoreSettings::vars(
+            self::registerMoney(),
+            'currencies',
+            $values,
+            array('name' => 'money_form', 'actions' => array(array('label' => __('Save changes'), 'type' => 'submit')))
+        );
+        $vars['route']['type'] = 'money';
+
+        return $vars;
+    }
+
+    /**
+     * A quiet line that names a currency and links to the Currencies screen, where it is set.
+     *
+     * @param string $sentence translated, with %1$s for the code and %2$s for the link
+     */
+    public static function currencyLink(string $sentence, string $code): string
+    {
+        $link = '<a href="' . osc_esc_html(osc_admin_base_url(true) . '?page=settings&action=currencies') . '">'
+            . osc_esc_html(__('Currencies')) . '</a>';
+
+        return '<div class="help-box">' . sprintf(osc_esc_html($sentence), '<strong>' . osc_esc_html($code) . '</strong>', $link) . '</div>';
+    }
+
+    /**
      * Keep the single pageTitle and pageDesc preferences equal to the default language's
      * text, for plugins that read them directly.
      *
@@ -318,16 +494,24 @@ final class MainSettingsScreen extends SettingsScreen
     }
 
     /**
-     * Every currency the site knows, by its own code.
+     * Every currency the site knows, code => "EUR · Euro". A stored code that is not in the
+     * table stays a choice, so a save does not silently change it.
+     *
+     * @param string $keep a stored code to keep in the list
      *
      * @return array<string,string>
      */
-    private static function currencies(): array
+    private static function currencies(string $keep = ''): array
     {
         $options = array();
         foreach (\Currency::getInstance()->listAll() as $currency) {
-            $options[$currency['pk_c_code']] = $currency['pk_c_code'];
+            $name = trim((string) $currency['s_name']);
+            $options[$currency['pk_c_code']] = $currency['pk_c_code'] . ($name !== '' ? ' · ' . $name : '');
         }
+        if ($keep !== '' && !isset($options[$keep])) {
+            $options[$keep] = $keep;
+        }
+        ksort($options);
 
         return self::orStored($options, (string)osc_currency());
     }

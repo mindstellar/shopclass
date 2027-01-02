@@ -16,7 +16,7 @@ use mindstellar\apikey\Credential;
 use mindstellar\apikey\CredentialKind;
 use mindstellar\apikey\KeyOwner;
 use mindstellar\apikey\Scopes;
-use Params;
+use mindstellar\utility\Utils;
 
 /**
  * Calls an API route from PHP in this process, as the page's own visitor: no HTTP, no CORS, no
@@ -53,7 +53,7 @@ final class InternalClient
             $userId = $admin === null && osc_is_web_user_logged_in() ? (int) osc_logged_user_id() : 0;
 
             return self::callerFor($scopes, $userId, $admin);
-        }, (string) Params::getServerParam('REMOTE_ADDR', false, false));
+        }, Utils::getClientIp());
     }
 
     /**

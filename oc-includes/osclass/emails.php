@@ -207,13 +207,19 @@ function fn_email_item_inquiry($aItem)
 osc_add_hook('hook_email_item_inquiry', 'fn_email_item_inquiry');
 
 /**
- * Notify every administrator that a comment was posted on a listing.
- *
- * @see \mindstellar\mail\CoreEmails::newCommentAdmin()
+ * Notify the admins that a comment was posted on a listing, as the Admin e-mail setting says.
  */
 function fn_email_new_comment_admin($aItem)
 {
-    \mindstellar\mail\CoreEmails::newCommentAdmin($aItem);
+    \mindstellar\admin\review\ReviewMail::getInstance()->notifyLegacy(
+        'comment.new',
+        (int) ($aItem['commentId'] ?? $aItem['id'] ?? 0),
+        static fn (): array => [
+            'text' => trim((string) ($aItem['item']['s_title'] ?? '') . ' - ' . ($aItem['authorName'] ?? ''), ' -'),
+            'path' => '?page=comments',
+        ],
+        static fn () => \mindstellar\mail\CoreEmails::newCommentAdmin($aItem)
+    );
 }
 
 osc_add_hook('hook_email_new_comment_admin', 'fn_email_new_comment_admin');
@@ -231,25 +237,31 @@ function fn_email_item_validation($item)
 osc_add_hook('hook_email_item_validation', 'fn_email_item_validation');
 
 /**
- * Notify every administrator that a listing was posted.
- *
- * @see \mindstellar\mail\CoreEmails::adminNewItem()
+ * Notify the admins that a listing was posted, as the Admin e-mail setting says.
  */
 function fn_email_admin_new_item($item)
 {
-    \mindstellar\mail\CoreEmails::adminNewItem($item);
+    \mindstellar\admin\review\ReviewMail::getInstance()->notifyLegacy(
+        'listing.new',
+        (int) $item['pk_i_id'],
+        static fn (): array => ['text' => (string) ($item['s_title'] ?? osc_item_title()), 'path' => '?page=items&action=item_edit&id=' . (int) $item['pk_i_id']],
+        static fn () => \mindstellar\mail\CoreEmails::adminNewItem($item)
+    );
 }
 
 osc_add_hook('hook_email_admin_new_item', 'fn_email_admin_new_item');
 
 /**
- * Notify every administrator that a member's edit waits for their approval.
- *
- * @see \mindstellar\mail\CoreEmails::adminEditedItem()
+ * Notify the admins that a member's edit waits for their approval, as the Admin e-mail setting says.
  */
 function fn_email_admin_edited_item($item)
 {
-    \mindstellar\mail\CoreEmails::adminEditedItem($item);
+    \mindstellar\admin\review\ReviewMail::getInstance()->notifyLegacy(
+        'listing.edited',
+        (int) $item['pk_i_id'],
+        static fn (): array => ['text' => (string) ($item['s_title'] ?? osc_item_title()), 'path' => '?page=items&action=item_edit&id=' . (int) $item['pk_i_id']],
+        static fn () => \mindstellar\mail\CoreEmails::adminEditedItem($item)
+    );
 }
 
 osc_add_hook('hook_email_admin_edited_item', 'fn_email_admin_edited_item');
@@ -267,13 +279,19 @@ function fn_email_item_validation_non_register_user($item)
 osc_add_hook('hook_email_item_validation_non_register_user', 'fn_email_item_validation_non_register_user');
 
 /**
- * Notify every administrator that a user account was created.
- *
- * @see \mindstellar\mail\CoreEmails::adminNewUser()
+ * Notify the admins that a user account was created, as the Admin e-mail setting says.
  */
 function fn_email_admin_new_user($user)
 {
-    \mindstellar\mail\CoreEmails::adminNewUser($user);
+    \mindstellar\admin\review\ReviewMail::getInstance()->notifyLegacy(
+        'user.new',
+        (int) $user['pk_i_id'],
+        static fn (): array => [
+            'text' => trim($user['s_name'] . ' ' . $user['s_email']),
+            'path' => '?page=users&action=edit&id=' . (int) $user['pk_i_id'],
+        ],
+        static fn () => \mindstellar\mail\CoreEmails::adminNewUser($user)
+    );
 }
 
 osc_add_hook('hook_email_admin_new_user', 'fn_email_admin_new_user');

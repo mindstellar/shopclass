@@ -12,6 +12,9 @@ declare(strict_types=1);
 
 namespace mindstellar\boot;
 
+use mindstellar\admin\review\event\ReviewKindsCollecting;
+use mindstellar\admin\review\ReviewMail;
+use mindstellar\admin\review\ReviewQueue;
 use mindstellar\billing\CartPricer;
 use mindstellar\billing\event\CarriersListing;
 use mindstellar\billing\event\CartDiscountLines;
@@ -28,6 +31,7 @@ use mindstellar\billing\event\DocumentComposing;
 use mindstellar\billing\event\DocumentIssued;
 use mindstellar\billing\event\OrderCancelled;
 use mindstellar\billing\event\OrderDelivered;
+use mindstellar\billing\event\OrderDetailsListing;
 use mindstellar\billing\event\OrderFailed;
 use mindstellar\billing\event\OrderPaid;
 use mindstellar\billing\event\OrderPlaced;
@@ -38,10 +42,13 @@ use mindstellar\billing\event\OrderUrlResolving;
 use mindstellar\billing\event\PaymentKeysMissing;
 use mindstellar\billing\event\PaymentTestModes;
 use mindstellar\billing\event\ReceiptComposing;
+use mindstellar\billing\event\ReturnDecided;
+use mindstellar\billing\event\ReturnRequested;
 use mindstellar\billing\event\ShipmentAdded;
 use mindstellar\billing\event\TrackingUrlResolving;
 use mindstellar\billing\GoodsCheckout;
 use mindstellar\billing\ListingCheckout;
+use mindstellar\billing\Receipts;
 use mindstellar\container\Container;
 use mindstellar\event\Bridged;
 use mindstellar\event\Dispatcher;
@@ -74,6 +81,7 @@ use mindstellar\messaging\event\MessageSent;
 use mindstellar\messaging\InboxQuery;
 use mindstellar\messaging\LiveNotifier;
 use mindstellar\messaging\MessageNotifier;
+use mindstellar\messaging\MessageReviewMail;
 use mindstellar\messaging\MessageStore;
 use mindstellar\messaging\MessagingService;
 use mindstellar\messaging\PushNotifier;
@@ -83,6 +91,17 @@ use mindstellar\push\PushSubscriptions;
 use mindstellar\push\Vapid;
 use mindstellar\push\WebPushSender;
 use mindstellar\security\AddressGuard;
+use mindstellar\theme\event\AccountLayoutResolving;
+use mindstellar\user\role\event\RoleRequestDecided;
+use mindstellar\user\role\event\RoleRequested;
+use mindstellar\user\role\event\RolesCollecting;
+use mindstellar\user\role\RoleMails;
+use mindstellar\user\role\RolePolicy;
+use mindstellar\user\role\RoleService;
+use mindstellar\user\role\RoleSettings;
+use mindstellar\user\role\UserRoles;
+use mindstellar\user\role\UserRoleStore;
+use mindstellar\user\UserQuery;
 use mindstellar\utility\Clock;
 use mindstellar\utility\SystemClock;
 use mindstellar\widgets\event\CustomiserPublished;
@@ -94,7 +113,7 @@ final class CoreServices
 {
     /**
      * Each old hook name a core event owns, with that event, in events() order. The bridge reads
-     * it without loading the event classes; tests/hook-bridge-lazy.php keeps it equal to their legacyNames().
+     * it without loading the event classes; tests/unit/core/hook-bridge-lazy.php keeps it equal to their legacyNames().
      */
     public const EVENT_HOOKS = [
         'cart_needs_shipping' => CartShipping::class,
@@ -118,6 +137,7 @@ final class CoreServices
         'billing_shipment_add_after' => ShipmentAdded::class,
         'billing_tracking_url' => TrackingUrlResolving::class,
         'admin_billing_carriers' => CarriersListing::class,
+        'admin_billing_order_details' => OrderDetailsListing::class,
         'admin_payment_test_modes' => PaymentTestModes::class,
         'admin_payment_keys_missing' => PaymentKeysMissing::class,
         'billing_receipt_details' => ReceiptComposing::class,
@@ -157,6 +177,22 @@ final class CoreServices
         'email_admin_new_order_description' => MailComposing::class,
         'email_admin_new_order_title_after' => MailComposing::class,
         'email_admin_new_order_description_after' => MailComposing::class,
+        'email_return_requested_title' => MailComposing::class,
+        'email_return_requested_description' => MailComposing::class,
+        'email_return_requested_title_after' => MailComposing::class,
+        'email_return_requested_description_after' => MailComposing::class,
+        'email_return_accepted_title' => MailComposing::class,
+        'email_return_accepted_description' => MailComposing::class,
+        'email_return_accepted_title_after' => MailComposing::class,
+        'email_return_accepted_description_after' => MailComposing::class,
+        'email_return_refused_title' => MailComposing::class,
+        'email_return_refused_description' => MailComposing::class,
+        'email_return_refused_title_after' => MailComposing::class,
+        'email_return_refused_description_after' => MailComposing::class,
+        'email_guest_account_title' => MailComposing::class,
+        'email_guest_account_description' => MailComposing::class,
+        'email_guest_account_title_after' => MailComposing::class,
+        'email_guest_account_description_after' => MailComposing::class,
         'email_product_alert_title' => MailComposing::class,
         'email_product_alert_description' => MailComposing::class,
         'email_product_alert_title_after' => MailComposing::class,
@@ -165,6 +201,26 @@ final class CoreServices
         'email_listing_unpaid_reminder_description' => MailComposing::class,
         'email_listing_unpaid_reminder_title_after' => MailComposing::class,
         'email_listing_unpaid_reminder_description_after' => MailComposing::class,
+        'email_item_approved_title' => MailComposing::class,
+        'email_item_approved_description' => MailComposing::class,
+        'email_item_approved_title_after' => MailComposing::class,
+        'email_item_approved_description_after' => MailComposing::class,
+        'email_role_approved_title' => MailComposing::class,
+        'email_role_approved_description' => MailComposing::class,
+        'email_role_approved_title_after' => MailComposing::class,
+        'email_role_approved_description_after' => MailComposing::class,
+        'email_role_refused_title' => MailComposing::class,
+        'email_role_refused_description' => MailComposing::class,
+        'email_role_refused_title_after' => MailComposing::class,
+        'email_role_refused_description_after' => MailComposing::class,
+        'email_admin_review_item_title' => MailComposing::class,
+        'email_admin_review_item_description' => MailComposing::class,
+        'email_admin_review_item_title_after' => MailComposing::class,
+        'email_admin_review_item_description_after' => MailComposing::class,
+        'email_admin_review_summary_title' => MailComposing::class,
+        'email_admin_review_summary_description' => MailComposing::class,
+        'email_admin_review_summary_title_after' => MailComposing::class,
+        'email_admin_review_summary_description_after' => MailComposing::class,
         'email_new_message_title' => MailComposing::class,
         'email_new_message_description' => MailComposing::class,
         'email_new_message_title_after' => MailComposing::class,
@@ -181,6 +237,9 @@ final class CoreServices
         'variant_stock_changed' => VariantStockChanged::class,
         'customiser_published' => CustomiserPublished::class,
         'translation_load_after' => TranslationLoaded::class,
+        'account_layout' => AccountLayoutResolving::class,
+        'register_user_roles' => RolesCollecting::class,
+        'admin_review_kinds' => ReviewKindsCollecting::class,
     ];
 
     private function __construct()
@@ -201,6 +260,7 @@ final class CoreServices
         $c->set(GoodsCheckout::class, static fn (Container $c): GoodsCheckout => new GoodsCheckout($c->get(CartPricer::class), $c->get(DispatcherInterface::class)));
         $c->set(CoreEmails::class, static fn (Container $c): CoreEmails => new CoreEmails($c->get(DispatcherInterface::class)));
         $c->set(Clock::class, static fn (): Clock => new SystemClock());
+        self::registerRoles($c);
         $c->set(LocationNameStore::class, static fn (): LocationNameStore => new LocationNameStore());
         $c->set(LocationNames::class, static fn (Container $c): LocationNames => new LocationNames($c->get(LocationNameStore::class)));
         $c->set(MessageStore::class, static fn (): MessageStore => new MessageStore());
@@ -262,8 +322,46 @@ final class CoreServices
         ));
         $events->listen(MessageSent::class, [PushNotifier::class, 'onMessageSent']);
         $events->listen(OrderPaid::class, [ListingCheckout::class, 'onOrderPaid']);
+        $events->listen(ReturnRequested::class, [Receipts::class, 'onReturnRequested']);
+        $events->listen(ReturnDecided::class, [Receipts::class, 'onReturnDecided']);
         $events->listen(OrderReturnUrlResolving::class, [ListingCheckout::class, 'onReturnUrl']);
+        $events->listen(MessageHeld::class, [ReviewQueue::class, 'onMessageHeld']);
+        $events->listen(ConversationReported::class, [ReviewQueue::class, 'onConversationReported']);
+        $events->listen(MessageHeld::class, [MessageReviewMail::class, 'onMessageHeld']);
+        $events->listen(ConversationReported::class, [MessageReviewMail::class, 'onConversationReported']);
+        $events->listen(ReturnRequested::class, [ReviewQueue::class, 'onReturnRequested']);
+        $events->listen(ReturnDecided::class, [ReviewQueue::class, 'onReturnDecided']);
+        $events->listen(RoleRequested::class, [ReviewQueue::class, 'onRoleRequested']);
+        $events->listen(RoleRequestDecided::class, [ReviewQueue::class, 'onRoleRequestDecided']);
+        $events->listen(RoleRequested::class, [ReviewMail::class, 'onRoleRequested']);
+        $events->listen(RoleRequestDecided::class, [RoleMails::class, 'onRoleRequestDecided']);
         $bridge->claim(self::EVENT_HOOKS);
+    }
+
+    /**
+     * The role registry and the services that read it. A test that swaps the registry calls this again.
+     */
+    public static function registerRoles(Container $c): void
+    {
+        $c->set(UserRoles::class, static fn (Container $c): UserRoles => new UserRoles($c->get(DispatcherInterface::class)));
+        $c->set(UserRoleStore::class, static fn (): UserRoleStore => new UserRoleStore());
+        $c->set(RolePolicy::class, static fn (Container $c): RolePolicy => new RolePolicy(
+            $c->get(UserRoles::class),
+            $c->get(UserRoleStore::class),
+            $c->get(RoleSettings::class),
+            $c->get(Clock::class)
+        ));
+        $c->set(RoleService::class, static fn (Container $c): RoleService => new RoleService(
+            $c->get(UserRoles::class),
+            $c->get(UserRoleStore::class),
+            $c->get(RolePolicy::class),
+            $c->get(RoleSettings::class),
+            $c->get(DispatcherInterface::class),
+            $c->get(Clock::class),
+            new UserQuery(),
+            new KeyValue()
+        ));
+        $c->set(RoleSettings::class, static fn (Container $c): RoleSettings => new RoleSettings($c->get(UserRoles::class)));
     }
 
     /**

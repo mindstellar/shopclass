@@ -35,8 +35,17 @@ final class MailComposing extends Event implements Bridged
         'order_refunded',
         'order_part_refunded',
         'admin_new_order',
+        'return_requested',
+        'return_accepted',
+        'return_refused',
+        'guest_account',
         'product_alert',
         'listing_unpaid_reminder',
+        'item_approved',
+        'role_approved',
+        'role_refused',
+        'admin_review_item',
+        'admin_review_summary',
         'new_message',
     ];
 

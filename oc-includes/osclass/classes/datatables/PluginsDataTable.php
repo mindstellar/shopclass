@@ -9,6 +9,8 @@
  * SPDX-License-Identifier: GPL-3.0-or-later
  */
 
+use mindstellar\admin\ui\Form;
+
 /**
  * The installed plugins as an admin data table: status filter, search, sort and paging over
  * the plugin records that packages() reads from disk.
@@ -192,7 +194,7 @@ class PluginsDataTable extends DataTable
                 . (!empty($pkg['update']) ? '<p class="osc-pkg-note osc-pkg-note--update">' . osc_esc_html(__('Update available.'))
                     . ' <a href="#market-tab-updates">' . osc_esc_html(__('Open Updates')) . '</a></p>' : '')
                 . self::shortDescription((string) $pkg['description']) . $actions,
-            'version'     => osc_esc_html($pkg['version']),
+            'version'     => osc_esc_html($pkg['version']) . Form::prereleaseBadge($pkg['version']),
         );
     }
 

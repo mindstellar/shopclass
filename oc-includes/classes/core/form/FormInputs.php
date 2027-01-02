@@ -147,6 +147,13 @@ class FormInputs implements InputInterface
             $labelDivEnd,
             $inputDivStart,
             $inputDivEnd) = $this->setContainerClasses($options);
+        $helpIdAttr = '';
+        if (isset($options['inputHelp'], $attributes['id']) && $attributes['type'] !== 'radio') {
+            // The control points at its help line, as it does at an error line.
+            $helpId                         = \mindstellar\utility\Escape::text($attributes['id'] . '-help', ENT_QUOTES, 'UTF-8', false);
+            $helpIdAttr                     = ' id="' . $helpId . '"';
+            $attributes['aria-describedby'] = trim(($attributes['aria-describedby'] ?? '') . ' ' . $helpId);
+        }
         $input = $divStart;
         // Sanitize input values if needed
         if ($values !== null) {
@@ -228,7 +235,7 @@ class FormInputs implements InputInterface
                     $input .= $labelDivStart;
                     $input .= $this->label($options['label'], $labelFor, null, null, !empty($options['required']));
                     if (isset($options['inputHelp'])) {
-                        $input .= '<p class="' . $this->helpTextClass . '">' . $options['inputHelp'] . '</p>';
+                        $input .= '<p class="' . $this->helpTextClass . '"' . $helpIdAttr . '>' . $options['inputHelp'] . '</p>';
                     }
                     $input .= $labelDivEnd;
                 }
@@ -260,7 +267,7 @@ class FormInputs implements InputInterface
                 $input .= $this->getOptionsString($values, $options);
                 $input .= '</select>';
                 if (isset($options['inputHelp'])) {
-                    $input .= '<p class="' . $this->helpTextClass . '">' . $options['inputHelp'] . '</p>';
+                    $input .= '<p class="' . $this->helpTextClass . '"' . $helpIdAttr . '>' . $options['inputHelp'] . '</p>';
                 }
                 $input .= $inputDivEnd;
                 break;
@@ -277,7 +284,7 @@ class FormInputs implements InputInterface
                 $input            .= $inputDivStart;
                 $input            .= sprintf('<textarea name="%s"%s>%s</textarea>', $name, $attributesString, $values);
                 if (isset($options['inputHelp'])) {
-                    $input .= '<p class="' . $this->helpTextClass . '">' . $options['inputHelp'] . '</p>';
+                    $input .= '<p class="' . $this->helpTextClass . '"' . $helpIdAttr . '>' . $options['inputHelp'] . '</p>';
                 }
                 $input .= $inputDivEnd;
                 break;
@@ -294,7 +301,7 @@ class FormInputs implements InputInterface
                 $input            .= $inputDivStart;
                 $input            .= sprintf('<input name="%s"%s>', $name, $attributesString);
                 if (isset($options['inputHelp'])) {
-                    $input .= '<p class="' . $this->helpTextClass . '">' . $options['inputHelp'] . '</p>';
+                    $input .= '<p class="' . $this->helpTextClass . '"' . $helpIdAttr . '>' . $options['inputHelp'] . '</p>';
                 }
                 $input .= $inputDivEnd;
                 break;
@@ -311,7 +318,7 @@ class FormInputs implements InputInterface
                 $input            .= $inputDivStart;
                 $input            .= sprintf('<input type="submit"  value="%s"%s>', $values, $attributesString);
                 if (isset($options['inputHelp'])) {
-                    $input .= '<p class="' . $this->helpTextClass . '">' . $options['inputHelp'] . '</p>';
+                    $input .= '<p class="' . $this->helpTextClass . '"' . $helpIdAttr . '>' . $options['inputHelp'] . '</p>';
                 }
                 $input .= $inputDivEnd;
                 break;
@@ -328,7 +335,7 @@ class FormInputs implements InputInterface
                 $input            .= $inputDivStart;
                 $input            .= sprintf('<input name="%s" %s value="%s">', $name, $attributesString, $values);
                 if (isset($options['inputHelp'])) {
-                    $input .= '<p class="' . $this->helpTextClass . '">' . $options['inputHelp'] . '</p>';
+                    $input .= '<p class="' . $this->helpTextClass . '"' . $helpIdAttr . '>' . $options['inputHelp'] . '</p>';
                 }
                 $input .= $inputDivEnd;
                 break;

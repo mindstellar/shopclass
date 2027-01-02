@@ -63,7 +63,9 @@ take the word from every other plugin.
 
 Use your plugin's own prefix: `acme.send_digest`, `acme.mail.retry`. Core uses
 `storage.*`, `category.*`, `alerts.*`, `cleanup.*`, `message.*`, `listing.*`, `billing.*`,
-`user.*`, `backup.*`, `location.*` and `api.*`.
+`user.*`, `backup.*`, `location.*`, `api.*` and `review.*`.
+
+Core's `review.summary` mails the admin review summary. It is queued with a one-hour `delay` and a `unique_key`, so a busy hour makes one job. It needs the queue to run, like every job.
 
 The filter index uses `search.facet_build` (the full build, a batch of listings per run),
 `search.facet_field` (rebuilds one field after its type changes) and `search.facet_pack`
@@ -171,6 +173,9 @@ is larger fails the job. Queue an id and read the rest when the job runs.
 
 Every `cron` run drains it, whichever tier it runs, and an empty queue costs one query.
 That is enough for most sites.
+
+Webhook deliveries (`api.webhook_` jobs) are also run right after the response that queued
+them, on PHP-FPM and LiteSpeed.
 
 To pick work up sooner than cron runs, add the worker on its own. `jobs:work` drains the
 queue and does nothing else, so it is safe to run every minute:

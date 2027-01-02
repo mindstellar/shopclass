@@ -4,11 +4,11 @@
     "@eslint/js": "^10.0.1",
     "@popperjs/core": "^2.11.8",
     "esbuild": "^0.28.2",
-    "eslint": "^10.13.0",
+    "eslint": "^10.16.0",
     "gettext-parser": "^10.0.0",
-    "globals": "^17.13.0",
-    "puppeteer-core": "^25.16.0",
-    "sass-embedded": "^1.107.1"
+    "globals": "^17.14.0",
+    "puppeteer-core": "^25.19.0",
+    "sass-embedded": "^1.108.2"
   },
   "description": "Shopclass is a free and open script to create your advertisement or listings site. Best features: Plugins, themes, multi-language, CAPTCHA, dashboard, SEO friendly.",
   "scripts": {
@@ -41,12 +41,12 @@
   },
   "homepage": "https://github.com/mindstellar/shopclass#readme",
   "dependencies": {
-    "bootstrap": "^5.3.8",
+    "bootstrap": "^5.3.9",
     "bootstrap-icons": "^1.13.2",
     "npm-font-open-sans": "^1.1.0",
     "qrcode-generator": "^2.0.4",
     "sortablejs": "^1.15.7",
-    "tinymce": "^8.10.1"
+    "tinymce": "^8.11.0"
   },
   "overrides": {
     "minimatch": "^11.0.1"

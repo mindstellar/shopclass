@@ -12,69 +12,51 @@
  * Runner for the model characterization tests in tests/models/.
  *
  * Imports struct.sql ONCE into a shared scratch database, then includes every
- * tests/models/*.php in turn, truncating all tables between files so each starts
+ * tests/models/<folder>/<name>.php in turn, in name order, truncating all tables between files so each starts
  * from a clean schema. The schema import is the expensive step, so amortising it
  * across the whole suite is what keeps a full run in the tens of seconds instead
  * of repeating a 1-2 second import per model.
  *
  * Each model test file must:
- *   - require tests/lib/scratchdb.php and tests/lib/harness.php
+ *   - require tests/lib/boot.php, then tests/lib/scratchdb.php and tests/lib/harness.php
  *   - obtain its admin connection from scratchdb_session('osc_models_<name>')
  *   - seed its own fixtures through the raw seed helpers
  *   - guard its exit so it stays includable:
  *         if (!defined('MODELS_RUNNER')) { exit(harness_result()); }
  *
  * That guard is what lets the same file run standalone during focused work on
- * one model (`php tests/models/widget.php`, fresh database, dropped on exit) and
+ * one model (`php tests/models/<folder>/widget.php`, fresh database, dropped on exit) and
  * as part of the suite here.
  *
- * Usage:  php tests/run-models.php [name ...]
- *         Names filter to tests/models/<name>.php.
+ * Usage:  php tests/run-models.php [name | folder/ ...]
+ *         A name or a folder/ filters to those model tests.
  * Env:    DRIFT_DB_HOST DRIFT_DB_PORT DRIFT_DB_USER DRIFT_DB_PASS
  *         (default 127.0.0.1:33061 root/root — the throwaway container)
  */
 
 define('MODELS_RUNNER', true);
-define('MODELS_RUNNER_DB', 'osc_models_suite');
+require_once __DIR__ . '/lib/test-files.php';
 
+test_files_require_clean(__DIR__);
+$all = test_files(__DIR__, 'models');
+if ($all === array()) {
+    fwrite(STDERR, "No model tests found in tests/models/.\n");
+    exit(2);
+}
+$files = test_files_pick_or_exit($all, array_slice($argv, 1), test_files(__DIR__, 'unit'));
+
+// The boot first, so every test runs on core's real helpers.
+require_once __DIR__ . '/lib/boot.php';
+require_once __DIR__ . '/lib/fresh-request.php';
 require_once __DIR__ . '/lib/scratchdb.php';
 require_once __DIR__ . '/lib/harness.php';
 
-$dir = __DIR__ . '/models';
-
-$filter = array_slice($argv, 1);
-$files  = array();
-if (is_dir($dir)) {
-    $files = glob($dir . '/*.php') ?: array();
-    sort($files);
-}
-if ($filter !== array()) {
-    $files = array_values(array_filter($files, static function ($f) use ($filter) {
-        return in_array(basename($f, '.php'), $filter, true);
-    }));
-    foreach ($filter as $name) {
-        if (!is_file($dir . '/' . $name . '.php')) {
-            fwrite(STDERR, "no such model test: tests/models/$name.php\n");
-            exit(2);
-        }
-    }
-}
+define('MODELS_RUNNER_DB', scratchdb_name('osc_models_suite'));
 
 $admin = scratchdb_bootstrap(MODELS_RUNNER_DB);
 scratchdb_create($admin, MODELS_RUNNER_DB);
 
-register_shutdown_function(static function () use ($admin) {
-    $admin->query('DROP DATABASE IF EXISTS `' . MODELS_RUNNER_DB . '`');
-});
-
-if ($files === array()) {
-    // P0 ships the harness before any model has been pinned, so an empty suite
-    // is a valid green state rather than a failure.
-    echo "no model tests in tests/models/ yet\n";
-    echo "\n----------------------------------------\n";
-    echo "RESULT: 0 passed, 0 failed (0 files)\n";
-    exit(0);
-}
+scratchdb_drop_on_exit($admin, MODELS_RUNNER_DB);
 
 // Model files run in this scope, so the runner's own state uses names no model file uses.
 $runnerStart   = microtime(true);
@@ -90,14 +72,16 @@ register_shutdown_function(static function () {
     if ($GLOBALS['runnerFinished'] || $GLOBALS['runnerCurrent'] === null) {
         return;
     }
-    fwrite(STDERR, "\nFAIL  the suite stopped inside tests/models/" . $GLOBALS['runnerCurrent']
-                   . ".php -- it exits outside the MODELS_RUNNER guard, so every later file was skipped\n");
+    fwrite(STDERR, "\nFAIL  the suite stopped inside the model test " . $GLOBALS['runnerCurrent']
+                   . " -- it exits outside the MODELS_RUNNER guard, so every later file was skipped\n");
     exit(1);
 });
 
-foreach ($files as $file) {
-    $name = basename($file, '.php');
+$runnerFresh = test_fresh_request();
+
+foreach ($files as $name => $file) {
     $GLOBALS['runnerCurrent'] = $name;
+    $runnerFresh();
     echo "\n########## $name ##########\n";
 
     $runnerOkBefore   = $GLOBALS['okCount'];

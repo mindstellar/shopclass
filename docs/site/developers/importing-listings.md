@@ -35,10 +35,14 @@ $result = $actions->add();
 $itemId = Params::getParamInt('itemId');
 ```
 
-With **Only places from the list** on, a typed place must match one of the site's
+With **Only accept places from the list** on (Forms → Manage forms), a typed place must match one of the site's
 places, or the row is refused on `/city` with "Munich is not one of the site’s places."
 Send `countryId` with the region and city names as the site stores them, and they are
 matched to their ids. Or send `cityId` (with `regionId` and `countryId` if you have them).
+A level the site has no places for takes a typed name.
+
+A Required field in Listing basics applies to imports: a row without it is refused. A Required name
+applies to every row with no owner. A value for a field that is Off is ignored, and an edit keeps the stored one.
 
 `add()` returns `1` (saved, waiting for validation), `2` (saved and live) or an error
 message. On success the new id is in `Params::getParamInt('itemId')`.
@@ -83,6 +87,9 @@ here: decide the listing id yourself, and only pass photo files your plugin down
 
 ## Other helpers
 
+- `ListingInput::withPrivatePhotos($data, $count)` counts photos your plugin keeps outside the
+  listing, such as a course cover, toward the photo minimum. Wrap the data from
+  `ListingInput::fromArray()` before `ListingService::create()` or `update()`. No form or API field sets it.
 - `Params::withRequest($values, $fn)` runs `$fn` with the request params replaced by
   `$values`, then puts the real ones back. Use it for other code that reads the request.
 - `\mindstellar\location\LocationImporter::normalizeKey($name)` gives a place name the key core matches

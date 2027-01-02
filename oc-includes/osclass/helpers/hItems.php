@@ -2249,3 +2249,16 @@ function _osc_item_adjacent(string $direction, ?int $itemId): array
 
     return $results[$dir];
 }
+
+/**
+ * Print the post form: each group in a fieldset with its legend, the fields in the admin's order.
+ * Custom and plugin fields print once, right after Description until the admin moves them.
+ *
+ * @param array<string,mixed> $args class, label_class, req_class, hint_class, item (the row being edited)
+ *
+ * @since 7.2.0
+ */
+function osc_item_form_fields(array $args = array()): void
+{
+    \mindstellar\listing\form\ListingFormPrinter::fields($args);
+}

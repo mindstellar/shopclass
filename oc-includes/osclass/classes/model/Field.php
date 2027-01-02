@@ -153,6 +153,7 @@ class Field extends DAO
             $fields = Db::table($this->getTableName())
                 ->select(...$this->getFields())
                 ->orderBy('i_position', 'ASC')
+                ->orderBy('pk_i_id', 'ASC')
                 ->get();
         } catch (\mindstellar\database\DbException $e) {
             return array();

@@ -33,6 +33,8 @@ The site owner adds endpoints on **Settings → API → Webhooks**
 | `user.deleted` | A user is deleted. | `{"id": 23}` |
 | `message.created` | A message is sent, or a held one is released. Never while it is held. | `{"id": 9, "conversation_id": 4, "listing_id": 412, "sender_id": 23, "recipient_id": 31}` |
 | `conversation.reported` | A user reports a conversation. | `{"id": 4, "listing_id": 412, "reporter_id": 31, "reason": "scam"}`; the reason is `spam`, `scam`, `offensive` or `other` |
+| `order.return_requested` | A buyer asked to return items of an order. | `{"order": {"id": 5, "number": "…"}, "return": {"n": 1, "state": "requested", "reason": "damaged", "asked_at": "…", "decided_at": null, "lines": [{"line_id": 8, "title": "…", "sku": null, "qty": 1}]}}`; never the buyer's e-mail or note |
+| `order.return_updated` | A return was accepted, refused, withdrawn or refunded. | The same shape with the new `state`; never the answer |
 | `ping` | Someone presses **Send test**. Never subscribed to. | `{"endpoint_id": "…", "message": "…"}` |
 
 Plugins can add their own events, named `ext.<slug>.<name>`.
@@ -203,12 +205,19 @@ does not follow redirects.
 | Retries | A failed delivery is tried again after about 1 minute, 5 minutes, 30 minutes, 2 hours, 5 hours, then every 10 hours, and a last time after 14 hours: 12 tries over about 72 hours. Each wait varies by up to 10%. If your server answers with `Retry-After` (seconds or a date), the site waits that long instead, up to 24 hours. |
 | Dead letters | After the 12th failure the job stops. It stays in **Tools → System info → Jobs** with its last error, where an admin can retry or drop it. |
 | 410 Gone | If your server answers `410 Gone`, the endpoint is paused at once, with no retries, and the site's contact address gets an e-mail. |
-| Auto-pause | When 8 deliveries in a row fail, the endpoint is switched off and the site's contact address gets one e-mail. Its status becomes `paused`. |
-| Re-enable | Switch the endpoint on again (screen, or `PATCH` with `"enabled": true`). That clears the pause and the failure count. |
+| Auto-pause | When 8 deliveries in a row fail, the endpoint is paused and the site's contact address gets one e-mail. Its status becomes `paused`. |
+| Re-enable | Switch the endpoint on again (screen, or `PATCH` with `"enabled": true`). That clears the pause and the failure count, and sends the events kept while it was paused. |
 | A success | Resets the failure count. |
 | Test ping | **Send test** sends one `ping`. It is sent once, whatever the endpoint's state, and never counts toward a pause. |
 
-Events that happen while an endpoint is paused are not sent later.
+Events that happen while an endpoint is paused are kept for 24 hours after the pause began, at most 1000
+per endpoint; later ones are dropped. They go out in the order they happened when you switch the endpoint on.
+An event older than 24 hours is dropped. An endpoint you switched off by hand keeps nothing, and switching it
+on sends nothing.
+
+A delivery is sent right after the response to the request that caused it on PHP-FPM and LiteSpeed, one
+request sending at a time for at most 10 seconds. On other setups it is sent with the next job run: cron, the
+worker, or the built-in fallback.
 
 Write your receiver so it copes with the delivery system:
 

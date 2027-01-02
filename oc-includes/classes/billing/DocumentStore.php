@@ -39,9 +39,6 @@ final class DocumentStore extends Model
         Document::CREDIT_NOTE => array('billing_credit_prefix', 'CN-'),
     );
 
-    /** Errors after which the whole insert is tried once more: deadlock and lock wait timeout. */
-    private const RETRY_ERRORS = array(1213, 1205);
-
     /**
      * Number and store a document for an order. The order row is locked first, then the counter,
      * and both writes share one transaction, so a failure leaves no gap in the series. A caller that
@@ -105,8 +102,8 @@ final class DocumentStore extends Model
     }
 
     /**
-     * Run $fn in a transaction, and once more when it failed on a deadlock or lock wait timeout.
-     * Inside a caller's transaction it runs once and the error goes up to that caller.
+     * Run $fn in a transaction, and once more after a database error, such as a deadlock or a
+     * snapshot conflict. Inside a caller's transaction it runs once and the error goes up to that caller.
      *
      * @template T
      * @param callable():T $fn
@@ -116,17 +113,7 @@ final class DocumentStore extends Model
      */
     public static function atomic(callable $fn): mixed
     {
-        $nested = Db::inTransaction();
-        try {
-            return Db::transaction($fn);
-        } catch (DbException $e) {
-            if ($nested || !in_array((int) $e->getCode(), self::RETRY_ERRORS, true)) {
-                throw $e;
-            }
-            usleep(50000);
-
-            return Db::transaction($fn);
-        }
+        return Db::retryOnce(static fn () => Db::transaction($fn));
     }
 
     /**
@@ -235,13 +222,15 @@ final class DocumentStore extends Model
     /**
      * Quantity refunded so far per order line, from the lines of the order's credit notes.
      *
+     * @param list<Document>|null $documents The order's documents when already loaded
+     *
      * @return array<int,int> line id => quantity
      */
-    public static function refundedQty(int $orderId): array
+    public static function refundedQty(int $orderId, ?array $documents = null): array
     {
         $qty = array();
-        foreach (self::forOrder($orderId) as $doc) {
-            if (!$doc->isCreditNote()) {
+        foreach ($documents ?? self::forOrder($orderId) as $doc) {
+            if (!$doc->isCreditNote() || $doc->orderId !== $orderId) {
                 continue;
             }
             foreach ((array) ($doc->data['lines'] ?? array()) as $line) {

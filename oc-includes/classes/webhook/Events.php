@@ -38,6 +38,8 @@ final class Events
         'user.deleted'        => ['A user was deleted. The data holds their id only.', 'WebhookDeleted'],
         'message.created'       => ['A message was sent, or a held one released. The data holds ids only, never the text.', 'WebhookMessageCreated'],
         'conversation.reported' => ['A user reported a conversation. The data holds ids and the reason.', 'WebhookConversationReported'],
+        'order.return_requested' => ['A buyer asked to return items of an order. The data holds ids, state, reason and lines, never the note.', 'WebhookOrderReturn'],
+        'order.return_updated'   => ['A return was accepted, refused, withdrawn or refunded. The data holds ids, state, reason and lines, never the answer.', 'WebhookOrderReturn'],
         self::PING            => ['A test event, sent by "Send test".', 'WebhookPing'],
     ];
 

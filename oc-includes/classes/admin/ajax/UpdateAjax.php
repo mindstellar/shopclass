@@ -18,8 +18,10 @@ use mindstellar\market\Catalog;
 use mindstellar\security\Demo;
 use mindstellar\upgrade\BuildInfo;
 use mindstellar\upgrade\Osclass;
+use mindstellar\upgrade\ReleaseChannel;
 use mindstellar\upgrade\Upgrade;
 use mindstellar\utility\AjaxResponse;
+use Params;
 
 /**
  * Update checks for core, languages, themes and plugins, and the in-app core upgrade.
@@ -131,7 +133,13 @@ final class UpdateAjax extends AjaxHandler
             return $result;
         }
         try {
-            (new Upgrade(new Osclass(Osclass::getPackageInfo())))->doUpgrade();
+            // Exactly the version the admin confirmed.
+            $version = Params::getParamString('version');
+            $package = ReleaseChannel::isVersion($version) ? Osclass::getPackageInfo(true, $isFresh, $version) : null;
+            if (!is_array($package) || ($package['s_new_version'] ?? '') !== $version) {
+                return ['error' => 1, 'message' => sprintf(__('Shopclass %s could not be fetched. Reload the page and try again.'), osc_esc_html($version))];
+            }
+            (new Upgrade(new Osclass($package)))->doUpgrade();
         } catch (Exception $e) {
             return ['error' => 1, 'message' => $e->getMessage()];
         }
@@ -139,7 +147,7 @@ final class UpdateAjax extends AjaxHandler
         return [
             'error'   => 0,
             'message' => __('The new files are in place. Updating the database...'),
-            'next'    => osc_admin_base_url(true) . '?page=upgrade',
+            'next'    => osc_admin_base_url(true) . '?page=upgrade&confirm=true',
         ];
     }
 

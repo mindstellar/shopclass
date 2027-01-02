@@ -15,6 +15,7 @@ namespace mindstellar\listing;
 
 use mindstellar\exception\InvalidException;
 use mindstellar\form\builder\FieldValidator;
+use mindstellar\listing\form\ListingForm;
 use mindstellar\location\LocationQuery;
 use mindstellar\location\LocationService;
 use mindstellar\location\PlaceField;
@@ -30,7 +31,7 @@ final class ListingValidator
      * Widths of the t_item_location and t_item columns a submitted listing fills, from
      * struct.sql. A value wider than its column is cut short on a relaxed connection and
      * rejects the whole insert on a strict one, so each is refused by name first;
-     * tests/strict-write-guards.php reads this and pins it against the live schema.
+     * tests/unit/database/strict-write-guards.php reads this and pins it against the live schema.
      */
     public const COLUMN_WIDTHS = array(
         's_country'       => 80,
@@ -226,7 +227,9 @@ final class ListingValidator
         }
         // Checked after Sanitize::phone() has reduced the input to digits and a leading
         // plus, so this is the format of what would be stored, not of what was typed.
-        if (!osc_validate_phone((string)($aItem['contactPhone'] ?? ''), 4)) {
+        if ((string) ($aItem['contactPhone'] ?? '') === '' && ListingForm::required('contact_phone')) {
+            $errors[] = self::entry('/contact_phone', 'required', _m('Add a phone number.'));
+        } elseif (!osc_validate_phone((string)($aItem['contactPhone'] ?? ''), 4)) {
             $errors[] = self::entry('/contact_phone', 'invalid', _m('Phone invalid.'));
         }
 
@@ -268,7 +271,7 @@ final class ListingValidator
             return array();
         }
         $itemId = (int) ($aItem['idItem'] ?? 0);
-        $count  = $itemId > 0 ? PhotoService::count($itemId) : 0;
+        $count  = ($itemId > 0 ? PhotoService::count($itemId) : 0) + (int) ($aItem['privatePhotos'] ?? 0);
         $files  = $aItem['photos'] ?? null;
         if (is_array($files) && is_array($files['error'] ?? null)) {
             foreach ($files['error'] as $key => $error) {
@@ -316,7 +319,8 @@ final class ListingValidator
 
     /**
      * unlistedPlace(), then a refusal when the picked city is not under the picked region or
-     * country, or the picked city or region is switched off.
+     * country, or the picked city or region is switched off. A name typed at a level the site has
+     * no places for is taken, as there is nothing to pick.
      *
      * @param array<string,mixed> $aItem the prepared listing data
      *
@@ -324,6 +328,11 @@ final class ListingValidator
      */
     private static function notOnTheList(array $aItem, bool $import): array
     {
+        foreach (array('city', 'region', 'country') as $level) {
+            if (trim((string) ($aItem[$level . 'Name'] ?? '')) !== '' && trim((string) ($aItem[$level . 'Id'] ?? '')) === '' && !PlaceField::canPick($level)) {
+                $aItem[$level . 'Name'] = '';
+            }
+        }
         $errors = self::unlistedPlace($aItem, osc_item_required_location(), $import);
         if ($errors !== array()) {
             return $errors;
@@ -410,6 +419,22 @@ final class ListingValidator
         }
 
         return array(self::entry('/currency', 'required', _m('Choose a currency so buyers can pay.')));
+    }
+
+    /**
+     * A listing is priced in one of the currencies it may use, CurrencyService::offeredFor().
+     *
+     * @param array<string,mixed> $offered those currencies, by upper-case code
+     *
+     * @return array<int,array{pointer:string,code:string,message:string}>
+     */
+    public function offeredCurrency(?string $code, array $offered): array
+    {
+        if ($code === null || $code === '' || isset($offered[strtoupper($code)])) {
+            return array();
+        }
+
+        return array(self::entry('/currency', 'invalid', _m('This currency is not offered.')));
     }
 
     /**

@@ -6,12 +6,13 @@ it, and requires the result to match a fresh install of the current `struct.sql`
 is what holds every schema change to having a migration behind it.
 
 They live here as files because the release tags they came from were never pushed:
-`5.0.0` through `5.2.2` exist only in local clones, so CI cannot read them out of git.
+`3.9.0` through `5.2.2` exist only in local clones, so CI cannot read them out of git.
 Without these the sweep silently narrowed to the one baseline it could reach and still
 reported that everything passed.
 
 | File | Taken from | Also covers | sha1 of the file |
 |---|---|---|---|
+| `3.9.0.sql` | v3.9.0 | — | `b1555490c54d…` |
 | `5.0.0.sql` | 5.0.0 | 5.0.1, 5.0.2 | `1bb73efac2f7…` |
 | `5.1.0.sql` | 5.1.0 | 5.1.1, 5.1.2 | `ab149bd33c5a…` |
 | `5.2.0.sql` | 5.2.0 | 5.2.1, 5.2.2 | `3030d62e9e38…` |

@@ -939,6 +939,10 @@
             focusFirst: function () {
                 closeBtn.focus();
             },
+            // The media picker owns Escape while it is open over the panel.
+            canClose: function () {
+                return !document.querySelector('#oscMediaPicker[open]');
+            },
             beforeClose: function () {
                 drawerFor = null;
                 drawerSeq++;
@@ -998,6 +1002,9 @@
                     drawerBody.innerHTML = html;
                     if (typeof oscInitTabs === 'function') {
                         oscInitTabs(drawerBody);
+                    }
+                    if (typeof window.oscSyncWidgetImage === 'function') {
+                        window.oscSyncWidgetImage(drawerBody.querySelector('.widget-image-input'));
                     }
                     setupForm(node, parent, opts.name || '');
                 })

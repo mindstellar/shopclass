@@ -76,6 +76,46 @@ None.
 
 ## Changes
 
+### v1: user roles
+
+Added to v1 on 2026-12-12.
+
+- The user object has `roles`, a list of role ids the user holds (`[]` when none). It is read-only: no route writes it. The public view lists only roles a plugin marks public.
+- In shop mode `PATCH /listings/{id}`, `DELETE /listings/{id}`, `POST /listings/{id}/photos` and `DELETE /listings/{id}/photos/{photo}` answer `403 feature_disabled` for a user. Before, the owner could call them.
+
+### v1: returns
+
+Added to v1 on 2026-12-11.
+
+- Orders have `return_policy` (`allowed`, `until`, `lines` with `line_id` and `qty` still returnable) and `returns` (`n`, `state`, `reason`, `reason_label`, `note`, `answer`, `asked_at`, `decided_at`, `lines`, `instructions` while accepted, `refund`, `can_withdraw`).
+- `POST /account/orders/{id}/returns` and `/returns/{n}/withdraw`, and the same under `/guest/orders/{id}` with the order key in the body. `404` for an order the caller may not act on, `409` for a second open return or a late withdraw, `422` with pointers `/lines`, `/reason` and `/note`.
+- Webhook events `order.return_requested` and `order.return_updated`.
+- There are no admin routes to accept, refuse or refund a return.
+
+### v1: guest orders
+
+Added to v1 on 2026-12-11.
+
+- `POST /guest/orders` places an order with no account: `email` plus the `POST /account/orders` fields, with no `address.id` or `address.save`. No captcha; it is limited to 30 tries and 10 orders an hour per address and 3 an hour per e-mail, and `429` has `Retry-After`. `403` `feature_disabled` when the shop has guest checkout off. The answer adds `key` and `order_url`, and is never stored for replay. An `Idempotency-Key` must be 16 to 64 characters (else `400` `invalid_header`): the same key and e-mail return the same order, with the answer built again.
+- `GET /guest/orders/{id}?key=`, `POST /guest/orders/{id}/pay` and `/cancel` take the order key and need no credential; a wrong key, a missing order and an order that joined an account are all `404`. Pay starts at most 20 payments an hour per order, counted with the guest order page.
+- `GET /` (site) has `guest_checkout`.
+- `GET /cart/quote` has `needs_account`: `{message}` for a guest cart that needs an account, else `null`; `POST /guest/orders` answers it with `422` `account_needed` on `/lines`.
+- Every order has `buyer` (`email`, `name`, `guest`).
+
+### v1: currencies offered to sellers
+
+Added to v1 on 2026-12-10.
+
+- `PATCH /admin/currencies/{code}` takes `offered` (boolean), and the admin currency answers carry it. `false` removes the currency from the post form and from `GET /currencies`; listings already in it keep it. Switching the site currency off is `409`.
+- A listing write that starts a listing in a currency that is not offered, or changes a listing to one, is `422` on `/currency`. In a shop only the site currency is offered. An edit that keeps the listing's currency passes.
+
+### v1: webhooks while paused
+
+Added to v1 on 2026-12-10.
+
+- A paused webhook endpoint keeps its events for 24 hours, at most 1000, and sends them in order when it is switched on. An endpoint switched off by hand keeps nothing.
+- Deliveries are sent right after the response on PHP-FPM and LiteSpeed.
+
 ### v1: orders that cost nothing
 
 Added to v1 on 2026-12-08.
@@ -84,6 +124,20 @@ Added to v1 on 2026-12-08.
 - On `POST /account/orders`, `gateway` is optional and ignored when the total is 0. The order comes back `paid` with the gateway id `none`. Above 0 a missing `gateway` is still `422` `required`.
 - New field error code `too_many_free` on `/lines`: the buyer placed 20 orders with a total of 0 in 24 hours.
 - A listing with the price 0 has its `price.currency`; it stays `null` for one saved before 7.1.7.
+
+### v1: listing form
+
+Added to v1 on 2026-12-07.
+
+- `GET /forms/listing` returns the post form's built-in fields in the admin's order, each with its label, help, placeholder and mode (`required`, `optional` or `off`), plus `min` for photos, and `level` and `from_list` (`true` when a place typed by hand is refused) for location. `GET /` links it as `listing_form`.
+- A listing write ignores a member for a field that is `off`, and an edit keeps the stored value.
+- While photos are `off`, `POST /photos` and `POST /listings/{id}/photos` answer `422` on `/photo`.
+
+### v1: category pictures
+
+Added to v1 on 2026-12-05.
+
+- `GET /categories?include=cover` returns the picture an admin chose for the category first, and the newest listing's photo only when there is none. A chosen picture has `original: null`, and `id: 0` when it is a link to an image elsewhere.
 
 ### v1: city search
 
@@ -95,7 +149,7 @@ Added to v1 on 2026-11-12.
 
 Added to v1 on 2026-11-12.
 
-- New field error code `not_listed`: with "Only places from the list" on, a listing write that sends a typed `city`, `region` or `country` that is not one of the site's places is refused on that pointer. An edit that sends no place member is not checked.
+- New field error code `not_listed`: with "Only accept places from the list" on, a listing write that sends a typed `city`, `region` or `country` that is not one of the site's places is refused on that pointer. An edit that sends no place member is not checked.
 - A listing write that sends only `city_id` gets the city's region and country.
 
 ### v1: order parcels

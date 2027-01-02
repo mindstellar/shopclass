@@ -9,8 +9,26 @@
  */
 
 /**
- * Put another object cache in place of the site's, and build one on a real Redis or Valkey.
+ * Put another object in place of a class's shared one, such as the site's object cache, and
+ * build a cache on a real Redis or Valkey.
  */
+
+/**
+ * Make $object what $class::getInstance() returns; null makes the next call build a new one.
+ * It must extend the class, so PHP refuses a method with other parameters than the real one.
+ *
+ * @param class-string $class the class that has the shared object, not one that extends it
+ *
+ * @return object|null the object it replaced, to hand back when done
+ */
+function test_instance(string $class, ?object $object): ?object
+{
+    $shared = new ReflectionProperty($class, 'instance');
+    $before = $shared->getValue();
+    $shared->setValue(null, $object);
+
+    return $before;
+}
 
 /**
  * Make $cache the site's object cache.
@@ -19,12 +37,7 @@
  */
 function test_cache_swap(?object $cache): ?object
 {
-    $shared = new ReflectionProperty(\mindstellar\cache\CacheManager::class, 'instance');
-    $shared->setAccessible(true);
-    $before = $shared->getValue();
-    $shared->setValue(null, $cache);
-
-    return $before;
+    return test_instance(\mindstellar\cache\CacheManager::class, $cache);
 }
 
 /**

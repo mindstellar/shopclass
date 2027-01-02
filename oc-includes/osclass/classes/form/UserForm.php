@@ -535,7 +535,7 @@ class UserForm extends Form
      */
     private static function registerValidationJs(bool $edit): string
     {
-        $password = $edit ? ['minlength' => \mindstellar\user\AccountService::MIN_PASSWORD_LENGTH] : ['required' => true, 'minlength' => \mindstellar\user\AccountService::MIN_PASSWORD_LENGTH];
+        $password = $edit ? ['minlength' => \mindstellar\user\AccountService::minPasswordLength()] : ['required' => true, 'minlength' => \mindstellar\user\AccountService::minPasswordLength()];
 
         return self::validationJs('register', [
             's_name'      => ['required' => true],
@@ -550,11 +550,11 @@ class UserForm extends Form
             ],
             's_password'  => [
                 'required'  => __('Password: this field is required') . '.',
-                'minlength' => sprintf(__('Password: enter at least %d characters'), \mindstellar\user\AccountService::MIN_PASSWORD_LENGTH) . '.',
+                'minlength' => sprintf(__('Password: enter at least %d characters'), \mindstellar\user\AccountService::minPasswordLength()) . '.',
             ],
             's_password2' => [
                 'required'  => __('Second password: this field is required') . '.',
-                'minlength' => sprintf(__('Second password: enter at least %d characters'), \mindstellar\user\AccountService::MIN_PASSWORD_LENGTH) . '.',
+                'minlength' => sprintf(__('Second password: enter at least %d characters'), \mindstellar\user\AccountService::minPasswordLength()) . '.',
                 'equalTo'   => __("Passwords don't match") . '.',
             ],
         ]);

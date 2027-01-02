@@ -12,7 +12,7 @@
  * Scratch-database lifecycle and raw fixture seeding for the model tests.
  *
  * Two modes:
- *  - standalone: `php tests/models/<model>.php` creates its own database,
+ *  - standalone: `php tests/models/<folder>/<model>.php` creates its own database,
  *    imports struct.sql, and drops the database on exit.
  *  - runner: tests/run-models.php defines MODELS_RUNNER, imports struct.sql
  *    ONCE into a shared database, and truncates between files. The import is
@@ -33,6 +33,47 @@
 // Password hashes at the live cost take about 0.2 s each; tests only need them valid.
 if (!defined('BCRYPT_COST')) {
     define('BCRYPT_COST', 4);
+}
+
+if (!function_exists('scratchdb_tag')) {
+    /**
+     * This checkout's database-name tag: OSC_TEST_DB_TAG when set (empty means none),
+     * else the first six hex chars of sha1(repo root).
+     */
+    function scratchdb_tag(): string
+    {
+        $env = getenv('OSC_TEST_DB_TAG');
+        if ($env !== false) {
+            return (string)preg_replace('/[^A-Za-z0-9]/', '', $env);
+        }
+        $root = dirname(__DIR__, 2);
+
+        return substr(sha1((string)(realpath($root) ?: $root)), 0, 6);
+    }
+}
+
+if (!function_exists('scratchdb_name')) {
+    /**
+     * Tag a scratch database name with this checkout, so suites running from
+     * two checkouts at once never share a database.
+     *
+     * The tag is the first six hex chars of sha1(repo root) and can be set with
+     * OSC_TEST_DB_TAG (empty means no tag). A name that already carries the tag
+     * comes back unchanged, so a name handed to a child process stays exact.
+     *
+     * @param string $base Test's base database name
+     *
+     * @return string Tagged name, at most 64 characters
+     */
+    function scratchdb_name(string $base): string
+    {
+        $tag = scratchdb_tag();
+        if ($tag === '' || str_ends_with($base, '_' . $tag)) {
+            return $base;
+        }
+
+        return substr($base, 0, 63 - strlen($tag)) . '_' . $tag;
+    }
 }
 
 if (!function_exists('scratchdb_bootstrap')) {
@@ -140,6 +181,10 @@ if (!function_exists('scratchdb_bootstrap')) {
             fwrite(STDERR, 'admin connect failed: ' . $admin->connect_error . "\n");
             fwrite(STDERR, "Is the test database up? Start it with: npm run test:db (see tests/README.md)\n");
             exit(2);
+        }
+        // boot.php ran first: from here the settings, languages and admins come from the tables.
+        if (function_exists('test_use_database')) {
+            test_use_database();
         }
 
         return $admin;
@@ -349,6 +394,25 @@ if (!function_exists('scratchdb_drop')) {
     }
 }
 
+if (!function_exists('scratchdb_drop_on_exit')) {
+    /**
+     * Drop a database this process created when the process ends, also after a failure or exit().
+     * Set OSC_TEST_KEEP_DB=1 to keep it for debugging. Child processes never call this.
+     *
+     * @param mysqli $admin
+     * @param string $scratch
+     */
+    function scratchdb_drop_on_exit(mysqli $admin, string $scratch): void
+    {
+        if (getenv('OSC_TEST_KEEP_DB') !== false && getenv('OSC_TEST_KEEP_DB') !== '' && getenv('OSC_TEST_KEEP_DB') !== '0') {
+            return;
+        }
+        register_shutdown_function(static function () use ($admin, $scratch) {
+            @$admin->query("DROP DATABASE IF EXISTS `$scratch`");
+        });
+    }
+}
+
 if (!function_exists('scratchdb_register_services')) {
     /**
      * Listing code reads the place-name resolver from the site container, as the booted site has it.
@@ -387,12 +451,11 @@ if (!function_exists('scratchdb_session')) {
             return $admin;
         }
 
-        $admin = scratchdb_bootstrap($scratch);
+        $scratch = scratchdb_name($scratch);
+        $admin   = scratchdb_bootstrap($scratch);
         scratchdb_register_services();
         scratchdb_create($admin, $scratch);
-        register_shutdown_function(static function () use ($admin, $scratch) {
-            $admin->query("DROP DATABASE IF EXISTS `$scratch`");
-        });
+        scratchdb_drop_on_exit($admin, $scratch);
 
         return $admin;
     }

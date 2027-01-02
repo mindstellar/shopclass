@@ -58,6 +58,7 @@ class Currency extends DAO
      */
     public function findByPrimaryKey($value)
     {
+        $value = (string) $value;
         // Kept per cache generation, so a currency changed earlier in the request is read again.
         $generation = \mindstellar\cache\CacheGroup::generation('currency');
         if (self::$_generation !== $generation) {

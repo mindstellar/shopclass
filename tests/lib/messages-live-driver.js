@@ -1,5 +1,5 @@
 /*
- * Drives assets/osclass/messages.js for tests/messages-live.php, on the fake clock, fetch and
+ * Drives assets/osclass/messages.js for tests/unit/messaging/messages-live.php, on the fake clock, fetch and
  * EventSource from messages-fake-env.js.
  */
 (function () {

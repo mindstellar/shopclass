@@ -46,7 +46,7 @@ The interface has six methods:
 |---|---|
 | `getId()` | A permanent slug stored on every order, e.g. `'test'` |
 | `getName()` | The label at checkout and in the admin |
-| `getSupportedCurrencies()` | ISO 4217 codes. A malformed one makes `register()` throw |
+| `getSupportedCurrencies()` | ISO 4217 codes. A malformed one makes `register()` throw. Checkout matches it against the cart's currency in a shop (the site currency, as a shop has one), and against the package's currency, the fees currency, for a classifieds fee. `osc_billing_currency()` returns the one that applies |
 | `isConfigured()` | `false` keeps it listed in the admin but off the checkout |
 | `createCheckout(Order $order)` | A `CheckoutIntent`: a redirect, or markup to show |
 | `handleCallback(array $request)` | A `CallbackResult`: paid, failed, refunded or ignored |
@@ -144,6 +144,14 @@ Return `CallbackResult::ignored()` for pings, duplicates and anything you refuse
 The route answers `200 OK` with the same body for every decision, so a response
 never reveals whether an order exists.
 
+### Guests
+
+:::note[New in 7.2]
+A gateway serves guest orders by implementing `GuestGateway`.
+:::
+
+A gateway is offered to a guest only when it implements the empty marker `mindstellar\billing\GuestGateway`; guard it with `interface_exists()` to still load on older cores. Your return and pay pages then cannot compare `osc_logged_user_id()` with the order's user, because a guest order has user 0. Use `osc_billing_can_view_order($orderId)` instead, and put `osc_billing_order_key($orderId)` in the URL you give the buyer in `createCheckout()`. Take the customer's e-mail and name from the order's `_buyer` data. Call `osc_billing_order_key()` only for the buyer who just placed or opened the order.
+
 ### Pages of your own
 
 The test checkout page and its buttons are [controller routes](/docs/developers/routes/#controller-routes).
@@ -207,10 +215,6 @@ If the provider also sends a refund webhook, return `refunded()` from
 
 ## Partial refunds
 
-:::note[New in 7.1]
-Orders can be refunded in part, by amount or units. Card refunds go through the gateway.
-:::
-
 Implement `mindstellar\billing\PartialRefundableGateway` (it extends `RefundableGateway`) and add
 `refundPart()`. The admin order page then offers **Refund part** through the provider; without it
 the refund is recorded only.
@@ -234,6 +238,8 @@ changes nothing. Throw when the outcome is unknown, such as a timeout or a 5xx: 
 so the admin's retry sends the same key. The order becomes refunded when the credit notes reach the paid total, so a full
 refund webhook that arrives later adds only the remainder. Guard the `implements` with
 `interface_exists()` if your plugin must run on older cores.
+
+A return is refunded through this same part refund, started by the admin's **Refund…** on an accepted return. Your `refundPart()` sees nothing new; the credit note is the return's.
 
 ## Invoices
 
@@ -310,5 +316,5 @@ osc_add_hook(osc_plugin_path(__FILE__) . '_uninstall', static function () {
    also has a **Refund** button.
 
 An admin notice stays on every admin page while test mode is on.
-`tests/test-gateway.php` covers the signature, age, amount, replay and
+`tests/unit/billing/test-gateway.php` covers the signature, age, amount, replay and
 switched-off checks against a real database.

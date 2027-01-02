@@ -28,10 +28,6 @@ city, or else the one region, in the search. The radius then replaces that city 
 
 ## A map area
 
-:::note[New in 7.1]
-Map area search filters results to the area on screen with `bbox`.
-:::
-
 `bbox=west,south,east,north` keeps results to listings whose point is inside the box, such
 as the area a map shows. Longitudes run from -180 to 180 and latitudes from -90 to 90, and
 south must not be above north. West above east means the box crosses the date line.

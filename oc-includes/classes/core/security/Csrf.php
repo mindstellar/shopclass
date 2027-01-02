@@ -256,33 +256,13 @@ class Csrf
      */
     public function check()
     {
-        $csrfTokenName = Params::getParamString('CSRFName');
-        $csrfToken     = Params::getParamString('CSRFToken');
-
-        if (!$csrfTokenName || !$csrfToken) {
-            $status = 'missing';
-        } else {
-            $status = $this->verify($csrfTokenName, $csrfToken);
-        }
-
-        // Every logged-out visitor shares one token, so a form posted from another site must
-        // not pass on the token alone.
-        if ($status === 'ok' && $this->bind() === '' && self::isCrossSite()) {
-            $status = 'invalid';
-        }
-
+        $status = $this->status();
         if ($status === 'ok') {
             return;
         }
 
-        $expired = ($status === 'expired');
-        if ($status === 'missing') {
-            $str_error = _m('Probable invalid request.');
-        } elseif ($expired) {
-            $str_error = _m('Your session has expired, please reload the page and try again.');
-        } else {
-            $str_error = _m('Invalid CSRF token.');
-        }
+        $expired   = ($status === 'expired');
+        $str_error = self::refusal($status);
 
         // check ajax request
         if (defined('IS_AJAX') && IS_AJAX === true) {
@@ -296,6 +276,34 @@ class Csrf
 
         $this->setMessage($str_error);
         $this->errorRedirect();
+    }
+
+    /**
+     * The posted token as check() sees it, for a JSON answer that refuses on its own terms.
+     *
+     * @return string 'ok' | 'missing' | 'invalid' | 'expired'
+     */
+    public function status(): string
+    {
+        $csrfTokenName = Params::getParamString('CSRFName');
+        $csrfToken     = Params::getParamString('CSRFToken');
+        $status        = !$csrfTokenName || !$csrfToken ? 'missing' : $this->verify($csrfTokenName, $csrfToken);
+
+        // Every logged-out visitor shares one token, so a form posted from another site must
+        // not pass on the token alone.
+        return $status === 'ok' && $this->bind() === '' && self::isCrossSite() ? 'invalid' : $status;
+    }
+
+    /**
+     * What the visitor is told for a status() other than 'ok'.
+     */
+    public static function refusal(string $status): string
+    {
+        return match ($status) {
+            'missing' => _m('Probable invalid request.'),
+            'expired' => _m('Your session has expired, please reload the page and try again.'),
+            default   => _m('Invalid CSRF token.'),
+        };
     }
 
     /**

@@ -27,6 +27,13 @@ msgstr[1] ""
 msgid "%1$d entries, %2$s"
 msgstr ""
 
+#: oc-includes/osclass/classes/controller/admin/settings/CAdminSettingsApi.php
+msgid "%1$d event is kept until %2$s. Switch the endpoint on to send it."
+msgid_plural ""
+"%1$d events are kept until %2$s. Switch the endpoint on to send them."
+msgstr[0] ""
+msgstr[1] ""
+
 #: oc-includes/classes/admin/SystemChecks.php
 msgid "%1$d failures per address in %2$d minutes"
 msgstr ""
@@ -39,7 +46,13 @@ msgstr[0] ""
 msgstr[1] ""
 
 #: oc-admin/themes/modern/billing/order.php
+#. %1$d: units the buyer asked to return, %2$d: units bought
 msgid "%1$d of %2$d"
+msgstr ""
+
+#: oc-admin/themes/modern/fields/parts.php
+#: oc-admin/themes/modern/fields/ui.php
+msgid "%1$d of %2$d selected"
 msgstr ""
 
 #: oc-includes/classes/admin/form/MainSettingsScreen.php
@@ -53,6 +66,26 @@ msgid "%1$d plugin does not say it works with %2$s:"
 msgid_plural "%1$d plugins do not say they work with %2$s:"
 msgstr[0] ""
 msgstr[1] ""
+
+#: oc-admin/themes/modern/parts/money-notes.php
+msgid ""
+"%1$d product is priced in %2$s, not the site currency. A cart cannot mix "
+"currencies."
+msgid_plural ""
+"%1$d products are priced in %2$s, not the site currency. A cart cannot mix "
+"currencies."
+msgstr[0] ""
+msgstr[1] ""
+
+#: oc-admin/themes/modern/fields/parts.php
+msgid "%1$d · %2$d selected"
+msgstr ""
+
+#: oc-admin/themes/modern/billing/order.php
+#: oc-includes/classes/billing/ReturnRequest.php
+#. %1$d: how many units, %2$s: the item's title
+msgid "%1$d × %2$s"
+msgstr ""
 
 #: oc-admin/themes/modern/media/index.php
 #: oc-includes/osclass/gui/billing/document.php
@@ -88,6 +121,14 @@ msgstr ""
 msgid ""
 "%1$s answered 410 Gone, so the site stopped sending to it. Switch the "
 "endpoint on again in Settings, then API, if this was a mistake."
+msgstr ""
+
+#: oc-includes/classes/admin/review/ReviewMail.php
+msgid "%1$s asks for the role %2$s"
+msgstr ""
+
+#: oc-admin/themes/modern/settings/currencies.php
+msgid "%1$s cannot take %2$s."
 msgstr ""
 
 #: oc-admin/themes/modern/settings/locations/list.php
@@ -209,6 +250,11 @@ msgstr ""
 msgid "%1$s of %2$s selected"
 msgstr ""
 
+#: oc-admin/themes/modern/billing/returns.php
+#. each %s is a count of returns
+msgid "%1$s open · %2$s waiting for you · %3$s accepted"
+msgstr ""
+
 #: oc-admin/themes/modern/billing/index.php
 msgid "%1$s order · %2$s paid · %3$s awaiting payment"
 msgid_plural "%1$s orders · %2$s paid · %3$s awaiting payment"
@@ -249,6 +295,10 @@ msgstr ""
 msgid "%1$s version %2$s"
 msgstr ""
 
+#: oc-admin/themes/modern/fields/iframe.php
+msgid "%1$s · in %2$s"
+msgstr ""
+
 #: oc-admin/themes/modern/parts/market.php
 msgid "%1$s → %2$s"
 msgstr ""
@@ -281,6 +331,11 @@ msgstr ""
 
 #: oc-includes/classes/admin/SystemChecks.php
 msgid "%1$s: %2$d, %3$s holds %4$d"
+msgstr ""
+
+#: oc-admin/themes/modern/settings/currencies.php
+#. under a currency's payment methods, a method that cannot take it, e.g. "PayPal: no INR".
+msgid "%1$s: no %2$s"
 msgstr ""
 
 #: oc-admin/themes/modern/comments/index.php
@@ -381,12 +436,6 @@ msgid_plural "%d categories match “%s”."
 msgstr[0] ""
 msgstr[1] ""
 
-#: oc-admin/themes/modern/fields/index.php
-msgid "%d category · not in a form"
-msgid_plural "%d categories · not in a form"
-msgstr[0] ""
-msgstr[1] ""
-
 #: oc-admin/themes/modern/upgrade/index.php
 msgid "%d change"
 msgid_plural "%d changes"
@@ -416,6 +465,12 @@ msgid ""
 msgid_plural ""
 "%d columns hold zero dates, which strict SQL mode refuses when the row is "
 "saved again."
+msgstr[0] ""
+msgstr[1] ""
+
+#: oc-includes/classes/admin/review/ReviewKinds.php
+msgid "%d comment waits for review"
+msgid_plural "%d comments wait for review"
 msgstr[0] ""
 msgstr[1] ""
 
@@ -467,9 +522,22 @@ msgid_plural "%d failures"
 msgstr[0] ""
 msgstr[1] ""
 
+#: oc-admin/themes/modern/fields/all_fields.php
+#: oc-admin/themes/modern/fields/parts.php
+msgid "%d field"
+msgid_plural "%d fields"
+msgstr[0] ""
+msgstr[1] ""
+
 #: oc-admin/themes/modern/fields/index.php
 msgid "%d field from before Forms is attached straight to categories."
 msgid_plural "%d fields from before Forms are attached straight to categories."
+msgstr[0] ""
+msgstr[1] ""
+
+#: oc-admin/themes/modern/fields/parts.php
+msgid "%d field matches"
+msgid_plural "%d fields match"
 msgstr[0] ""
 msgstr[1] ""
 
@@ -499,6 +567,14 @@ msgid "%d hour"
 msgid_plural "%d hours"
 msgstr[0] ""
 msgstr[1] ""
+
+#: oc-admin/themes/modern/fields/all_fields.php
+msgid "%d in a form"
+msgstr ""
+
+#: oc-admin/themes/modern/fields/all_fields.php
+msgid "%d in no form"
+msgstr ""
 
 #: oc-includes/classes/admin/SystemChecks.php
 msgid "%d is larger than its column"
@@ -540,6 +616,12 @@ msgid_plural "%d listings end today."
 msgstr[0] ""
 msgstr[1] ""
 
+#: oc-includes/classes/admin/review/ReviewKinds.php
+msgid "%d listing hidden by the keyword filter"
+msgid_plural "%d listings hidden by the keyword filter"
+msgstr[0] ""
+msgstr[1] ""
+
 #: oc-admin/themes/modern/categories/index.php
 msgid "%d listing is deleted, along with any expired or unapproved ones."
 msgid_plural ""
@@ -547,10 +629,22 @@ msgid_plural ""
 msgstr[0] ""
 msgstr[1] ""
 
+#: oc-admin/themes/modern/settings/currencies.php
+msgid "%d listing keeps it."
+msgid_plural "%d listings keep it."
+msgstr[0] ""
+msgstr[1] ""
+
 #: oc-admin/themes/modern/categories/index.php
 msgid "%d listing stops showing on your site, and sellers can't post here."
 msgid_plural ""
 "%d listings stop showing on your site, and sellers can't post here."
+msgstr[0] ""
+msgstr[1] ""
+
+#: oc-includes/classes/admin/review/ReviewKinds.php
+msgid "%d message held for review"
+msgid_plural "%d messages held for review"
 msgstr[0] ""
 msgstr[1] ""
 
@@ -572,6 +666,12 @@ msgid_plural "%d more changes"
 msgstr[0] ""
 msgstr[1] ""
 
+#: oc-includes/classes/admin/review/ReviewMail.php
+msgid "%d more not shown"
+msgid_plural "%d more not shown"
+msgstr[0] ""
+msgstr[1] ""
+
 #: oc-includes/osclass/classes/datatables/LogsDataTable.php
 msgid "%d more step"
 msgid_plural "%d more steps"
@@ -581,6 +681,12 @@ msgstr[1] ""
 #: oc-includes/osclass/helpers/hAdminNotices.php
 msgid "%d needs action"
 msgid_plural "%d need action"
+msgstr[0] ""
+msgstr[1] ""
+
+#: oc-includes/classes/admin/review/ReviewKinds.php
+msgid "%d new or edited listing waits for approval"
+msgid_plural "%d new or edited listings wait for approval"
 msgstr[0] ""
 msgstr[1] ""
 
@@ -606,6 +712,12 @@ msgid_plural "%d of them change."
 msgstr[0] ""
 msgstr[1] ""
 
+#: oc-includes/classes/admin/review/ReviewKinds.php
+msgid "%d order to ship"
+msgid_plural "%d orders to ship"
+msgstr[0] ""
+msgstr[1] ""
+
 #: oc-includes/osclass/installer/gui/install-requirements.php
 msgid "%d other check passed."
 msgid_plural "%d other checks passed."
@@ -620,9 +732,37 @@ msgstr ""
 msgid "%d per page"
 msgstr ""
 
+#: oc-includes/classes/admin/review/ReviewKinds.php
+msgid "%d reported conversation"
+msgid_plural "%d reported conversations"
+msgstr[0] ""
+msgstr[1] ""
+
+#: oc-includes/classes/admin/review/ReviewKinds.php
+msgid "%d reported listing"
+msgid_plural "%d reported listings"
+msgstr[0] ""
+msgstr[1] ""
+
+#: oc-admin/themes/modern/fields/parts.php
+msgid "%d required"
+msgstr ""
+
 #: oc-admin/themes/modern/parts/header.php
 msgid "%d results"
 msgstr ""
+
+#: oc-includes/classes/admin/review/ReviewKinds.php
+msgid "%d return to answer"
+msgid_plural "%d returns to answer"
+msgstr[0] ""
+msgstr[1] ""
+
+#: oc-includes/classes/admin/review/ReviewKinds.php
+msgid "%d role request waits"
+msgid_plural "%d role requests wait"
+msgstr[0] ""
+msgstr[1] ""
 
 #: oc-includes/classes/admin/SystemChecks.php
 msgid "%d s"
@@ -637,6 +777,12 @@ msgstr[1] ""
 #: oc-includes/classes/core/install/SampleData.php
 msgid "%d sample product is on this site."
 msgid_plural "%d sample products are on this site."
+msgstr[0] ""
+msgstr[1] ""
+
+#: oc-admin/themes/modern/fields/all_fields.php
+msgid "%d search filter"
+msgid_plural "%d search filters"
 msgstr[0] ""
 msgstr[1] ""
 
@@ -696,6 +842,12 @@ msgstr[1] ""
 #: oc-includes/osclass/helpers/hAdminUi.php
 msgid "%d unsaved changes"
 msgstr ""
+
+#: oc-includes/classes/admin/form/UserSettingsScreen.php
+msgid "%d user holds it"
+msgid_plural "%d users hold it"
+msgstr[0] ""
+msgstr[1] ""
 
 #: oc-includes/classes/admin/DatabaseTools.php
 msgid ""
@@ -760,6 +912,14 @@ msgstr ""
 
 #: oc-includes/classes/market/Compatibility.php
 msgid "%s and newer"
+msgstr ""
+
+#: oc-admin/themes/modern/users/frm.php
+msgid "%s asked"
+msgstr ""
+
+#: oc-admin/themes/modern/tools/upgrade.php
+msgid "%s brings new features. Check your themes and plugins first."
 msgstr ""
 
 #: oc-includes/osclass/helpers/hSettings.php
@@ -840,6 +1000,10 @@ msgstr ""
 #: oc-admin/themes/modern/billing/order.php
 #: oc-includes/osclass/gui/billing/parts/line-tax.php
 msgid "%s incl."
+msgstr ""
+
+#: oc-admin/themes/modern/tools/upgrade.php
+msgid "%s is a big change. Old plugins can stop working, so test them first."
 msgstr ""
 
 #: oc-admin/themes/modern/appearance/menus.php
@@ -1000,6 +1164,10 @@ msgstr[1] ""
 
 #: oc-includes/classes/listing/Weight.php
 msgid "%s oz"
+msgstr ""
+
+#: oc-admin/themes/modern/settings/locations/data.php
+msgid "%s place names"
 msgstr ""
 
 #: oc-admin/themes/modern/stats/users.php
@@ -1202,6 +1370,19 @@ msgstr ""
 
 #: oc-includes/classes/core/mail/CoreEmails.php
 msgid ""
+"<p>Hi {USER_NAME},</p><p>We accepted your return for order {ORDER_NUMBER} "
+"from {WEB_TITLE}.</p>{RETURN_LINES}<p>{RETURN_INSTRUCTIONS}</p><p>We refund "
+"you when the items arrive.</p><p>{ORDER_LINK}</p>"
+msgstr ""
+
+#: oc-includes/classes/core/mail/CoreEmails.php
+msgid ""
+"<p>Hi {USER_NAME},</p><p>We could not accept your return for order "
+"{ORDER_NUMBER} from {WEB_TITLE}.</p><p>{RETURN_ANSWER}</p><p>{ORDER_LINK}</p>"
+msgstr ""
+
+#: oc-includes/classes/core/mail/CoreEmails.php
+msgid ""
 "<p>Hi {USER_NAME},</p><p>We refunded {REFUND_AMOUNT} for order "
 "{ORDER_NUMBER} to your original payment method ({PAYMENT_METHOD}). It can "
 "take 3-5 working days to show up.</p><p>{CREDIT_NOTE_LINK}</p><p>{ORDER_LINK}"
@@ -1225,6 +1406,14 @@ msgstr ""
 msgid ""
 "<p>Hi {USER_NAME},</p><p>We refunded {REFUND_AMOUNT} for order "
 "{ORDER_NUMBER}.</p>{ORDER_LINES}<p>{CREDIT_NOTE_LINK}</p><p>{ORDER_LINK}</p>"
+msgstr ""
+
+#: oc-includes/classes/core/mail/CoreEmails.php
+msgid ""
+"<p>Hi {USER_NAME},</p><p>You asked to keep order {ORDER_NUMBER} in an "
+"account. Open this link within 24 hours to finish: {ACCOUNT_LINK}</p><p>If "
+"you already have an account with this e-mail, the link adds your orders to "
+"it. If you did not ask for this, ignore this e-mail.</p>"
 msgstr ""
 
 #: oc-includes/classes/core/mail/CoreEmails.php
@@ -1290,8 +1479,11 @@ msgid ""
 "{VERSION}</p>"
 msgstr ""
 
-#: oc-includes/classes/admin/form/BillingSettingsScreen.php
-msgid "A 3-letter ISO 4217 code, e.g. USD, EUR."
+#: oc-includes/classes/core/mail/CoreEmails.php
+msgid ""
+"<p>{USER_NAME} ({USER_EMAIL}) asked to return items from order "
+"{ORDER_NUMBER}.</p>{RETURN_LINES}<p>Reason: {RETURN_REASON}</"
+"p><p>{RETURN_NOTE}</p><p>{ORDER_LINK}</p>"
 msgstr ""
 
 #: oc-admin/themes/modern/billing/package.php
@@ -1369,9 +1561,7 @@ msgid "A database update is running. Try again in a few minutes."
 msgstr ""
 
 #: oc-admin/themes/modern/fields/index.php
-msgid ""
-"A form is a set of fields shown together on the listing form, for the "
-"categories you choose."
+msgid "A field can sit in several forms. Editing it changes it everywhere."
 msgstr ""
 
 #: oc-includes/classes/admin/SystemChecks.php
@@ -1443,7 +1633,7 @@ msgstr ""
 msgid "A new category has been added"
 msgstr ""
 
-#: oc-includes/classes/admin/form/CommentSettingsScreen.php
+#: oc-includes/classes/admin/form/MainSettingsScreen.php
 msgid "A new comment is posted"
 msgstr ""
 
@@ -1521,7 +1711,12 @@ msgid "A record of admin and listing activity — who did what, and when. "
 msgstr ""
 
 #: oc-includes/classes/billing/Billing.php
+#: oc-includes/classes/billing/Returns.php
 msgid "A refund for this order is already running"
+msgstr ""
+
+#: oc-includes/classes/billing/Returns.php
+msgid "A refund for this order is running"
 msgstr ""
 
 #: oc-includes/classes/billing/Billing.php
@@ -1544,6 +1739,18 @@ msgid_plural "Required PHP extensions are missing: %s."
 msgstr[0] ""
 msgstr[1] ""
 
+#: oc-admin/themes/modern/billing/returns.php
+msgid "A return appears here when a shopper asks for one."
+msgstr ""
+
+#: oc-includes/classes/billing/ReturnPolicy.php
+msgid "A return for this order is already open."
+msgstr ""
+
+#: oc-admin/themes/modern/users/frm.php
+msgid "A role gives this user extra things to do, such as posting courses."
+msgstr ""
+
 #: oc-admin/themes/modern/items/frm.php
 msgid "A row with no price sells at the product price."
 msgstr ""
@@ -1565,6 +1772,10 @@ msgid ""
 "place on the last step. Off, they are sent to buy one before they can post."
 msgstr ""
 
+#: oc-admin/themes/modern/fields/builtin_card.php
+msgid "A shop has no post form, so the order changes nothing on your site."
+msgstr ""
+
 #: oc-includes/classes/content/menu/MenuService.php
 msgid "A site can keep at most %d menus besides the main and footer menus."
 msgstr ""
@@ -1581,6 +1792,10 @@ msgstr ""
 
 #: oc-includes/classes/backup/BackupJobs.php
 msgid "A statement in the backup failed."
+msgstr ""
+
+#: oc-includes/classes/admin/form/MainSettingsScreen.php
+msgid "A user asks for a role"
 msgstr ""
 
 #: oc-includes/classes/admin/form/SpamSettingsScreen.php
@@ -1615,6 +1830,10 @@ msgstr ""
 msgid "API"
 msgstr ""
 
+#: oc-includes/osclass/functions.php
+msgid "API access"
+msgstr ""
+
 #: oc-admin/themes/modern/users/frm.php
 msgid "About"
 msgstr ""
@@ -1635,12 +1854,30 @@ msgid ""
 "big sites. 0 counts every product."
 msgstr ""
 
+#: oc-admin/themes/modern/billing/order.php
+msgid "Accept"
+msgstr ""
+
 #: oc-includes/classes/admin/form/BillingSettingsScreen.php
 msgid "Accept bank transfer / cash payment"
 msgstr ""
 
 #: oc-includes/classes/admin/form/BillingSettingsScreen.php
 msgid "Accept cash on delivery"
+msgstr ""
+
+#: oc-includes/classes/billing/Returns.php
+msgid "Accept this return before refunding it"
+msgstr ""
+
+#: oc-admin/themes/modern/billing/order.php
+msgid ""
+"Accept to send the buyer your return note. You refund later, when you choose."
+msgstr ""
+
+#: oc-admin/themes/modern/billing/returns.php
+#: oc-includes/classes/billing/ReturnRequest.php
+msgid "Accepted"
 msgstr ""
 
 #: oc-includes/classes/admin/form/PermalinkSettingsScreen.php
@@ -1772,11 +2009,11 @@ msgid "Activity log"
 msgstr ""
 
 #: oc-admin/themes/modern/appearance/menus.php
-#: oc-admin/themes/modern/fields/index.php
 #: oc-admin/themes/modern/parts/media-picker.php
 #: oc-admin/themes/modern/settings/currencies.php
 #: oc-admin/themes/modern/settings/currency_form.php
 #: oc-admin/themes/modern/users/index.php
+#: oc-admin/themes/modern/users/requests.php
 msgid "Add"
 msgstr ""
 
@@ -1792,6 +2029,18 @@ msgstr ""
 
 #: oc-includes/classes/admin/form/SpamSettingsScreen.php
 msgid "Add a \"Report the sender\" link to messages members receive"
+msgstr ""
+
+#: oc-includes/classes/admin/AdminNoticeFeed.php
+msgid "Add a country"
+msgstr ""
+
+#: oc-admin/themes/modern/fields/ui.php
+msgid "Add a field"
+msgstr ""
+
+#: oc-admin/themes/modern/fields/parts.php
+msgid "Add a field to %s"
 msgstr ""
 
 #: oc-admin/themes/modern/settings/keywordBlock.php
@@ -1887,7 +2136,7 @@ msgstr ""
 msgid "Add example products"
 msgstr ""
 
-#: oc-admin/themes/modern/fields/index.php
+#: oc-admin/themes/modern/fields/parts.php
 msgid "Add field"
 msgstr ""
 
@@ -2086,6 +2335,7 @@ msgstr ""
 #: oc-admin/themes/modern/appearance/menus.php
 #: oc-admin/themes/modern/settings/api.php
 #: oc-admin/themes/modern/users/frm.php
+#: oc-includes/classes/listing/form/ListingForm.php
 msgid "Address"
 msgstr ""
 
@@ -2146,6 +2396,14 @@ msgstr ""
 msgid "Admin default"
 msgstr ""
 
+#: oc-includes/classes/admin/form/MainSettingsScreen.php
+msgid "Admin e-mail"
+msgstr ""
+
+#: oc-includes/classes/admin/form/MainSettingsScreen.php
+msgid "Admin e-mails are set in %s."
+msgstr ""
+
 #: oc-admin/themes/modern/settings/api.php
 msgid "Admin key: acts as you, with the scopes below"
 msgstr ""
@@ -2154,10 +2412,6 @@ msgstr ""
 msgid ""
 "Admin keys act as you, with the scopes you give them. Public keys only read "
 "public data and are safe to put in an app or a web page."
-msgstr ""
-
-#: oc-includes/classes/admin/form/UserSettingsScreen.php
-msgid "Admin notifications"
 msgstr ""
 
 #: oc-admin/themes/modern/tools/system-info/security.php
@@ -2170,6 +2424,10 @@ msgstr ""
 
 #: oc-admin/themes/modern/tools/system-info/security.php
 msgid "Admin password reset"
+msgstr ""
+
+#: oc-includes/classes/admin/review/ReviewMail.php
+msgid "Admin review summary e-mail"
 msgstr ""
 
 #: oc-admin/themes/modern/parts/header.php
@@ -2226,10 +2484,6 @@ msgstr ""
 #: oc-admin/themes/modern/settings/advanced.php
 #: oc-includes/classes/admin/form/AdvancedSettingsScreen.php
 msgid "Advanced Settings"
-msgstr ""
-
-#: oc-admin/themes/modern/fields/iframe.php
-msgid "Advanced options"
 msgstr ""
 
 #: oc-includes/classes/admin/form/PermalinkSettingsScreen.php
@@ -2336,8 +2590,21 @@ msgstr ""
 msgid "All credits"
 msgstr ""
 
+#: oc-admin/themes/modern/settings/currencies.php
+msgid "All currencies"
+msgstr ""
+
 #: oc-includes/osclass/installer/gui/install.php
 msgid "All done"
+msgstr ""
+
+#: oc-admin/themes/modern/fields/all_fields.php
+#: oc-admin/themes/modern/fields/parts.php
+msgid "All fields"
+msgstr ""
+
+#: oc-admin/themes/modern/fields/all_fields.php
+msgid "All fields (%d)"
 msgstr ""
 
 #: oc-admin/themes/modern/tools/system-info/server.php
@@ -2350,6 +2617,10 @@ msgstr ""
 
 #: oc-admin/themes/modern/billing/package.php
 msgid "All packages"
+msgstr ""
+
+#: oc-admin/themes/modern/billing/returns.php
+msgid "All returns"
 msgstr ""
 
 #: oc-admin/themes/modern/appearance/customise.php
@@ -2371,6 +2642,11 @@ msgstr ""
 
 #: oc-admin/themes/modern/appearance/dependencies.php
 msgid "All the plugins this theme needs are active."
+msgstr ""
+
+#: oc-admin/themes/modern/users/index.php
+#: oc-admin/themes/modern/users/requests.php
+msgid "All users"
 msgstr ""
 
 #: oc-includes/osclass/installer/data/fields-shop.php
@@ -2429,10 +2705,20 @@ msgstr ""
 msgid "Allowed origins (CORS)"
 msgstr ""
 
+#: oc-includes/classes/admin/ui/Form.php
+msgctxt "pre-release badge"
+msgid "Alpha"
+msgstr ""
+
 #: oc-admin/themes/modern/billing/order.php
 msgid ""
 "Already refunded at the provider? Record it instead, so nothing is sent "
 "twice."
+msgstr ""
+
+#: oc-admin/themes/modern/settings/currencies.php
+#. under the site currency's online payment methods, the methods paid by hand, e.g. "Also Bank transfer, Cash on delivery".
+msgid "Also %s"
 msgstr ""
 
 #: oc-admin/themes/modern/categories/iframe.php
@@ -2442,12 +2728,21 @@ msgid_plural "Also apply to its %d subcategories"
 msgstr[0] ""
 msgstr[1] ""
 
+#: oc-admin/themes/modern/fields/parts.php
+msgid "Also in %s"
+msgstr ""
+
 #: oc-includes/classes/admin/form/MainSettingsScreen.php
 msgid "Always on for a shop."
 msgstr ""
 
 #: oc-admin/themes/modern/fields/iframe.php
 msgid "Always show"
+msgstr ""
+
+#: oc-admin/themes/modern/fields/iframe.php
+#: oc-admin/themes/modern/fields/parts.php
+msgid "Always shown"
 msgstr ""
 
 #: oc-includes/classes/admin/form/StorageSettingsScreen.php
@@ -2496,6 +2791,11 @@ msgstr ""
 msgid "An error occurred while updating"
 msgstr ""
 
+#: oc-admin/themes/modern/fields/builtin_field.php
+#: oc-admin/themes/modern/fields/iframe.php
+msgid "An example shown inside the empty box."
+msgstr ""
+
 #: oc-admin/themes/modern/parts/media-picker.php
 msgid "An image on another site, or a path on this one."
 msgstr ""
@@ -2521,10 +2821,6 @@ msgid ""
 "An unpaid order is cancelled after this many days. A listing waiting for "
 "payment is deleted after the same number of days; the seller is reminded a "
 "day before."
-msgstr ""
-
-#: oc-includes/osclass/classes/controller/admin/CAdminLanguages.php
-msgid "An update is ready for %s."
 msgstr ""
 
 #: oc-admin/themes/modern/appearance/index.php
@@ -2554,6 +2850,14 @@ msgstr ""
 #: oc-includes/classes/core/upgrade/Osclass.php
 msgid ""
 "Another upgrade is already running. Wait for it to finish, then try again."
+msgstr ""
+
+#: oc-admin/themes/modern/users/requests.php
+msgid "Answer"
+msgstr ""
+
+#: oc-admin/themes/modern/billing/order.php
+msgid "Answer to the buyer"
 msgstr ""
 
 #: oc-includes/osclass/classes/form/FieldForm.php
@@ -2595,6 +2899,11 @@ msgstr ""
 msgid "Any region"
 msgstr ""
 
+#: oc-admin/themes/modern/users/index.php
+#: oc-admin/themes/modern/users/requests.php
+msgid "Any role"
+msgstr ""
+
 #: oc-admin/themes/modern/items/index.php
 msgid "Any seller"
 msgstr ""
@@ -2613,6 +2922,10 @@ msgstr ""
 
 #: oc-includes/classes/admin/form/UserSettingsScreen.php
 msgid "Anyone can register"
+msgstr ""
+
+#: oc-includes/classes/admin/form/UserSettingsScreen.php
+msgid "Anyone can take it at sign-up or in My account, with no check."
 msgstr ""
 
 #: oc-includes/classes/admin/form/ApiSettingsScreen.php
@@ -2642,14 +2955,16 @@ msgstr ""
 msgid "Applied one update."
 msgstr ""
 
-#: oc-admin/themes/modern/fields/index.php
-msgid "Applies to"
-msgstr ""
-
 #: oc-includes/classes/admin/form/SpamSettingsScreen.php
 msgid ""
 "Applies to the contact form, contact the seller, contact a user and share a "
 "listing. 0 allows none."
+msgstr ""
+
+#: oc-includes/classes/admin/form/UserSettingsScreen.php
+msgid ""
+"Applies when a user or admin sets a new password. Current passwords keep "
+"working."
 msgstr ""
 
 #: oc-includes/classes/admin/form/BillingSettingsScreen.php
@@ -2657,6 +2972,7 @@ msgid "Applies with or without a payment plugin."
 msgstr ""
 
 #: oc-admin/themes/modern/parts/ui.php
+#: oc-admin/themes/modern/settings/currencies.php
 msgid "Apply"
 msgstr ""
 
@@ -2667,6 +2983,11 @@ msgstr ""
 #: oc-admin/themes/modern/items/index.php
 #: oc-admin/themes/modern/users/index.php
 msgid "Apply filters"
+msgstr ""
+
+#: oc-admin/themes/modern/users/frm.php
+#: oc-admin/themes/modern/users/requests.php
+msgid "Approve"
 msgstr ""
 
 #: oc-admin/themes/modern/tools/system-info/security.php
@@ -2785,12 +3106,30 @@ msgstr ""
 msgid "Art Supplies"
 msgstr ""
 
+#: oc-admin/themes/modern/fields/builtin_field.php
+msgid "Ask for"
+msgstr ""
+
+#: oc-admin/themes/modern/billing/order.php
+#: oc-admin/themes/modern/billing/returns.php
+#: oc-admin/themes/modern/users/requests.php
+msgid "Asked"
+msgstr ""
+
 #: oc-admin/themes/modern/settings/api.php
 msgid "Asked again before a key is made."
 msgstr ""
 
 #: oc-admin/themes/modern/settings/api.php
 msgid "Asked again before an endpoint is added."
+msgstr ""
+
+#: oc-admin/themes/modern/users/requests.php
+msgid "Asks for"
+msgstr ""
+
+#: oc-admin/themes/modern/users/frm.php
+msgid "Asks for the role %s"
 msgstr ""
 
 #: oc-includes/classes/admin/form/ItemSettingsScreen.php
@@ -2805,6 +3144,10 @@ msgstr ""
 msgid "At least %1$d photos is more than the %2$d images a product can have."
 msgstr ""
 
+#: oc-admin/themes/modern/fields/builtin_field.php
+msgid "At least %1$d, set in %2$s."
+msgstr ""
+
 #: oc-admin/themes/modern/settings/keywordBlock_frm.php
 msgid ""
 "At least %d characters. Matched as a whole word unless \"Substring\" is "
@@ -2816,6 +3159,10 @@ msgid ""
 "At least PHP %s (PHP %s or higher recommended) is required to run Shopclass. "
 msgstr ""
 
+#: oc-includes/classes/billing/Returns.php
+msgid "At most %d can be returned"
+msgstr ""
+
 #: oc-includes/classes/billing/Billing.php
 msgid "At most %s is left to refund"
 msgstr ""
@@ -2823,16 +3170,6 @@ msgstr ""
 #: oc-includes/classes/admin/form/ItemSettingsScreen.php
 msgid "Attach"
 msgstr ""
-
-#: oc-admin/themes/modern/fields/index.php
-msgid ""
-"Attached directly to %d category, outside any form: %s. Drag it into a form "
-"to manage it here."
-msgid_plural ""
-"Attached directly to %d categories, outside any form: %s. Drag it into a "
-"form to manage it here."
-msgstr[0] ""
-msgstr[1] ""
 
 #: oc-includes/osclass/classes/datatables/MediaDataTable.php
 msgid "Attached to"
@@ -2870,6 +3207,24 @@ msgstr ""
 
 #: oc-admin/themes/modern/comments/index.php
 msgid "Author, e-mail or text"
+msgstr ""
+
+#: oc-admin/themes/modern/fields/builtin_field.php
+#. %s is Full or Half
+msgid "Auto (%s)"
+msgstr ""
+
+#: oc-admin/themes/modern/fields/iframe.php
+msgid "Auto (from the field type)"
+msgstr ""
+
+#: oc-admin/themes/modern/fields/parts.php
+#: oc-admin/themes/modern/fields/ui.php
+msgid "Auto width"
+msgstr ""
+
+#: oc-includes/classes/listing/fields/FieldTypeRegistry.php
+msgid "Autocomplete"
 msgstr ""
 
 #: oc-includes/classes/admin/form/SpamSettingsScreen.php
@@ -2939,6 +3294,7 @@ msgstr ""
 msgid "Baby Essentials"
 msgstr ""
 
+#: oc-admin/themes/modern/fields/ui.php
 #: oc-includes/osclass/installer/gui/install-database.php
 #: oc-includes/osclass/installer/gui/install-target.php
 msgid "Back"
@@ -3149,6 +3505,12 @@ msgstr ""
 msgid "Based on experience"
 msgstr ""
 
+#: oc-admin/themes/modern/fields/builtin_field.php
+#: oc-admin/themes/modern/fields/group_iframe.php
+#: oc-admin/themes/modern/fields/iframe.php
+msgid "Basics"
+msgstr ""
+
 #: oc-includes/osclass/installer/data/fields-classifieds.php
 msgid "Bathrooms"
 msgstr ""
@@ -3186,6 +3548,11 @@ msgstr ""
 msgid "Beige"
 msgstr ""
 
+#: oc-includes/classes/admin/ui/Form.php
+msgctxt "pre-release badge"
+msgid "Beta"
+msgstr ""
+
 #: oc-includes/osclass/installer/data/categories-classifieds.php
 msgid "Bicycles & E-bikes"
 msgstr ""
@@ -3200,11 +3567,13 @@ msgstr ""
 #: oc-admin/themes/modern/billing/order.php
 #: oc-admin/themes/modern/billing/package.php
 #: oc-admin/themes/modern/billing/packages.php
+#: oc-admin/themes/modern/billing/returns.php
 #: oc-admin/themes/modern/billing/wallet.php
 #: oc-admin/themes/modern/settings/billing.php
 #: oc-includes/classes/admin/LogView.php
 #: oc-includes/classes/admin/SettingsSearch.php
 #: oc-includes/classes/admin/form/BillingSettingsScreen.php
+#: oc-includes/classes/admin/review/ReviewKinds.php
 #: oc-includes/osclass/classes/AdminMenu.php
 msgid "Billing"
 msgstr ""
@@ -3417,12 +3786,6 @@ msgstr ""
 msgid "Bucket"
 msgstr ""
 
-#: oc-admin/themes/modern/fields/index.php
-msgid ""
-"Build reusable forms by dragging fields from the palette on the right into a "
-"form on the left. "
-msgstr ""
-
 #: oc-admin/themes/modern/appearance/menus.php
 msgid ""
 "Build the links your theme shows in its header and footer, or in a Menu "
@@ -3431,6 +3794,14 @@ msgstr ""
 
 #: oc-includes/classes/admin/DatabaseTools.php
 msgid "Building: %1$d of %2$d listings done"
+msgstr ""
+
+#: oc-admin/themes/modern/fields/ui.php
+msgid "Built in"
+msgstr ""
+
+#: oc-admin/themes/modern/fields/builtin_field.php
+msgid "Built-in field · %s"
 msgstr ""
 
 #: oc-admin/themes/modern/appearance/menus.php
@@ -3482,8 +3853,13 @@ msgid "Buy credits"
 msgstr ""
 
 #: oc-admin/themes/modern/billing/documents.php
+#: oc-admin/themes/modern/billing/returns.php
 #: oc-admin/themes/modern/messages/index.php
 msgid "Buyer"
+msgstr ""
+
+#: oc-admin/themes/modern/billing/order.php
+msgid "Buyer's note"
 msgstr ""
 
 #: oc-admin/themes/modern/items/frm.php
@@ -3496,6 +3872,10 @@ msgstr ""
 
 #: oc-includes/classes/admin/form/ApiSettingsScreen.php
 msgid "By default the API shows the phone wherever your theme does."
+msgstr ""
+
+#: oc-admin/themes/modern/fields/ui.php
+msgid "CSS class"
 msgstr ""
 
 #: oc-includes/classes/admin/SystemChecks.php
@@ -3555,12 +3935,12 @@ msgid "Can't write in config.php file. Check if the file is writable."
 msgstr ""
 
 #: oc-admin/themes/modern/appearance/customise.php
+#: oc-admin/themes/modern/billing/order.php
 #: oc-admin/themes/modern/categories/iframe.php
 #: oc-admin/themes/modern/categories/index.php
 #: oc-admin/themes/modern/comments/frm.php
-#: oc-admin/themes/modern/fields/group_iframe.php
-#: oc-admin/themes/modern/fields/iframe.php
 #: oc-admin/themes/modern/fields/index.php
+#: oc-admin/themes/modern/fields/ui.php
 #: oc-admin/themes/modern/items/frm.php
 #: oc-admin/themes/modern/languages/frm.php
 #: oc-admin/themes/modern/languages/index.php
@@ -3570,6 +3950,7 @@ msgstr ""
 #: oc-admin/themes/modern/settings/locations/form.php
 #: oc-admin/themes/modern/settings/media.php
 #: oc-admin/themes/modern/tools/backup.php
+#: oc-admin/themes/modern/users/frm.php
 #: oc-includes/classes/admin/form/AdminAccountForm.php
 #: oc-includes/osclass/classes/controller/admin/CAdminItems.php
 #: oc-includes/osclass/classes/controller/admin/CAdminUsers.php
@@ -3703,10 +4084,6 @@ msgstr ""
 msgid "Categories"
 msgstr ""
 
-#: oc-admin/themes/modern/fields/index.php
-msgid "Categories & name"
-msgstr ""
-
 #: oc-admin/themes/modern/categories/index.php
 msgid "Categories are the sections people browse and file listings under. "
 msgstr ""
@@ -3735,6 +4112,10 @@ msgstr ""
 
 #: oc-includes/classes/core/utility/Utils.php
 msgid "Category id is not a valid integer"
+msgstr ""
+
+#: oc-admin/themes/modern/categories/iframe.php
+msgid "Category picture"
 msgstr ""
 
 #: oc-includes/classes/admin/form/MainSettingsScreen.php
@@ -3767,6 +4148,7 @@ msgstr ""
 
 #: oc-admin/themes/modern/billing/order.php
 #: oc-admin/themes/modern/billing/wallet.php
+#: oc-admin/themes/modern/fields/parts.php
 #: oc-admin/themes/modern/items/frm.php
 #: oc-includes/osclass/installer/gui/install-site-type.php
 msgid "Change"
@@ -3827,6 +4209,10 @@ msgstr ""
 
 #: oc-admin/themes/modern/settings/locations/preview.php
 msgid "Changed"
+msgstr ""
+
+#: oc-includes/classes/billing/ReturnRequest.php
+msgid "Changed my mind"
 msgstr ""
 
 #: oc-admin/themes/modern/settings/locations/preview.php
@@ -3932,6 +4318,10 @@ msgstr ""
 msgid "Check with seller"
 msgstr ""
 
+#: oc-includes/classes/listing/fields/FieldTypeRegistry.php
+msgid "Checkbox"
+msgstr ""
+
 #: oc-includes/classes/admin/ajax/UpdateAjax.php
 msgid "Checked updates"
 msgstr ""
@@ -3966,14 +4356,34 @@ msgstr ""
 msgid "Choose a file"
 msgstr ""
 
+#: oc-includes/classes/billing/Returns.php
+msgid "Choose a reason"
+msgstr ""
+
 #: oc-admin/themes/modern/items/index.php
 #: oc-admin/themes/modern/users/index.php
 msgid "Choose an option"
 msgstr ""
 
-#: oc-admin/themes/modern/functions.php
+#: oc-includes/classes/billing/Returns.php
+msgid "Choose at least one item to return"
+msgstr ""
+
+#: oc-admin/themes/modern/fields/parts.php
+msgid "Choose categories"
+msgstr ""
+
+#: oc-includes/classes/billing/Returns.php
+msgid "Choose how many to return"
+msgstr ""
+
+#: oc-admin/themes/modern/parts/ui.php
 #: oc-includes/classes/admin/ui/Field.php
 msgid "Choose image"
+msgstr ""
+
+#: oc-admin/themes/modern/fields/index.php
+msgid "Choose its categories. It shows only when a poster picks one of them."
 msgstr ""
 
 #: oc-includes/osclass/classes/form/ItemForm.php
@@ -4005,6 +4415,7 @@ msgstr ""
 
 #: oc-admin/themes/modern/users/frm.php
 #: oc-includes/classes/admin/ui/Picker.php
+#: oc-includes/classes/listing/form/ListingForm.php
 msgid "City area"
 msgstr ""
 
@@ -4026,6 +4437,10 @@ msgstr ""
 
 #: oc-admin/themes/modern/settings/locations/form.php
 msgid "City in %s"
+msgstr ""
+
+#: oc-admin/themes/modern/fields/ui.php
+msgid "Class names separated by spaces; letters, digits, - and _."
 msgstr ""
 
 #: oc-includes/osclass/installer/data/categories-classifieds.php
@@ -4164,12 +4579,17 @@ msgstr ""
 msgid "Clear the search and status filter to reorder."
 msgstr ""
 
+#: oc-admin/themes/modern/fields/index.php
+msgid "Click a field to edit it"
+msgstr ""
+
 #: oc-includes/osclass/classes/form/ItemForm.php
 msgid "Click, or drop images here, to upload"
 msgstr ""
 
 #: oc-admin/themes/modern/categories/index.php
 #: oc-admin/themes/modern/fields/submissions.php
+#: oc-admin/themes/modern/fields/ui.php
 #: oc-admin/themes/modern/media/index.php
 #: oc-admin/themes/modern/messages/index.php
 #: oc-admin/themes/modern/messages/thread.php
@@ -4222,7 +4642,6 @@ msgid "Cocoa mass, sugar, cocoa butter, vanilla"
 msgstr ""
 
 #: oc-admin/gui/two_factor.php
-#: oc-admin/themes/modern/settings/currencies.php
 #: oc-admin/themes/modern/settings/locations/data.php
 msgid "Code"
 msgstr ""
@@ -4248,7 +4667,7 @@ msgstr ""
 msgid "Collapse or expand the menu"
 msgstr ""
 
-#: oc-admin/themes/modern/fields/index.php
+#: oc-admin/themes/modern/fields/ui.php
 msgid "Collapse or expand this form"
 msgstr ""
 
@@ -4413,10 +4832,6 @@ msgstr ""
 msgid "Condition"
 msgstr ""
 
-#: oc-admin/themes/modern/fields/iframe.php
-msgid "Conditional logic"
-msgstr ""
-
 #: oc-admin/themes/modern/settings/storage.php
 msgid ""
 "Configure S3-compatible object storage for listing images. When enabled, "
@@ -4557,6 +4972,7 @@ msgid "Contract"
 msgstr ""
 
 #: oc-admin/themes/modern/messages/thread.php
+#: oc-includes/osclass/functions.php
 msgid "Conversation"
 msgstr ""
 
@@ -4665,6 +5081,10 @@ msgstr ""
 msgid "Could not save, retrying"
 msgstr ""
 
+#: oc-includes/classes/core/form/FormSettings.php
+msgid "Could not save."
+msgstr ""
+
 #: oc-includes/osclass/installer/gui/install-database.php
 msgid "Couldn't connect to the database"
 msgstr ""
@@ -4691,6 +5111,19 @@ msgstr ""
 
 #: oc-includes/classes/admin/form/CleanupSettingsScreen.php
 msgid "Count listing views"
+msgstr ""
+
+#: oc-includes/classes/admin/form/BillingSettingsScreen.php
+msgid ""
+"Counted from the delivery date, or from the last parcel sent. 0 keeps "
+"returns off."
+msgstr ""
+
+#: oc-includes/classes/admin/form/BillingSettingsScreen.php
+msgid ""
+"Counted from the delivery date, or from the last parcel sent. 0 keeps "
+"returns off. Invoices are off, and a return needs one, so nobody can ask "
+"until you turn invoices on."
 msgstr ""
 
 #: oc-includes/classes/backup/BackupService.php
@@ -4736,14 +5169,14 @@ msgstr ""
 #: oc-admin/themes/modern/users/frm.php
 #: oc-admin/themes/modern/users/index.php
 #: oc-includes/classes/admin/form/BillingSettingsScreen.php
-#: oc-includes/classes/admin/form/ItemSettingsScreen.php
 #: oc-includes/classes/admin/ui/Picker.php
+#: oc-includes/classes/listing/form/ListingForm.php
 #: oc-includes/osclass/classes/datatables/ItemsDataTable.php
 #: oc-includes/osclass/installer/gui/install-target.php
 msgid "Country"
 msgstr ""
 
-#: oc-includes/classes/admin/form/ItemSettingsScreen.php
+#: oc-includes/classes/listing/form/ListingForm.php
 msgid "Country and region"
 msgstr ""
 
@@ -4759,7 +5192,7 @@ msgstr ""
 msgid "Country not found"
 msgstr ""
 
-#: oc-includes/classes/admin/form/ItemSettingsScreen.php
+#: oc-includes/classes/listing/form/ListingForm.php
 msgid "Country, region and city"
 msgstr ""
 
@@ -4801,6 +5234,15 @@ msgstr ""
 msgid "Create a new account"
 msgstr ""
 
+#: oc-admin/themes/modern/fields/parts.php
+#: oc-admin/themes/modern/fields/ui.php
+msgid "Create a new field as"
+msgstr ""
+
+#: oc-admin/themes/modern/fields/index.php
+msgid "Create form"
+msgstr ""
+
 #: oc-admin/themes/modern/settings/api.php
 msgid "Create key"
 msgstr ""
@@ -4823,6 +5265,10 @@ msgstr ""
 
 #: oc-includes/classes/core/install/InstallPlan.php
 msgid "Create your admin account"
+msgstr ""
+
+#: oc-admin/themes/modern/fields/parts.php
+msgid "Create “%s” as"
 msgstr ""
 
 #: oc-admin/themes/modern/billing/order.php
@@ -4904,13 +5350,18 @@ msgstr ""
 
 #: oc-admin/themes/modern/settings/billing.php
 #: oc-admin/themes/modern/settings/currencies.php
+#: oc-includes/classes/admin/form/MainSettingsScreen.php
 #: oc-includes/osclass/classes/AdminMenu.php
 msgid "Currencies"
 msgstr ""
 
 #: oc-admin/themes/modern/billing/package.php
 #: oc-admin/themes/modern/items/frm.php
+#: oc-admin/themes/modern/settings/currencies.php
 #: oc-includes/classes/admin/form/BillingSettingsScreen.php
+#: oc-includes/classes/admin/form/MainSettingsScreen.php
+#: oc-includes/classes/listing/form/ListingFormPrinter.php
+#: oc-includes/osclass/classes/datatables/ItemsDataTable.php
 msgid "Currency"
 msgstr ""
 
@@ -4930,7 +5381,6 @@ msgstr ""
 msgid "Currency format: this field is required"
 msgstr ""
 
-#: oc-admin/themes/modern/settings/currencies.php
 #: oc-admin/themes/modern/settings/currency_form.php
 msgid "Currency symbol"
 msgstr ""
@@ -5036,6 +5486,10 @@ msgstr ""
 msgid "Daily"
 msgstr ""
 
+#: oc-includes/classes/billing/ReturnRequest.php
+msgid "Damaged or faulty"
+msgstr ""
+
 #: oc-includes/osclass/installer/data/sample-shop.php
 msgid "Dark chocolate gift box"
 msgstr ""
@@ -5112,6 +5566,7 @@ msgstr ""
 #: oc-admin/themes/modern/stats/users.php
 #: oc-admin/themes/modern/tools/backup.php
 #: oc-includes/classes/admin/form/MainSettingsScreen.php
+#: oc-includes/classes/listing/fields/FieldTypeRegistry.php
 #: oc-includes/osclass/classes/datatables/AlertsDataTable.php
 #: oc-includes/osclass/classes/datatables/CommentsDataTable.php
 #: oc-includes/osclass/classes/datatables/ItemsDataTable.php
@@ -5137,10 +5592,18 @@ msgstr ""
 msgid "Date format: this field is required"
 msgstr ""
 
+#: oc-includes/osclass/classes/EmailVariables.php
+msgid "Date from which the role can be asked for again"
+msgstr ""
+
 #: oc-includes/classes/billing/Receipts.php
 #: oc-includes/osclass/gui/billing/document.php
 #: oc-includes/osclass/gui/billing/receipt.php
 msgid "Date paid"
+msgstr ""
+
+#: oc-includes/classes/listing/fields/FieldTypeRegistry.php
+msgid "Date range"
 msgstr ""
 
 #: oc-includes/osclass/classes/EmailVariables.php
@@ -5158,6 +5621,10 @@ msgstr ""
 #: oc-admin/themes/modern/items/frm.php
 msgid ""
 "Days from the publishing date, or a date like 2027-03-04. 0 never expires."
+msgstr ""
+
+#: oc-includes/classes/admin/form/BillingSettingsScreen.php
+msgid "Days to ask for a return"
 msgstr ""
 
 #: oc-admin/themes/modern/comments/frm.php
@@ -5237,10 +5704,6 @@ msgid "Default comment settings"
 msgstr ""
 
 #: oc-includes/classes/admin/form/MainSettingsScreen.php
-msgid "Default currency"
-msgstr ""
-
-#: oc-includes/classes/admin/form/MainSettingsScreen.php
 msgid "Default language"
 msgstr ""
 
@@ -5259,6 +5722,7 @@ msgstr ""
 #: oc-admin/themes/modern/billing/packages.php
 #: oc-admin/themes/modern/categories/index.php
 #: oc-admin/themes/modern/comments/index.php
+#: oc-admin/themes/modern/fields/all_fields.php
 #: oc-admin/themes/modern/fields/index.php
 #: oc-admin/themes/modern/fields/submissions.php
 #: oc-admin/themes/modern/items/index.php
@@ -5371,7 +5835,7 @@ msgstr ""
 msgid "Delete currency"
 msgstr ""
 
-#: oc-admin/themes/modern/fields/iframe.php
+#: oc-admin/themes/modern/fields/all_fields.php
 #: oc-admin/themes/modern/fields/index.php
 msgid "Delete field"
 msgstr ""
@@ -5388,6 +5852,7 @@ msgstr ""
 msgid "Delete files from storage"
 msgstr ""
 
+#: oc-admin/themes/modern/fields/group_iframe.php
 #: oc-admin/themes/modern/fields/index.php
 msgid "Delete form"
 msgstr ""
@@ -5467,6 +5932,10 @@ msgstr ""
 msgid "Delete this country…"
 msgstr ""
 
+#: oc-admin/themes/modern/fields/iframe.php
+msgid "Delete this field everywhere"
+msgstr ""
+
 #: oc-admin/themes/modern/media/index.php
 msgid "Delete this file?"
 msgstr ""
@@ -5530,6 +5999,7 @@ msgid "Deleted photos"
 msgstr ""
 
 #: oc-admin/themes/modern/billing/index.php
+#: oc-admin/themes/modern/billing/returns.php
 msgid "Deleted user"
 msgstr ""
 
@@ -5543,8 +6013,8 @@ msgstr ""
 
 #: oc-admin/themes/modern/fields/index.php
 msgid ""
-"Deleting the form keeps its fields (they return to the palette) but removes "
-"the form and its category assignment. Continue?"
+"Deleting the form keeps its fields but removes the form and its category "
+"assignment. Continue?"
 msgstr ""
 
 #: oc-admin/themes/modern/billing/index.php
@@ -5582,16 +6052,20 @@ msgstr ""
 msgid "Delivery charge"
 msgstr ""
 
+#: oc-admin/themes/modern/billing/order.php
+msgid "Delivery, not refunded"
+msgstr ""
+
 #: oc-includes/classes/billing/Receipts.php
 msgid "Delivery: %s"
 msgstr ""
 
-#: oc-admin/themes/modern/items/frm.php
 #: oc-admin/themes/modern/languages/frm.php
 #: oc-admin/themes/modern/languages/index.php
 #: oc-admin/themes/modern/settings/api.php
 #: oc-includes/classes/core/form/admin/Item.php
 #: oc-includes/classes/core/mail/CoreEmails.php
+#: oc-includes/classes/listing/form/ListingForm.php
 #: oc-includes/osclass/classes/form/CategoryForm.php
 #: oc-includes/osclass/classes/form/ItemForm.php
 #: oc-includes/osclass/classes/form/PageForm.php
@@ -5725,10 +6199,14 @@ msgid "Disabled %s."
 msgstr ""
 
 #: oc-admin/themes/modern/appearance/customise.php
+#: oc-admin/themes/modern/fields/all_fields.php
+#: oc-admin/themes/modern/fields/index.php
 msgid "Discard"
 msgstr ""
 
 #: oc-admin/themes/modern/appearance/customise.php
+#: oc-admin/themes/modern/fields/all_fields.php
+#: oc-admin/themes/modern/fields/index.php
 msgid "Discard your changes?"
 msgstr ""
 
@@ -5766,6 +6244,10 @@ msgstr ""
 
 #: oc-admin/themes/modern/billing/order.php
 msgid "Documents"
+msgstr ""
+
+#: oc-admin/themes/modern/settings/billing.php
+msgid "Does not take %s"
 msgstr ""
 
 #: oc-includes/osclass/installer/data/categories-classifieds.php
@@ -5863,8 +6345,8 @@ msgstr ""
 msgid "Draft saved just now"
 msgstr ""
 
-#: oc-admin/themes/modern/fields/index.php
-msgid "Drag a field here, or use “Add field”."
+#: oc-includes/classes/listing/form/ListingForm.php
+msgid "Drag a heading to move the whole group."
 msgstr ""
 
 #: oc-admin/themes/modern/appearance/widgets.php
@@ -5881,7 +6363,7 @@ msgstr ""
 msgid "Drag to reorder or move, or focus and use the arrow keys"
 msgstr ""
 
-#: oc-admin/themes/modern/fields/index.php
+#: oc-admin/themes/modern/fields/ui.php
 msgid "Drag to reorder, or focus and use the arrow keys"
 msgstr ""
 
@@ -5915,7 +6397,11 @@ msgstr ""
 msgid "Drop images here or choose files. The first photo is the cover."
 msgstr ""
 
-#: oc-includes/classes/admin/form/ItemSettingsScreen.php
+#: oc-includes/classes/listing/fields/FieldTypeRegistry.php
+msgid "Dropdown"
+msgstr ""
+
+#: oc-admin/themes/modern/fields/builtin_field.php
 msgid "Dropdown lists"
 msgstr ""
 
@@ -5941,6 +6427,7 @@ msgstr ""
 #: oc-admin/themes/modern/items/frm.php
 #: oc-admin/themes/modern/users/frm.php
 #: oc-includes/classes/admin/form/AdminAccountForm.php
+#: oc-includes/classes/listing/form/ListingForm.php
 #: oc-includes/osclass/classes/datatables/AlertsDataTable.php
 #: oc-includes/osclass/classes/datatables/UsersDataTable.php
 msgid "E-mail"
@@ -5954,13 +6441,25 @@ msgstr ""
 msgid "E-mail a receipt when an order is paid"
 msgstr ""
 
-#: oc-includes/classes/admin/form/CommentSettingsScreen.php
+#: oc-includes/classes/admin/form/MainSettingsScreen.php
 msgid "E-mail admin whenever"
 msgstr ""
 
 #: oc-includes/classes/admin/form/BanRuleForm.php
 #: oc-includes/osclass/classes/datatables/BanRulesDataTable.php
 msgid "E-mail rule"
+msgstr ""
+
+#: oc-admin/themes/modern/billing/order.php
+msgid "E-mail the order link"
+msgstr ""
+
+#: oc-includes/classes/admin/form/ItemSettingsScreen.php
+msgid "E-mail the owner when a listing is approved"
+msgstr ""
+
+#: oc-includes/classes/admin/form/ItemSettingsScreen.php
+msgid "E-mail the owner when a product is approved"
 msgstr ""
 
 #: oc-includes/classes/admin/form/CommentSettingsScreen.php
@@ -5975,8 +6474,8 @@ msgstr ""
 msgid "ERROR: Some dependencies could not be loaded (%s)"
 msgstr ""
 
-#: oc-includes/classes/admin/form/ApiSettingsScreen.php
-msgid "Each address may also sign up %d times an hour."
+#: oc-admin/themes/modern/fields/index.php
+msgid "Each form is one section of the post-a-listing page."
 msgstr ""
 
 #: oc-admin/themes/modern/settings/storage.php
@@ -6018,12 +6517,17 @@ msgid ""
 "right, and drag widgets to reorder them or move them between sections."
 msgstr ""
 
+#: oc-includes/classes/admin/form/MainSettingsScreen.php
+msgid "Each time"
+msgstr ""
+
 #: oc-includes/classes/admin/form/BillingSettingsScreen.php
 msgid "Each upgrade is off until you turn it on. A price of 0 makes it free."
 msgstr ""
 
 #: oc-admin/themes/modern/billing/packages.php
 #: oc-admin/themes/modern/categories/index.php
+#: oc-admin/themes/modern/fields/ui.php
 #: oc-admin/themes/modern/settings/api.php
 #: oc-admin/themes/modern/settings/currencies.php
 #: oc-admin/themes/modern/settings/locations.php
@@ -6080,20 +6584,8 @@ msgstr ""
 msgid "Edit currency"
 msgstr ""
 
-#: oc-admin/themes/modern/fields/iframe.php
-msgid "Edit custom field"
-msgstr ""
-
 #: oc-admin/themes/modern/emails/frm.php
 msgid "Edit email template"
-msgstr ""
-
-#: oc-admin/themes/modern/fields/index.php
-msgid "Edit field"
-msgstr ""
-
-#: oc-admin/themes/modern/fields/group_iframe.php
-msgid "Edit field group"
 msgstr ""
 
 #: oc-admin/themes/modern/settings/keywordBlock_frm.php
@@ -6106,6 +6598,10 @@ msgstr ""
 
 #: oc-admin/themes/modern/items/frm.php
 msgid "Edit listing"
+msgstr ""
+
+#: oc-admin/themes/modern/fields/ui.php
+msgid "Edit or preview"
 msgstr ""
 
 #: oc-admin/themes/modern/pages/frm.php
@@ -6152,17 +6648,31 @@ msgstr ""
 msgid "Edit your listing"
 msgstr ""
 
+#: oc-admin/themes/modern/fields/parts.php
+msgid ""
+"Edit your site's forms: rename or switch off built-in fields, and add your "
+"own."
+msgstr ""
+
 #: oc-includes/classes/admin/LogView.php
 #. Activity log action label, as in "Deleted" a category.
 msgid "Edited"
+msgstr ""
+
+#: oc-includes/classes/admin/review/ReviewMail.php
+msgid "Edited listing"
 msgstr ""
 
 #: oc-includes/osclass/classes/EmailVariables.php
 msgid "Edited listing, to the admin"
 msgstr ""
 
-#: oc-admin/themes/modern/fields/index.php
-msgid "Editing this field changes it in every form that uses it."
+#: oc-includes/classes/admin/review/ReviewMail.php
+msgid "Edited product"
+msgstr ""
+
+#: oc-includes/osclass/classes/datatables/ItemsDataTable.php
+msgid "Edited, waits for approval"
 msgstr ""
 
 #: oc-includes/osclass/installer/data/sample-classifieds.php
@@ -6182,6 +6692,7 @@ msgstr ""
 #: oc-admin/themes/modern/billing/credits.php
 #: oc-admin/themes/modern/items/index.php
 #: oc-admin/themes/modern/users/index.php
+#: oc-includes/classes/listing/fields/FieldTypeRegistry.php
 #: oc-includes/osclass/classes/AdminMenu.php
 #: oc-includes/osclass/classes/datatables/ItemsDataTable.php
 msgid "Email"
@@ -6358,6 +6869,8 @@ msgstr ""
 msgid "Enter an email address to send the test to."
 msgstr ""
 
+#: oc-admin/themes/modern/fields/iframe.php
+#: oc-admin/themes/modern/fields/ui.php
 #: oc-includes/osclass/classes/form/FieldForm.php
 msgid "Enter field name"
 msgstr ""
@@ -6418,6 +6931,10 @@ msgstr ""
 msgid "Events & Photography"
 msgstr ""
 
+#: oc-includes/classes/webhook/Delivery.php
+msgid "Events are kept for 24 hours, up to 1,000."
+msgstr ""
+
 #: oc-admin/themes/modern/settings/api.php
 msgid ""
 "Every app or script using it stops working at once. This cannot be undone."
@@ -6439,8 +6956,16 @@ msgstr ""
 msgid "Every change to this balance is written down here and never edited, "
 msgstr ""
 
-#: oc-admin/themes/modern/fields/index.php
+#: oc-admin/themes/modern/fields/parts.php
 msgid "Every field is already in this form."
+msgstr ""
+
+#: oc-admin/themes/modern/fields/all_fields.php
+msgid "Every field is in a form."
+msgstr ""
+
+#: oc-admin/themes/modern/fields/all_fields.php
+msgid "Every field you have made"
 msgstr ""
 
 #: oc-admin/themes/modern/media/index.php
@@ -6465,6 +6990,12 @@ msgstr ""
 msgid ""
 "Every invoice and credit note issued, newest first. They are never changed "
 "or deleted."
+msgstr ""
+
+#: oc-includes/classes/listing/form/ListingForm.php
+msgid ""
+"Every listing has these fields. They cannot be removed. Drag to change their "
+"order within a group."
 msgstr ""
 
 #: oc-admin/themes/modern/users/frm.php
@@ -6687,11 +7218,20 @@ msgstr ""
 msgid "Feeding & Nursery"
 msgstr ""
 
+#: oc-includes/classes/admin/form/BillingSettingsScreen.php
+msgid "Fees are charged in %1$s. Change it on %2$s."
+msgstr ""
+
+#: oc-admin/themes/modern/settings/billing.php
+msgid "Fees currency"
+msgstr ""
+
 #: oc-includes/osclass/installer/data/fields-classifieds.php
 msgid "Female"
 msgstr ""
 
 #: oc-admin/themes/modern/fields/submissions.php
+#: oc-admin/themes/modern/fields/ui.php
 msgid "Field"
 msgstr ""
 
@@ -6701,10 +7241,6 @@ msgstr ""
 
 #: oc-admin/themes/modern/fields/iframe.php
 msgid "Field to check"
-msgstr ""
-
-#: oc-admin/themes/modern/fields/index.php
-msgid "Fields"
 msgstr ""
 
 #: oc-admin/themes/modern/items/frm.php
@@ -6770,6 +7306,20 @@ msgstr ""
 msgid "Fill in the host, database name and username first."
 msgstr ""
 
+#: oc-admin/themes/modern/settings/locations/data.php
+msgid "Fill names"
+msgstr ""
+
+#: oc-admin/themes/modern/settings/locations/data.php
+msgid "Fill names in %s"
+msgstr ""
+
+#: oc-admin/themes/modern/settings/locations/data.php
+msgid ""
+"Fill the names of your installed places in the other languages of your site. "
+"Names you typed yourself are never changed."
+msgstr ""
+
 #: oc-includes/classes/admin/form/BillingSettingsScreen.php
 msgid ""
 "Filled into a product saved without a location. Products already saved keep "
@@ -6784,8 +7334,14 @@ msgstr ""
 msgid "Filled with your shop name. You can change it."
 msgstr ""
 
+#: oc-admin/themes/modern/settings/locations/data.php
+msgid "Filling…"
+msgstr ""
+
 #: oc-admin/themes/modern/billing/documents.php
 #: oc-admin/themes/modern/billing/index.php
+#: oc-admin/themes/modern/billing/returns.php
+#: oc-admin/themes/modern/fields/ui.php
 #: oc-admin/themes/modern/parts/ui.php
 #: oc-admin/themes/modern/settings/locations/data.php
 msgid "Filter"
@@ -6817,7 +7373,20 @@ msgid "Find"
 msgstr ""
 
 #: oc-admin/themes/modern/categories/index.php
+#: oc-admin/themes/modern/fields/ui.php
 msgid "Find a category"
+msgstr ""
+
+#: oc-admin/themes/modern/fields/all_fields.php
+msgid "Find a field"
+msgstr ""
+
+#: oc-admin/themes/modern/fields/parts.php
+msgid "Find a field or form"
+msgstr ""
+
+#: oc-admin/themes/modern/fields/ui.php
+msgid "Find a field, or name a new one"
 msgstr ""
 
 #: oc-admin/themes/modern/items/frm.php
@@ -6831,6 +7400,14 @@ msgstr ""
 
 #: oc-admin/themes/modern/appearance/index.php
 msgid "Find one in Browse, or upload its zip file."
+msgstr ""
+
+#: oc-includes/classes/core/mail/CoreEmails.php
+msgid "Finish your account"
+msgstr ""
+
+#: oc-includes/classes/core/mail/CoreEmails.php
+msgid "Finish your account at {WEB_TITLE}"
 msgstr ""
 
 #: oc-includes/classes/backup/BackupService.php
@@ -6960,6 +7537,7 @@ msgstr ""
 msgid "Forgot your password?"
 msgstr ""
 
+#: oc-admin/themes/modern/fields/group_iframe.php
 #: oc-admin/themes/modern/fields/submissions.php
 msgid "Form"
 msgstr ""
@@ -6972,6 +7550,10 @@ msgstr ""
 msgid "Form fields per request"
 msgstr ""
 
+#: oc-admin/themes/modern/fields/group_iframe.php
+msgid "Form name"
+msgstr ""
+
 #: oc-includes/classes/admin/form/SpamSettingsScreen.php
 msgid "Form submissions"
 msgstr ""
@@ -6981,10 +7563,16 @@ msgstr ""
 msgid "Former user"
 msgstr ""
 
+#: oc-admin/themes/modern/fields/all_fields.php
 #: oc-admin/themes/modern/fields/index.php
+#: oc-admin/themes/modern/fields/parts.php
 #: oc-admin/themes/modern/fields/submissions.php
 #: oc-includes/osclass/classes/AdminMenu.php
 msgid "Forms"
+msgstr ""
+
+#: oc-includes/classes/admin/form/ItemSettingsScreen.php
+msgid "Forms → Manage forms"
 msgstr ""
 
 #: oc-includes/osclass/installer/data/sample-classifieds.php
@@ -7085,6 +7673,10 @@ msgstr ""
 msgid "From"
 msgstr ""
 
+#: oc-includes/classes/admin/form/UserSettingsScreen.php
+msgid "From %s"
+msgstr ""
+
 #: oc-includes/classes/backup/Manifest.php
 msgid "From Shopclass %s. Updates run after the restore."
 msgstr ""
@@ -7106,6 +7698,16 @@ msgstr ""
 
 #: oc-includes/osclass/installer/data/fields-classifieds.php
 msgid "Fuel"
+msgstr ""
+
+#: oc-admin/themes/modern/fields/builtin_field.php
+#: oc-admin/themes/modern/fields/ui.php
+msgid "Full"
+msgstr ""
+
+#: oc-admin/themes/modern/fields/parts.php
+#: oc-admin/themes/modern/fields/ui.php
+msgid "Full width"
 msgstr ""
 
 #: oc-includes/osclass/installer/data/categories-classifieds.php
@@ -7157,6 +7759,10 @@ msgstr ""
 #: oc-admin/themes/modern/settings/index.php
 #: oc-includes/classes/admin/form/MainSettingsScreen.php
 msgid "General Settings"
+msgstr ""
+
+#: oc-includes/classes/listing/form/ListingForm.php
+msgid "General information"
 msgstr ""
 
 #: oc-admin/themes/modern/items/settings.php
@@ -7211,7 +7817,7 @@ msgstr ""
 msgid "Give each option a name and at least one value first."
 msgstr ""
 
-#: oc-admin/themes/modern/fields/index.php
+#: oc-admin/themes/modern/fields/parts.php
 msgid "Give it a name."
 msgstr ""
 
@@ -7257,6 +7863,10 @@ msgstr ""
 msgid "Google reCAPTCHA"
 msgstr ""
 
+#: oc-admin/themes/modern/settings/currencies.php
+msgid "Got it"
+msgstr ""
+
 #: oc-includes/classes/admin/form/BillingSettingsScreen.php
 msgid "Grams and kilograms"
 msgstr ""
@@ -7269,22 +7879,14 @@ msgstr ""
 msgid "Grid"
 msgstr ""
 
-#: oc-admin/themes/modern/fields/iframe.php
-msgid "Group"
+#: oc-admin/themes/modern/billing/index.php
+#: oc-admin/themes/modern/billing/order.php
+#: oc-admin/themes/modern/billing/returns.php
+msgid "Guest"
 msgstr ""
 
-#: oc-admin/themes/modern/fields/group_iframe.php
-msgid "Group name"
-msgstr ""
-
-#: oc-admin/themes/modern/fields/group_iframe.php
-msgid "Group name is required."
-msgstr ""
-
-#: oc-admin/themes/modern/fields/iframe.php
-msgid ""
-"Grouped fields inherit their categories from the group and render as a "
-"section."
+#: oc-includes/classes/admin/form/BillingSettingsScreen.php
+msgid "Guest checkout"
 msgstr ""
 
 #: oc-includes/classes/admin/form/MainSettingsScreen.php
@@ -7302,6 +7904,16 @@ msgstr ""
 #: oc-includes/osclass/installer/data/categories-classifieds.php
 #: oc-includes/osclass/installer/data/categories-shop.php
 msgid "Hair Care"
+msgstr ""
+
+#: oc-admin/themes/modern/fields/builtin_field.php
+#: oc-admin/themes/modern/fields/ui.php
+msgid "Half"
+msgstr ""
+
+#: oc-admin/themes/modern/fields/parts.php
+#: oc-admin/themes/modern/fields/ui.php
+msgid "Half width"
 msgstr ""
 
 #: oc-includes/osclass/installer/data/sample-shop.php
@@ -7338,10 +7950,15 @@ msgstr ""
 msgid "Held"
 msgstr ""
 
+#: oc-includes/classes/admin/form/MainSettingsScreen.php
+msgid "Held messages and reported conversations"
+msgstr ""
+
 #: oc-admin/themes/modern/parts/ui.php
 msgid "Help"
 msgstr ""
 
+#: oc-admin/themes/modern/fields/builtin_field.php
 #: oc-admin/themes/modern/fields/iframe.php
 msgid "Help text"
 msgstr ""
@@ -7377,6 +7994,11 @@ msgstr ""
 msgid "Hidden for 7 days."
 msgstr ""
 
+#: oc-admin/themes/modern/fields/iframe.php
+#: oc-admin/themes/modern/fields/parts.php
+msgid "Hidden from visitors"
+msgstr ""
+
 #: oc-admin/themes/modern/settings/locations/preview.php
 msgid ""
 "Hidden locations are no longer in the catalog and hold no listings. They "
@@ -7399,6 +8021,10 @@ msgstr ""
 
 #: oc-includes/classes/admin/AdminNoticeView.php
 msgid "Hide for 7 days: %s"
+msgstr ""
+
+#: oc-admin/themes/modern/fields/iframe.php
+msgid "Hide from visitors"
 msgstr ""
 
 #: oc-includes/osclass/installer/gui/install.php
@@ -7529,6 +8155,10 @@ msgstr ""
 msgid "Houses for Sale"
 msgstr ""
 
+#: oc-admin/themes/modern/fields/index.php
+msgid "How forms work"
+msgstr ""
+
 #: oc-includes/classes/admin/form/BillingSettingsScreen.php
 msgid "How long a listing must wait before it can be bumped again."
 msgstr ""
@@ -7565,10 +8195,15 @@ msgid ""
 "hour."
 msgstr ""
 
-#: oc-includes/classes/admin/form/ItemSettingsScreen.php
+#: oc-admin/themes/modern/fields/builtin_field.php
 msgid ""
 "How the post and edit forms ask for the place. The admin form always uses "
 "one box."
+msgstr ""
+
+#: oc-includes/classes/admin/ui/FormPreview.php
+msgid ""
+"How the post-a-listing page shows this form. Your theme sets the final look."
 msgstr ""
 
 #: oc-includes/classes/admin/SystemChecks.php
@@ -7590,6 +8225,10 @@ msgstr ""
 
 #: oc-includes/classes/admin/SystemChecks.php
 msgid "How to set up cron"
+msgstr ""
+
+#: oc-includes/classes/admin/form/UserSettingsScreen.php
+msgid "How users get it"
 msgstr ""
 
 #: oc-includes/osclass/installer/data/fields-classifieds.php
@@ -7751,10 +8390,7 @@ msgid ""
 "to that "
 msgstr ""
 
-#: oc-admin/themes/modern/fields/index.php
-msgid "In %d forms"
-msgstr ""
-
+#: oc-admin/themes/modern/fields/parts.php
 #: oc-admin/themes/modern/settings/locations/form.php
 msgid "In %s"
 msgstr ""
@@ -7765,6 +8401,14 @@ msgstr ""
 
 #: oc-admin/themes/modern/emails/frm.php
 msgid "In every email"
+msgstr ""
+
+#: oc-admin/themes/modern/fields/ui.php
+msgid "In no form"
+msgstr ""
+
+#: oc-admin/themes/modern/fields/all_fields.php
+msgid "In no form (%d)"
 msgstr ""
 
 #: oc-admin/themes/modern/tools/system-info/server.php
@@ -8061,8 +8705,8 @@ msgid "Invoice number prefix"
 msgstr ""
 
 #: oc-admin/themes/modern/billing/documents.php
-#: oc-admin/themes/modern/billing/index.php
 #: oc-includes/classes/admin/form/BillingSettingsScreen.php
+#: oc-includes/osclass/classes/controller/admin/CAdminBilling.php
 msgid "Invoices"
 msgstr ""
 
@@ -8130,6 +8774,10 @@ msgstr ""
 msgid "It may be useful to know what queries users make."
 msgstr ""
 
+#: oc-admin/themes/modern/tools/upgrade.php
+msgid "It needs version %s or newer first."
+msgstr ""
+
 #: oc-includes/osclass/classes/datatables/AlertsDataTable.php
 msgid "It no longer sends email. Ask the user to save the search again."
 msgstr ""
@@ -8177,9 +8825,14 @@ msgid "Item expiration date"
 msgstr ""
 
 #: oc-admin/themes/modern/billing/order.php
+#: oc-admin/themes/modern/billing/returns.php
 #: oc-admin/themes/modern/stats/items.php
 #: oc-includes/osclass/classes/datatables/UsersDataTable.php
 msgid "Items"
+msgstr ""
+
+#: oc-includes/classes/billing/ReturnPolicy.php
+msgid "Items can be returned once the order is paid and shipped."
 msgstr ""
 
 #: oc-admin/themes/modern/appearance/menus.php
@@ -8188,6 +8841,12 @@ msgstr ""
 
 #: oc-includes/classes/admin/form/CleanupSettingsScreen.php
 msgid "Items removed per batch"
+msgstr ""
+
+#: oc-admin/themes/modern/billing/returns.php
+msgid ""
+"Items shoppers ask to send back. Accept or refuse each one on its order, and "
+"refund it there once the goods are back."
 msgstr ""
 
 #: oc-admin/themes/modern/categories/index.php
@@ -8208,6 +8867,10 @@ msgstr ""
 
 #: oc-includes/classes/search/AlertStore.php
 msgid "Its saved search could not be read."
+msgstr ""
+
+#: oc-admin/themes/modern/fields/iframe.php
+msgid "Its title shows as a link under the checkbox, such as your terms."
 msgstr ""
 
 #: oc-admin/themes/modern/parts/media-picker.php
@@ -8286,6 +8949,8 @@ msgid "Keep each photo's own shape (recommended)"
 msgstr ""
 
 #: oc-admin/themes/modern/appearance/customise.php
+#: oc-admin/themes/modern/fields/all_fields.php
+#: oc-admin/themes/modern/fields/index.php
 msgid "Keep editing"
 msgstr ""
 
@@ -8301,12 +8966,28 @@ msgstr ""
 msgid "Keep records for"
 msgstr ""
 
+#: oc-includes/classes/billing/Returns.php
+msgid "Keep the answer to at most %d characters"
+msgstr ""
+
+#: oc-includes/classes/user/role/RoleService.php
+msgid "Keep the note to 500 characters."
+msgstr ""
+
+#: oc-includes/classes/billing/Returns.php
+msgid "Keep the note to at most %d characters"
+msgstr ""
+
 #: oc-includes/classes/admin/form/MediaSettingsScreen.php
 msgid "Keep the original format"
 msgstr ""
 
 #: oc-includes/classes/admin/form/MediaSettingsScreen.php
 msgid "Keep the photo at its full size."
+msgstr ""
+
+#: oc-includes/classes/user/role/RoleService.php
+msgid "Keep the reason to 500 characters."
 msgstr ""
 
 #: oc-includes/osclass/classes/form/CategoryForm.php
@@ -8324,6 +9005,12 @@ msgstr ""
 
 #: oc-includes/classes/admin/SystemChecks.php
 msgid "Keeps data between requests"
+msgstr ""
+
+#: oc-admin/themes/modern/users/frm.php
+msgid ""
+"Kept for when the plugin is turned on again. It gives nothing while the "
+"plugin is off. Untick to remove it."
 msgstr ""
 
 #: oc-admin/themes/modern/settings/locations/preview.php
@@ -8407,6 +9094,7 @@ msgid "L"
 msgstr ""
 
 #: oc-admin/themes/modern/appearance/menus.php
+#: oc-admin/themes/modern/fields/builtin_field.php
 msgid "Label"
 msgstr ""
 
@@ -8422,6 +9110,8 @@ msgstr ""
 msgid "Land & Plots"
 msgstr ""
 
+#: oc-admin/themes/modern/fields/ui.php
+#: oc-admin/themes/modern/settings/locations/data.php
 #: oc-includes/classes/admin/LogView.php
 #: oc-includes/classes/admin/form/PermalinkSettingsScreen.php
 #: oc-includes/classes/core/mail/CoreEmails.php
@@ -8579,6 +9269,12 @@ msgstr ""
 msgid "Layout"
 msgstr ""
 
+#: oc-admin/themes/modern/fields/builtin_field.php
+#: oc-admin/themes/modern/fields/group_iframe.php
+#: oc-admin/themes/modern/fields/iframe.php
+msgid "Layout and code"
+msgstr ""
+
 #: oc-includes/osclass/installer/data/sample-classifieds.php
 msgid "Leather jacket, size M"
 msgstr ""
@@ -8606,6 +9302,10 @@ msgstr ""
 
 #: oc-admin/themes/modern/appearance/menus.php
 msgid "Leave empty to use its own name."
+msgstr ""
+
+#: oc-admin/themes/modern/fields/builtin_field.php
+msgid "Leave empty to use the default: %s"
 msgstr ""
 
 #: oc-includes/osclass/installer/gui/install-target.php
@@ -8648,6 +9348,10 @@ msgstr ""
 
 #: oc-includes/classes/admin/form/ApiSettingsScreen.php
 msgid "Let new listings name photos by web address"
+msgstr ""
+
+#: oc-includes/classes/admin/form/BillingSettingsScreen.php
+msgid "Let shoppers check out without an account"
 msgstr ""
 
 #: oc-includes/classes/admin/form/ApiSettingsScreen.php
@@ -8745,7 +9449,23 @@ msgid "Link label"
 msgstr ""
 
 #: oc-includes/osclass/classes/EmailVariables.php
+msgid "Link to My account"
+msgstr ""
+
+#: oc-admin/themes/modern/fields/iframe.php
+msgid "Link to a page"
+msgstr ""
+
+#: oc-includes/osclass/classes/EmailVariables.php
 msgid "Link to pay for the listing"
+msgstr ""
+
+#: oc-includes/osclass/classes/EmailVariables.php
+msgid "Link to the item in the admin."
+msgstr ""
+
+#: oc-includes/osclass/classes/EmailVariables.php
+msgid "Link where a holder of the role starts"
 msgstr ""
 
 #: oc-includes/classes/admin/form/SpamSettingsScreen.php
@@ -8761,11 +9481,24 @@ msgid "List"
 msgstr ""
 
 #: oc-includes/osclass/classes/EmailVariables.php
+msgid "List of items new since the last summary"
+msgstr ""
+
+#: oc-includes/osclass/classes/EmailVariables.php
 msgid "List of listings, used when send alerts"
 msgstr ""
 
 #: oc-includes/classes/admin/form/UserSettingsScreen.php
 msgid "List of terms not allowed in usernames, separated by commas"
+msgstr ""
+
+#: oc-includes/osclass/classes/EmailVariables.php
+msgid "List of what waits for you now, with links"
+msgstr ""
+
+#: oc-includes/classes/admin/SystemChecks.php
+msgid ""
+"List the proxy in %s in config.php, or have the web server pass the real IP."
 msgstr ""
 
 #: oc-admin/themes/modern/billing/order.php
@@ -8809,6 +9542,14 @@ msgid "Listing activate"
 msgstr ""
 
 #: oc-includes/osclass/classes/EmailVariables.php
+msgid "Listing approved"
+msgstr ""
+
+#: oc-includes/classes/listing/form/ListingForm.php
+msgid "Listing basics"
+msgstr ""
+
+#: oc-includes/osclass/classes/EmailVariables.php
 msgid "Listing city"
 msgstr ""
 
@@ -8849,12 +9590,20 @@ msgstr ""
 msgid "Listing filter index"
 msgstr ""
 
+#: oc-includes/classes/admin/review/ReviewMail.php
+msgid "Listing hidden by the keyword filter"
+msgstr ""
+
 #: oc-includes/osclass/classes/EmailVariables.php
 msgid "Listing id"
 msgstr ""
 
 #: oc-includes/osclass/classes/EmailVariables.php
 msgid "Listing list"
+msgstr ""
+
+#: oc-includes/classes/listing/form/ListingForm.php
+msgid "Listing location"
 msgstr ""
 
 #: oc-includes/classes/listing/ListingGeocode.php
@@ -8925,6 +9674,7 @@ msgstr ""
 #: oc-admin/themes/modern/settings/locations/list.php
 #: oc-admin/themes/modern/users/frm.php
 #: oc-includes/classes/admin/SettingsSearch.php
+#: oc-includes/classes/admin/review/ReviewKinds.php
 #: oc-includes/osclass/classes/AdminMenu.php
 #: oc-includes/osclass/classes/controller/admin/CAdminMedia.php
 #: oc-includes/osclass/helpers/hSearch.php
@@ -9054,6 +9804,10 @@ msgstr ""
 msgid "Listings visitors have flagged as spam, unchanged since."
 msgstr ""
 
+#: oc-admin/themes/modern/fields/builtin_field.php
+msgid "Listings → Settings"
+msgstr ""
+
 #: oc-admin/themes/modern/stats/items.php
 msgid "Listings' views"
 msgstr ""
@@ -9091,7 +9845,6 @@ msgid "Loading details…"
 msgstr ""
 
 #: oc-admin/themes/modern/appearance/widgets.php
-#: oc-admin/themes/modern/fields/index.php
 #: oc-admin/themes/modern/parts/media-picker.php
 #: oc-admin/themes/modern/settings/locations.php
 msgid "Loading…"
@@ -9113,13 +9866,13 @@ msgstr ""
 
 #: oc-admin/themes/modern/items/frm.php
 #: oc-admin/themes/modern/users/frm.php
-#: oc-includes/classes/admin/form/ItemSettingsScreen.php
 #: oc-includes/classes/admin/ui/Picker.php
+#: oc-includes/classes/listing/form/ListingForm.php
 #: oc-includes/osclass/classes/datatables/ItemsDataTable.php
 msgid "Location"
 msgstr ""
 
-#: oc-includes/classes/admin/form/ItemSettingsScreen.php
+#: oc-admin/themes/modern/fields/builtin_field.php
 msgid "Location field"
 msgstr ""
 
@@ -9167,6 +9920,7 @@ msgid "Log in"
 msgstr ""
 
 #: oc-includes/osclass/classes/controller/admin/CAdminUsers.php
+#: oc-includes/osclass/classes/datatables/ItemsDataTable.php
 #: oc-includes/osclass/classes/datatables/UsersDataTable.php
 msgid "Log in as user"
 msgstr ""
@@ -9408,6 +10162,7 @@ msgstr ""
 msgid "Manage ban rules"
 msgstr ""
 
+#: oc-admin/themes/modern/fields/all_fields.php
 #: oc-admin/themes/modern/fields/index.php
 #: oc-includes/osclass/classes/AdminMenu.php
 msgid "Manage forms"
@@ -9461,6 +10216,7 @@ msgid "Manage themes"
 msgstr ""
 
 #: oc-admin/themes/modern/users/index.php
+#: oc-admin/themes/modern/users/requests.php
 #: oc-includes/osclass/classes/AdminMenu.php
 msgid "Manage users"
 msgstr ""
@@ -9693,6 +10449,10 @@ msgstr ""
 msgid "Message"
 msgstr ""
 
+#: oc-includes/classes/admin/review/ReviewMail.php
+msgid "Message held for review"
+msgstr ""
+
 #: oc-includes/classes/admin/form/PermalinkSettingsScreen.php
 msgid "Message thread"
 msgstr ""
@@ -9721,6 +10481,7 @@ msgstr ""
 #: oc-includes/classes/admin/form/SpamSettingsScreen.php
 #: oc-includes/osclass/classes/AdminMenu.php
 #: oc-includes/osclass/classes/Breadcrumb.php
+#: oc-includes/osclass/functions.php
 msgid "Messages"
 msgstr ""
 
@@ -9772,6 +10533,10 @@ msgstr ""
 
 #: oc-admin/themes/modern/fields/iframe.php
 msgid "Minimum"
+msgstr ""
+
+#: oc-includes/classes/admin/form/UserSettingsScreen.php
+msgid "Minimum password length"
 msgstr ""
 
 #: oc-includes/classes/admin/form/ItemSettingsScreen.php
@@ -9871,14 +10636,20 @@ msgstr ""
 msgid "Monday"
 msgstr ""
 
+#: oc-includes/classes/admin/form/MainSettingsScreen.php
+msgid "Money on this site"
+msgstr ""
+
 #: oc-admin/themes/modern/settings/sitemap.php
 msgid "Monthly"
 msgstr ""
 
+#: oc-admin/themes/modern/fields/iframe.php
 #: oc-admin/themes/modern/users/frm.php
 msgid "More"
 msgstr ""
 
+#: oc-admin/themes/modern/fields/ui.php
 #: oc-includes/osclass/classes/datatables/BanRulesDataTable.php
 #: oc-includes/osclass/classes/datatables/CommentsDataTable.php
 #: oc-includes/osclass/classes/datatables/ItemsDataTable.php
@@ -9886,8 +10657,16 @@ msgstr ""
 msgid "More actions"
 msgstr ""
 
+#: oc-admin/themes/modern/fields/parts.php
+msgid "More actions for %s"
+msgstr ""
+
 #: oc-includes/classes/admin/ui/Picker.php
 msgid "More address detail"
+msgstr ""
+
+#: oc-includes/classes/admin/form/MainSettingsScreen.php
+msgid "More go into the next summary. 0 sends every one."
 msgstr ""
 
 #: oc-includes/osclass/installer/gui/install-database.php
@@ -9900,6 +10679,10 @@ msgstr ""
 
 #: oc-admin/themes/modern/parts/market.php
 msgid "Most downloaded"
+msgstr ""
+
+#: oc-includes/classes/admin/form/MainSettingsScreen.php
+msgid "Most e-mails per hour, per kind"
 msgstr ""
 
 #: oc-includes/classes/admin/form/BillingSettingsScreen.php
@@ -9968,7 +10751,7 @@ msgstr ""
 msgid "Moved to position %1$d of %2$d in %3$s."
 msgstr ""
 
-#: oc-admin/themes/modern/fields/index.php
+#: oc-admin/themes/modern/fields/parts.php
 msgid "Moved to position %1$d of %2$d."
 msgstr ""
 
@@ -9989,6 +10772,10 @@ msgstr ""
 msgid ""
 "Must be a three-character code according to the <a href=\"%s\" "
 "target=\"_blank\" rel=\"noopener\">ISO 4217</a>"
+msgstr ""
+
+#: oc-includes/classes/core/mail/CoreEmails.php
+msgid "My account"
 msgstr ""
 
 #: oc-includes/osclass/classes/Breadcrumb.php
@@ -10017,13 +10804,13 @@ msgstr ""
 #: oc-admin/themes/modern/billing/packages.php
 #: oc-admin/themes/modern/categories/index.php
 #: oc-admin/themes/modern/emails/index.php
+#: oc-admin/themes/modern/fields/iframe.php
 #: oc-admin/themes/modern/fields/index.php
 #: oc-admin/themes/modern/items/frm.php
 #: oc-admin/themes/modern/languages/frm.php
 #: oc-admin/themes/modern/languages/index.php
 #: oc-admin/themes/modern/parts/market.php
 #: oc-admin/themes/modern/settings/api.php
-#: oc-admin/themes/modern/settings/currencies.php
 #: oc-admin/themes/modern/settings/currency_form.php
 #: oc-admin/themes/modern/settings/locations/form.php
 #: oc-admin/themes/modern/settings/locations/list.php
@@ -10031,6 +10818,7 @@ msgstr ""
 #: oc-admin/themes/modern/users/frm.php
 #: oc-admin/themes/modern/users/index.php
 #: oc-includes/classes/admin/form/AdminAccountForm.php
+#: oc-includes/classes/listing/form/ListingForm.php
 #: oc-includes/osclass/classes/datatables/PluginsDataTable.php
 #: oc-includes/osclass/classes/datatables/UsersDataTable.php
 #: oc-includes/osclass/classes/form/CategoryForm.php
@@ -10050,7 +10838,11 @@ msgstr ""
 msgid "Name <em>(required)</em>"
 msgstr ""
 
-#: oc-admin/themes/modern/fields/iframe.php
+#: oc-includes/classes/billing/Returns.php
+msgid "Name each item once"
+msgstr ""
+
+#: oc-includes/classes/admin/ajax/FieldAjax.php
 msgid "Name for default locale is required."
 msgstr ""
 
@@ -10062,16 +10854,12 @@ msgstr ""
 msgid "Name in this list (optional)"
 msgstr ""
 
-#: oc-includes/classes/admin/form/ItemSettingsScreen.php
-msgid "Name is required when publishing a new listing"
-msgstr ""
-
-#: oc-includes/classes/admin/form/ItemSettingsScreen.php
-msgid "Name is required when publishing a new product"
+#: oc-includes/osclass/classes/EmailVariables.php
+msgid "Name of the friend who wants send"
 msgstr ""
 
 #: oc-includes/osclass/classes/EmailVariables.php
-msgid "Name of the friend who wants send"
+msgid "Name of the role"
 msgstr ""
 
 #: oc-admin/themes/modern/plugins/index.php
@@ -10114,6 +10902,10 @@ msgstr ""
 #: oc-includes/osclass/classes/form/LanguageForm.php
 #: oc-includes/osclass/classes/form/UserForm.php
 msgid "Name: this field is required"
+msgstr ""
+
+#: oc-admin/themes/modern/settings/locations/data.php
+msgid "Names"
 msgstr ""
 
 #: oc-admin/themes/modern/settings/locations.php
@@ -10258,16 +11050,12 @@ msgstr ""
 msgid "New alerts"
 msgstr ""
 
-#: oc-includes/classes/admin/form/ItemSettingsScreen.php
-msgid "New and edited listings must give at least this much of where they are."
-msgstr ""
-
-#: oc-includes/classes/admin/form/ItemSettingsScreen.php
-msgid "New and edited products must give at least this much of where they are."
-msgstr ""
-
 #: oc-admin/themes/modern/admins/two_factor.php
 msgid "New backup codes"
+msgstr ""
+
+#: oc-includes/classes/admin/review/ReviewMail.php
+msgid "New comment"
 msgstr ""
 
 #: oc-includes/osclass/classes/EmailVariables.php
@@ -10290,11 +11078,7 @@ msgstr ""
 msgid "New expiry"
 msgstr ""
 
-#: oc-admin/themes/modern/fields/index.php
-msgid "New field"
-msgstr ""
-
-#: oc-admin/themes/modern/fields/index.php
+#: oc-admin/themes/modern/fields/parts.php
 msgid "New form"
 msgstr ""
 
@@ -10310,11 +11094,18 @@ msgid "New key"
 msgstr ""
 
 #: oc-admin/themes/modern/stats/items.php
+#: oc-includes/classes/admin/review/ReviewMail.php
 msgid "New listing"
 msgstr ""
 
 #: oc-includes/osclass/classes/EmailVariables.php
 msgid "New listing, to the admin"
+msgstr ""
+
+#: oc-includes/classes/admin/form/MainSettingsScreen.php
+msgid ""
+"New listings start in it. The post form lists the currencies offered to "
+"sellers below."
 msgstr ""
 
 #: oc-includes/classes/admin/form/ApiSettingsScreen.php
@@ -10353,8 +11144,18 @@ msgid ""
 "yourself."
 msgstr ""
 
+#: oc-includes/classes/admin/review/ReviewMail.php
+msgid "New product"
+msgstr ""
+
 #: oc-admin/themes/modern/stats/items.php
 msgid "New products"
+msgstr ""
+
+#: oc-admin/themes/modern/settings/currencies.php
+msgid ""
+"New products take the site currency. A product in another currency keeps it, "
+"and its form shows the currency select."
 msgstr ""
 
 #: oc-admin/themes/modern/main/index.php
@@ -10371,6 +11172,10 @@ msgid ""
 "yourself."
 msgstr ""
 
+#: oc-includes/classes/admin/review/ReviewMail.php
+msgid "New user"
+msgstr ""
+
 #: oc-includes/osclass/classes/EmailVariables.php
 msgid "New user, to the admin"
 msgstr ""
@@ -10385,6 +11190,10 @@ msgstr ""
 
 #: oc-admin/themes/modern/appearance/dependencies.php
 msgid "Newer than this theme accepts"
+msgstr ""
+
+#: oc-admin/themes/modern/tools/upgrade.php
+msgid "Newer versions"
 msgstr ""
 
 #: oc-admin/themes/modern/tools/backup.php
@@ -10421,6 +11230,12 @@ msgstr ""
 #: oc-includes/osclass/classes/controller/admin/CAdminLanguages.php
 #: oc-includes/osclass/helpers/hItems.php
 msgid "No"
+msgstr ""
+
+#: oc-includes/classes/admin/form/BillingSettingsScreen.php
+msgid ""
+"No CAPTCHA is set up, so the checkout asks guests for none. Set one up under "
+"%s."
 msgstr ""
 
 #: oc-admin/themes/modern/settings/api.php
@@ -10553,8 +11368,14 @@ msgstr ""
 msgid "No failed sign-ins. Nobody is blocked."
 msgstr ""
 
-#: oc-admin/themes/modern/fields/index.php
-msgid "No fields yet. Create one to get started."
+#: oc-admin/themes/modern/fields/all_fields.php
+#: oc-admin/themes/modern/fields/parts.php
+#: oc-includes/classes/admin/ui/FormPreview.php
+msgid "No fields yet."
+msgstr ""
+
+#: oc-admin/themes/modern/fields/parts.php
+msgid "No fields yet. Fields you add show on %s listings."
 msgstr ""
 
 #: oc-includes/classes/admin/ajax/MediaAjax.php
@@ -10578,7 +11399,7 @@ msgid "No forms yet"
 msgstr ""
 
 #: oc-admin/themes/modern/fields/index.php
-msgid "No forms yet. Create one, then drag fields into it from the palette."
+msgid "No forms yet. Create one to add your own fields."
 msgstr ""
 
 #: oc-admin/themes/modern/messages/index.php
@@ -10623,6 +11444,10 @@ msgstr ""
 msgid "No languages yet"
 msgstr ""
 
+#: oc-admin/themes/modern/fields/iframe.php
+msgid "No link"
+msgstr ""
+
 #: oc-admin/themes/modern/categories/index.php
 msgid "No listings"
 msgstr ""
@@ -10663,8 +11488,32 @@ msgstr ""
 msgid "No more than the %s credits currently held."
 msgstr ""
 
+#: oc-admin/themes/modern/users/frm.php
+#: oc-admin/themes/modern/users/requests.php
+msgid "No note"
+msgstr ""
+
 #: oc-admin/themes/modern/languages/index.php
 msgid "No official languages available."
+msgstr ""
+
+#: oc-admin/themes/modern/parts/money-notes.php
+msgid ""
+"No online payment method takes %s. Sellers can pay by bank transfer only."
+msgstr ""
+
+#: oc-admin/themes/modern/parts/money-notes.php
+msgid "No online payment method takes %s. Sellers cannot pay."
+msgstr ""
+
+#: oc-admin/themes/modern/parts/money-notes.php
+msgid ""
+"No online payment method takes %s. Shoppers can pay by bank transfer or cash "
+"on delivery only."
+msgstr ""
+
+#: oc-admin/themes/modern/parts/money-notes.php
+msgid "No online payment method takes %s. Shoppers cannot pay."
 msgstr ""
 
 #: oc-admin/themes/modern/billing/index.php
@@ -10691,6 +11540,14 @@ msgstr ""
 msgid "No payment methods installed"
 msgstr ""
 
+#: oc-includes/classes/admin/form/UserSettingsScreen.php
+msgid "No plugin has added a role yet."
+msgstr ""
+
+#: oc-includes/classes/user/role/RoleService.php
+msgid "No plugin has added this role."
+msgstr ""
+
 #: oc-admin/themes/modern/plugins/index.php
 msgid "No plugins installed"
 msgstr ""
@@ -10701,6 +11558,10 @@ msgstr ""
 
 #: oc-admin/themes/modern/parts/market.php
 msgid "No plugins match your search."
+msgstr ""
+
+#: oc-admin/themes/modern/settings/currencies.php
+msgid "No prices change."
 msgstr ""
 
 #: oc-admin/themes/modern/items/index.php
@@ -10740,6 +11601,22 @@ msgstr ""
 #: oc-admin/themes/modern/users/alerts.php
 #: oc-admin/themes/modern/users/index.php
 msgid "No results for this filter"
+msgstr ""
+
+#: oc-admin/themes/modern/billing/returns.php
+msgid "No returns to show"
+msgstr ""
+
+#: oc-admin/themes/modern/billing/returns.php
+msgid "No returns yet"
+msgstr ""
+
+#: oc-admin/themes/modern/users/index.php
+msgid "No role"
+msgstr ""
+
+#: oc-admin/themes/modern/users/requests.php
+msgid "No role requests wait. New ones show here and in Needs your review."
 msgstr ""
 
 #: oc-includes/classes/admin/ui/PhotoGrid.php
@@ -10790,6 +11667,10 @@ msgstr ""
 
 #: oc-includes/classes/admin/ajax/UpdateAjax.php
 msgid "No update available"
+msgstr ""
+
+#: oc-includes/classes/admin/form/UserSettingsScreen.php
+msgid "No user holds it yet"
 msgstr ""
 
 #: oc-admin/themes/modern/users/index.php
@@ -10847,6 +11728,10 @@ msgstr ""
 msgid "None of them change."
 msgstr ""
 
+#: oc-admin/themes/modern/settings/currencies.php
+msgid "None online"
+msgstr ""
+
 #: oc-admin/themes/modern/billing/order.php
 msgid "None yet"
 msgstr ""
@@ -10863,8 +11748,12 @@ msgstr ""
 msgid "Normal size"
 msgstr ""
 
-#: oc-admin/themes/modern/fields/index.php
-msgid "Not attached to a category — it won't appear on listings yet"
+#: oc-includes/classes/billing/ReturnRequest.php
+msgid "Not as described"
+msgstr ""
+
+#: oc-includes/classes/core/form/FormRegistry.php
+msgid "Not asked on the post form."
 msgstr ""
 
 #: oc-admin/themes/modern/appearance/dependencies.php
@@ -10903,6 +11792,11 @@ msgstr ""
 msgid "Not for sale online. Buyers see the price and contact you."
 msgstr ""
 
+#: oc-admin/themes/modern/fields/all_fields.php
+#: oc-admin/themes/modern/fields/parts.php
+msgid "Not in any form"
+msgstr ""
+
 #: oc-admin/themes/modern/appearance/dependencies.php
 msgid "Not in the market"
 msgstr ""
@@ -10939,8 +11833,20 @@ msgstr ""
 msgid "Not set"
 msgstr ""
 
+#: oc-admin/themes/modern/fields/parts.php
+msgid "Not shown anywhere yet"
+msgstr ""
+
+#: oc-admin/themes/modern/fields/iframe.php
+msgid "Not used for “is filled”."
+msgstr ""
+
 #: oc-admin/themes/modern/media/index.php
 msgid "Not used in a page"
+msgstr ""
+
+#: oc-admin/themes/modern/users/requests.php
+msgid "Note"
 msgstr ""
 
 #: oc-includes/osclass/installer/data/categories-shop.php
@@ -10982,6 +11888,10 @@ msgstr ""
 msgid "Nothing is deleted. You can enable it again at any time."
 msgstr ""
 
+#: oc-includes/classes/billing/ReturnPolicy.php
+msgid "Nothing is left to return on this order."
+msgstr ""
+
 #: oc-admin/themes/modern/billing/order.php
 msgid ""
 "Nothing is sent to the payment provider. Refund the money there, this "
@@ -10992,8 +11902,19 @@ msgstr ""
 msgid "Nothing is waiting for payment"
 msgstr ""
 
+#: oc-admin/themes/modern/billing/returns.php
+msgid ""
+"Nothing is waiting here. Refused, withdrawn and refunded returns show under "
+"All returns."
+msgstr ""
+
 #: oc-admin/themes/modern/tools/system-info/jobs.php
 msgid "Nothing is waiting."
+msgstr ""
+
+#: oc-admin/themes/modern/fields/all_fields.php
+#: oc-admin/themes/modern/fields/parts.php
+msgid "Nothing matches."
 msgstr ""
 
 #: oc-admin/themes/modern/settings/api.php
@@ -11088,11 +12009,11 @@ msgstr ""
 msgid "Notifications"
 msgstr ""
 
-#: oc-includes/classes/admin/form/ItemSettingsScreen.php
+#: oc-includes/classes/admin/form/MainSettingsScreen.php
 msgid "Notify admin when a new listing is added"
 msgstr ""
 
-#: oc-includes/classes/admin/form/ItemSettingsScreen.php
+#: oc-includes/classes/admin/form/MainSettingsScreen.php
 msgid "Notify admin when a new product is added"
 msgstr ""
 
@@ -11114,6 +12035,7 @@ msgstr ""
 
 #: oc-admin/themes/modern/billing/documents.php
 #: oc-admin/themes/modern/billing/order.php
+#: oc-includes/classes/listing/fields/FieldTypeRegistry.php
 msgid "Number"
 msgstr ""
 
@@ -11138,6 +12060,10 @@ msgstr ""
 #: oc-includes/classes/admin/form/KeywordBlockSettingsScreen.php
 msgid ""
 "Number of distinct reporters (one vote per person) that auto-hides a listing."
+msgstr ""
+
+#: oc-includes/osclass/classes/EmailVariables.php
+msgid "Number of items listed"
 msgstr ""
 
 #: oc-includes/classes/admin/form/ItemSettingsScreen.php
@@ -11209,9 +12135,11 @@ msgstr ""
 #: oc-admin/themes/modern/admins/two_factor.php
 #: oc-admin/themes/modern/appearance/dependencies.php
 #: oc-admin/themes/modern/settings/api.php
+#: oc-admin/themes/modern/settings/currencies.php
 #: oc-admin/themes/modern/users/frm.php
-#: oc-includes/classes/admin/form/ItemSettingsScreen.php
+#: oc-includes/classes/admin/form/MainSettingsScreen.php
 #: oc-includes/classes/admin/ui/Picker.php
+#: oc-includes/classes/core/form/FormRegistry.php
 msgid "Off"
 msgstr ""
 
@@ -11239,6 +12167,10 @@ msgid "Off by default: it can be abused to send spam."
 msgstr ""
 
 #: oc-admin/themes/modern/billing/order.php
+msgid "Off for units that are damaged or not coming back."
+msgstr ""
+
+#: oc-admin/themes/modern/billing/order.php
 msgid "Off for units that were shipped and are not coming back."
 msgstr ""
 
@@ -11252,8 +12184,16 @@ msgstr ""
 msgid "Offensive"
 msgstr ""
 
+#: oc-admin/themes/modern/fields/iframe.php
+msgid "Offer as a search filter"
+msgstr ""
+
 #: oc-admin/themes/modern/billing/package.php
 msgid "Offer this package at checkout"
+msgstr ""
+
+#: oc-admin/themes/modern/settings/currencies.php
+msgid "Offered to sellers"
 msgstr ""
 
 #: oc-includes/osclass/installer/data/categories-shop.php
@@ -11281,6 +12221,7 @@ msgid "Older than"
 msgstr ""
 
 #: oc-admin/themes/modern/admins/two_factor.php
+#: oc-admin/themes/modern/settings/currencies.php
 #: oc-admin/themes/modern/users/frm.php
 msgid "On"
 msgstr ""
@@ -11301,7 +12242,7 @@ msgstr ""
 msgid "One backup at a time. Wait for the one running to finish."
 msgstr ""
 
-#: oc-includes/classes/admin/form/ItemSettingsScreen.php
+#: oc-admin/themes/modern/fields/builtin_field.php
 msgid "One box that suggests places"
 msgstr ""
 
@@ -11327,6 +12268,19 @@ msgstr[1] ""
 msgid "One row per combination. Generating again keeps the rows you filled in."
 msgstr ""
 
+#: oc-admin/themes/modern/fields/builtin_field.php
+#: oc-admin/themes/modern/fields/iframe.php
+msgid "One short line shown under the field."
+msgstr ""
+
+#: oc-includes/classes/admin/form/MainSettingsScreen.php
+msgid "One summary per hour"
+msgstr ""
+
+#: oc-includes/classes/admin/form/MainSettingsScreen.php
+msgid "One summary per hour needs Automatic cron below or a cron job."
+msgstr ""
+
 #: oc-includes/classes/admin/form/LatestSearchSettingsScreen.php
 msgid "One week"
 msgstr ""
@@ -11334,6 +12288,10 @@ msgstr ""
 #: oc-includes/classes/admin/SystemChecks.php
 msgid ""
 "Only %s of disk space is left. Uploads and backups fail when it runs out."
+msgstr ""
+
+#: oc-includes/classes/user/role/RoleService.php
+msgid "Only a full admin can give or take roles."
 msgstr ""
 
 #: oc-includes/classes/billing/Billing.php
@@ -11348,6 +12306,10 @@ msgstr ""
 msgid ""
 "Only a super admin can change this block. You can see it and move it, but "
 "not edit it."
+msgstr ""
+
+#: oc-admin/themes/modern/fields/builtin_field.php
+msgid "Only accept places from the list"
 msgstr ""
 
 #: oc-includes/classes/admin/form/ItemSettingsScreen.php
@@ -11397,19 +12359,27 @@ msgstr ""
 msgid "Only new and renewed listings use the new expiry."
 msgstr ""
 
-#: oc-includes/classes/admin/form/ItemSettingsScreen.php
-msgid "Only places from the list"
-msgstr ""
-
 #: oc-admin/themes/modern/tools/backup.php
 msgid ""
 "Only restore backups you made. A restore runs the SQL and puts back the "
 "files in it, and it brings back the admin passwords and keys it holds."
 msgstr ""
 
+#: oc-includes/classes/admin/form/UserSettingsScreen.php
+msgid "Only the admin gives it"
+msgstr ""
+
 #: oc-admin/themes/modern/settings/locations.php
 #: oc-admin/themes/modern/settings/locations/list.php
 msgid "Only the first %s are shown. Type more of the name to narrow it."
+msgstr ""
+
+#: oc-includes/classes/billing/Returns.php
+msgid "Only the units of this return can be refunded with it"
+msgstr ""
+
+#: oc-includes/classes/admin/form/UserSettingsScreen.php
+msgid "Only you give it, on the user's edit page."
 msgstr ""
 
 #: oc-includes/classes/admin/form/MediaSettingsScreen.php
@@ -11418,6 +12388,7 @@ msgstr ""
 
 #: oc-admin/themes/modern/appearance/menus.php
 #: oc-admin/themes/modern/billing/credits.php
+#: oc-includes/classes/user/role/UserRole.php
 msgid "Open"
 msgstr ""
 
@@ -11441,6 +12412,10 @@ msgstr ""
 msgid "Open menu"
 msgstr ""
 
+#: oc-admin/themes/modern/billing/returns.php
+msgid "Open returns"
+msgstr ""
+
 #: oc-admin/themes/modern/tools/backup.php
 msgid "Open storage settings"
 msgstr ""
@@ -11451,6 +12426,10 @@ msgstr ""
 
 #: oc-admin/themes/modern/tools/backup.php
 msgid "Open the site again"
+msgstr ""
+
+#: oc-includes/classes/admin/form/UserSettingsScreen.php
+msgid "Open to everyone"
 msgstr ""
 
 #: oc-includes/classes/admin/form/BillingSettingsScreen.php
@@ -11481,7 +12460,7 @@ msgstr ""
 msgid "Option name, such as Colour"
 msgstr ""
 
-#: oc-includes/classes/admin/form/ItemSettingsScreen.php
+#: oc-includes/classes/core/form/FormRegistry.php
 msgid "Optional"
 msgstr ""
 
@@ -11525,7 +12504,7 @@ msgstr ""
 msgid "Options"
 msgstr ""
 
-#: oc-admin/themes/modern/fields/iframe.php
+#: oc-includes/classes/admin/ajax/FieldAjax.php
 msgid "Options are required."
 msgstr ""
 
@@ -11535,6 +12514,10 @@ msgstr ""
 
 #: oc-admin/themes/modern/parts/media-picker.php
 msgid "Or pick from your library"
+msgstr ""
+
+#: oc-admin/themes/modern/fields/ui.php
+msgid "Or reuse a field you already have"
 msgstr ""
 
 #: oc-includes/osclass/installer/data/sample-classifieds.php
@@ -11548,6 +12531,7 @@ msgstr ""
 #: oc-admin/themes/modern/billing/documents.php
 #: oc-admin/themes/modern/billing/index.php
 #: oc-admin/themes/modern/billing/order.php
+#: oc-admin/themes/modern/billing/returns.php
 msgctxt "purchase order"
 msgid "Order"
 msgstr ""
@@ -11590,6 +12574,10 @@ msgstr ""
 msgid "Order invoice"
 msgstr ""
 
+#: oc-admin/themes/modern/billing/order.php
+msgid "Order link"
+msgstr ""
+
 #: oc-includes/classes/admin/form/BillingSettingsScreen.php
 msgid "Order number prefix"
 msgstr ""
@@ -11602,12 +12590,13 @@ msgstr ""
 msgid "Ordered by"
 msgstr ""
 
-#: oc-admin/themes/modern/billing/documents.php
 #: oc-admin/themes/modern/billing/index.php
+#: oc-admin/themes/modern/billing/returns.php
 #: oc-admin/themes/modern/settings/billing.php
 #: oc-includes/classes/admin/form/BillingSettingsScreen.php
 #: oc-includes/classes/billing/ListingCheckout.php
 #: oc-includes/osclass/classes/AdminMenu.php
+#: oc-includes/osclass/classes/controller/admin/CAdminBilling.php
 msgid "Orders"
 msgstr ""
 
@@ -11619,6 +12608,10 @@ msgstr ""
 msgid "Orders of this much or more ship free. 0 means never."
 msgstr ""
 
+#: oc-admin/themes/modern/settings/currencies.php
+msgid "Orders were already charged in %s. That does not change."
+msgstr ""
+
 #: oc-admin/themes/modern/media/index.php
 msgid "Original"
 msgstr ""
@@ -11628,6 +12621,7 @@ msgid "Original size"
 msgstr ""
 
 #: oc-admin/themes/modern/messages/index.php
+#: oc-includes/classes/billing/ReturnRequest.php
 #: oc-includes/osclass/classes/AdminMenu.php
 msgid "Other"
 msgstr ""
@@ -12009,9 +13003,16 @@ msgstr ""
 msgid "Payment method"
 msgstr ""
 
+#: oc-admin/themes/modern/parts/money-notes.php
 #: oc-admin/themes/modern/settings/billing.php
+#: oc-admin/themes/modern/settings/currencies.php
 #: oc-includes/classes/admin/SettingsSearch.php
 msgid "Payment methods"
+msgstr ""
+
+#: oc-admin/themes/modern/settings/currencies.php
+msgid ""
+"Payment methods with no currency list of their own now take %1$s, not %2$s."
 msgstr ""
 
 #: oc-includes/classes/billing/Receipts.php
@@ -12022,6 +13023,10 @@ msgstr ""
 #: oc-includes/osclass/gui/billing/document.php
 #: oc-includes/osclass/gui/billing/receipt.php
 msgid "Payment reference"
+msgstr ""
+
+#: oc-admin/themes/modern/settings/currencies.php
+msgid "Payments now use the site currency, %s"
 msgstr ""
 
 #: oc-admin/themes/modern/billing/index.php
@@ -12088,6 +13093,8 @@ msgstr ""
 #: oc-admin/themes/modern/appearance/customise.php
 #: oc-admin/themes/modern/items/frm.php
 #: oc-admin/themes/modern/users/frm.php
+#: oc-includes/classes/listing/fields/FieldTypeRegistry.php
+#: oc-includes/classes/listing/form/ListingForm.php
 msgid "Phone"
 msgstr ""
 
@@ -12144,6 +13151,7 @@ msgstr ""
 #: oc-includes/classes/admin/LogView.php
 #: oc-includes/classes/admin/form/ItemSettingsScreen.php
 #: oc-includes/classes/admin/ui/PhotoGrid.php
+#: oc-includes/classes/listing/form/ListingForm.php
 msgid "Photos"
 msgstr ""
 
@@ -12209,10 +13217,16 @@ msgstr ""
 msgid "Picking a user fills the contact fields below. The product belongs to"
 msgstr ""
 
+#: oc-admin/themes/modern/settings/locations/data.php
+#: oc-includes/classes/location/LocationNamesJob.php
+msgid "Place names per language"
+msgstr ""
+
 #: oc-includes/classes/admin/form/BillingSettingsScreen.php
 msgid "Place price in credits"
 msgstr ""
 
+#: oc-admin/themes/modern/fields/builtin_field.php
 #: oc-admin/themes/modern/fields/iframe.php
 msgid "Placeholder"
 msgstr ""
@@ -12301,6 +13315,10 @@ msgstr ""
 msgid "Plugins"
 msgstr ""
 
+#: oc-includes/classes/admin/form/UserSettingsScreen.php
+msgid "Plugins add roles. Choose how users get each one."
+msgstr ""
+
 #: oc-admin/themes/modern/plugins/index.php
 msgid ""
 "Plugins extend what the panel and your site can do. Install one from Browse, "
@@ -12338,6 +13356,14 @@ msgstr ""
 
 #: oc-includes/classes/admin/form/ItemSettingsScreen.php
 msgid "Posters confirm new products by e-mail"
+msgstr ""
+
+#: oc-includes/classes/core/form/FormRegistry.php
+msgid "Posters must fill it in."
+msgstr ""
+
+#: oc-includes/classes/admin/form/MainSettingsScreen.php
+msgid "Posting fees, promotions and packages."
 msgstr ""
 
 #: oc-includes/osclass/installer/data/categories-classifieds.php
@@ -12381,6 +13407,7 @@ msgid "Press the up or down arrow key to move this section."
 msgstr ""
 
 #: oc-admin/themes/modern/appearance/index.php
+#: oc-admin/themes/modern/fields/ui.php
 #: oc-admin/themes/modern/media/index.php
 #: oc-admin/themes/modern/settings/index.php
 #: oc-admin/themes/modern/settings/locations/data.php
@@ -12415,8 +13442,8 @@ msgstr ""
 #: oc-admin/themes/modern/billing/package.php
 #: oc-admin/themes/modern/billing/packages.php
 #: oc-admin/themes/modern/items/frm.php
-#: oc-includes/classes/admin/form/ItemSettingsScreen.php
 #: oc-includes/classes/core/form/admin/Item.php
+#: oc-includes/classes/listing/form/ListingForm.php
 #: oc-includes/osclass/gui/billing/document.php
 #: oc-includes/osclass/gui/billing/receipt.php
 msgid "Price"
@@ -12500,6 +13527,10 @@ msgstr ""
 msgid "Product details"
 msgstr ""
 
+#: oc-includes/classes/admin/review/ReviewMail.php
+msgid "Product hidden by the keyword filter"
+msgstr ""
+
 #: oc-admin/themes/modern/main/index.php
 msgid "Product statistics"
 msgstr ""
@@ -12525,12 +13556,21 @@ msgstr ""
 #: oc-admin/themes/modern/settings/locations.php
 #: oc-admin/themes/modern/settings/locations/form.php
 #: oc-admin/themes/modern/settings/locations/list.php
+#: oc-includes/classes/admin/review/ReviewKinds.php
 #: oc-includes/osclass/classes/AdminMenu.php
 msgid "Products"
 msgstr ""
 
 #: oc-admin/themes/modern/main/index.php
 msgid "Products by category"
+msgstr ""
+
+#: oc-includes/classes/admin/form/MainSettingsScreen.php
+msgid "Products, orders and invoices all use it. Shop mode has one currency."
+msgstr ""
+
+#: oc-admin/themes/modern/settings/currencies.php
+msgid "Products, past orders and invoices keep their amounts and currency."
 msgstr ""
 
 #: oc-admin/themes/modern/users/frm.php
@@ -12715,8 +13755,17 @@ msgid ""
 "many visits each product gets."
 msgstr ""
 
+#: oc-includes/classes/admin/ui/Form.php
+msgctxt "pre-release badge"
+msgid "RC"
+msgstr ""
+
 #: oc-includes/classes/admin/form/MainSettingsScreen.php
 msgid "RSS shows"
+msgstr ""
+
+#: oc-includes/classes/listing/fields/FieldTypeRegistry.php
+msgid "Radio buttons"
 msgstr ""
 
 #: oc-admin/themes/modern/tools/system-info/server.php
@@ -12793,6 +13842,7 @@ msgid "Ready, built %s"
 msgstr ""
 
 #: oc-admin/themes/modern/billing/order.php
+#: oc-admin/themes/modern/billing/returns.php
 #: oc-admin/themes/modern/tools/system-info/jobs.php
 #: oc-includes/osclass/gui/billing/document.php
 msgid "Reason"
@@ -12933,6 +13983,12 @@ msgid ""
 msgstr ""
 
 #: oc-admin/themes/modern/billing/order.php
+msgid ""
+"Refund now, or when the goods are back. The amount can be changed in the "
+"next step."
+msgstr ""
+
+#: oc-admin/themes/modern/billing/order.php
 msgid "Refund order #%d?"
 msgstr ""
 
@@ -12942,6 +13998,10 @@ msgstr ""
 
 #: oc-admin/themes/modern/billing/order.php
 msgid "Refund part of order #%d"
+msgstr ""
+
+#: oc-admin/themes/modern/billing/order.php
+msgid "Refund return %1$d of order #%2$d"
 msgstr ""
 
 #: oc-admin/themes/modern/billing/order.php
@@ -12955,6 +14015,7 @@ msgstr ""
 #: oc-admin/themes/modern/billing/index.php
 #: oc-admin/themes/modern/billing/order.php
 #: oc-includes/classes/admin/LogView.php
+#: oc-includes/classes/billing/ReturnRequest.php
 #: oc-includes/osclass/gui/billing/receipt.php
 #. Activity log action label, as in "Deleted" a category.
 msgid "Refunded"
@@ -12991,11 +14052,32 @@ msgid ""
 "Check the credit notes."
 msgstr ""
 
-#: oc-includes/classes/admin/form/ItemSettingsScreen.php
+#: oc-admin/themes/modern/billing/order.php
+msgid "Refund…"
+msgstr ""
+
+#: oc-admin/themes/modern/users/frm.php
+#: oc-admin/themes/modern/users/requests.php
+msgid "Refuse"
+msgstr ""
+
+#: oc-admin/themes/modern/fields/builtin_field.php
 msgid ""
 "Refuse a place typed by hand. Posters must pick their town or city from the "
 "suggestions, which the admin form has and themes that print the place field "
 "show."
+msgstr ""
+
+#: oc-admin/themes/modern/users/frm.php
+msgid "Refuse request"
+msgstr ""
+
+#: oc-admin/themes/modern/billing/order.php
+msgid "Refuse return"
+msgstr ""
+
+#: oc-includes/classes/billing/ReturnRequest.php
+msgid "Refused"
 msgstr ""
 
 #: oc-includes/classes/admin/SystemChecks.php
@@ -13010,6 +14092,16 @@ msgstr ""
 
 #: oc-includes/classes/admin/SystemChecks.php
 msgid "Refused writes, last 7 days"
+msgstr ""
+
+#: oc-admin/themes/modern/billing/returns.php
+msgid ""
+"Refused, withdrawn and refunded returns show under All returns and on each "
+"order."
+msgstr ""
+
+#: oc-admin/themes/modern/billing/order.php
+msgid "Refuse…"
 msgstr ""
 
 #: oc-includes/classes/market/Installer.php
@@ -13133,9 +14225,9 @@ msgid "Remote downloads (allow_url_fopen)"
 msgstr ""
 
 #: oc-admin/themes/modern/appearance/customise.php
-#: oc-admin/themes/modern/functions.php
 #: oc-admin/themes/modern/items/frm.php
 #: oc-admin/themes/modern/messages/index.php
+#: oc-admin/themes/modern/parts/ui.php
 #: oc-admin/themes/modern/settings/sitemap.php
 #: oc-admin/themes/modern/users/frm.php
 #: oc-includes/classes/admin/ui/PhotoGrid.php
@@ -13166,8 +14258,8 @@ msgstr ""
 msgid "Remove filter: %s"
 msgstr ""
 
-#: oc-admin/themes/modern/fields/index.php
-msgid "Remove from form"
+#: oc-admin/themes/modern/fields/iframe.php
+msgid "Remove from %s"
 msgstr ""
 
 #: oc-includes/classes/admin/ui/Field.php
@@ -13227,6 +14319,18 @@ msgstr ""
 msgid "Removed by admin"
 msgstr ""
 
+#: oc-admin/themes/modern/fields/iframe.php
+msgid "Removes it from every form and deletes its saved values."
+msgstr ""
+
+#: oc-admin/themes/modern/fields/group_iframe.php
+msgid "Removes the form. Its fields stay in your field list."
+msgstr ""
+
+#: oc-admin/themes/modern/fields/parts.php
+msgid "Rename, categories, use as a block, delete"
+msgstr ""
+
 #: oc-admin/themes/modern/categories/index.php
 msgid "Reorder"
 msgstr ""
@@ -13236,11 +14340,8 @@ msgid "Reorder %s"
 msgstr ""
 
 #: oc-admin/themes/modern/appearance/customise.php
+#: oc-admin/themes/modern/fields/ui.php
 msgid "Reorder %s with the arrow keys"
-msgstr ""
-
-#: oc-admin/themes/modern/fields/index.php
-msgid "Reorder field: use the arrow keys"
 msgstr ""
 
 #: oc-admin/themes/modern/tools/system-info/database.php
@@ -13318,11 +14419,27 @@ msgstr ""
 msgid "Reported by %s"
 msgstr ""
 
+#: oc-includes/classes/admin/review/ReviewMail.php
+msgid "Reported conversation"
+msgstr ""
+
+#: oc-includes/classes/admin/review/ReviewMail.php
+msgid "Reported listing"
+msgstr ""
+
 #: oc-admin/themes/modern/items/reported.php
 #: oc-admin/themes/modern/main/index.php
 #: oc-includes/osclass/classes/AdminMenu.php
 #: oc-includes/osclass/classes/Cleanup.php
 msgid "Reported listings"
+msgstr ""
+
+#: oc-includes/classes/admin/form/MainSettingsScreen.php
+msgid "Reported listings and listings hidden by the keyword filter"
+msgstr ""
+
+#: oc-includes/classes/admin/review/ReviewMail.php
+msgid "Reported product"
 msgstr ""
 
 #: oc-admin/themes/modern/items/reported.php
@@ -13332,12 +14449,22 @@ msgstr ""
 msgid "Reported products"
 msgstr ""
 
+#: oc-includes/classes/admin/form/MainSettingsScreen.php
+msgid "Reported products and products hidden by the keyword filter"
+msgstr ""
+
 #: oc-includes/osclass/classes/AdminMenu.php
 msgid "Reports"
 msgstr ""
 
 #: oc-admin/themes/modern/parts/market.php
 msgid "Repository"
+msgstr ""
+
+#: oc-admin/themes/modern/users/frm.php
+#: oc-admin/themes/modern/users/index.php
+#: oc-admin/themes/modern/users/requests.php
+msgid "Requests"
 msgstr ""
 
 #: oc-includes/classes/admin/form/CommentSettingsScreen.php
@@ -13353,7 +14480,8 @@ msgid "Require login for alerts"
 msgstr ""
 
 #: oc-admin/themes/modern/appearance/dependencies.php
-#: oc-includes/classes/admin/form/ItemSettingsScreen.php
+#: oc-includes/classes/core/form/FormRegistry.php
+#: oc-includes/classes/listing/form/ListingFormPrinter.php
 msgid "Required"
 msgstr ""
 
@@ -13362,23 +14490,19 @@ msgid "Required by MinIO and most self-hosted setups; leave off for AWS."
 msgstr ""
 
 #: oc-includes/classes/admin/form/ItemSettingsScreen.php
-msgid "Required location"
+msgid "Required fields"
+msgstr ""
+
+#: oc-includes/classes/admin/ui/RuleText.php
+msgid "Required only when %s"
 msgstr ""
 
 #: oc-admin/themes/modern/fields/iframe.php
 msgid "Required only when…"
 msgstr ""
 
-#: oc-includes/classes/admin/form/ItemSettingsScreen.php
-msgid ""
-"Required refuses a listing without a price. A price of 0 counts and shows as "
-"Free."
-msgstr ""
-
-#: oc-includes/classes/admin/form/ItemSettingsScreen.php
-msgid ""
-"Required refuses a product without a price. A price of 0 counts and shows as "
-"Free."
+#: oc-admin/themes/modern/billing/order.php
+msgid "Required. The buyer gets it by e-mail and sees it on the order."
 msgstr ""
 
 #: oc-admin/themes/modern/parts/market.php
@@ -13499,6 +14623,71 @@ msgstr ""
 msgid "Result"
 msgstr ""
 
+#: oc-includes/classes/billing/ReturnRequest.php
+msgid "Return %1$d asked: %2$s"
+msgstr ""
+
+#: oc-includes/classes/billing/ReturnRequest.php
+msgid "Return %1$d refunded: %2$s"
+msgstr ""
+
+#: oc-admin/themes/modern/billing/order.php
+#. %1$d: the return's number, %2$s: the date it was asked
+msgid "Return %1$d · asked %2$s"
+msgstr ""
+
+#: oc-admin/themes/modern/billing/order.php
+msgid "Return %1$d · asked %2$s, %3$d day after delivery"
+msgid_plural "Return %1$d · asked %2$s, %3$d days after delivery"
+msgstr[0] ""
+msgstr[1] ""
+
+#: oc-admin/themes/modern/billing/order.php
+msgid "Return %1$d: %2$s"
+msgstr ""
+
+#: oc-admin/themes/modern/billing/returns.php
+msgid "Return %d"
+msgstr ""
+
+#: oc-includes/classes/billing/ReturnRequest.php
+msgid "Return %d accepted"
+msgstr ""
+
+#: oc-includes/classes/billing/ReturnRequest.php
+msgid "Return %d refunded"
+msgstr ""
+
+#: oc-includes/classes/billing/ReturnRequest.php
+msgid "Return %d refused"
+msgstr ""
+
+#: oc-includes/classes/billing/ReturnRequest.php
+msgid "Return %d withdrawn"
+msgstr ""
+
+#: oc-includes/classes/core/mail/CoreEmails.php
+msgid "Return asked on order {ORDER_NUMBER}"
+msgstr ""
+
+#: oc-includes/classes/admin/form/BillingSettingsScreen.php
+msgid "Return instructions"
+msgstr ""
+
+#: oc-admin/themes/modern/billing/order.php
+msgid "Return request"
+msgstr ""
+
+#: oc-admin/themes/modern/billing/returns.php
+#: oc-includes/classes/admin/form/BillingSettingsScreen.php
+#: oc-includes/osclass/classes/controller/admin/CAdminBilling.php
+msgid "Returns"
+msgstr ""
+
+#: oc-includes/classes/admin/review/ReviewChecks.php
+msgid "Review"
+msgstr ""
+
 #: oc-admin/themes/modern/settings/api.php
 msgid "Revoke"
 msgstr ""
@@ -13521,6 +14710,40 @@ msgstr ""
 
 #: oc-includes/osclass/installer/data/categories-classifieds.php
 msgid "Rideshare & Travel"
+msgstr ""
+
+#: oc-admin/themes/modern/users/index.php
+#: oc-admin/themes/modern/users/requests.php
+msgid "Role"
+msgstr ""
+
+#: oc-includes/classes/admin/review/ReviewKinds.php
+msgid "Role request"
+msgstr ""
+
+#: oc-includes/osclass/classes/EmailVariables.php
+msgid "Role request approved"
+msgstr ""
+
+#: oc-includes/osclass/classes/EmailVariables.php
+msgid "Role request refused"
+msgstr ""
+
+#: oc-admin/themes/modern/users/requests.php
+msgid "Role requests"
+msgstr ""
+
+#: oc-includes/classes/admin/form/MainSettingsScreen.php
+msgid "Role requests are answered in Users → Requests."
+msgstr ""
+
+#: oc-admin/themes/modern/users/frm.php
+#: oc-includes/classes/admin/form/UserSettingsScreen.php
+msgid "Roles"
+msgstr ""
+
+#: oc-admin/themes/modern/users/frm.php
+msgid "Roles work only once the account is active and not blocked."
 msgstr ""
 
 #: oc-includes/classes/market/Installer.php
@@ -13557,6 +14780,10 @@ msgstr ""
 
 #: oc-admin/themes/modern/parts/ui.php
 msgid "Rows per page"
+msgstr ""
+
+#: oc-admin/themes/modern/fields/iframe.php
+msgid "Rule"
 msgstr ""
 
 #: oc-admin/themes/modern/tools/cleanup.php
@@ -13621,8 +14848,10 @@ msgstr ""
 msgid "SKU"
 msgstr ""
 
+#: oc-admin/themes/modern/billing/order.php
 #: oc-includes/classes/billing/Receipts.php
 #: oc-includes/osclass/gui/billing/parts/line-name.php
+#. %s: the item's stock code
 msgid "SKU %s"
 msgstr ""
 
@@ -13656,6 +14885,10 @@ msgstr ""
 
 #: oc-includes/classes/admin/ui/Picker.php
 msgid "Same as parent (%s)"
+msgstr ""
+
+#: oc-includes/classes/admin/form/MainSettingsScreen.php
+msgid "Same as the site currency (%s)"
 msgstr ""
 
 #: oc-includes/classes/admin/form/BillingSettingsScreen.php
@@ -13709,8 +14942,7 @@ msgstr ""
 #: oc-admin/themes/modern/categories/iframe.php
 #: oc-admin/themes/modern/comments/frm.php
 #: oc-admin/themes/modern/emails/frm.php
-#: oc-admin/themes/modern/fields/group_iframe.php
-#: oc-admin/themes/modern/fields/iframe.php
+#: oc-admin/themes/modern/fields/ui.php
 #: oc-admin/themes/modern/items/frm.php
 #: oc-admin/themes/modern/languages/frm.php
 #: oc-admin/themes/modern/pages/frm.php
@@ -13724,6 +14956,7 @@ msgstr ""
 #: oc-includes/classes/admin/form/AdminAccountForm.php
 #: oc-includes/classes/admin/form/BanRuleForm.php
 #: oc-includes/classes/admin/form/BillingSettingsScreen.php
+#: oc-includes/classes/admin/form/MainSettingsScreen.php
 #: oc-includes/classes/admin/form/SitemapSettingsScreen.php
 #: oc-includes/classes/admin/form/SpamSettingsScreen.php
 #: oc-includes/osclass/classes/controller/admin/CAdminMessages.php
@@ -13780,7 +15013,7 @@ msgid "Save your changes first. The test uses the saved settings."
 msgstr ""
 
 #: oc-admin/themes/modern/appearance/widgets.php
-#: oc-admin/themes/modern/fields/index.php
+#: oc-admin/themes/modern/fields/parts.php
 #: oc-includes/classes/admin/ajax/FieldAjax.php
 #: oc-includes/classes/admin/ajax/FormBuilderAjax.php
 msgid "Saved"
@@ -13820,7 +15053,7 @@ msgstr ""
 
 #: oc-admin/themes/modern/appearance/customise.php
 #: oc-admin/themes/modern/appearance/widgets.php
-#: oc-admin/themes/modern/fields/index.php
+#: oc-admin/themes/modern/fields/parts.php
 msgid "Saving…"
 msgstr ""
 
@@ -13932,6 +15165,10 @@ msgstr ""
 
 #: oc-admin/themes/modern/settings/locations/list.php
 msgid "Search everywhere"
+msgstr ""
+
+#: oc-admin/themes/modern/fields/all_fields.php
+msgid "Search filters (%d)"
 msgstr ""
 
 #: oc-admin/themes/modern/settings/locations/list.php
@@ -14119,6 +15356,7 @@ msgid "Select"
 msgstr ""
 
 #: oc-admin/themes/modern/settings/locations/list.php
+#: oc-admin/themes/modern/users/requests.php
 #: oc-includes/classes/admin/ui/Form.php
 #: oc-includes/osclass/classes/controller/admin/CAdminLanguages.php
 msgid "Select %s"
@@ -14165,6 +15403,7 @@ msgstr ""
 msgid "Select a region..."
 msgstr ""
 
+#: oc-admin/themes/modern/users/requests.php
 #: oc-includes/classes/admin/ui/Form.php
 msgid "Select all"
 msgstr ""
@@ -14198,14 +15437,6 @@ msgstr ""
 
 #: oc-admin/themes/modern/plugins/configuration.php
 msgid "Select the categories where you want to apply these attribute:"
-msgstr ""
-
-#: oc-admin/themes/modern/fields/iframe.php
-msgid "Select the categories where you want to apply this attribute:"
-msgstr ""
-
-#: oc-admin/themes/modern/fields/group_iframe.php
-msgid "Select the categories where you want to apply this group:"
 msgstr ""
 
 #: oc-admin/themes/modern/settings/locations.php
@@ -14317,6 +15548,10 @@ msgstr ""
 msgid "Send admin a copy to \"share product\" email"
 msgstr ""
 
+#: oc-includes/classes/admin/form/MainSettingsScreen.php
+msgid "Send admin e-mails"
+msgstr ""
+
 #: oc-admin/themes/modern/billing/order.php
 msgid "Send another parcel"
 msgstr ""
@@ -14372,6 +15607,12 @@ msgstr ""
 msgid "Sending…"
 msgstr ""
 
+#: oc-admin/themes/modern/billing/order.php
+msgid ""
+"Sends the order e-mail again to the guest, with a new link to the order. "
+"Earlier links keep working until they run out."
+msgstr ""
+
 #: oc-admin/themes/modern/emails/frm.php
 msgid "Sends what is on screen now. Placeholders are not filled in."
 msgstr ""
@@ -14381,11 +15622,17 @@ msgstr ""
 msgid "Sent"
 msgstr ""
 
+#: oc-includes/classes/admin/form/BillingSettingsScreen.php
+msgid ""
+"Sent to the buyer when you accept a return: where to send the goods and how. "
+"Plain text."
+msgstr ""
+
 #: oc-includes/osclass/helpers/hUtils.php
 msgid "Sep"
 msgstr ""
 
-#: oc-includes/classes/admin/form/ItemSettingsScreen.php
+#: oc-admin/themes/modern/fields/builtin_field.php
 msgid "Separate country, region and city boxes"
 msgstr ""
 
@@ -14517,6 +15764,7 @@ msgstr ""
 #: oc-admin/themes/modern/settings/storage.php
 #: oc-admin/themes/modern/users/ban.php
 #: oc-admin/themes/modern/users/index.php
+#: oc-admin/themes/modern/users/requests.php
 #: oc-includes/classes/admin/SystemChecks.php
 #: oc-includes/classes/admin/form/ItemSettingsScreen.php
 #: oc-includes/classes/admin/form/UserSettingsScreen.php
@@ -14526,6 +15774,10 @@ msgstr ""
 #: oc-includes/osclass/gui/admin/settings-page.php
 #: oc-includes/osclass/helpers/hSettings.php
 msgid "Settings"
+msgstr ""
+
+#: oc-includes/classes/admin/form/MainSettingsScreen.php
+msgid "Settings → General"
 msgstr ""
 
 #: oc-admin/themes/modern/billing/order.php
@@ -14627,18 +15879,8 @@ msgstr ""
 msgid "Shopclass "
 msgstr ""
 
-#: oc-admin/themes/modern/tools/upgrade.php
-msgid "Shopclass %1$s is available. You have %2$s."
-msgstr ""
-
 #: oc-includes/classes/core/upgrade/BuildInfo.php
 msgid "Shopclass %1$s is available. You have %2$s. Deploy the image %3$s."
-msgstr ""
-
-#: oc-admin/themes/modern/tools/upgrade.php
-msgid ""
-"Shopclass %1$s needs version %2$s or newer first. Update to %3$s now, then "
-"update again."
 msgstr ""
 
 #: oc-admin/themes/modern/tools/upgrade.php
@@ -14651,6 +15893,20 @@ msgstr ""
 
 #: oc-admin/themes/modern/tools/version.php
 msgid "Shopclass %s &raquo; %s"
+msgstr ""
+
+#: oc-includes/classes/admin/ajax/UpdateAjax.php
+msgid "Shopclass %s could not be fetched. Reload the page and try again."
+msgstr ""
+
+#: oc-admin/themes/modern/tools/upgrade.php
+msgid ""
+"Shopclass %s is a bigger upgrade with new features. Check your themes and "
+"plugins first."
+msgstr ""
+
+#: oc-admin/themes/modern/tools/upgrade.php
+msgid "Shopclass %s is ready"
 msgstr ""
 
 #: oc-admin/themes/modern/parts/market.php
@@ -14760,7 +16016,19 @@ msgid "Shopclass version"
 msgstr ""
 
 #: oc-includes/classes/admin/form/BillingSettingsScreen.php
+msgid ""
+"Shoppers ask to return items from a paid order. You accept or refuse each "
+"request, then refund it from the order. The order pages must show the return "
+"form: core's pages and Aisle do, but a theme with its own order pages, such "
+"as Campus, does not yet."
+msgstr ""
+
+#: oc-includes/classes/admin/form/BillingSettingsScreen.php
 msgid "Shops always take payments."
+msgstr ""
+
+#: oc-includes/osclass/classes/EmailVariables.php
+msgid "Short description of the item"
 msgstr ""
 
 #: oc-admin/themes/modern/languages/frm.php
@@ -14772,7 +16040,9 @@ msgstr ""
 msgid "Short name: this field is required"
 msgstr ""
 
+#: oc-admin/themes/modern/billing/returns.php
 #: oc-admin/themes/modern/comments/index.php
+#: oc-admin/themes/modern/fields/all_fields.php
 #: oc-admin/themes/modern/parts/notices-panel.php
 #: oc-admin/themes/modern/settings/locations/data.php
 #: oc-includes/classes/admin/ui/Field.php
@@ -14828,6 +16098,10 @@ msgstr ""
 msgid "Show filters"
 msgstr ""
 
+#: oc-admin/themes/modern/fields/ui.php
+msgid "Show it on these categories"
+msgstr ""
+
 #: oc-admin/themes/modern/fields/iframe.php
 msgid "Show only when…"
 msgstr ""
@@ -14854,6 +16128,7 @@ msgid "Show technical detail"
 msgstr ""
 
 #: oc-admin/themes/modern/items/frm.php
+#: oc-includes/classes/listing/form/ListingFormPrinter.php
 msgid "Show the e-mail address on the listing"
 msgstr ""
 
@@ -14865,8 +16140,19 @@ msgstr ""
 msgid "Show the price field on listings in this category"
 msgstr ""
 
+#: oc-admin/themes/modern/parts/money-notes.php
+msgid "Show the product"
+msgid_plural "Show the %d products"
+msgstr[0] ""
+msgstr[1] ""
+
 #: oc-admin/themes/modern/users/alerts.php
 msgid "Show them"
+msgstr ""
+
+#: oc-admin/themes/modern/fields/builtin_field.php
+#: oc-admin/themes/modern/fields/iframe.php
+msgid "Show this field"
 msgstr ""
 
 #: oc-admin/themes/modern/appearance/widgets.php
@@ -14906,14 +16192,26 @@ msgstr ""
 msgid "Shown again."
 msgstr ""
 
+#: oc-admin/themes/modern/fields/index.php
+msgid "Shown as the section heading on the listing form."
+msgstr ""
+
 #: oc-admin/themes/modern/items/frm.php
 msgid "Shown crossed out next to the price. Leave empty when not on sale."
+msgstr ""
+
+#: oc-admin/themes/modern/fields/parts.php
+msgid "Shown on"
 msgstr ""
 
 #: oc-includes/classes/admin/form/MaintenanceSettingsScreen.php
 msgid ""
 "Shown on the banner, and on the 503 page. Plain text only. Leave blank for "
 "the default message."
+msgstr ""
+
+#: oc-includes/classes/admin/ui/RuleText.php
+msgid "Shown only when %s"
 msgstr ""
 
 #: oc-includes/classes/admin/form/BillingSettingsScreen.php
@@ -14924,6 +16222,10 @@ msgstr ""
 msgid ""
 "Shown to visitors reading the site in that language. Blank uses the name "
 "above."
+msgstr ""
+
+#: oc-includes/classes/core/form/FormRegistry.php
+msgid "Shown, can be left empty."
 msgstr ""
 
 #: oc-includes/classes/admin/form/MediaSettingsScreen.php
@@ -14984,6 +16286,10 @@ msgid "Sign-up e-mail"
 msgstr ""
 
 #: oc-includes/classes/admin/form/ApiSettingsScreen.php
+msgid "Sign-ups, per address"
+msgstr ""
+
+#: oc-includes/classes/admin/form/ApiSettingsScreen.php
 msgid "Sign-ups, whole site"
 msgstr ""
 
@@ -15019,8 +16325,22 @@ msgstr ""
 msgid "Site address"
 msgstr ""
 
+#: oc-admin/themes/modern/settings/billing.php
+#: oc-admin/themes/modern/settings/currencies.php
+#: oc-includes/classes/admin/form/MainSettingsScreen.php
+msgid "Site currency"
+msgstr ""
+
 #: oc-includes/osclass/classes/controller/admin/CAdminLanguages.php
 msgid "Site default"
+msgstr ""
+
+#: oc-admin/themes/modern/settings/currencies.php
+msgid "Site fees"
+msgstr ""
+
+#: oc-includes/classes/admin/form/MainSettingsScreen.php
+msgid "Site fees are charged in"
 msgstr ""
 
 #: oc-includes/osclass/classes/EmailVariables.php
@@ -15149,6 +16469,12 @@ msgstr ""
 
 #: oc-includes/osclass/classes/controller/admin/settings/CAdminSettingsLocations.php
 msgid "Some of the selected locations no longer exist"
+msgstr ""
+
+#: oc-includes/classes/billing/Returns.php
+msgid ""
+"Some of these units were refunded meanwhile. Refuse this return and ask the "
+"buyer to ask again."
 msgstr ""
 
 #: oc-includes/classes/core/security/AdminTwoFactor.php
@@ -15319,6 +16645,7 @@ msgstr ""
 #: oc-admin/themes/modern/billing/index.php
 #: oc-admin/themes/modern/billing/order.php
 #: oc-admin/themes/modern/billing/packages.php
+#: oc-admin/themes/modern/billing/returns.php
 #: oc-admin/themes/modern/categories/index.php
 #: oc-admin/themes/modern/fields/submissions.php
 #: oc-admin/themes/modern/messages/thread.php
@@ -15451,6 +16778,11 @@ msgstr ""
 msgid "Subcategories"
 msgstr ""
 
+#: oc-admin/themes/modern/fields/ui.php
+msgid "Subcategories are included when you tick a parent."
+msgstr ""
+
+#: oc-admin/themes/modern/fields/ui.php
 #: oc-includes/classes/admin/ui/Picker.php
 msgid "Subcategories of %s"
 msgstr ""
@@ -15488,6 +16820,14 @@ msgstr ""
 #: oc-admin/themes/modern/settings/keywordBlock_frm.php
 #: oc-includes/osclass/classes/datatables/KeywordBlocksDataTable.php
 msgid "Substring"
+msgstr ""
+
+#: oc-admin/themes/modern/fields/index.php
+msgid "Summary"
+msgstr ""
+
+#: oc-includes/osclass/classes/EmailVariables.php
+msgid "Summary of what waits for review, to the admin"
 msgstr ""
 
 #: oc-includes/osclass/helpers/hUtils.php
@@ -15540,6 +16880,12 @@ msgstr ""
 
 #: oc-admin/themes/modern/appearance/menus.php
 msgid "Switched off on this site"
+msgstr ""
+
+#: oc-admin/themes/modern/settings/currencies.php
+msgid ""
+"Switching a currency off removes it from the post form. Listings that use it "
+"keep it."
 msgstr ""
 
 #: oc-includes/classes/admin/form/MainSettingsScreen.php
@@ -15605,6 +16951,10 @@ msgstr ""
 msgid "Take payments"
 msgstr ""
 
+#: oc-admin/themes/modern/settings/billing.php
+msgid "Takes %s"
+msgstr ""
+
 #: oc-admin/themes/modern/billing/order.php
 #: oc-includes/osclass/gui/billing/document.php
 #: oc-includes/osclass/gui/billing/receipt.php
@@ -15650,11 +17000,16 @@ msgid "Testing…"
 msgstr ""
 
 #: oc-includes/classes/admin/form/MediaSettingsScreen.php
+#: oc-includes/classes/listing/fields/FieldTypeRegistry.php
 msgid "Text"
 msgstr ""
 
 #: oc-includes/classes/admin/form/MediaSettingsScreen.php
 msgid "Text Color"
+msgstr ""
+
+#: oc-includes/classes/listing/fields/FieldTypeRegistry.php
+msgid "Text area"
 msgstr ""
 
 #: oc-admin/themes/modern/functions.php
@@ -15694,6 +17049,10 @@ msgstr ""
 msgid "That form does not name a record that can be saved."
 msgstr ""
 
+#: oc-includes/classes/billing/Returns.php
+msgid "That item is not on this order"
+msgstr ""
+
 #: oc-admin/themes/modern/items/frm.php
 msgid "That makes %%d rows; an item has at most %d."
 msgstr ""
@@ -15708,6 +17067,10 @@ msgstr ""
 
 #: oc-includes/osclass/helpers/hSettings.php
 msgid "That record no longer exists, so nothing was saved."
+msgstr ""
+
+#: oc-includes/classes/billing/Returns.php
+msgid "That return does not exist"
 msgstr ""
 
 #: oc-includes/osclass/helpers/hSettings.php
@@ -15879,6 +17242,12 @@ msgstr ""
 msgid "The active theme"
 msgstr ""
 
+#: oc-includes/classes/admin/form/BillingSettingsScreen.php
+msgid ""
+"The active theme does not place the guest checkout, so this changes nothing "
+"there."
+msgstr ""
+
 #: oc-admin/themes/modern/appearance/index.php
 msgid "The active theme extends this one. Deleting it would leave "
 msgstr ""
@@ -16031,6 +17400,10 @@ msgstr ""
 msgid ""
 "The buyer will see the order as shipped with no carrier or tracking. You can "
 "add them later."
+msgstr ""
+
+#: oc-includes/classes/billing/Returns.php
+msgid "The buyer withdrew this return"
 msgstr ""
 
 #: oc-includes/classes/admin/SystemChecks.php
@@ -16196,6 +17569,15 @@ msgstr ""
 msgid "The field group has been deleted"
 msgstr ""
 
+#: oc-admin/themes/modern/fields/iframe.php
+msgid "The field stays in your field list and in other forms."
+msgstr ""
+
+#: oc-admin/themes/modern/fields/ui.php
+#: oc-includes/classes/admin/ui/FormPreview.php
+msgid "The fields of your own forms show here."
+msgstr ""
+
 #: oc-includes/osclass/install-functions.php
 msgid "The file %s doesn't exist"
 msgstr ""
@@ -16317,6 +17699,10 @@ msgstr ""
 msgid "The message is dropped and is never delivered."
 msgstr ""
 
+#: oc-includes/classes/core/form/FormSettings.php
+msgid "The minimum must be a number from 1 to %d."
+msgstr ""
+
 #: oc-admin/themes/modern/settings/locations/preview.php
 msgid "The name or address of %s itself changes."
 msgstr ""
@@ -16344,6 +17730,10 @@ msgid ""
 "The number of listings shown for each location can drift after an import or "
 "a bulk change. Recalculating counts them again; the site stays online "
 "meanwhile."
+msgstr ""
+
+#: oc-includes/classes/core/form/FormSettings.php
+msgid "The order could not be saved. Reload and try again."
 msgstr ""
 
 #: oc-includes/classes/market/Installer.php
@@ -16407,6 +17797,10 @@ msgstr ""
 msgid "The plugin folder is not writable on your server so you cannot upload "
 msgstr ""
 
+#: oc-admin/themes/modern/fields/iframe.php
+msgid "The poster and admins still see it."
+msgstr ""
+
 #: oc-includes/osclass/classes/controller/admin/CAdminItems.php
 msgid "The product is hidden from the shop until it is unblocked."
 msgstr ""
@@ -16423,10 +17817,14 @@ msgstr ""
 msgid "The refund could not be started. Try again."
 msgstr ""
 
+#: oc-admin/themes/modern/billing/order.php
+msgid ""
+"The refund preview is unavailable: the credit note could not be drawn. The "
+"error is in the PHP error log."
+msgstr ""
+
 #: oc-admin/themes/modern/appearance/dependencies.php
-#: oc-admin/themes/modern/fields/group_iframe.php
-#: oc-admin/themes/modern/fields/iframe.php
-#: oc-admin/themes/modern/fields/index.php
+#: oc-admin/themes/modern/fields/parts.php
 #: oc-admin/themes/modern/fields/submissions.php
 msgid "The request failed. Check your connection and try again."
 msgstr ""
@@ -16461,6 +17859,12 @@ msgstr ""
 
 #: oc-includes/classes/backup/BackupService.php
 msgid "The restore stopped."
+msgstr ""
+
+#: oc-admin/themes/modern/billing/order.php
+msgid ""
+"The returned units with their tax. Delivery is not refunded. Change it if "
+"you need to; changing a unit count clears it."
 msgstr ""
 
 #: oc-includes/classes/backup/BackupService.php
@@ -16524,6 +17928,10 @@ msgid ""
 "Shopclass to try again."
 msgstr ""
 
+#: oc-admin/themes/modern/upgrade/index.php
+msgid "The server gave no answer"
+msgstr ""
+
 #: oc-includes/classes/admin/SystemChecks.php
 msgid "The server meets what Shopclass needs."
 msgstr ""
@@ -16532,6 +17940,10 @@ msgstr ""
 msgid ""
 "The server stopped waiting before the work finished. Try again; if it keeps "
 "happening, ask your host to allow requests of up to five minutes."
+msgstr ""
+
+#: oc-includes/classes/billing/Returns.php
+msgid "The shop has already answered this return"
 msgstr ""
 
 #: oc-admin/themes/modern/settings/api.php
@@ -16549,6 +17961,14 @@ msgstr ""
 
 #: oc-includes/classes/backup/Restorer.php
 msgid "The site could not be put in maintenance mode."
+msgstr ""
+
+#: oc-includes/classes/admin/form/MainSettingsScreen.php
+msgid "The site currency is %1$s. Change it on %2$s."
+msgstr ""
+
+#: oc-admin/themes/modern/settings/currencies.php
+msgid "The site currency is always on."
 msgstr ""
 
 #: oc-includes/classes/admin/form/ApiSettingsScreen.php
@@ -16572,6 +17992,14 @@ msgstr ""
 msgid ""
 "The site stays a classifieds site with the shop categories. Switch to shop "
 "mode in Settings, General once the problem is fixed."
+msgstr ""
+
+#: oc-includes/osclass/classes/EmailVariables.php
+msgid "The site's answer to a refused request, empty when none was given"
+msgstr ""
+
+#: oc-includes/classes/core/mail/CoreEmails.php
+msgid "The site's answer:"
 msgstr ""
 
 #: oc-admin/themes/modern/settings/sitemap.php
@@ -16635,12 +18063,22 @@ msgstr ""
 msgid "The theme is not active yet: a required plugin is still missing."
 msgstr ""
 
+#: oc-includes/classes/billing/ReturnPolicy.php
+msgid "The time to ask for a return has passed."
+msgstr ""
+
 #: oc-includes/classes/core/language/LanguageService.php
 msgid "The translation repository lists an invalid folder for this language."
 msgstr ""
 
 #: oc-admin/themes/modern/languages/add.php
 msgid "The translations folder is not writable on your server "
+msgstr ""
+
+#: oc-admin/themes/modern/upgrade/index.php
+msgid ""
+"The update may still be running. Wait a few minutes, then reload this page. "
+"A reload is safe."
 msgstr ""
 
 #: oc-admin/themes/modern/upgrade/index.php
@@ -16677,6 +18115,10 @@ msgstr ""
 #: oc-includes/osclass/install-functions.php
 msgid ""
 "The user connected, but isn't allowed to write to this database. Grant it "
+msgstr ""
+
+#: oc-includes/classes/user/role/RoleService.php
+msgid "The user was not found."
 msgstr ""
 
 #: oc-admin/themes/modern/users/frm.php
@@ -16726,10 +18168,17 @@ msgid ""
 "Themes and widgets that show this menu show nothing until you make it again."
 msgstr ""
 
+#: oc-admin/themes/modern/categories/iframe.php
+msgid ""
+"Themes show it where they show the category. Without one, they use a photo "
+"from the newest listing."
+msgstr ""
+
 #: oc-admin/themes/modern/parts/market.php
 msgid "Themes updated."
 msgstr ""
 
+#: oc-admin/themes/modern/fields/ui.php
 #: oc-includes/classes/admin/ui/Picker.php
 msgid "There are no categories yet."
 msgstr ""
@@ -16799,14 +18248,30 @@ msgid ""
 "from what is live."
 msgstr ""
 
+#: oc-admin/themes/modern/fields/all_fields.php
+msgid "These show on no listing."
+msgstr ""
+
 #: oc-admin/themes/modern/tools/system-info/jobs.php
 msgid ""
 "These stopped retrying. Fix the cause the reason names, then try them again."
 msgstr ""
 
+#: oc-admin/themes/modern/billing/order.php
+msgid ""
+"These units can no longer be refunded as asked. Refuse this return, or use "
+"Refund part."
+msgstr ""
+
 #: oc-admin/themes/modern/categories/index.php
 msgid "They all match this one now."
 msgstr ""
+
+#: oc-admin/themes/modern/users/frm.php
+msgid "They can ask again after %1$d day, on %2$s."
+msgid_plural "They can ask again after %1$d days, on %2$s."
+msgstr[0] ""
+msgstr[1] ""
 
 #: oc-admin/themes/modern/categories/index.php
 msgid "They have no listings now. New listings get it from now on."
@@ -16910,6 +18375,7 @@ msgid ""
 "the "
 msgstr ""
 
+#: oc-admin/themes/modern/fields/all_fields.php
 #: oc-admin/themes/modern/fields/index.php
 msgid ""
 "This deletes the field definition and removes it from every form. Continue?"
@@ -16921,8 +18387,12 @@ msgid ""
 "periodically."
 msgstr ""
 
-#: oc-admin/themes/modern/fields/iframe.php
-msgid "This field is required"
+#: oc-includes/classes/admin/ajax/FormBuilderAjax.php
+msgid "This field could not be found. Reload and try again."
+msgstr ""
+
+#: oc-admin/themes/modern/fields/builtin_field.php
+msgid "This field is always asked, so it cannot be turned off."
 msgstr ""
 
 #: oc-admin/themes/modern/fields/iframe.php
@@ -16960,6 +18430,10 @@ msgstr ""
 
 #: oc-admin/themes/modern/parts/market.php
 msgid "This folder isn't writable, so nothing can be installed from here."
+msgstr ""
+
+#: oc-includes/classes/admin/ui/FormPreview.php
+msgid "This form could not be found. Reload and try again."
 msgstr ""
 
 #: oc-admin/themes/modern/tools/upgrade.php
@@ -17027,6 +18501,14 @@ msgstr ""
 
 #: oc-admin/themes/modern/billing/order.php
 msgid "This order cannot be refunded "
+msgstr ""
+
+#: oc-includes/classes/billing/ReturnPolicy.php
+msgid "This order cannot be returned online. Ask the shop for help."
+msgstr ""
+
+#: oc-includes/classes/billing/ReturnPolicy.php
+msgid "This order cannot take another return. Ask the shop for help."
 msgstr ""
 
 #: oc-includes/classes/billing/Billing.php
@@ -17172,6 +18654,22 @@ msgid ""
 "This removes the widget from its section immediately and cannot be undone."
 msgstr ""
 
+#: oc-includes/classes/billing/Returns.php
+msgid "This return is already refunded"
+msgstr ""
+
+#: oc-includes/classes/billing/Returns.php
+msgid "This return was already answered"
+msgstr ""
+
+#: oc-includes/classes/billing/Returns.php
+msgid "This return was refused"
+msgstr ""
+
+#: oc-includes/classes/user/role/RoleService.php
+msgid "This role cannot be asked for."
+msgstr ""
+
 #: oc-admin/themes/modern/appearance/customise.php
 msgid "This section has no settings."
 msgstr ""
@@ -17182,6 +18680,22 @@ msgstr ""
 
 #: oc-includes/osclass/install-functions.php
 msgid "This server runs PHP %1$s. Shopclass needs PHP %2$s or newer"
+msgstr ""
+
+#: oc-includes/classes/core/upgrade/Upgrade.php
+msgid ""
+"This server uses Imunify360, which can stop PHP from changing files. Try "
+"again, or ask your host to allow the update."
+msgstr ""
+
+#: oc-includes/classes/billing/ReturnPolicy.php
+msgid "This shop does not take returns online."
+msgstr ""
+
+#: oc-admin/themes/modern/settings/currencies.php
+msgid ""
+"This shop had a separate billing currency, %s. Shop mode now has one "
+"currency."
 msgstr ""
 
 #: oc-includes/osclass/install-functions.php
@@ -17293,15 +18807,6 @@ msgid "Thursday"
 msgstr ""
 
 #: oc-admin/themes/modern/fields/iframe.php
-msgid "Tick to allow searches by this field"
-msgstr ""
-
-#: oc-admin/themes/modern/fields/iframe.php
-msgid ""
-"Tick to hide this field from visitors. The poster and admins still see it."
-msgstr ""
-
-#: oc-admin/themes/modern/fields/iframe.php
 msgid "Tick to open links in new tab"
 msgstr ""
 
@@ -17313,6 +18818,10 @@ msgstr ""
 
 #: oc-includes/classes/backup/BackupService.php
 msgid "Tick what to put back."
+msgstr ""
+
+#: oc-admin/themes/modern/users/frm.php
+msgid "Ticking %s here also approves the request."
 msgstr ""
 
 #: oc-includes/classes/admin/form/MediaSettingsScreen.php
@@ -17337,12 +18846,12 @@ msgid "Timezone"
 msgstr ""
 
 #: oc-admin/themes/modern/comments/frm.php
-#: oc-admin/themes/modern/items/frm.php
 #: oc-admin/themes/modern/pages/frm.php
 #: oc-admin/themes/modern/stats/comments.php
 #: oc-includes/classes/admin/form/StaticPageForm.php
 #: oc-includes/classes/core/form/admin/Item.php
 #: oc-includes/classes/core/mail/CoreEmails.php
+#: oc-includes/classes/listing/form/ListingForm.php
 #: oc-includes/osclass/classes/datatables/ItemsDataTable.php
 #: oc-includes/osclass/classes/datatables/PagesDataTable.php
 #: oc-includes/osclass/classes/form/ItemForm.php
@@ -17385,6 +18894,12 @@ msgstr ""
 msgid "To"
 msgstr ""
 
+#: oc-admin/themes/modern/settings/locations/data.php
+msgid ""
+"To fill place names in another language, turn that language on under "
+"Languages."
+msgstr ""
+
 #: oc-includes/osclass/installer/gui/install-finish.php
 msgid "To finish later"
 msgstr ""
@@ -17403,6 +18918,11 @@ msgid ""
 "shell:"
 msgstr ""
 
+#: oc-admin/themes/modern/billing/order.php
+#: oc-admin/themes/modern/billing/returns.php
+msgid "To refund"
+msgstr ""
+
 #: oc-admin/themes/modern/billing/index.php
 #: oc-admin/themes/modern/main/index.php
 msgid "To ship"
@@ -17412,8 +18932,6 @@ msgstr ""
 msgid "Toggle dark mode"
 msgstr ""
 
-#: oc-admin/themes/modern/fields/group_iframe.php
-#: oc-admin/themes/modern/fields/iframe.php
 #: oc-admin/themes/modern/plugins/configuration.php
 msgid "Toggle subcategories"
 msgstr ""
@@ -17435,6 +18953,10 @@ msgstr ""
 #: oc-includes/classes/admin/ajax/LocationAjax.php
 #: oc-includes/osclass/classes/controller/admin/settings/CAdminSettingsLocations.php
 msgid "Too many locations selected"
+msgstr ""
+
+#: oc-includes/classes/user/role/RoleService.php
+msgid "Too many role changes. Try again later."
 msgstr ""
 
 #: oc-admin/themes/modern/appearance/dependencies.php
@@ -17716,7 +19238,7 @@ msgstr ""
 
 #: oc-admin/themes/modern/billing/documents.php
 #: oc-admin/themes/modern/fields/iframe.php
-#: oc-admin/themes/modern/fields/index.php
+#: oc-admin/themes/modern/fields/ui.php
 #: oc-admin/themes/modern/media/index.php
 #: oc-admin/themes/modern/settings/api.php
 msgid "Type"
@@ -17730,6 +19252,10 @@ msgstr ""
 msgid ""
 "Type a code from your app, or a backup code, to use either button. Lost "
 "both? Another admin can turn it off for you."
+msgstr ""
+
+#: oc-admin/themes/modern/fields/parts.php
+msgid "Type a name first."
 msgstr ""
 
 #: oc-admin/themes/modern/admins/two_factor.php
@@ -17753,6 +19279,7 @@ msgid "UPI and cards, India"
 msgstr ""
 
 #: oc-admin/themes/modern/settings/sitemap.php
+#: oc-includes/classes/listing/fields/FieldTypeRegistry.php
 msgid "URL"
 msgstr ""
 
@@ -17843,10 +19370,6 @@ msgstr ""
 msgid "Undone."
 msgstr ""
 
-#: oc-admin/themes/modern/fields/iframe.php
-msgid "Ungrouped"
-msgstr ""
-
 #: oc-admin/themes/modern/appearance/index.php
 #: oc-admin/themes/modern/plugins/index.php
 #: oc-includes/osclass/classes/controller/admin/CAdminPlugins.php
@@ -17870,6 +19393,10 @@ msgstr ""
 
 #: oc-admin/themes/modern/stats/users.php
 msgid "Unknown"
+msgstr ""
+
+#: oc-includes/classes/admin/ajax/FieldAjax.php
+msgid "Unknown field type"
 msgstr ""
 
 #: oc-includes/classes/admin/ajax/LocationAjax.php
@@ -17896,6 +19423,10 @@ msgstr ""
 
 #: oc-includes/osclass/classes/EmailVariables.php
 msgid "Unsubscribe link."
+msgstr ""
+
+#: oc-admin/themes/modern/users/frm.php
+msgid "Untick to take a role away. It works on their next page load."
 msgstr ""
 
 #: oc-admin/themes/modern/appearance/widgets.php
@@ -17972,6 +19503,7 @@ msgstr ""
 
 #: oc-admin/themes/modern/parts/package-ui.php
 #: oc-admin/themes/modern/plugins/index.php
+#: oc-includes/osclass/classes/controller/admin/CAdminLanguages.php
 msgid "Update ready"
 msgstr ""
 
@@ -18107,6 +19639,10 @@ msgid "Url for edit listing"
 msgstr ""
 
 #: oc-includes/osclass/classes/EmailVariables.php
+msgid "Url of the item in the admin."
+msgstr ""
+
+#: oc-includes/osclass/classes/EmailVariables.php
 msgid "Url to pay for the listing"
 msgstr ""
 
@@ -18167,6 +19703,7 @@ msgid ""
 "charger."
 msgstr ""
 
+#: oc-admin/themes/modern/fields/ui.php
 #: oc-admin/themes/modern/media/index.php
 msgid "Used in"
 msgstr ""
@@ -18191,12 +19728,17 @@ msgstr ""
 msgid "Used to work out delivery cost"
 msgstr ""
 
+#: oc-includes/classes/admin/form/ItemSettingsScreen.php
+msgid "Used when Photos is set to Required in Forms → Manage forms."
+msgstr ""
+
 #: oc-admin/themes/modern/billing/credits.php
 #: oc-admin/themes/modern/billing/index.php
 #: oc-admin/themes/modern/billing/order.php
 #: oc-admin/themes/modern/media/index.php
 #: oc-admin/themes/modern/settings/api.php
 #: oc-admin/themes/modern/users/index.php
+#: oc-admin/themes/modern/users/requests.php
 #: oc-includes/classes/admin/LogView.php
 #: oc-includes/osclass/classes/datatables/ItemsDataTable.php
 #: oc-includes/osclass/classes/form/UserForm.php
@@ -18365,12 +19907,24 @@ msgstr ""
 #: oc-admin/themes/modern/users/ban_frm.php
 #: oc-admin/themes/modern/users/frm.php
 #: oc-admin/themes/modern/users/index.php
+#: oc-admin/themes/modern/users/requests.php
 #: oc-admin/themes/modern/users/settings.php
 #: oc-includes/classes/admin/SettingsSearch.php
 #: oc-includes/classes/admin/form/ApiSettingsScreen.php
+#: oc-includes/classes/admin/review/ReviewKinds.php
 #: oc-includes/osclass/classes/AdminMenu.php
 #: oc-includes/osclass/classes/controller/admin/CAdminMedia.php
 msgid "Users"
+msgstr ""
+
+#: oc-includes/classes/admin/form/UserSettingsScreen.php
+msgid ""
+"Users ask at sign-up or in My account. You approve or refuse in Users → "
+"Requests."
+msgstr ""
+
+#: oc-includes/classes/admin/form/UserSettingsScreen.php
+msgid "Users ask, admin approves"
 msgstr ""
 
 #: oc-includes/classes/admin/form/UserSettingsScreen.php
@@ -18400,6 +19954,12 @@ msgstr ""
 #: oc-includes/classes/admin/form/MainSettingsScreen.php
 msgid ""
 "Users sign up and post listings. Buyers contact the seller; there is no cart."
+msgstr ""
+
+#: oc-admin/themes/modern/users/requests.php
+msgid ""
+"Users who asked for a role. Approve to give it, or refuse with a reason they "
+"are shown."
 msgstr ""
 
 #: oc-admin/themes/modern/users/ban.php
@@ -18552,6 +20112,11 @@ msgctxt "comment is shown on the site"
 msgid "Visible"
 msgstr ""
 
+#: oc-admin/themes/modern/fields/iframe.php
+#: oc-admin/themes/modern/fields/parts.php
+msgid "Visible to visitors"
+msgstr ""
+
 #: oc-includes/classes/admin/SystemChecks.php
 msgid "Visitor addresses"
 msgstr ""
@@ -18565,6 +20130,12 @@ msgstr ""
 
 #: oc-admin/themes/modern/tools/maintenance.php
 msgid "Visitors"
+msgstr ""
+
+#: oc-admin/themes/modern/fields/iframe.php
+msgid ""
+"Visitors can narrow a search by this field. A hidden field cannot be a "
+"filter."
 msgstr ""
 
 #: oc-includes/classes/admin/form/MainSettingsScreen.php
@@ -18602,9 +20173,23 @@ msgid "Waiting and running"
 msgstr ""
 
 #: oc-admin/themes/modern/items/index.php
+#: oc-includes/osclass/classes/datatables/ItemsDataTable.php
+msgid "Waiting for approval"
+msgstr ""
+
+#: oc-admin/themes/modern/items/index.php
 #: oc-includes/osclass/classes/controller/admin/CAdminItems.php
 #: oc-includes/osclass/classes/datatables/ItemsDataTable.php
 msgid "Waiting for payment"
+msgstr ""
+
+#: oc-includes/osclass/classes/EmailVariables.php
+msgid "Waiting for review, to the admin"
+msgstr ""
+
+#: oc-admin/themes/modern/billing/returns.php
+#: oc-includes/classes/billing/ReturnRequest.php
+msgid "Waiting for you"
 msgstr ""
 
 #: oc-includes/classes/backup/BackupService.php
@@ -18867,6 +20452,10 @@ msgstr ""
 msgid "What uses the key, such as \"Mobile app\" or \"Stock sync\"."
 msgstr ""
 
+#: oc-includes/osclass/classes/EmailVariables.php
+msgid "What waits for review"
+msgstr ""
+
 #: oc-includes/osclass/gui/billing/receipt.php
 msgid "What was bought"
 msgstr ""
@@ -18892,8 +20481,12 @@ msgstr ""
 msgid "When"
 msgstr ""
 
-#: oc-includes/classes/admin/form/UserSettingsScreen.php
+#: oc-includes/classes/admin/form/MainSettingsScreen.php
 msgid "When a new user is registered"
+msgstr ""
+
+#: oc-admin/themes/modern/fields/iframe.php
+msgid "When to show it"
 msgstr ""
 
 #: oc-admin/themes/modern/tools/system-info/server.php
@@ -18917,6 +20510,13 @@ msgstr ""
 #: oc-admin/themes/modern/settings/keywordBlock.php
 #: oc-admin/themes/modern/settings/keywordBlock_frm.php
 msgid "Where to match"
+msgstr ""
+
+#: oc-includes/classes/admin/form/ItemSettingsScreen.php
+msgid ""
+"Whether price, photos, location and the contact details are required, "
+"optional or off, and how the Location field asks for a place, is now set per "
+"field in %s."
 msgstr ""
 
 #: oc-includes/classes/admin/form/MainSettingsScreen.php
@@ -18956,6 +20556,10 @@ msgstr ""
 msgid "Why hidden"
 msgstr ""
 
+#: oc-admin/themes/modern/users/frm.php
+msgid "Why not? %s sees this in the e-mail and in My account."
+msgstr ""
+
 #: oc-admin/themes/modern/appearance/widgets.php
 msgid "Widget %d"
 msgstr ""
@@ -18971,6 +20575,10 @@ msgstr ""
 #: oc-admin/themes/modern/appearance/customise.php
 msgid ""
 "Widgets here that are not sections of this page: %d. Publishing removes them."
+msgstr ""
+
+#: oc-admin/themes/modern/fields/ui.php
+msgid "Width"
 msgstr ""
 
 #: oc-admin/themes/modern/appearance/dependencies.php
@@ -19003,6 +20611,10 @@ msgid_plural "With their subcategories, that is %d categories."
 msgstr[0] ""
 msgstr[1] ""
 
+#: oc-includes/classes/billing/ReturnRequest.php
+msgid "Withdrawn"
+msgstr ""
+
 #: oc-includes/osclass/helpers/hSearch.php
 msgid "Within %s"
 msgstr ""
@@ -19025,6 +20637,11 @@ msgstr ""
 
 #: oc-includes/osclass/installer/data/sample-classifieds.php
 msgid "Wooden toy train set"
+msgstr ""
+
+#: oc-admin/themes/modern/fields/builtin_field.php
+#: oc-admin/themes/modern/fields/iframe.php
+msgid "Words posters see"
 msgstr ""
 
 #: oc-admin/themes/modern/users/frm.php
@@ -19059,12 +20676,20 @@ msgstr ""
 msgid "Wrap text, picture on the right"
 msgstr ""
 
+#: oc-includes/classes/billing/Returns.php
+msgid "Write an answer for the buyer"
+msgstr ""
+
 #: oc-includes/classes/admin/SystemChecks.php
 msgid "Writes strict SQL mode refused"
 msgstr ""
 
 #: oc-includes/classes/admin/form/ApiSettingsScreen.php
 msgid "Writes, per key or user"
+msgstr ""
+
+#: oc-includes/classes/billing/ReturnRequest.php
+msgid "Wrong item sent"
 msgstr ""
 
 #: oc-includes/osclass/installer/data/fields-classifieds.php
@@ -19076,6 +20701,7 @@ msgid "Yearly"
 msgstr ""
 
 #: oc-admin/themes/modern/fields/submissions.php
+#: oc-admin/themes/modern/fields/ui.php
 #: oc-includes/osclass/classes/controller/admin/CAdminLanguages.php
 #: oc-includes/osclass/helpers/hItems.php
 msgid "Yes"
@@ -19089,6 +20715,10 @@ msgstr ""
 msgid "You add the products. Buyers pay through a cart and checkout."
 msgstr ""
 
+#: oc-includes/classes/user/role/RoleService.php
+msgid "You already have this role."
+msgstr ""
+
 #: oc-admin/themes/modern/plugins/index.php
 msgid ""
 "You are about to delete the files of the plugin. Do you want to continue?"
@@ -19099,8 +20729,18 @@ msgid ""
 "You can also download the zip file and upload it under Plugins, Add plugin."
 msgstr ""
 
+#: oc-includes/classes/user/role/RoleService.php
+msgid "You can ask for this role again %d day after it was refused."
+msgid_plural "You can ask for this role again %d days after it was refused."
+msgstr[0] ""
+msgstr[1] ""
+
 #: oc-includes/osclass/installer/gui/install-target.php
 msgid "You can change all of this later in Settings."
+msgstr ""
+
+#: oc-includes/classes/user/role/RoleService.php
+msgid "You can only change your own roles."
 msgstr ""
 
 #: oc-admin/themes/modern/tools/locations.php
@@ -19116,6 +20756,23 @@ msgstr ""
 #: oc-includes/classes/admin/ajax/PluginAjax.php
 #: oc-includes/classes/admin/ajax/SystemAjax.php
 msgid "You don't have the necessary permissions"
+msgstr ""
+
+#: oc-admin/themes/modern/tools/upgrade.php
+msgid "You have %s, a test version. This is a newer release of it."
+msgstr ""
+
+#: oc-admin/themes/modern/tools/upgrade.php
+msgid "You have %s."
+msgstr ""
+
+#: oc-admin/themes/modern/tools/upgrade.php
+msgid "You have %s. This brings fixes for your version."
+msgstr ""
+
+#: oc-includes/classes/user/role/RoleService.php
+msgid ""
+"You have already asked for this role. You will get an e-mail with the answer."
 msgstr ""
 
 #: oc-admin/themes/modern/pages/frm.php
@@ -19203,6 +20860,10 @@ msgstr ""
 msgid "Your admin language"
 msgstr ""
 
+#: oc-admin/themes/modern/billing/order.php
+msgid "Your answer"
+msgstr ""
+
 #: oc-admin/themes/modern/tools/backup.php
 msgid "Your backup is ready: %1$s, %2$s, %3$s."
 msgstr ""
@@ -19216,6 +20877,10 @@ msgstr ""
 
 #: oc-admin/themes/modern/appearance/customise.php
 msgid "Your changes are live."
+msgstr ""
+
+#: oc-includes/classes/listing/form/ListingForm.php
+msgid "Your contact information"
 msgstr ""
 
 #: oc-includes/classes/admin/form/PermalinkSettingsScreen.php
@@ -19326,6 +20991,10 @@ msgstr ""
 msgid "Your orders"
 msgstr ""
 
+#: oc-includes/classes/listing/form/ListingForm.php
+msgid "Your own fields"
+msgstr ""
+
 #: oc-admin/themes/modern/admins/sign_out_all.php
 #: oc-admin/themes/modern/settings/api.php
 #: oc-admin/themes/modern/tools/backup.php
@@ -19342,16 +21011,16 @@ msgstr ""
 msgid "Your receipt from %1$s, order #%2$d"
 msgstr ""
 
-#: oc-admin/themes/modern/fields/index.php
-msgid ""
-"Your reusable fields. Create a form first, then drag a field into it. The "
-"same field can be placed in several forms."
+#: oc-includes/classes/core/mail/CoreEmails.php
+msgid "Your return for order {ORDER_NUMBER} was accepted"
 msgstr ""
 
-#: oc-admin/themes/modern/fields/index.php
-msgid ""
-"Your reusable fields. Drag one into a form on the left, or use a form’s “Add "
-"field”. The same field can be placed in several forms."
+#: oc-includes/classes/core/mail/CoreEmails.php
+msgid "Your return for order {ORDER_NUMBER} was refused"
+msgstr ""
+
+#: oc-includes/classes/user/role/RoleService.php
+msgid "Your roles changed meanwhile. Reload the page and try again."
 msgstr ""
 
 #: oc-admin/themes/modern/appearance/menus.php
@@ -19385,6 +21054,10 @@ msgstr ""
 msgid "Your session expired. Reload the page and try again."
 msgstr ""
 
+#: oc-includes/classes/admin/AdminNoticeFeed.php
+msgid "Your shop has no countries, so buyers cannot enter a delivery address."
+msgstr ""
+
 #: oc-includes/osclass/installer/gui/install.php
 msgid "Your site"
 msgstr ""
@@ -19411,6 +21084,12 @@ msgstr ""
 msgid ""
 "Your theme does not show saved menus by itself. Add the Menu widget to a "
 "section to show one."
+msgstr ""
+
+#: oc-admin/themes/modern/fields/builtin_field.php
+msgid ""
+"Your theme must show a phone box. With an old theme that has none, posters "
+"cannot send the form."
 msgstr ""
 
 #: oc-admin/themes/modern/appearance/index.php
@@ -19521,6 +21200,10 @@ msgstr ""
 msgid "as uploaded"
 msgstr ""
 
+#: oc-includes/classes/listing/form/ListingForm.php
+msgid "at least %d"
+msgstr ""
+
 #: oc-includes/classes/admin/form/MainSettingsScreen.php
 msgid "at most"
 msgstr ""
@@ -19553,6 +21236,7 @@ msgstr ""
 
 #: oc-includes/classes/admin/form/ItemSettingsScreen.php
 #: oc-includes/classes/admin/form/SpamSettingsScreen.php
+#: oc-includes/classes/admin/form/UserSettingsScreen.php
 msgid "characters"
 msgstr ""
 
@@ -19628,6 +21312,10 @@ msgstr ""
 msgid "empty where a value is required"
 msgstr ""
 
+#: oc-includes/classes/listing/form/ListingForm.php
+msgid "every category"
+msgstr ""
+
 #: oc-includes/osclass/classes/controller/admin/CAdminItems.php
 msgid "expired"
 msgstr ""
@@ -19670,6 +21358,12 @@ msgstr ""
 msgid "images per product"
 msgstr ""
 
+#: oc-admin/themes/modern/fields/iframe.php
+msgid "in %d form"
+msgid_plural "in %d forms"
+msgstr[0] ""
+msgstr[1] ""
+
 #: oc-includes/osclass/helpers/hAdminUi.php
 msgid "in %s"
 msgstr ""
@@ -19691,23 +21385,23 @@ msgstr ""
 msgid "invalid date or time"
 msgstr ""
 
-#: oc-admin/themes/modern/fields/iframe.php
+#: oc-includes/classes/admin/ui/RuleText.php
 msgid "is"
 msgstr ""
 
-#: oc-admin/themes/modern/fields/iframe.php
+#: oc-includes/classes/admin/ui/RuleText.php
 msgid "is filled"
 msgstr ""
 
-#: oc-admin/themes/modern/fields/iframe.php
+#: oc-includes/classes/admin/ui/RuleText.php
 msgid "is greater than"
 msgstr ""
 
-#: oc-admin/themes/modern/fields/iframe.php
+#: oc-includes/classes/admin/ui/RuleText.php
 msgid "is less than"
 msgstr ""
 
-#: oc-admin/themes/modern/fields/iframe.php
+#: oc-includes/classes/admin/ui/RuleText.php
 msgid "is not"
 msgstr ""
 
@@ -19807,6 +21501,11 @@ msgstr ""
 
 #: oc-includes/classes/admin/SystemChecks.php
 msgid "no"
+msgstr ""
+
+#: oc-admin/themes/modern/fields/parts.php
+#: oc-admin/themes/modern/fields/ui.php
+msgid "no CSS class"
 msgstr ""
 
 #: oc-includes/osclass/classes/controller/CWebAjax.php
@@ -19953,6 +21652,10 @@ msgstr ""
 msgid "php.ini"
 msgstr ""
 
+#: oc-admin/themes/modern/users/frm.php
+msgid "plugin is off"
+msgstr ""
+
 #: oc-admin/themes/modern/parts/market.php
 #: oc-includes/classes/admin/SystemChecks.php
 msgid "plugins"
@@ -20022,6 +21725,10 @@ msgstr ""
 
 #: oc-includes/classes/admin/form/ApiSettingsScreen.php
 msgid "requests a minute"
+msgstr ""
+
+#: oc-admin/themes/modern/fields/ui.php
+msgid "required"
 msgstr ""
 
 #: oc-admin/themes/modern/settings/sitemap.php

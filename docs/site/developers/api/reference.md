@@ -690,8 +690,8 @@ Answers: 200 OK (`SettingsDocument`); 400 Bad request; 401 No valid credential; 
 | DELETE | `/admin/cities/{id}` | admin | `admin:taxonomy` | Delete a city, its areas and the listings in it |
 | POST | `/admin/currencies` | admin | `admin:taxonomy` | Add a currency |
 | GET | `/admin/currencies/{code}` | admin | `admin:taxonomy` | One currency |
-| PATCH | `/admin/currencies/{code}` | admin | `admin:taxonomy` | Rename a currency or change its symbol |
-| DELETE | `/admin/currencies/{code}` | admin | `admin:taxonomy` | Delete a currency no listing uses and the site does not default to |
+| PATCH | `/admin/currencies/{code}` | admin | `admin:taxonomy` | Rename a currency, change its symbol or decimals, or offer it to sellers |
+| DELETE | `/admin/currencies/{code}` | admin | `admin:taxonomy` | Delete a currency no listing uses that is not the site or fees currency |
 | POST | `/admin/custom-fields` | admin | `admin:taxonomy` | Add a custom field |
 | GET | `/admin/custom-fields/{id}` | admin | `admin:taxonomy` | One custom field |
 | PATCH | `/admin/custom-fields/{id}` | admin | `admin:taxonomy` | Edit a custom field |
@@ -883,7 +883,7 @@ Answers: 200 OK (`CurrencyDocument`); 304 Not modified; 401 No valid credential;
 
 ### PATCH `/admin/currencies/{code}`
 
-Rename a currency or change its symbol
+Rename a currency, change its symbol or decimals, or offer it to sellers
 
 | Parameter | In | Type | Required | Notes |
 |---|---|---|---|---|
@@ -897,7 +897,7 @@ Answers: 200 OK (`CurrencyDocument`); 400 Bad request; 401 No valid credential; 
 
 ### DELETE `/admin/currencies/{code}`
 
-Delete a currency no listing uses and the site does not default to
+Delete a currency no listing uses that is not the site or fees currency
 
 | Parameter | In | Type | Required | Notes |
 |---|---|---|---|---|
@@ -1274,7 +1274,7 @@ Every category, flat or as a tree
 | `fields` | query | string | no |  |
 | `tree` | query | boolean | no |  |
 | `roots` | query | boolean | no | Only the top-level categories, flat; ignored with tree. |
-| `include` | query | string | no | Comma list: cover, the first photo of the newest live listing in the category or below it; null when there is none. |
+| `include` | query | string | no | Comma list: cover, the picture chosen for the category, else the first photo of the newest live listing in the category or below it; null when there is neither. |
 | `If-None-Match` | header | string | no | An ETag from an earlier answer: 304 with no body while it still matches. |
 
 Answers: 200 OK (`CategoryList`); 304 Not modified; 401 No valid credential; 403 Not allowed for this credential; 422 Not valid; 429 Too many requests; 500 Server error; 503 Maintenance.
@@ -1818,7 +1818,15 @@ Answers: 200 OK (`OpenApiDocument`); 304 Not modified; 422 Not valid; 429 Too ma
 | GET | `/account/orders/{id}` | user | `orders:read` | One of your orders |
 | POST | `/account/orders/{id}/cancel` | user | `orders:write` | Cancel one of your pending bank transfer or cash on delivery orders |
 | POST | `/account/orders/{id}/pay` | user | `orders:write` | Start paying one of your pending card orders again |
+| POST | `/account/orders/{id}/returns` | user | `orders:write` | Ask to return items of one of your shipped or delivered orders, within the shop's return days. One open return per order; delivery is not refunded |
+| POST | `/account/orders/{id}/returns/{n}/withdraw` | user | `orders:write` | Withdraw a return of one of your orders before the shop answers it |
 | GET | `/cart/quote` | public | `listings:read` | Price a cart: lines, shipping, fees and totals, worked out from the database |
+| POST | `/guest/orders` | none | - | Place an order with no account, under the typed e-mail. No captcha: limited to 30 tries and 10 orders an hour per address and 3 orders an hour per e-mail. An optional Idempotency-Key header of 16 to 64 random characters: the same key and e-mail return the same order, with the answer built again (no Idempotency-Replayed header) |
+| GET | `/guest/orders/{id}` | none | - | A guest order, opened by its key alone; a wrong key is a 404 |
+| POST | `/guest/orders/{id}/cancel` | none | - | Cancel a pending guest bank transfer or cash on delivery order, by its key |
+| POST | `/guest/orders/{id}/pay` | none | - | Start paying a pending guest card order again, by its key |
+| POST | `/guest/orders/{id}/returns` | none | - | Ask to return items of a shipped or delivered guest order, by its key, within the shop's return days. One open return per order; delivery is not refunded |
+| POST | `/guest/orders/{id}/returns/{n}/withdraw` | none | - | Withdraw a return of a guest order before the shop answers it, by its key |
 
 ### GET `/account/cart`
 
@@ -1900,6 +1908,31 @@ Start paying one of your pending card orders again
 
 Answers: 200 OK (`OrderPlaced`); 401 No valid credential; 403 Not allowed for this credential; 404 Not found; 409 Conflict; 429 Too many requests; 500 Server error; 503 Maintenance.
 
+### POST `/account/orders/{id}/returns`
+
+Ask to return items of one of your shipped or delivered orders, within the shop's return days. One open return per order; delivery is not refunded
+
+| Parameter | In | Type | Required | Notes |
+|---|---|---|---|---|
+| `id` | path | integer | yes |  |
+| `Idempotency-Key` | header | string | no | Up to 255 visible ASCII characters. A retry with the same key and body gets the first answer again, with Idempotency-Replayed: true. |
+
+Body: `ReturnInput` as JSON.
+
+Answers: 201 Created (`OrderDocument`); 400 Bad request; 401 No valid credential; 403 Not allowed for this credential; 404 Not found; 409 Conflict; 413 Body too large; 415 Unsupported content type; 422 Not valid; 429 Too many requests; 500 Server error; 503 Maintenance.
+
+### POST `/account/orders/{id}/returns/{n}/withdraw`
+
+Withdraw a return of one of your orders before the shop answers it
+
+| Parameter | In | Type | Required | Notes |
+|---|---|---|---|---|
+| `id` | path | integer | yes |  |
+| `n` | path | string | yes |  |
+| `Idempotency-Key` | header | string | no | Up to 255 visible ASCII characters. A retry with the same key and body gets the first answer again, with Idempotency-Replayed: true. |
+
+Answers: 200 OK (`OrderDocument`); 401 No valid credential; 403 Not allowed for this credential; 404 Not found; 409 Conflict; 429 Too many requests; 500 Server error; 503 Maintenance.
+
 ### GET `/cart/quote`
 
 Price a cart: lines, shipping, fees and totals, worked out from the database
@@ -1918,6 +1951,75 @@ Price a cart: lines, shipping, fees and totals, worked out from the database
 | `If-None-Match` | header | string | no | An ETag from an earlier answer: 304 with no body while it still matches. |
 
 Answers: 200 OK (`QuoteDocument`); 304 Not modified; 401 No valid credential; 403 Not allowed for this credential; 422 Not valid; 429 Too many requests; 500 Server error; 503 Maintenance.
+
+### POST `/guest/orders`
+
+Place an order with no account, under the typed e-mail. No captcha: limited to 30 tries and 10 orders an hour per address and 3 orders an hour per e-mail. An optional Idempotency-Key header of 16 to 64 random characters: the same key and e-mail return the same order, with the answer built again (no Idempotency-Replayed header)
+
+Body: `GuestOrderInput` as JSON.
+
+Answers: 201 Created (`GuestOrderPlaced`); 400 Bad request; 403 Not allowed for this credential; 413 Body too large; 415 Unsupported content type; 422 Not valid; 429 Too many requests; 500 Server error; 503 Maintenance.
+
+### GET `/guest/orders/{id}`
+
+A guest order, opened by its key alone; a wrong key is a 404
+
+| Parameter | In | Type | Required | Notes |
+|---|---|---|---|---|
+| `id` | path | integer | yes |  |
+| `key` | query | string | no | The order key from the order's e-mail link or the placing answer. |
+| `If-None-Match` | header | string | no | An ETag from an earlier answer: 304 with no body while it still matches. |
+
+Answers: 200 OK (`OrderDocument`); 304 Not modified; 404 Not found; 422 Not valid; 429 Too many requests; 500 Server error; 503 Maintenance.
+
+### POST `/guest/orders/{id}/cancel`
+
+Cancel a pending guest bank transfer or cash on delivery order, by its key
+
+| Parameter | In | Type | Required | Notes |
+|---|---|---|---|---|
+| `id` | path | integer | yes |  |
+
+Body: `GuestOrderKey` as JSON, optional.
+
+Answers: 200 OK (`OrderDocument`); 400 Bad request; 404 Not found; 409 Conflict; 413 Body too large; 415 Unsupported content type; 422 Not valid; 429 Too many requests; 500 Server error; 503 Maintenance.
+
+### POST `/guest/orders/{id}/pay`
+
+Start paying a pending guest card order again, by its key
+
+| Parameter | In | Type | Required | Notes |
+|---|---|---|---|---|
+| `id` | path | integer | yes |  |
+
+Body: `GuestOrderKey` as JSON, optional.
+
+Answers: 200 OK (`OrderPlaced`); 400 Bad request; 404 Not found; 409 Conflict; 413 Body too large; 415 Unsupported content type; 422 Not valid; 429 Too many requests; 500 Server error; 503 Maintenance.
+
+### POST `/guest/orders/{id}/returns`
+
+Ask to return items of a shipped or delivered guest order, by its key, within the shop's return days. One open return per order; delivery is not refunded
+
+| Parameter | In | Type | Required | Notes |
+|---|---|---|---|---|
+| `id` | path | integer | yes |  |
+
+Body: `GuestReturnInput` as JSON.
+
+Answers: 201 Created (`OrderDocument`); 400 Bad request; 404 Not found; 409 Conflict; 413 Body too large; 415 Unsupported content type; 422 Not valid; 429 Too many requests; 500 Server error; 503 Maintenance.
+
+### POST `/guest/orders/{id}/returns/{n}/withdraw`
+
+Withdraw a return of a guest order before the shop answers it, by its key
+
+| Parameter | In | Type | Required | Notes |
+|---|---|---|---|---|
+| `id` | path | integer | yes |  |
+| `n` | path | string | yes |  |
+
+Body: `GuestOrderKey` as JSON, optional.
+
+Answers: 200 OK (`OrderDocument`); 400 Bad request; 404 Not found; 409 Conflict; 413 Body too large; 415 Unsupported content type; 422 Not valid; 429 Too many requests; 500 Server error; 503 Maintenance.
 
 ## Pages
 
@@ -2014,6 +2116,7 @@ Answers: 200 OK (`SearchSuggestionsDocument`); 304 Not modified; 401 No valid cr
 |---|---|---|---|---|
 | GET | `/` | public | `listings:read` | The site, its locales and its collections |
 | GET | `/currencies` | public | `listings:read` | The currencies listings are priced in |
+| GET | `/forms/listing` | public | `listings:read` | The post form's built-in fields in the admin's order, with their words and whether each is required, optional or off |
 
 ### GET `/`
 
@@ -2035,6 +2138,17 @@ The currencies listings are priced in
 | `If-None-Match` | header | string | no | An ETag from an earlier answer: 304 with no body while it still matches. |
 
 Answers: 200 OK (`CurrencyList`); 304 Not modified; 401 No valid credential; 403 Not allowed for this credential; 422 Not valid; 429 Too many requests; 500 Server error; 503 Maintenance.
+
+### GET `/forms/listing`
+
+The post form's built-in fields in the admin's order, with their words and whether each is required, optional or off
+
+| Parameter | In | Type | Required | Notes |
+|---|---|---|---|---|
+| `locale` | query | string | no | A language of the site, e.g. en_US. Without it the best match for Accept-Language is used, else the site's default. |
+| `If-None-Match` | header | string | no | An ETag from an earlier answer: 304 with no body while it still matches. |
+
+Answers: 200 OK (`ListingFormDocument`); 304 Not modified; 401 No valid credential; 403 Not allowed for this credential; 422 Not valid; 429 Too many requests; 500 Server error; 503 Maintenance.
 
 ## Users
 

@@ -12,14 +12,12 @@ check out, and you ship the orders. It needs a theme made for shops, such as Ais
 
 ## 1. Turn it on
 
-![The General settings screen with the Shop choice selected under Site is a.](../images/use/shop-site-type.webp)
-
-1. **Settings → General → Site is a**: pick **Shop**. In shop mode only admins add products.
+1. **Settings → General → Site is a**: pick **Shop**. In shop mode only admins add products, and so do users holding a [role](/docs/use/listings-and-moderation/#roles) that a plugin marks as allowed to post products, such as a teacher posting courses. Only they can edit or delete products.
    A shop also sells digital goods. Credit packages, credits and paying to publish are hidden
    in a shop and come back when you switch to classifieds. A classifieds site keeps the cart,
    orders and payment plugins too, but its billing **Orders** tab shows only the unpaid-order
    cancel days and the order number prefix.
-2. **Settings → Billing**: switch **Enable billing** on and set your currency.
+2. **Settings → Billing**: switch **Enable billing** on. Set your currency under **Products → Currencies**; a shop has one currency.
 3. **Settings → Billing → Shop** (called **Orders** on a classifieds site): set the delivery charge, the amount that makes delivery free,
    cash on delivery and its fee, how long unpaid orders wait before they are cancelled, how long a
    card payment holds the stock, and the order number prefix.
@@ -33,14 +31,14 @@ check out, and you ship the orders. It needs a theme made for shops, such as Ais
 
 ## 2. Add a product
 
-![The Manage products screen: a table of products with status, photo, title, category and date, and an Add product button.](../images/use/shop-products.webp)
+![The Manage products screen: a table of products with status, image, title, category and date, and an Add product button.](../images/use/shop-products.webp)
 
 Add a product as an admin. The form is split into sections. The **On this page** list in
 the side column jumps to each one.
 
 - **Product**: name, category and description.
 - **Photos**.
-- **Price and stock**: the price and currency. Switch on **Sell online** so buyers can add the
+- **Price and stock**: the price, in the site currency. The currency choice shows only for a product already priced in another one. Switch on **Sell online** so buyers can add the
   product to a cart, then set the old price, SKU and stock. With it off, buyers see the price and
   contact you.
 - **Options**: for sizes or colours (see below). Shown once **Sell online** is on.
@@ -67,6 +65,8 @@ The shopper picks the options on the product page.
 
 ## 3. Orders
 
+![The Orders screen: a table of orders with status, items, buyer, payment method, amount and date.](../images/use/shop-orders.webp)
+
 **Billing → Orders** lists every order. Open one to see its items, address and buyer.
 
 A number beside **Billing** and **Orders** counts the orders waiting to ship, and the dashboard lists the five oldest.
@@ -84,9 +84,21 @@ A number beside **Billing** and **Orders** counts the orders waiting to ship, an
 
 To ship an order in parts, open it and use **Ship this order** (**Send another parcel** after the first): set the quantity in **Send now** for each line and add the carrier and tracking. The order stays **Processing** until the last item ships, then becomes **Shipped**. Each parcel keeps its own tracking, which you can edit. **Mark packed** is a note for you; it changes no status and sends no mail. The order page also lists its status history. Orders from before 7.1 have none.
 
+### Guest orders
+
+:::note[New in 7.2]
+Shoppers can buy with only an e-mail address. Turn it on under Billing → Settings → Shop.
+:::
+
+Under **Billing → Settings → Shop**, **Let shoppers check out without an account** lets a shopper order with an e-mail address alone. Core draws the guest fields and the guest order page; the theme only places them, as Aisle does. The settings say when the active theme does not. New shops have it on; a shop updated from an earlier version has it off until you tick it. Set up a captcha under **Settings → Security → Captcha** to keep bots off the checkout form.
+
+A guest order shows as **Guest** with the e-mail in the list and on the order page. Search finds it by order number or by the full e-mail, not by part of it. Every mail to the guest carries a private link to the order, where they can pay again, cancel and open the invoice. The link works for 180 days from the mail. **E-mail the order link** sends the order mail again with a new link, once a minute; earlier links keep working until their 180 days run out. Opening the page does not make a link last longer.
+
+Guests pay by bank transfer, cash on delivery and the payment plugins that serve guests. A guest cannot place a free order, buy a download, check out a cart a plugin marks as needing an account, or hold more than one unpaid bank transfer order per e-mail. Each address can place 10 orders an hour and each e-mail 3. A guest can make an account from the order page; once the e-mail is confirmed, the orders placed with it join the account and the old link stops working. When an account with that e-mail exists already, the orders join it only after the buyer signs in to it.
+
 ### Orders that cost nothing
 
-When the total is 0, from free products or a 100% coupon, the buyer is asked for no payment method. This counts delivery, fees and tax too, so a free product with paid delivery is paid as usual. The order is **Paid** as soon as it is placed and goes on like any other: stock, mails, downloads and shipping. Its payment method reads **No payment needed**, and it gets a receipt but no invoice. This works with no payment method set up.
+When the total is 0, from free products or a 100% coupon, the buyer (who needs an account) is asked for no payment method. This counts delivery, fees and tax too, so a free product with paid delivery is paid as usual. The order is **Paid** as soon as it is placed and goes on like any other: stock, mails, downloads and shipping. Its payment method reads **No payment needed**, and it gets a receipt but no invoice. This works with no payment method set up.
 
 To take one back, open it and use **Cancel order**. It shows as **Cancelled** (the list keeps it under the **Refunded** filter), units not shipped go back on sale and the buyer gets the cancelled mail. One buyer can place 20 such orders in 24 hours.
 
@@ -107,6 +119,26 @@ A card payment that arrives after its order was cancelled is refunded by the pay
 Unpaid bank transfer and cash on delivery orders are cancelled after **Cancel unpaid orders after (days)**. A
 shopper may hold at most the number of open unpaid bank transfer orders you allow. Cash on delivery and card orders are not limited.
 
+### Returns
+
+:::note[New in 7.2]
+Shoppers and guests can ask to return delivered items within the days you set.
+:::
+
+Under **Billing → Settings → Shop**, **Days to ask for a return** sets how long a shopper has to ask. It is 0, which is off, until you set it. The days count from the day you marked the order delivered, or from the last parcel's date when you did not. **Return instructions** is what the shopper is told to do after you accept, such as the return address; it is shown as plain text.
+
+A shopper asks from the order page: they tick the items and how many, pick a reason and may add a note of up to 500 characters. A guest asks from the order link. Only a paid order that is shipped or delivered and has an invoice can be returned, so orders from before 7.1 or placed while invoices were off go through you by hand. An order has one open return at a time and at most 10 in all.
+
+The return form shows on core's order pages and on Aisle's. A theme that draws its own order pages, such as Campus, shows no way to ask yet, so keep returns off there.
+
+A new request shows a notice, a **Returns** tab with a count on the Billing lists, and a **Return request** panel on the order. You also get a mail. The shopper can withdraw until you answer.
+
+- **Accept** mails the shopper your instructions. Nothing is refunded yet.
+- **Refuse…** needs an answer of up to 500 characters, which is mailed to the shopper. You can refuse an accepted return too, if the goods never arrive.
+- **Refund…** is open once you accept. Press it when the goods arrive. It is the part refund described above: one credit note for the returned items and their tax, with the shipping left out. You can change the amount, and the items go back on sale only if you tick it. The shopper gets the part refund mail.
+
+A bank transfer or cash on delivery return is only recorded: send the money yourself. A return is never refunded by itself.
+
 ## 4. The order mails
 
 The buyer is e-mailed when an order is:
@@ -118,9 +150,11 @@ The buyer is e-mailed when an order is:
 5. **delivered**,
 6. **cancelled**,
 7. **partly refunded**, with the credit note link,
-8. **refunded**.
+8. **refunded**,
+9. **return accepted**, with your return instructions,
+10. **return refused**, with your answer.
 
-You get a "New order" mail for each order. A mail that cannot be sent waits on the job queue and
+You get a "New order" mail for each order and a "Return asked" mail for each return request. A mail that cannot be sent waits on the job queue and
 is tried again, once per order and kind. Developers change the wording with the `MailComposing`
 event; see [Order mails](/docs/developers/hooks/#order-mails).
 

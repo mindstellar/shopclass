@@ -13,6 +13,7 @@
  */
 
 use mindstellar\admin\ListPaging;
+use mindstellar\currency\CurrencyCode;
 use mindstellar\listing\ListingStatus;
 use mindstellar\search\SearchRunner;
 use mindstellar\utility\Sanitize;
@@ -66,6 +67,8 @@ class ItemsDataTable extends DataTable
             array(__('Active'), $text('b_active') === '' ? '' : $flag('b_active', true), array('b_active')),
             array(__('Block'), $text('b_enabled') === '' ? '' : $flag('b_enabled', false), array('b_enabled')),
             array(__('Spam'), $text('b_spam') === '' ? '' : $flag('b_spam', true), array('b_spam')),
+            array(__('Currency'), CurrencyCode::normalize($text('currency')) ?? '', array('currency')),
+            array(__('Waiting for approval'), $text('waiting') === '1' ? __('ON') : '', array('waiting')),
         );
         $keep = self::keptParams($params);
 
@@ -107,7 +110,7 @@ class ItemsDataTable extends DataTable
     private static function keptParams(array $params): array
     {
         $keep = array('page' => 'items');
-        foreach (array('status', 'iDisplayLength', 'sort', 'direction', 'shortcut-filter', 'sSearch', 'catId', 'country', 'countryId', 'region', 'regionId', 'city', 'cityId', 'user', 'userId', 'itemId', 'b_premium', 'b_active', 'b_enabled', 'b_spam') as $key) {
+        foreach (array('status', 'iDisplayLength', 'sort', 'direction', 'shortcut-filter', 'sSearch', 'catId', 'country', 'countryId', 'region', 'regionId', 'city', 'cityId', 'user', 'userId', 'itemId', 'b_premium', 'b_active', 'b_enabled', 'b_spam', 'currency', 'waiting') as $key) {
             if (isset($params[$key]) && is_scalar($params[$key]) && trim((string) $params[$key]) !== '') {
                 $keep[$key] = trim((string) $params[$key]);
             }
@@ -275,8 +278,16 @@ class ItemsDataTable extends DataTable
                 $this->mSearch->addFlag('b_spam', $sanitizer->int($v) === 1);
                 $this->withFilters = true;
             }
+            if ($k === 'currency' && is_string($v) && ($code = CurrencyCode::normalize($v)) !== null) {
+                $this->mSearch->addConditions(Item::getInstance()->getTableName() . ".fk_c_currency_code = '" . $code . "'");
+                $this->withFilters = true;
+            }
             if ($k === 'status' && $v === 'unpaid') {
                 $this->mSearch->addConditions(ListingStatus::heldSql(Item::getInstance()->getTableName() . '.'));
+                $this->withFilters = true;
+            }
+            if ($k === 'waiting' && $v === '1') {
+                $this->mSearch->addConditions(\mindstellar\moderation\ListingReviewQuery::waitingSql(Item::getInstance()->getTableName()));
                 $this->withFilters = true;
             }
             if ($k === 'user' && $v != '') {
@@ -327,6 +338,7 @@ class ItemsDataTable extends DataTable
     {
         if (!empty($items)) {
             $csrf_token_url = osc_csrf_token_url();
+            $canOpenUsers   = !osc_is_moderator() || in_array('users', \mindstellar\admin\ModeratorAccess::pages(), true);
             foreach ($items as $aRow) {
                 View::getInstance()->_exportVariableToView('item', $aRow);
                 $row     = array();
@@ -395,6 +407,12 @@ class ItemsDataTable extends DataTable
                 if (ItemResource::getInstance()->countResources($aRow['pk_i_id']) > 0) {
                     $options[] = '<a href="' . osc_admin_base_url(true) . '?page=media&amp;action=list&amp;resourceId='
                         . $aRow['pk_i_id'] . '">' . __('View media') . '</a>';
+                }
+
+                if ((int) $aRow['fk_i_user_id'] > 0 && $canOpenUsers) {
+                    $options[] = '<a href="' . osc_admin_base_url(true) . '?page=users&amp;action=user_login&amp;id='
+                        . (int) $aRow['fk_i_user_id'] . '&amp;' . $csrf_token_url . '" target="_blank">'
+                        . __('Log in as user') . '</a>';
                 }
 
                 $options_more = osc_apply_filter('more_actions_manage_items', $options_more, $aRow);
@@ -579,7 +597,7 @@ class ItemsDataTable extends DataTable
     /**
      * Get the location separated by commas of a row
      *
-     * @return string Location separated by commas
+     * @return string Location separated by commas, escaped
      * @since 3.2
      *
      */
@@ -596,7 +614,7 @@ class ItemsDataTable extends DataTable
             $location[] = osc_item_country();
         }
 
-        return implode(', ', $location);
+        return osc_esc_html(implode(', ', $location));
     }
 
     /**
@@ -630,9 +648,9 @@ class ItemsDataTable extends DataTable
             'date'       => 'dt_pub_date',
             'expiration' => 'dt_expiration'
         );
-        // Reported at all, for any reason.
-        $anyReport = 's.i_num_spam > 0 OR s.i_num_bad_classified > 0 OR s.i_num_repeated > 0'
-            . ' OR s.i_num_offensive > 0 OR s.i_num_expired > 0';
+        // Reported at all, for any reason, or hidden by the keyword filter.
+        $anyReport = \mindstellar\moderation\ListingReviewQuery::ANY_REPORT
+            . ' OR ' . \mindstellar\moderation\ListingReviewQuery::flaggedSql(Item::getInstance()->getTableName());
 
         // column sort. Sorting by one report type also narrows to it.
         if (!array_key_exists($sort, $arraySortColumns)) {
@@ -896,6 +914,10 @@ class ItemsDataTable extends DataTable
     private function reasonCell($itemId)
     {
         $modLog = ItemModerationLog::getInstance()->latestForItem($itemId);
+        $since  = $modLog === null ? null : (int) strtotime((string) $modLog['dt_date']);
+        if (\mindstellar\moderation\ListingApproval::editWaitsSince((int) $itemId, $since)) {
+            return \mindstellar\admin\ui\Form::statusBadge('spam', osc_esc_html(__('Edited, waits for approval')));
+        }
         if ($modLog === null) {
             return '';
         }

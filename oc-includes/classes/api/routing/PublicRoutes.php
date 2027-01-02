@@ -22,6 +22,7 @@ use mindstellar\api\controller\CartController;
 use mindstellar\api\controller\CategoriesController;
 use mindstellar\api\controller\CommentsController;
 use mindstellar\api\controller\ConversationsController;
+use mindstellar\api\controller\GuestOrdersController;
 use mindstellar\api\controller\ListingsController;
 use mindstellar\api\controller\ListingWritesController;
 use mindstellar\api\controller\LocationsController;
@@ -255,7 +256,7 @@ final class PublicRoutes
                 tag: 'Categories',
                 summary: 'Every category, flat or as a tree',
                 response: 'CategoryList',
-                query: $view + ['tree' => ['type' => 'boolean'], 'roots' => ['type' => 'boolean', 'description' => 'Only the top-level categories, flat; ignored with tree.'], 'include' => ['type' => 'string', 'maxLength' => 100, 'description' => 'Comma list: cover, the first photo of the newest live listing in the category or below it; null when there is none.']]
+                query: $view + ['tree' => ['type' => 'boolean'], 'roots' => ['type' => 'boolean', 'description' => 'Only the top-level categories, flat; ignored with tree.'], 'include' => ['type' => 'string', 'maxLength' => 100, 'description' => 'Comma list: cover, the picture chosen for the category, else the first photo of the newest live listing in the category or below it; null when there is neither.']]
             ),
             'GET categories/{category}' => RouteSpec::read(
                 handler: [CategoriesController::class, 'show'],
@@ -308,6 +309,14 @@ final class PublicRoutes
                 summary: 'Custom fields, all or a category\'s',
                 response: 'CustomFieldList',
                 query: ['locale' => self::LOCALE, 'category' => ['type' => 'string', 'maxLength' => 200]],
+                errors: [422]
+            ),
+            'GET forms/listing' => RouteSpec::read(
+                handler: [SiteController::class, 'listingForm'],
+                tag: 'Site',
+                summary: 'The post form\'s built-in fields in the admin\'s order, with their words and whether each is required, optional or off',
+                response: 'ListingFormDocument',
+                query: ['locale' => self::LOCALE],
                 errors: [422]
             ),
             'GET currencies' => RouteSpec::read(
@@ -690,6 +699,93 @@ final class PublicRoutes
                 scope: 'orders:write',
                 response: 'OrderDocument',
                 errors: [404, 409]
+            ),
+            'POST account/orders/{id}/returns' => RouteSpec::write(
+                handler: [OrdersController::class, 'requestReturn'],
+                tag: 'Orders',
+                summary: 'Ask to return items of one of your shipped or delivered orders, within the shop\'s return days. One open return per order; delivery is not refunded',
+                auth: RouteSpec::AUTH_USER,
+                scope: 'orders:write',
+                body: 'ReturnInput',
+                response: 'OrderDocument',
+                status: 201,
+                errors: [404, 409]
+            ),
+            'POST account/orders/{id}/returns/{n}/withdraw' => RouteSpec::write(
+                handler: [OrdersController::class, 'withdrawReturn'],
+                tag: 'Orders',
+                summary: 'Withdraw a return of one of your orders before the shop answers it',
+                auth: RouteSpec::AUTH_USER,
+                scope: 'orders:write',
+                response: 'OrderDocument',
+                errors: [404, 409]
+            ),
+            'POST guest/orders' => RouteSpec::write(
+                handler: [GuestOrdersController::class, 'create'],
+                tag: 'Orders',
+                summary: 'Place an order with no account, under the typed e-mail. No captcha: limited to 30 tries and 10 orders an hour per address and 3 orders an hour per e-mail. An optional Idempotency-Key header of 16 to 64 random characters: the same key and e-mail return the same order, with the answer built again (no Idempotency-Replayed header)',
+                auth: RouteSpec::AUTH_NONE,
+                scope: null,
+                body: 'GuestOrderInput',
+                response: 'GuestOrderPlaced',
+                status: 201,
+                errors: [403, 429],
+                replayable: false
+            ),
+            'GET guest/orders/{id}' => RouteSpec::read(
+                handler: [GuestOrdersController::class, 'show'],
+                tag: 'Orders',
+                summary: 'A guest order, opened by its key alone; a wrong key is a 404',
+                response: 'OrderDocument',
+                query: ['key' => ['type' => 'string', 'maxLength' => 512, 'description' => 'The order key from the order\'s e-mail link or the placing answer.']],
+                errors: [404],
+                auth: RouteSpec::AUTH_NONE,
+                scope: null
+            ),
+            'POST guest/orders/{id}/pay' => RouteSpec::write(
+                handler: [GuestOrdersController::class, 'pay'],
+                tag: 'Orders',
+                summary: 'Start paying a pending guest card order again, by its key',
+                auth: RouteSpec::AUTH_NONE,
+                scope: null,
+                body: 'GuestOrderKey',
+                response: 'OrderPlaced',
+                errors: [404, 409, 429],
+                replayable: false
+            ),
+            'POST guest/orders/{id}/cancel' => RouteSpec::write(
+                handler: [GuestOrdersController::class, 'cancel'],
+                tag: 'Orders',
+                summary: 'Cancel a pending guest bank transfer or cash on delivery order, by its key',
+                auth: RouteSpec::AUTH_NONE,
+                scope: null,
+                body: 'GuestOrderKey',
+                response: 'OrderDocument',
+                errors: [404, 409],
+                replayable: false
+            ),
+            'POST guest/orders/{id}/returns' => RouteSpec::write(
+                handler: [GuestOrdersController::class, 'requestReturn'],
+                tag: 'Orders',
+                summary: 'Ask to return items of a shipped or delivered guest order, by its key, within the shop\'s return days. One open return per order; delivery is not refunded',
+                auth: RouteSpec::AUTH_NONE,
+                scope: null,
+                body: 'GuestReturnInput',
+                response: 'OrderDocument',
+                status: 201,
+                errors: [404, 409],
+                replayable: false
+            ),
+            'POST guest/orders/{id}/returns/{n}/withdraw' => RouteSpec::write(
+                handler: [GuestOrdersController::class, 'withdrawReturn'],
+                tag: 'Orders',
+                summary: 'Withdraw a return of a guest order before the shop answers it, by its key',
+                auth: RouteSpec::AUTH_NONE,
+                scope: null,
+                body: 'GuestOrderKey',
+                response: 'OrderDocument',
+                errors: [404, 409],
+                replayable: false
             ),
             'GET account/cart' => RouteSpec::read(
                 handler: [CartController::class, 'show'],

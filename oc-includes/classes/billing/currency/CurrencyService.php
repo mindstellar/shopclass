@@ -14,24 +14,29 @@ namespace mindstellar\currency;
 
 use Currency;
 use mindstellar\admin\AdminText;
+use mindstellar\billing\PaymentGatewayRegistry;
 use mindstellar\cache\CacheGroup;
 use mindstellar\database\Db;
 use mindstellar\exception\ConflictException;
 use mindstellar\exception\InvalidException;
 use mindstellar\exception\NotFoundException;
+use mindstellar\listing\ListingStore;
+use mindstellar\model\KeyValue;
 
 /**
- * Currency reads and writes for the currencies screen and the API: the enabled list, add one,
- * rename it or change its symbol, and delete one that neither the site nor a listing uses.
- * Each change purges the page cache.
+ * Currency reads and writes for the currencies screen and the API: the currency that applies to
+ * fees, the offered list, add one, rename it, switch it on or off for sellers, and delete one that
+ * neither the site nor a listing uses. Each change purges the page cache.
+ *
+ * "Offered" is the `b_enabled` column plus the site currency, which is always offered.
  */
 final class CurrencyService
 {
     /** MySQL's ER_DUP_ENTRY. */
     private const DUPLICATE_KEY = 1062;
 
-    /** @var \WeakMap<Currency,array{0:int,1:array<string,array<string,mixed>>}>|null each table's `currency` generation and enabled rows */
-    private static ?\WeakMap $enabled = null;
+    /** @var \WeakMap<Currency,array{0:int,1:array<string,array<string,mixed>>}>|null each table's `currency` generation and rows */
+    private static ?\WeakMap $rows = null;
 
     public function __construct(private Currency $currencies)
     {
@@ -40,6 +45,35 @@ final class CurrencyService
     public static function make(): self
     {
         return new self(Currency::getInstance());
+    }
+
+    /**
+     * The currency fees and credits are charged in. A shop has one currency, the site's; a
+     * classifieds site uses the stored fees currency, and the site's when none is stored.
+     */
+    public static function feesCode(): string
+    {
+        $site = self::siteCode() ?: 'USD';
+        if (osc_is_shop_mode()) {
+            return $site;
+        }
+        $stored = self::storedFeesCode();
+
+        return $stored !== '' ? $stored : $site;
+    }
+
+    /**
+     * The fees currency as stored, upper-case; empty means the site currency. A shop keeps it
+     * for when it goes back to classifieds.
+     */
+    public static function storedFeesCode(): string
+    {
+        return strtoupper(trim((string) osc_get_preference('billing_currency', 'osclass')));
+    }
+
+    public static function siteCode(): string
+    {
+        return strtoupper(trim((string) osc_currency()));
     }
 
     /**
@@ -70,7 +104,7 @@ final class CurrencyService
      */
     public function decimals(string $code): int
     {
-        $row = $this->enabledByCode()[strtoupper($code)] ?? $this->find($code);
+        $row = $this->rowsByCode()[strtoupper($code)] ?? null;
 
         return isset($row['i_decimals']) ? (int) $row['i_decimals'] : CurrencyCode::decimals($code);
     }
@@ -85,8 +119,8 @@ final class CurrencyService
     }
 
     /**
-     * The rows of some currencies by upper-cased code. The enabled list is cached, so a page
-     * of listings in enabled currencies costs no query.
+     * The rows of some currencies by upper-cased code, switched off or not. The table is cached,
+     * so a page of prices costs no query.
      *
      * @param string[] $codes
      *
@@ -94,13 +128,12 @@ final class CurrencyService
      */
     public function findMany(array $codes): array
     {
-        $known = $this->enabledByCode();
+        $known = $this->rowsByCode();
         $found = [];
         foreach ($codes as $code) {
             $key = strtoupper($code);
-            $row = $known[$key] ?? $this->find($code);
-            if ($row !== null) {
-                $found[$key] = $row;
+            if (isset($known[$key])) {
+                $found[$key] = $known[$key];
             }
         }
 
@@ -108,35 +141,185 @@ final class CurrencyService
     }
 
     /**
-     * The enabled currencies in code order.
+     * Same as offered(), under the name it had before the switch existed.
      *
      * @return array<int,array<string,mixed>>
      */
     public function enabled(): array
     {
-        return array_values($this->enabledByCode());
+        return $this->offered();
     }
 
     /**
-     * The enabled rows by upper-cased code, from the cached currency table the page already reads.
-     * Kept for the request until the `currency` group changes.
+     * The currencies a listing may be priced in, in code order: those switched on, the site
+     * currency, and $keep, the listing's own, even when it is switched off.
+     *
+     * @return array<int,array<string,mixed>>
+     */
+    public function offered(?string $keep = null): array
+    {
+        return array_values($this->offeredByCode($keep));
+    }
+
+    public function isOffered(string $code): bool
+    {
+        return isset($this->offeredByCode()[strtoupper($code)]);
+    }
+
+    /**
+     * The currencies a listing whose own currency is $own may be priced in, by code: what the form
+     * lists and what a save takes. A shop has one currency, so there it is the site currency and $own.
      *
      * @return array<string,array<string,mixed>>
      */
-    private function enabledByCode(): array
+    public function offeredFor(?string $own): array
     {
-        self::$enabled ??= new \WeakMap();
+        if (osc_is_shop_mode()) {
+            return $this->findMany(array_filter(array(self::feesCode(), (string) $own)));
+        }
+
+        return $this->offeredByCode($own);
+    }
+
+    /**
+     * Switch a currency on or off for sellers. Listings already priced in it keep it.
+     *
+     * @return bool whether anything changed
+     * @throws NotFoundException
+     * @throws ConflictException when switching off the site currency
+     */
+    public function setOffered(string $code, bool $on): bool
+    {
+        $row  = $this->find($code) ?? throw new NotFoundException(_m('No such currency.'));
+        $code = strtoupper((string) $row['pk_c_code']);
+        self::refuseSiteOff($code, $on);
+        $changed = (int) $this->currencies->update(['b_enabled' => $on ? 1 : 0], ['pk_c_code' => $code]) > 0;
+        if ($changed) {
+            CacheGroup::invalidate('currency');
+            osc_purge_page_cache('currency');
+        }
+
+        return $changed;
+    }
+
+    /**
+     * How many listings are priced in each currency, by code; 0 for a currency none uses.
+     *
+     * @return array<string,int>
+     * @throws \mindstellar\database\DbException
+     */
+    public function usage(): array
+    {
+        return ListingStore::countByCurrency() + array_fill_keys(array_keys($this->rowsByCode()), 0);
+    }
+
+    /**
+     * The payment methods set up for a currency, or for any currency when $code is null. Online
+     * ones charge through a provider; the rest (bank transfer, cash on delivery) take any currency by hand.
+     *
+     * @return array{online:array<string,\mindstellar\billing\PaymentGateway>,manual:array<string,\mindstellar\billing\PaymentGateway>}
+     */
+    public static function paymentMethods(?string $code = null): array
+    {
+        $methods = PaymentGatewayRegistry::getInstance()->available($code);
+        $online  = array_filter($methods, static fn ($gateway): bool => !PaymentGatewayRegistry::anyCurrency($gateway));
+
+        return array('online' => $online, 'manual' => array_diff_key($methods, $online));
+    }
+
+    /**
+     * What the money screens warn about. `unpaid` is the currency that applies when billing is on
+     * and no online method takes it, `manual` whether a by-hand method does, and `outside` the
+     * listings per currency other than the site's, in a shop only.
+     *
+     * @return array{unpaid:?string,manual:bool,outside:array<string,int>}
+     * @throws \mindstellar\database\DbException
+     */
+    public function moneyGaps(): array
+    {
+        $gaps = array('unpaid' => null, 'manual' => false, 'outside' => array());
+        if (osc_billing_enabled()) {
+            $code    = self::feesCode();
+            $methods = self::paymentMethods($code);
+            if ($methods['online'] === array()) {
+                $gaps['unpaid'] = $code;
+                $gaps['manual'] = $methods['manual'] !== array();
+            }
+        }
+        if (osc_is_shop_mode()) {
+            $site            = self::siteCode();
+            $gaps['outside'] = array_filter($this->usage(), static fn (int $count, string $code): bool => $count > 0 && $code !== $site, ARRAY_FILTER_USE_BOTH);
+        }
+
+        return $gaps;
+    }
+
+    /**
+     * The old billing currency of a shop that had its own before shop mode used the site
+     * currency, until an admin has read the note about it; else null.
+     */
+    public function oneCurrencyNote(): ?string
+    {
+        $stored = self::storedFeesCode();
+        if (!osc_is_shop_mode() || $stored === '' || $stored === self::siteCode()) {
+            return null;
+        }
+        $seen = (new KeyValue())->get('currency', 'one_currency_note');
+
+        return ($seen['value'] ?? null) === $stored ? null : $stored;
+    }
+
+    /**
+     * Stop showing the note for the stored billing currency it names.
+     */
+    public function dismissOneCurrencyNote(): void
+    {
+        (new KeyValue())->set('currency', 'one_currency_note', self::storedFeesCode());
+    }
+
+    /**
+     * @return array<string,array<string,mixed>>
+     */
+    private function offeredByCode(?string $keep = null): array
+    {
+        $site = self::siteCode();
+        $keep = strtoupper((string) $keep);
+
+        return array_filter(
+            $this->rowsByCode(),
+            static fn (array $row, string $code): bool => (int) ($row['b_enabled'] ?? 0) === 1 || $code === $site || $code === $keep,
+            ARRAY_FILTER_USE_BOTH
+        );
+    }
+
+    /**
+     * @throws ConflictException when switching off the site currency
+     */
+    private static function refuseSiteOff(string $code, bool $on): void
+    {
+        if (!$on && strtoupper($code) === self::siteCode()) {
+            throw new ConflictException(_m('The site currency is always offered.'));
+        }
+    }
+
+    /**
+     * Every row by upper-cased code, in code order, from the cached currency table the page
+     * already reads. Kept for the request until the `currency` group changes.
+     *
+     * @return array<string,array<string,mixed>>
+     */
+    private function rowsByCode(): array
+    {
+        self::$rows ??= new \WeakMap();
         $generation = CacheGroup::generation('currency');
-        $known      = self::$enabled[$this->currencies] ?? null;
+        $known      = self::$rows[$this->currencies] ?? null;
         if ($known === null || $known[0] !== $generation) {
             $rows = [];
             foreach ($this->currencies->listAll() as $row) {
-                if ((int) ($row['b_enabled'] ?? 0) === 1) {
-                    $rows[strtoupper((string) $row['pk_c_code'])] = $row;
-                }
+                $rows[strtoupper((string) $row['pk_c_code'])] = $row;
             }
             ksort($rows);
-            $known = self::$enabled[$this->currencies] = [$generation, $rows];
+            $known = self::$rows[$this->currencies] = [$generation, $rows];
         }
 
         return $known[1];
@@ -179,21 +362,28 @@ final class CurrencyService
     }
 
     /**
-     * Rename a currency or change its symbol; null keeps the stored value.
+     * Rename a currency, change its symbol or decimals, or switch it on or off for sellers, in
+     * one write; null keeps the stored value.
      *
      * @return bool whether anything changed
      * @throws NotFoundException
      * @throws InvalidException for decimals outside 0 to 4
+     * @throws ConflictException when switching off the site currency
      */
-    public function update(string $code, ?string $name, ?string $symbol, ?int $decimals = null): bool
+    public function update(string $code, ?string $name, ?string $symbol, ?int $decimals = null, ?bool $offered = null): bool
     {
         $decimals = $this->checkedDecimals($decimals);
         $row      = $this->find($code) ?? throw new NotFoundException(_m('No such currency.'));
-        $changed  = (int) $this->currencies->update([
+        $set      = [
             's_name'        => AdminText::clean($name ?? $row['s_name']),
             's_description' => AdminText::clean($symbol ?? $row['s_description']),
             'i_decimals'    => $decimals ?? (int) ($row['i_decimals'] ?? CurrencyCode::decimals($code)),
-        ], ['pk_c_code' => $code]) > 0;
+        ];
+        if ($offered !== null) {
+            self::refuseSiteOff($code, $offered);
+            $set['b_enabled'] = $offered ? 1 : 0;
+        }
+        $changed = (int) $this->currencies->update($set, ['pk_c_code' => $code]) > 0;
         if ($changed) {
             CacheGroup::invalidate('currency');
             osc_purge_page_cache('currency');
@@ -204,17 +394,20 @@ final class CurrencyService
 
     /**
      * @throws NotFoundException
-     * @throws ConflictException for the site's default currency, or one a listing is priced in
+     * @throws ConflictException for the site or fees currency, or one a listing is priced in
      */
     public function delete(string $code): void
     {
         if ($this->find($code) === null) {
             throw new NotFoundException(_m('No such currency.'));
         }
-        if (strcasecmp($code, (string) osc_currency()) === 0) {
+        if (strcasecmp($code, self::siteCode()) === 0) {
             throw new ConflictException(_m('This is the site\'s default currency.'));
         }
-        if (\mindstellar\listing\ListingStore::usesCurrency($code)) {
+        if (strcasecmp($code, self::feesCode()) === 0) {
+            throw new ConflictException(_m('Site fees are charged in this currency.'));
+        }
+        if (ListingStore::usesCurrency($code)) {
             throw new ConflictException(_m('Listings are priced in this currency.'));
         }
         if ((int) $this->currencies->delete(['pk_c_code' => $code]) <= 0) {

@@ -19,6 +19,7 @@ use mindstellar\security\Captcha;
 use mindstellar\user\AccountInput;
 use mindstellar\user\AccountService;
 use mindstellar\user\Usernames;
+use mindstellar\utility\Utils;
 
 /**
  * Class UserActions
@@ -30,6 +31,9 @@ class UserActions
 
     public $is_admin;
     public $manager;
+
+    /** After add(): the mode ("ask" or "open") of the role the sign-up form picked, or null. */
+    public ?string $signUpRoleMode = null;
 
     /**
      * UserActions constructor.
@@ -63,6 +67,8 @@ class UserActions
             return $e->getMessage();
         }
 
+        $this->signUpRoleMode = $account['role'] ?? null;
+
         return $account['active'] ? 2 : 1;
     }
 
@@ -80,7 +86,7 @@ class UserActions
         $row   = (new AccountService())->input(AccountInput::read($admin), $admin);
         if ($is_add) {
             $date = date('Y-m-d H:i:s');
-            $row  = ['dt_reg_date' => $date, 'dt_access_date' => $date, 's_secret' => osc_genRandomPassword(), 's_access_ip' => Params::getServerParam('REMOTE_ADDR')] + $row;
+            $row  = ['dt_reg_date' => $date, 'dt_access_date' => $date, 's_secret' => osc_genRandomPassword(), 's_access_ip' => Utils::getClientIp()] + $row;
         }
 
         return $row;

@@ -222,6 +222,11 @@ class CWebAjax extends BaseModel
 
             return;
         }
+        if (ListingPolicy::mayChange((int) $item, $actor) !== ListingPolicy::ALLOWED) {
+            AjaxResponse::json(array('success' => false, 'msg' => ListingPolicy::changeRefusal()));
+
+            return;
+        }
 
         // Does id & code combination exist?
         $result = ItemResource::getInstance()->existResource((int) $id, $code);

@@ -1,0 +1,170 @@
+<?php
+/*
+ * This file is part of Shopclass (Mindstellar).
+ * Copyright (c) 2021-2026 Navjot Tomer (Mindstellar) and contributors
+ *
+ * Distributed under the GNU General Public License v3.0 or later. See LICENSE.
+ *
+ * SPDX-License-Identifier: GPL-3.0-or-later
+ */
+
+/**
+ * osc_invalidate_locale_cache() — the flush every locale write has to do.
+ *
+ * osc_settings_locales() memoises the enabled-locale list for the request, because a page
+ * of translated fields would otherwise ask for it once per field. That memo is wrong the
+ * instant a locale is added, enabled, disabled or deleted, and nothing about the wrongness
+ * shows: the languages screen redirects to itself and the row it just changed is drawn
+ * from the list as it was before.
+ *
+ * So the invalidation is pinned twice over -- the helper itself, and every write path that
+ * has to call it. The second half is a source scan that derives the set of locale-writing
+ * actions from the controller rather than listing them, so an action added later is held
+ * to the same rule instead of being quietly exempt. tests/models/language/locale-cache-actions.php
+ * runs those actions.
+ *
+ * DB-free: the installed languages are kept in memory.
+ *
+ * Usage: php tests/unit/language/locale-cache-invalidation.php
+ */
+
+require_once __DIR__ . '/../../lib/boot.php';
+require_once __DIR__ . '/../../lib/harness.php';
+
+/** The installed languages as the site holds them, counting how often the list is asked for. */
+$counted = new class () extends OSCLocale {
+    public int $queries = 0;
+
+    /** @var list<array<string,string>> */
+    public array $rows = array(array('pk_c_code' => 'en_US', 's_name' => 'English'));
+
+    public function __construct()
+    {
+    }
+
+    public function listAllEnabled($isBo = false, $indexedByPk = false)
+    {
+        $this->queries++;
+
+        return $this->rows;
+    }
+};
+test_instance(OSCLocale::class, $counted);
+osc_invalidate_locale_cache();
+
+// What the list looked like each time the hook fired.
+$fired = array();
+osc_add_hook('invalidate_locale_cache', static function (...$args) use (&$fired): void {
+    $fired[] = array('args' => $args, 'locales' => osc_settings_locales());
+});
+
+/** Every action in the controller's ACTIONS map, keyed by name, with the source of its method. */
+function case_blocks(string $file): array
+{
+    if (!preg_match('/const ACTIONS = array\((.*?)\);/s', (string) file_get_contents($file), $map)
+        || !preg_match_all("/'([a-z_]+)'\\s*=>/", $map[1], $m)
+    ) {
+        return array();
+    }
+
+    $blocks = array();
+    foreach ($m[1] as $action) {
+        $blocks[$action] = harness_action_source($file, $action);
+    }
+
+    return $blocks;
+}
+
+harness_section('the enabled-locale list is read once per request');
+
+pin('the first read goes to the database', array('en_US' => 'English'), osc_settings_locales());
+pin('...and is one query', 1, $counted->queries);
+pin('the second read is the memo', array('en_US' => 'English'), osc_settings_locales());
+pin('...and is no query at all', 1, $counted->queries);
+
+harness_section('osc_invalidate_locale_cache — what a locale write has to do');
+
+// A locale is enabled. Without the flush every translated field drawn after this point,
+// and every locale the store writes, is still working from the list above.
+$counted->rows[] = array('pk_c_code' => 'es_ES', 's_name' => 'Español');
+pin('until it is called, the memo still hides the new locale', array('en_US' => 'English'), osc_settings_locales());
+
+osc_invalidate_locale_cache();
+pin(
+    'afterwards the list is the one the database holds',
+    array('en_US' => 'English', 'es_ES' => 'Español'),
+    osc_settings_locales()
+);
+
+pin('the hook fires once', 1, count($fired));
+// The rest of this family hands the id of what changed; the locale list is a whole, so
+// there is nothing to hand and a listener that expects an argument would be wrong.
+pin('and carries no argument', array(), $fired[0]['args'] ?? null);
+// A purge listener reading the list has to see the new one, or it caches the stale answer
+// it was fired to prevent.
+pin(
+    'the flush happens before the hook, not after it',
+    array('en_US' => 'English', 'es_ES' => 'Español'),
+    $fired[0]['locales'] ?? null
+);
+
+harness_section('every locale-writing action on the languages screen invalidates');
+
+$blocks = case_blocks(ABS_PATH . 'oc-includes/osclass/classes/controller/admin/CAdminLanguages.php');
+
+// Derived from the source, not listed: an action added later that writes a locale is held
+// to the same rule instead of being exempt for having been written after this test. The
+// markers cover the inherited DAO writes, the two methods the model owns, the language
+// service's writes and the raw paths -- a case naming the table at all counts as writing,
+// because the cost of a false positive is one extra call to the flush and the cost of a
+// miss is a stale list.
+$writes = array(
+    '->update(',
+    'LocaleStore::update(',
+    '->insert(',
+    '->delete(',
+    'insertLocaleInfo(',
+    'deleteLocale(',
+    '->enable(',
+    '->disable(',
+    '->install(',
+    '->importPublished(',
+    'osc_checkLocales(',
+    'osc_importNewLocales(',
+    'osc_db_query(',
+    't_locale',
+);
+$mutating = array();
+foreach ($blocks as $name => $body) {
+    foreach ($writes as $marker) {
+        if (strpos($body, $marker) !== false) {
+            $mutating[] = $name;
+            break;
+        }
+    }
+}
+sort($mutating);
+
+pin(
+    'the actions that write a locale are the eight this screen has',
+    array(
+        'add_post',
+        'delete',
+        'disable_bo_selected',
+        'disable_selected',
+        'edit_post',
+        'enable_bo_selected',
+        'enable_selected',
+        'import_locations',
+    ),
+    $mutating
+);
+
+// tests/models/language/locale-cache-actions.php posts the others; this one needs the translation repository.
+check(
+    "'import_locations' drops the memoised locale list",
+    strpos($blocks['import_locations'] ?? '', 'osc_invalidate_locale_cache(') !== false,
+    'CAdminLanguages action import_locations writes a locale and leaves the memo in place'
+);
+
+exit(harness_result());

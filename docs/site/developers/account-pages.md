@@ -5,16 +5,8 @@ sidebar:
   order: 22
 ---
 
-Sixteen views make up the account section: the dashboard, the seller's
-listings, alerts, the inbox, a conversation, the profile form, the three settings pages, sign in, register,
-the two password-reset steps, a member's public page, the slot a plugin's
-account page renders into, and API access.
-
-A theme that ships all sixteen never sees any of this. A theme that ships none
-of them used to produce **blank pages**: core asked for a file, found nothing,
-and printed an empty document.
-
-Core now has a fallback page for every one of them.
+Core supplies the account, sign-in and public profile pages a theme leaves out.
+You can change the layout across signed-in pages with one theme declaration.
 
 ## What decides who renders
 
@@ -32,9 +24,110 @@ So adding a view to your theme takes the page back, at any time, with no
 migration. Deleting one hands it to core. There is no registration step and
 nothing to declare.
 
-Step 3 is the interesting one: it is the same header, the same footer, the same
-typography and the same widgets as the rest of your site, wrapped around markup
-core owns. The whole theming job is CSS.
+In step 3, core uses the shared account layout if the theme opts in.
+Sign-in, registration, password recovery and public profiles keep their own layout.
+
+The pages follow dark mode. Core's own page follows the visitor's system setting. Inside your
+chrome, `data-theme="dark"` on `<html>` turns them dark, `"auto"` follows the system setting, and
+any other value or none keeps them light.
+
+## One layout for account and billing pages
+
+:::note[New in 7.2]
+Every theme gets the same grouped account menu, printed with `osc_account_nav()`. Themes that style `.oe-account-nav > ul` must update.
+:::
+
+In a theme with [chrome](/docs/developers/theme-chrome/), add this to `functions.php`.
+
+```php
+osc_add_theme_support('account-layout', [
+    'navigation' => 'sidebar',
+    'mobile'     => 'drawer',
+    'identity'   => true,
+    'collapse'   => true,
+    'width'      => 'wide',
+    'pages'      => [
+        'user-profile' => ['navigation' => 'tabs'],
+        'user-signin'  => ['position' => 'right'],
+    ],
+]);
+```
+
+Use `osc_add_theme_support('account-layout', true)` for the defaults.
+Core keeps the forms, errors and page hooks. A full theme view still wins.
+For billing, an active theme's `user-billing-*.php` wins, then the shared layout
+takes precedence over the generic `user-custom.php` wrapper.
+
+| Option | Choices |
+|---|---|
+| `navigation` | `sidebar` (default), `tabs`, `dropdown` or `none`. The last hides the entire sidebar, including its widgets. |
+| `position` | `left` (default) or `right` for the desktop sidebar |
+| `mobile` | `dropdown` (default), `tabs` or `drawer` at 60rem and below |
+| `width` | `normal` (default), `wide` or `full` |
+| `sticky`, `collapse` | Set either to `true` to pin the desktop sidebar or let the user collapse it. |
+| `identity`, `subtitle` | Set `identity` to `true` for the name and available avatar. The subtitle defaults to the selected context label. |
+| `icons` | Set to `false` to hide menu icons. |
+| `menu` | A registered menu location. Its top-level links appear first. Matching account links keep their permissions and active state. Other allowed entries follow. |
+| `widgets` | A registered widget location to render after the menu |
+| `heading` | A replacement title or `false` to omit the heading and its links |
+| `breadcrumbs`, `actions` | Lists of links with `label` and `url`, above and beside the title respectively |
+
+Use the filename without `.php` as the key under `pages`. The three sign-in settings
+share `user-signin`. Billing uses `billing-wallet`, `billing-buy`, `billing-orders`,
+`billing-publish` and `billing-return`. Page settings override the selected context,
+which overrides the theme defaults.
+
+### Switch between account views
+
+Core dispatches `AccountLayoutResolving` before the header, then applies context
+and page overrides.
+A plugin can select a context for the current route. Each context links to its own
+destination and can supply layout options such as `menu`.
+
+```php
+use mindstellar\boot\CoreServices;
+use mindstellar\theme\event\AccountLayoutResolving;
+
+CoreServices::dispatcher()->listen(AccountLayoutResolving::class, static function (AccountLayoutResolving $event): void {
+    $layout = $event->options();
+    $layout['contexts']['personal'] = [
+        'label' => __('Personal', 'jobs'), 'url' => osc_user_profile_url(),
+    ];
+    $layout['contexts']['hiring'] = [
+        'label' => __('Hiring', 'jobs'), 'url' => osc_user_dashboard_url(),
+        'role' => 'jobs_employer', 'menu' => 'employer',
+    ];
+    $layout['context'] = $event->page() === 'user-dashboard' ? 'hiring' : 'personal';
+    $event->setOptions($layout);
+});
+```
+
+Existing `osc_add_filter('account_layout', $callback)` callbacks still receive
+`($options, $page)`. Return an array to update the options. Any other return
+value leaves earlier changes intact.
+
+Core removes contexts whose role the user lacks. It shows the switch only when at
+least two remain. Check permissions in the destination controller too.
+
+### Supply your own markup
+
+Add one `account-layout.php` to the child or parent theme to replace the default
+layout. Use `$account->page` for the page key. The `navigation`, `position`, `mobile`
+and `width` keys in `$account->options` always have resolved values. Other settings
+are optional. Read only the documented keys and escape values you print. For example,
+a theme can put the heading above the account menu.
+
+```php
+<?php
+$account->heading();
+$account->navigation();
+$account->content();
+```
+
+Call `$account->identity()` and `$account->widgets()` where needed. Core prints
+content once even if the template omits or repeats the call. Keep the default
+sidebar and button markup from `oc-includes/osclass/gui/account/layout.php`
+if you want the built-in drawer and collapse controls.
 
 ## The class vocabulary
 
@@ -42,8 +135,8 @@ Core's markup carries the classes below. **These names are a permanent contract*
 the same promise as the `osc_*` helpers and the admin's class names. You can
 restyle them freely; they will not be renamed or removed.
 
-Every rule core ships is scoped `.oe-page .name`, so match that specificity when
-you override. A bare `.oe-list-item {}` loses to core's `.oe-page .oe-list-item {}`.
+The base sheet uses `.oe-page .name`. The shared layout adds more specific
+selectors under `.oe-account-layout`. A bare `.oe-list-item {}` loses to core's `.oe-page .oe-list-item {}`.
 
 ### Structure
 
@@ -51,10 +144,22 @@ you override. A bare `.oe-list-item {}` loses to core's `.oe-page .oe-list-item 
 |---|---|---|
 | `.oe-page` | everything core renders | the outermost element; present on every fallback page |
 | `.oe-doc` | the page's column inside `.oe-page` | core bounds and pads it; neutralise both if your own spine already does |
-| `.oe-h1` | the page heading | exactly one per page |
-| `.oe-account` | an account page: content column then nav | two children, content **first** in source order |
+| `.oe-h1` | the page heading | one by default, optional in the shared layout |
+| `.oe-account` | the account page | content first by default, sidebar first in the opt-in layout |
+| `.oe-account-layout` | the opt-in wrapper | uses the shared `--oe-*` and `--osc-*` design variables |
+| `.oe-account-aside` | optional sidebar | identity, menu and widgets |
+| `.oe-account-toggle` | sidebar button | shown for drawer or collapse |
+| `.oe-account-close` | drawer close button | shown inside the open drawer |
+| `.oe-account-identity`, `.oe-account-switch`, `.oe-account-widgets` | optional sidebar sections | name, context links and widget area |
+| `.oe-account-heading`, `.oe-account-crumbs`, `.oe-account-actions` | optional page header | title, breadcrumb and action links |
+| `.oe-account-nav-badge` | optional menu badge | text after the link label |
 | `.oe-account-main` | the content column of `.oe-account` | the page's own markup, nothing else |
-| `.oe-account-nav` | the account section nav | a `<nav>` holding an `<h2>` and one `<ul>`; the current entry carries `aria-current="page"` |
+| `.oe-account-nav` | the account menu, drawn by `osc_account_nav()` | a `<nav>` holding an `<h2>` and a `<details class="oe-account-nav-menu" open>`; the current link carries `aria-current="page"` |
+| `.oe-account-nav-toggle` | the menu's `<summary>`: "Menu" and the current page's name in a `<b>` | visible for dropdown navigation, including desktop dropdowns |
+| `.oe-account-nav-list` | one group's `<ul>`, `data-group` naming the group (`""` for the main one) | each `<li>` carries the entry's `class`; the link holds an optional `svg.oe-nav-icon` and a `<span>` |
+| `.oe-account-nav-section` | a `<div>` around a group other than the main one | holds an `h3.oe-account-nav-heading` only when the menu has two groups or more |
+| `.oe-account-nav-end` | the last `<ul>`, also `.oe-account-nav-list` | holds only log out |
+| `.oe-nav-icon` | an entry's icon | 18px, drawn in `currentColor`; size, recolour or hide it with CSS |
 | `.oe-form-page` | a page that is one form: sign in, register, reset | no nav beside it |
 | `.oe-contact` | the contact page | holds `.oe-contact-main` and, when filled, `.oe-contact-aside` |
 
@@ -117,6 +222,17 @@ you override. A bare `.oe-list-item {}` loses to core's `.oe-page .oe-list-item 
 | `.oe-input` | a control core renders itself | absent on controls `UserForm` renders (see below) |
 | `.oe-hint` | help text under a field | bound with `aria-describedby` |
 | `.oe-field-error` | why a field was refused | also carries `.oe-hint`; the control has `aria-invalid` |
+| `.oe-role-pick` | the sign-up form's "I am signing up as" choice | a `<fieldset>` of `.oe-role-choice` labels; drawn only when a role can be asked for or taken at sign-up |
+| `.oe-role-choice` | one choice in `.oe-role-pick` | a `<label>` holding the `signup_role` radio, a `<b>` name and a `<small>` line |
+| `.oe-role-ok` | the "You can start right away." line of a role open to take | a `<p>` with `data-role-ok` set to the role id |
+| `.oe-role-more` | the optional note box of a role request | printed by `gui/account/parts/role-note.php`; holds a label, a textarea, a hint with a counter and a one-line note |
+| `.oe-roles` | the "Your roles" block on the profile page | printed by `gui/account/parts/roles.php`; an `<h2>`, a line and one `.oe-role-list` |
+| `.oe-role-list` | the roles in that block | a `<ul>` of `.oe-role-item` |
+| `.oe-role-item` | one role | an `<h3>` with the label, the role's about line, then its actions |
+| `.oe-role-state` | the user's state of a role, inside the `<h3>` | also carries `held`, `asked` or `refused` |
+| `.oe-role-act` | a role's buttons and its "Asked on" line | small POST forms; a link for a held role if the plugin supplies a URL |
+| `.oe-role-ask` | the Ask button and the note box it opens | a `<details>`; its `<form>` holds an `.oe-role-more` |
+| `.oe-role-reason` | the site's answer to a refused request, or the user's note | a `<p>` with a `<b>` heading line |
 | `.oe-profile-head` | the top of a public profile | holds the `.oe-avatar`, an `.oe-meta` line, and the owner's Edit button |
 | `.oe-dialog-close` | a dialog's close button | carries `data-osc-dialog-close` |
 | `.oe-contact-open` | the profile head's Message button | a link to `#oe-contact-dialog` |
@@ -212,50 +328,82 @@ With e-mail validation on, a new account lands on the home page after it is vali
 - **Almost no JavaScript.** The profile form calls
   `UserForm::location_javascript()` so the region list follows the country
   without a reload. A listing list prints one line that asks before a link
-  marked `data-osc-confirm` is followed. Both pages work without them.
-- **No assets.** One small stylesheet, printed inline once per request through
-  the `header` hook. Nothing to enqueue, nothing to cache-bust.
-- **No layout opinions you cannot undo.** Every rule is one class deep.
+  marked `data-osc-confirm` is followed. The account menu loads `account-nav.css` and
+  `account-nav.js` once, which close it while its toggle shows. Every page works without them.
+- The default styles print once in the header. The opt-in layout also loads
+  `account-layout.css` and `account-layout.js` on the pages that use it.
 
 ## Extending the account nav
 
-The nav is built from the same `user_menu_filter` list `osc_private_user_menu()`
-uses, and fires the `user_menu` hook, so a plugin that already adds an account
-entry appears in it with no change. Core's own credits links arrive that way.
+Every theme prints `osc_account_nav()` where its account pages place the menu, and styles
+core's classes. Core's own pages do the same. The menu is built from the `user_menu_filter`
+list `osc_private_user_menu()` uses, and fires the `user_menu` hook in the last list before
+log out, so a plugin that already adds an entry appears in it with no change.
+
+The markup is `nav.oe-account-nav > h2 + details > summary`, then one `<ul>` per group (Selling,
+Settings and plugin groups sit in a `div.oe-account-nav-section` with an `<h3>`), and log out in
+the last `<ul>`. Each link holds an icon `<svg>` and a `<span>`. A theme rule written for the old
+single list, such as `.oe-account-nav > ul`, needs to drop the `>`.
 
 ```php
 osc_add_filter('user_menu_filter', function ($options) {
     $options[] = array(
-        'name'  => __('My orders', 'my-plugin'),
-        'url'   => osc_route_url('my-orders'),
-        'class' => 'opt_my_orders',
+        'name'        => __('Teaching', 'my-plugin'),
+        'url'         => osc_route_url('my-teaching'),
+        'class'       => 'opt_my_teaching',
+        'group'       => 'teaching',
+        'group_label' => __('Teaching', 'my-plugin'),
+        'icon'        => 'graduation',
+        'roles'       => array('my_teacher'),
+        'match'       => array('route:my-teaching', 'route:my-teaching-edit'),
     );
 
     return $options;
 });
 ```
 
-The `opt_logout` entry is always moved last, whatever the filter returns.
+`name`, `url` and `class` are all an entry needs. The other keys are optional, and an older core
+ignores them:
 
-A theme that draws its own nav reads the same list from `osc_account_nav_items()`: the
-filtered entries, log out last, each with a `current` flag for the page being shown.
+| Key | Meaning |
+|---|---|
+| `group` | `''` (main, the default), `selling`, `account`, or your own key. Groups come main, Selling, plugin groups (first seen first), Settings, then log out. |
+| `group_label` | The heading of your own group; the first entry that gives one wins. |
+| `order` | Place inside the group, default 50. Core uses 10, 20, 30… Equal orders keep the filter's order. |
+| `icon` | One of `home`, `message`, `receipt`, `bell`, `box`, `eye`, `card`, `user`, `lock`, `pin`, `key`, `logout`, `calendar`, `graduation`, `heart`. The set is closed: any other name draws no icon. |
+| `badge` | Optional short text or count beside the label. |
+| `contexts` | Optional list of context IDs in which to show the entry. |
+| `roles` | Shown only to a signed-in user who holds at least one of these registered roles. |
+| `match` | Pages that make this entry current: `route:<name>` or `<location>/<section>`. The first entry in menu order whose rule fits wins. Core's entries carry their own rules, and a theme can add a rule to one, such as `route:my-order` on `opt_billing_orders`. |
 
-In shop mode core drops the seller entries from a shopper's menu: `opt_items`,
-`opt_publicprofile`, `opt_billing_wallet`, `opt_billing_buy`, `opt_api_access` and
-`opt_messages`, and adds `opt_billing_orders` (Your orders) when billing is on. A shopper
-keeps `opt_alerts`: the alerts page lists only the products they follow, each with its
-product. It does
-this in one `user_menu_filter` callback at priority 20, so plugin entries stay. In every
-mode an entry whose `class` is already in the list is dropped, so two sources of one entry
-show once. `osc_is_shopper()` is true for a signed-in user with no admin session in shop
-mode; use it to guard hard-coded links in your own account chrome. A seller page a shopper
-opens redirects to the dashboard.
+An entry with the same `class` and `url` as an earlier one is dropped, so two sources of one
+entry show once. Entries are then sorted by group and `order`: an entry with neither lands in the
+main group at 50, above Selling and Settings. The `opt_logout` entry is always last. A group
+heading prints only when the menu has two groups or more. An entry whose `url` has a scheme other
+than `http` or `https` is not drawn.
+
+Themes print `osc_account_nav()`. A theme that must draw its own markup reads the same list from
+`osc_account_nav_items()`: the filtered entries in menu order, each with a `current` flag for the
+page being shown.
+
+In shop mode core drops the public profile entry for everyone, and a shopper loses the seller
+entries: Your listings, Messages, Credits, Buy credits and API access. Every
+signed-in user gets `opt_billing_orders` (Your orders) while billing is on. A shopper also loses any
+entry whose `class` is in `OSC_SHOPPER_HIDDEN_MENU`. A shopper gets Alerts
+only while they follow a product. Addresses shows once the user has saved an address; the page
+stays open by its URL. In classifieds mode Credits shows to a user with a listing or with credits
+held or owed. With credits on sale it comes with Buy credits; without, a user with a listing
+also gets Credits while a free account upgrade is on offer.
+`osc_is_shopper()` is true for a signed-in user with no admin session in shop mode; use it to
+guard hard-coded links in your own account chrome. A seller page a shopper opens redirects to
+the dashboard.
 
 ## Adding to a page
 
-Every account page fires two actions inside its content column. The argument is
-the page: `user-dashboard`, `user-items`, `user-alerts`, `user-profile`,
-`user-signin`, `user-custom`, `user-api_access`, `user-messages`, `user-conversation`, `user-delete_account`, and on the credits pages
+These pages fire two actions inside the content column. Each receives the page key.
+
+`user-dashboard`, `user-items`, `user-alerts`, `user-profile`,
+`user-signin`, `user-custom`, `user-addresses`, `user-api_access`, `user-messages`, `user-conversation`, `user-delete_account`, and on the credits pages
 `billing-wallet`, `billing-buy`, `billing-orders` or `billing-publish`.
 
 ```php
@@ -267,6 +415,32 @@ osc_add_hook('account_page_before', function ($page) {
 ```
 
 `account_page_after` is the same, at the foot of the column.
+
+## Roles on the sign-up and profile pages
+
+While a plugin registers a role that users can ask for or take (see [user roles](/docs/developers/user-roles/)),
+core's two pages draw the role parts:
+
+- **Sign-up** adds an "I am signing up as" fieldset (`.oe-role-pick`) after the password fields. It posts
+  `signup_role`. The value `member` is reserved for a normal account. For an "ask" role, name the optional
+  note box by role ID, such as `signup_role_note[teacher]`. Without JavaScript all boxes post together.
+  Core keeps only the selected role's note. Themes with one box can still post `signup_role_note` as text.
+  The script `role-note.js` counts characters and shows the selected role's box or "You can start right away"
+  for an open role.
+- **Profile** adds the "Your roles" block (`gui/account/parts/roles.php`) before the profile form. Each action is
+  a small POST form to `page=user` with the `role_ask_post`, `role_cancel_post` or `role_take_post` action and the
+  role id, checked for CSRF like the other account forms. The user is always the signed-in one.
+
+A theme that draws its own `user-profile.php` includes `parts/roles.php` where the block should go; it prints
+nothing when the site offers no role. A theme with its own `user-register.php` copies the whole role block of
+`gui/account/user-register-content.php`, PHP included, not only its CSS. It draws the roles
+`RolePolicy::forSignUp()` returns; the server drops any other `signup_role`. Each "ask" role includes
+`parts/role-note.php`, with `$roleNote` set first (see the comment at the top of the file). Without these parts the
+"ask" and "open" modes do nothing on that theme. Style the classes in the table above; core adds no wording about
+what a role is for.
+
+A theme that prints a kept sign-up value itself, such as `Session::_getForm('user_s_name')`, passes it through
+`osc_esc_html()`: the kept text is stored as typed.
 
 ## The profile form
 
@@ -706,6 +880,37 @@ before: the consolidation is core's fallback shape, not a rule imposed on themes
 
 Deleting an account stays on its own page. It is destructive and irreversible, and nothing
 dangerous should sit a misclick away from changing an email address.
+
+## Guest checkout and order pages
+
+:::note[New in 7.2]
+A theme places guest checkout with `osc_billing_guest_checkout_fields()` and returns with `osc_billing_return_form()`.
+:::
+
+A guest has no account, so their order lives on a page opened by a private key, never by the id alone.
+
+**Checkout.** Place `osc_billing_guest_checkout_fields()` inside your checkout form; it prints the sign-in line, the E-mail field, the "needs an account" notice and the security check, and enqueues the `osc-guest-checkout` script. It prints nothing unless `osc_billing_guest_checkout_enabled()` is true. To place the pieces apart, call it once per piece with `['part' => 'signin']`, `'email'` and `'notice'` (the notice and the security check); place all three, or guests cannot order. Declare `osc_add_theme_support('guest-checkout')` to say your theme places them; without it the Shop settings screen warns the admin. Your script keeps the signed-in path and hands a guest's Place order to core through `window.oscGuestCheckout`, the supported script surface:
+
+```js
+const r = await window.oscGuestCheckout.place(form, payload); // r.go is a URL, or r.errors is [{pointer, message}] (r.status on a non-422 answer)
+window.oscGuestCheckout.quote(form, quote);                  // {blocked: true} when the quote has needs_account
+```
+
+`place()` checks the e-mail and the security check, posts to core, follows a gateway redirect or the order link on this site, and turns off bank transfer when the buyer holds too many open orders. Hide your Place order button when `quote()` says `blocked`. A plugin makes a guest cart need an account by calling `needAccount($message)` on the `CartProblems` event; the quote then has `needs_account: {message}`.
+
+Style these classes; the `data-guest-*` attributes are for the script only: `osc-guest-checkout` (each piece's box), `osc-guest-checkout-signin`, `osc-guest-checkout-email`, `osc-guest-checkout-label`, `osc-guest-checkout-help`, `osc-guest-checkout-err`, `osc-guest-checkout-notice`, `osc-guest-checkout-captcha`, `osc-guest-checkout-captcha-label`, and `osc-guest-checkout-bank-off`, the note the script adds to the bank transfer choice when it is turned off.
+
+**Order page.** A guest's link always opens core's page, `gui/billing/guest-order-content.php`, inside your header and footer. Style its `.oe-*` classes; do not draw your own, check the key or send the headers. With `pay=1` it presses Pay now at once, for a gateway that draws its own form. A gateway's return to it goes through `OrderReturnUrlResolving`. The link is `osc_core_url('billing_guest_order', ['id' => $id])`. Print "Create an account" on your own signed-in page with `osc_billing_guest_account_offer($orderId)` only if you show guest orders there; it prints nothing unless the request holds the order's key and sign-ups are on.
+
+**Order actions.** `osc_enqueue_script('osc-order-actions')` loads pay and cancel for your order cards, for buyers and guests. Mark them up with `[data-orders]`, `[data-order]`, `[data-pay-order]`, `[data-cancel-order]`, `[data-pay-intent]` and `[data-status-pill]`; messages arrive as an `osc:toast` event. Buy again stays in your theme.
+
+**Account menu.** Name your order page in `shopclass.json` `order_url` (for example `route=aisle-order`) and core marks "Your orders" current on it. No menu filter is needed.
+
+## Return pages
+
+When the shop takes returns, an order page prints core's return block with two helpers. `osc_billing_return_status($orderId)` prints the newest return's status block (`.osc-return-status`, with `wait`, `ok`, `no` or `done`) and a Withdraw button while the shop has not answered. `osc_billing_return_form($orderId)` prints the "Ask to return" form (`.osc-return`), only while the order may be returned. Both print nothing unless the visitor owns the order or holds its key, so call them with `function_exists()` on older cores. Place them in your order card and style `.ret-line`, `.ret-qty`, `.reasons`, `.ret-note` and `.ret-foot`; the form is a plain post and needs no script of yours. A guest's page keeps `key` in its links. Read the state in the API from the order's `return_policy` and `returns`. Without a theme page, `osc_core_url('billing_return', ['id' => $id])` is core's page for the owner.
+
+A theme that overrides the order pages and draws its own order card must call both helpers there, or its buyers have no way to ask for a return.
 
 ## Pages outside the account section
 

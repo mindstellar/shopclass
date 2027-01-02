@@ -13,8 +13,8 @@ namespace mindstellar\billing\gateway;
 
 use mindstellar\billing\CallbackResult;
 use mindstellar\billing\CheckoutIntent;
+use mindstellar\billing\GuestGateway;
 use mindstellar\billing\Order;
-use mindstellar\billing\PaymentGateway;
 use mindstellar\billing\Receipts;
 
 /**
@@ -24,7 +24,7 @@ use mindstellar\billing\Receipts;
  *
  * @package mindstellar\billing\gateway
  */
-final class OfflineGateway implements PaymentGateway
+final class OfflineGateway implements GuestGateway
 {
     public const ID = 'offline';
 

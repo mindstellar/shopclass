@@ -20,6 +20,7 @@ use mindstellar\api\read\Page;
 use mindstellar\api\Response;
 use mindstellar\api\serializer\CategorySerializer;
 use mindstellar\api\serializer\CustomFieldSerializer;
+use mindstellar\category\CategoryPicture;
 
 /**
  * `GET /categories`, `GET /categories/{category}` (id or slug) and `GET /custom-fields`.
@@ -35,8 +36,8 @@ final class CategoriesController
     }
 
     /**
-     * GET /categories; `include=cover` adds each category's cover photo, `roots` keeps the flat
-     * list to the top level.
+     * GET /categories; `include=cover` adds each category's cover: its picture, else the newest
+     * listing's photo. `roots` keeps the flat list to the top level.
      */
     public function index(ApiCall $call): Response
     {
@@ -48,11 +49,17 @@ final class CategoriesController
         $covers  = null;
         if ($context->includes('cover') && $context->wants('cover')) {
             $listings = $this->api->listingSerializer();
-            $photos   = $catalog->covers();
+            $chosen   = CategoryPicture::ofCategories($catalog->all());
+            $photos   = array_diff_key($catalog->covers(), $chosen);
             if ($roots) {
-                $photos = array_intersect_key($photos, array_flip($catalog->childIds(0)));
+                $top    = array_flip($catalog->childIds(0));
+                $photos = array_intersect_key($photos, $top);
+                $chosen = array_intersect_key($chosen, $top);
             }
             $covers = array_map(static fn (array $photo): array => $listings->photos([$photo])[0], $photos);
+            foreach ($chosen as $id => $picture) {
+                $covers[$id] = $picture + ['original' => null];
+            }
         }
 
         return Page::whole($tree

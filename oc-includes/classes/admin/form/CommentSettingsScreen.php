@@ -122,8 +122,10 @@ final class CommentSettingsScreen extends SettingsScreen
                 ->sanitize(CoreSettings::wholeNumber())
                 ->default(0)
             ->group(__('Notifications'))
-            ->checkbox('notify_new_comment', __('A new comment is posted'))
-                ->rowLabel(__('E-mail admin whenever'))
+            ->custom('notify_pointer', static function () {
+                MainSettingsScreen::mailPointer();
+            })
+                ->set('row', false)
             ->checkbox('notify_new_comment_user', __("There's a new comment on his listing"))
                 ->rowLabel(__('E-mail user whenever'))
             ->register();

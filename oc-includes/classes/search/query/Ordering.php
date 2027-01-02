@@ -254,8 +254,8 @@ final class Ordering
             $column = sprintf('ISNULL(%1$s), %1$s', $column);
         }
         $statement->orderBy($column, (string)$this->direction);
-        if ($price || $this->column === 'relevance') {
-            // Many listings share a price or a score; the id keeps their order the same on every page.
+        if ($price || $this->column === 'relevance' || self::isDate($column)) {
+            // Many listings share a price, a score or a second; the id keeps their order the same on every page.
             $statement->orderBy(DB_TABLE_PREFIX . 't_item.pk_i_id', (string)$this->direction);
         }
         $statement->limit($this->offset, $this->perPage);
@@ -267,6 +267,14 @@ final class Ordering
     private function way(): string
     {
         return strtoupper(trim((string)$this->direction));
+    }
+
+    /**
+     * A date column of t_item, bare or with its table.
+     */
+    private static function isDate(string $column): bool
+    {
+        return preg_match('/^(?:[A-Za-z0-9_]*t_item\.)?(?:dt_pub_date|dt_mod_date|dt_expiration)$/', $column) === 1;
     }
 
     /**

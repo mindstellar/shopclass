@@ -60,6 +60,9 @@ osc_add_theme_support('chrome', array(
 ));
 ```
 
+The [shared account layout](/docs/developers/account-pages/#one-layout-for-account-and-billing-pages)
+also brings billing pages into your chrome. With that support enabled, you can omit the `account` flag.
+
 ## Rendering chrome yourself
 
 ```php
@@ -105,7 +108,9 @@ drop core's sheets:
 osc_add_theme_support('core-styles', false);
 ```
 
-Core then prints neither sheet on a page rendered inside your chrome. Core's own
+This disables the fallback page and comment sheets inside your chrome.
+Opting in to `account-layout` still loads `account-layout.css` and `account-layout.js`
+for the menu and sidebar controls. Core's own
 standalone page, shown when a theme has no chrome, keeps its styles either way.
 `osc_core_styles_enabled()` tells you which applies. Older cores ignore the
 declaration and keep printing their styles.
@@ -151,6 +156,24 @@ When it is declared:
   sideways or up, never deeper.
 
 Declare the number your templates really show. Menus have their own `depth` per place (below).
+
+### Category pictures
+
+An admin can choose a picture for each category in its edit panel. Show it with
+`osc_category_picture_url($size)` inside a category loop, or `osc_category_picture_url($size, $categoryId)`
+anywhere:
+
+```php
+<?php $picture = osc_category_picture_url('thumbnail'); ?>
+<?php if ($picture !== '') { ?>
+    <img src="<?php echo osc_esc_html($picture); ?>" alt="">
+<?php } ?>
+```
+
+`$size` is `thumbnail`, `preview` (the default) or `normal`, the image sizes set under **Media →
+Settings**. A picture linked from another site is the same address in every size. The helper returns
+`''` when there is none. Themes that read the REST API get it from `GET /categories?include=cover`,
+which falls back to the newest listing's photo.
 
 ## Declaring extra views
 

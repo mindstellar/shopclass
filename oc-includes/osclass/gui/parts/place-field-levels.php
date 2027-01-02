@@ -26,6 +26,7 @@ if (!defined('ABS_PATH')) {
 /** @var callable $placeEsc */
 /** @var callable $placeSvg */
 /** @var string $placeId */
+/** @var string $placeHelpId */
 /** @var callable $placeHidden */
 
 $levelErrors   = (array) ($placeOpts['errors'] ?? array());
@@ -71,7 +72,7 @@ if (!$placeMulti) {
 foreach ($levels as $level => $control) {
     $id    = $placeId . '-' . $level;
     $error = (string) ($levelErrors[$level] ?? '');
-    $aria  = $error !== '' ? ' aria-invalid="true" aria-describedby="' . $id . '-error ' . $placeId . '-hint"' : ' aria-describedby="' . $placeId . '-hint"';
+    $aria  = $error !== '' ? ' aria-invalid="true" aria-describedby="' . $id . '-error ' . $placeId . '-hint' . $placeHelpId . '"' : ' aria-describedby="' . $placeId . '-hint' . $placeHelpId . '"';
     echo '<div class="' . $levelPartCls . '" data-level="' . $level . '"><label for="' . $id . '">' . $placeEsc($levelNames[$level])
         . ((bool) ($levelRequired[$level] ?? !empty($placeOpts['required'])) ? '<span class="' . $levelReqCls . '" aria-hidden="true">*</span>' : '') . '</label>';
     if ($control['control'] === 'select') {

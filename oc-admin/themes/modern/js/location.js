@@ -1251,7 +1251,8 @@
             }
             const preview = form.id === 'loc-preview-form';
             const row = submitter.closest('tr');
-            const name = row ? row.querySelector('.loc-col-country').textContent.trim() : submitter.value;
+            const name = submitter.getAttribute('data-loc-job-name')
+                || (row ? row.querySelector('.loc-col-country').textContent.trim() : submitter.value);
             const job = {
                 code: submitter.value,
                 form: form.id,

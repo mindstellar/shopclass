@@ -9,11 +9,12 @@
  */
 
 /**
- * One of two wishlist adds by the same user at once, for tests/api-wishlist.php. Prints "added".
+ * One of two wishlist adds by the same user at once, for tests/unit/api/api-wishlist.php. Prints "added".
  *
  * Usage:  php tests/lib/wishlist-add-child.php <database> <user id> <listing id>
  */
 
+require_once __DIR__ . '/boot.php';
 require_once __DIR__ . '/scratchdb.php';
 require_once __DIR__ . '/api-admin-kit.php';
 

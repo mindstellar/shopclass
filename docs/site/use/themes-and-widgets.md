@@ -10,7 +10,7 @@ where you place widgets into the sections a theme offers.
 
 ## The bundled theme
 
-![The Current theme screen: Storefront marked Live, with an Aisle theme listed under Other themes.](../images/use/themes.webp)
+![The Current theme screen: the live theme with its preview, and other installed themes below it.](../images/use/themes-and-widgets.webp)
 
 New installs get **Storefront**: a real, maintained theme, not a placeholder.
 It has light and dark modes, three colour palettes that meet WCAG-AA (the
@@ -77,8 +77,6 @@ Deleting a theme removes its files. Switch away from it first.
 
 ## Widgets
 
-![The Manage Widgets screen: theme sections on the left and the available widget types on the right.](../images/use/widgets.webp)
-
 A widget is a block of content placed into a section of the page. Theme
 templates declare which sections exist: a sidebar, a footer column, a strip
 above the listing grid.
@@ -113,10 +111,6 @@ to its own users.
 :::
 
 ## Menus
-
-:::note[New in 7.1]
-**Appearance → Menus** builds the main, footer and extra menus from categories, pages and links.
-:::
 
 **Appearance → Menus** sets the links your theme shows in its header and footer.
 Admins only; moderators cannot edit menus.
@@ -154,12 +148,14 @@ How much of a menu shows depends on the theme. If your theme names where it show
 ## Customise your theme
 
 :::note[New in 7.1]
-**Appearance → Customise** edits a theme beside a live preview. Changes stay a draft until you press **Publish**.
+Appearance → Customise edits a theme beside a live preview and saves a draft until you publish.
 :::
 
 If your theme supports it, **Appearance → Customise** edits the home page with a
 live preview beside the controls. A theme that does not support it has no
-Customise entry; use **Manage widgets** instead.
+Customise entry; use **Manage widgets** instead. Customise comes right after
+**Manage themes**, with the active theme's name beside it. The theme's own
+settings page that Customise edits has no menu entry of its own.
 
 - **Sections.** The home page is a list of sections. Reorder them, hide one with
   the eye, remove it, or add another from the types the theme allows. Click a

@@ -37,7 +37,7 @@ class CWebMain extends BaseModel
     {
         $i = $this->action;
         if ($i === 'logout' && !\mindstellar\auth\SignOut::linkAllowed()) {
-            $this->redirectTo(osc_base_url());
+            $this->redirectTo(osc_home_url());
         } elseif ($i === 'logout') {         // unset only the required parameters in Session
             osc_run_hook('logout');
 

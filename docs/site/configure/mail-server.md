@@ -19,7 +19,7 @@ The settings are at **Admin → Settings → Mail server**.
 
 ## The settings
 
-![The Mail server tab: server type, host name, from address and name, port, user name, password and encryption, with a Send a test email button.](../images/configure/mail-server.webp)
+![The Mail server tab: server type, hostname, port, username, password, encryption and SMTP authentication.](../images/configure/mail-server.webp)
 
 | Field | What to enter |
 |---|---|

@@ -18,6 +18,8 @@ namespace mindstellar\mail;
 
 use Admin;
 use Item;
+use mindstellar\admin\review\ReviewMail;
+use mindstellar\admin\review\ReviewRecipients;
 use mindstellar\billing\Billing;
 use mindstellar\billing\Document;
 use mindstellar\billing\DocumentPage;
@@ -25,8 +27,11 @@ use mindstellar\billing\DocumentStore;
 use mindstellar\billing\ListingCheckout;
 use mindstellar\billing\Order;
 use mindstellar\billing\OrderLineStore;
+use mindstellar\billing\OrderLink;
 use mindstellar\billing\PaymentGatewayRegistry;
 use mindstellar\billing\Receipts;
+use mindstellar\billing\ReturnRequest;
+use mindstellar\billing\Returns;
 use mindstellar\boot\CoreServices;
 use mindstellar\container\Container;
 use mindstellar\currency\CurrencyService;
@@ -34,6 +39,7 @@ use mindstellar\event\DispatcherInterface;
 use mindstellar\listing\ListingStatus;
 use mindstellar\mail\event\MailComposing;
 use mindstellar\mail\event\MailSent;
+use mindstellar\user\role\UserRole;
 use mindstellar\utility\ProjectLinks;
 use OSCLocale;
 use Page;
@@ -192,6 +198,11 @@ final class CoreEmails
     {
         $locale ??= osc_current_user_locale();
         $page     = Page::getInstance()->findByInternalName($internalName);
+        // Migration 0105 leaves ordinary pages with these names untouched.
+        if (in_array($internalName, ['email_role_approved', 'email_role_refused'], true) && (int) ($page['b_indelible'] ?? 0) !== 1) {
+            $page = [];
+            $locale = 'en_US';
+        }
         $texts    = is_array($page) && is_array($page['locale'] ?? null) ? $page['locale'] : array();
         $row      = isset($texts[$locale]['s_title']) ? $texts[$locale] : null;
         if ($row === null) {
@@ -969,14 +980,7 @@ final class CoreEmails
         );
 
         if (osc_notify_contact_friends()) {
-            $admins      = Admin::getInstance()->listAll();
-            $adminEmails = array();
-            foreach ($admins as $admin) {
-                if (!empty($admin['s_email'])) {
-                    $adminEmails[] = $admin['s_email'];
-                }
-            }
-            $emailParams['add_bcc'] = $adminEmails;
+            $emailParams['add_bcc'] = array_column(ReviewRecipients::everyone(), 'email');
         }
 
         osc_sendMail($emailParams + array('locale' => $content['locale']));
@@ -1077,14 +1081,7 @@ final class CoreEmails
         );
 
         if (osc_notify_contact_item()) {
-            $admins      = Admin::getInstance()->listAll();
-            $adminEmails = array();
-            foreach ($admins as $admin) {
-                if (!empty($admin['s_email'])) {
-                    $adminEmails[] = $admin['s_email'];
-                }
-            }
-            $emailParams['add_bcc'] = $adminEmails;
+            $emailParams['add_bcc'] = array_column(ReviewRecipients::everyone(), 'email');
         }
 
         if (osc_item_attachment()) {
@@ -1169,18 +1166,15 @@ final class CoreEmails
             $aItem
         );
 
-        $admins = Admin::getInstance()->listAll();
-        foreach ($admins as $admin) {
-            if (!empty($admin['s_email'])) {
-                $emailParams = array(
-                    'from'     => self::fromAddress(),
-                    'to'       => $admin['s_email'],
-                    'to_name'  => __('Admin'),
-                    'subject'  => $title_email,
-                    'body'     => $body_email,
-                );
-                osc_sendMail($emailParams + array('locale' => $content['locale']));
-            }
+        foreach (ReviewRecipients::forPage(ReviewMail::page('comment.new')) as $admin) {
+            $emailParams = array(
+                'from'     => self::fromAddress(),
+                'to'       => $admin['email'],
+                'to_name'  => __('Admin'),
+                'subject'  => $title_email,
+                'body'     => $body_email,
+            );
+            osc_sendMail($emailParams + array('locale' => $content['locale']));
         }
     }
 
@@ -1452,19 +1446,16 @@ final class CoreEmails
      */
     private static function mailAdmins(string $title, string $body, string $locale): void
     {
-        $admins = Admin::getInstance()->listAll();
-        foreach ($admins as $admin) {
-            if (!empty($admin['s_email'])) {
-                $emailParams = array(
-                    'from'     => self::fromAddress(),
-                    'to'       => $admin['s_email'],
-                    'to_name'  => __('Admin'),
-                    'subject'  => $title,
-                    'body'     => $body,
-                    'secret_link' => true,
-                );
-                osc_sendMail($emailParams + array('locale' => $locale));
-            }
+        foreach (ReviewRecipients::forPage(ReviewMail::page('listing.new')) as $admin) {
+            $emailParams = array(
+                'from'     => self::fromAddress(),
+                'to'       => $admin['email'],
+                'to_name'  => __('Admin'),
+                'subject'  => $title,
+                'body'     => $body,
+                'secret_link' => true,
+            );
+            osc_sendMail($emailParams + array('locale' => $locale));
         }
     }
 
@@ -1635,18 +1626,15 @@ final class CoreEmails
                 $user
             );
 
-            $admins = Admin::getInstance()->listAll();
-            foreach ($admins as $admin) {
-                if (!empty($admin['s_email'])) {
-                    $emailParams = array(
-                        'from'     => self::fromAddress(),
-                        'to'       => $admin['s_email'],
-                        'to_name'  => osc_page_title(),
-                        'subject'  => $title,
-                        'body'     => $body,
-                    );
-                    osc_sendMail($emailParams + array('locale' => $content['locale']));
-                }
+            foreach (ReviewRecipients::forPage(ReviewMail::page('user.new')) as $admin) {
+                $emailParams = array(
+                    'from'     => self::fromAddress(),
+                    'to'       => $admin['email'],
+                    'to_name'  => osc_page_title(),
+                    'subject'  => $title,
+                    'body'     => $body,
+                );
+                osc_sendMail($emailParams + array('locale' => $content['locale']));
             }
         }
     }
@@ -1725,14 +1713,7 @@ final class CoreEmails
         );
 
         if (osc_notify_contact_item()) {
-            $admins      = Admin::getInstance()->listAll();
-            $adminEmails = array();
-            foreach ($admins as $admin) {
-                if (!empty($admin['s_email'])) {
-                    $adminEmails[] = $admin['s_email'];
-                }
-            }
-            $emailParams['add_bcc'] = $adminEmails;
+            $emailParams['add_bcc'] = array_column(ReviewRecipients::everyone(), 'email');
         }
 
         osc_sendMail($emailParams + array('locale' => $content['locale']));
@@ -1981,6 +1962,18 @@ final class CoreEmails
     }
 
     /**
+     * Tell the owner of a listing that waited for moderation that an admin approved it.
+     *
+     * @param array<string,mixed> $item the listing row with its title and contact fields
+     *
+     * @return bool false when the mailer refused the mail
+     */
+    public static function itemApproved(array $item): bool
+    {
+        return self::instance()->mailItemApproved($item);
+    }
+
+    /**
      * Tell a product alert's owner the listing is back in stock, or its price went down.
      *
      * @param array<string,mixed> $alert t_alerts row; fk_i_user_id and s_email are read
@@ -2080,6 +2073,35 @@ final class CoreEmails
     public static function orderPartRefunded($order, Document $document)
     {
         self::instance()->mailOrder('order_part_refunded', $order, array(), $document);
+    }
+
+    /**
+     * Tell the shop a buyer asked to return items (`return_requested`), or the buyer how the shop
+     * answered (`return_accepted`, `return_refused`).
+     *
+     * @param string        $kind
+     * @param Order         $order
+     * @param ReturnRequest $return
+     *
+     * @return void
+     */
+    public static function orderReturn(string $kind, $order, ReturnRequest $return)
+    {
+        self::instance()->mailOrder($kind, $order, array(), null, $return);
+    }
+
+    /**
+     * Send a guest the link that makes an account for their order's e-mail, or adds the order to
+     * the account that has it. The text is the same either way.
+     *
+     * @param Order  $order
+     * @param string $url the signed link
+     *
+     * @return void
+     */
+    public static function guestAccount($order, $url)
+    {
+        self::instance()->mailGuestAccount($order, (string) $url);
     }
 
     /**
@@ -2226,9 +2248,10 @@ final class CoreEmails
         return $this->deliver(new MailComposing('listing_unpaid_reminder', $to, $name, $title, $body, $words, $htmlWords, null, null, $item, array($item), $content['locale']));
     }
 
-    public function mailOrder(string $kind, Order $order, array $parcel = array(), ?Document $document = null): void
+    public function mailOrder(string $kind, Order $order, array $parcel = array(), ?Document $document = null, ?ReturnRequest $return = null): void
     {
-        $extra = array();
+        $extra   = array();
+        $visitor = array();
         if ($kind === 'order_part_shipped') {
             $extra = self::parcelWords($order, $parcel);
         }
@@ -2253,12 +2276,15 @@ final class CoreEmails
             $extra += $last !== null ? self::noteWords($last) : array('{CREDIT_NOTE_LINK}' => '', '{CREDIT_NOTE_NUMBER}' => '');
         } elseif ($kind === 'order_part_refunded' && $document !== null) {
             $extra = array('{REFUND_AMOUNT}' => osc_esc_html(CurrencyService::make()->money($document->total, $document->currency))) + self::noteWords($document);
+        } elseif ($return !== null) {
+            $extra   = self::returnWords($order, $return);
+            $visitor = array('{RETURN_NOTE}', '{RETURN_INSTRUCTIONS}', '{RETURN_ANSWER}');
         }
         $howToPay = $kind === 'order_placed' ? PaymentGatewayRegistry::getInstance()->instructions($order) : null;
         if ($howToPay !== null) {
             $extra['{PAYMENT_INSTRUCTIONS}'] = '<p><strong>' . osc_esc_html(__('How to pay')) . '</strong><br>' . nl2br(osc_esc_html($howToPay)) . '</p>';
         }
-        $mail = self::orderMail($order, $kind === 'admin_new_order', $extra);
+        $mail = self::orderMail($order, $kind === 'admin_new_order' || $kind === 'return_requested', $extra, $visitor);
         if ($mail === null) {
             return;
         }
@@ -2270,6 +2296,51 @@ final class CoreEmails
                 : $body . '{PAYMENT_INSTRUCTIONS}';
         }
         $this->deliver(new MailComposing($kind, $mail['to'], $mail['toName'], $title, $body, $mail['words'], $mail['htmlWords'], $order, null, null, array($order)));
+    }
+
+    public function mailGuestAccount(Order $order, string $url): void
+    {
+        $to = $order->buyerEmail();
+        if ($to === '') {
+            return;
+        }
+        $name = $order->buyerName();
+        [$words, $htmlWords] = self::words(
+            array(
+                '{USER_NAME}'    => $name !== '' ? $name : $to,
+                '{ORDER_NUMBER}' => Receipts::number($order),
+                '{ACCOUNT_URL}'  => osc_esc_html($url),
+                '{ACCOUNT_LINK}' => '<a href="' . osc_esc_html($url) . '">' . osc_esc_html(__('Finish your account')) . '</a>',
+            ),
+            array('{USER_NAME}')
+        );
+        [$title, $body] = self::orderTemplates('guest_account', $order);
+        $this->deliver(new MailComposing('guest_account', $to, $name, $title, $body, $words, $htmlWords, $order, null, null, array($order)));
+    }
+
+    /**
+     * The placeholders of a return mail. The typed texts stay plain: the caller escapes them.
+     *
+     * @return array<string,string>
+     */
+    private static function returnWords(Order $order, ReturnRequest $return): array
+    {
+        $titles = array();
+        foreach (OrderLineStore::ofOrder($order->getId()) as $line) {
+            $titles[(int) $line['id']] = (string) $line['title'];
+        }
+        $list = '';
+        foreach ($return->lines as $lineId => $qty) {
+            $list .= '<li>' . osc_esc_html($titles[$lineId] ?? '') . ' &times; ' . $qty . '</li>';
+        }
+
+        return array(
+            '{RETURN_LINES}'        => $list === '' ? '' : '<ul>' . $list . '</ul>',
+            '{RETURN_REASON}'       => osc_esc_html($return->reasonLabel()),
+            '{RETURN_NOTE}'         => $return->note,
+            '{RETURN_INSTRUCTIONS}' => Returns::instructions(),
+            '{RETURN_ANSWER}'       => $return->answer,
+        );
     }
 
     /**
@@ -2334,6 +2405,11 @@ final class CoreEmails
                     __('We received your order {ORDER_NUMBER}'),
                     __('<p>Hi {USER_NAME},</p><p>Thank you for your order from {WEB_TITLE}. We have it and will get it ready once your payment ({PAYMENT_METHOD}) is in.</p>{ORDER_LINES}{ORDER_ADDRESS}<p>{ORDER_LINK}</p>'),
                 );
+            case 'guest_account':
+                return array(
+                    __('Finish your account at {WEB_TITLE}'),
+                    __('<p>Hi {USER_NAME},</p><p>You asked to keep order {ORDER_NUMBER} in an account. Open this link within 24 hours to finish: {ACCOUNT_LINK}</p><p>If you already have an account with this e-mail, the link adds your orders to it. If you did not ask for this, ignore this e-mail.</p>'),
+                );
             case 'order_shipped':
                 return array(
                     __('Your order {ORDER_NUMBER} has shipped'),
@@ -2390,12 +2466,212 @@ final class CoreEmails
                     __('Part of your order {ORDER_NUMBER} was refunded'),
                     __('<p>Hi {USER_NAME},</p><p>We refunded {REFUND_AMOUNT} for order {ORDER_NUMBER} to your original payment method ({PAYMENT_METHOD}). It can take 3-5 working days to show up.</p><p>{CREDIT_NOTE_LINK}</p><p>{ORDER_LINK}</p>'),
                 );
+            case 'return_requested':
+                return array(
+                    __('Return asked on order {ORDER_NUMBER}'),
+                    __('<p>{USER_NAME} ({USER_EMAIL}) asked to return items from order {ORDER_NUMBER}.</p>{RETURN_LINES}<p>Reason: {RETURN_REASON}</p><p>{RETURN_NOTE}</p><p>{ORDER_LINK}</p>'),
+                );
+            case 'return_accepted':
+                return array(
+                    __('Your return for order {ORDER_NUMBER} was accepted'),
+                    __('<p>Hi {USER_NAME},</p><p>We accepted your return for order {ORDER_NUMBER} from {WEB_TITLE}.</p>{RETURN_LINES}<p>{RETURN_INSTRUCTIONS}</p><p>We refund you when the items arrive.</p><p>{ORDER_LINK}</p>'),
+                );
+            case 'return_refused':
+                return array(
+                    __('Your return for order {ORDER_NUMBER} was refused'),
+                    __('<p>Hi {USER_NAME},</p><p>We could not accept your return for order {ORDER_NUMBER} from {WEB_TITLE}.</p><p>{RETURN_ANSWER}</p><p>{ORDER_LINK}</p>'),
+                );
             default:
                 return array(
                     __('New order {ORDER_NUMBER} on {WEB_TITLE}'),
                     __('<p>Order {ORDER_NUMBER} came in from {USER_NAME} ({USER_EMAIL}). Payment: {PAYMENT_METHOD}.</p>{ORDER_LINES}{ORDER_ADDRESS}<p>{ORDER_LINK}</p>'),
                 );
         }
+    }
+
+    /**
+     * @param array<string,mixed> $item
+     *
+     * @return bool false when the mailer refused the mail; true when it was sent or had no recipient
+     */
+    public function mailItemApproved(array $item): bool
+    {
+        $to = (string) ($item['s_contact_email'] ?? '');
+        if ($to === '') {
+            return true;
+        }
+        $name    = (string) ($item['s_contact_name'] ?? '');
+        $content = self::template('email_item_approved');
+        if (null === $content) {
+            return true;
+        }
+        $url = osc_item_url_from_item($item);
+
+        [$words, $htmlWords] = self::words(
+            array(
+                '{USER_NAME}'  => $name !== '' ? $name : $to,
+                '{ITEM_TITLE}' => (string) ($item['s_title'] ?? ''),
+                '{ITEM_ID}'    => (string) (int) ($item['pk_i_id'] ?? 0),
+                '{ITEM_URL}'   => osc_esc_html($url),
+                '{ITEM_LINK}'  => '<a href="' . osc_esc_html($url) . '">' . osc_esc_html($url) . '</a>',
+            ),
+            array('{USER_NAME}', '{ITEM_TITLE}')
+        );
+        return $this->deliver(new MailComposing('item_approved', $to, $name, $content['s_title'], $content['s_text'], $words, $htmlWords, null, null, $item, array($item), $content['locale']));
+    }
+
+    /**
+     * Tell a user an admin approved their role request.
+     *
+     * @param array<string,mixed> $user User row; s_name and s_email are read
+     * @param string|null         $locale The language of the mail; the current one when null
+     *
+     * @return bool false when the mailer refused it
+     */
+    public static function roleApproved(array $user, UserRole $role, ?string $locale = null): bool
+    {
+        $content = self::template('email_role_approved', $locale);
+
+        return self::instance()->mailRole('role_approved', $content, $user, static fn (): array => array(
+            '{ROLE}'      => $role->label(),
+            '{ROLE_LINK}' => self::roleLink($role->link(), $role->linkLabel()),
+        ));
+    }
+
+    /**
+     * Tell a user an admin refused their role request.
+     *
+     * @param array<string,mixed> $user   User row; s_name and s_email are read
+     * @param string              $reason The admin's reason; '' when none was given
+     * @param int                 $again  The timestamp when they may ask again
+     * @param string|null         $locale The language of the mail; the current one when null
+     *
+     * @return bool false when the mailer refused it
+     */
+    public static function roleRefused(array $user, UserRole $role, string $reason, int $again, ?string $locale = null): bool
+    {
+        $content = self::template('email_role_refused', $locale);
+
+        return self::instance()->mailRole('role_refused', $content, $user, static function () use ($role, $reason, $again): array {
+            $answer = '';
+            if ($reason !== '') {
+                $answer = '<p>' . osc_esc_html(__('The site\'s answer:')) . '</p>'
+                    . '<p style="margin:0 0 14px;padding:12px 14px;background:#f4f5f7;border-left:3px solid #c22826;border-radius:4px;">'
+                    . nl2br(osc_esc_html($reason)) . '</p>';
+            }
+
+            return array(
+                '{ROLE}'           => $role->label(),
+                '{ROLE_ANSWER}'    => $answer,
+                '{ASK_AGAIN_DATE}' => osc_esc_html(osc_format_date(date('Y-m-d', $again))),
+                '{ACCOUNT_LINK}'   => self::roleLink('', ''),
+            );
+        });
+    }
+
+    private static function roleLink(string $url, string $label): string
+    {
+        if ($url === '') {
+            $url   = osc_user_dashboard_url();
+            $label = __('My account');
+        }
+
+        return '<a href="' . osc_esc_html($url) . '">' . osc_esc_html($label) . '</a>';
+    }
+
+    /**
+     * @param array{s_title:string,s_text:string,locale:string}|null $content
+     * @param array<string,mixed>                                    $user
+     * @param callable():array<string,string>                         $resolve {ROLE} is plain text, the rest is escaped HTML
+     */
+    private function mailRole(string $kind, ?array $content, array $user, callable $resolve): bool
+    {
+        $to = (string) ($user['s_email'] ?? '');
+        if ($to === '' || null === $content) {
+            return true;
+        }
+        $name  = (string) ($user['s_name'] ?? '');
+        $extra = \Translation::inLocale($content['locale'], $resolve);
+        [$words, $htmlWords] = self::words(
+            array('{USER_NAME}' => $name !== '' ? $name : $to) + $extra,
+            array('{USER_NAME}', '{ROLE}')
+        );
+
+        return $this->deliver(new MailComposing($kind, $to, $name, $content['s_title'], $content['s_text'], $words, $htmlWords, null, null, null, array($user), $content['locale']));
+    }
+
+    /**
+     * Tell the admins one thing waits for them. The note's text comes from a visitor and is escaped here.
+     *
+     * @param string                        $label What waits, such as "Reported listing"
+     * @param array{text:string,path:string} $note  Short plain text and the admin URL part, such as `?page=items`
+     * @param string                        $page  Admin page it is on; a moderator gets the mail only if they can open it
+     *
+     * @return bool false when a mail failed
+     */
+    public static function adminReview(string $label, array $note, string $page): bool
+    {
+        return self::instance()->mailAdminReview($label, $note, $page);
+    }
+
+    /**
+     * @param array{text:string,path:string} $note
+     */
+    private function mailAdminReview(string $label, array $note, string $page): bool
+    {
+        $link = $note['path'] === '' ? '' : osc_admin_base_url(true) . $note['path'];
+        [$words, $htmlWords] = self::words(
+            array(
+                '{REVIEW_KIND}' => $label,
+                '{REVIEW_TEXT}' => (string) $note['text'],
+                '{REVIEW_URL}'  => osc_esc_html($link),
+                '{REVIEW_LINK}' => '<a href="' . osc_esc_html($link) . '">' . osc_esc_html($link) . '</a>',
+            ),
+            array('{REVIEW_KIND}', '{REVIEW_TEXT}')
+        );
+
+        return $this->toAdmins('admin_review_item', 'email_admin_review_item', $words, $htmlWords, ReviewRecipients::forPage($page));
+    }
+
+    /**
+     * Send the summary of review items.
+     *
+     * @param string                                 $list       HTML list of items new since the last summary, already escaped
+     * @param string                                 $counts     HTML list of what waits now, already escaped
+     * @param int                                    $n          Items in $list
+     * @param list<array{email:string,name:string}>  $recipients from ReviewRecipients
+     *
+     * @return bool false when a mail failed
+     */
+    public static function adminReviewSummary(string $list, string $counts, int $n, array $recipients): bool
+    {
+        [$words, $htmlWords] = self::words(
+            array('{REVIEW_LIST}' => $list, '{REVIEW_COUNTS}' => $counts, '{REVIEW_COUNT}' => (string) $n),
+            array()
+        );
+
+        return self::instance()->toAdmins('admin_review_summary', 'email_admin_review_summary', $words, $htmlWords, $recipients);
+    }
+
+    /**
+     * One admin mail from $template to each recipient.
+     *
+     * @param list<array{email:string,name:string}> $recipients
+     *
+     * @return bool false when a mail failed or the template is missing
+     */
+    private function toAdmins(string $kind, string $template, array $words, array $htmlWords, array $recipients): bool
+    {
+        $content = self::template($template);
+        if (null === $content) {
+            return false;
+        }
+        $ok = true;
+        foreach ($recipients as $admin) {
+            $ok = $this->deliver(new MailComposing($kind, $admin['email'], $admin['name'], $content['s_title'], $content['s_text'], $words, $htmlWords, null, null, null, array(), $content['locale'])) && $ok;
+        }
+
+        return $ok;
     }
 
     /**
@@ -2434,16 +2710,14 @@ final class CoreEmails
      * @param Order $order
      * @param bool  $toAdmin Send to the shop's contact address instead of the buyer
      * @param array<string,string> $extra More placeholders, already escaped HTML
+     * @param list<string> $visitor Keys of $extra that hold plain text a visitor typed, escaped here
      *
      * @return array<string,mixed>|null null when there is nobody to send to
      */
-    private static function orderMail(Order $order, bool $toAdmin, array $extra = array()): ?array
+    private static function orderMail(Order $order, bool $toAdmin, array $extra = array(), array $visitor = array()): ?array
     {
-        $user  = User::getInstance()->findByPrimaryKey($order->getUserId());
-        $buyer = $order->meta('_buyer');
-        $buyer = is_array($buyer) ? $buyer : array();
-        $email = (string) ($buyer['email'] ?? (is_array($user) ? ($user['s_email'] ?? '') : ''));
-        $uname = (string) ($buyer['name'] ?? (is_array($user) ? ($user['s_name'] ?? '') : ''));
+        $email = $order->buyerEmail();
+        $uname = $order->buyerName();
         $to    = $toAdmin ? self::adminAddress() : $email;
         if ($to === '') {
             return null;
@@ -2452,7 +2726,7 @@ final class CoreEmails
         $details  = Receipts::details($order);
         $url      = $toAdmin
             ? osc_admin_billing_order_url($order->getId())
-            : osc_billing_order_url($order->getId());
+            : OrderLink::mailPage($order);
         $tracking = '';
         if ($details['carrier'] !== '' || $details['tracking'] !== '' || $details['tracking_url'] !== '') {
             $tracking = '<p>'
@@ -2477,7 +2751,7 @@ final class CoreEmails
                 '{ORDER_URL}'      => $url,
                 '{ORDER_LINK}'     => '<a href="' . osc_esc_html($url) . '">' . osc_esc_html($url) . '</a>',
             ),
-            array('{USER_NAME}', '{USER_EMAIL}', '{PAYMENT_METHOD}')
+            array_merge(array('{USER_NAME}', '{USER_EMAIL}', '{PAYMENT_METHOD}'), $visitor)
         );
 
         return array('to' => $to, 'toName' => $toAdmin ? '' : $uname, 'words' => $words, 'htmlWords' => $htmlWords);
@@ -2536,18 +2810,14 @@ final class CoreEmails
             $result
         );
 
-        $admins = Admin::getInstance()->listAll();
-        foreach ($admins as $admin) {
-            if (!empty($admin['s_email']) && ($admin['b_moderator'] == 0)) {
-                $emailParams = array(
-                    'from'     => self::fromAddress(),
-                    'to'       => $admin['s_email'],
-                    'to_name'  => osc_page_title(),
-                    'subject'  => $title,
-                    'body'     => $body,
-                );
-                osc_sendMail($emailParams);
-            }
+        foreach (ReviewRecipients::administrators() as $admin) {
+            osc_sendMail(array(
+                'from'     => self::fromAddress(),
+                'to'       => $admin['email'],
+                'to_name'  => osc_page_title(),
+                'subject'  => $title,
+                'body'     => $body,
+            ));
         }
     }
 

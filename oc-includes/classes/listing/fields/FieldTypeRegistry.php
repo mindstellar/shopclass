@@ -13,6 +13,7 @@ namespace mindstellar\fields;
 
 use InvalidArgumentException;
 use mindstellar\base\Registry;
+use mindstellar\utility\Sanitize;
 
 /**
  * Class FieldTypeRegistry
@@ -51,6 +52,58 @@ final class FieldTypeRegistry extends Registry
         'DATEINTERVAL',
     );
 
+    /** Widths a field may take in a post form; the first is the default. */
+    public const WIDTHS = array('full', 'half');
+
+    /** The value when it is one of WIDTHS, else the fallback. */
+    public static function width(mixed $value, string $fallback = self::WIDTHS[0]): string
+    {
+        return in_array($value, self::WIDTHS, true) ? (string) $value : $fallback;
+    }
+
+    /** The classes a post-form field wrapper carries: its width and the admin's CSS classes. */
+    public static function wrapperClass(string $width, string $class): string
+    {
+        return trim('oe-item-field--' . $width . ' ' . $class);
+    }
+
+    /**
+     * A field's width and CSS classes as they are saved: a width that is not one of WIDTHS reads ''.
+     *
+     * @return array{width:string,class:string}
+     */
+    public static function layoutRules(string $width, string $class): array
+    {
+        return array('width' => self::width($width, ''), 'class' => Sanitize::classNames($class));
+    }
+
+    /**
+     * The class list of a custom field's `.meta` wrapper: its width (saved, else its type's) and the
+     * admin's CSS classes. Admin screens keep plain `meta`.
+     *
+     * @param array<string,mixed> $field
+     */
+    public static function metaWrapperClass(array $field, bool $admin): string
+    {
+        if ($admin) {
+            return 'meta';
+        }
+
+        return 'meta oe-item-field ' . self::wrapperClass(self::fieldWidth($field), (string) ($field['class'] ?? ''));
+    }
+
+    /**
+     * A custom field's width: the saved one, else its type's.
+     *
+     * @param array<string,mixed> $field
+     */
+    public static function fieldWidth(array $field): string
+    {
+        $typeWidth = self::width(self::getInstance()->get(osc_field_resolve_type($field))['width'] ?? null);
+
+        return self::width($field['width'] ?? null, $typeWidth);
+    }
+
     /**
      * Register a field type.
      *
@@ -71,6 +124,8 @@ final class FieldTypeRegistry extends Registry
      *                            then validates the value and offers the matching
      *                            mobile keyboard; themes style the element as usual.
      *                            Omit for types that are not a plain <input>.
+     *   'width'      => string   Default form width, one of WIDTHS. Default (and for
+     *                            any other value) 'full'.
      *   'render'     => callable Optional callable(array $field): void that emits
      *                            the input. When absent the storage primitive's
      *                            native rendering is used.
@@ -119,10 +174,36 @@ final class FieldTypeRegistry extends Registry
             'has_options' => !empty($spec['has_options']),
             'config'      => isset($spec['config']) && is_array($spec['config']) ? array_values($spec['config']) : array(),
             'input_type'  => isset($spec['input_type']) && is_string($spec['input_type']) ? $spec['input_type'] : '',
+            'width'       => self::width($spec['width'] ?? null),
             'render'      => $spec['render'] ?? null,
             'sanitize'    => $spec['sanitize'] ?? null,
             'validate'    => $spec['validate'] ?? null,
         );
+    }
+
+    /**
+     * A type's name in the admin's language, or its id when it is not registered. Core's names are
+     * translated here, since they register before a language loads; a plugin translates its own.
+     */
+    public static function label(string $id): string
+    {
+        $label = self::getInstance()->get($id)['label'] ?? $id;
+        $core  = array(
+            'Text'          => __('Text'),
+            'Number'        => __('Number'),
+            'Text area'     => __('Text area'),
+            'Dropdown'      => __('Dropdown'),
+            'Radio buttons' => __('Radio buttons'),
+            'Checkbox'      => __('Checkbox'),
+            'URL'           => __('URL'),
+            'Date'          => __('Date'),
+            'Date range'    => __('Date range'),
+            'Email'         => __('Email'),
+            'Phone'         => __('Phone'),
+            'Autocomplete'  => __('Autocomplete'),
+        );
+
+        return $core[$label] ?? $label;
     }
 
     /**

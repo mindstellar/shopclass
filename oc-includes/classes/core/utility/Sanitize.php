@@ -49,6 +49,31 @@ class Sanitize
     }
 
     /**
+     * Keep only valid CSS class names from a space-separated list: letters, digits,
+     * - and _, starting with a letter. Drops duplicates and cuts at 100 characters.
+     *
+     * @param string $value
+     *
+     * @return string
+     */
+    public static function classNames(string $value): string
+    {
+        $out = '';
+        foreach (array_unique(preg_split('/\s+/', $value, -1, PREG_SPLIT_NO_EMPTY)) as $token) {
+            if (!preg_match('/^[A-Za-z][A-Za-z0-9_-]*$/', $token)) {
+                continue;
+            }
+            $next = $out === '' ? $token : $out . ' ' . $token;
+            if (strlen($next) > 100) {
+                break;
+            }
+            $out = $next;
+        }
+
+        return $out;
+    }
+
+    /**
      * Sanitised String
      *
      * @param mixed $value

@@ -7,18 +7,45 @@ sidebar:
 
 ## Currencies
 
-![The Currencies screen listing EUR, GBP and USD with their names, symbols and decimals.](../images/use/currencies.webp)
+![The Currencies screen: the site currency, the currency for site fees, and a table of currencies with On switches.](../images/use/currencies-and-paid-listings.webp)
 
-:::note[Changed in 7.1]
-Each currency now has its own number of decimals. The language's decimal setting no longer changes money.
+:::note[Changed in 7.2]
+Site currency, fees currency and the Offered to sellers switch are now on one screen. In a shop, payments follow the site currency.
 :::
 
-**Listings → Currencies** lists the currencies sellers can price in. Each has a
-code, name and description; add the ones your market uses and delete the rest.
+**Listings → Currencies** (**Products → Currencies** in a shop) holds the money settings.
 
-The list shows how many listings use each currency, so you can see what is safe
-to remove. Deleting a currency that listings are priced in leaves those listings
-without a valid one. Check the count first.
+At the top, **Site currency** is the currency new listings start in. On a classifieds site,
+**Site fees are charged in** sets the currency of posting fees, promotions and packages;
+"Same as the site currency" follows the site currency. Both used to live on Main settings and
+Billing → Settings → Pricing, which now link here.
+
+A shop has one currency: orders, invoices and fees all use the site currency. Prices already
+saved, and orders already placed, keep theirs.
+
+The list has one row per currency, with a code, name, symbol and **Decimals**. Each row also shows:
+
+- **Payment methods**: the online methods that take the currency, and "None online" when there is
+  none. Bank transfer and cash on delivery take any currency and are listed after.
+- **Listings** (**Products** in a shop): how many are priced in it, linking to them.
+- **Offered to sellers** (classifieds only): switch a currency **Off** and it leaves the post form.
+  Listings already in it keep it and can be edited, but nobody can start a new one in it.
+  The site currency is always on. Switch it back **On** and it returns to the form.
+
+Two warnings appear here and on **Billing → Settings → Payment methods**:
+
+- No online payment method takes the currency that applies. Buyers or sellers can then pay only by
+  hand, or not at all.
+- In a shop, some products are priced outside the site currency. A cart cannot mix currencies, so
+  those products can only be bought on their own. Nothing is converted. Change their currency or
+  the site currency.
+
+In a shop the product form has no currency choice: new products take the site currency, shown
+beside the price. A product already in another currency keeps it, and can change only to the site
+currency. The admin form, imports and the API follow the same rule.
+
+Deleting a currency that listings are priced in leaves those listings
+without a valid one. Check the count first, or switch the currency off instead.
 
 Each currency has a **Decimals** number (0 to 4), filled in from the ISO 4217 list when you add
 it: 0 for yen or won, 3 for dinar, 2 for most others. Prices in that currency show and save with
@@ -52,8 +79,6 @@ That is why upgrades are priced in **credits**: an abstract unit a payment
 plugin sells, rather than a currency core would have to charge in.
 
 ### Turning it on
-
-![The Billing settings screen with the Enable billing checkbox and tabs for Pricing, Bank transfer, Upgrades, Seller limits, Receipts, Orders and Payment methods.](../images/use/billing-settings.webp)
 
 **Settings → Billing → Enable billing** is the master switch. Until a payment method is installed,
 the screen tells you plainly: *No payment methods installed*, with **Browse
@@ -175,10 +200,6 @@ a pending order, and a cash on delivery order that has not shipped. **Edit track
 have not shipped.
 
 ### Seller limits
-
-:::note[New in 7.1]
-Pay at the end of posting: a listing over the free limit is saved and paid for on the last step.
-:::
 
 **Free listings per seller** and **Photos allowed** set what sellers get for
 nothing. These are what make the upgrades worth buying: with unlimited free

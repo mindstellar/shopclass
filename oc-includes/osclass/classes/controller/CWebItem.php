@@ -263,7 +263,13 @@ class CWebItem extends BaseModel
         if ($saved->needsValidation()) {
             osc_add_flash_ok_message(_m('Check your inbox to validate your listing'));
         } elseif (osc_moderate_admin_post()) {
-            osc_add_flash_ok_message(_m('Your listing will be published after an admin approves it.'));
+            Session::getInstance()->_setMessage(
+                'pubMessages',
+                _m('Your listing will be published after an admin approves it.'),
+                'ok',
+                true,
+                'listing:' . $saved->id()
+            );
         } else {
             osc_add_flash_ok_message(_m('Your listing has been published'));
         }
@@ -285,6 +291,7 @@ class CWebItem extends BaseModel
      */
     private function itemEdit(): void
     {
+        $this->turnAwayInShop();
         $secret = Params::getParamString('secret');
         $id     = Params::getParamInt('id');
         $item   = $this->editable($id, $secret);
@@ -329,6 +336,7 @@ class CWebItem extends BaseModel
      */
     private function itemEditPost(): ?bool
     {
+        $this->turnAwayInShop();
         // SAVE form data before CSRF CHECK
         $formData = ListingInput::read(false, false);
         $meta     = Params::getParam('meta');
@@ -377,7 +385,13 @@ class CWebItem extends BaseModel
                     return null;
                 }
                 if (osc_moderate_admin_edit()) {
-                    osc_add_flash_ok_message(self::heldEditLine());
+                    Session::getInstance()->_setMessage(
+                        'pubMessages',
+                        _m('Your listing will be published after an admin approves the changes.'),
+                        'ok',
+                        true,
+                        'listing:' . $id
+                    );
                 } else {
                     osc_add_flash_ok_message(_m("Great! We've just updated your listing"));
                 }
@@ -462,6 +476,7 @@ class CWebItem extends BaseModel
      */
     private function deleteItem(): void
     {
+        $this->turnAwayInShop();
         $actor    = Actor::visitor(Params::getParamString('secret'));
         $item     = $this->itemManager->findByPrimaryKey(Params::getParamInt('id'));
         $item     = is_array($item) && isset($item['pk_i_id']) ? $item : null;
@@ -515,6 +530,10 @@ class CWebItem extends BaseModel
         $actor = Actor::visitorOrAdmin($secret);
         if (!ListingPolicy::canManage($aItem, $actor)) {
             osc_add_flash_error_message(_m("The listing doesn't belong to you"));
+            $this->redirectTo(osc_item_edit_url($secret, $item));
+        }
+        if (ListingPolicy::mayChange((int) $item, $actor) !== ListingPolicy::ALLOWED) {
+            osc_add_flash_warning_message(ListingPolicy::changeRefusal());
             $this->redirectTo(osc_item_edit_url($secret, $item));
         }
 
@@ -919,30 +938,12 @@ class CWebItem extends BaseModel
                         ? _m("The listing hasn't been enabled. Please enable it in order to make it public")
                         : _m('The listing is marked as spam. Unmark it in order to make it public')
                 );
-            } elseif (!self::flashQueued(self::heldEditLine())) {
+            } elseif (!Session::getInstance()->_hasTopic('pubMessages', 'listing:' . $item['pk_i_id'])) {
                 osc_add_flash_warning_message(
                     _m('The listing has been blocked or is awaiting moderation from the admin')
                 );
             }
         }
-    }
-
-    /**
-     * What an owner is told when their edit waits for the admin.
-     */
-    private static function heldEditLine(): string
-    {
-        return _m('Your listing will be published after an admin approves the changes.');
-    }
-
-    /**
-     * Whether a message is already waiting to be shown, so the page does not say the same thing twice.
-     */
-    private static function flashQueued(string $message): bool
-    {
-        $queued = Session::getInstance()->_getMessage('pubMessages');
-
-        return is_array($queued) && in_array($message, array_column($queued, 'msg'), true);
     }
 
     /**
@@ -1139,6 +1140,18 @@ class CWebItem extends BaseModel
         Session::getInstance()->_setForm('commentTitle', trim(\mindstellar\utility\Sanitize::stripTags($input['title'])));
         Session::getInstance()->_setForm('commentBody', trim(\mindstellar\utility\Sanitize::stripTags($input['body'])));
         Session::getInstance()->_setForm('commentRating', (string) (int) $input['rating']);
+    }
+
+    /**
+     * Turn away an edit or delete ListingPolicy::mayChange() refuses. This form never posts as a role, so in shop
+     * mode only a plugin's own form changes a user's product.
+     */
+    private function turnAwayInShop(): void
+    {
+        if (ListingPolicy::mayChange(Params::getParamInt('id'), Actor::visitor()) !== ListingPolicy::ALLOWED) {
+            osc_add_flash_warning_message(ListingPolicy::changeRefusal());
+            $this->redirectTo($this->user !== null ? osc_user_list_items_url() : osc_base_url());
+        }
     }
 
     /**

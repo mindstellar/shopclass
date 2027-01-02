@@ -13,6 +13,7 @@ declare(strict_types=1);
 namespace mindstellar\webhook;
 
 use mindstellar\job\JobQueue;
+use mindstellar\job\JobWorker;
 use mindstellar\utility\Clock;
 
 /**
@@ -22,7 +23,8 @@ use mindstellar\utility\Clock;
  * per endpoint. A body too big for a job is sent "thin": `data` holds only the resource's
  * id and url, and `thin` is true. So is the event of a resource that is not live, whose
  * `data` is already cut down and marked `live: false`. Each job is keyed by endpoint and message id, so the same
- * event is never queued twice for one endpoint.
+ * event is never queued twice for one endpoint. A paused endpoint's job waits until its keep
+ * window ends, up to Endpoint::KEEP_MAX of them, so switching it on can send them.
  */
 final class Dispatcher
 {
@@ -32,8 +34,11 @@ final class Dispatcher
     /** @var \Closure(string, array<string,mixed>, array<string,mixed>): int */
     private \Closure $enqueue;
 
-    /** @var Endpoint[]|null the enabled endpoints, read once per request */
-    private ?array $enabled = null;
+    /** @var Endpoint[]|null the endpoints that take events, read once per request */
+    private ?array $receiving = null;
+
+    /** @var array<string,int> jobs a paused endpoint keeps, by endpoint id, counted once per request */
+    private array $kept = [];
 
     /**
      * @param callable(string, array<string,mixed>, array<string,mixed>): int $enqueue osc_job_enqueue()
@@ -48,18 +53,23 @@ final class Dispatcher
     }
 
     /**
-     * osc_job_enqueue(), looked up when a job is queued.
+     * osc_job_enqueue(), looked up when a job is queued. A job due now is sent once the response has gone.
      *
      * @param array<string,mixed> $payload
      * @param array<string,mixed> $options
      */
     public static function enqueue(string $type, array $payload, array $options): int
     {
-        return osc_job_enqueue($type, $payload, $options);
+        $id = osc_job_enqueue($type, $payload, $options);
+        if ($id > 0 && empty($options['delay'])) {
+            JobWorker::afterResponse($type);
+        }
+
+        return $id;
     }
 
     /**
-     * Queue $type for every enabled endpoint that subscribes to it.
+     * Queue $type for every endpoint that takes events and subscribes to it.
      *
      * @param array<string,mixed> $data    the event's `data`
      * @param array<string,mixed> $options thin: the `data` to send when the body is too big
@@ -116,9 +126,9 @@ final class Dispatcher
      */
     private function subscribedTo(string $type): array
     {
-        $this->enabled ??= $this->endpoints->enabled();
+        $this->receiving ??= $this->endpoints->receiving($this->clock->now());
 
-        return array_values(array_filter($this->enabled, static fn (Endpoint $e): bool => $e->subscribes($type)));
+        return array_values(array_filter($this->receiving, static fn (Endpoint $e): bool => $e->subscribes($type)));
     }
 
     /**
@@ -163,6 +173,14 @@ final class Dispatcher
                 : array_intersect_key($data, ['id' => true, 'url' => true]),
         ];
         foreach ($targets as $endpoint) {
+            $options = ['unique_key' => 'wh:' . $endpoint->id() . ':' . $msgId];
+            $until   = $test || $endpoint->enabled() ? null : $endpoint->keepsUntil();
+            if ($until !== null) {
+                if (!$this->roomToKeep($endpoint->id())) {
+                    continue;
+                }
+                $options['delay'] = max(1, $until - $now);
+            }
             $endpointData = $endpoint->toArray($now);
             $shaped       = osc_apply_filter('api_webhook_payload', $payload, $type, $endpointData);
             $body   = self::json(is_array($shaped) ? $shaped : $payload);
@@ -173,10 +191,24 @@ final class Dispatcher
             if (strlen((string) json_encode($job)) > JobQueue::MAX_PAYLOAD_BYTES - self::ENVELOPE_BYTES) {
                 $job['body'] = self::json($thin);
             }
-            ($this->enqueue)(Delivery::TYPE, $job, ['unique_key' => 'wh:' . $endpoint->id() . ':' . $msgId]);
+            ($this->enqueue)(Delivery::TYPE, $job, $options);
         }
 
         return $msgId;
+    }
+
+    /**
+     * Whether a paused endpoint keeps fewer than KEEP_MAX jobs; if so, one more is counted.
+     */
+    private function roomToKeep(string $endpointId): bool
+    {
+        $this->kept[$endpointId] ??= JobQueue::getInstance()->countKeyPrefix(Delivery::TYPE, 'wh:' . $endpointId . ':');
+        if ($this->kept[$endpointId] >= Endpoint::KEEP_MAX) {
+            return false;
+        }
+        $this->kept[$endpointId]++;
+
+        return true;
     }
 
     /**

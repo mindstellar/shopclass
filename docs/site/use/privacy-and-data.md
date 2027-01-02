@@ -15,7 +15,7 @@ which has always existed, and **export**, added in **6.2.0**.
 
 A signed-in user follows the link on their account page and receives everything
 the site holds about them as **JSON**: profile, listings, comments, saved
-searches, orders, credit history and any e-mail change still waiting for confirmation.
+searches, orders, credit history, the roles they hold and any e-mail change still waiting for confirmation.
 Data a plugin keeps is included only if that plugin supports the export.
 
 Two details worth knowing:
@@ -48,6 +48,12 @@ Browsers a user turned notifications on for are exported as `push_subscriptions`
 
 Saved delivery addresses are exported as `addresses` and deleted with the account.
 
+The roles a user holds, and the role requests they made with their note and your reason for a refusal, are exported and deleted with the account.
+
+A guest order keeps the typed e-mail, name and phone in the order's data, and an index from the e-mail to the guest's order ids in the key-value store. There is no erase tool for a guest yet; once the guest makes an account, those orders join it and come with its export.
+
+A return keeps the buyer's reason and note and your answer in the order's data, so they leave with the order's export and stay with the order when the account goes. A short index of open and closed returns, with order ids only, is in the key-value store; closed ones expire after a year.
+
 ## What this does and does not give you
 
 It gives you the mechanics: export and erasure, working, without a plugin.
@@ -60,7 +66,7 @@ software's features are compliance.
 
 ## Related settings worth reviewing
 
-![The User Settings screen: checkboxes for user accounts, registration, validation and messaging, and a username blacklist.](../images/use/user-settings.webp)
+![The User Settings screen: options for registration, validating accounts and messaging, and a minimum password length.](../images/use/privacy-and-data.webp)
 
 - **[Log retention](/docs/use/spam-and-abuse/).** Failed login attempts are kept
   for 7 days by default. That is a security record containing IP addresses.

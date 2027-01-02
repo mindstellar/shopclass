@@ -1885,6 +1885,30 @@ function install_locations_unit(string $location, int $batch = 0, ?callable $imp
 }
 
 /**
+ * Import all the places of one country in one go and set its timezone, for an install with no browser.
+ *
+ * @param string        $country a two-letter country code
+ * @param callable|null $import  see install_locations_unit()
+ *
+ * @return array{status:bool, message:string}
+ */
+function install_country(string $country, ?callable $import = null): array
+{
+    Preference::getInstance()->replace('timezone', \mindstellar\install\SiteDetails::timezoneForCountry($country));
+    $batch = 0;
+    $same  = 0;
+    $last  = -1.0;
+    do {
+        $result = install_locations_unit($country, $batch++, $import);
+        $same   = ($result['progress'] ?? 0.0) === $last ? $same + 1 : 0;
+        $last   = $result['progress'] ?? 0.0;
+        // A server that refuses the import's lock answers "more" forever.
+    } while (!empty($result['more']) && $same < 200);
+
+    return array('status' => $result['status'] && empty($result['more']), 'message' => $result['message']);
+}
+
+/**
  * Start or continue the import of one catalogue country, a batch per request.
  *
  * @param string $location a country code or catalogue file name

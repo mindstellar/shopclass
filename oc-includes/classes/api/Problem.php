@@ -93,6 +93,7 @@ final class Problem
         'minItems', 'maxItems', 'minProperties', 'required', 'additionalProperties',
         'invalid', 'unknown', 'taken', 'mismatch', 'limit', 'rejected',
         'out_of_stock', 'not_buyable', 'unavailable', 'too_many_open', 'too_many_free', 'not_listed',
+        'account_needed',
     ];
 
     /** Core service reasons that answer as another field code. */
@@ -108,6 +109,7 @@ final class Problem
         'unknown_user'  => 'rejected',
         'too_small'     => 'minimum',
         'nothing_to_pay' => 'rejected',
+        'already_placed' => 'rejected',
     ];
 
     private function __construct()

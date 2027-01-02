@@ -9,19 +9,22 @@
  */
 
 /**
- * One issuer of an order's invoice, for tests/billing-invoice-race.php. Calls Invoices::issue()
+ * One issuer of an order's invoice, for tests/unit/billing/billing-invoice-race.php. Calls Invoices::issue()
  * for <order id> and prints the invoice number; no invoice prints "none", an error "threw".
  *
  * Usage:  php tests/lib/invoice-issue-child.php <database> <order id>
  */
 
+require_once __DIR__ . '/boot.php';
 require_once __DIR__ . '/scratchdb.php';
 require_once __DIR__ . '/api-admin-kit.php';
+require_once __DIR__ . '/mail-recorder.php';
 
 [, $database, $id] = $argv;
 $admin = scratchdb_bootstrap($database);
 $admin->select_db($database);
 api_admin_env();
+test_record_mail();
 
 use mindstellar\billing\Invoices;
 use mindstellar\billing\OrderStore;

@@ -18,6 +18,7 @@ namespace mindstellar\routing;
 use Cookie;
 use mindstellar\database\DbException;
 use mindstellar\user\UserStore;
+use mindstellar\utility\Utils;
 use Params;
 use Session;
 use Sitemap;
@@ -192,7 +193,7 @@ final class FrontController
                 UserStore::touchAccess(
                     (int) osc_logged_user_id(),
                     date('Y-m-d H:i:s'),
-                    (string) Params::getServerParam('REMOTE_ADDR'),
+                    Utils::getClientIp(),
                     3600
                 );
             } catch (DbException $e) {

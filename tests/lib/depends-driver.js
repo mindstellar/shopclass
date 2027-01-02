@@ -1,5 +1,5 @@
 /*
- * Drives ui-osc.js over a rendered settings page for tests/admin-form-depends-translate.php.
+ * Drives ui-osc.js over a rendered settings page for tests/unit/admin/admin-form-depends-translate.php.
  * Registered after the script under test, so its own DOMContentLoaded handler has already
  * run by the time the first reading is taken.
  */

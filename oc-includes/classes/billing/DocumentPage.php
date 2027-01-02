@@ -20,11 +20,21 @@ namespace mindstellar\billing;
 final class DocumentPage
 {
     /**
-     * The page's address.
+     * The page's address. A guest order's document opens by the order's key: the key this request
+     * holds, else a new one for a mail. Print it only for the buyer who placed or opened the order.
+     *
+     * @param Order|null $order the document's order when the caller has it, to save a read
      */
-    public static function url(Document $document): string
+    public static function url(Document $document, ?Order $order = null): string
     {
-        return osc_core_url('billing_document', array('id' => $document->id));
+        $order = $order !== null && $order->getId() === $document->orderId ? $order : OrderStore::find($document->orderId);
+        if ($order !== null && $order->isGuest()) {
+            $key = OrderLink::held($order);
+
+            return osc_core_url('billing_guest_document', ['id' => $document->id, 'key' => $key !== '' ? $key : OrderLink::key($order)]);
+        }
+
+        return osc_core_url('billing_document', ['id' => $document->id]);
     }
 
     /**
@@ -71,12 +81,9 @@ final class DocumentPage
         if ($isAdmin) {
             return true;
         }
-        if ($userId <= 0) {
-            return false;
-        }
-        $order = OrderStore::find($document->orderId);
+        $order = $userId > 0 ? OrderStore::find($document->orderId) : null;
 
-        return $order !== null && $order->getUserId() === $userId;
+        return $order !== null && OrderAccess::of($order, $userId, false)->canView();
     }
 
     /**

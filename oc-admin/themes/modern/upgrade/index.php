@@ -53,6 +53,8 @@ function customHead()
         'updatesMany'   => __('Applied %s updates.'),
         'updatesNote'   => __('These bring your existing data in line with the new version.'),
         'failedNote'    => __('Your site has not been changed. Nothing was left half-done.'),
+        'noAnswer'      => __('The server gave no answer'),
+        'noAnswerNote'  => __('The update may still be running. Wait a few minutes, then reload this page. A reload is safe.'),
         'detail'        => __('Show technical detail'),
         'runningTitle'  => __('Updating your database'),
         'runningNote'   => __('This can take a minute on a large site. Please leave this page open until it finishes.'),
@@ -171,6 +173,14 @@ function customHead()
                     }
                 }
 
+                section.appendChild(list);
+                result.replaceChildren(section);
+            }).catch(function () {
+                var result = document.getElementById('result');
+                if (!result) { return; }
+                var list = el('ul', 'upgrade-report-list');
+                list.appendChild(row('failed', T.noAnswer, T.noAnswerNote, null));
+                var section = el('section', 'upgrade-report upgrade-report-failed');
                 section.appendChild(list);
                 result.replaceChildren(section);
             });

@@ -236,7 +236,14 @@ function meta_title()
                 case ('addresses_post'):
                     $text = __('Addresses');
                     break;
+                case ('api_access'):
+                case ('api_access_post'):
+                    $text = __('API access');
+                    break;
             }
+            break;
+        case ('messages'):
+            $text = Params::getParamInt('id') > 0 ? __('Conversation') : __('Messages');
             break;
         case ('billing'):
             switch ($section) {
@@ -579,6 +586,10 @@ if (defined('OC_ADMIN') && OC_ADMIN) {
     osc_add_hook('after_init_web_theme', array(\mindstellar\category\CategoryDepth::class, 'sync'));
 }
 
+// A listing that goes live no longer waits for the approval mail, whoever made it live.
+osc_add_hook('activate_item', array(\mindstellar\moderation\ListingApproval::class, 'settle'));
+osc_add_hook('enable_item', array(\mindstellar\moderation\ListingApproval::class, 'settle'));
+
 osc_add_hook('theme_activate', array(\mindstellar\menu\MenuService::class, 'placesCleared'));
 if (defined('OC_ADMIN') && OC_ADMIN) {
     osc_add_hook('after_init_web_theme', array(\mindstellar\menu\MenuService::class, 'syncPlaces'));
@@ -620,7 +631,7 @@ function osc_admin_toolbar_logout()
  */
 function osc_admin_toolbar_comments()
 {
-    $total = ItemComment::getInstance()->countAll('( c.b_active = 0 OR c.b_enabled = 0 OR c.b_spam = 1 )');
+    $total = \mindstellar\admin\review\ReviewQueue::getInstance()->counts()['comment.pending'] ?? 0;
     if ($total > 0) {
         $label = __('New comments');
         $title = '<i class="bi bi-chat-left-text" aria-hidden="true"></i>'
@@ -639,13 +650,13 @@ function osc_admin_toolbar_comments()
 }
 
 /**
- * Add a toolbar counter for listings marked as spam, when there are any.
+ * Add a toolbar counter for reported or keyword-hidden listings, when there are any.
  *
  * @return void
  */
 function osc_admin_toolbar_spam()
 {
-    $total = Item::getInstance()->countByMarkas('spam');
+    $total = \mindstellar\admin\review\ReviewQueue::reportedListings(\mindstellar\admin\review\ReviewQueue::getInstance()->counts());
     if ($total > 0) {
         $label = __('Spam');
         $title = '<i class="bi bi-shield-exclamation" aria-hidden="true"></i>'
@@ -656,7 +667,7 @@ function osc_admin_toolbar_spam()
             array(
                 'id'    => 'spam',
                 'title' => $title,
-                'href'  => osc_admin_base_url(true) . '?page=items&action=items_reported&sort=spam',
+                'href'  => osc_admin_base_url(true) . '?page=items&action=items_reported',
                 'meta'  => array('class' => 'action-btn ', 'title' => $label)
             )
         );
@@ -760,7 +771,7 @@ function osc_admin_toolbar_update_counter(string $kind, bool $force = false): vo
     $entries = array(
         'plugins'   => array('update_plugin', __('Plugin updates'), 'bi-plug', '?page=plugins#update-plugins'),
         'themes'    => array('update_theme', __('Theme updates'), 'bi-brush', '?page=appearance'),
-        'languages' => array('update_language', __('Language updates'), 'bi-translate', '?page=languages#language-updates'),
+        'languages' => array('update_language', __('Language updates'), 'bi-translate', '?page=languages'),
     );
     [$id, $label, $icon, $query] = $entries[$kind];
     $total = osc_update_check_count($kind, $force);

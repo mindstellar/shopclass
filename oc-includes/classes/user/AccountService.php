@@ -18,17 +18,21 @@ namespace mindstellar\user;
 use mindstellar\auth\Actor;
 use mindstellar\auth\Reauth;
 use mindstellar\auth\SignOut;
+use mindstellar\container\Container;
 use mindstellar\database\Db;
 use mindstellar\exception\BlockedException;
 use mindstellar\exception\ConflictException;
 use mindstellar\exception\ForbiddenException;
 use mindstellar\exception\InvalidException;
 use mindstellar\exception\NotFoundException;
+use mindstellar\listing\ListingEnableVetoException;
 use mindstellar\listing\ListingService;
+use mindstellar\listing\ListingStore;
 use mindstellar\location\LocationService;
 use mindstellar\moderation\StatusFlags;
 use mindstellar\security\ActionToken;
 use mindstellar\security\RateLimit;
+use mindstellar\user\role\RoleService;
 use mindstellar\utility\DeferredMail;
 use mindstellar\utility\Sanitize;
 
@@ -50,7 +54,7 @@ final class AccountService
 
     /**
      * Widths of the t_user columns an account form fills, from struct.sql.
-     * tests/strict-write-guards.php pins them against the live schema.
+     * tests/unit/database/strict-write-guards.php pins them against the live schema.
      */
     public const COLUMN_WIDTHS = [
         's_name'         => 100,
@@ -67,8 +71,11 @@ final class AccountService
         's_zip'          => 15,
     ];
 
-    /** The fewest characters a new password may have. */
+    /** The lowest minimum password length an admin may set. */
     public const MIN_PASSWORD_LENGTH = 5;
+
+    /** The highest minimum password length an admin may set. */
+    public const MAX_PASSWORD_MINIMUM = 64;
 
     /** Seconds an account holder waits between activation links. */
     public const RESEND_WAIT = 1200;
@@ -85,15 +92,17 @@ final class AccountService
     private \User $users;
     private Sanitize $sanitize;
     private ?ListingService $listings;
+    private ?RoleService $roles;
 
     /**
      * Each collaborator defaults to the one the site uses; tests pass their own.
      */
-    public function __construct(?\User $users = null, ?Sanitize $sanitize = null, ?ListingService $listings = null)
+    public function __construct(?\User $users = null, ?Sanitize $sanitize = null, ?ListingService $listings = null, ?RoleService $roles = null)
     {
         $this->users    = $users ?? \User::getInstance();
         $this->sanitize = $sanitize ?? new Sanitize();
         $this->listings = $listings;
+        $this->roles    = $roles;
     }
 
     /**
@@ -102,7 +111,8 @@ final class AccountService
      * sign-ups switched on, fires `before_user_register`, and is refused for a banned e-mail
      * or address. Fires `register_email_taken`, the `user_add_flash_error` filter and
      * `user_register_failed` on a refusal; otherwise `pre_user_post`, the new-user e-mail
-     * hooks and `user_register_completed`.
+     * hooks and `user_register_completed`. A visitor's form may pick a role in "ask" or "open"
+     * mode (`signup_role`, `signup_role_note`), written with the account.
      *
      * @param array<string,mixed> $form
      * @param bool                $captchaPassed false when the form's captcha was not solved
@@ -114,7 +124,8 @@ final class AccountService
      * @param (callable():void)|null $accepted called once the form passed every check, before anything is made;
      *                                           it may throw to refuse, for a taken e-mail too
      *
-     * @return array{id:int,active:bool} active is false while the activation link waits
+     * @return array{id:int,active:bool,role:?string} active is false while the activation link waits; role is the
+     *         mode ("ask" or "open") of the role picked on the form, or null
      * @throws InvalidException with the form's messages, one per line
      * @throws ForbiddenException DISABLED when sign-ups are off, BANNED for a ban rule
      */
@@ -135,7 +146,7 @@ final class AccountService
      *
      * @param array<string,mixed> $form as for register(), without the passwords
      *
-     * @return array{id:int,active:bool} active is always true
+     * @return array{id:int,active:bool,role:?string} active is always true; role is always null
      * @throws InvalidException with the form's messages, one per line
      * @throws ForbiddenException DISABLED when sign-ups are off, BANNED for a ban rule
      */
@@ -156,7 +167,7 @@ final class AccountService
      *
      * @param array<string,mixed> $form
      *
-     * @return array{id:int,active:bool}
+     * @return array{id:int,active:bool,role:?string}
      */
     private function create(array $form, Actor $actor, bool $captchaPassed, bool $hideTaken, ?callable $accepted, bool $verified): array
     {
@@ -177,7 +188,7 @@ final class AccountService
         }
         if ($password === '') {
             $refuse(_m('The password cannot be empty'), 6);
-        } elseif (mb_strlen($password) < self::MIN_PASSWORD_LENGTH) {
+        } elseif (mb_strlen($password) < self::minPasswordLength()) {
             $refuse(self::tooShortMessage(), 6);
         }
         if ($password !== (string) ($form['s_password2'] ?? '')) {
@@ -201,6 +212,14 @@ final class AccountService
         if ($tooLong !== '') {
             $flash  .= $tooLong;
             $codes[] = 11;
+        }
+        $signUpRole = null;
+        if (!$admin && !$verified) {
+            try {
+                $signUpRole = $this->roles()->validateSignUp(self::formText($form, 'signup_role'), self::formText($form, 'signup_role_note'));
+            } catch (InvalidException $e) {
+                $refuse((string) ($e->errors()[0]['message'] ?? $e->getMessage()), 14);
+            }
         }
         $taken = false;
         if ($this->users->findByEmail($input['s_email']) != false) {
@@ -240,7 +259,7 @@ final class AccountService
             }
             osc_run_hook('user_register_failed', [3]);
 
-            return ['id' => 0, 'active' => !osc_user_validation_enabled()];
+            return ['id' => 0, 'active' => !osc_user_validation_enabled(), 'role' => $signUpRole['mode'] ?? null];
         }
 
         osc_run_hook('pre_user_post');
@@ -256,7 +275,7 @@ final class AccountService
             // A hidden sign-up sends from the queue, so a new e-mail answers as fast as a taken one.
             $send = $hidden ? [SignUpMail::class, 'queue'] : null;
 
-            return DeferredMail::transaction(function () use ($input, $info, $username, $activation, $admin, $actor, $hidden, $verified, &$failed): array {
+            return DeferredMail::transaction(function () use ($input, $info, $username, $activation, $admin, $actor, $hidden, $verified, $signUpRole, &$failed): array {
                 $userId = (int) $this->users->insertGetId($input);
                 if ($userId <= 0) {
                     trigger_error('User insert produced no row; registration aborted.', E_USER_WARNING);
@@ -305,15 +324,29 @@ final class AccountService
                         osc_run_hook('validate_user', $user);
                     }
                 }
+                if ($signUpRole !== null) {
+                    $this->roles()->atSignUp($userId, $signUpRole['id'], (string) $signUpRole['note']);
+                }
                 osc_run_hook('user_register_completed', $userId);
 
-                return ['id' => $userId, 'active' => $active];
+                return ['id' => $userId, 'active' => $active, 'role' => $signUpRole['mode'] ?? null];
             }, $send);
         } catch (InvalidException $e) {
             osc_run_hook('user_register_failed', [$failed]);
 
             throw $e;
         }
+    }
+
+    /** @param array<string,mixed> $form */
+    private static function formText(array $form, string $key): string
+    {
+        return is_string($form[$key] ?? null) ? $form[$key] : '';
+    }
+
+    private function roles(): RoleService
+    {
+        return $this->roles ??= Container::root()->get(RoleService::class);
     }
 
     /**
@@ -381,7 +414,7 @@ final class AccountService
             $flash .= _m("Passwords don't match") . PHP_EOL;
         }
         $given = (string) ($form['s_password'] ?? '');
-        if ($admin && $given !== '' && mb_strlen($given) < self::MIN_PASSWORD_LENGTH) {
+        if ($admin && $given !== '' && mb_strlen($given) < self::minPasswordLength()) {
             $flash .= self::tooShortMessage() . PHP_EOL;
         }
         $flash .= self::tooLong($input, (array) ($form['s_info'] ?? []));
@@ -411,7 +444,11 @@ final class AccountService
         }
 
         return (int) DeferredMail::transaction(function () use ($userId, $form, $input, $admin, $actor, $newUsername, $newPassword): int {
-            UserStore::lockProfile($userId);
+            // An admin's form also blocks, which writes the listings' stats and variants.
+            $admin ? UserStore::lockOwned($userId) : UserStore::lockProfile($userId);
+            if ($admin && !empty($form['b_active'])) {
+                UserStore::lockGuestListings((string) $input['s_email']);
+            }
             $claim = $newUsername !== null ? Usernames::claim($userId, $newUsername, $admin) : 'ok';
             if ($claim === 'taken') {
                 throw self::refusal(_m('The specified username is already in use'));
@@ -491,7 +528,11 @@ final class AccountService
      */
     public function adminEdit(int $userId, ?array $form, array $flags, Actor $actor): void
     {
-        DeferredMail::transaction(function () use ($userId, $form, $flags, $actor): void {
+        // Activating takes over the guest listings posted with the account's e-mail.
+        $guest = !empty($flags['active']) ? (string) ($form['s_email'] ?? UserStore::find($userId)['s_email'] ?? '') : '';
+        DeferredMail::transaction(function () use ($userId, $form, $flags, $actor, $guest): void {
+            UserStore::lockOwned($userId);
+            UserStore::lockGuestListings($guest);
             if ($form !== null) {
                 $this->update($userId, $form, $actor);
             }
@@ -642,7 +683,7 @@ final class AccountService
         if ($confirm !== null && $confirm !== $new) {
             throw new InvalidException('/new_password2', 'mismatch', _m("Passwords don't match"));
         }
-        if (mb_strlen($new) < self::MIN_PASSWORD_LENGTH) {
+        if (mb_strlen($new) < self::minPasswordLength()) {
             throw new InvalidException('/new_password', 'minLength', self::tooShortMessage());
         }
         self::setPassword((int) $user['pk_i_id'], $new);
@@ -687,7 +728,7 @@ final class AccountService
      */
     public static function resetPassword(int $userId, string $new, string $resetCode, string $ip = ''): bool
     {
-        if (mb_strlen($new) < self::MIN_PASSWORD_LENGTH) {
+        if (mb_strlen($new) < self::minPasswordLength()) {
             throw new InvalidException('/new_password', 'minLength', self::tooShortMessage());
         }
 
@@ -746,12 +787,13 @@ final class AccountService
             UserStore::lockOwned($userId);
             UserStore::lockGuestListings((string) $user['s_email']);
             $this->users->update(['b_active' => 1], ['pk_i_id' => $userId]);
+            $this->roles()->accountStateChanged($userId);
             if (!$actor->isAdmin()) {
                 osc_run_hook('hook_email_admin_new_user', $user);
             }
             \Log::getInstance()->insertLog('user', 'activate', $userId, $user['s_email'], $actor->logRole(), $actor->logId());
             if ((int) $user['b_enabled'] === 1) {
-                $this->eachListing($userId, 'enable');
+                $this->syncListings($userId, true);
             }
             $this->claimGuestListings($userId);
             osc_run_hook('activate_user', $user);
@@ -790,6 +832,7 @@ final class AccountService
             if (!$updated) {
                 return false;
             }
+            $this->roles()->accountStateChanged($userId);
             $this->claimGuestListings($userId);
 
             return true;
@@ -802,7 +845,7 @@ final class AccountService
     }
 
     /**
-     * Move the guest listings and alerts posted with this account's e-mail to the account.
+     * Move the guest listings, alerts and orders placed with this account's e-mail to the account.
      * Only for a confirmed address, or an account an admin made or activated.
      */
     public function claimGuestListings(int $userId): void
@@ -818,6 +861,7 @@ final class AccountService
                 $this->users->increaseNumItems($userId, $claimed);
             }
             UserStore::claimGuestAlerts($userId, (string) $user['s_email']);
+            \mindstellar\billing\GuestOrders::claim($userId, (string) $user['s_email']);
         } catch (\mindstellar\database\DbException $e) {
             trigger_error('Claiming guest listings failed: ' . $e->getMessage(), E_USER_WARNING);
         }
@@ -830,7 +874,7 @@ final class AccountService
      */
     public function deactivate(int $userId, Actor $actor): bool
     {
-        return $this->setState($userId, $actor, 'b_active', 0, 'deactivate', 'b_enabled', 'disable', static fn (array $user) => osc_run_hook('deactivate_user', $user));
+        return $this->setState($userId, $actor, 'b_active', 0, 'deactivate', 'b_enabled', static fn (array $user) => osc_run_hook('deactivate_user', $user));
     }
 
     /**
@@ -840,7 +884,7 @@ final class AccountService
      */
     public function enable(int $userId, Actor $actor): bool
     {
-        return $this->setState($userId, $actor, 'b_enabled', 1, 'enable', 'b_active', 'enable', static fn (array $user) => osc_run_hook('enable_user', $user));
+        return $this->setState($userId, $actor, 'b_enabled', 1, 'enable', 'b_active', static fn (array $user) => osc_run_hook('enable_user', $user));
     }
 
     /**
@@ -850,7 +894,7 @@ final class AccountService
      */
     public function disable(int $userId, Actor $actor): bool
     {
-        return $this->setState($userId, $actor, 'b_enabled', 0, 'disable', 'b_active', 'disable', static fn (array $user) => osc_run_hook('disable_user', $user));
+        return $this->setState($userId, $actor, 'b_enabled', 0, 'disable', 'b_active', static fn (array $user) => osc_run_hook('disable_user', $user));
     }
 
     /**
@@ -925,22 +969,22 @@ final class AccountService
     /**
      * @param string $column     the state column to set
      * @param string $other      the column that must be 1 for the listings to follow
-     * @param string   $itemAction ListingService's method for each listing
      * @param callable $hook       fires the state's hook with the user row
      */
-    private function setState(int $userId, Actor $actor, string $column, int $value, string $logAction, string $other, string $itemAction, callable $hook): bool
+    private function setState(int $userId, Actor $actor, string $column, int $value, string $logAction, string $other, callable $hook): bool
     {
         $user = $this->users->findByPrimaryKey($userId);
         if (!$user) {
             return false;
         }
 
-        return (bool) DeferredMail::transaction(function () use ($userId, $user, $actor, $column, $value, $logAction, $other, $itemAction, $hook): bool {
+        return (bool) DeferredMail::transaction(function () use ($userId, $user, $actor, $column, $value, $logAction, $other, $hook): bool {
             UserStore::lockOwned($userId);
             $this->users->update([$column => $value], ['pk_i_id' => $userId]);
+            $this->roles()->accountStateChanged($userId);
             \Log::getInstance()->insertLog('user', $logAction, $userId, $user['s_email'], $actor->logRole(), $actor->logId());
             if ((int) $user[$other] === 1) {
-                $this->eachListing($userId, $itemAction);
+                $this->syncListings($userId, $value === 1);
             }
             $hook($user);
 
@@ -951,11 +995,21 @@ final class AccountService
     /**
      * Run a listing action on each of the user's listings. The caller has taken UserStore::lockOwned().
      */
-    private function eachListing(int $userId, string $action): void
+    private function syncListings(int $userId, bool $restore): void
     {
         $listings = $this->listings ??= new ListingService();
-        foreach (\Item::getInstance()->findByUserID($userId) as $item) {
-            $listings->$action((int) $item['pk_i_id']);
+        if ($restore) {
+            foreach (ListingStore::releaseAccountBlock($userId) as $id) {
+                try {
+                    $listings->enable($id);
+                } catch (ListingEnableVetoException) {
+                    ListingStore::keepAccountBlock($id, $userId);
+                }
+            }
+        } else {
+            foreach (ListingStore::markAccountBlock($userId) as $id) {
+                $listings->disable($id, accountBlock: true);
+            }
         }
     }
 
@@ -1088,11 +1142,22 @@ final class AccountService
     }
 
     /**
-     * The refusal text for a password under MIN_PASSWORD_LENGTH.
+     * The fewest characters a new password may have: the Users > Settings value, kept between
+     * MIN_PASSWORD_LENGTH and MAX_PASSWORD_MINIMUM.
+     */
+    public static function minPasswordLength(): int
+    {
+        $set = (int) osc_get_preference('password_min_length');
+
+        return max(self::MIN_PASSWORD_LENGTH, min(self::MAX_PASSWORD_MINIMUM, $set));
+    }
+
+    /**
+     * The refusal text for a password under the minimum length.
      */
     public static function tooShortMessage(): string
     {
-        return sprintf(_m('The password needs at least %d characters'), self::MIN_PASSWORD_LENGTH);
+        return sprintf(_m('The password needs at least %d characters'), self::minPasswordLength());
     }
 
     /**

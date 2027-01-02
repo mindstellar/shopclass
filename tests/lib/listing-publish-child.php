@@ -9,12 +9,13 @@
  */
 
 /**
- * One side of a race to publish a held listing, for tests/models/listing-checkout.php. Prints
+ * One side of a race to publish a held listing, for tests/models/billing/listing-checkout.php. Prints
  * "published", the refusal reason, or "threw" followed by the error.
  *
  * Usage:  php tests/lib/listing-publish-child.php <database> <listing id> <user id>
  */
 
+require_once __DIR__ . '/boot.php';
 require_once __DIR__ . '/scratchdb.php';
 require_once __DIR__ . '/api-admin-kit.php';
 

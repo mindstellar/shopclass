@@ -101,6 +101,7 @@ CREATE TABLE /*TABLE_PREFIX*/t_city (
         INDEX idx_s_name (s_name),
         INDEX idx_s_slug (s_slug),
         INDEX idx_region_name (fk_i_region_id, s_name),
+        INDEX idx_country_name (fk_c_country_code, s_name),
         -- See t_region: unique per country, so two countries may legitimately carry
         -- the same upstream id without one import overwriting the other's rows.
         UNIQUE KEY uq_city_source (fk_c_country_code, i_source_id),
@@ -124,9 +125,12 @@ CREATE TABLE /*TABLE_PREFIX*/t_location_name (
     s_place_id VARCHAR(12) NOT NULL,
     fk_c_locale_code CHAR(5) NOT NULL,
     s_name VARCHAR(100) NOT NULL,
+    s_pack_name VARCHAR(100) NULL,
 
         PRIMARY KEY (e_place_type, s_place_id, fk_c_locale_code),
         INDEX idx_type_name (e_place_type, s_name),
+        INDEX fk_c_locale_code (fk_c_locale_code),
+        INDEX idx_locale_places (e_place_type, fk_c_locale_code, s_name, s_place_id, s_pack_name),
         FOREIGN KEY (fk_c_locale_code) REFERENCES /*TABLE_PREFIX*/t_locale (pk_c_code) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARACTER SET 'utf8mb4' COLLATE 'utf8mb4_general_ci';
 
@@ -291,7 +295,9 @@ CREATE TABLE /*TABLE_PREFIX*/t_item (
         INDEX idx_user_expiration (fk_i_user_id, dt_expiration),
         INDEX idx_expiration (dt_expiration),
         -- Search::makeSQL() by category: live listings in a category, newest first, and their count.
-        INDEX idx_category_live (fk_i_category_id, b_enabled, b_active, b_spam, dt_pub_date, dt_expiration, b_premium)
+        INDEX idx_category_live (fk_i_category_id, b_enabled, b_active, b_spam, dt_pub_date, dt_expiration, b_premium),
+        -- Category pages by date, with the id as tiebreak: InnoDB keeps the primary key after the last column.
+        INDEX idx_category_sort (fk_i_category_id, b_enabled, b_active, b_spam, dt_pub_date)
 ) ENGINE=InnoDB DEFAULT CHARACTER SET 'utf8mb4' COLLATE 'utf8mb4_general_ci';
 
 CREATE TABLE /*TABLE_PREFIX*/t_item_description (
@@ -920,6 +926,21 @@ CREATE TABLE /*TABLE_PREFIX*/t_user_entitlement (
         PRIMARY KEY (pk_i_id),
         UNIQUE KEY uq_user_feature (fk_i_user_id, s_feature),
         INDEX idx_expiration (dt_expiration),
+        FOREIGN KEY (fk_i_user_id) REFERENCES /*TABLE_PREFIX*/t_user (pk_i_id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARACTER SET 'utf8mb4' COLLATE 'utf8mb4_general_ci';
+
+-- Which roles a user holds, asked for or was refused. A plugin registers the role ids.
+CREATE TABLE /*TABLE_PREFIX*/t_user_role (
+    fk_i_user_id INT UNSIGNED NOT NULL,
+    s_role VARCHAR(32) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+    s_state VARCHAR(8) CHARACTER SET ascii COLLATE ascii_bin NOT NULL DEFAULT 'held',
+    dt_date DATETIME NOT NULL,
+    s_note VARCHAR(500) NULL,
+
+        PRIMARY KEY (fk_i_user_id, s_role),
+        INDEX idx_state_role (s_state, s_role, fk_i_user_id),
+        INDEX idx_request_date (s_state, dt_date, fk_i_user_id, s_role),
+        INDEX idx_role_request_date (s_state, s_role, dt_date, fk_i_user_id),
         FOREIGN KEY (fk_i_user_id) REFERENCES /*TABLE_PREFIX*/t_user (pk_i_id) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARACTER SET 'utf8mb4' COLLATE 'utf8mb4_general_ci';
 

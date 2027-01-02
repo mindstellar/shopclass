@@ -25,14 +25,14 @@ use mindstellar\model\KeyValue;
  * failures, or a worker and an admin editing, never lose each other's write, and only the
  * write that pauses an endpoint sees the pause happen.
  *
- * Whether any endpoint is on is kept in the preference FLAG, so a site with none skips the
- * t_key_value read on every listing or user write. Every write that can change it sets it again.
+ * Whether any endpoint takes events (it is on, or paused and still keeping them) is kept in the
+ * preference FLAG, so a site with none skips the t_key_value read on every listing or user write.
  */
 final class WebhookEndpointStore
 {
     public const GROUP = 'api_webhook';
 
-    /** Preference (section api): '1' while some endpoint is on, '0' when none is, unset when not known yet. */
+    /** Preference (section api): '1' while some endpoint takes events, '0' when none does, unset when not known yet. */
     public const FLAG = 'api_webhooks_on';
 
     /** The preference section the flag is kept in. */
@@ -73,26 +73,27 @@ final class WebhookEndpointStore
     }
 
     /**
-     * The endpoints that are on; no t_key_value read while the flag says there are none.
+     * The endpoints that take events at $now; no t_key_value read while the flag says there are none.
+     * A keep window ends by time, not by a write, so a read that finds none turns the flag off.
      *
      * @return Endpoint[]
      */
-    public function enabled(): array
+    public function receiving(int $now): array
     {
         $flag = (string) osc_get_preference(self::FLAG, self::SECTION);
         if ($flag === '0') {
             return [];
         }
-        $enabled = array_values(array_filter($this->all(), static fn (Endpoint $e): bool => $e->enabled()));
-        if ($flag === '') {
-            $this->refreshFlag($enabled !== []);
+        $receiving = array_values(array_filter($this->all(), static fn (Endpoint $e): bool => $e->receives($now)));
+        if ($flag === '' || $receiving === []) {
+            $this->refreshFlag($receiving !== [], $now);
         }
 
-        return $enabled;
+        return $receiving;
     }
 
     /**
-     * Run $run now unless the flag says no endpoint is on; then run it once one is turned
+     * Run $run now unless the flag says no endpoint takes events; then run it once one is turned
      * on in this request. A missing flag counts as on. The API boot uses it for the event listeners.
      *
      * @param \Closure(): void $run
@@ -191,9 +192,10 @@ final class WebhookEndpointStore
      *
      * @param bool|null $any what the caller already read; null reads it
      */
-    private function refreshFlag(?bool $any = null): void
+    private function refreshFlag(?bool $any = null, ?int $now = null): void
     {
-        $on = fn (): bool => array_filter($this->all(), static fn (Endpoint $e): bool => $e->enabled()) !== [];
+        $now ??= time();
+        $on  = fn (): bool => array_filter($this->all(), static fn (Endpoint $e): bool => $e->receives($now)) !== [];
         if ($any ?? $on()) {
             self::flagOn();
 

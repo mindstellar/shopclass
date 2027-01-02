@@ -1,6 +1,6 @@
 <?php
 
-// Written by tests/models/search-parity.php --write. Labels, totals and statement counts per case.
+// Written by tests/models/search/search-parity.php --write. Labels, totals and statement counts per case.
 
 return array(
   'unfiltered' =>

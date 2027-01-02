@@ -226,5 +226,6 @@ final class ListingCounters extends Model
         } catch (DbException $e) {
             // A failed delete was never reported to the admin.
         }
+        \mindstellar\admin\review\ReviewQueue::getInstance()->changed('listing.reported');
     }
 }

@@ -427,6 +427,7 @@ function osc_install_json_locations($location = null)
     if ($entry['sha'] !== '') {
         $catalog->markInstalled((string) $entry['code'], (string) $entry['sha']);
     }
+    \mindstellar\location\LocationNamesJob::queueCountry((string) $entry['code']);
 
     return true;
 }

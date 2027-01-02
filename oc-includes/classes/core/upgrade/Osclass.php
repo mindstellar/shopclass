@@ -45,6 +45,14 @@ class Osclass extends UpgradePackage
     }
 
     /**
+     * Core never goes back to an older version, also not by force: its database cannot follow.
+     */
+    public function isUpgradable()
+    {
+        return parent::isUpgradable() && version_compare(OSCLASS_VERSION, $this->getNewVersion(), '<=');
+    }
+
+    /**
      * Releases ship shopclass_v*.zip wrapped in shopclass/, and osclass_v*.zip wrapped in
      * osclass/ for installs whose updater knows only that name.
      *
@@ -253,10 +261,11 @@ class Osclass extends UpgradePackage
      * @param bool      $force   fetch from GitHub even when the once-a-day check clock has not elapsed
      * @param bool|null $isFresh set to true when the payload came from a live fetch, false when it is
      *                           the cached last-known-good
+     * @param string    $line    as ReleaseChannel::choose() takes it
      *
      * @return array<string,mixed>|null
      */
-    public static function getPackageInfo($force = true, &$isFresh = null)
+    public static function getPackageInfo($force = true, &$isFresh = null, string $line = '')
     {
         // Signals to the caller whether the returned payload came from a live GitHub
         // fetch this call ($isFresh = true) or is the last-known-good cache served
@@ -269,14 +278,17 @@ class Osclass extends UpgradePackage
             || (empty($saved['package']) && (time() - (int) $saved['checked']) > (24 * 3600))
         ) {
             // The whole list, not /releases/latest: that is the newest stable release only, and
-            // the list is not in version order, so the channel picks the highest it allows.
-            $json = (new FileSystem())->getContents('https://api.github.com/repos/mindstellar/shopclass/releases');
+            // the list is not in version order, so the channel picks the highest it allows. 100 is the most
+            // GitHub gives; the default 30 can leave out a site's whole line.
+            $json = (new FileSystem())->getContents('https://api.github.com/repos/mindstellar/shopclass/releases?per_page=100');
             $list = $json ? json_decode($json, true) : null;
             self::$waiting = null;
+            $choice        = array('release' => null, 'newer' => array());
             if (is_array($list)) {
-                $aSelfPackage  = ReleaseChannel::pick($list, ReleaseChannel::current(), OSCLASS_VERSION);
+                $choice        = ReleaseChannel::choose($list, ReleaseChannel::current(), OSCLASS_VERSION, $line);
                 self::$waiting = ReleaseChannel::waiting($list, ReleaseChannel::current(), OSCLASS_VERSION);
             }
+            $aSelfPackage = $choice['release'];
 
             // Require a real release payload: a GitHub error body (404 "Not Found", a rate-limit
             // message) is a non-empty array too, but carries no tag_name. Treating it as a release
@@ -302,14 +314,47 @@ class Osclass extends UpgradePackage
                 $package_info['s_target_directory']  = ABS_PATH;
                 $package_info['a_filtered_files']    = ['oc-content', 'config.php'];
                 $package_info['s_prerelease']        = $aSelfPackage['prerelease'] ?? false;
+                // The newer X.Y lines, which the screen offers below this one.
+                $package_info['a_newer_lines']       = $choice['newer'];
                 $isFresh                             = true;
             }
         }
         if (empty($package_info)) {
             $package_info = is_array($saved['package'] ?? null) ? $saved['package'] : null;
+            // The saved package is the first choice, so it stands in for one exact version only when it
+            // is that version and GitHub did not answer.
+            $gotList = !empty($list) && is_array($list) && array_is_list($list);
+            if (in_array($line, array(ReleaseChannel::ANY_LINE, ReleaseChannel::SAME_MAJOR), true)
+                || (ReleaseChannel::isVersion($line) && ($gotList || ($package_info['s_new_version'] ?? '') !== $line))
+            ) {
+                $package_info = null;
+            }
         }
 
         return Plugins::applyFilter('osclass_upgrade_package', $package_info);
+    }
+
+    /**
+     * The newer X.Y lines of a saved or filtered package, without malformed entries, the package itself and versions the site is past.
+     *
+     * @param array<string,mixed>|null $info
+     *
+     * @return array<int,array{version:string,from:string}>
+     */
+    public static function newerLines(?array $info): array
+    {
+        $lines = array();
+        foreach ((array) ($info['a_newer_lines'] ?? array()) as $next) {
+            $version = is_array($next) ? ($next['version'] ?? '') : '';
+            $from    = is_array($next) ? ($next['from'] ?? '') : '';
+            if (is_string($version) && is_string($from) && ReleaseChannel::isVersion($version)
+                && $version !== ($info['s_new_version'] ?? '') && version_compare($version, OSCLASS_VERSION, '>')
+            ) {
+                $lines[] = array('version' => $version, 'from' => $from);
+            }
+        }
+
+        return $lines;
     }
 
     /**

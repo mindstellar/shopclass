@@ -141,10 +141,6 @@ function osc_show_flash_message($section = 'pubMessages', $class = 'flashmessage
                     osc_enqueue_script('osc-flash-dismiss');
                 }
                 echo '</div>';
-            } elseif ($message != '') {
-                echo '<div' . $idAttr . ' role="' . $role . '" class="' . $class . '">';
-                echo osc_apply_filter('flash_message_text', $message);
-                echo '</div>';
             } else {
                 echo '<div' . $idAttr . ' role="' . $role . '" class="' . $class . '" style="display:none;">';
                 echo osc_apply_filter('flash_message_text', '');

@@ -2,6 +2,7 @@
  * The theme's plugins screen: installs each picked plugin in its own request, one after
  * another, then activates the theme once every required plugin is on.
  */
+/* global osc */
 (function () {
     'use strict';
 
@@ -60,13 +61,7 @@
             var slug = row.getAttribute('data-dep-slug');
             setState(row, 'update', i18n.working || '');
             showNote(row, '', '');
-            return fetch(app.getAttribute('data-install-url') + '&slug=' + encodeURIComponent(slug), {
-                method: 'POST',
-                credentials: 'same-origin',
-                headers: { 'X-Requested-With': 'XMLHttpRequest' }
-            }).then(function (r) {
-                return r.json();
-            }).then(function (res) {
+            return osc.postJson(app.getAttribute('data-install-url') + '&slug=' + encodeURIComponent(slug)).then(function (res) {
                 if (res && res.ok) {
                     row.setAttribute('data-dep-status', 'active');
                     setState(row, 'active', i18n.active || '');

@@ -14,8 +14,6 @@ Shipping, Tax, Promotions, Shop emails and Analytics plugins are described in
 
 ## Installing
 
-![The Manage plugins screen with Installed, Browse and Updates tabs and an Add plugin button.](../images/use/plugins.webp)
-
 **Plugins → Manage plugins** has three tabs:
 
 | Tab | What it shows |
@@ -47,6 +45,8 @@ php oc-cli.php market:install better-s3
 ```
 
 ## Active, disabled, not installed
+
+![The Manage plugins screen: a table of installed plugins with their status, version and Settings, Disable and Uninstall links.](../images/use/plugins.webp)
 
 Each plugin carries one of three state badges, and the difference matters:
 
@@ -80,6 +80,10 @@ panel down with it: see
 [debugging PHP errors](/docs/developers/debug-php-errors/).
 
 ## Updating
+
+:::note[Changed in 7.1]
+A plugin with an update shows an Update to version X button.
+:::
 
 Updates appear in the plugins list when the catalog offers a newer version. A plugin with an update shows an **Update to version X** button under its name, which does the same as the **Updates** tab.
 

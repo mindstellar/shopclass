@@ -9,12 +9,8 @@
  */
 
 /**
- * Assertion harness shared by the model characterization tests.
- *
- * The pin/check/report/describe core is the same micro-harness
- * tests/dao-contract.php established; it is extracted here so the per-model
- * tests and the runner share one implementation and one pass/fail tally.
- * dao-contract.php keeps its own copy and stays standalone.
+ * The checks every test uses: pin(), check(), sections and the pass/fail tally, plus small
+ * helpers for source rules, query counts and browsers.
  *
  * Every function is guarded, so including this file after a script that already
  * defined the originals is harmless.
@@ -23,7 +19,7 @@
  * the aggregate runner.
  */
 
-// Tests that load classes by hand have no autoloader; registries now live in the container.
+// Tests that load classes by hand have no autoloader; the registries live in the container.
 foreach (array('ContainerInterface', 'NotFoundException', 'Container') as $containerFile) {
     require_once dirname(__DIR__, 2) . '/oc-includes/classes/core/container/' . $containerFile . '.php';
 }
@@ -251,10 +247,8 @@ if (!function_exists('harness_method_signature')) {
     /**
      * Build a stable, comparable signature string for one public method.
      *
-     * Pins invariant C2: a converted model must not add, remove, rename or
-     * re-type any method a caller or plugin could be relying on. The rendered
-     * form covers visibility, static-ness, parameter names, type hints,
-     * by-reference, variadics, optionality and the return type.
+     * It covers visibility, static-ness, parameter names, type hints, by-reference,
+     * variadics, optionality and the return type, so a plugin-facing change shows.
      *
      * @param string $class
      * @param string $method
@@ -422,6 +416,7 @@ if (!function_exists('harness_shrink_only')) {
             $lines = $counted ? array_map(static fn ($k, $v): string => "$k $v", array_keys($found), $found) : $found;
             file_put_contents($fixture, implode("\n", $lines) . "\n");
             echo 'Wrote ' . count($found) . " entries to $fixture.\n";
+            $GLOBALS['harnessDone'] = true;
             exit(0);
         }
         if (!is_file($fixture)) {
@@ -517,8 +512,7 @@ if (!function_exists('harness_sql_mode')) {
 if (!function_exists('harness_strict_writes')) {
     /**
      * Whether the connection rejects out-of-range and mistyped writes instead of
-     * coercing them. Several models are pinned twice because the two outcomes are
-     * both real: which one a site gets depends on OSC_DB_STRICT_MODE.
+     * coercing them, which depends on OSC_DB_STRICT_MODE.
      *
      * @return bool
      */
@@ -536,18 +530,8 @@ if (!function_exists('harness_query_count')) {
     /**
      * Count the statements $fn sends to the server.
      *
-     * Reads SHOW SESSION STATUS 'Questions' either side of the callable on the
-     * singleton connection, so it needs no instrumentation in production code
-     * and counts both legacy and parameterized queries — they share one handle.
-     * The probe's own cost is measured at call time and subtracted, rather than
-     * assumed.
-     *
-     * Counts ARE comparable across a conversion: MySQL's Questions counter
-     * excludes COM_STMT_PREPARE, so a prepared statement contributes exactly one
-     * (the execute), the same as a legacy query(). tests/db-typed-rows.php pins
-     * this. An N+1 assertion may therefore pin an absolute count, not merely a
-     * growth rate — though harness_assert_no_n_plus_1() is still the more robust
-     * form, since it cannot be fooled by a fixture that happens to have one row.
+     * Reads SHOW SESSION STATUS 'Questions' either side of the callable, less the probe's own
+     * cost. A prepared statement counts once, the same as a plain query().
      *
      * @param callable $fn
      *
@@ -632,6 +616,7 @@ if (!function_exists('harness_result')) {
      */
     function harness_result(): int
     {
+        $GLOBALS['harnessDone'] = true;
         echo "\n----------------------------------------\n";
         echo "RESULT: {$GLOBALS['okCount']} passed, {$GLOBALS['failCount']} failed\n";
         if ($GLOBALS['failCount'] > 0) {
@@ -642,6 +627,18 @@ if (!function_exists('harness_result')) {
 
         return $GLOBALS['failCount'] === 0 ? 0 : 1;
     }
+
+    // Product code can end the process with exit and code 0, which would look like a pass.
+    $GLOBALS['harnessDone'] = false;
+    register_shutdown_function(static function (int $owner): void {
+        // Registered now so it runs last: a test may report from a shutdown function, and exit() skips the rest.
+        register_shutdown_function(static function () use ($owner): void {
+            if (!$GLOBALS['harnessDone'] && getmypid() === $owner && $GLOBALS['okCount'] + $GLOBALS['failCount'] > 0) {
+                echo "\nFAIL  the test stopped before harness_result()\n";
+                exit(1);
+            }
+        });
+    }, getmypid());
 }
 
 if (!function_exists('test_browser')) {
@@ -689,6 +686,53 @@ if (!function_exists('test_puppeteer')) {
         }
 
         return trim((string) shell_exec('command -v node 2>/dev/null')) === '' ? '' : $pc;
+    }
+}
+
+if (!function_exists('html_of')) {
+    /** What a callable echoes. */
+    function html_of(callable $fn): string
+    {
+        ob_start();
+        $fn();
+
+        return (string) ob_get_clean();
+    }
+}
+
+if (!function_exists('squeeze')) {
+    /** Markup with runs of whitespace closed up, so a test can compare it. */
+    function squeeze(string $html): string
+    {
+        $html = (string) preg_replace('/\s+/', ' ', $html);
+
+        return trim((string) preg_replace(array('/>\s+/', '/\s+</'), array('>', '<'), $html));
+    }
+}
+
+if (!function_exists('test_script')) {
+    /**
+     * Runs tests/js/<name>.test.mjs and pins that it exits 0, printing its output when it does not.
+     * Without node it prints a skip line, and fails when CI is set.
+     */
+    function test_script(string $name, ?string $label = null): void
+    {
+        $label ??= "$name passes";
+        $node  = trim((string) shell_exec('command -v node 2>/dev/null'));
+        if ($node === '') {
+            if ((string) getenv('CI') !== '') {
+                check("node is available for $name", false, 'install node');
+            }
+            echo "  (skipped: no node for $name)\n";
+
+            return;
+        }
+        $out = array();
+        exec(escapeshellarg($node) . ' ' . escapeshellarg(dirname(__DIR__) . '/js/' . $name . '.test.mjs') . ' 2>&1', $out, $code);
+        pin($label, 0, $code);
+        if ($code !== 0) {
+            echo implode("\n", $out) . "\n";
+        }
     }
 }
 

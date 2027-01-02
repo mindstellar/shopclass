@@ -23,7 +23,7 @@ New core code calls the services and models under `mindstellar\` instead; see
 
 <!-- generated:helpers -->
 
-Core defines 1313 helpers, 29 of them deprecated. Generated from the source; do not edit by hand.
+Core defines 1329 helpers, 29 of them deprecated. Generated from the source; do not edit by hand.
 
 ### alerts (1)
 
@@ -49,7 +49,7 @@ Core defines 1313 helpers, 29 of them deprecated. Generated from the source; do 
 |---|---|
 | `osc_admin_toolbar_comments()` | Add a toolbar counter for comments awaiting moderation, when there are any. |
 | `osc_admin_toolbar_logout()` | Add logout link |
-| `osc_admin_toolbar_spam()` | Add a toolbar counter for listings marked as spam, when there are any. |
+| `osc_admin_toolbar_spam()` | Add a toolbar counter for reported or keyword-hidden listings, when there are any. |
 | `osc_admin_toolbar_update_core($force = false)` | Add the toolbar entry announcing a core update, when one is recorded as available. |
 | `osc_admin_toolbar_update_counter(string $kind, bool $force = false)` | Add a toolbar counter for plugin, theme or language updates, when any are available. |
 | `osc_admin_toolbar_update_languages($force = false)` | Toolbar counter for language updates; see osc_admin_toolbar_update_counter(). |
@@ -105,7 +105,7 @@ Core defines 1313 helpers, 29 of them deprecated. Generated from the source; do 
 | `osc_remove_admin_submenu_divider($menu_id, $submenu_id)` | Remove submenu divider with id $submenu_id under menu id $menu_id |
 | `osc_remove_admin_submenu_page($menu_id, $submenu_id)` | Remove submenu with id $submenu_id under menu id $menu_id |
 
-### hAdminNotices (7)
+### hAdminNotices (8)
 
 `oc-includes/osclass/helpers/hAdminNotices.php`
 
@@ -118,6 +118,7 @@ Core defines 1313 helpers, 29 of them deprecated. Generated from the source; do 
 | `osc_admin_notice_viewer()` | Who is looking at the notices. The role is read once a request. |
 | `osc_admin_notices()` | The notices of the signed-in admin. |
 | `osc_clear_admin_notice(string $id)` | Remove a notice for every admin. |
+| `osc_review_changed(string $kind, int $subjectId = 0, ?string $text = null)` | Tell Needs your review that something of a plugin's kind started or stopped waiting, so the counts are read again. With $text, the admins are also mailed as the kind's switch says; an unknown kind does nothing. |
 
 ### hAdminUi (54)
 
@@ -200,7 +201,7 @@ Core defines 1313 helpers, 29 of them deprecated. Generated from the source; do 
 | `osc_user_api_access_url()` | The account page listing the user's API sign-ins and personal keys, for a theme's account menu. |
 | `osc_webhook_emit(string $type, array $data, array $options = [])` | Queue a webhook event for every enabled endpoint that subscribes to it. A plugin's event is named `ext.<plugin-slug>.<name>` and registered on `api_webhook_events` first. |
 
-### hBilling (92)
+### hBilling (99)
 
 `oc-includes/osclass/helpers/hBilling.php`
 
@@ -218,18 +219,22 @@ Core defines 1313 helpers, 29 of them deprecated. Generated from the source; do 
 | `osc_billing_bump_paused_reset()` | Forget the remembered free-bump answers, so the next check reads the database. |
 | `osc_billing_buy_url()` | Buy credits: packages plus the configured payment methods. |
 | `osc_billing_can_buy()` | Whether buying credits leads anywhere: a payment method is on and a package is for sale. Gateways are preference reads, so they gate the packages query. |
+| `osc_billing_can_view_order(int $orderId)` | Whether the visitor may see an order: the signed-in user who owns it, or the holder of its key (the `key` parameter). False for an unknown order. For a gateway's own return and pay pages. |
 | `osc_billing_card_hold_minutes()` | Minutes an unpaid card order keeps its stock before it is cancelled, 5 to 120. |
 | `osc_billing_cod_enabled()` | Whether cash on delivery is offered at checkout. |
 | `osc_billing_cod_fee()` | The fee added to a cash on delivery order, in micros. |
 | `osc_billing_credits_enabled()` | Whether credits are in use: billing is on and the site is not a shop. Shoppers cannot post, so a shop hides packages, credits and paying to publish; their data stays. |
-| `osc_billing_currency()` | ISO 4217 code credits are priced in, always upper-case. |
+| `osc_billing_currency()` | ISO 4217 code fees and credits are charged in, always upper-case. A shop has one currency, so there it is the site currency; a classifieds site uses its fees currency, else the site currency. |
 | `osc_billing_feature(string $id)` | A registered billing feature by id, or null when nothing is registered under it. |
 | `osc_billing_features()` | Every registered billing feature, keyed by id. |
 | `osc_billing_free_live_listings()` | Free listing slots: how many of a seller's listings may be live (published, not yet expired -- see EntitlementStore::liveListings()) at once before a listing.slot entitlement is needed. 0 = unlimited, which is also what an unset preference reads as -- an upgraded install stays unlimited. |
 | `osc_billing_free_over()` | Subtotal from which delivery is free, in micros. 0 = never. |
 | `osc_billing_gateway_name(string $gatewayId)` | The gateway's display name for an order list, falling back to the stored id when the plugin that took the payment is no longer installed. An order that cost 0 has "No payment needed". |
 | `osc_billing_gateway_setup_url($gateway)` | Where an admin sets a payment method up, or '' when the gateway does not say. A gateway names it with an optional settingsUrl(): ?string method; one without it has no link. |
-| `osc_billing_gateways()` | The payment methods that can take a credit package, which is charged in the billing currency. |
+| `osc_billing_gateways()` | The payment methods that take the billing currency, the one credit packages are charged in. |
+| `osc_billing_guest_account_offer(int $orderId)` | Print core's "Create an account" block on a guest order page, for a theme to place: a form that mails the buyer a link to make an account or add the order to theirs. Prints nothing unless the request holds the order's key, the order is a guest order and the site takes sign-ups. |
+| `osc_billing_guest_checkout_enabled()` | Whether this visitor may check out with no account: guest checkout is on and nobody is signed in. |
+| `osc_billing_guest_checkout_fields(array $opts = array())` | Print core's guest checkout fields inside a theme's checkout form: the sign-in line, the E-mail field, the "needs an account" notice and the security check, and enqueue the script behind them (osc-guest-checkout, window.oscGuestCheckout). Prints nothing unless osc_billing_guest_checkout_enabled(). |
 | `osc_billing_highlight_credits()` | Credit price of highlighting a listing. |
 | `osc_billing_highlight_days()` | Days a highlight runs for. |
 | `osc_billing_highlight_enabled()` | Whether highlighting is registered as a purchasable upgrade at all. |
@@ -241,10 +246,11 @@ Core defines 1313 helpers, 29 of them deprecated. Generated from the source; do 
 | `osc_billing_offline_enabled()` | Whether the bundled bank-transfer gateway is switched on. |
 | `osc_billing_offline_instructions()` | Admin-authored payment instructions shown on the offline checkout screen. |
 | `osc_billing_open_hold_orders()` | Most unpaid goods orders one buyer may hold at once, every gateway together. 0 means no limit. |
+| `osc_billing_order_key(int $orderId)` | The key that opens a guest order without a sign-in, for the return URL a gateway builds in createCheckout(). '' for an account order, an unknown one, or one this request did not place or open with its key. |
 | `osc_billing_order_number(int $orderId, ?string $prefix = null)` | An order's number as buyers see it: "#1042", or "#KC-1042" with a prefix. |
 | `osc_billing_order_prefix()` | Text printed before an order's id in its number, e.g. "KC-". Empty by default. |
-| `osc_billing_order_return_url(int $orderId)` | Where a payment gateway sends the buyer back after paying for an order. The orders list by default; a theme with its own order page returns that page through the filter. |
-| `osc_billing_order_url(int $orderId)` | The buyer's page for one order, as order e-mails link it. The `order_url` in the active theme's shopclass.json when it has one (its `order_url_friendly` when friendly URLs are on), else the order on the orders list; a theme can still return its own page through the filter. |
+| `osc_billing_order_return_url(int $orderId)` | Where a payment gateway sends the buyer back after paying for an order. The orders list by default; a theme with its own order page returns that page through the filter. A guest order goes to its own page, with its key only when this request placed it or holds its key. |
+| `osc_billing_order_url(int $orderId)` | The buyer's page for one order, as order e-mails link it. The `order_url` in the active theme's shopclass.json when it has one (its `order_url_friendly` when friendly URLs are on), else the order on the orders list; a theme can still return its own page through the filter. A guest order's URL carries its key only when this request placed the order or holds its key. |
 | `osc_billing_orders_url()` | The buyer's own past orders. |
 | `osc_billing_packages()` | The packages a buyer can choose from at checkout. |
 | `osc_billing_pay_at_post()` | Whether a listing over the free limit is held until its slot is paid, instead of refused. Needs credits (billing on, not a shop) and slot sales on; the billing_pay_at_post preference defaults to on. Set on the admin Billing &gt; Pricing screen. |
@@ -255,6 +261,8 @@ Core defines 1313 helpers, 29 of them deprecated. Generated from the source; do 
 | `osc_billing_premium_days()` | Days a featured listing runs for. (int) '' is 0, so an unset preference defaults to 30. |
 | `osc_billing_premium_enabled()` | Whether featuring a listing is registered as a purchasable feature at all. |
 | `osc_billing_publish_url(int $itemId)` | The pay step for a held listing: the page where the seller pays for it and it goes live. |
+| `osc_billing_return_form(int $orderId)` | Print core's "Ask to return" form for an order: the lines with how many to return, the reason and a note. Prints nothing unless the visitor owns the order or holds its key and the order may be returned now. |
+| `osc_billing_return_status(int $orderId)` | Print core's return status block for an order: the newest return asked, accepted with the shop's instructions, refused with the shop's answer, or refunded with its credit note, and Withdraw while the shop has not answered. Prints nothing unless returns are on, or that return is still open, and the visitor owns the order or holds its key (the `key` parameter). |
 | `osc_billing_runtime_credits()` | Credit price of the extra runtime. |
 | `osc_billing_runtime_days()` | Extra days over the category ceiling granted while the entitlement is held. |
 | `osc_billing_runtime_enabled()` | Whether extra listing runtime is registered as a purchasable limit at all. |
@@ -323,7 +331,7 @@ Core defines 1313 helpers, 29 of them deprecated. Generated from the source; do 
 | `osc_invalidate_search_cache()` | Bump the search-cache generation, invalidating every cached search/latest-items result. Called on the item lifecycle events that change what a search returns (post, edit, disable, enable, spam on/off) so a quarantined or edited listing leaves the search cache immediately instead of lingering for the cache TTL. |
 | `osc_invalidate_user_cache($userId)` | Invalidate the cached row for one user (User::findByPrimaryKey). Used when a user's password changes: the cached row carries s_password, which is the remember-me binding, so a persistent object cache serving the old hash would delay "log out on password change" by up to the cache TTL. The osc_cache_* helpers suffix every key with the current user locale, so the row is cached once per locale that has requested it; clear each enabled locale's entry. |
 
-### hCategories (24)
+### hCategories (25)
 
 `oc-includes/osclass/helpers/hCategories.php`
 
@@ -338,6 +346,7 @@ Core defines 1313 helpers, 29 of them deprecated. Generated from the source; do 
 | `osc_category_move_to_parent()` | Move the category pointer back up to the current category's parent. |
 | `osc_category_name($locale = '')` | Gets the name of the current category |
 | `osc_category_parent_id()` | Returns category's parent id |
+| `osc_category_picture_url(string $size = 'preview', ?int $categoryId = null)` | The picture chosen for the current category on its admin edit screen, or for the category $categoryId when given. A picture uploaded to this site comes in each media size; a linked picture is the same address in every size. |
 | `osc_category_price_enabled()` | Returns if the category has the prices enabled or not |
 | `osc_category_slug($locale = '')` | Gets the slug of the current category. WARNING: This slug could NOT be used as a valid W3C HTML tag attribute as it could have other characters besides [A-Za-z0-9-_] We only did a urlencode to the variable |
 | `osc_category_total_items()` | Gets the total items related with the current category |
@@ -386,7 +395,7 @@ Core defines 1313 helpers, 29 of them deprecated. Generated from the source; do 
 | `osc_db_password()` | **Deprecated since 4.0.0; use the DB_PASSWORD constant.** Gets database password |
 | `osc_db_user()` | **Deprecated since 4.0.0; use the DB_USER constant.** Gets database user |
 
-### hDefines (107)
+### hDefines (109)
 
 `oc-includes/osclass/helpers/hDefines.php`
 
@@ -428,6 +437,7 @@ Core defines 1313 helpers, 29 of them deprecated. Generated from the source; do 
 | `osc_get_osclass_location()` | Get location |
 | `osc_get_osclass_section()` | Get section |
 | `osc_get_regions($country = '')` | Gets list of regions (from a country) |
+| `osc_home_url($locale = '')` | Gets the front page URL. Use it for "home" links; osc_base_url() is the site root for files. From 7.3 it carries the language. |
 | `osc_is_404()` | Get if the user is on 404 error page |
 | `osc_is_ad_page()` | Get if user is on ad page |
 | `osc_is_change_email_page()` | Get if user is on change email page |
@@ -468,6 +478,7 @@ Core defines 1313 helpers, 29 of them deprecated. Generated from the source; do 
 | `osc_item_url($locale = '')` | Create automatically the url of the item details page |
 | `osc_item_url_from_item($item, $locale = '')` | Create item url from item data without exported to view. |
 | `osc_item_url_ns($id, $locale = '')` | Create the no friendly url of the item using the id of the item |
+| `osc_language_field()` | The hidden language field for a front-end form, so the next page keeps the language. Echo it inside every form a theme builds; empty until 7.3. |
 | `osc_lib_path()` | Gets the libraries path |
 | `osc_login_return_field()` | Prints the hidden `return` field on the sign-in and register forms, when the request has one. |
 | `osc_login_return_path()` | The request's `return` path when it is a valid one (see SignIn::returnUrl()), else ''. |
@@ -523,7 +534,7 @@ Core defines 1313 helpers, 29 of them deprecated. Generated from the source; do 
 | `osc_field_types()` | All registered field types, keyed by id. |
 | `osc_get_category_field_groups($categoryId)` | The groups (with their inherited fields) that apply to a category, honouring the same category inheritance as loose fields. |
 | `osc_get_field_groups()` | All field groups. |
-| `osc_register_field_type($id, $spec)` | Register a custom-field type so the field builder can offer it. Thin wrapper over FieldTypeRegistry::register(). |
+| `osc_register_field_type($id, $spec)` | Register a custom-field type so the field builder can offer it; its `'width'` (full or half, default full) is how wide it shows on the post form. Thin wrapper over FieldTypeRegistry::register(). |
 
 ### hForms (6)
 
@@ -559,7 +570,7 @@ Core defines 1313 helpers, 29 of them deprecated. Generated from the source; do 
 | `osc_send_response_cache_headers()` | Emit the Cache-Control header for a front-end response, once, after the page has been built. |
 | `osc_server_timing_value(float $start, float $now)` | The Server-Timing value for a page built between $start and $now, in milliseconds. |
 
-### hItems (127)
+### hItems (128)
 
 `oc-includes/osclass/helpers/hItems.php`
 
@@ -618,6 +629,7 @@ Core defines 1313 helpers, 29 of them deprecated. Generated from the source; do 
 | `osc_item_distance()` | How far the current listing is from the search's point, as a whole number in the site's unit, or null outside a distance search. |
 | `osc_item_dt_expiration()` | Gets date expiration of current item |
 | `osc_item_field($field, $locale = '')` | Gets a specific field from current item |
+| `osc_item_form_fields(array $args = array())` | Print the post form: each group in a fieldset with its legend, the fields in the admin's order. Custom and plugin fields print once, right after Description until the admin moves them. |
 | `osc_item_formated_price()` |  |
 | `osc_item_formatted_price()` | Gets formatted price of current item |
 | `osc_item_formatted_variant_price(?int $variantId = null)` | Price of the current item as its product shows it in shop mode: the lowest variant price, with "From" when the variants differ, or the price of the one variant named. A variant without a price of its own takes the listing's. With no variants or outside shop mode it is the listing price. |
@@ -915,7 +927,7 @@ Core defines 1313 helpers, 29 of them deprecated. Generated from the source; do 
 | `osc_remove_hook($hook, $function)` | Remove a hook's function |
 | `osc_run_hook($hook, ...$args)` | Run a hook |
 
-### hPreference (154)
+### hPreference (155)
 
 `oc-includes/osclass/helpers/hPreference.php`
 
@@ -957,7 +969,7 @@ Core defines 1313 helpers, 29 of them deprecated. Generated from the source; do 
 | `osc_get_preference_section($section = 'osclass')` | generic function to retrieve preferences |
 | `osc_guest_message_confirm()` | Whether a guest must confirm their e-mail before a contact message is sent. On unless saved as off. |
 | `osc_image_format()` | How new photos are saved: original, jpeg or webp. |
-| `osc_images_enabled_at_items()` | Gets if images are o not enabled in item's form |
+| `osc_images_enabled_at_items()` | Whether the post form asks for photos: the Photos field is not Off. |
 | `osc_installed_plugins()` | Gets list of installed plugins |
 | `osc_is_admin_log_enabled()` | Whether admin activity logging (t_log) is enabled. Defaults to on when the preference has never been set, so existing installs keep logging as before. |
 | `osc_is_shop_mode()` | Whether the site is a shop: only admins add products, and shoppers buy them. |
@@ -1012,6 +1024,7 @@ Core defines 1313 helpers, 29 of them deprecated. Generated from the source; do 
 | `osc_normal_dimensions()` | Gets normal size images' dimensions |
 | `osc_notify_contact_friends()` | Gets if notification are sent to admin when a send-a-friend message is sent |
 | `osc_notify_contact_item()` | Gets if notification are sent to admin when a contact message is sent |
+| `osc_notify_item_approved()` | Whether the owner is e-mailed when an admin approves a listing that waited for moderation. On until an admin turns it off. |
 | `osc_notify_new_comment()` | Gets if notification of new comments is enabled or not to admin |
 | `osc_notify_new_comment_user()` | Gets if notification of new comments is enabled or notto users |
 | `osc_notify_new_item()` | Gets if notification are sent to admin with new item |
@@ -1021,7 +1034,7 @@ Core defines 1313 helpers, 29 of them deprecated. Generated from the source; do 
 | `osc_page_title()` | Gets website's title, in the current language |
 | `osc_plugins_last_version_check()` | Gets when was the last version check |
 | `osc_preview_dimensions()` | Gets preview images' dimensions |
-| `osc_price_enabled_at_items()` | Gets if the prices are o not enabled on the item's form |
+| `osc_price_enabled_at_items()` | Whether the post form asks for a price: the Price field is not Off. |
 | `osc_purge_latest_searches()` | How long latest searches are kept before they are purged. |
 | `osc_recaptcha_comments_enabled()` | Gets if the captcha for the comment form is enabled or not |
 | `osc_recaptcha_items_enabled()` | Gets if recaptcha for items is enabled or not |
@@ -1270,7 +1283,7 @@ Core defines 1313 helpers, 29 of them deprecated. Generated from the source; do 
 | `osc_is_username_blacklisted($username)` | Check if username is blacklisted |
 | `osc_login_throttle_message($seconds)` | Wording for a sign-in refused by \mindstellar\security\LoginThrottle. |
 | `osc_message_throttle_message(int $seconds)` | Wording for an on-site message refused by the send limit. |
-| `osc_proxy_ip_mismatch()` | Whether the current request's REMOTE_ADDR looks like a proxy's address instead of the visitor's — a forwarding header disagrees with it. Detection only; core still reads the visitor IP from REMOTE_ADDR alone, see osc_is_banned() and osc_validate_spam_delay(). |
+| `osc_proxy_ip_mismatch()` | Whether the visitor address core sees (get_ip()) looks like a proxy's address instead of the visitor's: a forwarding header disagrees with it. Detection only; see OSC_TRUSTED_PROXIES. |
 | `osc_random_string($length)` | A random string of $length characters from A-Z, a-z, 0-9, "." and "/". |
 | `osc_set_alert_private_key()` | Mint the install's persistent alert private key if it has none yet. |
 | `osc_verify_password($password, $hash)` | Verify an user's password |
@@ -1391,7 +1404,7 @@ Core defines 1313 helpers, 29 of them deprecated. Generated from the source; do 
 | `osc_unregister_script($id)` | Remove script from the queue, so it will not be loaded |
 | `osc_unregister_style($id)` | Remove style from the queue, so it will not be loaded |
 
-### hUsers (81)
+### hUsers (83)
 
 `oc-includes/osclass/helpers/hUsers.php`
 
@@ -1438,11 +1451,12 @@ Core defines 1313 helpers, 29 of them deprecated. Generated from the source; do 
 | `osc_prepare_user_info()` | Gets next user in users array |
 | `osc_push_enabled()` | Whether browser notifications for new messages are on: the switch, messaging, and a site address browsers accept for push (https://, or localhost while testing). |
 | `osc_push_public_key()` | The site's push key (base64url) for the browser to subscribe with; '' while push is off. |
+| `osc_register_user_role(string $id, array $spec)` | Register a user role. Call it inside a `register_user_roles` hook; anywhere else it does nothing. `$spec` keys: `label` and `about` (a string or a closure that gives one), `plugin` (shown as "From &lt;plugin&gt;"), `public` (bool, whether the API shows the role to everyone), `posts_products` (bool, holders may post products in shop mode), `link` and `link_label` (where a holder starts), and `note_hint` (the line under the request's note box). |
 | `osc_reset_users()` | Rewinds the user loop, so osc_prepare_user_info() can be read again. |
 | `osc_resolve_web_user()` | Resolve the current front-end user for this request, or null. |
 | `osc_run_web_user_identity()` | Resolve front-end identity early in the bootstrap so the historical Session::_get('userId') readers see a cookie-authenticated user even before any osc_is_web_user_logged_in() call. No-op — and no session, no DB query — for an anonymous, cookieless visitor, which keeps such requests cacheable. |
 | `osc_shopper_page_hidden(string $page, string $action)` | Whether a page is a seller page a shopper does not get. |
-| `osc_shopper_user_menu($options)` | The account menu in shop mode: no public profile entry for anyone. A shopper also loses the seller entries and gets "Your orders" when no one else added it. |
+| `osc_shopper_user_menu($options)` | The account menu in shop mode: no public profile entry for anyone, and "Your orders" for every signed-in user when no one else added it. |
 | `osc_total_users($condition = '')` | Gets number of users |
 | `osc_user()` | Gets user array from view |
 | `osc_user_access_date()` | Gets last access date |
@@ -1458,6 +1472,7 @@ Core defines 1313 helpers, 29 of them deprecated. Generated from the source; do 
 | `osc_user_country()` | Gets country of current user |
 | `osc_user_email()` | Gets email of current user |
 | `osc_user_field($field, $locale = '')` | Gets a specific field from current user |
+| `osc_user_has_role(string $role, ?int $userId = null)` | Whether a confirmed, enabled user holds a registered role through a grant, an approved request or taking an open role. |
 | `osc_user_id()` | Gets id of current user |
 | `osc_user_info($locale = '')` | Gets description/information of current user |
 | `osc_user_is_company()` | Gets type (company/user) of current user |
@@ -1479,13 +1494,14 @@ Core defines 1313 helpers, 29 of them deprecated. Generated from the source; do 
 | `osc_web_user_apply_identity($user)` | Populate the request-scoped identity for the given user. |
 | `osc_web_user_login($user, $remember = false)` | Log a front-end user in by issuing the signed identity cookie. |
 
-### hUtils (53)
+### hUtils (54)
 
 `oc-includes/osclass/helpers/hUtils.php`
 
 | Helper | What it does |
 |---|---|
-| `osc_account_nav_items(?array $items = null, bool $markCurrent = true)` | The account nav entries after `user_menu_filter`, log out last, each with a `current` flag for the page being shown. Themes draw their own markup from this list. |
+| `osc_account_nav()` | The account menu's markup, grouped, with the current entry marked. Every theme prints this where its account pages place the menu and styles core's classes. |
+| `osc_account_nav_items(?array $items = null, bool $markCurrent = true)` | The account nav entries after `user_menu_filter`: shown once, only to who may see them, sorted by group and `order`, log out last, each with a `current` flag for the page shown. Themes print osc_account_nav(); this list is for one that must draw its own markup. |
 | `osc_add_route($id, $regexp, $url, $file, $user_menu = false, $location = 'custom', $section = 'custom', $title = 'Custom')` | Register a file-backed custom route. |
 | `osc_add_route_hook($id, $regexp, $url)` | Register a controller route dispatched by class instead of by file. |
 | `osc_admin_cookie_path()` | The URL path of the admin, e.g. /oc-admin/ or /sub/oc-admin/, for cookies only the admin reads. |

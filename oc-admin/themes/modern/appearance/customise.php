@@ -20,7 +20,7 @@ osc_add_filter('admin_body_class', static function ($classes) {
 });
 if (is_array($customiser)) {
     osc_register_script('admin-widget-fields', osc_asset_url_versioned(osc_current_admin_theme_js_url('widget-fields.js')), array('admin-osc'));
-    osc_register_script('admin-customise', osc_asset_url_versioned(osc_current_admin_theme_js_url('customise.js')), array('admin-osc', 'admin-widget-fields'));
+    osc_register_script('admin-customise', osc_asset_url_versioned(osc_current_admin_theme_js_url('customise.js')), array('admin-osc', 'admin-widget-fields', 'sortablejs'));
     osc_enqueue_script('tiny_mce');
     osc_enqueue_script('admin-editor');
     osc_enqueue_script('admin-customise');

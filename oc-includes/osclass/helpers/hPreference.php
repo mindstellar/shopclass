@@ -418,7 +418,7 @@ function osc_reg_user_post()
  */
 function osc_item_contact_name_required(): bool
 {
-    return getBoolPreference('item_contact_name_required');
+    return \mindstellar\listing\form\ListingForm::required('contact_name');
 }
 
 /**
@@ -429,9 +429,9 @@ function osc_item_contact_name_required(): bool
  */
 function osc_item_required_location(): string
 {
-    $level = (string) getPreference('item_required_location');
+    $rules = \mindstellar\listing\form\ListingForm::rules('location');
 
-    return in_array($level, array('country', 'region', 'city'), true) ? $level : 'none';
+    return $rules['mode'] === 'required' ? (string) $rules['level'] : 'none';
 }
 
 /**
@@ -440,7 +440,7 @@ function osc_item_required_location(): string
  */
 function osc_item_place_from_list(): bool
 {
-    return getBoolPreference('item_place_from_list');
+    return \mindstellar\listing\form\ListingForm::rules('location')['from_list'] === '1';
 }
 
 /**
@@ -449,7 +449,7 @@ function osc_item_place_from_list(): bool
  */
 function osc_item_place_style(): string
 {
-    return \mindstellar\location\PlaceField::style((string) getPreference('item_place_style'));
+    return (string) \mindstellar\listing\form\ListingForm::rules('location')['place_style'];
 }
 
 /**
@@ -475,7 +475,7 @@ function osc_item_location_required(string $place): bool
  */
 function osc_item_price_required(): bool
 {
-    return osc_price_enabled_at_items() && getBoolPreference('item_price_required');
+    return \mindstellar\listing\form\ListingForm::required('price');
 }
 
 /**
@@ -486,27 +486,29 @@ function osc_item_price_required(): bool
  */
 function osc_item_photos_min(): int
 {
-    return osc_images_enabled_at_items() ? max(0, (int) getPreference('item_photos_min')) : 0;
+    $rules = \mindstellar\listing\form\ListingForm::rules('photos');
+
+    return $rules['mode'] === 'required' ? (int) $rules['min'] : 0;
 }
 
 /**
- * Gets if the prices are o not enabled on the item's form
+ * Whether the post form asks for a price: the Price field is not Off.
  *
  * @return boolean
  */
 function osc_price_enabled_at_items()
 {
-    return getBoolPreference('enableField#f_price@items');
+    return \mindstellar\listing\form\ListingForm::asked('price');
 }
 
 /**
- * Gets if images are o not enabled in item's form
+ * Whether the post form asks for photos: the Photos field is not Off.
  *
  * @return boolean
  */
 function osc_images_enabled_at_items()
 {
-    return getBoolPreference('enableField#images@items');
+    return \mindstellar\listing\form\ListingForm::asked('photos');
 }
 
 /**
@@ -602,6 +604,17 @@ function osc_contact_attachment()
 function osc_notify_new_item()
 {
     return getBoolPreference('notify_new_item');
+}
+
+/**
+ * Whether the owner is e-mailed when an admin approves a listing that waited for moderation.
+ * On until an admin turns it off.
+ *
+ * @return bool
+ */
+function osc_notify_item_approved()
+{
+    return getPreference('notify_item_approved') !== '0';
 }
 
 /**
@@ -844,7 +857,7 @@ function _osc_site_text(string $key, ?string $locale = null): string
     }
     $locale ??= function_exists('osc_current_ui_locale') ? osc_current_ui_locale() : '';
     // Settings has no field for a language visitors cannot pick, such as an admin-only one,
-    // so a text stored for it earlier would never change.
+    // so a text stored for it earlier would never change. Read fresh, unlike Validate::localeCode().
     if ($locale !== '' && !in_array($locale, array_column(\OSCLocale::getInstance()->listAllEnabled(), 'pk_c_code'), true)) {
         $locale = osc_language();
     }

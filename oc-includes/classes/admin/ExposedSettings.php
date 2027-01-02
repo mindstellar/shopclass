@@ -30,9 +30,10 @@ use mindstellar\settings\SettingsPageRegistry;
 final class ExposedSettings
 {
     /**
-     * API member => [the form that owns it, its field, its schema].
+     * API member => [the form that owns it, its field, its schema]. The form is a screen class,
+     * or "Class::method" for a screen with more than one page; page() turns either into the page id.
      *
-     * @var array<string,array{0:class-string,1:string,2:array<string,mixed>}>
+     * @var array<string,array{0:string,1:string,2:array<string,mixed>}>
      */
     public const FIELDS = [
         'site_title'                   => [MainSettingsScreen::class, 'pageTitle', ['type' => 'string', 'minLength' => 1, 'maxLength' => 200]],
@@ -41,7 +42,7 @@ final class ExposedSettings
         'site_description_translations' => [MainSettingsScreen::class, 'pageDesc', ['type' => 'object', 'additionalProperties' => ['type' => 'string', 'maxLength' => 1000], 'description' => 'Locale => site description. `site_description` is the default language\'s.']],
         'contact_email'                => [MainSettingsScreen::class, 'contactEmail', ['type' => 'string', 'format' => 'email', 'maxLength' => 100]],
         'language'                     => [MainSettingsScreen::class, 'language', ['type' => 'string', 'pattern' => '^[A-Za-z]{2,3}_[A-Za-z]{2}$', 'description' => 'One of the site\'s languages.']],
-        'currency'                     => [MainSettingsScreen::class, 'currency', ['type' => 'string', 'pattern' => CurrencyCode::PATTERN, 'description' => 'One of the site\'s currencies.']],
+        'currency'                     => [MainSettingsScreen::class . '::registerMoney', 'currency', ['type' => 'string', 'pattern' => CurrencyCode::PATTERN, 'description' => 'One of the site\'s currencies.']],
         'timezone'                     => [MainSettingsScreen::class, 'timezone', ['type' => 'string', 'maxLength' => 64]],
         'week_start'                   => [MainSettingsScreen::class, 'weekStart', ['type' => 'integer', 'minimum' => 0, 'maximum' => 6, 'description' => '0 is Sunday.']],
         'date_format'                  => [MainSettingsScreen::class, 'dateFormat', ['type' => 'string', 'maxLength' => 50, 'description' => 'A PHP date() format.']],
@@ -56,7 +57,7 @@ final class ExposedSettings
         'comments_captcha'             => [CommentSettingsScreen::class, 'enabled_recaptcha_comments', ['type' => 'boolean']],
         'comments_ratings'             => [CommentSettingsScreen::class, 'comment_ratings', ['type' => 'boolean']],
         'comments_per_page'            => [CommentSettingsScreen::class, 'comments_per_page', ['type' => 'integer', 'minimum' => 0, 'description' => '0 shows every comment.']],
-        'comments_notify_admin'        => [CommentSettingsScreen::class, 'notify_new_comment', ['type' => 'boolean']],
+        'comments_notify_admin'        => [MainSettingsScreen::class, 'notify_new_comment', ['type' => 'boolean']],
         'comments_notify_seller'       => [CommentSettingsScreen::class, 'notify_new_comment_user', ['type' => 'boolean']],
         'api_cors_origins'             => [ApiSettingsScreen::class, 'api_cors_origins', ['type' => 'string', 'maxLength' => 4000, 'description' => 'One origin per line.']],
         'api_rate_limit_default'       => [ApiSettingsScreen::class, 'api_rate_limit_default', ['type' => 'integer', 'minimum' => 1]],
@@ -69,6 +70,14 @@ final class ExposedSettings
         'api_user_keys'                => [ApiSettingsScreen::class, 'api_user_keys', ['type' => 'boolean']],
         'api_registration'             => [ApiSettingsScreen::class, 'api_registration', ['type' => 'boolean']],
     ];
+
+    /**
+     * The settings page a FIELDS entry belongs to.
+     */
+    public static function page(string $form): string
+    {
+        return str_contains($form, '::') ? $form() : $form::register();
+    }
 
     /**
      * The members' schemas, for the Settings component.
@@ -90,7 +99,7 @@ final class ExposedSettings
         $values = [];
         $out    = [];
         foreach (self::FIELDS as $member => [$form, $field, $schema]) {
-            $page = $form::register();
+            $page = self::page($form);
             $values[$page] ??= osc_settings_values($page);
             $out[$member] = self::typed(self::shape($values[$page][$field] ?? null, $schema), (string) $schema['type']);
         }
@@ -118,7 +127,7 @@ final class ExposedSettings
         $ordered = array_filter($patch, 'is_array') + $patch;
         foreach ($ordered as $member => $value) {
             [$form, $field] = self::FIELDS[$member];
-            $page = $form::register();
+            $page = self::page($form);
             $stored[$page] ??= osc_settings_values($page);
             if (!is_array($stored[$page][$field] ?? null)) {
                 $byPage[$page][$field] = $value;

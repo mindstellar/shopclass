@@ -238,7 +238,7 @@ class CAdminPlugins extends AdminSecBaseModel
      */
     private function disableOne(string $plugin): bool
     {
-        return Plugins::isInstalled($plugin) && Plugins::deactivate($plugin);
+        return Plugins::isInstalled($plugin) && Plugins::isEnabled($plugin) && Plugins::deactivate($plugin);
     }
 
     /**

@@ -228,3 +228,5 @@ osc_register_form_context('page', array(
 osc_register_form_context('widget', array(
     'label' => 'Widget',
 ));
+
+osc_add_hook('init', array(\mindstellar\listing\form\ListingForm::class, 'declare'));

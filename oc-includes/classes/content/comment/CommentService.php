@@ -15,6 +15,7 @@ declare(strict_types=1);
 
 namespace mindstellar\comment;
 
+use mindstellar\admin\review\ReviewQueue;
 use mindstellar\auth\Actor;
 use mindstellar\exception\BlockedException;
 use mindstellar\exception\ConflictException;
@@ -182,6 +183,7 @@ final class CommentService
             if ($status === SavedComment::LIVE && $actor->userId() !== null) {
                 UserStore::addComment($actor->userId());
             }
+            $mail['commentId'] = $id;
             ViewScope::withItem($mail['item'], static function () use ($mail, $status, $actor): void {
                 if ($status === SavedComment::LIVE && $actor->userId() !== null && osc_notify_new_comment_user()) {
                     osc_run_hook('hook_email_new_comment_user', $mail);
@@ -191,6 +193,9 @@ final class CommentService
                 }
             });
             osc_run_hook('add_comment', $id);
+            if ($status !== SavedComment::LIVE) {
+                ReviewQueue::getInstance()->changed('comment.pending');
+            }
 
             return new SavedComment($id, $status);
         });
@@ -231,6 +236,7 @@ final class CommentService
                 throw new \RuntimeException('The comment could not be deleted.');
             }
             osc_run_hook('delete_comment', $commentId);
+            ReviewQueue::getInstance()->changed('comment.pending');
         });
     }
 

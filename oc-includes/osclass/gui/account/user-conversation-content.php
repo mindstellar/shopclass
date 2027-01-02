@@ -17,9 +17,8 @@ if (!defined('ABS_PATH')) {
  * Reads the view variables named in parts/messenger-chat.php and parts/messenger-list.php.
  */
 
+require __DIR__ . '/parts/frame-open.php';
 ?>
-<div class="oe-account">
-    <div class="oe-account-main">
         <?php osc_show_flash_message(); ?>
         <?php osc_run_hook('account_page_before', 'user-conversation'); ?>
 
@@ -33,7 +32,4 @@ if (!defined('ABS_PATH')) {
         <?php } ?>
 
         <?php osc_run_hook('account_page_after', 'user-conversation'); ?>
-    </div>
-
-    <?php require __DIR__ . '/nav.php'; ?>
-</div>
+<?php require __DIR__ . '/parts/frame-close.php'; ?>

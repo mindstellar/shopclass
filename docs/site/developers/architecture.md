@@ -42,15 +42,16 @@ controllers.
 
 Tests hold these rules:
 
-- `tests/core-no-api-import.php`: core never imports the API.
-- `tests/no-raw-table-access.php`: table SQL stays in models and stores.
-- `tests/services-no-request-state.php`: services, policies, stores and queries never read the request.
-- `tests/query-store-layering.php`: queries only read and call no legacy model; stores use no query.
-- `tests/db-errors-not-swallowed.php`: new code does not hide a database error.
-- `tests/controller-actions.php` and `tests/controller-method-size.php`: each action has its own short method.
-- `tests/strict-types.php` and `tests/classmap-current.php`: new classes are strict and loadable.
-- `tests/classes-folder-map.php`: every class folder is in the folder map below.
-- `tests/hook-contract.php` and `tests/api-contract.php`: hook names and arguments, and the API surface plugins use.
+- `tests/unit/rules/core-no-api-import.php`: core never imports the API.
+- `tests/unit/rules/no-raw-table-access.php`: table SQL stays in models and stores.
+- `tests/unit/rules/services-no-request-state.php`: services, policies, stores and queries never read the request.
+- `tests/unit/rules/query-store-layering.php`: queries only read and call no legacy model; stores use no query.
+- `tests/unit/rules/db-errors-not-swallowed.php`: new code does not hide a database error.
+- `tests/unit/rules/controller-actions.php` and `tests/unit/rules/controller-method-size.php`: each action has its own short method.
+- `tests/unit/rules/strict-types.php` and `tests/unit/rules/classmap-current.php`: new classes are strict and loadable.
+- `tests/unit/rules/classes-folder-map.php`: every class folder is in the folder map below.
+- `tests/unit/rules/source-reads.php`: a test reads core source only to run it, or for a rule in the table "Tests that read source code" in `tests/README.md`.
+- `tests/unit/rules/hook-contract.php` and `tests/unit/rules/api-contract.php`: hook names and arguments, and the API surface plugins use.
 
 ## A request, start to finish
 
@@ -97,12 +98,12 @@ grouped by feature (`core/`, `listing/`, `user/`, `billing/`, `messaging/`, `con
 each namespace has its own PSR-4 entry in `composer.json`. The old classes plugins use have no
 namespace and stay in `oc-includes/osclass/classes/`: all of `controller`, `actions` and
 `datatables`, the files in the root, and some of `model`, `form`, `database`, `theme` and `logger`.
-`tests/classes-folder-map.php` fails when a module is missing from this table.
+`tests/unit/rules/classes-folder-map.php` fails when a module is missing from this table.
 
 | Namespace | Folder (in `oc-includes/`) | Holds |
 |---|---|---|
 | `actions` | `osclass/classes/actions/` | `ItemActions`, `UserActions`: old wrappers kept for plugins; each calls a service |
-| `admin` | `classes/admin/` | Admin panel code: ajax actions (`ajax/`), settings screens (`form/`), shared form and editor parts (`ui/`), stats, system checks |
+| `admin` | `classes/admin/` | Admin panel code: ajax actions (`ajax/`), settings screens (`form/`), shared form and editor parts (`ui/`), the review queue (`review/`), stats, system checks |
 | `api` | `classes/api/` | The REST API: HTTP only, no rules of its own. Core never uses it, so it can be switched off |
 | `apikey` | `classes/user/apikey/` | API keys, sign-in tokens and scopes. Core manages them (settings, CLI, account pages) even with the API off, so they are not under `api` |
 | `auth` | `classes/user/auth/` | Signing in and out, re-asking for a password, and `Actor`: who is acting |
@@ -236,7 +237,7 @@ Pick the read by what you need:
   object, not a new one. Since 7.0, released classes keep it, and `instance()`, only as
   deprecated wrappers: a plugin that also supports 6.x keeps calling `newInstance()`.
 - **Strict types.** Every file in a `mindstellar\` namespace starts with
-  `declare(strict_types=1);`. `tests/strict-types.php` fails on a new file without it.
+  `declare(strict_types=1);`. `tests/unit/rules/strict-types.php` fails on a new file without it.
 - **Class loading.** A class in a `mindstellar\` namespace loads by its path. A class with no
   namespace loads only from Composer's class map: run `composer dump-autoload`.
   CI regenerates the map with `composer install`.

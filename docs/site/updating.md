@@ -23,15 +23,24 @@ easier to undo when you can put them back.
 3. Press update and wait. The updater downloads the package and replaces the core
    files. The page then moves on by itself and runs any pending database migrations.
 
+From 7.2.1 the page offers the newest release of your own line first (7.2.1 to 7.2.2). When a
+newer line is out (7.3), it is under **Newer versions** with its own button. On the command line,
+`core:update` stays in your line, `core:update --minor` takes the newest release with your first
+number (7.2 to 7.4), and `core:update --major` takes the newest release it can take.
+
 On a new X.Y release (7.1 to 7.2), `oc-admin` and `oc-includes` are replaced whole, so
 files the release dropped are gone. Keep your own files in `oc-content`. A patch
 release (7.1.0 to 7.1.1) copies the files over the old ones.
 
-Some releases need a newer version first. The page then says, for example, "Shopclass
-7.2.0 needs version 7.1.0 or newer first", and offers the newest release you can take
+Some releases need a newer version first. The page then says, for example, "It needs version
+7.1.0 or newer first", and offers the newest release you can take
 now. Update to it, then update again.
 
 That is the whole procedure on a healthy install.
+
+If the server stops in the middle of an update, the site can stay in maintenance. Run
+`php oc-cli.php core:update --reinstall`. It copies the files again and then runs the migrations.
+To go on to a new X.Y release, use `core:update --minor --reinstall`.
 
 The updater checks each download against the checksum GitHub publishes for it, and
 refuses a file that does not match.
@@ -221,8 +230,19 @@ php oc-cli.php db:upgrade
 ```
 
 `db:upgrade` runs the pending migrations and nothing else. Run it again to finish
-an interrupted update. If the database is still missing a table, column or index
+an interrupted update. If the upgrade reports a conflicting index name,
+rename the index before retrying. If the database is still missing a table, column or index
 afterwards, `php oc-cli.php db:repair` (or **Tools → System info → Database**) adds it.
+
+Shopclass 7.1 did not record why each listing was disabled when its owner was blocked
+or inactive. On upgrade, those listings remain hidden until the owner is enabled and
+active. Unblocking restores them as in 7.1, except for known approval, payment and
+category holds. Check older listings before unblocking if you also hid them manually.
+
+If a page already uses `email_role_approved` or `email_role_refused` as its internal name,
+the upgrade leaves it alone and logs the page ID. The affected role email uses the
+bundled English text. Renaming the page later frees the name but does not create an
+editable email template. A completed migration does not run again on the next update.
 
 The update builds the filter index inline for up to 5,000 listings (at most 20 seconds). The rest is built by
 a background job, which large sites wait on cron or the worker to run (automatic cron runs it every five minutes). Until the index is ready, custom-field and option filters give complete results but run

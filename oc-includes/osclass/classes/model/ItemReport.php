@@ -9,6 +9,7 @@
  */
 
 use mindstellar\database\Db;
+use mindstellar\utility\Utils;
 
 /**
  * Deduplicated item-report log.
@@ -98,7 +99,7 @@ class ItemReport extends DAO
                     $itemId,
                     $this->reporterKey(),
                     $userId,
-                    substr((string)Params::getServerParam('REMOTE_ADDR'), 0, 64),
+                    substr(Utils::getClientIp(), 0, 64),
                     substr((string)$reason, 0, 20),
                     date('Y-m-d H:i:s'),
                 )

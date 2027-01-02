@@ -60,11 +60,9 @@ osc_admin_page(array(
 <?php osc_current_admin_theme_path('parts/header.php'); ?>
 <?php osc_admin_body_open(); ?>
 
-    <?php if ((bool) __get('showDocuments')) {
-        osc_admin_tab_nav(array(
-            array('label' => __('Orders'), 'url' => $base, 'active' => true),
-            array('label' => __('Invoices'), 'url' => $base . '&action=documents', 'active' => false),
-        ));
+    <?php $tabs = (array) __get('tabs');
+    if (count($tabs) > 1) {
+        osc_admin_tab_nav($tabs);
     } ?>
 
     <?php osc_admin_toolbar_open(); ?>
@@ -173,7 +171,9 @@ osc_admin_page(array(
                     <?php }
                 }),
                 'user' => array('render' => static function () use ($user, $order): void {
-                    if ($user !== null) { ?>
+                    if ($order->isGuest()) { ?>
+                        <?php echo osc_esc_html(__('Guest')); ?> <span class="text-muted"><?php echo osc_esc_html($order->buyerEmail()); ?></span>
+                    <?php } elseif ($user !== null) { ?>
                         <a href="<?php echo osc_esc_html(
                             osc_admin_base_url(true) . '?page=users&action=edit&id=' . $order->getUserId()
                         ); ?>"><?php echo osc_esc_html(\mindstellar\user\UserStore::displayName($user)); ?></a>

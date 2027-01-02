@@ -1,5 +1,5 @@
 /*
- * Drives assets/osclass/messages.js for tests/messages-ui.php on a copy of the messenger markup,
+ * Drives assets/osclass/messages.js for tests/unit/messaging/messages-ui.php on a copy of the messenger markup,
  * with the fake clock, fetch and EventSource from messages-fake-env.js.
  */
 (function () {
@@ -248,6 +248,11 @@
         out.shiftEnter = [key(field, {shiftKey: true}), e.count('messages_send')];
         out.imeEnter = [key(field, {isComposing: true}), e.count('messages_send')];
         out.enter = [key(field), e.count('messages_send')];
+        out.sendFields = e.fetches.filter(function (f) {
+            return f.url.indexOf('messages_send') !== -1;
+        }).map(function (f) {
+            return [f.method, f.body];
+        });
         await flush();
         await flush();
         out.afterSend = {value: field.value, disabled: send.disabled};

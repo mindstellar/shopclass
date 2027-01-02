@@ -45,6 +45,11 @@ invalid:
 If nothing usable is left, `osc_customiser_spec()` returns `null` and the
 screen does not appear.
 
+In the menu, Customise sits right after **Manage themes**, with the theme's name
+beside it. The settings page keeps its menu entry if Customise omits or cannot
+edit any of its fields. When Customise covers every field, the page remains
+available by URL.
+
 ## Where a type fits
 
 A widget type can name the sections it fits with the `locations` key of its

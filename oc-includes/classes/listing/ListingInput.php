@@ -18,6 +18,7 @@ use ItemTmpUpload;
 use mindstellar\auth\Actor;
 use mindstellar\currency\Money;
 use mindstellar\location\LocationService;
+use mindstellar\utility\Utils;
 use Params;
 use Session;
 
@@ -228,6 +229,21 @@ final class ListingInput
     }
 
     /**
+     * Count $count photos that server code stores outside the listing, such as a course cover, toward
+     * the category's photo minimum. No form or API field can set this count.
+     *
+     * @param array<string,mixed> $data
+     *
+     * @return array<string,mixed>
+     */
+    public static function withPrivatePhotos(array $data, int $count): array
+    {
+        $data['privatePhotos'] = max(0, $count);
+
+        return $data;
+    }
+
+    /**
      * Days a new listing runs: the category's days plus the owner's listing.runtime extra.
      * '' means unlimited; a category of 0 days never expires and is never raised.
      */
@@ -366,7 +382,7 @@ final class ListingInput
         if ($admin) {
             return Actor::fromSession(true);
         }
-        $ip = (string) Params::getServerParam('REMOTE_ADDR');
+        $ip = Utils::getClientIp();
 
         // Resolves a remember-me cookie into the session identity before it is read.
         osc_is_web_user_logged_in();
@@ -437,9 +453,10 @@ final class ListingInput
         // every tag -- is off on that path; osc_sanitize_html() is what keeps it safe, an
         // allow-list of exactly what the toolbars emit. Without it a description was stored
         // as submitted, and a <script> in one ran for every visitor who opened the listing.
-        // The plain-textarea path keeps stripping everything, as it always has.
+        // The plain-textarea path keeps stripping everything, as it always has. Server code
+        // posting as a role, such as a course editor, takes the rich path too.
         $aItem['description']  =
-            (osc_tinymce_frontend() || (defined('OC_ADMIN') && OC_ADMIN))
+            (osc_tinymce_frontend() || (defined('OC_ADMIN') && OC_ADMIN) || $actor->postingRole() !== null)
                 ? osc_sanitize_html($form['description'] ?? '')
                 : $get('description');
         // Text is kept only in the site's languages; any other key would be quoted in a message.
@@ -569,8 +586,8 @@ final class ListingInput
             $aItem['catId'] = 0;
         }
 
-        // Only an admin sells a listing; for anyone else the member is ignored.
-        $product = $admin ? self::product($form['product'] ?? null, $decimals, $formUnit) : null;
+        // Only an admin, or server code posting as a role, sells a listing; ListingService decides what a role keeps.
+        $product = $admin || $actor->postingRole() !== null ? self::product($form['product'] ?? null, $decimals, $formUnit) : null;
         if ($product !== null) {
             $aItem['product'] = $product;
         }

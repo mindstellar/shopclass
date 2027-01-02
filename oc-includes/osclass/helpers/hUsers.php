@@ -160,19 +160,22 @@ function osc_push_public_key(): string
 }
 
 /*
- * "Messages" on the account menu, with the unread count while there is one; a shopper's menu drops
- * it (OSC_SHOPPER_HIDDEN_MENU). Plugins::addHook() because this file loads before hPlugins.php.
+ * "Messages" on the account menu, with the unread count while there is one; a shopper does not
+ * get it. Plugins::addHook() because this file loads before hPlugins.php.
  */
 Plugins::addHook('user_menu_filter', static function ($options) {
     $options = is_array($options) ? $options : array();
-    if (!osc_messaging_enabled() || osc_logged_user_id() <= 0) {
+    if (!osc_messaging_enabled() || osc_logged_user_id() <= 0 || osc_is_shopper()) {
         return $options;
     }
     $unread    = osc_messaging_unread_count();
     $options[] = array(
-        'name'  => $unread > 0 ? sprintf(_m('Messages (%d)'), $unread) : _m('Messages'),
-        'url'   => osc_messaging_inbox_url(),
-        'class' => 'opt_messages',
+        'name'     => $unread > 0 ? sprintf(_m('Messages (%d)'), $unread) : _m('Messages'),
+        'url'      => osc_messaging_inbox_url(),
+        'class'    => 'opt_messages',
+        'order'    => 20,
+        'icon'     => 'message',
+        'audience' => 'seller',
     );
 
     return $options;
@@ -1265,11 +1268,11 @@ function osc_reset_users()
 
 /**
  * Seller pages a shopper is sent to the dashboard from, by page: the actions hidden, or the only
- * actions kept. A new seller page goes here and in OSC_SHOPPER_HIDDEN_MENU below.
+ * actions kept. A new seller page goes here, and its menu entry gets `'audience' => 'seller'`.
  */
 const OSC_SHOPPER_PAGES = array(
     'user'    => array('hide' => array('items', 'api_access', 'api_access_post', 'pub_profile')),
-    'billing' => array('keep' => array('orders', 'receipt', 'document', 'cancel')),
+    'billing' => array('keep' => array('orders', 'receipt', 'document', 'cancel', 'return')),
     'messages' => array('keep' => array()),
 );
 
@@ -1294,7 +1297,7 @@ function osc_shopper_page_hidden(string $page, string $action): bool
     return in_array($action, $rule['hide'], true);
 }
 
-/** Account menu entries a shopper does not get, by class. */
+/** Seller entries in older account menus that do not specify an audience. */
 const OSC_SHOPPER_HIDDEN_MENU = array(
     'opt_items',
     'opt_publicprofile',
@@ -1305,8 +1308,8 @@ const OSC_SHOPPER_HIDDEN_MENU = array(
 );
 
 /**
- * The account menu in shop mode: no public profile entry for anyone. A shopper also loses the
- * seller entries and gets "Your orders" when no one else added it.
+ * The account menu in shop mode: no public profile entry for anyone, and "Your orders" for every
+ * signed-in user when no one else added it.
  *
  * @param mixed $options the user_menu_filter list
  *
@@ -1320,15 +1323,24 @@ function osc_shopper_user_menu($options)
 
     $shopper = osc_is_shopper();
     $options = array_values(array_filter($options, static function ($entry) use ($shopper): bool {
-        $class = is_array($entry) ? (string) ($entry['class'] ?? '') : '';
+        if (!is_array($entry)) {
+            return true;
+        }
+        $class = $entry['class'] ?? '';
 
-        return $class !== 'opt_publicprofile' && !($shopper && in_array($class, OSC_SHOPPER_HIDDEN_MENU, true));
+        return $class !== 'opt_publicprofile'
+            && (!$shopper || isset($entry['audience']) || !in_array($class, OSC_SHOPPER_HIDDEN_MENU, true));
     }));
-    if (!$shopper) {
-        return $options;
-    }
-    if (osc_billing_enabled() && !in_array('opt_billing_orders', array_column($options, 'class'), true)) {
-        $options[] = array('name' => _m('Your orders'), 'url' => osc_billing_orders_url(), 'class' => 'opt_billing_orders');
+    if (osc_is_web_user_logged_in() && osc_billing_enabled()
+        && !in_array('opt_billing_orders', array_column($options, 'class'), true)
+    ) {
+        $options[] = array(
+            'name'  => _m('Your orders'),
+            'url'   => osc_billing_orders_url(),
+            'class' => 'opt_billing_orders',
+            'order' => 30,
+            'icon'  => 'receipt',
+        );
     }
 
     return $options;
@@ -1461,10 +1473,25 @@ function osc_address_save_field(array $opts = array()): void
         . osc_esc_html(_m('Save this address to my address book')) . '</span></label>';
 }
 
+/*
+ * "Addresses" on the account menu once the user has saved one: checkout saves the first, and a shop
+ * that ships nothing never asks for one. The page itself stays open by its URL.
+ */
 Plugins::addHook('user_menu_filter', static function ($options) {
     $options = is_array($options) ? $options : array();
-    if (osc_logged_user_id() > 0 && osc_address_book_enabled() && !in_array('opt_addresses', array_column($options, 'class'), true)) {
-        $options[] = array('name' => _m('Addresses'), 'url' => osc_user_addresses_url(), 'class' => 'opt_addresses');
+    $userId  = (int) osc_logged_user_id();
+    if ($userId <= 0 || !osc_address_book_enabled() || in_array('opt_addresses', array_column($options, 'class'), true)) {
+        return $options;
+    }
+    if ((new \mindstellar\user\AddressBook())->all($userId) !== array()) {
+        $options[] = array(
+            'name'  => _m('Addresses'),
+            'url'   => osc_user_addresses_url(),
+            'class' => 'opt_addresses',
+            'group' => 'account',
+            'order' => 30,
+            'icon'  => 'pin',
+        );
     }
 
     return $options;
@@ -1477,3 +1504,36 @@ Plugins::addHook('user_menu_filter', 'osc_shopper_user_menu', 20);
 // The sign-in and register forms carry the page to return to.
 Plugins::addHook('user_login_form', 'osc_login_return_field');
 Plugins::addHook('user_register_form', 'osc_login_return_field');
+
+/**
+ * Register a user role. Call it inside a `register_user_roles` hook; anywhere else it does nothing.
+ * `$spec` keys: `label` and `about` (a string or a closure that gives one), `plugin` (shown as "From <plugin>"),
+ * `public` (bool, whether the API shows the role to everyone), `posts_products` (bool, holders may post products
+ * in shop mode), `link` and `link_label` (where a holder starts), and `note_hint` (the line under the request's note box).
+ *
+ * @param string              $id   2 to 32 lowercase letters, digits or underscores, starting with a letter.
+ * @param array<string,mixed> $spec
+ *
+ * @return void
+ */
+function osc_register_user_role(string $id, array $spec): void
+{
+    \mindstellar\container\Container::root()->get(\mindstellar\user\role\UserRoles::class)->register($id, $spec);
+}
+
+/**
+ * Whether a confirmed, enabled user holds a registered role through a grant, an approved request or taking an open role.
+ *
+ * @param string   $role   The role id, as the plugin registered it.
+ * @param int|null $userId The user; null is the signed-in user, and false when nobody is signed in.
+ *
+ * @return bool
+ */
+function osc_user_has_role(string $role, ?int $userId = null): bool
+{
+    if ($userId === null) {
+        $userId = osc_is_web_user_logged_in() ? (int) osc_logged_user_id() : 0;
+    }
+
+    return $userId > 0 && \mindstellar\container\Container::root()->get(\mindstellar\user\role\RolePolicy::class)->holds($userId, $role);
+}

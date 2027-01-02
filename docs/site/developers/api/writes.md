@@ -170,7 +170,7 @@ Plugins can change the body before it is saved with the `api_listing_input` filt
 | Answer | Why |
 |---|---|
 | `422 validation_failed` | A bad member, or the web form's own refusal: a missing field, or the posting wait. `errors` points at the member. |
-| `422 validation_failed` (`required`) | A field the site's **Listings → Settings** make Required is missing. A required price is on `/price`: `null` or `""` is none, `0` is a price. A photo minimum is on `/photos`: a new listing counts its `photo_tokens` and `photo_urls`, an edit adds them to the photos the listing already has. A required location is on `/country`, `/region` or `/city`; a typed `region` or `city` name counts as given. |
+| `422 validation_failed` (`required`) | A field the site's Listing basics (Forms → Manage forms) make Required is missing. A required phone is on `/contact_phone`; a required name is on `/contact_name`, and only for a listing with no owner. A member for a field that is Off is ignored, and an edit keeps the stored value; an admin's write still takes `city_area`, `address` and a product's price. A required price is on `/price`: `null` or `""` is none, `0` is a price. A photo minimum is on `/photos`: a new listing counts its `photo_tokens` and `photo_urls`, an edit adds them to the photos the listing already has. A required location is on `/country`, `/region` or `/city`; a typed `region` or `city` name counts as given. |
 | `422 listing_limit` | The user has reached the site's listing limit and the site does not take payment at the end of posting. `detail` says which. Otherwise the listing is saved and `payment` says what it costs. |
 | `403 banned` | The account or address is banned from posting. |
 | `403 wrong_credential` | The site lets only signed-in users post, and the caller is not one. |
@@ -237,6 +237,8 @@ curl -X DELETE $API/listings/412 -H "Authorization: Bearer $TOKEN"
 
 `204`, no body. The listing and its photos are removed as the web delete does it.
 
+In shop mode a user's `PATCH /listings/{id}`, `DELETE /listings/{id}` and photo add or remove on a product answer `403 feature_disabled`: only an admin changes products there.
+
 ## Publish a listing
 
 A listing with `status: "unpaid"` waits for payment. `POST /listings/{id}/publish` puts it live. Only its owner may call it, with a credential that holds both `listings:write` and `orders:write`: either path spends money.
@@ -269,6 +271,9 @@ A repeat with the same `Idempotency-Key` gets the first answer back. Starting or
 
 A photo is checked as the listing form checks it: a type the site accepts (JPEG, PNG, GIF or
 WebP), an image that decodes, within the pixel limit and the site's largest photo size.
+
+While Photos is Off in the site's Listing basics, `POST /photos` and `POST /listings/{id}/photos` answer
+`422` on `/photo`, and `photo_tokens` and `photo_urls` are ignored.
 
 ### Upload first, then attach
 
@@ -500,10 +505,6 @@ curl -X PUT $API/account/push-subscriptions \
 
 ## Cart and orders
 
-:::note[New in 7.1]
-Shop endpoints for the cart, checkout and orders.
-:::
-
 The request names variants and quantities. Prices, delivery, fees, totals and stock are worked out on the server; an amount in the body is ignored.
 
 ```bash
@@ -518,6 +519,7 @@ Before checkout a shopper may add `country` (two letters), `state` and `city` (u
 |---|---|
 | `needs_shipping` | `false` when every line is a download: no address, delivery or cash on delivery. |
 | `needs_payment` | `false` when the total is 0: ask for no payment method and leave `gateway` out of the order. |
+| `needs_account` | `{message}` for a guest cart that cannot be ordered without an account (a free order, or a plugin's rule), else `null`. `POST /guest/orders` refuses it with `account_needed` on `/lines`. |
 | `free_over` | `{amount, remaining}`: free delivery from this subtotal and what is left to reach it, or `null`. A delivery plugin may set its own. |
 | `taxes[].included` | `true` for tax already in the prices: shown, not added to `total`. |
 | `totals.tax` / `totals.tax_included` | Tax added on top of the prices, and tax already in them. |
